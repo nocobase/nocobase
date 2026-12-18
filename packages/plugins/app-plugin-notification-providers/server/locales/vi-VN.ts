@@ -33,6 +33,8 @@ const viVN: LocaleResource<typeof enUS> = {
     region: 'Khu vực',
   },
   fields: {
+    provider: 'Dịch vụ gửi',
+    defaultMailer: 'Đặt làm dịch vụ gửi mặc định',
     replyTo: 'Địa chỉ trả lời',
     host: 'Máy chủ SMTP',
     port: 'Cổng',
@@ -40,6 +42,10 @@ const viVN: LocaleResource<typeof enUS> = {
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'ID mẫu thông báo',
+  },
+  usedBy: {
+    passwordReset: 'Đặt lại mật khẩu',
+    invitations: 'Lời mời người dùng',
   },
   issues: {
     emailOrigin:

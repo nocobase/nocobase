@@ -186,6 +186,7 @@ const enUS = {
         code: "Set by the application's code",
       },
       channelSource: {
+        environment: 'Its sender is set by environment variables.',
         config: 'This channel is defined in config.yml.',
         store: 'This channel was added on this page.',
         code: "This channel is defined by the application's code.",
@@ -316,9 +317,12 @@ const enUS = {
     deleted: '{{name}} deleted',
     deleteFailed: 'The channel could not be deleted.',
     deleteTitle: 'Delete {{name}}?',
+    deleteBlocked:
+      '"{{entry}}" is still used by {{users}}. Point them at another sender before deleting this channel.',
     deleteDescription:
       'Notifications stop going out on it at once. Its delivery log stays.',
     form: {
+      usedBy: 'Also used by {{users}}.',
       addTitle: 'Add channel',
       editTitle: 'Edit channel',
       viewTitle: 'Channel details',

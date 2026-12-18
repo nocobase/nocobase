@@ -23,6 +23,9 @@ const zhCN: NotificationServerResource = {
     settingsReadOnly: '此应用的配置不能在这里修改。',
     settingInvalid: '“{{field}}”的值无效。',
     settingRequired: '请填写“{{field}}”。',
+    channelEntryTaken: '已有名为“{{name}}”的发件服务，请换一个名称。',
+    channelEntryInUse:
+      '“{{entry}}”仍被以下功能使用：{{users}}，不能删除该渠道。请先让它们改用其他发件服务。',
     channelNameTaken: '已有名为“{{name}}”的渠道。',
     channelNotDeletable:
       '“{{name}}”渠道来自 config.yml 或应用代码，只能停用，不能删除。',
@@ -56,6 +59,7 @@ const zhCN: NotificationServerResource = {
     restartToRemove: '已删除。应用重启后渠道才会移除。',
   },
   settings: {
+    usedByChannel: '通知渠道 {{name}}',
     runtime: {
       groups: {
         delivery: '投递',

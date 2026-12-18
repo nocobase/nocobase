@@ -28,6 +28,10 @@ const ptBR: NotificationServerResource = {
       'A configuração deste aplicativo não pode ser alterada aqui.',
     settingInvalid: '"{{field}}" não é um valor válido.',
     settingRequired: 'Preencha "{{field}}".',
+    channelEntryTaken:
+      'Já existe um serviço de envio chamado "{{name}}". Escolha outro nome.',
+    channelEntryInUse:
+      '"{{entry}}" ainda é usado por {{users}}, então o canal não pode ser excluído. Primeiro mude-os para outro serviço de envio.',
     channelNameTaken: 'Já existe um canal chamado "{{name}}".',
     channelNotDeletable:
       'O canal "{{name}}" vem do config.yml ou do código do aplicativo, então só pode ser desativado.',
@@ -67,6 +71,7 @@ const ptBR: NotificationServerResource = {
       'Excluído. O canal some quando o aplicativo for reiniciado.',
   },
   settings: {
+    usedByChannel: 'Canal de notificação {{name}}',
     runtime: {
       groups: {
         delivery: 'Entrega',

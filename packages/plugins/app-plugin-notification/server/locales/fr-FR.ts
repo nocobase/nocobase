@@ -29,6 +29,10 @@ const frFR: NotificationServerResource = {
       'La configuration de cette application ne peut pas être modifiée ici.',
     settingInvalid: '« {{field}} » n’est pas une valeur valide.',
     settingRequired: 'Renseignez « {{field}} ».',
+    channelEntryTaken:
+      'Un service d’envoi nommé « {{name}} » existe déjà. Choisissez un autre nom.',
+    channelEntryInUse:
+      '« {{entry}} » est encore utilisé par {{users}} : le canal ne peut pas être supprimé. Faites-leur d’abord utiliser un autre service d’envoi.',
     channelNameTaken: 'Un canal nommé « {{name}} » existe déjà.',
     channelNotDeletable:
       'Le canal « {{name}} » provient de config.yml ou du code de l’application : il peut seulement être désactivé.',
@@ -69,6 +73,7 @@ const frFR: NotificationServerResource = {
       'Supprimé. Le canal disparaît au prochain redémarrage de l’application.',
   },
   settings: {
+    usedByChannel: 'Canal de notification {{name}}',
     runtime: {
       groups: {
         delivery: 'Envoi',

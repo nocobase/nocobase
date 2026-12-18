@@ -194,6 +194,8 @@ const deDE: LocaleResource<typeof enUS> = {
         code: 'Durch den Code der Anwendung gesetzt',
       },
       channelSource: {
+        environment:
+          'Sein Versanddienst wird durch Umgebungsvariablen festgelegt.',
         config: 'Dieser Kanal ist in config.yml definiert.',
         store: 'Dieser Kanal wurde auf dieser Seite hinzugefügt.',
         code: 'Dieser Kanal ist im Code der Anwendung definiert.',
@@ -329,9 +331,12 @@ const deDE: LocaleResource<typeof enUS> = {
     deleted: '{{name}} gelöscht',
     deleteFailed: 'Der Kanal konnte nicht gelöscht werden.',
     deleteTitle: '{{name}} löschen?',
+    deleteBlocked:
+      '„{{entry}}“ wird noch von {{users}} verwendet. Stellen Sie diese auf einen anderen Versanddienst um, bevor Sie den Kanal löschen.',
     deleteDescription:
       'Darüber werden sofort keine Benachrichtigungen mehr gesendet. Das Zustellprotokoll bleibt erhalten.',
     form: {
+      usedBy: 'Auch verwendet von: {{users}}',
       addTitle: 'Kanal hinzufügen',
       editTitle: 'Kanal bearbeiten',
       viewTitle: 'Kanaldetails',

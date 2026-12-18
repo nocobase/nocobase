@@ -33,6 +33,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     region: 'リージョン',
   },
   fields: {
+    provider: '送信方式',
+    defaultMailer: '既定の送信サービスにする',
     replyTo: '返信先アドレス',
     host: 'SMTP ホスト',
     port: 'ポート',
@@ -40,6 +42,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: '通知テンプレート ID',
+  },
+  usedBy: {
+    passwordReset: 'パスワードのリセット',
+    invitations: 'ユーザー招待',
   },
   issues: {
     emailOrigin:

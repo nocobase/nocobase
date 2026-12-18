@@ -27,6 +27,10 @@ const jaJP: NotificationServerResource = {
     settingsReadOnly: 'このアプリケーションの設定はここでは変更できません。',
     settingInvalid: '「{{field}}」の値が正しくありません。',
     settingRequired: '「{{field}}」を入力してください。',
+    channelEntryTaken:
+      '「{{name}}」という名前の送信サービスは既にあります。別の名前にしてください。',
+    channelEntryInUse:
+      '「{{entry}}」は {{users}} で使われているため、このチャネルは削除できません。先に別の送信サービスに切り替えてください。',
     channelNameTaken: '「{{name}}」という名前のチャネルは既にあります。',
     channelNotDeletable:
       '「{{name}}」チャネルは config.yml またはアプリケーションのコードで定義されているため、無効にすることしかできません。',
@@ -66,6 +70,7 @@ const jaJP: NotificationServerResource = {
       '削除しました。アプリケーションの再起動後にチャネルがなくなります。',
   },
   settings: {
+    usedByChannel: '通知チャネル {{name}}',
     runtime: {
       groups: {
         delivery: '配信',

@@ -5,6 +5,7 @@ import {
   planLeafPatch,
   type AppConfigAccessor,
   type AppConfigItem,
+  type NamedEntryChangePlan,
   type NamedEntryInspection,
 } from '@nocobase/app-server/config';
 import { ApiError } from '@nocobase/app-server/router';
@@ -25,6 +26,7 @@ import {
   type NotificationUpdateRuntimeSettingsInput,
 } from '../shared/settings.js';
 import type {
+  ChannelSettingsEntry,
   NotificationSettingField,
   NotificationSettingsGroup,
 } from './channel-type.js';
@@ -32,6 +34,7 @@ import {
   localizedNotificationText,
   notificationApiError,
   notificationErrorHandler,
+  notificationText,
   NOTIFICATION_ERROR_DOMAIN,
   resolveRequestText,
 } from './http-errors.js';
@@ -84,6 +87,10 @@ export function isWritableConfig(
 export interface SettingsChannelType {
   readonly type: string;
   readonly fields?: readonly NotificationSettingField[];
+  /** Where the fields are saved, when they belong to an entry of another section. */
+  readonly settingsEntry?: ChannelSettingsEntry;
+  /** Not offered for a new channel. */
+  readonly legacy?: boolean;
 }
 
 /** One entry of `notification.channels` as the configuration has it, including one a restart has yet to apply. */
@@ -118,8 +125,16 @@ const pendingOrCurrent = (item: AppConfigItem): unknown =>
 function channelLeaves(
   config: AppConfigAccessor,
 ): ReadonlyMap<string, ReadonlyMap<string, AppConfigItem>> {
+  return sectionLeaves(config, NOTIFICATION_CHANNELS_PATH);
+}
+
+/** Every leaf of each named entry under `section`, such as each mailer under `mailers`, by name and path below it. */
+function sectionLeaves(
+  config: AppConfigAccessor,
+  section: string,
+): ReadonlyMap<string, ReadonlyMap<string, AppConfigItem>> {
   const entries = new Map<string, Map<string, AppConfigItem>>();
-  const prefix = `${NOTIFICATION_CHANNELS_PATH}.`;
+  const prefix = `${section}.`;
   for (const item of config.items?.() ?? []) {
     if (!item.path.startsWith(prefix)) continue;
     const [name, ...field] = item.path.slice(prefix.length).split('.');
@@ -156,14 +171,97 @@ const applies = (
   values: Readonly<Record<string, unknown>>,
 ): boolean => !field.when || values[field.when.field] === field.when.equals;
 
+/** Where a leaf comes from, as the settings page names it. */
+function leafSource(
+  items: readonly AppConfigItem[],
+): NotificationChannelConfigView['source'] {
+  if (items.some((item) => item.source === 'env')) return 'environment';
+  if (
+    items.some(
+      (item) =>
+        item.source === 'deployment' ||
+        item.baseSource?.source === 'deployment',
+    )
+  )
+    return 'config';
+  return items.length && items.every((item) => item.source === 'store')
+    ? 'store'
+    : 'code';
+}
+
+/** A leaf's value as saved, including one a restart has yet to apply. */
+function savedValue(config: AppConfigAccessor, path: string): unknown {
+  const item = config.items?.().find((candidate) => candidate.path === path);
+  return item ? pendingOrCurrent(item) : config.get(path);
+}
+
+/** The name of the section's default entry, such as `mailers.default`. */
+function defaultEntry(
+  config: AppConfigAccessor,
+  entry: ChannelSettingsEntry,
+): string | undefined {
+  if (!entry.defaultKey) return undefined;
+  const value = savedValue(config, `${entry.section}.${entry.defaultKey}`);
+  return typeof value === 'string' ? value : undefined;
+}
+
+/** The entry a channel's settings live in: the one it names, else the section's default. */
+function referencedEntry(
+  config: AppConfigAccessor,
+  entry: ChannelSettingsEntry,
+  channel: string,
+): string | undefined {
+  const value = savedValue(
+    config,
+    `${NOTIFICATION_CHANNELS_PATH}.${channel}.${entry.reference}`,
+  );
+  return typeof value === 'string' ? value : defaultEntry(config, entry);
+}
+
+/** Request text for the names of what uses an entry. */
+type RequestText = (value: string | NotificationI18nText) => string;
+
+const englishText: RequestText = (value) =>
+  typeof value === 'string' ? value : value.defaultValue;
+
+/**
+ * What uses entry `name` of `entry.section` besides channel `except`: what the channel type names, such as password
+ * reset, and every channel of a type saved in the same section that names it or follows the default it is.
+ */
+export function entryUsers(
+  config: AppConfigAccessor,
+  types: readonly SettingsChannelType[],
+  entry: ChannelSettingsEntry,
+  name: string,
+  except: string | undefined,
+  text: RequestText = englishText,
+  channelText: (channel: string) => string = (channel) =>
+    `Notification channel ${channel}`,
+): readonly string[] {
+  const isDefault = defaultEntry(config, entry) === name;
+  const users = (entry.usedBy?.(config, name, isDefault) ?? []).map(text);
+  for (const channel of configuredChannels(config)) {
+    if (channel.name === except) continue;
+    const other = types.find((item) => item.type === channel.type);
+    if (other?.settingsEntry?.section !== entry.section) continue;
+    if (referencedEntry(config, other.settingsEntry, channel.name) === name)
+      users.push(channelText(channel.name));
+  }
+  return users;
+}
+
 /**
  * How each configured channel can be changed here and what its fields hold, by name. Secrets are reported only as set
- * or not: the configuration already redacts them and their values are never copied.
+ * or not: the configuration already redacts them and their values are never copied. A channel whose settings live in
+ * an entry of another section, such as an email channel's mailer, shows that entry's settings, whether it is the
+ * default and what else uses it.
  */
 export function channelConfigViews(
   config: AppConfigAccessor,
   types: readonly SettingsChannelType[],
   canConfigure: boolean,
+  text: RequestText = englishText,
+  channelText?: (channel: string) => string,
 ): ReadonlyMap<string, NotificationChannelConfigView> {
   const writable = isWritableConfig(config) ? config : undefined;
   const storeEnabled = writable?.status().store.name !== 'none';
@@ -178,13 +276,34 @@ export function channelConfigViews(
   for (const [name, leaves] of channelLeaves(config)) {
     const selector = leaves.get('type') ?? leaves.get('provider');
     const type = selector ? pendingOrCurrent(selector) : undefined;
-    const declared = types.find((item) => item.type === type)?.fields;
+    const channelType = types.find((item) => item.type === type);
+    const declared = channelType?.fields;
     const fields = declared ?? [];
+    const settingsEntry = channelType?.settingsEntry;
+    const entryName = settingsEntry
+      ? referencedEntry(config, settingsEntry, name)
+      : undefined;
+    // The fields live in the entry the channel names, such as its mailer.
+    const fieldLeaves =
+      settingsEntry && entryName
+        ? (sectionLeaves(config, settingsEntry.section).get(entryName) ??
+          new Map<string, AppConfigItem>())
+        : leaves;
+    const isDefault =
+      settingsEntry && entryName
+        ? defaultEntry(config, settingsEntry) === entryName
+        : undefined;
     const values: Record<string, string | number | boolean> = {};
     const secrets: Record<string, boolean> = {};
     const environment: Record<string, string> = {};
     for (const field of [{ key: 'enabled', input: 'switch' }, ...fields]) {
-      const item = leaves.get(field.key);
+      if (settingsEntry && field.key === settingsEntry.defaultField) {
+        values[field.key] = isDefault === true;
+        continue;
+      }
+      const item = (field.key === 'enabled' ? leaves : fieldLeaves).get(
+        field.key,
+      );
       if (item?.source === 'env' && item.variable)
         environment[field.key] = item.variable;
       const value = item ? pendingOrCurrent(item) : undefined;
@@ -202,6 +321,12 @@ export function channelConfigViews(
         values[field.key] = value;
     }
     const inspection = inspections.get(name);
+    const entryInspection =
+      writable && settingsEntry && entryName
+        ? namedEntryConfig(writable, settingsEntry.section).inspectOne(
+            entryName,
+          )
+        : undefined;
     // The `provider` alias derived from `type` is in no source, so it would read as a code default.
     const leafList = [...leaves]
       .filter(
@@ -213,43 +338,151 @@ export function channelConfigViews(
       canConfigure &&
       storeEnabled &&
       declared !== undefined &&
-      inspection?.editable === true;
-    const reason = !writable
+      inspection?.editable === true &&
+      (!settingsEntry || entryInspection?.editable === true);
+    const readonlyReason = !writable
       ? 'notWritable'
       : !storeEnabled
         ? 'storeDisabled'
-        : inspection?.readonlyReason === 'locked'
+        : inspection?.readonlyReason === 'locked' ||
+            entryInspection?.readonlyReason === 'locked'
           ? 'locked'
           : 'notWritable';
     views.set(name, {
       values,
       secrets,
       editable,
-      deletable: canConfigure && inspection?.deletable === true,
+      deletable:
+        canConfigure &&
+        inspection?.deletable === true &&
+        (!settingsEntry || !entryInspection || entryInspection.deletable),
       readonlyFields: [
         ...new Set([
           ...(inspection?.readonlyFields ?? []),
+          ...(entryInspection?.readonlyFields ?? []),
           ...Object.keys(environment),
+          // The default stays until another entry is made the default.
+          ...(isDefault && settingsEntry?.defaultField
+            ? [settingsEntry.defaultField]
+            : []),
         ]),
       ],
       environment,
-      ...(editable ? {} : { readonlyReason: reason }),
-      source: leafList.some(
-        (item) =>
-          item.source === 'deployment' ||
-          item.baseSource?.source === 'deployment',
-      )
-        ? 'config'
-        : leafList.every((item) => item.source === 'store')
-          ? 'store'
-          : 'code',
+      ...(editable ? {} : { readonlyReason }),
+      source: settingsEntry
+        ? leafSource([...fieldLeaves.values()])
+        : leafSource(leafList) === 'environment'
+          ? 'config'
+          : leafSource(leafList),
       pendingRestart:
         inspection?.pendingRestart ??
         leafList.some((item) => item.status === 'pendingRestart'),
       pendingRemoval: Boolean(selector) && type === null,
+      ...(settingsEntry && entryName
+        ? {
+            entry: entryName,
+            isDefault: isDefault === true,
+            usedBy: entryUsers(
+              config,
+              types,
+              settingsEntry,
+              entryName,
+              name,
+              text,
+              channelText,
+            ),
+          }
+        : {}),
     });
   }
   return views;
+}
+
+/**
+ * The entries of each section a channel type saves its settings in that no channel uses, such as a mailer that
+ * config.yml or an environment variable defines for password reset: shown read only beside the channels.
+ */
+export function unattachedEntries(
+  config: AppConfigAccessor,
+  types: readonly SettingsChannelType[],
+): readonly {
+  readonly name: string;
+  readonly type: SettingsChannelType;
+  readonly view: NotificationChannelConfigView;
+}[] {
+  const channels = configuredChannels(config);
+  const seen = new Set<string>();
+  const rows: {
+    name: string;
+    type: SettingsChannelType;
+    view: NotificationChannelConfigView;
+  }[] = [];
+  for (const type of types) {
+    const entry = type.settingsEntry;
+    if (!entry || type.legacy || seen.has(entry.section)) continue;
+    seen.add(entry.section);
+    const used = new Set(
+      channels.flatMap((channel) => {
+        const other = types.find((item) => item.type === channel.type);
+        const name =
+          other?.settingsEntry?.section === entry.section
+            ? referencedEntry(config, other.settingsEntry, channel.name)
+            : undefined;
+        return name ? [name] : [];
+      }),
+    );
+    const isDefault = defaultEntry(config, entry);
+    for (const [name, leaves] of sectionLeaves(config, entry.section)) {
+      if (used.has(name) || channels.some((channel) => channel.name === name))
+        continue;
+      const values: Record<string, string | number | boolean> = {};
+      const secrets: Record<string, boolean> = {};
+      const environment: Record<string, string> = {};
+      for (const field of type.fields ?? []) {
+        if (field.key === entry.defaultField) {
+          values[field.key] = isDefault === name;
+          continue;
+        }
+        const item = leaves.get(field.key);
+        if (item?.source === 'env' && item.variable)
+          environment[field.key] = item.variable;
+        const value = item ? pendingOrCurrent(item) : undefined;
+        if (field.input === 'secret') {
+          secrets[field.key] =
+            value !== undefined && value !== null && value !== '';
+          continue;
+        }
+        if (
+          typeof value === 'string' ||
+          typeof value === 'number' ||
+          typeof value === 'boolean'
+        )
+          values[field.key] = value;
+      }
+      const enabled = leaves.get('enabled');
+      values.enabled = !enabled || pendingOrCurrent(enabled) !== false;
+      rows.push({
+        name,
+        type,
+        view: {
+          values,
+          secrets,
+          editable: false,
+          deletable: false,
+          readonlyFields: [],
+          environment,
+          readonlyReason: 'notWritable',
+          source: leafSource([...leaves.values()]),
+          pendingRestart: false,
+          pendingRemoval: false,
+          entry: name,
+          isDefault: isDefault === name,
+          entryOnly: true,
+        },
+      });
+    }
+  }
+  return rows;
 }
 
 /** The types a channel can be added as here: declared by the configuration, registered, and with fields to fill in. */
@@ -266,7 +499,9 @@ export function addableChannelTypes(
     types
       .filter(
         (item) =>
-          item.fields?.length && Object.hasOwn(group.variants, item.type),
+          !item.legacy &&
+          item.fields?.length &&
+          Object.hasOwn(group.variants, item.type),
       )
       .map((item) => item.type),
   );
@@ -497,6 +732,46 @@ export async function createNotificationChannel(
     true,
   );
   const entries = namedEntryConfig(writable, NOTIFICATION_CHANNELS_PATH);
+  const settingsEntry = types.find((item) => item.type === type)?.settingsEntry;
+  if (settingsEntry) {
+    // The settings go to a new entry of the section under the channel's name, saved with the channel in one update.
+    const section = namedEntryConfig(writable, settingsEntry.section);
+    if (
+      section.inspectOne(name) ||
+      writable.get(`${settingsEntry.section}.${name}`) !== undefined
+    )
+      throw settingsError(context, {
+        status: 'ALREADY_EXISTS',
+        reason: 'NOTIFICATION_CHANNEL_ENTRY_TAKEN',
+        key: 'errors.channelEntryTaken',
+        params: { name },
+        fieldViolations: [{ field: 'name', description: '' }],
+      });
+    const { [settingsEntry.defaultField ?? '']: makeDefault, ...settings } =
+      saved;
+    const plans = [
+      section.planCreate(name, nested(settings)),
+      entries.planCreate(name, {
+        type,
+        [settingsEntry.reference]: name,
+        ...(enabled === false ? { enabled: false } : {}),
+      }),
+      ...(settingsEntry.defaultKey &&
+      (makeDefault === true || !defaultEntry(writable, settingsEntry))
+        ? [
+            planLeafPatch(writable, settingsEntry.section, {
+              [settingsEntry.defaultKey]: name,
+            }),
+          ]
+        : []),
+    ];
+    return settingsChange(
+      await commitNamedEntryChanges(writable, combine(plans), {
+        expectedRevision: writable.revisions().store,
+        actor,
+      }),
+    );
+  }
   const plan = entries.planCreate(name, {
     type,
     ...(enabled === false ? { enabled: false } : {}),
@@ -508,6 +783,14 @@ export async function createNotificationChannel(
       actor,
     }),
   );
+}
+
+/** Several plans as one, so they are saved in a single update with one revision. */
+function combine(plans: readonly NamedEntryChangePlan[]): NamedEntryChangePlan {
+  return {
+    changes: plans.flatMap((plan) => plan.changes),
+    shadowed: plans.flatMap((plan) => plan.shadowed),
+  };
 }
 
 /** Changes the given fields of a channel and leaves every other one as it is; a secret left out is kept. */
@@ -525,8 +808,65 @@ export async function updateNotificationChannel(
   const fields = types.find((item) => item.type === entry.type)?.fields ?? [];
   if (!fields.length && Object.keys(values).length)
     throw invalidField(context, Object.keys(values)[0]);
-  const saved = channelValues(context, fields, values, false);
+  const settingsEntry = types.find(
+    (item) => item.type === entry.type,
+  )?.settingsEntry;
   const entries = namedEntryConfig(writable, NOTIFICATION_CHANNELS_PATH);
+  const entryName = settingsEntry
+    ? referencedEntry(writable, settingsEntry, name)
+    : undefined;
+  if (settingsEntry && entryName) {
+    // Fields the form only shows for another provider, such as SMTP fields while Resend is chosen, are not saved.
+    const current = {
+      ...Object.fromEntries(
+        fields.map((field) => [
+          field.key,
+          savedValue(
+            writable,
+            `${settingsEntry.section}.${entryName}.${field.key}`,
+          ),
+        ]),
+      ),
+      ...values,
+    };
+    const shown = fields.filter((field) => applies(field, current));
+    const saved = channelValues(
+      context,
+      fields,
+      Object.fromEntries(
+        Object.entries(values).filter(([key]) =>
+          shown.some((field) => field.key === key),
+        ),
+      ),
+      false,
+    );
+    const { [settingsEntry.defaultField ?? '']: makeDefault, ...settings } =
+      saved;
+    const plans = [
+      planLeafPatch(
+        writable,
+        `${settingsEntry.section}.${entryName}`,
+        nested(settings),
+      ),
+      entries.planPatch(name, enabled === undefined ? {} : { enabled }),
+      ...(settingsEntry.defaultKey &&
+      makeDefault === true &&
+      defaultEntry(writable, settingsEntry) !== entryName
+        ? [
+            planLeafPatch(writable, settingsEntry.section, {
+              [settingsEntry.defaultKey]: entryName,
+            }),
+          ]
+        : []),
+    ];
+    return settingsChange(
+      await commitNamedEntryChanges(writable, combine(plans), {
+        expectedRevision: revision,
+        actor,
+      }),
+    );
+  }
+  const saved = channelValues(context, fields, values, false);
   const plan = entries.planPatch(name, {
     ...(enabled === undefined ? {} : { enabled }),
     ...nested(saved),
@@ -545,10 +885,13 @@ export async function deleteNotificationChannel(
   config: AppConfigAccessor,
   name: string,
   actor: string,
+  types: readonly SettingsChannelType[] = [],
 ): Promise<NotificationSettingsChange> {
   const writable = requireWritable(context, config);
-  if (!configuredChannels(writable).some((entry) => entry.name === name))
-    throw channelNotFound(context, name);
+  const channel = configuredChannels(writable).find(
+    (entry) => entry.name === name,
+  );
+  if (!channel) throw channelNotFound(context, name);
   const entries = namedEntryConfig(writable, NOTIFICATION_CHANNELS_PATH);
   const plan = entries.planDelete(name);
   if (!plan.ok) {
@@ -560,6 +903,58 @@ export async function deleteNotificationChannel(
         key: 'errors.channelNotDeletable',
         params: { name },
       });
+  }
+  const settingsEntry = types.find(
+    (item) => item.type === channel.type,
+  )?.settingsEntry;
+  const entryName = settingsEntry
+    ? referencedEntry(writable, settingsEntry, name)
+    : undefined;
+  if (plan.ok && settingsEntry && entryName) {
+    // The channel and its entry go together, never the channel alone while something else still uses the entry.
+    const users = entryUsers(
+      writable,
+      types,
+      settingsEntry,
+      entryName,
+      name,
+      (value) => resolveRequestText(context, value),
+      (other) =>
+        notificationText(context, 'settings.usedByChannel', { name: other }),
+    );
+    if (users.length)
+      throw settingsError(context, {
+        status: 'FAILED_PRECONDITION',
+        reason: 'NOTIFICATION_CHANNEL_ENTRY_IN_USE',
+        key: 'errors.channelEntryInUse',
+        params: { name, entry: entryName, users: users.join(', ') },
+      });
+    const entryPlan = namedEntryConfig(
+      writable,
+      settingsEntry.section,
+    ).planDelete(entryName);
+    const plans: NamedEntryChangePlan[] = [plan];
+    if (entryPlan.ok) plans.push(entryPlan);
+    if (
+      entryPlan.ok &&
+      settingsEntry.defaultKey &&
+      defaultEntry(writable, settingsEntry) === entryName
+    )
+      plans.push({
+        changes: [
+          {
+            op: 'unset',
+            path: `${settingsEntry.section}.${settingsEntry.defaultKey}`,
+          },
+        ],
+        shadowed: [],
+      });
+    return settingsChange(
+      await commitNamedEntryChanges(writable, combine(plans), {
+        expectedRevision: writable.revisions().store,
+        actor,
+      }),
+    );
   }
   // Let the configuration service report a disabled store or a locked path in its own terms.
   return settingsChange(

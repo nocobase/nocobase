@@ -53,7 +53,7 @@ const route: AppApiRouteContribution<
         ),
         409: apiErrorResponse(
           409,
-          'The name is taken (`NOTIFICATION_CHANNEL_NAME_TAKEN`) or someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`).',
+          'The name is taken by a channel (`NOTIFICATION_CHANNEL_NAME_TAKEN`) or by the sender a channel of the type saves its settings in, such as a mailer (`NOTIFICATION_CHANNEL_ENTRY_TAKEN`), or someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`).',
         ),
         ...apiErrorResponses,
       },

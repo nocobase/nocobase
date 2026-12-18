@@ -25,6 +25,10 @@ const koKR: NotificationServerResource = {
     settingsReadOnly: '이 애플리케이션의 구성은 여기에서 변경할 수 없습니다.',
     settingInvalid: '"{{field}}" 값이 올바르지 않습니다.',
     settingRequired: '"{{field}}"을(를) 입력하세요.',
+    channelEntryTaken:
+      '"{{name}}" 이름의 발신 서비스가 이미 있습니다. 다른 이름을 사용하세요.',
+    channelEntryInUse:
+      '"{{entry}}"을(를) {{users}}에서 사용 중이라 이 채널을 삭제할 수 없습니다. 먼저 다른 발신 서비스로 바꾸세요.',
     channelNameTaken: '"{{name}}" 이름의 채널이 이미 있습니다.',
     channelNotDeletable:
       '"{{name}}" 채널은 config.yml 또는 애플리케이션 코드에서 정의되어 비활성화만 할 수 있습니다.',
@@ -65,6 +69,7 @@ const koKR: NotificationServerResource = {
       '삭제했습니다. 애플리케이션을 다시 시작하면 채널이 사라집니다.',
   },
   settings: {
+    usedByChannel: '알림 채널 {{name}}',
     runtime: {
       groups: {
         delivery: '전송',

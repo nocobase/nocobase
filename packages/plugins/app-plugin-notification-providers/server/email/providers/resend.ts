@@ -78,6 +78,8 @@ export class ResendChannel extends MailSenderChannel {
   static readonly fields: readonly NotificationSettingField[] =
     RESEND_CHANNEL_FIELDS;
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
+  /** Kept for channels configured with inline credentials; a new email channel uses a mailer. */
+  static readonly legacy = true;
   /** Connection settings with the secret masked. */
   static summarize(
     config: ResendChannelConfig,

@@ -264,6 +264,7 @@ export {
   readRuntimeSettings,
   settingsConfiguration,
   toNotificationSettingsError,
+  unattachedEntries,
   updateNotificationChannel,
   updateRuntimeSettings,
 } from '../settings-configuration.js';

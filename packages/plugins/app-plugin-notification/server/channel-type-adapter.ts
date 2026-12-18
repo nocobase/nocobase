@@ -6,6 +6,7 @@ import type {
   ChannelContext,
   ChannelTypeClass,
   NotificationSettingField,
+  ChannelSettingsEntry,
   NotificationSettingsGroup,
 } from './channel-type.js';
 import type {
@@ -21,6 +22,10 @@ export interface RegisteredChannelType {
   readonly contributor?: string;
   /** What the settings page edits for a channel of the type; absent when it cannot add or change one. */
   readonly fields?: readonly NotificationSettingField[];
+  /** Where the fields are saved, when they belong to an entry of another section. */
+  readonly settingsEntry?: ChannelSettingsEntry;
+  /** Not offered for a new channel. */
+  readonly legacy?: boolean;
   /** The application-wide settings the type uses. */
   readonly settings?: NotificationSettingsGroup;
   summarize(
@@ -76,6 +81,8 @@ export function adaptChannelType<
     messageType,
     ...(Channel.contributor ? { contributor: Channel.contributor } : {}),
     ...(Channel.fields ? { fields: Channel.fields } : {}),
+    ...(Channel.settingsEntry ? { settingsEntry: Channel.settingsEntry } : {}),
+    ...(Channel.legacy ? { legacy: true } : {}),
     ...(Channel.settings ? { settings: Channel.settings } : {}),
     summarize(config) {
       if (!Channel.summarize) return [];

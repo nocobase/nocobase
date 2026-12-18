@@ -33,6 +33,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     region: '地域',
   },
   fields: {
+    provider: '寄件方式',
+    defaultMailer: '設為預設寄件服務',
     replyTo: '回覆地址',
     host: 'SMTP 伺服器',
     port: '連接埠',
@@ -40,6 +42,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     aliyun: '阿里雲簡訊',
     tencent: '騰訊雲簡訊',
     notificationTemplate: '通知範本 ID',
+  },
+  usedBy: {
+    passwordReset: '密碼重設',
+    invitations: '使用者邀請',
   },
   issues: {
     emailOrigin:

@@ -185,6 +185,7 @@ const koKR: LocaleResource<typeof enUS> = {
         code: '애플리케이션 코드로 설정됨',
       },
       channelSource: {
+        environment: '발신 서비스가 환경 변수로 설정되어 있습니다.',
         config: '이 채널은 config.yml에 정의되어 있습니다.',
         store: '이 채널은 이 페이지에서 추가되었습니다.',
         code: '이 채널은 애플리케이션 코드로 정의되어 있습니다.',
@@ -314,9 +315,12 @@ const koKR: LocaleResource<typeof enUS> = {
     deleted: '{{name}}을(를) 삭제했습니다',
     deleteFailed: '채널을 삭제하지 못했습니다.',
     deleteTitle: '{{name}}을(를) 삭제할까요?',
+    deleteBlocked:
+      '"{{entry}}"을(를) 아직 {{users}}에서 사용합니다. 먼저 다른 발신 서비스로 바꾼 뒤 이 채널을 삭제하세요.',
     deleteDescription:
       '이 채널로는 즉시 알림이 전송되지 않습니다. 전송 기록은 유지됩니다.',
     form: {
+      usedBy: '함께 사용하는 곳: {{users}}',
       addTitle: '채널 추가',
       editTitle: '채널 편집',
       viewTitle: '채널 상세',

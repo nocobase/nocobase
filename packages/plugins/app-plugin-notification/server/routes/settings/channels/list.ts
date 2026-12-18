@@ -26,8 +26,10 @@ import {
   channelConfigViews,
   configuredChannels,
   fieldView,
+  notificationText,
   settingsConfiguration,
   settingsConfigurationSchema,
+  unattachedEntries,
 } from '@nocobase/app-plugin-notification/server/route-kit/settings';
 import {
   defineApiRoutes,
@@ -89,7 +91,16 @@ const route: AppApiRouteContribution<
         resolveRequestText(context as Context, value);
       const types = runtime().channelTypes?.() ?? [];
       const configurable = await canConfigure(context);
-      const views = channelConfigViews(config, types, configurable);
+      const views = channelConfigViews(
+        config,
+        types,
+        configurable,
+        text,
+        (name) =>
+          notificationText(context as Context, 'settings.usedByChannel', {
+            name,
+          }),
+      );
       const active = await runtime().channels();
       const typeOf = (type: string | undefined) =>
         types.find((item) => item.type === type);
@@ -115,7 +126,25 @@ const route: AppApiRouteContribution<
           reachesUsers: false,
           last24h: { accepted: 0, failed: 0, pending: 0, unknown: 0 },
         }));
-      const data = [...active, ...pending].map((channel) => {
+      // Senders no channel uses, such as a mailer config.yml defines for password reset: shown, never changed here.
+      const entryRows = unattachedEntries(config, types).map(
+        ({ name, type, view }) => ({
+          name,
+          type: type.type,
+          channelType: typeOf(type.type)?.channelType ?? type.type,
+          ...(typeOf(type.type)?.typeLabel === undefined
+            ? {}
+            : { typeLabel: typeOf(type.type)!.typeLabel }),
+          enabled: view.values.enabled !== false,
+          summary: [],
+          issues: [],
+          testable: false,
+          reachesUsers: false,
+          last24h: { accepted: 0, failed: 0, pending: 0, unknown: 0 },
+          config: view,
+        }),
+      );
+      const data = [...active, ...pending, ...entryRows].map((channel) => {
         const view = views.get(channel.name);
         const issues = [
           ...channel.issues,
@@ -152,20 +181,22 @@ const route: AppApiRouteContribution<
         };
       });
       const addable = addableChannelTypes(config, types);
-      const channelTypes = types.map(({ fields, ...item }) => ({
-        ...item,
-        ...(item.typeLabel === undefined
-          ? {}
-          : { typeLabel: text(item.typeLabel) }),
-        ...(fields
-          ? {
-              fields: fields.map((field) =>
-                fieldView(context as Context, config, field),
-              ),
-            }
-          : {}),
-        addable: addable.has(item.type),
-      }));
+      const channelTypes = types.map(
+        ({ fields, settingsEntry: _entry, legacy: _legacy, ...item }) => ({
+          ...item,
+          ...(item.typeLabel === undefined
+            ? {}
+            : { typeLabel: text(item.typeLabel) }),
+          ...(fields
+            ? {
+                fields: fields.map((field) =>
+                  fieldView(context as Context, config, field),
+                ),
+              }
+            : {}),
+          addable: addable.has(item.type),
+        }),
+      );
       const configuration = settingsConfiguration(config, configurable);
       return context.json({
         data,

@@ -181,6 +181,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         code: '由應用程式程式碼設定',
       },
       channelSource: {
+        environment: '它的寄件服務由環境變數設定。',
         config: '此管道定義在 config.yml 中。',
         store: '此管道是在此頁面新增的。',
         code: '此管道由應用程式程式碼定義。',
@@ -300,8 +301,11 @@ const zhTW: LocaleResource<typeof enUS> = {
     deleted: '已刪除 {{name}}',
     deleteFailed: '管道未能刪除。',
     deleteTitle: '刪除 {{name}}？',
+    deleteBlocked:
+      '「{{entry}}」仍被{{users}}使用。請先讓它們改用其他寄件服務，再刪除此管道。',
     deleteDescription: '刪除後立即不再透過它傳送通知，已有投遞紀錄會保留。',
     form: {
+      usedBy: '同時用於：{{users}}',
       addTitle: '新增管道',
       editTitle: '編輯管道',
       viewTitle: '管道詳情',

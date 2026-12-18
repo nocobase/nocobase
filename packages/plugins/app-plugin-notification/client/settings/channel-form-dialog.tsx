@@ -160,7 +160,7 @@ export function ChannelFormDialog({
   /** Opens the guide to changing channels in config.yml, when they cannot be changed here. */
   readonly onGuide?: (type: string) => void;
 }): ReactElement {
-  const { t } = useNotificationText();
+  const { t, language } = useNotificationText();
   const api = useSettingsApi();
   const display = useChannelTypeDisplay();
   const showSaved = useSavedToast();
@@ -455,6 +455,15 @@ export function ChannelFormDialog({
                 ))}
               </ul>
             ) : null}
+            {channel?.config?.usedBy?.length ? (
+              <p className='text-sm text-muted-foreground' role='note'>
+                {t('channels.form.usedBy', {
+                  users: new Intl.ListFormat(language, {
+                    type: 'conjunction',
+                  }).format(channel.config.usedBy),
+                })}
+              </p>
+            ) : null}
             {readonlyNote ? (
               <p
                 className='flex items-start gap-2 rounded-lg border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground'
@@ -607,6 +616,8 @@ function readonlyReason(
       ? t('channels.form.readonly.storeDisabled')
       : from('channels.form.readonly.storeDisabled');
   if (reason === 'locked') return from('channels.form.readonly.locked');
+  if (channel.config.source === 'environment')
+    return t('settings.form.channelSource.environment');
   return t(
     channel.config.source === 'code'
       ? 'channels.form.readonly.code'

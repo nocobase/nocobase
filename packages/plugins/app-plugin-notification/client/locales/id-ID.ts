@@ -191,6 +191,7 @@ const idID: LocaleResource<typeof enUS> = {
         code: 'Diatur oleh kode aplikasi',
       },
       channelSource: {
+        environment: 'Layanan pengirimnya diatur oleh variabel lingkungan.',
         config: 'Kanal ini didefinisikan di config.yml.',
         store: 'Kanal ini ditambahkan di halaman ini.',
         code: 'Kanal ini didefinisikan oleh kode aplikasi.',
@@ -322,9 +323,12 @@ const idID: LocaleResource<typeof enUS> = {
     deleted: '{{name}} dihapus',
     deleteFailed: 'Kanal tidak dapat dihapus.',
     deleteTitle: 'Hapus {{name}}?',
+    deleteBlocked:
+      '"{{entry}}" masih dipakai oleh {{users}}. Alihkan ke layanan pengirim lain sebelum menghapus kanal ini.',
     deleteDescription:
       'Notifikasi langsung berhenti dikirim lewat kanal ini. Log pengirimannya tetap ada.',
     form: {
+      usedBy: 'Juga dipakai oleh: {{users}}',
       addTitle: 'Tambah kanal',
       editTitle: 'Edit kanal',
       viewTitle: 'Detail kanal',

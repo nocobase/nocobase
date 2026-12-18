@@ -26,6 +26,9 @@ const viVN: NotificationServerResource = {
     settingsReadOnly: 'Không thể thay đổi cấu hình của ứng dụng này tại đây.',
     settingInvalid: '"{{field}}" không phải giá trị hợp lệ.',
     settingRequired: 'Hãy điền "{{field}}".',
+    channelEntryTaken: 'Đã có dịch vụ gửi tên "{{name}}". Hãy chọn tên khác.',
+    channelEntryInUse:
+      '"{{entry}}" vẫn được dùng bởi {{users}}, nên không thể xóa kênh. Hãy chuyển chúng sang dịch vụ gửi khác trước.',
     channelNameTaken: 'Đã có kênh tên "{{name}}".',
     channelNotDeletable:
       'Kênh "{{name}}" đến từ config.yml hoặc mã ứng dụng nên chỉ có thể tắt.',
@@ -64,6 +67,7 @@ const viVN: NotificationServerResource = {
     restartToRemove: 'Đã xóa. Kênh biến mất sau khi khởi động lại ứng dụng.',
   },
   settings: {
+    usedByChannel: 'Kênh thông báo {{name}}',
     runtime: {
       groups: {
         delivery: 'Gửi',

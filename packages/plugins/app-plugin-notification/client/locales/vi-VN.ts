@@ -192,6 +192,7 @@ const viVN: LocaleResource<typeof enUS> = {
         code: 'Được đặt bởi mã của ứng dụng',
       },
       channelSource: {
+        environment: 'Dịch vụ gửi của kênh được đặt bằng biến môi trường.',
         config: 'Kênh này được định nghĩa trong config.yml.',
         store: 'Kênh này được thêm trên trang này.',
         code: 'Kênh này được định nghĩa bởi mã của ứng dụng.',
@@ -323,9 +324,12 @@ const viVN: LocaleResource<typeof enUS> = {
     deleted: 'Đã xóa {{name}}',
     deleteFailed: 'Không thể xóa kênh.',
     deleteTitle: 'Xóa {{name}}?',
+    deleteBlocked:
+      '"{{entry}}" vẫn được {{users}} dùng. Hãy chuyển chúng sang dịch vụ gửi khác trước khi xóa kênh này.',
     deleteDescription:
       'Thông báo sẽ ngừng gửi qua kênh này ngay lập tức. Nhật ký gửi vẫn được giữ.',
     form: {
+      usedBy: 'Cũng được dùng bởi: {{users}}',
       addTitle: 'Thêm kênh',
       editTitle: 'Sửa kênh',
       viewTitle: 'Chi tiết kênh',

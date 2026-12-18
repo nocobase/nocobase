@@ -9,6 +9,7 @@ import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
 import type { ChannelContext } from '@nocobase/app-plugin-notification';
 import type {
   ChannelConfigSummaryItem,
+  ChannelSettingsEntry,
   NotificationI18nText,
 } from '@nocobase/app-plugin-notification';
 import { notificationProviderText } from '../i18n.js';
@@ -25,6 +26,14 @@ export class EmailChannel extends MailSenderChannel {
     'providers.email',
     'Email',
   );
+  /** Its settings are those of its mailer, which password reset and invitations may use as well. */
+  static readonly settingsEntry: ChannelSettingsEntry = {
+    section: 'mailers',
+    reference: 'mailer',
+    defaultKey: 'default',
+    defaultField: 'default',
+    usedBy: mailerUsers,
+  };
   /** The mailer it sends through; the mailer's own settings live under `mailers`. */
   static summarize(
     config: EmailChannelReferenceConfig,
@@ -39,12 +48,69 @@ export class EmailChannel extends MailSenderChannel {
     const factory = resolveMailSenderFactory(context.container);
     const name = config.mailer ?? factory.defaultMailer;
     super(
+      // Without a mailer of its own it follows `mailers.default` as it is at each send.
       factory.create(
-        name,
+        config.mailer,
         `notification.channels.${context.channelName}.mailer`,
       ),
       factory.provider(name) === 'resend' ? RESEND_CAPABILITIES : undefined,
       context,
     );
   }
+}
+
+interface MailerUserConfig {
+  readonly auth?: {
+    readonly email?: unknown;
+    readonly passwordReset?: {
+      readonly enabled?: boolean;
+      readonly mailer?: string;
+      readonly emailChannel?: string;
+    };
+  };
+  readonly users?: {
+    readonly invitations?: {
+      readonly mailer?: string;
+      readonly emailChannel?: string;
+    };
+  };
+}
+
+/**
+ * What sends through mailer `name` besides notification channels, in the precedence each applies: password reset names
+ * it, or uses the default while it is turned on with no inline sender or legacy channel; invitations name it, or use
+ * the default without a legacy channel.
+ */
+function mailerUsers(
+  config: { get<TValue = unknown>(path: string): TValue | undefined },
+  name: string,
+  isDefault: boolean,
+): readonly NotificationI18nText[] {
+  const reset = config.get<MailerUserConfig['auth']>('auth');
+  const invitations =
+    config.get<MailerUserConfig['users']>('users')?.invitations;
+  const users: NotificationI18nText[] = [];
+  const passwordReset = reset?.passwordReset;
+  if (
+    passwordReset?.mailer === name ||
+    (passwordReset?.mailer === undefined &&
+      isDefault &&
+      passwordReset?.enabled === true &&
+      reset?.email === undefined &&
+      passwordReset.emailChannel === undefined)
+  )
+    users.push(
+      notificationProviderText('usedBy.passwordReset', 'Password reset'),
+    );
+  if (
+    config.get('users') !== undefined &&
+    (invitations?.mailer === name ||
+      (invitations?.mailer === undefined &&
+        invitations?.emailChannel === undefined &&
+        isDefault))
+  )
+    users.push(
+      notificationProviderText('usedBy.invitations', 'User invitations'),
+    );
+  return users;
 }

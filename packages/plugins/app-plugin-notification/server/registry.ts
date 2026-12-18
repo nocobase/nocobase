@@ -8,6 +8,7 @@ import type {
   ChannelConfig,
   ChannelConfigSummaryItem,
   ChannelTypeClass,
+  ChannelSettingsEntry,
   NotificationSettingField,
   NotificationSettingsGroup,
 } from './channel-type.js';
@@ -72,14 +73,18 @@ export class NotificationRegistry implements NotificationExtensionRegistry {
     readonly messageType: string;
     readonly label?: string | NotificationI18nText;
     readonly fields?: readonly NotificationSettingField[];
+    readonly settingsEntry?: ChannelSettingsEntry;
+    readonly legacy?: boolean;
   }[] {
     return [
       ...[...this.channelTypes.values()].map(
-        ({ type, messageType, label, fields }) => ({
+        ({ type, messageType, label, fields, settingsEntry, legacy }) => ({
           type,
           messageType,
           ...(label === undefined ? {} : { label }),
           ...(fields ? { fields } : {}),
+          ...(settingsEntry ? { settingsEntry } : {}),
+          ...(legacy ? { legacy } : {}),
         }),
       ),
       ...[...this.providerDefinitions.values()].map(

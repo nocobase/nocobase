@@ -630,6 +630,84 @@ describe('notification settings page', () => {
     ).toBeVisible();
   });
 
+  it("says what else uses an email channel's sender and refuses to delete it while they do", async () => {
+    const calls: Call[] = [];
+    const config = {
+      values: { enabled: true, host: 'smtp.example.com' },
+      secrets: {},
+      editable: true,
+      deletable: true,
+      readonlyFields: [],
+      environment: {},
+      source: 'store',
+      pendingRestart: false,
+      pendingRemoval: false,
+      entry: 'mail',
+      isDefault: true,
+    };
+    await renderSettings(
+      ['read', 'configure'],
+      [
+        channel({
+          type: 'email',
+          typeLabel: 'Email',
+          config: {
+            ...config,
+            usedBy: ['Password reset', 'User invitations'],
+          },
+        }),
+        channel({
+          name: 'spare',
+          type: 'email',
+          typeLabel: 'Email',
+          config: { ...config, entry: 'spare', isDefault: false, usedBy: [] },
+        }),
+      ],
+      calls,
+      {
+        configuration: () => ({
+          revision: '1',
+          storeEnabled: true,
+          canConfigure: true,
+          channelsWritable: true,
+        }),
+      },
+    );
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'Edit' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        'Also used by Password reset and User invitations.',
+      ),
+    ).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Deleting it would leave them without a sender: the dialog names them and offers no delete.
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'Delete' }),
+    );
+    const refused = await screen.findByRole('alertdialog');
+    expect(refused).toHaveTextContent(
+      '"mail" is still used by Password reset and User invitations.',
+    );
+    expect(
+      within(refused).getByRole('button', { name: 'Delete' }),
+    ).toBeDisabled();
+    fireEvent.click(within(refused).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    // Nothing else uses this one: no such line, and it can be deleted.
+    fireEvent.click(
+      within(await openMenu('spare')).getByRole('menuitem', { name: 'Edit' }),
+    );
+    expect(
+      within(await screen.findByRole('dialog')).queryByText(/Also used by/u),
+    ).toBeNull();
+  });
+
   it('adds a channel and saves only the changed fields of another, loading the latest ones on a conflict', async () => {
     const calls: Call[] = [];
     let revision = '3';

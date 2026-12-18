@@ -5,6 +5,7 @@ import {
   type AppConfigAccessor,
   envString,
 } from '@nocobase/app-server/config';
+import { defineMailersConfig } from '@nocobase/app-server/mailers';
 import { ApiError } from '@nocobase/app-server/router';
 import type { Context } from 'hono';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,7 @@ import {
   readRuntimeSettings,
   settingsConfiguration,
   toNotificationSettingsError,
+  unattachedEntries,
   updateNotificationChannel,
   updateRuntimeSettings,
   type SettingsChannelType,
@@ -36,6 +38,38 @@ const types: readonly SettingsChannelType[] = [
   },
 ];
 
+/** A channel type whose settings live in a mailer, as the email channel's do. */
+const sender: SettingsChannelType = {
+  type: 'sender',
+  fields: [
+    {
+      key: 'provider',
+      label: 'Sending service',
+      input: 'select',
+      required: true,
+      options: [{ value: 'smtp', label: 'SMTP' }],
+    },
+    { key: 'host', label: 'Host', input: 'text', required: true },
+    { key: 'port', label: 'Port', input: 'number', required: true },
+    { key: 'auth.user', label: 'Username', input: 'text' },
+    { key: 'auth.pass', label: 'Password', input: 'secret' },
+    { key: 'from', label: 'Sender', input: 'text' },
+    { key: 'default', label: 'Default sender', input: 'switch' },
+  ],
+  settingsEntry: {
+    section: 'mailers',
+    reference: 'mailer',
+    defaultKey: 'default',
+    defaultField: 'default',
+    usedBy: (config, name, isDefault) => {
+      const mailer = config.get<string>('auth.passwordReset.mailer');
+      return mailer === name || (mailer === undefined && isDefault)
+        ? ['Password reset']
+        : [];
+    },
+  },
+};
+
 const push: NotificationSettingsGroup = {
   key: 'push',
   title: 'Browser push',
@@ -49,9 +83,12 @@ const push: NotificationSettingsGroup = {
 async function configuration({
   store = true,
   env = {},
+  deployed = {},
 }: {
   readonly store?: boolean;
   readonly env?: Readonly<Record<string, string>>;
+  /** More of config.yml, such as mailers or password reset. */
+  readonly deployed?: Readonly<Record<string, unknown>>;
 } = {}) {
   const config = new AppConfig().load({
     name: 'configuration-file',
@@ -61,6 +98,7 @@ async function configuration({
         notification: {
           channels: { deployed: { type: 'webhook', url: 'https://a.test' } },
         },
+        ...deployed,
       },
     }),
   });
@@ -74,7 +112,10 @@ async function configuration({
           variants: {
             'channels.*': {
               by: 'type',
-              fields: { webhook: ['enabled', 'url', 'token'] },
+              fields: {
+                webhook: ['enabled', 'url', 'token'],
+                sender: ['enabled', 'mailer'],
+              },
             },
           },
           dynamicEntries: { 'channels.*': { keyPattern: '^[a-z]+$' } },
@@ -83,6 +124,7 @@ async function configuration({
             'channels.*.enabled',
             'channels.*.url',
             'channels.*.token',
+            'channels.*.mailer',
             'retry.maxAttempts',
             'retry.intervalMs',
             'rateLimits.channelTest.max',
@@ -90,6 +132,14 @@ async function configuration({
           ],
           secret: ['channels.*.token'],
           apply: 'restart',
+        }).rules!,
+      ],
+      ['mailers', defineMailersConfig().rules!],
+      [
+        'auth',
+        defineAppConfig({
+          defaults: {},
+          fields: { 'passwordReset.mailer': { type: 'string' } },
         }).rules!,
       ],
       [
@@ -252,6 +302,127 @@ describe('notification settings saved at runtime', () => {
     ).rejects.toMatchObject({ reason: 'NOTIFICATION_CHANNEL_NOT_DELETABLE' });
     await deleteNotificationChannel(context, config, 'ops', 'admin');
     expect(Object.keys(stored())).toEqual([]);
+  });
+
+  it('saves a channel and its mailer in one update, and keeps a mailer something else still uses', async () => {
+    const { config, stored } = await configuration({
+      deployed: {
+        mailers: {
+          shared: { provider: 'smtp', host: 'smtp.deploy.test', port: 25 },
+        },
+      },
+    });
+    const all = [...types, sender];
+    const view = (name: string) =>
+      channelConfigViews(config, all, true).get(name);
+    const create = (name: string, values: Record<string, unknown> = {}) =>
+      createNotificationChannel(
+        context,
+        config,
+        all,
+        {
+          name,
+          type: 'sender',
+          values: {
+            provider: 'smtp',
+            host: `smtp.${name}.test`,
+            port: 587,
+            'auth.user': name,
+            'auth.pass': 'private-password',
+            from: `${name}@example.test`,
+            ...values,
+          } as never,
+        },
+        'admin',
+      );
+
+    // A mailer config.yml defines that no channel uses is listed read only, with where it comes from.
+    expect(unattachedEntries(config, all)).toEqual([
+      expect.objectContaining({
+        name: 'shared',
+        view: expect.objectContaining({
+          editable: false,
+          deletable: false,
+          entryOnly: true,
+          source: 'config',
+          values: expect.objectContaining({ host: 'smtp.deploy.test' }),
+        }),
+      }),
+    ]);
+    await expect(create('shared')).rejects.toMatchObject({
+      reason: 'NOTIFICATION_CHANNEL_ENTRY_TAKEN',
+      fieldViolations: [{ field: 'name' }],
+    });
+
+    // The first mailer added becomes the default, saved with its channel in a single revision.
+    await create('ops');
+    expect(config.revisions!().store).toBe('1');
+    expect(stored()).toEqual({
+      'notification.channels.ops.type': 'sender',
+      'notification.channels.ops.mailer': 'ops',
+      'mailers.ops.provider': 'smtp',
+      'mailers.ops.host': 'smtp.ops.test',
+      'mailers.ops.port': 587,
+      'mailers.ops.auth.user': 'ops',
+      'mailers.ops.auth.pass': 'private-password',
+      'mailers.ops.from': 'ops@example.test',
+      'mailers.default': 'ops',
+    });
+    expect(view('ops')).toMatchObject({
+      entry: 'ops',
+      isDefault: true,
+      // Password reset uses the default mailer.
+      usedBy: ['Password reset'],
+      values: { provider: 'smtp', host: 'smtp.ops.test', default: true },
+      secrets: { 'auth.pass': true },
+      readonlyFields: expect.arrayContaining(['default']),
+      editable: true,
+      source: 'store',
+    });
+    expect(JSON.stringify(view('ops'))).not.toContain('private-password');
+    expect(unattachedEntries(config, all).map(({ name }) => name)).toEqual([
+      'shared',
+    ]);
+
+    // A second mailer is not the default until it is made one; editing changes its mailer in the same update.
+    await create('backup');
+    expect(stored()['mailers.default']).toBe('ops');
+    await updateNotificationChannel(
+      context,
+      config,
+      all,
+      'backup',
+      {
+        revision: config.revisions!().store,
+        values: { host: 'smtp.changed.test', default: true },
+      },
+      'admin',
+    );
+    expect(stored()).toMatchObject({
+      'mailers.backup.host': 'smtp.changed.test',
+      'mailers.default': 'backup',
+    });
+    expect(view('ops')).toMatchObject({ isDefault: false, usedBy: [] });
+    expect(view('backup')).toMatchObject({
+      isDefault: true,
+      usedBy: ['Password reset'],
+    });
+
+    // Password reset still uses it: the channel and its mailer stay, and the refusal names who uses it.
+    await expect(
+      deleteNotificationChannel(context, config, 'backup', 'admin', all),
+    ).rejects.toMatchObject({
+      reason: 'NOTIFICATION_CHANNEL_ENTRY_IN_USE',
+      metadata: { entry: 'backup', users: 'Password reset' },
+    });
+    expect(stored()['notification.channels.backup.type']).toBe('sender');
+
+    // Nothing else uses this one: the channel and its mailer go together.
+    await deleteNotificationChannel(context, config, 'ops', 'admin', all);
+    expect(Object.keys(stored()).filter((key) => key.includes('ops'))).toEqual(
+      [],
+    );
+    expect(stored()['mailers.default']).toBe('backup');
   });
 
   it('reads and saves runtime settings, scaled as shown and refused where the environment sets them', async () => {

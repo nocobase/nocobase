@@ -33,6 +33,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     region: 'Регион',
   },
   fields: {
+    provider: 'Способ отправки',
+    defaultMailer: 'Служба отправки по умолчанию',
     replyTo: 'Адрес для ответа',
     host: 'SMTP-сервер',
     port: 'Порт',
@@ -40,6 +42,10 @@ const ruRU: LocaleResource<typeof enUS> = {
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'ID шаблона уведомлений',
+  },
+  usedBy: {
+    passwordReset: 'Сброс пароля',
+    invitations: 'Приглашения пользователей',
   },
   issues: {
     emailOrigin:

@@ -192,6 +192,7 @@ const ruRU: LocaleResource<typeof enUS> = {
         code: 'Задано кодом приложения',
       },
       channelSource: {
+        environment: 'Его служба отправки задана переменными окружения.',
         config: 'Этот канал определён в config.yml.',
         store: 'Этот канал добавлен на этой странице.',
         code: 'Этот канал определён кодом приложения.',
@@ -321,9 +322,12 @@ const ruRU: LocaleResource<typeof enUS> = {
     deleted: '{{name}} удалён',
     deleteFailed: 'Не удалось удалить канал.',
     deleteTitle: 'Удалить {{name}}?',
+    deleteBlocked:
+      '«{{entry}}» ещё используется: {{users}}. Переключите их на другую службу отправки, прежде чем удалять канал.',
     deleteDescription:
       'Уведомления через него сразу перестанут отправляться. Журнал доставок сохранится.',
     form: {
+      usedBy: 'Также используется: {{users}}',
       addTitle: 'Добавить канал',
       editTitle: 'Изменить канал',
       viewTitle: 'Сведения о канале',

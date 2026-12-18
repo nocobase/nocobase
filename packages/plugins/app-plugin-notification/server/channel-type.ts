@@ -173,6 +173,32 @@ export interface NotificationSettingsGroup {
   readonly fields: readonly NotificationSettingField[];
 }
 
+/**
+ * A channel type whose settings live in a named entry of another configuration section, such as `mailers.<name>`, which
+ * other parts of the application may use too. The channel saves only its type and the entry's name under
+ * `reference`. Adding one on the settings page creates the entry under the channel's name in the same save; changing
+ * it changes the entry; deleting it removes the entry too, and is refused while anything else still uses the entry.
+ */
+export interface ChannelSettingsEntry {
+  /** The section holding the entries, such as `mailers`. */
+  readonly section: string;
+  /** The channel field naming its entry, such as `mailer`. Unset, the channel uses the section's default entry. */
+  readonly reference: string;
+  /** The key in the section naming the default entry, such as `default`. The first entry added becomes the default. */
+  readonly defaultKey?: string;
+  /** The switch field of the form that makes the entry the default; it is saved as the section's default. */
+  readonly defaultField?: string;
+  /**
+   * What else uses entry `name`, one name each, such as "Password reset"; channels are counted by the settings page
+   * itself. `isDefault` tells whether the entry is the section's default.
+   */
+  usedBy?(
+    config: { get<TValue = unknown>(path: string): TValue | undefined },
+    name: string,
+    isDefault: boolean,
+  ): readonly (string | NotificationI18nText)[];
+}
+
 /** The constructor and static contract checked by registerChannelType(). */
 export interface ChannelTypeClass<
   TConfig extends ChannelConfig = ChannelConfig,
@@ -195,6 +221,13 @@ export interface ChannelTypeClass<
    * whether it is enabled. Without it, channels of the type are shown but not added or changed there.
    */
   readonly fields?: readonly NotificationSettingField[];
+  /**
+   * Where `fields` are saved when they belong to an entry of another configuration section that the channel names,
+   * such as an email channel's mailer under `mailers`.
+   */
+  readonly settingsEntry?: ChannelSettingsEntry;
+  /** Shown and changed on the settings page, but no longer offered for a new channel. */
+  readonly legacy?: boolean;
   /** Application-wide settings the type uses, changed under the settings page's Runtime settings. */
   readonly settings?: NotificationSettingsGroup;
   validateConfig?(config: TConfig): void;

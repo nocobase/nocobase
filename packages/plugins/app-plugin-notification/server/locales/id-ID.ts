@@ -27,6 +27,10 @@ const idID: NotificationServerResource = {
     settingsReadOnly: 'Konfigurasi aplikasi ini tidak bisa diubah di sini.',
     settingInvalid: '"{{field}}" bukan nilai yang valid.',
     settingRequired: 'Isi "{{field}}".',
+    channelEntryTaken:
+      'Layanan pengirim bernama "{{name}}" sudah ada. Pilih nama lain.',
+    channelEntryInUse:
+      '"{{entry}}" masih dipakai oleh {{users}}, jadi kanal tidak dapat dihapus. Alihkan dulu ke layanan pengirim lain.',
     channelNameTaken: 'Kanal bernama "{{name}}" sudah ada.',
     channelNotDeletable:
       'Kanal "{{name}}" berasal dari config.yml atau kode aplikasi, jadi hanya bisa dinonaktifkan.',
@@ -66,6 +70,7 @@ const idID: NotificationServerResource = {
     restartToRemove: 'Dihapus. Kanal hilang setelah aplikasi dimulai ulang.',
   },
   settings: {
+    usedByChannel: 'Kanal notifikasi {{name}}',
     runtime: {
       groups: {
         delivery: 'Pengiriman',

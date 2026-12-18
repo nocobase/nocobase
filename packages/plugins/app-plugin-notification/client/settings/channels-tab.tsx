@@ -489,10 +489,13 @@ function DeleteChannelDialog({
   readonly onClose: () => void;
   readonly onDeleted: () => void;
 }): ReactElement {
-  const { t } = useNotificationText();
+  const { t, language } = useNotificationText();
   const api = useSettingsApi();
   const showSaved = useSavedToast();
   const [busy, setBusy] = useState(false);
+  // Its sender is still used elsewhere: the channel cannot go until they use another one.
+  const users = channel?.config?.usedBy ?? [];
+  const blocked = users.length > 0;
   const [error, setError] = useState<string>();
   const close = () => {
     if (busy) return;
@@ -527,7 +530,14 @@ function DeleteChannelDialog({
             {t('channels.deleteTitle', { name: channel?.name ?? '' })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {t('channels.deleteDescription')}
+            {blocked
+              ? t('channels.deleteBlocked', {
+                  entry: channel?.config?.entry ?? channel?.name ?? '',
+                  users: new Intl.ListFormat(language, {
+                    type: 'conjunction',
+                  }).format(users),
+                })
+              : t('channels.deleteDescription')}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (
@@ -543,7 +553,7 @@ function DeleteChannelDialog({
             {t('common.cancel')}
           </AlertDialogCancel>
           <AlertDialogAction
-            disabled={busy}
+            disabled={busy || blocked}
             onClick={() => void confirm()}
             variant='destructive'
           >

@@ -195,6 +195,8 @@ const frFR: LocaleResource<typeof enUS> = {
         code: 'Défini par le code de l’application',
       },
       channelSource: {
+        environment:
+          'Son service d’envoi est défini par des variables d’environnement.',
         config: 'Ce canal est défini dans config.yml.',
         store: 'Ce canal a été ajouté sur cette page.',
         code: 'Ce canal est défini par le code de l’application.',
@@ -329,9 +331,12 @@ const frFR: LocaleResource<typeof enUS> = {
     deleted: '{{name}} supprimé',
     deleteFailed: 'Le canal n’a pas pu être supprimé.',
     deleteTitle: 'Supprimer {{name}} ?',
+    deleteBlocked:
+      '« {{entry}} » est encore utilisé par {{users}}. Faites-leur utiliser un autre service d’envoi avant de supprimer ce canal.',
     deleteDescription:
       'Plus aucune notification n’est envoyée par ce canal, dès maintenant. Son journal d’envois est conservé.',
     form: {
+      usedBy: 'Également utilisé par : {{users}}',
       addTitle: 'Ajouter un canal',
       editTitle: 'Modifier le canal',
       viewTitle: 'Détails du canal',

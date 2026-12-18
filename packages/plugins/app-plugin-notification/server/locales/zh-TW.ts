@@ -23,6 +23,9 @@ const zhTW: NotificationServerResource = {
     settingsReadOnly: '此應用的設定不能在這裡修改。',
     settingInvalid: '「{{field}}」的值無效。',
     settingRequired: '請填寫「{{field}}」。',
+    channelEntryTaken: '已有名為「{{name}}」的寄件服務，請換一個名稱。',
+    channelEntryInUse:
+      '「{{entry}}」仍被以下功能使用：{{users}}，無法刪除此管道。請先讓它們改用其他寄件服務。',
     channelNameTaken: '已有名為「{{name}}」的管道。',
     channelNotDeletable:
       '「{{name}}」管道來自 config.yml 或應用程式程式碼，只能停用，不能刪除。',
@@ -56,6 +59,7 @@ const zhTW: NotificationServerResource = {
     restartToRemove: '已刪除。應用重新啟動後管道才會移除。',
   },
   settings: {
+    usedByChannel: '通知管道 {{name}}',
     runtime: {
       groups: {
         delivery: '投遞',

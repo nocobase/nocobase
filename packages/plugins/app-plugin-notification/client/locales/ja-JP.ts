@@ -188,6 +188,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         code: 'アプリケーションのコードで設定',
       },
       channelSource: {
+        environment: '送信サービスは環境変数で設定されています。',
         config: 'このチャネルは config.yml で定義されています。',
         store: 'このチャネルはこのページで追加されました。',
         code: 'このチャネルはアプリケーションのコードで定義されています。',
@@ -319,9 +320,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     deleted: '{{name}} を削除しました',
     deleteFailed: 'チャネルを削除できませんでした。',
     deleteTitle: '{{name}} を削除しますか？',
+    deleteBlocked:
+      '「{{entry}}」はまだ {{users}} で使われています。先に別の送信サービスに切り替えてから、このチャネルを削除してください。',
     deleteDescription:
       'このチャネルではすぐに通知が送られなくなります。配信ログは残ります。',
     form: {
+      usedBy: 'ほかの利用先：{{users}}',
       addTitle: 'チャネルを追加',
       editTitle: 'チャネルを編集',
       viewTitle: 'チャネルの詳細',

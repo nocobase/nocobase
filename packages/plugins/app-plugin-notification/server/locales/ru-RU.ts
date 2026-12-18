@@ -26,6 +26,10 @@ const ruRU: NotificationServerResource = {
     settingsReadOnly: 'Конфигурацию этого приложения нельзя изменить здесь.',
     settingInvalid: '«{{field}}» — недопустимое значение.',
     settingRequired: 'Заполните «{{field}}».',
+    channelEntryTaken:
+      'Служба отправки «{{name}}» уже существует. Выберите другое имя.',
+    channelEntryInUse:
+      '«{{entry}}» ещё используется: {{users}}, поэтому канал нельзя удалить. Сначала переключите их на другую службу отправки.',
     channelNameTaken: 'Канал «{{name}}» уже существует.',
     channelNotDeletable:
       'Канал «{{name}}» задан в config.yml или коде приложения, поэтому его можно только отключить.',
@@ -64,6 +68,7 @@ const ruRU: NotificationServerResource = {
     restartToRemove: 'Удалено. Канал исчезнет после перезапуска приложения.',
   },
   settings: {
+    usedByChannel: 'Канал уведомлений {{name}}',
     runtime: {
       groups: {
         delivery: 'Доставка',

@@ -33,6 +33,8 @@ const esES: LocaleResource<typeof enUS> = {
     region: 'Región',
   },
   fields: {
+    provider: 'Servicio de envío',
+    defaultMailer: 'Usar como servicio de envío predeterminado',
     replyTo: 'Dirección de respuesta',
     host: 'Servidor SMTP',
     port: 'Puerto',
@@ -40,6 +42,10 @@ const esES: LocaleResource<typeof enUS> = {
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'ID de plantilla de notificación',
+  },
+  usedBy: {
+    passwordReset: 'Restablecer contraseña',
+    invitations: 'Invitaciones de usuarios',
   },
   issues: {
     emailOrigin:

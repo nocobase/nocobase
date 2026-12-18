@@ -179,6 +179,7 @@ const zhCN: NotificationResource = {
         code: '由应用代码设置',
       },
       channelSource: {
+        environment: '它的发件服务由环境变量设置。',
         config: '该渠道定义在 config.yml 中。',
         store: '该渠道是在此页面添加的。',
         code: '该渠道由应用代码定义。',
@@ -298,8 +299,11 @@ const zhCN: NotificationResource = {
     deleted: '已删除 {{name}}',
     deleteFailed: '渠道未能删除。',
     deleteTitle: '删除 {{name}}？',
+    deleteBlocked:
+      '“{{entry}}”仍被{{users}}使用。请先让它们改用其他发件服务，再删除此渠道。',
     deleteDescription: '删除后立即不再通过它发送通知，已有投递记录会保留。',
     form: {
+      usedBy: '同时用于：{{users}}',
       addTitle: '添加渠道',
       editTitle: '编辑渠道',
       viewTitle: '渠道详情',

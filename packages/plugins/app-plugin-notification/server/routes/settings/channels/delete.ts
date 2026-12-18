@@ -14,6 +14,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   channelParams,
   deleteNotificationChannel,
+  notificationRuntimeToken,
   notificationSettingsErrorHandler,
   settingsChangeSchema,
   type SettingsEnv,
@@ -33,6 +34,7 @@ const route: AppApiRouteContribution<
   AppPluginApplication<NotificationProviderApplicationConfig>
 >(({ container, config }) => {
   const router = new Hono<SettingsEnv>();
+  const runtime = () => container.resolve(notificationRuntimeToken);
   router.onError(notificationSettingsErrorHandler(config)).delete(
     '/notifications/channels/:name',
     container.resolve(authenticationToken).required({ scopedKeys: true }),
@@ -47,7 +49,7 @@ const route: AppApiRouteContribution<
         200: dataResponse(settingsChangeSchema),
         400: apiErrorResponse(
           400,
-          'The channel comes from config.yml or the code (`NOTIFICATION_CHANNEL_NOT_DELETABLE`), the deployment locks it (`CONFIG_PATH_NOT_WRITABLE`) or the application has no configuration store (`CONFIG_STORE_DISABLED`, `NOTIFICATION_SETTINGS_READ_ONLY`).',
+          'The channel comes from config.yml or the code (`NOTIFICATION_CHANNEL_NOT_DELETABLE`), something else still uses the sender it saves its settings in, such as password reset using its mailer (`NOTIFICATION_CHANNEL_ENTRY_IN_USE`, with `metadata.users` naming them), the deployment locks it (`CONFIG_PATH_NOT_WRITABLE`) or the application has no configuration store (`CONFIG_STORE_DISABLED`, `NOTIFICATION_SETTINGS_READ_ONLY`).',
         ),
         404: apiErrorResponse(
           404,
@@ -69,6 +71,7 @@ const route: AppApiRouteContribution<
         config,
         context.req.valid('param').name,
         context.get('auth')!.user.id,
+        runtime().channelTypes?.() ?? [],
       );
       return context.json({ data: change });
     },

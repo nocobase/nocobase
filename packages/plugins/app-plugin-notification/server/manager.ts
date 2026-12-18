@@ -19,6 +19,7 @@ import type {
   ChannelConfigSummaryItem,
   ChannelIssue,
   NotificationContent,
+  ChannelSettingsEntry,
   NotificationSettingField,
   NotificationSettingsGroup,
 } from './channel-type.js';
@@ -108,6 +109,10 @@ export interface NotificationChannelTypeView {
   readonly typeLabel?: string | NotificationI18nText;
   /** What the settings page edits for a channel of the type; absent when the type declares none. */
   readonly fields?: readonly NotificationSettingField[];
+  /** Where the fields are saved, when they belong to an entry of another section. Server side only. */
+  readonly settingsEntry?: ChannelSettingsEntry;
+  /** Not offered for a new channel. */
+  readonly legacy?: boolean;
 }
 
 export interface NotificationDeliverySettingsView {
@@ -999,6 +1004,8 @@ export class NotificationManager<
       channelType: item.messageType,
       ...(item.label === undefined ? {} : { typeLabel: item.label }),
       ...(item.fields ? { fields: item.fields } : {}),
+      ...(item.settingsEntry ? { settingsEntry: item.settingsEntry } : {}),
+      ...(item.legacy ? { legacy: true } : {}),
     }));
   }
 

@@ -29,6 +29,10 @@ const deDE: NotificationServerResource = {
       'Die Konfiguration dieser Anwendung kann hier nicht geändert werden.',
     settingInvalid: '„{{field}}“ ist kein gültiger Wert.',
     settingRequired: 'Füllen Sie „{{field}}“ aus.',
+    channelEntryTaken:
+      'Es gibt bereits einen Versanddienst namens „{{name}}“. Wählen Sie einen anderen Namen.',
+    channelEntryInUse:
+      '„{{entry}}“ wird noch von {{users}} verwendet, daher kann der Kanal nicht gelöscht werden. Stellen Sie diese zuerst auf einen anderen Versanddienst um.',
     channelNameTaken: 'Es gibt bereits einen Kanal namens „{{name}}“.',
     channelNotDeletable:
       'Der Kanal „{{name}}“ stammt aus config.yml oder dem Anwendungscode und kann nur deaktiviert werden.',
@@ -69,6 +73,7 @@ const deDE: NotificationServerResource = {
       'Gelöscht. Der Kanal verschwindet nach einem Neustart der Anwendung.',
   },
   settings: {
+    usedByChannel: 'Benachrichtigungskanal {{name}}',
     runtime: {
       groups: {
         delivery: 'Zustellung',

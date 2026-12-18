@@ -132,9 +132,24 @@ export const channelConfigSchema: z.ZodType<NotificationChannelConfigView> = z
     readonlyReason: z
       .enum(['storeDisabled', 'locked', 'notWritable'])
       .optional(),
-    source: z.enum(['config', 'store', 'code']),
+    source: z.enum(['config', 'environment', 'store', 'code']),
     pendingRestart: z.boolean(),
     pendingRemoval: z.boolean(),
+    entry: z.string().optional().meta({
+      description:
+        'The entry its settings live in, such as the mailer under `mailers` an email channel sends through.',
+    }),
+    isDefault: z.boolean().optional().meta({
+      description: "Whether that entry is its section's default.",
+    }),
+    usedBy: z.array(z.string()).optional().meta({
+      description:
+        'What else uses that entry, such as password reset, user invitations or another channel, in the request language.',
+    }),
+    entryOnly: z.boolean().optional().meta({
+      description:
+        'Only the entry exists, such as a mailer from config.yml that no channel uses; shown read only.',
+    }),
   })
   .meta({ ref: 'NotificationChannelConfig' });
 

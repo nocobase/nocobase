@@ -31,6 +31,8 @@ const enUS = {
     region: 'Region',
   },
   fields: {
+    provider: 'Sending service',
+    defaultMailer: 'Default sender',
     replyTo: 'Reply-to address',
     host: 'SMTP host',
     port: 'Port',
@@ -38,6 +40,10 @@ const enUS = {
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'Notification template ID',
+  },
+  usedBy: {
+    passwordReset: 'Password reset',
+    invitations: 'User invitations',
   },
   issues: {
     emailOrigin:

@@ -33,6 +33,8 @@ const idID: LocaleResource<typeof enUS> = {
     region: 'Wilayah',
   },
   fields: {
+    provider: 'Layanan pengirim',
+    defaultMailer: 'Jadikan layanan pengirim bawaan',
     replyTo: 'Alamat balasan',
     host: 'Host SMTP',
     port: 'Port',
@@ -40,6 +42,10 @@ const idID: LocaleResource<typeof enUS> = {
     aliyun: 'Alibaba Cloud SMS',
     tencent: 'Tencent Cloud SMS',
     notificationTemplate: 'ID template notifikasi',
+  },
+  usedBy: {
+    passwordReset: 'Atur ulang kata sandi',
+    invitations: 'Undangan pengguna',
   },
   issues: {
     emailOrigin:

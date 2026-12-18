@@ -193,6 +193,8 @@ const ptBR: LocaleResource<typeof enUS> = {
         code: 'Definido pelo código do aplicativo',
       },
       channelSource: {
+        environment:
+          'Seu serviço de envio é definido por variáveis de ambiente.',
         config: 'Este canal é definido em config.yml.',
         store: 'Este canal foi adicionado nesta página.',
         code: 'Este canal é definido pelo código do aplicativo.',
@@ -325,9 +327,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     deleted: '{{name}} excluído',
     deleteFailed: 'Não foi possível excluir o canal.',
     deleteTitle: 'Excluir {{name}}?',
+    deleteBlocked:
+      '"{{entry}}" ainda é usado por {{users}}. Mude-os para outro serviço de envio antes de excluir este canal.',
     deleteDescription:
       'As notificações deixam de sair por ele imediatamente. O registro de entregas permanece.',
     form: {
+      usedBy: 'Também usado por: {{users}}',
       addTitle: 'Adicionar canal',
       editTitle: 'Editar canal',
       viewTitle: 'Detalhes do canal',

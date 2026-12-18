@@ -78,12 +78,24 @@ export interface NotificationChannelConfigView {
   readonly environment: Readonly<Record<string, string>>;
   /** Why nothing can be changed here, when that is so. */
   readonly readonlyReason?: 'storeDisabled' | 'locked' | 'notWritable';
-  /** Where it is defined: config.yml (`config`), here (`store`) or the application's code (`code`). */
-  readonly source: 'config' | 'store' | 'code';
+  /**
+   * Where it is defined: config.yml (`config`), an environment variable (`environment`), here (`store`) or the
+   * application's code (`code`). For a channel whose settings live in another entry, such as an email channel's mailer,
+   * where that entry is defined.
+   */
+  readonly source: 'config' | 'environment' | 'store' | 'code';
   /** Saved changes the application uses only after it restarts. */
   readonly pendingRestart: boolean;
   /** Deleted here; it goes away when the application restarts. */
   readonly pendingRemoval: boolean;
+  /** The entry its settings live in, such as the mailer an email channel sends through. */
+  readonly entry?: string;
+  /** Whether that entry is its section's default, such as the default mailer. */
+  readonly isDefault?: boolean;
+  /** What else uses that entry, such as password reset or another channel; deleting the channel waits for none. */
+  readonly usedBy?: readonly string[];
+  /** Only the entry exists, such as a mailer from config.yml that no channel uses: shown, never changed here. */
+  readonly entryOnly?: boolean;
 }
 
 /** One runtime setting with its value. A secret's value is only whether it is set. */

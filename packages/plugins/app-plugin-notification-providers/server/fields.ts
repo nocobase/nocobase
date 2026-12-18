@@ -19,16 +19,6 @@ const from: NotificationSettingField = {
   placeholder: 'NocoBase <noreply@example.com>',
 };
 
-/** An Email channel names the application mailer it sends through. */
-export const EMAIL_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
-  {
-    key: 'mailer',
-    label: text('summary.mailer', 'Mailer'),
-    input: 'select',
-    optionsFrom: 'mailers',
-  },
-];
-
 export const SMTP_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
   {
     key: 'host',
@@ -74,6 +64,39 @@ export const RESEND_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
   },
   from,
   replyTo,
+];
+
+const smtp = { field: 'provider', equals: 'smtp' } as const;
+const resend = { field: 'provider', equals: 'resend' } as const;
+
+/**
+ * An Email channel's settings are those of the application mailer it sends through, saved under `mailers` with the
+ * channel's name, so password reset and invitations can use the same sender.
+ */
+export const EMAIL_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
+  {
+    key: 'provider',
+    label: text('fields.provider', 'Sending service'),
+    input: 'select',
+    required: true,
+    options: [
+      { value: 'smtp', label: text('providers.smtp', 'SMTP') },
+      { value: 'resend', label: text('providers.resend', 'Resend') },
+    ],
+  },
+  ...SMTP_CHANNEL_FIELDS.filter(
+    (field) => field !== from && field !== replyTo,
+  ).map((field) => ({ ...field, when: smtp })),
+  ...RESEND_CHANNEL_FIELDS.filter(
+    (field) => field !== from && field !== replyTo,
+  ).map((field) => ({ ...field, when: resend })),
+  from,
+  replyTo,
+  {
+    key: 'default',
+    label: text('fields.defaultMailer', 'Default sender'),
+    input: 'switch',
+  },
 ];
 
 /** A group bot's webhook URL carries its token, so it is a secret like the signing secret. */

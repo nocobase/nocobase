@@ -28,6 +28,10 @@ const enUS = {
       "This application's configuration cannot be changed here.",
     settingInvalid: '"{{field}}" is not a valid value.',
     settingRequired: 'Fill in "{{field}}".',
+    channelEntryTaken:
+      'A sender named "{{name}}" already exists. Choose another name.',
+    channelEntryInUse:
+      '"{{entry}}" is still used by {{users}}, so the channel cannot be deleted. Point them at another sender first.',
     channelNameTaken: 'A channel named "{{name}}" already exists.',
     channelNotDeletable:
       'The "{{name}}" channel comes from config.yml or the application code, so it can only be disabled.',
@@ -66,6 +70,7 @@ const enUS = {
       'Deleted. The channel goes away once the application restarts.',
   },
   settings: {
+    usedByChannel: 'Notification channel {{name}}',
     runtime: {
       groups: {
         delivery: 'Delivery',

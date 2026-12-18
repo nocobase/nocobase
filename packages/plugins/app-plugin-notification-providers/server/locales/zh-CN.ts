@@ -31,6 +31,8 @@ const zhCN: NotificationProvidersResource = {
     region: '地域',
   },
   fields: {
+    provider: '发件方式',
+    defaultMailer: '设为默认发件服务',
     replyTo: '回复地址',
     host: 'SMTP 服务器',
     port: '端口',
@@ -38,6 +40,10 @@ const zhCN: NotificationProvidersResource = {
     aliyun: '阿里云短信',
     tencent: '腾讯云短信',
     notificationTemplate: '通知模板 ID',
+  },
+  usedBy: {
+    passwordReset: '密码重置',
+    invitations: '用户邀请',
   },
   issues: {
     emailOrigin:
