@@ -111,7 +111,9 @@ export function SettingInput({
   if (field.input === 'readonly')
     return (
       <span id={id} aria-describedby={describedBy} className='break-all'>
-        {typeof value === 'string' ? value : ''}
+        {typeof value === 'string' && value !== ''
+          ? value
+          : t('settings.form.useDefault')}
       </span>
     );
   if (field.input === 'switch')

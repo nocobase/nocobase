@@ -595,22 +595,16 @@ const RATE_LIMIT_TITLES: Readonly<
 const NOTIFICATION_JOBS_KEY = 'notification.jobs';
 
 /**
- * The jobs backend deliveries run on: the adapter of the configuration `notification.jobs` names, else of `jobs.default`,
- * else the built-in memory one. The deployment chooses it, because a backend that only one process sees must not be
- * picked for a deployment of several.
+ * The jobs configuration deliveries run on, as the deployment named it in `notification.jobs` or `jobs.default`; `null`
+ * when it names none and deliveries follow the default. The deployment chooses it, because a backend that only one
+ * process sees must not be picked for a deployment of several.
  */
-function jobsBackend(config: AppConfigAccessor): string {
-  const jobs = config.get<{
-    readonly default?: string;
-    readonly backends?: Readonly<
-      Record<string, { readonly adapter?: unknown }>
-    >;
-  }>('jobs');
-  const name = config.get<string>(NOTIFICATION_JOBS_KEY) ?? jobs?.default;
-  if (name === undefined) return 'memory';
-  const adapter = jobs?.backends?.[name]?.adapter;
-  if (typeof adapter !== 'string' || adapter === name) return name;
-  return `${adapter} · ${name}`;
+function jobsBackend(config: AppConfigAccessor): string | null {
+  return (
+    config.get<string>(NOTIFICATION_JOBS_KEY) ??
+    config.get<string>('jobs.default') ??
+    null
+  );
 }
 
 /** The runtime settings of notifications themselves; channel types add their own groups after these. */

@@ -2,6 +2,7 @@ import {
   AppConfig,
   AppConfigRevisionConflictError,
   defineAppConfig,
+  type AppConfigAccessor,
   envString,
 } from '@nocobase/app-server/config';
 import { ApiError } from '@nocobase/app-server/router';
@@ -278,11 +279,10 @@ describe('notification settings saved at runtime', () => {
     expect(before.get('notification.rateLimits.kindPreview')).toMatchObject({
       editable: false,
     });
-    // Without `jobs.default`, deliveries run on the built-in memory backend, which the page only shows.
+    // The page only shows the job queue: none named means the default.
     expect(before.get('notification.jobs')).toMatchObject({
       input: 'readonly',
-      value: 'memory',
-      source: 'default',
+      value: null,
       editable: false,
     });
     expect(before.get('push.privateKey')).toMatchObject({ value: false });
@@ -346,6 +346,23 @@ describe('notification settings saved at runtime', () => {
       reason: 'NOTIFICATION_SETTING_INVALID',
       fieldViolations: [{ field: 'notification.jobs' }],
     });
+  });
+
+  it('names the job queue the deployment chose', () => {
+    const jobs = (values: Readonly<Record<string, string>>) =>
+      readRuntimeSettings(
+        context,
+        { get: (path: string) => values[path] } as unknown as AppConfigAccessor,
+        NOTIFICATION_RUNTIME_SETTINGS,
+        true,
+      )
+        .groups.flatMap((group) => group.settings)
+        .find((setting) => setting.key === 'notification.jobs')?.value;
+    expect(jobs({})).toBeNull();
+    expect(jobs({ 'jobs.default': 'redis' })).toBe('redis');
+    expect(
+      jobs({ 'jobs.default': 'redis', 'notification.jobs': 'deliveries' }),
+    ).toBe('deliveries');
   });
 
   it('shows everything read only while the application has no store', async () => {

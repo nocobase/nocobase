@@ -288,7 +288,8 @@ function RuntimeEditor({
                           {t('settings.runtime.generated')}
                         </span>
                       ) : null}
-                      {setting.source === 'environment' ? (
+                      {setting.input === 'readonly' ? null : setting.source ===
+                        'environment' ? (
                         <span className='text-muted-foreground'>
                           {t('settings.form.setByEnvironment', {
                             name: setting.variable ?? '',
@@ -297,9 +298,7 @@ function RuntimeEditor({
                       ) : !canEdit || !setting.editable ? (
                         // Read-only: say where the value comes from.
                         <span className='text-muted-foreground'>
-                          {canEdit && setting.input !== 'readonly'
-                            ? `${t('settings.runtime.locked')} `
-                            : ''}
+                          {canEdit ? `${t('settings.runtime.locked')} ` : ''}
                           {t(`settings.form.source.${setting.source}`)}
                         </span>
                       ) : null}
