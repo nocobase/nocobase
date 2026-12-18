@@ -139,13 +139,26 @@ export function createInvitationManager(
     return offered(inviterLocale) ?? options.i18n?.getDefaultLocale() ?? null;
   }
 
-  async function userIdByEmail(
-    email: string,
-    connection?: DatabaseConnection,
-  ): Promise<string | undefined> {
-    const service = connection ? users.withConnection(connection) : users;
-    const page = await service.list({ search: email, pageSize: 100 });
-    return page.items.find((user) => user.email.toLowerCase() === email)?.id;
+  // Invite input is capped at 50. Deleted accounts still reserve their email.
+  async function usersByEmail(
+    emails: readonly string[],
+    connection: DatabaseConnection,
+  ) {
+    const rows = await connection.query
+      .selectFrom('user')
+      .select(['id', 'email', 'deletedAt', 'kind'])
+      .where('email', 'in', emails)
+      .execute();
+    const ids = new Map<string, string>();
+    for (const row of rows) {
+      if (row.deletedAt != null || row.kind !== 'person')
+        throw new UserAdministrationError(
+          'USER_IDENTITY_CONFLICT',
+          'A user with this email or username already exists',
+        );
+      ids.set(String(row.email).toLowerCase(), String(row.id));
+    }
+    return ids;
   }
 
   async function nameOf(userId: string): Promise<string> {
@@ -175,10 +188,21 @@ export function createInvitationManager(
     actorId: string,
     connection: DatabaseConnection,
   ) {
-    for (const [key, value] of Object.entries(roles))
-      await options
-        .requireScope(key)
-        .assertCanInvite?.(value, actorId, connection);
+    for (const [key, value] of Object.entries(roles)) {
+      const scope = options.requireScope(key);
+      await scope.assertCanInvite?.(value, actorId, connection);
+      const allowed = new Set(
+        (await scope.options(connection))
+          .filter((option) => option.assignable !== false)
+          .map((option) => option.value),
+      );
+      for (const role of typeof value === 'string' ? [value] : value)
+        if (!allowed.has(role))
+          throw new UserManagementError(
+            'INVALID_ROLE_SCOPE_VALUE',
+            'The requested role is unavailable.',
+          );
+    }
   }
 
   /** Emails a committed invitation once; failure does not prevent private delivery of its link. */
@@ -324,8 +348,9 @@ export function createInvitationManager(
           connection,
         );
         const links: Outgoing[] = [];
+        const existing = await usersByEmail(emails, connection);
         for (const email of emails) {
-          const userId = await userIdByEmail(email, connection);
+          const userId = existing.get(email);
           if (userId) {
             direct.push({ email, outcome: 'existingUser', userId });
             continue;
@@ -455,7 +480,9 @@ export function createInvitationManager(
             tokenHash: hashToken(input.token),
           }),
         );
-        const existing = await userIdByEmail(row.email, connection);
+        const existing = (await usersByEmail([row.email], connection)).get(
+          row.email,
+        );
         if (existing && existing !== authenticatedUserId)
           throw new UserManagementError(
             'INVITATION_SIGN_IN_REQUIRED',

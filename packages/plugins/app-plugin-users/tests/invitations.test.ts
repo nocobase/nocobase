@@ -87,6 +87,59 @@ describe('user invitations', () => {
     await testDatabase.destroy();
   });
 
+  it('matches a reserved email exactly even behind more than a page of similar names', async () => {
+    for (let n = 0; n < 101; n++)
+      await insertUser('new' + n, 'ann@example.com');
+    await expect(
+      service.invite({ emails: ['ANN@example.com'], invitedBy: 'ann' }),
+    ).resolves.toEqual([
+      { email: 'ann@example.com', outcome: 'existingUser', userId: 'ann' },
+    ]);
+    await database
+      .connection()
+      .query.updateTable('user')
+      .set({ deletedAt: new Date() })
+      .where('id', '=', 'ann')
+      .execute();
+    await expect(
+      service.invite({ emails: ['ann@example.com'], invitedBy: 'ann' }),
+    ).rejects.toMatchObject({ code: 'USER_IDENTITY_CONFLICT' });
+    expect(mail).toHaveLength(0);
+  });
+  it('rejects unknown roles before sending', async () => {
+    await expect(
+      service.invite({
+        emails: ['new@example.com'],
+        invitedBy: 'ann',
+        roleScopes: { app: ['missing'] },
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_ROLE_SCOPE_VALUE' });
+    expect(mail).toHaveLength(0);
+  });
+  it.each(['revokeInvitation', 'resendInvitation'] as const)(
+    'does not overwrite acceptance between read and %s',
+    async (action) => {
+      await service.invite({ emails: ['new@example.com'], invitedBy: 'ann' });
+      const [row] = await service.listInvitations();
+      const find = invitationStore.findInvitation;
+      vi.spyOn(invitationStore, 'findInvitation').mockImplementationOnce(
+        async (connection, filter) => {
+          const pending = await find(connection, filter);
+          await invitationStore.claimInvitation(
+            connection,
+            row.id,
+            'ann',
+            pending!.tokenHash,
+          );
+          return pending;
+        },
+      );
+      await expect(service[action](row.id)).rejects.toMatchObject({
+        code: 'INVITATION_CLOSED',
+      });
+    },
+  );
+
   const tokenOf = (email: InvitationEmail) =>
     /\/main\/invite\/([\w-]+)/u.exec(email.text)?.[1] ?? '';
   it('bounds slow batch delivery and omits queued links that were revoked or rotated', async () => {

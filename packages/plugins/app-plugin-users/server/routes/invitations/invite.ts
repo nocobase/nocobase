@@ -55,6 +55,10 @@ const usersInviteUsers: AppApiRouteContribution<AppPluginApplication> =
         description:
           'Requires the `invite` action, and full-directory `assignRole` access when `roleScopes` is given. An address that already has an account gets nothing and is reported as `existingUser`.',
         responses: {
+          409: apiErrorResponse(
+            409,
+            'An account still reserves this address (USER_IDENTITY_CONFLICT).',
+          ),
           201: dataResponse(
             z.array(UserInvitationResultSchema),
             'One result per address.',
