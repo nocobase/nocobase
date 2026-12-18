@@ -1,4 +1,10 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { ApiClientError, type ApiClient } from '@nocobase/app-client';
@@ -940,8 +946,16 @@ describe('DepartmentSelect', () => {
     await userEvent.keyboard('{Control>}a{/Control}');
     expect(target().selectionStart).toBe(0);
     expect(target().selectionEnd).toBe(southPath.length);
+    // The keys arrive within one task, as a quick typist's do: awaiting a simulated keystroke yields to timers, so on
+    // a slow machine the search delay could run out between two keys and ask for a prefix.
     for (const [index, key] of [...'Sales'].entries()) {
-      await userEvent.keyboard(key);
+      act(() => {
+        fireEvent.input(target(), {
+          target: { value: 'Sales'.slice(0, index + 1) },
+          inputType: 'insertText',
+          data: key,
+        });
+      });
       expect(target().value).toBe('Sales'.slice(0, index + 1));
     }
     await waitFor(() =>
