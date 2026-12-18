@@ -40,7 +40,13 @@ const jaJP: ConfigClientResource = {
   },
   draft: { discard: '破棄' },
   save: { saving: '保存中…', failed: '変更を保存できませんでした。' },
-  sections: { client: { title: 'インターフェースと外観' } },
+  sections: {
+    client: {
+      title: 'インターフェースと外観',
+      description:
+        'アプリ名、ブランド画像、既定の外観、ナビゲーションのレイアウトを設定します。',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: 'プレビューの配色',
@@ -90,7 +96,8 @@ const jaJP: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: '全員の既定値です。各自が個人設定で変更できます',
+      hint: '個人設定はこの既定値より優先されます。',
+      preferences: '個人設定を開く',
       title: '配色とテーマ',
       scheme: '既定の配色',
       schemes: {
@@ -120,7 +127,7 @@ const jaJP: ConfigClientResource = {
         none: {
           title: '非表示',
           description:
-            '「非表示」では、システム設定はアドレス /settings からのみ開けます',
+            '入口を非表示にする前に、システム設定のアドレスを控えてください。',
         },
       },
       openModes: { page: 'ページ', dialog: 'ダイアログ' },

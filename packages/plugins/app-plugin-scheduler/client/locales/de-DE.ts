@@ -65,10 +65,11 @@ const deDE: SchedulerResource = {
     notes: {
       running:
         '„Aktiv“ bedeutet nur, dass die Aufgabe aktiviert ist und ihr Ziel existiert; ob die Arbeit gelungen ist, zeigt das Ergebnis jeder Ausführung. Die Summen zählen jede Auslösung, einschließlich Fehlschlägen und übersprungenen.',
+      showRuns: 'Ausführungen ansehen',
       pause:
         'Pausieren wirkt sich nur auf spätere Ausführungen aus. Code-Updates und erneute Deployments lassen den Schalter unverändert.',
       removed:
-        '„Aus dem Code entfernt“: Nach `scheduler sync --finalize` werden Aufgaben, die nicht mehr im Code stehen, so markiert; ihr Verlauf bleibt erhalten und sie können nicht fortgesetzt werden.',
+        'Aus dem Code entfernte Aufgaben behalten ihren Ausführungsverlauf und können nicht wieder aktiviert werden.',
       internal:
         'Interne Hintergrundjobs wie erneute Benachrichtigungsversuche, E-Mail-Synchronisierung, Wissensindizierung und das Aufräumen von Agent-Ausführungen werden hier nicht aufgeführt; ihre Plugins verwalten sie.',
     },

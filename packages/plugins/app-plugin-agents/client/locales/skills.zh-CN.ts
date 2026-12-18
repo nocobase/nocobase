@@ -10,7 +10,7 @@ const skillsZhCN: typeof skillsEnUS = {
     unavailableTarget: '不可用的挂载位置',
     noAttachments: '尚未挂载。',
     title: '技能',
-    description: '可复用的说明与配套文件，可挂为全局、项目或工作目录默认技能。',
+    description: '管理技能，设置全局、项目或工作目录的默认技能。',
     new: '新建技能',
     newTitle: '新建技能',
     newDescription:

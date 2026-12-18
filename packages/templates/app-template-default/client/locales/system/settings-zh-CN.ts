@@ -26,7 +26,7 @@ const settings = {
   navigation: '设置导航',
   open: '打开系统设置',
   leave: '退出系统设置',
-  search: '快速定位设置项',
+  search: '搜索设置',
   clearSearch: '清除搜索',
   noMatches: '无匹配设置项',
   personal: {
@@ -36,7 +36,9 @@ const settings = {
     appearance: {
       title: '偏好设置',
       description: '选择界面语言、色彩模式和主题。',
-      languageSection: '语言与地区',
+      pageDescription:
+        '选择个人界面语言、色彩模式和主题。更改只对当前账号生效。',
+      languageSection: '语言',
       language: '界面语言',
       appearanceSection: '色彩模式与主题',
       preset: '主题',

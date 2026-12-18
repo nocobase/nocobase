@@ -78,6 +78,7 @@ export default function SchedulesPage(): ReactElement {
                 canManage={canManage}
                 onOpen={openSchedule}
                 onChanged={list.reload}
+                onShowRuns={() => selectTab('runs')}
               />
             ) : (
               <p className='text-sm text-muted-foreground'>…</p>

@@ -42,7 +42,10 @@ export default function AppearancePage(): ReactElement {
 
   return (
     <PageContainer>
-      <PageHeader title={t('settings.personal.appearance.title')} />
+      <PageHeader
+        title={t('settings.personal.appearance.title')}
+        description={t('settings.personal.appearance.pageDescription')}
+      />
       <div className='flex max-w-3xl flex-col gap-4'>
         {locales.length > 1 ? (
           <PreferenceSection

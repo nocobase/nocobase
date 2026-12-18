@@ -65,7 +65,7 @@ const shellEnUS = {
     },
     search: 'Search agents',
     pageDescription:
-      'A Chat Agent answers directly through a model service: questions, looking up data and handling business within your permissions. A Coding Agent uses a coding tool such as Codex or Claude Code on a runtime: changing code, running commands and running tests.',
+      'A Chat Agent answers questions and handles business within the user’s permissions. A Coding Agent can change code and run tests.',
     goodAtHint:
       'Say what this agent suits and what it does not: it is read when an agent is chosen.',
     unusable: {
@@ -394,7 +394,7 @@ const shellEnUS = {
     navigation: 'Agent',
     title: 'Agent',
     description:
-      'Your own Agent settings: where your new conversations go, the runtimes you added and what your runs used.',
+      'Set your default chat Agent and run preferences, manage your own runtimes and see your usage.',
     refreshFailed: 'Could not refresh. Showing what loaded earlier.',
     preferences: { title: 'Preferences' },
     defaultAgent: {
@@ -405,7 +405,7 @@ const shellEnUS = {
     effort: {
       title: 'Reasoning effort',
       description:
-        'How hard the agent thinks in the conversations you start, unless you choose otherwise in the conversation. An agent whose coding tool does not offer it uses its own default.',
+        'Your default reasoning effort; a single conversation can override it. When a tool does not support it, the agent uses its own default.',
       label: 'My reasoning effort',
       default: "Each agent's default",
       saved: 'Reasoning effort saved',
@@ -413,7 +413,7 @@ const shellEnUS = {
     runner: {
       label: 'Runtime preference',
       description:
-        'Which runtimes your Coding Agent runs go to first. When those are busy, offline or cannot run it, the other kind takes the run. Applies to runs queued from now on.',
+        'The kind of runtime new runs go to first. When it is busy or unavailable, the other kind is tried.',
       auto: 'Automatic',
       personal: 'My runtimes first',
       team: 'Team runtimes first',

@@ -33,15 +33,19 @@ const mocks = vi.hoisted(() => ({
   }[],
 }));
 
-vi.mock('@nocobase/app-plugin-authorization/client', () => ({
-  useCan: (check: unknown) => {
-    const result = mocks.canChecks.get(JSON.stringify(check)) ?? {
-      can: false,
-      isPending: false,
-    };
-    return { ...result, error: undefined, retry: () => undefined };
-  },
-}));
+vi.mock('@nocobase/app-plugin-authorization/client', async () => {
+  const { pageAccess } = await import('@nocobase/authorization/core/access');
+  return {
+    ROLES_PAGE: pageAccess('settings.roles'),
+    useCan: (check: unknown) => {
+      const result = mocks.canChecks.get(JSON.stringify(check)) ?? {
+        can: false,
+        isPending: false,
+      };
+      return { ...result, error: undefined, retry: () => undefined };
+    },
+  };
+});
 
 vi.mock('../client/lib/admin-api.js', () => ({
   useApiKeysAdminApi: () => ({
@@ -50,6 +54,9 @@ vi.mock('../client/lib/admin-api.js', () => ({
 }));
 
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
+import { useTranslation } from '@nocobase/i18n/client';
+import type { KeyRulesForm } from '../client/hooks/use-key-rules.js';
+import { KeyRulesContent } from '../client/pages/key-rules-content.js';
 import { KeyScopeSummary } from '../client/components/key-parts.js';
 import { ApiKeysSettingsFrame } from '../client/components/settings-frame.js';
 import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.js';
@@ -171,6 +178,43 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(
       screen.getByRole('link', { name: /Go to Key rules/i }),
     ).toHaveAttribute('href', '/settings/api-keys/rules');
+  });
+
+  it('links Key rules to Roles and permissions only for whoever may open that page', async () => {
+    const form: KeyRulesForm = {
+      draft: {
+        allowSameAsMe: true,
+        personalMaxDays: null,
+        personalDefaultDays: 90,
+        idleDisableDays: null,
+      },
+      dirty: false,
+      error: undefined,
+      mayManage: true,
+      reload: () => undefined,
+      reset: () => undefined,
+      save: async () => undefined,
+      saving: false,
+      update: () => undefined,
+    };
+    function Rules(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      return <KeyRulesContent t={t} form={form} />;
+    }
+
+    await renderUi(<Rules />);
+    expect(screen.getByText(enUS.rules.newKeysOnly)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: enUS.rules.whoMay })).toBeNull();
+    cleanup();
+
+    mocks.canChecks.set(JSON.stringify(pageAccess('settings.roles')), {
+      can: true,
+      isPending: false,
+    });
+    await renderUi(<Rules />);
+    expect(
+      screen.getByRole('link', { name: enUS.rules.whoMay }),
+    ).toHaveAttribute('href', '/settings/roles');
   });
 
   it('supports hiding the Custom badge for system keys and relabeling Same as me for member review', async () => {

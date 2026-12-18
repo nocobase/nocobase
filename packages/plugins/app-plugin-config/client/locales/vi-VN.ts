@@ -40,7 +40,13 @@ const viVN: ConfigClientResource = {
   },
   draft: { discard: 'Hủy bỏ' },
   save: { saving: 'Đang lưu…', failed: 'Không thể lưu các thay đổi.' },
-  sections: { client: { title: 'Giao diện' } },
+  sections: {
+    client: {
+      title: 'Giao diện',
+      description:
+        'Đặt tên ứng dụng, hình ảnh thương hiệu, giao diện mặc định và bố cục điều hướng.',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: 'Bảng màu xem trước',
@@ -89,7 +95,8 @@ const viVN: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: 'Mặc định cho mọi người; mỗi người có thể đổi trong Tùy chọn',
+      hint: 'Tùy chọn cá nhân được ưu tiên hơn các giá trị mặc định này.',
+      preferences: 'Mở Tùy chọn',
       title: 'Chế độ màu và giao diện',
       scheme: 'Chế độ màu mặc định',
       schemes: {
@@ -115,8 +122,7 @@ const viVN: ConfigClientResource = {
         header: { title: 'Thanh trên cùng, cạnh ảnh đại diện' },
         none: {
           title: 'Ẩn',
-          description:
-            'Khi Ẩn, Cài đặt hệ thống chỉ mở được qua địa chỉ /settings',
+          description: 'Hãy lưu địa chỉ cài đặt hệ thống trước khi ẩn lối vào.',
         },
       },
       openModes: { page: 'Trang', dialog: 'Hộp thoại' },

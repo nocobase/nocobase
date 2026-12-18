@@ -62,10 +62,11 @@ const idID: SchedulerResource = {
     notes: {
       running:
         '“Aktif” hanya berarti tugas diaktifkan dan targetnya ada; hasil setiap eksekusi menunjukkan apakah pekerjaannya berhasil. Total menghitung setiap pemicuan, termasuk yang gagal dan dilewati.',
+      showRuns: 'Lihat eksekusi',
       pause:
         'Penjedaan hanya memengaruhi eksekusi berikutnya. Pembaruan kode dan penerapan ulang membiarkan sakelar apa adanya.',
       removed:
-        '“Dihapus dari kode”: setelah `scheduler sync --finalize`, tugas yang tidak lagi ada di kode ditandai demikian; riwayatnya tetap ada dan tidak dapat dilanjutkan.',
+        'Tugas yang dihapus dari kode tetap menyimpan riwayat eksekusinya dan tidak dapat diaktifkan kembali.',
       internal:
         'Pekerjaan latar belakang internal, seperti percobaan ulang notifikasi, sinkronisasi email, pengindeksan pengetahuan, dan pembersihan eksekusi agen, tidak tercantum di sini; plugin masing-masing yang mengelolanya.',
     },

@@ -622,7 +622,7 @@ it('keeps paths and links but offers no upload where the application cannot stor
   ).toBeDisabled();
   expect(
     screen.getByText(
-      'Enter a path starting with / under public/ or an https:// link. Uploading needs a default file storage disk.',
+      'Enter an HTTPS address or a local path. Uploading needs a default file storage disk. The local file public/logo.svg is /logo.svg.',
     ),
   ).toBeVisible();
   expect(
@@ -875,8 +875,16 @@ it('chooses the sidebar style from pictures and the settings entries from compac
   ).toBeChecked();
   expect(
     screen.getByText(
-      'With Hidden, System settings opens only from its address, /settings',
+      'Save the System settings address before hiding the entry.',
     ),
+  ).toBeVisible();
+  // The address is shown as a link of its own, under the application's base path.
+  expect(screen.getByRole('link', { name: '/settings' })).toHaveAttribute(
+    'href',
+    '/settings',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Go to Preferences' }),
   ).toBeVisible();
   await userEvent.click(within(style).getByRole('radio', { name: 'Floating' }));
   await userEvent.click(within(entry).getByRole('radio', { name: 'Hidden' }));

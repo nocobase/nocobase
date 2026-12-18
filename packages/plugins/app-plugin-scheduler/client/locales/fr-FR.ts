@@ -67,10 +67,11 @@ const frFR: SchedulerResource = {
     notes: {
       running:
         '« Active » signifie seulement que la tâche est activée et que sa cible existe ; le résultat de chaque exécution indique si le travail a réussi. Les totaux comptent chaque déclenchement, échecs et ignorés compris.',
+      showRuns: 'Voir les exécutions',
       pause:
         'La mise en pause ne concerne que les exécutions suivantes. Les mises à jour du code et les redéploiements laissent l’interrupteur tel quel.',
       removed:
-        '« Retirées du code » : après `scheduler sync --finalize`, les tâches qui ne figurent plus dans le code sont marquées ainsi ; leur historique est conservé et elles ne peuvent pas être reprises.',
+        'Les tâches retirées du code conservent leur historique d’exécutions et ne peuvent pas être réactivées.',
       internal:
         'Les tâches internes en arrière-plan, comme les nouvelles tentatives de notifications, la synchronisation des e-mails, l’indexation des connaissances et le nettoyage des exécutions d’agents, ne sont pas listées ici ; leurs plugins les gèrent.',
     },

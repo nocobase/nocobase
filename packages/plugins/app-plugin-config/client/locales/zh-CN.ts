@@ -34,13 +34,18 @@ const zhCN: ConfigClientResource = {
   },
   draft: { discard: '放弃' },
   save: { saving: '保存中…', failed: '无法保存修改。' },
-  sections: { client: { title: '外观' } },
+  sections: {
+    client: {
+      title: '外观',
+      description: '设置应用名称、品牌标识、默认外观和导航布局。',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: '预览配色',
       sidebar: '预览侧栏',
       expanded: '展开侧栏',
-      collapsed: '折叠',
+      collapsed: '折叠侧栏',
       label: '实时预览',
       unsaved: '包含未保存的修改',
       settings: '系统设置',
@@ -48,9 +53,9 @@ const zhCN: ConfigClientResource = {
     },
     basics: { title: '基本信息' },
     brand: {
-      hint: '支持直接上传图片，或填写以 / 开头的 public/ 路径及 https:// 链接',
+      hint: '上传图片、填写 HTTPS 地址或使用本地路径。\n本地文件 public/logo.svg 对应 /logo.svg。',
       hintNoUploads:
-        '填写以 / 开头的 public/ 路径或 https:// 链接。上传图片需要配置默认文件存储磁盘。',
+        '填写 HTTPS 地址或使用本地路径。上传图片需要配置默认文件存储磁盘。\n本地文件 public/logo.svg 对应 /logo.svg。',
       darkPreview: '暗底预览',
       watermarkBuiltin: '默认：NocoBase 水印',
       watermarkNone: '留空：不显示水印',
@@ -82,7 +87,8 @@ const zhCN: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: '作为全站默认值，用户可在个人偏好中覆盖',
+      hint: '个人偏好优先于应用默认设置。',
+      preferences: '前往偏好设置',
       title: '色彩模式与主题',
       scheme: '默认色彩模式',
       schemes: {
@@ -108,7 +114,7 @@ const zhCN: ConfigClientResource = {
         header: { title: '顶栏头像旁' },
         none: {
           title: '隐藏',
-          description: '选择「隐藏」后，只能通过地址 /settings 直接打开',
+          description: '隐藏入口前，请保存系统设置地址。',
         },
       },
       openModes: { page: '页面', dialog: '对话框' },

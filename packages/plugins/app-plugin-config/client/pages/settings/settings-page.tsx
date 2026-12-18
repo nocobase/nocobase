@@ -58,11 +58,14 @@ function revealAbove(bar: HTMLElement | null, target: Element | null): void {
 
 export function SettingsPage({
   title,
+  description,
   editor,
   t,
   children,
 }: {
   readonly title: string;
+  /** A short line under the title on what the page sets. */
+  readonly description?: string;
   readonly editor: SettingsEditor;
   readonly t: Translate;
   /** Renders the page's content, placing the save bar, shown while there are changes, where it lines up with the form. */
@@ -114,9 +117,16 @@ export function SettingsPage({
           revealAbove(bar.current, event.target);
       }}
     >
-      <h1 className='font-heading text-2xl font-semibold tracking-tight'>
-        {title}
-      </h1>
+      <div>
+        <h1 className='font-heading text-2xl font-semibold tracking-tight'>
+          {title}
+        </h1>
+        {description && (
+          <p className='mt-1 max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-2'>
+            {description}
+          </p>
+        )}
+      </div>
       {editor.loadFailed && (
         <Notice tone='destructive' action={retry}>
           {t('settings.loadFailed')}
