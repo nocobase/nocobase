@@ -85,6 +85,7 @@ describe('user account state routes', () => {
         }),
       );
       const { permissionSets } = createAppAuthorization({ connection });
+      Object.assign(container.resolve(authorizationToken), { permissionSets });
       const provider = new UsersProvider(app);
       provider.register();
       container
@@ -215,6 +216,45 @@ describe('user account state routes', () => {
     expect(page.items).toHaveLength(100);
     expect(page.items.map((item) => item.id)).not.toContain(id);
     expect(page.items.at(-1)?.name).toBe('large999');
+  });
+
+  it('deletes preferences and direct grants atomically with the account', async ({
+    accounts: { service, id, permissionSets },
+    connection,
+    database,
+  }) => {
+    await permissionSets.create({ key: 'member', grants: [] });
+    await permissionSets.assign({
+      subject: { type: 'user', id },
+      permissionSet: 'member',
+    });
+    const now = new Date();
+    await connection.query
+      .insertInto('userPreferences')
+      .values({
+        id: 'pref',
+        userId: id,
+        key: 'mode',
+        value: 'true',
+        createdAt: now,
+        updatedAt: now,
+      })
+      .execute();
+    const count = () =>
+      connection
+        .repository('userPreferences')
+        .count({ filter: { userId: id } });
+    await expect(
+      database.transaction(async (tx) => {
+        await service.withConnection(tx).remove(id, 'admin-1');
+        throw new Error('rollback');
+      }),
+    ).rejects.toThrow('rollback');
+    expect(await count()).toBe(1);
+    expect(await permissionSets.listAssignments('member')).toHaveLength(1);
+    await service.remove(id, 'admin-1');
+    expect(await count()).toBe(0);
+    expect(await permissionSets.listAssignments('member')).toHaveLength(0);
   });
 
   it('protects unrestricted accounts and isolates service accounts on individual routes', async ({
@@ -523,11 +563,29 @@ describe('@nocobase/app-plugin-users API routes', () => {
           ns: '@nocobase/app-plugin-users',
           key: 'audit.operations.inviteUsers',
         },
+        targets: [{ collection: 'userInvitations', key: result.invitationId }],
         response: { data: [{ ...result, inviteUrl: '******' }] },
       });
     } finally {
       await app.shutdown();
     }
+  });
+
+  it('reports a closed invitation as a conflict', async () => {
+    const service = userService();
+    vi.mocked(service.revokeInvitation).mockRejectedValue(
+      new UserManagementError('INVITATION_CLOSED', 'Already accepted.', 409),
+    );
+    const router = await createUsersRouter(
+      createApplication('allowed', service),
+    );
+    const response = await router.request('/users/invitations/invitation-1', {
+      method: 'DELETE',
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: { reason: 'INVITATION_CLOSED' },
+    });
   });
 
   it('audits and logs a revoked invitation', async () => {
@@ -891,6 +949,32 @@ describe('@nocobase/app-plugin-users API routes', () => {
     expect(service.acceptInvitation).not.toHaveBeenCalled();
   });
 
+  it.each(['lookup', 'accept'])(
+    'limits repeated invitation %s attempts before reaching the service',
+    async (action) => {
+      const service = userService();
+      const router = await createUsersRouter(
+        createApplication('anonymous', service),
+      );
+      const post = () =>
+        router.request('/users/invitations/' + action, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(
+            action === 'accept'
+              ? { token: 'abc', name: 'Nia', password: 'secret-password' }
+              : { token: 'abc' },
+          ),
+        });
+      for (let i = 0; i < 10; i++) await post();
+      expect((await post()).status).toBe(429);
+      expect(
+        action === 'lookup'
+          ? service.lookupInvitation
+          : service.acceptInvitation,
+      ).toHaveBeenCalledTimes(10);
+    },
+  );
   it('serves the invitee without a session but guards invitation management', async () => {
     const service = userService();
     const router = await createUsersRouter(

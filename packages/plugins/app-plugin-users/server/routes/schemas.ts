@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
-import type { UserPreferences } from '../preferences/service.js';
+import {
+  MAX_USER_PREFERENCES,
+  type UserPreferences,
+} from '../preferences/service.js';
 import type {
   PublicUserInvitation,
   UserInvitation,
@@ -251,8 +254,11 @@ export const PreferenceParams: z.ZodObject<
  * Several preferences by key. Keys and values are application-defined JSON, so they cannot be described here; the
  * preferences service checks each key and the encoded size of each value.
  */
-export const PreferencesInput: z.ZodRecord<z.ZodString, z.ZodUnknown> =
-  z.record(z.string(), z.unknown());
+export const PreferencesInput: z.ZodRecord<z.ZodString, z.ZodUnknown> = z
+  .record(z.string(), z.unknown())
+  .refine((values) => Object.keys(values).length <= MAX_USER_PREFERENCES, {
+    message: `At most ${MAX_USER_PREFERENCES} preferences are allowed.`,
+  });
 
 /** One preference's value: application-defined JSON, checked by the preferences service. */
 export const PreferenceInput: z.ZodObject<

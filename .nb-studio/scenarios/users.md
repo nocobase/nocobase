@@ -5,6 +5,33 @@ function: User management
 ```json
 [
   {
+    "key": "users.large-role",
+    "title": "An administrator filters the directory by a role with more than 1,000 members",
+    "expected": "The last page shows the remaining members in the selected order and the total includes all visible members of that role."
+  },
+  {
+    "key": "users.reserved-email",
+    "title": "An administrator invites someone whose email is reserved by a deleted account",
+    "expected": "The administrator sees an identity conflict and no pending invitation is created."
+  },
+  {
+    "key": "users.unavailable-role",
+    "title": "An administrator invites someone with a role that is no longer available",
+    "expected": "The role is rejected and the invitation list stays unchanged.",
+    "permission": true
+  },
+  {
+    "key": "users.create-scoped",
+    "title": "A delegated administrator assigns a role while creating a user outside the allowed scope",
+    "expected": "The administrator sees an access denial and the account is absent from the directory.",
+    "permission": true
+  },
+  {
+    "key": "users.invite-limit",
+    "title": "An invitee retries an invitation after too many attempts",
+    "expected": "The invitation service returns HTTP 429 for repeated attempts within the limit window and accepts a valid unused link after the window ends."
+  },
+  {
     "key": "users.list",
     "title": "An administrator finds a user",
     "expected": "Search results and totals only include accounts in the allowed scope. The Users page shows the matching account, its status as a compact label with a light background and no visible outline, and opens that account's details.",

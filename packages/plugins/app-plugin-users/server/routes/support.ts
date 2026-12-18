@@ -40,7 +40,8 @@ export function toUsersApiError(error: unknown): ApiError | undefined {
     error instanceof UserRoleScopeError
   )
     return new ApiError({
-      status: statusOf(error.status),
+      status:
+        error.code === 'INVITATION_CLOSED' ? 'ABORTED' : statusOf(error.status),
       reason: error.code,
       domain: 'users',
       message: error.message,

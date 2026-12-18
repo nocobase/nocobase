@@ -77,7 +77,7 @@ export interface CreateUserManagementServiceOptions {
   /** The application's languages, for an invitation's language; absent in an application assembled without i18n. */
   readonly i18n?: Pick<I18nRuntime, 'getLocales' | 'getDefaultLocale'>;
   /** Keeps the language an invited person accepted in as their new account's. */
-  readonly preferences?: Pick<UserPreferencesService, 'set'>;
+  readonly preferences?: Pick<UserPreferencesService, 'set' | 'removeAll'>;
 }
 
 export function createUserManagementService(
@@ -494,6 +494,14 @@ class DefaultUserManagementService implements UserManagementService {
       for (const scope of this.services.roleScopes.list())
         await scope.onDelete?.(userId, connection);
       await users.remove(userId, actorId, locale);
+      await this.services.preferences?.removeAll(userId, connection);
+      // assertSubjectRemovable has locked and checked protected sets above.
+      if (this.services.permissionSets)
+        await connection.query
+          .deleteFrom('authorizationPermissionSetAssignments')
+          .where('subjectType', '=', 'user')
+          .where('subjectId', '=', userId)
+          .execute();
       this.afterRoleScopesCommit(connection, userId);
       this.afterAccountCommit(connection, 'deleted', userId, actorId);
     });
