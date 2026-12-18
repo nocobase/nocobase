@@ -40,7 +40,7 @@ const zhCN: AuthenticationResource = {
     title: '身份认证',
     navigationDescription: '登录方式、自助注册、找回密码和登录状态。',
     description:
-      '谁能用什么方式登录、能否自己注册、密码怎么找回、登录状态保持多久。这些设置写在应用配置里，随部署生效；本页显示当前实际生效的值和来源，并指出需要处理的问题。修改方法在每一项的「怎么改」里。',
+      '本页仅供查看当前生效的身份认证设置、配置来源和待处理问题。修改配置后，需重新部署或重启应用才能生效。',
     loadFailed: '无法加载身份认证设置。',
     retry: '重试',
     howToChange: '怎么改',
@@ -61,6 +61,7 @@ const zhCN: AuthenticationResource = {
       default: '默认值',
     },
     columns: {
+      setting: '设置项',
       value: '当前值',
       source: '来源',
       method: '方式',
@@ -100,6 +101,7 @@ const zhCN: AuthenticationResource = {
       notConfigured: '未配置',
     },
     methods: {
+      title: '全部登录方式',
       details: '详情',
       howToEnable: '如何开启',
       addProvider: '添加提供方',
@@ -140,7 +142,7 @@ const zhCN: AuthenticationResource = {
       },
     },
     signInPage: {
-      title: '登录页上会显示',
+      title: '登录页展示内容',
       password: '账号密码',
       signUp: '没有账号？注册',
       forgotPassword: '忘记密码',
@@ -148,7 +150,8 @@ const zhCN: AuthenticationResource = {
       noProviders: '第三方登录按钮',
       noButton: '已配置，登录页没有按钮',
       notRendered: '已启用，但登录页没有显示',
-      hidden: '不显示',
+      shown: '已显示',
+      notShown: '未显示',
     },
     registration: {
       title: '自助注册',
@@ -192,6 +195,8 @@ const zhCN: AuthenticationResource = {
       sender_none: '没有配置发信',
       publicOrigin: '应用公开地址',
       publicOriginMissing: '未设置，重置链接无法生成',
+      tokenExpiresIn: '重置链接有效期',
+      tokenExpiresInHint: '邮件里的重置链接多久内有效；与登录保持时长无关。',
       availableNote: '登录页显示「忘记密码」，用户通过邮件里的链接重置密码。',
       unavailableNote:
         '三项都满足后，登录页才显示「忘记密码」。现在用户忘记密码只能请管理员在「用户」列表该行的操作菜单里重置。',

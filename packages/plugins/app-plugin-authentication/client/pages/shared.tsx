@@ -229,18 +229,21 @@ export function SettingRow({
   );
 }
 
-/** The column headings above `SettingRow`s, hidden on a phone where rows stack. */
+/**
+ * The column headings above `SettingRow`s, hidden on a phone where rows stack. The group's title belongs in the
+ * `Panel` title; `title`, when given, replaces the first column's heading.
+ */
 export function SettingHeader({
   title,
 }: {
-  readonly title: ReactNode;
+  readonly title?: ReactNode;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
   return (
-    <div className='grid gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_10rem]'>
-      <div>{title}</div>
-      <div className='hidden sm:block'>{t('settings.columns.value')}</div>
-      <div className='hidden sm:block'>{t('settings.columns.source')}</div>
+    <div className='hidden gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_10rem]'>
+      <div>{title ?? t('settings.columns.setting')}</div>
+      <div>{t('settings.columns.value')}</div>
+      <div>{t('settings.columns.source')}</div>
     </div>
   );
 }

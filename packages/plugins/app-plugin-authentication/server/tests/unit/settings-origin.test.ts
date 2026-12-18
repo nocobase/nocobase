@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Auth } from '../../auth.js';
 import {
+  collectAuthenticationSettings,
   createOriginResolver,
   missingProviderSettings,
   providersStatus,
 } from '../../settings.js';
+import type { SignInMethodRegistry } from '../../sign-in-methods.js';
 import {
   describeResetSender,
   settingsEnvironment,
@@ -197,5 +200,107 @@ describe('providersStatus', () => {
     expect(providersStatus([provider(['clientSecret']), provider([])])).toBe(
       'enabled',
     );
+  });
+});
+
+describe('collectAuthenticationSettings', () => {
+  // The parts of Better Auth's resolved context the collector reads.
+  const authentication = (resetPasswordTokenExpiresIn?: unknown): Auth =>
+    ({
+      administrationContext: () =>
+        Promise.resolve({
+          options: {
+            emailAndPassword: { enabled: true, resetPasswordTokenExpiresIn },
+          },
+          password: {
+            config: { minPasswordLength: 8, maxPasswordLength: 128 },
+          },
+          sessionConfig: { expiresIn: 604_800, updateAge: 86_400 },
+          authCookies: { sessionToken: { attributes: {} } },
+          secretConfig: 'secret',
+          rateLimit: { enabled: false, window: 10, max: 100 },
+        }),
+      passwordResetDiagnosis: () => ({
+        available: true,
+        passwordSignIn: true,
+        enabled: true,
+        disabled: false,
+        customSender: false,
+        sender: true,
+        publicOrigin: true,
+      }),
+    }) as unknown as Auth;
+  const methods = {
+    list: () => [],
+    hiddenProviders: () => new Set<string>(),
+  } as unknown as SignInMethodRegistry;
+  const collect = (expiresIn: unknown, overrides: Record<string, unknown>) =>
+    collectAuthenticationSettings({
+      auth: {} as never,
+      publicOrigin: 'https://apps.example.com',
+      authBasePath: '/api/auth',
+      layers: { defaults: {}, overrides },
+      environmentVariables: {},
+      environment: {},
+      authentication: authentication(expiresIn),
+      methods,
+      resetSender: { kind: 'mailer', mailer: 'system' },
+      secretsReady: false,
+    });
+
+  it('reports how long a reset link stays valid and where that comes from', async () => {
+    expect((await collect(undefined, {})).passwordReset.tokenExpiresIn).toEqual(
+      {
+        value: 3600,
+        origin: {
+          path: 'auth.emailAndPassword.resetPasswordTokenExpiresIn',
+          source: 'default',
+        },
+      },
+    );
+    expect(
+      (
+        await collect(1800, {
+          auth: { emailAndPassword: { resetPasswordTokenExpiresIn: 1800 } },
+        })
+      ).passwordReset.tokenExpiresIn,
+    ).toEqual({
+      value: 1800,
+      origin: {
+        path: 'auth.emailAndPassword.resetPasswordTokenExpiresIn',
+        source: 'file',
+      },
+    });
+  });
+
+  it('reads the reset link lifetime as Better Auth does when it issues a link', async () => {
+    // 0 is empty to Better Auth, so links last the default hour, whatever config.yml says.
+    expect(
+      (
+        await collect(0, {
+          auth: { emailAndPassword: { resetPasswordTokenExpiresIn: 0 } },
+        })
+      ).passwordReset.tokenExpiresIn,
+    ).toEqual({
+      value: 3600,
+      origin: {
+        path: 'auth.emailAndPassword.resetPasswordTokenExpiresIn',
+        source: 'default',
+      },
+    });
+    // A numeric string is converted to seconds: links last 30 minutes.
+    expect(
+      (
+        await collect('1800', {
+          auth: { emailAndPassword: { resetPasswordTokenExpiresIn: '1800' } },
+        })
+      ).passwordReset.tokenExpiresIn,
+    ).toEqual({
+      value: 1800,
+      origin: {
+        path: 'auth.emailAndPassword.resetPasswordTokenExpiresIn',
+        source: 'file',
+      },
+    });
   });
 });

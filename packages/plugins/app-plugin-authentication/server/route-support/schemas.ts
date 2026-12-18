@@ -120,6 +120,10 @@ export const AuthenticationSettingsSchema: z.ZodObject = z
         origin: ConfigOriginSchema,
       }),
       publicOrigin: z.boolean(),
+      tokenExpiresIn: setting(z.number()).meta({
+        description:
+          'How long an emailed reset link stays valid, in seconds, and where that comes from.',
+      }),
     }),
     session: z.object({
       expiresIn: setting(z.number()),

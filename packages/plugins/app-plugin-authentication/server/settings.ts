@@ -35,6 +35,8 @@ export interface AuthenticationSettingsInput {
 }
 
 const NAMESPACE = '@nocobase/app-plugin-authentication';
+/** Better Auth's and this plugin's default lifetime of a password reset link, in seconds. */
+const DEFAULT_RESET_TOKEN_EXPIRES_IN = 3600;
 const text = (key: string, defaultValue: string): SignInMethodText => ({
   key: `settings.methods.${key}`,
   ns: NAMESPACE,
@@ -461,6 +463,10 @@ export async function collectAuthenticationSettings(
         ),
       },
       publicOrigin: diagnosis.publicOrigin,
+      tokenExpiresIn: resetTokenLifetime(
+        options.emailAndPassword?.resetPasswordTokenExpiresIn,
+        originOf('auth.emailAndPassword.resetPasswordTokenExpiresIn'),
+      ),
     },
     session: {
       expiresIn: value(
@@ -518,6 +524,25 @@ export async function collectAuthenticationSettings(
       },
     },
   };
+}
+
+/**
+ * How long a reset link Better Auth issues stays valid, read the way it reads it when issuing one: an empty value,
+ * including 0, falls back to the default, and any other value counts as seconds after numeric conversion, so `"1800"`
+ * is 30 minutes. While the default applies, the origin says so, whatever the configuration holds; a value that is no
+ * number at all, which no link could be issued with, is shown as the default too.
+ */
+function resetTokenLifetime(
+  configured: unknown,
+  origin: ConfigOrigin,
+): SettingValue<number> {
+  const seconds = configured ? Number(configured) : Number.NaN;
+  return Number.isFinite(seconds)
+    ? { value: seconds, origin }
+    : {
+        value: DEFAULT_RESET_TOKEN_EXPIRES_IN,
+        origin: { path: origin.path, source: 'default' },
+      };
 }
 
 function numberOr(value: unknown, fallback: number): number {

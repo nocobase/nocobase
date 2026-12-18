@@ -56,7 +56,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     navigationDescription:
       'サインイン、登録、パスワードの再設定、サインイン状態の維持の方法です。',
     description:
-      '誰がどのようにサインインできるか、自分で登録できるか、パスワードをどう再設定するか、サインインをどのくらい維持するかを設定します。これらの設定はアプリケーションの設定に保存され、デプロイ時に反映されます。このページでは、現在有効な値とその取得元、対応が必要な項目を確認できます。変更方法は各セクションに記載しています。',
+      'このページでは、現在有効な認証設定、その取得元、対応が必要な問題を確認できます（表示のみ）。設定を変更したら、アプリケーションを再デプロイまたは再起動すると反映されます。',
     loadFailed: '認証設定を読み込めませんでした。',
     retry: '再試行',
     howToChange: '変更方法',
@@ -79,6 +79,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       default: 'デフォルト',
     },
     columns: {
+      setting: '設定項目',
       value: '現在の値',
       source: '取得元',
       method: '方法',
@@ -114,6 +115,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     status: { enabled: 'オン', incomplete: '未完了', notConfigured: '未設定' },
     methods: {
+      title: 'すべてのサインイン方法',
       details: '詳細',
       howToEnable: '有効にする方法',
       addProvider: 'プロバイダーを追加',
@@ -164,7 +166,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       noProviders: '外部サービスのサインインボタン',
       noButton: '設定済み、サインインページにボタンなし',
       notRendered: '有効ですが、サインインページに表示されていません',
-      hidden: '表示しない',
+      shown: '表示中',
+      notShown: '非表示',
     },
     registration: {
       title: 'セルフ登録',
@@ -210,6 +213,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       sender_none: 'メール送信元が設定されていません',
       publicOrigin: 'アプリケーションの公開アドレス',
       publicOriginMissing: '未設定のため、再設定リンクを作成できません',
+      tokenExpiresIn: 'リセットリンクの有効期間',
+      tokenExpiresInHint:
+        'メールで届いたリンクが使える期間です。サインインの保持期間とは別です。',
       availableNote:
         'サインインページに「パスワードを忘れた場合」が表示され、ユーザーはメールのリンクからパスワードを再設定できます。',
       unavailableNote:

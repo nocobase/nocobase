@@ -262,6 +262,13 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       enabled: { value: null },
       sender: { kind: 'inline', provider: 'smtp', configured: true },
       publicOrigin: false,
+      tokenExpiresIn: {
+        value: 60 * 60,
+        origin: {
+          path: 'auth.emailAndPassword.resetPasswordTokenExpiresIn',
+          source: 'default',
+        },
+      },
     });
     expect(data.session).toMatchObject({
       expiresIn: { value: 7 * 24 * 60 * 60 },

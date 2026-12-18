@@ -42,7 +42,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     title: '身分驗證',
     navigationDescription: '設定使用者如何登入、註冊、找回密碼以及保持登入。',
     description:
-      '設定誰可以登入、如何登入、是否允許自行註冊、如何找回密碼，以及登入狀態保持多久。這些設定位於應用程式設定中，部署後生效；本頁顯示目前生效的值、每個值的來源以及需要留意的項目。每個區塊都說明了如何修改。',
+      '本頁僅供查看目前生效的身分驗證設定、設定來源和待處理問題。修改設定後，需重新部署或重新啟動應用程式才能生效。',
     loadFailed: '無法載入身分驗證設定。',
     retry: '重試',
     howToChange: '如何修改',
@@ -64,6 +64,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       default: '預設值',
     },
     columns: {
+      setting: '設定項',
       value: '目前值',
       source: '來源',
       method: '方式',
@@ -103,6 +104,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       notConfigured: '未設定',
     },
     methods: {
+      title: '全部登入方式',
       details: '詳情',
       howToEnable: '如何開啟',
       addProvider: '新增提供者',
@@ -143,7 +145,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: '登入頁面顯示的內容',
+      title: '登入頁顯示內容',
       password: '電子郵件或使用者名稱和密碼',
       signUp: '沒有帳號？註冊',
       forgotPassword: '忘記密碼',
@@ -151,7 +153,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       noProviders: '第三方登入按鈕',
       noButton: '已設定，登入頁面上沒有按鈕',
       notRendered: '已啟用，但登入頁面沒有顯示',
-      hidden: '不顯示',
+      shown: '已顯示',
+      notShown: '未顯示',
     },
     registration: {
       title: '自行註冊',
@@ -195,6 +198,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       sender_none: '未設定郵件寄送',
       publicOrigin: '應用程式的公開網址',
       publicOriginMissing: '未設定，無法產生重設連結',
+      tokenExpiresIn: '重設連結有效期',
+      tokenExpiresInHint: '郵件中的重設連結多久內有效；與登入保持時間無關。',
       availableNote:
         '登入頁面會顯示「忘記密碼」，使用者透過郵件中的連結重設密碼。',
       unavailableNote:

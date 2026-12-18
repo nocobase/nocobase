@@ -52,7 +52,7 @@ const idID: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Cara orang masuk, mendaftar, memulihkan kata sandi, dan tetap masuk.',
     description:
-      'Siapa yang dapat masuk dan bagaimana caranya, apakah orang boleh mendaftar sendiri, bagaimana kata sandi dipulihkan, dan berapa lama sesi masuk berlaku. Pengaturan ini berada di konfigurasi aplikasi dan berlaku saat deployment; halaman ini menampilkan nilai yang berlaku, asal setiap nilai, dan hal yang perlu diperhatikan. Setiap bagian menjelaskan cara mengubahnya.',
+      'Halaman ini hanya menampilkan pengaturan autentikasi yang berlaku, asal setiap nilai, dan hal yang perlu ditangani. Setelah mengubah konfigurasi, deploy ulang atau mulai ulang aplikasi agar perubahan berlaku.',
     loadFailed: 'Tidak dapat memuat pengaturan autentikasi.',
     retry: 'Coba lagi',
     howToChange: 'Cara mengubah',
@@ -74,6 +74,7 @@ const idID: LocaleResource<typeof enUS> = {
       default: 'Default',
     },
     columns: {
+      setting: 'Pengaturan',
       value: 'Nilai saat ini',
       source: 'Sumber',
       method: 'Metode',
@@ -113,6 +114,7 @@ const idID: LocaleResource<typeof enUS> = {
       notConfigured: 'Belum dikonfigurasi',
     },
     methods: {
+      title: 'Semua metode masuk',
       details: 'Detail',
       howToEnable: 'Cara mengaktifkan',
       addProvider: 'Tambahkan penyedia',
@@ -155,7 +157,7 @@ const idID: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Yang ditampilkan halaman masuk',
+      title: 'Isi halaman masuk',
       password: 'Email atau nama pengguna dan kata sandi',
       signUp: 'Belum punya akun? Daftar',
       forgotPassword: 'Lupa kata sandi',
@@ -164,7 +166,8 @@ const idID: LocaleResource<typeof enUS> = {
       noButton: 'sudah dikonfigurasi, tidak ada tombol di halaman masuk',
       notRendered:
         'sudah diaktifkan, tetapi halaman masuk Anda tidak menampilkannya',
-      hidden: 'tidak ditampilkan',
+      shown: 'Ditampilkan',
+      notShown: 'Tidak ditampilkan',
     },
     registration: {
       title: 'Pendaftaran mandiri',
@@ -211,6 +214,9 @@ const idID: LocaleResource<typeof enUS> = {
       publicOrigin: 'Alamat publik aplikasi',
       publicOriginMissing:
         'belum diatur, sehingga tautan reset tidak dapat dibuat',
+      tokenExpiresIn: 'Masa berlaku tautan reset',
+      tokenExpiresInHint:
+        'Berapa lama tautan dalam email dapat dipakai; terpisah dari lama sesi masuk.',
       availableNote:
         'Halaman masuk menampilkan “Lupa kata sandi”, dan orang mereset kata sandi dari tautan di email.',
       unavailableNote:

@@ -53,7 +53,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Como as pessoas fazem login, se cadastram, recuperam senhas e permanecem conectadas.',
     description:
-      'Quem pode fazer login e como, se as pessoas podem se cadastrar, como as senhas são recuperadas e por quanto tempo os logins duram. Essas configurações ficam na configuração do aplicativo e entram em vigor na implantação; esta página mostra os valores efetivos, de onde vem cada um e o que precisa de atenção. Cada seção explica como alterá-lo.',
+      'Esta página apenas mostra as configurações de autenticação em vigor, a origem de cada uma e o que precisa de atenção. Depois de alterar a configuração, reimplante ou reinicie o aplicativo para que ela entre em vigor.',
     loadFailed: 'Não foi possível carregar as configurações de autenticação.',
     retry: 'Tentar novamente',
     howToChange: 'Como alterar',
@@ -75,6 +75,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       default: 'Padrão',
     },
     columns: {
+      setting: 'Ajuste',
       value: 'Valor atual',
       source: 'Origem',
       method: 'Método',
@@ -119,6 +120,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       notConfigured: 'Não configurado',
     },
     methods: {
+      title: 'Todos os métodos de login',
       details: 'Detalhes',
       howToEnable: 'Como ativar',
       addProvider: 'Adicionar um provedor',
@@ -162,7 +164,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'O que a página de login mostra',
+      title: 'Conteúdo da página de login',
       password: 'E-mail ou nome de usuário e senha',
       signUp: 'Não tem conta? Cadastre-se',
       forgotPassword: 'Esqueci a senha',
@@ -170,7 +172,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       noProviders: 'Botões de login de terceiros',
       noButton: 'configurado, sem botão na página de login',
       notRendered: 'ativado, mas sua página de login não o exibe',
-      hidden: 'não exibido',
+      shown: 'Exibido',
+      notShown: 'Não exibido',
     },
     registration: {
       title: 'Autocadastro',
@@ -217,6 +220,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       publicOrigin: 'Endereço público do aplicativo',
       publicOriginMissing:
         'não definido, então os links de redefinição não podem ser montados',
+      tokenExpiresIn: 'Validade do link de redefinição',
+      tokenExpiresInHint:
+        'Por quanto tempo o link enviado por e-mail funciona; independente de quanto tempo dura um login.',
       availableNote:
         'A página de login mostra “Esqueci a senha”, e as pessoas redefinem a senha pelo link recebido por e-mail.',
       unavailableNote:

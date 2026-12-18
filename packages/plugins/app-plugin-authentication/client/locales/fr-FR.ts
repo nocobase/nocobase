@@ -55,7 +55,7 @@ const frFR: LocaleResource<typeof enUS> = {
     navigationDescription:
       "Comment les personnes se connectent, s'inscrivent, récupèrent leur mot de passe et restent connectées.",
     description:
-      "Qui peut se connecter et comment, si les personnes peuvent s'inscrire, comment les mots de passe sont récupérés et combien de temps durent les connexions. Ces paramètres se trouvent dans la configuration de l'application et prennent effet au déploiement ; cette page affiche les valeurs effectives, leur origine et ce qui demande de l'attention. Chaque section explique comment la modifier.",
+      'Cette page affiche uniquement les paramètres d’authentification en vigueur, leur origine et ce qui demande votre attention. Après avoir modifié la configuration, redéployez ou redémarrez l’application pour qu’elle prenne effet.',
     loadFailed: "Impossible de charger les paramètres d'authentification.",
     retry: 'Réessayer',
     howToChange: 'Comment modifier',
@@ -77,6 +77,7 @@ const frFR: LocaleResource<typeof enUS> = {
       default: 'Par défaut',
     },
     columns: {
+      setting: 'Paramètre',
       value: 'Valeur actuelle',
       source: 'Source',
       method: 'Méthode',
@@ -121,6 +122,7 @@ const frFR: LocaleResource<typeof enUS> = {
       notConfigured: 'Non configuré',
     },
     methods: {
+      title: 'Toutes les méthodes de connexion',
       details: 'Détails',
       howToEnable: 'Comment activer',
       addProvider: 'Ajouter un fournisseur',
@@ -164,7 +166,7 @@ const frFR: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Ce qu’affiche la page de connexion',
+      title: 'Contenu de la page de connexion',
       password: "E-mail ou nom d'utilisateur et mot de passe",
       signUp: 'Pas de compte ? Inscrivez-vous',
       forgotPassword: 'Mot de passe oublié',
@@ -172,7 +174,8 @@ const frFR: LocaleResource<typeof enUS> = {
       noProviders: 'Boutons de connexion tierce',
       noButton: 'configuré, aucun bouton sur la page de connexion',
       notRendered: 'activé, mais votre page de connexion ne l’affiche pas',
-      hidden: 'non affiché',
+      shown: 'Affiché',
+      notShown: 'Non affiché',
     },
     registration: {
       title: 'Auto-inscription',
@@ -220,6 +223,9 @@ const frFR: LocaleResource<typeof enUS> = {
       publicOrigin: "Adresse publique de l'application",
       publicOriginMissing:
         'non définie, les liens de réinitialisation ne peuvent donc pas être construits',
+      tokenExpiresIn: 'Validité du lien de réinitialisation',
+      tokenExpiresInHint:
+        'Durée pendant laquelle le lien reçu par e-mail fonctionne ; distincte de la durée d’une connexion.',
       availableNote:
         'La page de connexion affiche « Mot de passe oublié », et les personnes réinitialisent leur mot de passe depuis le lien reçu par e-mail.',
       unavailableNote:

@@ -51,7 +51,7 @@ const messages = {
     navigationDescription:
       'How people sign in, register, recover passwords and stay signed in.',
     description:
-      'Who can sign in and how, whether people can register, how passwords are recovered and how long sign-ins last. These settings live in the application configuration and take effect on deployment; this page shows the effective values, where each comes from and what needs attention. Each section explains how to change it.',
+      'This page only shows the authentication settings in effect, where each comes from and what needs attention. After changing the configuration, redeploy or restart the application for it to take effect.',
     loadFailed: 'Could not load the authentication settings.',
     retry: 'Retry',
     howToChange: 'How to change',
@@ -73,6 +73,7 @@ const messages = {
       default: 'Default',
     },
     columns: {
+      setting: 'Setting',
       value: 'Current value',
       source: 'Source',
       method: 'Method',
@@ -112,6 +113,7 @@ const messages = {
       notConfigured: 'Not configured',
     },
     methods: {
+      title: 'All sign-in methods',
       details: 'Details',
       howToEnable: 'How to enable',
       addProvider: 'Add a provider',
@@ -154,7 +156,7 @@ const messages = {
       },
     },
     signInPage: {
-      title: 'What the sign-in page shows',
+      title: 'Sign-in page contents',
       password: 'Email or username and password',
       signUp: 'No account? Register',
       forgotPassword: 'Forgot password',
@@ -162,7 +164,8 @@ const messages = {
       noProviders: 'Third-party sign-in buttons',
       noButton: 'configured, no button on the sign-in page',
       notRendered: 'enabled, but your sign-in page doesn’t show it',
-      hidden: 'not shown',
+      shown: 'Shown',
+      notShown: 'Not shown',
     },
     registration: {
       title: 'Self-registration',
@@ -207,6 +210,9 @@ const messages = {
       sender_none: 'No mail sender is configured',
       publicOrigin: 'Public address of the application',
       publicOriginMissing: 'not set, so reset links cannot be built',
+      tokenExpiresIn: 'Reset link valid for',
+      tokenExpiresInHint:
+        'How long the emailed link works; separate from how long a sign-in lasts.',
       availableNote:
         'The sign-in page shows “Forgot password”, and people reset their password from the emailed link.',
       unavailableNote:
