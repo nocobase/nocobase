@@ -9,9 +9,7 @@
     "@nocobase/lock-manager": "2.2.61",
     "bloom-filters": "^3.0.1",
     "cache-manager": "^5.2.4",
-    "cache-manager-redis-yet": "^4.1.2"
-  },
-  "devDependencies": {
+    "cache-manager-redis-yet": "^4.1.2",
     "redis": "^4.6.10"
   },
   "repository": {

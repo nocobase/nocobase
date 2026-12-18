@@ -64,7 +64,11 @@ describe('memory counter', () => {
   });
 
   afterEach(async () => {
-    await cacheManager.flushAll();
+    try {
+      await cacheManager.flushAll();
+    } finally {
+      await cacheManager.close();
+    }
   });
 
   test('incr, incrby, get, reset', async () => {
