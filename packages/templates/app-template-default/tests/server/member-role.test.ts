@@ -363,6 +363,7 @@ test('invitations preserve explicit empty roles and existing account decisions',
 test('limits directory queries and account changes to the records of each action', async ({
   testApp,
   app,
+  connection,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const password = 'Directory-test-123!';
@@ -475,7 +476,16 @@ test('limits directory queries and account changes to the records of each action
     roleScopes: { app: ['member'] },
   };
   // The new account is outside Assign roles. Even the account insert must roll back.
-  expect((await operator.fetch('/users', json(account))).status).toBe(404);
+  const deniedCreate = await operator.fetch('/users', json(account));
+  expect(deniedCreate.status).toBe(403);
+  expect((await deniedCreate.json()).error.reason).toBe('AUTHORIZATION_DENIED');
+  expect(
+    await connection.query
+      .selectFrom('user')
+      .select('id')
+      .where('email', '=', account.email)
+      .execute(),
+  ).toEqual([]);
   const createRequest = json(account);
   const all = { type: 'composite', scopes: { user: 'allRecords' } };
   const changeView = (view: unknown) =>

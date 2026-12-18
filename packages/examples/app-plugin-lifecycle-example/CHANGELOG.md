@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-lifecycle-example
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.27
 
 ### Patch Changes

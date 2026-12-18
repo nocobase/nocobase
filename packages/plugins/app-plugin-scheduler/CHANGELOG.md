@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-scheduler
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.33
 
 ### Patch Changes

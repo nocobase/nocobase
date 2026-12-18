@@ -5,6 +5,7 @@ import {
   type ColumnDef,
   type PaginationState,
   type Row,
+  type TableOptions,
 } from '@tanstack/react-table';
 import { cn } from 'cn';
 import type { ReactElement, ReactNode } from 'react';
@@ -39,6 +40,8 @@ export interface DataTableProps<TData> {
   readonly selectedRowId?: string | null;
   /** Classes of a column's header and cells by column id, such as right alignment for numbers. */
   readonly columnClassName?: Readonly<Record<string, string>>;
+  /** Dynamic data or callbacks read by stable module-level column renderers via `table.options.meta`. */
+  readonly meta?: TableOptions<TData>['meta'];
   readonly className?: string;
 }
 
@@ -60,6 +63,7 @@ export function DataTable<TData>({
   onRowClick,
   selectedRowId,
   columnClassName = {},
+  meta,
   className,
 }: DataTableProps<TData>): ReactElement {
   // TanStack Table returns functions React Compiler cannot memoize, so it skips compiling this component; the table is
@@ -68,6 +72,7 @@ export function DataTable<TData>({
   const table = useReactTable({
     data: data as TData[],
     columns,
+    meta,
     getRowId: (row) => getRowId(row),
     getCoreRowModel: getCoreRowModel(),
     manualPagination: true,

@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-mail
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.39
 
 ### Patch Changes

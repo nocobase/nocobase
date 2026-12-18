@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/drive",
-  "version": "0.1.0-beta.12",
+  "version": "3.0.0-beta.0",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {

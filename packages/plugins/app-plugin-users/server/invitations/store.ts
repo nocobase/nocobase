@@ -1,7 +1,7 @@
 /** The `userInvitations` table; only this file reads or writes it. */
 import type { DatabaseConnection } from '@nocobase/db';
 
-import type { UserRoleValue } from '../tokens.js';
+import { UserManagementError, type UserRoleValue } from '../tokens.js';
 
 export interface InvitationRecord {
   readonly id: string;
@@ -56,10 +56,16 @@ export async function updateInvitation(
   id: string,
   values: Partial<Omit<InvitationRecord, 'id' | 'createdAt'>>,
 ): Promise<void> {
-  await invitations(connection).updateOne({
-    filter: { id },
+  const { updatedCount } = await invitations(connection).updateMany({
+    filter: { id, status: 'pending' },
     values: { ...values, updatedAt: new Date().toISOString() },
   });
+  if (!updatedCount)
+    throw new UserManagementError(
+      'INVITATION_CLOSED',
+      'Only pending invitations can be changed.',
+      409,
+    );
 }
 
 /** A delayed send must never overwrite the outcome of a rotated or closed invitation. */

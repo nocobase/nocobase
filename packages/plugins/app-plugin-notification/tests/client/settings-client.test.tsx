@@ -543,8 +543,9 @@ const rowOf = async (name: string) =>
   (await screen.findByRole('button', { name })).closest('tr')!;
 const openMenu = async (name: string) => {
   fireEvent.click(
-    within(await rowOf(name)).getByRole('button', {
+    await within(await rowOf(name)).findByRole('button', {
       name: `Actions for ${name}`,
+      expanded: false,
     }),
   );
   return screen.findByRole('menu');

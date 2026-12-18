@@ -1,5 +1,10 @@
 import { USERS_ACTIONS } from '../../../shared/access.js';
-import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  copyText,
+  useApiClient,
+  useToaster,
+} from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -185,6 +190,23 @@ function InviteUsersDialog({
       setResults(answer);
       onInvited();
     } catch (next) {
+      if (
+        next instanceof ApiClientError &&
+        next.reason === 'USER_IDENTITY_CONFLICT'
+      ) {
+        const payload = next.payload as
+          { error?: { fieldViolations?: { field?: string }[] } } | undefined;
+        const field = payload?.error?.fieldViolations?.[0]?.field;
+        const index =
+          typeof field === 'string'
+            ? /^emails\.(\d+)$/u.exec(field)?.[1]
+            : undefined;
+        const email = index === undefined ? undefined : emails[Number(index)];
+        if (email)
+          return setProblem(
+            `${email} — ${t('management.errors.emailConflict')}`,
+          );
+      }
       setError(next);
     } finally {
       setBusy(false);

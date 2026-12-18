@@ -24,7 +24,7 @@ import {
   type TestDatabase,
 } from '@nocobase/app-testing/server';
 import { ServiceContainer } from '@nocobase/service-provider';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { createPluginRouter } from './helpers/plugin-router.js';
@@ -105,6 +105,27 @@ describe('user scopes', () => {
     resolved.map((id) => Object.keys(ids).find((name) => ids[name] === id));
 
   describe('service', () => {
+    it('looks up repeated roles once per resolution', async () => {
+      const roleScopes = createUserRoleScopeRegistry();
+      const scope = createApplicationUserRoleScope(
+        authorization.permissionSets,
+      );
+      const options = vi.fn(scope.options);
+      const findUserIds = vi.fn(scope.findUserIds);
+      roleScopes.register({ ...scope, options, findUserIds });
+      const resolver = createUserScopeService({
+        database: fixture.database,
+        users,
+        roleScopes,
+      });
+      const conditions = Array.from({ length: 50 }, () => ({
+        type: 'role',
+        params: { scope: 'app', roles: Array<string>(100).fill('reviewer') },
+      }));
+      expect(await resolver.resolve(conditions)).toHaveLength(2);
+      expect(options).toHaveBeenCalledTimes(1);
+      expect(findUserIds).toHaveBeenCalledTimes(1);
+    });
     it('merges specific users and a role without duplicates, in first-appearance order, leaving disabled accounts out', async () => {
       const resolved = await scopes.resolve([
         { type: 'users', params: { userIds: [ids.Bob, ids.Alice] } },
@@ -795,7 +816,7 @@ describe('user scopes', () => {
       expect(disabled.data).toEqual([]);
       const saved = (await (
         await router.request(
-          `/users/scopes/candidates?ids=${ids.Carol},${ids.Dave},${ids.Alice}`,
+          `/users/scopes/candidates?ids=${ids.Carol},${ids.Carol},${ids.Dave},${ids.Alice}`,
         )
       ).json()) as { data: { name: string }[] };
       expect(saved.data.map((user) => user.name)).toEqual(['Carol', 'Alice']);

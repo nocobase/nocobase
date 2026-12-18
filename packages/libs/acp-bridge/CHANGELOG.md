@@ -1,5 +1,7 @@
 # @nocobase/acp-bridge
 
+## 3.0.0-beta.0
+
 ## 1.0.0-beta.10
 
 ### Minor Changes

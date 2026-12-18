@@ -156,7 +156,7 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
   );
   await user.click(
     within(sheet).getByRole('combobox', {
-      name: `${words.defaultAccess.resource} *`,
+      name: words.defaultAccess.resource,
     }),
   );
   await user.click(await screen.findByRole('option', { name: 'Projects' }));
@@ -170,11 +170,24 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
     screen.queryByRole('option', { name: 'All records' }),
   ).not.toBeInTheDocument();
   await user.click(await screen.findByRole('option', { name: 'Own records' }));
-  // Saving without anyone to share with is refused before any request.
+  // The subjects are required, and both the group and its Add button describe them so.
+  const subjects = within(sheet).getByRole('group', {
+    name: words.sharingRules.subjects,
+  });
+  expect(subjects).toHaveAccessibleDescription(words.ruleSubjects.required);
+  expect(
+    within(subjects).getByRole('button', {
+      name: words.ruleSubjects.addSubject,
+    }),
+  ).toHaveAccessibleDescription(words.ruleSubjects.required);
+  // Saving without anyone to share with is refused before any request, and the error joins the description.
   await user.click(within(sheet).getByRole('button', { name: words.save }));
   expect(
     await within(sheet).findByText(words.sharingRules.subjectsRequired),
   ).toBeVisible();
+  expect(subjects).toHaveAccessibleDescription(
+    `${words.ruleSubjects.required} ${words.sharingRules.subjectsRequired}`,
+  );
   expect(writes).toEqual([]);
   await user.click(
     within(sheet).getByRole('button', { name: words.ruleSubjects.addSubject }),

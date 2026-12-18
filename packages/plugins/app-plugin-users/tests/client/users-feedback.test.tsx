@@ -720,6 +720,53 @@ describe('Invite users', () => {
     },
   };
 
+  it('identifies the submitted address in a batch conflict and clears the error on edit', async () => {
+    const user = userEvent.setup();
+    await renderWithApp(<UsersPage />, {
+      route: '/settings/users',
+      namespace,
+      namespaces,
+      services,
+      answerInvitations: true,
+      fetch: answerApi(({ path, method }) => {
+        if (path === 'authorization/permissions')
+          return { data: { unrestricted: true, permissions: [] } };
+        if (path === 'users/options') return roleOptions;
+        if (path === 'users/invitations' && method === 'POST')
+          return Response.json(
+            {
+              error: {
+                code: 409,
+                reason: 'USER_IDENTITY_CONFLICT',
+                message: 'Conflict',
+                fieldViolations: [
+                  { field: 'emails.1', description: 'Conflict' },
+                ],
+              },
+            },
+            { status: 409 },
+          );
+        return { data: [], meta: { total: 0 } };
+      }),
+    });
+    await user.click(
+      await screen.findByRole('button', { name: enUS.invitations.invite }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    const input = dialog.getByLabelText(`${enUS.invitations.emails} *`);
+    await user.type(input, 'new@example.test, reserved@example.test');
+    await user.click(
+      dialog.getByRole('button', { name: enUS.invitations.send }),
+    );
+    expect(
+      await dialog.findByText(
+        `reserved@example.test — ${enUS.management.errors.emailConflict}`,
+      ),
+    ).toBeVisible();
+    await user.clear(input);
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+  });
+
   it('waits for the role options before sending, and offers a retry when they fail', async () => {
     const user = userEvent.setup();
     let optionsAnswer: () => unknown = () =>

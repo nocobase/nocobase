@@ -5,6 +5,11 @@ function: Personal settings
 ```json
 [
   {
+    "key": "personal-settings.concurrent-preferences",
+    "title": "A user saves preferences from two tabs at once",
+    "expected": "Both saves complete and the account has one value per key after refresh, with at most 200 keys."
+  },
+  {
     "key": "personal-settings.preferences",
     "title": "A signed-in user saves a personal preference",
     "expected": "The saved preference is restored for that account. Personal and system API keys cannot read, replace, or delete it.",
