@@ -1371,6 +1371,48 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     );
   });
 
+  it('keeps a slow send leased until the provider returns and stops renewing on acceptance', async () => {
+    vi.useFakeTimers({ now: new Date() });
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const service = new DefaultMailService({
+      store,
+      adapters: resolver({
+        ...baseAdapter(),
+        sendMessage: async () => {
+          entered.resolve();
+          await release.promise;
+          return { status: 'accepted', providerMessageId: 'slow-send' };
+        },
+      }),
+    });
+    const renew = vi.spyOn(store, 'renewSubmissionLease');
+    const sending = service.sendMessage(
+      { actorId: 'user-1' },
+      {
+        accountId: ACCOUNT_ID,
+        identityId: IDENTITY_ID,
+        to: [{ address: 'recipient@example.com' }],
+        subject: 'Slow',
+        text: 'Body',
+        idempotencyKey: 'slow-send',
+      },
+    );
+    await entered.promise;
+    await vi.advanceTimersByTimeAsync(40000);
+    expect(renew).toHaveBeenCalledOnce();
+    await renew.mock.results[0].value;
+    expect(
+      await store.recoverExpiredSubmissions(
+        new Date(Date.now() + 85000).toISOString(),
+      ),
+    ).toBe(0);
+    release.resolve();
+    await expect(sending).resolves.toMatchObject({ status: 'accepted' });
+    await vi.advanceTimersByTimeAsync(40000);
+    expect(renew).toHaveBeenCalledOnce();
+  });
+
   it('reuses persisted schedule times when a bulk request is retried', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-08T00:00:00.000Z'));
