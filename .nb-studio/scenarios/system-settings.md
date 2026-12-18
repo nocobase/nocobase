@@ -11,9 +11,9 @@ function: System settings navigation
     "permission": true
   },
   {
-    "key": "system-settings.menu-blocks",
+    "key": "system-settings.menu-order",
     "title": "An administrator finds a setting in the System settings menu",
-    "expected": "The menu shows four blocks separated by lines: accounts and security; AI, messages and automation, with MCP inside the AI submenu; data and files; then application and system. A member who may open only some pages sees only those, without a line at the top, at the bottom or two lines in a row, also with the sidebar folded to icons.",
+    "expected": "The menu lists accounts and security, AI (with MCP inside the AI submenu), messages and automation, data and files, then application and system in one flat list without dividers. A member who may open only some pages sees only those in the same order, also with the sidebar folded to icons.",
     "permission": true
   },
   {

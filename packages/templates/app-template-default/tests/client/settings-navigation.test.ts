@@ -547,7 +547,7 @@ describe('The default System settings menu', () => {
     ['agents', 'models', 'runtimes', 'skills', 'mcp', 'usage'],
   ];
 
-  it('splits the menu into four blocks and opens User management first', () => {
+  it('orders the default menu without dividers and opens User management first', () => {
     const routes = resolveAppClientContributions(contributions()).routes;
     const nodes = menu(routes);
     expect(outline(nodes)).toEqual([
@@ -556,15 +556,12 @@ describe('The default System settings menu', () => {
       'settingsRoles',
       'authenticationSettings',
       'apiKeysSystem',
-      '|',
       ai,
       'notificationSettings',
       'mailSettings',
       'schedules',
-      '|',
       'fileStorage',
       'databaseExplorer',
-      '|',
       'appearance',
       'plugins',
     ]);
@@ -602,7 +599,7 @@ describe('The default System settings menu', () => {
             name: 'deploymentManagement',
             category: true,
             submenu: true,
-            navigation: { title: 'Deployment management', order: 550 },
+            navigation: { title: 'Deployment management', order: 650 },
             children: [],
           },
           {
@@ -635,22 +632,22 @@ describe('The default System settings menu', () => {
     const top = outline(menu(routes)).map((node) =>
       Array.isArray(node) ? node[0] : node,
     );
+    expect(top).not.toContain('|');
     expect(top.slice(0, 3)).toEqual([
       'settingsUsers',
       'systemSettings.organization',
       'settingsRoles',
     ]);
-    expect(top.slice(-6)).toEqual([
+    expect(top.slice(-5)).toEqual([
       'appearance',
       'plugins',
       'systemSettings.deploymentManagement',
       'clusterCheck',
-      '|',
       'otherPage',
     ]);
   });
 
-  it('leaves no leading, trailing or double divider for a restricted viewer', () => {
+  it('shows only allowed pages in order for a restricted viewer without dividers', () => {
     const routes = resolveAppClientContributions(contributions()).routes;
     const allowed = new Set([
       'notificationSettings',
@@ -670,7 +667,6 @@ describe('The default System settings menu', () => {
     expect(outline(nodes)).toEqual([
       'notificationSettings',
       'schedules',
-      '|',
       'appearance',
     ]);
     expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/notifications');

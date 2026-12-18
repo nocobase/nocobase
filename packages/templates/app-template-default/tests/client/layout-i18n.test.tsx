@@ -936,10 +936,9 @@ describe('configured shell', () => {
         within(menu).getByRole('link', { name: 'License' }),
       ).toHaveAttribute('href', '/settings/license'),
     );
-    // The default menu's blocks stay apart: accounts | AI | system pages.
     expect(
       menu.querySelectorAll('[data-slot="sidebar-separator"]'),
-    ).toHaveLength(2);
+    ).toHaveLength(0);
     // The AI submenu stays one icon opening its entries in a popover.
     const ai = within(menu).getByRole('button', { name: 'AI' });
     fireEvent.focus(ai);

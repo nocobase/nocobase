@@ -28,14 +28,14 @@ The System settings menu, the personal settings menu, and the personal settings 
 - `group`: an optional titled section that an application can compose in `client/config/settings-menu.ts`, static by default or foldable with `collapsible: true`.
 - `divider`: an optional visual separator between adjacent entries or sections. Normalization automatically trims empty containers as well as leading, trailing, and duplicate dividers after permission filtering or search.
 
-The templates' `systemSettingsMenu` arranges System settings into four blocks separated by dividers, followed by `remaining()`:
+The templates' `systemSettingsMenu` orders System settings as a flat list (with submenu-marked categories folded and no dividers), followed by `remaining()`:
 
 1. Users, then Organization (when installed), then the rest of `account`: Roles and permissions, Authentication, API keys.
 2. The AI submenu (Agent, Model services, Runtimes, Skills, MCP, Usage), then `messages` (Notifications, Mail) and `automation` (Schedules).
 3. `data`: File storage, then the Database Explorer.
 4. `application` (Interface and appearance), Plugins, Deployment management (when installed), then the rest of `system`.
 
-Pages are named by route id and categories by route name (`systemSettings.<id>`), so a same-named page of another package cannot take their place. Users is first, so a desktop `/settings` opens it for an administrator. After permission filtering, an empty block disappears with its divider, so a restricted viewer never sees a leading, trailing or double line. The application's own categories and `other` follow the last divider through `remaining()`. The personal settings menu has no layout of its own (`personalSettingsMenu` is `undefined`) and lists its categories flat.
+Pages are named by route id and categories by route name (`systemSettings.<id>`), so a same-named page of another package cannot take their place. Users is first, so a desktop `/settings` opens it for an administrator. Entries the viewer may not open are filtered out automatically, and the application's own categories and `other` follow at the end through `remaining()`. The personal settings menu has no layout of its own (`personalSettingsMenu` is `undefined`) and lists its categories flat.
 
 Customize the menu order or add custom groups, submenus, and dividers by changing `systemSettingsMenu` or exporting `personalSettingsMenu` in `client/config/settings-menu.ts`, ending with `remaining()` so newly installed plugins remain visible automatically; set `systemSettingsMenu` to `undefined` for the flat layout in category order. The settings menus share the sidebar's standard `.app-navigation` row sizing with the application menu so switching between application and settings pages keeps row height and alignment consistent. In desktop icon-only mode, the search and group headings hide: `item` rows stay as icons with tooltips, `submenu` rows open their children in a popover on hover or keyboard focus, and `group` or `divider` boundaries draw separators. Legacy `client.layout.settingsMenuStyle` values in existing `config.yml` files are silently ignored without validation errors. Do not fork `settings-navigation.tsx` to regroup entries.
 
