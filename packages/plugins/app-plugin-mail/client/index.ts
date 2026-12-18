@@ -1,3 +1,8 @@
+import { lazy, type LazyExoticComponent, type ReactElement } from 'react';
+
+import type { MailAccountsPageProps } from './features/mail-accounts.js';
+import type { MailWorkspacePageProps } from './features/mail-workspace.js';
+
 export { default } from './plugin.js';
 export { MailClient, mailErrorMessage } from './mail-client.js';
 export type * from './mail-client.js';
@@ -16,8 +21,14 @@ export type {
   MailTemplateVariables,
   RenderedMailTemplate,
 } from './lib/mail-template.js';
-export { default as MailWorkspacePage } from './pages/mail-workspace-page.js';
-export { default as MailAccountsPage } from './pages/mail-accounts-page.js';
+/** The full workspace page, loaded on first render so the entry stays small. */
+export const MailWorkspacePage: LazyExoticComponent<
+  (props?: MailWorkspacePageProps) => ReactElement
+> = lazy(() => import('./pages/mail-workspace-page.js'));
+/** The personal account page, loaded on first render so the entry stays small. */
+export const MailAccountsPage: LazyExoticComponent<
+  (props?: MailAccountsPageProps) => ReactElement
+> = lazy(() => import('./pages/mail-accounts-page.js'));
 export { MAIL_PLUGIN_NS } from './namespace.js';
 export {
   MAIL_REALTIME_TOPIC,

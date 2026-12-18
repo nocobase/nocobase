@@ -11,6 +11,20 @@
   "sideEffects": false,
   "main": "./dist/server/index.js",
   "types": "./dist/server/index.d.ts",
+  "imports": {
+    "#components/*": {
+      "development": "./client/components/*.js",
+      "default": "./client/components/*.js"
+    },
+    "#lib/*": {
+      "development": "./client/lib/*.js",
+      "default": "./client/lib/*.js"
+    },
+    "#hooks/*": {
+      "development": "./client/hooks/*.js",
+      "default": "./client/hooks/*.js"
+    }
+  },
   "exports": {
     ".": {
       "types": "./server/index.ts",
@@ -177,6 +191,20 @@
   },
   "publishConfig": {
     "access": "public",
+    "imports": {
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      }
+    },
     "exports": {
       ".": {
         "types": "./dist/server/index.d.ts",
@@ -253,15 +281,14 @@
     "@nocobase/service-provider": "workspace:^",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "date-fns": "^4.4.0",
+    "date-fns": "catalog:",
     "lucide-react": "catalog:",
     "react": "^19.0.0",
-    "react-day-picker": "^10.0.1",
+    "react-day-picker": "catalog:",
     "react-dom": "^19.0.0",
     "react-router": "catalog:"
   },
   "dependencies": {
-    "@sinclair/typebox": "catalog:",
     "hono": "catalog:",
     "imapflow": "^2.2.9",
     "mailparser": "^3.9.24",
