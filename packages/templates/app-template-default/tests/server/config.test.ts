@@ -389,6 +389,8 @@ describe('application config', () => {
         'mail.oauthReturnUrl': '/mail/connected',
         'mail.pushEnabled': false,
         'mail.pushWebhookUrl': 'https://app.example.com/main/mail/webhooks',
+        'auth.passwordReset.enabled': false,
+        'auth.emailAndPassword.disableSignUp': true,
       };
       const restart = {
         'logging.file.retentionDays': 20,
@@ -400,8 +402,6 @@ describe('application config', () => {
         'api.timeout': '2s',
         'api.rateLimit.max': 20,
         'api.rateLimit.window': '1m',
-        'auth.passwordReset.enabled': false,
-        'auth.emailAndPassword.disableSignUp': true,
         'agents.runs.retryBaseDelayMs': 0,
         'agents.runners.sweepIntervalMs': 10000,
       };

@@ -56,3 +56,13 @@ export const authenticationSettingsAccessToken: ServiceToken<MiddlewareHandler> 
   createServiceToken<MiddlewareHandler>(
     '@nocobase/app/authentication/settings-access',
   );
+
+/**
+ * The permission check in front of `PATCH /api/authentication/settings`, the `configure` action of the
+ * `authentication.settings` settings item. Bound like `authenticationSettingsAccessToken`; without a binding the route
+ * answers `403` to everyone.
+ */
+export const authenticationSettingsConfigureAccessToken: ServiceToken<MiddlewareHandler> =
+  createServiceToken<MiddlewareHandler>(
+    '@nocobase/app/authentication/settings-configure-access',
+  );

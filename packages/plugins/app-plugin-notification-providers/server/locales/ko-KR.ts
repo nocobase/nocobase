@@ -46,6 +46,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: '비밀번호 재설정',
+    emailVerification: '이메일 인증',
     invitations: '사용자 초대',
   },
   issues: {

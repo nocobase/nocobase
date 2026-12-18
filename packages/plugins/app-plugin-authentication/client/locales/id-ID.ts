@@ -52,29 +52,20 @@ const idID: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Cara orang masuk, mendaftar, memulihkan kata sandi, dan tetap masuk.',
     description:
-      'Siapa yang dapat masuk dan bagaimana caranya, apakah orang boleh mendaftar sendiri, bagaimana kata sandi dipulihkan, dan berapa lama sesi masuk berlaku. Pengaturan ini berada di konfigurasi aplikasi dan berlaku saat deployment; halaman ini menampilkan nilai yang berlaku, asal setiap nilai, dan hal yang perlu diperhatikan. Setiap bagian menjelaskan cara mengubahnya.',
+      'Cara orang masuk, mendaftar, memulihkan kata sandi, dan tetap masuk.',
     loadFailed: 'Tidak dapat memuat pengaturan autentikasi.',
     retry: 'Coba lagi',
-    howToChange: 'Cara mengubah',
-    howToChangeNote:
-      'Deploy ulang atau mulai ulang aplikasi setelah perubahan. Halaman ini tidak menyimpan apa pun.',
     yes: 'Ya',
     no: 'Tidak',
-    snippet: {
-      setByEnv: '{{path}} diatur oleh {{env}}; ubah di sana.',
-      invitationOnly: 'hanya dengan undangan',
-      needsMailer: 'true memerlukan pengirim email',
-      seconds: 'detik, {{duration}}',
-    },
-    check: { met: 'Terpenuhi', missing: 'Belum ada' },
     source: {
       env: 'Variabel lingkungan',
       file: 'config.yml',
       code: 'Kode',
       default: 'Default',
+      store: 'Disimpan di sini',
     },
     columns: {
-      value: 'Nilai saat ini',
+      actions: 'Tindakan',
       source: 'Sumber',
       method: 'Metode',
       config: 'Konfigurasi',
@@ -119,7 +110,7 @@ const idID: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}} belum memiliki {{settings}}',
       migration: 'Migrasi basis data',
       noteRedeploy:
-        'Mengaktifkan cara masuk berarti mengubah kode atau konfigurasi lalu deploy ulang; cara yang memerlukan tabel baru (autentikasi dua faktor, passkey) juga memerlukan migrasi database. Halaman ini tidak menyimpan apa pun.',
+        'Mengaktifkan metode masuk berarti mengubah kode atau konfigurasi lalu menerapkan ulang; metode yang butuh tabel baru (autentikasi dua faktor, passkey) juga butuh migrasi basis data.',
       noteUsers:
         'Nonaktifkan pengguna, reset kata sandi, atau cabut sesinya dari menu tindakan pada barisnya di Pengguna.',
       password: {
@@ -169,40 +160,31 @@ const idID: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Pendaftaran mandiri',
       selfSignUp: 'Orang dapat mendaftar sendiri',
-      selfSignUpHint: 'Halaman masuk menampilkan “Belum punya akun? Daftar”.',
       allowed: 'Diizinkan',
       notAllowed: 'Tidak diizinkan',
       autoSignIn: 'Langsung masuk setelah mendaftar',
       requireEmailVerification: 'Verifikasi email',
-      requireEmailVerificationHint:
-        'Memerlukan pengirim email jika diaktifkan.',
       required: 'Wajib',
       notRequired: 'Tidak wajib',
       invite: 'Undangan',
       inviteAction: 'Undang di Pengguna',
-      inviteDescription:
-        'Saat pendaftaran mandiri dimatikan, anggota baru bergabung lewat tautan undangan yang dikirim dari Pengguna.',
-      noteDisable:
-        'Mematikan pendaftaran menyembunyikan pintu masuknya dan membuat server menolak pendaftaran; dapat diaktifkan lagi nanti.',
-      noteFeedback:
-        'Tanpa masuk setelah pendaftaran atau verifikasi email, mendaftar dengan email yang sudah memiliki akun tidak memberi tahu apa pun kepada orang tersebut; hal ini ditandai di atas.',
+      inviteLabel: 'Tautan undangan',
+      inviteValue: 'Dikirim dari Pengguna',
+      inviteEmail: 'Email undangan',
     },
     password: {
       title: 'Aturan kata sandi',
-      length: 'Panjang',
-      lengthValue: '{{min}}–{{max}} karakter',
       username: 'Nama pengguna',
       usernameValue:
         '{{min}}–{{max}} huruf, angka, garis bawah, atau titik, tidak membedakan huruf besar/kecil',
+      minLength: 'Panjang minimum',
+      maxLength: 'Panjang maksimum',
+      characters: 'karakter',
     },
     reset: {
       title: 'Lupa kata sandi (pemulihan lewat email)',
       off: 'Nonaktif',
-      custom:
-        'Aplikasi mengirim email reset dengan callback sendResetPassword miliknya sendiri, yang diutamakan daripada pemeriksaan di bawah.',
-      enabled: 'Pemulihan kata sandi aktif',
-      notSet: 'belum diatur',
-      sender: 'Pengirim email',
+      enabled: 'Pulihkan lewat email',
       senderMailer: 'Menggunakan mailer {{name}}',
       senderInline: 'Menggunakan auth.email ({{provider}})',
       sender_legacyChannel: 'Menggunakan kanal notifikasi lama',
@@ -211,38 +193,28 @@ const idID: LocaleResource<typeof enUS> = {
       publicOrigin: 'Alamat publik aplikasi',
       publicOriginMissing:
         'belum diatur, sehingga tautan reset tidak dapat dibuat',
-      availableNote:
-        'Halaman masuk menampilkan “Lupa kata sandi”, dan orang mereset kata sandi dari tautan di email.',
-      unavailableNote:
-        'Hanya jika ketiganya terpenuhi, halaman masuk menampilkan “Lupa kata sandi”. Sebelum itu, orang yang lupa kata sandi harus meminta administrator meresetnya dari menu tindakan pada barisnya di Pengguna.',
-      noteRateLimit:
-        'Email reset dibatasi lajunya berdasarkan alamat email dan alamat IP; halaman memberi jawaban yang sama baik email itu ada maupun tidak.',
-      noteSessions:
-        'Saat administrator mereset kata sandi atau seseorang mengubah kata sandinya, orang itu dikeluarkan dari perangkat lainnya.',
+      customLabel: 'Email atur ulang',
+      mailer: 'Layanan pengirim',
+      mailerDefault: 'Layanan pengirim default ({{name}})',
+      mailerDefaultNone: 'Layanan pengirim default',
+      addMailChannel: 'Tambahkan saluran email di Notifikasi',
     },
     session: {
       title: 'Sesi',
       expiresIn: 'Tetap masuk selama',
-      expiresInHint: 'Diperpanjang otomatis selama digunakan.',
-      updateAge: 'Diperpanjang',
+      updateAge: 'Interval penyegaran',
       updateAgeValue: 'Paling banyak sekali setiap {{duration}}',
       storage: 'Disimpan di',
-      storageHint:
-        'Administrator dapat mencabut sesi seseorang dari menu tindakan pada barisnya di Pengguna.',
       storage_database: 'Database',
       storage_cache: 'Hanya cache',
       cookieCache: 'Cache cookie',
-      cookieCacheHint:
-        'Saat aktif, perangkat yang sudah keluar tetap masuk sampai sesi dalam cache-nya kedaluwarsa.',
       cookie: 'Cookie',
       httpsOnly: 'Hanya HTTPS',
       httpAndHttps: 'HTTP dan HTTPS',
     },
     security: {
-      title: 'Keamanan',
+      title: 'Kunci dan cookie',
       signingKeys: 'Kunci penandatanganan',
-      signingKeysHint:
-        'Rotasikan di secret aplikasi; menghapus versi lama akan mengeluarkan semua orang.',
       keys_authSecret: 'Satu auth.secret tanpa versi',
       keys_authSecrets_one:
         'Diatur di auth.secrets · saat ini v{{version}}, {{count}} versi lama disimpan',
@@ -256,19 +228,65 @@ const idID: LocaleResource<typeof enUS> = {
       encrypted: 'Disimpan terenkripsi',
       notEncrypted: 'Disimpan tanpa enkripsi',
       rateLimit: 'Batas laju masuk',
-      rateLimitOn: 'Aktif · maksimal {{max}} permintaan per {{window}}',
-      rateLimitOff: 'Nonaktif',
-      keysNote:
-        'Kunci penandatanganan dikelola di secret aplikasi dan tidak pernah ditampilkan di sini. Deploy ulang atau mulai ulang setelah perubahan.',
+      rateLimitEnabled: 'Batasi permintaan',
+      rateLimitWindow: 'Jendela waktu',
+      rateLimitMax: 'Permintaan per jendela',
+      requests: 'permintaan',
     },
     blocked: {
       title: 'Akun yang tidak dapat masuk',
       disabled: 'Pengguna nonaktif',
-      disabledDescription:
-        'Saat mencoba masuk, akan muncul pesan bahwa akun dinonaktifkan; perangkat mereka yang sedang masuk dikeluarkan dan koneksi realtime-nya ditutup.',
       service: 'Akun layanan',
-      serviceDescription:
-        'Identitas di balik kunci API sistem; mereka hanya memanggil API dengan kunci dan tidak dapat masuk dengan kata sandi atau single sign-on.',
+      none: 'Tidak ada',
+      count_one: '{{count}} akun',
+      count_other: '{{count}} akun',
+    },
+    off: 'Nonaktif',
+    form: {
+      unsaved: 'Ada perubahan yang belum disimpan',
+      discard: 'Buang perubahan',
+      save: 'Simpan',
+      saved: 'Pengaturan disimpan',
+      savedNow: 'Proses masuk dan permintaan baru sudah memakainya.',
+      shadowed:
+        'Belum dipakai: variabel lingkungan {{name}} masih mengaturnya.',
+      overridden: 'Belum dipakai: konfigurasi penerapan masih mengaturnya.',
+      discardTitle: 'Buang perubahan yang belum disimpan?',
+      discardDescription:
+        'Perubahan Anda belum disimpan. Jika dilanjutkan, perubahan akan hilang.',
+      keepEditing: 'Lanjutkan mengedit',
+      readOnlyFrom: 'Tidak bisa diubah di sini · diatur oleh',
+      unit: 'Satuan',
+      units: {
+        seconds: 'detik',
+        minutes: 'menit',
+        hours: 'jam',
+        days: 'hari',
+      },
+      viewOnly:
+        'Anda bisa melihat pengaturan ini tetapi tidak bisa mengubahnya: perlu izin Konfigurasi pada Autentikasi.',
+      storeDisabled:
+        'Pengaturan ini tidak bisa disimpan di sini karena aplikasi tidak memiliki penyimpanan konfigurasi. Ubah di config.yml lalu mulai ulang.',
+      noStore:
+        'Pengaturan ini tidak bisa diubah saat aplikasi berjalan. Ubah di config.yml lalu mulai ulang.',
+      errors: {
+        range: 'Masukkan bilangan bulat dari {{min}} sampai {{max}}.',
+        durationRange: 'Masukkan durasi dari {{min}} sampai {{max}}.',
+        minAboveMax: 'Panjang minimum tidak boleh lebih dari panjang maksimum.',
+        updateAgeAboveExpiry: 'Tidak boleh lebih lama dari durasi sesi masuk.',
+        noVerificationSender:
+          'Belum ada layanan pengirim yang bisa mengirim email verifikasi. Tambahkan saluran email terlebih dahulu.',
+        noResetSender:
+          'Belum ada layanan pengirim yang bisa mengirim email atur ulang. Tambahkan saluran email terlebih dahulu.',
+        invalid: 'Nilai ini tidak diterima.',
+        conflict:
+          'Orang lain mengubah pengaturan ini lebih dulu. Nilai terbaru sudah dimuat dan perubahan Anda tetap ada; periksa lalu simpan lagi.',
+        readOnly: 'Pengaturan ini tidak bisa disimpan di sini.',
+        locked:
+          'Pengaturan yang Anda ubah dikunci oleh konfigurasi penerapan dan tidak bisa diubah di sini.',
+        forbidden: 'Anda tidak punya izin untuk mengubah pengaturan ini.',
+        failed: 'Pengaturan tidak bisa disimpan. Coba lagi.',
+      },
     },
   },
   guide: {

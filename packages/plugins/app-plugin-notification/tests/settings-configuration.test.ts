@@ -434,6 +434,78 @@ describe('notification settings saved at runtime', () => {
     expect(stored()['mailers.default']).toBe('backup');
   });
 
+  it('keeps a stored mailer editable and its settings loaded when its password is its own name', async () => {
+    // Listed configuration items hide any value equal to a secret, so `mailer: test` read as `[redacted]`: the
+    // channel lost its mailer, showed nothing, and read as defined by the application's code.
+    const { config } = await configuration();
+    const all = [...types, sender];
+    const view = (name: string) =>
+      channelConfigViews(config, all, true).get(name);
+    const create = (name: string, pass: string) =>
+      createNotificationChannel(
+        context,
+        config,
+        all,
+        {
+          name,
+          type: 'sender',
+          values: {
+            provider: 'smtp',
+            host: `smtp.${name}.test`,
+            port: 2626,
+            'auth.user': 'PiEgg',
+            'auth.pass': pass,
+            from: `${name}@example.test`,
+          } as never,
+        },
+        'admin',
+      );
+    await create('test', 'test');
+    await create('other', 'another-password');
+    await updateNotificationChannel(
+      context,
+      config,
+      all,
+      'other',
+      { revision: config.revisions!().store, values: { default: true } },
+      'admin',
+    );
+    expect(view('test')).toMatchObject({
+      entry: 'test',
+      isDefault: false,
+      usedBy: [],
+      editable: true,
+      source: 'store',
+      values: {
+        provider: 'smtp',
+        host: 'smtp.test.test',
+        from: 'test@example.test',
+        default: false,
+      },
+      secrets: { 'auth.pass': true },
+    });
+    expect(view('other')).toMatchObject({ entry: 'other', isDefault: true });
+    expect(JSON.stringify(view('test'))).not.toContain('another-password');
+
+    // A reference to no mailer that equals a secret stays hidden: it reads as unknown, not as the default.
+    await create('ghost', 'ghost-password');
+    await config.update!(
+      [
+        {
+          op: 'set',
+          path: 'notification.channels.ghost.mailer',
+          value: 'another-password',
+        },
+      ],
+      { expectedRevision: config.revisions!().store },
+    );
+    const ghost = view('ghost');
+    expect(ghost).toBeDefined();
+    expect(ghost?.entry).toBeUndefined();
+    expect(ghost?.isDefault).toBeUndefined();
+    expect(JSON.stringify(ghost)).not.toContain('another-password');
+  });
+
   it('saves over a config.yml mailer as a channel of its own, keeps environment fields and restores config.yml', async () => {
     const { config, stored } = await configuration({
       env: { MAILERS_SHARED_FROM: 'Env <env@example.test>' },

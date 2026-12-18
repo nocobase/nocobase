@@ -46,6 +46,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: 'Redefinição de senha',
+    emailVerification: 'Verificação de e-mail',
     invitations: 'Convites de usuários',
   },
   issues: {

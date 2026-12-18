@@ -207,6 +207,10 @@ const jaJP: LocaleResource<typeof enUS> = {
           '1 以上の回数と、1〜86400 秒の時間枠を整数で入力してください。',
         name: '英字で始め、英数字・-・_ のみを使い、他のチャネルと重複しない名前にしてください。',
         invalid: 'この値を確認してください。',
+        userNeedsPassword:
+          'ユーザー名を入力する場合はパスワードも入力してください。',
+        passwordNeedsUser:
+          'パスワードを入力する場合はユーザー名も入力してください。',
       },
     },
     change: {

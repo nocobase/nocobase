@@ -46,6 +46,7 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: 'Réinitialisation du mot de passe',
+    emailVerification: 'Vérification de l’adresse e-mail',
     invitations: 'Invitations d’utilisateurs',
   },
   issues: {

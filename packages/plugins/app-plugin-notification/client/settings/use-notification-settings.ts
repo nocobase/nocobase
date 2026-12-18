@@ -60,6 +60,8 @@ interface NotificationSettingsState {
   /** Whether the dialog adding a channel is open. */
   adding: boolean;
   setAdding: (adding: boolean) => void;
+  /** The channel type a link asked the dialog to start at, such as `email` from `?add=email`. */
+  addType: string | null;
   /** The channel type the `config.yml` guide is open at, `''` for the first; `null` while it is closed. */
   guide: string | null;
   openGuide: (guide: string | null) => void;
@@ -96,6 +98,8 @@ export function useNotificationSettings(): NotificationSettingsState {
   // The setting a link points at, focused once its tab shows it.
   const field = params.get('field');
   const selectedDelivery = params.get('delivery');
+  // Another page links here to add a channel, such as Authentication when no mailer sends its emails: `?add=email`.
+  const addType = params.get('add');
   const requested = params.get('tab');
   const tab: Tab = NOTIFICATION_SETTINGS_TABS.includes(requested as Tab)
     ? (requested as Tab)
@@ -114,7 +118,13 @@ export function useNotificationSettings(): NotificationSettingsState {
   );
   const openTab = (value: Tab, extra?: Record<string, string>) =>
     update((next) => {
-      for (const key of [...FILTER_PARAMS, 'kindId', 'delivery', 'field'])
+      for (const key of [
+        ...FILTER_PARAMS,
+        'kindId',
+        'delivery',
+        'field',
+        'add',
+      ])
         next.delete(key);
       if (value === 'channels') next.delete('tab');
       else next.set('tab', value);
@@ -159,8 +169,15 @@ export function useNotificationSettings(): NotificationSettingsState {
     filter,
     selectedKind,
     selectedDelivery,
-    adding,
-    setAdding,
+    adding: adding || addType !== null,
+    setAdding: (next) => {
+      setAdding(next);
+      if (!next && addType !== null)
+        update((query) => {
+          query.delete('add');
+        });
+    },
+    addType,
     guide,
     openGuide: setGuide,
     field,

@@ -46,6 +46,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: 'Đặt lại mật khẩu',
+    emailVerification: 'Xác minh email',
     invitations: 'Lời mời người dùng',
   },
   issues: {

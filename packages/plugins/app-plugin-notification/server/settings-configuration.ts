@@ -201,8 +201,69 @@ function defaultEntry(
   entry: ChannelSettingsEntry,
 ): string | undefined {
   if (!entry.defaultKey) return undefined;
-  const value = savedValue(config, `${entry.section}.${entry.defaultKey}`);
-  return typeof value === 'string' ? value : undefined;
+  return (
+    entryNameAt(
+      config,
+      `${entry.section}.${entry.defaultKey}`,
+      entry.section,
+    ) ?? undefined
+  );
+}
+
+/**
+ * The entry name a reference holds, such as a channel's `mailer` or `mailers.default`, as saved. The listed items hide
+ * any value that equals a secret, so a mailer whose password is its own name, such as `test`, would be referred to as
+ * `[redacted]` and lose its settings. The hidden value is read from the configuration's layers, here on the server,
+ * and used only when it is the key of an entry of `section`, which the listed items name anyway; a reference that names
+ * no entry stays hidden and reads as unknown (`null`), so a wrong reference equal to a secret never reaches the page.
+ * `undefined` when nothing is set.
+ */
+function entryNameAt(
+  config: AppConfigAccessor,
+  path: string,
+  section: string,
+): string | null | undefined {
+  const value = savedValue(config, path);
+  if (value !== REDACTED) return typeof value === 'string' ? value : undefined;
+  const hidden = unredactedValue(config, path);
+  return hidden !== undefined && sectionLeaves(config, section).has(hidden)
+    ? hidden
+    : null;
+}
+
+/** A value as the configuration's layers hold it, before redaction. Server-side only; never send it as is. */
+function unredactedValue(
+  config: AppConfigAccessor,
+  path: string,
+): string | undefined {
+  const layers = config.layers?.({ redacted: false });
+  const deployed = layers?.deployment
+    ? layers.deployment.map((source) => source.values).reverse()
+    : [layers?.file];
+  for (const layer of [
+    layers?.env,
+    layers?.store,
+    layers?.overrides,
+    ...deployed,
+    layers?.defaults,
+  ]) {
+    const found = valueAt(layer, path);
+    if (typeof found === 'string') return found;
+  }
+  return undefined;
+}
+
+/** What the listed configuration items show for a value they hide. */
+const REDACTED = '[redacted]';
+
+/** The value at a dotted path of a configuration tree. */
+function valueAt(root: unknown, path: string): unknown {
+  let current = root;
+  for (const part of path.split('.')) {
+    if (!current || typeof current !== 'object') return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current;
 }
 
 /** The entry a channel's settings live in: the one it names, else the section's default. */
@@ -211,11 +272,13 @@ function referencedEntry(
   entry: ChannelSettingsEntry,
   channel: string,
 ): string | undefined {
-  const value = savedValue(
+  const named = entryNameAt(
     config,
     `${NOTIFICATION_CHANNELS_PATH}.${channel}.${entry.reference}`,
+    entry.section,
   );
-  return typeof value === 'string' ? value : defaultEntry(config, entry);
+  // A hidden reference to no entry is unknown: it does not fall back to the default.
+  return named === null ? undefined : (named ?? defaultEntry(config, entry));
 }
 
 /** Request text for the names of what uses an entry. */

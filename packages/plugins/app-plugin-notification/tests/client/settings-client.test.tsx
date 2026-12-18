@@ -48,8 +48,10 @@ function render(
   element: ReactElement,
   answer: (call: Call) => unknown,
   calls: Call[],
+  route?: string,
 ) {
   return renderWithApp(element, {
+    ...(route ? { route } : {}),
     namespace: NS,
     namespaces: { [NS]: { 'en-US': () => Promise.resolve(enUS) } },
     fetch: answerApi(({ method, path, json, query }) => {
@@ -475,10 +477,19 @@ function renderSettings(
   {
     configuration,
     answer,
+    route,
+    emailAddable = false,
+    fields = smtpFields,
   }: {
+    /** The fields the SMTP and Email types declare. */
+    readonly fields?: readonly object[];
     /** Read on every load, so a test can change it between loads. */
     readonly configuration?: () => object;
     readonly answer?: (call: Call) => unknown;
+    /** Where the page opens, such as a link with `?add=email`. */
+    readonly route?: string;
+    /** Whether the Email type, backed by an application mailer, can be added too. */
+    readonly emailAddable?: boolean;
   } = {},
 ) {
   return render(
@@ -503,9 +514,15 @@ function renderSettings(
                 type: 'smtp',
                 channelType: 'email',
                 typeLabel: 'SMTP',
-                ...(configuration ? { fields: smtpFields, addable: true } : {}),
+                ...(configuration ? { fields, addable: true } : {}),
               },
-              { type: 'email', channelType: 'email' },
+              {
+                type: 'email',
+                channelType: 'email',
+                ...(configuration && emailAddable
+                  ? { fields, addable: true }
+                  : {}),
+              },
               {
                 type: 'feishu-webhook',
                 channelType: 'im',
@@ -518,6 +535,7 @@ function renderSettings(
       return new Response(null, { status: 404 });
     },
     calls,
+    route,
   );
 }
 
@@ -976,6 +994,135 @@ describe('notification settings page', () => {
       expect(copied).not.toMatch(/\{\{/u);
     },
   );
+
+  describe('the mail server sign-in and refused values', () => {
+    const fields = [
+      { key: 'host', label: 'SMTP host', input: 'text', required: true },
+      { key: 'auth.user', label: 'Username', input: 'text' },
+      { key: 'auth.pass', label: 'Password', input: 'secret' },
+      { key: 'from', label: 'Sender', input: 'text', required: true },
+    ];
+    const configuration = () => ({
+      revision: '1',
+      storeEnabled: true,
+      canConfigure: true,
+      channelsWritable: true,
+    });
+    const refusal = (paths: readonly object[]) =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'CONFIG_INVALID',
+            message: 'The changed configuration does not pass its validation.',
+            metadata: { paths },
+          },
+        }),
+        { status: 400, headers: { 'content-type': 'application/json' } },
+      );
+    const fill = async (values: Readonly<Record<string, string>>) => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Add channel' }),
+      );
+      const add = await screen.findByRole('dialog', { name: 'Add channel' });
+      fireEvent.change(within(add).getByLabelText(/Channel name/u), {
+        target: { value: 'ops' },
+      });
+      for (const [label, value] of Object.entries(values))
+        fireEvent.change(within(add).getByLabelText(new RegExp(label, 'u')), {
+          target: { value },
+        });
+      fireEvent.click(within(add).getByRole('button', { name: 'Save' }));
+      return add;
+    };
+
+    it('asks for the password with a user name, and sends nothing', async () => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage', 'configure'], [], calls, {
+        configuration,
+        fields,
+      });
+      const add = await fill({
+        'SMTP host': '127.0.0.1',
+        Username: 'PiEgg',
+        Sender: 'ops@ops.test',
+      });
+      expect(
+        await within(add).findByText(
+          'Enter the password too when you enter a user name.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(add).getByLabelText(/Password/u)).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+    });
+
+    it('shows a refused value under its field, and a reason no field holds in the alert', async () => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage', 'configure'], [], calls, {
+        configuration,
+        fields,
+        answer: (call) =>
+          call.method === 'POST' && call.path === 'notifications/channels'
+            ? refusal([
+                {
+                  path: 'mailers.ops.auth',
+                  reason: 'invalid',
+                  message: 'SMTP authentication is invalid.',
+                },
+                {
+                  path: 'mailers.default',
+                  reason: 'invalid',
+                  message: 'Referenced mailer is missing or disabled.',
+                },
+              ])
+            : undefined,
+      });
+      const add = await fill({
+        'SMTP host': '127.0.0.1',
+        Username: 'PiEgg',
+        Password: 'secret',
+        Sender: 'ops@ops.test',
+      });
+      // `auth` names both sign-in fields.
+      expect(
+        await within(add).findAllByText('SMTP authentication is invalid.'),
+      ).toHaveLength(2);
+      // The dialog's alert, beside the field errors, says why rather than only that saving failed.
+      const alert = within(add)
+        .getAllByRole('alert')
+        .find((item) => item.tagName === 'P')!;
+      expect(alert).toHaveTextContent(
+        'mailers.default: Referenced mailer is missing or disabled.',
+      );
+    });
+  });
+
+  it('opens the dialog adding a channel at the type a link names, and leaves the link once it closes', async () => {
+    const calls: Call[] = [];
+    await renderSettings(['read', 'manage', 'configure'], [], calls, {
+      configuration: () => ({
+        revision: '1',
+        storeEnabled: true,
+        canConfigure: true,
+        channelsWritable: true,
+      }),
+      emailAddable: true,
+      route: '/?add=email',
+    });
+    const add = await screen.findByRole('dialog', { name: 'Add channel' });
+    // SMTP is listed first; the link asks for Email.
+    expect(
+      within(add).getByRole('combobox', { name: 'Type' }),
+    ).toHaveTextContent(/^Email(?! · )/u);
+    fireEvent.click(within(add).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add channel' })).toBeNull(),
+    );
+  });
 
   it('adds a channel and saves only the changed fields of another, loading the latest ones on a conflict', async () => {
     const calls: Call[] = [];

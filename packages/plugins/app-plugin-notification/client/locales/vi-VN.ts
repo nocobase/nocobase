@@ -211,6 +211,8 @@ const viVN: LocaleResource<typeof enUS> = {
           'Nhập ít nhất 1 yêu cầu và khoảng thời gian từ 1 đến 86400 giây, dạng số nguyên.',
         name: 'Bắt đầu bằng chữ cái, chỉ dùng chữ, số, - hoặc _; không trùng tên kênh khác.',
         invalid: 'Hãy kiểm tra giá trị này.',
+        userNeedsPassword: 'Khi nhập tên người dùng, hãy nhập cả mật khẩu.',
+        passwordNeedsUser: 'Khi nhập mật khẩu, hãy nhập cả tên người dùng.',
       },
     },
     change: {

@@ -53,7 +53,10 @@ describe('authentication provider', () => {
         Object.create(AuthenticationProvider.prototype),
         {
           app: {
-            config: { get: () => ({ emailAndPassword }) },
+            config: {
+              get: (path: string) =>
+                path === 'auth' ? { emailAndPassword } : undefined,
+            },
             container: {
               has: (token: unknown) => token === loggingToken,
               resolve: () => ({ getLogger: () => ({ warn }) }),
@@ -92,7 +95,7 @@ describe('authentication provider', () => {
             resolveIfCreated: vi.fn(() => auth),
           },
         },
-        resetSender: { sender },
+        liveSender: sender,
       },
     ) as AuthenticationProvider;
 
@@ -239,7 +242,7 @@ describe('authentication provider', () => {
     );
   });
 
-  it('freezes only sender settings at registration and reads later auth defaults lazily', async () => {
+  it('reads auth settings, password reset included, as the configuration has them when Auth is created', async () => {
     const container = new ServiceContainer();
     const config = await createConfig();
     container.instance(databaseManagerToken, {
@@ -276,7 +279,8 @@ describe('authentication provider', () => {
     expect(options?.advanced?.defaultCookieAttributes).toMatchObject({
       sameSite: 'none',
     });
-    expect(options?.passwordReset).toBeUndefined();
+    // Password reset is changed on the settings page without a restart, so it is read when Auth is built too.
+    expect(options?.passwordReset).toEqual({ enabled: true });
   });
 
   it('normalizes public paths, requests, and cookie prefixes', async () => {

@@ -3,12 +3,17 @@ import { defineMailersConfig } from '@nocobase/app-server/mailers/config';
 // database configuration names no connection of its own, so every database it opens is one a test provisioned.
 import {
   AppConfig,
+  configStoreRegistryToken,
   defaultAppConfigs,
   defineAppConfig,
   type AppIdentityConfig,
 } from '@nocobase/app-server/config';
 import { defineAppDatabaseConfig } from '@nocobase/app-server/database';
-import { defineServerPlugins } from '@nocobase/app-server/plugins';
+import {
+  defineServerPlugins,
+  type AppPluginApplication,
+} from '@nocobase/app-server/plugins';
+import { ServiceProvider } from '@nocobase/service-provider';
 import {
   joinBasePath,
   normalizeBasePath,
@@ -22,7 +27,37 @@ import {
 import authenticationPlugin, {
   defineAuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
+import { defineUsersConfig } from '../../../../server/config.js';
 import usersPlugin from '../../../../server/plugin.js';
+
+/**
+ * A configuration store in this process's memory, which a test selects with `config.store.type: memory` to save
+ * settings the way a settings page does.
+ */
+class MemoryConfigStoreProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name: string = 'mail-app-fixture-config-store';
+  public override register(): void {
+    let snapshot = { revision: '0', entries: {} as Record<string, unknown> };
+    this.app.container
+      .resolve(configStoreRegistryToken)
+      .register('memory', () => ({
+        name: 'memory',
+        shared: false,
+        read: async () => snapshot,
+        write: async (changes) => {
+          const entries = { ...snapshot.entries };
+          for (const change of changes)
+            if (change.op === 'set') entries[change.path] = change.value;
+            else delete entries[change.path];
+          snapshot = {
+            revision: String(Number(snapshot.revision) + 1),
+            entries,
+          };
+          return snapshot;
+        },
+      }));
+  }
+}
 
 const appRuntime: AppRuntimeDefinition = defineAppRuntime({
   createAppConfig: (context) => {
@@ -49,6 +84,7 @@ const appRuntime: AppRuntimeDefinition = defineAppRuntime({
       },
     }),
     mailers: defineMailersConfig(),
+    users: defineUsersConfig(),
     auth: defineAuthConfig({
       defaults: {
         secret: 'synthetic-auth-secret-at-least-32-characters',
@@ -74,7 +110,7 @@ const appRuntime: AppRuntimeDefinition = defineAppRuntime({
     authenticationPlugin,
     { ...usersPlugin, routes: [] },
   ]),
-  serviceProviders: [],
+  serviceProviders: [MemoryConfigStoreProvider],
   routes: [],
 });
 

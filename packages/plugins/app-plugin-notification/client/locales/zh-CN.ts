@@ -198,6 +198,8 @@ const zhCN: NotificationResource = {
           '请输入不少于 1 的整数次数，以及 1 到 86400 秒的整数时间窗口。',
         name: '请以字母开头，只使用字母、数字、- 或 _，且不能与其他渠道重名。',
         invalid: '请检查这个值。',
+        userNeedsPassword: '填写用户名时也需要填写密码。',
+        passwordNeedsUser: '填写密码时也需要填写用户名。',
       },
     },
     change: {

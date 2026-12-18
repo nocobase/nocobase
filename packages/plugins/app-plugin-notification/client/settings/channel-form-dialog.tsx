@@ -45,7 +45,13 @@ import {
 import { Input } from '../components/ui/input.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { Switch } from '../components/ui/switch.js';
-import { failedFields, failureMessage, useNotificationText } from '../text.js';
+import {
+  failedFields,
+  failureMessage,
+  refusedPaths,
+  useNotificationText,
+  type RefusedPath,
+} from '../text.js';
 import type {
   NotificationChannelTypeInfo,
   NotificationChannelView,
@@ -74,7 +80,25 @@ interface ChannelForm {
 }
 
 type FieldProblem =
-  'required' | 'range' | 'whole' | 'rateLimit' | 'name' | 'invalid';
+  | 'required'
+  | 'range'
+  | 'whole'
+  | 'rateLimit'
+  | 'name'
+  | 'invalid'
+  | 'passwordNeedsUser'
+  | 'userNeedsPassword';
+
+/** Whether a field's input holds something, or, for a secret left empty, a value saved before. */
+function filled(
+  field: NotificationSettingFieldView | undefined,
+  draft: SettingDraft | undefined,
+  saved: boolean,
+): boolean {
+  if (!field) return false;
+  const result = settingValue(field, draft ?? settingDraft(field, undefined));
+  return ('value' in result && result.value !== null) || saved;
+}
 
 /** The fields shown for the form's values: those whose `when` matches. */
 function shownFields(
@@ -105,12 +129,16 @@ function initialForm(
   };
 }
 
-/** What is wrong with the form, by field; a secret is only required when the channel is added. */
+/**
+ * What is wrong with the form, by field; a secret is only required when the channel is added. A sign-in to the mail
+ * server needs both its user name and its password, or neither.
+ */
 function formProblems(
   form: ChannelForm,
   fields: readonly NotificationSettingFieldView[],
   creating: boolean,
   names: readonly string[],
+  savedSecrets: Readonly<Record<string, boolean>> = {},
 ): Readonly<Record<string, FieldProblem>> {
   const problems: Record<string, FieldProblem> = {};
   if (creating) {
@@ -133,6 +161,19 @@ function formProblems(
     )
       problems[field.key] = 'required';
   }
+  const shown = shownFields(fields, form.values);
+  const user = shown.find((field) => field.key === 'auth.user');
+  const pass = shown.find((field) => field.key === 'auth.pass');
+  if (user && pass && !problems['auth.user'] && !problems['auth.pass']) {
+    const hasUser = filled(user, form.values[user.key], false);
+    const hasPass = filled(
+      pass,
+      form.values[pass.key],
+      !creating && savedSecrets[pass.key] === true,
+    );
+    if (hasUser && !hasPass) problems[pass.key] = 'userNeedsPassword';
+    else if (hasPass && !hasUser) problems[user.key] = 'passwordNeedsUser';
+  }
   return problems;
 }
 
@@ -142,6 +183,7 @@ function formProblems(
  */
 export function ChannelFormDialog({
   channel,
+  initialType,
   types,
   names,
   configuration,
@@ -153,6 +195,8 @@ export function ChannelFormDialog({
 }: {
   /** The channel to change or show; absent to add one. */
   readonly channel?: NotificationChannelView;
+  /** The type a new channel starts at, when it can be added; the first addable type otherwise. */
+  readonly initialType?: string;
   /** Every channel type the server describes; one is added only when it is `addable`. */
   readonly types: readonly NotificationChannelTypeInfo[];
   /** The names in use, which a new channel cannot take. */
@@ -182,7 +226,9 @@ export function ChannelFormDialog({
   const [state, setState] = useState(() => {
     const start = initialForm(
       channel,
-      creating ? addable[0] : typeOf(channel.type),
+      creating
+        ? (addable.find((item) => item.type === initialType) ?? addable[0])
+        : typeOf(channel.type),
     );
     return { initial: start, values: start, revision: configuration?.revision };
   });
@@ -217,16 +263,28 @@ export function ChannelFormDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
   const [rejected, setRejected] = useState<readonly string[]>([]);
+  // The server's reasons for refusing the configuration: by field where a path names one, the rest for the alert.
+  const [refusals, setRefusals] = useState<{
+    readonly fields: Readonly<Record<string, string>>;
+    readonly others: readonly string[];
+  }>({ fields: {}, others: [] });
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const discard = useDiscardConfirm(editable && dirty);
-  const problems = formProblems(form, fields, creating, names);
+  const problems = formProblems(
+    form,
+    fields,
+    creating,
+    names,
+    channel?.config?.secrets,
+  );
   const shown = shownFields(fields, form.values);
   const readonlyFields = new Set(channel?.config?.readonlyFields ?? []);
   const environment = channel?.config?.environment ?? {};
   const set = (change: Partial<ChannelForm>) => {
     setError(undefined);
     setRejected([]);
+    setRefusals({ fields: {}, others: [] });
     setState((current) => ({
       ...current,
       values: { ...current.values, ...change },
@@ -236,7 +294,9 @@ export function ChannelFormDialog({
     set({ values: { ...form.values, [key]: value } });
   const problemOf = (key: string): FieldProblem | undefined =>
     (submitted ? problems[key] : undefined) ??
-    (rejected.includes(key) ? 'invalid' : undefined);
+    (rejected.includes(key) || refusals.fields[key] !== undefined
+      ? 'invalid'
+      : undefined);
   const close = () => {
     if (!saving) discard.confirm(onClose);
   };
@@ -301,6 +361,13 @@ export function ChannelFormDialog({
     } catch (cause) {
       setError(failureMessage(cause, t('channels.form.saveFailed')));
       setRejected(failedFields(cause));
+      setRefusals(
+        placeRefusals(
+          refusedPaths(cause),
+          creating ? form.name.trim() : channel.name,
+          shown,
+        ),
+      );
       if (cause instanceof ApiClientError && cause.status === 409) onConflict();
     } finally {
       setSaving(false);
@@ -421,10 +488,12 @@ export function ChannelFormDialog({
         ) : null}
         {problem ? (
           <FieldError>
-            {t(`settings.form.errors.${problem}`, {
-              min: field.min,
-              max: field.max,
-            })}
+            {problem === 'invalid' && refusals.fields[field.key]
+              ? refusals.fields[field.key]
+              : t(`settings.form.errors.${problem}`, {
+                  min: field.min,
+                  max: field.max,
+                })}
           </FieldError>
         ) : null}
       </Field>
@@ -483,7 +552,16 @@ export function ChannelFormDialog({
                   aria-hidden='true'
                   className='mt-0.5 size-4 shrink-0'
                 />
-                {error}
+                <span className='grid gap-1'>
+                  {error}
+                  {refusals.others.length ? (
+                    <ul className='list-disc pl-4'>
+                      {refusals.others.map((reason) => (
+                        <li key={reason}>{reason}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </span>
               </p>
             ) : null}
             {issues.length ? (
@@ -711,4 +789,38 @@ function SummaryRows({
       ))}
     </dl>
   );
+}
+
+/**
+ * Places the reasons a refusal of the configuration gives: a path inside this channel or its mailer
+ * (`notification.channels.<name>.<field>`, `mailers.<name>.<field>`) goes under the fields it names, `auth` under both
+ * `auth.user` and `auth.pass`; any other path, such as the default mailer, is listed with its path in the alert.
+ */
+function placeRefusals(
+  refused: readonly RefusedPath[],
+  name: string,
+  fields: readonly NotificationSettingFieldView[],
+): {
+  readonly fields: Readonly<Record<string, string>>;
+  readonly others: readonly string[];
+} {
+  const placed: Record<string, string> = {};
+  const others: string[] = [];
+  const prefixes = [`notification.channels.${name}.`, `mailers.${name}.`];
+  for (const { path, message } of refused) {
+    const prefix = prefixes.find((item) => path.startsWith(item));
+    const rest = prefix ? path.slice(prefix.length) : undefined;
+    const targets = rest
+      ? fields.filter(
+          (field) =>
+            field.key === rest ||
+            field.key.startsWith(`${rest}.`) ||
+            rest.startsWith(`${field.key}.`),
+        )
+      : [];
+    if (targets.length)
+      for (const field of targets) placed[field.key] = message || path;
+    else others.push(message ? `${path}: ${message}` : path);
+  }
+  return { fields: placed, others };
 }

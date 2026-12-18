@@ -210,6 +210,8 @@ const idID: LocaleResource<typeof enUS> = {
           'Masukkan minimal 1 permintaan dan jendela 1 sampai 86400 detik, berupa bilangan bulat.',
         name: 'Awali dengan huruf dan gunakan hanya huruf, angka, - atau _; tidak boleh sama dengan kanal lain.',
         invalid: 'Periksa nilai ini.',
+        userNeedsPassword: 'Isi juga kata sandi jika mengisi nama pengguna.',
+        passwordNeedsUser: 'Isi juga nama pengguna jika mengisi kata sandi.',
       },
     },
     change: {

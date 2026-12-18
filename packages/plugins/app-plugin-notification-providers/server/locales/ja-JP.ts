@@ -46,6 +46,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: 'パスワードのリセット',
+    emailVerification: 'メールアドレスの確認',
     invitations: 'ユーザー招待',
   },
   issues: {

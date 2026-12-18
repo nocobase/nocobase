@@ -96,7 +96,14 @@ describe('describeResetSender', () => {
       kind: 'mailer',
       mailer: 'system',
     });
-    expect(describeResetSender({}, {})).toEqual({ kind: 'legacyChannel' });
+    // Without a mailer the legacy `system-email` channel sends, when there is one.
+    expect(
+      describeResetSender(
+        { legacyChannels: { 'system-email': { type: 'email' } } },
+        {},
+      ),
+    ).toEqual({ kind: 'legacyChannel' });
+    expect(describeResetSender({}, {})).toEqual({ kind: 'none' });
   });
 });
 

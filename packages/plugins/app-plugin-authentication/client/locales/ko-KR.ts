@@ -51,30 +51,20 @@ const koKR: LocaleResource<typeof enUS> = {
     title: '인증',
     navigationDescription:
       '로그인, 가입, 비밀번호 복구, 로그인 유지 방식을 설정합니다.',
-    description:
-      '누가 어떻게 로그인할 수 있는지, 직접 가입할 수 있는지, 비밀번호를 어떻게 복구하는지, 로그인을 얼마나 유지하는지 설정합니다. 이 설정은 애플리케이션 구성에 있으며 배포할 때 적용됩니다. 이 페이지에서는 현재 적용된 값과 그 출처, 확인이 필요한 항목을 볼 수 있습니다. 변경 방법은 각 섹션에 설명되어 있습니다.',
+    description: '로그인, 가입, 비밀번호 복구, 로그인 유지 방식을 설정합니다.',
     loadFailed: '인증 설정을 불러오지 못했습니다.',
     retry: '다시 시도',
-    howToChange: '변경 방법',
-    howToChangeNote:
-      '변경한 후에는 애플리케이션을 다시 배포하거나 재시작하세요. 이 페이지에서는 아무것도 저장되지 않습니다.',
     yes: '예',
     no: '아니요',
-    snippet: {
-      setByEnv: '{{path}}은(는) {{env}}에서 설정됩니다. 그곳에서 변경하세요.',
-      invitationOnly: '초대 전용',
-      needsMailer: 'true로 하려면 메일 발송 설정이 필요합니다',
-      seconds: '초, {{duration}}',
-    },
-    check: { met: '충족', missing: '부족' },
     source: {
       env: '환경 변수',
       file: 'config.yml',
       code: '코드',
       default: '기본값',
+      store: '여기서 저장됨',
     },
     columns: {
-      value: '현재 값',
+      actions: '작업',
       source: '출처',
       method: '방식',
       config: '설정',
@@ -119,7 +109,7 @@ const koKR: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}}에 {{settings}}이(가) 없습니다',
       migration: '데이터베이스 마이그레이션',
       noteRedeploy:
-        '로그인 방식을 켜려면 코드나 구성을 변경하고 다시 배포해야 합니다. 새 테이블이 필요한 방식(2단계 인증, 패스키)은 데이터베이스 마이그레이션도 필요합니다. 이 페이지에서는 아무것도 저장되지 않습니다.',
+        '로그인 방법을 켜려면 코드나 설정을 바꾸고 다시 배포해야 합니다. 새 테이블이 필요한 방법(2단계 인증, 패스키)은 데이터베이스 마이그레이션도 필요합니다.',
       noteUsers:
         '사용자 비활성화, 비밀번호 초기화, 세션 해지는 사용자 목록에서 해당 행의 작업 메뉴로 할 수 있습니다.',
       password: {
@@ -166,39 +156,31 @@ const koKR: LocaleResource<typeof enUS> = {
     registration: {
       title: '직접 가입',
       selfSignUp: '사용자가 직접 가입할 수 있음',
-      selfSignUpHint: '로그인 페이지에 "계정이 없으신가요? 가입"이 표시됩니다.',
       allowed: '허용',
       notAllowed: '허용 안 함',
       autoSignIn: '가입 직후 로그인',
       requireEmailVerification: '이메일 인증',
-      requireEmailVerificationHint: '켜려면 메일 발송 설정이 필요합니다.',
       required: '필수',
       notRequired: '필수 아님',
       invite: '초대',
       inviteAction: '사용자에서 초대',
-      inviteDescription:
-        '직접 가입을 끄면 새 구성원은 사용자 목록에서 보낸 초대 링크로 참여합니다.',
-      noteDisable:
-        '가입을 끄면 가입 진입점이 숨겨지고 서버가 가입을 거부합니다. 나중에 다시 켤 수 있습니다.',
-      noteFeedback:
-        '가입 후 로그인이나 이메일 인증이 없으면, 이미 계정이 있는 이메일로 가입해도 사용자에게 아무것도 알려주지 않습니다. 위에서 경고로 표시됩니다.',
+      inviteLabel: '초대 링크',
+      inviteValue: '「사용자」에서 발송',
+      inviteEmail: '초대 메일',
     },
     password: {
       title: '비밀번호 규칙',
-      length: '길이',
-      lengthValue: '{{min}}~{{max}}자',
       username: '사용자 이름',
       usernameValue:
         '영문자, 숫자, 밑줄 또는 점 {{min}}~{{max}}자, 대소문자 구분 안 함',
+      minLength: '최소 길이',
+      maxLength: '최대 길이',
+      characters: '자',
     },
     reset: {
       title: '비밀번호 찾기(이메일로 복구)',
       off: '꺼짐',
-      custom:
-        '애플리케이션이 자체 sendResetPassword 콜백으로 초기화 이메일을 보냅니다. 아래 확인보다 우선합니다.',
-      enabled: '비밀번호 복구가 켜져 있습니다',
-      notSet: '설정 안 됨',
-      sender: '메일 발송',
+      enabled: '이메일로 복구',
       senderMailer: '메일러 {{name}} 사용',
       senderInline: 'auth.email({{provider}}) 사용',
       sender_legacyChannel: '기존 알림 채널 사용',
@@ -206,38 +188,28 @@ const koKR: LocaleResource<typeof enUS> = {
       sender_none: '메일 발송이 설정되지 않았습니다',
       publicOrigin: '애플리케이션의 공개 주소',
       publicOriginMissing: '설정되지 않아 초기화 링크를 만들 수 없습니다',
-      availableNote:
-        '로그인 페이지에 "비밀번호 찾기"가 표시되고, 사용자는 이메일로 받은 링크에서 비밀번호를 재설정합니다.',
-      unavailableNote:
-        '세 가지 조건을 모두 충족해야만 로그인 페이지에 "비밀번호 찾기"가 표시됩니다. 그전까지 비밀번호를 잊은 사용자는 사용자 목록에서 해당 행의 작업 메뉴로 관리자에게 초기화를 요청해야 합니다.',
-      noteRateLimit:
-        '초기화 이메일은 이메일 주소와 IP 주소별로 횟수가 제한됩니다. 이메일이 존재하는지와 관계없이 페이지는 같은 응답을 보여줍니다.',
-      noteSessions:
-        '관리자가 비밀번호를 초기화하거나 사용자가 직접 변경하면, 해당 사용자는 다른 기기에서 로그아웃됩니다.',
+      customLabel: '재설정 메일',
+      mailer: '발송 서비스',
+      mailerDefault: '기본 발송 서비스({{name}})',
+      mailerDefaultNone: '기본 발송 서비스',
+      addMailChannel: '「알림」에서 이메일 채널 추가',
     },
     session: {
       title: '세션',
       expiresIn: '로그인 유지 기간',
-      expiresInHint: '사용 중에는 자동으로 연장됩니다.',
-      updateAge: '연장',
+      updateAge: '갱신 간격',
       updateAgeValue: '{{duration}}마다 최대 한 번',
       storage: '저장 위치',
-      storageHint:
-        '관리자는 사용자 목록에서 해당 행의 작업 메뉴로 사용자의 세션을 해지할 수 있습니다.',
       storage_database: '데이터베이스',
       storage_cache: '캐시만',
       cookieCache: '쿠키 캐시',
-      cookieCacheHint:
-        '켜져 있으면 로그아웃한 기기도 캐시된 세션이 만료될 때까지 로그인된 상태로 남습니다.',
       cookie: '쿠키',
       httpsOnly: 'HTTPS만',
       httpAndHttps: 'HTTP 및 HTTPS',
     },
     security: {
-      title: '보안',
+      title: '키와 쿠키',
       signingKeys: '서명 키',
-      signingKeysHint:
-        '애플리케이션의 시크릿에서 교체하세요. 이전 버전을 제거하면 모든 사용자가 로그아웃됩니다.',
       keys_authSecret: '버전이 없는 단일 auth.secret',
       keys_authSecrets_one:
         'auth.secrets에 설정됨 · 현재 v{{version}}, 이전 버전 {{count}}개 보관',
@@ -251,19 +223,65 @@ const koKR: LocaleResource<typeof enUS> = {
       encrypted: '암호화하여 저장',
       notEncrypted: '암호화하지 않고 저장',
       rateLimit: '로그인 요청 제한',
-      rateLimitOn: '켜짐 · {{window}}당 최대 {{max}}회 요청',
-      rateLimitOff: '꺼짐',
-      keysNote:
-        '서명 키는 애플리케이션의 시크릿에서 관리하며 여기에는 표시되지 않습니다. 변경한 후에는 다시 배포하거나 재시작하세요.',
+      rateLimitEnabled: '요청 제한',
+      rateLimitWindow: '시간 범위',
+      rateLimitMax: '범위당 요청 수',
+      requests: '회',
     },
     blocked: {
       title: '로그인할 수 없는 계정',
       disabled: '비활성화된 사용자',
-      disabledDescription:
-        '로그인하면 계정이 비활성화되었다고 안내합니다. 로그인되어 있던 기기는 로그아웃되고 실시간 연결은 종료됩니다.',
       service: '서비스 계정',
-      serviceDescription:
-        '시스템 API 키의 주체입니다. 키로 API만 호출하며 비밀번호나 싱글 사인온으로 로그인할 수 없습니다.',
+      none: '없음',
+      count_one: '{{count}}개',
+      count_other: '{{count}}개',
+    },
+    off: '꺼짐',
+    form: {
+      unsaved: '저장하지 않은 변경 사항',
+      discard: '변경 취소',
+      save: '저장',
+      saved: '설정을 저장했습니다',
+      savedNow: '새 로그인과 요청에 바로 적용됩니다.',
+      shadowed:
+        '아직 적용되지 않음: 환경 변수 {{name}}이(가) 값을 정하고 있습니다.',
+      overridden: '아직 적용되지 않음: 배포 설정이 값을 정하고 있습니다.',
+      discardTitle: '저장하지 않은 변경 사항을 버릴까요?',
+      discardDescription:
+        '변경 사항이 저장되지 않았습니다. 계속하면 사라집니다.',
+      keepEditing: '계속 편집',
+      readOnlyFrom: '여기서 변경할 수 없음 · 설정 위치',
+      unit: '단위',
+      units: {
+        seconds: '초',
+        minutes: '분',
+        hours: '시간',
+        days: '일',
+      },
+      viewOnly:
+        '이 설정을 볼 수는 있지만 바꿀 수는 없습니다. 인증의 「구성」 권한이 필요합니다.',
+      storeDisabled:
+        '애플리케이션에 설정 저장소가 없어 여기서 저장할 수 없습니다. config.yml에서 바꾼 뒤 다시 시작하세요.',
+      noStore:
+        '애플리케이션 실행 중에는 이 설정을 바꿀 수 없습니다. config.yml에서 바꾼 뒤 다시 시작하세요.',
+      errors: {
+        range: '{{min}}부터 {{max}}까지의 정수를 입력하세요.',
+        durationRange: '{{min}}부터 {{max}}까지의 시간을 입력하세요.',
+        minAboveMax: '최소 길이는 최대 길이보다 클 수 없습니다.',
+        updateAgeAboveExpiry: '로그인 유지 기간보다 길 수 없습니다.',
+        noVerificationSender:
+          '인증 메일을 보낼 발송 서비스가 아직 없습니다. 먼저 이메일 채널을 추가하세요.',
+        noResetSender:
+          '재설정 메일을 보낼 발송 서비스가 아직 없습니다. 먼저 이메일 채널을 추가하세요.',
+        invalid: '이 값은 허용되지 않았습니다.',
+        conflict:
+          '다른 사람이 먼저 설정을 바꿨습니다. 최신 값을 불러왔고 입력한 내용은 유지했습니다. 확인 후 다시 저장하세요.',
+        readOnly: '이 설정은 여기서 저장할 수 없습니다.',
+        locked:
+          '바꾼 설정 중 하나가 배포 설정으로 고정되어 있어 여기서 바꿀 수 없습니다.',
+        forbidden: '이 설정을 바꿀 권한이 없습니다.',
+        failed: '설정을 저장하지 못했습니다. 다시 시도하세요.',
+      },
     },
   },
   guide: {

@@ -9,6 +9,8 @@ interface AuthenticationSettingsPageState {
   settings: ReturnType<typeof useAuthenticationSettings>;
   tab: Tab;
   select: (next: Tab) => void;
+  /** Opens a tab and moves to one of its settings, by its `data-setting`, focusing its input. */
+  open: (next: Tab, setting: string) => void;
   tabs: typeof TABS;
 }
 
@@ -31,6 +33,27 @@ export function useAuthenticationSettingsPage(): AuthenticationSettingsPageState
       { replace: true },
     );
 
+  const open = (next: Tab, setting: string): void => {
+    select(next);
+    // The tab renders after the address changes; a change the page refused (unsaved changes) leaves nothing to find.
+    let frames = 0;
+    const seek = (): void => {
+      const row = document.querySelector<HTMLElement>(
+        `[data-setting="${CSS.escape(setting)}"]`,
+      );
+      if (!row) {
+        frames += 1;
+        if (frames < 30) requestAnimationFrame(seek);
+        return;
+      }
+      row.scrollIntoView({ block: 'center' });
+      row
+        .querySelector<HTMLElement>('input, button, [role="switch"]')
+        ?.focus({ preventScroll: true });
+    };
+    requestAnimationFrame(seek);
+  };
+
   const tabs = TABS;
-  return { settings, tab, select, tabs };
+  return { settings, tab, select, open, tabs };
 }

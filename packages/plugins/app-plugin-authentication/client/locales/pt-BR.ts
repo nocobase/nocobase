@@ -53,29 +53,20 @@ const ptBR: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Como as pessoas fazem login, se cadastram, recuperam senhas e permanecem conectadas.',
     description:
-      'Quem pode fazer login e como, se as pessoas podem se cadastrar, como as senhas são recuperadas e por quanto tempo os logins duram. Essas configurações ficam na configuração do aplicativo e entram em vigor na implantação; esta página mostra os valores efetivos, de onde vem cada um e o que precisa de atenção. Cada seção explica como alterá-lo.',
+      'Como as pessoas fazem login, se cadastram, recuperam senhas e permanecem conectadas.',
     loadFailed: 'Não foi possível carregar as configurações de autenticação.',
     retry: 'Tentar novamente',
-    howToChange: 'Como alterar',
-    howToChangeNote:
-      'Reimplante ou reinicie o aplicativo após a alteração. Esta página não salva nada.',
     yes: 'Sim',
     no: 'Não',
-    snippet: {
-      setByEnv: '{{path}} é definido por {{env}}; altere-o lá.',
-      invitationOnly: 'somente por convite',
-      needsMailer: 'true exige um remetente de e-mail',
-      seconds: 'segundos, {{duration}}',
-    },
-    check: { met: 'Atendido', missing: 'Ausente' },
     source: {
       env: 'Variável de ambiente',
       file: 'config.yml',
       code: 'Código',
       default: 'Padrão',
+      store: 'Salvo aqui',
     },
     columns: {
-      value: 'Valor atual',
+      actions: 'Ações',
       source: 'Origem',
       method: 'Método',
       config: 'Configuração',
@@ -125,7 +116,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       missingSettings: 'Falta {{settings}} em {{provider}}',
       migration: 'Migração de banco de dados',
       noteRedeploy:
-        'Ativar um método de login significa alterar código ou configuração e reimplantar; os métodos que precisam de novas tabelas (autenticação em duas etapas, passkeys) também exigem uma migração do banco de dados. Esta página não salva nada.',
+        'Ativar um método de acesso exige alterar o código ou a configuração e implantar de novo; métodos que precisam de novas tabelas (autenticação em dois fatores, chaves de acesso) também exigem uma migração do banco de dados.',
       noteUsers:
         'Desative um usuário, redefina a senha dele ou revogue as sessões dele no menu de ações da linha dele em Usuários.',
       password: {
@@ -175,40 +166,31 @@ const ptBR: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Autocadastro',
       selfSignUp: 'As pessoas podem se cadastrar sozinhas',
-      selfSignUpHint: 'A página de login mostra “Não tem conta? Cadastre-se”.',
       allowed: 'Permitido',
       notAllowed: 'Não permitido',
       autoSignIn: 'Login logo após o cadastro',
       requireEmailVerification: 'Verificação de e-mail',
-      requireEmailVerificationHint:
-        'Exige um remetente de e-mail quando ativada.',
       required: 'Obrigatória',
       notRequired: 'Não obrigatória',
       invite: 'Convites',
       inviteAction: 'Convidar em Usuários',
-      inviteDescription:
-        'Com o autocadastro desativado, novos membros entram por um link de convite enviado em Usuários.',
-      noteDisable:
-        'Desativar o cadastro oculta a opção e faz o servidor recusar cadastros; ele pode ser reativado depois.',
-      noteFeedback:
-        'Sem login após o cadastro ou verificação de e-mail, cadastrar um e-mail que já tem conta não informa nada à pessoa; isso é sinalizado acima.',
+      inviteLabel: 'Links de convite',
+      inviteValue: 'Enviados em Usuários',
+      inviteEmail: 'E-mails de convite',
     },
     password: {
       title: 'Regras de senha',
-      length: 'Tamanho',
-      lengthValue: '{{min}}–{{max}} caracteres',
       username: 'Nome de usuário',
       usernameValue:
         '{{min}}–{{max}} letras, dígitos, sublinhados ou pontos, sem diferenciar maiúsculas de minúsculas',
+      minLength: 'Comprimento mínimo',
+      maxLength: 'Comprimento máximo',
+      characters: 'caracteres',
     },
     reset: {
       title: 'Esqueci a senha (recuperação por e-mail)',
       off: 'Desativada',
-      custom:
-        'O aplicativo envia e-mails de redefinição com o próprio callback sendResetPassword, que tem precedência sobre as verificações abaixo.',
-      enabled: 'A recuperação de senha está ativada',
-      notSet: 'não definido',
-      sender: 'Remetente de e-mail',
+      enabled: 'Recuperar por e-mail',
       senderMailer: 'Usa o mailer {{name}}',
       senderInline: 'Usa auth.email ({{provider}})',
       sender_legacyChannel: 'Usa um canal de notificação legado',
@@ -217,38 +199,28 @@ const ptBR: LocaleResource<typeof enUS> = {
       publicOrigin: 'Endereço público do aplicativo',
       publicOriginMissing:
         'não definido, então os links de redefinição não podem ser montados',
-      availableNote:
-        'A página de login mostra “Esqueci a senha”, e as pessoas redefinem a senha pelo link recebido por e-mail.',
-      unavailableNote:
-        'A página de login só mostra “Esqueci a senha” quando os três itens são atendidos. Até lá, quem esquecer a senha precisa pedir a um administrador que a redefina no menu de ações da linha da pessoa em Usuários.',
-      noteRateLimit:
-        'Os e-mails de redefinição têm limite de taxa por endereço de e-mail e por endereço IP; a página dá a mesma resposta quer o e-mail exista ou não.',
-      noteSessions:
-        'Quando um administrador redefine uma senha ou a própria pessoa a altera, ela é desconectada nos outros dispositivos.',
+      customLabel: 'E-mails de redefinição',
+      mailer: 'Serviço de envio',
+      mailerDefault: 'Serviço de envio padrão ({{name}})',
+      mailerDefaultNone: 'Serviço de envio padrão',
+      addMailChannel: 'Adicionar um canal de e-mail em Notificações',
     },
     session: {
       title: 'Sessões',
       expiresIn: 'Permanecer conectado por',
-      expiresInHint: 'Prorrogado automaticamente enquanto em uso.',
-      updateAge: 'Prorrogação',
+      updateAge: 'Intervalo de renovação',
       updateAgeValue: 'No máximo uma vez a cada {{duration}}',
       storage: 'Armazenadas em',
-      storageHint:
-        'Um administrador pode revogar as sessões de uma pessoa no menu de ações da linha dela em Usuários.',
       storage_database: 'Banco de dados',
       storage_cache: 'Somente cache',
       cookieCache: 'Cache de cookie',
-      cookieCacheHint:
-        'Quando ativado, um dispositivo desconectado continua conectado até a sessão em cache expirar.',
       cookie: 'Cookie',
       httpsOnly: 'Somente HTTPS',
       httpAndHttps: 'HTTP e HTTPS',
     },
     security: {
-      title: 'Segurança',
+      title: 'Chaves e cookies',
       signingKeys: 'Chaves de assinatura',
-      signingKeysHint:
-        'Gire-as nos segredos do aplicativo; remover uma versão antiga desconecta todos.',
       keys_authSecret: 'Um único auth.secret, sem versões',
       keys_authSecrets_one:
         'Definidas em auth.secrets · atual v{{version}}, {{count}} versão anterior mantida',
@@ -266,19 +238,66 @@ const ptBR: LocaleResource<typeof enUS> = {
       encrypted: 'Armazenados criptografados',
       notEncrypted: 'Armazenados sem criptografia',
       rateLimit: 'Limite de taxa de login',
-      rateLimitOn: 'Ativado · no máximo {{max}} requisições por {{window}}',
-      rateLimitOff: 'Desativado',
-      keysNote:
-        'As chaves de assinatura são gerenciadas nos segredos do aplicativo e nunca aparecem aqui. Reimplante ou reinicie após uma alteração.',
+      rateLimitEnabled: 'Limitar solicitações',
+      rateLimitWindow: 'Janela de tempo',
+      rateLimitMax: 'Solicitações por janela',
+      requests: 'solicitações',
     },
     blocked: {
       title: 'Contas que não podem fazer login',
       disabled: 'Usuários desativados',
-      disabledDescription:
-        'Ao tentar entrar, aparece que a conta está desativada; os dispositivos conectados são desconectados e as conexões em tempo real são encerradas.',
       service: 'Contas de serviço',
-      serviceDescription:
-        'As identidades por trás das chaves de API do sistema; elas só chamam a API com chaves e não podem fazer login com senha nem com login único.',
+      none: 'Nenhuma',
+      count_one: '{{count}} conta',
+      count_many: '{{count}} contas',
+      count_other: '{{count}} contas',
+    },
+    off: 'Desativado',
+    form: {
+      unsaved: 'Alterações não salvas',
+      discard: 'Descartar alterações',
+      save: 'Salvar',
+      saved: 'Configurações salvas',
+      savedNow: 'Novos acessos e solicitações já as usam.',
+      shadowed:
+        'Ainda não está em uso: a variável de ambiente {{name}} ainda a define.',
+      overridden: 'Ainda não está em uso: a implantação ainda a define.',
+      discardTitle: 'Descartar alterações não salvas?',
+      discardDescription:
+        'Suas alterações não foram salvas. Se continuar, elas serão perdidas.',
+      keepEditing: 'Continuar editando',
+      readOnlyFrom: 'Não pode ser alterado aqui · definido por',
+      unit: 'Unidade',
+      units: {
+        seconds: 'segundos',
+        minutes: 'minutos',
+        hours: 'horas',
+        days: 'dias',
+      },
+      viewOnly:
+        'Você pode ver estas configurações, mas não alterá-las: é preciso a permissão Configurar de Autenticação.',
+      storeDisabled:
+        'Estas configurações não podem ser salvas aqui porque o aplicativo não tem armazenamento de configuração. Altere-as no config.yml e reinicie.',
+      noStore:
+        'Estas configurações não podem ser alteradas com o aplicativo em execução. Altere-as no config.yml e reinicie.',
+      errors: {
+        range: 'Informe um número inteiro de {{min}} a {{max}}.',
+        durationRange: 'Informe uma duração de {{min}} a {{max}}.',
+        minAboveMax: 'O comprimento mínimo não pode ser maior que o máximo.',
+        updateAgeAboveExpiry: 'Não pode ser maior que a duração da sessão.',
+        noVerificationSender:
+          'Ainda não há um serviço de envio que possa enviar e-mails de verificação. Adicione primeiro um canal de e-mail.',
+        noResetSender:
+          'Ainda não há um serviço de envio que possa enviar e-mails de redefinição. Adicione primeiro um canal de e-mail.',
+        invalid: 'Este valor não foi aceito.',
+        conflict:
+          'Outra pessoa alterou estas configurações antes. Os valores dela foram carregados e suas alterações mantidas; confira e salve de novo.',
+        readOnly: 'Estas configurações não podem ser salvas aqui.',
+        locked:
+          'Uma configuração que você alterou é fixada pela implantação e não pode ser alterada aqui.',
+        forbidden: 'Você não tem permissão para alterar estas configurações.',
+        failed: 'Não foi possível salvar as configurações. Tente novamente.',
+      },
     },
   },
   guide: {

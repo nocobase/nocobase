@@ -44,6 +44,7 @@ const zhCN: NotificationProvidersResource = {
   },
   usedBy: {
     passwordReset: '密码重置',
+    emailVerification: '邮箱验证',
     invitations: '用户邀请',
   },
   issues: {

@@ -80,15 +80,15 @@ export async function createAuthFixture(
   );
   const caching = createCaching();
   const connection = database.connection();
-  const auth = new Auth({
-    connection,
+  const settings = {
     baseURL: 'http://localhost/api/auth',
     secret: testSecret,
     advanced: { cookiePrefix: 'nocobase3' },
     secondaryStorage: createAuthStorage(caching),
     session: { storeSessionInDatabase: true },
     ...options,
-  });
+  } satisfies Omit<AuthOptions, 'connection'>;
+  const auth = new Auth({ connection, ...settings });
   const router = new Hono<AuthEnv>();
   router.on(['GET', 'POST'], '/api/auth/*', (context) =>
     auth.handler(context.req.raw),
@@ -127,6 +127,8 @@ export async function createAuthFixture(
 
   return {
     auth,
+    /** What the fixture built `auth` from, for `auth.reconfigure()`. */
+    settings,
     connection,
     database,
     router,
