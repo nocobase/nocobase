@@ -946,17 +946,28 @@ describe('DepartmentSelect', () => {
     await userEvent.keyboard('{Control>}a{/Control}');
     expect(target().selectionStart).toBe(0);
     expect(target().selectionEnd).toBe(southPath.length);
-    // The keys arrive within one task, as a quick typist's do: awaiting a simulated keystroke yields to timers, so on
-    // a slow machine the search delay could run out between two keys and ask for a prefix.
-    for (const [index, key] of [...'Sales'].entries()) {
-      act(() => {
-        fireEvent.input(target(), {
-          target: { value: 'Sales'.slice(0, index + 1) },
-          inputType: 'insertText',
-          data: key,
+    // A virtual clock times the typing: 50 ms between keys, as a quick typist's, however slow the machine is. A search
+    // delay shorter than that pause asks for a prefix; once the keys stop, the pending search runs.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      for (const [index, key] of [...'Sales'].entries()) {
+        act(() => {
+          fireEvent.input(target(), {
+            target: { value: 'Sales'.slice(0, index + 1) },
+            inputType: 'insertText',
+            data: key,
+          });
         });
+        expect(target().value).toBe('Sales'.slice(0, index + 1));
+        act(() => {
+          vi.advanceTimersByTime(50);
+        });
+      }
+      act(() => {
+        vi.runOnlyPendingTimers();
       });
-      expect(target().value).toBe('Sales'.slice(0, index + 1));
+    } finally {
+      vi.useRealTimers();
     }
     await waitFor(() =>
       expect(
