@@ -970,6 +970,46 @@ describe('the password section', () => {
     );
   });
 
+  it('shows the reason the server refused a value under it, and one no input holds in the save bar', async () => {
+    i18n.resource = enUS;
+    api.request = () =>
+      Promise.reject(
+        new ApiClientError(
+          'CONFIG_INVALID' as never,
+          {
+            error: {
+              metadata: {
+                paths: [
+                  {
+                    path: 'auth.emailAndPassword.minPasswordLength',
+                    reason: 'invalid',
+                    message: 'must be at least what the policy requires.',
+                  },
+                  {
+                    path: 'mailers.default',
+                    reason: 'invalid',
+                    message: 'Referenced mailer is missing or disabled.',
+                  },
+                ],
+              },
+            },
+          } as never,
+        ),
+      );
+    show(<PasswordTab settings={editable()} />);
+    const minimum = screen.getByRole('textbox', { name: 'Minimum length' });
+    fireEvent.change(minimum, { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await act(() => Promise.resolve());
+    expect(minimum).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      screen.getByText('must be at least what the policy requires.'),
+    ).toBeInTheDocument();
+    expect(saveBar()).toHaveTextContent(
+      'mailers.default: Referenced mailer is missing or disabled.',
+    );
+  });
+
   it('loads the newer settings and keeps the input when someone else saved first', async () => {
     i18n.resource = enUS;
     api.request = () =>

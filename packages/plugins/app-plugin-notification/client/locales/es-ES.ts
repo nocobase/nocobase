@@ -212,6 +212,10 @@ const esES: LocaleResource<typeof enUS> = {
           'Introduzca al menos 1 solicitud y una ventana de 1 a 86400 segundos, en números enteros.',
         name: 'Empiece con una letra y use solo letras, dígitos, - o _; ningún otro canal puede tener ese nombre.',
         invalid: 'Revise este valor.',
+        userNeedsPassword:
+          'Si introduces un usuario, introduce también la contraseña.',
+        passwordNeedsUser:
+          'Si introduces una contraseña, introduce también el usuario.',
       },
     },
     change: {

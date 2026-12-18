@@ -215,6 +215,10 @@ const frFR: LocaleResource<typeof enUS> = {
           'Saisissez au moins 1 requête et une fenêtre de 1 à 86400 secondes, en nombres entiers.',
         name: 'Commencez par une lettre et n’utilisez que des lettres, chiffres, - ou _ ; aucun autre canal ne doit porter ce nom.',
         invalid: 'Vérifiez cette valeur.',
+        userNeedsPassword:
+          "Saisissez aussi le mot de passe avec le nom d'utilisateur.",
+        passwordNeedsUser:
+          "Saisissez aussi le nom d'utilisateur avec le mot de passe.",
       },
     },
     change: {

@@ -55,6 +55,8 @@ export interface SettingsEditor {
   /** Whether a save is on its way: inputs wait for it without becoming read-only. */
   readonly saving: boolean;
   readonly error: (key: SettingKey) => SettingError | undefined;
+  /** The reason the server gave for refusing this setting's value, shown in place of a generic one. */
+  readonly reason: (key: SettingKey) => string | undefined;
   readonly id: (key: SettingKey) => string;
 }
 
@@ -117,14 +119,19 @@ export function SettingsForm({
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const [refused, setRefused] = useState<ReadonlySet<SettingKey>>(new Set());
+  // The server's reasons for refusing values: by input where a path names one, the rest for the save bar.
+  const [refused, setRefused] = useState<ReadonlyMap<SettingKey, string>>(
+    new Map(),
+  );
+  const [otherReasons, setOtherReasons] = useState<readonly string[]>([]);
   const canEdit = canEditSettings(settings);
   const form = settingsForm(settings, draft, keys);
   const leaveDialog = useLeaveGuard(canEdit && form.dirty);
 
   const set = (changes: SettingsDraft) => {
     setFailure(undefined);
-    setRefused(new Set());
+    setRefused(new Map());
+    setOtherReasons([]);
     const saved = savedValues(settings);
     setDraft((current) => withoutSaved({ ...current, ...changes }, saved));
   };
@@ -132,7 +139,8 @@ export function SettingsForm({
     setDraft({});
     setSubmitted(false);
     setFailure(undefined);
-    setRefused(new Set());
+    setRefused(new Map());
+    setOtherReasons([]);
   };
   const editor: SettingsEditor = {
     settings,
@@ -148,6 +156,7 @@ export function SettingsForm({
       key === 'passwordResetEnabled'
         ? (form.errors.get(key) ?? (refused.has(key) ? 'invalid' : undefined))
         : undefined,
+    reason: (key) => (form.errors.has(key) ? undefined : refused.get(key)),
     id: (key) => `${formId}-${key}`,
   };
 
@@ -178,9 +187,10 @@ export function SettingsForm({
       setFailure(
         t(`settings.form.errors.${REFUSALS[reason ?? ''] ?? 'failed'}`),
       );
-      const paths = refusedPaths(cause);
-      setRefused(new Set(paths));
-      const first = keys.find((key) => paths.includes(key));
+      const { fields, others } = refusedPaths(cause);
+      setRefused(fields);
+      setOtherReasons(others);
+      const first = keys.find((key) => fields.has(key));
       if (first) focusSetting(editor.id(first));
       // Somebody else saved first: load theirs, so saving again goes over the settings as they are now.
       if (reason === 'CONFIG_REVISION_CONFLICT') onReload();
@@ -235,9 +245,16 @@ export function SettingsForm({
             data-slot='authentication-settings-save-bar'
           >
             {failure ? (
-              <p className='text-destructive' role='alert'>
-                {failure}
-              </p>
+              <div className='grid gap-1 text-destructive' role='alert'>
+                <p>{failure}</p>
+                {otherReasons.length ? (
+                  <ul className='list-disc pl-4'>
+                    {otherReasons.map((reason) => (
+                      <li key={reason}>{reason}</li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
             ) : null}
             <div className='flex min-w-0 flex-wrap items-center gap-2'>
               <span
@@ -273,18 +290,31 @@ function focusSetting(id: string): void {
   element.focus();
 }
 
-/** The inputs a refusal of the configuration names. */
-function refusedPaths(cause: unknown): SettingKey[] {
-  if (!(cause instanceof ApiClientError)) return [];
+/**
+ * The paths a refusal of the configuration names, with the reasons the server gives: by input where a path is one an
+ * input saves to, and the others, with their paths, for the save bar.
+ */
+function refusedPaths(cause: unknown): {
+  readonly fields: ReadonlyMap<SettingKey, string>;
+  readonly others: readonly string[];
+} {
+  const fields = new Map<SettingKey, string>();
+  const others: string[] = [];
+  if (!(cause instanceof ApiClientError)) return { fields, others };
   const error: unknown = Reflect.get(Object(cause.payload), 'error');
   const metadata: unknown = Reflect.get(Object(error), 'metadata');
   const paths: unknown = Reflect.get(Object(metadata), 'paths');
-  if (!Array.isArray(paths)) return [];
-  return paths.flatMap((entry: unknown) => {
+  if (!Array.isArray(paths)) return { fields, others };
+  for (const entry of paths as unknown[]) {
     const path: unknown = Reflect.get(Object(entry), 'path');
-    const key = typeof path === 'string' ? SETTING_PATHS[path] : undefined;
-    return key ? [key] : [];
-  });
+    const message: unknown = Reflect.get(Object(entry), 'message');
+    if (typeof path !== 'string') continue;
+    const reason = typeof message === 'string' ? message : '';
+    const key = SETTING_PATHS[path];
+    if (key) fields.set(key, reason);
+    else others.push(reason ? `${path}: ${reason}` : path);
+  }
+  return { fields, others };
 }
 
 /** The props an input of `key` takes, for its label, explanation and error. */
@@ -321,7 +351,8 @@ function FieldMessage({
       id={`${editor.id(name)}-error`}
       role='alert'
     >
-      {t(`settings.form.errors.${message[error] ?? error}`, values)}
+      {(error === 'invalid' && editor.reason(name)) ||
+        t(`settings.form.errors.${message[error] ?? error}`, values)}
     </p>
   );
 }

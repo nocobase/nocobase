@@ -205,6 +205,8 @@ const enUS = {
           'Enter at least 1 request and a window from 1 to 86400 seconds, as whole numbers.',
         name: 'Start with a letter and use only letters, digits, - or _; no other channel may have the name.',
         invalid: 'Check this value.',
+        userNeedsPassword: 'Enter the password too when you enter a user name.',
+        passwordNeedsUser: 'Enter the user name too when you enter a password.',
       },
     },
     change: {

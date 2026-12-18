@@ -461,7 +461,10 @@ function renderSettings(
     answer,
     route,
     emailAddable = false,
+    fields = smtpFields,
   }: {
+    /** The fields the SMTP and Email types declare. */
+    readonly fields?: readonly object[];
     /** Read on every load, so a test can change it between loads. */
     readonly configuration?: () => object;
     readonly answer?: (call: Call) => unknown;
@@ -493,13 +496,13 @@ function renderSettings(
                 type: 'smtp',
                 channelType: 'email',
                 typeLabel: 'SMTP',
-                ...(configuration ? { fields: smtpFields, addable: true } : {}),
+                ...(configuration ? { fields, addable: true } : {}),
               },
               {
                 type: 'email',
                 channelType: 'email',
                 ...(configuration && emailAddable
-                  ? { fields: smtpFields, addable: true }
+                  ? { fields, addable: true }
                   : {}),
               },
               {
@@ -917,6 +920,112 @@ describe('notification settings page', () => {
       expect(copied).not.toMatch(/\{\{/u);
     },
   );
+
+  describe('the mail server sign-in and refused values', () => {
+    const fields = [
+      { key: 'host', label: 'SMTP host', input: 'text', required: true },
+      { key: 'auth.user', label: 'Username', input: 'text' },
+      { key: 'auth.pass', label: 'Password', input: 'secret' },
+      { key: 'from', label: 'Sender', input: 'text', required: true },
+    ];
+    const configuration = () => ({
+      revision: '1',
+      storeEnabled: true,
+      canConfigure: true,
+      channelsWritable: true,
+    });
+    const refusal = (paths: readonly object[]) =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'CONFIG_INVALID',
+            message: 'The changed configuration does not pass its validation.',
+            metadata: { paths },
+          },
+        }),
+        { status: 400, headers: { 'content-type': 'application/json' } },
+      );
+    const fill = async (values: Readonly<Record<string, string>>) => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Add channel' }),
+      );
+      const add = await screen.findByRole('dialog', { name: 'Add channel' });
+      fireEvent.change(within(add).getByLabelText(/Channel name/u), {
+        target: { value: 'ops' },
+      });
+      for (const [label, value] of Object.entries(values))
+        fireEvent.change(within(add).getByLabelText(new RegExp(label, 'u')), {
+          target: { value },
+        });
+      fireEvent.click(within(add).getByRole('button', { name: 'Save' }));
+      return add;
+    };
+
+    it('asks for the password with a user name, and sends nothing', async () => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage', 'configure'], [], calls, {
+        configuration,
+        fields,
+      });
+      const add = await fill({
+        'SMTP host': '127.0.0.1',
+        Username: 'PiEgg',
+        Sender: 'ops@ops.test',
+      });
+      expect(
+        await within(add).findByText(
+          'Enter the password too when you enter a user name.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(add).getByLabelText(/Password/u)).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+    });
+
+    it('shows a refused value under its field, and a reason no field holds in the alert', async () => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage', 'configure'], [], calls, {
+        configuration,
+        fields,
+        answer: (call) =>
+          call.method === 'POST' && call.path === 'notifications/channels'
+            ? refusal([
+                {
+                  path: 'mailers.ops.auth',
+                  reason: 'invalid',
+                  message: 'SMTP authentication is invalid.',
+                },
+                {
+                  path: 'mailers.default',
+                  reason: 'invalid',
+                  message: 'Referenced mailer is missing or disabled.',
+                },
+              ])
+            : undefined,
+      });
+      const add = await fill({
+        'SMTP host': '127.0.0.1',
+        Username: 'PiEgg',
+        Password: 'secret',
+        Sender: 'ops@ops.test',
+      });
+      // `auth` names both sign-in fields.
+      expect(
+        await within(add).findAllByText('SMTP authentication is invalid.'),
+      ).toHaveLength(2);
+      // The dialog's alert, beside the field errors, says why rather than only that saving failed.
+      const alert = within(add)
+        .getAllByRole('alert')
+        .find((item) => item.tagName === 'P')!;
+      expect(alert).toHaveTextContent(
+        'mailers.default: Referenced mailer is missing or disabled.',
+      );
+    });
+  });
 
   it('opens the dialog adding a channel at the type a link names, and leaves the link once it closes', async () => {
     const calls: Call[] = [];

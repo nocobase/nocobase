@@ -200,6 +200,8 @@ const zhTW: LocaleResource<typeof enUS> = {
           '請輸入不少於 1 的整數次數，以及 1 到 86400 秒的整數時間窗口。',
         name: '請以字母開頭，只使用字母、數字、- 或 _，且不能與其他管道重名。',
         invalid: '請檢查這個值。',
+        userNeedsPassword: '填寫使用者名稱時也需要填寫密碼。',
+        passwordNeedsUser: '填寫密碼時也需要填寫使用者名稱。',
       },
     },
     change: {

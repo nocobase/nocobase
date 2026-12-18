@@ -203,6 +203,8 @@ const koKR: LocaleResource<typeof enUS> = {
         rateLimit: '1 이상의 횟수와 1~86400초의 시간 창을 정수로 입력하세요.',
         name: '영문자로 시작하고 영문자, 숫자, -, _만 사용하며 다른 채널과 이름이 겹치지 않아야 합니다.',
         invalid: '이 값을 확인하세요.',
+        userNeedsPassword: '사용자 이름을 입력하면 비밀번호도 입력해야 합니다.',
+        passwordNeedsUser: '비밀번호를 입력하면 사용자 이름도 입력해야 합니다.',
       },
     },
     change: {

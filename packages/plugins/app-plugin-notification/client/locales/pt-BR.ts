@@ -213,6 +213,8 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Informe ao menos 1 solicitação e uma janela de 1 a 86400 segundos, em números inteiros.',
         name: 'Comece com uma letra e use apenas letras, dígitos, - ou _; nenhum outro canal pode ter esse nome.',
         invalid: 'Verifique este valor.',
+        userNeedsPassword: 'Informe também a senha ao informar o usuário.',
+        passwordNeedsUser: 'Informe também o usuário ao informar a senha.',
       },
     },
     change: {

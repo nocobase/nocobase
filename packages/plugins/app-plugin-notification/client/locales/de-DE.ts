@@ -214,6 +214,8 @@ const deDE: LocaleResource<typeof enUS> = {
           'Geben Sie mindestens 1 Anfrage und ein Zeitfenster von 1 bis 86400 Sekunden als ganze Zahlen ein.',
         name: 'Beginnen Sie mit einem Buchstaben und verwenden Sie nur Buchstaben, Ziffern, - oder _; kein anderer Kanal darf so heißen.',
         invalid: 'Prüfen Sie diesen Wert.',
+        userNeedsPassword: 'Geben Sie zum Benutzernamen auch das Passwort ein.',
+        passwordNeedsUser: 'Geben Sie zum Passwort auch den Benutzernamen ein.',
       },
     },
     change: {
