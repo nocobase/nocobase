@@ -72,7 +72,7 @@ export interface CreateUserManagementServiceOptions {
   readonly publishUserAccountEvent?: (event: UserAccountEvent) => void;
   /** Sends invitation emails; without one, authorized inviters deliver links themselves. */
   readonly mailer?: InvitationMailer;
-  /** Links use publicOrigin when configured, or the origin each caller passes. */
+  /** Email requires publicOrigin. Private links can use the origin the caller passes. */
   readonly site?: InvitationSite;
   /** The application's languages, for an invitation's language; absent in an application assembled without i18n. */
   readonly i18n?: Pick<I18nRuntime, 'getLocales' | 'getDefaultLocale'>;

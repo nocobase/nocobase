@@ -41,7 +41,11 @@ const usersListInvitations: AppApiRouteContribution<AppPluginApplication> =
         },
       }),
       async (context) => {
-        const data = await users.listInvitations();
+        // Older clients use an empty object to decide whether they can request a link.
+        const data = (await users.listInvitations()).map((invitation) => ({
+          ...invitation,
+          data: Object.keys(invitation.data).length ? { redacted: true } : {},
+        }));
         return context.json({ data, meta: { total: data.length } });
       },
     );

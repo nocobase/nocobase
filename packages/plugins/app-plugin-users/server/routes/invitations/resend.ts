@@ -18,7 +18,7 @@ import {
   handleUsersApiError,
   InvitationParams,
   requireSignIn,
-  USERS_ACTIONS,
+  requireInvitationRoleAccess,
   guardUsers,
   ResendInvitationQuery,
   UserInvitationResultSchema,
@@ -78,12 +78,13 @@ const usersResendInvitation: AppApiRouteContribution<AppPluginApplication> =
             message:
               'Only the original inviter can retrieve a link through the originating application.',
           });
-        if (own && Object.keys(invitation.roleScopes).length > 0)
-          await context.get('authz').policy(USERS_ACTIONS.assignRole);
+        if (Object.keys(invitation.roleScopes).length > 0)
+          await requireInvitationRoleAccess(context);
         // The inviter's interface language, when the application mounts the i18n middleware.
         const inviterLocale = getRequestLocale(context);
         const result = await users.resendInvitation(invitationId, {
           sendEmail,
+          actorId: actorOf(context),
           ...(inviterLocale ? { inviterLocale } : {}),
           origin: new URL(context.req.url).origin,
         });

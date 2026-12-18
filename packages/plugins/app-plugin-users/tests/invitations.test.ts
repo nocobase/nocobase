@@ -160,7 +160,7 @@ describe('user invitations', () => {
   });
 
   it.each([true, false])(
-    'uses the request origin without publicOrigin and accepts the link when mail succeeds: %s',
+    'keeps a request-derived origin out of email even with a mailer: %s',
     async (emailAvailable) => {
       const local = createUserManagementService({
         database,
@@ -183,9 +183,9 @@ describe('user invitations', () => {
         origin: ORIGIN,
       });
       if (result.outcome !== 'invited') throw new Error('Expected invitation');
-      expect(result.emailSent).toBe(emailAvailable);
+      expect(result.emailSent).toBe(false);
       expect(result.inviteUrl).toContain(`${ORIGIN}/main/invite/`);
-      if (emailAvailable) expect(mail[0].text).toContain(result.inviteUrl);
+      expect(mail).toEqual([]);
       const token = result.inviteUrl?.split('/').at(-1) ?? '';
       const joined = await local.acceptInvitation({
         token,
@@ -199,6 +199,27 @@ describe('user invitations', () => {
       expect(Boolean(account?.emailVerified)).toBe(false);
     },
   );
+
+  it('rejects unsafe link protocols before storing an invitation', async () => {
+    const local = createUserManagementService({
+      database,
+      users: userAdministration(database.connection()),
+      roleScopes: createUserRoleScopeRegistry(),
+      site: {
+        publicOrigin: 'ftp://invalid.example',
+        publicBasePath: '/main',
+        appTitle: 'Test',
+      },
+    });
+    await expect(
+      local.invite({
+        emails: ['invalid@example.test'],
+        invitedBy: 'ann',
+        origin: ORIGIN,
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_INVITATION' });
+    expect(await local.listInvitations()).toEqual([]);
+  });
 
   it('prefers the configured origin over the request origin', async () => {
     const [result] = await service.invite({

@@ -364,6 +364,7 @@ export interface UserManagementService {
     input?: {
       readonly origin?: string;
       readonly sendEmail?: boolean;
+      readonly actorId?: string;
       /** The email's language for an invitation created before languages were kept; otherwise its own is used. */
       readonly inviterLocale?: string;
     },

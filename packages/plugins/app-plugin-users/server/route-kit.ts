@@ -207,6 +207,15 @@ export function actorOf(context: AuthorizedContext): string {
   return context.get('authz').identity.principal.id;
 }
 
+// An invitation has no account yet against which to evaluate a record filter.
+export async function requireInvitationRoleAccess(
+  context: AuthorizedContext,
+): Promise<void> {
+  const { read } = await context.get('authz').policy(USERS_ACTIONS.assignRole);
+  if (read !== true && (!read || read.scope !== true))
+    throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
+}
+
 /** Options of `submitUserChange()`. */
 export interface SubmitUserChangeOptions {
   /**

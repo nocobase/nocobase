@@ -200,6 +200,12 @@ describe('user account state routes', () => {
       .execute();
     for (const [method, path, body, reason] of [
       [
+        'POST',
+        '/users/invitations',
+        { emails: ['new@example.test'], roleScopes },
+        'ROLE_ASSIGNMENT_DENIED',
+      ],
+      [
         'PUT',
         '/users/admin-1/roleScopes/app',
         { value: ['editor'] },
@@ -584,6 +590,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       );
       if (mode === 'allowed') {
         expect(service.resendInvitation).toHaveBeenCalledWith('invitation-1', {
+          actorId: 'admin-1',
           origin: 'http://localhost',
           sendEmail: false,
         });
@@ -610,6 +617,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       ).status,
     ).toBe(200);
     expect(service.resendInvitation).toHaveBeenCalledWith('invitation-1', {
+      actorId: 'admin-1',
       origin: 'http://localhost',
       sendEmail: true,
     });
@@ -645,7 +653,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       const router = await createUsersRouter(
         createApplication('allowed', service, {
           requireAction: async ({ action }) => {
-            if (action !== 'invite') throw denied();
+            if (action !== 'invite' && action !== 'assignRole') throw denied();
           },
         }),
       );
@@ -826,6 +834,70 @@ describe('@nocobase/app-plugin-users API routes', () => {
     );
     expect(invite.status).toBe(401);
     expect(service.invite).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'limited'])(
+    'refuses %s assignment access for creation and another manager’s resend',
+    async (access) => {
+      const service = userService();
+      const original = (await service.getInvitation('invitation-1'))!;
+      const roleScopes = { app: ['editor'] };
+      const pending = {
+        ...original,
+        invitedBy: { id: 'other', name: 'Other' },
+        roleScopes,
+        data: { plugin: { private: 'sensitive' } },
+      };
+      vi.mocked(service.getInvitation).mockResolvedValue(pending);
+      vi.mocked(service.listInvitations).mockResolvedValue([pending]);
+      const router = await createUsersRouter(
+        createApplication('allowed', service, {
+          limitedRoles: access === 'limited',
+          requireAction: async ({ action }) => {
+            if (access === 'missing' && action === 'assignRole') throw denied();
+          },
+        }),
+      );
+      const list = await router.request('/users/invitations');
+      expect(await list.json()).toEqual({
+        data: [{ ...pending, data: { redacted: true } }],
+        meta: { total: 1 },
+      });
+      for (const [suffix, body] of [
+        ['', { emails: ['new@example.test'], roleScopes }],
+        ['/invitation-1/resend', undefined],
+      ] as const) {
+        const response = await router.request('/users/invitations' + suffix, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        expect(response.status).toBe(403);
+      }
+      expect(service.invite).not.toHaveBeenCalled();
+      expect(service.resendInvitation).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects an unbounded personal key on invitation acceptance', async () => {
+    const service = userService();
+    const router = await createUsersRouter(
+      createApplication('allowed', service, { authenticatedUserId: 'invited' }),
+    );
+    const response = await router.request('/users/invitations/accept', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': 'test-session',
+      },
+      body: JSON.stringify({
+        token: 'invite-token',
+        name: 'Nia',
+        password: '',
+      }),
+    });
+    expect(response.status).toBe(403);
+    expect(service.acceptInvitation).not.toHaveBeenCalled();
   });
 
   it('requires assign-role before an invitation may carry roles', async () => {
@@ -1692,6 +1764,7 @@ function createApplication(
     }) => Promise<void>;
     readonly authenticatedUserId?: string;
     readonly scopedSession?: boolean;
+    readonly limitedRoles?: boolean;
     readonly logger?: { info: ReturnType<typeof vi.fn> };
     /** What the i18n middleware would have resolved for the request. */
     readonly requestLocale?: string;
@@ -1704,7 +1777,10 @@ function createApplication(
       context.set(
         'auth',
         options.authenticatedUserId
-          ? { user: { id: options.authenticatedUserId } }
+          ? {
+              user: { id: options.authenticatedUserId },
+              session: { token: 'test-session' },
+            }
           : null,
       );
       await next();
@@ -1728,6 +1804,17 @@ function createApplication(
         identity: { principal: { type: 'user', id: 'admin-1' } },
         policy: async (check) => {
           await options.requireAction?.(check);
+          if (options.limitedRoles && check.action === 'assignRole')
+            return {
+              read: {
+                scope: {
+                  kind: 'condition',
+                  path: ['id'],
+                  operator: '$eq',
+                  value: 'admin-1',
+                },
+              },
+            };
           return { read: true, update: true, create: true, delete: true };
         },
       });

@@ -871,7 +871,6 @@ describe('Invite users', () => {
       enUS.invitations.revoke,
     ]);
     expect(await menuOf('other-roles@example.test')).toEqual([
-      enUS.invitations.resend,
       enUS.invitations.revoke,
     ]);
   });
