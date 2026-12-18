@@ -1,3 +1,4 @@
+import { withProviderLock } from '../provider-lock.js';
 import {
   ServiceProvider,
   type ServiceResolver,
@@ -194,6 +195,13 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
             credentials: container.resolve(mailCredentialVaultToken),
           },
           credentials: container.resolve(mailCredentialVaultToken),
+          withProviderLock: (name, save) =>
+            withProviderLock(this.app, name, async () => {
+              // A shared lock may have been held by another instance which changed the store.
+              if (this.app.config.status?.().store.shared)
+                await this.app.config.reload();
+              await save();
+            }),
           resolveProviderConfig: (provider) =>
             this.resolveProviderConfig(provider),
           listProviderConfigs: () => this.listProviderConfigs(),

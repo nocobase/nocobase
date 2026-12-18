@@ -1,7 +1,7 @@
 import { notifyMailMessageChange } from '../realtime.js';
 import { recipientIssues } from '../../shared/addresses.js';
 import { createHash } from 'node:crypto';
-import { SendMailOperation } from '../operations/send-mail.js';
+import { parseFutureDate, SendMailOperation } from '../operations/send-mail.js';
 import {
   type MailManagedSubmissionView,
   type MailOperationContext,
@@ -214,11 +214,6 @@ export class MailSubmissionsService {
       // Preflight every child before any operation can create or close anything.
       for (const [index, recipient] of input.recipients.entries()) {
         const idempotencyKey = `${bulkKeyPrefix}:${index}`;
-        const existing =
-          await this.dependencies.store.getSubmissionByIdempotencyKey(
-            input.accountId,
-            idempotencyKey,
-          );
         const replay = await this.sendMail.replayTerminalSubmission(context, {
           ...input,
           draftMessageId: undefined,
@@ -226,7 +221,6 @@ export class MailSubmissionsService {
           to: [recipient],
           cc: [],
           bcc: [],
-          scheduledAt: input.scheduledAt ?? existing?.scheduledAt,
           idempotencyKey,
         });
         if (!replay) throw invalidBatch;
@@ -234,28 +228,26 @@ export class MailSubmissionsService {
       }
       return submissions;
     }
+    const bulkSchedule = input.scheduledAt
+      ? parseFutureDate(input.scheduledAt)
+      : new Date(Date.now() + 1000).toISOString();
     for (const [index, recipient] of input.recipients.entries()) {
       const idempotencyKey = `${bulkKeyPrefix}:${index}`;
-      const existing =
-        await this.dependencies.store.getSubmissionByIdempotencyKey(
-          input.accountId,
-          idempotencyKey,
-        );
       submissions.push(
         toSubmissionView(
-          await this.sendMail.execute(context, {
-            ...input,
-            draftMessageId: undefined,
-            sourceDraft,
-            to: [recipient],
-            cc: [],
-            bcc: [],
-            scheduledAt:
-              input.scheduledAt ??
-              existing?.scheduledAt ??
-              new Date(Date.now() + 1_000).toISOString(),
-            idempotencyKey,
-          }),
+          await this.sendMail.execute(
+            context,
+            {
+              ...input,
+              draftMessageId: undefined,
+              sourceDraft,
+              to: [recipient],
+              cc: [],
+              bcc: [],
+              idempotencyKey,
+            },
+            { bulkSchedule },
+          ),
         ),
       );
     }

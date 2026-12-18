@@ -24,7 +24,7 @@ export class MailAuthorizationStore {
         providerName: transaction.provider.name,
         redirectUri: transaction.redirectUri,
         verifierCredentialReference: transaction.verifierCredentialReference,
-        scopes: JSON.stringify(transaction.scopes),
+        scopes: transaction.scopes,
         initialSyncReceivedAfter: transaction.initialSyncReceivedAfter ?? null,
         syncFolderIds: jsonOrNull(transaction.syncFolderIds ?? undefined),
         browserBindingHash: transaction.browserBindingHash ?? null,

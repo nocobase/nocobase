@@ -13,6 +13,7 @@ import { Hono } from 'hono';
 import {
   MAIL_ACCESS,
   SettingsProviderParams,
+  DeleteSettingsProviderQuery,
   deleteMailSettingsProvider,
   describeMailRoute,
   requireMailAccess,
@@ -52,11 +53,13 @@ const mailDeleteSettingsProvider: AppApiRouteContribution<AppPluginApplication> 
       // The configuration records the change itself, without values.
       describeAudit(false),
       apiValidator('param', SettingsProviderParams),
+      apiValidator('query', DeleteSettingsProviderQuery),
       async (context) => {
         await deleteMailSettingsProvider(
           app,
           context.req.valid('param').providerName,
           operationContext(context),
+          context.req.valid('query').revision,
         );
         return context.body(null, 204);
       },

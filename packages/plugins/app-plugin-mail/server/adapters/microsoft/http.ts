@@ -109,18 +109,29 @@ export function graphBase(config: MicrosoftMailProviderConfig): string {
 export async function responseError(
   response: Response,
 ): Promise<MailProviderError> {
+  let code = `MICROSOFT_HTTP_${response.status}`;
   let message = `Microsoft Graph request failed with status ${response.status}.`;
   try {
     const body = await readJson<{
       error?: { code?: string; message?: string };
     }>(response);
     message = body.error?.message ?? message;
+    const reason = body.error?.code ?? '';
+    if (
+      [400, 404].includes(response.status) &&
+      /^(?:Error)?(?:SyncStateNotFound|InvalidSyncStateData|InvalidSyncState|ResyncRequired|ResyncChangesApplyDifferences|ResyncChangesUploadDifferences)$/i.test(
+        reason,
+      )
+    )
+      code = 'MICROSOFT_SYNC_CURSOR_INVALID';
+    if (response.status === 404 && /^(?:Error)?FolderNotFound$/i.test(reason))
+      code = 'MICROSOFT_FOLDER_NOT_FOUND';
   } catch {
     // Some Provider errors do not use a JSON response body.
   }
   const retryAfterMs = parseRetryAfter(response.headers.get('retry-after'));
   return {
-    code: `MICROSOFT_HTTP_${response.status}`,
+    code,
     message,
     category:
       response.status === 401 || response.status === 403

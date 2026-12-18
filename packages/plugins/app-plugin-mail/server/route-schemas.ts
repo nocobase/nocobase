@@ -1517,11 +1517,20 @@ const enabled = z.boolean().optional().meta({
     '`false` keeps the Provider but stops its accounts from connecting, synchronizing and sending.',
 });
 
+const revision = z.string().min(1).meta({
+  description: 'The `configuration.revision` the change was made against.',
+});
+
+export const DeleteSettingsProviderQuery: z.ZodObject<
+  { revision: z.ZodString },
+  z.core.$strip
+> = z.object({ revision });
 export const CreateSettingsProviderInput: z.ZodType<
   MailCreateSettingsProviderInput,
   MailCreateSettingsProviderInput
 > = z.discriminatedUnion('type', [
   z.strictObject({
+    revision,
     name: providerName.optional(),
     title: providerTitle.optional(),
     type: z.literal('gmail'),
@@ -1529,6 +1538,7 @@ export const CreateSettingsProviderInput: z.ZodType<
     ...gmailSettings,
   }),
   z.strictObject({
+    revision,
     name: providerName.optional(),
     title: providerTitle.optional(),
     type: z.literal('microsoft'),
@@ -1536,6 +1546,7 @@ export const CreateSettingsProviderInput: z.ZodType<
     ...microsoftSettings,
   }),
   z.strictObject({
+    revision,
     name: providerName.optional(),
     title: providerTitle.optional(),
     type: z.literal('imap-smtp'),
@@ -1543,10 +1554,6 @@ export const CreateSettingsProviderInput: z.ZodType<
     ...imapSmtpSettings,
   }),
 ]);
-
-const revision = z.string().min(1).meta({
-  description: 'The `configuration.revision` the change was made against.',
-});
 
 export const UpdateSettingsProviderInput: z.ZodType<
   MailUpdateSettingsProviderInput,

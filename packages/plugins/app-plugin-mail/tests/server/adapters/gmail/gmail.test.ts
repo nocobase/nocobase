@@ -673,6 +673,46 @@ describe('Gmail Mail Provider', () => {
     const listUrl = new URL(String(fetchMock.mock.calls[1][0]));
     expect(listUrl.searchParams.getAll('labelIds')).toEqual([]);
     expect(listUrl.searchParams.get('includeSpamTrash')).toBe('true');
+    fetchMock.mockResolvedValueOnce(Response.json({ messages: [] }));
+    await adapter.listMessages({
+      providerFolderIds: ['INBOX'],
+      receivedAfter: '2026-09-01T00:00:00.000Z',
+    });
+    expect(
+      new URL(String(fetchMock.mock.calls[2][0])).searchParams.getAll(
+        'labelIds',
+      ),
+    ).toEqual(['INBOX']);
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        history: [
+          {
+            messagesDeleted: Array.from({ length: 205 }, (_, i) => ({
+              message: { id: String(i) },
+            })),
+          },
+        ],
+        historyId: '21',
+      }),
+    );
+    const first = await adapter.listChanges({
+      cursor: { version: 'gmail-v1', value: { historyId: '20' } },
+      limit: 100,
+    });
+    if (!first.ok) throw Error('Expected history');
+    expect(first.value.deletedProviderMessageIds).toHaveLength(100);
+    const second = await adapter.listChanges({
+      cursor: first.value.nextCursor,
+      limit: 100,
+    });
+    expect(second).toMatchObject({
+      ok: true,
+      value: {
+        hasMore: true,
+        deletedProviderMessageIds: expect.arrayContaining(['100']),
+      },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('sends MIME content and preserves the original history cursor while paging', async () => {
@@ -758,7 +798,7 @@ describe('Gmail Mail Provider', () => {
     );
     const mime = Buffer.from(sendBody.raw, 'base64url').toString();
     expect(mime).toContain('Content-Type: multipart/mixed');
-    expect(mime).toContain('filename="report.txt"');
+    expect(mime).toContain('filename=report.txt');
     expect(mime).toContain(Buffer.from('report').toString('base64'));
 
     const changes = await adapter.listChanges({

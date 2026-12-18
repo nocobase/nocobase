@@ -362,7 +362,12 @@ describe('Microsoft Mail Provider', () => {
                 size: 4,
               },
             ],
+            '@odata.nextLink':
+              'https://graph.microsoft.com/v1.0/me/messages/inline-message/attachments?$skip=1',
           }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({ value: [{ id: 'second', name: 'second.txt' }] }),
         );
       vi.stubGlobal('fetch', fetchMock);
       const adapter = new MicrosoftMailProviderAdapter(
@@ -389,7 +394,17 @@ describe('Microsoft Mail Provider', () => {
         'messages' in result.value ? result.value.messages[0] : result.value;
       expect(normalized.attachments).toMatchObject([
         { providerAttachmentId: 'image-1', contentId: 'logo', inline: true },
+        { providerAttachmentId: 'second' },
       ]);
+      expect(
+        new URL(String(fetchMock.mock.calls[1][0])).searchParams.get('$top'),
+      ).toBe('100');
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ contentBytes: 'YQ==', size: 55 }),
+      );
+      expect(
+        await adapter.getAttachment('inline-message', 'second'),
+      ).toMatchObject({ ok: true, value: { size: 1 } });
       expect(String(fetchMock.mock.calls[1][0])).toContain(
         '/messages/inline-message/attachments?',
       );
@@ -1022,6 +1037,9 @@ describe('Microsoft Mail Provider', () => {
         ),
       ).toBe(true);
       expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('/draft-1/send');
+      expect(
+        new Headers(fetchMock.mock.calls.at(-1)?.[1]?.headers).get('Prefer'),
+      ).toBe('IdType="ImmutableId"');
     },
   );
 
@@ -1153,6 +1171,65 @@ describe('Microsoft Mail Provider', () => {
       },
     });
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps unrelated Graph failures and checkpoints separate from expired sync state', async () => {
+    const credentials = memoryVault();
+    await credentials.putAt('credential-1', {
+      provider: 'microsoft',
+      accessToken: 'test',
+      expiresAt: '2099-01-01T00:00:00.000Z',
+      scopes: [],
+      tokenType: 'Bearer',
+    });
+    const fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+    const adapter = new MicrosoftMailProviderAdapter(
+      context(credentials),
+      config(),
+      account(),
+    );
+    const sent =
+      'https://graph.microsoft.com/v1.0/me/mailFolders/sent/messages/delta?$deltatoken=old';
+    const cursor = {
+      version: 'microsoft-graph-v1',
+      value: {
+        folders: JSON.stringify(['inbox', 'sent']),
+        checkpoints: JSON.stringify({ sent }),
+        folderIndex: '0',
+      },
+    };
+    for (const [status, code, expected] of [
+      [400, 'BadRequest', 'MICROSOFT_HTTP_400'],
+      [400, 'SyncStateNotFound', 'MICROSOFT_SYNC_CURSOR_INVALID'],
+      [404, 'Other', 'MICROSOFT_HTTP_404'],
+    ] as const) {
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ error: { code } }, { status }),
+      );
+      expect(await adapter.listChanges({ cursor, limit: 100 })).toMatchObject({
+        ok: false,
+        error: { code: expected },
+      });
+    }
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        { error: { code: 'ErrorFolderNotFound' } },
+        { status: 404 },
+      ),
+    );
+    expect(await adapter.listChanges({ cursor, limit: 100 })).toMatchObject({
+      ok: true,
+      value: {
+        hasMore: true,
+        nextCursor: {
+          value: {
+            folders: JSON.stringify(['sent']),
+            checkpoints: JSON.stringify({ sent }),
+          },
+        },
+      },
+    });
   });
 
   it('bootstraps a newly discovered folder during incremental sync', async () => {

@@ -484,7 +484,7 @@ function ProviderActions({
           onCancel={() => setAsking(undefined)}
           onConfirm={() =>
             void run(
-              () => mail.deleteSettingsProvider(id),
+              () => mail.deleteSettingsProvider(id, revision),
               t('pages.settings.providers.deleted', {
                 defaultValue: '{{name}} deleted',
                 name,

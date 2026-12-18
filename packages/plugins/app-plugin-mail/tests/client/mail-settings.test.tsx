@@ -310,6 +310,7 @@ describe('[UI] Mail settings page', () => {
     await user.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBe(null));
     expect(mail.createSettingsProvider).toHaveBeenLastCalledWith({
+      revision: '7',
       title: '公司邮箱',
       type: 'imap-smtp',
       imap: {

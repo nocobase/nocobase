@@ -86,6 +86,8 @@ function quotaInterval(units: number, unitsPerMinute: number): number {
 
 function rescheduleReservations(): void {
   const now = Date.now();
+  for (const [key, until] of committedQuotaUntil)
+    if (until <= now) committedQuotaUntil.delete(key);
   const nextAvailable = new Map(committedQuotaUntil);
   for (const reservation of quotaReservations) {
     const startsAt = reservation.limits.reduce(

@@ -52,6 +52,7 @@ export interface SendMailOperationDependencies {
 
 export interface SendMailExecutionOptions {
   readonly scheduledDelivery?: boolean;
+  readonly bulkSchedule?: string;
 }
 
 const MAX_OUTBOUND_ATTACHMENT_COUNT = 100;
@@ -204,9 +205,6 @@ export class SendMailOperation {
         'A message cannot be both a reply and a forward.',
       );
     }
-    const now = Date.now();
-    // Reject new invalid requests before the recovery sweep can write anything.
-    // Existing terminal requests still obey the original replay/conflict contract.
     const invalid = recipientIssues(input)[0];
     if (invalid) {
       const replay = await this.replayTerminalSubmission(
@@ -217,9 +215,6 @@ export class SendMailOperation {
       if (replay) return replay;
       throw mailInvalidArgument(invalid.message, invalid.field);
     }
-    await this.dependencies.store.recoverExpiredSubmissions(
-      new Date(now).toISOString(),
-    );
     const account = await this.dependencies.store.getAccount(input.accountId);
     if (!account || account.userId !== context.actorId) {
       throw mailAccountNotFound();
@@ -284,8 +279,12 @@ export class SendMailOperation {
         providerConversationId: providerMessage.providerConversationId,
       },
     };
-    if (input.scheduledAt && !options.scheduledDelivery) {
-      const scheduledAt = parseFutureDate(input.scheduledAt);
+    if (
+      (options.bulkSchedule || input.scheduledAt) &&
+      !options.scheduledDelivery
+    ) {
+      const scheduledAt =
+        options.bulkSchedule ?? parseFutureDate(input.scheduledAt!);
       const draft = input.draftMessageId
         ? await this.dependencies.store.getMessage(
             context.actorId,
@@ -400,167 +399,199 @@ export class SendMailOperation {
         context.actorId,
         this.dependencies.logger,
       );
-    let adapter;
+    let renewal: Promise<void> | undefined;
+    const timer = setInterval(() => {
+      if (renewal) return;
+      renewal = this.dependencies.store
+        .renewSubmissionLease(
+          submission.id,
+          leaseToken,
+          new Date(Date.now() + 120_000).toISOString(),
+        )
+        .then((ok) => {
+          if (!ok) clearInterval(timer);
+        })
+        .catch((error: unknown) =>
+          writeMailLog(
+            this.dependencies.logger,
+            'error',
+            { submissionId: submission.id, err: mailLogError(error) },
+            'Mail send lease renewal failed.',
+          ),
+        )
+        .finally(() => {
+          renewal = undefined;
+        });
+    }, 40_000);
+    timer.unref();
     try {
-      adapter = await this.dependencies.adapters.resolve(
-        account,
-        context.signal,
-      );
-    } catch (error) {
-      writeMailLog(
-        this.dependencies.logger,
-        'error',
-        {
-          event: 'mail.send.exception',
-          accountId: account.id,
-          submissionId: submission.id,
-          err: mailLogError(error),
-        },
-        'Mail Provider operation failed.',
-      );
-      return this.dependencies.store.finishSubmission(
-        {
-          ...submission,
-          status: 'failed',
-          error: {
-            code: 'MAIL_PROVIDER_UNAVAILABLE',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'The selected mail Provider is unavailable.',
-            category: 'configuration',
-            retryable: false,
+      let adapter;
+      try {
+        adapter = await this.dependencies.adapters.resolve(
+          account,
+          context.signal,
+        );
+      } catch (error) {
+        writeMailLog(
+          this.dependencies.logger,
+          'error',
+          {
+            event: 'mail.send.exception',
+            accountId: account.id,
+            submissionId: submission.id,
+            err: mailLogError(error),
           },
-        },
-        leaseToken,
-      );
-    }
-    if (!adapter.capabilities.send || !adapter.sendMessage) {
-      return this.dependencies.store.finishSubmission(
-        {
-          ...submission,
-          status: 'failed',
-          error: {
-            code: 'MAIL_SEND_NOT_SUPPORTED',
-            message: 'The selected mail Provider does not support sending.',
-            category: 'configuration',
-            retryable: false,
-          },
-        },
-        leaseToken,
-      );
-    }
-
-    try {
-      const currentAccount = await this.dependencies.store.getAccount(
-        account.id,
-      );
-      if (!currentAccount || currentAccount.status !== 'active')
-        throw mailAccountInactive();
-      const result = await adapter.sendMessage({
-        trackingId: submission.id,
-        identity,
-        message: providerMessage,
-        signal: context.signal,
-      });
-      if (result.status === 'accepted') {
-        const accepted = await this.dependencies.store.finishSubmission(
+          'Mail Provider operation failed.',
+        );
+        return this.dependencies.store.finishSubmission(
           {
             ...submission,
-            status: 'accepted',
-            providerMessageId: result.providerMessageId,
-            error: result.recipientError ?? result.sentCopyError,
+            status: 'failed',
+            error: {
+              code: 'MAIL_PROVIDER_UNAVAILABLE',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'The selected mail Provider is unavailable.',
+              category: 'configuration',
+              retryable: false,
+            },
           },
           leaseToken,
         );
-        // Cleanup and refresh must never turn a confirmed delivery into a retry.
-        try {
-          if (result.providerMessageId && !result.sentCopyError) {
-            await this.saveAcceptedMessage(
-              context,
-              input,
-              identity,
-              providerMessage,
-              result.providerMessageId,
-              result.internetMessageId,
-            );
-          }
-        } catch (error) {
-          writeMailLog(
-            this.dependencies.logger,
-            'error',
-            {
-              event: 'mail.send.sent_copy_failed',
-              accountId: account.id,
-              submissionId: submission.id,
-              err: mailLogError(error),
-            },
-            'Mail was accepted but its local sent copy could not be saved.',
-          );
-        }
-        try {
-          this.dependencies.outbox?.kick();
-        } catch (error) {
-          writeMailLog(
-            this.dependencies.logger,
-            'error',
-            {
-              event: 'mail.send.sync_kick_failed',
-              accountId: account.id,
-              submissionId: submission.id,
-              err: mailLogError(error),
-            },
-            'Mail delivery was recorded but synchronization could not start.',
-          );
-        }
-        return accepted;
       }
-      if (
-        result.error.category === 'authentication' &&
-        !result.error.retryable
-      ) {
-        await this.dependencies.store.markAccountReauthorizationRequired(
-          account.id,
+      if (!adapter.capabilities.send || !adapter.sendMessage) {
+        await closeQuietly(adapter);
+        return this.dependencies.store.finishSubmission(
+          {
+            ...submission,
+            status: 'failed',
+            error: {
+              code: 'MAIL_SEND_NOT_SUPPORTED',
+              message: 'The selected mail Provider does not support sending.',
+              category: 'configuration',
+              retryable: false,
+            },
+          },
+          leaseToken,
         );
       }
-      return this.dependencies.store.finishSubmission(
-        {
-          ...submission,
-          status: result.status === 'submission_unknown' ? 'unknown' : 'failed',
-          error: result.error,
-        },
-        leaseToken,
-      );
-    } catch (error) {
-      writeMailLog(
-        this.dependencies.logger,
-        'error',
-        {
-          event: 'mail.send.exception',
-          accountId: account.id,
-          submissionId: submission.id,
-          err: mailLogError(error),
-        },
-        'Mail Provider operation failed.',
-      );
-      return this.dependencies.store.finishSubmission(
-        {
-          ...submission,
-          status: 'unknown',
-          error: {
-            code: 'MAIL_SEND_RESULT_UNKNOWN',
-            message:
-              error instanceof Error
-                ? error.message
-                : 'The Provider submission result is unknown.',
-            category: 'unknown',
-            retryable: false,
+
+      try {
+        const currentAccount = await this.dependencies.store.getAccount(
+          account.id,
+        );
+        if (!currentAccount || currentAccount.status !== 'active')
+          throw mailAccountInactive();
+        const result = await adapter.sendMessage({
+          trackingId: submission.id,
+          identity,
+          message: providerMessage,
+          signal: context.signal,
+        });
+        if (result.status === 'accepted') {
+          const accepted = await this.dependencies.store.finishSubmission(
+            {
+              ...submission,
+              status: 'accepted',
+              providerMessageId: result.providerMessageId,
+              error: result.recipientError ?? result.sentCopyError,
+            },
+            leaseToken,
+          );
+          // Cleanup and refresh must never turn a confirmed delivery into a retry.
+          try {
+            if (result.providerMessageId && !result.sentCopyError) {
+              await this.saveAcceptedMessage(
+                context,
+                input,
+                identity,
+                providerMessage,
+                result.providerMessageId,
+                result.internetMessageId,
+              );
+            }
+          } catch (error) {
+            writeMailLog(
+              this.dependencies.logger,
+              'error',
+              {
+                event: 'mail.send.sent_copy_failed',
+                accountId: account.id,
+                submissionId: submission.id,
+                err: mailLogError(error),
+              },
+              'Mail was accepted but its local sent copy could not be saved.',
+            );
+          }
+          try {
+            this.dependencies.outbox?.kick();
+          } catch (error) {
+            writeMailLog(
+              this.dependencies.logger,
+              'error',
+              {
+                event: 'mail.send.sync_kick_failed',
+                accountId: account.id,
+                submissionId: submission.id,
+                err: mailLogError(error),
+              },
+              'Mail delivery was recorded but synchronization could not start.',
+            );
+          }
+          return accepted;
+        }
+        if (
+          result.error.category === 'authentication' &&
+          !result.error.retryable
+        ) {
+          await this.dependencies.store.markAccountReauthorizationRequired(
+            account.id,
+          );
+        }
+        return this.dependencies.store.finishSubmission(
+          {
+            ...submission,
+            status:
+              result.status === 'submission_unknown' ? 'unknown' : 'failed',
+            error: result.error,
           },
-        },
-        leaseToken,
-      );
+          leaseToken,
+        );
+      } catch (error) {
+        writeMailLog(
+          this.dependencies.logger,
+          'error',
+          {
+            event: 'mail.send.exception',
+            accountId: account.id,
+            submissionId: submission.id,
+            err: mailLogError(error),
+          },
+          'Mail Provider operation failed.',
+        );
+        return this.dependencies.store.finishSubmission(
+          {
+            ...submission,
+            status: 'unknown',
+            error: {
+              code: 'MAIL_SEND_RESULT_UNKNOWN',
+              message:
+                error instanceof Error
+                  ? error.message
+                  : 'The Provider submission result is unknown.',
+              category: 'unknown',
+              retryable: false,
+            },
+          },
+          leaseToken,
+        );
+      } finally {
+        await closeQuietly(adapter);
+      }
     } finally {
-      await closeQuietly(adapter);
+      clearInterval(timer);
+      await renewal;
     }
   }
 
@@ -1093,7 +1124,7 @@ function uniqueStrings(values: readonly string[]): readonly string[] {
   return [...new Set(values)];
 }
 
-function parseFutureDate(value: string): string {
+export function parseFutureDate(value: string): string {
   const timestamp = Date.parse(value);
   if (!Number.isFinite(timestamp) || timestamp <= Date.now()) {
     throw mailInvalidArgument(

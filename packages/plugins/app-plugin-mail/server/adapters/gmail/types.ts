@@ -123,6 +123,8 @@ export interface GmailLabelResource {
 }
 
 export interface GmailCursorValue {
+  pending?: string[];
+  removed?: string[];
   readonly historyId: string;
   readonly pageToken?: string;
   readonly capturedAt?: string;

@@ -116,12 +116,19 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
       );
       for (const attachment of attachments) {
         try {
-          await this.drive.use(attachment.disk).delete(attachment.key);
+          if (
+            await this.store.deleteOutboundAttachment(
+              attachment.id,
+              now,
+              async () => {
+                await this.drive.use(attachment.disk).delete(attachment.key);
+              },
+            )
+          )
+            deleted++;
         } catch {
           continue;
         }
-        if (await this.store.deleteOutboundAttachment(attachment.id))
-          deleted += 1;
       }
       const last = attachments.at(-1);
       if (!last || attachments.length < 100) break;
