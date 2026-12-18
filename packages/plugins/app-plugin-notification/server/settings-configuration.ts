@@ -201,20 +201,41 @@ function defaultEntry(
   entry: ChannelSettingsEntry,
 ): string | undefined {
   if (!entry.defaultKey) return undefined;
-  return entryNameAt(config, `${entry.section}.${entry.defaultKey}`);
+  return (
+    entryNameAt(
+      config,
+      `${entry.section}.${entry.defaultKey}`,
+      entry.section,
+    ) ?? undefined
+  );
 }
 
 /**
  * The entry name a reference holds, such as a channel's `mailer` or `mailers.default`, as saved. The listed items hide
  * any value that equals a secret, so a mailer whose password is its own name, such as `test`, would be referred to as
- * `[redacted]` and lose its settings. A name is no secret: in that case it is read from the configuration's layers.
+ * `[redacted]` and lose its settings. The hidden value is read from the configuration's layers, here on the server,
+ * and used only when it is the key of an entry of `section`, which the listed items name anyway; a reference that names
+ * no entry stays hidden and reads as unknown (`null`), so a wrong reference equal to a secret never reaches the page.
+ * `undefined` when nothing is set.
  */
 function entryNameAt(
   config: AppConfigAccessor,
   path: string,
-): string | undefined {
+  section: string,
+): string | null | undefined {
   const value = savedValue(config, path);
   if (value !== REDACTED) return typeof value === 'string' ? value : undefined;
+  const hidden = unredactedValue(config, path);
+  return hidden !== undefined && sectionLeaves(config, section).has(hidden)
+    ? hidden
+    : null;
+}
+
+/** A value as the configuration's layers hold it, before redaction. Server-side only; never send it as is. */
+function unredactedValue(
+  config: AppConfigAccessor,
+  path: string,
+): string | undefined {
   const layers = config.layers?.({ redacted: false });
   const deployed = layers?.deployment
     ? layers.deployment.map((source) => source.values).reverse()
@@ -251,12 +272,13 @@ function referencedEntry(
   entry: ChannelSettingsEntry,
   channel: string,
 ): string | undefined {
-  return (
-    entryNameAt(
-      config,
-      `${NOTIFICATION_CHANNELS_PATH}.${channel}.${entry.reference}`,
-    ) ?? defaultEntry(config, entry)
+  const named = entryNameAt(
+    config,
+    `${NOTIFICATION_CHANNELS_PATH}.${channel}.${entry.reference}`,
+    entry.section,
   );
+  // A hidden reference to no entry is unknown: it does not fall back to the default.
+  return named === null ? undefined : (named ?? defaultEntry(config, entry));
 }
 
 /** Request text for the names of what uses an entry. */

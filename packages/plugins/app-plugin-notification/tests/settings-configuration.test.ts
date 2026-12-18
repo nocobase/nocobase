@@ -486,6 +486,24 @@ describe('notification settings saved at runtime', () => {
     });
     expect(view('other')).toMatchObject({ entry: 'other', isDefault: true });
     expect(JSON.stringify(view('test'))).not.toContain('another-password');
+
+    // A reference to no mailer that equals a secret stays hidden: it reads as unknown, not as the default.
+    await create('ghost', 'ghost-password');
+    await config.update!(
+      [
+        {
+          op: 'set',
+          path: 'notification.channels.ghost.mailer',
+          value: 'another-password',
+        },
+      ],
+      { expectedRevision: config.revisions!().store },
+    );
+    const ghost = view('ghost');
+    expect(ghost).toBeDefined();
+    expect(ghost?.entry).toBeUndefined();
+    expect(ghost?.isDefault).toBeUndefined();
+    expect(JSON.stringify(ghost)).not.toContain('another-password');
   });
 
   it('saves over a config.yml mailer as a channel of its own, keeps environment fields and restores config.yml', async () => {
