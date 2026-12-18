@@ -22,7 +22,9 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Pagination',
-    total: 'Enregistrements {{count}}',
+    total_one: '{{count}} enregistrement',
+    total_other: '{{count}} enregistrements',
+    total_many: '{{count}} enregistrements',
     pageSize: 'Lignes par page',
     selectPage: 'Page {{page}}',
     pageOf: 'Page {{page}} sur {{pageCount}}',
@@ -36,11 +38,12 @@ const frFR: LocaleResource<typeof enUS> = {
   nav: {
     myAccounts: 'Mes boîtes mail',
     mail: 'Boîtes mail',
-    unread: 'Messages non lus {{count}}',
+    unread_one: '{{count}} message non lu',
+    unread_other: '{{count}} messages non lus',
+    unread_many: '{{count}} messages non lus',
     syncLogs: 'Journaux de synchronisation',
     sendLogs: 'Envoyer les journaux',
     devAccounts: 'Mes boîtes mail',
-    devBulkSend: 'Envoi groupé',
   },
   actions: {
     refresh: 'Actualiser',
@@ -62,7 +65,9 @@ const frFR: LocaleResource<typeof enUS> = {
       actions: 'Actions sur les messages sélectionnés',
       addLabel: 'Ajouter un libellé',
       clear: 'Effacer la sélection',
-      deleteConfirm: 'Supprimer {{count}} conversations sélectionnées ?',
+      deleteConfirm_one: 'Supprimer {{count}} conversation sélectionnée ?',
+      deleteConfirm_other: 'Supprimer {{count}} conversations sélectionnées ?',
+      deleteConfirm_many: 'Supprimer {{count}} conversations sélectionnées ?',
       deleteDescription:
         'Les messages sont déplacés dans la corbeille ; ceux qui y sont déjà sont supprimés définitivement.',
       result: 'Réussis : {{succeeded}}. Échecs : {{failed}}.',
@@ -132,7 +137,7 @@ const frFR: LocaleResource<typeof enUS> = {
     allMail: 'Tout le courrier',
     search: 'Rechercher du courrier',
     participant: 'Participant',
-    participantPlaceholder: 'Sender, recipient or @domain',
+    participantPlaceholder: 'Expéditeur, destinataire ou @domaine',
     participantInvalid: 'Entrez une adresse e-mail complète valide ou @domain.',
     unreadOnly: 'Non lu',
     starredOnly: 'Favoris',
@@ -163,9 +168,13 @@ const frFR: LocaleResource<typeof enUS> = {
     empty: 'Aucun message ne correspond à cette vue de boîte aux lettres.',
     emptyFolder: 'Aucun message dans ce dossier.',
     selectMessage: 'Sélectionnez un message pour le lire.',
-    conversation: 'Messages {{count}} dans cette conversation',
+    conversation_one: '{{count}} message dans cette conversation',
+    conversation_other: '{{count}} messages dans cette conversation',
+    conversation_many: '{{count}} messages dans cette conversation',
     subjectCount: 'Messages {{count}} dans cette conversation',
-    attachmentCount: 'Pièces jointes {{count}}',
+    attachmentCount_one: '{{count}} pièce jointe',
+    attachmentCount_other: '{{count}} pièces jointes',
+    attachmentCount_many: '{{count}} pièces jointes',
     unknownSender: 'Expéditeur inconnu',
     noSubject: '(pas de sujet)',
     loadEarlier: 'Charger les messages précédents',
@@ -418,7 +427,11 @@ const frFR: LocaleResource<typeof enUS> = {
       sentHint:
         'Envoyés n’est pas sélectionné : vos propres réponses peuvent manquer dans les conversations. L’envoi de messages fonctionne toujours.',
       removeTitle: 'Supprimer les messages locaux hors de l’étendue ?',
-      removeDescription:
+      removeDescription_one:
+        'Cette modification supprime {{count}} message local et ses données locales. Les messages du serveur de messagerie ne sont pas supprimés, et ceux encore dans un dossier sélectionné sont conservés.',
+      removeDescription_other:
+        'Cette modification supprime {{count}} messages locaux et leurs données locales. Les messages du serveur de messagerie ne sont pas supprimés, et ceux encore dans un dossier sélectionné sont conservés.',
+      removeDescription_many:
         'Cette modification supprime {{count}} messages locaux et leurs données locales. Les messages du serveur de messagerie ne sont pas supprimés, et ceux encore dans un dossier sélectionné sont conservés.',
       back: 'Retour',
       confirm: 'Supprimer les messages locaux et synchroniser',
@@ -514,16 +527,7 @@ const frFR: LocaleResource<typeof enUS> = {
         "L'envoi séparé ne prend pas en charge Cc ou Bcc. Désactivez-les pour les envoyer séparément.",
       bulkHelp:
         "Envoyer séparément crée un message indépendant pour chaque destinataire (jusqu'à 100) ; les adresses en double sont supprimées.",
-      compose: 'Rédiger',
-      bulk: 'Envoi groupé',
-      bulkSubmitted:
-        'Lot soumis. Affichez la progression de la livraison dans les journaux de messagerie.',
     },
-    eyebrow: 'Outils de développement',
-    title: 'Terrain de jeu du courrier',
-    description:
-      "Exercez les API d'envoi et de synchronisation sur un compte connecté. Cette route est exclue des versions de production.",
-    accountsTitle: 'Mes boîtes mail',
     accountsDescription:
       'Connectez-vous et gérez vos comptes de messagerie et choisissez quand commencer la synchronisation des messages.',
     connectedAccountsTitle: 'Comptes connectés',
@@ -542,98 +546,15 @@ const frFR: LocaleResource<typeof enUS> = {
     providerColumn: 'Fournisseur',
     statusColumn: 'Statut',
     initialSyncColumn: 'Date de début de la synchronisation initiale',
-    actionsColumn: 'Actions',
     signatureManagement: 'Signature',
     signatureManagementTitle: 'Gestion des signatures',
     signatureManagementDescription:
       'Gérer les signatures pour chaque compte connecté.',
-    syncLogsCategory: "Historique d'exécution",
-    sendLogsCategory: 'Historique des livraisons',
-    management: {
-      pageSize: 'Messages par page',
-      perPage: '{{count}} par page',
-      providerMessageId: 'ID du message du fournisseur',
-      loadMore: 'Charger plus de messages',
-    },
     bulkSend: {
-      previousLogs: 'Page précédente',
-      nextLogs: 'Page suivante',
-      category: 'Opérations',
-      description:
-        'Créez une soumission indépendante pour chaque destinataire et examinez chaque résultat.',
-      title: 'Envoi groupé',
-      sender: "De l'adresse",
-      noSenders: "Aucune adresse d'expéditeur disponible",
-      recipients: 'Destinataires',
-      clearRecipients: 'Effacer',
-      recipientPlaceholder:
-        'Une adresse par ligne, ou séparée par des virgules ou des points-virgules',
-      duplicatesRemoved: 'doublons supprimés',
-      removeRecipient: 'Supprimer le destinataire',
-      body: 'Corps du message',
-      bodyPlaceholder: 'Écrivez un message pour chaque destinataire.',
-      review: 'Réviser les destinataires',
-      signatureSelected: 'Signature : {{name}}',
-      accountRequired: "Sélectionnez un compte et une adresse d'expéditeur.",
-      recipientRequired: 'Ajoutez au moins un destinataire valide.',
-      invalidRecipient:
-        "Supprimez ou corrigez d'abord les adresses de destinataires non valides.",
       tooManyRecipients:
         "L'envoi groupé prend en charge au maximum 100 destinataires.",
-      contentRequired: "Ajoutez d'abord un sujet et un corps de message.",
-      templateConfirm:
-        'Ceci remplace le sujet et le corps du message existants. Continuer?',
-      reviewTitle: "Vérifier l'envoi groupé",
-      attachments: 'Pièces jointes',
-      sendNow: 'Envoyer maintenant',
-      back: "Retour à l'édition",
-      confirm: 'Confirmer et envoyer',
-      sending: 'Soumettre…',
-      resultsTitle: 'Résultats de livraison',
-      recipient: 'Destinataire',
     },
-    sendPageTitle: 'Envoyer un courrier',
-    sendCategory: 'Opérations',
-    sendPageDescription:
-      "Exercer l'envoi du mail API sur un compte connecté et son adresse principale.",
     account: 'Compte',
-    send: {
-      title: 'Envoyer un message',
-      description:
-        "Chaque soumission reçoit une nouvelle clé d'idempotence et exécute l'opération d'envoi de courrier.",
-      to: 'À',
-      toPlaceholder: 'alice@exemple.com, bob@exemple.com',
-      from: "De l'adresse",
-      noSenders: "Aucune adresse d'expéditeur disponible",
-      subject: 'Objet',
-      subjectPlaceholder: 'Test de courrier NocoBase',
-      body: 'Corps en texte brut',
-      bodyPlaceholder:
-        'Ce message a été envoyé depuis la page de développement de NocoBase Mail.',
-      sending: 'Soumettre…',
-      submit: 'Soumettre le message',
-      accepted: 'Soumission',
-      templateConfirm:
-        'Ceci remplace le sujet et le corps du message existants. Continuer?',
-    },
-    sync: {
-      title: 'Synchroniser la boîte aux lettres',
-      description:
-        "Utilisez la synchronisation initiale limitée pour un nouveau compte. Utilisez la synchronisation incrémentielle après l'existence d'un curseur de ligne de base.",
-      mode: 'Mode',
-      initial: 'Initiale',
-      incremental: 'Incrémentiel',
-      receivedAfter: 'Importer les messages reçus après',
-      start: 'Démarrer la synchronisation',
-      run: 'Exécution de synchronisation',
-    },
-    messages: {
-      title: 'Messages synchronisés',
-      empty:
-        "Aucun message local n'est disponible. Exécutez d’abord une synchronisation.",
-      noSubject: '(pas de sujet)',
-      unknownSender: 'Expéditeur inconnu',
-    },
   },
   capabilities: {
     receive: 'Recevoir',

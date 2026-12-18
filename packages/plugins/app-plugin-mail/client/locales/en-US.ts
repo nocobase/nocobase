@@ -19,7 +19,8 @@ const ownEnUS = {
   },
   pagination: {
     label: 'Pagination',
-    total: '{{count}} records',
+    total_one: '{{count}} record',
+    total_other: '{{count}} records',
     pageSize: 'Rows per page',
     selectPage: 'Page {{page}}',
     pageOf: 'Page {{page}} of {{pageCount}}',
@@ -33,11 +34,11 @@ const ownEnUS = {
   nav: {
     myAccounts: 'My mailboxes',
     mail: 'Mailboxes',
-    unread: '{{count}} unread messages',
+    unread_one: '{{count}} unread message',
+    unread_other: '{{count}} unread messages',
     syncLogs: 'Sync logs',
     sendLogs: 'Send logs',
     devAccounts: 'My mailboxes',
-    devBulkSend: 'Bulk send',
   },
   actions: {
     refresh: 'Refresh',
@@ -59,7 +60,8 @@ const ownEnUS = {
       actions: 'Actions for selected messages',
       addLabel: 'Add label',
       clear: 'Clear selection',
-      deleteConfirm: 'Delete {{count}} selected conversations?',
+      deleteConfirm_one: 'Delete {{count}} selected conversation?',
+      deleteConfirm_other: 'Delete {{count}} selected conversations?',
       deleteDescription:
         'Messages move to Trash; messages already in Trash are deleted permanently.',
       result: 'Succeeded: {{succeeded}}. Failed: {{failed}}.',
@@ -161,9 +163,11 @@ const ownEnUS = {
     empty: 'No messages match this mailbox view.',
     emptyFolder: 'No messages in this folder.',
     selectMessage: 'Select a message to read it.',
-    conversation: '{{count}} messages in this conversation',
+    conversation_one: '{{count}} message in this conversation',
+    conversation_other: '{{count}} messages in this conversation',
     subjectCount: '{{count}} messages in this conversation',
-    attachmentCount: '{{count}} attachments',
+    attachmentCount_one: '{{count}} attachment',
+    attachmentCount_other: '{{count}} attachments',
     unknownSender: 'Unknown sender',
     noSubject: '(no subject)',
     loadEarlier: 'Load earlier messages',
@@ -409,7 +413,9 @@ const ownEnUS = {
       sentHint:
         'Sent is not selected, so your own replies may be missing from conversations. Sending mail still works.',
       removeTitle: 'Delete local messages outside the scope?',
-      removeDescription:
+      removeDescription_one:
+        'This change deletes {{count}} local message and its local data. Messages on the mail server are not deleted, and messages still in a selected folder are kept.',
+      removeDescription_other:
         'This change deletes {{count}} local messages and their local data. Messages on the mail server are not deleted, and messages still in a selected folder are kept.',
       back: 'Back',
       confirm: 'Delete local messages and sync',
@@ -503,16 +509,7 @@ const ownEnUS = {
         'Separate sending does not support Cc or Bcc. Clear them to send separately.',
       bulkHelp:
         'Send separately creates an independent message for each recipient (up to 100); duplicate addresses are removed.',
-
-      compose: 'Compose',
-      bulk: 'Bulk send',
-      bulkSubmitted: 'Batch submitted. View delivery progress in Mail logs.',
     },
-    eyebrow: 'Development tools',
-    title: 'Mail playground',
-    description:
-      'Exercise the send and synchronization APIs against a connected account. This route is excluded from production builds.',
-    accountsTitle: 'My mailboxes',
     accountsDescription:
       'Connect and manage your mail accounts and choose when to start synchronizing messages.',
     connectedAccountsTitle: 'Connected accounts',
@@ -530,97 +527,14 @@ const ownEnUS = {
     providerColumn: 'Provider',
     statusColumn: 'Status',
     initialSyncColumn: 'Initial sync start date',
-    actionsColumn: 'Actions',
     signatureManagement: 'Signatures',
     signatureManagementTitle: 'Signature management',
     signatureManagementDescription:
       'Manage signatures for each connected account.',
-    syncLogsCategory: 'Runtime history',
-    sendLogsCategory: 'Delivery history',
-    management: {
-      pageSize: 'Messages per page',
-      perPage: '{{count}} per page',
-
-      providerMessageId: 'Provider message ID',
-      loadMore: 'Load more messages',
-    },
     bulkSend: {
-      previousLogs: 'Previous page',
-      nextLogs: 'Next page',
-
-      category: 'Operations',
-      description:
-        'Create one independent submission for each recipient and review every result.',
-      title: 'Bulk send',
-      sender: 'From address',
-      noSenders: 'No sender addresses available',
-      recipients: 'Recipients',
-      clearRecipients: 'Clear',
-      recipientPlaceholder:
-        'One address per line, or separate with commas or semicolons',
-      duplicatesRemoved: 'duplicates removed',
-      removeRecipient: 'Remove recipient',
-      body: 'Message body',
-      bodyPlaceholder: 'Write a message for every recipient.',
-      review: 'Review recipients',
-      signatureSelected: 'Signature: {{name}}',
-      accountRequired: 'Select an account and a sender address.',
-      recipientRequired: 'Add at least one valid recipient.',
-      invalidRecipient: 'Remove or correct invalid recipient addresses first.',
       tooManyRecipients: 'Bulk sending supports at most 100 recipients.',
-      contentRequired: 'Add a subject and message body first.',
-      templateConfirm:
-        'This replaces the existing subject and message body. Continue?',
-      reviewTitle: 'Review bulk send',
-      attachments: 'Attachments',
-      sendNow: 'Send now',
-      back: 'Back to edit',
-      confirm: 'Confirm and send',
-      sending: 'Submitting…',
-      resultsTitle: 'Delivery results',
-      recipient: 'Recipient',
     },
-    sendPageTitle: 'Send mail',
-    sendCategory: 'Operations',
-    sendPageDescription:
-      'Exercise the mail sending API against a connected account and its primary address.',
     account: 'Account',
-    send: {
-      title: 'Send a message',
-      description:
-        'Each submission receives a fresh idempotency key and runs through the Mail send operation.',
-      to: 'To',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'From address',
-      noSenders: 'No sender addresses available',
-      subject: 'Subject',
-      subjectPlaceholder: 'NocoBase mail test',
-      body: 'Plain-text body',
-      bodyPlaceholder:
-        'This message was sent from the NocoBase Mail development page.',
-      sending: 'Submitting…',
-      submit: 'Submit message',
-      accepted: 'Submission',
-      templateConfirm:
-        'This replaces the existing subject and message body. Continue?',
-    },
-    sync: {
-      title: 'Synchronize mailbox',
-      description:
-        'Use bounded initial sync for a new account. Use incremental sync after a baseline cursor exists.',
-      mode: 'Mode',
-      initial: 'Initial',
-      incremental: 'Incremental',
-      receivedAfter: 'Import messages received after',
-      start: 'Start sync',
-      run: 'Sync run',
-    },
-    messages: {
-      title: 'Synchronized messages',
-      empty: 'No local messages are available. Run a synchronization first.',
-      noSubject: '(no subject)',
-      unknownSender: 'Unknown sender',
-    },
   },
   capabilities: {
     receive: 'Receive',
