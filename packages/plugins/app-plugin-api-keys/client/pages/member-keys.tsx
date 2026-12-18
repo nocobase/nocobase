@@ -63,7 +63,7 @@ export default function MemberKeysPage(): ReactElement {
             value={search}
             placeholder={t('members.search')}
             aria-label={t('members.search')}
-            className='w-full sm:w-60'
+            className='w-full sm:w-64'
             onChange={(event) => {
               setSearch(event.target.value);
               setPage(1);
