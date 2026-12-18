@@ -762,6 +762,84 @@ describe('notification settings page', () => {
     );
   });
 
+  it('links an issue to the runtime setting that fixes it and focuses that setting', async () => {
+    // jsdom lays nothing out, so it has no scrolling.
+    Element.prototype.scrollIntoView = vi.fn();
+    await renderSettings(
+      ['read', 'configure'],
+      [
+        channel({
+          name: 'webPush',
+          type: 'web-push',
+          channelType: 'web-push',
+          issues: [
+            {
+              message:
+                'The push contact still names example.com. Under {{link}}, set a mailto: address.',
+              blocksTest: false,
+              link: {
+                text: 'Runtime settings › Browser push',
+                tab: 'runtime',
+                field: 'push.contact',
+              },
+            },
+          ],
+        }),
+      ],
+      [],
+      {
+        answer: (call) =>
+          call.path === 'notifications/runtimeSettings'
+            ? {
+                data: {
+                  configuration: {
+                    revision: '1',
+                    storeEnabled: true,
+                    canConfigure: true,
+                    channelsWritable: true,
+                  },
+                  groups: [
+                    {
+                      key: 'push',
+                      title: 'Browser push',
+                      settings: [
+                        {
+                          key: 'push.contact',
+                          label: 'Contact',
+                          input: 'text',
+                          value: 'mailto:admin@example.com',
+                          source: 'default',
+                          editable: true,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              }
+            : undefined,
+      },
+    );
+    fireEvent.click(
+      within(await openMenu('webPush')).getByRole('menuitem', {
+        name: 'View',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'The push contact still names example.com. Under Runtime settings › Browser push, set a mailto: address.',
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Runtime settings › Browser push',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      screen.getByRole('tab', { name: 'Runtime settings' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(screen.getByLabelText('Contact')).toHaveFocus());
+  });
+
   it('opens the guide to adding a notification template from the header of its tab', async () => {
     await renderSettings(['read'], [channel({})], []);
     expect(

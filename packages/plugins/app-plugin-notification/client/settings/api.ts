@@ -25,6 +25,17 @@ import type {
   NotificationStatus,
 } from '../notification-client.js';
 
+/** A problem with a channel; `{{link}}` in the message marks where `link`, a place on this page that fixes it, goes. */
+export interface NotificationChannelIssue {
+  readonly message: string;
+  readonly blocksTest: boolean;
+  readonly link?: {
+    readonly text: string;
+    readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
+    readonly field?: string;
+  };
+}
+
 /** One configured channel, as `GET /notifications/channels` answers it. */
 export interface NotificationChannelView {
   readonly name: string;
@@ -41,10 +52,7 @@ export interface NotificationChannelView {
     readonly status?: 'set' | 'unset';
   }[];
   /** What should be fixed in the channel's configuration, in the page's language. */
-  readonly issues?: readonly {
-    readonly message: string;
-    readonly blocksTest: boolean;
-  }[];
+  readonly issues?: readonly NotificationChannelIssue[];
   readonly testable: boolean;
   readonly reachesUsers: boolean;
   readonly last24h: {

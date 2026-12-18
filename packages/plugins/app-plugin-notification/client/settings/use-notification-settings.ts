@@ -58,6 +58,9 @@ interface NotificationSettingsState {
   /** The channel type the `config.yml` guide is open at, `''` for the first; `null` while it is closed. */
   guide: string | null;
   openGuide: (guide: string | null) => void;
+  /** The setting a link points at, such as `push.contact`, until it is focused. */
+  field: string | null;
+  clearField: () => void;
 }
 
 /** Load channel summaries and kinds, and manage the settings deep links. */
@@ -82,6 +85,8 @@ export function useNotificationSettings(): NotificationSettingsState {
       : 0;
   const [params, setParams] = useSearchParams();
   const selectedKind = params.get('kindId');
+  // The setting a link points at, focused once its tab shows it.
+  const field = params.get('field');
   const selectedDelivery = params.get('delivery');
   const requested = params.get('tab');
   const tab: Tab = NOTIFICATION_SETTINGS_TABS.includes(requested as Tab)
@@ -101,7 +106,7 @@ export function useNotificationSettings(): NotificationSettingsState {
   );
   const openTab = (value: Tab, extra?: Record<string, string>) =>
     update((next) => {
-      for (const key of [...FILTER_PARAMS, 'kindId', 'delivery'])
+      for (const key of [...FILTER_PARAMS, 'kindId', 'delivery', 'field'])
         next.delete(key);
       if (value === 'channels') next.delete('tab');
       else next.set('tab', value);
@@ -145,6 +150,11 @@ export function useNotificationSettings(): NotificationSettingsState {
     setAdding,
     guide,
     openGuide: setGuide,
+    field,
+    clearField: () =>
+      update((next) => {
+        next.delete('field');
+      }),
     selectKind: (id) => select('kindId', id),
     selectDelivery: (id) => select('delivery', id),
     changeFilter: (change) =>

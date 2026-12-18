@@ -87,6 +87,8 @@ export interface NotificationChannelView {
     readonly message: string | NotificationI18nText;
     /** The test is off until it is fixed. */
     readonly blocksTest: boolean;
+    /** The place on the settings page that fixes it, where `{{link}}` appears in the message. */
+    readonly link?: ChannelIssue['link'];
   }[];
   /** Whether a test send can reach it: the type composes a message, and reaches users or a fixed group. */
   readonly testable: boolean;
@@ -979,6 +981,7 @@ export class NotificationManager<
         issues: issues.map((issue) => ({
           message: issue.message,
           blocksTest: issue.blocksTest === true,
+          ...(issue.link ? { link: issue.link } : {}),
         })),
         testable:
           audience?.compose !== undefined &&

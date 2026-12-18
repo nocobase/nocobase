@@ -176,6 +176,9 @@ const route: AppApiRouteContribution<
           issues: issues.map((issue) => ({
             ...issue,
             message: text(issue.message),
+            ...('link' in issue && issue.link
+              ? { link: { ...issue.link, text: text(issue.link.text) } }
+              : {}),
           })),
           ...(view ? { config: view } : {}),
         };

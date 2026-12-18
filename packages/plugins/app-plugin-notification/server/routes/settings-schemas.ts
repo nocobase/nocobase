@@ -178,10 +178,26 @@ export const channelSchema: z.ZodType = z
     issues: z
       .array(
         z.object({
-          message: z.string(),
+          message: z.string().meta({
+            description:
+              'What is wrong and how to fix it; `{{link}}` marks where `link` appears.',
+          }),
           blocksTest: z.boolean().meta({
             description: 'The channel cannot send a test until it is fixed.',
           }),
+          link: z
+            .object({
+              text: z.string(),
+              tab: z.enum(['channels', 'kinds', 'deliveries', 'runtime']),
+              field: z.string().optional().meta({
+                description: 'The setting to scroll to and focus on that tab.',
+              }),
+            })
+            .optional()
+            .meta({
+              description:
+                'The place on the settings page that fixes it, in the request language.',
+            }),
         }),
       )
       .meta({

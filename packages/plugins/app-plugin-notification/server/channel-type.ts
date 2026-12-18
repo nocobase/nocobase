@@ -122,10 +122,21 @@ export interface ChannelConfigSummaryItem {
 
 /** A problem in one channel's configuration, as `diagnose()` reports it. */
 export interface ChannelIssue {
-  /** What is wrong and how to fix it, in a sentence. */
+  /** What is wrong and how to fix it, in a sentence. `{{link}}` marks where `link` appears in it. */
   readonly message: string | NotificationI18nText;
   /** The channel cannot send a test until it is fixed. */
   readonly blocksTest?: boolean;
+  /** The place on the settings page that fixes it, linked in the message. */
+  readonly link?: NotificationSettingsLink;
+}
+
+/** A place on the notification settings page: a tab, and the setting to focus there. */
+export interface NotificationSettingsLink {
+  /** The link's text. */
+  readonly text: string | NotificationI18nText;
+  readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
+  /** The key of the setting to scroll to and focus, such as `push.contact`. */
+  readonly field?: string;
 }
 
 /**

@@ -35,11 +35,16 @@ import { LoadState } from './shared.js';
 export function RuntimeTab({
   revision,
   onGuide,
+  focusField,
+  onFocused,
 }: {
   /** Changes when the page is refreshed, to load the settings again. */
   readonly revision: number;
   /** Opens the guide to setting them in config.yml, when they cannot be changed here. */
   readonly onGuide: () => void;
+  /** A setting to scroll to and focus once the settings show, such as `push.contact` from a channel's issue. */
+  readonly focusField?: string | null;
+  readonly onFocused?: () => void;
 }): ReactElement {
   const api = useSettingsApi();
   const { language } = useNotificationText();
@@ -66,7 +71,13 @@ export function RuntimeTab({
   if (loaded.state === 'error')
     return <LoadState loaded={loaded} onRetry={reload} />;
   return (
-    <RuntimeEditor settings={loaded.data} reload={reload} onGuide={onGuide} />
+    <RuntimeEditor
+      settings={loaded.data}
+      reload={reload}
+      onGuide={onGuide}
+      focusField={focusField}
+      onFocused={onFocused}
+    />
   );
 }
 
@@ -74,10 +85,14 @@ function RuntimeEditor({
   settings,
   reload,
   onGuide,
+  focusField,
+  onFocused,
 }: {
   readonly settings: NotificationRuntimeSettingsView;
   readonly reload: () => void;
   readonly onGuide: () => void;
+  readonly focusField?: string | null;
+  readonly onFocused?: () => void;
 }): ReactElement {
   const { t } = useNotificationText();
   const api = useSettingsApi();
@@ -86,6 +101,19 @@ function RuntimeEditor({
   const [draft, setDraft] = useState<Readonly<Record<string, SettingDraft>>>(
     {},
   );
+  // A link to a setting scrolls its row into view and focuses its input.
+  useEffect(() => {
+    if (!focusField) return;
+    const row = document.querySelector<HTMLElement>(
+      `[data-setting-key="${CSS.escape(focusField)}"]`,
+    );
+    if (!row) return;
+    row.scrollIntoView({ block: 'center' });
+    row.querySelector<HTMLElement>('input, button, [role="switch"]')?.focus({
+      preventScroll: true,
+    });
+    onFocused?.();
+  }, [focusField, onFocused]);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string>();
@@ -232,6 +260,7 @@ function RuntimeEditor({
                   <div
                     className='grid gap-2 px-4 py-3 text-sm md:grid-cols-2 md:gap-6'
                     data-slot='notification-runtime-row'
+                    data-setting-key={setting.key}
                     key={setting.key}
                   >
                     <dt>

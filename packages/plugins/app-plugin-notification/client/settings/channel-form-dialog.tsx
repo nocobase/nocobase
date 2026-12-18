@@ -60,7 +60,11 @@ import {
   settingValue,
   type SettingDraft,
 } from './setting-values.js';
-import { ChannelTypeIcon } from './shared.js';
+import {
+  ChannelTypeIcon,
+  IssueMessage,
+  type SettingsLinkTarget,
+} from './shared.js';
 
 interface ChannelForm {
   readonly type: string;
@@ -145,6 +149,7 @@ export function ChannelFormDialog({
   onSaved,
   onConflict,
   onGuide,
+  onIssueLink,
 }: {
   /** The channel to change or show; absent to add one. */
   readonly channel?: NotificationChannelView;
@@ -159,6 +164,8 @@ export function ChannelFormDialog({
   readonly onConflict: () => void;
   /** Opens the guide to changing channels in config.yml, when they cannot be changed here. */
   readonly onGuide?: (type: string) => void;
+  /** Goes to the place on the page an issue links to, after the dialog closes. */
+  readonly onIssueLink?: (link: SettingsLinkTarget) => void;
 }): ReactElement {
   const { t, language } = useNotificationText();
   const api = useSettingsApi();
@@ -491,7 +498,17 @@ export function ChannelFormDialog({
                       aria-hidden='true'
                       className='mt-0.5 size-4 shrink-0'
                     />
-                    {issue.message}
+                    <IssueMessage
+                      issue={issue}
+                      onLink={
+                        onIssueLink
+                          ? (link) => {
+                              onClose();
+                              onIssueLink(link);
+                            }
+                          : undefined
+                      }
+                    />
                   </li>
                 ))}
               </ul>

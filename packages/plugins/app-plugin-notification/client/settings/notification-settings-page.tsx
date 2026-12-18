@@ -42,6 +42,8 @@ export function NotificationSettingsPage(): ReactElement {
     setAdding,
     guide,
     openGuide,
+    field,
+    clearField,
   } = useNotificationSettings();
   const data = loaded.state === 'ready' ? loaded.data : undefined;
   const channels = data?.data;
@@ -112,6 +114,9 @@ export function NotificationSettingsPage(): ReactElement {
             adding={adding}
             onAddingChange={setAdding}
             onGuideChange={openGuide}
+            onIssueLink={(link) =>
+              openTab(link.tab, link.field ? { field: link.field } : undefined)
+            }
           />
         </TabsContent>
         <TabsContent value='kinds' className='pt-4'>
@@ -136,7 +141,12 @@ export function NotificationSettingsPage(): ReactElement {
           />
         </TabsContent>
         <TabsContent value='runtime' className='pt-4'>
-          <RuntimeTab revision={revision} onGuide={() => openGuide('retry')} />
+          <RuntimeTab
+            revision={revision}
+            onGuide={() => openGuide('retry')}
+            focusField={field}
+            onFocused={clearField}
+          />
         </TabsContent>
       </Tabs>
       {templateGuide ? (

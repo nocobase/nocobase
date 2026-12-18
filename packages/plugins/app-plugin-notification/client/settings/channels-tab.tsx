@@ -68,7 +68,13 @@ import {
   useSettingsApi,
 } from './hooks.js';
 import { OptionSelect } from './setting-fields.js';
-import { ChannelTypeIcon, EmptyState, LoadState, ToneBadge } from './shared.js';
+import {
+  ChannelTypeIcon,
+  EmptyState,
+  LoadState,
+  ToneBadge,
+  type SettingsLinkTarget,
+} from './shared.js';
 
 const PAGE_SIZES = [10, 20, 50, 100] as const;
 
@@ -92,6 +98,7 @@ export function ChannelsTab({
   adding,
   onAddingChange,
   onGuideChange,
+  onIssueLink,
 }: {
   readonly loaded: Loaded<ChannelsData>;
   /** Opens the delivery log at a test send, after the test dialog. */
@@ -105,6 +112,8 @@ export function ChannelsTab({
   readonly onAddingChange: (adding: boolean) => void;
   /** Opens the guide to `config.yml` at a channel type. */
   readonly onGuideChange: (guide: string) => void;
+  /** Goes to the place on the page an issue links to, such as a runtime setting. */
+  readonly onIssueLink?: (link: SettingsLinkTarget) => void;
 }): ReactElement {
   const { t } = useNotificationText();
   const display = useChannelTypeDisplay();
@@ -322,6 +331,14 @@ export function ChannelsTab({
             reload();
           }}
           onConflict={reload}
+          onIssueLink={
+            onIssueLink
+              ? (link) => {
+                  setOpened(null);
+                  onIssueLink(link);
+                }
+              : undefined
+          }
           onGuide={
             configuration?.storeEnabled
               ? undefined
@@ -429,7 +446,10 @@ function testBlocker(
 ): string | undefined {
   if (!channel.enabled) return t('channels.testDisabled');
   const blocking = channel.issues?.find((issue) => issue.blocksTest);
-  if (blocking) return blocking.message;
+  if (blocking)
+    return blocking.link
+      ? blocking.message.split('{{link}}').join(blocking.link.text)
+      : blocking.message;
   if (!channel.testable) return t('channels.testUnsupported');
   return undefined;
 }

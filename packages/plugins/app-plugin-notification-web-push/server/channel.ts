@@ -3,6 +3,7 @@ import type {
   ChannelContext,
   ChannelInstance,
   ChannelIssue,
+  NotificationSettingsLink,
   ChannelPreparationInput,
   ChannelSendInput,
   ChannelSendResult,
@@ -114,16 +115,18 @@ export class WebPushChannel implements ChannelInstance<
       issues.push({
         message: text(
           'issues.unconfigured',
-          'No VAPID private key is set, so nothing is pushed. Generate one under Runtime settings › Browser push, or set WEB_PUSH_PRIVATE_KEY and restart.',
+          'No VAPID private key is set, so nothing is pushed. Generate one under {{link}}, or set WEB_PUSH_PRIVATE_KEY and restart.',
         ),
         blocksTest: true,
+        link: runtimeLink('push.privateKey'),
       });
     if (readiness.placeholderContact)
       issues.push({
         message: text(
           'issues.placeholderContact',
-          'The push contact still names example.com. Under Runtime settings › Browser push, set a mailto: address or https:// URL you monitor.',
+          'The push contact still names example.com. Under {{link}}, set a mailto: address or https:// URL you monitor.',
         ),
+        link: runtimeLink('push.contact'),
       });
     return issues;
   }
@@ -196,4 +199,13 @@ export class WebPushChannel implements ChannelInstance<
   }: ChannelSendInput<PreparedPush>): Promise<ChannelSendResult> {
     return this.service.deliver(message, signal);
   }
+}
+
+/** Where Runtime settings › Browser push fixes it, focused on `field`. */
+function runtimeLink(field: string): NotificationSettingsLink {
+  return {
+    text: text('issues.runtimeLink', 'Runtime settings › Browser push'),
+    tab: 'runtime',
+    field,
+  };
 }
