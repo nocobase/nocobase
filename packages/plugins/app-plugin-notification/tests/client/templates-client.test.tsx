@@ -248,6 +248,27 @@ describe('notification template directory', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('aligns the channel cell under its header when no kind declares a message family', async () => {
+    await renderPage({ list: { data: [invitation] } });
+    const group = await screen.findByRole('rowgroup', { name: 'Accounts' });
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map((header) => header.textContent)).toEqual([
+      'Notification template',
+      'Channel',
+      'Last 7 days',
+    ]);
+    expect(
+      within(group).getByRole('rowheader', { name: 'Accounts' }),
+    ).toHaveAttribute('colspan', '3');
+    const cells = within(group).getAllByRole('cell');
+    expect(cells).toHaveLength(headers.length);
+    cells.forEach((cell, index) => {
+      const align = (element: HTMLElement) =>
+        /\btext-(center|right)\b/u.exec(element.className)?.[1] ?? 'left';
+      expect(align(cell)).toBe(align(headers[index]!));
+    });
+  });
+
   it('previews a draft, keeps the drawer when a variable is unknown, and asks before discarding it', async () => {
     const calls = await renderPage({ initial: 'approval.requested' });
     const drawer = await screen.findByRole('dialog');
