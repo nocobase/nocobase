@@ -157,6 +157,7 @@ export const BASE_FEATURES: readonly RunnerFeature[] = [
   DIAGNOSTICS_FEATURE,
 ];
 
+const SHORT_EMPTY_LIMIT = 3;
 const REVOKED = new Set(['RUNNER_REVOKED', 'RUNNER_KEY_INVALID']);
 const UNSUPPORTED = 'PROTOCOL_UNSUPPORTED';
 /** How often the daemon looks at whether to collect working directories; it collects every `collectIntervalMs`. */
@@ -1333,10 +1334,12 @@ export class RunnerDaemon {
     const fallback = this.timings.pollFallbackMs ?? 15_000;
     const rotation = this.timings.rotationIntervalMs ?? 3_000;
     let failures = 0;
+    let shortEmpty = 0;
     while (!this.stopping.signal.aborted) {
       if (this.live.length === 0) break;
       const live = this.claimable;
       if (live.length === 0) {
+        shortEmpty = 0;
         // No application has a usable heartbeat configuration; a successful heartbeat wakes this wait.
         await this.pause(fallback);
         continue;
@@ -1348,6 +1351,7 @@ export class RunnerDaemon {
         this.holdingForPrune ||
         this.diskPaused
       ) {
+        shortEmpty = 0;
         await new Promise<void>((resolve) => {
           this.slotFreed = resolve;
         });
@@ -1355,6 +1359,7 @@ export class RunnerDaemon {
         continue;
       }
       const single = live.length === 1;
+      if (!single) shortEmpty = 0;
       const wakeSignal = this.wakeController.signal;
       const startedAt = Date.now();
       let claimed = 0;
@@ -1371,6 +1376,7 @@ export class RunnerDaemon {
             this.nextApp = (this.nextApp + step + 1) % live.length;
           }
         } catch (error) {
+          shortEmpty = 0;
           if (this.stopping.signal.aborted) break;
           if (error instanceof ApiError && REVOKED.has(error.reason)) {
             await this.revoke(link, error.reason, error.message);
@@ -1389,17 +1395,30 @@ export class RunnerDaemon {
       }
       if (
         wakeSignal.aborted ||
+        (single && failures > 0) ||
         claimed > 0 ||
         live.every((link) => this.free(link) <= 0)
-      )
+      ) {
+        shortEmpty = 0;
         continue;
+      }
       if (single) {
         const elapsed = Date.now() - startedAt;
         const pollTimeout =
           this.timings.pollTimeoutMs ??
           live[0].connection.registration.pollTimeoutMs;
-        if (elapsed < Math.min(fallback, pollTimeout) / 2)
-          await this.pause(fallback - elapsed);
+        // An event for another runner can wake a working long poll early.
+        const shortThreshold = Math.min(
+          1_000,
+          Math.floor(Math.min(fallback, pollTimeout) / 2),
+        );
+        shortEmpty = elapsed < shortThreshold ? shortEmpty + 1 : 0;
+        if (shortEmpty >= SHORT_EMPTY_LIMIT) {
+          await this.pause(
+            backoff(shortEmpty - SHORT_EMPTY_LIMIT, 1_000, fallback),
+          );
+          if (wakeSignal.aborted) shortEmpty = 0;
+        }
       } else {
         await this.pause(
           failures > 0 ? backoff(failures, rotation, 15_000) : rotation,

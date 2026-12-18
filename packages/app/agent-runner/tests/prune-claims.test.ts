@@ -62,7 +62,7 @@ describe('claiming and pruning the shared store', () => {
       settings: await readSettings(paths),
       connections: [connection],
       adapters: new Map(),
-      timings: FAST_TIMINGS,
+      timings: { ...FAST_TIMINGS },
       log: () => {},
       pruneStore,
       ...(readDisk ? { readDisk } : {}),
@@ -73,6 +73,68 @@ describe('claiming and pruning the shared store', () => {
     daemons.push(runner);
     return runner;
   };
+
+  async function claimDelays(
+    responses: (number | 'claimed' | 'error' | 'wake')[],
+    timeout = 25_000,
+    fallback = 15_000,
+  ) {
+    const runner = await daemon(async () => true);
+    Object.assign(runner['timings'], {
+      pollTimeoutMs: timeout,
+      pollFallbackMs: fallback,
+    });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const delays: number[] = [];
+    let finished: number | undefined;
+    runner['claimFrom'] = async () => {
+      if (finished !== undefined) delays.push(Date.now() - finished);
+      const response = responses.shift();
+      if (response === undefined) {
+        runner['stopping'].abort();
+        return 0;
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, typeof response === 'number' ? response : 50),
+      );
+      finished = Date.now();
+      if (response === 'error') throw new Error('offline');
+      if (response === 'wake') runner['wake']();
+      return response === 'claimed' ? 1 : 0;
+    };
+    const loop = runner['claim']();
+    await vi.runAllTimersAsync();
+    await loop;
+    vi.useRealTimers();
+    return delays;
+  }
+
+  it('reconnects after normal early wakes and backs off only from the third fast empty poll', async () => {
+    expect(await claimDelays([1500, 100, 100, 50, 50, 50, 50, 50, 50])).toEqual(
+      [0, 0, 0, 1000, 2000, 4000, 8000, 15000, 15000],
+    );
+  });
+
+  it.each([1000, 25000, 'claimed', 'wake', 'error'] as const)(
+    'resets the empty streak on %s without stacking delays',
+    async (response) => {
+      expect(await claimDelays([50, 50, 50, response, 50, 50])).toEqual([
+        0,
+        0,
+        1000,
+        response === 'error' ? 2000 : 0,
+        0,
+        0,
+      ]);
+    },
+  );
+
+  it('scales the short poll threshold and backoff cap for small timeouts', async () => {
+    expect(
+      await claimDelays([50, 50, 200, 50, 50, 100, 99, 99, 99], 200, 200),
+    ).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 200]);
+  });
 
   const abandoned = () => {
     const dir = path.join(`${home}-work`, 'app', 'abandoned-task');

@@ -86,7 +86,7 @@ export interface Timings {
   launcherRetryBaseMs?: number;
   heartbeatIntervalMs?: number;
   pollTimeoutMs?: number;
-  /** An empty claim answered sooner than this means the server does not long-poll: wait out the rest. */
+  /** Maximum backoff for consecutive near-instant empty long polls. */
   pollFallbackMs?: number;
   /** With several applications, how long a round of claims that found no work waits before the next. */
   rotationIntervalMs?: number;

@@ -24,6 +24,18 @@ function: Agent runtime administration
     "requires": ["runner"]
   },
   {
+    "key": "agent-runtimes.early-wake",
+    "title": "A member queues work just after an idle single-app Runner wakes early",
+    "expected": "The Runner picks up the queued work immediately after an isolated empty wake without waiting for the fallback interval.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.mac-memory",
+    "title": "An operator checks available memory on a Mac Runner",
+    "expected": "The runtime reports free and inactive memory together, capped at physical memory, and continues reporting free memory if vm_stat fails.",
+    "requires": ["runner", "device"]
+  },
+  {
     "key": "agent-runtimes.enable-trae",
     "title": "在执行机上启用 TRAE CLI",
     "expected": "执行机的工具列表显示已启用的 TRAE CLI。",
