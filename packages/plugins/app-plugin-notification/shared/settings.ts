@@ -45,6 +45,8 @@ export interface NotificationSettingFieldView {
   readonly unit?: string;
   /** A button fills the field with a new value: `p256PrivateKey` makes a VAPID private key. */
   readonly generate?: 'p256PrivateKey';
+  /** A switch shown on the row of this other field, to the right of its input, such as TLS beside the port. */
+  readonly beside?: string;
 }
 
 /** Where a setting's value comes from. */

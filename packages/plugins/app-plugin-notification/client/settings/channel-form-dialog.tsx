@@ -317,7 +317,12 @@ export function ChannelFormDialog({
           ]
         : undefined;
     const descriptionId = field.description ? `${id}-description` : undefined;
-    const control = (
+    // A switch declared beside this field, such as TLS beside the port, shares its row.
+    const companion = shown.find(
+      (other) => other.beside === field.key && other.input === 'switch',
+    );
+    const companionId = companion ? `${formId}-${companion.key}` : undefined;
+    const input = (
       <SettingInput
         field={field}
         id={id}
@@ -330,6 +335,32 @@ export function ChannelFormDialog({
         options={options}
       />
     );
+    const control =
+      companion && companionId ? (
+        <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+          {input}
+          <span className='flex items-center gap-2'>
+            <SettingInput
+              field={companion}
+              id={companionId}
+              value={
+                form.values[companion.key] ?? settingDraft(companion, undefined)
+              }
+              onChange={(value) => setValue(companion.key, value)}
+              disabled={
+                !editable || saving || readonlyFields.has(companion.key)
+              }
+              secretSet={undefined}
+            />
+            <FieldLabel htmlFor={companionId}>{companion.label}</FieldLabel>
+          </span>
+        </div>
+      ) : (
+        input
+      );
+    const companionVariable = companion
+      ? environment[companion.key]
+      : undefined;
     return (
       <Field
         key={field.key}
@@ -375,6 +406,12 @@ export function ChannelFormDialog({
             {t('settings.form.setByEnvironment', { name: variable })}
           </FieldDescription>
         ) : null}
+        {companion && companionVariable ? (
+          <FieldDescription>
+            {companion.label}:{' '}
+            {t('settings.form.setByEnvironment', { name: companionVariable })}
+          </FieldDescription>
+        ) : null}
         {problem ? (
           <FieldError>
             {t(`settings.form.errors.${problem}`, {
@@ -386,8 +423,12 @@ export function ChannelFormDialog({
       </Field>
     );
   };
-  const basic = shown.filter((field) => !field.advanced);
-  const advanced = shown.filter((field) => field.advanced);
+  // A switch shown beside another shown field renders in that field's row.
+  const inline = (field: NotificationSettingFieldView) =>
+    field.beside !== undefined &&
+    shown.some((other) => other.key === field.beside);
+  const basic = shown.filter((field) => !field.advanced && !inline(field));
+  const advanced = shown.filter((field) => field.advanced && !inline(field));
   const title = creating
     ? t('channels.form.addTitle')
     : editable

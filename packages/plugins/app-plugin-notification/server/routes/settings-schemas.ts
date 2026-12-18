@@ -89,6 +89,10 @@ const settingFieldShape = {
   }),
   unit: z.string().optional(),
   generate: z.enum(['p256PrivateKey']).optional(),
+  beside: z.string().optional().meta({
+    description:
+      'The key of the field whose row this switch shares, to the right of its input.',
+  }),
 };
 
 export const settingFieldSchema: z.ZodType<NotificationSettingFieldView> = z

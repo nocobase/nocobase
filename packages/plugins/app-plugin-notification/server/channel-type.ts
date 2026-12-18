@@ -162,6 +162,8 @@ export interface NotificationSettingField {
   readonly unit?: string | NotificationI18nText;
   /** A button fills the field with a new value: `p256PrivateKey` makes a VAPID private key. */
   readonly generate?: 'p256PrivateKey';
+  /** A switch shown on the row of this other field, to the right of its input, such as TLS beside the port. */
+  readonly beside?: string;
 }
 
 /** Application-wide settings a channel type uses, shown as one group under Runtime settings. */

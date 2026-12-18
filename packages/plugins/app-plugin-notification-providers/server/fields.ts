@@ -40,6 +40,7 @@ export const SMTP_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
     key: 'secure',
     label: text('fields.secure', 'Use TLS'),
     input: 'switch',
+    beside: 'port',
   },
   {
     key: 'auth.user',

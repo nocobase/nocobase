@@ -539,6 +539,7 @@ export function fieldView(
     ...(field.scale === undefined ? {} : { scale: field.scale }),
     ...(field.unit ? { unit: text(field.unit) } : {}),
     ...(field.generate ? { generate: field.generate } : {}),
+    ...(field.beside ? { beside: field.beside } : {}),
   };
 }
 
