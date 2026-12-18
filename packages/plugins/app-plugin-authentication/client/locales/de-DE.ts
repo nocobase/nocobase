@@ -280,6 +280,8 @@ const deDE: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry: 'Darf nicht länger sein als die Anmeldedauer.',
         noVerificationSender:
           'Noch kein Versanddienst kann Bestätigungs-E-Mails senden. Fügen Sie zuerst einen E-Mail-Kanal hinzu.',
+        noResetSender:
+          'Noch kein Versanddienst kann Zurücksetzungs-E-Mails senden. Fügen Sie zuerst einen E-Mail-Kanal hinzu.',
         invalid: 'Dieser Wert wurde nicht angenommen.',
         conflict:
           'Jemand anderes hat diese Einstellungen zuerst geändert. Die aktuellen Werte sind geladen, Ihre Änderungen bleiben erhalten; prüfen Sie sie und speichern Sie erneut.',

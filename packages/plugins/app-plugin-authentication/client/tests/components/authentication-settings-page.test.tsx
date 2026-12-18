@@ -756,6 +756,8 @@ describe('the mailer these emails are sent through', () => {
     expect(
       screen.queryByText('Add an email channel in Notifications'),
     ).toBeNull();
+    // Those who may not open Notifications read that nothing sends these emails, in the same two places.
+    expect(screen.getAllByText('No mail sender is configured')).toHaveLength(2);
     denied.unmount();
 
     permission.check = () => Promise.resolve(true);
@@ -767,9 +769,8 @@ describe('the mailer these emails are sent through', () => {
     expect(links).toHaveLength(2);
     for (const link of links)
       expect(link).toHaveAttribute('href', '/settings/notifications?add=email');
-    expect(
-      screen.getByText('No mail sender is configured'),
-    ).toBeInTheDocument();
+    // The link alone explains it: no badge or label beside it.
+    expect(screen.queryByText('No mail sender is configured')).toBeNull();
     permission.check = undefined;
   });
 
@@ -790,16 +791,74 @@ describe('the mailer these emails are sent through', () => {
     permission.check = undefined;
   });
 
-  it('leads to adding an email channel from the mailer row when there is none', async () => {
+  it('shows only the link to adding an email channel in the mailer row when there is no mailer', async () => {
     i18n.resource = zhCN;
     permission.check = () => Promise.resolve(true);
     show(<PasswordTab settings={withoutMailers()} />);
     expect(
       await screen.findByRole('link', { name: '去「通知」添加邮件渠道' }),
     ).toHaveAttribute('href', '/settings/notifications?add=email');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    permission.check = undefined;
+  });
+
+  it('shows the sender the deployment sets instead of the link, without any mailer', async () => {
+    i18n.resource = enUS;
+    permission.check = () => Promise.resolve(true);
+    const open = withoutMailers();
+    show(
+      <PasswordTab
+        settings={{
+          ...open,
+          passwordReset: {
+            ...open.passwordReset,
+            fallback: { kind: 'inline', provider: 'smtp' },
+          },
+        }}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Mailer' })).toHaveTextContent(
+      'Uses auth.email (smtp)',
+    );
+    await act(() => Promise.resolve());
     expect(
-      screen.getByRole('combobox', { name: '发件服务' }),
-    ).toHaveTextContent('默认发件服务');
+      screen.queryByRole('link', {
+        name: 'Add an email channel in Notifications',
+      }),
+    ).toBeNull();
+    permission.check = undefined;
+  });
+
+  it('refuses turning recovery on at once while nothing sends the email', async () => {
+    i18n.resource = enUS;
+    api.request = vi.fn();
+    permission.check = () => Promise.resolve(true);
+    const open = withoutMailers();
+    show(
+      <PasswordTab
+        settings={{
+          ...open,
+          passwordReset: {
+            ...open.passwordReset,
+            enabled: { ...open.passwordReset.enabled, value: false },
+          },
+        }}
+      />,
+    );
+    const recovery = screen.getByRole('switch', { name: 'Recover by email' });
+    fireEvent.click(recovery);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No mailer can send reset emails yet.',
+    );
+    expect(recovery).toHaveAttribute('aria-invalid', 'true');
+    // The way to fix it is the link in the mailer row below.
+    expect(
+      await screen.findByRole('link', {
+        name: 'Add an email channel in Notifications',
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(api.request).not.toHaveBeenCalled();
     permission.check = undefined;
   });
 });

@@ -116,6 +116,8 @@ describe('authentication settings saved at runtime', () => {
         sessionUpdateAge: 600,
         rateLimitEnabled: true,
         rateLimitMax: 50,
+        // Recovery can be turned on together with the mailer that sends its email.
+        passwordResetEnabled: true,
         passwordResetMailer: 'system',
       },
       'admin',
@@ -132,7 +134,7 @@ describe('authentication settings saved at runtime', () => {
       },
       session: { expiresIn: 3600, updateAge: 600 },
       rateLimit: { enabled: true, max: 50 },
-      passwordReset: { mailer: 'system' },
+      passwordReset: { enabled: true, mailer: 'system' },
     });
     expect(applied.at(-1)).toMatchObject({
       emailAndPassword: { disableSignUp: true, minPasswordLength: 12 },
@@ -146,6 +148,21 @@ describe('authentication settings saved at runtime', () => {
     );
     expect(auth().emailAndPassword?.disableSignUp).toBe(false);
     expect(auth().passwordReset?.mailer).toBeUndefined();
+  });
+
+  it('refuses turning password recovery on while no mailer would send its email', async () => {
+    // The only mailer is not the default, so without a chosen mailer nothing sends the reset email.
+    const { config, auth, revision } = await configuration();
+    const error = await updateAuthenticationSettings(
+      config,
+      { revision: revision(), passwordResetEnabled: true },
+      'admin',
+    ).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(AppConfigInvalidError);
+    expect((error as AppConfigInvalidError).message).toContain(
+      'auth.passwordReset.enabled',
+    );
+    expect(auth().passwordReset?.enabled).toBeUndefined();
   });
 
   it('refuses invalid combinations by path and keeps the previous values', async () => {

@@ -273,6 +273,8 @@ const idID: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry: 'Tidak boleh lebih lama dari durasi sesi masuk.',
         noVerificationSender:
           'Belum ada layanan pengirim yang bisa mengirim email verifikasi. Tambahkan saluran email terlebih dahulu.',
+        noResetSender:
+          'Belum ada layanan pengirim yang bisa mengirim email atur ulang. Tambahkan saluran email terlebih dahulu.',
         invalid: 'Nilai ini tidak diterima.',
         conflict:
           'Orang lain mengubah pengaturan ini lebih dulu. Nilai terbaru sudah dimuat dan perubahan Anda tetap ada; periksa lalu simpan lagi.',

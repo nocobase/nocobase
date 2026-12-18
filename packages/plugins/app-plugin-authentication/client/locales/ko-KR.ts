@@ -268,6 +268,8 @@ const koKR: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry: '로그인 유지 기간보다 길 수 없습니다.',
         noVerificationSender:
           '인증 메일을 보낼 발송 서비스가 아직 없습니다. 먼저 이메일 채널을 추가하세요.',
+        noResetSender:
+          '재설정 메일을 보낼 발송 서비스가 아직 없습니다. 먼저 이메일 채널을 추가하세요.',
         invalid: '이 값은 허용되지 않았습니다.',
         conflict:
           '다른 사람이 먼저 설정을 바꿨습니다. 최신 값을 불러왔고 입력한 내용은 유지했습니다. 확인 후 다시 저장하세요.',

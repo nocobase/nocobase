@@ -255,6 +255,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry: '不能長於登入有效期。',
         noVerificationSender:
           '還沒有能寄送驗證郵件的寄件服務，請先新增郵件管道。',
+        noResetSender: '還沒有能寄送找回密碼郵件的寄件服務，請先新增郵件管道。',
         invalid: '這個值未被接受。',
         conflict:
           '其他人先修改了這些設定。已載入最新的值並保留你的輸入，請確認後再儲存。',

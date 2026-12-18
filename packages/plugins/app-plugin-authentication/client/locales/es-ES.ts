@@ -284,6 +284,8 @@ const esES: LocaleResource<typeof enUS> = {
           'No puede ser mayor que la duración de la sesión.',
         noVerificationSender:
           'Aún no hay ningún servicio de envío que pueda enviar correos de verificación. Añade primero un canal de correo.',
+        noResetSender:
+          'Aún no hay ningún servicio de envío que pueda enviar correos de restablecimiento. Añade primero un canal de correo.',
         invalid: 'Este valor no se aceptó.',
         conflict:
           'Otra persona cambió estos ajustes antes. Se cargaron sus valores y se conservan tus cambios; revísalos y guarda de nuevo.',

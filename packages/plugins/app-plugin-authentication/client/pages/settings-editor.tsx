@@ -140,9 +140,11 @@ export function SettingsForm({
     set,
     editable: (key) => canEdit && settingOf(settings, key).editable === true,
     saving,
-    // Email verification without a sender is wrong the moment it is turned on; the rest once saving is tried.
+    // Email verification or recovery without a sender is wrong the moment it is turned on; the rest once saving is tried.
     error: (key) =>
-      submitted || key === 'requireEmailVerification'
+      submitted ||
+      key === 'requireEmailVerification' ||
+      key === 'passwordResetEnabled'
         ? (form.errors.get(key) ?? (refused.has(key) ? 'invalid' : undefined))
         : undefined,
     id: (key) => `${formId}-${key}`,

@@ -144,8 +144,7 @@ export function hasVerificationEmailSender(
 
 /**
  * Whether this plugin can send its own emails, from the configuration alone: the sender password reset selects can
- * send, in its precedence (`auth.passwordReset.mailer`, `auth.email`, `auth.passwordReset.emailChannel`,
- * `mailers.default`, the `system-email` channel), and the application has a fixed public origin to build links from.
+ * send (see `hasMailSender`), and the application has a fixed public origin to build links from.
  */
 export function selectsMailSender(
   auth: Pick<AuthConfig, 'email' | 'passwordReset'>,
@@ -155,8 +154,24 @@ export function selectsMailSender(
     readonly publicOrigin?: string;
   },
 ): boolean {
-  if (!sources.publicOrigin || !configuredResetOrigin(sources.publicOrigin))
-    return false;
+  return (
+    !!sources.publicOrigin &&
+    configuredResetOrigin(sources.publicOrigin) &&
+    hasMailSender(auth, sources)
+  );
+}
+
+/**
+ * Whether the sender password reset selects can send, in its precedence: `auth.passwordReset.mailer`, `auth.email`,
+ * `auth.passwordReset.emailChannel`, `mailers.default`, then the `system-email` channel.
+ */
+export function hasMailSender(
+  auth: Pick<AuthConfig, 'email' | 'passwordReset'>,
+  sources: {
+    readonly mailers?: MailersConfig;
+    readonly channels?: Readonly<Record<string, unknown>>;
+  },
+): boolean {
   const mailers = sources.mailers ?? {};
   const mailer = (name: unknown): boolean => {
     try {

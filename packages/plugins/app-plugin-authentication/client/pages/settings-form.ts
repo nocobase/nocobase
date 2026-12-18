@@ -79,7 +79,19 @@ export type SettingError =
   | 'range'
   | 'minAboveMax'
   | 'updateAgeAboveExpiry'
-  | 'noVerificationSender';
+  | 'noVerificationSender'
+  | 'noResetSender';
+
+/**
+ * Whether the application has nothing at all to send its emails through: no mailer, and no other sender, such as
+ * `auth.email` or a legacy channel, that the configuration would use instead.
+ */
+export function hasNoMailSender(settings: AuthenticationSettings): boolean {
+  return (
+    settings.passwordReset.mailers.length === 0 &&
+    settings.passwordReset.fallback.kind === 'none'
+  );
+}
 
 /** The setting behind each input, to tell where its value comes from and whether a saved one would apply. */
 export function settingOf(
@@ -206,12 +218,18 @@ export function settingsForm(
     -readonly [K in keyof SettingsForm['changes']]: SettingsForm['changes'][K];
   } = {};
 
-  for (const key of [
-    'selfSignUp',
-    'autoSignIn',
-    'passwordResetEnabled',
-  ] as const)
+  for (const key of ['selfSignUp', 'autoSignIn'] as const)
     if (changed(key)) changes[key] = values[key];
+  if (changed('passwordResetEnabled')) {
+    // Recovery turned on with nothing to send its email is refused, as email verification is.
+    if (
+      values.passwordResetEnabled &&
+      !settings.passwordReset.customSender &&
+      hasNoMailSender(settings)
+    )
+      errors.set('passwordResetEnabled', 'noResetSender');
+    else changes.passwordResetEnabled = values.passwordResetEnabled;
+  }
   for (const key of [
     'storeSessionInDatabase',
     'cookieCache',

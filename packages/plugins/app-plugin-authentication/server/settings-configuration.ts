@@ -1,4 +1,6 @@
+import type { MailersConfig } from '@nocobase/app-server/mailers/config';
 import {
+  AppConfigInvalidError,
   commitNamedEntryChanges,
   planLeafPatch,
   type AppConfigAccessor,
@@ -9,6 +11,7 @@ import type {
   AuthenticationSettingsChange,
   AuthenticationSettingsUpdate,
 } from '../shared/settings.js';
+import { hasMailSender, type AuthConfig } from './config.js';
 
 /**
  * Saves the settings the settings page changed, as values in the configuration store over what the deployment and the
@@ -27,6 +30,40 @@ export async function updateAuthenticationSettings(
       domain: 'authentication',
       message: 'This application cannot change its configuration at runtime.',
     });
+  if (input.passwordResetEnabled === true) {
+    // Turning recovery on is refused while nothing can send the reset email, as email verification is.
+    const auth = config.get<AuthConfig>('auth') ?? {};
+    const mailer =
+      input.passwordResetMailer === undefined
+        ? auth.passwordReset?.mailer
+        : (input.passwordResetMailer ?? undefined);
+    if (
+      typeof auth.emailAndPassword?.sendResetPassword !== 'function' &&
+      !hasMailSender(
+        {
+          email: auth.email,
+          passwordReset: {
+            ...auth.passwordReset,
+            ...(mailer === undefined ? { mailer: undefined } : { mailer }),
+          },
+        },
+        {
+          mailers: config.get<MailersConfig>('mailers'),
+          channels: config.get<{
+            channels?: Readonly<Record<string, unknown>>;
+          }>('notification')?.channels,
+        },
+      )
+    )
+      throw new AppConfigInvalidError([
+        {
+          level: 'error',
+          path: 'auth.passwordReset.enabled',
+          message:
+            'needs a mail sender: add an email channel on System settings › Notifications.',
+        },
+      ]);
+  }
   const plan = planLeafPatch(config, 'auth', {
     emailAndPassword: {
       disableSignUp:

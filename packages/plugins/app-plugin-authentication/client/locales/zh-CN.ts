@@ -252,6 +252,7 @@ const zhCN: AuthenticationResource = {
         updateAgeAboveExpiry: '不能长于登录有效期。',
         noVerificationSender:
           '还没有能发送验证邮件的发件服务，请先添加邮件渠道。',
+        noResetSender: '还没有能发送找回密码邮件的发件服务，请先添加邮件渠道。',
         invalid: '这个值没有被接受。',
         conflict:
           '别人先修改了这些设置。已加载最新的值并保留了你的输入，请核对后再保存。',

@@ -287,6 +287,8 @@ const frFR: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry: 'Ne peut pas dépasser la durée de connexion.',
         noVerificationSender:
           "Aucun service d'envoi ne peut encore envoyer les e-mails de vérification. Ajoutez d'abord un canal e-mail.",
+        noResetSender:
+          "Aucun service d'envoi ne peut encore envoyer les e-mails de réinitialisation. Ajoutez d'abord un canal e-mail.",
         invalid: 'Cette valeur n’a pas été acceptée.',
         conflict:
           'Quelqu’un a modifié ces réglages avant vous. Ses valeurs sont chargées et vos modifications conservées ; vérifiez-les et enregistrez à nouveau.',

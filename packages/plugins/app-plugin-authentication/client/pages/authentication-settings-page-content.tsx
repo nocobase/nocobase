@@ -20,7 +20,7 @@ import {
   SettingsForm,
   SwitchSetting,
 } from './settings-editor.js';
-import { canEditSettings, LIMITS } from './settings-form.js';
+import { canEditSettings, hasNoMailSender, LIMITS } from './settings-form.js';
 import { SettingsCard, SettingsRow } from './settings-rows.js';
 import { useAuthenticationTranslation, useDuration } from './i18n.js';
 import type { Tab } from './use-authentication-settings-page.js';
@@ -46,11 +46,17 @@ const READ_NOTIFICATIONS = pageAccess('settings.notifications');
 
 /**
  * Leads to System settings › Notifications with the dialog adding an email channel open, for those who may open it:
- * the email channel created there is the application mailer these emails are sent through.
+ * the email channel created there is the application mailer these emails are sent through. Those who may not open it
+ * read that no mail sender is configured.
  */
-function AddMailChannelLink(): ReactElement | null {
+function AddMailChannelLink(): ReactElement {
   const { t } = useAuthenticationTranslation();
-  if (!usePermission(READ_NOTIFICATIONS)) return null;
+  if (!usePermission(READ_NOTIFICATIONS))
+    return (
+      <span className='text-muted-foreground'>
+        {t('settings.reset.sender_none')}
+      </span>
+    );
   return (
     <Link
       className='text-sm text-primary underline-offset-4 hover:underline'
@@ -418,10 +424,10 @@ export function RegistrationTab({
             />
             <SwitchSetting
               after={
-                registration.verificationSender ||
-                settings.passwordReset.mailers.length ? undefined : (
+                !registration.verificationSender &&
+                hasNoMailSender(settings) ? (
                   <AddMailChannelLink />
-                )
+                ) : undefined
               }
               editor={editor}
               label={t('settings.registration.requireEmailVerification')}
@@ -475,13 +481,7 @@ function InvitationSender({
   >;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
-  if (sender.kind === 'none')
-    return (
-      <>
-        <OnOff on={false}>{t('settings.reset.sender_none')}</OnOff>
-        <AddMailChannelLink />
-      </>
-    );
+  if (sender.kind === 'none') return <AddMailChannelLink />;
   if (sender.kind === 'mailer')
     return (
       <span>
@@ -599,16 +599,23 @@ export function PasswordTab({
                   name='passwordResetEnabled'
                   text={<OnOff on={reset.enabled.value === true} />}
                 />
-                <ChoiceSetting
-                  after={
-                    reset.mailers.length ? undefined : <AddMailChannelLink />
-                  }
-                  editor={editor}
-                  label={t('settings.reset.mailer')}
-                  name='passwordResetMailer'
-                  options={mailerOptions}
-                  text={senderName}
-                />
+                {hasNoMailSender(settings) ? (
+                  // Nothing to choose from: the row leads to adding the first mailer instead.
+                  <SettingsRow
+                    anchor='passwordResetMailer'
+                    label={t('settings.reset.mailer')}
+                  >
+                    <AddMailChannelLink />
+                  </SettingsRow>
+                ) : (
+                  <ChoiceSetting
+                    editor={editor}
+                    label={t('settings.reset.mailer')}
+                    name='passwordResetMailer'
+                    options={mailerOptions}
+                    text={senderName}
+                  />
+                )}
               </>
             )}
             <SettingsRow

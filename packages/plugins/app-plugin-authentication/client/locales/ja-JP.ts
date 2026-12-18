@@ -269,6 +269,8 @@ const jaJP: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry: 'サインインの有効期間より長くはできません。',
         noVerificationSender:
           '確認メールを送信できる送信サービスがまだありません。先にメールチャネルを追加してください。',
+        noResetSender:
+          '再設定メールを送信できる送信サービスがまだありません。先にメールチャネルを追加してください。',
         invalid: 'この値は受け付けられませんでした。',
         conflict:
           '他のユーザーが先に設定を変更しました。最新の値を読み込み、入力内容は残しています。確認してもう一度保存してください。',

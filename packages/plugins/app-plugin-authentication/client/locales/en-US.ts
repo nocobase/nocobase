@@ -272,6 +272,8 @@ const messages = {
           'Can’t be longer than how long people stay signed in.',
         noVerificationSender:
           'No mailer can send verification emails yet. Add an email channel first.',
+        noResetSender:
+          'No mailer can send reset emails yet. Add an email channel first.',
         invalid: 'This value was not accepted.',
         conflict:
           'Someone else changed these settings first. Their values are loaded and your changes are kept; check them and save again.',

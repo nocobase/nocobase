@@ -273,6 +273,8 @@ const viVN: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry: 'Không được dài hơn thời gian giữ đăng nhập.',
         noVerificationSender:
           'Chưa có dịch vụ gửi thư nào gửi được email xác minh. Hãy thêm kênh email trước.',
+        noResetSender:
+          'Chưa có dịch vụ gửi thư nào gửi được email đặt lại mật khẩu. Hãy thêm kênh email trước.',
         invalid: 'Giá trị này không được chấp nhận.',
         conflict:
           'Người khác đã thay đổi các cài đặt này trước. Giá trị mới nhất đã được tải và thay đổi của bạn được giữ lại; hãy kiểm tra rồi lưu lại.',

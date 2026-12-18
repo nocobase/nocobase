@@ -283,6 +283,8 @@ const ptBR: LocaleResource<typeof enUS> = {
         updateAgeAboveExpiry: 'Não pode ser maior que a duração da sessão.',
         noVerificationSender:
           'Ainda não há um serviço de envio que possa enviar e-mails de verificação. Adicione primeiro um canal de e-mail.',
+        noResetSender:
+          'Ainda não há um serviço de envio que possa enviar e-mails de redefinição. Adicione primeiro um canal de e-mail.',
         invalid: 'Este valor não foi aceito.',
         conflict:
           'Outra pessoa alterou estas configurações antes. Os valores dela foram carregados e suas alterações mantidas; confira e salve de novo.',
