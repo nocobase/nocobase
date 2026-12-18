@@ -10,7 +10,6 @@ import type { RealtimeService } from '@nocobase/app-server/realtime';
 import { randomUUID } from 'node:crypto';
 
 import type { Auth, UserKind } from './auth.js';
-import { voidPendingResetLinks } from './password-reset.js';
 
 import {
   type DirectoryPerson,
@@ -425,12 +424,14 @@ class DefaultUserAdministrationService implements UserAdministrationService {
   async disable(userId: string): Promise<AdministratedUser> {
     await this.requireUser(userId);
     const context = await this.options.auth.administrationContext();
+    const now = new Date();
+    // `lastDisabledAt` survives enabling, so a reset link sent before now never works again, wherever it is kept.
     await context.internalAdapter.updateUser(userId, {
-      disabledAt: new Date(),
+      disabledAt: now,
+      lastDisabledAt: now,
     });
     await this.revokeSessions(userId);
     await deletePendingVerifications(context, userId);
-    await voidPendingResetLinks(context, userId);
     return (await this.get(userId))!;
   }
 

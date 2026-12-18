@@ -160,3 +160,41 @@ describeMigration('202610020101_add_user_kind', {
     ).not.toContain('kind');
   },
 });
+
+describeMigration('202612180003_add_user_last_disabled_at', {
+  sources: authenticationMigrations,
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('user')
+      .values({
+        id: 'disabled',
+        name: 'Disabled',
+        email: 'disabled@example.com',
+        emailVerified: false,
+        disabledAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('user').toHaveField('lastDisabledAt');
+    expect(
+      await connection.query
+        .selectFrom('user')
+        .select(['id', 'lastDisabledAt'])
+        .execute(),
+    ).toEqual([{ id: 'disabled', lastDisabledAt: null }]);
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection('user').not.toHaveField('lastDisabledAt');
+    // Earlier fields and their data stay.
+    await expectCollection('user').toHaveField('disabledAt');
+    await expectCollection('user').toHaveField('kind');
+    expect(
+      (await connection.collections.get('user'))?.fields?.map(
+        (field) => field.name,
+      ),
+    ).not.toContain('lastDisabledAt');
+  },
+});

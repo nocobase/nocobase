@@ -52,6 +52,7 @@ describe('user administration', () => {
     return fixture;
   };
   afterEach(async () => {
+    vi.useRealTimers();
     await Promise.all(fixtures.splice(0).map((fixture) => fixture.dispose()));
   });
 
@@ -188,17 +189,39 @@ describe('user administration', () => {
     },
   );
 
-  it.each([
-    { storage: 'secondary storage', options: {} },
-    { storage: 'the database', options: { secondaryStorage: undefined } },
-  ])(
-    'never accepts again a reset link sent before the user was disabled, kept in $storage',
-    async ({ options }) => {
+  it.each(
+    [
+      { storage: 'secondary storage', options: {} },
+      { storage: 'the database', options: { secondaryStorage: undefined } },
+    ].flatMap((storage) =>
+      [
+        { lifetime: 'the default lifetime', expiresIn: undefined },
+        // Better Auth still issues one-hour links when the lifetime is 0.
+        { lifetime: 'a lifetime of 0', expiresIn: 0 },
+        {
+          lifetime: 'a lifetime shortened after sending',
+          expiresIn: 3600,
+          shortenedTo: 60,
+        },
+      ].map((lifetime) => ({ ...storage, ...lifetime })),
+    ),
+  )(
+    'never accepts again a reset link sent before the user was disabled, kept in $storage with $lifetime',
+    async ({ options, expiresIn, shortenedTo }) => {
       const sender = vi.fn();
-      const { users, signUp, connection, router } = await setup(undefined, {
-        ...options,
-        emailAndPassword: { enabled: true, sendResetPassword: sender },
-      });
+      const { users, signUp, connection, router, auth } = await setup(
+        undefined,
+        {
+          ...options,
+          emailAndPassword: {
+            enabled: true,
+            sendResetPassword: sender,
+            ...(expiresIn === undefined
+              ? {}
+              : { resetPasswordTokenExpiresIn: expiresIn }),
+          },
+        },
+      );
       await signUp();
       const json = (body: unknown) => ({
         method: 'POST',
@@ -219,8 +242,18 @@ describe('user administration', () => {
         .select('id')
         .where('email', '=', 'alice@example.com')
         .executeTakeFirstOrThrow();
+      if (shortenedTo !== undefined)
+        (
+          await auth.administrationContext()
+        ).options.emailAndPassword!.resetPasswordTokenExpiresIn = shortenedTo;
       await users.disable(String(id));
       await users.enable(String(id));
+      // Past the shortened lifetime, still within the old link's own.
+      if (shortenedTo !== undefined)
+        vi.useFakeTimers({
+          toFake: ['Date'],
+          now: Date.now() + (shortenedTo + 1) * 1000,
+        });
       const reset = await router.request(
         '/api/auth/reset-password',
         json({ token, newPassword: 'attacker-password' }),

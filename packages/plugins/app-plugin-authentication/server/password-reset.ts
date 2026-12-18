@@ -184,16 +184,16 @@ export class PasswordResetPolicy {
 
   /**
    * Whether `userId` may reset a password: an active person with a password. With `issuedAt`, the time a reset link
-   * was issued, the link must also be newer than the password, so a link sent before an administrator set a new
-   * password, or before the user changed it, no longer works.
+   * was issued, the link must also be newer than the password and than the last time the account was disabled, so a
+   * link sent before an administrator set a new password, before the user changed it, or before the account was
+   * disabled and enabled again, no longer works.
    */
   public async eligible(
     userId: string,
     adapter?: Pick<
       AuthContext['internalAdapter'],
       'findUserById' | 'findCredentialAccount'
-    > &
-      Partial<Pick<AuthContext['internalAdapter'], 'findVerificationValue'>>,
+    >,
     issuedAt?: unknown,
   ): Promise<boolean> {
     // Request checks must use Better Auth's adapter so they join its current transaction.
@@ -228,12 +228,9 @@ export class PasswordResetPolicy {
     if (issued === undefined) return true;
     const changed = timeOf(credential.updatedAt);
     if (changed !== undefined && issued < changed) return false;
-    // A link issued before the account was disabled stays void after it is enabled again.
-    const voided = await adapter?.findVerificationValue?.(
-      voidedResetLinksIdentifier(userId),
-    );
-    const voidedAt = timeOf(voided?.createdAt);
-    return voidedAt === undefined || issued >= voidedAt;
+    // A link issued before the account was last disabled stays void after it is enabled again.
+    const disabled = timeOf(Reflect.get(user, 'lastDisabledAt'));
+    return disabled === undefined || issued >= disabled;
   }
 
   /** Return immediately; only original completion releases the reserved slot. */
@@ -507,28 +504,6 @@ async function waitBounded(
   } finally {
     if (timer) clearTimeout(timer);
   }
-}
-
-/** The verification recording when a user's pending reset links were voided, kept where reset links are kept. */
-export function voidedResetLinksIdentifier(userId: string): string {
-  return `nocobase-reset-links-voided:${userId}`;
-}
-
-/**
- * Voids the reset links `userId` was sent so far, wherever Better Auth keeps them (the database or secondary storage,
- * whose entries cannot be listed). The record outlives every link it voids: it lasts as long as a link does.
- */
-export async function voidPendingResetLinks(
-  context: Pick<AuthContext, 'internalAdapter' | 'options'>,
-  userId: string,
-): Promise<void> {
-  const seconds =
-    context.options.emailAndPassword?.resetPasswordTokenExpiresIn ?? 3600;
-  await context.internalAdapter.createVerificationValue({
-    identifier: voidedResetLinksIdentifier(userId),
-    value: userId,
-    expiresAt: new Date(Date.now() + seconds * 1000),
-  });
 }
 
 function timeOf(value: unknown): number | undefined {

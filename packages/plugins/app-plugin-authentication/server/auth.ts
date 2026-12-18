@@ -552,6 +552,13 @@ export class Auth {
             required: false,
             input: false,
           },
+          // Kept when the account is enabled again; never sent to clients.
+          lastDisabledAt: {
+            type: 'date',
+            required: false,
+            input: false,
+            returned: false,
+          },
           kind: {
             type: 'string',
             required: false,
