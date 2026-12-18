@@ -251,7 +251,8 @@ describe('appearance route', () => {
       title: null,
       // Nothing is stored for it, so there is nothing to remove.
       favicon: null,
-      watermark: false,
+      // Empty is a value of its own: no watermark.
+      watermark: '',
       logoMarkDark: '/mark.svg',
     });
     expect(response.body.data).toMatchObject({
@@ -261,7 +262,7 @@ describe('appearance route', () => {
     expect(update).toHaveBeenCalledWith(
       [
         { op: 'unset', path: 'client.app.title' },
-        { op: 'set', path: 'client.app.watermark', value: false },
+        { op: 'set', path: 'client.app.watermark', value: '' },
         { op: 'set', path: 'client.app.logo.markDark', value: '/mark.svg' },
       ],
       { expectedRevision: '7', actor: 'person-1' },

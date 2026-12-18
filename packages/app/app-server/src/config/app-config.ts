@@ -326,6 +326,26 @@ export class AppConfig {
     }
   }
 
+  /** Whether a field declares both values' scalar types (`types`), so a write may change one into the other. */
+  private acceptsTypes(
+    path: string,
+    desired: unknown,
+    original: unknown,
+    value: unknown,
+  ): boolean {
+    const [section = '', ...parts] = path.split('.');
+    const types: readonly string[] | undefined = configFieldFor(
+      this.sections.get(section) ?? noRules,
+      parts.join('.'),
+      configValueAt(desired, section),
+    )?.types;
+    return (
+      types !== undefined &&
+      types.includes(typeof original) &&
+      types.includes(typeof value)
+    );
+  }
+
   public sectionRules(): ReadonlyMap<string, AppConfigRules> {
     return new Map(this.sections);
   }
@@ -1487,12 +1507,13 @@ export class AppConfig {
         ? undefined
         : configValueAt(dynamic ? desired : known, change.path);
       if (
-        (original === undefined && Array.isArray(value) && !dynamic) ||
-        (original !== undefined &&
-          original !== null &&
-          (value === null ||
-            typeof original !== typeof value ||
-            Array.isArray(original) !== Array.isArray(value)))
+        ((original === undefined && Array.isArray(value) && !dynamic) ||
+          (original !== undefined &&
+            original !== null &&
+            (value === null ||
+              typeof original !== typeof value ||
+              Array.isArray(original) !== Array.isArray(value)))) &&
+        !this.acceptsTypes(change.path, desired, original, value)
       ) {
         throw new ConfigStoreError(
           'CONFIG_TYPE_MISMATCH',

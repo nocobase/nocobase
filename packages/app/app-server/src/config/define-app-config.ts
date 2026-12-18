@@ -49,6 +49,12 @@ export interface AppConfigField {
   readonly secret?: false;
   /** Editor type for a scalar without a default value. Validation still belongs to the section. */
   readonly type?: 'string' | 'number' | 'boolean' | 'array' | 'object';
+  /**
+   * Every scalar type the value may have, for a field that took another type in an earlier version, such as a switch
+   * that became an image address. A runtime write may change the value between these types; any other field keeps the
+   * type its current value has. Validation still belongs to the section.
+   */
+  readonly types?: readonly ('string' | 'number' | 'boolean')[];
   readonly required?: boolean;
   readonly default?: unknown;
   readonly advanced?: boolean;

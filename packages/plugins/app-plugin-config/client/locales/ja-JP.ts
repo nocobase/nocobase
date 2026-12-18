@@ -58,7 +58,9 @@ const jaJP: ConfigClientResource = {
       hintNoUploads:
         '/ で始まる public/ のパスまたは https:// のリンクを入力します。アップロードには既定のファイルストレージディスクが必要です。',
       darkPreview: 'ダーク背景',
-      watermarkRule: '独自のロゴを設定するまでは既定でオン、設定後はオフ',
+      watermarkBuiltin: '既定：NocoBase の透かし',
+      watermarkNone: '空欄：透かしを表示しない',
+      watermarkHide: '透かしを表示しない',
       fallbacks: {
         dark: '未設定（ライトのロゴを使用）',
         mark: '未設定（ライトのロゴを使用）',
@@ -79,7 +81,7 @@ const jaJP: ConfigClientResource = {
       appTitle: 'アプリケーション名',
       favicon: 'ブラウザタブのアイコン',
       imagePlaceholder: '/logo.svg または https://…',
-      watermark: 'ブランドの透かしを表示',
+      watermark: 'ブランドの透かし',
       logos: {
         light: 'ロゴ（ライトモード）',
         dark: 'ロゴ（ダークモード）',

@@ -19,7 +19,7 @@ describe('shell configuration', () => {
         title: 'NocoBase',
         logo: DEFAULT_LOGO,
         customLogo: false,
-        watermark: true,
+        watermark: { kind: 'builtin' },
       },
       systemSettings: { entry: 'sidebar', enabled: true },
       sidebarFooter: 'default',
@@ -67,12 +67,26 @@ describe('shell configuration', () => {
     ).toBe('https://cdn.example/m.svg');
   });
 
-  it('turns the watermark off for a custom logo unless it is asked for', () => {
-    expect(read({ app: { logo: '/a.svg' } }).brand.watermark).toBe(false);
+  it('draws the NocoBase watermark, an image of its own, or none, whatever the logo', () => {
+    const watermark = (app: Record<string, unknown>) =>
+      read({ app }).brand.watermark;
+    // Left out, the NocoBase geometry, a custom logo or not.
+    expect(watermark({ logo: '/a.svg' })).toEqual({ kind: 'builtin' });
+    expect(watermark({ watermark: '/assets/w.svg' })).toEqual({
+      kind: 'image',
+      url: '/assets/w.svg',
+    });
     expect(
-      read({ app: { logo: '/a.svg', watermark: true } }).brand.watermark,
-    ).toBe(true);
-    expect(read({ app: { watermark: false } }).brand.watermark).toBe(false);
+      watermark({ watermark: ' /api/config/appearance/assets/w.png ' }),
+    ).toEqual({ kind: 'image', url: '/api/config/appearance/assets/w.png' });
+    // Empty is none, and never falls back to the NocoBase geometry.
+    expect(watermark({ watermark: '' })).toBeUndefined();
+    // What earlier versions stored keeps its meaning.
+    expect(watermark({ logo: '/a.svg', watermark: true })).toEqual({
+      kind: 'builtin',
+    });
+    expect(watermark({ watermark: false })).toBeUndefined();
+    expect(watermark({ watermark: 'watermark.svg' })).toBeUndefined();
   });
 
   it('ignores addresses a logo or icon may not have, and values of the wrong shape', () => {

@@ -54,6 +54,7 @@ import {
   selectedNavigationId,
 } from '../routing/route-navigation.js';
 import { SETTINGS_HOME } from '#lib/navigation-transform';
+import { brandImageSrc } from '#lib/brand-image';
 import { useShellConfig } from '#lib/shell-config';
 import {
   isPersonalSettingsPath,
@@ -255,7 +256,12 @@ export function AppLayout({
               <div className='relative flex min-h-0 flex-1'>
                 <main className='app-brand-surface relative isolate min-h-0 min-w-0 flex-1 overflow-hidden'>
                   {brand.watermark ? (
-                    <BrandWatermark className='-z-10' />
+                    <BrandWatermark
+                      className='-z-10'
+                      {...(brand.watermark.kind === 'image'
+                        ? { src: brandImageSrc(brand.watermark.url) }
+                        : {})}
+                    />
                   ) : null}
                   {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}

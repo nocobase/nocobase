@@ -61,8 +61,9 @@ const ptBR: ConfigClientResource = {
       hintNoUploads:
         'Informe um caminho que comece com / em public/ ou um link https://. Enviar imagens exige um disco de armazenamento padrão.',
       darkPreview: 'Prévia escura',
-      watermarkRule:
-        'Ativada por padrão até você definir um logotipo próprio; depois, desativada',
+      watermarkBuiltin: 'Padrão: NocoBase',
+      watermarkNone: 'Vazio: sem marca d’água',
+      watermarkHide: 'Ocultar a marca d’água',
       fallbacks: {
         dark: 'Não definido: usa o logotipo claro',
         mark: 'Não definido: usa o logotipo claro',
@@ -82,7 +83,7 @@ const ptBR: ConfigClientResource = {
       appTitle: 'Título do aplicativo',
       favicon: 'Ícone da aba do navegador',
       imagePlaceholder: '/logo.svg ou https://…',
-      watermark: 'Mostrar a marca d’água da marca',
+      watermark: 'Marca d’água da marca',
       logos: {
         light: 'Logo (modo claro)',
         dark: 'Logo (modo escuro)',

@@ -34,7 +34,8 @@ interface ClientSettings {
     readonly defaultTheme?: string;
     readonly logo?: string | ClientLogoVariants;
     readonly favicon?: string;
-    readonly watermark?: boolean;
+    /** An image, `''` for none, or `true` / `false` as earlier versions stored them. */
+    readonly watermark?: string | boolean;
   };
   readonly personalSettings?: { readonly openMode?: string };
   readonly systemSettings?: { readonly entry?: string };
@@ -84,8 +85,11 @@ const fields = {
     description: 'Browser tab icon path, HTTP(S) URL or inline image.',
   },
   'app.watermark': {
-    type: 'boolean',
-    description: 'Show the background watermark.',
+    type: 'string',
+    // Earlier versions stored a switch here, which config.yml may still hold; the page writes an image or '' over it.
+    types: ['string', 'boolean'],
+    description:
+      'Background watermark path, HTTP(S) URL or inline image; empty for none. Left out, the NocoBase watermark.',
   },
   'personalSettings.openMode': {
     type: 'string',
@@ -166,8 +170,17 @@ export function clientConfig(edition: ProductEdition | undefined) {
         (typeof app.title !== 'string' || !app.title.trim())
       )
         context.error('app.title', 'must be a non-empty string.');
-      if (app?.watermark !== undefined && typeof app.watermark !== 'boolean')
-        context.error('app.watermark', 'must be true or false.');
+      // `true` and `false` are how earlier versions showed or hid the NocoBase watermark, and keep doing so.
+      if (
+        app?.watermark !== undefined &&
+        typeof app.watermark !== 'boolean' &&
+        !(typeof app.watermark === 'string' && !app.watermark.trim()) &&
+        !isValidImageUrl(app.watermark)
+      )
+        context.error(
+          'app.watermark',
+          'Use a root-relative path, HTTP(S) URL or inline image, or leave it empty for no watermark.',
+        );
       if (app?.favicon !== undefined && !isValidImageUrl(app.favicon))
         context.error(
           'app.favicon',

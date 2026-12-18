@@ -1,4 +1,10 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { ApiClientError, type ApiClient } from '@nocobase/app-client';
@@ -940,9 +946,28 @@ describe('DepartmentSelect', () => {
     await userEvent.keyboard('{Control>}a{/Control}');
     expect(target().selectionStart).toBe(0);
     expect(target().selectionEnd).toBe(southPath.length);
-    for (const [index, key] of [...'Sales'].entries()) {
-      await userEvent.keyboard(key);
-      expect(target().value).toBe('Sales'.slice(0, index + 1));
+    // A virtual clock times the typing: 50 ms between keys, as a quick typist's, however slow the machine is. A search
+    // delay shorter than that pause asks for a prefix; once the keys stop, the pending search runs.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      for (const [index, key] of [...'Sales'].entries()) {
+        act(() => {
+          fireEvent.input(target(), {
+            target: { value: 'Sales'.slice(0, index + 1) },
+            inputType: 'insertText',
+            data: key,
+          });
+        });
+        expect(target().value).toBe('Sales'.slice(0, index + 1));
+        act(() => {
+          vi.advanceTimersByTime(50);
+        });
+      }
+      act(() => {
+        vi.runOnlyPendingTimers();
+      });
+    } finally {
+      vi.useRealTimers();
     }
     await waitFor(() =>
       expect(

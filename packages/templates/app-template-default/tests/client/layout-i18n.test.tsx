@@ -1246,14 +1246,28 @@ describe('configured shell', () => {
     expect(footer.querySelector('[data-edition]')).toBeNull();
   });
 
-  it('brands the sidebar with the configured logo and title, without the NocoBase watermark', async () => {
+  it('brands the sidebar with the configured logo and title, and draws its own watermark', async () => {
     await setup(<AppLayout routes={[overview]} />, '/', {
-      app: { title: 'Acme', logo: 'https://cdn.example/acme.svg' },
+      app: {
+        title: 'Acme',
+        logo: 'https://cdn.example/acme.svg',
+        watermark: '/api/config/appearance/assets/w.png',
+      },
     });
+    // An uploaded image is served below the mount path, decorative and out of the way of the page.
+    const watermark = document.querySelector('main img[data-watermark]')!;
+    expect(watermark).toHaveAttribute(
+      'src',
+      '/main/api/config/appearance/assets/w.png',
+    );
+    expect(watermark).toHaveAttribute('aria-hidden', 'true');
+    expect(watermark).toHaveClass('pointer-events-none', 'object-contain');
+    // One that does not load is left out rather than drawn broken.
+    fireEvent.error(watermark);
+    expect(document.querySelector('main [data-watermark]')).toBeNull();
     const home = screen.getByRole('link', { name: 'Acme home' });
     const logo = within(home).getByRole('img', { name: 'Acme' });
     expect(logo).toHaveAttribute('src', 'https://cdn.example/acme.svg');
-    expect(document.querySelector('main svg[aria-hidden=true]')).toBeNull();
     // A logo that fails to load gives way to the title.
     fireEvent.error(logo);
     expect(within(home).queryByRole('img')).toBeNull();
@@ -1268,6 +1282,15 @@ describe('configured shell', () => {
         .getAllByRole('img', { name: 'NocoBase' })
         .map((image) => image.getAttribute('src')),
     ).toEqual(['/main/assets/logo.png', '/main/assets/logo-dark.png']);
-    expect(document.querySelector('main svg[aria-hidden=true]')).not.toBeNull();
+    expect(
+      document.querySelector('main svg[data-watermark=builtin]'),
+    ).not.toBeNull();
+  });
+
+  it('draws no watermark when it is left empty', async () => {
+    await setup(<AppLayout routes={[overview]} />, '/', {
+      app: { watermark: '' },
+    });
+    expect(document.querySelector('main [data-watermark]')).toBeNull();
   });
 });
