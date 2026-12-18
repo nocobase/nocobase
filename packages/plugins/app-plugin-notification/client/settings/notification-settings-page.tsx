@@ -80,8 +80,11 @@ export function NotificationSettingsPage(): ReactElement {
           </>
         }
       />
+      {/* The banner leads to the failed deliveries, so it gives way while the delivery log shows them. */}
       <FailureBanner
-        count={failures}
+        count={
+          tab === 'deliveries' && filter.status === 'failed' ? 0 : failures
+        }
         onShow={() => openTab('deliveries', { status: 'failed', range: '24h' })}
       />
       <Tabs

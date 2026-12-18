@@ -632,6 +632,46 @@ describe('notification settings page', () => {
     ).toBeVisible();
   });
 
+  it('hides the failure banner while the delivery log shows the failed deliveries', async () => {
+    const calls: Call[] = [];
+    await renderSettings(
+      ['read'],
+      [
+        channel({
+          last24h: { accepted: 1, failed: 2, pending: 0, unknown: 0 },
+        }),
+      ],
+      calls,
+      {
+        answer: ({ path }) =>
+          path === 'notifications/deliveries'
+            ? { data: [failed], meta: { total: 1 } }
+            : undefined,
+      },
+    );
+    const banner = 'Show failed deliveries';
+    fireEvent.click(await screen.findByRole('button', { name: banner }));
+    expect(await screen.findByText('Mailbox unavailable')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Delivery log' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.getByRole('tab', { name: 'Failed' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: banner })).toBeNull();
+    // Another outcome, or another tab, brings it back.
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    expect(await screen.findByRole('button', { name: banner })).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'Failed' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: banner })).toBeNull(),
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Channels' }));
+    expect(await screen.findByRole('button', { name: banner })).toBeVisible();
+  });
+
   it("says what else uses an email channel's sender and refuses to delete it while they do", async () => {
     const calls: Call[] = [];
     const config = {
