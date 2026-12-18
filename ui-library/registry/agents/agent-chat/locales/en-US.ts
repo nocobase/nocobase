@@ -554,6 +554,7 @@ export interface AgentChatLocale {
       };
     };
     readonly backToList: string;
+    readonly backToConversation: string;
     readonly showDetails: string;
     readonly hideDetails: string;
     readonly detailsTitle: string;
@@ -1194,6 +1195,7 @@ const agentChatEnUS: AgentChatLocale = {
       },
     },
     backToList: 'Back to list',
+    backToConversation: 'Back to conversation',
     showDetails: 'Show details',
     hideDetails: 'Hide details',
     detailsTitle: 'Session details',

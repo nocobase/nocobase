@@ -1924,6 +1924,7 @@ const idID: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Kembali ke daftar',
+    backToConversation: 'Kembali ke percakapan',
     showDetails: 'Tampilkan detail',
     hideDetails: 'Sembunyikan detail',
     detailsTitle: 'Detail sesi',

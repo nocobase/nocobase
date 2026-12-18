@@ -9,6 +9,7 @@ export { resolveListState } from '../../../../packages/app/app-client/src/list-s
 // Route overlays register their unsaved-changes question with the real navigation guard hook.
 export {
   NavigationGuardContext,
+  overlayEntryDepth,
   useNavigationGuard,
   type NavigationAttempt,
 } from '../../../../packages/app/app-client/src/navigation-guard.js';

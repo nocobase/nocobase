@@ -1934,6 +1934,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
     },
     backToList: '一覧に戻る',
+    backToConversation: '会話に戻る',
     showDetails: '詳細を表示',
     hideDetails: '詳細を隠す',
     detailsTitle: 'セッションの詳細',

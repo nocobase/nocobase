@@ -2000,6 +2000,7 @@ const frFR: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Retour à la liste',
+    backToConversation: 'Retour à la conversation',
     showDetails: 'Afficher les détails',
     hideDetails: 'Masquer les détails',
     detailsTitle: 'Détails de la session',

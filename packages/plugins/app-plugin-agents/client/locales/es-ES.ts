@@ -1991,6 +1991,7 @@ const esES: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Volver a la lista',
+    backToConversation: 'Volver a la conversación',
     showDetails: 'Mostrar detalles',
     hideDetails: 'Ocultar detalles',
     detailsTitle: 'Detalles de la sesión',

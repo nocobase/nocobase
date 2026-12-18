@@ -1977,6 +1977,7 @@ const deDE: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Zurück zur Liste',
+    backToConversation: 'Zurück zur Unterhaltung',
     showDetails: 'Details anzeigen',
     hideDetails: 'Details ausblenden',
     detailsTitle: 'Sitzungsdetails',

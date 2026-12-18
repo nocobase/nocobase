@@ -23,8 +23,9 @@ import {
 } from 'react';
 import { useLocation } from 'react-router';
 import { useChatTranslation } from './chat-i18n.js';
-import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
+import { Drawer, DrawerContent, DrawerTitle } from '#components/ui/drawer';
 import { cn } from 'cn';
+import { usePanelNavigation } from './panel-navigation.js';
 import { useMediaQuery } from './use-media-query.js';
 import { useKeyboardFit } from './use-keyboard-fit.js';
 
@@ -34,8 +35,9 @@ export const CHAT_PANEL_WIDTH = 420;
 /**
  * The panel's frame: from `CHAT_DOCK_QUERY` (1280px) up an `<aside>` docked beside the content, which narrows; from
  * `md` to there the same aside floats over the content's right side instead of squeezing it; covering the content
- * while expanded; below `md` a full-screen dialog. Its left edge drags it wider or narrower (`width` pixels by default,
- * at most half the window docked), and the width the person chose is kept across visits.
+ * while expanded; below `md` a full-screen right-side drawer that swipes right to close. Its left edge drags it wider
+ * or narrower (`width` pixels by default, at most half the window docked), and the width the person chose is kept
+ * across visits.
  */
 export function ConversationPanelFrame({
   children,
@@ -49,6 +51,7 @@ export function ConversationPanelFrame({
   readonly width?: number;
 }): ReactElement | null {
   const panel = useChatPanel();
+  const nav = usePanelNavigation();
   const mobile = useMediaQuery(CHAT_MOBILE_QUERY);
   const docks = useMediaQuery(CHAT_DOCK_QUERY, true);
   const [mounted, setMounted] = useState(panel.open);
@@ -111,27 +114,34 @@ export function ConversationPanelFrame({
     return () => element.removeEventListener('keydown', onKeyDown);
   }, [open, mode, setMode, setView, focusComposer, closeChat, mounted, mobile]);
 
-  // The phone panel is two back-gesture layers: the conversation returns to the list, the list closes the panel.
+  // On a phone, opening directly is one layer (Back closes the panel); opening a conversation from the list
+  // adds a second layer on that user tap so Back returns to the list before closing the panel. Panels without
+  // PanelNavigationContext (such as LinkedChatPanel, which opens list-first) keep the two-layer default.
   useOverlayBackDismiss({ open: mobile && open, onDismiss: closeChat });
   useOverlayBackDismiss({
-    open: mobile && open && panel.view === 'chat',
-    onDismiss: () => setView('history'),
+    open: mobile && open && panel.view === 'chat' && (nav ? nav.stacked : true),
+    onDismiss: () => (nav ? nav.returnToHistory() : setView('history')),
   });
   if (!mounted) return null;
   const marker = { [CHAT_PANEL_ATTRIBUTE]: '' };
 
   if (mobile)
     return (
-      <Dialog
+      <Drawer
+        swipeDirection='right'
         backDismiss={false}
         open={open}
         onOpenChange={(next) => {
           if (!next) closeChat();
         }}
+        onOpenChangeComplete={(next) => {
+          if (!next) nav?.reset();
+        }}
       >
-        <DialogContent
+        <DrawerContent
           ref={dialogElement}
-          // The dialog itself takes the focus on opening: its first control is the title's rename button, whose focus
+          side='right'
+          // The drawer itself takes the focus on opening: its first control is the title's rename button, whose focus
           // ring would greet every opening, and focusing the box would raise the keyboard over the conversation.
           initialFocus={() =>
             preferComposer
@@ -143,16 +153,16 @@ export function ConversationPanelFrame({
           id={CHAT_PANEL_ID}
           {...marker}
           showCloseButton={false}
-          // Pinned to the top rather than centred: while only the visual viewport shrinks, the keyboard fit moves its
-          // top to the visible area's and ends it where the keyboard begins.
-          className='top-0 left-0 flex h-dvh max-h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col gap-0 rounded-none p-0 pb-[env(safe-area-inset-bottom)] sm:max-w-none'
+          // Full-screen right-side drawer: dragging right dismisses it, and while only the visual viewport shrinks,
+          // the keyboard fit moves its top to the visible area's and ends it where the keyboard begins.
+          className='w-full gap-0 border-l-0 bg-background text-foreground shadow-none'
           data-testid='chat-panel'
           data-mode='mobile'
         >
-          <DialogTitle className='sr-only'>{title}</DialogTitle>
+          <DrawerTitle className='sr-only'>{title}</DrawerTitle>
           {children}
-        </DialogContent>
-      </Dialog>
+        </DrawerContent>
+      </Drawer>
     );
 
   const expanded = mode === 'expanded';

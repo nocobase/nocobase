@@ -20,6 +20,7 @@ import {
 import {
   isOverlayEntryChange,
   NavigationGuardContext,
+  overlayEntryBaseKey,
   runNavigationGuards,
   type NavigationAttempt,
   type NavigationGuard,
@@ -37,6 +38,33 @@ function historyIndex(navigator: Navigator): number | undefined {
   return typeof state?.idx === 'number' && Number.isFinite(state.idx)
     ? state.idx
     : undefined;
+}
+
+function historyEntryKey(navigator: Navigator): string | undefined {
+  if (
+    'location' in navigator &&
+    navigator.location &&
+    typeof navigator.location === 'object'
+  ) {
+    const key = (navigator.location as { key?: unknown }).key;
+    if (typeof key === 'string') return key;
+  }
+  const state = window.history.state as { key?: unknown } | null;
+  return typeof state?.key === 'string' ? state.key : undefined;
+}
+
+function setHistoryEntry(
+  entries: Map<string, number | undefined>,
+  key: string,
+  index: number | undefined,
+): void {
+  if (index !== undefined) {
+    for (const [existingKey, existingIndex] of entries) {
+      if (existingIndex === index && existingKey !== key)
+        entries.delete(existingKey);
+    }
+  }
+  entries.set(key, index);
 }
 
 /**
@@ -74,6 +102,10 @@ export function NavigationGuardProvider({
   } | null>(null);
   const generationRef = useRef(0);
   const pendingRef = useRef(false);
+  const pendingBatchRef = useRef<{
+    steps: (() => void)[];
+    acceptPush: boolean;
+  } | null>(null);
   const acceptedLocationRef = useRef(accepted.context.location);
   useLayoutEffect(() => {
     acceptedLocationRef.current = accepted.context.location;
@@ -111,7 +143,17 @@ export function NavigationGuardProvider({
   );
   const requestNavigation = useCallback(
     (attempt: NavigationAttempt, proceed: () => void): void => {
-      if (pendingRef.current) return;
+      if (pendingRef.current) {
+        const pending = pendingBatchRef.current;
+        // Only a replace followed in the same synchronous turn by a single push (e.g. replacing an overlay
+        // entry with a list before pushing its detail) shares the pending leave confirmation; concurrent
+        // link clicks remain ignored.
+        if (pending && pending.acceptPush && attempt.action === 'push') {
+          pending.acceptPush = false;
+          pending.steps.push(proceed);
+        }
+        return;
+      }
       const generation = generationRef.current;
       const decision = allows(attempt);
       if (typeof decision === 'boolean') {
@@ -119,14 +161,25 @@ export function NavigationGuardProvider({
         return;
       }
       pendingRef.current = true;
+      const batch = {
+        steps: [proceed],
+        acceptPush: attempt.action === 'replace',
+      };
+      pendingBatchRef.current = batch;
+      queueMicrotask(() => {
+        if (pendingBatchRef.current === batch) pendingBatchRef.current = null;
+      });
       void decision
         .then((allowed) => {
-          if (allowed && generation === generationRef.current) proceed();
+          if (allowed && generation === generationRef.current) {
+            for (const step of batch.steps) step();
+          }
         })
         .catch(() => {
           // A failed guard leaves the current editor mounted.
         })
         .finally(() => {
+          if (pendingBatchRef.current === batch) pendingBatchRef.current = null;
           pendingRef.current = false;
           overlays.cleanup();
         });
@@ -155,8 +208,14 @@ export function NavigationGuardProvider({
       }),
     [],
   );
-  const guardedNavigator = useMemo<Navigator>(
-    () => ({
+  const guardedNavigator = useMemo<Navigator>(() => {
+    const recordEntry = (): void => {
+      const key = historyEntryKey(navigator);
+      const index = historyIndex(navigator);
+      if (key !== undefined && index !== undefined)
+        setHistoryEntry(historyEntries, key, index);
+    };
+    return {
       ...navigator,
       push: (...args) => {
         const destination = target(args[0]);
@@ -165,6 +224,7 @@ export function NavigationGuardProvider({
           if (!overlay) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 1 };
           navigator.push(...args);
+          recordEntry();
         };
         if (overlay) proceed();
         else requestNavigation({ action: 'push', destination }, proceed);
@@ -176,13 +236,20 @@ export function NavigationGuardProvider({
           if (!overlay) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 0 };
           navigator.replace(...args);
+          recordEntry();
         };
         if (overlay) proceed();
         else requestNavigation({ action: 'replace', destination }, proceed);
       },
-    }),
-    [requestNavigation, navigator, target, overlayEntry, overlays],
-  );
+    };
+  }, [
+    requestNavigation,
+    navigator,
+    target,
+    overlayEntry,
+    overlays,
+    historyEntries,
+  ]);
   const scopedNavigation = useMemo(
     () => ({ ...navigation, navigator: guardedNavigator }),
     [navigation, guardedNavigator],
@@ -212,12 +279,29 @@ export function NavigationGuardProvider({
       );
       const accept = (): void => {
         if (!tracked && !contiguous && !overlay) historyEntries.clear();
-        historyEntries.set(incoming.location.key, index);
+        setHistoryEntry(historyEntries, incoming.location.key, index);
         restoringRef.current = false;
         decidingPop.current = false;
-        if (overlay) overlays.accept(incoming.location);
-        else if (accepted.context.location.key !== incoming.location.key)
-          overlays.reset();
+        if (overlay) {
+          overlays.accept(incoming.location);
+        } else {
+          if (accepted.context.location.key !== incoming.location.key)
+            overlays.reset();
+          // Leaving a route while an overlay was open leaves its same-URL history entries behind.
+          // When a backward POP lands back on one, collapse straight to its ordinary base entry.
+          if (
+            wasApproved === null &&
+            accepted.index !== undefined &&
+            index !== undefined &&
+            index < accepted.index
+          ) {
+            const baseKey = overlayEntryBaseKey(incoming.location.state);
+            const baseIndex =
+              baseKey === null ? undefined : historyEntries.get(baseKey);
+            if (baseIndex !== undefined && baseIndex < index)
+              overlays.collapse(baseIndex - index, incoming.location.key);
+          }
+        }
         setAccepted({ context: incoming, index });
       };
       if (

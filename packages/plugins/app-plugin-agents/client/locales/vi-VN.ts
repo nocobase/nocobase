@@ -1921,6 +1921,7 @@ const viVN: LocaleResource<typeof enUS> = {
       },
     },
     backToList: 'Quay lại danh sách',
+    backToConversation: 'Quay lại cuộc trò chuyện',
     showDetails: 'Hiện chi tiết',
     hideDetails: 'Ẩn chi tiết',
     detailsTitle: 'Chi tiết phiên',

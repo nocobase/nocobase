@@ -554,6 +554,46 @@ describe('host navigation guards', () => {
     expect(screen.getByTestId('outer-location')).toHaveTextContent('/edit');
   });
 
+  it('ignores a concurrent replace emitted in the same turn as a pending push', async () => {
+    let answer: (allowed: boolean) => void = () => undefined;
+    const decide = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    function TwoTargets(): ReactElement {
+      const navigate = useNavigate();
+      useNavigationGuard(decide);
+      return (
+        <>
+          <button onClick={() => void navigate('/next')}>Push next</button>
+          <button onClick={() => void navigate('/other', { replace: true })}>
+            Replace other
+          </button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/edit']}>
+        <LocationProbe />
+        <NavigationGuardProvider>
+          <Routes>
+            <Route path='/edit' element={<TwoTargets />} />
+            <Route path='/next' element={<div>Next</div>} />
+            <Route path='/other' element={<div>Other</div>} />
+          </Routes>
+        </NavigationGuardProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText('Push next'));
+    fireEvent.click(screen.getByText('Replace other'));
+    expect(decide).toHaveBeenCalledOnce();
+    await act(async () => answer(true));
+    await screen.findByText('Next');
+    expect(screen.getByTestId('outer-location')).toHaveTextContent('/next');
+  });
+
   it.each(['Leave', 'Back'])(
     'keeps a draft when an asynchronous %s guard rejects',
     async (action) => {
@@ -680,6 +720,10 @@ describe('mobile overlay back stack', () => {
           <button onClick={() => setSecond(1)}>Replace top</button>
           <button onClick={() => setLocked(true)}>Lock</button>
           <button onClick={() => navigate(-1)}>Back</button>
+          <button onClick={() => navigate(1)}>Forward</button>
+          <button onClick={() => void navigate('/other', { replace: true })}>
+            Replace current
+          </button>
           <button
             onClick={() => {
               setCount(0);
@@ -687,6 +731,15 @@ describe('mobile overlay back stack', () => {
             }}
           >
             Leave
+          </button>
+          <button
+            onClick={() => {
+              void navigate('/chat', { replace: true });
+              void navigate('/chat/1');
+              setCount(0);
+            }}
+          >
+            Handoff
           </button>
         </>
       );
@@ -801,6 +854,82 @@ describe('mobile overlay back stack', () => {
     click('Leave');
     await screen.findByText('/next:0:0');
     expect(go).not.toHaveBeenCalled();
+  });
+  it('collapses orphaned overlay entries when returning to the previous route', async () => {
+    const { go, guard } = mount();
+    await openTwo();
+    click('Leave');
+    await screen.findByText('/next:0:0');
+    expect(go).not.toHaveBeenCalled();
+    guard.mockClear();
+    click('Back');
+    await screen.findByText('/edit:0:0');
+    expect(go).toHaveBeenCalledWith(-2);
+    // Only the POP from /next consulted the guard; collapsing /edit:2 -> /edit:0 stayed on the same page.
+    expect(guard).toHaveBeenCalledOnce();
+    click('Back');
+    await screen.findByText('/list:0:0');
+  });
+  it('collapses orphaned overlay entries after a batched replace-and-push handoff', async () => {
+    const { go } = mount();
+    await openTwo();
+    click('Handoff');
+    await screen.findByText('/chat/1:0:0');
+    expect(go).not.toHaveBeenCalled();
+    click('Back');
+    await screen.findByText('/chat:0:0');
+    click('Back');
+    await screen.findByText('/edit:0:0');
+    click('Back');
+    await screen.findByText('/list:0:0');
+  });
+  it('runs a batched replace-and-push handoff once an asynchronous leave decision approves', async () => {
+    let resolve!: (allowed: boolean) => void;
+    const { go, guard } = mount(
+      true,
+      390,
+      () =>
+        new Promise<boolean>((done) => {
+          resolve = done;
+        }),
+    );
+    await openTwo();
+    click('Handoff');
+    expect(guard).toHaveBeenCalledOnce();
+    expect(screen.getByText('/edit:2:0')).toBeInTheDocument();
+    resolve(true);
+    await screen.findByText('/chat/1:0:0');
+    expect(go).not.toHaveBeenCalled();
+    click('Back');
+    await vi.waitFor(() => expect(guard).toHaveBeenCalledTimes(2));
+    resolve(true);
+    await screen.findByText('/chat:0:0');
+    click('Back');
+    await vi.waitFor(() => expect(guard).toHaveBeenCalledTimes(3));
+    resolve(true);
+    await screen.findByText('/edit:0:0');
+    expect(go).toHaveBeenCalledWith(-1);
+  });
+  it('does not collapse an orphaned overlay entry after its base slot was replaced', async () => {
+    const { go } = mount();
+    click('Open');
+    await screen.findByText('/edit:1:1');
+    click('Leave');
+    await screen.findByText('/next:0:0');
+    click('Back');
+    await screen.findByText('/edit:0:0');
+    click('Replace current');
+    await screen.findByText('/other:0:0');
+    go.mockClear();
+    click('Forward');
+    await screen.findByText('/edit:1:0');
+    click('Forward');
+    await screen.findByText('/next:0:0');
+    click('Back');
+    await screen.findByText('/edit:1:0');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByText('/edit:1:0')).toBeInTheDocument();
+    expect(go).not.toHaveBeenCalledWith(-1);
   });
   it.each([
     [false, 390],

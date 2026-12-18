@@ -21,6 +21,7 @@ export class OverlayBackStack {
   private layers: Layer[] = [];
   private lastGesture = -Infinity;
   private cleanupTimer: ReturnType<typeof setTimeout> | undefined;
+  private collapseTimer: ReturnType<typeof setTimeout> | undefined;
   // A `go(-n)` sent by this stack whose POP has not been accepted yet. Browsers traverse asynchronously,
   // so an entry pushed meanwhile can be dropped or land under the traversal; openings wait for it instead.
   private traversing = false;
@@ -52,6 +53,7 @@ export class OverlayBackStack {
     this.waiting = [];
     this.traversing = false;
     clearTimeout(this.cleanupTimer);
+    clearTimeout(this.collapseTimer);
   }
 
   register(dismiss: () => void): (() => void) | undefined {
@@ -65,6 +67,7 @@ export class OverlayBackStack {
       )
     )
       return;
+    clearTimeout(this.collapseTimer);
     const layer: Layer = { depth: 0, dismiss, closed: false };
     let placed = false;
     const place = (location: Location): void => {
@@ -125,12 +128,35 @@ export class OverlayBackStack {
     if (count) this.traverse(-count);
   }
 
+  /**
+   * Skip orphaned overlay entries left behind on a previous route when a backward POP lands on one.
+   * Waiting a macrotask lets the accepted POP commit first and cancels cleanly if another navigation or
+   * overlay opening supersedes it.
+   */
+  collapse(delta: number, expectedKey: string): void {
+    if (delta >= 0) return;
+    clearTimeout(this.collapseTimer);
+    this.collapseTimer = setTimeout(() => {
+      if (
+        this.pending.current ||
+        this.decidingPop.current ||
+        this.traversing ||
+        this.layers.length > 0 ||
+        this.location.current.key !== expectedKey
+      )
+        return;
+      this.traverse(delta);
+    }, 0);
+  }
+
   private traverse(delta: number): void {
+    clearTimeout(this.collapseTimer);
     this.traversing = true;
     this.navigator.go(delta);
   }
 
   accept(location: Location): void {
+    clearTimeout(this.collapseTimer);
     this.traversing = false;
     const depth = overlayEntryDepth(location.state);
     // Consume before requesting dismissal. A locked layer may stay open, without restoring the entry.
