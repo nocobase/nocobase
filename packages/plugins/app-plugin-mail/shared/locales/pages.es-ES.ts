@@ -178,6 +178,8 @@ const pagesEsES: MailPagesResource = {
       off: 'Desactivada',
       clearSearch: 'Borrar búsqueda',
       clearFilters: 'Borrar filtros',
+      locked:
+        'Lo define el despliegue, así que solo se puede cambiar en su configuración.',
       noMatches: 'Sin coincidencias',
       tabs: {
         providers: 'Proveedores',
@@ -283,6 +285,8 @@ const pagesEsES: MailPagesResource = {
         accounts: 'Cuentas conectadas',
         settings: 'Configuración',
         capabilities: 'Funciones',
+        key: 'Clave de configuración',
+        copyKey: 'Copiar la clave de configuración',
         sentCopyServer: 'Guardadas por el servidor de correo',
         sentCopyClient: 'Guardadas por la aplicación en {{folder}}',
         noPushTopic:
@@ -453,6 +457,10 @@ const pagesEsES: MailPagesResource = {
         pushGmailTopic:
           '{{name}} también necesita un tema push, en Avanzado al editarlo.',
         pushRegenerate: 'Generar una dirección nueva',
+        pushGmailNeedsAddress:
+          'Introduce arriba una dirección válida para obtener la dirección de Google Cloud.',
+        copyPushGmailAddress: 'Copiar la dirección de {{name}}',
+        copyPushAddress: 'Copiar la dirección que recibe las notificaciones',
         setByEnvironment: 'Definido por la variable de entorno {{name}}',
       },
       change: {
@@ -472,6 +480,9 @@ const pagesEsES: MailPagesResource = {
         unsaved: 'Cambios sin guardar',
         cancel: 'Cancelar',
         keepSecret: 'Sin cambios',
+        conflict:
+          'Otra persona cambió la configuración antes. Se ha vuelto a cargar; guarda de nuevo para aplicar tus cambios.',
+        typeFixed: 'El tipo no se puede cambiar una vez añadido.',
         advanced: 'Avanzado',
         port: 'Puerto',
         encryption: 'Cifrado',
@@ -491,6 +502,9 @@ const pagesEsES: MailPagesResource = {
           https: 'Introduce una dirección pública que empiece por https://.',
           returnPage:
             'Introduce una ruta como /main/me/mail o una dirección completa.',
+          tooLong: 'Introduce como máximo {{max}} caracteres.',
+          secretMissing:
+            'No hay ningún secreto de cliente guardado, así que los miembros no pueden conectarse. Introduce uno.',
         },
       },
     },

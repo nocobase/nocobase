@@ -175,6 +175,8 @@ const pagesViVN: MailPagesResource = {
       off: 'Tắt',
       clearSearch: 'Xóa tìm kiếm',
       clearFilters: 'Xóa bộ lọc',
+      locked:
+        'Do cấu hình triển khai đặt, chỉ có thể thay đổi trong cấu hình đó.',
       noMatches: 'Không có kết quả',
       tabs: {
         providers: 'Nhà cung cấp',
@@ -262,6 +264,8 @@ const pagesViVN: MailPagesResource = {
         accounts: 'Tài khoản đã kết nối',
         settings: 'Cài đặt',
         capabilities: 'Khả năng',
+        key: 'Khóa cấu hình',
+        copyKey: 'Sao chép khóa cấu hình',
         sentCopyServer: 'Máy chủ thư lưu',
         sentCopyClient: 'Ứng dụng lưu vào {{folder}}',
         noPushTopic:
@@ -430,6 +434,10 @@ const pagesViVN: MailPagesResource = {
         pushGmailTopic:
           '{{name}} cũng cần chủ đề đẩy, trong mục Nâng cao khi chỉnh sửa.',
         pushRegenerate: 'Tạo địa chỉ mới',
+        pushGmailNeedsAddress:
+          'Nhập một địa chỉ hợp lệ ở trên để nhận địa chỉ cần nhập vào Google Cloud.',
+        copyPushGmailAddress: 'Sao chép địa chỉ của {{name}}',
+        copyPushAddress: 'Sao chép địa chỉ nhận thông báo',
         setByEnvironment: 'Được đặt bởi biến môi trường {{name}}',
       },
       change: {
@@ -447,6 +455,9 @@ const pagesViVN: MailPagesResource = {
         unsaved: 'Có thay đổi chưa lưu',
         cancel: 'Hủy',
         keepSecret: 'Không thay đổi',
+        conflict:
+          'Người khác đã thay đổi cấu hình trước. Cấu hình đã được tải lại; hãy lưu lại để áp dụng thay đổi của bạn.',
+        typeFixed: 'Không thể đổi loại sau khi đã thêm.',
         advanced: 'Nâng cao',
         port: 'Cổng',
         encryption: 'Mã hóa',
@@ -465,6 +476,9 @@ const pagesViVN: MailPagesResource = {
           range: 'Nhập số nguyên từ {{min}} đến {{max}}.',
           https: 'Nhập địa chỉ công khai bắt đầu bằng https://.',
           returnPage: 'Nhập đường dẫn như /main/me/mail hoặc địa chỉ đầy đủ.',
+          tooLong: 'Nhập tối đa {{max}} ký tự.',
+          secretMissing:
+            'Chưa lưu Client Secret nên thành viên không thể kết nối. Hãy nhập một giá trị.',
         },
       },
     },

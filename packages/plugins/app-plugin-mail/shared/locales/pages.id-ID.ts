@@ -177,6 +177,8 @@ const pagesIdID: MailPagesResource = {
       off: 'Nonaktif',
       clearSearch: 'Hapus pencarian',
       clearFilters: 'Hapus filter',
+      locked:
+        'Ditetapkan oleh deployment, jadi hanya dapat diubah di konfigurasinya.',
       noMatches: 'Tidak ada yang cocok',
       tabs: {
         providers: 'Penyedia',
@@ -267,6 +269,8 @@ const pagesIdID: MailPagesResource = {
         accounts: 'Akun terhubung',
         settings: 'Pengaturan',
         capabilities: 'Kemampuan',
+        key: 'Kunci konfigurasi',
+        copyKey: 'Salin kunci konfigurasi',
         sentCopyServer: 'Disimpan oleh server surel',
         sentCopyClient: 'Disimpan oleh aplikasi ke {{folder}}',
         noPushTopic:
@@ -437,6 +441,10 @@ const pagesIdID: MailPagesResource = {
         pushGmailTopic:
           '{{name}} juga memerlukan topik push, di bagian Lanjutan saat mengeditnya.',
         pushRegenerate: 'Buat alamat baru',
+        pushGmailNeedsAddress:
+          'Masukkan alamat yang valid di atas untuk mendapatkan alamat Google Cloud.',
+        copyPushGmailAddress: 'Salin alamat untuk {{name}}',
+        copyPushAddress: 'Salin alamat yang menerima notifikasi',
         setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
       },
       change: {
@@ -455,6 +463,9 @@ const pagesIdID: MailPagesResource = {
         unsaved: 'Perubahan belum disimpan',
         cancel: 'Batal',
         keepSecret: 'Tidak berubah',
+        conflict:
+          'Orang lain mengubah konfigurasi lebih dulu. Konfigurasi sudah dimuat ulang; simpan sekali lagi untuk menerapkan perubahan Anda.',
+        typeFixed: 'Jenis tidak dapat diubah setelah ditambahkan.',
         advanced: 'Lanjutan',
         port: 'Port',
         encryption: 'Enkripsi',
@@ -474,6 +485,9 @@ const pagesIdID: MailPagesResource = {
           https: 'Masukkan alamat publik yang diawali https://.',
           returnPage:
             'Masukkan path seperti /main/me/mail atau alamat lengkap.',
+          tooLong: 'Masukkan paling banyak {{max}} karakter.',
+          secretMissing:
+            'Belum ada Client Secret yang disimpan, sehingga anggota tidak dapat terhubung. Masukkan satu.',
         },
       },
     },

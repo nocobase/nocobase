@@ -33,6 +33,11 @@ export interface ProviderFormValues {
   readonly verify: boolean;
 }
 
+/** The longest name the server accepts. */
+export const PROVIDER_TITLE_MAX_LENGTH = 64;
+/** The longest text, such as a host or a Client ID, the server accepts. */
+export const PROVIDER_TEXT_MAX_LENGTH = 2048;
+
 /** The locale key below `pages.settings.form.errors` of each field's problem. */
 export type ProviderFormErrors = Readonly<Record<string, string>>;
 
@@ -107,24 +112,47 @@ export function providerFormErrors(
   const required = (key: string, value: string) => {
     if (!value.trim()) errors[key] = 'required';
   };
+  const limited = (key: string, value: string) => {
+    if (!errors[key] && value.trim().length > PROVIDER_TEXT_MAX_LENGTH)
+      errors[key] = 'tooLong';
+  };
   const positive = (key: string, value: string) => {
     if (value.trim() && wholeNumber(value, 1) === undefined)
       errors[key] = 'positiveInteger';
   };
   const title = values.title.trim();
   if (!title) errors.title = 'required';
+  else if (title.length > PROVIDER_TITLE_MAX_LENGTH) errors.title = 'tooLong';
   else if (isNameTaken(title, names)) errors.title = 'nameTaken';
   if (values.type === 'imap-smtp') {
     for (const protocol of ['imap', 'smtp'] as const) {
       required(`${protocol}.host`, values[protocol].host);
+      limited(`${protocol}.host`, values[protocol].host);
       if (wholeNumber(values[protocol].port, 1, 65_535) === undefined)
         errors[`${protocol}.port`] = 'port';
     }
+    if (values.sentCopyMode === 'client')
+      limited('sentFolder', values.sentFolder);
     return errors;
   }
   required('clientId', values.clientId);
+  limited('clientId', values.clientId);
   if (!editing) required('clientSecret', values.clientSecret);
+  // Spaces alone are not a new secret.
+  else if (values.clientSecret && !values.clientSecret.trim())
+    errors.clientSecret = 'required';
+  // Without a saved secret nobody can connect, so the form asks for one.
+  else if (
+    !values.clientSecret &&
+    provider.settings.secrets.clientSecret === false &&
+    !provider.readonlyFields?.includes('clientSecret')
+  )
+    errors.clientSecret = 'secretMissing';
+  limited('clientSecret', values.clientSecret);
+  if (values.type === 'microsoft') limited('tenant', values.tenant);
   if (values.type === 'gmail') {
+    limited('pushTopicName', values.pushTopicName);
+    limited('quotaProjectId', values.quotaProjectId);
     positive('quotaPerUser', values.quotaPerUser);
     positive('quotaPerProject', values.quotaPerProject);
   }
@@ -174,7 +202,7 @@ export function createProviderInput(
         revision,
         title,
         type: 'gmail',
-        clientSecret: values.clientSecret,
+        clientSecret: values.clientSecret.trim(),
         ...gmailFields(values),
       };
     case 'microsoft':
@@ -182,7 +210,7 @@ export function createProviderInput(
         revision,
         title,
         type: 'microsoft',
-        clientSecret: values.clientSecret,
+        clientSecret: values.clientSecret.trim(),
         ...microsoftFields(values),
       };
     default:
@@ -192,25 +220,29 @@ export function createProviderInput(
 
 /**
  * Only what was changed in the form, so the rest keeps following config.yml. An emptied optional field removes the saved
- * value, and an empty secret is left out and kept.
+ * value, and an empty secret is left out and kept. A field the deployment locks is never sent, even when another
+ * change empties it, as choosing who saves sent copies does to the Sent folder.
  */
 export function updateProviderInput(
   values: ProviderFormValues,
   initial: ProviderFormValues,
   revision: string,
+  locked: readonly string[] = [],
 ): MailUpdateSettingsProviderInput {
   const verifyChanged = values.verify !== initial.verify;
   const before = providerFields(initial, verifyChanged);
+  const secret = values.clientSecret.trim();
   return {
     revision,
     ...Object.fromEntries(
       Object.entries(providerFields(values, verifyChanged)).filter(
         ([key, value]) =>
+          !locked.includes(key) &&
           JSON.stringify(value) !==
-          JSON.stringify(before[key as keyof typeof before]),
+            JSON.stringify(before[key as keyof typeof before]),
       ),
     ),
-    ...(values.clientSecret ? { clientSecret: values.clientSecret } : {}),
+    ...(secret ? { clientSecret: secret } : {}),
   };
 }
 

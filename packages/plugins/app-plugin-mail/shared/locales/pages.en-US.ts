@@ -181,6 +181,8 @@ const pagesEnUS = {
       off: 'Off',
       clearSearch: 'Clear search',
       clearFilters: 'Clear filters',
+      locked:
+        'Set by the deployment, so it can only be changed in its configuration.',
       noMatches: 'No matches',
       tabs: {
         providers: 'Providers',
@@ -271,6 +273,8 @@ const pagesEnUS = {
         accounts: 'Connected accounts',
         settings: 'Settings',
         capabilities: 'Capabilities',
+        key: 'Configuration key',
+        copyKey: 'Copy the configuration key',
         sentCopyServer: 'Saved by the mail server',
         sentCopyClient: 'Saved by the application to {{folder}}',
         noPushTopic: 'Not set; new mail is checked at the sync interval',
@@ -441,6 +445,10 @@ const pagesEnUS = {
         pushGmailTopic:
           '{{name}} also needs a push topic, under Advanced when you edit it.',
         pushRegenerate: 'Generate a new address',
+        pushGmailNeedsAddress:
+          'Enter a valid address above to get the address for Google Cloud.',
+        copyPushGmailAddress: 'Copy the address for {{name}}',
+        copyPushAddress: 'Copy the address that receives the notifications',
         setByEnvironment: 'Set by the environment variable {{name}}',
       },
       change: {
@@ -458,6 +466,9 @@ const pagesEnUS = {
         unsaved: 'Unsaved changes',
         cancel: 'Cancel',
         keepSecret: 'Unchanged',
+        conflict:
+          'Someone else changed the configuration first. It has been loaded again; save once more to apply your changes.',
+        typeFixed: 'The type cannot be changed once added.',
         advanced: 'Advanced',
         port: 'Port',
         encryption: 'Encryption',
@@ -476,6 +487,9 @@ const pagesEnUS = {
           range: 'Enter a whole number from {{min}} to {{max}}.',
           https: 'Enter a public address starting with https://.',
           returnPage: 'Enter a path such as /main/me/mail, or a full address.',
+          tooLong: 'Enter at most {{max}} characters.',
+          secretMissing:
+            'No Client Secret is saved, so members cannot connect. Enter one.',
         },
       },
     },

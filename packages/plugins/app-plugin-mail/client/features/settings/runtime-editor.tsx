@@ -15,9 +15,14 @@ import {
 import { MAIL_PLUGIN_NS } from '../../namespace.js';
 import { useMailClient } from '../../runtime.js';
 import { useSavedToast } from './hooks.js';
-import { canSwitchPush, RUNTIME_NUMBER_FIELDS } from './model.js';
+import {
+  canSwitchPush,
+  RUNTIME_NUMBER_FIELDS,
+  type MailSettingsProvider,
+} from './model.js';
 import {
   generatePushSecret,
+  MAX_URL_LENGTH,
   RUNTIME_INPUTS,
   runtimeForm,
   savedRuntimeValues,
@@ -55,7 +60,8 @@ export function RuntimeEditor({
   const [error, setError] = useState<string>();
   const runtime = answer?.over === overview ? answer.runtime : overview.runtime;
   const form = runtimeForm(runtime, draft);
-  const leaveDialog = useMailLeaveGuard(form.dirty);
+  // Only what somebody changed is worth asking about; an address saved without being typed is not.
+  const leaveDialog = useMailLeaveGuard(Object.keys(draft).length > 0);
 
   const set = (changes: RuntimeDraft) => {
     setError(undefined);
@@ -111,6 +117,11 @@ export function RuntimeEditor({
   };
 
   const wrong = (name: RuntimeInput) => submitted && form.invalid.has(name);
+  const tooLong = (value: string) => value.trim().length > MAX_URL_LENGTH;
+  const tooLongMessage = t('pages.settings.form.errors.tooLong', {
+    defaultValue: 'Enter at most {{max}} characters.',
+    max: MAX_URL_LENGTH,
+  });
   const inputProps = (name: RuntimeInput) => ({
     'aria-describedby': wrong(name)
       ? `${id}-${name}-error`
@@ -153,6 +164,7 @@ export function RuntimeEditor({
               htmlFor={`${id}-${key}`}
               key={key}
               label={label}
+              locked={!runtime[key].editable}
               setting={runtime[key]}
               settingKey={key}
             >
@@ -191,6 +203,7 @@ export function RuntimeEditor({
           <RuntimeRow
             htmlFor={`${id}-push`}
             label='push'
+            locked={!canSwitchPush(runtime)}
             setting={runtime.pushEnabled}
             settingKey='pushEnabled'
           >
@@ -216,6 +229,7 @@ export function RuntimeEditor({
                 explained={false}
                 htmlFor={`${id}-pushWebhookUrl`}
                 label='pushAddress'
+                locked={!runtime.pushWebhookUrl.editable}
                 setting={runtime.pushWebhookUrl}
                 settingKey='pushWebhookUrl'
               >
@@ -229,10 +243,12 @@ export function RuntimeEditor({
                 />
                 {wrong('pushWebhookUrl') ? (
                   <FieldError id={`${id}-pushWebhookUrl-error`}>
-                    {t('pages.settings.form.errors.https', {
-                      defaultValue:
-                        'Enter a public address starting with https://.',
-                    })}
+                    {tooLong(form.pushAddress)
+                      ? tooLongMessage
+                      : t('pages.settings.form.errors.https', {
+                          defaultValue:
+                            'Enter a public address starting with https://.',
+                        })}
                   </FieldError>
                 ) : null}
                 {/* Push the deployment keeps on still needs a secret. Gmail's address row offers it unless tokens
@@ -251,12 +267,12 @@ export function RuntimeEditor({
                   setting={runtime.gmailPushTokenVerified}
                   settingKey='gmailPushTokenVerified'
                 >
-                  {gmail.map((provider) => (
-                    <CopyField
-                      key={provider.name}
-                      value={`${form.pushUrl}/gmail/${encodeURIComponent(provider.name)}`}
-                    />
-                  ))}
+                  <GmailPushAddresses
+                    address={(provider) =>
+                      `${form.pushUrl}/gmail/${encodeURIComponent(provider.name)}`
+                    }
+                    providers={gmail}
+                  />
                   <p className='text-muted-foreground'>
                     {t('pages.settings.runtime.pushGmailTokenHint', {
                       defaultValue:
@@ -265,24 +281,29 @@ export function RuntimeEditor({
                   </p>
                 </RuntimeRow>
               ) : null}
-              {/* There is nothing to copy before the address above is a valid one. */}
-              {gmail.length &&
-              !tokenVerified &&
-              (form.pushUrl || !form.pushSecret) ? (
+              {gmail.length && !tokenVerified ? (
                 <RuntimeRow
                   explained={false}
                   label='pushGmailAddress'
                   setting={secret}
                   settingKey='pushWebhookSecretConfigured'
                 >
-                  {form.pushSecret ? (
+                  {/* There is nothing to copy before the address above is a valid one. */}
+                  {form.pushSecret && !form.pushUrl ? (
+                    <p className='text-muted-foreground'>
+                      {t('pages.settings.runtime.pushGmailNeedsAddress', {
+                        defaultValue:
+                          'Enter a valid address above to get the address for Google Cloud.',
+                      })}
+                    </p>
+                  ) : form.pushSecret ? (
                     <>
-                      {gmail.map((provider) => (
-                        <CopyField
-                          key={provider.name}
-                          value={`${form.pushUrl}/gmail/${encodeURIComponent(provider.name)}/${form.pushSecret}`}
-                        />
-                      ))}
+                      <GmailPushAddresses
+                        address={(provider) =>
+                          `${form.pushUrl}/gmail/${encodeURIComponent(provider.name)}/${form.pushSecret}`
+                        }
+                        providers={gmail}
+                      />
                       <p className='text-muted-foreground'>
                         {t('pages.settings.runtime.pushGmailHint', {
                           defaultValue:
@@ -329,6 +350,7 @@ export function RuntimeEditor({
           <RuntimeRow
             htmlFor={`${id}-oauthReturnUrl`}
             label='oauthReturnUrl'
+            locked={!runtime.oauthReturnUrl.editable}
             setting={runtime.oauthReturnUrl}
             settingKey='oauthReturnUrl'
           >
@@ -339,10 +361,12 @@ export function RuntimeEditor({
             />
             {wrong('oauthReturnUrl') ? (
               <FieldError id={`${id}-oauthReturnUrl-error`}>
-                {t('pages.settings.form.errors.returnPage', {
-                  defaultValue:
-                    'Enter a path such as /main/me/mail, or a full address.',
-                })}
+                {tooLong(form.returnPage)
+                  ? tooLongMessage
+                  : t('pages.settings.form.errors.returnPage', {
+                      defaultValue:
+                        'Enter a path such as /main/me/mail, or a full address.',
+                    })}
               </FieldError>
             ) : null}
           </RuntimeRow>
@@ -384,6 +408,40 @@ export function RuntimeEditor({
         ) : null}
       </form>
       {leaveDialog}
+    </>
+  );
+}
+
+/** Each Gmail Provider's push address under its name, as more than one can be configured. */
+function GmailPushAddresses({
+  providers,
+  address,
+}: {
+  readonly providers: readonly MailSettingsProvider[];
+  readonly address: (provider: MailSettingsProvider) => string;
+}): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  return (
+    <>
+      {providers.map((provider) => {
+        const name = mailProviderName(provider);
+        return (
+          <span
+            className='grid max-w-full gap-1'
+            data-slot='mail-gmail-push-address'
+            key={provider.name}
+          >
+            <span className='font-medium'>{name}</span>
+            <CopyField
+              label={t('pages.settings.runtime.copyPushGmailAddress', {
+                defaultValue: 'Copy the address for {{name}}',
+                name,
+              })}
+              value={address(provider)}
+            />
+          </span>
+        );
+      })}
     </>
   );
 }

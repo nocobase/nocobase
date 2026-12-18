@@ -178,6 +178,8 @@ const pagesPtBR: MailPagesResource = {
       off: 'Desativada',
       clearSearch: 'Limpar busca',
       clearFilters: 'Limpar filtros',
+      locked:
+        'Definido pela implantação, então só pode ser alterado na configuração dela.',
       noMatches: 'Nenhum resultado',
       tabs: {
         providers: 'Provedores',
@@ -282,6 +284,8 @@ const pagesPtBR: MailPagesResource = {
         accounts: 'Contas conectadas',
         settings: 'Configurações',
         capabilities: 'Recursos',
+        key: 'Chave de configuração',
+        copyKey: 'Copiar a chave de configuração',
         sentCopyServer: 'Salvas pelo servidor de e-mail',
         sentCopyClient: 'Salvas pelo aplicativo em {{folder}}',
         noPushTopic:
@@ -453,6 +457,10 @@ const pagesPtBR: MailPagesResource = {
         pushGmailTopic:
           '{{name}} também precisa de um tópico push, em Avançado ao editá-lo.',
         pushRegenerate: 'Gerar um novo endereço',
+        pushGmailNeedsAddress:
+          'Informe acima um endereço válido para obter o endereço do Google Cloud.',
+        copyPushGmailAddress: 'Copiar o endereço de {{name}}',
+        copyPushAddress: 'Copiar o endereço que recebe as notificações',
         setByEnvironment: 'Definido pela variável de ambiente {{name}}',
       },
       change: {
@@ -471,6 +479,9 @@ const pagesPtBR: MailPagesResource = {
         unsaved: 'Alterações não salvas',
         cancel: 'Cancelar',
         keepSecret: 'Sem alteração',
+        conflict:
+          'Outra pessoa alterou a configuração antes. Ela foi carregada novamente; salve de novo para aplicar suas alterações.',
+        typeFixed: 'O tipo não pode ser alterado depois de adicionado.',
         advanced: 'Avançado',
         port: 'Porta',
         encryption: 'Criptografia',
@@ -490,6 +501,9 @@ const pagesPtBR: MailPagesResource = {
           https: 'Informe um endereço público que comece com https://.',
           returnPage:
             'Informe um caminho como /main/me/mail ou um endereço completo.',
+          tooLong: 'Informe no máximo {{max}} caracteres.',
+          secretMissing:
+            'Nenhum segredo do cliente está salvo, então os membros não conseguem se conectar. Informe um.',
         },
       },
     },

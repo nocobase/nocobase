@@ -173,6 +173,7 @@ const pagesZhTW: MailPagesResource = {
       off: '已關閉',
       clearSearch: '清除搜尋',
       clearFilters: '清除篩選',
+      locked: '由部署設定指定，只能在部署設定中修改。',
       noMatches: '沒有符合的項目',
       tabs: {
         providers: '提供者',
@@ -256,6 +257,8 @@ const pagesZhTW: MailPagesResource = {
         accounts: '已連線帳號',
         settings: '設定項',
         capabilities: '功能',
+        key: '設定鍵',
+        copyKey: '複製設定鍵',
         sentCopyServer: '由郵件伺服器保存',
         sentCopyClient: '由應用程式保存至 {{folder}}',
         noPushTopic: '未設定，依同步間隔檢查新郵件',
@@ -412,6 +415,10 @@ const pagesZhTW: MailPagesResource = {
         pushGmailHint: '儲存前先複製到 Pub/Sub 的推送訂閱中，儲存後不再顯示。',
         pushGmailTopic: '還需編輯 {{name}}，在「進階」中填寫推送主題。',
         pushRegenerate: '產生新位址',
+        pushGmailNeedsAddress:
+          '請先在上方填寫有效位址，才能取得填到 Google Cloud 的位址。',
+        copyPushGmailAddress: '複製 {{name}} 的位址',
+        copyPushAddress: '複製接收通知的位址',
         setByEnvironment: '由環境變數 {{name}} 設定',
       },
       change: {
@@ -428,6 +435,9 @@ const pagesZhTW: MailPagesResource = {
         unsaved: '有未儲存的變更',
         cancel: '取消',
         keepSecret: '保持不變',
+        conflict:
+          '設定剛被其他人修改過，已重新載入；請再次儲存以套用你的修改。',
+        typeFixed: '新增後無法變更類型。',
         advanced: '進階',
         port: '連接埠',
         encryption: '加密方式',
@@ -446,6 +456,8 @@ const pagesZhTW: MailPagesResource = {
           range: '請輸入 {{min}} 到 {{max}} 的整數。',
           https: '請輸入以 https:// 開頭的公開位址。',
           returnPage: '請輸入路徑，如 /main/me/mail，或完整位址。',
+          tooLong: '最多輸入 {{max}} 個字元。',
+          secretMissing: '尚未儲存 Client Secret，成員無法連線。請填寫。',
         },
       },
     },
