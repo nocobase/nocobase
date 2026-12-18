@@ -81,7 +81,12 @@ export function DefaultAccessEditor({
     <div className='flex min-w-0 flex-col gap-6'>
       <div className='grid gap-4 sm:grid-cols-2'>
         <div className='flex min-w-0 flex-col gap-2'>
-          <Label htmlFor={`${id}-resource`}>{labels.resource} *</Label>
+          <Label htmlFor={`${id}-resource`}>
+            {labels.resource}
+            <span aria-hidden='true' className='text-destructive'>
+              *
+            </span>
+          </Label>
           <Select
             value={resource}
             items={resources}
