@@ -31,6 +31,17 @@ interface Settled<T> {
   readonly error?: string;
 }
 
+/** Tells `report` whether a list is loading while that changes, and that it stopped when the list goes away. */
+export function useReportLoading(
+  report: ((loading: boolean) => void) | undefined,
+  loading: boolean,
+): void {
+  useEffect(() => {
+    report?.(loading);
+  }, [report, loading]);
+  useEffect(() => () => report?.(false), [report]);
+}
+
 /**
  * One page of a paged list, loaded whenever `load` (memoize it on its filters), the page or the page size changes, or
  * `reload` is called. A new `load` starts over on the first page. The last page stays shown while the next loads.

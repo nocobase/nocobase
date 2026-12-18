@@ -6,7 +6,12 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useRef, type ReactElement } from 'react';
 import { LoadingLine, Recovery, StatusLine } from './feedback.js';
 import { withKeys, type PhysicalSchema } from './model.js';
-import { describeFailure, useRead } from './read.js';
+import {
+  describeFailure,
+  useRead,
+  useReportReading,
+  type ReportReading,
+} from './read.js';
 import {
   Item,
   ItemList,
@@ -30,12 +35,15 @@ export function PhysicalView({
   connection,
   table,
   refreshCount,
+  onReadingChange,
 }: {
   client: DatabaseExplorerClient;
   connection: string;
   table: string;
   /** Changes when the page's Refresh button is pressed. */
   refreshCount: number;
+  /** Told whether the physical structure is being read. */
+  onReadingChange: ReportReading;
 }): ReactElement {
   const { t } = useTranslation();
   const detail = useRead<PhysicalCollectionDetail>(
@@ -44,6 +52,7 @@ export function PhysicalView({
       client.physicalCollection(connection, table, { signal, refresh }),
   );
   const { reload } = detail;
+  useReportReading(onReadingChange, 'physical', detail.status === 'loading');
   const seenRefresh = useRef(refreshCount);
   useEffect(() => {
     if (seenRefresh.current === refreshCount) return;

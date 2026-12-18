@@ -7,8 +7,13 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.list",
     "title": "A user reviews their connected mail accounts",
-    "expected": "The account list shows accounts available to the signed-in user. A member without Mail access sees no My mailboxes entry in Personal settings.",
+    "expected": "The account list shows accounts available to the signed-in user, with Refresh as the icon button after Connect account and a \"Refresh\" tooltip on hover and keyboard focus; while it reloads the accounts its icon spins and further presses do nothing. A member without Mail access sees no My mailboxes entry in Personal settings.",
     "permission": true
+  },
+  {
+    "key": "mail-accounts.activity",
+    "title": "A user reviews the sends and synchronizations of their mail accounts",
+    "expected": "My mailboxes › Activity shows Sends and Synchronizations as two views of one card whose Refresh icon button, with a \"Refresh\" tooltip, reloads only the view shown; while it reloads, the icon spins and further presses do nothing, and after a failure the view shows the error and Refresh works again."
   },
   {
     "key": "mail-accounts.connect",

@@ -33,7 +33,7 @@ function: Plugins settings page
   {
     "key": "plugins-page.refresh",
     "title": "An administrator refreshes the list after changing the application",
-    "expected": "Refresh reloads the list; if the reload fails, the previously loaded plugins stay visible with a notice that the refresh failed."
+    "expected": "Refresh, the last icon button in the page header with a \"Refresh\" tooltip on hover and keyboard focus, reloads the list; its icon spins and further presses do nothing until the reload ends. If the reload fails, the previously loaded plugins stay visible with a notice that the refresh failed, and Refresh can be pressed again."
   },
   {
     "key": "plugins-page.phone",

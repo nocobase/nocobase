@@ -154,6 +154,38 @@ describe('[UI] Mail settings page', () => {
     expect(screen.getByText(`${window.location.origin}/me/mail`)).toBeVisible();
   });
 
+  it('keeps Refresh busy until the page the tab shows arrives, and refreshes again after it fails', async () => {
+    await render('/?tab=accounts');
+    expect(await screen.findAllByText('lina@example.com')).not.toHaveLength(0);
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+
+    // The overview, accounts and failures answer at once; the page of accounts only when the test fails it.
+    let fail: ((cause: Error) => void) | undefined;
+    mail.listManagedAccountsPage.mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = reject)),
+    );
+    fireEvent.click(refresh);
+    await waitFor(() =>
+      expect(mail.getSettingsOverview).toHaveBeenCalledTimes(2),
+    );
+    await waitFor(() => expect(fail).toBeDefined());
+    expect(refresh).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(refresh);
+    expect(mail.getSettingsOverview).toHaveBeenCalledTimes(2);
+    expect(mail.listManagedAccountsPage).toHaveBeenCalledTimes(2);
+
+    fail!(new Error('accounts down'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('accounts down');
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    fireEvent.click(refresh);
+    await waitFor(() =>
+      expect(mail.listManagedAccountsPage).toHaveBeenCalledTimes(3),
+    );
+    expect(mail.getSettingsOverview).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+  });
+
   const rowOf = async (name: string): Promise<HTMLElement> =>
     // Each Provider is also a phone card, which jsdom shows beside the table.
     (await screen.findAllByRole('button', { name }))

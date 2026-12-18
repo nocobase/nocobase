@@ -67,6 +67,7 @@ export function MailSettingsView<TExtra extends string>({
   });
   // A Provider to edit, or `'new'` to add one.
   const [editing, setEditing] = useState<MailSettingsProvider | 'new'>();
+  const [tabLoading, setTabLoading] = useState(false);
   const openGuide = (next: MailGuideTab = '') =>
     setGuide({ open: true, tab: next });
 
@@ -132,7 +133,9 @@ export function MailSettingsView<TExtra extends string>({
   const canEdit = Boolean(
     configuration?.storeEnabled && configuration.canManage,
   );
-  const loading = overview.loading || accounts.loading || failures.loading;
+  // Refresh also reloads the page of accounts or logs the current tab shows, so it is busy until that page arrives.
+  const loading =
+    overview.loading || accounts.loading || failures.loading || tabLoading;
 
   return (
     <PageContainer>
@@ -281,6 +284,7 @@ export function MailSettingsView<TExtra extends string>({
             initialStatus={filters.accounts?.status}
             key={filtersKey}
             onShowRuns={showRuns}
+            onLoadingChange={setTabLoading}
             overview={overview.data}
             refreshKey={refreshKey}
           />
@@ -293,6 +297,7 @@ export function MailSettingsView<TExtra extends string>({
             asOf={asOf}
             members={members}
             onChanged={failures.reload}
+            onLoadingChange={setTabLoading}
           />
         ) : null}
         {tab === 'submissions' ? (
@@ -303,6 +308,7 @@ export function MailSettingsView<TExtra extends string>({
             asOf={asOf}
             members={members}
             onChanged={failures.reload}
+            onLoadingChange={setTabLoading}
           />
         ) : null}
         {tab === 'runtime' ? (

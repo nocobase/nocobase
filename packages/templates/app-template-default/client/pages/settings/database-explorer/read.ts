@@ -20,6 +20,21 @@ export interface ReadContext {
   readonly refresh: boolean;
 }
 
+/** Tells the page whether one part of it (`part`) is reading, and that it stopped when the part goes away. */
+export type ReportReading = (part: string, reading: boolean) => void;
+
+/** Reports `reading` for `part` while it changes, and `false` when the part unmounts. */
+export function useReportReading(
+  report: ReportReading,
+  part: string,
+  reading: boolean,
+): void {
+  useEffect(() => {
+    report(part, reading);
+  }, [report, part, reading]);
+  useEffect(() => () => report(part, false), [report, part]);
+}
+
 /**
  * Reads what `key` names and returns only a result that belongs to it.
  *

@@ -168,7 +168,7 @@ function: Mail settings and operations
   {
     "key": "mail-settings.partial-failure",
     "title": "An administrator keeps working when one part of the page fails to load",
-    "expected": "When one list fails to load, only its tab shows the error with Retry while the other tabs keep their data; Refresh reloads every tab."
+    "expected": "When one list fails to load, only its tab shows the error with Retry while the other tabs keep their data. Refresh, the icon button after Add Provider with a \"Refresh\" tooltip on hover and keyboard focus, reloads every tab; its icon spins and further presses do nothing until the page the current tab shows has loaded again, and it can be pressed again after that page loads or fails."
   }
 ]
 ```
