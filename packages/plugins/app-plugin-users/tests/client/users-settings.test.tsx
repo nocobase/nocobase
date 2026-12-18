@@ -200,7 +200,7 @@ describe('User management pages', () => {
       await within(dialog).findByText(enUS.management.assignRoleRequired),
     ).toBeVisible();
     expect(
-      within(dialog).queryByRole('textbox', { name: 'Name *' }),
+      within(dialog).queryByRole('textbox', { name: 'Name' }),
     ).not.toBeInTheDocument();
   });
 });

@@ -206,7 +206,7 @@ it.each(['/users', '/settings/users'])(
     const panel = await screen.findByRole('dialog', { name: 'Edit user' });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(panel).toHaveAttribute('data-presentation', 'drawer');
-    const name = await within(panel).findByRole('textbox', { name: 'Name *' });
+    const name = await within(panel).findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveFocus());
     await user.click(
       within(panel).getByRole('button', { name: 'Cancel', exact: true }),
@@ -231,7 +231,7 @@ it.each(['/users', '/settings/users'])(
   async (base) => {
     const user = userEvent.setup();
     const view = await renderUsers(base, '/alice/edit');
-    const name = await screen.findByRole('textbox', { name: 'Name *' });
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveValue('Alice'));
     const save = screen.getByRole('button', { name: 'Save', exact: true });
     expect(
@@ -285,7 +285,7 @@ it.each(['/users', '/settings/users'])(
 it('redirects legacy URLs and uses a searchable multi-select with one Save for both drafts', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/alice', true, true);
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   expect(screen.getByTestId('location')).toHaveTextContent(
     `/users/alice/edit${search}`,
@@ -339,7 +339,7 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/alice/edit', true, true);
   view.failRole();
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   await user.type(name, ' draft');
   await selectSales(user);
@@ -388,7 +388,7 @@ it('keeps names as plain text and hides account actions for read-only users', as
 
 it('keeps the editor read-only without management permission', async () => {
   await renderUsers('/users', '/alice/edit', false, true);
-  expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled();
+  expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled();
   expect(
     await screen.findByRole('combobox', { name: 'Application', exact: true }),
   ).toBeDisabled();
@@ -414,7 +414,7 @@ it('lets role-only managers save only roleScopes and prevents protected role sel
   ).toEqual(['Edit']);
   await user.keyboard('{Escape}');
   await user.click(edit);
-  expect(await screen.findByRole('textbox', { name: 'Name *' })).toBeDisabled();
+  expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled();
   await user.click(
     await screen.findByRole('combobox', { name: 'Application', exact: true }),
   );
@@ -457,7 +457,7 @@ it('blocks closing and duplicate submission until the unified save completes', a
     services,
     fetch: answerApi(calls),
   });
-  const name = await screen.findByRole('textbox', { name: 'Name *' });
+  const name = await screen.findByRole('textbox', { name: 'Name' });
   await waitFor(() => expect(name).toHaveValue('Alice'));
   await user.type(name, ' changed');
   await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
@@ -527,18 +527,16 @@ it('preserves protected and unknown assignments and confirms actual removals bef
 it('focuses and describes the required role dropdown when creating without a role', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/create', true, true, [], {}, true);
-  await user.type(
-    await screen.findByRole('textbox', { name: 'Name *' }),
-    'New user',
-  );
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
-    'new@example.test',
-  );
-  await user.type(
-    screen.getByLabelText(`${enUS.management.password} *`),
-    'long-enough-password',
-  );
+  const name = await screen.findByRole('textbox', { name: 'Name' });
+  const email = screen.getByRole('textbox', { name: 'Email' });
+  const password = screen.getByLabelText(enUS.management.password, {
+    exact: false,
+  });
+  for (const control of [name, email, password])
+    expect(control).toHaveAttribute('aria-required', 'true');
+  await user.type(name, 'New user');
+  await user.type(email, 'new@example.test');
+  await user.type(password, 'long-enough-password');
   await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
   const roles = screen.getByRole('combobox', {
     name: 'Application',
@@ -547,7 +545,7 @@ it('focuses and describes the required role dropdown when creating without a rol
   await waitFor(() => expect(roles).toHaveFocus());
   expect(roles).toHaveAttribute('aria-invalid', 'true');
   expect(roles).toHaveAccessibleDescription(enUS.management.required);
-  expect(screen.getByText('Application *')).toBeVisible();
+  expect(roles).toHaveAttribute('aria-required', 'true');
   expect(
     view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
   ).toHaveLength(0);
@@ -568,8 +566,9 @@ it('marks only the creation-required role as required and puts a username confli
     {},
     true,
   );
-  await screen.findByRole('combobox', { name: 'Application', exact: true });
-  expect(screen.queryByText('Application *')).not.toBeInTheDocument();
+  expect(
+    await screen.findByRole('combobox', { name: 'Application', exact: true }),
+  ).not.toHaveAttribute('aria-required');
   const answer = view.calls.getMockImplementation()!;
   view.calls.mockImplementation((call) =>
     call.method === 'PATCH'
@@ -595,7 +594,7 @@ it('marks only the creation-required role as required and puts a username confli
   expect(username).toHaveAccessibleDescription(
     `${enUS.management.errors.usernameConflict} ${enUS.management.usernameHint}`,
   );
-  expect(screen.getByRole('textbox', { name: 'Email *' })).not.toHaveAttribute(
+  expect(screen.getByRole('textbox', { name: 'Email' })).not.toHaveAttribute(
     'aria-invalid',
     'true',
   );
@@ -605,17 +604,14 @@ async function fillNewUser(
   user: ReturnType<typeof userEvent.setup>,
   username: string,
 ) {
-  await user.type(
-    await screen.findByRole('textbox', { name: 'Name *' }),
-    '张三',
-  );
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), '张三');
   await user.type(screen.getByRole('textbox', { name: 'Username' }), username);
   await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
+    screen.getByRole('textbox', { name: 'Email' }),
     'zhang@example.test',
   );
   await user.type(
-    screen.getByLabelText(`${enUS.management.password} *`),
+    screen.getByLabelText(enUS.management.password, { exact: false }),
     'long-enough-password',
   );
 }
@@ -981,13 +977,13 @@ it('uses Member only as a creation default and respects explicitly cleared selec
   await user.keyboard('{Escape}');
   expect(roles).not.toHaveTextContent('Member');
   expect(screen.getByText(enUS.management.noRoleAccess)).toBeVisible();
-  await user.type(screen.getByRole('textbox', { name: 'Name *' }), 'Roleless');
+  await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Roleless');
   await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
+    screen.getByRole('textbox', { name: 'Email' }),
     'roleless@example.test',
   );
   await user.type(
-    screen.getByLabelText(`${enUS.management.password} *`),
+    screen.getByLabelText(enUS.management.password, { exact: false }),
     'Roleless-test-123!',
   );
   await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
@@ -1056,7 +1052,7 @@ it.each([
         fetch: answerApi(calls),
       },
     );
-    const name = await screen.findByRole('textbox', { name: 'Name *' });
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveValue('Alice'));
     await userEvent.clear(name);
     await userEvent.type(name, 'Alice updated');

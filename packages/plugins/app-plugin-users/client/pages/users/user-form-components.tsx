@@ -101,7 +101,11 @@ export function RoleSelection({
     <div className='flex flex-col gap-2'>
       <Label htmlFor={triggerId}>
         {label}
-        {required ? ' *' : ''}
+        {required ? (
+          <span aria-hidden='true' className='text-destructive'>
+            *
+          </span>
+        ) : null}
       </Label>
       <Combobox
         items={items}
@@ -132,6 +136,7 @@ export function RoleSelection({
         <ComboboxTrigger
           id={triggerId}
           aria-label={label}
+          aria-required={required || undefined}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${triggerId}-error` : undefined}
           disabled={locked}
@@ -245,6 +250,7 @@ export function UserFormTextField<
     id: field.id,
     name: field.name,
     required,
+    'aria-required': required || undefined,
     autoComplete,
     disabled: field.disabled,
     value: field.value,
@@ -257,7 +263,11 @@ export function UserFormTextField<
     <div className='flex flex-col gap-2'>
       <Label htmlFor={field.id}>
         {label}
-        {required ? ' *' : ''}
+        {required ? (
+          <span aria-hidden='true' className='text-destructive'>
+            *
+          </span>
+        ) : null}
       </Label>
       {type === 'password' ? (
         <PasswordInput {...props} />

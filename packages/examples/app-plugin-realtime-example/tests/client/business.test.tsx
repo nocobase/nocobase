@@ -199,18 +199,25 @@ it('validates the routed form, preserves failed input, then updates the board an
   await user.click(
     within(dialog).getByRole('button', { name: 'Create', exact: true }),
   );
-  expect(within(dialog).getByLabelText('Title *')).toHaveFocus();
-  await user.type(within(dialog).getByLabelText('Title *'), 'Review launch');
-  await user.type(
-    within(dialog).getByLabelText('Description *'),
-    'Verify release notes',
-  );
+  const title = within(dialog).getByRole('textbox', { name: 'Title' });
+  const description = within(dialog).getByRole('textbox', {
+    name: 'Description',
+  });
+  for (const control of [
+    title,
+    description,
+    within(dialog).getByRole('combobox', { name: 'Assignee' }),
+  ])
+    expect(control).toHaveAttribute('aria-required', 'true');
+  expect(title).toHaveFocus();
+  await user.type(title, 'Review launch');
+  await user.type(description, 'Verify release notes');
   test.failCreate(true);
   await user.click(
     within(dialog).getByRole('button', { name: 'Create', exact: true }),
   );
   await within(dialog).findByText('The request failed. Please try again.');
-  expect(within(dialog).getByLabelText('Title *')).toHaveValue('Review launch');
+  expect(title).toHaveValue('Review launch');
   test.failCreate(false);
   test.failList(true);
   await user.click(

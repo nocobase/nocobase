@@ -101,7 +101,7 @@ it.each(['fast', 'slow'] as const)(
     );
     await user.click(await screen.findByRole('link', { name: 'Alice' }));
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Name *' })).toHaveValue(
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
         'Alice',
       ),
     );
@@ -333,7 +333,7 @@ it.each(['/settings/users', '/users'])(
         fetch: answerApi(calls),
       },
     );
-    const name = await screen.findByRole('textbox', { name: 'Name *' });
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveValue('Alice'));
     await user.clear(name);
     await user.type(name, 'Alice updated');
