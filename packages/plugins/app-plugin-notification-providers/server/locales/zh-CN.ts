@@ -19,6 +19,7 @@ const zhCN: NotificationProvidersResource = {
     apiKey: 'API 密钥',
     webhook: 'Webhook 地址',
     signingSecret: '加签密钥',
+    signatureVerificationSecret: '签名校验密钥',
     service: '服务商',
     signName: '短信签名',
     templates: '模板',

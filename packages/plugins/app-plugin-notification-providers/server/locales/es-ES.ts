@@ -21,6 +21,7 @@ const esES: LocaleResource<typeof enUS> = {
     apiKey: 'Clave de API',
     webhook: 'Webhook',
     signingSecret: 'Secreto de firma',
+    signatureVerificationSecret: 'Secreto de firma',
     service: 'Servicio',
     signName: 'Firma',
     templates: 'Plantillas',

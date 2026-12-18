@@ -21,6 +21,7 @@ const frFR: LocaleResource<typeof enUS> = {
     apiKey: 'Clé API',
     webhook: 'Webhook',
     signingSecret: 'Secret de signature',
+    signatureVerificationSecret: 'Secret de signature',
     service: 'Service',
     signName: 'Signature',
     templates: 'Modèles',

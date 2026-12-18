@@ -21,6 +21,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     apiKey: 'Ключ API',
     webhook: 'Webhook',
     signingSecret: 'Секрет подписи',
+    signatureVerificationSecret: 'Секрет подписи',
     service: 'Сервис',
     signName: 'Подпись',
     templates: 'Шаблоны',

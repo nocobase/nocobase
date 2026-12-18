@@ -21,6 +21,7 @@ const idID: LocaleResource<typeof enUS> = {
     apiKey: 'Kunci API',
     webhook: 'Webhook',
     signingSecret: 'Rahasia tanda tangan',
+    signatureVerificationSecret: 'Rahasia tanda tangan',
     service: 'Layanan',
     signName: 'Tanda tangan',
     templates: 'Templat',

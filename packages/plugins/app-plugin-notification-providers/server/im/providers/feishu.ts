@@ -132,7 +132,13 @@ export class FeishuWebhookChannel implements ChannelInstance<
 > {
   static readonly type = 'feishu-webhook';
   static readonly fields: readonly NotificationSettingField[] =
-    webhookChannelFields('https://open.feishu.cn/open-apis/bot/v2/hook/…');
+    webhookChannelFields(
+      'https://open.feishu.cn/open-apis/bot/v2/hook/…',
+      notificationProviderText(
+        'summary.signatureVerificationSecret',
+        'Signing secret',
+      ),
+    );
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
   /** The webhook's host only: its path and query carry the token. */
   static summarize(
@@ -140,7 +146,7 @@ export class FeishuWebhookChannel implements ChannelInstance<
   ): readonly ChannelConfigSummaryItem[] {
     return [
       settingItem('webhook', webhookOrigin(config.webhookUrl)),
-      secretItem('signingSecret', config.secret),
+      secretItem('signatureVerificationSecret', config.secret),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(

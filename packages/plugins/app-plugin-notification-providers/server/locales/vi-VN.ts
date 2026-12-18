@@ -21,6 +21,7 @@ const viVN: LocaleResource<typeof enUS> = {
     apiKey: 'Khóa API',
     webhook: 'Webhook',
     signingSecret: 'Khóa ký',
+    signatureVerificationSecret: 'Khóa ký',
     service: 'Nhà cung cấp',
     signName: 'Chữ ký',
     templates: 'Mẫu',

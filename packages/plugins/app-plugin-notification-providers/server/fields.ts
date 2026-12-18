@@ -1,4 +1,7 @@
-import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import type {
+  NotificationI18nText,
+  NotificationSettingField,
+} from '@nocobase/app-plugin-notification';
 import { notificationProviderText } from './i18n.js';
 
 const text = notificationProviderText;
@@ -103,6 +106,10 @@ export const EMAIL_CHANNEL_FIELDS: readonly NotificationSettingField[] = [
 /** A group bot's webhook URL carries its token, so it is a secret like the signing secret. */
 export function webhookChannelFields(
   placeholder: string,
+  secretLabel: NotificationI18nText = text(
+    'summary.signingSecret',
+    'Signing secret',
+  ),
 ): readonly NotificationSettingField[] {
   return [
     {
@@ -114,7 +121,7 @@ export function webhookChannelFields(
     },
     {
       key: 'secret',
-      label: text('summary.signingSecret', 'Signing secret'),
+      label: secretLabel,
       input: 'secret',
     },
   ];

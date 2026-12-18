@@ -21,6 +21,7 @@ const koKR: LocaleResource<typeof enUS> = {
     apiKey: 'API 키',
     webhook: 'Webhook',
     signingSecret: '서명 비밀 키',
+    signatureVerificationSecret: '서명 비밀 키',
     service: '서비스',
     signName: '서명',
     templates: '템플릿',

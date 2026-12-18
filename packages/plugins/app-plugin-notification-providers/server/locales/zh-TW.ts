@@ -21,6 +21,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     apiKey: 'API 金鑰',
     webhook: 'Webhook 位址',
     signingSecret: '加簽金鑰',
+    signatureVerificationSecret: '簽名校驗金鑰',
     service: '服務商',
     signName: '簡訊簽名',
     templates: '範本',

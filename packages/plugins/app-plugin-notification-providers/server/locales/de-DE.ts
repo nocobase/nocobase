@@ -21,6 +21,7 @@ const deDE: LocaleResource<typeof enUS> = {
     apiKey: 'API-Schlüssel',
     webhook: 'Webhook',
     signingSecret: 'Signaturschlüssel',
+    signatureVerificationSecret: 'Signaturschlüssel',
     service: 'Dienst',
     signName: 'Signatur',
     templates: 'Vorlagen',

@@ -21,6 +21,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     apiKey: 'Chave de API',
     webhook: 'Webhook',
     signingSecret: 'Segredo de assinatura',
+    signatureVerificationSecret: 'Segredo de assinatura',
     service: 'Serviço',
     signName: 'Assinatura',
     templates: 'Modelos',

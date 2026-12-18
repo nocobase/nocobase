@@ -21,6 +21,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     apiKey: 'API キー',
     webhook: 'Webhook',
     signingSecret: '署名シークレット',
+    signatureVerificationSecret: '署名シークレット',
     service: 'サービス',
     signName: '署名',
     templates: 'テンプレート',
