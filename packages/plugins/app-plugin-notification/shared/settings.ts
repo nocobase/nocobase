@@ -96,8 +96,10 @@ export interface NotificationChannelConfigView {
   readonly isDefault?: boolean;
   /** What else uses that entry, such as password reset or another channel; deleting the channel waits for none. */
   readonly usedBy?: readonly string[];
-  /** Only the entry exists, such as a mailer from config.yml that no channel uses: shown, never changed here. */
+  /** Only the entry exists, such as a mailer from config.yml that no channel uses; saving it here adds its channel. */
   readonly entryOnly?: boolean;
+  /** Values saved here override config.yml; restoring removes them. */
+  readonly overridden?: boolean;
 }
 
 /** One runtime setting with its value. A secret's value is only whether it is set. */
@@ -158,6 +160,8 @@ export interface NotificationUpdateChannelInput {
   readonly revision: string;
   readonly enabled?: boolean;
   readonly values?: Readonly<Record<string, string | number | boolean | null>>;
+  /** Remove what was saved here over config.yml, so the channel uses config.yml's values again; nothing else changes. */
+  readonly restore?: boolean;
 }
 
 /** The body of `PATCH /notifications/runtimeSettings`: only what changed, by the setting's key. */

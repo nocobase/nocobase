@@ -321,6 +321,12 @@ const koKR: LocaleResource<typeof enUS> = {
     deleted: '{{name}}을(를) 삭제했습니다',
     deleteFailed: '채널을 삭제하지 못했습니다.',
     deleteTitle: '{{name}}을(를) 삭제할까요?',
+    restore: 'config.yml 값으로 되돌리기',
+    restoreTitle: '{{name}}을(를) config.yml 값으로 되돌릴까요?',
+    restoreDescription:
+      '이 페이지에서 저장한 변경 내용이 삭제되고 즉시 config.yml 값이 적용됩니다.',
+    restored: '{{name}}을(를) config.yml 값으로 되돌렸습니다',
+    restoreFailed: '되돌리지 못했습니다.',
     deleteBlocked:
       '"{{entry}}"을(를) 아직 {{users}}에서 사용합니다. 먼저 다른 발신 서비스로 바꾼 뒤 이 채널을 삭제하세요.',
     deleteDescription:

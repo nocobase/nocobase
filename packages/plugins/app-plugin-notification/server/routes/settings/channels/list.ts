@@ -126,8 +126,8 @@ const route: AppApiRouteContribution<
           reachesUsers: false,
           last24h: { accepted: 0, failed: 0, pending: 0, unknown: 0 },
         }));
-      // Senders no channel uses, such as a mailer config.yml defines for password reset: shown, never changed here.
-      const entryRows = unattachedEntries(config, types).map(
+      // Senders no channel uses, such as a mailer config.yml defines for password reset; saving one adds its channel.
+      const entryRows = unattachedEntries(config, types, configurable).map(
         ({ name, type, view }) => ({
           name,
           type: type.type,

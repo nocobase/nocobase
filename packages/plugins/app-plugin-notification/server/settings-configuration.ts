@@ -378,6 +378,10 @@ export function channelConfigViews(
         inspection?.pendingRestart ??
         leafList.some((item) => item.status === 'pendingRestart'),
       pendingRemoval: Boolean(selector) && type === null,
+      ...((inspection?.inDeployment && inspection.stored) ||
+      (entryInspection?.inDeployment && entryInspection.stored)
+        ? { overridden: true }
+        : {}),
       ...(settingsEntry && entryName
         ? {
             entry: entryName,
@@ -400,11 +404,13 @@ export function channelConfigViews(
 
 /**
  * The entries of each section a channel type saves its settings in that no channel uses, such as a mailer that
- * config.yml or an environment variable defines for password reset: shown read only beside the channels.
+ * config.yml or an environment variable defines for password reset. They are listed beside the channels, and saving
+ * one here adds its channel; fields an environment variable sets stay read only.
  */
 export function unattachedEntries(
   config: AppConfigAccessor,
   types: readonly SettingsChannelType[],
+  canConfigure = false,
 ): readonly {
   readonly name: string;
   readonly type: SettingsChannelType;
@@ -432,6 +438,13 @@ export function unattachedEntries(
       }),
     );
     const isDefault = defaultEntry(config, entry);
+    const writable = isWritableConfig(config) ? config : undefined;
+    const storeEnabled = writable?.status().store.name !== 'none';
+    const channelsWritable =
+      writable
+        ?.namedEntries()
+        .find(({ path }) => path === NOTIFICATION_CHANNELS_PATH)?.writable ===
+      true;
     for (const [name, leaves] of sectionLeaves(config, entry.section)) {
       if (used.has(name) || channels.some((channel) => channel.name === name))
         continue;
@@ -461,23 +474,53 @@ export function unattachedEntries(
       }
       const enabled = leaves.get('enabled');
       values.enabled = !enabled || pendingOrCurrent(enabled) !== false;
+      const inspection = writable
+        ? namedEntryConfig(writable, entry.section).inspectOne(name)
+        : undefined;
+      const editable =
+        canConfigure &&
+        storeEnabled &&
+        channelsWritable &&
+        NOTIFICATION_CHANNEL_NAME_PATTERN.test(name) &&
+        inspection?.editable === true;
       rows.push({
         name,
         type,
         view: {
           values,
           secrets,
-          editable: false,
+          editable,
           deletable: false,
-          readonlyFields: [],
+          readonlyFields: [
+            ...new Set([
+              ...(inspection?.readonlyFields ?? []),
+              ...Object.keys(environment),
+              ...(isDefault === name && entry.defaultField
+                ? [entry.defaultField]
+                : []),
+            ]),
+          ],
           environment,
-          readonlyReason: 'notWritable',
+          ...(editable
+            ? {}
+            : {
+                readonlyReason: !writable
+                  ? ('notWritable' as const)
+                  : !storeEnabled
+                    ? ('storeDisabled' as const)
+                    : inspection?.readonlyReason === 'locked'
+                      ? ('locked' as const)
+                      : ('notWritable' as const),
+              }),
           source: leafSource([...leaves.values()]),
           pendingRestart: false,
           pendingRemoval: false,
           entry: name,
           isDefault: isDefault === name,
           entryOnly: true,
+          ...(inspection?.inDeployment && inspection.stored
+            ? { overridden: true }
+            : {}),
         },
       });
     }
@@ -794,18 +837,70 @@ function combine(plans: readonly NamedEntryChangePlan[]): NamedEntryChangePlan {
   };
 }
 
+/**
+ * Removes what was saved here over config.yml for a channel and the entry its settings live in: every stored leaf of
+ * the channel when config.yml defines it, and of its entry when config.yml defines that. A channel added here to use a
+ * config.yml mailer stays.
+ */
+function restorePlan(
+  config: WritableConfig,
+  types: readonly SettingsChannelType[],
+  channel: ConfiguredChannelEntry,
+): NamedEntryChangePlan {
+  const settingsEntry = types.find(
+    (item) => item.type === channel.type,
+  )?.settingsEntry;
+  const paths: string[] = [];
+  const unsetStored = (section: string, name: string) => {
+    const inspection = namedEntryConfig(config, section).inspectOne(name);
+    if (!inspection?.inDeployment) return;
+    const prefix = `${section}.${name}.`;
+    for (const item of config.items())
+      if (item.path.startsWith(prefix) && config.isStored(item.path))
+        paths.push(item.path);
+  };
+  unsetStored(NOTIFICATION_CHANNELS_PATH, channel.name);
+  const entryName = settingsEntry
+    ? referencedEntry(config, settingsEntry, channel.name)
+    : undefined;
+  if (settingsEntry && entryName) unsetStored(settingsEntry.section, entryName);
+  return {
+    changes: paths.map((path) => ({ op: 'unset' as const, path })),
+    shadowed: [],
+  };
+}
+
 /** Changes the given fields of a channel and leaves every other one as it is; a secret left out is kept. */
 export async function updateNotificationChannel(
   context: Context,
   config: AppConfigAccessor,
   types: readonly SettingsChannelType[],
   name: string,
-  { revision, enabled, values = {} }: NotificationUpdateChannelInput,
+  { revision, enabled, values = {}, restore }: NotificationUpdateChannelInput,
   actor: string,
 ): Promise<NotificationSettingsChange> {
   const writable = requireWritable(context, config);
-  const entry = configuredChannels(writable).find((item) => item.name === name);
-  if (!entry) throw channelNotFound(context, name);
+  const configured = configuredChannels(writable).find(
+    (item) => item.name === name,
+  );
+  // A mailer no channel uses, such as one from config.yml, becomes a channel of its own when it is saved here.
+  const unattached = configured
+    ? undefined
+    : unattachedEntries(writable, types, true).find((row) => row.name === name);
+  if (!configured && !unattached) throw channelNotFound(context, name);
+  const entry: ConfiguredChannelEntry = configured ?? {
+    name,
+    type: unattached!.type.type,
+    enabled: true,
+  };
+  if (restore)
+    return settingsChange(
+      await commitNamedEntryChanges(
+        writable,
+        restorePlan(writable, types, entry),
+        { expectedRevision: revision, actor },
+      ),
+    );
   const fields = types.find((item) => item.type === entry.type)?.fields ?? [];
   if (!fields.length && Object.keys(values).length)
     throw invalidField(context, Object.keys(values)[0]);
@@ -814,7 +909,9 @@ export async function updateNotificationChannel(
   )?.settingsEntry;
   const entries = namedEntryConfig(writable, NOTIFICATION_CHANNELS_PATH);
   const entryName = settingsEntry
-    ? referencedEntry(writable, settingsEntry, name)
+    ? unattached
+      ? name
+      : referencedEntry(writable, settingsEntry, name)
     : undefined;
   if (settingsEntry && entryName) {
     // Fields the form only shows for another provider, such as SMTP fields while Resend is chosen, are not saved.
@@ -849,7 +946,13 @@ export async function updateNotificationChannel(
         `${settingsEntry.section}.${entryName}`,
         nested(settings),
       ),
-      entries.planPatch(name, enabled === undefined ? {} : { enabled }),
+      unattached
+        ? entries.planCreate(name, {
+            type: entry.type,
+            [settingsEntry.reference]: entryName,
+            ...(enabled === false ? { enabled: false } : {}),
+          })
+        : entries.planPatch(name, enabled === undefined ? {} : { enabled }),
       ...(settingsEntry.defaultKey &&
       makeDefault === true &&
       defaultEntry(writable, settingsEntry) !== entryName

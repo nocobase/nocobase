@@ -307,6 +307,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     deleted: '已刪除 {{name}}',
     deleteFailed: '管道未能刪除。',
     deleteTitle: '刪除 {{name}}？',
+    restore: '還原為 config.yml 中的值',
+    restoreTitle: '將 {{name}} 還原為 config.yml 中的值？',
+    restoreDescription:
+      '在此頁面儲存的修改會被移除，立即改用 config.yml 中的值。',
+    restored: '{{name}} 已還原為 config.yml 中的值',
+    restoreFailed: '無法還原。',
     deleteBlocked:
       '「{{entry}}」仍被{{users}}使用。請先讓它們改用其他寄件服務，再刪除此管道。',
     deleteDescription: '刪除後立即不再透過它傳送通知，已有投遞紀錄會保留。',

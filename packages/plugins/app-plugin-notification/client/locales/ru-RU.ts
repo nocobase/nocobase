@@ -328,6 +328,12 @@ const ruRU: LocaleResource<typeof enUS> = {
     deleted: '{{name}} удалён',
     deleteFailed: 'Не удалось удалить канал.',
     deleteTitle: 'Удалить {{name}}?',
+    restore: 'Вернуть значения из config.yml',
+    restoreTitle: 'Вернуть {{name}} к значениям из config.yml?',
+    restoreDescription:
+      'Сохранённое на этой странице будет удалено, и сразу начнут действовать значения из config.yml.',
+    restored: '{{name}}: значения из config.yml восстановлены',
+    restoreFailed: 'Не удалось вернуть значения.',
     deleteBlocked:
       '«{{entry}}» ещё используется: {{users}}. Переключите их на другую службу отправки, прежде чем удалять канал.',
     deleteDescription:

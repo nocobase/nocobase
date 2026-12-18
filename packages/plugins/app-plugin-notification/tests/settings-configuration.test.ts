@@ -5,7 +5,10 @@ import {
   type AppConfigAccessor,
   envString,
 } from '@nocobase/app-server/config';
-import { defineMailersConfig } from '@nocobase/app-server/mailers';
+import {
+  defineMailersConfig,
+  mailerEnvironment,
+} from '@nocobase/app-server/mailers';
 import { ApiError } from '@nocobase/app-server/router';
 import type { Context } from 'hono';
 import { describe, expect, it } from 'vitest';
@@ -134,7 +137,13 @@ async function configuration({
           apply: 'restart',
         }).rules!,
       ],
-      ['mailers', defineMailersConfig().rules!],
+      [
+        'mailers',
+        defineMailersConfig({
+          defaults: {},
+          env: mailerEnvironment('shared', 'MAILERS_SHARED'),
+        }).rules!,
+      ],
       [
         'auth',
         defineAppConfig({
@@ -423,6 +432,74 @@ describe('notification settings saved at runtime', () => {
       [],
     );
     expect(stored()['mailers.default']).toBe('backup');
+  });
+
+  it('saves over a config.yml mailer as a channel of its own, keeps environment fields and restores config.yml', async () => {
+    const { config, stored } = await configuration({
+      env: { MAILERS_SHARED_FROM: 'Env <env@example.test>' },
+      deployed: {
+        mailers: {
+          shared: { provider: 'smtp', host: 'smtp.deploy.test', port: 25 },
+        },
+      },
+    });
+    const all = [...types, sender];
+    const row = () =>
+      unattachedEntries(config, all, true).find(({ name }) => name === 'shared')
+        ?.view;
+    // Editable here, the field an environment variable sets excepted; config.yml would bring it back, so no delete.
+    expect(row()).toMatchObject({
+      editable: true,
+      deletable: false,
+      entryOnly: true,
+      source: 'environment',
+      environment: { from: 'MAILERS_SHARED_FROM' },
+      readonlyFields: expect.arrayContaining(['from']),
+    });
+    expect(row()?.overridden).toBeUndefined();
+
+    // Saving it adds its channel and overrides config.yml in one update, used at once.
+    await updateNotificationChannel(
+      context,
+      config,
+      all,
+      'shared',
+      { revision: '0', values: { host: 'smtp.override.test' } },
+      'admin',
+    );
+    expect(stored()).toEqual({
+      'mailers.shared.host': 'smtp.override.test',
+      'notification.channels.shared.type': 'sender',
+      'notification.channels.shared.mailer': 'shared',
+    });
+    expect(config.get('mailers.shared.host')).toBe('smtp.override.test');
+    expect(row()).toBeUndefined();
+    expect(channelConfigViews(config, all, true).get('shared')).toMatchObject({
+      entry: 'shared',
+      editable: true,
+      deletable: false,
+      overridden: true,
+      values: { host: 'smtp.override.test', from: 'Env <env@example.test>' },
+      readonlyFields: expect.arrayContaining(['from']),
+    });
+
+    // Restoring removes what was saved over config.yml; the channel stays.
+    await updateNotificationChannel(
+      context,
+      config,
+      all,
+      'shared',
+      { revision: config.revisions!().store, restore: true },
+      'admin',
+    );
+    expect(stored()).toEqual({
+      'notification.channels.shared.type': 'sender',
+      'notification.channels.shared.mailer': 'shared',
+    });
+    expect(config.get('mailers.shared.host')).toBe('smtp.deploy.test');
+    expect(
+      channelConfigViews(config, all, true).get('shared')?.overridden,
+    ).toBeUndefined();
   });
 
   it('reads and saves runtime settings, scaled as shown and refused where the environment sets them', async () => {

@@ -333,6 +333,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     deleted: '{{name}} excluído',
     deleteFailed: 'Não foi possível excluir o canal.',
     deleteTitle: 'Excluir {{name}}?',
+    restore: 'Restaurar os valores do config.yml',
+    restoreTitle: 'Restaurar {{name}} para os valores do config.yml?',
+    restoreDescription:
+      'O que foi salvo nesta página é removido e os valores do config.yml passam a valer na hora.',
+    restored: '{{name}} restaurado para os valores do config.yml',
+    restoreFailed: 'Não foi possível restaurar os valores.',
     deleteBlocked:
       '"{{entry}}" ainda é usado por {{users}}. Mude-os para outro serviço de envio antes de excluir este canal.',
     deleteDescription:

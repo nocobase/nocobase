@@ -326,6 +326,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     deleted: '{{name}} を削除しました',
     deleteFailed: 'チャネルを削除できませんでした。',
     deleteTitle: '{{name}} を削除しますか？',
+    restore: 'config.yml の値に戻す',
+    restoreTitle: '{{name}} を config.yml の値に戻しますか？',
+    restoreDescription:
+      'このページで保存した変更は削除され、すぐに config.yml の値が使われます。',
+    restored: '{{name}} を config.yml の値に戻しました',
+    restoreFailed: '元に戻せませんでした。',
     deleteBlocked:
       '「{{entry}}」はまだ {{users}} で使われています。先に別の送信サービスに切り替えてから、このチャネルを削除してください。',
     deleteDescription:

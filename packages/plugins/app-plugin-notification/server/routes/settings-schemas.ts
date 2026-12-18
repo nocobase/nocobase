@@ -152,7 +152,11 @@ export const channelConfigSchema: z.ZodType<NotificationChannelConfigView> = z
     }),
     entryOnly: z.boolean().optional().meta({
       description:
-        'Only the entry exists, such as a mailer from config.yml that no channel uses; shown read only.',
+        'Only the entry exists, such as a mailer from config.yml that no channel uses; saving it adds its channel.',
+    }),
+    overridden: z.boolean().optional().meta({
+      description:
+        'Values saved here override config.yml; `restore` in an update removes them.',
     }),
   })
   .meta({ ref: 'NotificationChannelConfig' });
@@ -404,6 +408,10 @@ export const updateChannelInput: z.ZodType<NotificationUpdateChannelInput> =
         description:
           'Only the fields that change. `null` removes a saved value; a secret left out or empty is kept.',
       }),
+    restore: z.boolean().optional().meta({
+      description:
+        "Remove the values saved here over config.yml, for the channel and the entry its settings live in, so config.yml's values apply again. Given alone.",
+    }),
   });
 
 export const updateRuntimeSettingsInput: z.ZodType<NotificationUpdateRuntimeSettingsInput> =

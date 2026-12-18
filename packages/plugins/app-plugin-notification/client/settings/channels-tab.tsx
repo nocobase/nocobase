@@ -118,6 +118,9 @@ export function ChannelsTab({
   const [deleting, setDeleting] = useState<NotificationChannelView | null>(
     null,
   );
+  const [restoring, setRestoring] = useState<NotificationChannelView | null>(
+    null,
+  );
   if (loaded.state !== 'ready')
     return <LoadState loaded={loaded} onRetry={reload} />;
   const { data: channels, meta } = loaded.data;
@@ -210,6 +213,7 @@ export function ChannelsTab({
           onTest={() => setTesting(row.original)}
           onOpen={() => setOpened(row.original.name)}
           onDelete={() => setDeleting(row.original)}
+          onRestore={() => setRestoring(row.original)}
         />
       ),
     },
@@ -333,6 +337,12 @@ export function ChannelsTab({
         onClose={() => setDeleting(null)}
         onDeleted={reload}
       />
+      <RestoreChannelDialog
+        channel={restoring}
+        revision={configuration?.revision ?? ''}
+        onClose={() => setRestoring(null)}
+        onRestored={reload}
+      />
       <TestDialog
         key={testing?.name ?? 'closed'}
         channel={testing}
@@ -431,15 +441,20 @@ function ChannelActions({
   onTest,
   onOpen,
   onDelete,
+  onRestore,
 }: {
   readonly channel: NotificationChannelView;
   readonly canManage: boolean;
   readonly onTest: () => void;
   readonly onOpen: () => void;
   readonly onDelete: () => void;
+  readonly onRestore: () => void;
 }): ReactElement {
   const { t } = useNotificationText();
   const blocker = testBlocker(channel, t);
+  // Defined in config.yml: it cannot be deleted here, but what was saved over it can be removed.
+  const restorable =
+    channel.config?.overridden === true && channel.config.editable;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -471,6 +486,13 @@ function ChannelActions({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onDelete} variant='destructive'>
               {t('channels.delete')}
+            </DropdownMenuItem>
+          </>
+        ) : restorable ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onRestore}>
+              {t('channels.restore')}
             </DropdownMenuItem>
           </>
         ) : null}
@@ -559,6 +581,84 @@ function DeleteChannelDialog({
           >
             {busy ? <Spinner aria-hidden /> : null}
             {t('channels.delete')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Asks once before removing what was saved over a channel from config.yml; a failure keeps the dialog open. */
+function RestoreChannelDialog({
+  channel,
+  revision,
+  onClose,
+  onRestored,
+}: {
+  readonly channel: NotificationChannelView | null;
+  readonly revision: string;
+  readonly onClose: () => void;
+  readonly onRestored: () => void;
+}): ReactElement {
+  const { t } = useNotificationText();
+  const api = useSettingsApi();
+  const showSaved = useSavedToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const close = () => {
+    if (busy) return;
+    setError(undefined);
+    onClose();
+  };
+  const confirm = async () => {
+    if (!channel) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const change = await api.updateChannel(channel.name, {
+        revision,
+        restore: true,
+      });
+      showSaved(t('channels.restored', { name: channel.name }), change);
+      onRestored();
+      onClose();
+    } catch (cause) {
+      setError(failureMessage(cause, t('channels.restoreFailed')));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AlertDialog
+      open={channel !== null}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('channels.restoreTitle', { name: channel?.name ?? '' })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('channels.restoreDescription')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {error ? (
+          <Alert variant='destructive'>
+            <CircleAlertIcon />
+            <AlertDescription className='wrap-anywhere'>
+              {error}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>
+            {t('common.cancel')}
+          </AlertDialogCancel>
+          <AlertDialogAction disabled={busy} onClick={() => void confirm()}>
+            {busy ? <Spinner aria-hidden /> : null}
+            {t('channels.restore')}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

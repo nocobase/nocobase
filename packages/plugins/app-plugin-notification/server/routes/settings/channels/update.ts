@@ -45,7 +45,7 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'Change a notification channel',
       operationId: 'notificationsUpdateChannel',
-      description: `Changes the given fields of a channel and leaves the others as they are: \`null\` removes a saved value, returning to the one config.yml gives if there is one, and a secret left out or empty is kept. Changes to a channel from config.yml are saved over it without editing the file. \`takesEffect\` tells when the change is in use; with \`shadowed\`, the environment variables listed there still win. ${configureAccess}`,
+      description: `Changes the given fields of a channel and leaves the others as they are: \`null\` removes a saved value, returning to the one config.yml gives if there is one, and a secret left out or empty is kept. Changes to a channel from config.yml are saved over it without editing the file. \`takesEffect\` tells when the change is in use; with \`shadowed\`, the environment variables listed there still win. A mailer config.yml or the environment defines that no channel uses can be changed under its own name: the save adds its email channel. \`restore\`, given alone, removes what was saved here over config.yml for the channel and its mailer. ${configureAccess}`,
       responses: {
         200: dataResponse(settingsChangeSchema),
         400: apiErrorResponse(

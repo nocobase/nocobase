@@ -337,6 +337,12 @@ const deDE: LocaleResource<typeof enUS> = {
     deleted: '{{name}} gelöscht',
     deleteFailed: 'Der Kanal konnte nicht gelöscht werden.',
     deleteTitle: '{{name}} löschen?',
+    restore: 'Werte aus config.yml wiederherstellen',
+    restoreTitle: '{{name}} auf die Werte aus config.yml zurücksetzen?',
+    restoreDescription:
+      'Was auf dieser Seite gespeichert wurde, wird entfernt, und die Werte aus config.yml gelten sofort.',
+    restored: '{{name}} auf die Werte aus config.yml zurückgesetzt',
+    restoreFailed: 'Die Werte konnten nicht wiederhergestellt werden.',
     deleteBlocked:
       '„{{entry}}“ wird noch von {{users}} verwendet. Stellen Sie diese auf einen anderen Versanddienst um, bevor Sie den Kanal löschen.',
     deleteDescription:

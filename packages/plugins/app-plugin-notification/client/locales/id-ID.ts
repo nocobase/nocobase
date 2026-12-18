@@ -329,6 +329,12 @@ const idID: LocaleResource<typeof enUS> = {
     deleted: '{{name}} dihapus',
     deleteFailed: 'Kanal tidak dapat dihapus.',
     deleteTitle: 'Hapus {{name}}?',
+    restore: 'Pulihkan nilai config.yml',
+    restoreTitle: 'Pulihkan {{name}} ke nilai config.yml?',
+    restoreDescription:
+      'Yang disimpan di halaman ini dihapus dan nilai config.yml langsung berlaku.',
+    restored: '{{name}} dipulihkan ke nilai config.yml',
+    restoreFailed: 'Nilai tidak dapat dipulihkan.',
     deleteBlocked:
       '"{{entry}}" masih dipakai oleh {{users}}. Alihkan ke layanan pengirim lain sebelum menghapus kanal ini.',
     deleteDescription:

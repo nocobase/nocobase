@@ -710,6 +710,58 @@ describe('notification settings page', () => {
     ).toBeNull();
   });
 
+  it('offers restoring config.yml values instead of deleting a channel config.yml defines', async () => {
+    const calls: Call[] = [];
+    const config = {
+      values: { enabled: true, host: 'smtp.override.test' },
+      secrets: {},
+      editable: true,
+      deletable: false,
+      readonlyFields: ['from'],
+      environment: { from: 'MAILERS_DEPLOY_FROM' },
+      source: 'config',
+      pendingRestart: false,
+      pendingRemoval: false,
+      entry: 'deploy',
+      overridden: true,
+    };
+    await renderSettings(
+      ['read', 'configure'],
+      [channel({ name: 'deploy', type: 'email', config })],
+      calls,
+      {
+        configuration: () => ({
+          revision: '4',
+          storeEnabled: true,
+          canConfigure: true,
+          channelsWritable: true,
+        }),
+        answer: (call) =>
+          call.method === 'PATCH'
+            ? { data: { takesEffect: 'now', shadowed: [] } }
+            : undefined,
+      },
+    );
+    const menu = await openMenu('deploy');
+    expect(within(menu).queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: 'Restore config.yml values' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'Restore config.yml values',
+      }),
+    );
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: 'PATCH',
+        path: 'notifications/channels/deploy',
+        json: { revision: '4', restore: true },
+      }),
+    );
+  });
+
   it('opens the guide to adding a notification template from the header of its tab', async () => {
     await renderSettings(['read'], [channel({})], []);
     expect(

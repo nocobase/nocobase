@@ -323,6 +323,12 @@ const enUS = {
     deleted: '{{name}} deleted',
     deleteFailed: 'The channel could not be deleted.',
     deleteTitle: 'Delete {{name}}?',
+    restore: 'Restore config.yml values',
+    restoreTitle: 'Restore {{name}} to its config.yml values?',
+    restoreDescription:
+      "What was saved on this page is removed and config.yml's values apply at once.",
+    restored: '{{name}} restored to its config.yml values',
+    restoreFailed: 'The values could not be restored.',
     deleteBlocked:
       '"{{entry}}" is still used by {{users}}. Point them at another sender before deleting this channel.',
     deleteDescription:

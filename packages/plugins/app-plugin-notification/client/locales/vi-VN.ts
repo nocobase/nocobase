@@ -330,6 +330,12 @@ const viVN: LocaleResource<typeof enUS> = {
     deleted: 'Đã xóa {{name}}',
     deleteFailed: 'Không thể xóa kênh.',
     deleteTitle: 'Xóa {{name}}?',
+    restore: 'Khôi phục giá trị trong config.yml',
+    restoreTitle: 'Khôi phục {{name}} về giá trị trong config.yml?',
+    restoreDescription:
+      'Những gì đã lưu trên trang này sẽ bị xóa và giá trị trong config.yml được áp dụng ngay.',
+    restored: 'Đã khôi phục {{name}} về giá trị trong config.yml',
+    restoreFailed: 'Không thể khôi phục giá trị.',
     deleteBlocked:
       '"{{entry}}" vẫn được {{users}} dùng. Hãy chuyển chúng sang dịch vụ gửi khác trước khi xóa kênh này.',
     deleteDescription:

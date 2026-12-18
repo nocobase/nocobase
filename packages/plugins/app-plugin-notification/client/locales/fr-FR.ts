@@ -337,6 +337,12 @@ const frFR: LocaleResource<typeof enUS> = {
     deleted: '{{name}} supprimé',
     deleteFailed: 'Le canal n’a pas pu être supprimé.',
     deleteTitle: 'Supprimer {{name}} ?',
+    restore: 'Rétablir les valeurs de config.yml',
+    restoreTitle: 'Rétablir {{name}} avec les valeurs de config.yml ?',
+    restoreDescription:
+      'Ce qui a été enregistré sur cette page est supprimé et les valeurs de config.yml s’appliquent aussitôt.',
+    restored: '{{name}} rétabli avec les valeurs de config.yml',
+    restoreFailed: 'Les valeurs n’ont pas pu être rétablies.',
     deleteBlocked:
       '« {{entry}} » est encore utilisé par {{users}}. Faites-leur utiliser un autre service d’envoi avant de supprimer ce canal.',
     deleteDescription:

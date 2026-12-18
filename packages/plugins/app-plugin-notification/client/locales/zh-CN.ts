@@ -305,6 +305,12 @@ const zhCN: NotificationResource = {
     deleted: '已删除 {{name}}',
     deleteFailed: '渠道未能删除。',
     deleteTitle: '删除 {{name}}？',
+    restore: '恢复为 config.yml 中的值',
+    restoreTitle: '将 {{name}} 恢复为 config.yml 中的值？',
+    restoreDescription:
+      '在此页面保存的修改会被移除，立即改用 config.yml 中的值。',
+    restored: '{{name}} 已恢复为 config.yml 中的值',
+    restoreFailed: '无法恢复。',
     deleteBlocked:
       '“{{entry}}”仍被{{users}}使用。请先让它们改用其他发件服务，再删除此渠道。',
     deleteDescription: '删除后立即不再通过它发送通知，已有投递记录会保留。',
