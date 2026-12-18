@@ -1,4 +1,7 @@
-import { authorizationPages } from '../helpers/plugin-routes.js';
+import {
+  authorizationPages,
+  registeredPluginRoutes,
+} from '../helpers/plugin-routes.js';
 import {
   defineSystemSettingsRoutes,
   resolveAppClientContributions,
@@ -9,7 +12,6 @@ import { describe, expect, it } from 'vitest';
 import foundation from '@nocobase/app-plugin-foundation/client/routes';
 import usersRoutes from '@nocobase/app-plugin-users/client/routes';
 import shell from '../../client/pages/settings/shell-routes.js';
-import clientPlugins from '../../client/plugins.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import {
   buildDefaultSettingsMenu,
@@ -503,18 +505,38 @@ describe('Settings menu primitives', () => {
 });
 
 describe('The default System settings menu', () => {
-  // Every page the application and the plugins in client/plugins.ts register, as the running application has them.
+  // The plugins this template registers in client/plugins.ts, in their order there. An edition or an application
+  // built on it registers more, whose pages take their own places in the menu; the menu below is the template's own.
+  // Name a plugin here when you add it to client/plugins.ts.
+  const templatePlugins = [
+    '@nocobase/app-plugin-authentication',
+    '@nocobase/app-plugin-authorization',
+    '@nocobase/app-plugin-authz-default-access',
+    '@nocobase/app-plugin-authz-sharing-rules',
+    '@nocobase/app-plugin-authz-restriction-rules',
+    '@nocobase/app-plugin-database-explorer',
+    '@nocobase/app-plugin-users',
+    '@nocobase/app-plugin-api-keys',
+    '@nocobase/app-plugin-i18n',
+    '@nocobase/audit',
+    '@nocobase/app-plugin-notification-in-app',
+    '@nocobase/app-plugin-notification',
+    '@nocobase/app-plugin-notification-web-push',
+    '@nocobase/app-plugin-file',
+    '@nocobase/app-plugin-config',
+    '@nocobase/app-plugin-scheduler',
+    '@nocobase/app-plugin-mail',
+    '@nocobase/app-plugin-agents',
+    '@nocobase/app-plugin-foundation',
+  ];
+  // Every page the application and those plugins register, with the options client/plugins.ts gives them.
   const contributions = (...extra: AppClientRouteContribution[]) => [
     {
       packageName: app,
       source: 'application' as const,
       routes: createApplicationRoutes(),
     },
-    ...clientPlugins.plugins.map((plugin) => ({
-      packageName: plugin.packageName,
-      source: 'plugin' as const,
-      routes: plugin.routes,
-    })),
+    ...templatePlugins.map(registeredPluginRoutes),
     ...(extra.length > 0
       ? [
           {
