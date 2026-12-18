@@ -67,6 +67,101 @@ describe('cache-manager', () => {
     await cacheManager.close();
     expect(close).toBeCalled();
   });
+
+  it('passes the original options to custom factories and isolates prefixed stores', async () => {
+    cacheManager = new CacheManager({ prefix: 'app' });
+    const factory = vi.fn(() => memoryStore());
+    cacheManager.registerStore({ name: 'custom', store: factory, ttl: 1000 });
+    const create = (name: string, options: Record<string, unknown> = {}) =>
+      cacheManager.createCache({ name, store: 'custom', ...options });
+    const a = await create('a', { prefix: 'one' });
+    const b = await create('b', { prefix: 'two' });
+    await b.set('key', 42);
+    await a.reset();
+    expect(await b.get('key')).toBe(42);
+    expect(b.key('key')).toBe('app:two:key');
+    const shared = await create('no-options');
+    expect((await create('shared')).store).toBe(shared.store);
+    await create('explicit-undefined', { prefix: undefined, ttl: undefined });
+    expect(factory.mock.calls).toStrictEqual([
+      [{ ttl: 1000, prefix: 'one' }],
+      [{ ttl: 1000, prefix: 'two' }],
+      [{ ttl: 1000 }],
+      [{ ttl: undefined, prefix: undefined }],
+    ]);
+  });
+
+  it('lets concurrent custom factories finish independently for the same name', async () => {
+    let finishFirst: () => void;
+    const firstReady = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    const factory = vi
+      .fn(async () => memoryStore())
+      .mockImplementationOnce(async () => {
+        await firstReady;
+        return memoryStore();
+      });
+    cacheManager.registerStore({ name: 'custom', store: factory });
+    const options = { name: 'same', store: 'custom', prefix: 'one' };
+    const first = cacheManager.createCache(options);
+    const second = cacheManager.createCache(options);
+    try {
+      await vi.waitFor(() => expect(factory).toHaveBeenCalledTimes(2));
+      expect(await second).toBe(cacheManager.getCache(options.name));
+    } finally {
+      finishFirst();
+    }
+    expect(await first).toBe(cacheManager.getCache(options.name));
+    expect((await first).store).not.toBe((await second).store);
+  });
+
+  it('flushes each custom cache even when stores expose the same Redis client', async () => {
+    const client = new EventEmitter();
+    const reset = vi.fn();
+    const factory = ({ prefix = 'shared' }) => ({
+      ...memoryStore(),
+      name: 'redis',
+      client,
+      reset: () => reset(prefix),
+    });
+    cacheManager.registerStore({ name: 'custom', store: factory });
+    await cacheManager.createCache({ name: 'a', store: 'custom', prefix: 'one' });
+    await cacheManager.createCache({ name: 'b', store: 'custom', prefix: 'two' });
+    await cacheManager.createCache({ name: 'c', store: 'custom' });
+    await cacheManager.createCache({ name: 'd', store: 'custom' });
+    await cacheManager.flushAll();
+    expect(reset.mock.calls).toEqual([['one'], ['two'], ['shared'], ['shared']]);
+  });
+
+  it('finishes all close hooks and clears stored caches before propagating a custom error', async () => {
+    const error = new Error('custom close failed');
+    const close = vi.fn().mockRejectedValueOnce(error);
+    let finish: () => void;
+    const otherClose = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    cacheManager.registerStore({ name: 'custom', store: () => memoryStore(), close });
+    cacheManager.registerStore({ name: 'other', store: () => memoryStore(), close: otherClose });
+    const previous = await cacheManager.createCache({ name: 'a', store: 'custom' });
+    const opening = cacheManager.createCache({ name: 'b', store: 'other', prefix: 'b' });
+    const settled = vi.fn();
+    const closing = expect(cacheManager.close().finally(settled)).rejects.toBe(error);
+    await opening;
+    await vi.waitFor(() => expect(otherClose).toHaveBeenCalledOnce());
+    expect(settled).not.toHaveBeenCalled();
+    finish();
+    await closing;
+    expect(() => cacheManager.getCache('a')).toThrow();
+    await cacheManager.close();
+    expect(close).toHaveBeenCalledOnce();
+    expect(otherClose).toHaveBeenCalledOnce();
+    expect((await cacheManager.createCache({ name: 'a', store: 'custom' })).store).not.toBe(previous.store);
+    await cacheManager.close();
+  });
 });
 
 describe('Redis cache connections', () => {
@@ -303,20 +398,43 @@ describe('Redis cache connections', () => {
     expect(manager.caches.size).toBe(0);
   });
 
-  it('honors a registered Redis factory and closes replaced custom stores', async () => {
+  it('logs a default Redis shutdown failure and propagates a user-supplied Redis close error', async () => {
+    const failed = mockClient();
+    failed.isReady = false;
+    const error = new Error('disconnect failed');
+    failed.disconnect.mockRejectedValueOnce(error);
+    await manager.createCache({ name: 'app' });
+    await manager.close();
+    expect(logger.warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ err: error }));
+
+    const customError = new Error('custom Redis close failed');
+    const close = vi.fn().mockRejectedValueOnce(customError);
+    manager = new CacheManager({ defaultStore: 'redis', stores: { redis: { close } }, logger });
+    mockClient();
+    const app = await manager.createCache({ name: 'app' });
+    await expect(manager.close()).rejects.toBe(customError);
+    expect(close).toHaveBeenCalledWith(app.store.store);
+    expect(manager.caches.size).toBe(0);
+  });
+
+  it('honors a registered Redis factory and keeps replaced custom stores usable', async () => {
     const client = new EventEmitter();
     const factory = vi.fn(() => Object.assign(memoryStore(), { client }));
     const close = vi.fn();
     manager.registerStore({ name: 'redis', store: factory, close });
-    await Promise.all(['a', 'b'].map((name) => manager.createCache({ name, prefix: name })));
-    expect(factory).toHaveBeenCalledTimes(1);
+    const [a, b] = await Promise.all(['a', 'b'].map((name) => manager.createCache({ name, prefix: name })));
+    expect(factory.mock.calls).toEqual([[{ prefix: 'a' }], [{ prefix: 'b' }]]);
     client.emit('error', new Error('custom'));
     expect(logger.error).toHaveBeenCalledTimes(1);
     await manager.createCache({ name: 'a', ttl: 15 });
-    await manager.createCache({ name: 'a', ttl: 20 });
-    expect(close).toHaveBeenCalledTimes(1);
+    const current = await manager.createCache({ name: 'a', ttl: 20 });
+    expect(close).not.toHaveBeenCalled();
+    await a.set('k', 1);
+    expect(await a.get('k')).toBe(1);
     await manager.close();
-    expect(close).toHaveBeenCalledTimes(3);
+    expect(close).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledWith(current.store.store);
+    expect(close).toHaveBeenCalledWith(b.store.store);
     expect(createClient).not.toHaveBeenCalled();
   });
 });
