@@ -16,7 +16,11 @@ import {
   toSubmissionView,
 } from '../views.js';
 import { type MailServiceDependencies } from './dependencies.js';
-import { mailInvalidArgument, mailNotFound } from './errors.js';
+import {
+  mailAccountNotFound,
+  mailInvalidArgument,
+  mailNotFound,
+} from './errors.js';
 
 export class MailSubmissionsService {
   public constructor(
@@ -149,6 +153,10 @@ export class MailSubmissionsService {
         'recipients',
       );
     }
+    // Another member's account must not reveal whether a batch key was used on it.
+    const account = await this.dependencies.store.getAccount(input.accountId);
+    if (!account || account.userId !== context.actorId)
+      throw mailAccountNotFound();
     const submissions: MailSubmissionView[] = [];
     const invalid = recipientIssues({ to: input.recipients })[0];
     const bulkKeyPrefix = `bulk:${createHash('sha256').update(input.idempotencyKey).digest('hex')}`;

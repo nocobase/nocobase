@@ -23,6 +23,10 @@ import { type MailServiceDependencies } from './dependencies.js';
 import { MailError, MailProviderRequestError } from './errors.js';
 import { hashState, normalizeAddress, normalizeMailSyncDate } from './input.js';
 import { mailSyncDateMonthsAgo } from '../../shared/mail-sync-date.js';
+import {
+  hashMailOAuthBrowserBinding,
+  MAIL_AUTHORIZATION_STATE_TTL_SECONDS,
+} from '../oauth-browser-binding.js';
 
 export class MailAuthorizationService {
   public constructor(
@@ -105,6 +109,9 @@ export class MailAuthorizationService {
     if (!definition?.authorization) {
       throw new Error('Mail Provider authorization is not available.');
     }
+    if (!input.browserBinding) {
+      throw new Error('Mail authorization requires a browser binding.');
+    }
     const config = resolveProviderConfig(input.provider);
     definition.validateConfig?.(config);
     const state = randomBytes(32).toString('base64url');
@@ -112,7 +119,9 @@ export class MailAuthorizationService {
     const codeChallenge = createHash('sha256')
       .update(codeVerifier)
       .digest('base64url');
-    const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+    const expiresAt = new Date(
+      Date.now() + MAIL_AUTHORIZATION_STATE_TTL_SECONDS * 1_000,
+    ).toISOString();
     const verifierCredentialReference = await credentials.put(
       { codeVerifier },
       { purpose: 'authorization', expiresAt },
@@ -138,6 +147,7 @@ export class MailAuthorizationService {
         scopes: input.scopes ?? [],
         initialSyncReceivedAfter,
         ...(input.syncFolderIds ? { syncFolderIds: input.syncFolderIds } : {}),
+        browserBindingHash: hashMailOAuthBrowserBinding(input.browserBinding),
         expiresAt,
       });
       return { ...result.value, state, expiresAt };
@@ -156,6 +166,12 @@ export class MailAuthorizationService {
       await this.dependencies.store.consumeAuthorizationTransaction(
         hashState(input.state),
         new Date().toISOString(),
+        {
+          browserBinding: input.browserBinding,
+          ...(input.sessionUserId !== undefined
+            ? { sessionUserId: input.sessionUserId }
+            : {}),
+        },
       );
     if (!transaction) {
       throw new Error('Mail authorization state is invalid or expired.');
@@ -164,6 +180,7 @@ export class MailAuthorizationService {
     const secrets = [
       input.code ?? '',
       input.state,
+      input.browserBinding,
       transaction.verifierCredentialReference,
     ];
     let stage: 'auth' | 'sync' = 'auth';

@@ -50,7 +50,9 @@ const MIGRATIONS = [
   '202611180001_mail_account_sync_folders',
   '202611210001_mail_log_created_indexes',
   '202612130002_mail_grants',
+  '202612180001_mail_authorization_browser_binding',
 ] as const;
+const GRANTS_MIGRATION = '202612130002_mail_grants';
 const sources = [
   {
     directory: resolve(process.cwd(), 'database/migrations'),
@@ -58,7 +60,8 @@ const sources = [
   },
 ];
 
-for (const name of MIGRATIONS.slice(0, -1)) {
+// Every migration from the grants one on applies the Authorization plugin's migrations and has its own test below.
+for (const name of MIGRATIONS.slice(0, MIGRATIONS.indexOf(GRANTS_MIGRATION))) {
   describeMigration(name, {
     sources,
     up: async ({ expectCollection }) => {
@@ -98,7 +101,10 @@ describe('mail database migration', () => {
     });
     expect(
       (await inspectCollection(connection, 'mailAuthorizationStates'))?.fields,
-    ).toMatchObject({ syncFolderIds: { type: 'json' } });
+    ).toMatchObject({
+      syncFolderIds: { type: 'json' },
+      browserBindingHash: { type: 'string' },
+    });
     expect(accounts?.fields.defaultForUserId).toBeUndefined();
     expect(
       (await metadataStore.get('mailAccounts'))?.document.fields
@@ -458,17 +464,34 @@ const legacy = [
 ];
 const table = 'authorizationPermissionSets';
 
-describeMigration('202612130002_mail_grants', {
-  sources: [
-    ...sources,
-    {
-      directory: resolve(
-        process.cwd(),
-        '../app-plugin-authorization/database/migrations',
-      ),
-      packageName: '@nocobase/app-plugin-authorization',
-    },
-  ],
+const sourcesWithAuthorization = [
+  ...sources,
+  {
+    directory: resolve(
+      process.cwd(),
+      '../app-plugin-authorization/database/migrations',
+    ),
+    packageName: '@nocobase/app-plugin-authorization',
+  },
+];
+
+describeMigration('202612180001_mail_authorization_browser_binding', {
+  sources: sourcesWithAuthorization,
+  up: async ({ expectCollection }) => {
+    await expectCollection('mailAuthorizationStates').toHaveField(
+      'browserBindingHash',
+      { type: 'string' },
+    );
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('mailAuthorizationStates').not.toHaveField(
+      'browserBindingHash',
+    );
+  },
+});
+
+describeMigration(GRANTS_MIGRATION, {
+  sources: sourcesWithAuthorization,
   before: async ({ connection }) => {
     // Simulate an interrupted upgrade that committed the journal DDL before migrating grants.
     await connection.builder.createCollection(

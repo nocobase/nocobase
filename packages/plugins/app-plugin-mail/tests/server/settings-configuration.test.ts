@@ -87,6 +87,7 @@ async function settings({
               kind: 'map',
               value: {
                 ...(locked ? { config: { locked: [...locked] } } : {}),
+                app: { publicOrigin: 'https://app.example.com' },
                 mail: {
                   ...deployed,
                   providers: {
@@ -521,6 +522,8 @@ describe('Mail settings saved at runtime', () => {
 
     for (const invalid of [
       { pushWebhookUrl: 'http://app.example.com/mail/webhooks' },
+      // Microsoft would send the deployment's secret to another origin.
+      { pushWebhookUrl: 'https://attacker.example.net/mail/webhooks' },
       { pushWebhookSecret: 'short' },
       { oauthReturnUrl: '//evil.example.com' },
       { oauthReturnUrl: 'javascript:alert(1)' },

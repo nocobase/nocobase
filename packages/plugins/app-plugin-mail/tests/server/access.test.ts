@@ -307,7 +307,58 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
       expect({ path, status: response.status }).toEqual({ path, status: 403 });
     }
     expect((await router.request('/api/mail/messages')).status).toBe(403);
-    expect((await router.request('/api/me/mail/accounts')).status).toBe(200);
+    expect((await router.request('/api/me/mail/accounts')).status).toBe(403);
+  });
+
+  it('requires workspace use for every personal mailbox route, so a role without it cannot connect or sync', async () => {
+    const json = (method: string, body: object = {}) => ({
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const personal: readonly (readonly [string, RequestInit])[] = [
+      ['/api/me/mail/providers', {}],
+      ['/api/me/mail/accounts', {}],
+      ['/api/me/mail/accounts/connect', json('POST')],
+      ['/api/me/mail/authorizations', json('POST')],
+      ['/api/me/mail/accounts/account-1', json('PATCH')],
+      ['/api/me/mail/accounts/account-1', { method: 'DELETE' }],
+      ['/api/me/mail/accounts/account-1/sync', json('POST')],
+      ['/api/me/mail/accounts/account-1/previewSyncFolders', json('POST')],
+      ['/api/me/mail/accounts/account-1/folders', {}],
+      ['/api/me/mail/accounts/account-1/identities', {}],
+      ['/api/me/mail/accounts/account-1/signatures', {}],
+      ['/api/me/mail/syncRuns/run-1', {}],
+      ['/api/me/mail/templates', {}],
+      ['/api/me/mail/templates', json('POST')],
+      ['/api/me/mail/labels', {}],
+      ['/api/me/mail/labels', json('POST')],
+    ];
+    const connectAccount = vi.fn();
+    const startAuthorization = vi.fn();
+    const syncAccount = vi.fn();
+    const mail = { connectAccount, startAuthorization, syncAccount };
+    for (const grants of [
+      [],
+      [grant('resource', 'mail.workspace', 'send')],
+      [grant('resource', 'mail.team', 'view', 'process')],
+    ]) {
+      const router = await roleRouter(grants, mail);
+      for (const [path, init] of personal) {
+        const response = await router.request(path, init);
+        expect({ path, method: init.method, status: response.status }).toEqual({
+          path,
+          method: init.method,
+          status: 403,
+        });
+      }
+    }
+    expect(connectAccount).not.toHaveBeenCalled();
+    expect(startAuthorization).not.toHaveBeenCalled();
+    expect(syncAccount).not.toHaveBeenCalled();
+    const use = await roleRouter([grant('resource', 'mail.workspace', 'use')]);
+    expect((await use.request('/api/me/mail/providers')).status).toBe(200);
+    expect((await use.request('/api/me/mail/accounts')).status).toBe(200);
   });
 
   it('blocks a personal API key before handling credentials or administrative changes', async () => {

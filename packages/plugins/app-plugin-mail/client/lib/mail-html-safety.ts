@@ -11,44 +11,48 @@ const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
 const DANGEROUS_SUBTREES =
   'form, svg, math, script, noscript, template, iframe, frame, frameset, object, embed, applet, base, meta, link, input, button, select, textarea, option, optgroup, datalist, output, keygen, portal, xmp, plaintext, noembed, noframes';
 
-// Read DOM state through the prototypes so markup can never shadow it.
+// Read DOM state through the prototypes so markup can never shadow it. They
+// are looked up on first use: server code imports this module without a DOM.
 const elementQuerySelectorAll = method<Element, [string], NodeListOf<Element>>(
-  Element.prototype,
+  () => Element.prototype,
   'querySelectorAll',
 );
 const documentQuerySelectorAll = method<
   Document,
   [string],
   NodeListOf<Element>
->(Document.prototype, 'querySelectorAll');
-const elementRemove = method<Element, [], void>(Element.prototype, 'remove');
+>(() => Document.prototype, 'querySelectorAll');
+const elementRemove = method<Element, [], void>(
+  () => Element.prototype,
+  'remove',
+);
 const elementReplaceWith = method<Element, Node[], void>(
-  Element.prototype,
+  () => Element.prototype,
   'replaceWith',
 );
 const elementGetAttributeNames = method<Element, [], string[]>(
-  Element.prototype,
+  () => Element.prototype,
   'getAttributeNames',
 );
 const elementRemoveAttribute = method<Element, [string], void>(
-  Element.prototype,
+  () => Element.prototype,
   'removeAttribute',
 );
 const firstElementChild = getter<Element, Element | null>(
-  Element.prototype,
+  () => Element.prototype,
   'firstElementChild',
 );
 const nextElementSibling = getter<Element, Element | null>(
-  Element.prototype,
+  () => Element.prototype,
   'nextElementSibling',
 );
 const childNodes = getter<Node, NodeListOf<ChildNode>>(
-  Node.prototype,
+  () => Node.prototype,
   'childNodes',
 );
-const localName = getter<Element, string>(Element.prototype, 'localName');
+const localName = getter<Element, string>(() => Element.prototype, 'localName');
 const namespaceURI = getter<Element, string | null>(
-  Element.prototype,
+  () => Element.prototype,
   'namespaceURI',
 );
 
@@ -183,24 +187,30 @@ function decodeCssEscapes(css: string): string {
   );
 }
 
-function getter<T, V>(prototype: object, name: string): (target: T) => V {
-  const read: unknown = Reflect.get(
-    Object.getOwnPropertyDescriptor(prototype, name) ?? {},
-    'get',
-  );
-  if (typeof read !== 'function') {
-    throw new Error(`Missing DOM accessor ${name}`);
-  }
-  return (target) => Reflect.apply(read, target, []) as V;
+function getter<T, V>(prototype: () => object, name: string): (target: T) => V {
+  let read: unknown;
+  return (target) => {
+    read ??= Reflect.get(
+      Object.getOwnPropertyDescriptor(prototype(), name) ?? {},
+      'get',
+    );
+    if (typeof read !== 'function') {
+      throw new Error(`Missing DOM accessor ${name}`);
+    }
+    return Reflect.apply(read, target, []) as V;
+  };
 }
 
 function method<T, A extends unknown[], R>(
-  prototype: object,
+  prototype: () => object,
   name: string,
 ): (target: T, ...args: A) => R {
-  const call: unknown = Object.getOwnPropertyDescriptor(prototype, name)?.value;
-  if (typeof call !== 'function') {
-    throw new Error(`Missing DOM method ${name}`);
-  }
-  return (target, ...args) => Reflect.apply(call, target, args) as R;
+  let call: unknown;
+  return (target, ...args) => {
+    call ??= Object.getOwnPropertyDescriptor(prototype(), name)?.value;
+    if (typeof call !== 'function') {
+      throw new Error(`Missing DOM method ${name}`);
+    }
+    return Reflect.apply(call, target, args) as R;
+  };
 }

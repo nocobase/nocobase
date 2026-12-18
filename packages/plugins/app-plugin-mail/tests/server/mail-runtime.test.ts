@@ -218,67 +218,54 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     await destroyMailTestDatabase(database);
   });
 
-  it.each(['personal', 'management'] as const)(
-    'deletes local drafts through %s without sending local IDs to a Provider',
-    async (scope) => {
-      const removeRemote = vi.fn<
-        NonNullable<MailProviderAdapter['deleteMessage']>
-      >(async () => ({
-        ok: false,
-        error: {
-          code: 'OFFLINE',
-          category: 'network',
-          message: 'offline',
-          retryable: true,
-        },
-      }));
-      const close = vi.fn(async () => undefined);
-      const adapter = resolver({
-        ...baseAdapter(),
-        deleteMessage: removeRemote,
-        close,
+  // Team mail cannot reach a member's drafts at all; see the Team mail privacy case.
+  it('deletes local drafts without sending local IDs to a Provider', async () => {
+    const removeRemote = vi.fn<
+      NonNullable<MailProviderAdapter['deleteMessage']>
+    >(async () => ({
+      ok: false,
+      error: {
+        code: 'OFFLINE',
+        category: 'network',
+        message: 'offline',
+        retryable: true,
+      },
+    }));
+    const close = vi.fn(async () => undefined);
+    const adapter = resolver({
+      ...baseAdapter(),
+      deleteMessage: removeRemote,
+      close,
+    });
+    const resolve = vi.spyOn(adapter, 'resolve');
+    const service = new DefaultMailService({
+      store,
+      adapters: adapter,
+      outbox: { kick: vi.fn() },
+    });
+    for (const remote of [undefined, 'remote-draft']) {
+      const draft = await store.saveMessage(ACCOUNT_ID, {
+        ...message(`local-draft:${remote ?? 'only-local'}`, 'Draft'),
+        draft: true,
+        providerDraftMessageId: remote,
+        providerFolderIds: [MAIL_LOCAL_DRAFT_FOLDER_ID],
       });
-      const resolve = vi.spyOn(adapter, 'resolve');
-      const service = new DefaultMailService({
-        store,
-        adapters: adapter,
-        outbox: { kick: vi.fn() },
-      });
-      for (const remote of [undefined, 'remote-draft']) {
-        const draft = await store.saveMessage(ACCOUNT_ID, {
-          ...message(`local-draft:${remote ?? 'only-local'}`, 'Draft'),
-          draft: true,
-          providerDraftMessageId: remote,
-          providerFolderIds: [MAIL_LOCAL_DRAFT_FOLDER_ID],
-        });
-        if (scope === 'personal')
-          await service.deleteMessage(
-            { actorId: 'user-1' },
-            { accountId: ACCOUNT_ID, messageId: draft.id },
-          );
-        else
-          expect(
-            await service.manageMessages(
-              { actorId: 'admin' },
-              {
-                action: 'delete',
-                items: [{ accountId: ACCOUNT_ID, messageId: draft.id }],
-              },
-            ),
-          ).toMatchObject({ succeeded: 1, failed: 0 });
-        expect(
-          await store.getMessageForAccount(ACCOUNT_ID, draft.id),
-        ).toBeUndefined();
-      }
-      expect(resolve).toHaveBeenCalledTimes(1);
-      expect(removeRemote).toHaveBeenCalledExactlyOnceWith(
-        'remote-draft',
-        true,
-        undefined,
+      await service.deleteMessage(
+        { actorId: 'user-1' },
+        { accountId: ACCOUNT_ID, messageId: draft.id },
       );
-      expect(close).toHaveBeenCalledOnce();
-    },
-  );
+      expect(
+        await store.getMessageForAccount(ACCOUNT_ID, draft.id),
+      ).toBeUndefined();
+    }
+    expect(resolve).toHaveBeenCalledTimes(1);
+    expect(removeRemote).toHaveBeenCalledExactlyOnceWith(
+      'remote-draft',
+      true,
+      undefined,
+    );
+    expect(close).toHaveBeenCalledOnce();
+  });
 
   it.each(['persisting', 'activating'] as const)(
     'drains push work while %s before closing the runtime',
@@ -1932,10 +1919,13 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
           provider: { type: 'microsoft', name: 'work' },
           redirectUri: 'https://app.example.com/main/mail/oauth/callback',
           initialSyncReceivedAfter: '2026-09-01T00:00:00.000Z',
+          browserBinding: 'browser-token',
         },
       );
       const account = await service.completeAuthorization({
         state: authorization.state,
+        browserBinding: 'browser-token',
+        sessionUserId: 'user-1',
         code: 'authorization-code',
       });
 
@@ -2511,6 +2501,77 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     ).rejects.toThrow('Mail attachment was not found.');
   });
 
+  it("keeps members' unsent drafts and private notes, to-dos and labels out of Team mail", async () => {
+    await store.commitSyncBatch({
+      accountId: ACCOUNT_ID,
+      folders: [],
+      messages: [message('managed-private', 'Shared mail')],
+      deletedProviderMessageIds: [],
+      nextCursor: { value: 'managed-private' },
+    });
+    const service = new DefaultMailService({
+      store,
+      adapters: resolver(baseAdapter()),
+      outbox: { kick: vi.fn() },
+    });
+    const owner = { actorId: 'user-1' };
+    const received = (await store.listMessages('user-1', {})).items[0];
+    const label = await service.createLabel(owner, {
+      name: 'Private',
+      color: 'red',
+    });
+    await service.updateMessageLabels(owner, {
+      accountId: ACCOUNT_ID,
+      messageId: received.id,
+      addLabelIds: [label.id],
+    });
+    await service.updateMessage(owner, {
+      accountId: ACCOUNT_ID,
+      messageId: received.id,
+      note: 'Only mine',
+      todo: true,
+    });
+    const draft = await service.saveDraft(owner, {
+      accountId: ACCOUNT_ID,
+      identityId: IDENTITY_ID,
+      to: [],
+      subject: 'Unsent draft',
+      text: 'Not for the team',
+      draftKey: 'managed-draft',
+      idempotencyKey: 'managed-draft',
+      draftRevision: 1,
+    });
+    const team = { actorId: 'other-user' };
+
+    const page = await service.listManagedMessages(team, { withTotal: true });
+    expect(page.items.map((item) => item.id)).toEqual([received.id]);
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({ labelIds: [], todo: false });
+    expect(page.items[0]).not.toHaveProperty('note');
+    const detail = await service.getManagedMessage(
+      team,
+      ACCOUNT_ID,
+      received.id,
+    );
+    expect(detail).toMatchObject({ labelIds: [], todo: false });
+    expect(detail).not.toHaveProperty('note');
+    await expect(
+      service.getManagedMessage(team, ACCOUNT_ID, draft.id),
+    ).resolves.toBeUndefined();
+    await expect(
+      service.getManagedAttachment(team, ACCOUNT_ID, draft.id, 'any'),
+    ).rejects.toThrow('Mail message was not found.');
+    await expect(
+      service.manageMessages(team, {
+        action: 'star',
+        items: [{ accountId: ACCOUNT_ID, messageId: draft.id }],
+      }),
+    ).resolves.toMatchObject({ succeeded: 0, failed: 1 });
+    expect(
+      (await store.getMessage('user-1', ACCOUNT_ID, draft.id))?.starred,
+    ).toBe(false);
+  });
+
   it('executes management actions per message and preserves partial failures', async () => {
     await store.commitSyncBatch({
       accountId: ACCOUNT_ID,
@@ -2802,6 +2863,41 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     await expect(
       service.retrySyncRun({ actorId: 'user-1' }, run.id),
     ).resolves.toMatchObject({ status: 'pending', accountId: ACCOUNT_ID });
+    // Another member's run answers exactly like one that does not exist.
+    const notFound = {
+      status: 'NOT_FOUND',
+      reason: 'MAIL_SYNC_RUN_NOT_FOUND',
+      field: 'syncRunId',
+    };
+    for (const id of [run.id, randomUUID()])
+      for (const act of [service.retrySyncRun, service.cancelSyncRun])
+        await expect(
+          act.call(service, { actorId: 'other-user' }, id),
+        ).rejects.toMatchObject(notFound);
+  });
+
+  it("refuses a batch on another member's account before reading its idempotency keys", async () => {
+    const service = new DefaultMailService({
+      store,
+      adapters: resolver(baseAdapter()),
+      outbox: { kick: vi.fn() },
+    });
+    const lookup = vi.spyOn(store, 'getSubmissionByIdempotencyKey');
+    await expect(
+      service.sendBulk(
+        { actorId: 'other-user' },
+        {
+          accountId: ACCOUNT_ID,
+          identityId: IDENTITY_ID,
+          recipients: [{ address: 'one@example.com' }],
+          to: [],
+          subject: 'Probe',
+          text: 'Body',
+          idempotencyKey: 'probe',
+        },
+      ),
+    ).rejects.toMatchObject({ reason: 'MAIL_ACCOUNT_NOT_FOUND' });
+    expect(lookup).not.toHaveBeenCalled();
   });
 
   it('moves a soft-deleted message to the local trash folder', async () => {
@@ -3082,7 +3178,8 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
       expect(
         providerDrafts.items.map((item) => item.providerMessageId).sort(),
       ).toEqual(['local-draft:local', 'remote-draft']);
-      expect((await store.listAllMessages({})).items).toHaveLength(4);
+      // Team mail sees neither kind of draft.
+      expect((await store.listAllMessages({})).items).toHaveLength(2);
     },
   );
 
@@ -3150,7 +3247,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         limit: 1,
         withTotal: true,
       });
-      expect(managed.total).toBe(3);
+      expect(managed.total).toBe(1);
       expect(page.items.map((item) => item.providerMessageId)).toEqual([
         'received',
       ]);
@@ -3209,7 +3306,7 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         })
       ).items,
     ).toHaveLength(4);
-    expect((await store.listAllMessages({})).items).toHaveLength(6);
+    expect((await store.listAllMessages({})).items).toHaveLength(2);
   });
 
   it('keeps a local draft when the Provider has no draft capability', async () => {

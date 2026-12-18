@@ -65,7 +65,10 @@ interface MailRouteOptions {
   readonly agentReadOptOut?: string;
 }
 
-/** Documents the Mail operation and the permission the CLI requires. */
+/**
+ * Documents the Mail operation and the permission the CLI requires. `personal` and `session` routes act on the caller's
+ * own mailboxes, and their guard requires `mail.workspace/use` like the Mail pages do; they stay off the command line.
+ */
 export function describeMailRoute(
   access: MailAccessRequirement | 'personal' | 'session',
   operationId: string,
@@ -85,11 +88,10 @@ export function describeMailRoute(
     access === 'session' ||
     access === MAIL_ACCESS.settingsManage ||
     access === MAIL_ACCESS.settingsConfigure;
+  // A personal route acts on the caller's own mailboxes, which the Mail workspace permission guards.
   const requirement =
     typeof access === 'string'
-      ? interactive
-        ? 'Requires a sign-in session for the current user.'
-        : 'Requires authentication as the current user.'
+      ? `Requires the \`${mailAccessKey(MAIL_ACCESS.workspace)}\` permission${interactive ? ' and a sign-in session' : ''} for the current user.`
       : `Requires the \`${mailAccessKey(access)}\` permission.${interactive ? ' Requires a sign-in session.' : ''}`;
   return describeRoute({
     tags: ['Mail'],
@@ -535,7 +537,8 @@ export function attachmentDisposition(fileName: string): string {
   return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
 }
 
-function safeContentType(value: string): string {
+/** The media type to answer a stored file with: its own when well-formed, otherwise a generic binary type. */
+export function safeContentType(value: string): string {
   return /^[\w!#$&^_.+-]+\/[\w!#$&^_.+-]+(?:\s*;[^\r\n]*)?$/u.test(value)
     ? value
     : 'application/octet-stream';
@@ -625,6 +628,12 @@ export {
   resolveMailOAuthOrigin,
   type MailConfig,
 } from './config.js';
+/** Binds a Mail OAuth authorization to the browser that started it. */
+export {
+  createMailOAuthBrowserBinding,
+  isHttpsOrigin,
+  setMailOAuthBrowserBindingCookie,
+} from './oauth-browser-binding.js';
 /** Builds the settings overview for administrators. */
 export { buildMailSettingsOverview } from './settings-overview.js';
 /** Reads and changes the settings administrators manage at runtime. */

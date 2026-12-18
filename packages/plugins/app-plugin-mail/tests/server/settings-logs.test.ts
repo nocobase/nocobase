@@ -332,7 +332,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
     // An owner-only call by someone else still cannot find it.
     await expect(
       service.retrySyncRun({ actorId: 'admin' }, run),
-    ).rejects.toMatchObject({ reason: 'MAIL_ACCOUNT_NOT_FOUND' });
+    ).rejects.toMatchObject({ reason: 'MAIL_SYNC_RUN_NOT_FOUND' });
     // A member whose authorization lapsed cannot be synchronized for them.
     const lapsed = await insertRun(accounts.bob, 'failed', at(3));
     await expect(

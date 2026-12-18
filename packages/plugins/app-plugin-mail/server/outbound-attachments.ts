@@ -8,7 +8,7 @@ import type {
   MailUploadAttachmentInput,
 } from '../shared/mail.js';
 import type { MailStore } from './contracts/persistence.js';
-import { mailInvalidArgument } from './services/errors.js';
+import { mailInvalidArgument, mailNotFound } from './services/errors.js';
 
 const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024;
 
@@ -89,7 +89,13 @@ export class DriveMailOutboundAttachmentStorage implements MailOutboundAttachmen
       userId,
       attachmentId,
     );
-    if (!attachment) throw new Error('Mail outbound attachment was not found.');
+    // Missing, another member's and expired uploads all answer 404.
+    if (!attachment)
+      throw mailNotFound(
+        'MAIL_ATTACHMENT_NOT_FOUND',
+        'Mail outbound attachment was not found.',
+        'attachmentId',
+      );
     const stream = await this.drive
       .use(attachment.disk)
       .getStream(attachment.key);

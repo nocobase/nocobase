@@ -100,10 +100,17 @@ describe('outbound attachment bytes and metadata', () => {
     expect(await new Response(opened.stream).text()).toBe('hello');
     expect(await readFile(objectPath(row!.key), 'utf8')).toBe('hello');
     disk.getStream.mockClear();
-    await expect(storage.open('bob', uploaded.id)).rejects.toThrow('not found');
+    // Another member's upload and a missing one answer the same 404.
+    const notFound = {
+      status: 'NOT_FOUND',
+      reason: 'MAIL_ATTACHMENT_NOT_FOUND',
+    };
+    await expect(storage.open('bob', uploaded.id)).rejects.toMatchObject(
+      notFound,
+    );
     await expect(
       storage.open('alice', '00000000-0000-4000-8000-000000000001'),
-    ).rejects.toThrow('not found');
+    ).rejects.toMatchObject(notFound);
     expect(disk.getStream).not.toHaveBeenCalled();
   });
 
@@ -167,9 +174,10 @@ describe('outbound attachment bytes and metadata', () => {
     const row = await store.getOutboundAttachment('alice', uploaded.id);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(row!.expiresAt));
-    await expect(storage.open('alice', uploaded.id)).rejects.toThrow(
-      'not found',
-    );
+    await expect(storage.open('alice', uploaded.id)).rejects.toMatchObject({
+      status: 'NOT_FOUND',
+      reason: 'MAIL_ATTACHMENT_NOT_FOUND',
+    });
     expect(await storage.cleanupExpired(row!.expiresAt)).toBe(1);
     expect(
       await store.getOutboundAttachment('alice', uploaded.id),
