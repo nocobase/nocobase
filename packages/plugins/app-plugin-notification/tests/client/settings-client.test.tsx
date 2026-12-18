@@ -30,8 +30,10 @@ function render(
   element: ReactElement,
   answer: (call: Call) => unknown,
   calls: Call[],
+  route?: string,
 ) {
   return renderWithApp(element, {
+    ...(route ? { route } : {}),
     namespace: NS,
     namespaces: { [NS]: { 'en-US': () => Promise.resolve(enUS) } },
     fetch: answerApi(({ method, path, json, query }) => {
@@ -457,10 +459,16 @@ function renderSettings(
   {
     configuration,
     answer,
+    route,
+    emailAddable = false,
   }: {
     /** Read on every load, so a test can change it between loads. */
     readonly configuration?: () => object;
     readonly answer?: (call: Call) => unknown;
+    /** Where the page opens, such as a link with `?add=email`. */
+    readonly route?: string;
+    /** Whether the Email type, backed by an application mailer, can be added too. */
+    readonly emailAddable?: boolean;
   } = {},
 ) {
   return render(
@@ -487,7 +495,13 @@ function renderSettings(
                 typeLabel: 'SMTP',
                 ...(configuration ? { fields: smtpFields, addable: true } : {}),
               },
-              { type: 'email', channelType: 'email' },
+              {
+                type: 'email',
+                channelType: 'email',
+                ...(configuration && emailAddable
+                  ? { fields: smtpFields, addable: true }
+                  : {}),
+              },
               {
                 type: 'feishu-webhook',
                 channelType: 'im',
@@ -500,6 +514,7 @@ function renderSettings(
       return new Response(null, { status: 404 });
     },
     calls,
+    route,
   );
 }
 
@@ -902,6 +917,29 @@ describe('notification settings page', () => {
       expect(copied).not.toMatch(/\{\{/u);
     },
   );
+
+  it('opens the dialog adding a channel at the type a link names, and leaves the link once it closes', async () => {
+    const calls: Call[] = [];
+    await renderSettings(['read', 'manage', 'configure'], [], calls, {
+      configuration: () => ({
+        revision: '1',
+        storeEnabled: true,
+        canConfigure: true,
+        channelsWritable: true,
+      }),
+      emailAddable: true,
+      route: '/?add=email',
+    });
+    const add = await screen.findByRole('dialog', { name: 'Add channel' });
+    // SMTP is listed first; the link asks for Email.
+    expect(
+      within(add).getByRole('combobox', { name: 'Type' }),
+    ).toHaveTextContent(/^Email(?! · )/u);
+    fireEvent.click(within(add).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add channel' })).toBeNull(),
+    );
+  });
 
   it('adds a channel and saves only the changed fields of another, loading the latest ones on a conflict', async () => {
     const calls: Call[] = [];

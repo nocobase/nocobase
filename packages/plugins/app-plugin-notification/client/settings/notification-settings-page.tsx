@@ -40,6 +40,7 @@ export function NotificationSettingsPage(): ReactElement {
     changeFilter,
     adding,
     setAdding,
+    addType,
     guide,
     openGuide,
     field,
@@ -111,7 +112,9 @@ export function NotificationSettingsPage(): ReactElement {
             onShowDeliveries={(channel) =>
               openTab('deliveries', { channel, status: 'failed', range: '24h' })
             }
-            adding={adding}
+            // A link may ask for the dialog where channels cannot be added; it opens only where they can.
+            adding={adding && canAddChannel(data)}
+            addType={addType}
             onAddingChange={setAdding}
             onGuideChange={openGuide}
             onIssueLink={(link) =>

@@ -142,6 +142,7 @@ function formProblems(
  */
 export function ChannelFormDialog({
   channel,
+  initialType,
   types,
   names,
   configuration,
@@ -153,6 +154,8 @@ export function ChannelFormDialog({
 }: {
   /** The channel to change or show; absent to add one. */
   readonly channel?: NotificationChannelView;
+  /** The type a new channel starts at, when it can be added; the first addable type otherwise. */
+  readonly initialType?: string;
   /** Every channel type the server describes; one is added only when it is `addable`. */
   readonly types: readonly NotificationChannelTypeInfo[];
   /** The names in use, which a new channel cannot take. */
@@ -182,7 +185,9 @@ export function ChannelFormDialog({
   const [state, setState] = useState(() => {
     const start = initialForm(
       channel,
-      creating ? addable[0] : typeOf(channel.type),
+      creating
+        ? (addable.find((item) => item.type === initialType) ?? addable[0])
+        : typeOf(channel.type),
     );
     return { initial: start, values: start, revision: configuration?.revision };
   });
