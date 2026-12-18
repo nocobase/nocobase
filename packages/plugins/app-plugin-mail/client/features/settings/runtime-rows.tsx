@@ -39,6 +39,7 @@ export function RuntimeRow({
   htmlFor,
   setting,
   settingKey,
+  locked = false,
   children,
 }: {
   /** The locale key of its name under `pages.settings.runtime`; the explanation's ends in `Effect`. */
@@ -49,6 +50,8 @@ export function RuntimeRow({
   /** The setting behind it, to say so when an environment variable keeps it from being changed. */
   readonly setting: MailSettingsOverview['runtime'][keyof typeof RUNTIME_ENVIRONMENT_VARIABLES];
   readonly settingKey: keyof typeof RUNTIME_ENVIRONMENT_VARIABLES;
+  /** Whether its input cannot be changed here, which is then explained unless an environment variable says why. */
+  readonly locked?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -83,6 +86,13 @@ export function RuntimeRow({
               defaultValue: 'Set by the environment variable {{name}}',
               name:
                 setting.variable ?? RUNTIME_ENVIRONMENT_VARIABLES[settingKey],
+            })}
+          </span>
+        ) : locked ? (
+          <span className='text-muted-foreground'>
+            {t('pages.settings.locked', {
+              defaultValue:
+                'Set by the deployment, so it can only be changed in its configuration.',
             })}
           </span>
         ) : null}

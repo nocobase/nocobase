@@ -175,6 +175,7 @@ const pagesZhCN: MailPagesResource = {
       off: '已关闭',
       clearSearch: '清除搜索',
       clearFilters: '清空筛选',
+      locked: '由部署配置设定，只能在部署配置中修改。',
       noMatches: '没有匹配项',
       tabs: {
         providers: '服务商',
@@ -258,6 +259,8 @@ const pagesZhCN: MailPagesResource = {
         accounts: '已连接账号',
         settings: '配置项',
         capabilities: '能力',
+        key: '配置键',
+        copyKey: '复制配置键',
         sentCopyServer: '由邮件服务器保存',
         sentCopyClient: '由应用保存到 {{folder}}',
         noPushTopic: '未设置，按同步间隔检查新邮件',
@@ -418,6 +421,10 @@ const pagesZhCN: MailPagesResource = {
         pushGmailHint: '保存前先复制到 Pub/Sub 的推送订阅中，保存后不再显示。',
         pushGmailTopic: '还需编辑 {{name}}，在“高级”中填写推送主题。',
         pushRegenerate: '生成新地址',
+        pushGmailNeedsAddress:
+          '请先在上方填写有效地址，才能得到填到 Google Cloud 的地址。',
+        copyPushGmailAddress: '复制 {{name}} 的地址',
+        copyPushAddress: '复制接收通知的地址',
         setByEnvironment: '由环境变量 {{name}} 设置',
       },
       change: {
@@ -434,6 +441,9 @@ const pagesZhCN: MailPagesResource = {
         unsaved: '有未保存的更改',
         cancel: '取消',
         keepSecret: '保持不变',
+        conflict:
+          '配置刚被其他人修改过，已重新加载；请再次保存以应用你的修改。',
+        typeFixed: '添加后不能更改类型。',
         advanced: '高级',
         port: '端口',
         encryption: '加密方式',
@@ -452,6 +462,8 @@ const pagesZhCN: MailPagesResource = {
           range: '请输入 {{min}} 到 {{max}} 的整数。',
           https: '请输入以 https:// 开头的公网地址。',
           returnPage: '请输入路径，如 /main/me/mail，或完整地址。',
+          tooLong: '最多输入 {{max}} 个字符。',
+          secretMissing: '尚未保存 Client Secret，成员无法连接。请填写。',
         },
       },
     },

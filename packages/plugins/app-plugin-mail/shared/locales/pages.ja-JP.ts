@@ -178,6 +178,8 @@ const pagesJaJP: MailPagesResource = {
       off: 'オフ',
       clearSearch: '検索をクリア',
       clearFilters: 'フィルターをクリア',
+      locked:
+        'デプロイの設定で指定されているため、その設定でのみ変更できます。',
       noMatches: '一致する項目がありません',
       tabs: {
         providers: 'プロバイダー',
@@ -267,6 +269,8 @@ const pagesJaJP: MailPagesResource = {
         accounts: '接続済みアカウント',
         settings: '設定項目',
         capabilities: '機能',
+        key: '設定キー',
+        copyKey: '設定キーをコピー',
         sentCopyServer: 'メールサーバーが保存',
         sentCopyClient: 'アプリケーションが {{folder}} に保存',
         noPushTopic: '未設定。新着メールは同期間隔で確認されます',
@@ -439,6 +443,10 @@ const pagesJaJP: MailPagesResource = {
         pushGmailTopic:
           '{{name}} には、編集画面の「詳細設定」でプッシュトピックも必要です。',
         pushRegenerate: '新しいアドレスを生成',
+        pushGmailNeedsAddress:
+          'Google Cloud に入力するアドレスを表示するには、上に有効なアドレスを入力してください。',
+        copyPushGmailAddress: '{{name}} のアドレスをコピー',
+        copyPushAddress: '通知を受け取るアドレスをコピー',
         setByEnvironment: '環境変数 {{name}} で設定されています',
       },
       change: {
@@ -456,6 +464,9 @@ const pagesJaJP: MailPagesResource = {
         unsaved: '保存されていない変更があります',
         cancel: 'キャンセル',
         keepSecret: '変更なし',
+        conflict:
+          'ほかの人が先に設定を変更しました。最新の設定を読み込み直したので、もう一度保存して変更を適用してください。',
+        typeFixed: '追加後は種類を変更できません。',
         advanced: '詳細設定',
         port: 'ポート',
         encryption: '暗号化',
@@ -475,6 +486,9 @@ const pagesJaJP: MailPagesResource = {
           https: 'https:// で始まる公開アドレスを入力してください。',
           returnPage:
             '/main/me/mail のようなパス、または完全なアドレスを入力してください。',
+          tooLong: '{{max}} 文字以内で入力してください。',
+          secretMissing:
+            'Client Secret が保存されていないため、メンバーは接続できません。入力してください。',
         },
       },
     },

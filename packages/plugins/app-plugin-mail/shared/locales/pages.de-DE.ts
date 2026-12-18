@@ -181,6 +181,8 @@ const pagesDeDE: MailPagesResource = {
       off: 'Aus',
       clearSearch: 'Suche löschen',
       clearFilters: 'Filter zurücksetzen',
+      locked:
+        'Von der Bereitstellung festgelegt und nur in deren Konfiguration änderbar.',
       noMatches: 'Keine Treffer',
       tabs: {
         providers: 'Anbieter',
@@ -274,6 +276,8 @@ const pagesDeDE: MailPagesResource = {
         accounts: 'Verbundene Konten',
         settings: 'Einstellungen',
         capabilities: 'Funktionen',
+        key: 'Konfigurationsschlüssel',
+        copyKey: 'Konfigurationsschlüssel kopieren',
         sentCopyServer: 'Vom Mailserver gespeichert',
         sentCopyClient: 'Von der Anwendung in {{folder}} gespeichert',
         noPushTopic:
@@ -450,6 +454,11 @@ const pagesDeDE: MailPagesResource = {
         pushGmailTopic:
           '{{name}} benötigt außerdem ein Push-Thema unter „Erweitert“ beim Bearbeiten.',
         pushRegenerate: 'Neue Adresse erzeugen',
+        pushGmailNeedsAddress:
+          'Geben Sie oben eine gültige Adresse ein, um die Adresse für Google Cloud zu erhalten.',
+        copyPushGmailAddress: 'Adresse für {{name}} kopieren',
+        copyPushAddress:
+          'Adresse kopieren, die die Benachrichtigungen empfängt',
         setByEnvironment: 'Durch die Umgebungsvariable {{name}} festgelegt',
       },
       change: {
@@ -468,6 +477,10 @@ const pagesDeDE: MailPagesResource = {
         unsaved: 'Nicht gespeicherte Änderungen',
         cancel: 'Abbrechen',
         keepSecret: 'Unverändert',
+        conflict:
+          'Jemand anderes hat die Konfiguration zuerst geändert. Sie wurde neu geladen; speichern Sie erneut, um Ihre Änderungen zu übernehmen.',
+        typeFixed:
+          'Der Typ kann nach dem Hinzufügen nicht mehr geändert werden.',
         advanced: 'Erweitert',
         port: 'Port',
         encryption: 'Verschlüsselung',
@@ -488,6 +501,9 @@ const pagesDeDE: MailPagesResource = {
             'Geben Sie eine öffentliche Adresse ein, die mit https:// beginnt.',
           returnPage:
             'Geben Sie einen Pfad wie /main/me/mail oder eine vollständige Adresse ein.',
+          tooLong: 'Geben Sie höchstens {{max}} Zeichen ein.',
+          secretMissing:
+            'Es ist kein Client-Secret gespeichert, daher können Mitglieder keine Verbindung herstellen. Geben Sie eines ein.',
         },
       },
     },

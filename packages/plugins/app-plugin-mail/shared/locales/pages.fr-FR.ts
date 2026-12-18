@@ -184,6 +184,8 @@ const pagesFrFR: MailPagesResource = {
       off: 'Désactivée',
       clearSearch: 'Effacer la recherche',
       clearFilters: 'Effacer les filtres',
+      locked:
+        'Défini par le déploiement : modifiable uniquement dans sa configuration.',
       noMatches: 'Aucun résultat',
       tabs: {
         providers: 'Fournisseurs',
@@ -292,6 +294,8 @@ const pagesFrFR: MailPagesResource = {
         accounts: 'Comptes connectés',
         settings: 'Paramètres',
         capabilities: 'Fonctionnalités',
+        key: 'Clé de configuration',
+        copyKey: 'Copier la clé de configuration',
         sentCopyServer: 'Enregistrées par le serveur de messagerie',
         sentCopyClient: "Enregistrées par l'application dans {{folder}}",
         noPushTopic:
@@ -471,6 +475,10 @@ const pagesFrFR: MailPagesResource = {
         pushGmailTopic:
           '{{name}} nécessite aussi un sujet push, sous Avancé lors de sa modification.',
         pushRegenerate: 'Générer une nouvelle adresse',
+        pushGmailNeedsAddress:
+          "Saisissez une adresse valide ci-dessus pour obtenir l'adresse à saisir dans Google Cloud.",
+        copyPushGmailAddress: "Copier l'adresse de {{name}}",
+        copyPushAddress: "Copier l'adresse qui reçoit les notifications",
         setByEnvironment: "Défini par la variable d'environnement {{name}}",
       },
       change: {
@@ -490,6 +498,9 @@ const pagesFrFR: MailPagesResource = {
         unsaved: 'Modifications non enregistrées',
         cancel: 'Annuler',
         keepSecret: 'Inchangé',
+        conflict:
+          "Quelqu'un d'autre a modifié la configuration avant vous. Elle a été rechargée ; enregistrez de nouveau pour appliquer vos modifications.",
+        typeFixed: "Le type ne peut plus être modifié après l'ajout.",
         advanced: 'Avancé',
         port: 'Port',
         encryption: 'Chiffrement',
@@ -509,6 +520,9 @@ const pagesFrFR: MailPagesResource = {
           https: 'Saisissez une adresse publique commençant par https://.',
           returnPage:
             'Saisissez un chemin tel que /main/me/mail ou une adresse complète.',
+          tooLong: 'Saisissez au plus {{max}} caractères.',
+          secretMissing:
+            "Aucun secret client n'est enregistré : les membres ne peuvent pas se connecter. Saisissez-en un.",
         },
       },
     },
