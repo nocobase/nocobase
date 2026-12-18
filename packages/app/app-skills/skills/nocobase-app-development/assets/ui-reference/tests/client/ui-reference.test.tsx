@@ -292,31 +292,63 @@ it('shows the list states through ListFeedback: empty, no results with Clear fil
   expect(await screen.findByText(copy.empty)).toBeVisible();
 });
 
-it('shows phone cards with the status and key fields, and search, filter and sort on one row', async () => {
+it('keeps the table on a phone, with search and the Filters sheet on one row, header sort and row actions by tap', async () => {
+  const user = userEvent.setup();
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: true,
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},
   }));
+  const sorts: unknown[] = [];
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference',
-    api(() => ({ data: projects, meta: { total: projects.length } })),
+    api(({ query }) => {
+      sorts.push(query?.sort);
+      return { data: projects, meta: { total: projects.length } };
+    }),
   );
-  const card = (await screen.findAllByRole('listitem'))[0]!;
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  expect(within(card).getByRole('link', { name: project.name })).toBeVisible();
-  expect(within(card).getByText('Active')).toBeVisible();
-  expect(within(card).getByText(copy.owner)).toBeVisible();
-  expect(within(card).getByText('—')).toBeVisible();
+  // No card list: the same table as on desktop, inside its own scrolling frame.
+  const table = await screen.findByRole('table');
+  expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
+  expect(table.closest('.overflow-x-auto')).not.toBeNull();
+  const row = within(table).getByRole('row', { name: /Website redesign/u });
+  expect(within(row).getByRole('link', { name: project.name })).toBeVisible();
+  expect(within(row).getByText('Active')).toBeVisible();
+  // Search and the Filters button share the toolbar row; without cards there is no separate Sort menu.
   const toolbar = screen
     .getByRole('searchbox', { name: copy.searchPlaceholder })
     .closest('[data-slot=data-table-toolbar]') as HTMLElement;
   expect(
-    within(toolbar).getByRole('button', { name: 'Filters' }),
+    within(toolbar).queryByRole('button', { name: 'Sort' }),
+  ).not.toBeInTheDocument();
+  await user.click(within(toolbar).getByRole('button', { name: 'Filters' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+  expect(
+    within(sheet).getByRole('combobox', { name: copy.status }),
   ).toBeVisible();
-  expect(within(toolbar).getByRole('button', { name: 'Sort' })).toBeVisible();
+  await user.keyboard('{Escape}');
+  // The column header sorts by tap and the sort reaches the endpoint.
+  await user.click(within(table).getByRole('button', { name: copy.name }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Asc' }));
+  await waitFor(() => expect(sorts).toContain('name'));
+  // The row's own actions stay in its "⋮" menu.
+  await user.click(
+    within(
+      within(await screen.findByRole('table')).getByRole('row', {
+        name: /Website redesign/u,
+      }),
+    ).getByRole('button', {
+      name: copy.actionsFor.replace('{{name}}', project.name),
+    }),
+  );
+  expect(
+    await screen.findByRole('menuitem', { name: copy.editAction }),
+  ).toHaveAttribute(
+    'href',
+    expect.stringContaining(`/ui-reference/edit/${id}`),
+  );
 });
 
 it("shows a project's page in sections, its files, and an export's progress until the file joins them", async () => {
@@ -1044,7 +1076,7 @@ describe('on a phone', () => {
     }));
   });
 
-  it('selects projects on their cards, and the batch dialog keeps them in its URL', async () => {
+  it('selects projects in the table, and the batch dialog keeps them in its URL', async () => {
     const user = userEvent.setup();
     const answer = api(({ query }) => {
       const ids = String(query?.ids ?? '');
@@ -1054,9 +1086,10 @@ describe('on a phone', () => {
       return { data, meta: { total: data.length } };
     });
     const view = await mount(<UiReferencePrintPage />, '/ui-reference', answer);
-    const cards = await screen.findAllByRole('listitem');
-    await user.click(within(cards[0]!).getByRole('checkbox'));
-    await user.click(within(cards[1]!).getByRole('checkbox'));
+    const table = await screen.findByRole('table');
+    const rows = within(table).getAllByRole('row').slice(1);
+    await user.click(within(rows[0]!).getByRole('checkbox'));
+    await user.click(within(rows[1]!).getByRole('checkbox'));
     expect(
       screen.getByRole('button', { name: copy.batchAction }),
     ).toHaveAttribute(
@@ -1130,7 +1163,7 @@ describe('on a phone', () => {
     expect(screen.getByRole('button', { name: 'Remove line 2' })).toBeVisible();
   });
 
-  it('opens a task from its card by link, keeps it in the URL, and returns to the queue', async () => {
+  it('opens a task from its row by link, keeps it in the URL, and returns to the queue', async () => {
     const user = userEvent.setup();
     await mount(
       <UiReferencePrintPage />,
@@ -1145,9 +1178,10 @@ describe('on a phone', () => {
     expect(await screen.findByText(task.notes)).toBeVisible();
     await user.click(screen.getByRole('button', { name: copy.backToQueue }));
     expect(await screen.findByText(copy.noTaskSelected)).toBeVisible();
-    const card = (await screen.findAllByRole('listitem'))[0]!;
+    const table = await screen.findByRole('table');
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
     expect(
-      within(card).getByRole('link', { name: task.title }),
+      within(table).getByRole('link', { name: task.title }),
     ).toHaveAttribute('href', expect.stringContaining(`task=${task.id}`));
   });
 

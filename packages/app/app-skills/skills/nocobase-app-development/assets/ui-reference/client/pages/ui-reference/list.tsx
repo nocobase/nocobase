@@ -1,6 +1,7 @@
 // List page pattern: when people find, filter and open records of one kind.
 // Uses PageContainer + PageHeader (one primary: Create), DataTable (listState → ListFeedback, URL search, filters,
-// header sort, paging, phone cards with search/filter/sort on one row, Clear filters), RecordLink, StatusBadge,
+// header sort, paging, search and filters on one row, Clear filters; on a phone the same table scrolls sideways in its
+// own frame and the filters collapse into a sheet), RecordLink, StatusBadge,
 // truncate + title for long text, "—" for empty values, and RowActions with every row action in its "⋮" menu.
 // It also starts the batch edit pattern (batch-edit.tsx): a Checkbox selection column, and the count with "Edit
 // selected" in DataTable's `toolbar` while rows are selected; and a SetupReadiness hint above the table while a
@@ -130,7 +131,6 @@ export default function UiReferenceListPage(): ReactElement {
   const columns = useMemo<ColumnDef<Project>[]>(
     () => [
       {
-        // The id `select` lets DataTable show this header above the phone cards as "Select all on this page".
         id: 'select',
         header: ({ table }) => {
           const page = table.getRowModel().rows.map((row) => row.original);
@@ -373,8 +373,8 @@ export default function UiReferenceListPage(): ReactElement {
         loadingIdentity={requestPath}
         onRetry={request.reload}
         emptyMessage={t('uiReference.empty')}
-        // One row on every width (M3.2): search first, then the filters (a Filters sheet on a phone) and,
-        // on a phone, the Sort menu. Never lay these out yourself in `toolbar`.
+        // One row on every width (M3.2): search first, then the filters (a Filters sheet on a phone). Never lay
+        // these out yourself in `toolbar`.
         search={
           <InputGroup className='min-w-0 flex-1'>
             <InputGroupAddon>
@@ -420,64 +420,8 @@ export default function UiReferenceListPage(): ReactElement {
           </DataTableFilter>
         }
         filterCount={statusFilter ? 1 : 0}
-        getColumnLabel={(column) => t(`uiReference.${column.id}`)}
         filtered={filtered}
         onClearFilters={() => searchBox.clear((next) => next.delete('status'))}
-        // A phone card: the name and its small StatusBadge first, then the key fields as label–value
-        // pairs, and the row's own actions (`card.actions`) at the end.
-        renderCard={(row, card) => (
-          <div className='flex items-start gap-3 rounded-lg border p-4'>
-            {/* The same checkbox and name as the selection column. */}
-            <Checkbox
-              className='mt-1'
-              checked={selected.has(row.original.id)}
-              onCheckedChange={(checked) => select([row.original], checked)}
-              aria-label={t('uiReference.selectRow', {
-                name: row.original.name,
-              })}
-            />
-            <div className='flex min-w-0 flex-1 flex-col gap-2'>
-              <div className='flex flex-wrap items-center gap-2'>
-                <RecordLink
-                  to={{ pathname: row.original.id, search: location.search }}
-                  className='min-w-0 break-words'
-                >
-                  {row.original.name}
-                </RecordLink>
-                <ProjectStatusBadge status={row.original.status} />
-              </div>
-              <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm'>
-                <dt className='text-muted-foreground'>
-                  {t('uiReference.owner')}
-                </dt>
-                <dd className='min-w-0 truncate'>
-                  <Value>{row.original.owner}</Value>
-                </dd>
-                <dt className='text-muted-foreground'>
-                  {t('uiReference.dueDate')}
-                </dt>
-                <dd className='tabular-nums'>
-                  <Value>
-                    {row.original.dueDate
-                      ? format.date(row.original.dueDate)
-                      : null}
-                  </Value>
-                </dd>
-                <dt className='text-muted-foreground'>
-                  {t('uiReference.amount')}
-                </dt>
-                <dd className='tabular-nums'>
-                  <Value>
-                    {row.original.amount === null
-                      ? null
-                      : format.amount(row.original.amount)}
-                  </Value>
-                </dd>
-              </dl>
-            </div>
-            {card.actions}
-          </div>
-        )}
       />
       <Outlet />
     </PageContainer>
