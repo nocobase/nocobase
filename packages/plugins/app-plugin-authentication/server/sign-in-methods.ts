@@ -57,19 +57,32 @@ export interface SignInMethodRegistry {
 
 export function createSignInMethodRegistry(): SignInMethodRegistry {
   const methods = new Map<string, SignInMethodDefinition>();
-  const hidden = new Set<string>();
+  const hidden = new Map<string, number>();
+  const builtins = new Set([
+    'password',
+    'device',
+    'sso',
+    'social',
+    'twoFactor',
+    'passkey',
+  ]);
   return {
     hideProvider(providerId) {
-      hidden.add(providerId);
+      hidden.set(providerId, (hidden.get(providerId) ?? 0) + 1);
+      let released = false;
       return () => {
-        hidden.delete(providerId);
+        if (released) return;
+        released = true;
+        const remaining = hidden.get(providerId)! - 1;
+        if (remaining) hidden.set(providerId, remaining);
+        else hidden.delete(providerId);
       };
     },
     hiddenProviders() {
-      return new Set(hidden);
+      return new Set(hidden.keys());
     },
     add(method) {
-      if (methods.has(method.id))
+      if (builtins.has(method.id) || methods.has(method.id))
         throw new Error(`Sign-in method "${method.id}" is already registered.`);
       methods.set(method.id, method);
       return () => {

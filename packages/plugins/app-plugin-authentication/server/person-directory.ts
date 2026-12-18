@@ -81,7 +81,10 @@ export async function readPeople(
 export async function candidates(
   connection: DatabaseConnection,
   input: PersonFilter,
-) {
+): Promise<{
+  query: Knex.QueryBuilder<PersonRow, PersonRow[]>;
+  excluded?: Set<string>;
+}> {
   const collection = await connection.collections.getPhysical('user');
   if (!collection) throw new Error('User schema is unavailable');
   const knex = await connection.client<Knex>();
@@ -90,8 +93,8 @@ export async function candidates(
     (c) => c.columnName.replaceAll('_', '').toLowerCase() === 'deletedat',
   )?.columnName;
   if (!deletedAt) throw new Error('User deletion column is unavailable');
-  const query = knex(collection.tableName)
-    .where({ kind: 'person' })
+  const query = knex<PersonRow>(collection.tableName)
+    .where('kind', 'person')
     .whereNull(deletedAt);
   if (collection.schema) query.withSchema(collection.schema);
   const search = input.search?.trim();

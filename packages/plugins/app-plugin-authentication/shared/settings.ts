@@ -215,6 +215,7 @@ export interface AuthenticationSettings {
 
 /** A single sign-on or social provider a person can link to their account. */
 export interface AuthenticationProviderSummary {
+  readonly type: 'oidc' | 'social';
   readonly id: string;
   readonly name: string;
 }

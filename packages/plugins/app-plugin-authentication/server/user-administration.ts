@@ -380,12 +380,13 @@ class DefaultUserAdministrationService implements UserAdministrationService {
           { method: 'admin' },
         )
         .catch(throwIdentityConflict);
-      await context.internalAdapter.createAccount({
+      const account = await context.internalAdapter.createAccount({
         accountId: user.id,
         providerId: 'credential',
         userId: user.id,
         password: await context.password.hash(input.password),
       });
+      if (!account) throw new Error('Credential creation was declined.');
       return (await service.get(user.id))!;
     });
   }

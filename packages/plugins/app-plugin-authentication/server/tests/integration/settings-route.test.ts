@@ -368,18 +368,17 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       ).toMatchObject({ status: 'notConfigured', providers: [], guide: 'sso' });
       expect(JSON.stringify(settings)).not.toContain('acme-sso');
       expect(await read<unknown[]>('/api/authentication/providers')).toEqual([
-        { id: 'github', name: 'GitHub' },
-        { id: 'google', name: 'Google' },
+        { id: 'github', name: 'GitHub', type: 'social' },
       ]);
     } finally {
       show();
     }
     expect(await read<unknown[]>('/api/authentication/providers')).toHaveLength(
-      3,
+      2,
     );
   });
 
-  it('lists the providers a signed-in person can link, by id and name only', async () => {
+  it('lists the providers a signed-in person can link, by id, name and type', async () => {
     expect((await request('/api/authentication/providers')).status).toBe(401);
     const response = await request('/api/authentication/providers', {
       headers: { cookie: bob.cookie },
@@ -390,11 +389,10 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       expect(text).not.toContain(sentinel);
     expect(JSON.parse(text)).toEqual({
       data: [
-        { id: 'acme-sso', name: 'acme-sso' },
-        { id: 'github', name: 'GitHub' },
-        { id: 'google', name: 'Google' },
+        { id: 'acme-sso', name: 'acme-sso', type: 'oidc' },
+        { id: 'github', name: 'GitHub', type: 'social' },
       ],
-      meta: { total: 3 },
+      meta: { total: 2 },
     });
   });
 
