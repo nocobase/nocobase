@@ -30,7 +30,6 @@ const koKR: LocaleResource<typeof enUS> = {
     description: '저장소 설정과 각 디스크를 사용하는 기능을 확인하세요.',
     checkAction: '저장소 확인',
     refresh: '새로 고침',
-    refreshing: '새로 고치는 중…',
     refreshErrors: {
       failed:
         '새로 고침에 실패했습니다. 마지막으로 불러온 데이터를 표시합니다.',

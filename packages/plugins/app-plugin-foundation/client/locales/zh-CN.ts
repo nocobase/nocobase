@@ -22,7 +22,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     attention_other: '{{count}} 个插件需要注意，已排在最前面。',
     search: '搜索名称或包名',
     refresh: '刷新',
-    refreshing: '正在刷新…',
     empty: '没有符合条件的插件。',
   },
   filters: {

@@ -58,7 +58,9 @@ const viVN: ConfigClientResource = {
       hintNoUploads:
         'Nhập đường dẫn bắt đầu bằng / trong public/ hoặc liên kết https://. Tải ảnh lên cần một ổ lưu trữ tệp mặc định.',
       darkPreview: 'Xem trên nền tối',
-      watermarkRule: 'Mặc định bật cho đến khi bạn đặt logo riêng, sau đó tắt',
+      watermarkBuiltin: 'Mặc định: NocoBase',
+      watermarkNone: 'Để trống: không có hình mờ',
+      watermarkHide: 'Ẩn hình mờ',
       fallbacks: {
         dark: 'Chưa đặt: dùng logo sáng',
         mark: 'Chưa đặt: dùng logo sáng',
@@ -78,7 +80,7 @@ const viVN: ConfigClientResource = {
       appTitle: 'Tên ứng dụng',
       favicon: 'Biểu tượng tab trình duyệt',
       imagePlaceholder: '/logo.svg hoặc https://…',
-      watermark: 'Hiện hình mờ thương hiệu',
+      watermark: 'Hình mờ thương hiệu',
       logos: {
         light: 'Logo (chế độ sáng)',
         dark: 'Logo (chế độ tối)',

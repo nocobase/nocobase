@@ -59,8 +59,9 @@ const idID: ConfigClientResource = {
       hintNoUploads:
         'Masukkan jalur yang diawali / di bawah public/ atau tautan https://. Mengunggah memerlukan disk penyimpanan berkas bawaan.',
       darkPreview: 'Pratinjau gelap',
-      watermarkRule:
-        'Aktif secara bawaan sampai Anda mengatur logo sendiri, lalu nonaktif',
+      watermarkBuiltin: 'Bawaan: NocoBase',
+      watermarkNone: 'Kosong: tanpa tanda air',
+      watermarkHide: 'Sembunyikan tanda air',
       fallbacks: {
         dark: 'Belum diatur: memakai logo terang',
         mark: 'Belum diatur: memakai logo terang',
@@ -80,7 +81,7 @@ const idID: ConfigClientResource = {
       appTitle: 'Judul aplikasi',
       favicon: 'Ikon tab browser',
       imagePlaceholder: '/logo.svg atau https://…',
-      watermark: 'Tampilkan tanda air merek',
+      watermark: 'Tanda air merek',
       logos: {
         light: 'Logo (mode terang)',
         dark: 'Logo (mode gelap)',

@@ -25,7 +25,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       '{{count}} 件のプラグインに注意が必要です。先頭に表示しています。',
     search: '名前またはパッケージ名で検索',
     refresh: '更新',
-    refreshing: '更新しています…',
     empty: '条件に合うプラグインはありません。',
   },
   filters: {

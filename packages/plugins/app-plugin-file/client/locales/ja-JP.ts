@@ -31,7 +31,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     description: 'ストレージの設定と、各ディスクを使用する機能を確認できます。',
     checkAction: 'ストレージを確認',
     refresh: '更新',
-    refreshing: '更新中…',
     refreshErrors: {
       failed: '更新できませんでした。前回読み込んだデータを表示しています。',
       forbidden:

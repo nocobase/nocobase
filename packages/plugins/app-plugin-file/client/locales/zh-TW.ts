@@ -30,7 +30,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     description: '查看檔案儲存設定及使用這些儲存空間的功能。',
     checkAction: '檢查儲存',
     refresh: '重新整理',
-    refreshing: '正在重新整理…',
     refreshErrors: {
       failed: '重新整理失敗，目前顯示上次載入的資料。',
       forbidden: '你已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',

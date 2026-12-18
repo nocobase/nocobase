@@ -20,8 +20,11 @@ export interface AppBrandConfig {
   readonly logo?: AppLogoConfig;
   /** The browser tab's icon; left out, the one `index.html` names. */
   readonly favicon?: string;
-  /** The NocoBase geometry behind the content; on unless a custom logo is configured. */
-  readonly watermark?: boolean;
+  /**
+   * The image behind the content: a path under `public/`, an `https://` URL or an inline image; `''` for none. Left
+   * out, the NocoBase geometry. `true` and `false` show or hide the NocoBase geometry, as in earlier versions.
+   */
+  readonly watermark?: string | boolean;
 }
 
 // Only the title has a default here: the logo's variants fall back to one another, which a default merged under the

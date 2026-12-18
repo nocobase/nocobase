@@ -30,7 +30,6 @@ const viVN: LocaleResource<typeof enUS> = {
     description: 'Xem cấu hình lưu trữ và các tính năng sử dụng từng ổ đĩa.',
     checkAction: 'Kiểm tra lưu trữ',
     refresh: 'Làm mới',
-    refreshing: 'Đang làm mới…',
     refreshErrors: {
       failed: 'Làm mới không thành công. Đang hiển thị dữ liệu tải lần trước.',
       forbidden:

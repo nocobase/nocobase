@@ -12,6 +12,10 @@ import {
   type AppIdentityConfig,
 } from '@nocobase/app-server/config';
 import { type AppDatabaseConfig } from '@nocobase/app-server/database';
+import {
+  applyConfigStoreChanges,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import type { AppJobsConfig } from '@nocobase/app-server/jobs';
 import {
@@ -363,7 +367,7 @@ describe('application config', () => {
         'client.app.logo.mark': 'https://cdn.example.com/mark.png',
         'client.app.logo.markDark': 'data:image/svg+xml,<svg/>',
         'client.app.favicon': '/icon.png',
-        'client.app.watermark': false,
+        'client.app.watermark': '/api/config/appearance/assets/w.png',
         'client.personalSettings.openMode': 'dialog',
         'client.systemSettings.entry': 'header',
         // The sidebar footer's own text, which only Professional and Enterprise applications declare.
@@ -428,7 +432,7 @@ describe('application config', () => {
       ])
         expect(config.canWriteToStore(path)).toBe(false);
       for (const [path, value] of Object.entries({
-        'client.app.watermark': 'no',
+        'client.app.watermark': 'watermark.svg',
         'client.app.defaultTheme': 'unknown',
         'client.app.defaultColorScheme': 'unknown',
         'client.app.logo.light': 'javascript:alert(1)',
@@ -604,6 +608,53 @@ describe('application config', () => {
       await runtime.scope.destroy();
     }
   });
+
+  it.each([true, false])(
+    'saves and reads back a watermark image or none over the switch config.yml keeps from earlier versions (%s)',
+    async (legacy) => {
+      const legacyPath = path.join(configRoot, `watermark-${legacy}.yml`);
+      await writeFile(
+        legacyPath,
+        ['client:', '  app:', `    watermark: ${legacy}`].join('\n'),
+      );
+      const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+        rootDir: templateRootDir,
+        configPath: legacyPath,
+        env: {},
+      });
+      let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+      try {
+        await runtime.config.attachStore({
+          name: 'memory',
+          shared: false,
+          read: async () => snapshot,
+          write: async (changes) => {
+            snapshot = {
+              revision: String(Number(snapshot.revision) + 1),
+              entries: applyConfigStoreChanges(snapshot.entries, changes),
+            };
+            return snapshot;
+          },
+        });
+        const key = 'client.app.watermark';
+        expect(runtime.config.get(key)).toBe(legacy);
+        for (const value of ['/api/config/appearance/assets/w.png', '', true])
+          await runtime.config.update([{ op: 'set', path: key, value }], {
+            expectedRevision: runtime.config.status().revision,
+          });
+        await runtime.config.reload();
+        expect(runtime.config.get(key)).toBe(true);
+        expect(snapshot.entries[key]).toBe(true);
+        await runtime.config.update([{ op: 'set', path: key, value: '' }], {
+          expectedRevision: runtime.config.status().revision,
+        });
+        await runtime.config.reload();
+        expect(runtime.config.get(key)).toBe('');
+      } finally {
+        await runtime.scope.destroy();
+      }
+    },
+  );
 
   it('omits client object sub-leaves when a polymorphic parent uses its scalar shorthand', async () => {
     const shorthandPath = path.join(configRoot, 'client-shorthand.yml');

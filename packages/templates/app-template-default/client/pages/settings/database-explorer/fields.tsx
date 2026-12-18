@@ -46,7 +46,13 @@ import {
 } from './model.js';
 import { Name } from './name.js';
 import { PhysicalView } from './physical.js';
-import { describeFailure, useElementWidth, useRead } from './read.js';
+import {
+  describeFailure,
+  useElementWidth,
+  useRead,
+  useReportReading,
+  type ReportReading,
+} from './read.js';
 import {
   Item,
   ItemList,
@@ -81,6 +87,8 @@ export interface FieldsPanelProps {
   readonly onView: (view: StructureView) => void;
   /** Changes when the page's Refresh button is pressed. */
   readonly refreshCount: number;
+  /** Told whether this table's definition or physical structure is being read. */
+  readonly onReadingChange: ReportReading;
   readonly backLink: string;
   readonly tableLink: (name: string) => string;
 }
@@ -97,6 +105,7 @@ export function FieldsPanel({
   view,
   onView,
   refreshCount,
+  onReadingChange,
   backLink,
   tableLink,
 }: FieldsPanelProps): ReactElement {
@@ -110,6 +119,7 @@ export function FieldsPanel({
       client.collection(connection, table, { signal, refresh }),
   );
   const { reload } = detail;
+  useReportReading(onReadingChange, 'fields', detail.status === 'loading');
   const seenRefresh = useRef(refreshCount);
   useEffect(() => {
     if (seenRefresh.current === refreshCount) return;
@@ -228,6 +238,7 @@ export function FieldsPanel({
             connection={connection}
             table={table}
             refreshCount={refreshCount}
+            onReadingChange={onReadingChange}
           />
         </div>
       ) : detail.status === 'loading' ? (

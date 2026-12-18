@@ -22,6 +22,13 @@ export interface Field {
   readonly set: (next: unknown) => void;
   /** Drops the stored value for the one config.yml or the defaults give; undefined when there is nothing to drop. */
   readonly reset: (() => void) | undefined;
+  /** What Reset to default returns to, where that is not the value config.yml or the defaults give. */
+  readonly resetHint?: string;
+  /**
+   * Sets the empty value, for a setting where empty means something of its own, such as no watermark, rather than
+   * the value config.yml or the defaults give.
+   */
+  readonly clear: () => void;
 }
 
 const isEmpty = (value: unknown) =>
@@ -58,6 +65,11 @@ export function fieldsOf(props: SettingsFormProps): (path: string) => Field {
       resettable && draft?.op !== 'unset'
         ? () => props.onDraft(path, { op: 'unset' })
         : undefined;
-    return { path, item, value, editable, draft, set, reset };
+    const clear = () => {
+      if (!item) return;
+      if (original === '' || original === false) props.onDraft(path, undefined);
+      else props.onDraft(path, { op: 'set', value: '' });
+    };
+    return { path, item, value, editable, draft, set, reset, clear };
   };
 }

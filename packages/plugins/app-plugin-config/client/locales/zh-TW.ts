@@ -52,7 +52,9 @@ const zhTW: ConfigClientResource = {
       hintNoUploads:
         '填寫以 / 開頭的 public/ 路徑或 https:// 連結。上傳圖片需要設定預設檔案儲存磁碟。',
       darkPreview: '暗底預覽',
-      watermarkRule: '未設定自訂 Logo 時預設開啟，自訂 Logo 後自動關閉',
+      watermarkBuiltin: '預設：NocoBase 浮水印',
+      watermarkNone: '留空：不顯示浮水印',
+      watermarkHide: '不顯示浮水印',
       fallbacks: {
         dark: '未設定（預設使用淺色 Logo）',
         mark: '未設定（預設使用淺色 Logo）',
@@ -71,7 +73,7 @@ const zhTW: ConfigClientResource = {
       appTitle: '應用程式名稱',
       favicon: '瀏覽器分頁圖示',
       imagePlaceholder: '/logo.svg 或 https://…',
-      watermark: '顯示品牌浮水印',
+      watermark: '品牌浮水印',
       logos: {
         light: '淺色 Logo',
         dark: '深色 Logo',

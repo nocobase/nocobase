@@ -17,7 +17,10 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '../../components/ui/input-group.js';
-import { useMailLogPage } from '../../hooks/use-mail-log-page.js';
+import {
+  useMailLogPage,
+  useReportLoading,
+} from '../../hooks/use-mail-log-page.js';
 import { formatMailDateTime } from '../../lib/mail-format.js';
 import { mailProviderLabel } from '../../lib/mail-provider-label.js';
 import {
@@ -67,12 +70,15 @@ export function AccountsTab({
   initialProvider = '',
   refreshKey,
   onShowRuns,
+  onLoadingChange,
 }: {
   readonly overview?: MailSettingsOverview;
   readonly initialStatus?: string;
   readonly initialProvider?: string;
   readonly refreshKey: number;
   readonly onShowRuns: (account: MailAdminAccountView) => void;
+  /** Told whether the page of accounts shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
@@ -105,6 +111,7 @@ export function AccountsTab({
     [mail, provider, search, status],
   );
   const accounts = useMailLogPage(load);
+  useReportLoading(onLoadingChange, accounts.loading);
   // The page header's refresh reloads the page shown, keeping the filters.
   const [refreshed, setRefreshed] = useState(refreshKey);
   if (refreshed !== refreshKey) {

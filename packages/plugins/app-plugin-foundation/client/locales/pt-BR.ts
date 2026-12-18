@@ -26,7 +26,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       '{{count}} plugins precisam de atenção e aparecem primeiro.',
     search: 'Pesquisar por nome ou pacote',
     refresh: 'Atualizar',
-    refreshing: 'Atualizando…',
     empty: 'Nenhum plugin corresponde.',
   },
   filters: {

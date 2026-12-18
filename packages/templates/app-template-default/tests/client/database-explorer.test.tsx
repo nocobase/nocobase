@@ -1068,26 +1068,86 @@ it.each([
 it('rereads the list and the open table, bypassing the server’s cache, when Refresh is pressed', async () => {
   const user = userEvent.setup();
   const reads: string[] = [];
-  await mount(({ path, query }) => {
+  // Refreshed reads answer only when the test releases them, each with what it is given.
+  const held = new Map<string, (answer: unknown) => void>();
+  await mount(async ({ path, query }) => {
     if (path.endsWith('/connections')) return { data: [main] };
-    reads.push(
-      `${path.replace(/^.*\/collections/u, '')}:${query?.refresh ?? ''}`,
-    );
+    const part = path.replace(/^.*\/collections/u, '');
+    reads.push(`${part}:${query?.refresh ?? ''}`);
+    if (query?.refresh)
+      return new Promise((answer) => held.set(part || 'list', answer));
     if (path.endsWith('/collections')) return { data: [table('orders')] };
     if (path.endsWith('/orders')) return detail('orders');
     throw new Error(`Unexpected request: ${path}`);
   }, '/settings/database-explorer?table=orders');
   await screen.findByRole('table', { name: 'Fields of orders' });
   expect(reads.toSorted()).toEqual(['/orders:', ':']);
+  const refresh = screen.getByRole('button', { name: 'Refresh' });
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
 
   reads.length = 0;
-  await user.click(screen.getByRole('button', { name: 'Refresh' }));
+  await user.click(refresh);
   await vi.waitFor(() =>
     expect(reads.toSorted()).toEqual(['/orders:true', ':true']),
   );
+  expect(refresh).toHaveAttribute('aria-busy', 'true');
+  // The list answers first; the open table is still being read, so another press repeats nothing.
+  held.get('list')!({ data: [table('orders')] });
+  await screen.findByRole('link', { name: /orders/ });
+  expect(refresh).toHaveAttribute('aria-busy', 'true');
+  await user.click(refresh);
+  expect(reads.toSorted()).toEqual(['/orders:true', ':true']);
+  // The open table's reread fails: Refresh is usable again and its error stays where it was.
+  held.get('/orders')!(apiError(503, 'SERVICE_UNAVAILABLE'));
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+  reads.length = 0;
+  held.clear();
+  await user.click(refresh);
+  await vi.waitFor(() =>
+    expect(reads.toSorted()).toEqual(['/orders:true', ':true']),
+  );
+  held.get('list')!({ data: [table('orders')] });
+  held.get('/orders')!(detail('orders'));
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
   expect(
     await screen.findByRole('table', { name: 'Fields of orders' }),
   ).toBeInTheDocument();
+});
+
+it('keeps Refresh busy until the open table’s physical structure is reread', async () => {
+  const user = userEvent.setup();
+  const reads: string[] = [];
+  let release: (() => void) | undefined;
+  await mount(async ({ path, query }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    reads.push(
+      `${path.replace(/^.*\/collections/u, '')}:${query?.refresh ?? ''}`,
+    );
+    if (path.endsWith('/collections')) return { data: [table('orders')] };
+    if (path.endsWith('/orders')) return detail('orders');
+    if (path.endsWith('/orders/physicalSchema')) {
+      if (query?.refresh) await new Promise<void>((done) => (release = done));
+      // Failing reads are enough here: what matters is when the read settles.
+      return apiError(503, 'SERVICE_UNAVAILABLE');
+    }
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer?table=orders&view=physical');
+  const refresh = await screen.findByRole('button', { name: 'Refresh' });
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+
+  reads.length = 0;
+  await user.click(refresh);
+  await vi.waitFor(() =>
+    expect(reads).toContain('/orders/physicalSchema:true'),
+  );
+  await vi.waitFor(() => expect(reads).toHaveLength(3));
+  expect(refresh).toHaveAttribute('aria-busy', 'true');
+  await user.click(refresh);
+  expect(reads).toHaveLength(3);
+  release!();
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
 });
 
 it('names a table naming conflict that stops the whole list, without offering a retry', async () => {
