@@ -53,7 +53,10 @@ vi.mock('@nocobase/i18n/client', () => ({
   useTranslation: () => ({ t: translate }),
   useLocale: () => ({ locale: declared.locale }),
 }));
-vi.mock('@nocobase/app-client', () => {
+vi.mock('@nocobase/app-client', async (importOriginal) => {
+  // The dialogs this page opens register with the Back gesture; outside a router the hook does nothing.
+  const { useOverlayBackDismiss } =
+    await importOriginal<typeof import('@nocobase/app-client')>();
   const services = {
     has: (token: unknown) =>
       token !== authenticationPermissionCheckToken ||
@@ -73,6 +76,7 @@ vi.mock('@nocobase/app-client', () => {
   }
   return {
     ApiClientError,
+    useOverlayBackDismiss,
     useApiClient: () => api,
     useNavigationGuard: () => undefined,
     useToaster: () => ({ show: () => 'toast' }),
