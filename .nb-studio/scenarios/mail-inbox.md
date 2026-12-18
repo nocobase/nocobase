@@ -56,6 +56,12 @@ function: Mailbox and message management
     "requires": ["mail"]
   },
   {
+    "key": "mail-inbox.hostile-html",
+    "title": "A user opens, replies to and forwards a message whose HTML hides forms, scripts or vector graphics",
+    "expected": "The message, the reply and the forward show only the readable text and images; the mailbox keeps working and nothing in the message runs or loads pages of the application.",
+    "requires": ["mail"]
+  },
+  {
     "key": "mail-inbox.bulk-update",
     "title": "A mail manager updates the selected Team mailboxes messages together",
     "expected": "Only the selected messages show the requested change, marking read and archiving only after the manager confirms, and the page reports how many succeeded and failed.",
@@ -103,6 +109,13 @@ function: Mailbox and message management
     "key": "mail.team-detail",
     "title": "A supervisor reads a member's message in Team mailboxes",
     "expected": "The detail shows the sender, every recipient, the folder and downloadable attachments, moves to the previous or next message, and explains a body not yet downloaded instead of offering to retry it.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.team-private-drafts",
+    "title": "A supervisor browses Team mailboxes while a member keeps an unsent draft with a note, to-do and labels",
+    "expected": "Team mailboxes lists and opens the member's synchronized mail without the unsent draft or its attachments, and shows none of the member's notes, to-dos or labels.",
     "permission": true,
     "requires": ["mail"]
   }

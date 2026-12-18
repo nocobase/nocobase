@@ -406,6 +406,8 @@ const pagesZhCN: MailPagesResource = {
           'Gmail 和 Microsoft 365 一有新邮件就通知本应用，不用等下次检查。需要公网 HTTPS 地址。',
         pushAddress: '接收通知的地址',
         pushGmailAddress: '填到 Google Cloud 的地址',
+        pushGmailTokenHint:
+          '将其作为启用身份验证的 Pub/Sub 推送订阅端点，并以已配置的服务账号签名。',
         pushGmailHint: '保存前先复制到 Pub/Sub 的推送订阅中，保存后不再显示。',
         pushGmailTopic: '还需编辑 {{name}}，在“高级”中填写推送主题。',
         pushRegenerate: '生成新地址',

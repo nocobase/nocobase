@@ -446,6 +446,8 @@ const pagesEsES: MailPagesResource = {
           'Gmail y Microsoft 365 avisan del correo nuevo sin esperar a la siguiente comprobación. Requiere una dirección HTTPS pública.',
         pushAddress: 'Dirección que recibe los avisos',
         pushGmailAddress: 'Dirección que debes introducir en Google Cloud',
+        pushGmailTokenHint:
+          'Úsela como punto de conexión de una suscripción push de Pub/Sub autenticada que firme como la cuenta de servicio configurada.',
         pushGmailHint:
           'Cópiala en tu suscripción push de Pub/Sub antes de guardar; no se volverá a mostrar.',
         pushGmailTopic:

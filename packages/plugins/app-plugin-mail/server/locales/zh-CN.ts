@@ -21,6 +21,8 @@ const zhCN: MailServerResource = {
       '{{protocol}} TLS 协商失败，请检查 SSL/STARTTLS 设置和端口。',
     connectionConnectionFailed:
       '{{protocol}} 连接失败，请检查服务器和网络设置。',
+    connectionHostNotAllowed:
+      '不允许使用该 {{protocol}} 服务器地址。请使用邮件服务商的公网服务器地址。',
     connectionConnectionLost: '{{protocol}} 连接已断开，请重试。',
 
     imapMoveLocationChanged:

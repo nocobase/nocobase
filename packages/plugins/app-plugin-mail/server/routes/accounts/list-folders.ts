@@ -1,4 +1,5 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiValidator,
@@ -17,16 +18,21 @@ import {
   operationContext,
   boundedList,
   handleMailApiError,
+  MAIL_ACCESS,
+  requireMailAccess,
 } from '@nocobase/app-plugin-mail/server/route-kit';
 
 const mailListFolders: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const authentication = container.resolve(authenticationToken);
+    const authorization = container.resolve(authorizationToken);
     const mail = container.resolve(mailServiceToken);
 
     return new Hono().onError(handleMailApiError).get(
       '/me/mail/accounts/:accountId/folders',
       authentication.required(),
+      authorization.middleware(),
+      requireMailAccess(MAIL_ACCESS.workspace),
       describeMailRoute(
         'personal',
         'mailListFolders',

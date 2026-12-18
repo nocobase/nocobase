@@ -341,9 +341,15 @@ describe('application config', () => {
   });
 
   it('applies only the selected scalar settings live and validates the next restart', async () => {
+    // Mail accepts a stored push webhook only on the application's public origin.
+    const publicOriginPath = path.join(configRoot, 'public-origin.yml');
+    await writeFile(
+      publicOriginPath,
+      'app:\n  publicOrigin: https://app.example.com\n',
+    );
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
-      configPath,
+      configPath: publicOriginPath,
       env: {},
     });
     const { config } = runtime;
@@ -449,6 +455,7 @@ describe('application config', () => {
         'mail.syncBatchSize': 201,
         'mail.automaticSyncIntervalMs': 59999,
         'mail.logRetentionDays': -1,
+        'mail.pushWebhookUrl': 'https://hooks.example.net/main/mail/webhooks',
       }))
         await expect(preview({ [path]: value })).rejects.toMatchObject({
           code: 'CONFIG_INVALID',

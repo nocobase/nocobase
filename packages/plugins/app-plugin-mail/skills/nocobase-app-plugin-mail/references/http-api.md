@@ -160,7 +160,7 @@ Each settings log row carries `canManage` (runs) or `canRetry` and `canCancel` (
 
 These two are root routes outside `/api`, so they answer what their protocol requires rather than the API body above, and the OpenAPI document does not list them.
 
-OAuth uses the configured callback path, defaulting to `/mail/oauth/callback`. It requires a short-lived, single-use `state` returned by `POST /api/me/mail/authorizations`; successful and failed callbacks redirect to the configured `mail.oauthReturnUrl` with `mailAuthorization=success` or `mailAuthorization=failure`; a successful one also adds `mailAccountId`, the connected account, whose folders the return page offers to choose.
+OAuth uses the configured callback path, defaulting to `/mail/oauth/callback`. It requires a short-lived, single-use `state` returned by `POST /api/me/mail/authorizations`, and the HttpOnly cookie that response sets, limited to the callback path, so the callback completes only in the browser that started the authorization and, when signed in, only for the user who started it; the callback must therefore be served on the host that answered the POST; successful and failed callbacks redirect to the configured `mail.oauthReturnUrl` with `mailAuthorization=success` or `mailAuthorization=failure`; a successful one also adds `mailAccountId`, the connected account, whose folders the return page offers to choose.
 
 Provider push notifications use `POST /mail/webhooks/:providerType/:providerName/:secret`. The URL secret and Provider client state are validated by the plugin; webhook request bodies are limited to 1,000,000 bytes.
 

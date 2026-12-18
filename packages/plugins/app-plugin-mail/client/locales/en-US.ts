@@ -97,6 +97,7 @@ const ownEnUS = {
       'Check delivery results and remove recipients already accepted before sending again.',
     deliveryReviewed: 'I checked delivery and corrected recipients',
     resizeImage: 'Resize image',
+    bodyUnavailable: 'The message body could not be displayed.',
     quotedContent: 'Quoted content',
     removeQuote: 'Remove quoted content',
     restoreQuote: 'Restore quoted content',

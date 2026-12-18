@@ -436,6 +436,8 @@ const pagesDeDE: MailPagesResource = {
           'Gmail und Microsoft 365 melden neue E-Mails sofort statt erst bei der nächsten Prüfung. Erfordert eine öffentliche HTTPS-Adresse.',
         pushAddress: 'Adresse für die Benachrichtigungen',
         pushGmailAddress: 'In Google Cloud einzutragende Adresse',
+        pushGmailTokenHint:
+          'Verwenden Sie sie als Endpunkt eines authentifizierten Pub/Sub-Push-Abos, das als das konfigurierte Dienstkonto signiert.',
         pushGmailHint:
           'Kopieren Sie sie vor dem Speichern in Ihr Pub/Sub-Push-Abonnement; sie wird nicht erneut angezeigt.',
         pushGmailTopic:

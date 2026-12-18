@@ -99,6 +99,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Vérifiez les résultats de livraison et supprimez les destinataires déjà acceptés avant de réenvoyer.',
     deliveryReviewed: "J'ai vérifié la livraison et corrigé les destinataires",
     resizeImage: "Redimensionner l'image",
+    bodyUnavailable: "Le corps du message n'a pas pu être affiché.",
     quotedContent: 'Contenu cité',
     removeQuote: 'Supprimer le contenu cité',
     restoreQuote: 'Restaurer le contenu cité',

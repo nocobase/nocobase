@@ -601,6 +601,11 @@ export interface MailStartAuthorizationInput {
   readonly initialSyncReceivedAfter: string;
   /** Pass an empty list to choose the folders after connecting; omitted or `null` synchronizes every folder. */
   readonly syncFolderIds?: readonly [] | null;
+  /**
+   * The random token the starting browser keeps in an HttpOnly cookie. Only its hash is stored, and the callback must
+   * present the same token, so the authorization completes only in the browser that started it.
+   */
+  readonly browserBinding: string;
 }
 
 export interface MailConnectAccountInput {
@@ -616,6 +621,10 @@ export interface MailConnectAccountInput {
 
 export interface MailCompleteAuthorizationInput {
   readonly state: string;
+  /** The browser binding token the callback request presented in its cookie. */
+  readonly browserBinding: string;
+  /** The user signed in on the callback request, if any; it must be the user who started the authorization. */
+  readonly sessionUserId?: string;
   readonly code?: string;
   readonly error?: string;
   readonly errorDescription?: string;
@@ -1189,6 +1198,8 @@ export interface MailSettingsOverview {
     readonly pushEnabled: MailSettingValue<boolean>;
     readonly pushWebhookUrl: MailSettingValue<string | null>;
     readonly pushWebhookSecretConfigured: MailSettingValue<boolean>;
+    /** Whether Gmail push requests prove themselves with a Pub/Sub OIDC token, so their address carries no secret. */
+    readonly gmailPushTokenVerified: MailSettingValue<boolean>;
     /** The `jobs` configuration Mail runs on; `null` follows `jobs.default`. */
     readonly jobs: MailSettingValue<string | null>;
     readonly logRetentionDays: MailSettingValue<number>;

@@ -30,8 +30,12 @@ const environment = {
   MAIL_PUSH_ENABLED: 'false',
   MAIL_PUSH_WEBHOOK_URL: 'https://example.test/hooks/mail',
   MAIL_PUSH_WEBHOOK_SECRET: 'fixture-private-webhook-secret',
+  MAIL_GMAIL_PUSH_AUDIENCE: 'https://example.test/hooks/mail',
+  MAIL_GMAIL_PUSH_SERVICE_ACCOUNT: 'push@project.iam.gserviceaccount.com',
   MAIL_JOBS: 'mailTasks',
   MAIL_LOG_RETENTION_DAYS: '30',
+  MAIL_IMAP_SMTP_ALLOW_PLAINTEXT: 'true',
+  MAIL_IMAP_SMTP_ALLOWED_PRIVATE_HOSTS: 'relay.internal, 10.0.0.0/8',
 };
 async function configuration(
   env: Readonly<Record<string, string | undefined>> = {},
@@ -170,6 +174,31 @@ describe('Mail section environment integration', () => {
         code: 'CONFIG_PATH_NOT_WRITABLE',
       });
     }
+    // Only the deployment loosens how IMAP and SMTP connections leave the server.
+    for (const [field, value] of [
+      ['allowPlaintext', true],
+      ['allowedPrivateHosts', ['127.0.0.1']],
+    ] as const)
+      await expect(
+        config.update(
+          [
+            {
+              op: 'set',
+              path: 'mail.imapSmtp.' + field,
+              value: Array.isArray(value) ? [...value] : value,
+            },
+          ],
+          { dryRun: true, expectedRevision: '0' },
+        ),
+      ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+    for (const host of ['127.0.0.1', '[::1]', '169.254.169.254', 'localhost'])
+      expect(
+        await problems({
+          type: 'imap-smtp',
+          imap: { ...endpoint, host },
+          smtp: { ...endpoint, port: 465 },
+        }),
+      ).toEqual(['mail.providers.primary.imap.host']);
     for (const field of ['clientSecret', 'password', 'apiKey', 'secret'])
       expect(
         config.requiresSealing('mail.providers.primary.' + field, 'fixture'),
@@ -197,8 +226,14 @@ describe('Mail section environment integration', () => {
       pushEnabled: false,
       pushWebhookUrl: environment.MAIL_PUSH_WEBHOOK_URL,
       pushWebhookSecret: environment.MAIL_PUSH_WEBHOOK_SECRET,
+      gmailPushAudience: environment.MAIL_GMAIL_PUSH_AUDIENCE,
+      gmailPushServiceAccount: environment.MAIL_GMAIL_PUSH_SERVICE_ACCOUNT,
       jobs: environment.MAIL_JOBS,
       logRetentionDays: 30,
+      imapSmtp: {
+        allowPlaintext: true,
+        allowedPrivateHosts: ['relay.internal', '10.0.0.0/8'],
+      },
     });
     expect(config.get('mail.mail')).toBeUndefined();
     expect(Object.keys(mailVariables(config)).sort()).toEqual(
@@ -214,6 +249,63 @@ describe('Mail section environment integration', () => {
     );
     expect(config.publicValues()).toEqual({});
     expect(config.publicPaths()).toEqual([]);
+  });
+  it('accepts an internal relay at runtime only when the deployment allows its address', async () => {
+    const config = await configuration(
+      {},
+      { mail: { imapSmtp: { allowedPrivateHosts: ['10.0.0.0/8'] } } },
+    );
+    await config.attachStore({
+      name: 'preview',
+      shared: false,
+      read: async () => ({ revision: '0', entries: {} }),
+      write: async () => {
+        throw new Error('Unexpected write');
+      },
+    });
+    const preview = (host: string) =>
+      config.update(
+        [
+          {
+            op: 'set',
+            path: 'mail.providers.relay',
+            value: {
+              type: 'imap-smtp',
+              imap: { host, port: 143, secure: false },
+              smtp: { host, port: 587, secure: false },
+            },
+          },
+        ],
+        { dryRun: true, expectedRevision: '0' },
+      );
+    await expect(preview('10.1.2.3')).resolves.toMatchObject({
+      takesEffect: 'now',
+    });
+    await expect(preview('192.168.1.1')).rejects.toMatchObject({
+      code: expect.stringMatching(/^CONFIG_/u),
+    });
+  });
+  it('requires the Gmail push audience and service account together', async () => {
+    const findings = async (mail: object) =>
+      (await (await configuration({}, { mail })).validate()).filter((finding) =>
+        finding.path.startsWith('mail.gmailPush'),
+      );
+    expect(
+      await findings({ gmailPushAudience: 'https://example.test/hooks/mail' }),
+    ).toEqual([
+      expect.objectContaining({ path: 'mail.gmailPushServiceAccount' }),
+    ]);
+    expect(
+      await findings({
+        gmailPushServiceAccount: 'push@project.iam.gserviceaccount.com',
+      }),
+    ).toEqual([expect.objectContaining({ path: 'mail.gmailPushAudience' })]);
+    expect(
+      await findings({
+        gmailPushAudience: 'https://example.test/hooks/mail',
+        gmailPushServiceAccount: 'push@project.iam.gserviceaccount.com',
+      }),
+    ).toEqual([]);
   });
   it('preserves defaults with no variables, including undefined rather than fabricated values', async () => {
     expect((await configuration({ MAIL_JOBS: undefined })).get('mail')).toEqual(

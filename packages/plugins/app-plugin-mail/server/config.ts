@@ -3,6 +3,7 @@ import {
   envBoolean,
   envInteger,
   envString,
+  envStrings,
   type AppConfigFactory,
   type EnvironmentMapping,
 } from '@nocobase/app-server/config';
@@ -10,6 +11,10 @@ import { joinBasePath, normalizeBasePath } from '@nocobase/app-server/support';
 
 import { MAIL_ACCOUNTS_PAGE_PATH } from '../shared/paths.js';
 import { BUILT_IN_PROVIDER_TYPES } from './provider-settings.js';
+import {
+  isAllowedLiteralHost,
+  isAllowedPrivateHostEntry,
+} from './adapters/imap-smtp/destination.js';
 
 export interface MailProviderConfigEntry {
   readonly type: string;
@@ -68,6 +73,13 @@ export interface MailConfig {
   readonly pushWebhookUrl?: string;
   readonly pushWebhookSecret?: string;
   /**
+   * The audience of the OIDC token Gmail's Pub/Sub push subscription sends. Set, Gmail push requests must carry a
+   * valid Google-signed token for it and may call the webhook address without the secret.
+   */
+  readonly gmailPushAudience?: string;
+  /** The service account the Pub/Sub push subscription signs its tokens as; checked when set. */
+  readonly gmailPushServiceAccount?: string;
+  /**
    * The `jobs` configuration synchronization and scheduled send tasks run on. Omitted, they follow `jobs.default`, like
    * every other consumer of the jobs service.
    */
@@ -77,7 +89,19 @@ export interface MailConfig {
    * running and scheduled ones are never deleted.
    */
   readonly logRetentionDays: number;
+  /** How IMAP and SMTP connections may leave the server. Set by the deployment only, never at runtime. */
+  readonly imapSmtp?: MailImapSmtpConfig;
   readonly providers: Readonly<Record<string, MailProviderConfigEntry>>;
+}
+
+export interface MailImapSmtpConfig {
+  /** Let a server without implicit TLS continue in plaintext when it offers no STARTTLS. Off by default. */
+  readonly allowPlaintext?: boolean;
+  /**
+   * Host names, IP addresses and CIDR ranges a server may have although they are loopback, private or link-local,
+   * such as an internal relay. Every other such address is refused.
+   */
+  readonly allowedPrivateHosts?: readonly string[];
 }
 
 export const DEFAULT_MAIL_CONFIG: MailConfig = Object.freeze({
@@ -102,6 +126,23 @@ export function activeMailPush({
     : undefined;
 }
 
+/**
+ * The audience and service account a Gmail push token must carry, once the deployment configures both; without
+ * either, Gmail push requests prove themselves with the webhook secret like every other Provider's.
+ */
+export function gmailPushTokenExpectation({
+  gmailPushAudience,
+  gmailPushServiceAccount,
+}: Pick<MailConfig, 'gmailPushAudience' | 'gmailPushServiceAccount'>):
+  | { readonly audience: string; readonly serviceAccountEmail: string }
+  | undefined {
+  const audience = gmailPushAudience?.trim();
+  const serviceAccountEmail = gmailPushServiceAccount?.trim();
+  return audience && serviceAccountEmail
+    ? { audience, serviceAccountEmail }
+    : undefined;
+}
+
 /** The environment variable that sets each Mail setting, as `mailConfig` maps them. */
 export const mailSectionEnvironmentMappings: Readonly<
   Record<string, EnvironmentMapping>
@@ -116,8 +157,20 @@ export const mailSectionEnvironmentMappings: Readonly<
     required: false,
     secret: true,
   }),
+  MAIL_GMAIL_PUSH_AUDIENCE: envString('gmailPushAudience', { required: false }),
+  MAIL_GMAIL_PUSH_SERVICE_ACCOUNT: envString('gmailPushServiceAccount', {
+    required: false,
+  }),
   MAIL_JOBS: envString('jobs', { required: false }),
   MAIL_LOG_RETENTION_DAYS: envInteger('logRetentionDays'),
+  MAIL_IMAP_SMTP_ALLOW_PLAINTEXT: envBoolean('imapSmtp.allowPlaintext', {
+    required: false,
+  }),
+  MAIL_IMAP_SMTP_ALLOWED_PRIVATE_HOSTS: envStrings(
+    'imapSmtp.allowedPrivateHosts',
+    ',',
+    { required: false },
+  ),
 };
 
 /** Fully prefixed mappings for legacy application-level providers; current apps compose mailConfig. */
@@ -205,6 +258,7 @@ function isProviderApiUrl(value: unknown): boolean {
 /** What a Provider of a built-in type cannot be saved with at runtime, one problem per field. */
 function storedProviderProblems(
   provider: MailProviderConfigEntry,
+  allowedPrivateHosts?: readonly string[],
 ): readonly MailProviderProblem[] {
   const problems: MailProviderProblem[] = [];
   const check = (field: string, valid: boolean, message: string) => {
@@ -260,6 +314,12 @@ function storedProviderProblems(
     }
     const { host, port, secure, rejectUnauthorized } = server;
     check(`${protocol}.host`, isText(host), 'is required.');
+    // Connecting checks every resolved address; this only refuses an obvious literal early.
+    checkSaved(
+      `${protocol}.host`,
+      !isText(host) || isAllowedLiteralHost(host, allowedPrivateHosts),
+      'must not be a loopback, private or link-local address unless the deployment allows it.',
+    );
     check(
       `${protocol}.port`,
       typeof port === 'number' &&
@@ -345,6 +405,10 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
   fields: {
     pushWebhookUrl: { type: 'string' },
     pushWebhookSecret: { type: 'string' },
+    'imapSmtp.allowPlaintext': { type: 'boolean' },
+    'imapSmtp.allowedPrivateHosts': { type: 'array' },
+    gmailPushAudience: { type: 'string' },
+    gmailPushServiceAccount: { type: 'string' },
   },
   writable: [
     'automaticSyncIntervalMs',
@@ -410,7 +474,12 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
       for (const { field, message, savedOnly } of [
         ...providerProblems(provider),
         ...(BUILT_IN_PROVIDER_TYPES.has(provider?.type)
-          ? storedProviderProblems(provider)
+          ? storedProviderProblems(
+              provider,
+              imapSmtpProblem(value.imapSmtp)
+                ? undefined
+                : value.imapSmtp?.allowedPrivateHosts,
+            )
           : []),
       ])
         if (!savedOnly || context.isStored(`${path}.${field}`))
@@ -421,6 +490,12 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
       typeof value.pushEnabled !== 'boolean'
     )
       context.error('pushEnabled', 'must be a boolean.');
+    const imapSmtp = imapSmtpProblem(value.imapSmtp);
+    if (imapSmtp)
+      context.error(
+        imapSmtp.field ? `imapSmtp.${imapSmtp.field}` : 'imapSmtp',
+        imapSmtp.message,
+      );
     for (const [path, accepts, expected] of [
       [
         'oauthReturnUrl',
@@ -441,6 +516,32 @@ export const mailConfig: AppConfigFactory<MailConfig> = defineAppConfig({
       else if (context.isStored?.(path) && !accepts(text))
         context.error(path, expected);
     }
+    // Microsoft sends the deployment's secret to this address, so one saved at runtime stays on the application.
+    if (
+      typeof value.pushWebhookUrl === 'string' &&
+      context.isStored?.('pushWebhookUrl') &&
+      !isOnPublicOrigin(value.pushWebhookUrl, context.get?.('app.publicOrigin'))
+    )
+      context.error(
+        'pushWebhookUrl',
+        "must be on the application's public origin (app.publicOrigin).",
+      );
+    for (const path of [
+      'gmailPushAudience',
+      'gmailPushServiceAccount',
+    ] as const)
+      if (value[path] !== undefined && !isText(value[path]))
+        context.error(path, 'must be a non-empty text.');
+    // Either alone would verify too little: any service account's token, or tokens for any audience.
+    if (
+      isText(value.gmailPushAudience) !== isText(value.gmailPushServiceAccount)
+    )
+      context.error(
+        isText(value.gmailPushAudience)
+          ? 'gmailPushServiceAccount'
+          : 'gmailPushAudience',
+        'must be set together with mail.gmailPushAudience and mail.gmailPushServiceAccount.',
+      );
     for (const [path, resolve] of [
       ['automaticSyncIntervalMs', resolveMailAutomaticSyncIntervalFromMs],
       ['syncBatchSize', resolveMailSyncBatchSize],
@@ -539,6 +640,20 @@ export function resolveMailConfig(value: unknown): MailConfig {
     );
   }
 
+  for (const path of ['gmailPushAudience', 'gmailPushServiceAccount']) {
+    if (value[path] !== undefined && typeof value[path] !== 'string') {
+      throw new TypeError(
+        `Mail configuration at "mail.${path}" must be a string.`,
+      );
+    }
+  }
+  const gmailPushAudience = (
+    value.gmailPushAudience as string | undefined
+  )?.trim();
+  const gmailPushServiceAccount = (
+    value.gmailPushServiceAccount as string | undefined
+  )?.trim();
+
   const jobs = value.jobs;
   if (jobs !== undefined && (typeof jobs !== 'string' || jobs.length === 0)) {
     throw new TypeError(
@@ -575,6 +690,13 @@ export function resolveMailConfig(value: unknown): MailConfig {
 
   const logRetentionDays = resolveLogRetentionDays(value.logRetentionDays);
 
+  const imapSmtpIssue = imapSmtpProblem(value.imapSmtp);
+  if (imapSmtpIssue)
+    throw new TypeError(
+      `Mail configuration at "mail.imapSmtp${imapSmtpIssue.field ? `.${imapSmtpIssue.field}` : ''}" ${imapSmtpIssue.message}`,
+    );
+  const imapSmtp = value.imapSmtp as MailImapSmtpConfig | undefined;
+
   return {
     oauthCallbackUrl,
     oauthReturnUrl,
@@ -584,7 +706,10 @@ export function resolveMailConfig(value: unknown): MailConfig {
     pushEnabled,
     ...(pushWebhookUrl === undefined ? {} : { pushWebhookUrl }),
     ...(pushWebhookSecret === undefined ? {} : { pushWebhookSecret }),
+    ...(gmailPushAudience ? { gmailPushAudience } : {}),
+    ...(gmailPushServiceAccount ? { gmailPushServiceAccount } : {}),
     ...(jobs === undefined ? {} : { jobs }),
+    ...(imapSmtp === undefined ? {} : { imapSmtp }),
     providers: providers as MailConfig['providers'],
   };
 }
@@ -614,6 +739,43 @@ export function isMailWebhookUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether `value` is an address on the application's public origin; never without one configured. */
+function isOnPublicOrigin(value: string, publicOrigin: unknown): boolean {
+  if (typeof publicOrigin !== 'string' || !publicOrigin.trim()) return false;
+  try {
+    return new URL(value).origin === new URL(publicOrigin.trim()).origin;
+  } catch {
+    return false;
+  }
+}
+
+/** What is wrong with the deployment's `imapSmtp` settings, if anything. */
+function imapSmtpProblem(value: unknown): MailProviderProblem | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return { message: 'must be an object.' };
+  if (
+    value.allowPlaintext !== undefined &&
+    typeof value.allowPlaintext !== 'boolean'
+  )
+    return { field: 'allowPlaintext', message: 'must be a boolean.' };
+  const hosts = value.allowedPrivateHosts;
+  if (
+    hosts !== undefined &&
+    !(
+      Array.isArray(hosts) &&
+      hosts.every(
+        (entry) =>
+          typeof entry === 'string' && isAllowedPrivateHostEntry(entry),
+      )
+    )
+  )
+    return {
+      field: 'allowedPrivateHosts',
+      message: 'must be a list of host names, IP addresses or CIDR ranges.',
+    };
+  return undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

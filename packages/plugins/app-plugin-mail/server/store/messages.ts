@@ -393,6 +393,7 @@ export class MailMessagesStore {
     };
   }
 
+  /** Every member's messages for Team mail, without the drafts members have not sent. */
   public async listAllMessages(
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
@@ -400,7 +401,7 @@ export class MailMessagesStore {
     const requested = input.accountIds
       ? accounts.filter((account) => input.accountIds?.includes(account.id))
       : accounts;
-    return this.listMessagesForAccounts(requested, input);
+    return this.listMessagesForAccounts(requested, input, false, true);
   }
 
   private async listOwnedAccounts(
@@ -419,11 +420,13 @@ export class MailMessagesStore {
     requested: readonly MailAccount[],
     input: MailListMessagesInput,
     draftsOnlyInDraftFolders = false,
+    excludeDrafts = false,
   ): Promise<MailPage<MailMessageSummary>> {
     const listing = this.prepareListing(
       requested,
       input,
       draftsOnlyInDraftFolders,
+      excludeDrafts,
     );
     if (!listing)
       return { items: [], ...(input.withTotal ? { total: 0 } : {}) };
@@ -545,6 +548,7 @@ export class MailMessagesStore {
     requested: readonly MailAccount[],
     input: MailListMessagesInput,
     draftsOnlyInDraftFolders: boolean,
+    excludeDrafts = false,
   ): MessageListing | undefined {
     if (
       input.offset !== undefined &&
@@ -572,6 +576,16 @@ export class MailMessagesStore {
     const accountIds = requested.map((account) => account.id);
     const filters: MessageFilter[] = [
       (builder) => builder('mailMessages.accountId', 'in', accountIds),
+      ...(excludeDrafts
+        ? [
+            ((builder) =>
+              builder(
+                'mailMessages.draft',
+                '=',
+                false,
+              )) satisfies MessageFilter,
+          ]
+        : []),
     ];
     const requestedFolderId =
       input.folderIds?.length === 1 ? input.folderIds[0] : undefined;

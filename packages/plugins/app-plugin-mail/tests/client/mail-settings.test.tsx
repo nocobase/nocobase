@@ -108,6 +108,7 @@ const overview: MailSettingsOverview = {
     pushEnabled: setting(true),
     pushWebhookUrl: setting(null),
     pushWebhookSecretConfigured: setting(false),
+    gmailPushTokenVerified: setting(false),
     jobs: setting(null),
     logRetentionDays: setting(90),
     credentialVault: setting('builtin'),
@@ -615,6 +616,54 @@ describe('[UI] Mail settings page', () => {
     expect(
       screen.getByRole('button', { name: 'Generate a new address' }),
     ).toBeEnabled();
+  });
+
+  it('copies the Gmail address without the secret while Pub/Sub tokens verify Gmail push', async () => {
+    await runtimePage({
+      pushEnabled: { value: true, source: 'environment' },
+      pushWebhookUrl: {
+        value: 'https://mail.acme.com/hooks',
+        source: 'config',
+      },
+      pushWebhookSecretConfigured: { value: true, source: 'config' },
+      gmailPushTokenVerified: { value: true, source: 'config' },
+    });
+    expect(
+      await screen.findByText('https://mail.acme.com/hooks/gmail/gmail'),
+    ).toBeVisible();
+    expect(gmailAddress()).toBe(null);
+    expect(
+      screen.getByText(
+        'Use it as the endpoint of an authenticated Pub/Sub push subscription that signs as the configured service account.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('generates and saves the first secret while the deployment keeps push on and tokens verify Gmail push', async () => {
+    const { user } = await runtimePage({
+      pushEnabled: { value: true, source: 'environment' },
+      pushWebhookUrl: {
+        value: 'https://mail.acme.com/hooks',
+        source: 'config',
+      },
+      pushWebhookSecretConfigured: { ...setting(false), editable: true },
+      gmailPushTokenVerified: { value: true, source: 'config' },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Generate a new address' }),
+    );
+    // The copied address still carries no secret.
+    expect(
+      screen.getByText('https://mail.acme.com/hooks/gmail/gmail'),
+    ).toBeVisible();
+    expect(screen.queryByText(/[0-9a-f]{48}/u)).toBe(null);
+    await user.click(save());
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        pushWebhookSecret: expect.stringMatching(/^[0-9a-f]{48}$/u),
+      }),
+    );
   });
 
   it.each([

@@ -45,7 +45,17 @@ export interface MailAuthorizationTransaction {
   readonly initialSyncReceivedAfter?: string | null;
   /** The folder selection to give the connected account; absent synchronizes every folder. */
   readonly syncFolderIds?: readonly string[];
+  /** SHA-256 hash of the browser binding token; states created before the binding existed have none and never complete. */
+  readonly browserBindingHash?: string | null;
   readonly expiresAt: string;
+}
+
+/** What the callback request must prove before an authorization state is consumed. */
+export interface MailAuthorizationBinding {
+  /** The browser binding token the callback request presented. */
+  readonly browserBinding: string;
+  /** The user signed in on the callback request, if any. */
+  readonly sessionUserId?: string;
 }
 
 export interface MailSyncBatch {
@@ -191,9 +201,14 @@ export interface MailStore {
   createAuthorizationTransaction(
     transaction: MailAuthorizationTransaction,
   ): Promise<void>;
+  /**
+   * Consumes an unexpired state only when the binding matches: the browser binding token hashes to the stored hash
+   * (compared in constant time) and any session user is the user who started it. A mismatch leaves the state as it is.
+   */
   consumeAuthorizationTransaction(
     stateHash: string,
     now: string,
+    binding: MailAuthorizationBinding,
   ): Promise<MailAuthorizationTransaction | undefined>;
   deleteExpiredAuthorizationTransactions?(now: string): Promise<number>;
   getAccount(accountId: string): Promise<MailAccount | undefined>;

@@ -88,6 +88,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       '檢查遞送結果並刪除已接受的收件人，然後再次傳送。',
     deliveryReviewed: '我檢查了遞送並更正了收件人',
     resizeImage: '調整影像大小',
+    bodyUnavailable: '無法顯示郵件內文。',
     quotedContent: '引用內容',
     removeQuote: '刪除引用內容',
     restoreQuote: '恢復引用的內容',

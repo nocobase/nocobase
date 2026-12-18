@@ -24,6 +24,11 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
 import { mailOutboundAttachmentStorageToken } from '../../server/tokens.js';
 import type { MailCredentialVault } from '../../server/types.js';
+import {
+  createSecretsService,
+  secretsServiceToken,
+} from '@nocobase/app-server/secrets';
+import { MAIL_CREDENTIALS_SECRETS_STORE } from '../../server/credentials.js';
 
 describe('@nocobase/app-plugin-mail', () => {
   it('registers the Provider Registry and lazy Mail runtime services', () => {
@@ -48,6 +53,56 @@ describe('@nocobase/app-plugin-mail', () => {
     expect(container.has(mailCredentialVaultToken)).toBe(true);
   });
 
+  it('gives IMAP and SMTP endpoints the deployment connection policy, replacing what the entry carries', async () => {
+    const container = new ServiceContainer();
+    container.instance(mailCredentialVaultToken, {} as MailCredentialVault);
+    const endpoint = {
+      host: '10.0.0.1',
+      port: 143,
+      secure: false,
+      policy: { allowPlaintext: true, allowedPrivateHosts: ['0.0.0.0/0'] },
+    };
+    new MailCoreProvider({
+      appName: 'test',
+      publicBasePath: '/test',
+      config: {
+        get: (key: string) =>
+          key === 'mail'
+            ? {
+                imapSmtp: { allowedPrivateHosts: ['10.0.0.0/8'] },
+                providers: {
+                  relay: { type: 'imap-smtp', imap: endpoint, smtp: endpoint },
+                },
+              }
+            : undefined,
+      } as never,
+      paths: createAppPaths({ rootDir: '/missing' }),
+      router: new Hono(),
+      container,
+    }).register();
+    const createAdapter = vi.fn(async () => ({}) as never);
+    container.resolve(mailProviderRegistryToken).register({
+      type: 'imap-smtp',
+      label: 'IMAP / SMTP',
+      capabilities: {},
+      createAdapter,
+    });
+
+    await container
+      .resolve(mailProviderAdapterResolverToken)
+      .resolve({ provider: { type: 'imap-smtp', name: 'relay' } } as never);
+
+    const policy = { allowedPrivateHosts: ['10.0.0.0/8'] };
+    const [[, config]] = createAdapter.mock.calls as unknown as [
+      [unknown, { imap: typeof endpoint }],
+    ];
+    expect(config).toMatchObject({
+      imap: { host: '10.0.0.1', policy },
+      smtp: { host: '10.0.0.1', policy },
+    });
+    expect(config.imap.policy.allowPlaintext).toBeUndefined();
+  });
+
   it('keeps a credential vault registered by another plugin', () => {
     const container = new ServiceContainer();
     const credentialVault = {} as MailCredentialVault;
@@ -65,6 +120,30 @@ describe('@nocobase/app-plugin-mail', () => {
 
     expect(container.resolve(mailCredentialVaultToken)).toBe(credentialVault);
   });
+
+  it.each([
+    { applicationVault: false, stores: [MAIL_CREDENTIALS_SECRETS_STORE] },
+    { applicationVault: true, stores: [] },
+  ])(
+    'lists the built-in credential vault for secrets rotation (application vault: $applicationVault)',
+    ({ applicationVault, stores }) => {
+      const container = new ServiceContainer();
+      const secrets = createSecretsService({ keys: [] });
+      container.instance(secretsServiceToken, secrets);
+      if (applicationVault)
+        container.instance(mailCredentialVaultToken, {} as MailCredentialVault);
+      new MailCoreProvider({
+        appName: 'test',
+        publicBasePath: '/test',
+        config: { app: { name: 'test', publicBasePath: '/test' } },
+        paths: createAppPaths({ rootDir: '/missing' }),
+        router: new Hono(),
+        container,
+      }).register();
+
+      expect(secrets.stores().map((store) => store.name)).toEqual(stores);
+    },
+  );
 
   it.each([
     { early: true, configured: true },

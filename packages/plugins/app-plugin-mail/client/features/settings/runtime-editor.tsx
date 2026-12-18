@@ -127,6 +127,7 @@ export function RuntimeEditor({
     (provider) => provider.type === 'gmail' && provider.source === 'config',
   );
   const secret = runtime.pushWebhookSecretConfigured;
+  const tokenVerified = runtime.gmailPushTokenVerified.value;
   const generate = (
     <Button
       disabled={!secret.editable}
@@ -234,13 +235,40 @@ export function RuntimeEditor({
                     })}
                   </FieldError>
                 ) : null}
-                {/* Push the deployment keeps on still needs a secret. */}
-                {!gmail.length && !secret.value && !form.pushSecret
+                {/* Push the deployment keeps on still needs a secret. Gmail's address row offers it unless tokens
+                    verify Gmail push, whose address carries no secret but whose webhook still requires one. */}
+                {(!gmail.length || tokenVerified) &&
+                !secret.value &&
+                !form.pushSecret
                   ? generate
                   : null}
               </RuntimeRow>
+              {/* With token verification the address carries no secret, so it is shown whenever it is valid. */}
+              {gmail.length && tokenVerified && form.pushUrl ? (
+                <RuntimeRow
+                  explained={false}
+                  label='pushGmailAddress'
+                  setting={runtime.gmailPushTokenVerified}
+                  settingKey='gmailPushTokenVerified'
+                >
+                  {gmail.map((provider) => (
+                    <CopyField
+                      key={provider.name}
+                      value={`${form.pushUrl}/gmail/${encodeURIComponent(provider.name)}`}
+                    />
+                  ))}
+                  <p className='text-muted-foreground'>
+                    {t('pages.settings.runtime.pushGmailTokenHint', {
+                      defaultValue:
+                        'Use it as the endpoint of an authenticated Pub/Sub push subscription that signs as the configured service account.',
+                    })}
+                  </p>
+                </RuntimeRow>
+              ) : null}
               {/* There is nothing to copy before the address above is a valid one. */}
-              {gmail.length && (form.pushUrl || !form.pushSecret) ? (
+              {gmail.length &&
+              !tokenVerified &&
+              (form.pushUrl || !form.pushSecret) ? (
                 <RuntimeRow
                   explained={false}
                   label='pushGmailAddress'

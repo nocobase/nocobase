@@ -6,6 +6,7 @@ import {
   plainTextToMailHtml,
   sanitizeMailHtml,
 } from './mail-template.js';
+import { parseInertHtml } from './mail-html-safety.js';
 
 export type { MailForwardQuote } from '../contracts/composer.js';
 
@@ -95,7 +96,7 @@ export function composeMailBody(body: MailComposerBody): {
 /** Restores the editable comment without feeding quoted CSS through the editor. */
 export function readDraftComposerBody(message: MailMessage): MailComposerBody {
   const html = message.html || plainTextToMailHtml(message.text ?? '');
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
   const comment = document.body.firstElementChild;
   const nodes = [...document.body.childNodes];
   const start = nodes.findIndex(
