@@ -204,6 +204,31 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
         (run) => run.accountId === accounts.bob && run.status === 'failed',
       ),
     ).toBe(true);
+    // The page says when the latest matching run last changed, so the settings banner knows a newer failure.
+    expect(bobFailed.latestUpdatedAt).toBe(at(12));
+    await database
+      .connection()
+      .query.updateTable('mailSyncRuns')
+      .set({ updatedAt: at(20) })
+      .where('id', '=', ids[5]!)
+      .execute();
+    const latest = await service.listManagedSyncRunsPage(
+      context,
+      undefined,
+      1,
+      {
+        statuses: ['failed'],
+      },
+    );
+    expect(latest.latestUpdatedAt).toBe(at(20));
+    await insertSubmission(accounts.alice, 'failed', at(2));
+    expect(
+      (
+        await service.listManagedSubmissionsPage(context, undefined, 1, {
+          statuses: ['failed'],
+        })
+      ).latestUpdatedAt,
+    ).toBe(at(2));
 
     const window = await service.listManagedSyncRunsPage(
       context,

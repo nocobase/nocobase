@@ -139,6 +139,7 @@ interface ListResponse<T, M> {
 interface CursorMeta {
   readonly nextPageToken?: string;
   readonly total?: number;
+  readonly latestUpdatedAt?: string;
 }
 
 /** `meta` of a page-number-paged table. */
@@ -1027,6 +1028,9 @@ function toCursorPage<T>(response: ListResponse<T, CursorMeta>): MailPage<T> {
       : {}),
     ...(response.meta?.nextPageToken
       ? { nextCursor: response.meta.nextPageToken }
+      : {}),
+    ...(response.meta?.latestUpdatedAt
+      ? { latestUpdatedAt: response.meta.latestUpdatedAt }
       : {}),
   };
 }

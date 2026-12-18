@@ -211,6 +211,7 @@ const pagesPtBR: MailPagesResource = {
         showAccounts: 'Ver contas',
         showSyncFailures: 'Ver sincronizações com falha',
         showSendFailures: 'Ver envios com falha',
+        dismiss: 'Dispensar os avisos de falha',
       },
       notes: {
         certificateCheckOff:

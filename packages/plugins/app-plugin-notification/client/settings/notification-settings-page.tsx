@@ -30,6 +30,8 @@ export function NotificationSettingsPage(): ReactElement {
     refresh,
     revision,
     failures,
+    failuresDismissed,
+    dismissFailures,
     tab,
     openTab,
     filter,
@@ -80,12 +82,13 @@ export function NotificationSettingsPage(): ReactElement {
           </>
         }
       />
-      {/* The banner leads to the failed deliveries, so it gives way while the delivery log shows them. */}
       <FailureBanner
-        count={
-          tab === 'deliveries' && filter.status === 'failed' ? 0 : failures
-        }
-        onShow={() => openTab('deliveries', { status: 'failed', range: '24h' })}
+        count={failuresDismissed ? 0 : failures}
+        onShow={() => {
+          dismissFailures();
+          openTab('deliveries', { status: 'failed', range: '24h' });
+        }}
+        onDismiss={dismissFailures}
       />
       <Tabs
         value={tab}

@@ -244,7 +244,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       'この NocoBase アプリで「{{type}}」通知チャネルを設定してください。まず提供するプラグインが登録されていることを確認し、アプリの設定機構で {{fields}} を設定します。シークレットはデプロイ環境から明示的にマッピングし、認証情報はリポジトリに含めないでください。最後に変更したファイルとデプロイに必要な環境変数を挙げ、再起動とテストの方法、テストメッセージの送信先を説明してください。',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: '過去 24 時間に {{count}} 件の送信が失敗しました。',
+    failureSummary_one: '過去 24 時間に {{count}} 件の送信が失敗しました。',
+    failureSummary_other: '過去 24 時間に {{count}} 件の送信が失敗しました。',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

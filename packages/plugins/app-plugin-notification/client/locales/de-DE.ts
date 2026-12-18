@@ -253,7 +253,9 @@ const deDE: LocaleResource<typeof enUS> = {
       'Konfigurieren Sie den Benachrichtigungskanal „{{type}}“ in dieser NocoBase-Anwendung. Prüfen Sie zuerst, dass das bereitstellende Plugin registriert ist, und setzen Sie dann {{fields}} über die Anwendungskonfiguration. Ordnen Sie Geheimnisse explizit aus der Bereitstellungsumgebung zu und halten Sie Zugangsdaten aus dem Repository heraus. Nennen Sie anschließend die geänderten Dateien und die nötigen Umgebungsvariablen und erklären Sie Neustart, Test und Empfänger der Testnachricht.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary:
+    failureSummary_one:
+      '{{count}} Zustellung ist in den letzten 24 Stunden fehlgeschlagen.',
+    failureSummary_other:
       '{{count}} Zustellungen sind in den letzten 24 Stunden fehlgeschlagen.',
     guideTypes: {
       email: 'Email',

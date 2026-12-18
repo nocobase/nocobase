@@ -202,6 +202,7 @@ const pagesViVN: MailPagesResource = {
         showAccounts: 'Xem tài khoản',
         showSyncFailures: 'Xem đồng bộ thất bại',
         showSendFailures: 'Xem lần gửi thất bại',
+        dismiss: 'Đóng thông báo lỗi',
       },
       notes: {
         certificateCheckOff:

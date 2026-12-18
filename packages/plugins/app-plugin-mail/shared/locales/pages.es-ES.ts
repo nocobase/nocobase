@@ -212,6 +212,7 @@ const pagesEsES: MailPagesResource = {
         showAccounts: 'Ver cuentas',
         showSyncFailures: 'Ver sincronizaciones fallidas',
         showSendFailures: 'Ver envíos fallidos',
+        dismiss: 'Descartar los avisos de fallos',
       },
       notes: {
         certificateCheckOff:

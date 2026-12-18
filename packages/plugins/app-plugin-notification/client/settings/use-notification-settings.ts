@@ -9,6 +9,7 @@ import {
 import { type DeliveriesTabProps } from './deliveries-tab.js';
 
 import { useNotificationText } from '../text.js';
+import { useDismissedFailures } from './dismissed-failures.js';
 import { useLoaded, useSettingsApi, type Loaded } from './hooks.js';
 export const NOTIFICATION_SETTINGS_TABS = [
   'channels',
@@ -44,6 +45,10 @@ interface NotificationSettingsState {
   revision: number;
   /** Failed deliveries in the last 24 hours, over every channel. */
   failures: number;
+  /** Whether the person dismissed the failure banner and nothing failed since. */
+  failuresDismissed: boolean;
+  /** Hides the failure banner until a delivery fails again. */
+  dismissFailures: () => void;
   tab: Tab;
   openTab: (tab: Tab, extra?: Record<string, string>) => void;
   filter: DeliveriesTabProps['filter'];
@@ -76,13 +81,16 @@ export function useNotificationSettings(): NotificationSettingsState {
   const [revision, setRevision] = useState(0);
   const [adding, setAdding] = useState(false);
   const [guide, setGuide] = useState<string | null>(null);
-  const failures =
-    loaded.state === 'ready'
-      ? loaded.data.data.reduce(
-          (count, channel) => count + channel.last24h.failed,
-          0,
-        )
-      : 0;
+  const channels = loaded.state === 'ready' ? loaded.data.data : [];
+  const failures = channels.reduce(
+    (count, channel) => count + channel.last24h.failed,
+    0,
+  );
+  // The latest failure decides whether the banner was dismissed after it; ISO times sort as text.
+  const lastFailedAt = channels
+    .map((channel) => channel.last24h.lastFailedAt ?? '')
+    .reduce((latest, time) => (time > latest ? time : latest), '');
+  const [dismissedAt, setDismissedAt] = useDismissedFailures();
   const [params, setParams] = useSearchParams();
   const selectedKind = params.get('kindId');
   // The setting a link points at, focused once its tab shows it.
@@ -141,6 +149,11 @@ export function useNotificationSettings(): NotificationSettingsState {
     },
     revision,
     failures,
+    failuresDismissed:
+      Boolean(lastFailedAt) && lastFailedAt <= (dismissedAt ?? ''),
+    dismissFailures: () => {
+      if (lastFailedAt) setDismissedAt(lastFailedAt);
+    },
     tab,
     openTab,
     filter,

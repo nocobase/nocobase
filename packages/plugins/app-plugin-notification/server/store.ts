@@ -180,6 +180,12 @@ export interface NotificationStore {
   countDeliveriesByChannel?(
     since: string,
   ): Promise<readonly NotificationDeliveryCount[]>;
+  /** When the latest change among a channel's deliveries in `status` created since `since` happened, as an ISO time. */
+  latestDeliveryChange?(
+    channelName: string,
+    status: NotificationDeliveryStatus,
+    since: string,
+  ): Promise<string | undefined>;
   /** Sends made since `since`, per notification kind. */
   countSendsByKind?(since: string): Promise<ReadonlyMap<string, number>>;
   listDeliveries(
@@ -548,6 +554,25 @@ export class DatabaseNotificationStore implements NotificationStore {
       status: row.status,
       count: Number(row.count),
     }));
+  }
+
+  async latestDeliveryChange(
+    channelName: string,
+    status: NotificationDeliveryStatus,
+    since: string,
+  ): Promise<string | undefined> {
+    // A plain column read, not max(), so every dialect returns the time as ISO text.
+    const row = await this.database
+      .query()
+      .selectFrom<DeliveryRow>('notificationDeliveries')
+      .select('updatedAt')
+      .where('channelName', '=', channelName)
+      .where('status', '=', status)
+      .where('createdAt', '>=', since)
+      .orderBy('updatedAt', 'desc')
+      .limit(1)
+      .executeTakeFirst<{ updatedAt: string }>();
+    return row?.updatedAt;
   }
 
   async countSendsByKind(since: string): Promise<ReadonlyMap<string, number>> {
