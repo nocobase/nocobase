@@ -10,9 +10,14 @@
 import { EventEmitter } from 'events';
 import { createClient, RedisClientType } from 'redis';
 import { memoryStore } from 'cache-manager';
+import { redisInsStore, RedisStore } from 'cache-manager-redis-yet';
 import { vi } from 'vitest';
 
 vi.mock('redis', () => ({ createClient: vi.fn() }));
+vi.mock('cache-manager-redis-yet', async (importOriginal) => {
+  const adapter = await importOriginal<typeof import('cache-manager-redis-yet')>();
+  return { ...adapter, redisInsStore: vi.fn(adapter.redisInsStore) };
+});
 import { Cache } from '../cache';
 import { CacheManager } from '../cache-manager';
 
@@ -85,7 +90,8 @@ describe('Redis cache connections', () => {
   let manager: CacheManager;
 
   beforeEach(() => {
-    vi.resetAllMocks();
+    vi.clearAllMocks();
+    vi.mocked(createClient).mockReset();
     manager = new CacheManager({
       defaultStore: 'redis',
       stores: { redis: { url: 'redis://default', ttl: 1234 } },
@@ -102,7 +108,13 @@ describe('Redis cache connections', () => {
     const client = mockClient();
     const [a, b] = await Promise.all([
       manager.createCache({ name: 'a', prefix: 'a' }),
-      manager.createCache({ name: 'b', prefix: 'b', url: 'redis://default', pingInterval: 30_000 }),
+      manager.createCache({
+        name: 'b',
+        prefix: 'b',
+        url: 'redis://default',
+        pingInterval: 30_000,
+        metadata: 'ignored',
+      }),
       manager.createCounter({ name: 'counter', prefix: 'c' }),
       manager.createCounter({ name: 'plain' }),
       manager.createBloomFilter({ shouldCloneBeforeSet: false }),
@@ -110,6 +122,7 @@ describe('Redis cache connections', () => {
     ]);
     expect(createClient).toHaveBeenCalledTimes(1);
     expect(createClient).toHaveBeenCalledWith(expect.objectContaining({ pingInterval: 30_000 }));
+    expect(createClient).not.toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.anything() }));
     expect(a.store).toBe(b.store);
     await a.set('k', 1);
     await b.set('k', 2);
@@ -157,6 +170,77 @@ describe('Redis cache connections', () => {
     shared.quit.mockRejectedValueOnce(new Error('closed during quit'));
     await manager.close();
     expect(shared.disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps default factories and close hooks when given undefined store options', async () => {
+    const client = mockClient();
+    manager = new CacheManager({
+      defaultStore: 'redis',
+      stores: { redis: { store: undefined, close: undefined, url: 'redis://configured', clientInfoTag: 'cache' } },
+      logger,
+    });
+    const cache = await manager.createCache({ name: 'app' });
+    await cache.set('k', 1);
+    expect(createClient).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'redis://configured', clientInfoTag: 'cache' }),
+    );
+    client.quit.mockImplementationOnce(async () => {
+      client.isOpen = false;
+      throw new Error('already closed');
+    });
+    await manager.close();
+    expect(client.quit).toHaveBeenCalledTimes(1);
+    expect(client.disconnect).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes only the new dedicated connection when wrapping fails and preserves the previous cache', async () => {
+    const previous = mockClient();
+    const failed = mockClient();
+    const opts = { name: 'other', database: 1, ttl: 100 };
+    const original = await manager.createCache(opts);
+    expect(redisInsStore).toHaveBeenCalledTimes(1);
+    const failWrap = () => {
+      throw new Error('wrap failed');
+    };
+    vi.mocked(redisInsStore).mockImplementationOnce(failWrap);
+    await expect(manager.createCache({ ...opts, database: 2 })).rejects.toThrow('wrap failed');
+    expect(failed.quit).toHaveBeenCalledTimes(1);
+    expect(manager.getCache(opts.name)).toBe(original);
+    vi.mocked(redisInsStore).mockImplementationOnce(failWrap);
+    await expect(manager.createCache({ ...opts, ttl: 200 })).rejects.toThrow('wrap failed');
+    expect(previous.quit).not.toHaveBeenCalled();
+    await original.set('k', 1);
+    expect(previous.set).toHaveBeenCalledWith('app:k', '1', { PX: 100 });
+    const next = mockClient();
+    await manager.createCache({ ...opts, database: 2 });
+    expect(previous.quit).toHaveBeenCalledTimes(1);
+    await manager.close();
+    expect(next.quit).toHaveBeenCalledTimes(1);
+    expect(failed.quit).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed default wrapper on the existing shared connection', async () => {
+    const client = mockClient();
+    const close = vi.fn(async (store: RedisStore) => {
+      await store.client.quit();
+    });
+    manager = new CacheManager({ defaultStore: 'redis', stores: { redis: { close } }, logger });
+    const short = await manager.createCache({ name: 'short', ttl: 5 });
+    expect(redisInsStore).toHaveBeenCalledTimes(1);
+    vi.mocked(redisInsStore).mockImplementationOnce(() => {
+      throw new Error('wrap failed');
+    });
+    await expect(manager.createCache({ name: 'normal' })).rejects.toThrow('wrap failed');
+    const [a, b] = await Promise.all(['normal', 'another'].map((name) => manager.createCache({ name })));
+    expect(a.store).toBe(b.store);
+    expect(redisInsStore).toHaveBeenCalledTimes(3);
+    expect(createClient).toHaveBeenCalledTimes(1);
+    expect(client.quit).not.toHaveBeenCalled();
+    await manager.close();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith(short.store.store);
+    expect(client.quit).toHaveBeenCalledTimes(1);
   });
 
   it('flushes only stores used by currently registered caches', async () => {

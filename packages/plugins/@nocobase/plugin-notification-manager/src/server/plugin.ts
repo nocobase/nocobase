@@ -29,12 +29,14 @@ export class PluginNotificationManagerServer extends Plugin {
     if (this.cache) {
       return this.cache;
     }
-    this.pendingCache ??= this.app.cacheManager.createCache({ name: this.name, prefix: this.name });
+    const pending = (this.pendingCache ??= this.app.cacheManager.createCache({ name: this.name, prefix: this.name }));
     try {
-      this.cache = await this.pendingCache;
+      this.cache = await pending;
       return this.cache;
     } finally {
-      this.pendingCache = undefined;
+      if (this.pendingCache === pending) {
+        this.pendingCache = undefined;
+      }
     }
   }
 

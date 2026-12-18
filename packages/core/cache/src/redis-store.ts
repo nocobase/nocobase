@@ -7,9 +7,10 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { caching, Config } from 'cache-manager';
+import { Cache as BasicCache, caching, Config } from 'cache-manager';
 import { redisInsStore, RedisStore } from 'cache-manager-redis-yet';
 import { createClient, RedisClientType } from 'redis';
+import { pick } from 'lodash';
 
 export interface CacheLogger {
   error(message: string, meta: { err: Error; store: string }): void;
@@ -17,39 +18,33 @@ export interface CacheLogger {
   debug?(message: string, meta: { store: string }): void;
 }
 
-// LRU settings can accompany a request regardless of the selected store.
-const memoryOptions = [
-  'shouldCloneBeforeSet',
-  'max',
-  'maxSize',
-  'sizeCalculation',
-  'ttlAutopurge',
-  'ttlResolution',
-  'updateAgeOnGet',
-  'updateAgeOnHas',
-  'allowStale',
-  'noDeleteOnFetchRejection',
-  'noDeleteOnStaleGet',
-  'fetchContext',
-  'maxEntrySize',
-  'noDisposeOnSet',
-  'noUpdateTTL',
-  'dispose',
-  'disposeAfter',
-  'fetchMethod',
-  'allowStaleOnFetchRejection',
-  'allowStaleOnFetchAbort',
-  'ignoreFetchAbort',
-];
-
 type ClientOptions = NonNullable<RedisClientType['options']>;
+
+const clientOptionKeys = [
+  'url',
+  'socket',
+  'username',
+  'password',
+  'name',
+  'database',
+  'pingInterval',
+  'readonly',
+  'legacyMode',
+  'commandsQueueMaxLength',
+  'disableOfflineQueue',
+  'isolationPoolOptions',
+  'scripts',
+  'modules',
+  'functions',
+  'disableClientInfo',
+  'clientInfoTag',
+] as const satisfies readonly (keyof ClientOptions)[];
 
 const reconnectDelay = (retries: number) => Math.min(retries * 100, 3000);
 
-export function splitRedisOptions({ ttl, isCacheable, refreshThreshold, ...client }: ClientOptions & Config) {
-  for (const key of memoryOptions) {
-    delete client[key];
-  }
+export function splitRedisOptions(options: ClientOptions & Config): { client: ClientOptions; cache: Config } {
+  const { ttl, isCacheable, refreshThreshold } = options;
+  const client = pick(options, clientOptionKeys);
   client.pingInterval ??= 30_000;
   client.socket = { keepAlive: 5000, reconnectStrategy: reconnectDelay, ...client.socket };
   return { client, cache: { ttl, isCacheable, refreshThreshold } };
@@ -59,17 +54,35 @@ export function logRedisError(logger: CacheLogger, store: string, err: Error) {
   logger.error(`Redis cache client error [${store}]: ${err.message}`, { err, store });
 }
 
-export function wrapRedisStore(client: RedisClientType, options: Config) {
-  return caching<RedisStore, Config>((config) => redisInsStore(client, config), options);
+export type RedisConnection = {
+  client: RedisClientType;
+  store?: RedisStore;
+  defaultCache?: Promise<BasicCache<RedisStore>>;
+};
+
+export async function wrapRedisStore(connection: RedisConnection, options: Config, useDefaults: boolean) {
+  const wrap = async () => {
+    const cache = await caching<RedisStore, Config>((config) => redisInsStore(connection.client, config), options);
+    // Keep a real store for the registered close hook.
+    connection.store ??= cache.store;
+    return cache;
+  };
+  if (!useDefaults) {
+    return wrap();
+  }
+  connection.defaultCache ??= wrap().catch((err) => {
+    connection.defaultCache = undefined;
+    throw err;
+  });
+  return connection.defaultCache;
 }
 
-export async function openRedisStore(
+export async function openRedisClient(
   options: ClientOptions,
-  cacheOptions: Config,
   store: string,
   logger: CacheLogger,
   isClosing: () => boolean,
-) {
+): Promise<RedisClientType> {
   const strategy = options.socket.reconnectStrategy;
   const client = createClient({
     ...options,
@@ -93,7 +106,7 @@ export async function openRedisStore(
     if (isClosing()) {
       throw new Error('Redis cache client closed during connection');
     }
-    return await wrapRedisStore(client, cacheOptions);
+    return client;
   } catch (err) {
     if (client.isOpen) {
       try {
@@ -118,5 +131,7 @@ export async function closeRedisClient(client: RedisClientType, logger: CacheLog
       logger.warn?.(`Failed to quit Redis cache client [${store}]`, { err, store });
     }
   }
-  await client.disconnect();
+  if (client.isOpen) {
+    await client.disconnect();
+  }
 }

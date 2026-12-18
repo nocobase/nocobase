@@ -8,6 +8,7 @@
  */
 
 import { uid } from '@formily/shared';
+import type { Cache } from '@nocobase/cache';
 import { createMockServer } from '@nocobase/test';
 import { vi } from 'vitest';
 import channelCollection from '../../collections/channel';
@@ -541,10 +542,35 @@ describe('notification manager server', () => {
 
   test('concurrent channel lookups share cache initialization and can retry after failure', async () => {
     const plugin = new PluginNotificationManagerServer(app, { name: 'notification-cache-test' });
-    const create = vi.spyOn(app.cacheManager, 'createCache').mockRejectedValueOnce(new Error('cache unavailable'));
-    await expect(plugin.getChannel('missing')).rejects.toThrow('cache unavailable');
-    await Promise.all(Array.from({ length: 10 }, () => plugin.getChannel('missing')));
-    expect(create).toHaveBeenCalledTimes(2);
+    const cache = await app.cacheManager.createCache({ name: plugin.name });
+    await cache.set('channels', {});
+    let rejectFirst: (err: Error) => void;
+    let finishRetry: (cache: Cache) => void;
+    const first = new Promise<Cache>((_resolve, reject) => {
+      rejectFirst = reject;
+    });
+    const retry = new Promise<Cache>((resolve) => {
+      finishRetry = resolve;
+    });
+    const manager = app.cacheManager;
+    const createCache = manager.createCache;
+    let attempts = 0;
+    manager.createCache = () => (++attempts === 1 ? first : retry);
+    try {
+      const lookup = () => plugin.getChannel('missing');
+      const firstWaiter = expect(lookup()).rejects.toThrow('cache unavailable');
+      // Queue a retry between the two waiters on the first initialization.
+      const retryLookup = first.catch(lookup);
+      const lastWaiter = expect(lookup()).rejects.toThrow('cache unavailable');
+      rejectFirst(new Error('cache unavailable'));
+      await Promise.all([firstWaiter, lastWaiter]);
+      const concurrent = Array.from({ length: 10 }, lookup);
+      finishRetry(cache);
+      await Promise.all([retryLookup, ...concurrent]);
+      expect(attempts).toBe(2);
+    } finally {
+      manager.createCache = createCache;
+    }
   });
 
   test('plugin should reuse channels cache after initial load', async () => {

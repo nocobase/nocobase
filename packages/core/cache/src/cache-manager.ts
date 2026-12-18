@@ -16,7 +16,8 @@ import {
   CacheLogger,
   closeRedisClient,
   logRedisError,
-  openRedisStore,
+  openRedisClient,
+  RedisConnection,
   splitRedisOptions,
   wrapRedisStore,
 } from './redis-store';
@@ -37,8 +38,8 @@ type CacheOptions = { name: string; prefix?: string; store?: string; [key: strin
 
 type StoreEntry = {
   definition: StoreOptions;
-  clientOptions?: Record<string, unknown>;
-  ready: Promise<BasicCache>;
+  clientOptions?: ReturnType<typeof splitRedisOptions>['client'];
+  ready: Promise<BasicCache | RedisConnection>;
 };
 
 export type CacheManagerOptions = Partial<{
@@ -79,7 +80,7 @@ export class CacheManager {
       },
     };
     for (const [name, config] of Object.entries(options?.stores ?? {})) {
-      stores[name] = { ...stores[name], ...config };
+      stores[name] = { ...stores[name], ...lodash.omitBy(config, lodash.isUndefined) };
     }
     for (const [name, definition] of Object.entries(stores)) {
       this.storeTypes.set(name, definition);
@@ -122,7 +123,7 @@ export class CacheManager {
     if (!definition) {
       throw new Error(`Create cache failed, store type [${store}] is unavailable or not registered`);
     }
-    const { store: factory, close, ...defaults } = definition;
+    const { store: factory, close: _close, ...defaults } = definition;
     const overrides = lodash.omitBy(rawConfig, lodash.isUndefined);
     const config = { ...defaults, ...overrides };
     const redis =
@@ -135,12 +136,14 @@ export class CacheManager {
     const shared = redis
       ? lodash.isEqual(redis.client, redisDefaults.client)
       : store !== 'memory' && lodash.isEmpty(overrides);
-    const open = () =>
-      redis
-        ? openRedisStore(redis.client, redisDefaults.cache, shared ? store : name, this.logger, () =>
-            Boolean(this.closing),
-          )
-        : this.openCustomStore(factory, config, store);
+    const label = shared ? store : name;
+    const open = async () => {
+      if (redis) {
+        const client = await openRedisClient(redis.client, label, this.logger, () => Boolean(this.closing));
+        return { client };
+      }
+      return this.openCustomStore(factory, config, store);
+    };
     const previous = this.namedStores.get(name);
     let entry: StoreEntry;
     if (shared) {
@@ -151,11 +154,22 @@ export class CacheManager {
       entry = { definition, clientOptions: redis ? redis.client : undefined, ready: open() };
     }
 
-    const base = await entry.ready;
-    const cacheStore =
-      redis && !lodash.isEqual(redis.cache, redisDefaults.cache)
-        ? await wrapRedisStore((base.store as RedisStore).client, redis.cache)
-        : base;
+    const resource = await entry.ready;
+    let cacheStore: BasicCache;
+    if ('client' in resource) {
+      try {
+        cacheStore = await wrapRedisStore(resource, redis.cache, lodash.isEqual(redis.cache, redisDefaults.cache));
+      } catch (err) {
+        if (!shared && entry !== previous) {
+          await closeRedisClient(resource.client, this.logger, name).catch((closeError) => {
+            this.logger.warn?.(`Failed to close Redis cache client [${name}]`, { store: name, err: closeError });
+          });
+        }
+        throw err;
+      }
+    } else {
+      cacheStore = resource;
+    }
     if (shared) {
       this.namedStores.delete(name);
     } else {
@@ -173,7 +187,7 @@ export class CacheManager {
     return cache;
   }
 
-  private getSharedStore(definition: StoreOptions, open: () => Promise<BasicCache>) {
+  private getSharedStore(definition: StoreOptions, open: () => StoreEntry['ready']) {
     let entry = this.sharedStores.get(definition);
     if (!entry) {
       const ready = open().catch((err) => {
@@ -217,11 +231,11 @@ export class CacheManager {
   }
 
   private async closeStore({ definition, ready }: StoreEntry) {
-    const { store } = await ready;
-    if (definition.close) {
-      await definition.close(store);
-    } else if (definition.store === redisStore) {
-      await closeRedisClient((store as RedisStore).client, this.logger, 'redis');
+    const resource = await ready;
+    if (definition.close && resource.store) {
+      await definition.close(resource.store);
+    } else if ('client' in resource) {
+      await closeRedisClient(resource.client, this.logger, 'redis');
     }
   }
 
