@@ -147,6 +147,17 @@ const viVN: LocaleResource<typeof enUS> = {
         description: 'Đăng nhập bằng vân tay, khuôn mặt hoặc khóa bảo mật',
       },
     },
+    signInPage: {
+      title: 'Nội dung trang đăng nhập hiển thị',
+      password: 'Email hoặc tên người dùng và mật khẩu',
+      signUp: 'Chưa có tài khoản? Đăng ký',
+      forgotPassword: 'Quên mật khẩu',
+      providers: 'Đăng nhập bằng {{names}}',
+      noProviders: 'Nút đăng nhập bằng bên thứ ba',
+      noButton: 'đã cấu hình, không có nút trên trang đăng nhập',
+      notRendered: 'đã bật, nhưng trang đăng nhập của bạn không hiển thị',
+      hidden: 'không hiển thị',
+    },
     registration: {
       title: 'Tự đăng ký',
       selfSignUp: 'Mọi người có thể tự đăng ký',

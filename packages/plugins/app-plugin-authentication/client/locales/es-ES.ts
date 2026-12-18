@@ -152,6 +152,17 @@ const esES: LocaleResource<typeof enUS> = {
           'Inicia sesión con una huella dactilar, el rostro o una llave de seguridad',
       },
     },
+    signInPage: {
+      title: 'Qué muestra la página de inicio de sesión',
+      password: 'Correo electrónico o nombre de usuario y contraseña',
+      signUp: '¿No tienes cuenta? Regístrate',
+      forgotPassword: 'He olvidado mi contraseña',
+      providers: 'Iniciar sesión con {{names}}',
+      noProviders: 'Botones de inicio de sesión de terceros',
+      noButton: 'configurado, sin botón en la página de inicio de sesión',
+      notRendered: 'activado, pero tu página de inicio de sesión no lo muestra',
+      hidden: 'no se muestra',
+    },
     registration: {
       title: 'Autorregistro',
       selfSignUp: 'Las personas pueden registrarse por sí mismas',

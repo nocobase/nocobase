@@ -303,9 +303,15 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     });
     // Only the API keys plugin adds its row; this application does not register it.
     expect(methods['api-key']).toBeUndefined();
+    // Which providers get a button is the application's sign-in page's business, not the server's.
+    expect(data.signInPage).toEqual({
+      password: true,
+      signUp: true,
+      forgotPassword: false,
+    });
   });
 
-  it('lists a sign-in method another plugin adds until it is removed', async () => {
+  it('lists a sign-in method another plugin adds, with the name of its sign-in entry, until it is removed', async () => {
     const remove = app.container.resolve(signInMethodsToken).add({
       id: 'test-method',
       title: { key: 'test.title', ns: 'test', defaultValue: 'Test method' },
@@ -331,9 +337,13 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
     expect(await read()).toMatchObject({
       status: 'enabled',
       origin: { path: 'auth.plugins' },
+      signInEntry: true,
+      entryTitle: { key: 'test.entry', ns: 'test', defaultValue: 'Test' },
+      entryLabel: {
+        label: 'Contoso AD',
+        labels: { 'zh-CN': 'Contoso 域账号' },
+      },
     });
-    // What the sign-in page shows is no longer reported.
-    expect(await read()).not.toHaveProperty('signInEntry');
     remove();
     expect(await read()).toBeUndefined();
   });

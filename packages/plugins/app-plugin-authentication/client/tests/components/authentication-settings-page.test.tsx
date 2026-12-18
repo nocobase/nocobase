@@ -142,6 +142,7 @@ function method(
     id,
     title: { key: `settings.methods.${id}.title`, ns: 'x', defaultValue: id },
     status: providers.length ? 'enabled' : 'notConfigured',
+    signInEntry: true,
     providers,
     ...(guide ? { guide } : {}),
   };
@@ -170,6 +171,7 @@ const settings = {
       },
     },
   ],
+  signInPage: { password: true, signUp: true, forgotPassword: true },
   registration: {
     selfSignUp: {
       value: true,
@@ -332,6 +334,172 @@ describe('the sign-in methods of the Authentication page', () => {
     const link = row.querySelector('a');
     expect(link).toHaveTextContent('How to enable');
     expect(link?.getAttribute('href')).toBe('/sso?type=social');
+  });
+});
+
+describe('what the sign-in page shows', () => {
+  const entries = () =>
+    [...screen.getByTestId('sign-in-page-entries').children].map(
+      (entry) => entry.textContent,
+    );
+  const platform: AuthenticationSignInMethod = {
+    id: 'platform-sso',
+    title: {
+      key: 'platformSso.title',
+      ns: 'platform',
+      defaultValue: 'Platform single sign-on',
+    },
+    status: 'enabled',
+    signInEntry: true,
+    providers: [],
+  };
+
+  it('lists the entry a plugin adds to the sign-in page instead of reporting no third-party sign-in', () => {
+    i18n.resource = enUS;
+    show(
+      <MethodsTab
+        settings={{
+          ...settings,
+          methods: [platform, method('sso', 'sso', [])],
+        }}
+      />,
+    );
+    expect(entries()).toEqual([
+      'Email or username and password',
+      'No account? Register',
+      'Forgot password',
+      'Platform single sign-on',
+    ]);
+  });
+
+  it('lists the configured providers by whether the sign-in page has their button', () => {
+    i18n.resource = enUS;
+    show(<MethodsTab settings={settings} />);
+    expect(entries().slice(3)).toEqual([
+      'Sign in with acme-sso',
+      'Sign in with github (configured, no button on the sign-in page)',
+    ]);
+  });
+
+  describe('when the application declares the methods its sign-in page renders', () => {
+    const ldap: AuthenticationSignInMethod = {
+      id: 'ldap',
+      title: {
+        key: 'method.title',
+        ns: '@nocobase/app-plugin-auth-ldap',
+        defaultValue: 'LDAP / Active Directory',
+      },
+      status: 'enabled',
+      signInEntry: true,
+      entryLabel: {
+        label: 'Contoso AD',
+        labels: { 'zh-CN': 'Contoso 域账号' },
+      },
+      providers: [],
+    };
+    const withDeclaration = (
+      signInMethods: readonly string[],
+      run: () => void,
+    ) => {
+      const previous = declared.settings;
+      declared.settings = { signInButtons: ['acme-sso'], signInMethods };
+      try {
+        run();
+      } finally {
+        declared.settings = previous;
+        declared.locale = 'en-US';
+      }
+    };
+
+    it('lists a declared method under the name the application configured', () => {
+      i18n.resource = enUS;
+      withDeclaration(['ldap'], () => {
+        show(
+          <MethodsTab
+            settings={{
+              ...settings,
+              methods: [ldap, method('sso', 'sso', [])],
+            }}
+          />,
+        );
+        expect(entries().slice(3)).toEqual(['Contoso AD']);
+      });
+    });
+
+    it('marks an enabled method the sign-in page does not render', () => {
+      i18n.resource = enUS;
+      withDeclaration([], () => {
+        show(
+          <MethodsTab
+            settings={{
+              ...settings,
+              methods: [ldap, platform, method('sso', 'sso', [])],
+            }}
+          />,
+        );
+        expect(entries().slice(3)).toEqual([
+          'Contoso AD (enabled, but your sign-in page doesn’t show it · signInMethods: ldap)',
+          'Platform single sign-on (enabled, but your sign-in page doesn’t show it · signInMethods: platform-sso)',
+        ]);
+      });
+    });
+
+    it('names the entry as the sign-in page does while the application configures no name', () => {
+      i18n.resource = enUS;
+      withDeclaration(['ldap'], () => {
+        const { entryLabel: _configured, ...unnamed } = ldap;
+        show(
+          <MethodsTab
+            settings={{
+              ...settings,
+              methods: [
+                {
+                  ...unnamed,
+                  entryTitle: {
+                    key: 'login.label',
+                    ns: '@nocobase/app-plugin-auth-ldap',
+                    defaultValue: 'LDAP',
+                  },
+                },
+                method('sso', 'sso', []),
+              ],
+            }}
+          />,
+        );
+        expect(entries().slice(3)).toEqual(['LDAP']);
+      });
+    });
+
+    it('names the entry in the reader’s language', () => {
+      i18n.resource = zhCN;
+      withDeclaration(['ldap'], () => {
+        declared.locale = 'zh-CN';
+        show(
+          <MethodsTab
+            settings={{
+              ...settings,
+              methods: [ldap, method('sso', 'sso', [])],
+            }}
+          />,
+        );
+        expect(entries().slice(3)).toEqual(['Contoso 域账号']);
+      });
+    });
+  });
+
+  it('says third-party sign-in is not shown when nothing adds an entry', () => {
+    i18n.resource = enUS;
+    show(
+      <MethodsTab
+        settings={{
+          ...settings,
+          methods: [{ ...platform, status: 'notConfigured' }],
+        }}
+      />,
+    );
+    expect(entries().slice(3)).toEqual([
+      'Third-party sign-in buttons (not shown)',
+    ]);
   });
 });
 

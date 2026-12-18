@@ -132,6 +132,17 @@ const zhTW: LocaleResource<typeof enUS> = {
         description: '使用指紋、臉部或安全金鑰登入',
       },
     },
+    signInPage: {
+      title: '登入頁面顯示的內容',
+      password: '電子郵件或使用者名稱和密碼',
+      signUp: '沒有帳號？註冊',
+      forgotPassword: '忘記密碼',
+      providers: '使用 {{names}} 登入',
+      noProviders: '第三方登入按鈕',
+      noButton: '已設定，登入頁面上沒有按鈕',
+      notRendered: '已啟用，但登入頁面沒有顯示',
+      hidden: '不顯示',
+    },
     registration: {
       title: '自行註冊',
       selfSignUp: '使用者可以自行註冊',

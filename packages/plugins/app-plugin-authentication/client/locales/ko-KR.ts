@@ -142,6 +142,17 @@ const koKR: LocaleResource<typeof enUS> = {
         description: '지문, 얼굴 또는 보안 키로 로그인합니다',
       },
     },
+    signInPage: {
+      title: '로그인 페이지에 표시되는 내용',
+      password: '이메일 또는 사용자 이름과 비밀번호',
+      signUp: '계정이 없으신가요? 가입',
+      forgotPassword: '비밀번호 찾기',
+      providers: '{{names}}(으)로 로그인',
+      noProviders: '외부 서비스 로그인 버튼',
+      noButton: '설정됨, 로그인 페이지에 버튼 없음',
+      notRendered: '사용 중이지만 로그인 페이지에 표시되지 않음',
+      hidden: '표시 안 함',
+    },
     registration: {
       title: '직접 가입',
       selfSignUp: '사용자가 직접 가입할 수 있음',

@@ -151,6 +151,17 @@ const deDE: LocaleResource<typeof enUS> = {
           'Mit Fingerabdruck, Gesicht oder Sicherheitsschlüssel anmelden',
       },
     },
+    signInPage: {
+      title: 'Was die Anmeldeseite zeigt',
+      password: 'E-Mail oder Benutzername und Passwort',
+      signUp: 'Noch kein Konto? Registrieren',
+      forgotPassword: 'Passwort vergessen',
+      providers: 'Mit {{names}} anmelden',
+      noProviders: 'Schaltflächen für die Anmeldung über Drittanbieter',
+      noButton: 'konfiguriert, keine Schaltfläche auf der Anmeldeseite',
+      notRendered: 'aktiviert, aber deine Anmeldeseite zeigt es nicht an',
+      hidden: 'nicht angezeigt',
+    },
     registration: {
       title: 'Selbstregistrierung',
       selfSignUp: 'Personen können sich selbst registrieren',

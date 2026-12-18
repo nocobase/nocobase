@@ -2,6 +2,8 @@ import { pageAccess } from '@nocobase/authorization/core/access';
 import { TriangleAlertIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
+import { useService } from '@nocobase/app-client';
+import { useLocale } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
@@ -14,6 +16,8 @@ import {
   TableRow,
 } from '../components/ui/table.js';
 import { usePermission } from '../permissions.js';
+import { authenticationClientSettingsToken } from '../tokens.js';
+import { providerEntries, signInEntryName } from './sign-in-entries.js';
 import {
   type AuthenticationSettings,
   type AuthenticationSignInMethod,
@@ -149,6 +153,17 @@ export function MethodsTab({
   readonly settings: AuthenticationSettings;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
+  const { locale } = useLocale();
+  const page = settings.signInPage;
+  const declared = useService(authenticationClientSettingsToken);
+  const providers = providerEntries(
+    settings.methods,
+    declared.signInButtons,
+    declared.signInMethods,
+  );
+  const entryName = (method: AuthenticationSignInMethod): string =>
+    signInEntryName(method.entryLabel, locale) ??
+    methodText(t, method.entryTitle ?? method.title);
   return (
     <>
       <div className='overflow-hidden rounded-lg border'>
@@ -241,11 +256,82 @@ export function MethodsTab({
           </TableBody>
         </Table>
       </div>
+      <SettingsCard title={t('settings.signInPage.title')}>
+        <div
+          className='flex flex-wrap gap-2 px-4 py-3'
+          data-testid='sign-in-page-entries'
+        >
+          <Entry on={page.password}>{t('settings.signInPage.password')}</Entry>
+          <Entry on={page.signUp}>{t('settings.signInPage.signUp')}</Entry>
+          <Entry on={page.forgotPassword}>
+            {t('settings.signInPage.forgotPassword')}
+          </Entry>
+          {providers.methods.map((method) => (
+            <Entry key={method.id} on>
+              {entryName(method)}
+            </Entry>
+          ))}
+          {providers.notRendered.map((method) => (
+            <Entry
+              key={method.id}
+              on={false}
+              note={`${t('settings.signInPage.notRendered')} · signInMethods: ${method.id}`}
+            >
+              {entryName(method)}
+            </Entry>
+          ))}
+          {providers.shown.length ? (
+            <Entry on>
+              {t('settings.signInPage.providers', {
+                names: providers.shown.join(', '),
+              })}
+            </Entry>
+          ) : null}
+          {providers.withoutButton.length ? (
+            <Entry on={false} note={t('settings.signInPage.noButton')}>
+              {t('settings.signInPage.providers', {
+                names: providers.withoutButton.join(', '),
+              })}
+            </Entry>
+          ) : null}
+          {providers.shown.length ||
+          providers.withoutButton.length ||
+          providers.methods.length ||
+          providers.notRendered.length ? null : (
+            <Entry on={false}>{t('settings.signInPage.noProviders')}</Entry>
+          )}
+        </div>
+      </SettingsCard>
       <ul className='list-disc space-y-1 pl-5 text-sm text-muted-foreground'>
         <li>{t('settings.methods.noteRedeploy')}</li>
         <li>{t('settings.methods.noteUsers')}</li>
       </ul>
     </>
+  );
+}
+
+function Entry({
+  on,
+  note,
+  children,
+}: {
+  readonly on: boolean;
+  /** Why it is not shown; defaults to "not shown". */
+  readonly note?: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  return (
+    <span
+      className={
+        on
+          ? 'rounded-full border px-3 py-0.5 text-sm'
+          : 'rounded-full border border-dashed px-3 py-0.5 text-sm text-muted-foreground'
+      }
+    >
+      {children}
+      {on ? null : ` (${note ?? t('settings.signInPage.hidden')})`}
+    </span>
   );
 }
 

@@ -302,6 +302,7 @@ export async function collectAuthenticationSettings(
       config: username ? 'emailAndPassword · username()' : 'emailAndPassword',
       status: passwordSignIn ? 'enabled' : 'notConfigured',
       origin: originOf('auth.emailAndPassword.enabled'),
+      signInEntry: true,
       providers: [],
     },
     {
@@ -318,6 +319,7 @@ export async function collectAuthenticationSettings(
       ...(plugin('device-authorization')
         ? { origin: originOf('auth.plugins') }
         : {}),
+      signInEntry: false,
       providers: [],
     },
     ...input.methods.list().map((method): AuthenticationSignInMethod => {
@@ -329,6 +331,9 @@ export async function collectAuthenticationSettings(
         ...(method.config ? { config: method.config } : {}),
         status: state.status,
         ...(state.configPath ? { origin: originOf(state.configPath) } : {}),
+        signInEntry: method.signInEntry ?? false,
+        ...(state.entryLabel ? { entryLabel: state.entryLabel } : {}),
+        ...(method.entryTitle ? { entryTitle: method.entryTitle } : {}),
         ...(method.detailsPath ? { detailsPath: method.detailsPath } : {}),
         providers: [],
       };
@@ -343,6 +348,7 @@ export async function collectAuthenticationSettings(
       config: 'genericOAuth()',
       status: providersStatus(oidcProviders),
       ...(oidcProviders.length ? { origin: originOf('auth.plugins') } : {}),
+      signInEntry: true,
       providers: oidcProviders.map((provider) => provider.id),
       ...incompleteProviders(oidcProviders),
       guide: 'sso',
@@ -359,6 +365,7 @@ export async function collectAuthenticationSettings(
       ...(socialProviders.length
         ? { origin: originOf('auth.socialProviders') }
         : {}),
+      signInEntry: true,
       providers: socialProviders.map((provider) => provider.id),
       ...incompleteProviders(socialProviders),
       guide: 'social',
@@ -374,6 +381,7 @@ export async function collectAuthenticationSettings(
       configNote: text('migration', 'Database migration'),
       status: plugin('two-factor') ? 'enabled' : 'notConfigured',
       ...(plugin('two-factor') ? { origin: originOf('auth.plugins') } : {}),
+      signInEntry: false,
       providers: [],
       guide: 'twoFactor',
     },
@@ -388,6 +396,7 @@ export async function collectAuthenticationSettings(
       configNote: text('migration', 'Database migration'),
       status: plugin('passkey') ? 'enabled' : 'notConfigured',
       ...(plugin('passkey') ? { origin: originOf('auth.plugins') } : {}),
+      signInEntry: true,
       providers: [],
       guide: 'passkey',
     },
@@ -427,6 +436,12 @@ export async function collectAuthenticationSettings(
         : null,
     },
     methods,
+    signInPage: {
+      password: passwordSignIn,
+      signUp:
+        passwordSignIn && options.emailAndPassword?.disableSignUp !== true,
+      forgotPassword: diagnosis.available,
+    },
     registration: {
       selfSignUp: value(
         'auth.emailAndPassword.disableSignUp',
