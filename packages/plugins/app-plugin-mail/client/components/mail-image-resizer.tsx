@@ -50,6 +50,23 @@ export function MailImageResizer({
       setSelected(image);
       if (image) setBox(imageBox(image, editor));
     };
+    // A keyboard selects an image as a selection holding just that image, such as with Shift+Arrow beside it; its
+    // controls follow the editor, so Tab reaches them next.
+    const selectFromKeyboard = (): void => {
+      const range = window.getSelection()?.rangeCount
+        ? window.getSelection()!.getRangeAt(0)
+        : undefined;
+      if (!range || range.startContainer !== range.endContainer) return;
+      const node = range.startContainer.childNodes[range.startOffset];
+      if (
+        range.endOffset !== range.startOffset + 1 ||
+        !(node instanceof HTMLImageElement) ||
+        !editor.contains(node)
+      )
+        return;
+      setSelected(node);
+      setBox(imageBox(node, editor));
+    };
     const outside = (event: PointerEvent): void => {
       if (
         event.target instanceof Node &&
@@ -58,9 +75,11 @@ export function MailImageResizer({
         setSelected(undefined);
     };
     editor.addEventListener('click', select);
+    document.addEventListener('selectionchange', selectFromKeyboard);
     document.addEventListener('pointerdown', outside);
     return () => {
       editor.removeEventListener('click', select);
+      document.removeEventListener('selectionchange', selectFromKeyboard);
       document.removeEventListener('pointerdown', outside);
     };
   }, [editorRef, disabled]);
@@ -162,6 +181,7 @@ export function MailImageResizer({
       <Button
         type='button'
         aria-label={label}
+        aria-keyshortcuts='ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Delete Escape'
         title={label}
         className='pointer-events-auto absolute -right-2 -bottom-2 size-4 touch-none cursor-nwse-resize rounded-sm border-2 border-background p-0 shadow-sm active:not-aria-[haspopup]:translate-y-0 focus-visible:outline-2 focus-visible:outline-ring'
         onPointerDown={(event) => {
@@ -206,7 +226,16 @@ export function MailImageResizer({
           if (event.key === 'Escape') {
             cancel();
             setSelected(undefined);
+            // Back in the text just after the image, rather than selecting the image again.
             editorRef.current?.focus();
+            const selection = window.getSelection();
+            if (selection && editorRef.current?.contains(selected)) {
+              const range = document.createRange();
+              range.setStartAfter(selected);
+              range.collapse(true);
+              selection.removeAllRanges();
+              selection.addRange(range);
+            }
             return;
           }
           if (
