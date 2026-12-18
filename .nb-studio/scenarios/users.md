@@ -85,6 +85,11 @@ function: User management
     "expected": "When Retry of a save with an unknown result is answered that the username is invalid or already used, the reason shows under Username and the unknown-result message disappears. Changing the username and choosing Create then creates the account."
   },
   {
+    "key": "users.retry-refused-reason",
+    "title": "An administrator gets a refusal that names no field when retrying a save",
+    "expected": "When Retry of a save with an unknown result is refused for a reason such as a role scope that no longer exists, the form shows that reason, says whether the earlier save went through is still unknown, and offers Retry and Not saved. After Not saved, choosing Create sends the current input as a new save."
+  },
+  {
     "key": "users.reopen-outcome-unknown",
     "title": "An administrator reopens New user after leaving a save whose result is unknown",
     "expected": "Reopening New user shows at once that an earlier save has an unknown result and asks to check the Users list; Create sends nothing until Not saved, continue is chosen. After that the form saves the new input as a new account."
@@ -167,6 +172,11 @@ function: User management
     "permission": true
   },
   {
+    "key": "users.invite-limits",
+    "title": "An administrator invites too many addresses or cannot give a required role",
+    "expected": "Sending more than 50 addresses, or an address longer than 255 characters, explains the problem in the dialog and sends nothing. When a role scope is required for new accounts and the administrator may not assign roles, the dialog explains it and Send is disabled."
+  },
+  {
     "key": "users.accept-invite",
     "title": "An invited user accepts an invitation",
     "expected": "The new account can sign in with the role stated in the invitation. A personal or service API key cannot accept the invitation.",
@@ -188,11 +198,18 @@ function: User management
     "expected": "After the connection drops while accepting, the page keeps the input locked, says it could not confirm whether the account was created and offers Retry. Retry creates exactly one account; when the lost request had already accepted the invitation, the page says the account was created and offers Go to sign in instead of signing in automatically."
   },
   {
+    "key": "users.accept-invite-sign-in-failed",
+    "title": "An invited user's automatic sign-in fails after accepting",
+    "expected": "When the account is created but signing in with the new password fails, the page leaves Joining…, says that signing in failed with the reason, and offers Go to sign in, which replaces the invitation page in the browser history. Pressing Enter twice while accepting sends one request."
+  },
+  {
     "key": "users.resend-invite",
     "title": "An administrator resends a pending invitation",
     "expected": "With a trusted public origin, the intended recipient receives a new link on that site. Without it, no email is sent. Resending an invitation with roles requires full-directory Assign roles access even for a different sender.",
     "permission": true,
-    "requires": ["mail"]
+    "requires": [
+      "mail"
+    ]
   },
   {
     "key": "users.revoke-invite",

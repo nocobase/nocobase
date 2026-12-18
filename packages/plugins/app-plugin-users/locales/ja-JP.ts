@@ -11,9 +11,9 @@ const jaJP: AuditLocaleResource = {
       deleteUser: 'ユーザーを削除',
       disableUser: 'ユーザーを無効化',
       enableUser: 'ユーザーを有効化',
-      replaceUserRoles: 'ロールの適用範囲内でユーザーのロールを置換',
+      replaceUserRoles: 'ロールスコープ内でユーザーのロールを置換',
       resetUserPassword: 'ユーザーのパスワードをリセット',
-      revokeUserSessions: 'ユーザーのすべてのセッションからサインアウト',
+      revokeUserSessions: 'ユーザーをすべてのセッションからログアウト',
     },
   },
 };
