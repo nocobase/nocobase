@@ -99,27 +99,27 @@ export const PERSONAL_SETTINGS_ROUTE_PATH = '/me';
  * `client/config/settings-menu.ts`. `other` comes last and also holds every page whose category does not exist.
  */
 export const SYSTEM_SETTINGS_CATEGORIES: {
-  readonly application: 'application';
   readonly account: 'account';
-  readonly automation: 'automation';
-  readonly messages: 'messages';
   readonly ai: 'ai';
+  readonly messages: 'messages';
+  readonly automation: 'automation';
   readonly data: 'data';
+  readonly application: 'application';
   readonly system: 'system';
   readonly other: 'other';
 } = Object.freeze({
-  /** How the application presents itself to everyone: name, logo, theme, layout, default language. */
-  application: 'application',
   /** Who can sign in and what they may do: users, authentication, roles and permissions, API keys. */
   account: 'account',
-  /** What runs without anyone clicking: workflows, approvals, scheduled jobs. */
-  automation: 'automation',
+  /** Agents and what they use: agents, runners, skills, models, MCP, usage, knowledge. */
+  ai: 'ai',
   /** Messages sent and received: notifications, mailboxes. */
   messages: 'messages',
-  /** Agents and what they use: agents, runners, skills, models, usage, knowledge. */
-  ai: 'ai',
+  /** What runs without anyone clicking: workflows, approvals, scheduled jobs. */
+  automation: 'automation',
   /** What the application stores: databases, files. */
   data: 'data',
+  /** How the application presents itself to everyone: name, logo, theme, layout, default language. */
+  application: 'application',
   /** The application's own configuration and runtime: plugins, configuration, cluster, logs, deployment. */
   system: 'system',
   /** Pages that fit no other category. */
@@ -166,13 +166,13 @@ const BUILT_IN_SETTINGS_CATEGORIES: Readonly<
   >
 > = Object.freeze({
   systemSettings: Object.freeze([
-    [SYSTEM_SETTINGS_CATEGORIES.application, 50, LayoutTemplate],
     [SYSTEM_SETTINGS_CATEGORIES.account, 100, ShieldCheck],
-    [SYSTEM_SETTINGS_CATEGORIES.automation, 200, Workflow],
+    [SYSTEM_SETTINGS_CATEGORIES.ai, 200, Bot, true],
     [SYSTEM_SETTINGS_CATEGORIES.messages, 300, Bell],
-    [SYSTEM_SETTINGS_CATEGORIES.ai, 400, Bot, true],
+    [SYSTEM_SETTINGS_CATEGORIES.automation, 400, Workflow],
     [SYSTEM_SETTINGS_CATEGORIES.data, 500, Database],
-    [SYSTEM_SETTINGS_CATEGORIES.system, 600, Settings2],
+    [SYSTEM_SETTINGS_CATEGORIES.application, 600, LayoutTemplate],
+    [SYSTEM_SETTINGS_CATEGORIES.system, 700, Settings2],
     [SYSTEM_SETTINGS_CATEGORIES.other, 900, Ellipsis],
   ] as const),
   personalSettings: Object.freeze([

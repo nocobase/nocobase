@@ -142,25 +142,39 @@ export function remaining(): SettingsMenuRemainingSpec {
 }
 
 /**
- * Custom layout for the System settings menu. Leave `undefined` to use the default flat layout where only
- * submenu-marked suites (such as AI) collapse into a submenu.
+ * Layout of the System settings menu: four blocks split by dividers, then whatever no block names.
  *
- * Example:
- * ```ts
- * export const systemSettingsMenu: SettingsMenuBuilder = () => [
- *   item('appearance'),
- *   divider(),
- *   group({
- *     id: 'access',
- *     title: 'Access',
- *     children: [item('settingsUsers'), item('settingsRoles')],
- *   }),
- *   divider(),
- *   remaining(),
- * ];
- * ```
+ * 1. Accounts, organization and security: Users first, so `/settings` opens it, then the Organization submenu when that
+ *    plugin is installed, then the rest of Accounts and permissions.
+ * 2. AI, messages and automation: the AI submenu (MCP included), then Messages, then Workflows and automation.
+ * 3. Data and files.
+ * 4. Application and system: Application & appearance, Plugins, Deployment management when installed, then the rest of
+ *    System.
+ *
+ * `remaining()` keeps the application's own categories and `other` visible after the last divider. Entries the viewer
+ * may not open are filtered out before this runs, and an empty block leaves no leading, trailing or double divider.
+ * Pages are named by route id and categories by route name, so a page or category of another package with the same
+ * short name cannot take their place. Return a different list to rearrange the menu, or `undefined` for the flat
+ * layout in category order, where only submenu-marked categories (such as AI) fold.
  */
-export const systemSettingsMenu: SettingsMenuBuilder | undefined = undefined;
+export const systemSettingsMenu: SettingsMenuBuilder | undefined = () => [
+  item('@nocobase/app-plugin-users:settingsUsers'),
+  item('systemSettings.organization'),
+  item('systemSettings.account'),
+  divider('ai-messages-automation'),
+  item('systemSettings.ai'),
+  item('systemSettings.messages'),
+  item('systemSettings.automation'),
+  divider('data'),
+  item('systemSettings.data'),
+  divider('application-system'),
+  item('systemSettings.application'),
+  item('@nocobase/app-plugin-foundation:plugins'),
+  item('systemSettings.deploymentManagement'),
+  item('systemSettings.system'),
+  divider('remaining'),
+  remaining(),
+];
 
 /** Custom layout for the Personal settings menu (page and dialog alike). Leave `undefined` for the default flat list. */
 export const personalSettingsMenu: SettingsMenuBuilder | undefined = undefined;

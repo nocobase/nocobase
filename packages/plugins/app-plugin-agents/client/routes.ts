@@ -148,17 +148,22 @@ export const mcpRoute: AppClientRoutePageDefinition = {
   componentLoader: () => import('./pages/mcp/index.js'),
 };
 
-/** The System settings category of MCP access, `parent: 'mcp'` for another page that belongs beside it. */
-export const MCP_SETTINGS_CATEGORY = 'mcp';
+/**
+ * The System settings category of MCP access. MCP access now sits inside AI, so this names the AI category and a page
+ * that joins it with `parent` lands beside MCP access.
+ *
+ * @deprecated Use `SYSTEM_SETTINGS_CATEGORIES.ai` from `@nocobase/app-client/plugins`.
+ */
+export const MCP_SETTINGS_CATEGORY: typeof SYSTEM_SETTINGS_CATEGORIES.ai =
+  SYSTEM_SETTINGS_CATEGORIES.ai;
 
 /** Where the settings pages link an agent: the agents page beside them (`/settings/agents`). */
 const SETTINGS_MOUNT = settingsMount(`${SYSTEM_SETTINGS_ROUTE_PATH}/agents`);
 
 /**
- * The agent management pages as System settings pages in the built-in AI category (`/settings/agents`,
- * `/settings/runtimes`, `/settings/skills`, `/settings/models`, `/settings/usage`) and MCP access (`/settings/mcp`) in
- * the `mcp` category after it, titled in this plugin's
- * namespace. The plugin registers them whatever its options; replace one with the application's
+ * The agent management pages as System settings pages in the built-in AI category, in this order: Agents
+ * (`/settings/agents`), Models (`/settings/models`), Runtimes (`/settings/runtimes`), Skills (`/settings/skills`), MCP
+ * access (`/settings/mcp`) and Usage (`/settings/usage`), titled in this plugin's namespace. The plugin registers them whatever its options; replace one with the application's
  * `routeComponentOverrides` (`@nocobase/app-plugin-agents:agents`, `:models`, `:runtimes`, `:skills`, `:usage`, `:mcp`).
  */
 export const agentsSettingsRoutes: AppClientSystemSettingsRoutesContribution =
@@ -167,26 +172,17 @@ export const agentsSettingsRoutes: AppClientSystemSettingsRoutesContribution =
     settingsPage(modelsRoute, 'models', BrainCircuit, 200),
     settingsPage(runtimesRoute, 'runtimes', Server, 300),
     settingsPage(skillsRoute, 'skills', Sparkles, 400),
-    settingsPage(usageRoute, 'usage', ChartColumn, 500),
-    // A category of its own, after AI: the settings menu shows its page as a top-level "MCP" entry, and MCP servers the
-    // application connects to can join it later.
     {
-      name: MCP_SETTINGS_CATEGORY,
-      category: true,
-      navigation: { title: 'mcp.menu', icon: Plug, order: 450 },
-      children: [],
-    },
-    {
-      ...settingsPage(mcpRoute, 'mcp', Plug, 100),
-      parent: MCP_SETTINGS_CATEGORY,
+      ...settingsPage(mcpRoute, 'mcp', Plug, 450),
       // The menu says "MCP"; the page, its breadcrumb and permission say "MCP access".
       navigation: {
         title: 'mcp.menu',
         icon: Plug,
-        order: 100,
+        order: 450,
         description: 'mcp.description',
       },
     },
+    settingsPage(usageRoute, 'usage', ChartColumn, 500),
   ]);
 
 /**
