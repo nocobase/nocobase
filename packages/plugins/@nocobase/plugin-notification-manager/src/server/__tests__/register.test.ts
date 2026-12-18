@@ -539,6 +539,14 @@ describe('notification manager server', () => {
     );
   });
 
+  test('concurrent channel lookups share cache initialization and can retry after failure', async () => {
+    const plugin = new PluginNotificationManagerServer(app, { name: 'notification-cache-test' });
+    const create = vi.spyOn(app.cacheManager, 'createCache').mockRejectedValueOnce(new Error('cache unavailable'));
+    await expect(plugin.getChannel('missing')).rejects.toThrow('cache unavailable');
+    await Promise.all(Array.from({ length: 10 }, () => plugin.getChannel('missing')));
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+
   test('plugin should reuse channels cache after initial load', async () => {
     const plugin = app.pm.get('notification-manager') as PluginNotificationManagerServer;
     const repository = app.db.getRepository(COLLECTION_NAME.channels);

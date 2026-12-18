@@ -7,11 +7,19 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { FactoryStore, Store, caching, Cache as BasicCache } from 'cache-manager';
+import { FactoryStore, MemoryConfig, Store, caching, Cache as BasicCache } from 'cache-manager';
 import { Cache } from './cache';
 import lodash from 'lodash';
 import { RedisStore, redisStore } from 'cache-manager-redis-yet';
-import deepmerge from 'deepmerge';
+import { EventEmitter } from 'events';
+import {
+  CacheLogger,
+  closeRedisClient,
+  logRedisError,
+  openRedisStore,
+  splitRedisOptions,
+  wrapRedisStore,
+} from './redis-store';
 import { MemoryBloomFilter } from './bloom-filter/memory-bloom-filter';
 import { BloomFilter } from './bloom-filter';
 import { RedisBloomFilter } from './bloom-filter/redis-bloom-filter';
@@ -25,8 +33,17 @@ type StoreOptions = {
   [key: string]: any;
 };
 
+type CacheOptions = { name: string; prefix?: string; store?: string; [key: string]: any };
+
+type StoreEntry = {
+  definition: StoreOptions;
+  clientOptions?: Record<string, unknown>;
+  ready: Promise<BasicCache>;
+};
+
 export type CacheManagerOptions = Partial<{
   defaultStore: string;
+  logger: CacheLogger;
   stores: {
     [storeType: string]: StoreOptions;
   };
@@ -36,13 +53,11 @@ export type CacheManagerOptions = Partial<{
 export class CacheManager {
   defaultStore: string;
   prefix?: string;
-  private stores = new Map<
-    string,
-    {
-      store: BasicCache;
-      close?: (store: Store) => Promise<void>;
-    }
-  >();
+  private logger: CacheLogger;
+  private sharedStores = new Map<StoreOptions, StoreEntry>();
+  private namedStores = new Map<string, StoreEntry>();
+  private pending = new Map<string, { options: CacheOptions; ready: Promise<Cache> }>();
+  private closing?: Promise<void>;
   /**
    * @internal
    */
@@ -53,45 +68,22 @@ export class CacheManager {
   caches = new Map<string, Cache>();
 
   constructor(options?: CacheManagerOptions) {
-    const defaultOptions: CacheManagerOptions = {
-      defaultStore: 'memory',
-      stores: {
-        memory: {
-          store: 'memory',
-          // global config
-          max: 2000,
-        },
-        redis: {
-          store: redisStore,
-          close: async (redis: RedisStore) => {
-            if (!redis.client?.isOpen) {
-              return;
-            }
-            await redis.client.quit();
-          },
-        },
+    this.logger = options?.logger ?? { error: console.error, warn: console.warn };
+    this.defaultStore = options?.defaultStore ?? 'memory';
+    this.prefix = options?.prefix;
+    const stores: Record<string, StoreOptions> = {
+      memory: { store: 'memory', max: 2000 },
+      redis: {
+        store: redisStore,
+        close: (redis: RedisStore) => closeRedisClient(redis.client, this.logger, 'redis'),
       },
     };
-    const cacheOptions = deepmerge(defaultOptions, options || {});
-    const { defaultStore = 'memory', stores, prefix } = cacheOptions;
-    this.defaultStore = defaultStore;
-    this.prefix = prefix;
-    for (const [name, store] of Object.entries(stores)) {
-      const { store: s, ...globalConfig } = store;
-      this.registerStore({ name, store: s, ...globalConfig });
+    for (const [name, config] of Object.entries(options?.stores ?? {})) {
+      stores[name] = { ...stores[name], ...config };
     }
-  }
-
-  private async createStore(options: { name: string; storeType: string; [key: string]: any }) {
-    const { name, storeType: type, ...config } = options;
-    const storeType = this.storeTypes.get(type) as any;
-    if (!storeType) {
-      throw new Error(`Create cache failed, store type [${type}] is unavailable or not registered`);
+    for (const [name, definition] of Object.entries(stores)) {
+      this.storeTypes.set(name, definition);
     }
-    const { store: s, close, ...globalConfig } = storeType;
-    const store = await caching(s, { ...globalConfig, ...config });
-    this.stores.set(name, { close, store });
-    return store;
   }
 
   registerStore(options: { name: string } & StoreOptions) {
@@ -99,27 +91,111 @@ export class CacheManager {
     this.storeTypes.set(name, rest);
   }
 
-  private newCache(options: { name: string; prefix?: string; store: BasicCache }) {
-    const { name, prefix, store } = options;
-    const cache = new Cache({ name, prefix, store });
+  async createCache(options: CacheOptions): Promise<Cache> {
+    if (this.closing) {
+      throw new Error('Cache manager is closing');
+    }
+    const { name } = options;
+    const pending = this.pending.get(name);
+    if (pending && (options.store ?? this.defaultStore) !== 'memory' && lodash.isEqual(options, pending.options)) {
+      return pending.ready;
+    }
+    // Serialize replacements of a named store, including retries after a failed initialization.
+    const ready = (pending ? pending.ready.catch(() => undefined) : Promise.resolve()).then(() => {
+      if (this.closing) {
+        throw new Error('Cache manager is closing');
+      }
+      return this.initializeCache(options);
+    });
+    this.pending.set(name, { options, ready });
+    try {
+      return await ready;
+    } finally {
+      if (this.pending.get(name)?.ready === ready) {
+        this.pending.delete(name);
+      }
+    }
+  }
+
+  private async initializeCache({ name, prefix, store = this.defaultStore, ...rawConfig }: CacheOptions) {
+    const definition = this.storeTypes.get(store);
+    if (!definition) {
+      throw new Error(`Create cache failed, store type [${store}] is unavailable or not registered`);
+    }
+    const { store: factory, close, ...defaults } = definition;
+    const overrides = lodash.omitBy(rawConfig, lodash.isUndefined);
+    const config = { ...defaults, ...overrides };
+    const redis =
+      factory === redisStore &&
+      splitRedisOptions({
+        ...config,
+        socket: { ...defaults.socket, ...overrides.socket },
+      });
+    const redisDefaults = redis && splitRedisOptions(defaults);
+    const shared = redis
+      ? lodash.isEqual(redis.client, redisDefaults.client)
+      : store !== 'memory' && lodash.isEmpty(overrides);
+    const open = () =>
+      redis
+        ? openRedisStore(redis.client, redisDefaults.cache, shared ? store : name, this.logger, () =>
+            Boolean(this.closing),
+          )
+        : this.openCustomStore(factory, config, store);
+    const previous = this.namedStores.get(name);
+    let entry: StoreEntry;
+    if (shared) {
+      entry = this.getSharedStore(definition, open);
+    } else if (redis && previous?.definition === definition && lodash.isEqual(redis.client, previous.clientOptions)) {
+      entry = previous;
+    } else {
+      entry = { definition, clientOptions: redis ? redis.client : undefined, ready: open() };
+    }
+
+    const base = await entry.ready;
+    const cacheStore =
+      redis && !lodash.isEqual(redis.cache, redisDefaults.cache)
+        ? await wrapRedisStore((base.store as RedisStore).client, redis.cache)
+        : base;
+    if (shared) {
+      this.namedStores.delete(name);
+    } else {
+      this.namedStores.set(name, entry);
+    }
+    const cache = new Cache({
+      name,
+      prefix: this.prefix ? (prefix ? `${this.prefix}:${prefix}` : this.prefix) : prefix,
+      store: cacheStore,
+    });
     this.caches.set(name, cache);
+    if (previous && previous !== entry) {
+      await this.closeStore(previous);
+    }
     return cache;
   }
 
-  async createCache(options: { name: string; prefix?: string; store?: string; [key: string]: any }) {
-    const { name, store = this.defaultStore, ...config } = options;
-    let { prefix } = options;
-    prefix = this.prefix ? (prefix ? `${this.prefix}:${prefix}` : this.prefix) : prefix;
-    if (!lodash.isEmpty(config) || store === 'memory') {
-      const newStore = await this.createStore({ name, storeType: store, ...config });
-      return this.newCache({ name, prefix, store: newStore });
+  private getSharedStore(definition: StoreOptions, open: () => Promise<BasicCache>) {
+    let entry = this.sharedStores.get(definition);
+    if (!entry) {
+      const ready = open().catch((err) => {
+        this.sharedStores.delete(definition);
+        throw err;
+      });
+      entry = { definition, ready };
+      this.sharedStores.set(definition, entry);
     }
-    const s = this.stores.get(store);
-    if (!s) {
-      const defaultStore = await this.createStore({ name: store, storeType: store });
-      return this.newCache({ name, prefix, store: defaultStore });
+    return entry;
+  }
+
+  private async openCustomStore(factory: StoreOptions['store'], config: Record<string, unknown>, type: string) {
+    const cache =
+      factory === 'memory' ? await caching('memory', config as MemoryConfig) : await caching(factory, config);
+    if (type === 'redis') {
+      const client = (cache.store as Partial<RedisStore>).client;
+      if (client instanceof EventEmitter && client.listenerCount('error') === 0) {
+        client.on('error', (err: Error) => logRedisError(this.logger, type, err));
+      }
     }
-    return this.newCache({ name, prefix, store: s.store });
+    return cache;
   }
 
   getCache(name: string): Cache {
@@ -131,20 +207,43 @@ export class CacheManager {
   }
 
   async flushAll() {
-    const promises = [];
+    const stores = new Map<Store | RedisStore['client'], Store>();
     for (const cache of this.caches.values()) {
-      promises.push(cache.reset());
+      const store = cache.store.store;
+      const redis = store as Partial<RedisStore>;
+      stores.set(redis.name === 'redis' && redis.client ? redis.client : store, store);
     }
-    await Promise.all(promises);
+    await Promise.all(Array.from(stores.values(), (store) => store.reset()));
+  }
+
+  private async closeStore({ definition, ready }: StoreEntry) {
+    const { store } = await ready;
+    if (definition.close) {
+      await definition.close(store);
+    } else if (definition.store === redisStore) {
+      await closeRedisClient((store as RedisStore).client, this.logger, 'redis');
+    }
   }
 
   async close() {
-    const promises = [];
-    for (const s of this.stores.values()) {
-      const { close, store } = s;
-      close && promises.push(close(store.store));
+    this.closing ??= this.closeStores().finally(() => {
+      this.closing = undefined;
+    });
+    await this.closing;
+  }
+
+  private async closeStores() {
+    await Promise.allSettled(Array.from(this.pending.values(), ({ ready }) => ready));
+    const stores = [...this.sharedStores.values(), ...this.namedStores.values()];
+    const results = await Promise.allSettled(stores.map((entry) => this.closeStore(entry)));
+    this.sharedStores.clear();
+    this.namedStores.clear();
+    this.caches.clear();
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        this.logger.warn?.('Failed to close cache store', { store: 'cache', err: result.reason });
+      }
     }
-    await Promise.all(promises);
   }
 
   /**

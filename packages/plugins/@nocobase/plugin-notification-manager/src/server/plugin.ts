@@ -19,19 +19,23 @@ export class PluginNotificationManagerServer extends Plugin {
   private manager: NotificationManager;
   logger: Logger;
   cache: Cache;
+  private pendingCache?: Promise<Cache>;
 
   get sendQueueChannel() {
     return `${this.name}.send`;
   }
 
   private async ensureCache() {
-    if (!this.cache) {
-      this.cache = await this.app.cacheManager.createCache({
-        name: this.name,
-        prefix: this.name,
-      });
+    if (this.cache) {
+      return this.cache;
     }
-    return this.cache;
+    this.pendingCache ??= this.app.cacheManager.createCache({ name: this.name, prefix: this.name });
+    try {
+      this.cache = await this.pendingCache;
+      return this.cache;
+    } finally {
+      this.pendingCache = undefined;
+    }
   }
 
   parseChannel(instance) {
