@@ -11,7 +11,6 @@ import {
   Copy,
   FolderOpen,
   Minus,
-  RefreshCw,
   X,
 } from 'lucide-react';
 import {
@@ -30,6 +29,7 @@ import {
 } from '../../components/list-feedback.js';
 import { PageHeader } from '../../components/page-header.js';
 import { PendingButton } from '../../components/pending-button.js';
+import { RefreshButton } from '../../components/refresh-button.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import {
   Alert,
@@ -119,15 +119,11 @@ export function FileStorageRefreshButton({
   readonly t: Translate;
 }): ReactElement {
   return (
-    <PendingButton
-      variant='outline'
-      busy={reloading}
-      pendingLabel={t('storage.refreshing')}
-      onClick={onReload}
-    >
-      <RefreshCw aria-hidden='true' />
-      {t('storage.refresh')}
-    </PendingButton>
+    <RefreshButton
+      label={t('storage.refresh')}
+      refreshing={reloading}
+      onRefresh={onReload}
+    />
   );
 }
 

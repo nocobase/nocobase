@@ -22,7 +22,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     attention_other: '{{count}} 個外掛需要注意，已排在最前面。',
     search: '搜尋名稱或套件名稱',
     refresh: '重新整理',
-    refreshing: '正在重新整理…',
     empty: '沒有符合條件的外掛。',
   },
   filters: {

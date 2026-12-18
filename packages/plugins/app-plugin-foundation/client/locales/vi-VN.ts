@@ -23,7 +23,6 @@ const viVN: LocaleResource<typeof enUS> = {
     attention_other: '{{count}} plugin cần chú ý và được xếp lên đầu.',
     search: 'Tìm theo tên hoặc gói',
     refresh: 'Làm mới',
-    refreshing: 'Đang làm mới…',
     empty: 'Không có plugin nào phù hợp.',
   },
   filters: {

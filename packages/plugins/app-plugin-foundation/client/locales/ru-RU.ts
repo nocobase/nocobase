@@ -28,7 +28,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       'Плагинов, требующих внимания: {{count}}. Они показаны первыми.',
     search: 'Поиск по имени или пакету',
     refresh: 'Обновить',
-    refreshing: 'Обновление…',
     empty: 'Нет подходящих плагинов.',
   },
   filters: {

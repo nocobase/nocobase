@@ -33,7 +33,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'Speichereinstellungen und die Funktionen ansehen, die den jeweiligen Speicher nutzen.',
     checkAction: 'Speicher prüfen',
     refresh: 'Aktualisieren',
-    refreshing: 'Wird aktualisiert…',
     refreshErrors: {
       failed:
         'Aktualisierung fehlgeschlagen. Die zuletzt geladenen Daten werden angezeigt.',

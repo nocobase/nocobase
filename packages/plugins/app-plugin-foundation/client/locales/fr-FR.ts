@@ -27,7 +27,6 @@ const frFR: LocaleResource<typeof enUS> = {
       '{{count}} plugins demandent votre attention et apparaissent en premier.',
     search: 'Rechercher par nom ou paquet',
     refresh: 'Actualiser',
-    refreshing: 'Actualisation…',
     empty: 'Aucun plugin ne correspond.',
   },
   filters: {

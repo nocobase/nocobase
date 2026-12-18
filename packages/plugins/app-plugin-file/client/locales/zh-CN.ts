@@ -30,7 +30,6 @@ const zhCN: LocaleResource<typeof enUS> = {
     description: '查看文件存储配置和使用这些存储的功能。',
     checkAction: '检查存储',
     refresh: '刷新',
-    refreshing: '正在刷新…',
     refreshErrors: {
       failed: '刷新失败，当前显示上次加载的数据。',
       forbidden: '你已没有查看文件存储的权限，当前显示上次加载的数据。',

@@ -23,7 +23,7 @@ function: Database Explorer
   {
     "key": "database-explorer.refresh",
     "title": "An administrator sees a schema change made outside the application",
-    "expected": "After a column or table is added directly in the database, pressing Refresh shows it in the table list and in the open table without restarting the application."
+    "expected": "After a column or table is added directly in the database, pressing Refresh shows it in the table list and in the open table without restarting the application. Refresh is the last icon button in the page header, named and tooltipped \"Refresh\" on hover and keyboard focus; its icon spins and further presses do nothing until the table list, the open table and its physical structure have all been read again, and it can be pressed again after they load or fail."
   },
   {
     "key": "database-explorer.narrow-panel",

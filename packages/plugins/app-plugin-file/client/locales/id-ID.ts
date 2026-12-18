@@ -33,7 +33,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Lihat pengaturan penyimpanan dan fitur yang menggunakan setiap disk.',
     checkAction: 'Periksa penyimpanan',
     refresh: 'Muat ulang',
-    refreshing: 'Memuat ulang…',
     refreshErrors: {
       failed: 'Gagal memuat ulang. Menampilkan data yang terakhir dimuat.',
       forbidden:

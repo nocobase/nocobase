@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, BookOpen, Plus, RefreshCw } from 'lucide-react';
+import { AlertTriangle, BookOpen, Plus } from 'lucide-react';
 import {
   useCallback,
   useState,
@@ -10,6 +10,7 @@ import {
 import { MailPageTabs } from '../components/mail-page-tabs.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
+import { RefreshButton } from '../components/refresh-button.js';
 import { Button } from '../components/ui/button.js';
 import {
   MAIL_SETTINGS_TABS,
@@ -66,6 +67,7 @@ export function MailSettingsView<TExtra extends string>({
   });
   // A Provider to edit, or `'new'` to add one.
   const [editing, setEditing] = useState<MailSettingsProvider | 'new'>();
+  const [tabLoading, setTabLoading] = useState(false);
   const openGuide = (next: MailGuideTab = '') =>
     setGuide({ open: true, tab: next });
 
@@ -131,7 +133,9 @@ export function MailSettingsView<TExtra extends string>({
   const canEdit = Boolean(
     configuration?.storeEnabled && configuration.canManage,
   );
-  const loading = overview.loading || accounts.loading || failures.loading;
+  // Refresh also reloads the page of accounts or logs the current tab shows, so it is busy until that page arrives.
+  const loading =
+    overview.loading || accounts.loading || failures.loading || tabLoading;
 
   return (
     <PageContainer>
@@ -139,13 +143,6 @@ export function MailSettingsView<TExtra extends string>({
         actions={
           <>
             {headerActions}
-            <Button disabled={loading} onClick={refresh} variant='outline'>
-              <RefreshCw
-                aria-hidden='true'
-                className={loading ? 'animate-spin' : undefined}
-              />
-              {t('pages.settings.refresh', { defaultValue: 'Refresh' })}
-            </Button>
             {tab !== 'providers' || !overview.data ? null : canEdit ? (
               overview.data.providerTypes?.length ? (
                 <Button onClick={() => setEditing('new')}>
@@ -163,6 +160,11 @@ export function MailSettingsView<TExtra extends string>({
                 })}
               </Button>
             )}
+            <RefreshButton
+              label={t('pages.settings.refresh', { defaultValue: 'Refresh' })}
+              onRefresh={refresh}
+              refreshing={loading}
+            />
           </>
         }
         title={t('pages.settings.title', {
@@ -282,6 +284,7 @@ export function MailSettingsView<TExtra extends string>({
             initialStatus={filters.accounts?.status}
             key={filtersKey}
             onShowRuns={showRuns}
+            onLoadingChange={setTabLoading}
             overview={overview.data}
             refreshKey={refreshKey}
           />
@@ -294,6 +297,7 @@ export function MailSettingsView<TExtra extends string>({
             asOf={asOf}
             members={members}
             onChanged={failures.reload}
+            onLoadingChange={setTabLoading}
           />
         ) : null}
         {tab === 'submissions' ? (
@@ -304,6 +308,7 @@ export function MailSettingsView<TExtra extends string>({
             asOf={asOf}
             members={members}
             onChanged={failures.reload}
+            onLoadingChange={setTabLoading}
           />
         ) : null}
         {tab === 'runtime' ? (

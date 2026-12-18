@@ -25,7 +25,6 @@ const idID: LocaleResource<typeof enUS> = {
       '{{count}} plugin perlu perhatian dan ditampilkan paling atas.',
     search: 'Cari berdasarkan nama atau paket',
     refresh: 'Segarkan',
-    refreshing: 'Menyegarkan…',
     empty: 'Tidak ada plugin yang cocok.',
   },
   filters: {

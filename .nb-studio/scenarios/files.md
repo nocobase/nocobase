@@ -63,7 +63,7 @@ function: File upload and storage
   {
     "key": "files.storage-refresh-failed",
     "title": "An administrator refreshes File storage while the server cannot answer",
-    "expected": "The storages and features loaded before stay on the page, with a message saying the refresh failed and the last loaded data is shown."
+    "expected": "Refresh is the last icon button in the page header, with a \"Refresh\" tooltip on hover and keyboard focus, while Check all disks keeps its label; while the refresh runs its icon spins and further presses do nothing. When it fails, the storages and features loaded before stay on the page with a message saying the refresh failed and the last loaded data is shown, and Refresh can be pressed again."
   },
   {
     "key": "files.storage-copy-config",

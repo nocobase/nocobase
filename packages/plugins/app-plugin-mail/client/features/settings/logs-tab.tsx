@@ -31,7 +31,10 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog.js';
 import { Button } from '../../components/ui/button.js';
-import { useMailCursorLogPage } from '../../hooks/use-mail-log-page.js';
+import {
+  useMailCursorLogPage,
+  useReportLoading,
+} from '../../hooks/use-mail-log-page.js';
 import type { MailSettingsFilters } from '../../hooks/use-mail-settings.js';
 import {
   formatMailDateTime,
@@ -337,6 +340,7 @@ export function SyncRunsTab({
   members,
   accountLabel,
   onChanged,
+  onLoadingChange,
 }: {
   readonly initial: LogFilters;
   /** The end of the time window: when the tab opened or the page was refreshed. */
@@ -344,6 +348,8 @@ export function SyncRunsTab({
   readonly members: readonly (readonly [string, string])[];
   readonly accountLabel: (accountId: string) => ReactNode;
   readonly onChanged: () => void;
+  /** Told whether the page of the log shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
@@ -352,6 +358,7 @@ export function SyncRunsTab({
     asOf,
     useCallback((request) => mail.listManagedSyncRunsPage(request), [mail]),
   );
+  useReportLoading(onLoadingChange, state.page.loading);
   const confirm = useConfirmedAction<MailSyncRunView>({
     run: ({ item, action }) =>
       action === 'retry'
@@ -497,6 +504,7 @@ export function SubmissionsTab({
   members,
   accountLabel,
   onChanged,
+  onLoadingChange,
 }: {
   readonly initial: LogFilters;
   /** The end of the time window: when the tab opened or the page was refreshed. */
@@ -504,6 +512,8 @@ export function SubmissionsTab({
   readonly members: readonly (readonly [string, string])[];
   readonly accountLabel: (accountId: string) => ReactNode;
   readonly onChanged: () => void;
+  /** Told whether the page of the log shown is loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const mail = useMailClient();
@@ -512,6 +522,7 @@ export function SubmissionsTab({
     asOf,
     useCallback((request) => mail.listManagedSubmissionsPage(request), [mail]),
   );
+  useReportLoading(onLoadingChange, state.page.loading);
   const confirm = useConfirmedAction<MailManagedSubmissionView>({
     run: ({ item, action }) =>
       action === 'retry'
