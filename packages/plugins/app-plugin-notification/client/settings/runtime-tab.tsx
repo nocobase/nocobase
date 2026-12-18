@@ -18,7 +18,7 @@ import { Skeleton } from '../components/ui/skeleton.js';
 import { Spinner } from '../components/ui/spinner.js';
 import { failedFields, failureMessage, useNotificationText } from '../text.js';
 import { useLeaveGuard, useSavedToast } from './guards.js';
-import { useLoaded, useSettingsApi } from './hooks.js';
+import { useLoaded, useReportLoading, useSettingsApi } from './hooks.js';
 import { SettingInput } from './setting-fields.js';
 import {
   settingChanged,
@@ -37,6 +37,7 @@ export function RuntimeTab({
   onGuide,
   focusField,
   onFocused,
+  onLoadingChange,
 }: {
   /** Changes when the page is refreshed, to load the settings again. */
   readonly revision: number;
@@ -45,13 +46,16 @@ export function RuntimeTab({
   /** A setting to scroll to and focus once the settings show, such as `push.contact` from a channel's issue. */
   readonly focusField?: string | null;
   readonly onFocused?: () => void;
+  /** Told whether the settings are loading, so the page header's Refresh can show it. */
+  readonly onLoadingChange?: (loading: boolean) => void;
 }): ReactElement {
   const api = useSettingsApi();
   const { language } = useNotificationText();
-  const [loaded, reload] = useLoaded(
+  const [loaded, reload, loading] = useLoaded(
     () => api.runtimeSettings(),
     `runtime:${language}`,
   );
+  useReportLoading(onLoadingChange, loading);
   // A refresh of the page loads them again and keeps the changes not saved yet.
   useEffect(() => {
     if (revision) reload();

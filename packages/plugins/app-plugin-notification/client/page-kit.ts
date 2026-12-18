@@ -8,6 +8,7 @@ export {
   TabsList,
   TabsTrigger,
 } from './components/ui/tabs.js';
+export { RefreshButton } from './components/refresh-button.js';
 export { NotificationKinds } from './components/templates.js';
 export { ChannelGuide, ChannelsTab } from './settings/channels-tab.js';
 export { canAddChannel, offersChannelGuide } from './settings/hooks.js';
