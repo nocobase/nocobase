@@ -146,9 +146,19 @@ export function createUserPreferencesService(
     entries: readonly (readonly [string, string])[],
   ) {
     if (!entries.length) return;
-    // The owner exists even before the first preference. Serialize quota checks
-    // and deletion on that same row, including writes from other processes.
-    await lockUserForAdministration(connection, userId);
+    if (connection.dialect === 'sqlite') {
+      // Acquire SQLite's writer lock before reading the quota. An empty key
+      // cannot exist, and preference-only callers may not write the user table.
+      await connection.query
+        .updateTable(TABLE)
+        .set({ userId })
+        .where('userId', '=', userId)
+        .where('key', '=', '')
+        .execute();
+    } else {
+      // The owner row exists even before the first preference.
+      await lockUserForAdministration(connection, userId);
+    }
     const owner = await connection.query
       .selectFrom('user')
       .select('id')
