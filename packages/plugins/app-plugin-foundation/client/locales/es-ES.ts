@@ -28,10 +28,11 @@ const esES: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: 'Mostrar',
-    all: 'Todos {{count}}',
-    enabled: 'Habilitados {{count}}',
-    disabled: 'No habilitados {{count}}',
-    attention: 'Requieren atención {{count}}',
+    all: 'Todos',
+    enabled: 'Habilitados',
+    disabled: 'No habilitados',
+    attention: 'Requieren atención',
+    reset: 'Restablecer',
   },
   columns: {
     plugin: 'Plugin',

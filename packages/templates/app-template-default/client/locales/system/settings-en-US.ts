@@ -28,7 +28,7 @@ const settings = {
   navigation: 'Settings navigation',
   open: 'Open system settings',
   leave: 'Leave system settings',
-  search: 'Find a setting',
+  search: 'Search settings',
   clearSearch: 'Clear search',
   noMatches: 'No matching settings',
   personal: {
@@ -38,7 +38,9 @@ const settings = {
     appearance: {
       title: 'Preferences',
       description: 'Choose your interface language, color scheme and theme.',
-      languageSection: 'Language and region',
+      pageDescription:
+        'Choose your own interface language, color scheme and theme. Changes apply to your account only.',
+      languageSection: 'Language',
       language: 'Interface language',
       appearanceSection: 'Color scheme and theme',
       preset: 'Theme',

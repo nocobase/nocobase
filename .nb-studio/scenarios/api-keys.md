@@ -110,7 +110,23 @@ function: Personal and system API keys
   {
     "key": "api-keys.member-review",
     "title": "An administrator reviews members' personal keys",
-    "expected": "Review member keys explains that it shows permission summaries and last use, that only managers revoke and that secrets and permissions stay hidden or fixed. Filtering by Inherits member permissions lists only keys that follow their member, each labeled Inherits member permissions.",
+    "expected": "Review member keys explains that it shows permission summaries and last use, that only managers revoke and that secrets and permissions stay hidden or fixed. The search comes first, then All, Inherits member permissions and Unused for 90 days as gray segments. Filtering by Inherits member permissions lists only keys that follow their member, each labeled Inherits member permissions; Reset clears the search and returns to All.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.system-key-expiry",
+    "title": "An administrator chooses how long a new system key lasts",
+    "expected": "New system key shows Expires in as light gray segmented choices of 30, 90, 180 and 365 days and Never, with 365 days chosen. Clicking an option or pressing the arrow keys changes the choice, and the created key appears in System keys with the matching days left."
+  },
+  {
+    "key": "api-keys.personal-key-expiry",
+    "title": "A member picks an expiry the key rules allow",
+    "expected": "With a longest lifetime set in Key rules, New personal key offers only durations up to it with the rule's default chosen, and Never is struck through and cannot be chosen by click or arrow keys for Custom permissions. After choosing Never under Same as me and switching back to Custom, the chosen duration is the one Tab reaches and arrow keys change."
+  },
+  {
+    "key": "api-keys.key-rules-durations",
+    "title": "An administrator limits personal key lifetimes in Key rules",
+    "expected": "Lowering Longest personal key lifetime removes longer options from Default lifetime of a new personal key and lowers its choice when needed, and Tab still reaches the chosen default so arrow keys can change it. After Save and a reload the three duration rows keep their values. Someone who may read but not manage the rules sees the rows with a dashed outline and their current values, cannot change them by click or keyboard, and has no Save button.",
     "permission": true
   }
 ]

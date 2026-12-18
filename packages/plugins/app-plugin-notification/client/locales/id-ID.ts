@@ -210,6 +210,8 @@ const idID: LocaleResource<typeof enUS> = {
           'Masukkan minimal 1 permintaan dan jendela 1 sampai 86400 detik, berupa bilangan bulat.',
         name: 'Awali dengan huruf dan gunakan hanya huruf, angka, - atau _; tidak boleh sama dengan kanal lain.',
         invalid: 'Periksa nilai ini.',
+        userNeedsPassword: 'Isi juga kata sandi jika mengisi nama pengguna.',
+        passwordNeedsUser: 'Isi juga nama pengguna jika mengisi kata sandi.',
       },
     },
     change: {
@@ -246,7 +248,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Konfigurasikan kanal notifikasi "{{type}}" di aplikasi NocoBase ini. Pastikan dulu plugin penyedianya terdaftar, lalu atur {{fields}} melalui konfigurasi aplikasi. Petakan rahasia secara eksplisit dari lingkungan deployment dan simpan kredensial di luar repositori. Setelah itu sebutkan file yang diubah dan variabel lingkungan yang dibutuhkan, serta jelaskan cara memulai ulang, cara menguji, dan siapa penerima pesan uji.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: '{{count}} pengiriman gagal dalam 24 jam terakhir.',
+    failureSummary_one: '{{count}} pengiriman gagal dalam 24 jam terakhir.',
+    failureSummary_other: '{{count}} pengiriman gagal dalam 24 jam terakhir.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

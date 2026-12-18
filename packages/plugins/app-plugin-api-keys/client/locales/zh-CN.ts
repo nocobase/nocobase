@@ -49,7 +49,7 @@ const zhCN: LocaleResource<typeof enUS> = {
   personal: {
     title: '个人 API 密钥',
     description:
-      '个人密钥以你本人的身份调用接口，权限不会超过你当前的权限。你离开团队或被禁用时，你的密钥全部失效。对接外部系统、需要长期运行的，请让管理员在系统设置里建系统密钥。',
+      '个人密钥沿用本人身份，权限不超过本人。离队或账号停用后密钥失效。长期集成请用系统密钥。',
     myKeys: '个人密钥',
     count_one: '{{count}} 个',
     count_other: '{{count}} 个',
@@ -190,6 +190,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       sameAsMember: '跟随成员权限',
       idle: '{{count}} 天未使用',
     },
+    reset: '重置',
     columns: {
       member: '成员',
     },
@@ -202,13 +203,12 @@ const zhCN: LocaleResource<typeof enUS> = {
     revoked: '密钥已撤销',
   },
   rules: {
-    newKeysOnly:
-      '这些规则只对之后新建和轮换的密钥生效，已有密钥的有效期不变。谁能进入此页、管理系统密钥或创建个人密钥，在角色上设置。',
-    whoMay: '角色与权限',
+    newKeysOnly: '规则仅对新建或轮换的密钥生效，已有密钥有效期不变。',
+    whoMay: '前往角色与权限',
     sameAsMe: {
       title: '个人密钥的权限范围',
       description:
-        '持有这类密钥的人可能以该成员的身份登录系统。关闭此选项后，成员新建个人密钥时必须指定权限范围；开启后，新建个人密钥时可选择「与我相同」。',
+        '开启后，成员可新建「与我相同」的个人密钥，持有密钥的人可能以成员身份登录。关闭后，新建个人密钥必须指定权限范围。',
       allow: '允许成员创建拥有本人全部权限的密钥',
     },
     maxDays: {
@@ -248,10 +248,10 @@ const zhCN: LocaleResource<typeof enUS> = {
     scope: '权限范围',
     custom: '自定义（推荐）',
     customHint:
-      '从你当前拥有的权限里挑选。要读取用户目录，须手动勾选「查看用户」。密钥创建后不能修改权限。',
+      '从当前权限中选择，创建后不可修改。读取用户目录需手动勾选「查看用户」。',
     sameAsMe: '与我相同',
     sameAsMeHint:
-      '跟随你的角色允许的操作，包括以后获得的；永不包含页面访问、用户目录和仅限登录人的操作。',
+      '密钥权限随本人角色权限同步更新，不包括页面访问、读取用户目录和仅限登录用户执行的操作。',
     sameAsMeKeeps:
       '自动同步你的角色允许的操作（不含仅限登录人的操作和读取用户目录），以及全部 4 层数据规则，与你本人一致。',
     sameAsMeNever:

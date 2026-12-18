@@ -200,6 +200,8 @@ const zhTW: LocaleResource<typeof enUS> = {
           '請輸入不少於 1 的整數次數，以及 1 到 86400 秒的整數時間窗口。',
         name: '請以字母開頭，只使用字母、數字、- 或 _，且不能與其他管道重名。',
         invalid: '請檢查這個值。',
+        userNeedsPassword: '填寫使用者名稱時也需要填寫密碼。',
+        passwordNeedsUser: '填寫密碼時也需要填寫使用者名稱。',
       },
     },
     change: {
@@ -233,7 +235,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       '請在這個 NocoBase 應用程式裡設定「{{type}}」通知管道。先確認已註冊對應的通知外掛，再依應用程式設定機制設定 {{fields}}。請明確對應部署環境變數，將憑證保存在儲存庫之外。完成後列出修改的檔案與部署所需的環境變數，說明如何重新啟動、如何測試，以及測試訊息會發給誰。',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: '近 24 小時有 {{count}} 次發送失敗。',
+    failureSummary_one: '近 24 小時有 {{count}} 次發送失敗。',
+    failureSummary_other: '近 24 小時有 {{count}} 次發送失敗。',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

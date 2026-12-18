@@ -46,6 +46,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: 'Сброс пароля',
+    emailVerification: 'Подтверждение электронной почты',
     invitations: 'Приглашения пользователей',
   },
   issues: {

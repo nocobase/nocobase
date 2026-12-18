@@ -1,8 +1,9 @@
 /**
  * System settings › API keys › Rules: whether "same as me" personal keys are allowed, how long a personal key may live
  * and starts with, and after how many idle days keys are disabled. They act on keys made or rotated afterwards. Who
- * may do what is a role permission, not a rule, which the page says.
+ * may do what is a role permission, not a rule: the page links to Roles and permissions for whoever may open it.
  */
+import { ROLES_PAGE, useCan } from '@nocobase/app-plugin-authorization/client';
 import type { useTranslation } from '@nocobase/i18n/client';
 import { InfoIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode } from 'react';
@@ -14,6 +15,7 @@ import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
 import { Skeleton } from '#components/ui/skeleton';
 import { ErrorAlert } from '../components/key-parts.js';
+import { SegmentedChoices } from '../components/segmented-choices.js';
 import { ApiKeysSettingsFrame } from '../components/settings-frame.js';
 
 const MAX_CHOICES = [30, 90, 180, 365] as const;
@@ -40,6 +42,7 @@ export function KeyRulesContent({
     update,
   } = form;
   const readOnly = !mayManage;
+  const { can: mayOpenRoles } = useCan(ROLES_PAGE);
   return (
     <ApiKeysSettingsFrame tab='rules'>
       {error ? (
@@ -51,10 +54,18 @@ export function KeyRulesContent({
           <Alert>
             <InfoIcon aria-hidden />
             <AlertDescription>
-              {t('rules.newKeysOnly')}{' '}
-              <Link to='/settings/roles' className='underline'>
-                {t('rules.whoMay')}
-              </Link>
+              {t('rules.newKeysOnly')}
+              {mayOpenRoles ? (
+                <>
+                  {' '}
+                  <Link
+                    to='/settings/roles'
+                    className='font-medium text-primary underline-offset-4 hover:underline'
+                  >
+                    {t('rules.whoMay')}
+                  </Link>
+                </>
+              ) : null}
             </AlertDescription>
           </Alert>
           <Rule
@@ -76,7 +87,7 @@ export function KeyRulesContent({
             title={t('rules.maxDays.title')}
             description={t('rules.maxDays.description')}
           >
-            <Choices
+            <SegmentedChoices
               label={t('rules.maxDays.title')}
               value={draft.personalMaxDays}
               choices={[...MAX_CHOICES, null]}
@@ -93,7 +104,7 @@ export function KeyRulesContent({
             title={t('rules.defaultDays.title')}
             description={t('rules.defaultDays.description')}
           >
-            <Choices
+            <SegmentedChoices
               label={t('rules.defaultDays.title')}
               value={draft.personalDefaultDays}
               choices={DEFAULT_CHOICES.filter(
@@ -110,7 +121,7 @@ export function KeyRulesContent({
             title={t('rules.idle.title')}
             description={t('rules.idle.description')}
           >
-            <Choices
+            <SegmentedChoices
               label={t('rules.idle.title')}
               value={draft.idleDisableDays}
               choices={[null, ...IDLE_CHOICES]}
@@ -165,47 +176,6 @@ function Rule({
         <span className='text-xs text-muted-foreground'>{description}</span>
       </div>
       <div className='min-w-0'>{children}</div>
-    </div>
-  );
-}
-
-function Choices<T extends number | null>({
-  label,
-  value,
-  choices,
-  disabled,
-  format,
-  onChange,
-}: {
-  readonly label: string;
-  readonly value: T;
-  readonly choices: readonly T[];
-  readonly disabled: boolean;
-  readonly format: (value: T) => string;
-  readonly onChange: (value: T) => void;
-}): ReactElement {
-  return (
-    <div
-      role='radiogroup'
-      aria-label={label}
-      className='inline-flex w-fit max-w-full flex-wrap overflow-hidden rounded-lg border'
-    >
-      {choices.map((choice) => {
-        const checked = choice === value;
-        return (
-          <button
-            key={String(choice)}
-            type='button'
-            role='radio'
-            aria-checked={checked}
-            disabled={disabled}
-            onClick={() => onChange(choice)}
-            className={`border-l px-3 py-1.5 text-sm first:border-l-0 disabled:cursor-not-allowed ${checked ? 'bg-primary text-primary-foreground' : 'hover:bg-muted disabled:hover:bg-transparent'}`}
-          >
-            {format(choice)}
-          </button>
-        );
-      })}
     </div>
   );
 }

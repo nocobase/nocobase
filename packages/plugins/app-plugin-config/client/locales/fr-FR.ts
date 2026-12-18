@@ -44,7 +44,13 @@ const frFR: ConfigClientResource = {
     saving: 'Enregistrement…',
     failed: "Les modifications n'ont pas pu être enregistrées.",
   },
-  sections: { client: { title: 'Interface et apparence' } },
+  sections: {
+    client: {
+      title: 'Interface et apparence',
+      description:
+        'Définissez le nom de l’application, les images de marque, l’apparence par défaut et la disposition de la navigation.',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: 'Jeu de couleurs de l’aperçu',
@@ -93,7 +99,8 @@ const frFR: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: 'Valeurs par défaut pour tous ; chacun peut les changer dans ses préférences',
+      hint: 'Les préférences personnelles priment sur ces valeurs par défaut.',
+      preferences: 'Ouvrir les préférences',
       title: 'Jeu de couleurs et thème',
       scheme: 'Jeu de couleurs par défaut',
       schemes: {
@@ -121,7 +128,7 @@ const frFR: ConfigClientResource = {
         none: {
           title: 'Masqué',
           description:
-            'Avec Masqué, les paramètres système ne s’ouvrent que depuis leur adresse, /settings',
+            'Enregistrez l’adresse des paramètres système avant de masquer l’accès.',
         },
       },
       openModes: { page: 'Page', dialog: 'Boîte de dialogue' },

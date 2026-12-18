@@ -56,30 +56,21 @@ const deDE: LocaleResource<typeof enUS> = {
     navigationDescription:
       'Wie sich Personen anmelden, registrieren, Passwörter wiederherstellen und angemeldet bleiben.',
     description:
-      'Wer sich wie anmelden kann, ob sich Personen registrieren können, wie Passwörter wiederhergestellt werden und wie lange Anmeldungen gelten. Diese Einstellungen liegen in der Anwendungskonfiguration und gelten ab der Bereitstellung; diese Seite zeigt die wirksamen Werte, woher sie stammen und was Aufmerksamkeit braucht. Jeder Abschnitt erklärt, wie man ihn ändert.',
+      'Wie sich Personen anmelden, registrieren, Passwörter wiederherstellen und angemeldet bleiben.',
     loadFailed:
       'Die Authentifizierungseinstellungen konnten nicht geladen werden.',
     retry: 'Erneut versuchen',
-    howToChange: 'So ändern Sie es',
-    howToChangeNote:
-      'Stellen Sie die Anwendung nach der Änderung erneut bereit oder starten Sie sie neu. Diese Seite speichert nichts.',
     yes: 'Ja',
     no: 'Nein',
-    snippet: {
-      setByEnv: '{{path}} wird durch {{env}} festgelegt; ändern Sie es dort.',
-      invitationOnly: 'nur auf Einladung',
-      needsMailer: 'true erfordert einen E-Mail-Versand',
-      seconds: 'Sekunden, {{duration}}',
-    },
-    check: { met: 'Erfüllt', missing: 'Fehlt' },
     source: {
       env: 'Umgebungsvariable',
       file: 'config.yml',
       code: 'Code',
       default: 'Standard',
+      store: 'Hier gespeichert',
     },
     columns: {
-      value: 'Aktueller Wert',
+      actions: 'Aktionen',
       source: 'Quelle',
       method: 'Methode',
       config: 'Konfiguration',
@@ -124,7 +115,7 @@ const deDE: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}}: {{settings}} fehlt',
       migration: 'Datenbankmigration',
       noteRedeploy:
-        'Eine Anmeldemethode zu aktivieren heißt, Code oder Konfiguration zu ändern und erneut bereitzustellen; Methoden, die neue Tabellen brauchen (Zwei-Faktor-Authentifizierung, Passkeys), erfordern zusätzlich eine Datenbankmigration. Diese Seite speichert nichts.',
+        'Um eine Anmeldemethode einzuschalten, ändern Sie Code oder Konfiguration und stellen neu bereit; Methoden mit neuen Tabellen (Zwei-Faktor-Authentifizierung, Passkeys) brauchen zusätzlich eine Datenbankmigration.',
       noteUsers:
         'Deaktivieren Sie einen Benutzer, setzen Sie sein Passwort zurück oder widerrufen Sie seine Sitzungen über das Aktionsmenü seiner Zeile unter „Benutzer“.',
       password: {
@@ -174,40 +165,31 @@ const deDE: LocaleResource<typeof enUS> = {
     registration: {
       title: 'Selbstregistrierung',
       selfSignUp: 'Personen können sich selbst registrieren',
-      selfSignUpHint: 'Die Anmeldeseite zeigt „Noch kein Konto? Registrieren“.',
       allowed: 'Erlaubt',
       notAllowed: 'Nicht erlaubt',
       autoSignIn: 'Direkt nach der Registrierung angemeldet',
       requireEmailVerification: 'E-Mail-Bestätigung',
-      requireEmailVerificationHint:
-        'Erfordert bei Aktivierung einen E-Mail-Versand.',
       required: 'Erforderlich',
       notRequired: 'Nicht erforderlich',
       invite: 'Einladungen',
       inviteAction: 'Unter „Benutzer“ einladen',
-      inviteDescription:
-        'Bei ausgeschalteter Selbstregistrierung treten neue Mitglieder über einen Einladungslink bei, der unter „Benutzer“ versendet wird.',
-      noteDisable:
-        'Das Ausschalten der Registrierung blendet den Einstieg aus und lässt den Server Registrierungen ablehnen; sie kann später wieder eingeschaltet werden.',
-      noteFeedback:
-        'Ohne Anmeldung nach der Registrierung oder E-Mail-Bestätigung erfährt eine Person nichts, wenn sie eine E-Mail-Adresse registriert, die bereits ein Konto hat; das wird oben markiert.',
+      inviteLabel: 'Einladungslinks',
+      inviteValue: 'Versand über Benutzer',
+      inviteEmail: 'Einladungs-E-Mails',
     },
     password: {
       title: 'Passwortregeln',
-      length: 'Länge',
-      lengthValue: '{{min}}–{{max}} Zeichen',
       username: 'Benutzername',
       usernameValue:
         '{{min}}–{{max}} Buchstaben, Ziffern, Unterstriche oder Punkte, Groß- und Kleinschreibung egal',
+      minLength: 'Mindestlänge',
+      maxLength: 'Höchstlänge',
+      characters: 'Zeichen',
     },
     reset: {
       title: 'Passwort vergessen (Wiederherstellung per E-Mail)',
       off: 'Aus',
-      custom:
-        'Die Anwendung sendet Zurücksetzen-E-Mails mit ihrem eigenen sendResetPassword-Callback, der Vorrang vor den folgenden Prüfungen hat.',
-      enabled: 'Die Passwortwiederherstellung ist eingeschaltet',
-      notSet: 'nicht gesetzt',
-      sender: 'E-Mail-Versand',
+      enabled: 'Per E-Mail wiederherstellen',
       senderMailer: 'Verwendet den Mailer {{name}}',
       senderInline: 'Verwendet auth.email ({{provider}})',
       sender_legacyChannel: 'Verwendet einen alten Benachrichtigungskanal',
@@ -216,38 +198,28 @@ const deDE: LocaleResource<typeof enUS> = {
       publicOrigin: 'Öffentliche Adresse der Anwendung',
       publicOriginMissing:
         'nicht gesetzt, daher können keine Zurücksetzen-Links erstellt werden',
-      availableNote:
-        'Die Anmeldeseite zeigt „Passwort vergessen“, und Personen setzen ihr Passwort über den per E-Mail gesendeten Link zurück.',
-      unavailableNote:
-        'Nur wenn alle drei erfüllt sind, zeigt die Anmeldeseite „Passwort vergessen“. Bis dahin müssen Personen, die ihr Passwort vergessen, einen Administrator bitten, es über das Aktionsmenü ihrer Zeile unter „Benutzer“ zurückzusetzen.',
-      noteRateLimit:
-        'Zurücksetzen-E-Mails sind nach E-Mail-Adresse und IP-Adresse begrenzt; die Seite antwortet gleich, ob die E-Mail-Adresse existiert oder nicht.',
-      noteSessions:
-        'Wenn ein Administrator ein Passwort zurücksetzt oder eine Person ihr Passwort ändert, wird sie auf ihren anderen Geräten abgemeldet.',
+      customLabel: 'Zurücksetzungs-E-Mails',
+      mailer: 'Versanddienst',
+      mailerDefault: 'Standard-Versanddienst ({{name}})',
+      mailerDefaultNone: 'Standard-Versanddienst',
+      addMailChannel: 'E-Mail-Kanal unter Benachrichtigungen hinzufügen',
     },
     session: {
       title: 'Sitzungen',
       expiresIn: 'Angemeldet bleiben für',
-      expiresInHint: 'Wird bei Nutzung automatisch verlängert.',
-      updateAge: 'Verlängert',
+      updateAge: 'Aktualisierungsintervall',
       updateAgeValue: 'Höchstens einmal alle {{duration}}',
       storage: 'Gespeichert in',
-      storageHint:
-        'Ein Administrator kann die Sitzungen einer Person über das Aktionsmenü ihrer Zeile unter „Benutzer“ widerrufen.',
       storage_database: 'Datenbank',
       storage_cache: 'Nur Cache',
       cookieCache: 'Cookie-Cache',
-      cookieCacheHint:
-        'Wenn eingeschaltet, bleibt ein abgemeldetes Gerät angemeldet, bis seine zwischengespeicherte Sitzung abläuft.',
       cookie: 'Cookie',
       httpsOnly: 'Nur HTTPS',
       httpAndHttps: 'HTTP und HTTPS',
     },
     security: {
-      title: 'Sicherheit',
+      title: 'Schlüssel und Cookies',
       signingKeys: 'Signaturschlüssel',
-      signingKeysHint:
-        'Rotieren Sie sie in den Secrets der Anwendung; das Entfernen einer alten Version meldet alle ab.',
       keys_authSecret: 'Ein einzelnes auth.secret, ohne Versionen',
       keys_authSecrets_one:
         'Gesetzt in auth.secrets · aktuell v{{version}}, {{count}} ältere Version behalten',
@@ -261,19 +233,69 @@ const deDE: LocaleResource<typeof enUS> = {
       encrypted: 'Verschlüsselt gespeichert',
       notEncrypted: 'Unverschlüsselt gespeichert',
       rateLimit: 'Begrenzung der Anmeldeanfragen',
-      rateLimitOn: 'An · höchstens {{max}} Anfragen pro {{window}}',
-      rateLimitOff: 'Aus',
-      keysNote:
-        'Signaturschlüssel werden in den Secrets der Anwendung verwaltet und hier nie angezeigt. Stellen Sie nach einer Änderung erneut bereit oder starten Sie neu.',
+      rateLimitEnabled: 'Anfragen begrenzen',
+      rateLimitWindow: 'Zeitfenster',
+      rateLimitMax: 'Anfragen pro Zeitfenster',
+      requests: 'Anfragen',
     },
     blocked: {
       title: 'Konten, die sich nicht anmelden können',
       disabled: 'Deaktivierte Benutzer',
-      disabledDescription:
-        'Die Anmeldung meldet, dass das Konto deaktiviert ist; ihre angemeldeten Geräte werden abgemeldet und ihre Echtzeitverbindungen geschlossen.',
       service: 'Dienstkonten',
-      serviceDescription:
-        'Die Identitäten hinter System-API-Schlüsseln; sie rufen die API nur mit Schlüsseln auf und können sich weder mit Passwort noch per Single Sign-on anmelden.',
+      none: 'Keine',
+      count_one: '{{count}} Konto',
+      count_other: '{{count}} Konten',
+    },
+    off: 'Aus',
+    form: {
+      unsaved: 'Ungespeicherte Änderungen',
+      discard: 'Änderungen verwerfen',
+      save: 'Speichern',
+      saved: 'Einstellungen gespeichert',
+      savedNow: 'Neue Anmeldungen und Anfragen verwenden sie ab sofort.',
+      shadowed:
+        'Noch nicht in Gebrauch: Die Umgebungsvariable {{name}} legt den Wert weiterhin fest.',
+      overridden:
+        'Noch nicht in Gebrauch: Die Bereitstellung legt den Wert weiterhin fest.',
+      discardTitle: 'Ungespeicherte Änderungen verwerfen?',
+      discardDescription:
+        'Ihre Änderungen sind nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
+      keepEditing: 'Weiter bearbeiten',
+      readOnlyFrom: 'Hier nicht änderbar · festgelegt durch',
+      unit: 'Einheit',
+      units: {
+        seconds: 'Sekunden',
+        minutes: 'Minuten',
+        hours: 'Stunden',
+        days: 'Tage',
+      },
+      viewOnly:
+        'Sie können diese Einstellungen ansehen, aber nicht ändern: Dazu brauchen Sie die Berechtigung „Konfigurieren“ für Authentifizierung.',
+      storeDisabled:
+        'Diese Einstellungen können hier nicht gespeichert werden, weil die Anwendung keinen Konfigurationsspeicher hat. Ändern Sie sie in config.yml und starten Sie neu.',
+      noStore:
+        'Diese Einstellungen können während des Betriebs nicht geändert werden. Ändern Sie sie in config.yml und starten Sie neu.',
+      errors: {
+        range: 'Geben Sie eine ganze Zahl von {{min}} bis {{max}} ein.',
+        durationRange: 'Geben Sie eine Dauer von {{min}} bis {{max}} ein.',
+        minAboveMax:
+          'Die Mindestlänge darf nicht größer als die Höchstlänge sein.',
+        updateAgeAboveExpiry: 'Darf nicht länger sein als die Anmeldedauer.',
+        noVerificationSender:
+          'Noch kein Versanddienst kann Bestätigungs-E-Mails senden. Fügen Sie zuerst einen E-Mail-Kanal hinzu.',
+        noResetSender:
+          'Noch kein Versanddienst kann Zurücksetzungs-E-Mails senden. Fügen Sie zuerst einen E-Mail-Kanal hinzu.',
+        invalid: 'Dieser Wert wurde nicht angenommen.',
+        conflict:
+          'Jemand anderes hat diese Einstellungen zuerst geändert. Die aktuellen Werte sind geladen, Ihre Änderungen bleiben erhalten; prüfen Sie sie und speichern Sie erneut.',
+        readOnly: 'Diese Einstellungen können hier nicht gespeichert werden.',
+        locked:
+          'Eine geänderte Einstellung ist durch die Bereitstellung festgelegt und kann hier nicht geändert werden.',
+        forbidden:
+          'Sie haben keine Berechtigung, diese Einstellungen zu ändern.',
+        failed:
+          'Die Einstellungen konnten nicht gespeichert werden. Versuchen Sie es erneut.',
+      },
     },
   },
   guide: {

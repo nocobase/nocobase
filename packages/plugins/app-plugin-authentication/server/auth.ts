@@ -3,6 +3,7 @@ import {
   type MailSender,
 } from '@nocobase/app-server/mailers';
 import { createPasswordResetSender } from './reset-sender.js';
+import { EmailVerificationMail } from './email-verification.js';
 import type { AuthEmailConfig } from './email-config.js';
 import {
   PasswordResetPolicy,
@@ -266,17 +267,24 @@ const serviceAccountRefusal = () =>
   });
 
 export class Auth {
-  private readonly auth;
+  private auth!: ReturnType<Auth['createBetterAuth']>;
   private readonly httpObservers = new WeakMap<
     Request,
     NonNullable<AuthRequestOptions['onIdentity']>
   >();
   private readonly connection: DatabaseConnection;
-  private readonly options: AuthOptions;
-  private readonly resetPolicy: PasswordResetPolicy;
+  private options!: AuthOptions;
+  private resetPolicy!: PasswordResetPolicy;
+  /** Sends verification emails through the selected mailer; absent while the code sends them or none is needed. */
+  private verificationMail?: EmailVerificationMail;
+  /**
+   * What `reconfigure()` replaced and is still finishing the emails it was sending. Each closes once they are sent;
+   * `close()` ends those still here.
+   */
+  private readonly retiring = new Set<{ close(): Promise<void> }>();
   private closePromise?: Promise<void>;
   /** Created by this instance when the caller supplied no sender; borrowed by connection bindings. */
-  private readonly ownedSender?: MailSender;
+  private readonly ownedSenders: MailSender[] = [];
   private scopedCredentialChecks = new Set<ScopedCredentialCheck>();
   private credentialResolvers = new Set<CredentialResolver>();
   private credentialRoutePolicies = new Set<CredentialRoutePolicy>();
@@ -301,6 +309,36 @@ export class Auth {
   }
 
   constructor(options: AuthOptions) {
+    this.connection = options.connection;
+    this.configure(options);
+  }
+
+  /**
+   * Applies changed settings, such as whether people may sign up, the password lengths, the session lifetime or the
+   * rate limit, to the requests that start from now on. Better Auth reads its options once, so its instance is built
+   * again; what other plugins registered here (credential checks, user initializers) stays. The connection stays as
+   * well. A request already running finishes under the settings it started with.
+   */
+  reconfigure(options: Omit<AuthOptions, 'connection'>): void {
+    const previous = [this.resetPolicy, this.verificationMail];
+    this.configure({ ...options, connection: this.connection });
+    for (const replaced of previous) if (replaced) this.retire(replaced);
+  }
+
+  /** Closes what `reconfigure()` replaced once the emails it is still sending have finished. */
+  private retire(replaced: {
+    idle(): Promise<void>;
+    close(): Promise<void>;
+  }): void {
+    this.retiring.add(replaced);
+    void replaced
+      .idle()
+      .then(() => replaced.close())
+      .catch(() => undefined)
+      .finally(() => this.retiring.delete(replaced));
+  }
+
+  private configure(options: AuthOptions): void {
     const {
       connection,
       email,
@@ -308,7 +346,6 @@ export class Auth {
       passwordResetServices,
       ...config
     } = options;
-    this.connection = connection;
     if (!config.secret?.trim() && !config.secrets?.length) {
       throw new Error('Authentication secret is required.');
     }
@@ -327,13 +364,14 @@ export class Auth {
         passwordReset,
         legacyChannels: resetServices.legacyChannels,
       });
-      this.ownedSender = selection.sender;
+      if (selection.sender) this.ownedSenders.push(selection.sender);
       resetServices = {
         ...resetServices,
         sender: selection.sender,
         legacySender: selection.legacy,
       };
     }
+    // The selected sender is kept, so building again for changed settings does not select or create another.
     this.options = { ...options, passwordResetServices: resetServices };
     this.resetPolicy = new PasswordResetPolicy(
       passwordReset ?? {},
@@ -342,6 +380,23 @@ export class Auth {
       resetServices,
       email,
     );
+    this.verificationMail = EmailVerificationMail.for(
+      config,
+      resetServices.sender,
+      resetServices.report,
+    );
+    this.auth = this.createBetterAuth(config, connection);
+  }
+
+  private createBetterAuth(
+    config: Omit<
+      AuthOptions,
+      'connection' | 'email' | 'passwordReset' | 'passwordResetServices'
+    >,
+    connection: DatabaseConnection,
+  ) {
+    // The services `configure()` selected for this build, so a reset reaches the realtime connections it should end.
+    const resetServices = this.options.passwordResetServices ?? {};
     const plugins = (config.plugins ?? []).some(
       (plugin) => Reflect.get(plugin, 'id') === 'username',
     )
@@ -410,7 +465,7 @@ export class Auth {
               .where('id', '=', userId)
               .executeTakeFirst()
           )?.kind;
-    this.auth = betterAuth({
+    return betterAuth({
       ...config,
       appName: config.appName ?? 'NocoBase3',
       database: databaseAdapter(connection, {
@@ -478,6 +533,14 @@ export class Auth {
         ...config.account,
         encryptOAuthTokens: config.account?.encryptOAuthTokens ?? true,
       },
+      ...(this.verificationMail
+        ? {
+            emailVerification: {
+              ...config.emailVerification,
+              sendVerificationEmail: this.verificationMail.send,
+            },
+          }
+        : {}),
       user: {
         ...config.user,
         additionalFields: {
@@ -565,7 +628,7 @@ export class Auth {
                 // Remove its new session before returning it to the caller.
                 const adapter =
                   context?.context.internalAdapter ??
-                  (await this.auth.$context).internalAdapter;
+                  (await this.currentContext()).internalAdapter;
                 await adapter.deleteSession(session.token);
                 if (service) throw serviceAccountRefusal();
                 throw accountDisabledError();
@@ -707,10 +770,20 @@ export class Auth {
 
   close(): Promise<void> {
     this.closePromise ??= settleShutdown(
-      [() => this.resetPolicy.close(), () => this.ownedSender?.close()],
+      [
+        ...[this.resetPolicy, this.verificationMail, ...this.retiring].map(
+          (owned) => () => owned?.close(),
+        ),
+        ...this.ownedSenders.map((sender) => () => sender.close()),
+      ],
       'Authentication shutdown failed.',
     );
     return this.closePromise;
+  }
+
+  /** Better Auth's context, typed loosely so the instance's own options do not depend on it. */
+  private currentContext(): Promise<AuthContext> {
+    return this.auth.$context as unknown as Promise<AuthContext>;
   }
 
   async getSession(

@@ -16,4 +16,5 @@ export { KeyOptionPicker } from './components/key-option-picker.js';
 export { KeySecret } from './components/key-secret.js';
 export { PermissionTable } from './components/permission-table.js';
 export { RecordPicker, ScopeRecordPicker } from './components/record-picker.js';
+export { SegmentedChoices } from './components/segmented-choices.js';
 export { formatDate } from './lib/format.js';

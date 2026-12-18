@@ -205,6 +205,7 @@ const pagesIdID: MailPagesResource = {
         showAccounts: 'Lihat akun',
         showSyncFailures: 'Lihat sinkronisasi gagal',
         showSendFailures: 'Lihat pengiriman gagal',
+        dismiss: 'Tutup pemberitahuan kegagalan',
       },
       notes: {
         certificateCheckOff:

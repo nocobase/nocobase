@@ -6,8 +6,38 @@ function: Authentication settings
 [
   {
     "key": "authentication-settings.configure-password",
-    "title": "An administrator updates password sign-in settings",
-    "expected": "The saved password sign-in options are shown when authentication settings are reopened.",
+    "title": "An administrator changes the password rules and password recovery in place",
+    "expected": "After saving from the bar on Password & recovery, the new minimum and maximum lengths apply to the next registration or password change without a restart, a minimum above the maximum is refused under its input, and reopening the page shows the saved values.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.configure-registration",
+    "title": "An administrator turns self-registration off in place",
+    "expected": "After saving on the Registration tab, the sign-in page no longer offers sign-up and the server refuses registrations without a restart; turning it on again brings both back. Email verification cannot be turned on while the application has no verification email sender.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.configure-sessions",
+    "title": "An administrator changes session lifetime and sign-in rate limiting in place",
+    "expected": "After saving on Sessions & security, new sign-ins stay signed in for the saved lifetime, and with rate limiting on, sign-in attempts beyond the saved number within the window are refused until it ends.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.settings-read-only",
+    "title": "A person looks at a setting they cannot change on the Authentication page",
+    "expected": "A setting an environment variable or the code fixes shows its value as text with its source; without the Configure permission of Authentication, or without a configuration store, every setting shows as text with only its source, and one note at the top says why.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.settings-unsaved",
+    "title": "An administrator leaves or saves the Authentication settings with changes someone else saved first",
+    "expected": "Leaving with unsaved changes asks first; when another administrator saved first, the newer values are loaded, the edited input is kept and saving again succeeds.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.issue-view",
+    "title": "An administrator follows a problem listed at the top of the Authentication page",
+    "expected": "View opens the tab of the setting to fix and moves to it; after the fix is saved, the problem is no longer listed.",
     "permission": true
   },
   {

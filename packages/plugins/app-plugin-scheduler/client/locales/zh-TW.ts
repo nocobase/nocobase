@@ -7,9 +7,10 @@ const zhTW: SchedulerResource = {
   page: {
     title: '排程任務',
     description:
-      '由外掛和應用程式在程式碼中定義、依時間表自動執行的任務。在這裡查看它們何時執行、每次執行的結果，並可暫停或恢復。任務規則寫在程式碼中，此頁面無法新增或修改。',
+      '查看任務排程與執行結果，暫停或恢復任務。新增任務和修改規則需透過程式碼完成。',
     loadFailed: '無法載入排程任務。',
     retry: '重試',
+    reset: '重設',
     close: '關閉',
     copy: '複製',
     copied: '已複製',
@@ -39,7 +40,7 @@ const zhTW: SchedulerResource = {
       attention: '需要處理',
       paused: '已暫停',
       removed: '已從程式碼移除',
-      search: '搜尋名稱或 key',
+      search: '搜尋任務',
     },
     columns: {
       task: '任務',
@@ -58,11 +59,11 @@ const zhTW: SchedulerResource = {
     readOnly: '你可以檢視排程任務，但無法暫停或恢復。',
     notes: {
       running:
-        '「執行中」只表示任務已啟用且執行目標存在，不代表業務一定成功；請以每次執行的結果為準。累計次數包含每次觸發，包括失敗和略過。',
+        '「執行中」表示任務已啟用且執行目標可用。「累計」包含失敗和略過的次數。',
+      showRuns: '查看執行紀錄',
       pause:
         '暫停只影響之後的執行。程式碼更新和重新部署不會改變這裡的啟用設定。',
-      removed:
-        '「已從程式碼移除」：執行 `scheduler sync --finalize` 後，程式碼中已刪除的任務會標記為此狀態，保留歷史紀錄，且無法再恢復。',
+      removed: '已從程式碼移除的任務保留執行紀錄，無法重新啟用。',
       internal:
         '系統內部的背景作業（例如通知重送、郵件同步、知識庫索引、Agent 執行清理）不在此顯示，由各自的外掛管理。',
     },
@@ -121,6 +122,7 @@ const zhTW: SchedulerResource = {
   },
   runs: {
     allTasks: '全部任務',
+    noTaskMatches: '沒有相符的任務',
     groups: {
       all: '全部',
       failed: '失敗 · 逾時',

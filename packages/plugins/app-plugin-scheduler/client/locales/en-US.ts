@@ -7,9 +7,10 @@ const enUS = {
   page: {
     title: 'Schedules',
     description:
-      'Tasks that plugins and the application define in code and run on a timetable. See when they run and how each run ended, and pause or resume them. Their rules live in code; this page cannot create or change them.',
+      'See when tasks run and how each run ended, and pause or resume them. Creating tasks and changing their rules is done in code.',
     loadFailed: 'Could not load the schedules.',
     retry: 'Retry',
+    reset: 'Reset',
     close: 'Close',
     copy: 'Copy',
     copied: 'Copied',
@@ -40,7 +41,7 @@ const enUS = {
       attention: 'Need attention',
       paused: 'Paused',
       removed: 'Removed from code',
-      search: 'Search by name or key',
+      search: 'Search tasks',
     },
     columns: {
       task: 'Task',
@@ -59,11 +60,12 @@ const enUS = {
     readOnly: 'You can view schedules but not pause or resume them.',
     notes: {
       running:
-        '“Running” only means the schedule is enabled and its target exists; each run’s result tells whether the work succeeded. Totals count every firing, including failures and skips.',
+        '“Running” means the schedule is enabled and its target is available. Totals include failures and skips.',
+      showRuns: 'View runs',
       pause:
         'Pausing affects later runs only. Code updates and redeployments keep the switch as it is.',
       removed:
-        '“Removed from code”: after `scheduler sync --finalize`, schedules no longer in code are marked so; their history stays and they cannot be resumed.',
+        'Schedules removed from code keep their run history and cannot be resumed.',
       internal:
         'Internal background jobs, such as notification retries, mail synchronization, knowledge indexing and agent run cleanup, are not listed here; their plugins manage them.',
     },
@@ -123,6 +125,7 @@ const enUS = {
   },
   runs: {
     allTasks: 'All schedules',
+    noTaskMatches: 'No schedule matches',
     groups: {
       all: 'All',
       failed: 'Failed · timed out',

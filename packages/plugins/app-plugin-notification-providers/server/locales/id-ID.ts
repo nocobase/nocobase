@@ -46,6 +46,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: 'Atur ulang kata sandi',
+    emailVerification: 'Verifikasi email',
     invitations: 'Undangan pengguna',
   },
   issues: {

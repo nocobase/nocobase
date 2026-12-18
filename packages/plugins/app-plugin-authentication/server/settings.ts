@@ -1,11 +1,21 @@
-import type { AppConfigLayers } from '@nocobase/app-server/config';
+import type {
+  AppConfigItem,
+  AppConfigLayers,
+} from '@nocobase/app-server/config';
+import type { MailersConfig } from '@nocobase/app-server/mailers/config';
 import type { AuthContext, BetterAuthOptions } from 'better-auth';
 
 import type { Auth } from './auth.js';
-import { registrationFeedbackWarning, type AuthConfig } from './config.js';
+import {
+  hasVerificationEmailSender,
+  registrationFeedbackWarning,
+  type AuthConfig,
+} from './config.js';
 import type {
+  AuthenticationMailerOption,
   AuthenticationSettings,
   AuthenticationSettingsIssue,
+  InvitationSenderDescription,
   AuthenticationSignInMethod,
   ConfigOrigin,
   PasswordResetSenderDescription,
@@ -30,8 +40,25 @@ export interface AuthenticationSettingsInput {
   readonly authentication: Auth;
   readonly methods: SignInMethodRegistry;
   readonly resetSender: PasswordResetSenderDescription;
+  /** What sends reset and verification emails while `auth.passwordReset.mailer` is not set. */
+  readonly fallbackSender?: PasswordResetSenderDescription;
+  /** What sends invitation emails now and while no mailer is chosen; `null` without user invitations. */
+  readonly invitations?: {
+    readonly mailer: string | null;
+    readonly sender: InvitationSenderDescription;
+    readonly fallback: InvitationSenderDescription;
+  } | null;
+  /** Accounts that cannot sign in, counted; absent when they could not be. */
+  readonly blockedAccounts?: AuthenticationSettings['security']['blockedAccounts'];
   /** Whether the application's secrets service holds keys, which Better Auth's keys are then derived from. */
   readonly secretsReady: boolean;
+  /**
+   * Every configuration leaf as the configuration reports it (`AppConfig.items()`), to tell which settings a value saved
+   * from the settings page would change. Absent when the configuration cannot tell; nothing is then editable.
+   */
+  readonly items?: readonly AppConfigItem[];
+  /** The application's `mailers` section; only names and providers are read. */
+  readonly mailers?: MailersConfig;
 }
 
 const NAMESPACE = '@nocobase/app-plugin-authentication';
@@ -63,6 +90,7 @@ export function createOriginResolver(
       );
     if (variable) return { path, source: 'env', env: variable[0] };
     if (input.layers) {
+      if (hasValue(input.layers.store, path)) return { path, source: 'store' };
       if (hasValue(input.layers.overrides, path))
         return { path, source: 'file' };
       if (hasValue(input.layers.defaults, path))
@@ -230,10 +258,20 @@ export async function collectAuthenticationSettings(
     ...input,
     current: { auth: input.auth },
   });
+  const items = new Map(input.items?.map((item) => [item.path, item]));
   const value = <TValue>(
     path: string,
     effective: TValue,
-  ): SettingValue<TValue> => ({ value: effective, origin: originOf(path) });
+  ): SettingValue<TValue> => {
+    const item = items.get(path);
+    return {
+      value: effective,
+      origin: originOf(path),
+      ...(item && (item.storeWritable || item.editable)
+        ? { editable: item.editable }
+        : {}),
+    };
+  };
   const context =
     (await input.authentication.administrationContext()) as unknown as AuthContext;
   const options = context.options;
@@ -417,6 +455,18 @@ export async function collectAuthenticationSettings(
         'auth.emailAndPassword.requireEmailVerification',
         options.emailAndPassword?.requireEmailVerification === true,
       ),
+      // The mailer password reset selects sends verification emails too, with the same public origin for its link.
+      verificationSender: hasVerificationEmailSender(
+        input.auth,
+        diagnosis.sender && diagnosis.publicOrigin,
+      ),
+      invitations: input.invitations
+        ? {
+            mailer: value('users.invitations.mailer', input.invitations.mailer),
+            sender: input.invitations.sender,
+            fallback: input.invitations.fallback,
+          }
+        : null,
     },
     password: {
       minLength: value(
@@ -442,6 +492,12 @@ export async function collectAuthenticationSettings(
         'auth.passwordReset.enabled',
         diagnosis.enabled ? true : diagnosis.disabled ? false : null,
       ),
+      mailer: value(
+        'auth.passwordReset.mailer',
+        input.auth.passwordReset?.mailer ?? null,
+      ),
+      mailers: mailerOptions(input.mailers),
+      fallback: input.fallbackSender ?? input.resetSender,
       customSender: diagnosis.customSender,
       sender: {
         ...(diagnosis.customSender
@@ -511,15 +567,34 @@ export async function collectAuthenticationSettings(
         options.account?.encryptOAuthTokens === true,
       ),
       rateLimit: {
-        enabled: context.rateLimit.enabled,
-        window: context.rateLimit.window,
-        max: context.rateLimit.max,
-        origin: originOf('auth.rateLimit'),
+        enabled: value('auth.rateLimit.enabled', context.rateLimit.enabled),
+        window: value('auth.rateLimit.window', context.rateLimit.window),
+        max: value('auth.rateLimit.max', context.rateLimit.max),
       },
+      blockedAccounts: input.blockedAccounts ?? null,
     },
   };
 }
 
 function numberOr(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+/** The mailers `auth.passwordReset.mailer` may name: each configured one, by name and provider only. */
+function mailerOptions(
+  mailers: MailersConfig | undefined,
+): AuthenticationMailerOption[] {
+  return Object.entries(mailers ?? {})
+    .filter(
+      (entry): entry is [string, Exclude<MailersConfig[string], string>] =>
+        entry[0] !== 'default' &&
+        typeof entry[1] === 'object' &&
+        entry[1] !== null,
+    )
+    .map(([name, mailer]) => ({
+      name,
+      provider: typeof mailer?.provider === 'string' ? mailer.provider : '',
+      isDefault: mailers?.default === name,
+    }))
+    .sort((left, right) => left.name.localeCompare(right.name));
 }

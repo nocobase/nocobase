@@ -46,6 +46,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: '密碼重設',
+    emailVerification: '信箱驗證',
     invitations: '使用者邀請',
   },
   issues: {

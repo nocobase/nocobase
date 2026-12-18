@@ -58,7 +58,7 @@ const shellZhCN: typeof shellEnUS = {
     },
     search: '搜索 Agent',
     pageDescription:
-      'Chat Agent 用模型服务直接回答，适合问答、查数据、按你的权限办理业务。Coding Agent 在运行环境里用 Codex、Claude Code 等编码工具，适合改代码、执行命令和跑测试。',
+      'Chat Agent 按用户权限回答问题、处理业务。Coding Agent 可修改代码、运行测试。',
     goodAtHint: '写清适合做什么、不适合做什么，选择 Agent 时会参考这段话。',
     unusable: {
       modelUnavailable:
@@ -365,8 +365,7 @@ const shellZhCN: typeof shellEnUS = {
   me: {
     navigation: 'Agent',
     title: 'Agent',
-    description:
-      '你自己的 Agent 设置：新对话交给谁、你添加的运行环境，以及你的运行用量。',
+    description: '设置默认对话 Agent 和运行偏好，管理个人运行环境并查看用量。',
     refreshFailed: '刷新失败，显示的是之前加载的内容。',
     preferences: { title: '偏好' },
     defaultAgent: {
@@ -377,7 +376,7 @@ const shellZhCN: typeof shellEnUS = {
     effort: {
       title: '思考程度',
       description:
-        '你发起的对话里 Agent 的思考程度，对话里另选的除外。编码工具不支持该程度的 Agent 使用它自己的默认值。',
+        '设置默认思考程度，单次对话可覆盖。工具不支持时沿用 Agent 默认值。',
       label: '我的思考程度',
       default: '各 Agent 的默认',
       saved: '已保存思考程度',
@@ -385,7 +384,7 @@ const shellZhCN: typeof shellEnUS = {
     runner: {
       label: '运行环境偏好',
       description:
-        '你的编码 Agent 运行优先交给哪类运行环境。这类运行环境忙碌、离线或无法运行时，由另一类接手。对之后排队的运行生效。',
+        '设置新任务首选的运行环境。首选环境繁忙或不可用时，尝试另一类环境。',
       auto: '自动',
       personal: '优先我的运行环境',
       team: '优先团队运行环境',

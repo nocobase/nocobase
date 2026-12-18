@@ -30,6 +30,8 @@ export function NotificationSettingsPage(): ReactElement {
     refresh,
     revision,
     failures,
+    failuresDismissed,
+    dismissFailures,
     tab,
     openTab,
     filter,
@@ -40,6 +42,7 @@ export function NotificationSettingsPage(): ReactElement {
     changeFilter,
     adding,
     setAdding,
+    addType,
     guide,
     openGuide,
     field,
@@ -81,8 +84,12 @@ export function NotificationSettingsPage(): ReactElement {
         }
       />
       <FailureBanner
-        count={failures}
-        onShow={() => openTab('deliveries', { status: 'failed', range: '24h' })}
+        count={failuresDismissed ? 0 : failures}
+        onShow={() => {
+          dismissFailures();
+          openTab('deliveries', { status: 'failed', range: '24h' });
+        }}
+        onDismiss={dismissFailures}
       />
       <Tabs
         value={tab}
@@ -111,7 +118,9 @@ export function NotificationSettingsPage(): ReactElement {
             onShowDeliveries={(channel) =>
               openTab('deliveries', { channel, status: 'failed', range: '24h' })
             }
-            adding={adding}
+            // A link may ask for the dialog where channels cannot be added; it opens only where they can.
+            adding={adding && canAddChannel(data)}
+            addType={addType}
             onAddingChange={setAdding}
             onGuideChange={openGuide}
             onIssueLink={(link) =>

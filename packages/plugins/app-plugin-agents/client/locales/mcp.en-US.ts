@@ -19,7 +19,7 @@ const mcpEnUS = {
     readOnly: {
       title: 'Read-only operations only',
       description:
-        'Blocks every create, edit, delete and state-changing action; only queries and reads are exposed.',
+        'When on, MCP clients can only read data; they cannot write or change states.',
     },
     endpoint: {
       title: 'MCP endpoint',
@@ -31,11 +31,11 @@ const mcpEnUS = {
     },
     metaTools: 'Built-in meta-tools:',
     excludedNote:
-      'Actions marked humanOnly or cliRoute(false) are always left out.',
+      'Actions only a person may take, or that the command line may not call, are never offered over MCP.',
     modules: {
-      title: 'Exposed modules',
+      title: 'Module access',
       description:
-        "Choose which modules are open, module by module. What an external client sees is still limited by the caller's role permissions and the API key's scope.",
+        'Set which modules are open. An action is available only when both the caller and the API key have permission.',
       open: '{{open}} / {{total}} modules open',
       readOnlyBanner:
         'Read-only operations only is on: each module’s action count below leaves out write actions.',

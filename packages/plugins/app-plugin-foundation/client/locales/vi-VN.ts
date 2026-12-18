@@ -27,10 +27,11 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: 'Hiển thị',
-    all: 'Tất cả {{count}}',
-    enabled: 'Đã bật {{count}}',
-    disabled: 'Chưa bật {{count}}',
-    attention: 'Cần chú ý {{count}}',
+    all: 'Tất cả',
+    enabled: 'Đã bật',
+    disabled: 'Chưa bật',
+    attention: 'Cần chú ý',
+    reset: 'Đặt lại',
   },
   columns: {
     plugin: 'Plugin',

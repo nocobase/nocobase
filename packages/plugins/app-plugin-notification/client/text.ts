@@ -74,6 +74,33 @@ export function failedFields(cause: unknown): readonly string[] {
     : [];
 }
 
+/** A path a refusal of the configuration names, with the reason the server gives, from `error.metadata.paths`. */
+export interface RefusedPath {
+  readonly path: string;
+  readonly message: string;
+}
+
+/** The paths a `CONFIG_INVALID` refusal names, such as `mailers.ops.auth` with why it was not accepted. */
+export function refusedPaths(cause: unknown): readonly RefusedPath[] {
+  if (!(cause instanceof ApiClientError)) return [];
+  const metadata: unknown = errorBody(cause)?.metadata;
+  const paths: unknown =
+    metadata && typeof metadata === 'object'
+      ? (metadata as { readonly paths?: unknown }).paths
+      : undefined;
+  if (!Array.isArray(paths)) return [];
+  return paths.flatMap((item: unknown) => {
+    if (!item || typeof item !== 'object') return [];
+    const { path, message } = item as {
+      readonly path?: unknown;
+      readonly message?: unknown;
+    };
+    return typeof path === 'string'
+      ? [{ path, message: typeof message === 'string' ? message : '' }]
+      : [];
+  });
+}
+
 function errorBody(
   cause: ApiClientError,
 ): Readonly<Record<string, unknown>> | undefined {

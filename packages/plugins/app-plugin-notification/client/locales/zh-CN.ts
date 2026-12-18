@@ -198,6 +198,8 @@ const zhCN: NotificationResource = {
           '请输入不少于 1 的整数次数，以及 1 到 86400 秒的整数时间窗口。',
         name: '请以字母开头，只使用字母、数字、- 或 _，且不能与其他渠道重名。',
         invalid: '请检查这个值。',
+        userNeedsPassword: '填写用户名时也需要填写密码。',
+        passwordNeedsUser: '填写密码时也需要填写用户名。',
       },
     },
     change: {
@@ -231,7 +233,8 @@ const zhCN: NotificationResource = {
       '请在这个 NocoBase 应用里配置「{{type}}」通知渠道。先确认已注册对应的通知插件，再根据应用配置机制设置 {{fields}}。请显式映射部署环境变量，将凭据保存在仓库之外。完成后列出修改的文件和部署所需的环境变量，说明如何重启、如何测试，以及测试消息将发给谁。',
     retryPrompt:
       '请检查 config.yml 的 notification.retry，按我指定的次数和间隔设置 maxAttempts 和 intervalMs。maxAttempts 包含首次尝试。请列出修改后的自动重试次数、间隔和重启步骤。',
-    failureSummary: '近 24 小时有 {{count}} 次发送失败。',
+    failureSummary_one: '近 24 小时有 {{count}} 次发送失败。',
+    failureSummary_other: '近 24 小时有 {{count}} 次发送失败。',
     guideTypes: {
       email: '邮件',
       'feishu-webhook': '飞书群',

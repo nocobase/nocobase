@@ -26,10 +26,11 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: '顯示',
-    all: '全部 {{count}}',
-    enabled: '已啟用 {{count}}',
-    disabled: '未啟用 {{count}}',
-    attention: '需要注意 {{count}}',
+    all: '全部',
+    enabled: '已啟用',
+    disabled: '未啟用',
+    attention: '需要注意',
+    reset: '重設',
   },
   columns: {
     plugin: '外掛',

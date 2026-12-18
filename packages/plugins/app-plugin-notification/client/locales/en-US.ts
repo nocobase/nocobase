@@ -205,6 +205,8 @@ const enUS = {
           'Enter at least 1 request and a window from 1 to 86400 seconds, as whole numbers.',
         name: 'Start with a letter and use only letters, digits, - or _; no other channel may have the name.',
         invalid: 'Check this value.',
+        userNeedsPassword: 'Enter the password too when you enter a user name.',
+        passwordNeedsUser: 'Enter the user name too when you enter a password.',
       },
     },
     change: {
@@ -240,7 +242,8 @@ const enUS = {
       'Configure the "{{type}}" notification channel in this NocoBase application. First confirm the plugin that provides it is registered, then set {{fields}} through the application configuration. Map secrets explicitly from the deployment environment and keep credentials out of the repository. Afterwards list the files you changed and the environment variables the deployment needs, and explain how to restart, how to test, and who the test message goes to.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: '{{count}} deliveries failed in the last 24 hours.',
+    failureSummary_one: '{{count}} delivery failed in the last 24 hours.',
+    failureSummary_other: '{{count}} deliveries failed in the last 24 hours.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

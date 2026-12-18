@@ -566,6 +566,64 @@ describe('agent protocol', () => {
     expect(readErrorBody('Bad gateway')).toBeUndefined();
   });
 
+  it('accepts legacy, partial and complete host measurements on heartbeats', () => {
+    const heartbeat = {
+      version: '1',
+      features: [],
+      tools: [],
+      active: [],
+      load: { slots: 1, free: 1 },
+    };
+    expect(HeartbeatRequestSchema.parse(heartbeat)).toEqual(heartbeat);
+    for (const hostResources of [
+      {},
+      { cpuPercent: 0, swapTotalBytes: 0, uptimeSeconds: 0 },
+      {
+        cpuPercent: 100,
+        cpuCores: 8,
+        loadAvg: [0, 1.5, 2],
+        memoryTotalBytes: 2 ** 34,
+        memoryAvailableBytes: 2 ** 33,
+        swapTotalBytes: 4096,
+        swapUsedBytes: 1024,
+        uptimeSeconds: 42.5,
+        measuredAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]) {
+      expect(
+        HeartbeatRequestSchema.parse({ ...heartbeat, hostResources })
+          .hostResources,
+      ).toEqual(hostResources);
+    }
+  });
+
+  it.each([
+    { cpuPercent: -1 },
+    { cpuPercent: 100.1 },
+    { cpuCores: 0 },
+    { cpuCores: 1.5 },
+    { loadAvg: [0, 1] },
+    { loadAvg: [0, -1, 2] },
+    { loadAvg: [0, 1, Infinity] },
+    { memoryTotalBytes: -1 },
+    { memoryAvailableBytes: 0.5 },
+    { swapTotalBytes: -1 },
+    { swapUsedBytes: -1 },
+    { uptimeSeconds: -1 },
+    { measuredAt: 'yesterday' },
+  ])('rejects invalid host measurements %j', (hostResources) => {
+    expect(
+      HeartbeatRequestSchema.safeParse({
+        version: '1',
+        features: [],
+        tools: [],
+        active: [],
+        load: { slots: 1, free: 1 },
+        hostResources,
+      }).success,
+    ).toBe(false);
+  });
+
   it('keeps heartbeats free of labels', () => {
     const parsed = HeartbeatRequestSchema.parse({
       version: '1',

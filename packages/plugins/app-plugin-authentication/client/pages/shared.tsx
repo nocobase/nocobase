@@ -1,7 +1,6 @@
-import { copyText, useToaster } from '@nocobase/app-client';
 import { cn } from 'cn';
-import { ChevronRightIcon, CopyIcon, TriangleAlertIcon } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { TriangleAlertIcon } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { useAuthenticationTranslation } from './i18n.js';
 import { PageContainer } from '../components/page-container.js';
@@ -82,6 +81,7 @@ export function Panel({
 
 const SOURCE_STYLES: Record<ConfigOrigin['source'], string> = {
   env: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
+  store: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
   file: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300',
   code: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
   default: 'border-border text-muted-foreground',
@@ -143,105 +143,6 @@ export function StatusBadge({
       />
       {children}
     </span>
-  );
-}
-
-/** A configuration snippet that shows how to change a group of settings; the page itself saves nothing. */
-export function HowToChange({
-  snippet,
-  note,
-}: {
-  readonly snippet: string;
-  readonly note?: ReactNode;
-}): ReactElement {
-  const { t } = useAuthenticationTranslation();
-  const toaster = useToaster();
-  const [open, setOpen] = useState(false);
-  const copy = (): void => {
-    void copyText(snippet).then((copied) => {
-      if (copied) toaster.show({ type: 'success', title: t('sso.copied') });
-    });
-  };
-  return (
-    <div className='border-t px-4 py-3'>
-      <button
-        type='button'
-        className='inline-flex items-center gap-1 text-sm text-primary hover:underline'
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <ChevronRightIcon
-          className={cn('size-4 transition-transform', open && 'rotate-90')}
-        />
-        {t('settings.howToChange')}
-      </button>
-      {open ? (
-        <div className='mt-2 space-y-2'>
-          <div className='relative'>
-            <pre
-              data-testid='config-snippet'
-              className='overflow-x-auto rounded-lg bg-muted px-3 py-2 pr-24 text-xs leading-5'
-            >
-              {snippet}
-            </pre>
-            <Button
-              size='sm'
-              variant='outline'
-              className='absolute top-1.5 right-1.5'
-              onClick={copy}
-            >
-              <CopyIcon aria-hidden />
-              {t('sso.copy')}
-            </Button>
-          </div>
-          <p className='text-xs text-muted-foreground'>
-            {note ?? t('settings.howToChangeNote')}
-          </p>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/** A label, its effective value and the value's origin; stacks on a phone. */
-export function SettingRow({
-  label,
-  hint,
-  value,
-  origin,
-}: {
-  readonly label: ReactNode;
-  readonly hint?: ReactNode;
-  readonly value: ReactNode;
-  readonly origin?: ConfigOrigin;
-}): ReactElement {
-  return (
-    <div className='grid gap-1 border-t px-4 py-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_10rem] sm:items-center sm:gap-4'>
-      <div className='min-w-0'>
-        <div className='text-sm font-medium'>{label}</div>
-        {hint ? (
-          <div className='text-xs text-muted-foreground'>{hint}</div>
-        ) : null}
-      </div>
-      <div className='min-w-0 text-sm break-words'>{value}</div>
-      <div>{origin ? <SourceBadge origin={origin} /> : null}</div>
-    </div>
-  );
-}
-
-/** The column headings above `SettingRow`s, hidden on a phone where rows stack. */
-export function SettingHeader({
-  title,
-}: {
-  readonly title: ReactNode;
-}): ReactElement {
-  const { t } = useAuthenticationTranslation();
-  return (
-    <div className='grid gap-4 border-b bg-muted/40 px-4 py-2 text-xs font-semibold text-muted-foreground sm:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_10rem]'>
-      <div>{title}</div>
-      <div className='hidden sm:block'>{t('settings.columns.value')}</div>
-      <div className='hidden sm:block'>{t('settings.columns.source')}</div>
-    </div>
   );
 }
 

@@ -46,6 +46,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   usedBy: {
     passwordReset: 'Restablecer contraseña',
+    emailVerification: 'Verificación de correo',
     invitations: 'Invitaciones de usuarios',
   },
   issues: {

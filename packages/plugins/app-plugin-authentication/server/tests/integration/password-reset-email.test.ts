@@ -7,6 +7,7 @@ import * as mailer from '@nocobase/mailer';
 import * as appMailers from '@nocobase/app-server/mailers';
 import { MailSenderFactory } from '@nocobase/app-server/mailers';
 import { Auth } from '../../auth.js';
+import { PasswordResetPolicy } from '../../password-reset.js';
 import { createPasswordResetSender } from '../../reset-sender.js';
 import type { AuditEvent } from '@nocobase/audit';
 import {
@@ -741,4 +742,35 @@ it('preserves the bounded shutdown wait for custom callbacks that ignore cancell
     completion.resolve();
     vi.useRealTimers();
   }
+});
+
+it('closes a replaced reset policy only once the reset email it was sending is sent', async () => {
+  const pending = Promise.withResolvers<mailer.MailResult>();
+  const signals: AbortSignal[] = [];
+  const send = vi.fn(
+    (_message: unknown, options?: { signal?: AbortSignal }) => {
+      if (options?.signal) signals.push(options.signal);
+      return pending.promise;
+    },
+  );
+  const close = vi.spyOn(PasswordResetPolicy.prototype, 'close');
+  const fixture = await setup({
+    emailAndPassword: { enabled: true },
+    passwordReset: { enabled: true },
+    passwordResetServices: { sender: { send } },
+  });
+  await fixture.signUp();
+  const response = await fixture.router.request(
+    '/api/auth/request-password-reset',
+    json({ email: 'alice@example.com' }),
+  );
+  expect(response.status).toBe(200);
+  await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+  // Saving a setting builds Auth again while the email is still on its way.
+  fixture.auth.reconfigure(fixture.settings);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(close).not.toHaveBeenCalled();
+  expect(signals[0]?.aborted).toBe(false);
+  pending.resolve({ status: 'accepted', id: 'sent' });
+  await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
 });

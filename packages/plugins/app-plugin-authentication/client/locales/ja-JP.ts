@@ -56,30 +56,20 @@ const jaJP: LocaleResource<typeof enUS> = {
     navigationDescription:
       'サインイン、登録、パスワードの再設定、サインイン状態の維持の方法です。',
     description:
-      '誰がどのようにサインインできるか、自分で登録できるか、パスワードをどう再設定するか、サインインをどのくらい維持するかを設定します。これらの設定はアプリケーションの設定に保存され、デプロイ時に反映されます。このページでは、現在有効な値とその取得元、対応が必要な項目を確認できます。変更方法は各セクションに記載しています。',
+      'サインイン、登録、パスワードの再設定、サインイン状態の維持の方法です。',
     loadFailed: '認証設定を読み込めませんでした。',
     retry: '再試行',
-    howToChange: '変更方法',
-    howToChangeNote:
-      '変更後は、アプリケーションを再デプロイまたは再起動してください。このページでは何も保存されません。',
     yes: 'はい',
     no: 'いいえ',
-    snippet: {
-      setByEnv:
-        '{{path}} は {{env}} で設定されています。変更はそちらで行ってください。',
-      invitationOnly: '招待制',
-      needsMailer: 'true にするにはメール送信設定が必要です',
-      seconds: '秒（{{duration}}）',
-    },
-    check: { met: '満たしています', missing: '不足しています' },
     source: {
       env: '環境変数',
       file: 'config.yml',
       code: 'コード',
       default: 'デフォルト',
+      store: 'このページで設定',
     },
     columns: {
-      value: '現在の値',
+      actions: '操作',
       source: '取得元',
       method: '方法',
       config: '設定',
@@ -120,7 +110,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       missingSettings: '{{provider}} に {{settings}} がありません',
       migration: 'データベース移行',
       noteRedeploy:
-        'サインイン方法を有効にするには、コードまたは設定を変更して再デプロイする必要があります。新しいテーブルが必要な方法（2 要素認証、パスキー）では、データベースのマイグレーションも必要です。このページでは何も保存されません。',
+        'サインイン方法を有効にするには、コードまたは設定を変更して再デプロイします。新しいテーブルが必要な方法（2 要素認証、パスキー）はデータベースの移行も必要です。',
       noteUsers:
         'ユーザーの無効化、パスワードのリセット、セッションの取り消しは、ユーザー一覧の各行のアクションメニューから行えます。',
       password: {
@@ -169,40 +159,31 @@ const jaJP: LocaleResource<typeof enUS> = {
     registration: {
       title: 'セルフ登録',
       selfSignUp: 'ユーザーが自分で登録できる',
-      selfSignUpHint:
-        'サインインページに「アカウントをお持ちでない場合は、登録」と表示されます。',
       allowed: '許可',
       notAllowed: '許可しない',
       autoSignIn: '登録後すぐにサインイン',
       requireEmailVerification: 'メール確認',
-      requireEmailVerificationHint: 'オンにするにはメール送信設定が必要です。',
       required: '必須',
       notRequired: '不要',
       invite: '招待',
       inviteAction: 'ユーザーで招待する',
-      inviteDescription:
-        'セルフ登録をオフにすると、新しいメンバーはユーザー一覧から送られる招待リンクで参加します。',
-      noteDisable:
-        '登録をオフにすると入口が非表示になり、サーバーは登録を拒否します。あとで再びオンにできます。',
-      noteFeedback:
-        '登録後のサインインやメール確認がない場合、すでにアカウントがあるメールアドレスで登録しても本人には何も伝わりません。上部で警告されます。',
+      inviteLabel: '招待リンク',
+      inviteValue: '「ユーザー」から送信',
+      inviteEmail: '招待メール',
     },
     password: {
       title: 'パスワードのルール',
-      length: '長さ',
-      lengthValue: '{{min}}～{{max}} 文字',
       username: 'ユーザー名',
       usernameValue:
         '{{min}}～{{max}} 文字の英字、数字、アンダースコア、ドット（大文字と小文字は区別しません）',
+      minLength: '最小の長さ',
+      maxLength: '最大の長さ',
+      characters: '文字',
     },
     reset: {
       title: 'パスワードを忘れた場合（メールで再設定）',
       off: 'オフ',
-      custom:
-        'アプリケーションが独自の sendResetPassword コールバックで再設定メールを送信します。これは以下の確認より優先されます。',
-      enabled: 'パスワードの再設定は有効です',
-      notSet: '未設定',
-      sender: 'メール送信元',
+      enabled: 'メールで再設定',
       senderMailer: 'メーラー {{name}} を使用',
       senderInline: 'auth.email（{{provider}}）を使用',
       sender_legacyChannel: '従来の通知チャンネルを使用',
@@ -210,38 +191,28 @@ const jaJP: LocaleResource<typeof enUS> = {
       sender_none: 'メール送信元が設定されていません',
       publicOrigin: 'アプリケーションの公開アドレス',
       publicOriginMissing: '未設定のため、再設定リンクを作成できません',
-      availableNote:
-        'サインインページに「パスワードを忘れた場合」が表示され、ユーザーはメールのリンクからパスワードを再設定できます。',
-      unavailableNote:
-        '3 つの条件がすべて満たされた場合のみ、サインインページに「パスワードを忘れた場合」が表示されます。それまでは、パスワードを忘れたユーザーは、ユーザー一覧の各行のアクションメニューから、管理者にリセットを依頼する必要があります。',
-      noteRateLimit:
-        '再設定メールは、メールアドレスと IP アドレスごとに回数が制限されます。メールアドレスが存在するかどうかにかかわらず、ページは同じ応答を返します。',
-      noteSessions:
-        '管理者がパスワードをリセットした場合や、本人がパスワードを変更した場合、その本人は他のデバイスからサインアウトされます。',
+      customLabel: '再設定メール',
+      mailer: '送信サービス',
+      mailerDefault: '既定の送信サービス（{{name}}）',
+      mailerDefaultNone: '既定の送信サービス',
+      addMailChannel: '「通知」でメールチャネルを追加',
     },
     session: {
       title: 'セッション',
       expiresIn: 'サインイン状態を維持する期間',
-      expiresInHint: '使用中は自動的に延長されます。',
-      updateAge: '延長',
+      updateAge: '更新間隔',
       updateAgeValue: '{{duration}} に最大 1 回',
       storage: '保存先',
-      storageHint:
-        '管理者は、ユーザー一覧の各行のアクションメニューから、そのユーザーのセッションを取り消せます。',
       storage_database: 'データベース',
       storage_cache: 'キャッシュのみ',
       cookieCache: 'Cookie キャッシュ',
-      cookieCacheHint:
-        'オンの場合、サインアウトしたデバイスも、キャッシュされたセッションの有効期限が切れるまでサインインしたままになります。',
       cookie: 'Cookie',
       httpsOnly: 'HTTPS のみ',
       httpAndHttps: 'HTTP と HTTPS',
     },
     security: {
-      title: 'セキュリティ',
+      title: '鍵と Cookie',
       signingKeys: '署名キー',
-      signingKeysHint:
-        'アプリケーションのシークレットでローテーションします。古いバージョンを削除すると、全員がサインアウトされます。',
       keys_authSecret: 'バージョンなしの単一の auth.secret',
       keys_authSecrets_one:
         'auth.secrets で設定 · 現在 v{{version}}、古いバージョンを {{count}} 件保持',
@@ -255,19 +226,63 @@ const jaJP: LocaleResource<typeof enUS> = {
       encrypted: '暗号化して保存',
       notEncrypted: '暗号化せずに保存',
       rateLimit: 'サインインのレート制限',
-      rateLimitOn: 'オン · {{window}} あたり最大 {{max}} リクエスト',
-      rateLimitOff: 'オフ',
-      keysNote:
-        '署名キーはアプリケーションのシークレットで管理され、ここには表示されません。変更後は再デプロイまたは再起動してください。',
+      rateLimitEnabled: 'リクエストを制限',
+      rateLimitWindow: '時間枠',
+      rateLimitMax: '時間枠あたりのリクエスト数',
+      requests: '回',
     },
     blocked: {
       title: 'サインインできないアカウント',
       disabled: '無効なユーザー',
-      disabledDescription:
-        'サインインしようとするとアカウントが無効であると表示されます。サインイン中のデバイスはサインアウトされ、リアルタイム接続は切断されます。',
       service: 'サービスアカウント',
-      serviceDescription:
-        'システム API キーの背後にある ID です。キーで API を呼び出すだけで、パスワードやシングルサインオンではサインインできません。',
+      none: 'なし',
+      count_one: '{{count}} 件',
+      count_other: '{{count}} 件',
+    },
+    off: 'オフ',
+    form: {
+      unsaved: '未保存の変更があります',
+      discard: '変更を破棄',
+      save: '保存',
+      saved: '設定を保存しました',
+      savedNow: '新しいサインインとリクエストに適用されています。',
+      shadowed: 'まだ使われていません：環境変数 {{name}} が設定しています。',
+      overridden: 'まだ使われていません：デプロイ設定が設定しています。',
+      discardTitle: '未保存の変更を破棄しますか？',
+      discardDescription: '変更はまだ保存されていません。続けると失われます。',
+      keepEditing: '編集を続ける',
+      readOnlyFrom: 'ここでは変更できません · 設定元',
+      unit: '単位',
+      units: {
+        seconds: '秒',
+        minutes: '分',
+        hours: '時間',
+        days: '日',
+      },
+      viewOnly:
+        'これらの設定は表示できますが変更できません。変更には「認証」の「設定」権限が必要です。',
+      storeDisabled:
+        'アプリケーションに設定ストアがないため、ここでは保存できません。config.yml で変更して再起動してください。',
+      noStore:
+        'アプリケーションの実行中はこれらの設定を変更できません。config.yml で変更して再起動してください。',
+      errors: {
+        range: '{{min}} から {{max}} までの整数を入力してください。',
+        durationRange: '{{min}} から {{max}} までの時間を入力してください。',
+        minAboveMax: '最小の長さは最大の長さを超えられません。',
+        updateAgeAboveExpiry: 'サインインの有効期間より長くはできません。',
+        noVerificationSender:
+          '確認メールを送信できる送信サービスがまだありません。先にメールチャネルを追加してください。',
+        noResetSender:
+          '再設定メールを送信できる送信サービスがまだありません。先にメールチャネルを追加してください。',
+        invalid: 'この値は受け付けられませんでした。',
+        conflict:
+          '他のユーザーが先に設定を変更しました。最新の値を読み込み、入力内容は残しています。確認してもう一度保存してください。',
+        readOnly: 'これらの設定はここでは保存できません。',
+        locked:
+          '変更した設定の一部はデプロイ設定で固定されているため、ここでは変更できません。',
+        forbidden: 'これらの設定を変更する権限がありません。',
+        failed: '設定を保存できませんでした。もう一度お試しください。',
+      },
     },
   },
   guide: {

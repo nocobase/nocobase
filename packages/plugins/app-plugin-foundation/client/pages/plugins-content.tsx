@@ -8,6 +8,7 @@ import {
   Info,
   Search,
   TriangleAlert,
+  X,
 } from 'lucide-react';
 import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
@@ -24,6 +25,7 @@ import {
   DialogTitle,
 } from '../components/ui/dialog.js';
 import { Input } from '../components/ui/input.js';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import {
   dependentsOf,
   formatList,
@@ -52,7 +54,10 @@ const GRID =
 
 const WARNING_NOTE = 'bg-(--status-warning-background) text-(--status-warning)';
 
-/** The catalog search and its counted filters. */
+/**
+ * The catalog search, then its counted filters as segments, side by side from the left and wrapping on a narrow
+ * screen, and a Reset button while the search or a filter other than All narrows the list.
+ */
 export function PluginFilters({
   t,
   filter,
@@ -61,31 +66,18 @@ export function PluginFilters({
   search,
   setFilter,
   setSearch,
+  filtered,
+  clearFilters,
 }: Pick<
   PluginCatalogState,
   'filter' | 'filters' | 'counts' | 'search' | 'setFilter' | 'setSearch'
-> & { t: Translate }): ReactElement {
+> &
+  Partial<Pick<PluginCatalogState, 'filtered' | 'clearFilters'>> & {
+    t: Translate;
+  }): ReactElement {
   return (
-    <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
-      <div
-        role='group'
-        aria-label={t('filters.label')}
-        className='flex flex-wrap gap-2'
-      >
-        {filters.map((key) => (
-          <Button
-            key={key}
-            size='sm'
-            variant={filter === key ? 'secondary' : 'outline'}
-            aria-pressed={filter === key}
-            className='rounded-full'
-            onClick={() => setFilter(key)}
-          >
-            {t(`filters.${key}`, { count: counts[key] })}
-          </Button>
-        ))}
-      </div>
-      <div className='relative sm:ml-auto sm:w-64'>
+    <div className='flex flex-wrap items-center gap-2'>
+      <div className='relative w-full sm:w-72'>
         <Search
           aria-hidden='true'
           className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
@@ -99,6 +91,30 @@ export function PluginFilters({
           className='pl-8'
         />
       </div>
+      <Tabs
+        className='min-w-0 max-w-full'
+        value={filter}
+        onValueChange={(next) => setFilter(next as typeof filter)}
+      >
+        <div className='max-w-full overflow-x-auto'>
+          <TabsList aria-label={t('filters.label')}>
+            {filters.map((key) => (
+              <TabsTrigger className='flex-none px-2.5' key={key} value={key}>
+                {t(`filters.${key}`)}{' '}
+                <span className='text-xs text-muted-foreground tabular-nums'>
+                  {counts[key]}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+      </Tabs>
+      {filtered && clearFilters ? (
+        <Button variant='ghost' onClick={clearFilters}>
+          {t('filters.reset')}
+          <X data-icon='inline-end' aria-hidden='true' />
+        </Button>
+      ) : null}
     </div>
   );
 }

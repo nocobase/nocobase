@@ -96,6 +96,7 @@ export function ChannelsTab({
   loaded,
   reload,
   adding,
+  addType,
   onAddingChange,
   onGuideChange,
   onIssueLink,
@@ -109,6 +110,8 @@ export function ChannelsTab({
   readonly onShowDeliveries: (channel: string) => void;
   /** Whether the dialog adding a channel is open; the page header opens it. */
   readonly adding: boolean;
+  /** The channel type the dialog adding a channel starts at; the first addable one otherwise. */
+  readonly addType?: string | null;
   readonly onAddingChange: (adding: boolean) => void;
   /** Opens the guide to `config.yml` at a channel type. */
   readonly onGuideChange: (guide: string) => void;
@@ -318,6 +321,7 @@ export function ChannelsTab({
         <ChannelFormDialog
           key={adding ? 'new' : openChannel?.name}
           channel={adding ? undefined : openChannel}
+          {...(adding && addType ? { initialType: addType } : {})}
           types={types}
           names={channels.map((channel) => channel.name)}
           configuration={configuration}

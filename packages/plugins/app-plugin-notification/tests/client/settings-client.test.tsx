@@ -4,7 +4,13 @@ import {
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -19,6 +25,18 @@ import type { NotificationPreferencesView } from '../../shared/preferences.js';
 
 const NS = '@nocobase/app-plugin-notification';
 
+// The failure banner remembers its dismissal per signed-in person.
+vi.mock(
+  import('@nocobase/app-plugin-authentication/client'),
+  async (original) => ({
+    ...(await original()),
+    useAuthentication: () =>
+      ({ session: { user: { id: 'admin' } } }) as ReturnType<
+        Awaited<ReturnType<typeof original>>['useAuthentication']
+      >,
+  }),
+);
+
 interface Call {
   readonly method: string;
   readonly path: string;
@@ -30,8 +48,10 @@ function render(
   element: ReactElement,
   answer: (call: Call) => unknown,
   calls: Call[],
+  route?: string,
 ) {
   return renderWithApp(element, {
+    ...(route ? { route } : {}),
     namespace: NS,
     namespaces: { [NS]: { 'en-US': () => Promise.resolve(enUS) } },
     fetch: answerApi(({ method, path, json, query }) => {
@@ -457,10 +477,19 @@ function renderSettings(
   {
     configuration,
     answer,
+    route,
+    emailAddable = false,
+    fields = smtpFields,
   }: {
+    /** The fields the SMTP and Email types declare. */
+    readonly fields?: readonly object[];
     /** Read on every load, so a test can change it between loads. */
     readonly configuration?: () => object;
     readonly answer?: (call: Call) => unknown;
+    /** Where the page opens, such as a link with `?add=email`. */
+    readonly route?: string;
+    /** Whether the Email type, backed by an application mailer, can be added too. */
+    readonly emailAddable?: boolean;
   } = {},
 ) {
   return render(
@@ -485,9 +514,15 @@ function renderSettings(
                 type: 'smtp',
                 channelType: 'email',
                 typeLabel: 'SMTP',
-                ...(configuration ? { fields: smtpFields, addable: true } : {}),
+                ...(configuration ? { fields, addable: true } : {}),
               },
-              { type: 'email', channelType: 'email' },
+              {
+                type: 'email',
+                channelType: 'email',
+                ...(configuration && emailAddable
+                  ? { fields, addable: true }
+                  : {}),
+              },
               {
                 type: 'feishu-webhook',
                 channelType: 'im',
@@ -500,6 +535,7 @@ function renderSettings(
       return new Response(null, { status: 404 });
     },
     calls,
+    route,
   );
 }
 
@@ -630,6 +666,62 @@ describe('notification settings page', () => {
     expect(
       within(dialog).getByText('No source of phone numbers.'),
     ).toBeVisible();
+  });
+
+  it('keeps a dismissed failure banner hidden on every tab and visit until a delivery fails again', async () => {
+    localStorage.clear();
+    const failing = (failed: number, lastFailedAt: string) =>
+      channel({
+        last24h: { accepted: 1, failed, pending: 0, unknown: 0, lastFailedAt },
+      });
+    const channels = [failing(1, '2026-12-01T08:00:00.000Z')];
+    const answer = ({ path }: Call) =>
+      path === 'notifications/deliveries'
+        ? { data: [failed], meta: { total: 1 } }
+        : undefined;
+    const show = 'Show failed deliveries';
+    await renderSettings(['read'], channels, [], { answer });
+    expect(
+      await screen.findByText('1 delivery failed in the last 24 hours.'),
+    ).toBeVisible();
+
+    // Following the banner dismisses it: not on the log, nor back on the channels.
+    fireEvent.click(screen.getByRole('button', { name: show }));
+    expect(await screen.findByText('Mailbox unavailable')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Failed' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Channels' }));
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Channels' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+
+    // Nor on the next visit.
+    cleanup();
+    await renderSettings(['read'], channels, [], { answer });
+    expect(await screen.findByRole('button', { name: 'mail' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+
+    // A newer failure brings it back with the count of the last 24 hours, and its close button dismisses it again.
+    channels[0] = failing(3, '2026-12-01T09:00:00.000Z');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(
+      await screen.findByText('3 deliveries failed in the last 24 hours.'),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: show })).toBeNull(),
+    );
+    cleanup();
+    await renderSettings(['read'], channels, [], { answer });
+    expect(await screen.findByRole('button', { name: 'mail' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
   });
 
   it("says what else uses an email channel's sender and refuses to delete it while they do", async () => {
@@ -902,6 +994,135 @@ describe('notification settings page', () => {
       expect(copied).not.toMatch(/\{\{/u);
     },
   );
+
+  describe('the mail server sign-in and refused values', () => {
+    const fields = [
+      { key: 'host', label: 'SMTP host', input: 'text', required: true },
+      { key: 'auth.user', label: 'Username', input: 'text' },
+      { key: 'auth.pass', label: 'Password', input: 'secret' },
+      { key: 'from', label: 'Sender', input: 'text', required: true },
+    ];
+    const configuration = () => ({
+      revision: '1',
+      storeEnabled: true,
+      canConfigure: true,
+      channelsWritable: true,
+    });
+    const refusal = (paths: readonly object[]) =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'CONFIG_INVALID',
+            message: 'The changed configuration does not pass its validation.',
+            metadata: { paths },
+          },
+        }),
+        { status: 400, headers: { 'content-type': 'application/json' } },
+      );
+    const fill = async (values: Readonly<Record<string, string>>) => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Add channel' }),
+      );
+      const add = await screen.findByRole('dialog', { name: 'Add channel' });
+      fireEvent.change(within(add).getByLabelText(/Channel name/u), {
+        target: { value: 'ops' },
+      });
+      for (const [label, value] of Object.entries(values))
+        fireEvent.change(within(add).getByLabelText(new RegExp(label, 'u')), {
+          target: { value },
+        });
+      fireEvent.click(within(add).getByRole('button', { name: 'Save' }));
+      return add;
+    };
+
+    it('asks for the password with a user name, and sends nothing', async () => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage', 'configure'], [], calls, {
+        configuration,
+        fields,
+      });
+      const add = await fill({
+        'SMTP host': '127.0.0.1',
+        Username: 'PiEgg',
+        Sender: 'ops@ops.test',
+      });
+      expect(
+        await within(add).findByText(
+          'Enter the password too when you enter a user name.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(add).getByLabelText(/Password/u)).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+    });
+
+    it('shows a refused value under its field, and a reason no field holds in the alert', async () => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage', 'configure'], [], calls, {
+        configuration,
+        fields,
+        answer: (call) =>
+          call.method === 'POST' && call.path === 'notifications/channels'
+            ? refusal([
+                {
+                  path: 'mailers.ops.auth',
+                  reason: 'invalid',
+                  message: 'SMTP authentication is invalid.',
+                },
+                {
+                  path: 'mailers.default',
+                  reason: 'invalid',
+                  message: 'Referenced mailer is missing or disabled.',
+                },
+              ])
+            : undefined,
+      });
+      const add = await fill({
+        'SMTP host': '127.0.0.1',
+        Username: 'PiEgg',
+        Password: 'secret',
+        Sender: 'ops@ops.test',
+      });
+      // `auth` names both sign-in fields.
+      expect(
+        await within(add).findAllByText('SMTP authentication is invalid.'),
+      ).toHaveLength(2);
+      // The dialog's alert, beside the field errors, says why rather than only that saving failed.
+      const alert = within(add)
+        .getAllByRole('alert')
+        .find((item) => item.tagName === 'P')!;
+      expect(alert).toHaveTextContent(
+        'mailers.default: Referenced mailer is missing or disabled.',
+      );
+    });
+  });
+
+  it('opens the dialog adding a channel at the type a link names, and leaves the link once it closes', async () => {
+    const calls: Call[] = [];
+    await renderSettings(['read', 'manage', 'configure'], [], calls, {
+      configuration: () => ({
+        revision: '1',
+        storeEnabled: true,
+        canConfigure: true,
+        channelsWritable: true,
+      }),
+      emailAddable: true,
+      route: '/?add=email',
+    });
+    const add = await screen.findByRole('dialog', { name: 'Add channel' });
+    // SMTP is listed first; the link asks for Email.
+    expect(
+      within(add).getByRole('combobox', { name: 'Type' }),
+    ).toHaveTextContent(/^Email(?! · )/u);
+    fireEvent.click(within(add).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add channel' })).toBeNull(),
+    );
+  });
 
   it('adds a channel and saves only the changed fields of another, loading the latest ones on a conflict', async () => {
     const calls: Call[] = [];

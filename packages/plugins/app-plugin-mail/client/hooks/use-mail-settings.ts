@@ -44,6 +44,11 @@ export interface MailSettingsFilters {
 export interface MailSettingsFailures {
   readonly syncRuns: number;
   readonly submissions: number;
+  /** When the latest of each kind failed, as an ISO time; absent without failures or from an older server. */
+  readonly latest?: {
+    readonly syncRuns?: string;
+    readonly submissions?: string;
+  };
 }
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -154,6 +159,14 @@ export function useMailSettings<TExtra extends string = never>(
       ]).then(([syncRuns, submissions]) => ({
         syncRuns: syncRuns.total ?? syncRuns.items.length,
         submissions: submissions.total ?? submissions.items.length,
+        latest: {
+          ...(syncRuns.latestUpdatedAt
+            ? { syncRuns: syncRuns.latestUpdatedAt }
+            : {}),
+          ...(submissions.latestUpdatedAt
+            ? { submissions: submissions.latestUpdatedAt }
+            : {}),
+        },
       }));
     }, [mail]),
     refreshKey,

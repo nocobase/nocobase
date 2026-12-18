@@ -12,7 +12,7 @@ const enUS = {
   page: {
     title: 'Plugins',
     description:
-      'Which plugins this application uses. Enabling or disabling one changes the application’s code and takes effect after a restart, so this page gives the commands to run rather than switches.',
+      'See the application’s plugins and whether they are enabled. To enable or disable one, run its command and restart the application.',
     deployed:
       'To enable a plugin, register it in the source project and redeploy the application.',
     attention_one: '{{count}} plugin needs attention and is listed first.',
@@ -23,10 +23,11 @@ const enUS = {
   },
   filters: {
     label: 'Show',
-    all: 'All {{count}}',
-    enabled: 'Enabled {{count}}',
-    disabled: 'Not enabled {{count}}',
-    attention: 'Needs attention {{count}}',
+    all: 'All',
+    enabled: 'Enabled',
+    disabled: 'Not enabled',
+    attention: 'Needs attention',
+    reset: 'Reset',
   },
   columns: {
     plugin: 'Plugin',

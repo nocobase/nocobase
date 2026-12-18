@@ -212,6 +212,10 @@ const esES: LocaleResource<typeof enUS> = {
           'Introduzca al menos 1 solicitud y una ventana de 1 a 86400 segundos, en números enteros.',
         name: 'Empiece con una letra y use solo letras, dígitos, - o _; ningún otro canal puede tener ese nombre.',
         invalid: 'Revise este valor.',
+        userNeedsPassword:
+          'Si introduces un usuario, introduce también la contraseña.',
+        passwordNeedsUser:
+          'Si introduces una contraseña, introduce también el usuario.',
       },
     },
     change: {
@@ -248,7 +252,9 @@ const esES: LocaleResource<typeof enUS> = {
       'Configura el canal de notificación «{{type}}» en esta aplicación NocoBase. Primero confirma que el plugin que lo proporciona está registrado y luego define {{fields}} mediante la configuración de la aplicación. Asigna los secretos explícitamente desde el entorno de despliegue y mantén las credenciales fuera del repositorio. Después enumera los archivos modificados y las variables de entorno que necesita el despliegue, y explica cómo reiniciar, cómo probar y a quién llega el mensaje de prueba.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: '{{count}} envíos fallaron en las últimas 24 horas.',
+    failureSummary_one: '{{count}} envío falló en las últimas 24 horas.',
+    failureSummary_many: '{{count}} envíos fallaron en las últimas 24 horas.',
+    failureSummary_other: '{{count}} envíos fallaron en las últimas 24 horas.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',

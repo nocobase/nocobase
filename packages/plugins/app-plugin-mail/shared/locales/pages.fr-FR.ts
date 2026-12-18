@@ -215,6 +215,7 @@ const pagesFrFR: MailPagesResource = {
         showAccounts: 'Voir les comptes',
         showSyncFailures: 'Voir les synchronisations échouées',
         showSendFailures: 'Voir les envois échoués',
+        dismiss: 'Masquer les échecs',
       },
       notes: {
         certificateCheckOff:

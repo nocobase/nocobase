@@ -13,7 +13,7 @@ function: Plugins settings page
   {
     "key": "plugins-page.filter",
     "title": "An administrator narrows the list to the plugins needing attention",
-    "expected": "The chosen filter and search stay in the address after a reload; when nothing matches, the list says so and offers Clear filters, which shows every plugin again."
+    "expected": "The search comes first, then All, Enabled and Not enabled as gray segments with their counts. The chosen filter and search stay in the address after a reload; while either is active a Reset button ends the bar and returns to All with an empty search; when nothing matches, the list says so and offers Clear filters, which shows every plugin again."
   },
   {
     "key": "plugins-page.enable-command",

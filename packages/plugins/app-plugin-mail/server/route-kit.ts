@@ -194,7 +194,12 @@ export function logPage<T>(
   page: import('../shared/mail.js').MailPage<T>,
 ): {
   data: readonly T[];
-  meta: { pageSize: number; nextPageToken?: string; total: number };
+  meta: {
+    pageSize: number;
+    nextPageToken?: string;
+    total: number;
+    latestUpdatedAt?: string;
+  };
 } {
   return {
     data: page.items,
@@ -202,6 +207,9 @@ export function logPage<T>(
       pageSize,
       ...(page.nextCursor ? { nextPageToken: page.nextCursor } : {}),
       total: page.total ?? page.items.length,
+      ...(page.latestUpdatedAt
+        ? { latestUpdatedAt: page.latestUpdatedAt }
+        : {}),
     },
   };
 }

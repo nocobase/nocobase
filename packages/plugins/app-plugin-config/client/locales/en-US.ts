@@ -37,7 +37,13 @@ const enUS = {
   },
   draft: { discard: 'Discard' },
   save: { saving: 'Saving…', failed: 'The changes could not be saved.' },
-  sections: { client: { title: 'Interface and appearance' } },
+  sections: {
+    client: {
+      title: 'Interface and appearance',
+      description:
+        'Set the application name, brand images, default appearance and navigation layout.',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: 'Preview color scheme',
@@ -51,9 +57,9 @@ const enUS = {
     },
     basics: { title: 'Basics' },
     brand: {
-      hint: 'Upload an image, or enter a path starting with / under public/ or an https:// link',
+      hint: 'Upload an image, enter an HTTPS address or use a local path.\nThe local file public/logo.svg is /logo.svg.',
       hintNoUploads:
-        'Enter a path starting with / under public/ or an https:// link. Uploading needs a default file storage disk.',
+        'Enter an HTTPS address or a local path. Uploading needs a default file storage disk.\nThe local file public/logo.svg is /logo.svg.',
       darkPreview: 'Dark preview',
       watermarkBuiltin: 'Default: NocoBase',
       watermarkNone: 'Empty: no watermark',
@@ -86,7 +92,8 @@ const enUS = {
       },
     },
     appearance: {
-      hint: 'Defaults for everyone; each person can override them in Preferences',
+      hint: 'Personal preferences take precedence over these defaults.',
+      preferences: 'Go to Preferences',
       title: 'Color scheme and theme',
       scheme: 'Default color scheme',
       schemes: {
@@ -113,7 +120,7 @@ const enUS = {
         none: {
           title: 'Hidden',
           description:
-            'With Hidden, System settings opens only from its address, /settings',
+            'Save the System settings address before hiding the entry.',
         },
       },
       openModes: { page: 'Page', dialog: 'Dialog' },

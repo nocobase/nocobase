@@ -29,7 +29,12 @@ export default function AppearancePage(): ReactElement {
     [api, uploadsEnabled, upload],
   );
   return (
-    <SettingsPage title={t('sections.client.title')} editor={editor} t={t}>
+    <SettingsPage
+      title={t('sections.client.title')}
+      description={t('sections.client.description')}
+      editor={editor}
+      t={t}
+    >
       {(saveBar) => (
         <AppearanceForm
           section='client'

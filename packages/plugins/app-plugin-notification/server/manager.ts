@@ -100,6 +100,8 @@ export interface NotificationChannelView {
     readonly failed: number;
     readonly pending: number;
     readonly unknown: number;
+    /** When the latest of the failed ones failed, as an ISO time; absent without failures. */
+    readonly lastFailedAt?: string;
   };
 }
 
@@ -966,6 +968,11 @@ export class NotificationManager<
         counts
           .filter((item) => item.key === name && statuses.includes(item.status))
           .reduce((total, item) => total + item.count, 0);
+      // A failed delivery changes no more until it is retried, so its last change is when it failed.
+      const lastFailedAt =
+        count(['failed']) > 0
+          ? await this.store.latestDeliveryChange?.(name, 'failed', since)
+          : undefined;
       views.push({
         name,
         type: described?.type ?? 'unknown',
@@ -994,6 +1001,7 @@ export class NotificationManager<
           failed: count(['failed']),
           pending: count(['pending', 'preparing', 'submitting', 'retrying']),
           unknown: count(['unknown']),
+          ...(lastFailedAt ? { lastFailedAt } : {}),
         },
       });
     }

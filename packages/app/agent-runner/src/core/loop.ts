@@ -84,6 +84,7 @@ import {
 } from '../protocol/index.ts';
 import type { Installation } from '../lib/install.ts';
 import { gcRunTemps } from './run-temp.ts';
+import { createHostResourceSampler } from './host-resources.ts';
 import { gcWorkspaces, WorkspaceBusyError } from './checkout.ts';
 import { prunePnpmStore } from './pnpm-store.ts';
 import {
@@ -214,6 +215,7 @@ const UPDATE_RETRY_MS = 30 * 60_000;
 
 /** One application the daemon serves. */
 interface AppLink {
+  readonly sampleHostResources: ReturnType<typeof createHostResourceSampler>;
   readonly key: string;
   readonly connection: AppConnection;
   readonly client: ApiClient;
@@ -290,6 +292,7 @@ export class RunnerDaemon {
   constructor(options: DaemonOptions) {
     this.options = options;
     this.links = options.connections.map((connection) => ({
+      sampleHostResources: createHostResourceSampler(),
       key: connection.registration.key,
       connection,
       client:
@@ -863,6 +866,9 @@ export class RunnerDaemon {
         RUNNER_ROUTES.heartbeat,
         {
           disk,
+          hostResources: await link
+            .sampleHostResources()
+            .catch(() => undefined),
           version: runnerVersion(),
           product: runnerHost().product,
           features: policy.features,

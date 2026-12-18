@@ -154,4 +154,132 @@ describe('password registration outcomes', () => {
       }
     },
   );
+
+  it('applies changed registration and password rules without a restart, keeping signed-in sessions', async () => {
+    const fixture = await createAuthFixture({
+      emailAndPassword: { enabled: true, autoSignIn: true },
+    });
+    try {
+      const first = await fixture.signUp();
+      expect(first.response.status).toBe(200);
+
+      fixture.auth.reconfigure({
+        ...fixture.settings,
+        emailAndPassword: {
+          enabled: true,
+          autoSignIn: true,
+          minPasswordLength: 40,
+        },
+      });
+      const short = await fixture.signUp({
+        email: 'bob@example.com',
+        username: 'bob',
+      });
+      expect(short.response.status).toBe(400);
+      expect(await short.response.json()).toMatchObject({
+        code: 'PASSWORD_TOO_SHORT',
+      });
+
+      fixture.auth.reconfigure({
+        ...fixture.settings,
+        emailAndPassword: {
+          enabled: true,
+          autoSignIn: true,
+          disableSignUp: true,
+        },
+      });
+      expect(
+        (
+          await fixture.signUp({
+            email: 'carol@example.com',
+            username: 'carol',
+          })
+        ).response.ok,
+      ).toBe(false);
+      expect(
+        (
+          await fixture.router.request('/private', {
+            headers: { cookie: first.cookie },
+          })
+        ).status,
+      ).toBe(200);
+    } finally {
+      await fixture.dispose();
+    }
+  });
+
+  it.each([false, true])(
+    'sends the verification email through the selected mailer unless the code sends it (code callback %s)',
+    async (codeCallback) => {
+      const sendVerificationEmail = vi.fn();
+      const send = vi.fn(() =>
+        Promise.resolve({ status: 'accepted' as const, id: 'sent' }),
+      );
+      const fixture = await createAuthFixture({
+        baseURL: 'https://public.example.test/api/auth',
+        emailAndPassword: {
+          enabled: true,
+          autoSignIn: true,
+          requireEmailVerification: true,
+        },
+        ...(codeCallback
+          ? { emailVerification: { sendVerificationEmail } }
+          : {}),
+        passwordResetServices: { sender: { send } },
+      });
+      try {
+        const signedUp = await fixture.signUp();
+        expect(signedUp.response.status).toBe(200);
+        if (codeCallback) {
+          await vi.waitFor(() =>
+            expect(sendVerificationEmail).toHaveBeenCalledOnce(),
+          );
+          expect(send).not.toHaveBeenCalled();
+          return;
+        }
+        await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+        const [message] = send.mock.calls[0] as unknown as [
+          { to: string; subject: string; text: string },
+        ];
+        expect(message).toMatchObject({
+          to: 'alice@example.com',
+          subject: expect.stringContaining('Verify your email'),
+        });
+        const url = /https:\/\/\S+verify-email\S+/u.exec(message.text)?.[0];
+        expect(url).toBeTruthy();
+        const verified = await fixture.router.request(
+          url!.replace('https://public.example.test', 'http://localhost'),
+        );
+        expect(verified.status).toBe(302);
+      } finally {
+        await fixture.dispose();
+      }
+    },
+  );
+
+  it('sends no verification email without a sender, and keeps unverified people out', async () => {
+    const fixture = await createAuthFixture({
+      baseURL: 'https://public.example.test/api/auth',
+      emailAndPassword: {
+        enabled: true,
+        autoSignIn: true,
+        requireEmailVerification: true,
+      },
+      passwordResetServices: { sender: undefined },
+    });
+    try {
+      expect((await fixture.signUp()).response.status).toBe(200);
+      const signIn = await fixture.router.request('/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          email: 'alice@example.com',
+          password: 'correct horse battery staple',
+        }),
+      });
+      expect(signIn.status).toBe(403);
+    } finally {
+      await fixture.dispose();
+    }
+  });
 });

@@ -4153,12 +4153,14 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
         }),
       ],
       total: 1,
+      latestUpdatedAt: expect.any(String),
     });
     await expect(
       service.listManagedSubmissionsPage({ actorId: 'user-1' }, undefined, 20),
     ).resolves.toEqual({
       items: [expect.objectContaining({ accountId: OTHER_ACCOUNT_ID })],
       total: 1,
+      latestUpdatedAt: expect.any(String),
     });
     await expect(
       service.listManagedFolders({ actorId: 'user-1' }, UNKNOWN_ACCOUNT_ID),

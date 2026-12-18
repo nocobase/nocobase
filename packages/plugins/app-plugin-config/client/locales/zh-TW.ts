@@ -34,13 +34,18 @@ const zhTW: ConfigClientResource = {
   },
   draft: { discard: '捨棄' },
   save: { saving: '儲存中…', failed: '無法儲存變更。' },
-  sections: { client: { title: '外觀' } },
+  sections: {
+    client: {
+      title: '外觀',
+      description: '設定應用名稱、品牌標識、預設外觀和導覽版面。',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: '預覽配色',
       sidebar: '預覽側欄',
       expanded: '展開側欄',
-      collapsed: '摺疊',
+      collapsed: '摺疊側欄',
       label: '即時預覽',
       unsaved: '包含未儲存的變更',
       settings: '系統設定',
@@ -48,9 +53,9 @@ const zhTW: ConfigClientResource = {
     },
     basics: { title: '基本資訊' },
     brand: {
-      hint: '支援直接上傳圖片，或填寫以 / 開頭的 public/ 路徑及 https:// 連結',
+      hint: '上傳圖片、填寫 HTTPS 位址或使用本機路徑。\n本機檔案 public/logo.svg 對應 /logo.svg。',
       hintNoUploads:
-        '填寫以 / 開頭的 public/ 路徑或 https:// 連結。上傳圖片需要設定預設檔案儲存磁碟。',
+        '填寫 HTTPS 位址或使用本機路徑。上傳圖片需要設定預設檔案儲存磁碟。\n本機檔案 public/logo.svg 對應 /logo.svg。',
       darkPreview: '暗底預覽',
       watermarkBuiltin: '預設：NocoBase 浮水印',
       watermarkNone: '留空：不顯示浮水印',
@@ -82,7 +87,8 @@ const zhTW: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: '作為全站預設值，使用者可在個人偏好中覆寫',
+      hint: '個人偏好優先於應用預設設定。',
+      preferences: '前往偏好設定',
       title: '色彩模式與主題',
       scheme: '預設色彩模式',
       schemes: {
@@ -108,7 +114,7 @@ const zhTW: ConfigClientResource = {
         header: { title: '頂欄頭像旁' },
         none: {
           title: '隱藏',
-          description: '選擇「隱藏」後，只能透過位址 /settings 直接開啟',
+          description: '隱藏入口前，請儲存系統設定位址。',
         },
       },
       openModes: { page: '頁面', dialog: '對話框' },

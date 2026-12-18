@@ -43,7 +43,13 @@ const ptBR: ConfigClientResource = {
     saving: 'Salvando…',
     failed: 'Não foi possível salvar as alterações.',
   },
-  sections: { client: { title: 'Interface e aparência' } },
+  sections: {
+    client: {
+      title: 'Interface e aparência',
+      description:
+        'Defina o nome do aplicativo, as imagens da marca, a aparência padrão e o layout de navegação.',
+    },
+  },
   clientPanel: {
     preview: {
       scheme: 'Esquema de cores da prévia',
@@ -92,7 +98,8 @@ const ptBR: ConfigClientResource = {
       },
     },
     appearance: {
-      hint: 'Padrões para todos; cada pessoa pode alterá-los em Preferências',
+      hint: 'As preferências pessoais têm prioridade sobre estes padrões.',
+      preferences: 'Ir para Preferências',
       title: 'Esquema de cores e tema',
       scheme: 'Esquema de cores padrão',
       schemes: {
@@ -122,7 +129,7 @@ const ptBR: ConfigClientResource = {
         none: {
           title: 'Oculto',
           description:
-            'Com Oculto, as configurações do sistema só abrem pelo endereço /settings',
+            'Salve o endereço das configurações do sistema antes de ocultar o acesso.',
         },
       },
       openModes: { page: 'Página', dialog: 'Caixa de diálogo' },

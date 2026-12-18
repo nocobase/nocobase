@@ -464,6 +464,15 @@ test('filters and pages the delivery log, and retries a failed delivery with its
     kind: 'fixture.assigned',
     delivery: { recipientKey: 'user-2' },
   });
+  // The channel list says when the latest failure happened, so a dismissed banner knows a newer one.
+  const listed = await (await person.fetch('/notifications/channels')).json();
+  expect(
+    listed.data.find((item: { name: string }) => item.name === 'fixture')
+      .last24h,
+  ).toMatchObject({
+    failed: 1,
+    lastFailedAt: failed.data[0].delivery.updatedAt,
+  });
   expect(
     (
       await person

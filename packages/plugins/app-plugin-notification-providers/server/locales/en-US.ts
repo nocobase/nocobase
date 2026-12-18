@@ -44,6 +44,7 @@ const enUS = {
   },
   usedBy: {
     passwordReset: 'Password reset',
+    emailVerification: 'Email verification',
     invitations: 'User invitations',
   },
   issues: {

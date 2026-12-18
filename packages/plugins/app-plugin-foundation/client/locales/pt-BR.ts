@@ -30,10 +30,11 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   filters: {
     label: 'Mostrar',
-    all: 'Todos {{count}}',
-    enabled: 'Ativados {{count}}',
-    disabled: 'Não ativados {{count}}',
-    attention: 'Precisam de atenção {{count}}',
+    all: 'Todos',
+    enabled: 'Ativados',
+    disabled: 'Não ativados',
+    attention: 'Precisam de atenção',
+    reset: 'Redefinir',
   },
   columns: {
     plugin: 'Plugin',

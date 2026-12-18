@@ -1,5 +1,5 @@
 import { cn } from 'cn';
-import { TriangleAlertIcon } from 'lucide-react';
+import { TriangleAlertIcon, XIcon } from 'lucide-react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 
 import { Badge } from '../components/ui/badge.js';
@@ -134,9 +134,12 @@ export function StatusBadge({
 export function FailureBanner({
   count,
   onShow,
+  onDismiss,
 }: {
   readonly count: number;
   readonly onShow: () => void;
+  /** Hides the banner until something fails again; without it the banner has no close button. */
+  readonly onDismiss?: () => void;
 }): ReactElement | null {
   const { t } = useNotificationText();
   if (count <= 0) return null;
@@ -149,14 +152,27 @@ export function FailureBanner({
         <TriangleAlertIcon aria-hidden className='size-4 shrink-0' />
         {t('channels.failureSummary', { count })}
       </span>
-      <Button
-        variant='outline'
-        size='sm'
-        className='border-destructive/30 text-destructive hover:text-destructive'
-        onClick={onShow}
-      >
-        {t('channels.showFailures')}
-      </Button>
+      <span className='flex items-center gap-1'>
+        <Button
+          variant='outline'
+          size='sm'
+          className='border-destructive/30 text-destructive hover:text-destructive'
+          onClick={onShow}
+        >
+          {t('channels.showFailures')}
+        </Button>
+        {onDismiss ? (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            className='text-destructive hover:text-destructive'
+            aria-label={t('common.close')}
+            onClick={onDismiss}
+          >
+            <XIcon aria-hidden />
+          </Button>
+        ) : null}
+      </span>
     </div>
   );
 }

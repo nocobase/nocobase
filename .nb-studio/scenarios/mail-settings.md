@@ -143,7 +143,7 @@ function: Mail settings and operations
   {
     "key": "mail-settings.filter-accounts",
     "title": "An administrator finds members' accounts by status, Provider or name",
-    "expected": "The Accounts tab shows a count for each status, including Removal failed in red, and narrows the list by status, a searchable Provider list and a member or address search; Clear filters restores the full list, which pages with a total and rows per page only when it exceeds one page."
+    "expected": "The Accounts tab shows a count for each status, including Removal failed in red, and hides the status row while no member has an account to count; a chosen status stays at 0 when a search empties it, so it can be cleared. It narrows the list by status, a searchable Provider list and a member or address search; Clear filters restores the full list, which pages with a total and rows per page only when it exceeds one page."
   },
   {
     "key": "mail-settings.account-sync-logs",

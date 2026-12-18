@@ -215,6 +215,10 @@ const frFR: LocaleResource<typeof enUS> = {
           'Saisissez au moins 1 requête et une fenêtre de 1 à 86400 secondes, en nombres entiers.',
         name: 'Commencez par une lettre et n’utilisez que des lettres, chiffres, - ou _ ; aucun autre canal ne doit porter ce nom.',
         invalid: 'Vérifiez cette valeur.',
+        userNeedsPassword:
+          "Saisissez aussi le mot de passe avec le nom d'utilisateur.",
+        passwordNeedsUser:
+          "Saisissez aussi le nom d'utilisateur avec le mot de passe.",
       },
     },
     change: {
@@ -253,7 +257,11 @@ const frFR: LocaleResource<typeof enUS> = {
       'Configurez le canal de notification « {{type}} » dans cette application NocoBase. Vérifiez d’abord que le plugin qui le fournit est enregistré, puis définissez {{fields}} via la configuration de l’application. Associez explicitement les secrets à l’environnement de déploiement et gardez les identifiants hors du dépôt. Ensuite, listez les fichiers modifiés et les variables d’environnement nécessaires, et expliquez comment redémarrer, tester et qui reçoit le message de test.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary:
+    failureSummary_one:
+      '{{count}} envoi a échoué au cours des dernières 24 heures.',
+    failureSummary_many:
+      '{{count}} envois ont échoué au cours des dernières 24 heures.',
+    failureSummary_other:
       '{{count}} envois ont échoué au cours des dernières 24 heures.',
     guideTypes: {
       email: 'Email',

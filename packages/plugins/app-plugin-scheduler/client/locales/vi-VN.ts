@@ -10,6 +10,7 @@ const viVN: SchedulerResource = {
       'Các tác vụ do plugin và ứng dụng định nghĩa trong mã và chạy theo lịch. Xem khi nào chúng chạy và mỗi lần chạy kết thúc ra sao, đồng thời tạm dừng hoặc tiếp tục chúng. Quy tắc nằm trong mã; trang này không thể tạo hoặc thay đổi chúng.',
     loadFailed: 'Không thể tải các tác vụ định kỳ.',
     retry: 'Thử lại',
+    reset: 'Đặt lại',
     close: 'Đóng',
     copy: 'Sao chép',
     copied: 'Đã sao chép',
@@ -62,10 +63,11 @@ const viVN: SchedulerResource = {
     notes: {
       running:
         '“Đang hoạt động” chỉ có nghĩa là tác vụ đã được bật và đích của nó tồn tại; kết quả của mỗi lần chạy cho biết công việc có thành công hay không. Tổng cộng tính mọi lần kích hoạt, kể cả thất bại và bỏ qua.',
+      showRuns: 'Xem lần chạy',
       pause:
         'Tạm dừng chỉ ảnh hưởng đến các lần chạy sau. Cập nhật mã và triển khai lại vẫn giữ nguyên công tắc.',
       removed:
-        '“Đã xóa khỏi mã”: sau `scheduler sync --finalize`, các tác vụ không còn trong mã sẽ được đánh dấu như vậy; lịch sử được giữ lại và không thể tiếp tục chúng.',
+        'Tác vụ đã bị xóa khỏi mã vẫn giữ lịch sử chạy và không thể bật lại.',
       internal:
         'Các tác vụ nền nội bộ, như gửi lại thông báo, đồng bộ thư, lập chỉ mục tri thức và dọn dẹp lần chạy của agent, không được liệt kê ở đây; plugin của chúng quản lý chúng.',
     },
@@ -127,6 +129,7 @@ const viVN: SchedulerResource = {
   },
   runs: {
     allTasks: 'Tất cả tác vụ định kỳ',
+    noTaskMatches: 'Không có tác vụ định kỳ phù hợp',
     groups: {
       all: 'Tất cả',
       failed: 'Thất bại · hết thời gian',
