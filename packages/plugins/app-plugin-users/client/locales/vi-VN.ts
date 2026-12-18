@@ -374,6 +374,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Địa chỉ này đã có tài khoản. Hãy đăng nhập bằng tài khoản đó để tiếp tục.',
     alreadyHaveAccount: 'Đã có tài khoản? Đăng nhập',
     goToLogin: 'Đến trang đăng nhập',
+    signOutAndSignIn: 'Đăng xuất và đến trang đăng nhập',
     accountCreated: 'Tài khoản của bạn đã được tạo. Hãy đăng nhập để tiếp tục.',
     errors: {
       notFound: 'Liên kết lời mời này không hợp lệ.',

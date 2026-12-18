@@ -211,7 +211,7 @@ function: User management
   {
     "key": "users.accept-invite-sign-in-failed",
     "title": "An invited user's automatic sign-in fails after accepting",
-    "expected": "When the account is created but signing in with the new password fails, or the session the application ends up with is missing or belongs to another account, the page leaves Joining…, says that signing in failed, and offers Go to sign in, which replaces the invitation page in the browser history. Reloading the page then shows the invitation again instead of waiting, and pressing Enter twice while accepting sends one request."
+    "expected": "When the account is created but signing in with the new password fails, or the session the application ends up with is missing or belongs to another account, the page leaves Joining…, says that signing in failed, and offers Go to sign in, which replaces the invitation page in the browser history and shows the sign-in form. While another account is signed in, it offers Sign out and go to sign in instead: the sign-in form appears only after that account is signed out, and a failed sign-out says so and can be retried. Reloading the page then shows the invitation again instead of waiting, and pressing Enter twice while accepting sends one request."
   },
   {
     "key": "users.resend-invite",

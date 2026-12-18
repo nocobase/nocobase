@@ -375,6 +375,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Alamat ini sudah memiliki akun. Masuklah untuk melanjutkan.',
     alreadyHaveAccount: 'Sudah punya akun? Masuk',
     goToLogin: 'Pergi untuk masuk',
+    signOutAndSignIn: 'Keluar lalu pergi untuk masuk',
     accountCreated: 'Akun Anda telah dibuat. Masuk untuk melanjutkan.',
     errors: {
       notFound: 'Tautan undangan ini tidak valid.',

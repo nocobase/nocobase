@@ -342,6 +342,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     existingAccount: '此地址已有帳號，請使用該帳號登入以繼續。',
     alreadyHaveAccount: '已有帳號？前往登入',
     goToLogin: '前往登入',
+    signOutAndSignIn: '登出目前帳號並前往登入',
     accountCreated: '帳號已建立，請登入後繼續。',
     errors: {
       notFound: '此邀請連結無效。',

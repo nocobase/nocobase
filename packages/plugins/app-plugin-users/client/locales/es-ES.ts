@@ -381,6 +381,7 @@ const esES: LocaleResource<typeof enUS> = {
       'Esta dirección ya tiene una cuenta. Inicie sesión con ella para continuar.',
     alreadyHaveAccount: '¿Ya tiene una cuenta? Inicie sesión',
     goToLogin: 'Ir a iniciar sesión',
+    signOutAndSignIn: 'Cerrar sesión e ir a iniciar sesión',
     accountCreated: 'Su cuenta se ha creado. Inicie sesión para continuar.',
     errors: {
       notFound: 'Este enlace de invitación no es válido.',

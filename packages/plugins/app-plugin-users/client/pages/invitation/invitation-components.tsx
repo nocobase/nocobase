@@ -16,7 +16,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
@@ -133,6 +133,59 @@ export function InvitationLoginLink({
     >
       {t(variant === 'link' ? 'accept.alreadyHaveAccount' : 'accept.goToLogin')}
     </Button>
+  );
+}
+
+/**
+ * The way to sign-in after signing in failed. A visitor without a session goes there directly; while another account is
+ * signed in, the guest sign-in page would send it back home, so that account is signed out first, on request, and the
+ * sign-in page opens only once the server confirms no session is left. A failed sign-out stays here to be retried.
+ */
+export function InvitationSignInAgain(): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
+  const { session, client, refresh } = useAuthentication();
+  const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!session) return <InvitationLoginLink />;
+  const signOut = async (): Promise<void> => {
+    setSigningOut(true);
+    setFailed(false);
+    try {
+      // Better Auth reports failures as data rather than throwing.
+      const result = await client
+        .signOut()
+        .catch((error: unknown) => ({ error }));
+      const current = result.error ? undefined : await client.getSession();
+      if (!current || current.error || current.data) {
+        setFailed(true);
+        return;
+      }
+      // Published before leaving, so the guest sign-in page sees no session to send home.
+      await refresh();
+      void navigate('/login', { replace: true });
+    } catch {
+      setFailed(true);
+    } finally {
+      setSigningOut(false);
+    }
+  };
+  return (
+    <>
+      {failed ? (
+        <InvitationProblem>{t('accept.signOutFailed')}</InvitationProblem>
+      ) : null}
+      <Button
+        className='w-full'
+        disabled={signingOut}
+        onClick={() => void signOut()}
+      >
+        {signingOut ? (
+          <Spinner data-icon='inline-start' aria-label={t('page.loading')} />
+        ) : null}
+        {t('accept.signOutAndSignIn')}
+      </Button>
+    </>
   );
 }
 
@@ -524,7 +577,7 @@ export function InvitationAcceptForm({
           <InvitationProblem>
             {t('accept.signInFailed')} {loginError?.message}
           </InvitationProblem>
-          <InvitationLoginLink />
+          <InvitationSignInAgain />
         </>
       ) : null}
       <Button

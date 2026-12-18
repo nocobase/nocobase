@@ -375,6 +375,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       'このアドレスにはすでにアカウントがあります。続行するには、ログインしてください。',
     alreadyHaveAccount: 'すでにアカウントをお持ちですか？ログイン',
     goToLogin: 'ログイン画面へ',
+    signOutAndSignIn: 'ログアウトしてログイン画面へ',
     accountCreated:
       'アカウントが作成されました。ログインして続行してください。',
     errors: {

@@ -1062,10 +1062,18 @@ it.each([
       expect(
         screen.getByRole('button', { name: 'accept.submit' }),
       ).toBeDisabled();
-      expect(screen.getByText('accept.goToLogin').closest('a')).toHaveAttribute(
-        'href',
-        '/login',
-      );
+      if (session) {
+        // The guest sign-in page would send another account's session home, so it is signed out first, on request.
+        expect(
+          screen.getByRole('button', { name: 'accept.signOutAndSignIn' }),
+        ).toBeEnabled();
+        expect(screen.queryByText('accept.goToLogin')).toBeNull();
+        expect(mocks.signOut).not.toHaveBeenCalled();
+      } else {
+        expect(
+          screen.getByText('accept.goToLogin').closest('a'),
+        ).toHaveAttribute('href', '/login');
+      }
     }
     expect(
       window.sessionStorage.getItem('nocobase:invitation-joined'),
@@ -1134,10 +1142,10 @@ it('says signing in failed when the page comes back with another account after a
   expect(await screen.findByText('accept.signInFailed')).toBeInTheDocument();
   expect(screen.queryByText('accept.errors.accepted')).toBeNull();
   expect(screen.queryByText('Joined')).toBeNull();
-  expect(screen.getByText('accept.goToLogin').closest('a')).toHaveAttribute(
-    'href',
-    '/login',
-  );
+  expect(
+    screen.getByRole('button', { name: 'accept.signOutAndSignIn' }),
+  ).toBeEnabled();
+  expect(screen.queryByText('accept.goToLogin')).toBeNull();
   expect(
     window.sessionStorage.getItem('nocobase:invitation-joined'),
   ).toBeNull();

@@ -386,6 +386,7 @@ const deDE: LocaleResource<typeof enUS> = {
       'Für diese Adresse gibt es bereits ein Konto. Melden Sie sich damit an, um fortzufahren.',
     alreadyHaveAccount: 'Sie haben bereits ein Konto? Anmelden',
     goToLogin: 'Zur Anmeldung',
+    signOutAndSignIn: 'Abmelden und zur Anmeldung',
     accountCreated:
       'Ihr Konto wurde erstellt. Melden Sie sich an, um fortzufahren.',
     errors: {

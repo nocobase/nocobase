@@ -100,6 +100,7 @@ export {
   InvitationLanguageSelect,
   InvitationLoginLink,
   InvitationProblem,
+  InvitationSignInAgain,
 } from './pages/invitation/invitation-components.js';
 export {
   UserScopePicker,

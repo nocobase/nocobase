@@ -379,6 +379,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Este endereço já possui uma conta. Entre com ela para continuar.',
     alreadyHaveAccount: 'Já tem uma conta? Entre',
     goToLogin: 'Ir para a tela de entrada',
+    signOutAndSignIn: 'Sair e ir para a tela de entrada',
     accountCreated: 'Sua conta foi criada. Entre para continuar.',
     errors: {
       notFound: 'Este link de convite não é válido.',

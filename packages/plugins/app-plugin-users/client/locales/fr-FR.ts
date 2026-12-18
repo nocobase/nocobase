@@ -387,6 +387,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Cette adresse possède déjà un compte. Connectez-vous avec pour continuer.',
     alreadyHaveAccount: 'Vous avez déjà un compte ? Connectez-vous',
     goToLogin: 'Allez vous connecter',
+    signOutAndSignIn: 'Se déconnecter et aller se connecter',
     accountCreated: 'Votre compte a été créé. Connectez-vous pour continuer.',
     errors: {
       notFound: "Ce lien d'invitation n'est pas valide.",

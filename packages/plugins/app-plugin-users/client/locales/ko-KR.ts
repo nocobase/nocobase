@@ -365,6 +365,7 @@ const koKR: LocaleResource<typeof enUS> = {
       '이 주소로 이미 계정이 있습니다. 계속하려면 해당 계정으로 로그인하세요.',
     alreadyHaveAccount: '이미 계정이 있으신가요? 로그인',
     goToLogin: '로그인으로 이동',
+    signOutAndSignIn: '로그아웃하고 로그인으로 이동',
     accountCreated: '계정이 생성되었습니다. 계속하려면 로그인하세요.',
     errors: {
       notFound: '유효하지 않은 초대 링크입니다.',

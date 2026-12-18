@@ -339,6 +339,7 @@ const zhCN: UsersResource = {
     existingAccount: '这个邮箱已有账号，请用它登录后继续。',
     alreadyHaveAccount: '已有账号？去登录',
     goToLogin: '去登录',
+    signOutAndSignIn: '退出当前账号并去登录',
     accountCreated: '账号已创建，请登录后继续。',
     errors: {
       notFound: '邀请链接无效。',

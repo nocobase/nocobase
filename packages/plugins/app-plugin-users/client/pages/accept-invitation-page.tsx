@@ -3,6 +3,7 @@ import {
   InvitationLanguageSelect,
   InvitationLoginLink,
   InvitationProblem,
+  InvitationSignInAgain,
   useInvitationPage,
 } from '@nocobase/app-plugin-users/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -47,7 +48,11 @@ export default function AcceptInvitationPage(): ReactElement {
             ? t('accept.signInFailed')
             : t(`accept.errors.${lookup.error}`)}
         </InvitationProblem>
-        {lookup.error === 'accepted' ? <InvitationLoginLink /> : null}
+        {lookup.error !== 'accepted' ? null : page.signInFailed ? (
+          <InvitationSignInAgain />
+        ) : (
+          <InvitationLoginLink />
+        )}
       </div>
     );
   else

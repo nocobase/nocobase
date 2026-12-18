@@ -368,6 +368,7 @@ const messages = {
       'This address already has an account. Sign in with it to continue.',
     alreadyHaveAccount: 'Already have an account? Sign in',
     goToLogin: 'Go to sign in',
+    signOutAndSignIn: 'Sign out and go to sign in',
     accountCreated: 'Your account has been created. Sign in to continue.',
     errors: {
       notFound: 'This invitation link is not valid.',
