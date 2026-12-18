@@ -226,7 +226,11 @@ describe('Better Auth database adapter', () => {
       increment: { loginCount: 1 },
     };
     expect(
-      await adapter.incrementOne({ ...input, increment: {} }),
+      await adapter.incrementOne({
+        ...input,
+        increment: {},
+        set: { name: 'Updated' },
+      }),
     ).toMatchObject({ id: 'counter-user' });
     const updated = await Promise.all([
       adapter.incrementOne(input),

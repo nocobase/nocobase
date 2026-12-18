@@ -78,17 +78,31 @@ export async function readPeople(
 // Exclusions must apply to the entire result before ordering and pagination.
 // Splitting NOT IN into several clauses in one statement still exceeds the
 // driver's total bind limit. Pass a single collection on supported drivers.
-async function candidates(connection: DatabaseConnection, input: PersonFilter) {
-  const collection = await connection.collections.get('user');
+export async function candidates(
+  connection: DatabaseConnection,
+  input: PersonFilter,
+) {
+  const collection = await connection.collections.getPhysical('user');
   if (!collection) throw new Error('User schema is unavailable');
   const knex = await connection.client<Knex>();
-  const { tablePrefix = '', underscored = true } = collection.naming ?? {};
-  const query = knex(tablePrefix + 'user')
+  // Physical field names derive from the logical names and underscoring.
+  const deletedAt = collection.columns.find(
+    (c) => c.columnName.replaceAll('_', '').toLowerCase() === 'deletedat',
+  )?.columnName;
+  if (!deletedAt) throw new Error('User deletion column is unavailable');
+  const query = knex(collection.tableName)
     .where({ kind: 'person' })
-    .whereNull(underscored ? 'deleted_at' : 'deletedAt');
+    .whereNull(deletedAt);
+  if (collection.schema) query.withSchema(collection.schema);
   const search = input.search?.trim();
   if (search) {
-    const pattern = '%' + search.replace(/[!%_[]/gu, '!$&') + '%';
+    const pattern =
+      '%' +
+      search.replace(
+        connection.dialect === 'mssql' ? /[!%_[]/gu : /[!%_]/gu,
+        '!$&',
+      ) +
+      '%';
     query.where((group) => {
       for (const field of ['name', 'username', 'email'])
         group.orWhereRaw("lower(??) like lower(?) escape '!'", [
@@ -103,6 +117,11 @@ async function candidates(connection: DatabaseConnection, input: PersonFilter) {
     (connection.dialect === 'mysql' && excluded.length <= 20000)
   ) {
     if (excluded.length) query.whereNotIn('id', excluded);
+  } else if (connection.dialect === 'mssql') {
+    query.whereRaw('?? not in (select [value] from openjson(?))', [
+      'id',
+      JSON.stringify(excluded),
+    ]);
   } else if (connection.dialect === 'sqlite') {
     query.whereRaw('?? not in (select value from json_each(?))', [
       'id',

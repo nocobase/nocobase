@@ -1,3 +1,5 @@
+import { isUniqueConstraintViolation } from '@nocobase/db';
+import type { AuthContext } from 'better-auth';
 import type { Knex } from 'knex';
 import type {
   DatabaseConnection,
@@ -115,6 +117,7 @@ export interface UserAdministrationService {
   get(
     userId: string,
     policy?: RepositoryPolicy,
+    kind?: UserKind,
   ): Promise<AdministratedUser | undefined>;
   create(input: CreateAdministratedUserInput): Promise<AdministratedUser>;
   /**
@@ -133,12 +136,12 @@ export interface UserAdministrationService {
     userId: string,
     input: UpdateAdministratedUserInput,
   ): Promise<AdministratedUser>;
-  disable(userId: string): Promise<AdministratedUser>;
-  enable(userId: string): Promise<AdministratedUser>;
+  disable(userId: string, kind?: UserKind): Promise<AdministratedUser>;
+  enable(userId: string, kind?: UserKind): Promise<AdministratedUser>;
   resetPassword(userId: string, password: string): Promise<void>;
   /** The password lengths `create` and `resetPassword` accept, for a form to state them before submitting. */
   passwordPolicy?(): Promise<{ minLength: number; maxLength: number }>;
-  revokeSessions(userId: string): Promise<void>;
+  revokeSessions(userId: string, kind?: UserKind): Promise<void>;
   remove(userId: string, actorId: string, locale?: string): Promise<void>;
   /** Trusted callers authorize every target before submitting this atomic batch. */
   removeMany(
@@ -223,11 +226,9 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     }
     // Large membership lists exceed SQL parameter and expression limits. Intersect
     // ordered, policy-visible IDs first and bind only the requested page.
-    const members =
-      input.userIds && input.userIds.length > 500
-        ? new Set(input.userIds)
-        : undefined;
-    let userIds = members ? undefined : input.userIds;
+    const uniqueIds = input.userIds && new Set(input.userIds);
+    const members = uniqueIds && uniqueIds.size > 500 ? uniqueIds : undefined;
+    let userIds = uniqueIds && !members ? [...uniqueIds] : undefined;
     const search = input.search?.trim();
     const kind = input.kind ?? 'person';
     // Read through the Repository rather than the Query API: its `includes`
@@ -245,9 +246,7 @@ class DefaultUserAdministrationService implements UserAdministrationService {
         ...(input.status === 'disabled'
           ? [builder.date('disabledAt').notEmpty()]
           : []),
-        ...(userIds
-          ? [builder.or(userIds.map((id) => builder.string('id').eq(id)))]
-          : []),
+        ...(userIds ? [builder.string('id').in(userIds)] : []),
         ...(search
           ? [
               builder.or([
@@ -311,6 +310,7 @@ class DefaultUserAdministrationService implements UserAdministrationService {
   async get(
     userId: string,
     policy?: RepositoryPolicy,
+    kind?: UserKind,
   ): Promise<AdministratedUser | undefined> {
     if (policy) {
       const row = await this.options.connection
@@ -318,49 +318,76 @@ class DefaultUserAdministrationService implements UserAdministrationService {
         .withPolicy(policy)
         .findOne({
           filter: (f) =>
-            f.and([f.string('id').eq(userId), f.date('deletedAt').empty()]),
+            f.and([
+              f.string('id').eq(userId),
+              f.date('deletedAt').empty(),
+              ...(kind ? [f.string('kind').eq(kind)] : []),
+            ]),
           select: (s) => s.fields(...userColumns),
         });
       return row ? toAdministratedUser(row) : undefined;
     }
-    const row = await this.options.connection.query
+    let query = this.options.connection.query
       .selectFrom('user')
       .select(userColumns)
       .where('id', '=', userId)
-      .where('deletedAt', 'is', null)
-      .executeTakeFirst();
+      .where('deletedAt', 'is', null);
+    if (kind) query = query.where('kind', '=', kind);
+    const row = await query.executeTakeFirst();
     return row ? toAdministratedUser(row) : undefined;
+  }
+
+  private write<T>(
+    work: (
+      service: DefaultUserAdministrationService,
+      context: AuthContext,
+    ) => Promise<T>,
+  ): Promise<T> {
+    return this.options.connection.transaction((connection) =>
+      this.options.auth.withTransaction(connection, (auth) =>
+        auth.betterAuth((context) =>
+          work(
+            new DefaultUserAdministrationService({
+              ...this.options,
+              connection,
+            }),
+            context,
+          ),
+        ),
+      ),
+    );
   }
 
   async create(
     input: CreateAdministratedUserInput,
   ): Promise<AdministratedUser> {
-    const context = await this.options.auth.administrationContext();
-    validatePassword(input.password, context.password.config);
-    const username = optionalUsername(input.username);
-    if (username !== undefined)
-      await validateUsername(username, context.options);
-    const email = normalizedEmail(input.email);
-    await this.assertIdentityAvailable({ email, username });
-    const user = await context.internalAdapter
-      .createUser(
-        {
-          name: requiredText(input.name, 'User name'),
-          username,
-          email,
-          emailVerified: false,
-          disabledAt: null,
-        },
-        { method: 'admin' },
-      )
-      .catch(throwIdentityConflict);
-    await context.internalAdapter.createAccount({
-      accountId: user.id,
-      providerId: 'credential',
-      userId: user.id,
-      password: await context.password.hash(input.password),
+    return this.write(async (service, context) => {
+      validatePassword(input.password, context.password.config);
+      const username = optionalUsername(input.username);
+      if (username !== undefined)
+        await validateUsername(username, context.options);
+      const email = normalizedEmail(input.email);
+      await service.assertIdentityAvailable({ email, username });
+      const user = await context.internalAdapter
+        .createUser(
+          {
+            name: requiredText(input.name, 'User name'),
+            username,
+            email,
+            emailVerified: false,
+            disabledAt: null,
+          },
+          { method: 'admin' },
+        )
+        .catch(throwIdentityConflict);
+      await context.internalAdapter.createAccount({
+        accountId: user.id,
+        providerId: 'credential',
+        userId: user.id,
+        password: await context.password.hash(input.password),
+      });
+      return (await service.get(user.id))!;
     });
-    return (await this.get(user.id))!;
   }
 
   async createServiceAccount(
@@ -385,84 +412,88 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     userId: string,
     input: UpdateServiceAccountInput,
   ): Promise<AdministratedUser> {
-    const current = await this.requireUser(userId);
-    if (current.kind !== 'service')
-      throw new UserAdministrationError(
-        'USER_NOT_FOUND',
-        `Unknown service account: ${userId}`,
-      );
-    const context = await this.options.auth.administrationContext();
-    await context.internalAdapter.updateUser(userId, {
-      ...(input.name === undefined
-        ? {}
-        : { name: requiredText(input.name, 'Service account name') }),
-      ...(input.description === undefined
-        ? {}
-        : { description: optionalText(input.description) }),
+    return this.write(async (service, context) => {
+      const current = await service.requireUser(userId);
+      if (current.kind !== 'service')
+        throw new UserAdministrationError(
+          'USER_NOT_FOUND',
+          `Unknown service account: ${userId}`,
+        );
+      await context.internalAdapter.updateUser(userId, {
+        ...(input.name === undefined
+          ? {}
+          : { name: requiredText(input.name, 'Service account name') }),
+        ...(input.description === undefined
+          ? {}
+          : { description: optionalText(input.description) }),
+      });
+      return (await service.get(userId))!;
     });
-    return (await this.get(userId))!;
   }
 
   async update(
     userId: string,
     input: UpdateAdministratedUserInput,
   ): Promise<AdministratedUser> {
-    const currentUser = await this.requireUser(userId);
-    const context = await this.options.auth.administrationContext();
-    const requestedUsername =
-      input.username === undefined
-        ? undefined
-        : (optionalUsername(input.username ?? undefined) ?? null);
-    const username =
-      requestedUsername === currentUser.username
-        ? undefined
-        : requestedUsername;
-    if (username) await validateUsername(username, context.options);
-    const email =
-      input.email === undefined ? undefined : normalizedEmail(input.email);
-    await this.assertIdentityAvailable(
-      {
-        ...(email === undefined ? {} : { email }),
-        ...(username == null ? {} : { username }),
-      },
-      userId,
-    );
-    try {
-      await context.internalAdapter.updateUser(userId, {
-        ...(input.name === undefined
-          ? {}
-          : { name: requiredText(input.name, 'User name') }),
-        ...(input.username === undefined ? {} : { username }),
-        // A new address has not been verified by its owner.
-        ...(email === undefined || email === currentUser.email
-          ? {}
-          : { email, emailVerified: false }),
-      });
-    } catch (error) {
-      throwIdentityConflict(error);
-    }
-    return (await this.get(userId))!;
-  }
-
-  async disable(userId: string): Promise<AdministratedUser> {
-    await this.requireUser(userId);
-    const context = await this.options.auth.administrationContext();
-    const now = new Date();
-    // `lastDisabledAt` survives enabling, so a reset link sent before now never works again, wherever it is kept.
-    await context.internalAdapter.updateUser(userId, {
-      disabledAt: now,
-      lastDisabledAt: now,
+    return this.write(async (service, context) => {
+      const currentUser = await service.requireUser(userId, 'person');
+      const requestedUsername =
+        input.username === undefined
+          ? undefined
+          : (optionalUsername(input.username ?? undefined) ?? null);
+      const username =
+        requestedUsername === currentUser.username
+          ? undefined
+          : requestedUsername;
+      if (username) await validateUsername(username, context.options);
+      const email =
+        input.email === undefined ? undefined : normalizedEmail(input.email);
+      await service.assertIdentityAvailable(
+        {
+          ...(email === undefined ? {} : { email }),
+          ...(username == null ? {} : { username }),
+        },
+        userId,
+      );
+      try {
+        await context.internalAdapter.updateUser(userId, {
+          ...(input.name === undefined
+            ? {}
+            : { name: requiredText(input.name, 'User name') }),
+          ...(input.username === undefined ? {} : { username }),
+          // A new address has not been verified by its owner.
+          ...(email === undefined || email === currentUser.email
+            ? {}
+            : { email, emailVerified: false }),
+        });
+      } catch (error) {
+        throwIdentityConflict(error);
+      }
+      return (await service.get(userId))!;
     });
-    await this.revokeSessions(userId);
-    await deletePendingVerifications(context, userId);
-    return (await this.get(userId))!;
   }
 
-  async enable(userId: string): Promise<AdministratedUser> {
-    await this.requireUser(userId);
-    const context = await this.options.auth.administrationContext();
-    await context.internalAdapter.updateUser(userId, { disabledAt: null });
-    return (await this.get(userId))!;
+  async disable(userId: string, kind?: UserKind): Promise<AdministratedUser> {
+    return this.write(async (service, context) => {
+      await service.requireUser(userId, kind);
+      const now = new Date();
+      // `lastDisabledAt` survives enabling, so a reset link sent before now never works again, wherever it is kept.
+      await context.internalAdapter.updateUser(userId, {
+        disabledAt: now,
+        lastDisabledAt: now,
+      });
+      await service.endSessions(context, userId);
+      await deletePendingVerifications(context, userId);
+      return (await service.get(userId))!;
+    });
+  }
+
+  async enable(userId: string, kind?: UserKind): Promise<AdministratedUser> {
+    return this.write(async (service, context) => {
+      await service.requireUser(userId, kind);
+      await context.internalAdapter.updateUser(userId, { disabledAt: null });
+      return (await service.get(userId))!;
+    });
   }
 
   async passwordPolicy(): Promise<{ minLength: number; maxLength: number }> {
@@ -475,36 +506,45 @@ class DefaultUserAdministrationService implements UserAdministrationService {
   }
 
   async resetPassword(userId: string, password: string): Promise<void> {
-    const user = await this.requireUser(userId);
-    if (user.kind === 'service')
-      throw new UserAdministrationError(
-        'SERVICE_ACCOUNT_NO_PASSWORD',
-        'A service account has no password; it signs in only with API keys.',
-      );
-    const context = await this.options.auth.administrationContext();
-    validatePassword(password, context.password.config);
-    const hash = await context.password.hash(password);
-    const account = await context.internalAdapter.findCredentialAccount(userId);
-    if (account) {
-      await context.internalAdapter.updatePassword(userId, hash);
-    } else {
-      await context.internalAdapter.linkAccount({
-        accountId: userId,
-        providerId: 'credential',
-        userId,
-        password: hash,
-      });
-    }
-    await this.revokeSessions(userId);
-    // A reset link sent before the administrator set this password must not override it.
-    await deletePendingVerifications(context, userId);
+    return this.write(async (service, context) => {
+      const user = await service.requireUser(userId);
+      if (user.kind === 'service')
+        throw new UserAdministrationError(
+          'SERVICE_ACCOUNT_NO_PASSWORD',
+          'A service account has no password; it signs in only with API keys.',
+        );
+      validatePassword(password, context.password.config);
+      const hash = await context.password.hash(password);
+      const account =
+        await context.internalAdapter.findCredentialAccount(userId);
+      if (account) {
+        await context.internalAdapter.updatePassword(userId, hash);
+      } else {
+        await context.internalAdapter.linkAccount({
+          accountId: userId,
+          providerId: 'credential',
+          userId,
+          password: hash,
+        });
+      }
+      await service.endSessions(context, userId);
+      // A reset link sent before the administrator set this password must not override it.
+      await deletePendingVerifications(context, userId);
+    });
   }
 
-  async revokeSessions(userId: string): Promise<void> {
-    await this.requireUser(userId);
-    const context = await this.options.auth.administrationContext();
+  async revokeSessions(userId: string, kind?: UserKind): Promise<void> {
+    return this.write(async (service, context) => {
+      await service.requireUser(userId, kind);
+      await service.endSessions(context, userId);
+    });
+  }
+
+  private async endSessions(context: AuthContext, userId: string) {
     await context.internalAdapter.deleteUserSessions(userId);
-    await this.options.realtime?.disconnectUser(userId);
+    this.options.connection.afterCommit(async () => {
+      await this.options.realtime?.disconnectUser(userId);
+    });
   }
 
   remove(userId: string, actorId: string, locale?: string): Promise<void> {
@@ -571,8 +611,11 @@ class DefaultUserAdministrationService implements UserAdministrationService {
     );
   }
 
-  private async requireUser(userId: string): Promise<AdministratedUser> {
-    const user = await this.get(userId);
+  private async requireUser(
+    userId: string,
+    kind?: UserKind,
+  ): Promise<AdministratedUser> {
+    const user = await this.get(userId, undefined, kind);
     if (!user) {
       throw new UserAdministrationError(
         'USER_NOT_FOUND',
@@ -604,7 +647,7 @@ class DefaultUserAdministrationService implements UserAdministrationService {
       let query = this.options.connection.query
         .selectFrom('user')
         .select('id')
-        .where(field, '=', value);
+        .where((eb) => eb(eb.fn.lower(field), '=', eb.fn.lower(eb.val(value))));
       if (excludeUserId !== undefined) {
         query = query.where('id', '<>', excludeUserId);
       }
@@ -798,31 +841,6 @@ function throwIdentityConflict(error: unknown): never {
   throw error;
 }
 
-function isUniqueConstraintViolation(error: unknown): boolean {
-  const visited = new Set<unknown>();
-  let current: unknown = error;
-  while (current && typeof current === 'object' && !visited.has(current)) {
-    visited.add(current);
-    const record = current as Record<string, unknown>;
-    const number = record.errno ?? record.number ?? record.errorNum;
-    if (
-      record.code === '23505' ||
-      record.code === 'ER_DUP_ENTRY' ||
-      record.code === 'SQLITE_CONSTRAINT' ||
-      record.code === 'SQLITE_CONSTRAINT_UNIQUE' ||
-      record.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' ||
-      number === 1 ||
-      number === 1062 ||
-      number === 2601 ||
-      number === 2627
-    ) {
-      return true;
-    }
-    current = record.cause ?? record.originalError;
-  }
-  return false;
-}
-
 function validatePassword(
   password: string,
   config: { minPasswordLength: number; maxPasswordLength: number },
@@ -857,5 +875,7 @@ export async function lockUserForAdministration(
   const physical = await connection.collections.getPhysical('user');
   if (!physical) throw new Error('User schema is unavailable');
   const knex = await connection.client<Knex>();
-  await knex(physical.tableName).where({ id: userId }).select('id').forUpdate();
+  const query = knex(physical.tableName);
+  if (physical.schema) query.withSchema(physical.schema);
+  await query.where({ id: userId }).select('id').forUpdate();
 }

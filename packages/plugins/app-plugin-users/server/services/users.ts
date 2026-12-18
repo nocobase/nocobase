@@ -223,7 +223,7 @@ class DefaultUserManagementService implements UserManagementService {
     this.invitations.onInvitationAccepted(handler);
 
   async get(userId: string, policy?: RepositoryPolicy): Promise<ManagedUser> {
-    const user = await this.services.users.get(userId, policy);
+    const user = await this.services.users.get(userId, policy, 'person');
     if (user?.kind !== 'person')
       throw new UserManagementError(
         'USER_NOT_FOUND',
@@ -391,7 +391,7 @@ class DefaultUserManagementService implements UserManagementService {
       const users = this.services.users.withConnection(connection);
       const updated = hasProfile
         ? await users.update(userId, profile)
-        : await users.get(userId);
+        : await users.get(userId, undefined, 'person');
       if (!updated)
         throw new UserManagementError(
           'USER_NOT_FOUND',
@@ -432,9 +432,9 @@ class DefaultUserManagementService implements UserManagementService {
       await this.checkTarget(connection, userId);
       const users = this.services.users.withConnection(connection);
       const previous = this.services.publishUserAccountEvent
-        ? await users.get(userId)
+        ? await users.get(userId, undefined, 'person')
         : undefined;
-      const updated = await users.disable(userId);
+      const updated = await users.disable(userId, 'person');
       if (previous?.disabledAt === null && updated.disabledAt !== null)
         this.afterAccountCommit(connection, 'disabled', userId, actorId);
       return updated;
@@ -485,7 +485,7 @@ class DefaultUserManagementService implements UserManagementService {
       await lockUserForAdministration(connection, userId);
       await this.checkTarget(connection, userId);
       const users = this.services.users.withConnection(connection);
-      if (!(await users.get(userId)))
+      if (!(await users.get(userId, undefined, 'person')))
         throw new UserManagementError(
           'USER_NOT_FOUND',
           `Unknown user: ${userId}`,
@@ -517,9 +517,9 @@ class DefaultUserManagementService implements UserManagementService {
       await this.assertCanAdminister(userId, actorId, 'enable', connection);
       const users = this.services.users.withConnection(connection);
       const previous = this.services.publishUserAccountEvent
-        ? await users.get(userId)
+        ? await users.get(userId, undefined, 'person')
         : undefined;
-      const updated = await users.enable(userId);
+      const updated = await users.enable(userId, 'person');
       if (previous?.disabledAt && updated.disabledAt === null)
         this.afterAccountCommit(connection, 'enabled', userId, actorId);
       return updated;
@@ -540,7 +540,7 @@ class DefaultUserManagementService implements UserManagementService {
       await this.checkTarget(connection, userId);
       const user = await this.services.users
         .withConnection(connection)
-        .get(userId);
+        .get(userId, undefined, 'person');
       if (!user) {
         throw new UserManagementError(
           'USER_NOT_FOUND',
@@ -557,7 +557,7 @@ class DefaultUserManagementService implements UserManagementService {
       await scope.replace(userId, value, connection, actorId);
       this.afterRoleScopesCommit(connection, userId);
     });
-    const user = await this.services.users.get(userId);
+    const user = await this.services.users.get(userId, undefined, 'person');
     if (!user) {
       throw new UserManagementError(
         'USER_NOT_FOUND',
@@ -603,7 +603,7 @@ class DefaultUserManagementService implements UserManagementService {
       );
       await this.services.users
         .withConnection(connection)
-        .revokeSessions(userId);
+        .revokeSessions(userId, 'person');
     });
   }
 
