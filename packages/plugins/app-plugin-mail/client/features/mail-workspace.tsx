@@ -1866,6 +1866,7 @@ export function MailWorkspaceView({
                 })}
               </Button>
               <MailConversationView
+                onMessageLoaded={updateVisibleMessage}
                 availableLabels={
                   selectedMessageCanUseLabels ? customLabels : []
                 }
@@ -1954,19 +1955,52 @@ export function MailWorkspaceView({
                               preparingReplyRef.current = false;
                             });
                         },
-                        forward: (message) =>
-                          openComposer(
-                            {
-                              ...EMPTY_COMPOSER,
-                              mode: 'forward',
-                              relatedMessageId: message.id,
-                              subject: forwardSubject(message.subject),
-                              forwardQuote: createForwardQuote(message),
-                              forwardBodyIncluded: true,
-                            },
-                            [],
-                            message.accountId,
-                          ),
+                        forward: (message) => {
+                          if (preparingReplyRef.current || composerRequest)
+                            return;
+                          preparingReplyRef.current = true;
+                          // Like a reply, a body that has not finished downloading is fetched before it is quoted.
+                          const incomplete = (item: MailMessage): boolean =>
+                            item.contentStatus === 'deferred' ||
+                            item.contentStatus === 'failed';
+                          void (
+                            incomplete(message)
+                              ? mail.retryMessageContent(
+                                  message.accountId,
+                                  message.id,
+                                )
+                              : Promise.resolve(message)
+                          )
+                            .then((source) => {
+                              if (source !== message)
+                                updateVisibleMessage(source);
+                              if (incomplete(source)) {
+                                setError(
+                                  t('content.retryFailed', {
+                                    defaultValue:
+                                      'Content could not be loaded. You can retry.',
+                                  }),
+                                );
+                                return;
+                              }
+                              openComposer(
+                                {
+                                  ...EMPTY_COMPOSER,
+                                  mode: 'forward',
+                                  relatedMessageId: source.id,
+                                  subject: forwardSubject(source.subject),
+                                  forwardQuote: createForwardQuote(source),
+                                  forwardBodyIncluded: true,
+                                },
+                                [],
+                                source.accountId,
+                              );
+                            })
+                            .catch(requestError)
+                            .finally(() => {
+                              preparingReplyRef.current = false;
+                            });
+                        },
                         cancelScheduled: canSendMail
                           ? (message) => editScheduledDraft(message, () => {})
                           : undefined,

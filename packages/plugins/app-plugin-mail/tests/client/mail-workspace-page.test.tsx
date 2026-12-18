@@ -55,6 +55,7 @@ const mail = vi.hoisted(() => ({
   updateMessageLabels: vi.fn(),
   createLabel: vi.fn(),
   moveMessage: vi.fn(),
+  retryMessageContent: vi.fn(),
   uploadAttachment: vi.fn(),
 }));
 
@@ -936,6 +937,76 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       );
     },
   );
+
+  it('shows the attachments of a body a retry downloads', async () => {
+    const deferred = {
+      ...createUnreadMessage('deferred-forward'),
+      read: true,
+      replyTo: [],
+      text: undefined,
+      contentStatus: 'deferred',
+    };
+    const loaded = {
+      ...deferred,
+      contentStatus: 'complete',
+      text: 'Full body',
+      hasAttachments: true,
+      attachments: [
+        {
+          id: 'file',
+          messageId: 'deferred-forward',
+          providerAttachmentId: 'file',
+          fileName: 'invoice.pdf',
+          contentType: 'application/pdf',
+          size: 3,
+          inline: false,
+        },
+      ],
+    };
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [deferred] }));
+    mail.getMessage.mockResolvedValue(deferred);
+    mail.retryMessageContent.mockResolvedValue(loaded);
+    await renderPage(<MailWorkspacePage />);
+    await user.click(
+      await screen.findByRole('button', { name: /deferred-forward/ }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Load message body' }),
+    );
+    expect(await screen.findByText('Full body')).toBeInTheDocument();
+    expect(await screen.findByText('invoice.pdf')).toBeInTheDocument();
+  });
+
+  it('loads a deferred body before forwarding it', async () => {
+    const deferred = {
+      ...createUnreadMessage('deferred-forward'),
+      read: true,
+      replyTo: [],
+      text: undefined,
+      contentStatus: 'deferred',
+    };
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [deferred] }));
+    mail.getMessage.mockResolvedValue(deferred);
+    mail.retryMessageContent.mockResolvedValue({
+      ...deferred,
+      contentStatus: 'complete',
+      text: 'Full body',
+    });
+    await renderPage(<MailWorkspacePage />);
+    await user.click(
+      await screen.findByRole('button', { name: /deferred-forward/ }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Forward' }));
+    await waitFor(() =>
+      expect(
+        screen.getByTitle('Forwarded message').getAttribute('srcdoc'),
+      ).toContain('Full body'),
+    );
+    expect(mail.retryMessageContent).toHaveBeenCalledExactlyOnceWith(
+      'account-1',
+      'deferred-forward',
+    );
+  });
 
   it.each([true, false])(
     'replies to Reply-To with a From fallback: %s',

@@ -18,6 +18,8 @@ interface MailMessageContentProps {
   readonly canRetry?: boolean;
   /** Which API serves the body's inline images; another member's message is read through `management`. */
   readonly scope?: 'personal' | 'management';
+  /** Receives the message once a retry has downloaded its body, so its holder can show the new attachments too. */
+  readonly onLoaded?: (message: MailMessage) => void;
 }
 
 export function MailMessageContent(
@@ -44,6 +46,7 @@ function IncompleteContent({
   title,
   canRetry = true,
   scope,
+  onLoaded,
 }: MailMessageContentProps): ReactElement {
   const mail = useMailClient();
   const { t } = useTranslation(MAIL_PLUGIN_NS);
@@ -57,7 +60,12 @@ function IncompleteContent({
     setBusy(true);
     setError(false);
     try {
-      setLoaded(await mail.retryMessageContent(message.accountId, message.id));
+      const next = await mail.retryMessageContent(
+        message.accountId,
+        message.id,
+      );
+      setLoaded(next);
+      onLoaded?.(next);
     } catch {
       setError(true);
     } finally {
