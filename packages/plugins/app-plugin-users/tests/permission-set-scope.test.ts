@@ -172,6 +172,52 @@ describe('built-in user permission-set scope', () => {
     ).rejects.toMatchObject({ code: 'PROTECTED_ROLE_ASSIGNMENT', status: 409 });
   });
 
+  it('limits delegated changes to other people and roles held by the actor', async () => {
+    const scope = createApplicationUserRoleScope(authorization.permissionSets);
+    const connection = database.connection();
+    for (const [id, permissionSet] of [
+      ['owner', 'root'],
+      ['second', 'root'],
+      ['delegate', 'member'],
+      ['target', 'content-editor'],
+    ]) {
+      await createUser(database, id);
+      await authorization.permissionSets.assign({
+        subject: { type: 'user', id },
+        permissionSet,
+      });
+    }
+    await expect(
+      scope.assertCanDisable!('owner', connection, 'delegate'),
+    ).rejects.toMatchObject({ code: 'PROTECTED_ACCOUNT' });
+    await expect(
+      scope.assertCanDelete!('owner', 'delegate', connection),
+    ).rejects.toMatchObject({ code: 'PROTECTED_ACCOUNT' });
+    await expect(
+      scope.assertCanAdminister!(
+        'owner',
+        'second',
+        'reset-password',
+        connection,
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      scope.replace('delegate', [], connection, 'delegate'),
+    ).rejects.toMatchObject({ code: 'SELF_ROLE_CHANGE_DENIED' });
+    await expect(
+      scope.replace('target', [], connection, 'delegate'),
+    ).rejects.toMatchObject({ code: 'ROLE_ASSIGNMENT_DENIED' });
+    await expect(
+      scope.assertCanInvite!(['content-editor'], 'delegate', connection),
+    ).rejects.toMatchObject({ code: 'ROLE_ASSIGNMENT_DENIED' });
+    await database.transaction((tx) =>
+      scope.replace('target', ['content-editor', 'member'], tx, 'delegate'),
+    );
+    expect(await scope.get('target', connection)).toEqual(
+      expect.arrayContaining(['member', 'content-editor']),
+    );
+  });
+
   it('protects the root set the application configured', async () => {
     const configured = createAppAuthorization({
       connection: database.connection(),
@@ -189,6 +235,14 @@ describe('built-in user permission-set scope', () => {
     });
     const scope = createApplicationUserRoleScope(configured.permissionSets);
 
+    await expect(
+      scope.assertCanAdminister!(
+        'owner-1',
+        'delegate',
+        'update',
+        database.connection(),
+      ),
+    ).rejects.toMatchObject({ code: 'PROTECTED_ACCOUNT' });
     await expect(scope.options()).resolves.toEqual(
       expect.arrayContaining([
         {

@@ -95,7 +95,25 @@ function: User management
   {
     "key": "users.set-role",
     "title": "An administrator changes a user's role assignments",
-    "expected": "The selected user has the new role in their access details and gains its configured actions.",
+    "expected": "The selected user gains the assigned role. Delegated administrators cannot change their own roles or add or remove roles they do not hold, including when creating an account.",
+    "permission": true
+  },
+  {
+    "key": "users.unrestricted-account",
+    "title": "An administrator manages another superuser",
+    "expected": "Only an unrestricted administrator can change a superuser’s profile, password, roles, sessions or account status, or delete the account, even when another superuser exists.",
+    "permission": true
+  },
+  {
+    "key": "users.service-account",
+    "title": "An administrator looks up a service account in the user directory",
+    "expected": "The directory, individual account actions and scope previews treat the service account as missing, and its system key remains unchanged.",
+    "permission": true
+  },
+  {
+    "key": "users.command-access",
+    "title": "A caller finds the available user management commands",
+    "expected": "The CLI lists only commands the caller can use. A scoped key with View can list users and role options through MCP, which omits invitation management and user changes.",
     "permission": true
   },
   {
@@ -118,13 +136,13 @@ function: User management
   {
     "key": "users.invite",
     "title": "An administrator creates a user invitation",
-    "expected": "A member with directory access and Users · Invite can send an invitation without selecting a record scope for Invite. The pending list shows the recipient. Specifying a role also requires Users · Assign roles.",
+    "expected": "A member with directory access and Users · Invite can send an invitation without selecting a record scope for Invite. The pending list shows the recipient. Invitations with roles require full-directory Assign roles access and roles the inviter holds. The invitation list never reveals private plugin data.",
     "permission": true
   },
   {
     "key": "users.accept-invite",
     "title": "An invited user accepts an invitation",
-    "expected": "The new account can sign in with the role stated in the invitation.",
+    "expected": "The new account can sign in with the role stated in the invitation. A personal or service API key cannot accept the invitation.",
     "permission": true
   },
   {
@@ -145,7 +163,7 @@ function: User management
   {
     "key": "users.resend-invite",
     "title": "An administrator resends a pending invitation",
-    "expected": "The intended test recipient receives a fresh invitation email.",
+    "expected": "With a trusted public origin, the intended recipient receives a new link on that site. Without it, no email is sent. Resending an invitation with roles requires full-directory Assign roles access even for a different sender.",
     "permission": true,
     "requires": ["mail"]
   },

@@ -72,7 +72,7 @@ export interface CreateUserManagementServiceOptions {
   readonly publishUserAccountEvent?: (event: UserAccountEvent) => void;
   /** Sends invitation emails; without one, authorized inviters deliver links themselves. */
   readonly mailer?: InvitationMailer;
-  /** Links use publicOrigin when configured, or the origin each caller passes. */
+  /** Email requires publicOrigin. Private links can use the origin the caller passes. */
   readonly site?: InvitationSite;
   /** The application's languages, for an invitation's language; absent in an application assembled without i18n. */
   readonly i18n?: Pick<I18nRuntime, 'getLocales' | 'getDefaultLocale'>;
@@ -92,12 +92,14 @@ class DefaultUserManagementService implements UserManagementService {
   withTargetPolicies(
     policies: readonly RepositoryPolicy[],
     viewPolicy?: () => Promise<RepositoryPolicy>,
+    actorId?: string,
   ): UserManagementService {
     if (!policies?.length) throw new Error('Missing user target policy');
     return new DefaultUserManagementService(
       this.services,
       policies,
       viewPolicy,
+      actorId,
     );
   }
 
@@ -112,11 +114,24 @@ class DefaultUserManagementService implements UserManagementService {
         .findOne({
           select: (s) => s.fields('id'),
           filter: (f) =>
-            f.and([f.string('id').eq(userId), f.date('deletedAt').empty()]),
+            f.and([
+              f.string('id').eq(userId),
+              f.string('kind').eq('person'),
+              f.date('deletedAt').empty(),
+            ]),
         });
-    for (const policy of this.targetPolicies) {
-      if (policy.read === true || (policy.read && policy.read.scope === true))
-        continue;
+    const restricted = this.targetPolicies.filter(
+      ({ read }) => read !== true && (!read || read.scope !== true),
+    );
+    // Even unrestricted and internal calls must find a live person.
+    if (!restricted.length)
+      restricted.push({
+        read: true,
+        create: false,
+        update: false,
+        delete: false,
+      });
+    for (const policy of restricted) {
       if (await find(policy)) continue;
       // Only distinguish a denied write if the caller can see this account.
       if (this.viewPolicy && (await find(await this.viewPolicy())))
@@ -142,6 +157,7 @@ class DefaultUserManagementService implements UserManagementService {
       },
       this.targetPolicies,
       this.viewPolicy,
+      this.requestActorId,
     );
   }
   private connection(): DatabaseConnection {
@@ -159,6 +175,7 @@ class DefaultUserManagementService implements UserManagementService {
     private readonly services: CreateUserManagementServiceOptions,
     private readonly targetPolicies: readonly RepositoryPolicy[] = [],
     private readonly viewPolicy?: () => Promise<RepositoryPolicy>,
+    private readonly requestActorId?: string,
   ) {
     this.invitations = createInvitationManager({
       database: services.database,
@@ -203,7 +220,7 @@ class DefaultUserManagementService implements UserManagementService {
 
   async get(userId: string, policy?: RepositoryPolicy): Promise<ManagedUser> {
     const user = await this.services.users.get(userId, policy);
-    if (!user)
+    if (user?.kind !== 'person')
       throw new UserManagementError(
         'USER_NOT_FOUND',
         `Unknown user: ${userId}`,
@@ -303,7 +320,10 @@ class DefaultUserManagementService implements UserManagementService {
     connection.afterCommit(() => publish(event));
   }
 
-  async create(input: CreateManagedUserInput): Promise<ManagedUser> {
+  async create(
+    input: CreateManagedUserInput,
+    actorId = this.requestActorId,
+  ): Promise<ManagedUser> {
     const submitted = input.roleScopes ?? {};
     this.validateCreateRoleScopes(submitted);
     const user = await this.transaction(async (connection) => {
@@ -311,13 +331,14 @@ class DefaultUserManagementService implements UserManagementService {
       const created = await users.create(input);
       // The create action has no record scope. Check the separate assignRole
       // policy against the new account before committing any requested roles.
-      if (Object.keys(submitted).length)
+      if (this.targetPolicies.length && Object.keys(submitted).length)
         await this.checkTarget(connection, created.id);
       for (const [key, value] of Object.entries(submitted)) {
         await this.requireScope(key, 400).replace(
           created.id,
           value,
           connection,
+          actorId,
         );
       }
       if (Object.keys(submitted).length > 0) {
@@ -343,7 +364,7 @@ class DefaultUserManagementService implements UserManagementService {
   async update(
     userId: string,
     input: Parameters<UserManagementService['update']>[1],
-    actorId?: string,
+    actorId = this.requestActorId,
   ) {
     const { roleScopes, ...profile } = input;
     const hasProfile =
@@ -374,21 +395,29 @@ class DefaultUserManagementService implements UserManagementService {
           404,
         );
       for (const [key, value] of submitted)
-        await this.requireScope(key, 400).replace(userId, value, connection);
+        await this.requireScope(key, 400).replace(
+          userId,
+          value,
+          connection,
+          actorId,
+        );
       if (submitted.length > 0) this.afterRoleScopesCommit(connection, userId);
       return updated;
     });
     return this.withRoleScopes(user, this.connection());
   }
 
-  async disable(userId: string, actorId?: string): Promise<ManagedUser> {
+  async disable(
+    userId: string,
+    actorId = this.requestActorId,
+  ): Promise<ManagedUser> {
     const user = await this.transaction(async (connection) => {
       // Do not reveal account protections outside the scope. Recheck after
       // taking the account lock, preserving the permission-set lock order.
       await this.checkTarget(connection, userId);
       await this.assertCanAdminister(userId, actorId, 'disable', connection);
       for (const scope of this.services.roleScopes.list()) {
-        await scope.assertCanDisable?.(userId, connection);
+        await scope.assertCanDisable?.(userId, connection, actorId);
       }
       // A disabled account can no longer act, so disabling it removes the
       // subject from every Permission Set as surely as revoking would.
@@ -425,12 +454,14 @@ class DefaultUserManagementService implements UserManagementService {
     actorId: string,
     locale?: string,
   ): Promise<void> {
-    if (!this.deletionEnabled())
+    if (!this.deletionEnabled()) {
+      await this.checkTarget(this.connection(), userId);
       throw new UserManagementError(
         'USER_DELETION_NOT_CONFIGURED',
         'User deletion is not configured for this application.',
         409,
       );
+    }
     if (userId === actorId)
       throw new UserManagementError(
         'SELF_DELETE_NOT_ALLOWED',
@@ -464,7 +495,10 @@ class DefaultUserManagementService implements UserManagementService {
     });
   }
 
-  async enable(userId: string, actorId?: string): Promise<ManagedUser> {
+  async enable(
+    userId: string,
+    actorId = this.requestActorId,
+  ): Promise<ManagedUser> {
     const user = await this.transaction(async (connection) => {
       await lockUserForAdministration(connection, userId);
       await this.checkTarget(connection, userId);
@@ -485,15 +519,13 @@ class DefaultUserManagementService implements UserManagementService {
     userId: string,
     scopeKey: string,
     value: UserRoleValue,
-    actorId?: string,
+    actorId = this.requestActorId,
   ): Promise<ManagedUser> {
     const scope = this.requireScope(scopeKey);
     this.validateRoleScopeValue(scope, value);
     await this.transaction(async (connection) => {
-      if (this.targetPolicies.length) {
-        await lockUserForAdministration(connection, userId);
-        await this.checkTarget(connection, userId);
-      }
+      await lockUserForAdministration(connection, userId);
+      await this.checkTarget(connection, userId);
       const user = await this.services.users
         .withConnection(connection)
         .get(userId);
@@ -510,7 +542,7 @@ class DefaultUserManagementService implements UserManagementService {
         'assign-role',
         connection,
       );
-      await scope.replace(userId, value, connection);
+      await scope.replace(userId, value, connection, actorId);
       this.afterRoleScopesCommit(connection, userId);
     });
     const user = await this.services.users.get(userId);
@@ -527,7 +559,7 @@ class DefaultUserManagementService implements UserManagementService {
   async resetPassword(
     userId: string,
     password: string,
-    actorId?: string,
+    actorId = this.requestActorId,
   ): Promise<void> {
     await this.transaction(async (connection) => {
       await lockUserForAdministration(connection, userId);
@@ -544,32 +576,23 @@ class DefaultUserManagementService implements UserManagementService {
     });
   }
 
-  async revokeSessions(userId: string, actorId?: string): Promise<void> {
-    if (this.targetPolicies.length) {
-      return this.transaction(async (connection) => {
-        await lockUserForAdministration(connection, userId);
-        await this.checkTarget(connection, userId);
-        await this.assertCanAdminister(
-          userId,
-          actorId,
-          'revoke-sessions',
-          connection,
-        );
-        await this.services.users
-          .withConnection(connection)
-          .revokeSessions(userId);
-      });
-    }
-    if (actorId !== undefined)
-      await this.transaction((connection) =>
-        this.assertCanAdminister(
-          userId,
-          actorId,
-          'revoke-sessions',
-          connection,
-        ),
+  async revokeSessions(
+    userId: string,
+    actorId = this.requestActorId,
+  ): Promise<void> {
+    await this.transaction(async (connection) => {
+      await lockUserForAdministration(connection, userId);
+      await this.checkTarget(connection, userId);
+      await this.assertCanAdminister(
+        userId,
+        actorId,
+        'revoke-sessions',
+        connection,
       );
-    return this.services.users.revokeSessions(userId);
+      await this.services.users
+        .withConnection(connection)
+        .revokeSessions(userId);
+    });
   }
 
   private validateCreateRoleScopes(

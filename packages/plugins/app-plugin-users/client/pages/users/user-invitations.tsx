@@ -338,12 +338,12 @@ function InvitationRow({
   const [link, setLink] = useState<string>();
   const expired = invitation.status === 'expired';
   // Only the person who invited may see the link again, and only for an invitation that carries nothing of another
-  // plugin's; anyone who may invite can still send the email again.
+  // plugin's.
   const own = invitation.invitedBy.id === session?.user.id;
-  // The original inviter of an invitation with roles needs to assign roles to send it again or renew its link.
+  // Resending a role-bearing invitation requires role access even for a different inviter.
   const canAssign = useUserPermission('assignRole');
   const canResend =
-    !own || Object.keys(invitation.roleScopes).length === 0 || canAssign;
+    Object.keys(invitation.roleScopes).length === 0 || canAssign;
   const ownLink = own && canResend && Object.keys(invitation.data).length === 0;
   const failed = (error: unknown) =>
     toaster.show({

@@ -35,7 +35,10 @@ const usersDisableUser: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Disable a user',
         operationId: 'usersDisableUser',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/disable',
+          requiresAll: ['users/view'],
           command: 'user disable',
           flags: { userId: { name: 'user' } },
           confirm: 'Disable this user? They are signed out everywhere.',

@@ -1,3 +1,7 @@
+import {
+  isApiKeySession,
+  scopedApiKeysToken,
+} from '@nocobase/app-plugin-api-keys/server';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -61,14 +65,19 @@ const usersAcceptInvitation: AppApiRouteContribution<AppPluginApplication> =
         const auth = context.get('auth');
         if (
           auth &&
-          (await authentication.isScopedSession(auth, context.req.raw))
+          ((await authentication.isScopedSession(auth, context.req.raw)) ||
+            isApiKeySession(auth, context.req.raw.headers) ||
+            (container.has(scopedApiKeysToken) &&
+              (await container
+                .resolve(scopedApiKeysToken)
+                .credentialScope(auth, context.req.raw))))
         )
           throw new ApiError({
             status: 'PERMISSION_DENIED',
             domain: 'authentication',
             reason: 'SCOPED_KEY_FORBIDDEN',
             message:
-              'This endpoint does not accept scoped API keys or service-account keys.',
+              'This endpoint does not accept API keys or scoped credentials.',
           });
         const accepted = await users.acceptInvitation(
           context.req.valid('json'),

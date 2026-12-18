@@ -68,6 +68,11 @@ describe('atomic user profile and role updates', () => {
       permissionSet: 'viewer',
       subject: { type: 'user', id: 'other' },
     });
+    for (const permissionSet of ['viewer', 'editor'])
+      await authorization.permissionSets.assign({
+        permissionSet,
+        subject: { type: 'user', id: 'admin' },
+      });
     const registry = createUserRoleScopeRegistry();
     registry.register(
       createApplicationUserRoleScope(authorization.permissionSets),
@@ -209,6 +214,7 @@ function accounts(connection: DatabaseConnection): UserAdministrationService {
     return row
       ? {
           id,
+          kind: 'person',
           name: String(row.name),
           email: String(row.email),
           emailVerified: true,

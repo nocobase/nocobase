@@ -34,7 +34,10 @@ const usersRevokeUserSessions: AppApiRouteContribution<AppPluginApplication> =
         tags: ['Users'],
         summary: 'Sign a user out of every session',
         operationId: 'usersRevokeUserSessions',
+        security: [{ cookieAuth: [] }],
         ...cliRoute({
+          action: 'users/revokeSessions',
+          requiresAll: ['users/view'],
           command: 'user revoke-sessions',
           flags: { userId: { name: 'user' } },
           confirm: 'Sign this user out of every session?',

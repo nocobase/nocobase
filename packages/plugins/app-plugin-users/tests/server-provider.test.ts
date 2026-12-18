@@ -1,4 +1,4 @@
-import createAuthenticationTables from '../../app-plugin-authentication/database/migrations/202608200001_create_authentication_tables.js';
+import { authenticationMigrations } from './fixtures/migrations.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -16,7 +16,7 @@ import { createUserManagementService } from '../server/services/users.js';
 import { createUserRoleScopeRegistry } from '../server/services/users.js';
 import type { UserRoleScope } from '../server/tokens.js';
 
-const it = createDatabaseTest();
+const it = createDatabaseTest({ migrations: [authenticationMigrations] });
 
 describe('@nocobase/app-plugin-users service', () => {
   it('rolls back the created user when role assignment fails', async ({
@@ -109,11 +109,6 @@ describe('@nocobase/app-plugin-users service', () => {
     database,
   }) => {
     const connection = database.connection();
-    await createAuthenticationTables.up({
-      connection,
-      builder: connection.builder,
-      query: connection.query,
-    });
     await connection.query
       .insertInto('user')
       .values({
@@ -229,6 +224,11 @@ describe('@nocobase/app-plugin-users service', () => {
       deletionEnabled: false,
       passwordPolicy: { minLength: 10, maxLength: 64 },
     });
+    await database
+      .connection()
+      .query.insertInto('user')
+      .values(administratedUser('user-1', new Date()))
+      .execute();
     await expect(service.remove('user-1', 'admin')).rejects.toMatchObject({
       status: 409,
       code: 'USER_DELETION_NOT_CONFIGURED',

@@ -197,6 +197,7 @@
     "react-router": "catalog:"
   },
   "devDependencies": {
+    "@nocobase/app-plugin-agents": "workspace:*",
     "@nocobase/app-plugin-authz-default-access": "workspace:*",
     "@nocobase/app-plugin-authz-restriction-rules": "workspace:*",
     "@nocobase/app-plugin-authz-sharing-rules": "workspace:*",
