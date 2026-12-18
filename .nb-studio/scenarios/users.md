@@ -223,6 +223,21 @@ function: User management
     "title": "An invitation link works only for the person invited and stays with its inviter",
     "expected": "Opening a valid invitation link without signing in shows the invitation and lets the invited person accept it; once accepted, revoked or expired, the same link shows that the invitation can no longer be used. Only the administrator who created the invitation can copy its link again; another administrator with the invite grant may resend it by email but is refused the link. A made-up token shows that the invitation does not exist.",
     "permission": true
+  },
+  {
+    "key": "users.required-marks-create",
+    "title": "An administrator sees which fields a new user requires",
+    "expected": "In New user, Name, Email and Initial password show a red asterisk after the label, and assistive technology announces each field as required without reading the asterisk. A role scope required on creation shows the same red asterisk and its selector is announced as required. Username and optional role scopes have no asterisk and are not announced as required. Creating with the required fields empty shows the same field errors as before and creates nothing."
+  },
+  {
+    "key": "users.required-marks-edit",
+    "title": "An administrator sees which fields an existing user requires",
+    "expected": "In Edit user, Name and Email show a red asterisk and are announced as required by assistive technology. Username has no asterisk, and a role scope that is required only on creation shows no asterisk and is not announced as required."
+  },
+  {
+    "key": "users.required-marks-invite",
+    "title": "An administrator sees which field an invitation requires",
+    "expected": "In Invite users, Email addresses shows a red asterisk and assistive technology announces the field as required without reading the asterisk. The role selectors have no asterisk and are not announced as required."
   }
 ]
 ```
