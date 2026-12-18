@@ -4,8 +4,9 @@ import {
   type MailersConfig,
 } from '@nocobase/app-server/mailers';
 import {
-  createPasswordResetSender,
-  type PasswordResetSenderSelection,
+  createLiveResetSender,
+  type LiveResetSender,
+  type ResetSenderSources,
 } from '../reset-sender.js';
 import {
   createAppCookieScope,
@@ -22,10 +23,7 @@ import { cachingToken } from '@nocobase/app-server/caching';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
-import {
-  resolveConfigStoreType,
-  type AppIdentityConfig,
-} from '@nocobase/app-server/config';
+import type { AppIdentityConfig } from '@nocobase/app-server/config';
 import type { NodeServerConfig } from '@nocobase/app-server/node';
 import {
   realtimePrincipalResolverToken,
@@ -101,78 +99,64 @@ export class AuthenticationProvider<
 > extends ServiceProvider<TApplication> {
   public readonly name: string = '@nocobase/app-plugin-authentication';
 
-  private emailSnapshot?: Pick<AuthConfig, 'email' | 'passwordReset'>;
-  /** This Provider owns the reset sender and closes it alongside Auth's native work. */
-  private resetSender?: PasswordResetSenderSelection;
-  /**
-   * Senders replaced when the settings page chose another mailer. A reset email may still be on its way through one,
-   * and closing a sender cancels what it sends, so they are closed at shutdown.
-   */
-  private readonly retiredSenders: PasswordResetSenderSelection[] = [];
+  /** The built-in sender for password reset and email verification; this Provider owns and closes it. */
+  private liveSender?: LiveResetSender;
+  /** Whether a sender was selected, and through a legacy channel, as the running Better Auth was built with. */
+  private builtWith?: string;
   private shutdownPromise?: Promise<void>;
 
-  private resetDescription?: ReturnType<typeof describeResetSender>;
-
-  private prepareResetSender(): ReturnType<typeof describeResetSender> {
-    if (this.resetDescription) return this.resetDescription;
-    // Freeze only the sender selection; other auth settings keep their lazy read so later defaults still apply.
+  /** What the reset sender is selected from, as the configuration has it now. */
+  private senderSources(): ResetSenderSources {
     const auth = this.app.config.get<AuthConfig>('auth') ?? {};
-    this.selectResetSender({
-      email: auth.email && structuredClone(auth.email),
-      passwordReset: auth.passwordReset && { ...auth.passwordReset },
-    });
-    return this.resetDescription!;
-  }
-
-  /** Selects the sender for `snapshot`; an invalid mailer reference throws before anything is replaced. */
-  private selectResetSender(
-    snapshot: Pick<AuthConfig, 'email' | 'passwordReset'>,
-  ): void {
-    // Select now so an invalid reference fails startup; no transport is allocated until the first send.
-    const mailerFactory = resolveMailSenderFactory(
-      this.app.container,
-      this.app.config.get<MailersConfig>('mailers') ?? {},
-    );
-    const sender = createPasswordResetSender(mailerFactory, {
-      ...snapshot,
+    return {
+      email: auth.email,
+      passwordReset: auth.passwordReset,
       legacyChannels: this.app.config.get<{
         channels?: Readonly<Record<string, unknown>>;
       }>('notification')?.channels,
-    });
-    if (this.resetSender) this.retiredSenders.push(this.resetSender);
-    this.emailSnapshot = snapshot;
-    this.resetSender = sender;
-    this.resetDescription = describeResetSender(snapshot, mailerFactory);
+    };
+  }
+
+  private mailerFactory() {
+    return resolveMailSenderFactory(
+      this.app.container,
+      this.app.config.get<MailersConfig>('mailers') ?? {},
+    );
+  }
+
+  /** Creates the sender on first use; an invalid explicit mailer reference fails here, at startup. */
+  private resetSender(): LiveResetSender {
+    this.liveSender ??= createLiveResetSender(this.mailerFactory(), () =>
+      this.senderSources(),
+    );
+    return this.liveSender;
+  }
+
+  /** Which sender password reset uses now, for the settings page. */
+  private describeSender(): ReturnType<typeof describeResetSender> {
+    return describeResetSender(this.senderSources(), this.mailerFactory());
   }
 
   /**
-   * Applies the settings the settings page changed to the running Better Auth instance. Only the live settings reach
-   * here (see `defineAuthConfig`); the rest of the section keeps the values it started with until a restart.
+   * Builds Better Auth again when what it was built with changed: the settings page saved `auth`, or a mailer or
+   * channel was added or removed so that password reset and email verification gained or lost their sender. A sender
+   * that only changed which mailer it uses needs no rebuild; it follows by itself at the next email.
    */
-  private applyLiveSettings(auth: AuthConfig | undefined): void {
+  private applyLiveSettings(force: boolean): void {
     const running = this.app.container.resolveIfCreated(authenticationToken);
-    if (!this.emailSnapshot) return;
-    const passwordReset = auth?.passwordReset && { ...auth.passwordReset };
-    if (passwordReset?.mailer !== this.emailSnapshot.passwordReset?.mailer)
-      this.selectResetSender({
-        email: this.emailSnapshot.email,
-        passwordReset,
-      });
-    else this.emailSnapshot = { ...this.emailSnapshot, passwordReset };
-    if (running)
-      running.reconfigure(this.authenticationOptions(this.app.container));
+    if (!running || !this.liveSender) return;
+    const state = JSON.stringify(this.liveSender.refresh());
+    if (!force && state === this.builtWith) return;
+    running.reconfigure(this.authenticationOptions(this.app.container));
   }
 
   public override register(): void {
-    // Preserve registration-time selection without a store. Stored reset settings arrive before boot.
-    if (resolveConfigStoreType(this.app.config) === 'none')
-      this.prepareResetSender();
     this.app.container.singleton(authenticationToken, (container) =>
       this.createAuthentication(container),
     );
-    this.app.config.subscribe<AuthConfig | undefined>('auth', ({ current }) =>
-      this.applyLiveSettings(current),
-    );
+    this.app.config.subscribe('auth', () => this.applyLiveSettings(true));
+    for (const namespace of ['mailers', 'notification'])
+      this.app.config.subscribe(namespace, () => this.applyLiveSettings(false));
     this.app.container.singleton(signInMethodsToken, () =>
       createSignInMethodRegistry(),
     );
@@ -183,7 +167,7 @@ export class AuthenticationProvider<
           config: this.app.config,
           authentication: () => container.resolve(authenticationToken),
           methods: container.resolve(signInMethodsToken),
-          resetSender: () => this.prepareResetSender(),
+          resetSender: () => this.describeSender(),
           authBasePath: resolvePublicPath(
             '/api/auth',
             this.app.config.get<AppIdentityConfig>('app')?.publicBasePath ?? '',
@@ -275,8 +259,8 @@ export class AuthenticationProvider<
           authz.guard(actionAccess(id, 'configure')),
         );
     }
-    if (resolveConfigStoreType(this.app.config) !== 'none')
-      this.prepareResetSender();
+    // Select now, with stored settings attached, so an invalid mailer reference fails startup.
+    this.resetSender();
     const warning = registrationFeedbackWarning(
       this.app.config.get<AuthConfig>('auth') ?? {},
     );
@@ -310,9 +294,7 @@ export class AuthenticationProvider<
     this.shutdownPromise ??= settleShutdown(
       [
         () => this.app.container.resolveIfCreated(authenticationToken)?.close(),
-        ...[this.resetSender, ...this.retiredSenders].map(
-          (selection) => () => selection?.sender?.close(),
-        ),
+        () => this.liveSender?.close(),
       ],
       'Authentication provider shutdown failed.',
     );
@@ -352,7 +334,9 @@ export class AuthenticationProvider<
   private authenticationOptions(
     container: ServiceResolver,
   ): CreateAuthenticationOptions {
-    this.prepareResetSender();
+    const sender = this.resetSender();
+    const selected = sender.refresh();
+    this.builtWith = JSON.stringify(selected);
     const app = this.app.config.get<AppIdentityConfig>('app')!;
     const configuredAuth = this.app.config.get<AuthConfig>('auth') ?? {};
     const { secret: _secret, secrets: _secrets, ...rest } = configuredAuth;
@@ -386,10 +370,9 @@ export class AuthenticationProvider<
       secondaryStorage: createAuthStorage(caching),
       appName: app.name,
       ...authConfig,
-      ...this.emailSnapshot,
       passwordResetServices: {
-        sender: this.resetSender?.sender,
-        legacySender: this.resetSender?.legacy,
+        sender: selected.available ? sender : undefined,
+        legacySender: selected.legacy,
         increment: (key) =>
           caching
             .getCounter({ namespace: 'password-reset-rate-limit' })

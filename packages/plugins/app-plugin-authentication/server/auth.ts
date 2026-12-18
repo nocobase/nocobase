@@ -3,6 +3,7 @@ import {
   type MailSender,
 } from '@nocobase/app-server/mailers';
 import { createPasswordResetSender } from './reset-sender.js';
+import { EmailVerificationMail } from './email-verification.js';
 import type { AuthEmailConfig } from './email-config.js';
 import {
   PasswordResetPolicy,
@@ -259,8 +260,13 @@ export class Auth {
   private readonly connection: DatabaseConnection;
   private options!: AuthOptions;
   private resetPolicy!: PasswordResetPolicy;
-  /** Policies replaced by `reconfigure()`: a reset email they are still sending finishes, and `close()` ends them. */
-  private readonly retiredPolicies: PasswordResetPolicy[] = [];
+  /** Sends verification emails through the selected mailer; absent while the code sends them or none is needed. */
+  private verificationMail?: EmailVerificationMail;
+  /**
+   * What `reconfigure()` replaced and is still finishing the emails it was sending. Each closes once they are sent;
+   * `close()` ends those still here.
+   */
+  private readonly retiring = new Set<{ close(): Promise<void> }>();
   private closePromise?: Promise<void>;
   /** Created by this instance when the caller supplied no sender; borrowed by connection bindings. */
   private readonly ownedSenders: MailSender[] = [];
@@ -299,9 +305,22 @@ export class Auth {
    * well. A request already running finishes under the settings it started with.
    */
   reconfigure(options: Omit<AuthOptions, 'connection'>): void {
-    const previous = this.resetPolicy;
+    const previous = [this.resetPolicy, this.verificationMail];
     this.configure({ ...options, connection: this.connection });
-    this.retiredPolicies.push(previous);
+    for (const replaced of previous) if (replaced) this.retire(replaced);
+  }
+
+  /** Closes what `reconfigure()` replaced once the emails it is still sending have finished. */
+  private retire(replaced: {
+    idle(): Promise<void>;
+    close(): Promise<void>;
+  }): void {
+    this.retiring.add(replaced);
+    void replaced
+      .idle()
+      .then(() => replaced.close())
+      .catch(() => undefined)
+      .finally(() => this.retiring.delete(replaced));
   }
 
   private configure(options: AuthOptions): void {
@@ -338,6 +357,11 @@ export class Auth {
       connection,
       resetServices,
       email,
+    );
+    this.verificationMail = EmailVerificationMail.for(
+      config,
+      resetServices.sender,
+      resetServices.report,
     );
     this.auth = this.createBetterAuth(config, connection);
   }
@@ -461,6 +485,14 @@ export class Auth {
             }
           : {}),
       },
+      ...(this.verificationMail
+        ? {
+            emailVerification: {
+              ...config.emailVerification,
+              sendVerificationEmail: this.verificationMail.send,
+            },
+          }
+        : {}),
       user: {
         ...config.user,
         additionalFields: {
@@ -659,8 +691,8 @@ export class Auth {
   close(): Promise<void> {
     this.closePromise ??= settleShutdown(
       [
-        ...[this.resetPolicy, ...this.retiredPolicies].map(
-          (policy) => () => policy.close(),
+        ...[this.resetPolicy, this.verificationMail, ...this.retiring].map(
+          (owned) => () => owned?.close(),
         ),
         ...this.ownedSenders.map((sender) => () => sender.close()),
       ],

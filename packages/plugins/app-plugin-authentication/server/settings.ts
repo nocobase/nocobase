@@ -444,7 +444,11 @@ export async function collectAuthenticationSettings(
         'auth.emailAndPassword.requireEmailVerification',
         options.emailAndPassword?.requireEmailVerification === true,
       ),
-      verificationSender: hasVerificationEmailSender(input.auth),
+      // The mailer password reset selects sends verification emails too, with the same public origin for its link.
+      verificationSender: hasVerificationEmailSender(
+        input.auth,
+        diagnosis.sender && diagnosis.publicOrigin,
+      ),
     },
     password: {
       minLength: value(

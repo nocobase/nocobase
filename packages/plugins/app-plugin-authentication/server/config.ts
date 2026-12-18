@@ -3,6 +3,7 @@ import {
   type MailersConfig,
 } from '@nocobase/app-server/mailers/config';
 import { authEmailIssues, type AuthEmailConfig } from './email-config.js';
+import { configuredResetOrigin } from './public-origin.js';
 export type { AuthEmailConfig } from './email-config.js';
 import {
   ApplicationNotConfiguredError,
@@ -126,16 +127,59 @@ export const AUTH_EDITABLE_PATHS: readonly string[] = [
 ];
 
 /**
- * Whether verification emails can be sent: the application's own `emailVerification.sendVerificationEmail`, or the
- * email one-time code plugin, which sends its own. This plugin sends none by itself.
+ * Whether verification emails can be sent: the application's own `emailVerification.sendVerificationEmail`, the email
+ * one-time code plugin, which sends its own, or, when `mailSender` says so, the application mailer password reset
+ * selects (see `selectsMailSender`).
  */
 export function hasVerificationEmailSender(
   auth: Pick<AuthConfig, 'emailVerification' | 'plugins'>,
+  mailSender = false,
 ): boolean {
   return (
     typeof auth.emailVerification?.sendVerificationEmail === 'function' ||
-    (auth.plugins?.some((plugin) => plugin.id === 'email-otp') ?? false)
+    (auth.plugins?.some((plugin) => plugin.id === 'email-otp') ?? false) ||
+    mailSender
   );
+}
+
+/**
+ * Whether this plugin can send its own emails, from the configuration alone: the sender password reset selects can
+ * send, in its precedence (`auth.passwordReset.mailer`, `auth.email`, `auth.passwordReset.emailChannel`,
+ * `mailers.default`, the `system-email` channel), and the application has a fixed public origin to build links from.
+ */
+export function selectsMailSender(
+  auth: Pick<AuthConfig, 'email' | 'passwordReset'>,
+  sources: {
+    readonly mailers?: MailersConfig;
+    readonly channels?: Readonly<Record<string, unknown>>;
+    readonly publicOrigin?: string;
+  },
+): boolean {
+  if (!sources.publicOrigin || !configuredResetOrigin(sources.publicOrigin))
+    return false;
+  const mailers = sources.mailers ?? {};
+  const mailer = (name: unknown): boolean => {
+    try {
+      assertMailerReference(mailers, name, 'mailer');
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const channel = (name: string): boolean => {
+    const value = sources.channels?.[name];
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      Reflect.get(value, 'enabled') !== false
+    );
+  };
+  const reset = auth.passwordReset;
+  if (reset?.mailer !== undefined) return mailer(reset.mailer);
+  if (auth.email) return true;
+  if (reset?.emailChannel !== undefined) return channel(reset.emailChannel);
+  if (mailers.default !== undefined) return mailer(mailers.default);
+  return channel('system-email');
 }
 
 function checkInteger(
@@ -222,10 +266,23 @@ export const validateAuthConfig: ConfigValidator<AuthConfig> = (
     );
   if (
     emailAndPassword.requireEmailVerification === true &&
-    !hasVerificationEmailSender(auth)
+    !hasVerificationEmailSender(
+      auth,
+      context.get !== undefined &&
+        selectsMailSender(auth, {
+          mailers: context.get('mailers') as MailersConfig | undefined,
+          channels: (
+            context.get('notification') as
+              { channels?: Readonly<Record<string, unknown>> } | undefined
+          )?.channels,
+          publicOrigin: (
+            context.get('app') as { publicOrigin?: string } | undefined
+          )?.publicOrigin,
+        }),
+    )
   ) {
     const message =
-      'needs a verification email sender: set emailVerification.sendVerificationEmail in code.';
+      'needs a mail sender: add an email channel on System settings › Notifications, or set emailVerification.sendVerificationEmail in code.';
     // A value saved from the settings page is refused; one an existing deployment sets keeps starting, with a warning.
     if (context.isStored?.('emailAndPassword.requireEmailVerification'))
       context.error('emailAndPassword.requireEmailVerification', message);

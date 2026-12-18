@@ -12,6 +12,8 @@ import {
 } from 'better-auth';
 import { createAuthMiddleware, getIP } from 'better-auth/api';
 
+import { configuredResetOrigin } from './public-origin.js';
+
 export function resolveClientAddress(
   headers: Headers | undefined,
   peer: string | undefined,
@@ -372,6 +374,11 @@ export class PasswordResetPolicy {
     return bucket.count;
   }
 
+  /** Resolves once the reset emails already being sent have finished. */
+  public idle(): Promise<void> {
+    return this.executions.wait();
+  }
+
   public close(): Promise<void> {
     this.closePromise ??= this.closeInternal();
     return this.closePromise;
@@ -443,33 +450,6 @@ async function waitBounded(
   } finally {
     if (timer) clearTimeout(timer);
   }
-}
-
-/** Automatic credential links need an operator-controlled origin, not an inferred Host header. */
-function configuredResetOrigin(baseURL: BetterAuthOptions['baseURL']): boolean {
-  if (typeof baseURL === 'string') {
-    try {
-      const url = new URL(baseURL);
-      return (
-        ['http:', 'https:'].includes(url.protocol) &&
-        !url.username &&
-        !url.password &&
-        !url.search &&
-        !url.hash
-      );
-    } catch {
-      return false;
-    }
-  }
-  return Boolean(
-    baseURL &&
-    (!baseURL.fallback || configuredResetOrigin(baseURL.fallback)) &&
-    Array.isArray(baseURL.allowedHosts) &&
-    baseURL.allowedHosts.length &&
-    baseURL.allowedHosts.every(
-      (host) => typeof host === 'string' && host.trim() && !host.includes('*'),
-    ),
-  );
 }
 
 /** Keep consumed bodies, HTTP methods and native Request getters intact while exposing advisory cancellation. */
