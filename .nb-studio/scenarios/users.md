@@ -77,8 +77,14 @@ function: User management
   {
     "key": "users.enable",
     "title": "An administrator re-enables a disabled user",
-    "expected": "The account can sign in again.",
+    "expected": "The account can sign in again with its current password.",
     "permission": true
+  },
+  {
+    "key": "users.enable-reset-links",
+    "title": "A re-enabled user resets a forgotten password",
+    "expected": "A password reset link the user received before the account was disabled, including before an upgrade, shows that the link is invalid and leaves the password unchanged. A link requested after the account was re-enabled sets the new password, and only the new password signs in.",
+    "requires": ["mail"]
   },
   {
     "key": "users.reset-password",

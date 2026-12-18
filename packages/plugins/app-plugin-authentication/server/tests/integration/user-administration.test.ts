@@ -1,20 +1,22 @@
 // @vitest-environment node
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMigrator } from '@nocobase/db';
 import {
   createUserAdministrationService,
   type UserRemovalHook,
 } from '../../user-administration.js';
 import { countBlockedAccounts } from '../../settings-service.js';
-import { createAuthFixture } from './support.js';
+import { authenticationMigrations, createAuthFixture } from './support.js';
 
 describe('user administration', () => {
   const fixtures: Awaited<ReturnType<typeof createAuthFixture>>[] = [];
   const setup = async (
     naming?: { readonly underscored: boolean },
     options: Parameters<typeof createAuthFixture>[0] = {},
+    upgradeAfter?: string,
   ) => {
-    const fixture = await createAuthFixture(options, naming);
+    const fixture = await createAuthFixture(options, naming, [], upgradeAfter);
     fixtures.push(fixture);
     const disconnectUser = vi.fn();
     const beforeRemove = new Set<UserRemovalHook>();
@@ -271,6 +273,92 @@ describe('user administration', () => {
         ).status,
       ).toBe(200);
       // A link requested after re-enabling works as usual.
+      await router.request(
+        '/api/auth/request-password-reset',
+        json({ email: 'alice@example.com' }),
+      );
+      await vi.waitFor(() => expect(sender).toHaveBeenCalledTimes(2));
+      expect(
+        (
+          await router.request(
+            '/api/auth/reset-password',
+            json({
+              token: sender.mock.calls[1]![0].token as string,
+              newPassword: 'a-new-password',
+            }),
+          )
+        ).status,
+      ).toBe(200);
+    },
+  );
+
+  it.each([
+    { storage: 'secondary storage', options: {} },
+    { storage: 'the database', options: { secondaryStorage: undefined } },
+  ])(
+    'never accepts again a reset link sent before the user was disabled by an earlier version, kept in $storage',
+    async ({ options }) => {
+      const sender = vi.fn();
+      const { users, signUp, connection, router, database } = await setup(
+        undefined,
+        {
+          ...options,
+          emailAndPassword: { enabled: true, sendResetPassword: sender },
+        },
+        '202610020101_add_user_kind',
+      );
+      await signUp();
+      const json = (body: unknown) => ({
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost',
+        },
+        body: JSON.stringify(body),
+      });
+      await router.request(
+        '/api/auth/request-password-reset',
+        json({ email: 'alice@example.com' }),
+      );
+      await vi.waitFor(() => expect(sender).toHaveBeenCalledOnce());
+      const token = sender.mock.calls[0]![0].token as string;
+      const { id } = await connection.query
+        .selectFrom('user')
+        .select('id')
+        .where('email', '=', 'alice@example.com')
+        .executeTakeFirstOrThrow();
+      // Back to the earlier version, which disabled an account by setting `disabledAt` alone.
+      const migrator = createMigrator({
+        database,
+        sources: authenticationMigrations,
+      });
+      await migrator.rollback();
+      await connection.query
+        .updateTable('user')
+        .set({ disabledAt: new Date() })
+        .where('id', '=', id)
+        .execute();
+      await migrator.latest();
+      await users.enable(String(id));
+      expect(
+        (
+          await router.request(
+            '/api/auth/reset-password',
+            json({ token, newPassword: 'attacker-password' }),
+          )
+        ).status,
+      ).toBe(400);
+      expect(
+        (
+          await router.request(
+            '/api/auth/sign-in/email',
+            json({
+              email: 'alice@example.com',
+              password: 'correct horse battery staple',
+            }),
+          )
+        ).status,
+      ).toBe(200);
       await router.request(
         '/api/auth/request-password-reset',
         json({ email: 'alice@example.com' }),
