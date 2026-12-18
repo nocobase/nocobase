@@ -270,6 +270,8 @@ const zhCN: MailResource = {
     more: '更多操作',
     saveNote: '保存备注',
     todo: '待办',
+    hasAttachments: '有附件',
+    hasNote: '有备注',
     markTodo: '标记为待办',
     cancelTodo: '取消待办',
     completeTodo: '标记为已完成',

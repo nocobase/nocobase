@@ -286,6 +286,8 @@ const frFR: LocaleResource<typeof enUS> = {
     more: "Plus d'actions",
     saveNote: 'Enregistrer la note',
     todo: 'À faire',
+    hasAttachments: 'Contient des pièces jointes',
+    hasNote: 'Contient une note',
     markTodo: 'Marquez comme faire',
     cancelTodo: 'Supprimer la marque de tâche',
     completeTodo: 'Marquer comme terminé',

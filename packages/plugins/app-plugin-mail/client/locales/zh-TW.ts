@@ -270,6 +270,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     more: '更多操作',
     saveNote: '儲存備註',
     todo: '待辦事項',
+    hasAttachments: '有附件',
+    hasNote: '有備註',
     markTodo: '標示為待辦事項',
     cancelTodo: '刪除待辦事項標記',
     completeTodo: '標記為已完成',

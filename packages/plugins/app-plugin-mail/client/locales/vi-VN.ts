@@ -284,6 +284,8 @@ const viVN: LocaleResource<typeof enUS> = {
     more: 'Thêm hành động',
     saveNote: 'Lưu ghi chú',
     todo: 'Để làm',
+    hasAttachments: 'Có tệp đính kèm',
+    hasNote: 'Có ghi chú',
     markTodo: 'Đánh dấu là phải làm',
     cancelTodo: 'Xóa dấu việc cần làm',
     completeTodo: 'Đánh dấu là đã hoàn thành',

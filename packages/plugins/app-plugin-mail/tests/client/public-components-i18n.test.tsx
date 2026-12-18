@@ -13,7 +13,9 @@ import {
   MailLabelManager,
   MailTemplateManager,
 } from '@nocobase/app-plugin-mail/client/components';
+import { MailMessageList } from '../../client/components/mail-message-list.js';
 import type { MailMessage } from '../../client/mail-client.js';
+import { mailMessageListRow } from '../../shared/message-rows.js';
 import locales from '../../client/locales/index.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 
@@ -78,6 +80,21 @@ describe('public Mail components outside the plugin namespace', () => {
               messages={[message]}
               onLoadMore={vi.fn()}
             />
+            <MailMessageList
+              labels={{ empty: '', noSubject: '', unknownSender: '' }}
+              onSelect={vi.fn()}
+              rows={[
+                mailMessageListRow([
+                  {
+                    ...message,
+                    id: 'listed',
+                    hasAttachments: true,
+                    note: 'Call back',
+                    todo: true,
+                  },
+                ]),
+              ]}
+            />
           </NamespaceScope>
         </I18nProvider>,
       );
@@ -100,6 +117,12 @@ describe('public Mail components outside the plugin namespace', () => {
       expect(
         screen.getByRole('button', { name: messages.workspace.editor.image }),
       ).toBeVisible();
+      for (const label of [
+        messages.workspace.hasAttachments,
+        messages.workspace.hasNote,
+        messages.workspace.todo,
+      ])
+        expect(screen.getByLabelText(label)).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Host more' }));
       fireEvent.click(
         await screen.findByRole('menuitem', { name: 'Host note' }),
