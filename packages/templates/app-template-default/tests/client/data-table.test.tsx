@@ -376,8 +376,8 @@ describe('DataTable without the extension props', () => {
   ];
   // What a person sees and what assistive technology reads, independent of the DOM serializer and of the inner
   // markup of third-party controls: each element with its tag, classes, role, ARIA state, slot, table geometry and
-  // own text, attributes sorted. Generated ids, `data-base-ui-*` internals and inline styles of hidden native
-  // controls vary with the Base UI and jsdom versions an application resolves, so they are left out.
+  // own text, attributes sorted. Generated ids, `data-base-ui-*` internals and the `type="hidden"` / inline styles
+  // of hidden native controls vary with the Base UI and jsdom versions an application resolves, so they are left out.
   const KEPT =
     /^(class|role|aria-(?!controls|labelledby|describedby|owns|activedescendant).*|data-slot|data-state|colspan|rowspan|type|disabled|href|scope)$/u;
   const markup = (container: HTMLElement): string => {
@@ -388,7 +388,15 @@ describe('DataTable without the extension props', () => {
         (element.type === 'hidden' ||
           element.getAttribute('aria-hidden') === 'true');
       const attributes = [...element.attributes]
-        .filter((attribute) => KEPT.test(attribute.name))
+        .filter(
+          (attribute) =>
+            KEPT.test(attribute.name) &&
+            !(
+              hiddenControl &&
+              attribute.name === 'type' &&
+              attribute.value === 'hidden'
+            ),
+        )
         .map((attribute) => `${attribute.name}="${attribute.value}"`)
         .sort();
       if (
