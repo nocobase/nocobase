@@ -248,6 +248,7 @@ function ExecutionsDropdown(props) {
             },
             sort: '-id',
             pageSize: 10,
+            paginate: false,
             fields: ['id', 'status', 'createdAt'],
           })
           .then(({ data }) => {
@@ -272,6 +273,7 @@ function ExecutionsDropdown(props) {
             },
             sort: 'id',
             pageSize: 10,
+            paginate: false,
             fields: ['id', 'status', 'createdAt'],
           })
           .then(({ data }) => {
