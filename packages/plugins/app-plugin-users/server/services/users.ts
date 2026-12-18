@@ -106,6 +106,7 @@ class DefaultUserManagementService implements UserManagementService {
   private async checkTarget(
     connection: DatabaseConnection,
     userId: string,
+    creating = false,
   ): Promise<void> {
     const find = (policy: RepositoryPolicy) =>
       connection
@@ -134,7 +135,10 @@ class DefaultUserManagementService implements UserManagementService {
     for (const policy of restricted) {
       if (await find(policy)) continue;
       // Only distinguish a denied write if the caller can see this account.
-      if (this.viewPolicy && (await find(await this.viewPolicy())))
+      if (
+        creating ||
+        (this.viewPolicy && (await find(await this.viewPolicy())))
+      )
         throw new AuthorizationDeniedError({
           effect: 'deny',
           reasons: [
@@ -332,7 +336,7 @@ class DefaultUserManagementService implements UserManagementService {
       // The create action has no record scope. Check the separate assignRole
       // policy against the new account before committing any requested roles.
       if (this.targetPolicies.length && Object.keys(submitted).length)
-        await this.checkTarget(connection, created.id);
+        await this.checkTarget(connection, created.id, true);
       for (const [key, value] of Object.entries(submitted)) {
         await this.requireScope(key, 400).replace(
           created.id,

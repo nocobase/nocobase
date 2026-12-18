@@ -382,6 +382,19 @@ async function authorizeReplay(
   if (typeof userId !== 'string' || !userId)
     throw new Error('Missing account in user receipt');
   await users.get(userId, view);
+  // Creation still requires both action grants. Only submitted scopes
+  // performed an assignment against this particular account.
+  if (
+    !target &&
+    !(
+      input &&
+      typeof input === 'object' &&
+      'roleScopes' in input &&
+      input.roleScopes &&
+      Object.keys(input.roleScopes).length
+    )
+  )
+    return;
   for (const policy of context.get('userPolicies'))
     await users.get(userId, policy);
   if (!target) return;

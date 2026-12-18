@@ -212,11 +212,19 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
               const users = this.app.container.resolve(
                 userAdministrationServiceToken,
               );
-              const result = await users.list(
-                { userIds: ids, pageSize: 100 },
-                policy,
-              );
-              return result.items.map((user) => ({
+              const items = [];
+              const unique = [...new Set(ids)];
+              for (let i = 0; i < unique.length; i += ACCOUNT_PAGE_SIZE) {
+                const result = await users.list(
+                  {
+                    userIds: unique.slice(i, i + ACCOUNT_PAGE_SIZE),
+                    pageSize: ACCOUNT_PAGE_SIZE,
+                  },
+                  policy,
+                );
+                items.push(...result.items);
+              }
+              return items.map((user) => ({
                 id: user.id,
                 title: user.name,
                 description: memberDescription(user),

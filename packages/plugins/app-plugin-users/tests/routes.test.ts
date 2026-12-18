@@ -19,6 +19,7 @@ import { AuditProvider } from '@nocobase/audit/runtime';
 import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
 import {
   defineApiRoutes,
+  repositoryIdempotencyToken,
   deriveCliCommands,
   type AppApiRouteContribution,
   findApiDocumentSchemaProblems,
@@ -121,6 +122,99 @@ describe('user account state routes', () => {
         await provider.shutdown();
       }
     },
+  });
+
+  it('denies out-of-scope assignments on create but replays creation without assignments', async ({
+    accounts: { service },
+    database,
+    connection,
+  }) => {
+    const app = createApplication('allowed', service, { limitedRoles: true });
+    app.container.instance(databaseManagerToken, database);
+    app.container.instance(repositoryIdempotencyToken, {
+      required: false,
+      principal: () => 'admin-1',
+    });
+    await connection.builder.createCollection('mutationReceipts', (c) => {
+      c.string('id', { length: 64 }).primary();
+      c.string('digest', { length: 64 }).notNull();
+      c.json('result').nullable();
+      c.datetime('expiresAt').notNull();
+    });
+    const router = await createUsersRouter(app);
+    const create = (extra: object, key: string) =>
+      router.request('/users', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': key },
+        body: JSON.stringify({
+          name: 'New',
+          email: 'new@example.test',
+          password: 'synthetic-password',
+          ...extra,
+        }),
+      });
+    const denied = await create(
+      { roleScopes: { app: [] } },
+      Date.now() + '.' + crypto.randomUUID(),
+    );
+    expect(await denied.json()).toMatchObject({
+      error: { reason: 'AUTHORIZATION_DENIED' },
+    });
+    expect(denied.status).toBe(403);
+    const key = Date.now() + '.' + crypto.randomUUID();
+    const first = await create({}, key);
+    expect(first.status).toBe(201);
+    const replay = await create({}, key);
+    expect(replay.headers.get('idempotency-replayed')).toBe('true');
+    expect(await replay.json()).toEqual(await first.json());
+  });
+
+  it('paginates a large role in directory order without an unbounded ID filter', async ({
+    accounts: { service, id, permissionSets },
+    connection,
+  }) => {
+    await permissionSets.create({ key: 'large', grants: [] });
+    const now = new Date();
+    for (let n = 0; n < 1100; n += 100) {
+      const ids = Array.from({ length: 100 }, (_, j) => 'large' + (n + j));
+      await connection.query
+        .insertInto('user')
+        .values(
+          ids.map((key) => ({
+            id: key,
+            name: key,
+            email: key + '@example.test',
+            emailVerified: true,
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .execute();
+      await connection.query
+        .insertInto('authorizationPermissionSetAssignments')
+        .values(
+          ids.map((key) => ({
+            id: key,
+            subjectType: 'user',
+            subjectId: key,
+            permissionSetKey: 'large',
+            createdAt: now,
+            updatedAt: now,
+          })),
+        )
+        .execute();
+    }
+    const page = await service.list({
+      roleScope: 'app',
+      role: 'large',
+      sort: 'name',
+      page: 11,
+      pageSize: 100,
+    });
+    expect(page.total).toBe(1100);
+    expect(page.items).toHaveLength(100);
+    expect(page.items.map((item) => item.id)).not.toContain(id);
+    expect(page.items.at(-1)?.name).toBe('large999');
   });
 
   it('protects unrestricted accounts and isolates service accounts on individual routes', async ({
@@ -1877,12 +1971,13 @@ function createApplication(
           await options.requireAction?.(check);
           if (options.limitedRoles && check.action === 'assignRole')
             return {
+              create: false,
+              update: false,
+              delete: false,
               read: {
+                fields: ['id', 'kind', 'deletedAt'],
                 scope: {
-                  kind: 'condition',
-                  path: ['id'],
-                  operator: '$eq',
-                  value: 'admin-1',
+                  id: 'admin-1',
                 },
               },
             };
