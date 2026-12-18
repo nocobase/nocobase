@@ -570,7 +570,7 @@ function saveBar(): HTMLElement | null {
 }
 
 describe('the registration section', () => {
-  it('links to User management only for those who may read users', async () => {
+  it('links to User management from the invitation links row only for those who may read users', async () => {
     i18n.resource = enUS;
     permission.check = undefined;
     const { unmount } = render(
@@ -589,13 +589,23 @@ describe('the registration section', () => {
     );
     await act(() => Promise.resolve());
     expect(screen.queryByText('Invite in Users')).toBeNull();
+    // Nothing to act on: the row only says where invitation links are sent.
+    expect(screen.getByText('Sent from Users')).toBeInTheDocument();
     denied.unmount();
 
     permission.check = () => Promise.resolve(true);
     show(<RegistrationTab settings={settings} />);
+    const link = await screen.findByRole('link', { name: 'Invite in Users' });
+    expect(link).toHaveAttribute('href', '/settings/users');
+    // In the row, as a text link like the one to adding an email channel, and no longer a button in the card header.
+    expect(link.closest('[data-setting]')).toHaveTextContent(
+      'Invitation links',
+    );
+    expect(link).toHaveClass('text-primary');
+    expect(screen.queryByText('Sent from Users')).toBeNull();
     expect(
-      (await screen.findByText('Invite in Users')).closest('a'),
-    ).toHaveAttribute('href', '/settings/users');
+      screen.queryByRole('button', { name: 'Invite in Users' }),
+    ).toBeNull();
     permission.check = undefined;
   });
 

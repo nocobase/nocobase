@@ -441,26 +441,24 @@ export function RegistrationTab({
               }
             />
           </SettingsCard>
-          <SettingsCard
-            action={
-              // Only for those who may open User management.
-              usersVisible ? (
-                <Button
-                  size='sm'
-                  variant='outline'
-                  render={<Link to='/settings/users' />}
-                  nativeButton={false}
+          <SettingsCard title={t('settings.registration.invite')}>
+            <SettingsRow
+              anchor='invitationLinks'
+              label={t('settings.registration.inviteLabel')}
+            >
+              {/* Only those who may open User management get the way there; the others read where links are sent. */}
+              {usersVisible ? (
+                <Link
+                  className='text-sm text-primary underline-offset-4 hover:underline'
+                  to='/settings/users'
                 >
                   {t('settings.registration.inviteAction')}
-                </Button>
-              ) : undefined
-            }
-            title={t('settings.registration.invite')}
-          >
-            <SettingsRow label={t('settings.registration.inviteLabel')}>
-              <span className='text-muted-foreground'>
-                {t('settings.registration.inviteValue')}
-              </span>
+                </Link>
+              ) : (
+                <span className='text-muted-foreground'>
+                  {t('settings.registration.inviteValue')}
+                </span>
+              )}
             </SettingsRow>
             {registration.invitations ? (
               <InvitationMailer
