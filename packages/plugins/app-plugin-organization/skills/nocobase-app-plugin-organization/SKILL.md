@@ -5,11 +5,11 @@ description: Maintain deprecated Organization installations only. Connect busine
 
 # Connect business records to Organization
 
-> **Deprecated.** Maintain existing Organization applications with this guide. For new directories use `@nocobase/app-plugin-department` when available. Keep existing data and registrations during template upgrades. Never enable both plugins together. Switching requires a separate cutover. No automatic uninstall or migration runs.
+> **Deprecated.** Maintain existing Organization applications with this guide. For new directories use `@nocobase/app-plugin-department`. Keep existing data and registrations during template upgrades. Never enable both plugins together. Switching requires a separate cutover. No automatic uninstall or migration runs.
 
 Use the installed Organization plugin as the source of departments and memberships. Skip the framework walkthrough for building a department table, inherited subjects and department filters. Organization already registers all three. The application owns the business collection, its operations, roles, assignments and write rules.
 
-The Default template does not preinstall or enable Organization. Check `package.json`, `server/plugins.ts` and `client/plugins.ts`. When the application does not register it yet, install and register it once on each side with `pnpm nocobase plugin register @nocobase/app-plugin-organization`, after Users on both sides (and after Authentication and Authorization on the server). Existing accounts start unassigned and existing role assignments are kept.
+Only restore missing registrations in an application that already depends on Organization. Confirm that Department is disabled. Compare `package.json`, `server/plugins.ts` and `client/plugins.ts` with the last working configuration. Keep Organization registered once after Users on each side and after Authentication and Authorization on the server. Verify existing memberships and role assignments after restoration.
 
 Run `pnpm nocobase db apply` after registration and after adding the business migration. By default, `pnpm dev` also applies pending migrations at startup. Run `pnpm nocobase skills sync` after upgrades. Follow the installed `nocobase-app-plugin-authorization` Skill for route middleware, the role editor and seeds. A consuming plugin declares shared runtime packages as peers.
 
