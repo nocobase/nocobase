@@ -88,6 +88,7 @@ const zhCN: MailResource = {
       '请核实发送结果，并移除已接受发送的收件人后再发送。',
     deliveryReviewed: '已核实发送结果并调整收件人',
     resizeImage: '调整图片大小',
+    bodyUnavailable: '无法显示邮件正文。',
     quotedContent: '引用内容（点击展开或收起）',
     removeQuote: '移除引用',
     restoreQuote: '恢复引用',

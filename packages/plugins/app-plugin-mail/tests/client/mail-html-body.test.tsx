@@ -127,4 +127,21 @@ describe('HTML message sizing', () => {
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('shows a notice instead of crashing when a body cannot be rendered', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(
+      <MailHtmlBody
+        message={{
+          ...message,
+          html: '<img src="cid:logo">',
+          attachments: null as unknown as MailMessage['attachments'],
+        }}
+        title='Message body'
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The message body could not be displayed.',
+    );
+  });
 });

@@ -54,12 +54,12 @@ describe('mail inline image rendering', () => {
     expect(html).toBe('<img><img>');
   });
 
-  it('keeps application-relative image URLs after sanitization', () => {
+  it('keeps only mail attachment paths among application-relative image URLs', () => {
     expect(
       resolveMailInlineImages(
         { accountId: 'account-1', id: 'message-1', attachments: [] },
-        '<img src="/main/assets/logo.png">',
+        '<img src="/main/assets/logo.png"><img src="/api/mail/attachments/upload-1">',
       ),
-    ).toBe('<img src="/main/assets/logo.png">');
+    ).toBe('<img><img src="/api/mail/attachments/upload-1">');
   });
 });

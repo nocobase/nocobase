@@ -73,7 +73,9 @@ describe('received message document', () => {
       ),
     ).toBeNull();
     expect(document.querySelector('meta[http-equiv="refresh"]')).toBeNull();
-    expect(document.body?.textContent).toContain('Keep this text');
+    // Form subtrees go whole: their named controls can shadow DOM traversal.
+    expect(document.body?.textContent).not.toContain('Keep this text');
+    expect(document.body?.textContent).toContain('Good link');
     expect(document.querySelector('a')?.hasAttribute('href')).toBe(false);
     expect(document.querySelector('img')?.hasAttribute('src')).toBe(false);
     expect(document.querySelector('a[href]')?.getAttribute('target')).toBe(
@@ -125,4 +127,58 @@ describe('received message document', () => {
       expect(images[1]?.hasAttribute('src')).toBe(false);
     },
   );
+
+  it('removes forms before traversal so named controls cannot hide markup or crash it', () => {
+    for (const html of [
+      '<form><input name="children"><input name="children"><img src="x" onerror="alert(1)"></form><p>Visible</p>',
+      '<form><input name="attributes"></form><p>Visible</p>',
+      '<img name="querySelectorAll"><p>Visible</p>',
+    ]) {
+      const document = parse(html);
+      expect(
+        document.querySelector('form, input, [onerror], body [name]'),
+      ).toBeNull();
+      expect(document.body.textContent).toContain('Visible');
+    }
+  });
+
+  it('removes lowercase SVG and MathML subtrees', () => {
+    const document = parse(
+      '<svg><style>@import "/api/me";</style><image href="/api/me"/></svg><math><style>*{}</style></math><p>Visible</p>',
+    );
+    expect(document.querySelector('svg, math, image')).toBeNull();
+    expect(document.querySelectorAll('style')).toHaveLength(1);
+  });
+
+  it('keeps sender CSS away from the App origin', () => {
+    const document = parse(
+      `<style>@import url(/api/users:list); @\\69mport "/api/me"; .a { background: url('/api/users:destroy?filterByTk=1') } .b { background-image: u\\72l(/api/me) } .c { background: image-set("/api/me" 1x) } .d { background: url(https://cdn.example/bg.png); color: red } .e { background: url(/api/mail/accounts/account-1/messages/message-1/attachments/a1) }</style><div background="/api/me" style="background:url(/api/auth:check);color:blue">Body</div><table background="https://cdn.example/table.png"></table>`,
+    );
+    const css = document.querySelectorAll('style')[1]?.textContent ?? '';
+    expect(css).not.toMatch(
+      /@import|image-set\(|url\(\s*['"]?(?!https:|\/api\/mail\/accounts)/u,
+    );
+    expect(css).toContain('url(https://cdn.example/bg.png)');
+    expect(css).toContain('color: red');
+    expect(css).toContain(
+      'url(/api/mail/accounts/account-1/messages/message-1/attachments/a1)',
+    );
+    const div = document.querySelector('div');
+    expect(div?.hasAttribute('background')).toBe(false);
+    expect(div?.getAttribute('style')).not.toContain('/api/auth');
+    expect(div?.getAttribute('style')).toContain('color:blue');
+    expect(document.querySelector('table')?.getAttribute('background')).toBe(
+      'https://cdn.example/table.png',
+    );
+  });
+
+  it('keeps only rewritten inline attachment paths among root-relative images', () => {
+    const document = parse(
+      '<img src="/api/users:destroy"><img src="/api/mail/attachments/../../me"><img src="https://example.com/a.png">',
+    );
+    const images = document.querySelectorAll('img');
+    expect(images[0]?.hasAttribute('src')).toBe(false);
+    expect(images[1]?.hasAttribute('src')).toBe(false);
+    expect(images[2]?.getAttribute('src')).toBe('https://example.com/a.png');
+  });
 });

@@ -100,6 +100,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Verifique os resultados da entrega e remova os destinatários já aceitos antes de enviar novamente.',
     deliveryReviewed: 'Verifiquei a entrega e corrigi os destinatários',
     resizeImage: 'Redimensionar imagem',
+    bodyUnavailable: 'Não foi possível exibir o corpo da mensagem.',
     quotedContent: 'Conteúdo citado',
     removeQuote: 'Remover conteúdo citado',
     restoreQuote: 'Restaurar conteúdo citado',

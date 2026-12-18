@@ -99,6 +99,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Kiểm tra kết quả gửi và xóa người nhận đã được chấp nhận trước khi gửi lại.',
     deliveryReviewed: 'Tôi đã kiểm tra việc giao hàng và sửa người nhận',
     resizeImage: 'Thay đổi kích thước hình ảnh',
+    bodyUnavailable: 'Không thể hiển thị nội dung thư.',
     quotedContent: 'Nội dung được trích dẫn',
     removeQuote: 'Xóa nội dung được trích dẫn',
     restoreQuote: 'Khôi phục nội dung được trích dẫn',

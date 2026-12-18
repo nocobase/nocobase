@@ -23,6 +23,7 @@ import {
   serializeEditorImages,
 } from '../lib/mail-editor-images.js';
 import { htmlToPlainText, sanitizeMailHtml } from '../lib/mail-template.js';
+import { parseInertHtml } from '../lib/mail-html-safety.js';
 import { setMailEditorHeading } from '../lib/mail-editor-headings.js';
 import { MailImageResizer } from './mail-image-resizer.js';
 import { cn } from '../lib/utils.js';
@@ -233,8 +234,7 @@ export function MailRichTextEditor({
     if (editor.innerHTML === sanitized) return;
     // Autosave can replace upload previews with draft attachment URLs. Update
     // only those attributes, preserving text nodes, selection and IME state.
-    const next = document.createElement('div');
-    next.innerHTML = sanitized;
+    const next = parseInertHtml(sanitized).body;
     const candidate = editor.cloneNode(true) as HTMLElement;
     const images = [...next.querySelectorAll('img')];
     const updateSources = (container: HTMLElement): void => {

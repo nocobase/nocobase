@@ -37,6 +37,7 @@ import {
 import { Button, type ButtonProps } from './ui/button.js';
 import { Checkbox } from './ui/checkbox.js';
 import { MailLabelTag } from './mail-label-tag.js';
+import { parseInertHtml } from '../lib/mail-html-safety.js';
 import {
   Dialog,
   DialogContent,
@@ -969,8 +970,8 @@ function plainMessageBody(message: MailMessage): string {
       .replace(/\s+/g, ' ')
       .trim();
   }
-  const document = new DOMParser().parseFromString(message.html, 'text/html');
-  for (const element of document.querySelectorAll('script, style')) {
+  const document = parseInertHtml(message.html);
+  for (const element of document.querySelectorAll('style')) {
     element.remove();
   }
   return document.body.textContent?.trim() ?? '';

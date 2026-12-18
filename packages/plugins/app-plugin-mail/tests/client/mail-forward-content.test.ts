@@ -141,4 +141,25 @@ describe('forwarded mail formatting', () => {
     expect(saved.html.match(/Plain &lt;text&gt;/gu)).toHaveLength(1);
     expect(restored.html).toBe('<p>Second note</p>');
   });
+
+  it('never carries clobbering markup from a plain HTML original into a reply, forward or reopened draft', () => {
+    const hostile = {
+      ...source,
+      text: undefined,
+      html: '<p>Hello</p><form><input name="children"><input name="children"><img src="x" onerror="alert(1)"></form><img name="body"><img name="querySelectorAll">',
+    };
+    const quote = createForwardQuote(hostile);
+    expect(quote.text).toBe('Hello');
+    expect(quote.html).not.toMatch(/<form|<input|onerror|name=/u);
+    const composed = composeMailBody({
+      html: '<p>Comment</p><form><input name="attributes"></form>',
+      text: 'Comment',
+      forwardQuote: quote,
+    });
+    expect(composed.html).not.toMatch(/<form|<input|onerror|name=/u);
+    expect(() =>
+      readDraftComposerBody({ ...hostile, html: composed.html }),
+    ).not.toThrow();
+    expect(() => readDraftComposerBody(hostile)).not.toThrow();
+  });
 });

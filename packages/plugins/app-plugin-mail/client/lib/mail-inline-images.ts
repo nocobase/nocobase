@@ -2,6 +2,7 @@ import { resolveAppUrl } from '@nocobase/app-client';
 
 import type { MailMessage } from '../mail-client.js';
 import { sanitizeMailHtml } from './mail-template.js';
+import { parseInertHtml } from './mail-html-safety.js';
 
 /** Rewrites trusted Provider cid references to the authenticated attachment endpoint. */
 export function resolveMailInlineImages(
@@ -11,7 +12,7 @@ export function resolveMailInlineImages(
   if (!html || typeof DOMParser === 'undefined') {
     return sanitizeMailHtml(html);
   }
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
   rewriteMailInlineImages(document, message);
   return sanitizeMailHtml(document.body.innerHTML);
 }
