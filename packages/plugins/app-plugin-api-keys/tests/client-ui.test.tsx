@@ -177,6 +177,106 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(screen.getByRole('radio', { name: '90 days' })).toBeChecked();
   });
 
+  it('keeps the chosen option as the only Tab stop when a rule narrows the options', async () => {
+    const user = userEvent.setup();
+    // Mirrors Key rules: lowering the longest lifetime drops longer defaults and lowers the chosen one.
+    function DefaultLifetime(): ReactElement {
+      const [max, setMax] = useState<number | null>(null);
+      const [value, setValue] = useState(90);
+      return (
+        <>
+          <button
+            type='button'
+            onClick={() => {
+              setMax(30);
+              setValue((current) => Math.min(current, 30));
+            }}
+          >
+            Limit to 30 days
+          </button>
+          <SegmentedChoices
+            label='Default lifetime'
+            value={value}
+            choices={[7, 30, 90, 180].filter(
+              (days) => max === null || days <= max,
+            )}
+            format={(days) => `${days} days`}
+            onChange={setValue}
+          />
+          <button type='button'>After</button>
+        </>
+      );
+    }
+    await renderUi(<DefaultLifetime />);
+
+    await user.click(screen.getByRole('radio', { name: '90 days' }));
+    await user.click(screen.getByRole('button', { name: 'Limit to 30 days' }));
+    await user.tab();
+    expect(screen.getByRole('radio', { name: '30 days' })).toHaveFocus();
+    await user.keyboard('{ArrowLeft}');
+    expect(screen.getByRole('radio', { name: '7 days' })).toBeChecked();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus();
+  });
+
+  it('moves the Tab stop off an option a rule has just ruled out', async () => {
+    const user = userEvent.setup();
+    // Mirrors New personal key: Never is allowed for Same as me and ruled out again for Custom.
+    function Expiry(): ReactElement {
+      const [custom, setCustom] = useState(false);
+      const [value, setValue] = useState<number | null>(90);
+      return (
+        <>
+          <button type='button' onClick={() => setCustom((on) => !on)}>
+            Toggle custom
+          </button>
+          <SegmentedChoices
+            label='Expires in'
+            value={custom && value === null ? 90 : value}
+            choices={[30, 90, null]}
+            unavailable={(choice) => custom && choice === null}
+            format={(days) => (days === null ? 'Never' : `${days} days`)}
+            onChange={setValue}
+          />
+        </>
+      );
+    }
+    await renderUi(<Expiry />);
+
+    await user.click(screen.getByRole('radio', { name: 'Never' }));
+    await user.click(screen.getByRole('button', { name: 'Toggle custom' }));
+    expect(screen.getByRole('radio', { name: '90 days' })).toBeChecked();
+    await user.tab();
+    expect(screen.getByRole('radio', { name: '90 days' })).toHaveFocus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: '30 days' })).toBeChecked();
+  });
+
+  it("keeps a locked group's value visible but unchangeable", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    await renderUi(
+      <SegmentedChoices
+        label='Idle'
+        value={60}
+        choices={[30, 60, 90]}
+        disabled
+        format={(days) => `${days} days`}
+        onChange={onChange}
+      />,
+    );
+
+    const group = screen.getByRole('radiogroup', { name: 'Idle' });
+    expect(group).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('radio', { name: '60 days' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: '90 days' }));
+    await user.tab();
+    await user.keyboard('{ArrowRight}');
+    expect(onChange).not.toHaveBeenCalled();
+    for (const radio of screen.getAllByRole('radio'))
+      expect(radio).toBeDisabled();
+  });
+
   it('shows the Key rules link only when page access, read and manage are all granted', async () => {
     const pageKey = JSON.stringify(pageAccess('settings.apiKeys'));
     const readKey = JSON.stringify(actionAccess('apiKeys', 'read'));

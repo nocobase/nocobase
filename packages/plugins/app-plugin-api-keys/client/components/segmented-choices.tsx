@@ -1,11 +1,15 @@
-import { Radio as RadioPrimitive } from '@base-ui/react/radio';
-import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
-import type { ReactElement } from 'react';
+import { cn } from 'cn';
+import { useRef, type KeyboardEvent, type ReactElement } from 'react';
 
 /**
  * A single choice among a few short options, drawn as a light gray track with
  * the chosen option raised in white, like the appearance settings. Arrow keys
- * move between options.
+ * move between the options that can be chosen.
+ *
+ * The group's one Tab stop is derived from the props on every render: the
+ * chosen option when it can be chosen, else the first option that can. A rule
+ * that narrows the options or changes the value from outside therefore never
+ * leaves the group without a Tab stop or with one on an option ruled out.
  */
 export function SegmentedChoices<T extends string | number | null>({
   label,
@@ -26,33 +30,80 @@ export function SegmentedChoices<T extends string | number | null>({
   /** Options a rule rules out: shown struck through and never chosen. */
   readonly unavailable?: (choice: T) => boolean;
 }): ReactElement {
-  // Radio values are compared as strings, so `null` (no limit, off) stays a choice of its own.
-  const key = (choice: T): string => String(choice);
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const ruledOut = (choice: T): boolean => unavailable?.(choice) ?? false;
+  const usable = choices
+    .map((choice, index) => ({ choice, index }))
+    .filter(({ choice }) => !disabled && !ruledOut(choice));
+  const tabStop = (usable.find(({ choice }) => choice === value) ?? usable[0])
+    ?.index;
+
+  const move = (event: KeyboardEvent, from: number) => {
+    const step =
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
+        ? 1
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+          ? -1
+          : 0;
+    if (!step || usable.length === 0) return;
+    event.preventDefault();
+    const at = usable.findIndex(({ index }) => index === from);
+    const next =
+      usable[at === -1 ? 0 : (at + step + usable.length) % usable.length];
+    buttons.current[next.index]?.focus();
+    if (next.choice !== value) onChange(next.choice);
+  };
+
   return (
-    <RadioGroupPrimitive
+    <div
+      role='radiogroup'
       aria-label={label}
-      value={key(value)}
-      disabled={disabled}
-      onValueChange={(next) => {
-        const choice = choices.find((item) => key(item) === next);
-        if (choice !== undefined) onChange(choice);
-      }}
-      className='inline-flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-0.5'
+      aria-disabled={disabled || undefined}
+      data-disabled={disabled || undefined}
+      className={cn(
+        'inline-flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg p-0.5',
+        // A locked group drops the gray track for a dashed outline, so it reads as not editable at rest.
+        disabled
+          ? 'border border-dashed border-border bg-transparent'
+          : 'border border-transparent bg-muted',
+      )}
     >
-      {choices.map((choice) => {
-        const ruledOut = unavailable?.(choice) ?? false;
+      {choices.map((choice, index) => {
+        const checked = choice === value;
+        const off = ruledOut(choice);
         return (
-          <RadioPrimitive.Root
-            key={key(choice)}
-            value={key(choice)}
-            disabled={ruledOut}
-            data-unavailable={ruledOut || undefined}
-            className='inline-flex h-7 cursor-pointer items-center justify-center rounded-md px-2.5 text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:bg-background data-checked:font-medium data-checked:text-foreground data-checked:shadow-xs data-checked:ring-1 data-checked:ring-foreground/10 data-disabled:cursor-not-allowed data-disabled:hover:text-muted-foreground data-checked:data-disabled:hover:text-foreground data-unavailable:text-muted-foreground/50 data-unavailable:line-through'
+          <button
+            key={String(choice)}
+            ref={(button) => {
+              buttons.current[index] = button;
+            }}
+            type='button'
+            role='radio'
+            aria-checked={checked}
+            disabled={disabled || off}
+            tabIndex={index === tabStop ? 0 : -1}
+            data-unavailable={off || undefined}
+            onClick={() => {
+              if (!checked) onChange(choice);
+            }}
+            onKeyDown={(event) => move(event, index)}
+            className={cn(
+              'inline-flex h-7 items-center justify-center rounded-md px-2.5 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed',
+              checked
+                ? disabled
+                  ? 'bg-muted font-medium text-foreground'
+                  : 'bg-background font-medium text-foreground shadow-xs ring-1 ring-foreground/10'
+                : off
+                  ? 'text-muted-foreground/50 line-through'
+                  : disabled
+                    ? 'text-muted-foreground/60'
+                    : 'cursor-pointer text-muted-foreground hover:text-foreground',
+            )}
           >
             {format(choice)}
-          </RadioPrimitive.Root>
+          </button>
         );
       })}
-    </RadioGroupPrimitive>
+    </div>
   );
 }
