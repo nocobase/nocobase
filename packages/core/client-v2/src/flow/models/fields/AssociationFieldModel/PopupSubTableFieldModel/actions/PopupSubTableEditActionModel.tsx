@@ -7,7 +7,14 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { tExpr, observable, useFlowContext, useFlowViewContext, FlowModelRenderer } from '@nocobase/flow-engine';
+import {
+  tExpr,
+  observable,
+  useFlowContext,
+  useFlowViewContext,
+  FlowModelRenderer,
+  type FlowModel,
+} from '@nocobase/flow-engine';
 import { Icon } from '../../../../../../flow-compat';
 import type { ButtonProps } from 'antd/es/button';
 import React, { useEffect, useMemo } from 'react';
@@ -48,7 +55,12 @@ function RemoteModelRenderer({ options, fieldModel }) {
   const ctx = useFlowViewContext();
   const { data, loading } = useRequest(
     async () => {
-      const model: any = await ctx.engine.loadOrCreateModel(options, {
+      // Detached popups need the opener's configuration mode before deciding whether to save a new grid.
+      ctx.defineProperty('flowSettingsEnabled', {
+        get: () => fieldModel.context.flowSettingsEnabled,
+        cache: false,
+      });
+      const model = await ctx.engine.loadOrCreateModel<FlowModel & { actionName: string }>(options, {
         delegateToParent: false,
         delegate: ctx,
         skipSave: !ctx.flowSettingsEnabled,
@@ -60,7 +72,7 @@ function RemoteModelRenderer({ options, fieldModel }) {
       return model;
     },
     {
-      refreshDeps: [ctx, options],
+      refreshDeps: [ctx, options, fieldModel],
     },
   );
 
