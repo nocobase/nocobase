@@ -3,7 +3,16 @@ import {
   destroyMailTestDatabase,
 } from '../helpers/database.js';
 import { type DatabaseManager, type Row } from '@nocobase/db';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { createSecretsService } from '@nocobase/app-server/secrets';
 
@@ -319,12 +328,21 @@ describe('Mail OAuth persistence', () => {
 describe('Mail credential encryption', () => {
   let database: DatabaseManager;
 
-  beforeEach(async () => {
+  // One migrated database for the file; every case starts from an empty credentials table.
+  beforeAll(async () => {
     database = await createMailTestDatabase();
   });
 
-  afterEach(async () => {
+  afterAll(async () => {
     await destroyMailTestDatabase(database);
+  });
+
+  beforeEach(async () => {
+    await database
+      .query()
+      .deleteFrom<Row>('mailCredentials')
+      .allowAllRows()
+      .execute();
   });
 
   const storedValue = async (reference: string): Promise<string> =>

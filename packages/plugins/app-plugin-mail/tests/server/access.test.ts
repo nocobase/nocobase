@@ -336,8 +336,8 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     ];
     const connectAccount = vi.fn();
     const startAuthorization = vi.fn();
-    const syncAccount = vi.fn();
-    const mail = { connectAccount, startAuthorization, syncAccount };
+    const startSync = vi.fn();
+    const mail = { connectAccount, startAuthorization, startSync };
     for (const grants of [
       [],
       [grant('resource', 'mail.workspace', 'send')],
@@ -355,7 +355,7 @@ describe('[SEC] Mail permissions registered with the authorization plugin', () =
     }
     expect(connectAccount).not.toHaveBeenCalled();
     expect(startAuthorization).not.toHaveBeenCalled();
-    expect(syncAccount).not.toHaveBeenCalled();
+    expect(startSync).not.toHaveBeenCalled();
     const use = await roleRouter([grant('resource', 'mail.workspace', 'use')]);
     expect((await use.request('/api/me/mail/providers')).status).toBe(200);
     expect((await use.request('/api/me/mail/accounts')).status).toBe(200);
