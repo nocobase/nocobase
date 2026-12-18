@@ -29,6 +29,7 @@ export function ConversationPanelBody({
   const expanded =
     !phone && panel.mode === 'expanded' && panel.view !== 'history';
   const stacked = phone && Boolean(nav?.stacked);
+  const historyOccluded = stacked && panel.view === 'chat';
   const showHistory = expanded || panel.view === 'history' || stacked;
   const [historyMounted, setHistoryMounted] = useState(showHistory);
   if (showHistory && !historyMounted) setHistoryMounted(true);
@@ -55,6 +56,8 @@ export function ConversationPanelBody({
               : 'hidden'
         }
         hidden={!showHistory}
+        inert={historyOccluded}
+        aria-hidden={historyOccluded || undefined}
         data-panel-history=''
       >
         {historyMounted && (

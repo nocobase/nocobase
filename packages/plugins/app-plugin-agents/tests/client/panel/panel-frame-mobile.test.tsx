@@ -308,13 +308,15 @@ describe('ChatPanel layered navigation on mobile', () => {
     expect(nested).toHaveAttribute('data-slot', 'drawer-content');
     expect(nested).toHaveAttribute('data-side', 'right');
     expect(nested).toHaveAttribute('data-swipe-direction', 'right');
-    // The history list stays visible behind the nested drawer while dragging right.
-    expect(panel.querySelector('[data-panel-history]')).not.toHaveAttribute(
-      'hidden',
+    // The history list stays visible behind the nested drawer while dragging right, but stays inert to focus.
+    const historyPane = panel.querySelector('[data-panel-history]');
+    expect(historyPane).not.toHaveAttribute('hidden');
+    expect(historyPane).toHaveAttribute('inert');
+    expect(historyPane).toHaveAttribute('aria-hidden', 'true');
+    expect(within(nested).getByTestId('chat-history-button')).toHaveAttribute(
+      'aria-label',
+      'Back to list',
     );
-    expect(
-      within(nested).getByTestId('chat-history-button'),
-    ).toHaveAttribute('aria-label', 'Back to list');
     await waitFor(() =>
       expect(screen.getByTestId('route-state')).toHaveTextContent(
         '/detail:2:open:chat',

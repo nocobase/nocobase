@@ -53,6 +53,20 @@ function historyEntryKey(navigator: Navigator): string | undefined {
   return typeof state?.key === 'string' ? state.key : undefined;
 }
 
+function setHistoryEntry(
+  entries: Map<string, number | undefined>,
+  key: string,
+  index: number | undefined,
+): void {
+  if (index !== undefined) {
+    for (const [existingKey, existingIndex] of entries) {
+      if (existingIndex === index && existingKey !== key)
+        entries.delete(existingKey);
+    }
+  }
+  entries.set(key, index);
+}
+
 /**
  * A stable boundary below the host router and above its routes. Browser POP has already reached the router here;
  * keep publishing the accepted location until guards allow the new one, so a declined traversal cannot unmount
@@ -88,7 +102,10 @@ export function NavigationGuardProvider({
   } | null>(null);
   const generationRef = useRef(0);
   const pendingRef = useRef(false);
-  const pendingBatchRef = useRef<(() => void)[] | null>(null);
+  const pendingBatchRef = useRef<{
+    steps: (() => void)[];
+    acceptPush: boolean;
+  } | null>(null);
   const acceptedLocationRef = useRef(accepted.context.location);
   useLayoutEffect(() => {
     acceptedLocationRef.current = accepted.context.location;
@@ -127,9 +144,14 @@ export function NavigationGuardProvider({
   const requestNavigation = useCallback(
     (attempt: NavigationAttempt, proceed: () => void): void => {
       if (pendingRef.current) {
-        // Batched steps emitted in the same synchronous turn (e.g. replace list + push detail)
-        // share the pending leave confirmation; later clicks while confirming stay ignored.
-        pendingBatchRef.current?.push(proceed);
+        const pending = pendingBatchRef.current;
+        // Only a replace followed in the same synchronous turn by a single push (e.g. replacing an overlay
+        // entry with a list before pushing its detail) shares the pending leave confirmation; concurrent
+        // link clicks remain ignored.
+        if (pending && pending.acceptPush && attempt.action === 'push') {
+          pending.acceptPush = false;
+          pending.steps.push(proceed);
+        }
         return;
       }
       const generation = generationRef.current;
@@ -139,7 +161,10 @@ export function NavigationGuardProvider({
         return;
       }
       pendingRef.current = true;
-      const batch = [proceed];
+      const batch = {
+        steps: [proceed],
+        acceptPush: attempt.action === 'replace',
+      };
       pendingBatchRef.current = batch;
       queueMicrotask(() => {
         if (pendingBatchRef.current === batch) pendingBatchRef.current = null;
@@ -147,7 +172,7 @@ export function NavigationGuardProvider({
       void decision
         .then((allowed) => {
           if (allowed && generation === generationRef.current) {
-            for (const step of batch) step();
+            for (const step of batch.steps) step();
           }
         })
         .catch(() => {
@@ -188,7 +213,7 @@ export function NavigationGuardProvider({
       const key = historyEntryKey(navigator);
       const index = historyIndex(navigator);
       if (key !== undefined && index !== undefined)
-        historyEntries.set(key, index);
+        setHistoryEntry(historyEntries, key, index);
     };
     return {
       ...navigator,
@@ -254,7 +279,7 @@ export function NavigationGuardProvider({
       );
       const accept = (): void => {
         if (!tracked && !contiguous && !overlay) historyEntries.clear();
-        historyEntries.set(incoming.location.key, index);
+        setHistoryEntry(historyEntries, incoming.location.key, index);
         restoringRef.current = false;
         decidingPop.current = false;
         if (overlay) {
