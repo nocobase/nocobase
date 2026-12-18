@@ -82,7 +82,7 @@ function ExecutionHistoryDrawerInner({ workflowKey }: { workflowKey: string | nu
         page,
         pageSize,
         sort: ['-id'],
-        except: ['context', 'output', 'stack'],
+        fields: ['id', 'workflowId', 'createdAt', 'status'],
         filter,
       });
       return normalizeListResponse(response);

@@ -7,28 +7,24 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-type DropdownProps = {
-  children?: React.ReactNode;
-  menu: {
-    onClick: (info: { key: string }) => void;
+const holder = vi.hoisted(() => ({ ctx: null as Record<string, unknown> | null }));
+
+vi.mock('@nocobase/flow-engine', async (importOriginal) => {
+  const actual = (await importOriginal()) as Record<string, unknown>;
+  return {
+    ...actual,
+    useFlowContext: () => holder.ctx,
+    useFlowEngine: () => ({
+      context: {
+        t: (key: string) => key,
+      },
+    }),
   };
-};
-
-const holder = vi.hoisted(() => ({
-  dropdownProps: null as DropdownProps | null,
-  navigate: vi.fn(),
-}));
-
-vi.mock('@nocobase/flow-engine', () => ({
-  useFlowContext: () => ({
-    api: { resource: () => ({ list: vi.fn() }) },
-    router: { navigate: holder.navigate },
-  }),
-}));
+});
 
 vi.mock('../../hooks/useWorkflowRuntimePaths', () => ({
   useWorkflowRuntimePaths: () => ({
@@ -36,46 +32,45 @@ vi.mock('../../hooks/useWorkflowRuntimePaths', () => ({
   }),
 }));
 
-vi.mock('../ExecutionStatusIcon', () => ({
-  ExecutionStatusIcon: () => null,
-}));
-
-vi.mock('../workflowCanvas', () => ({
-  formatTime: () => 'formatted time',
-}));
-
-vi.mock('ahooks', () => ({
-  useMemoizedFn: (fn: (...args: unknown[]) => unknown) => fn,
-  useRequest: () => ({
-    data: [
-      { id: 2, key: 'workflow-key', createdAt: '2026-07-29T00:00:00.000Z' },
-      { id: 1, key: 'workflow-key', createdAt: '2026-07-28T00:00:00.000Z' },
-    ],
-    run: vi.fn(),
-  }),
-}));
-
-vi.mock('antd', () => ({
-  Button: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
-  Dropdown: (props: DropdownProps) => {
-    holder.dropdownProps = props;
-    return <div>{props.children}</div>;
-  },
-  Space: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
-  theme: {
-    useToken: () => ({ token: {} }),
-  },
-}));
-
 import { ExecutionsDropdown } from '../ExecutionsDropdown';
 
 describe('ExecutionsDropdown', () => {
-  it('uses the runtime-derived path when switching executions', () => {
-    render(<ExecutionsDropdown execution={{ id: 1, key: 'workflow-key' }} />);
+  it('fetches neighboring executions with paginate disabled and minimal fields', async () => {
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { data: [{ id: 9, status: 1, createdAt: '2026-06-16T07:00:00.000Z' }] } })
+      .mockResolvedValueOnce({ data: { data: [{ id: 11, status: 1, createdAt: '2026-06-16T07:10:00.000Z' }] } });
 
-    expect(holder.dropdownProps).not.toBeNull();
-    holder.dropdownProps?.menu.onClick({ key: '2' });
+    holder.ctx = {
+      api: {
+        resource: (name: string) => (name === 'executions' ? { list } : undefined),
+      },
+      router: { navigate: vi.fn() },
+    };
 
-    expect(holder.navigate).toHaveBeenCalledWith('/workflow/executions/2');
+    render(
+      <ExecutionsDropdown execution={{ id: 10, key: 'wf-key', status: 1, createdAt: '2026-06-16T07:05:00.000Z' }} />,
+    );
+
+    fireEvent.click(screen.getByText('#10'));
+
+    await waitFor(() => {
+      expect(list).toHaveBeenCalledTimes(2);
+    });
+
+    expect(list).toHaveBeenNthCalledWith(1, {
+      filter: { key: 'wf-key', id: { $lt: 10 } },
+      sort: '-id',
+      pageSize: 10,
+      paginate: false,
+      fields: ['id', 'status', 'createdAt'],
+    });
+    expect(list).toHaveBeenNthCalledWith(2, {
+      filter: { key: 'wf-key', id: { $gt: 10 } },
+      sort: 'id',
+      pageSize: 10,
+      paginate: false,
+      fields: ['id', 'status', 'createdAt'],
+    });
   });
 });

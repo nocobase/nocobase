@@ -83,9 +83,10 @@ export const executionSchema = {
           resource: 'executions',
           action: 'list',
           params: {
+            disableDefaultAppends: true,
             pageSize: 20,
             sort: ['-id'],
-            except: ['context', 'output', 'stack'],
+            fields: ['id', 'workflowId', 'createdAt', 'status'],
             filter: {},
           },
         },
