@@ -1,15 +1,16 @@
 # Organization
 
-Organization manages departments, department managers and the memberships of existing NocoBase users. The Default template does not preinstall or enable it: install and register `@nocobase/app-plugin-organization` on demand when an application needs departments, members or department-based access control. Once registered, it adds System settings › Organization with the Departments and Members pages, and the OpenAPI document lists its endpoints under `/api/organization`.
+> **Deprecated.** Maintain existing Organization applications with this guide. For new directories use `@nocobase/app-plugin-department`. Keep existing data and registrations during template upgrades. Never enable both plugins together. Switching requires a separate cutover. No automatic uninstall or migration runs.
 
-## Adding it to an application
+Organization manages departments, department managers and the memberships of existing NocoBase users. The Default template does not preinstall or enable it: preserve the explicit registration when maintaining an existing application. Once registered, it adds System settings › Organization with the Departments and Members pages, and the OpenAPI document lists its endpoints under `/api/organization`.
 
-Install and register the plugin once from the application root:
+## Restore an existing Organization installation
 
-1. Run `pnpm nocobase plugin register @nocobase/app-plugin-organization`, or install it with `pnpm add @nocobase/app-plugin-organization` and wire the composition roots below.
-2. Ensure `@nocobase/app-plugin-organization/client` is registered once in `client/plugins.ts`, after `users()`.
-3. Ensure `@nocobase/app-plugin-organization/server` is registered once in `server/plugins.ts`, after `authentication`, `authorization` and `users`.
-4. Start the application, or run `pnpm nocobase db apply`. The migrations create the organization tables; existing accounts appear as people without a department, and existing roles and grants stay as they were.
+Use these steps only if an application already depends on Organization and an upgrade removed a registration. Keep the existing package version and data. Confirm that Department is disabled before restoring Organization.
+
+1. Compare `package.json`, `client/plugins.ts` and `server/plugins.ts` with the last working configuration. Restore only missing entries.
+2. Keep `@nocobase/app-plugin-organization/client` registered once after `users()` and `@nocobase/app-plugin-organization/server` once after Authentication, Authorization and Users.
+3. Run `pnpm nocobase db apply` for pending migrations. Verify that existing departments, memberships and role assignments match the saved directory.
 
 Enabling the plugin grants nothing by itself. In **Roles & permissions**, give a role the Departments and Members pages and the **Organization** permissions: **View departments and members** (`organization` `read`) shows the data and **Manage departments and members** (`organization` `manage`, high risk) changes it.
 
