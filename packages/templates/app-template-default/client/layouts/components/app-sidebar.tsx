@@ -30,6 +30,7 @@ import {
 import { TooltipProvider } from '#components/ui/tooltip';
 import { useShellConfig } from '#lib/shell-config';
 
+import { useShellKeyboardFit } from '../use-shell-keyboard-fit.js';
 import { useSidebarPreference } from '../use-sidebar-preference.js';
 import { AppBrand } from './app-brand.js';
 
@@ -48,13 +49,18 @@ export function AppSidebarProvider({
 }): ReactElement {
   const [collapsed, setCollapsed] = useSidebarPreference();
   useSuppressSidebarShortcut();
+  const fitKeyboard = useShellKeyboardFit();
   return (
     <SidebarProvider
+      ref={fitKeyboard}
       open={!collapsed}
       onOpenChange={(open) => setCollapsed(!open)}
       // Both themes paint the sidebar with the card color. Beside the desktop `inset` variant the sidebar is the ground
       // the page's card is raised over, so it takes the page background there, and its selection tint follows it.
-      className='h-svh bg-background md:has-data-[variant=inset]:[--sidebar-primary:color-mix(in_srgb,var(--primary)_8%,var(--background))] md:has-data-[variant=inset]:[--sidebar:var(--background)]'
+      // The shell is exactly the dynamic viewport's height (`min-h-0` lifts the primitive's `min-h-svh`), so it shrinks
+      // with a phone's soft keyboard where the browser resizes the layout; `useShellKeyboardFit` covers the browsers
+      // that shrink only the visual viewport.
+      className='min-h-0 h-dvh bg-background md:has-data-[variant=inset]:[--sidebar-primary:color-mix(in_srgb,var(--primary)_8%,var(--background))] md:has-data-[variant=inset]:[--sidebar:var(--background)]'
       // shadcn's 16rem in spacing units, so a density preset that changes the unit scales the sidebar together with
       // the items inside it (the provider's documented width override).
       style={
