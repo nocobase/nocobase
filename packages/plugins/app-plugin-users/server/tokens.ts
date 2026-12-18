@@ -81,6 +81,13 @@ export interface UserRoleScope {
     userId: string,
     value: UserRoleValue,
     connection: DatabaseConnection,
+    actorId?: string,
+  ): Promise<void>;
+  /** Checks roles for a future account before issuing or rotating an invitation. */
+  assertCanInvite?(
+    value: UserRoleValue,
+    actorId: string,
+    connection: DatabaseConnection,
   ): Promise<void>;
   assertCanDelete?(
     userId: string,
@@ -91,6 +98,7 @@ export interface UserRoleScope {
   assertCanDisable?(
     userId: string,
     connection: DatabaseConnection,
+    actorId?: string,
   ): Promise<void>;
   /**
    * Refuses `actorId` doing `action` to `userId`, such as changing an application owner's account by someone who is
@@ -308,6 +316,7 @@ export interface UserManagementService {
     policies: readonly RepositoryPolicy[],
     /** Only resolved on a denied target to distinguish a visible account from a missing one. */
     viewPolicy?: () => Promise<RepositoryPolicy>,
+    actorId?: string,
   ): UserManagementService;
   get(userId: string, policy?: RepositoryPolicy): Promise<ManagedUser>;
   options(): Promise<UserManagementOptions>;
@@ -315,7 +324,7 @@ export interface UserManagementService {
     input?: ListManagedUsersInput,
     policy?: RepositoryPolicy,
   ): Promise<ManagedUserPage>;
-  create(input: CreateManagedUserInput): Promise<ManagedUser>;
+  create(input: CreateManagedUserInput, actorId?: string): Promise<ManagedUser>;
   /**
    * The account actions below take the acting user as `actorId`, which role scopes check the target against
    * (`UserRoleScope.assertCanAdminister`). Leave it out only for the application's own server-side work, which acts
@@ -402,7 +411,7 @@ export class UserRoleScopeError extends Error {
   constructor(
     readonly code: string,
     message: string,
-    readonly status: 400 | 404 | 409 = 400,
+    readonly status: 400 | 403 | 404 | 409 = 400,
   ) {
     super(message);
     this.name = 'UserRoleScopeError';

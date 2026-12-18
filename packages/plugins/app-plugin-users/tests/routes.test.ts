@@ -9,6 +9,7 @@ import {
 } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
+  createAppAuthorization,
   type Authorization,
 } from '@nocobase/app-plugin-authorization';
 import { loggingToken } from '@nocobase/app-server/logging';
@@ -34,7 +35,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import packageMetadata from '../package.json' with { type: 'json' };
 import { createUsersRouter } from './helpers/users-router.js';
-import { authenticationMigrations } from './fixtures/migrations.js';
+import { createApplicationUserRoleScope } from '../server/services/permission-set-scope.js';
+import {
+  authenticationMigrations,
+  authorizationMigrations,
+  usersMigrations,
+} from './fixtures/migrations.js';
 import usersPlugin from '../server/plugin.js';
 import { UsersProvider } from '../server/providers/users.js';
 import {
@@ -48,7 +54,11 @@ import {
 } from '../server/tokens.js';
 
 const accountTest = createDatabaseTest({
-  migrations: [authenticationMigrations],
+  migrations: [
+    authenticationMigrations,
+    authorizationMigrations,
+    usersMigrations,
+  ],
 });
 
 describe('user account state routes', () => {
@@ -72,8 +82,12 @@ describe('user account state routes', () => {
           }),
         }),
       );
+      const { permissionSets } = createAppAuthorization({ connection });
       const provider = new UsersProvider(app);
       provider.register();
+      container
+        .resolve(userRoleScopeRegistryToken)
+        .register(createApplicationUserRoleScope(permissionSets));
       container.resolve(userRoleScopeRegistryToken).register({
         key: 'test',
         label: 'Test roles',
@@ -94,11 +108,142 @@ describe('user account state routes', () => {
       });
       const router = await createUsersRouter(app);
       try {
-        await runFixture({ id, service, events, router, logger });
+        await runFixture({
+          id,
+          service,
+          events,
+          router,
+          logger,
+          permissionSets,
+        });
       } finally {
         await provider.shutdown();
       }
     },
+  });
+
+  it('protects unrestricted accounts and isolates service accounts on individual routes', async ({
+    accounts: { id, router, permissionSets },
+    connection,
+  }) => {
+    await permissionSets.create({ key: 'root', grants: [] });
+    for (const target of [id, 'second-owner'])
+      await permissionSets.assign({
+        subject: { type: 'user', id: target },
+        permissionSet: 'root',
+      });
+    const call = (method: string, suffix: string, body?: unknown) =>
+      router.request('/users/' + id + suffix, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const writes = () => [
+      () =>
+        call('POST', '/resetPassword', { password: 'another-test-password' }),
+      () => call('PATCH', '', { name: 'Renamed' }),
+      () => call('POST', '/disable'),
+      () => call('POST', '/enable'),
+      () => call('POST', '/revokeSessions'),
+      () => call('PUT', '/roleScopes/app', { value: [] }),
+      () => call('DELETE', '?confirm=true'),
+    ];
+    for (const write of writes()) {
+      const response = await write();
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'PROTECTED_ACCOUNT' },
+      });
+    }
+    await connection.query
+      .updateTable('user')
+      .set({ kind: 'service' })
+      .where('id', '=', id)
+      .execute();
+    for (const run of [
+      () => call('GET', ''),
+      ...writes(),
+      () =>
+        router.request('/users/scopes/resolve', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            subjectId: id,
+            conditions: [{ type: 'user', params: {} }],
+          }),
+        }),
+    ]) {
+      const response = await run();
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'USER_NOT_FOUND' },
+      });
+    }
+  });
+
+  it('checks the acting user on creation, updates and role replacement', async ({
+    accounts: { id, router, permissionSets },
+    connection,
+  }) => {
+    await permissionSets.create({ key: 'editor', grants: [] });
+    const roleScopes = { app: ['editor'] };
+    await connection.query
+      .insertInto('user')
+      .values({
+        id: 'admin-1',
+        name: 'Delegate',
+        email: 'delegate@example.test',
+        emailVerified: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .execute();
+    for (const [method, path, body, reason] of [
+      [
+        'PUT',
+        '/users/admin-1/roleScopes/app',
+        { value: ['editor'] },
+        'SELF_ROLE_CHANGE_DENIED',
+      ],
+      [
+        'POST',
+        '/users',
+        {
+          email: 'other@example.test',
+          name: 'Other',
+          password: 'synthetic-password',
+          roleScopes,
+        },
+        'ROLE_ASSIGNMENT_DENIED',
+      ],
+      [
+        'PATCH',
+        '/users/' + id,
+        { name: 'Uncommitted', roleScopes },
+        'ROLE_ASSIGNMENT_DENIED',
+      ],
+      [
+        'PUT',
+        '/users/' + id + '/roleScopes/app',
+        { value: ['editor'] },
+        'ROLE_ASSIGNMENT_DENIED',
+      ],
+    ] as const) {
+      const response = await router.request(path, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(await response.json()).toMatchObject({ error: { reason } });
+      expect(response.status).toBe(403);
+    }
+    expect(
+      await connection.query
+        .selectFrom('user')
+        .select('name')
+        .where('id', '!=', 'admin-1')
+        .execute(),
+    ).toEqual([{ name: 'Alice' }]);
   });
 
   it('broadcasts each committed account transition and skips repeated actions', async ({

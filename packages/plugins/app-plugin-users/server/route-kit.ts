@@ -272,6 +272,7 @@ export async function submitUserChange<T>(
   const users = service.withTargetPolicies(
     policies,
     view ? async () => view : undefined,
+    actorOf(context),
   );
   const protection = container.has(repositoryIdempotencyToken)
     ? container.resolve(repositoryIdempotencyToken)

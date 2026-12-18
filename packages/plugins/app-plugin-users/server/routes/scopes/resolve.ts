@@ -66,13 +66,15 @@ const usersResolveScope: AppApiRouteContribution<AppPluginApplication> =
         const view = context.get('userPolicies')[0];
         // A relative condition can reveal information about another person.
         // Check visibility first so an edit denial cannot disclose hidden accounts.
-        if (subjectId !== undefined && subjectId !== self) {
-          if (!(await directory.get(subjectId, view)))
+        if (subjectId !== undefined) {
+          if ((await directory.get(subjectId, view))?.kind !== 'person')
             throw new UserManagementError(
               'USER_NOT_FOUND',
               'User not found.',
               404,
             );
+        }
+        if (subjectId !== undefined && subjectId !== self) {
           const edit = await context.get('authz').policy(USERS_ACTIONS.edit);
           const canEditAll =
             edit.read === true || (edit.read && edit.read.scope === true);

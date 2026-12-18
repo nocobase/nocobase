@@ -124,7 +124,8 @@ export function toInvitationTokenError(error: unknown): ApiError | undefined {
  * `UserManagementError` and `UserRoleScopeError` carry the HTTP-style status a role scope chose. A `409` there means
  * the account's current state forbids the operation, which the standard body reports as `FAILED_PRECONDITION`.
  */
-function statusOf(status: 400 | 404 | 409): ApiErrorStatus {
+function statusOf(status: 400 | 403 | 404 | 409): ApiErrorStatus {
+  if (status === 403) return 'PERMISSION_DENIED';
   if (status === 404) return 'NOT_FOUND';
   if (status === 409) return 'FAILED_PRECONDITION';
   return 'INVALID_ARGUMENT';
