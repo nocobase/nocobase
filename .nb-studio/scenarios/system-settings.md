@@ -7,7 +7,13 @@ function: System settings navigation
   {
     "key": "system-settings.desktop-home",
     "title": "An administrator opens System settings on a desktop",
-    "expected": "The first settings page the administrator may open appears, with the settings menu beside it.",
+    "expected": "User management appears, with the settings menu beside it; a member who may not open it gets the first settings page they may open instead.",
+    "permission": true
+  },
+  {
+    "key": "system-settings.menu-blocks",
+    "title": "An administrator finds a setting in the System settings menu",
+    "expected": "The menu shows four blocks separated by lines: accounts and security; AI, messages and automation, with MCP inside the AI submenu; data and files; then application and system. A member who may open only some pages sees only those, without a line at the top, at the bottom or two lines in a row, also with the sidebar folded to icons.",
     "permission": true
   },
   {
