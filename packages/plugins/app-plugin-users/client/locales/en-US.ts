@@ -64,6 +64,8 @@ const messages = {
     refreshing: 'Refreshing',
   },
   management: {
+    outcomeRetryRefused:
+      'Retrying the last save was refused for the reason below, so whether the earlier save went through is still unknown. Check the Users list for it. If it is not there, choose Not saved to edit the form and save again.',
     assignRoleRequired:
       'Creating a user also sets their roles, and you do not have permission to assign roles. Ask an administrator for that permission.',
     createdAt: 'Created',
@@ -87,6 +89,11 @@ const messages = {
     resetPasswordTitle: 'Reset the password of "{{name}}"?',
     showPassword: 'Show password',
     errors: {
+      roleScopeRequired: 'Choose a role for each required role scope.',
+      invalidRoleScopeValue:
+        'One of the selected roles cannot be given here. Refresh the page and choose again.',
+      roleScopeNotFound:
+        'A role scope no longer exists. Refresh the page and try again.',
       deletionNotConfigured:
         'This application does not support deleting users. Disable the account instead.',
       emailConflict: 'This email is already used by another account.',
@@ -119,7 +126,6 @@ const messages = {
     assignedRoles: 'Assigned roles',
     backToSource: 'Return to previous page',
     cancel: 'Cancel',
-    clear: 'Clear filters',
     confirm: 'Confirm',
     conflict:
       'The request conflicts with current data. Review the latest record before trying again.',
@@ -196,6 +202,9 @@ const messages = {
     usersDescription: 'Manage accounts, access and active sessions.',
   },
   invitations: {
+    tooManyEmails: 'Invite at most {{max}} addresses at once.',
+    assignRoleRequired:
+      'New accounts must get a role, and you do not have permission to assign roles. Ask an administrator for that permission.',
     actionFailed: 'The invitation could not be updated',
     actionsFor: 'Actions for the invitation to {{email}}',
     copyLink: 'Copy link',
@@ -275,6 +284,7 @@ const messages = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: 'Some selected people could not be loaded.',
     types: {
       users: 'Specific users',
       role: 'Users with a role',
@@ -329,6 +339,9 @@ const messages = {
     },
   },
   accept: {
+    passwordTooLong: 'The password can have at most {{max}} characters.',
+    signInFailed: 'Your account was created, but signing in failed.',
+    summarySeparator: ', ',
     title: 'Accept the invitation',
     language: 'Language',
     description: '{{inviter}} invited you.',

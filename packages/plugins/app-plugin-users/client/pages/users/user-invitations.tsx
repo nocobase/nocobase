@@ -44,6 +44,10 @@ import { settingsErrorKey } from './error-message.js';
 import { ConfirmAction, SettingsError } from './shared.js';
 import { RoleSelection } from './user-form-components.js';
 
+/** The most addresses one invitation request takes, and the longest address, as the server checks them. */
+const MAX_INVITATION_EMAILS = 50;
+const MAX_EMAIL_LENGTH = 255;
+
 /** On a phone the header button shows its icon alone, like the New user button. */
 const PHONE_ICON =
   'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
@@ -151,6 +155,11 @@ function InviteUsersDialog({
   // Sending before the roles are known would invite without the roles a scope gives by default: wait for the
   // permission check, and for the options when the viewer may assign roles.
   const rolesUnknown = assign.isPending || (canAssign && !options.data);
+  // A scope every new account must have a role in: without permission to assign roles, nothing can be invited.
+  const assignRoleRequired =
+    !assign.isPending &&
+    !canAssign &&
+    (options.data?.roleScopes ?? []).some((scope) => scope.requiredOnCreate);
   const [text, setText] = useState('');
   // What the viewer chose; a scope they left alone keeps its creation default. Derived while rendering, because the
   // permission check and the options can arrive after the dialog opened.
@@ -164,19 +173,35 @@ function InviteUsersDialog({
     ]),
   );
   const [problem, setProblem] = useState<string>();
+  const [roleProblems, setRoleProblems] = useState<Record<string, string>>({});
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<readonly UserInvitationResult[]>();
   const submit = async () => {
     const emails = parseEmailList(text);
-    const invalid = emails.filter((email) => !isEmailAddress(email));
-    if (rolesUnknown) return;
+    const invalid = emails.filter(
+      (email) => email.length > MAX_EMAIL_LENGTH || !isEmailAddress(email),
+    );
+    if (rolesUnknown || assignRoleRequired) return;
     if (emails.length === 0) return setProblem(t('invitations.emailsRequired'));
     if (invalid.length)
       return setProblem(
         t('invitations.invalidEmails', { emails: invalid.join(', ') }),
       );
+    if (emails.length > MAX_INVITATION_EMAILS)
+      return setProblem(
+        t('invitations.tooManyEmails', { max: MAX_INVITATION_EMAILS }),
+      );
     setProblem(undefined);
+    const missing = scopes.filter(
+      (scope) => scope.requiredOnCreate && roles[scope.key].length === 0,
+    );
+    setRoleProblems(
+      Object.fromEntries(
+        missing.map((scope) => [scope.key, t('management.required')]),
+      ),
+    );
+    if (missing.length) return;
     setError(undefined);
     setBusy(true);
     try {
@@ -293,15 +318,20 @@ function InviteUsersDialog({
               <RoleSelection
                 key={scope.key}
                 scope={scope}
-                required={false}
                 disabled={busy}
                 value={roles[scope.key]}
-                onChange={(value) =>
-                  setRoleDraft((old) => ({ ...old, [scope.key]: value }))
-                }
+                error={roleProblems[scope.key] || undefined}
+                onChange={(value) => {
+                  setRoleDraft((old) => ({ ...old, [scope.key]: value }));
+                  setRoleProblems((old) => ({ ...old, [scope.key]: '' }));
+                }}
               />
             ))}
-            {canAssign && options.error ? (
+            {assignRoleRequired ? (
+              <p role='alert' className='text-sm text-destructive'>
+                {t('invitations.assignRoleRequired')}
+              </p>
+            ) : canAssign && options.error ? (
               <SettingsError error={options.error} retry={options.reload} />
             ) : rolesUnknown ? (
               <p role='status' className='text-sm text-muted-foreground'>
@@ -324,7 +354,7 @@ function InviteUsersDialog({
                 pendingLabel={t('invitations.inviting')}
                 type='submit'
                 form={`${emailsId}-form`}
-                disabled={rolesUnknown}
+                disabled={rolesUnknown || assignRoleRequired}
               >
                 {t('invitations.send')}
               </PendingButton>

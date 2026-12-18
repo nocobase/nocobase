@@ -476,6 +476,9 @@ export function createInvitationManager(
         summary: row.summary,
         expiresAt: row.expiresAt,
         locale: row.locale ?? null,
+        ...(users.passwordPolicy
+          ? { passwordPolicy: await users.passwordPolicy() }
+          : {}),
       };
     },
 

@@ -19,6 +19,9 @@ const REASON_MESSAGES: Readonly<Record<string, string>> = {
   PASSWORD_TOO_SHORT: 'management.passwordPolicy',
   PASSWORD_TOO_LONG: 'management.passwordPolicy',
   SERVICE_ACCOUNT_NO_PASSWORD: 'management.errors.serviceAccountPassword',
+  ROLE_SCOPE_REQUIRED: 'management.errors.roleScopeRequired',
+  INVALID_ROLE_SCOPE_VALUE: 'management.errors.invalidRoleScopeValue',
+  ROLE_SCOPE_NOT_FOUND: 'management.errors.roleScopeNotFound',
 };
 
 /** The standard error body's `status`, such as `FAILED_PRECONDITION`, when the error carries one. */

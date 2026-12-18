@@ -48,7 +48,14 @@ export default function AcceptInvitationPage(): ReactElement {
       </div>
     );
   else
-    body = <InvitationAcceptForm page={page} invitation={lookup.invitation} />;
+    body = (
+      // Keyed by the link, so another link's form never keeps this one's input or state.
+      <InvitationAcceptForm
+        key={page.token}
+        page={page}
+        invitation={lookup.invitation}
+      />
+    );
 
   return (
     <main className='flex min-h-svh items-center justify-center p-4'>
@@ -68,7 +75,9 @@ export default function AcceptInvitationPage(): ReactElement {
               {lookup.invitation.summary.length ? (
                 <p className='text-sm text-muted-foreground'>
                   {t('accept.summary', {
-                    items: lookup.invitation.summary.join(', '),
+                    items: lookup.invitation.summary.join(
+                      t('accept.summarySeparator'),
+                    ),
                   })}
                 </p>
               ) : null}

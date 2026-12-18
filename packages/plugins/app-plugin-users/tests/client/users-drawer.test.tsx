@@ -35,6 +35,8 @@ const original = {
   disabledAt: null,
   roleScopes: {},
 };
+// Role scopes added beside Application for one test; each test that sets it puts it back.
+let extraScopes: unknown[] = [];
 const search = '?q=Ali&status=enabled&page=2&pageSize=20&order=desc';
 function Location() {
   const location = useLocation();
@@ -119,6 +121,7 @@ async function renderUsers(
                       },
                     ],
                   },
+                  ...extraScopes,
                 ]
               : [],
           },
@@ -524,6 +527,50 @@ it('preserves protected and unknown assignments and confirms actual removals bef
   );
 });
 
+it('treats an empty single role as no role: choosing one removes nothing and only the change is sent', async () => {
+  extraScopes = [
+    {
+      key: 'department',
+      label: 'Department',
+      selection: 'single',
+      requiredOnCreate: false,
+      options: [
+        { value: 'north', label: 'North office' },
+        { value: 'south', label: 'South office' },
+      ],
+    },
+  ];
+  try {
+    const user = userEvent.setup();
+    const view = await renderUsers('/users', '/alice/edit', true, true, [], {
+      app: ['sales'],
+      department: '' as unknown as string[],
+    });
+    const picker = await screen.findByRole('combobox', {
+      name: 'Department',
+      exact: true,
+    });
+    await user.click(picker);
+    await user.click(
+      await screen.findByRole('option', { name: 'North office' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    // No "remove roles" confirmation came up for the empty value.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(view.calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'PATCH',
+        json: expect.objectContaining({ roleScopes: { department: 'north' } }),
+      }),
+    );
+  } finally {
+    extraScopes = [];
+  }
+});
+
 it('focuses and describes the required role dropdown when creating without a role', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users', '/create', true, true, [], {}, true);
@@ -840,10 +887,14 @@ it.each([
     await user.click(
       await screen.findByRole('button', { name: 'Retry', exact: true }),
     );
-    // The refusal says nothing about the original save, which may have been made: the form still says so.
+    // The refusal says nothing about the original save, which may have been made: the form says so, keeps Retry, and
+    // offers Not saved as a way out once the list shows the save is not there.
     await waitFor(() => expect(attempt).toBe(2));
     expect(
-      await screen.findByText(enUS.management.outcomeUnknown),
+      await screen.findByText(enUS.management.outcomeRetryRefused),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: enUS.management.outcomeNotSaved }),
     ).toBeVisible();
     const posts = () =>
       view.calls.mock.calls.filter(([call]) => call.method === 'POST') as [
@@ -873,6 +924,58 @@ it.each([
     );
   },
 );
+
+it('shows why a retry was refused and lets the viewer start over once they confirm it was not saved', async () => {
+  const user = userEvent.setup();
+  const view = await renderUsers('/users', '/create');
+  const answer = view.calls.getMockImplementation()!;
+  let attempt = 0;
+  view.calls.mockImplementation((call) => {
+    if (call.method !== 'POST') return answer(call);
+    attempt += 1;
+    if (attempt === 1)
+      return Response.json(
+        { error: { code: 500, status: 'INTERNAL', message: 'Unavailable' } },
+        { status: 500 },
+      );
+    if (attempt === 2)
+      return Response.json(
+        {
+          error: {
+            code: 400,
+            status: 'FAILED_PRECONDITION',
+            reason: 'ROLE_SCOPE_NOT_FOUND',
+            message: 'internal details',
+          },
+        },
+        { status: 400 },
+      );
+    return answer(call);
+  });
+  await fillNewUser(user, 'zhangsan');
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  await user.click(
+    await screen.findByRole('button', { name: 'Retry', exact: true }),
+  );
+  expect(
+    await screen.findByText(enUS.management.errors.roleScopeNotFound),
+  ).toBeVisible();
+  expect(screen.getByText(enUS.management.outcomeRetryRefused)).toBeVisible();
+  await user.click(
+    screen.getByRole('button', { name: enUS.management.outcomeNotSaved }),
+  );
+  expect(
+    screen.queryByText(enUS.management.outcomeRetryRefused),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Create', exact: true }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  // While the earlier save was unresolved, a new one would not have been sent at all.
+  expect(
+    view.calls.mock.calls.filter(([call]) => call.method === 'POST'),
+  ).toHaveLength(3);
+});
 
 it('asks to check the list when the form reopens after a save with an unknown result', async () => {
   const user = userEvent.setup();

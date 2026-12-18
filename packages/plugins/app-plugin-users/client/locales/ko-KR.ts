@@ -67,6 +67,8 @@ const koKR: LocaleResource<typeof enUS> = {
     refreshing: '새로 고치는 중',
   },
   management: {
+    outcomeRetryRefused:
+      '마지막 저장을 다시 시도했지만 아래 이유로 거부되어, 이전 저장이 완료되었는지 아직 알 수 없습니다. 먼저 사용자 목록에서 확인하세요. 없다면 “저장 안 됨, 계속”을 선택해 양식을 수정하고 다시 저장하세요.',
     assignRoleRequired:
       '사용자를 만들면 역할도 함께 설정되지만 역할을 할당할 권한이 없습니다. 관리자에게 권한을 요청하세요.',
     createdAt: '생성일',
@@ -90,6 +92,11 @@ const koKR: LocaleResource<typeof enUS> = {
     resetPasswordTitle: '"{{name}}"의 비밀번호를 재설정할까요?',
     showPassword: '비밀번호 표시',
     errors: {
+      roleScopeRequired: '필수 역할 범위마다 역할을 선택하세요.',
+      invalidRoleScopeValue:
+        '선택한 역할 중 여기서 부여할 수 없는 역할이 있습니다. 페이지를 새로 고친 후 다시 선택하세요.',
+      roleScopeNotFound:
+        '역할 범위가 더 이상 존재하지 않습니다. 페이지를 새로 고친 후 다시 시도하세요.',
       deletionNotConfigured:
         '이 애플리케이션은 사용자 삭제를 지원하지 않습니다. 대신 계정을 비활성화하세요.',
       emailConflict: '이 이메일은 다른 계정에서 사용 중입니다.',
@@ -120,7 +127,6 @@ const koKR: LocaleResource<typeof enUS> = {
     assignedRoles: '할당된 역할',
     backToSource: '이전 페이지로 돌아가기',
     cancel: '취소',
-    clear: '필터 지우기',
     confirm: '확인',
     conflict:
       '요청이 현재 데이터와 충돌합니다. 최신 기록을 확인한 후 다시 시도하세요.',
@@ -195,6 +201,9 @@ const koKR: LocaleResource<typeof enUS> = {
     usersDescription: '계정, 접근 권한 및 활성 세션을 관리합니다.',
   },
   invitations: {
+    tooManyEmails: '한 번에 최대 {{max}}개의 주소만 초대할 수 있습니다.',
+    assignRoleRequired:
+      '새 계정에는 역할이 있어야 하지만 역할을 할당할 권한이 없습니다. 관리자에게 권한을 요청하세요.',
     actionFailed: '초대를 업데이트하지 못했습니다',
     actionsFor: '{{email}} 초대에 대한 작업',
     copyLink: '링크 복사',
@@ -272,6 +281,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: '선택한 일부 사용자를 불러오지 못했습니다.',
     types: {
       users: '특정 사용자',
       role: '역할별 사용자',
@@ -326,6 +336,9 @@ const koKR: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong: '비밀번호는 최대 {{max}}자까지 입력할 수 있습니다.',
+    signInFailed: '계정은 생성되었지만 로그인에 실패했습니다.',
+    summarySeparator: ', ',
     title: '초대 수락',
     language: '언어',
     description: '{{inviter}} 님이 초대했습니다.',

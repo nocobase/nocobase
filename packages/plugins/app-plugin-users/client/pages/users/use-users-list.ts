@@ -21,6 +21,7 @@ import { USERS_NAMESPACE } from '../../namespace.js';
 import type { ManagedUser, UsersOptions } from '../../user-client.js';
 import type { UserOptionsRequest } from './use-user-form.js';
 import { useSettingsData, useUserPermission } from './hooks.js';
+import { roleKeys } from './role-keys.js';
 
 const PAGE_SIZE_OPTIONS: readonly number[] = [20, 50, 100];
 const SORT_COLUMNS: readonly string[] = ['name', 'email', 'createdAt'];
@@ -136,17 +137,17 @@ export function useUsersList<
     });
     return () => cancelAnimationFrame(frame);
   }, [listPath, location.pathname]);
+  // What is being typed, kept against the search it started from: changing a filter or the sort before the search is
+  // applied keeps it, while a search changed elsewhere (going back, clearing the filters) replaces it.
+  const urlQuery = params.get('q') ?? '';
   const [queryDraft, setQueryDraft] = useState<{
-    key: string;
+    base: string;
     value: string;
   }>();
-  const query =
-    queryDraft?.key === location.key
-      ? queryDraft.value
-      : (params.get('q') ?? '');
+  const query = queryDraft?.base === urlQuery ? queryDraft.value : urlQuery;
   const setQuery = useCallback(
-    (value: string) => setQueryDraft({ key: location.key, value }),
-    [location.key],
+    (value: string) => setQueryDraft({ base: urlQuery, value }),
+    [urlQuery],
   );
   const [composing, setComposing] = useState(false);
   const options = useSettingsData<{ data: UsersOptions }>('users/options');
@@ -180,7 +181,7 @@ export function useUsersList<
     (subject: Pick<ManagedUser, 'roleScopes'>) =>
       Object.entries(subject.roleScopes).flatMap(([scopeKey, value]) => {
         const scope = roleScopes.find((entry) => entry.key === scopeKey);
-        return (typeof value === 'string' ? [value] : value).map((key) => {
+        return roleKeys(value).map((key) => {
           const option = scope?.options.find((entry) => entry.value === key);
           return option ? roleText(option) : key;
         });

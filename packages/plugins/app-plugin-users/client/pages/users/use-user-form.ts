@@ -36,6 +36,7 @@ import {
   type UserRoleValue,
   type UsersOptions,
 } from '../../user-client.js';
+import { roleKeys } from './role-keys.js';
 import {
   useSettingsData,
   useSettingsLeave,
@@ -99,6 +100,22 @@ function refusedAsNotSaved(error: unknown): boolean {
     error instanceof ApiClientError &&
     (error.status === 400 || error.status === 409) &&
     NOT_SAVED_REASONS.has(error.reason ?? '')
+  );
+}
+
+/**
+ * A refusal the same request cannot change: a 4xx other than one about the idempotency key itself or a rate limit, as
+ * `SubmissionController.run` decides for a first attempt.
+ */
+function definiteRefusal(error: unknown): boolean {
+  return (
+    error instanceof ApiClientError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 429 &&
+    !['OPERATION_EXPIRED', 'OPERATION_CONFLICT', 'REQUEST_TIMEOUT'].includes(
+      error.reason ?? '',
+    )
   );
 }
 
@@ -237,7 +254,16 @@ export interface UserFormFrameState {
    * uses once they have checked that it was not. Saving then starts a new operation.
    */
   readonly unresolved:
-    { readonly id: string; readonly resolve: () => void } | undefined;
+    | {
+        readonly id: string;
+        /**
+         * Why the result stays unknown: the save's input is gone (`inputLost`), or its retry was definitely refused for
+         * a reason that does not say whether it was made (`retryRefused`), which `error` then shows.
+         */
+        readonly reason: 'inputLost' | 'retryRefused';
+        readonly resolve: () => void;
+      }
+    | undefined;
   /** The viewer may save this form at all. */
   readonly allowed: boolean;
   /**
@@ -381,22 +407,25 @@ export function useUserForm<
       )
     : {};
   const roles = { ...defaults, ...(initial?.roleScopes ?? {}), ...roleDraft };
+  // A cleared single selection is left out: the server keeps that scope as it is rather than refusing an empty role.
   const changedRoles = Object.fromEntries(
     Object.entries(roleDraft).filter(
       ([key, value]) =>
+        value !== '' &&
         JSON.stringify(value) !==
-        JSON.stringify(
-          initial?.roleScopes[key] ?? (typeof value === 'string' ? '' : []),
-        ),
+          JSON.stringify(
+            initial?.roleScopes[key] ?? (typeof value === 'string' ? '' : []),
+          ),
     ),
   );
   const removedRoles = roleScopes.flatMap((scope) => {
-    const before = initial?.roleScopes[scope.key] ?? [];
-    const after = roles[scope.key] ?? [];
-    return (typeof before === 'string' ? [before] : before)
-      .filter(
-        (key) => !(typeof after === 'string' ? [after] : after).includes(key),
-      )
+    const before = roleKeys(initial?.roleScopes[scope.key]);
+    const sent = Object.hasOwn(changedRoles, scope.key)
+      ? changedRoles[scope.key]
+      : initial?.roleScopes[scope.key];
+    const after = roleKeys(sent);
+    return before
+      .filter((key) => !after.includes(key))
       .map((key) => {
         const option = scope.options.find((item) => item.value === key);
         return option?.labelI18nKey
@@ -422,6 +451,10 @@ export function useUserForm<
   const [submitted, setSubmitted] = useState(false);
   // The last save sent, which "Retry" sends again while its result is unknown.
   const [lastAttempt, setLastAttempt] = useState<SaveAttempt<Values>>();
+  // The retry of a save whose result was unknown was definitely refused for a reason that does not say whether the
+  // original save was made, such as a lost permission: the form shows the refusal itself and lets the viewer, once they
+  // have checked the list, mark the save not made and continue.
+  const [retryRefused, setRetryRefused] = useState(false);
   // `acknowledgeOutcome` does not notify the controller's subscribers, so the form renders again itself to read the
   // released state.
   const [, setAcknowledged] = useState(0);
@@ -497,7 +530,8 @@ export function useUserForm<
       return;
     if (creating) {
       const missing = roleScopes.filter(
-        (scope) => scope.requiredOnCreate && !roles[scope.key]?.length,
+        (scope) =>
+          scope.requiredOnCreate && roleKeys(roles[scope.key]).length === 0,
       );
       if (missing.length) {
         setServerErrors(
@@ -531,7 +565,9 @@ export function useUserForm<
           ...(username.trim()
             ? { username: username.trim() }
             : { username: undefined }),
-          roleScopes: roles,
+          roleScopes: Object.fromEntries(
+            Object.entries(roles).filter(([, value]) => value !== ''),
+          ),
         }
       : {
           ...(canUpdate
@@ -566,6 +602,7 @@ export function useUserForm<
     const recovering = submission.pending;
     setRequestBusy(true);
     setError(undefined);
+    setRetryRefused(false);
     setServerErrors({});
     try {
       // The snapshot the controller hands back is the request it first saw, so a retry cannot send edited values.
@@ -605,7 +642,7 @@ export function useUserForm<
       if (recovering && refusedAsNotSaved(next)) {
         acknowledgeNotCommitted();
         setLastAttempt(undefined);
-      }
+      } else if (recovering && definiteRefusal(next)) setRetryRefused(true);
       // A refusal that names one field marks that field; `USER_IDENTITY_CONFLICT` cannot tell the email from the
       // username apart, so it stays a message for the whole form.
       const field =
@@ -634,7 +671,8 @@ export function useUserForm<
     return () => cancelAnimationFrame(frame);
   }, [creating, data.error, userLoading, formId]);
   const change = (name: string, value: unknown) => {
-    setDraftFields(() => ({ ...fields, [name]: value }));
+    // Several changes in one event each build on the last, so none is lost.
+    setDraftFields((old) => ({ ...(old ?? fields), [name]: value }));
     setServerErrors((old) => ({ ...old, [name]: '' }));
     setDirty(true);
   };
@@ -681,13 +719,16 @@ export function useUserForm<
       reloadOptions: usersOptions.reload,
       busy,
       error,
-      outcomeUnknown: Boolean(error) && submission.pending,
+      outcomeUnknown: Boolean(error) && submission.pending && !retryRefused,
       unresolved:
-        submission.pending && !lastAttempt && !busy
+        submission.pending && (!lastAttempt || retryRefused) && !busy
           ? {
               id: `${formId}-unresolved`,
+              reason: retryRefused ? 'retryRefused' : 'inputLost',
               resolve: () => {
                 acknowledgeNotCommitted();
+                setLastAttempt(undefined);
+                setRetryRefused(false);
                 setError(undefined);
               },
             }

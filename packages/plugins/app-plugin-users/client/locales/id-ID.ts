@@ -68,6 +68,8 @@ const idID: LocaleResource<typeof enUS> = {
     refreshing: 'Menyegarkan',
   },
   management: {
+    outcomeRetryRefused:
+      'Percobaan ulang penyimpanan terakhir ditolak karena alasan di bawah, jadi masih belum diketahui apakah penyimpanan sebelumnya berhasil. Periksa daftar Pengguna terlebih dahulu. Jika tidak ada, pilih “Tidak tersimpan, lanjutkan” untuk mengubah formulir dan menyimpannya lagi.',
     assignRoleRequired:
       'Membuat pengguna juga menetapkan perannya, dan Anda tidak punya izin untuk menetapkan peran. Minta izin tersebut kepada administrator.',
     createdAt: 'Dibuat',
@@ -91,6 +93,11 @@ const idID: LocaleResource<typeof enUS> = {
     resetPasswordTitle: 'Atur ulang kata sandi "{{name}}"?',
     showPassword: 'Tampilkan kata sandi',
     errors: {
+      roleScopeRequired: 'Pilih peran untuk setiap cakupan peran yang wajib.',
+      invalidRoleScopeValue:
+        'Salah satu peran yang dipilih tidak dapat diberikan di sini. Muat ulang halaman lalu pilih lagi.',
+      roleScopeNotFound:
+        'Sebuah cakupan peran sudah tidak ada. Muat ulang halaman lalu coba lagi.',
       deletionNotConfigured:
         'Aplikasi ini tidak mendukung penghapusan pengguna. Nonaktifkan akun sebagai gantinya.',
       emailConflict: 'Email ini sudah digunakan akun lain.',
@@ -122,7 +129,6 @@ const idID: LocaleResource<typeof enUS> = {
     assignedRoles: 'Peran yang ditetapkan',
     backToSource: 'Kembali ke halaman sebelumnya',
     cancel: 'Batal',
-    clear: 'Hapus filter',
     confirm: 'Konfirmasi',
     conflict:
       'Permintaan bertentangan dengan data saat ini. Tinjau catatan terbaru sebelum mencoba lagi.',
@@ -200,6 +206,9 @@ const idID: LocaleResource<typeof enUS> = {
     usersDescription: 'Kelola akun, akses, dan sesi aktif.',
   },
   invitations: {
+    tooManyEmails: 'Undang paling banyak {{max}} alamat sekaligus.',
+    assignRoleRequired:
+      'Akun baru wajib memiliki peran, sedangkan Anda tidak memiliki izin untuk menetapkan peran. Minta izin tersebut kepada administrator.',
     actionFailed: 'Undangan tidak dapat diperbarui',
     actionsFor: 'Tindakan untuk undangan ke {{email}}',
     copyLink: 'Salin tautan',
@@ -280,6 +289,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: 'Beberapa orang yang dipilih tidak dapat dimuat.',
     types: {
       users: 'Pengguna tertentu',
       role: 'Pengguna dengan peran',
@@ -335,6 +345,9 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong: 'Kata sandi paling banyak {{max}} karakter.',
+    signInFailed: 'Akun Anda telah dibuat, tetapi gagal masuk.',
+    summarySeparator: ', ',
     title: 'Terima undangannya',
     language: 'Bahasa',
     description: '{{inviter}} mengundang Anda.',
@@ -349,7 +362,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Anda dapat menggunakan nama pengguna ini untuk masuk. 3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
     password: 'Kata sandi',
     nameRequired: 'Masukkan nama Anda.',
-    passwordTooShort: 'Kata sandi memerlukan setidaknya karakter {{min}}.',
+    passwordTooShort:
+      'Kata sandi harus terdiri dari setidaknya {{min}} karakter.',
     submit: 'Buat akun dan bergabung',
     join: 'Terima undangan',
     submitting: 'Bergabung…',

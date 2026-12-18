@@ -333,6 +333,57 @@ it('searches specific users by name and loads further pages', async () => {
   expect(changes).toHaveBeenLastCalledWith([
     { type: 'users', params: { userIds: ['u42'] } },
   ]);
+  // Reopened, the list starts from everyone again rather than the last search.
+  await user.keyboard('{Escape}');
+  await waitFor(() =>
+    expect(screen.queryByRole('option')).not.toBeInTheDocument(),
+  );
+  calls.mockClear();
+  await user.click(search);
+  expect(search).toHaveValue('');
+  await waitFor(() =>
+    expect(screen.getAllByRole('option').length).toBeGreaterThan(5),
+  );
+  expect(
+    calls.mock.calls
+      .map(([call]) => call)
+      .filter(
+        (call) =>
+          call.path === 'users/scopes/candidates' &&
+          typeof call.query?.ids !== 'string',
+      )
+      .map((call) => call.query),
+  ).toEqual([{ page: '1', pageSize: '20' }]);
+});
+
+it('lists a person once when a later page repeats one the list already has', async () => {
+  const user = userEvent.setup();
+  const plain = api();
+  const calls = vi.fn((call: ApiCall) => {
+    // Someone was added between the two pages, so the second page starts with the first page's last person again.
+    if (call.path === 'users/scopes/candidates' && call.query?.page === '2')
+      return {
+        data: people.slice(19, 39),
+        meta: { page: 2, pageSize: 20, total: 46 },
+      };
+    return plain(call);
+  });
+  await renderWithApp(
+    <Harness initial={[{ type: 'users', params: { userIds: [] } }]} />,
+    { namespace, namespaces, services, fetch: answerApi(calls) },
+  );
+  await user.click(
+    await screen.findByRole('combobox', {
+      name: 'Search users for Condition 1: Specific users',
+    }),
+  );
+  expect(await screen.findAllByRole('option')).toHaveLength(20);
+  await user.click(screen.getByRole('button', { name: /Load more/u }));
+  await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(39));
+  const names = screen
+    .getAllByRole('option')
+    .map((option) => option.textContent);
+  expect(new Set(names).size).toBe(names.length);
 });
 
 it('offers none of the previous search’s people while a changed search waits for its answer', async () => {
@@ -422,6 +473,41 @@ it('names saved users, and marks ones that are no longer available', async () =>
   );
   expect(await screen.findByText('Person 05')).toBeInTheDocument();
   expect(await screen.findByText('Unavailable user')).toBeInTheDocument();
+});
+
+it('offers to load the saved users’ names again when loading them fails', async () => {
+  const user = userEvent.setup();
+  const plain = api();
+  let failNames = true;
+  const calls = vi.fn((call: ApiCall) => {
+    if (
+      call.path === 'users/scopes/candidates' &&
+      typeof call.query?.ids === 'string' &&
+      failNames
+    )
+      return Response.json(
+        { error: { code: 503, status: 'UNAVAILABLE', message: 'Down' } },
+        { status: 503 },
+      );
+    return plain(call);
+  });
+  await renderWithApp(
+    <Harness initial={[{ type: 'users', params: { userIds: ['u5'] } }]} />,
+    { namespace, namespaces, services, fetch: answerApi(calls) },
+  );
+  expect(
+    await screen.findByText(enUS.userScopes.loadNamesFailed),
+  ).toBeVisible();
+  // The saved person stays listed by their ID instead of an endless placeholder.
+  expect(screen.getByText('u5')).toBeInTheDocument();
+  failNames = false;
+  await user.click(
+    screen.getByRole('button', { name: enUS.listFeedback.retry }),
+  );
+  expect(await screen.findByText('Person 05')).toBeInTheDocument();
+  expect(
+    screen.queryByText(enUS.userScopes.loadNamesFailed),
+  ).not.toBeInTheDocument();
 });
 
 it('can keep built-in and contributed choice fields in multiple mode without changing the loaded value', async () => {
@@ -538,7 +624,7 @@ it.each([
   ['pen', 'handle'],
   ['pen', 'card'],
 ])(
-  'sorts with a %s pointer from the %s without starting a native drag',
+  'a %s pointer from the %s sorts only from the handle, without a native drag',
   async (pointerType, origin) => {
     const changes = vi.fn();
     const initial = [
@@ -573,9 +659,21 @@ it.each([
     });
     try {
       const pointer = { pointerType, pointerId: 7, isPrimary: true, button: 0 };
-      fireEvent.pointerDown(origin === 'handle' ? handle : first!, pointer);
-      expect(capture).toHaveBeenCalledWith(7);
+      const down = fireEvent.pointerDown(
+        origin === 'handle' ? handle : first!,
+        pointer,
+      );
       expect(first).toHaveAttribute('draggable', 'false');
+      if (origin === 'card') {
+        // A finger on the card scrolls the page: no capture, no prevented default, no reordering.
+        expect(down).toBe(true);
+        expect(capture).not.toHaveBeenCalled();
+        fireEvent.pointerMove(first!, { ...pointer, clientY: 80 });
+        fireEvent.pointerUp(first!, { ...pointer, clientY: 80 });
+        expect(changes).not.toHaveBeenCalled();
+        return;
+      }
+      expect(capture).toHaveBeenCalledWith(7);
       fireEvent.pointerMove(first!, { ...pointer, clientY: 80 });
       fireEvent.pointerUp(first!, { ...pointer, clientY: 80 });
       expect(changes).toHaveBeenCalledExactlyOnceWith([initial[1], initial[0]]);
@@ -1074,4 +1172,26 @@ it('previews for the person the caller names, and drops the preview when that pe
   await user.click(screen.getByRole('button', { name: 'Preview users' }));
   await screen.findByRole('region', { name: 'Preview result' });
   expect(sent).toEqual(['u7', 'u8']);
+});
+
+it('gives a replaced configuration of the same length fresh conditions, and keeps them across its own edits', async () => {
+  const user = userEvent.setup();
+  await renderWithApp(
+    <Switcher
+      configurations={{
+        A: [{ type: 'role', params: { scope: 'app', roles: ['reviewer'] } }],
+        B: [{ type: 'role', params: { scope: 'app', roles: ['finance'] } }],
+      }}
+    />,
+    { namespace, namespaces, services, fetch: answerApi(api()) },
+  );
+  const list = await screen.findByRole('list', { name: 'Conditions' });
+  const before = within(list).getByRole('listitem');
+  await user.click(screen.getByRole('button', { name: 'Show B' }));
+  // Another configuration with as many conditions does not reuse the previous condition's editor.
+  const replaced = within(list).getByRole('listitem');
+  expect(replaced).not.toBe(before);
+  await user.click(screen.getByRole('button', { name: 'Show A' }));
+  const again = within(list).getByRole('listitem');
+  expect(again).not.toBe(replaced);
 });

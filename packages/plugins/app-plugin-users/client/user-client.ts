@@ -125,6 +125,11 @@ export interface PublicUserInvitation {
   readonly expiresAt: string;
   /** The invitation's language, which the page opens in; null for older invitations. */
   readonly locale: string | null;
+  /** The password lengths a new account accepts, when the server reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
 
 export interface AcceptUserInvitationInput {
@@ -256,24 +261,28 @@ export class UsersClient {
   disable<TUser extends ManagedUser = ManagedUser>(
     userId: string,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<TUser> {
     return this.send<TUser>(
       `users/${encodeURIComponent(userId)}/disable`,
       'POST',
       undefined,
       idempotencyKey,
+      signal,
     );
   }
 
   enable<TUser extends ManagedUser = ManagedUser>(
     userId: string,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<TUser> {
     return this.send<TUser>(
       `users/${encodeURIComponent(userId)}/enable`,
       'POST',
       undefined,
       idempotencyKey,
+      signal,
     );
   }
 
@@ -282,12 +291,14 @@ export class UsersClient {
     scope: string,
     value: UserRoleValue,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<ManagedUser> {
     return this.send<ManagedUser>(
       `users/${encodeURIComponent(userId)}/roleScopes/${encodeURIComponent(scope)}`,
       'PUT',
       { value },
       idempotencyKey,
+      signal,
     );
   }
 
@@ -295,31 +306,43 @@ export class UsersClient {
     userId: string,
     password: string,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}/resetPassword`,
       method: 'POST',
       json: { password },
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
     });
   }
 
-  async remove(userId: string, idempotencyKey?: string): Promise<void> {
+  async remove(
+    userId: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}`,
       method: 'DELETE',
       query: { confirm: true },
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
     });
   }
 
-  async revokeSessions(userId: string, idempotencyKey?: string): Promise<void> {
+  async revokeSessions(
+    userId: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}/revokeSessions`,
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
@@ -400,6 +423,14 @@ export class UsersClient {
     } = {},
   ): Promise<UserScopeCandidatePage> {
     const { ids, ...rest } = input;
+    // No ids name nobody; the server would read an empty list as no filter and answer with everyone.
+    if (ids && ids.length === 0)
+      return Promise.resolve({
+        items: [],
+        page: 1,
+        pageSize: rest.pageSize ?? 0,
+        total: 0,
+      });
     return this.api
       .request<ListResponse<UserScopeUser>>({
         path: 'users/scopes/candidates',

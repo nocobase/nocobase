@@ -267,6 +267,11 @@ export interface PublicUserInvitation {
   readonly expiresAt: string;
   /** The invitation's language, which the page opens in; null for invitations created before it was kept. */
   readonly locale: string | null;
+  /** The password lengths a new account accepts, when the account service reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
 
 export interface AcceptUserInvitationInput {

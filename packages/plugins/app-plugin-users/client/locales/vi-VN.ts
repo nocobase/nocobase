@@ -67,6 +67,8 @@ const viVN: LocaleResource<typeof enUS> = {
     refreshing: 'Đang làm mới',
   },
   management: {
+    outcomeRetryRefused:
+      'Lần thử lại lần lưu gần nhất đã bị từ chối vì lý do bên dưới, nên vẫn chưa biết lần lưu trước có thành công hay không. Hãy kiểm tra danh sách Người dùng trước. Nếu không có, hãy chọn “Chưa lưu, tiếp tục” để sửa biểu mẫu và lưu lại.',
     assignRoleRequired:
       'Tạo người dùng cũng đặt vai trò cho họ, nhưng bạn không có quyền gán vai trò. Hãy đề nghị quản trị viên cấp quyền đó.',
     createdAt: 'Ngày tạo',
@@ -90,6 +92,11 @@ const viVN: LocaleResource<typeof enUS> = {
     resetPasswordTitle: 'Đặt lại mật khẩu của "{{name}}"?',
     showPassword: 'Hiện mật khẩu',
     errors: {
+      roleScopeRequired: 'Hãy chọn vai trò cho từng phạm vi vai trò bắt buộc.',
+      invalidRoleScopeValue:
+        'Một trong các vai trò đã chọn không thể gán tại đây. Hãy tải lại trang và chọn lại.',
+      roleScopeNotFound:
+        'Một phạm vi vai trò không còn tồn tại. Hãy tải lại trang và thử lại.',
       deletionNotConfigured:
         'Ứng dụng này không hỗ trợ xóa người dùng. Hãy vô hiệu hóa tài khoản thay vào đó.',
       emailConflict: 'Email này đã được một tài khoản khác sử dụng.',
@@ -122,7 +129,6 @@ const viVN: LocaleResource<typeof enUS> = {
     assignedRoles: 'Vai trò được gán',
     backToSource: 'Quay lại trang trước',
     cancel: 'Hủy',
-    clear: 'Xóa bộ lọc',
     confirm: 'Xác nhận',
     conflict:
       'Yêu cầu xung đột với dữ liệu hiện tại. Hãy xem bản ghi mới nhất trước khi thử lại.',
@@ -201,6 +207,9 @@ const viVN: LocaleResource<typeof enUS> = {
       'Quản lý tài khoản, quyền truy cập và các phiên đang hoạt động.',
   },
   invitations: {
+    tooManyEmails: 'Mỗi lần chỉ mời tối đa {{max}} địa chỉ.',
+    assignRoleRequired:
+      'Tài khoản mới phải có vai trò, nhưng bạn không có quyền gán vai trò. Hãy đề nghị quản trị viên cấp quyền này.',
     actionFailed: 'Không thể cập nhật lời mời',
     actionsFor: 'Thao tác cho lời mời gửi {{email}}',
     copyLink: 'Sao chép liên kết',
@@ -279,6 +288,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: 'Không thể tải một số người đã chọn.',
     types: {
       users: 'Người dùng cụ thể',
       role: 'Người dùng có vai trò',
@@ -334,6 +344,10 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong: 'Mật khẩu có tối đa {{max}} ký tự.',
+    signInFailed:
+      'Tài khoản của bạn đã được tạo nhưng đăng nhập không thành công.',
+    summarySeparator: ', ',
     title: 'Chấp nhận lời mời',
     language: 'Ngôn ngữ',
     description: '{{inviter}} đã mời bạn.',
@@ -348,22 +362,22 @@ const viVN: LocaleResource<typeof enUS> = {
       'Bạn có thể dùng tên người dùng này để đăng nhập. 3–30 ký tự: chỉ chữ cái Latinh không dấu, chữ số, dấu gạch dưới (_) và dấu chấm (.).',
     password: 'Mật khẩu',
     nameRequired: 'Nhập tên của bạn.',
-    passwordTooShort: 'Mật khẩu cần ít nhất ký tự {{min}}.',
+    passwordTooShort: 'Mật khẩu cần có ít nhất {{min}} ký tự.',
     submit: 'Tạo tài khoản và tham gia',
     join: 'Chấp nhận lời mời',
-    submitting: 'Tham gia…',
+    submitting: 'Đang tham gia…',
     signedIn:
       'Bạn đã đăng nhập với tên {{name}}. Đăng xuất để chấp nhận lời mời này bằng tài khoản mới.',
     signOut: 'Đăng xuất',
     signOutFailed: 'Không thể đăng xuất.',
     existingAccount:
-      'Địa chỉ này đã có tài khoản. Đăng nhập bằng nó để tiếp tục.',
+      'Địa chỉ này đã có tài khoản. Hãy đăng nhập bằng tài khoản đó để tiếp tục.',
     alreadyHaveAccount: 'Đã có tài khoản? Đăng nhập',
-    goToLogin: 'Vào đăng nhập',
+    goToLogin: 'Đến trang đăng nhập',
     accountCreated: 'Tài khoản của bạn đã được tạo. Hãy đăng nhập để tiếp tục.',
     errors: {
       notFound: 'Liên kết lời mời này không hợp lệ.',
-      expired: 'Lời mời này đã hết hạn. Yêu cầu một cái mới.',
+      expired: 'Lời mời này đã hết hạn. Hãy yêu cầu một lời mời mới.',
       accepted: 'Lời mời này đã được chấp nhận.',
       revoked: 'Lời mời này đã bị thu hồi.',
       password: 'Mật khẩu không đáp ứng yêu cầu.',

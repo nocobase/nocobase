@@ -3,6 +3,7 @@ import {
   useApiClient,
   useSubmission,
   useToaster,
+  type Submission,
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -11,6 +12,7 @@ import { PlusIcon, RefreshCwIcon } from 'lucide-react';
 import {
   useId,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -72,7 +74,12 @@ export function UserName({
   const canAssign = useUserPermission('assignRole');
   const location = useLocation();
   return canUpdate || canAssign ? (
-    <RecordLink to={{ pathname: `${user.id}/edit`, search: location.search }}>
+    <RecordLink
+      to={{
+        pathname: `${encodeURIComponent(user.id)}/edit`,
+        search: location.search,
+      }}
+    >
       {user.name}
     </RecordLink>
   ) : (
@@ -162,7 +169,16 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
   const [password, setPassword] = useState('');
   const [requestBusy, setRequestBusy] = useState(false);
   const [error, setError] = useState<unknown>();
-  const submission = useSubmission();
+  // One submission per action, so an action whose result is unknown keeps its key for its own retry and never blocks
+  // another action on the same user.
+  const submissions: Readonly<Record<UserAction, Submission>> = {
+    disable: useSubmission(),
+    enable: useSubmission(),
+    revokeSessions: useSubmission(),
+    resetPassword: useSubmission(),
+    delete: useSubmission(),
+  };
+  const submission = submissions[action];
   const busy = requestBusy || submission.submitting;
   const passwordId = useId();
   const policy = options?.passwordPolicy;
@@ -181,28 +197,40 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
     setPassword('');
     setOpen(true);
   };
+  // Set once a retry is refused after a lost attempt: what became of that attempt is unknown, so the list is read
+  // again when the dialog closes. Reading it while the dialog is open would replace the row, and the dialog with it.
+  const staleRow = useRef(false);
   const close = () => {
     setOpen(false);
     setError(undefined);
+    if (staleRow.current) {
+      staleRow.current = false;
+      reload();
+    }
   };
   const perform = async (
     current: UserAction,
     key: string,
     newPassword: string,
+    signal: AbortSignal,
   ): Promise<TUser | undefined> => {
-    if (current === 'disable') return client.disable<TUser>(user.id, key);
-    if (current === 'enable') return client.enable<TUser>(user.id, key);
+    if (current === 'disable')
+      return client.disable<TUser>(user.id, key, signal);
+    if (current === 'enable') return client.enable<TUser>(user.id, key, signal);
     if (current === 'resetPassword')
-      await client.resetPassword(user.id, newPassword, key);
-    else if (current === 'delete') await client.remove(user.id, key);
-    else await client.revokeSessions(user.id, key);
+      await client.resetPassword(user.id, newPassword, key, signal);
+    else if (current === 'delete') await client.remove(user.id, key, signal);
+    else await client.revokeSessions(user.id, key, signal);
     return undefined;
   };
   const run = async () => {
     const newPassword = shownPassword;
-    if (action === 'resetPassword' && !newPassword) {
-      setError(new PasswordRequiredError());
-      return;
+    if (action === 'resetPassword' && !passwordLocked) {
+      const problem = passwordProblem(newPassword, policy);
+      if (problem) {
+        setError(problem);
+        return;
+      }
     }
     setRequestBusy(true);
     setError(undefined);
@@ -213,13 +241,11 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
         // The password stays out of the operation's fingerprint, which is kept in session storage; `sentPassword`
         // keeps a retry's body the same instead.
         { action, id: user.id },
-        async (key, _signal, _snapshot, recovering) => {
-          if (action === 'resetPassword') {
-            sent = true;
-            retried = recovering;
-            setSentPassword(newPassword);
-          }
-          return { updated: await perform(action, key, newPassword) };
+        async (key, signal, _snapshot, recovering) => {
+          sent = true;
+          retried = recovering;
+          if (action === 'resetPassword') setSentPassword(newPassword);
+          return { updated: await perform(action, key, newPassword, signal) };
         },
       );
       if (!outcome) return;
@@ -230,13 +256,16 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
       });
       setOpen(false);
       setPassword('');
+      staleRow.current = false;
       reload(outcome.updated ?? undefined);
     } catch (next) {
-      if (sent && refusedPassword(next)) {
-        // The server applied the password rules and changed nothing, even on a retry under the original key: the
-        // operation is settled, so the field can be edited again and the next attempt gets a new key.
-        if (retried) submission.acknowledgeOutcome('not-committed');
+      if (sent && retried && settledRefusal(next)) {
+        // The retry under the original key was definitely refused. Every action here converges on a state (disabled,
+        // enabled, reset, deleted, signed out), so the operation is settled whatever became of the lost attempt: the
+        // next attempt gets a new key, and the list shows what the user's state now is once the dialog closes.
+        submission.acknowledgeOutcome('not-committed');
         setSentPassword(undefined);
+        staleRow.current = true;
       } else if (sent && !retried && settledRefusal(next))
         // The submission drops a first attempt's key after a definite refusal; drop its password with it.
         setSentPassword(undefined);
@@ -259,7 +288,10 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
             label: t('management.edit'),
             render: (
               <Link
-                to={{ pathname: `${user.id}/edit`, search: location.search }}
+                to={{
+                  pathname: `${encodeURIComponent(user.id)}/edit`,
+                  search: location.search,
+                }}
               />
             ),
           },
@@ -332,7 +364,16 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
               value={shownPassword}
               disabled={busy || passwordLocked}
               aria-invalid={error instanceof PasswordRequiredError}
-              aria-describedby={policy ? `${passwordId}-hint` : undefined}
+              aria-describedby={
+                [
+                  policy ? `${passwordId}-hint` : '',
+                  error instanceof PasswordRequiredError
+                    ? `${passwordId}-error`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
               onChange={(event) => {
                 setPassword(event.target.value);
                 if (error instanceof PasswordRequiredError) setError(undefined);
@@ -355,23 +396,17 @@ export function UserActions<TUser extends ManagedUser = ManagedUser>({
               </p>
             ) : null}
             {error instanceof PasswordRequiredError ? (
-              <p className='text-xs text-destructive'>
-                {t('management.required')}
+              <p
+                id={`${passwordId}-error`}
+                className='text-xs text-destructive'
+              >
+                {t(error.key, error.values)}
               </p>
             ) : null}
           </form>
         ) : null}
       </ConfirmAction>
     </>
-  );
-}
-
-/** The server refused the password by its rules, so the reset changed nothing. */
-function refusedPassword(error: unknown): boolean {
-  return (
-    error instanceof ApiClientError &&
-    (error.reason === 'PASSWORD_TOO_SHORT' ||
-      error.reason === 'PASSWORD_TOO_LONG')
   );
 }
 
@@ -396,8 +431,32 @@ function finalRefusal(error: unknown): boolean {
   );
 }
 
-/** The reset password dialog was confirmed without a password; shown under the field instead of as a request error. */
-class PasswordRequiredError extends Error {}
+/** The new password breaks a rule the dialog checks itself; shown under the field instead of as a request error. */
+class PasswordRequiredError extends Error {
+  public constructor(
+    public readonly key: string,
+    public readonly values?: Readonly<Record<string, unknown>>,
+  ) {
+    super(key);
+  }
+}
+
+/** What is wrong with a new password before it is sent: missing, or outside the application's length policy. */
+function passwordProblem(
+  password: string,
+  policy: UsersOptions['passwordPolicy'] | undefined,
+): PasswordRequiredError | undefined {
+  if (!password.trim()) return new PasswordRequiredError('management.required');
+  if (
+    policy &&
+    (password.length < policy.minLength || password.length > policy.maxLength)
+  )
+    return new PasswordRequiredError('management.passwordHint', {
+      min: policy.minLength,
+      max: policy.maxLength,
+    });
+  return undefined;
+}
 
 /**
  * A user's roles as separate labels: the first two, then "+N" naming the rest, so a user with many roles does not
@@ -422,8 +481,12 @@ export function UserRoles({
       className='flex max-w-72 flex-wrap items-center gap-1'
       title={names.join(', ')}
     >
-      {shown.map((name) => (
-        <StatusBadge key={name} className='max-w-40 truncate'>
+      {shown.map((name, index) => (
+        <StatusBadge
+          // Two scopes can give roles of the same name; the second takes its position along.
+          key={shown.indexOf(name) === index ? name : `${name}:${index}`}
+          className='max-w-40 truncate'
+        >
           {name}
         </StatusBadge>
       ))}
@@ -542,7 +605,9 @@ export function UserStatusFilter({
       <Select
         items={choices}
         value={list.status}
-        onValueChange={(value) => list.setStatus(String(value))}
+        onValueChange={(value) => {
+          if (typeof value === 'string' && value) list.setStatus(value);
+        }}
       >
         <SelectTrigger className='w-full' aria-label={t('management.status')}>
           <SelectValue />

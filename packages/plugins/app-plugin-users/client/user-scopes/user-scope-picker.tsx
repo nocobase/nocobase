@@ -111,7 +111,7 @@ export function UserScopePicker({
   const types = useUserScopeTypes();
   const api = useApiClient();
   const client = useMemo(() => new UsersClient(api), [api]);
-  const keys = useConditionKeys(value.length);
+  const keys = useConditionKeys(value);
   const [dragging, setDragging] = useState<number>();
   const [over, setOver] = useState<number>();
   const list = useRef<HTMLOListElement>(null);
@@ -140,27 +140,36 @@ export function UserScopePicker({
 
   // An edit drops the preview and any answer still on its way, so the configuration can be previewed again even when
   // the edit is undone and the conditions match the ones that were being previewed.
-  const change = (next: UserScopeCondition[]) => {
+  const change = (
+    next: UserScopeCondition[],
+    list: readonly string[] = keys.list,
+  ) => {
     request.current += 1;
     setPreviewState(undefined);
+    keys.plan(next, list);
     onChange(next);
   };
 
   const add = (type: UserScopeTypeDefinition) => {
-    keys.insert(value.length);
-    change([...value, { type: type.key, params: type.defaultParams() }]);
+    change(
+      [...value, { type: type.key, params: type.defaultParams() }],
+      [...keys.list, create()],
+    );
   };
   const remove = (index: number) => {
-    keys.remove(index);
-    change(value.filter((_, position) => position !== index));
+    change(
+      value.filter((_, position) => position !== index),
+      keys.list.filter((_, position) => position !== index),
+    );
   };
   const move = (index: number, target: number) => {
     if (!sortable || index === target || target < 0 || target >= value.length)
       return;
-    keys.swap(index, target);
     const next = [...value];
     next.splice(target, 0, ...next.splice(index, 1));
-    change(next);
+    const list = [...keys.list];
+    list.splice(target, 0, ...list.splice(index, 1));
+    change(next, list);
   };
   const cardAtPoint = (x: number, y: number) => {
     const card = document
@@ -270,10 +279,12 @@ export function UserScopePicker({
                     const control = target.closest(
                       'button, input, textarea, select, a, label, [contenteditable=true], [role=combobox]',
                     );
-                    const canDrag =
-                      !control || control.hasAttribute('data-sort-handle');
+                    const handle =
+                      control?.hasAttribute('data-sort-handle') ?? false;
+                    const canDrag = !control || handle;
                     card.draggable = canDrag && event.pointerType === 'mouse';
-                    if (!canDrag || event.pointerType === 'mouse') return;
+                    // Touch and pen drag only from the handle, so a finger anywhere else on the card scrolls the page.
+                    if (!handle || event.pointerType === 'mouse') return;
                     event.preventDefault();
                     if (control instanceof HTMLElement)
                       control.focus({ preventScroll: true });
@@ -337,18 +348,13 @@ export function UserScopePicker({
                     errors.has(index) && 'border-destructive',
                   )}
                 >
-                  <div
-                    className={cn(
-                      'flex items-center gap-2',
-                      sortable && 'touch-none',
-                    )}
-                  >
+                  <div className='flex items-center gap-2'>
                     {sortable && (
                       <Button
                         type='button'
                         variant='ghost'
                         size='icon-sm'
-                        className='-ml-1 cursor-grab text-muted-foreground active:cursor-grabbing'
+                        className='-ms-1 cursor-grab touch-none text-muted-foreground active:cursor-grabbing'
                         aria-label={t('userScopes.reorder', { label })}
                         data-sort-handle
                         aria-keyshortcuts='ArrowUp ArrowDown'
@@ -632,37 +638,45 @@ let conditionKeys = 0;
 const create = (): string => `condition-${(conditionKeys += 1)}`;
 
 /** Stable React keys for the conditions, so an editor keeps its own state when its condition moves. */
-function useConditionKeys(length: number): {
+/**
+ * Stable React keys for the conditions. The picker's own edits (adding, removing, moving, editing one) keep each
+ * condition's key with it; any other value, such as a configuration loaded or replaced by the caller, gets fresh keys,
+ * even when it has as many conditions, so no editor keeps the state of a condition that is gone.
+ */
+function useConditionKeys(value: readonly UserScopeCondition[]): {
   readonly list: readonly string[];
-  insert(index: number): void;
-  remove(index: number): void;
-  swap(left: number, right: number): void;
+  /** Records the keys the next value from this picker's own edit takes. */
+  plan(next: readonly UserScopeCondition[], list: readonly string[]): void;
 } {
-  const [list, setList] = useState<string[]>(() =>
-    Array.from({ length }, create),
-  );
-  // A value replaced from outside, such as a loaded configuration, gets fresh keys.
-  let current = list;
-  if (list.length !== length) {
-    current = Array.from({ length }, (_, index) => list[index] ?? create());
-    setList(current);
+  const fresh = (length: number) => Array.from({ length }, create);
+  const [state, setState] = useState<{
+    readonly value: readonly UserScopeCondition[];
+    readonly key: string;
+    readonly list: readonly string[];
+    /** The keys the picker's own next edit gives its conditions, recorded by `plan`. */
+    readonly planned?: {
+      readonly key: string;
+      readonly list: readonly string[];
+    };
+  }>(() => ({ value, key: scopeKey(value), list: fresh(value.length) }));
+  let current = state;
+  if (state.value !== value) {
+    const key = scopeKey(value);
+    const plan = state.planned;
+    const list =
+      key === state.key && state.list.length === value.length
+        ? state.list
+        : plan?.key === key && plan.list.length === value.length
+          ? plan.list
+          : fresh(value.length);
+    current = { value, key, list };
+    setState(current);
   }
   return {
-    list: current,
-    insert: (index) =>
-      setList((keys) => [
-        ...keys.slice(0, index),
-        create(),
-        ...keys.slice(index),
-      ]),
-    remove: (index) =>
-      setList((keys) => keys.filter((_, position) => position !== index)),
-    swap: (left, right) =>
-      setList((keys) => {
-        const swapped = [...keys];
-        swapped.splice(right, 0, ...swapped.splice(left, 1));
-        return swapped;
-      }),
+    list: current.list,
+    plan: (next, list) => {
+      setState((old) => ({ ...old, planned: { key: scopeKey(next), list } }));
+    },
   };
 }
 

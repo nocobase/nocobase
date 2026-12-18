@@ -8,11 +8,11 @@ const deDE: LocaleResource<typeof enUS> = {
   invitationEmail: {
     subject: '{{inviter}} hat Sie zu {{app}} eingeladen',
     intro: '{{inviter}} hat Sie zu {{app}} eingeladen.',
-    summary: 'Sie werden auch beitreten: {{items}}.',
+    summary: 'Sie treten außerdem bei: {{items}}.',
     separator: ', ',
-    action: 'Nimm die Einladung an',
+    action: 'Einladung annehmen',
     validity:
-      'Öffnen Sie den Link, um Ihren Namen und Ihr Passwort festzulegen. Es funktioniert einmal, bis {{date}}.',
+      'Öffnen Sie den Link, um Ihren Namen und Ihr Passwort festzulegen. Er kann einmal verwendet werden und ist bis {{date}} gültig.',
     fallback:
       'Wenn sich der Link nicht öffnet, kopieren Sie ihn in Ihren Browser:',
   },

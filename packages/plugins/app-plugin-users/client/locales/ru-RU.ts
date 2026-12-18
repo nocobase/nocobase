@@ -7,9 +7,9 @@ const ruRU: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
   recordAccess: {
-    self: 'Моя учетная запись',
+    self: 'Моя учётная запись',
     myDepartment: 'Мой отдел',
-    nonProtected: 'Незащищенные учетные записи (кроме руководителей)',
+    nonProtected: 'Незащищённые учётные записи (кроме руководителей)',
   },
   actions: {
     close: 'Закрыть',
@@ -69,6 +69,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     refreshing: 'Обновление',
   },
   management: {
+    outcomeRetryRefused:
+      'Повторная попытка последнего сохранения отклонена по указанной ниже причине, поэтому до сих пор неизвестно, прошло ли предыдущее сохранение. Сначала проверьте список пользователей. Если записи там нет, выберите «Не сохранено, продолжить», чтобы изменить форму и сохранить её снова.',
     assignRoleRequired:
       'При создании пользователя задаются и его роли, а у вас нет права назначать роли. Попросите это право у администратора.',
     createdAt: 'Создан',
@@ -92,6 +94,11 @@ const ruRU: LocaleResource<typeof enUS> = {
     resetPasswordTitle: 'Сбросить пароль пользователя «{{name}}»?',
     showPassword: 'Показать пароль',
     errors: {
+      roleScopeRequired: 'Выберите роль для каждой обязательной области ролей.',
+      invalidRoleScopeValue:
+        'Одну из выбранных ролей нельзя назначить здесь. Обновите страницу и выберите заново.',
+      roleScopeNotFound:
+        'Область ролей больше не существует. Обновите страницу и повторите попытку.',
       deletionNotConfigured:
         'Это приложение не поддерживает удаление пользователей. Вместо этого отключите учётную запись.',
       emailConflict:
@@ -125,7 +132,6 @@ const ruRU: LocaleResource<typeof enUS> = {
     assignedRoles: 'Назначенные роли',
     backToSource: 'Вернуться на предыдущую страницу',
     cancel: 'Отмена',
-    clear: 'Сбросить фильтры',
     confirm: 'Подтвердить',
     conflict:
       'Запрос конфликтует с текущими данными. Просмотрите последнюю версию записи и повторите попытку.',
@@ -173,7 +179,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     revokeTitle: 'Завершить сеансы пользователя «{{name}}»?',
     roleFilter: 'Фильтр по роли',
     roleFilterIncomplete:
-      'Выберите и область роли, и роль, или сбросьте фильтры.',
+      'Выберите и область ролей, и роль, или сбросьте фильтры.',
     save: 'Сохранить',
     saved: '«{{name}}» сохранено',
     saving: 'Сохранение…',
@@ -207,6 +213,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     total_many: '{{count}} пользователей',
   },
   invitations: {
+    tooManyEmails: 'За один раз можно пригласить не более {{max}} адресов.',
+    assignRoleRequired:
+      'Новым учётным записям нужна роль, а у вас нет права назначать роли. Попросите это право у администратора.',
     actionFailed: 'Не удалось обновить приглашение',
     actionsFor: 'Действия с приглашением для {{email}}',
     copyLink: 'Копировать ссылку',
@@ -286,6 +295,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: 'Не удалось загрузить некоторых выбранных людей.',
     types: {
       users: 'Конкретные пользователи',
       role: 'Пользователи с ролью',
@@ -344,6 +354,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong: 'Пароль может содержать не более {{max}} символов.',
+    signInFailed: 'Учётная запись создана, но войти не удалось.',
+    summarySeparator: ', ',
     title: 'Принять приглашение',
     language: 'Язык',
     description: '{{inviter}} приглашает вас.',
@@ -359,16 +372,16 @@ const ruRU: LocaleResource<typeof enUS> = {
     password: 'Пароль',
     nameRequired: 'Введите имя.',
     passwordTooShort: 'Пароль должен содержать не менее {{min}} символов.',
-    submit: 'Создать аккаунт и присоединиться',
+    submit: 'Создать учётную запись и присоединиться',
     join: 'Принять приглашение',
     submitting: 'Присоединение…',
     signedIn:
-      'Вы вошли как {{name}}. Выйдите, чтобы принять это приглашение с новым аккаунтом.',
+      'Вы вошли как {{name}}. Выйдите, чтобы принять это приглашение с новой учётной записью.',
     signOut: 'Выйти',
     signOutFailed: 'Не удалось выйти.',
     existingAccount:
-      'Для этого адреса уже есть аккаунт. Войдите с ним, чтобы продолжить.',
-    alreadyHaveAccount: 'Уже есть аккаунт? Войти',
+      'Для этого адреса уже есть учётная запись. Войдите с ней, чтобы продолжить.',
+    alreadyHaveAccount: 'Уже есть учётная запись? Войти',
     goToLogin: 'Перейти ко входу',
     accountCreated: 'Ваша учётная запись создана. Войдите, чтобы продолжить.',
     errors: {
@@ -379,7 +392,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       password: 'Пароль не соответствует требованиям.',
       usernameConflict:
         'Это имя уже используется как имя пользователя или адрес эл. почты. Выберите другое.',
-      accountConflict: 'Аккаунт с этим адресом создать нельзя.',
+      accountConflict: 'Учётную запись с этим адресом создать нельзя.',
       failed: 'Что-то пошло не так. Повторите попытку.',
     },
   },

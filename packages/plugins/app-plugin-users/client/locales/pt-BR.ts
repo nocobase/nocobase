@@ -69,6 +69,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     refreshing: 'Atualizando',
   },
   management: {
+    outcomeRetryRefused:
+      'A nova tentativa do último salvamento foi recusada pelo motivo abaixo, então ainda não se sabe se o salvamento anterior foi concluído. Confira primeiro a lista de usuários. Se ele não estiver lá, escolha “Não foi salvo, continuar” para editar o formulário e salvar novamente.',
     assignRoleRequired:
       'Criar um usuário também define seus papéis, e você não tem permissão para atribuir papéis. Peça essa permissão a um administrador.',
     createdAt: 'Criado em',
@@ -92,6 +94,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     resetPasswordTitle: 'Redefinir a senha de "{{name}}"?',
     showPassword: 'Mostrar senha',
     errors: {
+      roleScopeRequired:
+        'Escolha um papel para cada escopo de papéis obrigatório.',
+      invalidRoleScopeValue:
+        'Um dos papéis selecionados não pode ser atribuído aqui. Atualize a página e escolha novamente.',
+      roleScopeNotFound:
+        'Um escopo de papéis não existe mais. Atualize a página e tente novamente.',
       deletionNotConfigured:
         'Este aplicativo não permite excluir usuários. Desative a conta em vez disso.',
       emailConflict: 'Este e-mail já é usado por outra conta.',
@@ -123,7 +131,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     assignedRoles: 'Papéis atribuídos',
     backToSource: 'Voltar à página anterior',
     cancel: 'Cancelar',
-    clear: 'Limpar filtros',
     confirm: 'Confirmar',
     conflict:
       'A solicitação entra em conflito com os dados atuais. Revise o registro mais recente antes de tentar novamente.',
@@ -169,7 +176,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     revokeTitle: 'Revogar as sessões de "{{name}}"?',
     roleFilter: 'Filtrar por papel',
     roleFilterIncomplete:
-      'Escolha um escopo de papel e um papel, ou limpe os filtros.',
+      'Escolha um escopo de papéis e um papel, ou limpe os filtros.',
     save: 'Salvar',
     saved: '"{{name}}" salvo',
     saving: 'Salvando…',
@@ -201,6 +208,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     total_many: '{{count}} de usuários',
   },
   invitations: {
+    tooManyEmails: 'Convide no máximo {{max}} endereços de uma vez.',
+    assignRoleRequired:
+      'Novas contas precisam de um papel, e você não tem permissão para atribuir papéis. Peça essa permissão a um administrador.',
     actionFailed: 'Não foi possível atualizar o convite',
     actionsFor: 'Ações do convite para {{email}}',
     copyLink: 'Copiar link',
@@ -272,7 +282,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       variables: {
         app: 'Nome do aplicativo',
         inviter: 'Nome de quem enviou o convite',
-        items: 'Funções ou acessos concedidos pelo convite',
+        items: 'Papéis ou acessos concedidos pelo convite',
         date: 'Quando o convite expira, no idioma do e-mail e em UTC',
         url: 'Link para aceitar o convite; a pré-visualização usa um link fictício',
       },
@@ -280,9 +290,11 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed:
+      'Não foi possível carregar algumas das pessoas selecionadas.',
     types: {
       users: 'Usuários específicos',
-      role: 'Usuários com uma função',
+      role: 'Usuários com um papel',
     },
     conditions: 'Condições',
     conditionLabel: 'Condição {{position}}: {{title}}',
@@ -314,14 +326,14 @@ const ptBR: LocaleResource<typeof enUS> = {
     loadMore: 'Carregar mais ({{shown}} de {{total}})',
     noUsersFound: 'Nenhum usuário encontrado',
     loadUsersFailed: 'Não foi possível carregar os usuários.',
-    searchRoles: 'Pesquisar funções',
-    searchRolesFor: 'Pesquisar funções para {{label}}',
-    roleScopeFor: 'Tipo de função para {{label}}',
-    multipleRoles: 'Várias funções',
-    noRolesFound: 'Nenhuma função encontrada',
-    loadRolesFailed: 'Não foi possível carregar as funções.',
-    missingRole: 'Função excluída: {{role}}',
-    missingRoleScope: 'O tipo de função “{{scope}}” não existe mais.',
+    searchRoles: 'Pesquisar papéis',
+    searchRolesFor: 'Pesquisar papéis para {{label}}',
+    roleScopeFor: 'Tipo de papel para {{label}}',
+    multipleRoles: 'Vários papéis',
+    noRolesFound: 'Nenhum papel encontrado',
+    loadRolesFailed: 'Não foi possível carregar os papéis.',
+    missingRole: 'Papel excluído: {{role}}',
+    missingRoleScope: 'O tipo de papel “{{scope}}” não existe mais.',
     invalidCondition:
       'As configurações salvas desta condição são inválidas. Redefina-a ou remova-a.',
     resetCondition: 'Redefinir condição',
@@ -331,17 +343,20 @@ const ptBR: LocaleResource<typeof enUS> = {
       subjectRequired:
         'Esta condição depende de quem inicia o trabalho, e não há nenhuma pessoa para quem visualizá-la.',
       referenceNotFound:
-        'Algo a que esta condição se refere não existe mais, como uma função excluída. Atualize-a ou remova-a.',
+        'Algo a que esta condição se refere não existe mais, como um papel excluído. Atualize-a ou remova-a.',
       invalidParams: 'Esta condição está incompleta ou é inválida.',
       previewFailed:
         'Não foi possível visualizar os usuários. Tente novamente.',
     },
   },
   accept: {
-    title: 'Aceite o convite',
+    passwordTooLong: 'A senha pode ter no máximo {{max}} caracteres.',
+    signInFailed: 'Sua conta foi criada, mas não foi possível entrar.',
+    summarySeparator: ', ',
+    title: 'Aceitar o convite',
     language: 'Idioma',
     description: '{{inviter}} convidou você.',
-    summary: 'Você também participará: {{items}}',
+    summary: 'Você também ingressará em: {{items}}',
     loading: 'Carregando o convite…',
     email: 'E-mail',
     name: 'Nome',
@@ -352,18 +367,18 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Você pode usar este nome de usuário para entrar. 3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
     password: 'Senha',
     nameRequired: 'Digite seu nome.',
-    passwordTooShort: 'A senha precisa de pelo menos caracteres {{min}}.',
-    submit: 'Crie uma conta e participe',
+    passwordTooShort: 'A senha precisa ter pelo menos {{min}} caracteres.',
+    submit: 'Criar conta e ingressar',
     join: 'Aceitar convite',
-    submitting: 'Juntando-se…',
+    submitting: 'Ingressando…',
     signedIn:
       'Você está conectado como {{name}}. Saia para aceitar este convite com uma nova conta.',
     signOut: 'Sair',
     signOutFailed: 'Não foi possível sair.',
     existingAccount:
-      'Este endereço já possui uma conta. Faça login com ele para continuar.',
+      'Este endereço já possui uma conta. Entre com ela para continuar.',
     alreadyHaveAccount: 'Já tem uma conta? Entre',
-    goToLogin: 'Vá para fazer login',
+    goToLogin: 'Ir para a tela de entrada',
     accountCreated: 'Sua conta foi criada. Entre para continuar.',
     errors: {
       notFound: 'Este link de convite não é válido.',
@@ -374,7 +389,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       usernameConflict:
         'Este nome já é usado como nome de usuário ou e-mail. Escolha outro.',
       accountConflict: 'Uma conta com este endereço não pode ser criada.',
-      failed: 'Algo correu mal. Por favor, tente novamente.',
+      failed: 'Algo deu errado. Tente novamente.',
     },
   },
 };

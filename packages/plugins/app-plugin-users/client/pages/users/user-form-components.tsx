@@ -357,7 +357,11 @@ export function UserFormFrame<
             {frame.unresolved ? (
               <Alert id={frame.unresolved.id} tabIndex={-1} className='mb-4'>
                 <AlertDescription className='flex flex-col items-start gap-2'>
-                  {t('management.outcomeUnresolved')}
+                  {t(
+                    frame.unresolved.reason === 'retryRefused'
+                      ? 'management.outcomeRetryRefused'
+                      : 'management.outcomeUnresolved',
+                  )}
                   <Button
                     type='button'
                     variant='outline'

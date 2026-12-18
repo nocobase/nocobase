@@ -90,10 +90,16 @@ export interface InvitationPageState {
   readonly token: string;
   readonly users: UsersClient;
   readonly lookup: InvitationLookup;
-  /** The link was accepted and the new account is signing in; the page moves to `/` once its session arrives. */
+  /** The link was accepted and its account signed in; the page moves to `/` once the session arrives. */
   readonly joined: boolean;
-  /** Marks the link accepted. `InvitationAcceptForm` calls it. */
+  /** Marks the link joined, once its account has signed in. `InvitationAcceptForm` calls it. */
   readonly join: () => void;
+  /**
+   * Remembers, while the new account signs in, that this link was accepted (`true`), or forgets it when signing in
+   * failed (`false`). Signing in may unmount the page while the session loads; the page that mounts next goes in once
+   * the session arrives.
+   */
+  readonly expectJoin: (expected: boolean) => void;
 }
 
 /**
@@ -106,10 +112,15 @@ export function useInvitationPage(): InvitationPageState {
   const { token = '' } = useParams();
   const navigate = useNavigate();
   const { session } = useAuthentication();
-  const [lookup, setLookup] = useState<InvitationLookup>({
-    state: 'loading',
-  });
-  const [joined, setJoined] = useState(() => joinedToken() === token);
+  // Both are kept with the link they belong to, so opening another link starts from its own lookup.
+  const [lookupState, setLookupState] = useState<{
+    readonly token: string;
+    readonly lookup: InvitationLookup;
+  }>();
+  const lookup: InvitationLookup =
+    lookupState?.token === token ? lookupState.lookup : { state: 'loading' };
+  const [joinedFor, setJoinedFor] = useState(joinedToken);
+  const joined = joinedFor === token;
   const { locales, change } = usePageLocale();
   // The invitation's language once per link, for a visitor not signed in: a signed-in person keeps their own, and a
   // later choice on the page is not overridden.
@@ -137,9 +148,15 @@ export function useInvitationPage(): InvitationPageState {
     if (joined) return;
     let active = true;
     lookUp(token).then(
-      (invitation) => active && setLookup({ state: 'open', invitation }),
+      (invitation) =>
+        active &&
+        setLookupState({ token, lookup: { state: 'open', invitation } }),
       (error: unknown) =>
-        active && setLookup({ state: 'failed', error: errorKey(error) }),
+        active &&
+        setLookupState({
+          token,
+          lookup: { state: 'failed', error: errorKey(error) },
+        }),
     );
     return () => {
       active = false;
@@ -155,7 +172,14 @@ export function useInvitationPage(): InvitationPageState {
 
   const join = useCallback(() => {
     rememberJoined(token);
-    setJoined(true);
+    setJoinedFor(token);
   }, [token]);
-  return { token, users, lookup, joined, join };
+  const expectJoin = useCallback(
+    (expected: boolean) => {
+      if (expected) rememberJoined(token);
+      else if (joinedToken() === token) rememberJoined(null);
+    },
+    [token],
+  );
+  return { token, users, lookup, joined, join, expectJoin };
 }
