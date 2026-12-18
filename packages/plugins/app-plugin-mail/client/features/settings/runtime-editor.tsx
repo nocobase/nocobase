@@ -235,8 +235,11 @@ export function RuntimeEditor({
                     })}
                   </FieldError>
                 ) : null}
-                {/* Push the deployment keeps on still needs a secret. */}
-                {!gmail.length && !secret.value && !form.pushSecret
+                {/* Push the deployment keeps on still needs a secret. Gmail's address row offers it unless tokens
+                    verify Gmail push, whose address carries no secret but whose webhook still requires one. */}
+                {(!gmail.length || tokenVerified) &&
+                !secret.value &&
+                !form.pushSecret
                   ? generate
                   : null}
               </RuntimeRow>

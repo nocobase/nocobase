@@ -27,7 +27,7 @@ import {
 import { environmentProvider, envString } from '@nocobase/config/providers/env';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   activeMailPush,
@@ -41,8 +41,14 @@ import { createMailSettingsProvider } from '../../server/settings-configuration.
 import { MailProvidersService } from '../../server/services/providers.js';
 import {
   mailProviderRegistryToken,
+  mailRuntimeToken,
   mailServiceToken,
+  mailStoreToken,
 } from '../../server/tokens.js';
+import { createMailPushWebhookRoutes } from '../../server/callbacks/push-webhook.js';
+import type { GooglePushTokenVerifier } from '../../server/adapters/gmail/push-auth.js';
+import type { MailStore } from '../../server/contracts/persistence.js';
+import type { MailRuntimeService } from '../../server/contracts/service.js';
 import type { MailService } from '../../server/types.js';
 import type { MailSettingsOverview } from '../../shared/mail.js';
 import { mailApiRoutes, testMailAuthorization } from '../helpers/api-routes.js';
@@ -487,6 +493,79 @@ describe('Mail settings saved at runtime', () => {
       automaticSyncIntervalMinutes: null,
     });
     expect(mail().automaticSyncIntervalMs).toBe(300_000);
+  });
+
+  it('accepts a verified Gmail push once the first secret is saved while the deployment keeps push on', async () => {
+    const { app, patch, overview } = await settings({
+      env: { MAIL_PUSH_ENABLED: 'true' },
+      mail: {
+        pushWebhookUrl: 'https://app.example.com/main/mail/webhooks',
+        gmailPushAudience: 'https://app.example.com/main/mail/webhooks',
+        gmailPushServiceAccount: 'push@project.iam.gserviceaccount.com',
+        providers: {
+          google: { ...gmail, pushTopicName: 'projects/p/topics/t' },
+        },
+      },
+    });
+    const account = {
+      id: 'account-1',
+      userId: 'user-1',
+      provider: { type: 'gmail', name: 'google' },
+      address: 'user@example.com',
+      credentialReference: 'credential-1',
+      scopes: [],
+      status: 'active' as const,
+    };
+    app.container.instance(mailStoreToken, {
+      findActiveAccountsForPush: async () => [account],
+    } as unknown as MailStore);
+    const schedulePushSyncBatch = vi.fn(async () => undefined);
+    app.container.instance(mailRuntimeToken, {
+      schedulePushSyncBatch,
+    } as unknown as MailRuntimeService);
+    const verify = vi.fn<GooglePushTokenVerifier>(async () => true);
+    const webhook = await createMailPushWebhookRoutes({
+      verifyGooglePushToken: verify,
+    }).createRouter(app);
+    const push = () =>
+      webhook.request('/mail/webhooks/gmail/google', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer token',
+        },
+        body: JSON.stringify({
+          message: {
+            data: Buffer.from(
+              JSON.stringify({ emailAddress: 'user@example.com' }),
+            ).toString('base64url'),
+          },
+        }),
+      });
+
+    const before = (await overview()).runtime;
+    expect(before.pushEnabled).toMatchObject({
+      value: true,
+      source: 'environment',
+    });
+    expect(before.pushWebhookSecretConfigured).toMatchObject({
+      value: false,
+      editable: true,
+    });
+    expect(before.gmailPushTokenVerified.value).toBe(true);
+    // Push is not active without its secret, whatever the token says.
+    expect((await push()).status).toBe(401);
+
+    const saved = await patch('runtime', {
+      pushWebhookSecret: 'fixture-secret_'.repeat(3),
+    });
+    expect(saved.status).toBe(200);
+    expect((await push()).status).toBe(202);
+    expect(verify).toHaveBeenCalledWith('Bearer token', {
+      audience: 'https://app.example.com/main/mail/webhooks',
+      serviceAccountEmail: 'push@project.iam.gserviceaccount.com',
+    });
+    expect(schedulePushSyncBatch).toHaveBeenCalledExactlyOnceWith([account]);
   });
 
   it('turns push on and off and changes the return page without answering the secret', async () => {

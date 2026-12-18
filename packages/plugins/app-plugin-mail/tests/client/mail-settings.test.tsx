@@ -589,6 +589,33 @@ describe('[UI] Mail settings page', () => {
     ).toBeVisible();
   });
 
+  it('generates and saves the first secret while the deployment keeps push on and tokens verify Gmail push', async () => {
+    const { user } = await runtimePage({
+      pushEnabled: { value: true, source: 'environment' },
+      pushWebhookUrl: {
+        value: 'https://mail.acme.com/hooks',
+        source: 'config',
+      },
+      pushWebhookSecretConfigured: { ...setting(false), editable: true },
+      gmailPushTokenVerified: { value: true, source: 'config' },
+    });
+    await user.click(
+      await screen.findByRole('button', { name: 'Generate a new address' }),
+    );
+    // The copied address still carries no secret.
+    expect(
+      screen.getByText('https://mail.acme.com/hooks/gmail/gmail'),
+    ).toBeVisible();
+    expect(screen.queryByText(/[0-9a-f]{48}/u)).toBe(null);
+    await user.click(save());
+    await waitFor(() =>
+      expect(mail.updateRuntimeSettings).toHaveBeenCalledWith({
+        revision: '7',
+        pushWebhookSecret: expect.stringMatching(/^[0-9a-f]{48}$/u),
+      }),
+    );
+  });
+
   it.each([
     // Set by the deployment, which does not keep the switch from working.
     [true, 'https://mail.acme.com/hooks'],
