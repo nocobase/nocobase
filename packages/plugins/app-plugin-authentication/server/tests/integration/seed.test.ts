@@ -25,6 +25,7 @@ describe('configured initial administrator', () => {
   const databases: TestDatabase[] = [];
   afterEach(async () => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     await Promise.all(
       databases.splice(0).map((testDatabase) => testDatabase.destroy()),
     );
@@ -36,12 +37,17 @@ describe('configured initial administrator', () => {
     databases.push(testDatabase);
     return testDatabase.database;
   }
-  function seed(database: DatabaseManager, initialAdmin?: unknown) {
+  function seed(
+    database: DatabaseManager,
+    initialAdmin?: unknown,
+    values: Readonly<Record<string, unknown>> = {},
+  ) {
     return createSeeder({
       database,
       sources: sources('seeds'),
       config: {
         get<T>(key: string): T | undefined {
+          if (Object.hasOwn(values, key)) return values[key] as T;
           return (
             key === 'users.initialAdmin'
               ? initialAdmin
@@ -172,6 +178,69 @@ describe('configured initial administrator', () => {
       ).toEqual([{ username: 'valid' }]);
     },
   );
+
+  it.each([
+    {
+      initialAdmin: undefined,
+      error: 'users.initialAdmin is required in production',
+    },
+    {
+      initialAdmin: { username: 'owner', password: 'admin123' },
+      error: 'still the example password',
+    },
+    {
+      initialAdmin: { password: ' admin123 ' },
+      error: 'still the example password',
+    },
+  ])(
+    'refuses the well-known administrator in production: $error',
+    async ({ initialAdmin, error }) => {
+      vi.stubEnv('NODE_ENV', 'production');
+      const database = await setup();
+      await expect(seed(database, initialAdmin)).rejects.toThrow(error);
+      expect(
+        await database
+          .connection()
+          .query.selectFrom('user')
+          .selectAll()
+          .execute(),
+      ).toEqual([]);
+      await seed(database, { password: 'a-production-password' });
+      expect(
+        await database
+          .connection()
+          .query.selectFrom('user')
+          .select('username')
+          .execute(),
+      ).toEqual([{ username: 'nocobase' }]);
+    },
+  );
+
+  it('holds the initial password to the configured password lengths', async () => {
+    const database = await setup();
+    await expect(seed(database, { password: 'short' })).rejects.toThrow(
+      'users.initialAdmin.password must be 8 to 128 characters long',
+    );
+    await expect(
+      seed(
+        database,
+        { password: 'long-enough-for-the-default' },
+        { 'auth.emailAndPassword.maxPasswordLength': 12 },
+      ),
+    ).rejects.toThrow('must be 8 to 12 characters long');
+    await seed(
+      database,
+      { password: 'short' },
+      { 'auth.emailAndPassword.minPasswordLength': 4 },
+    );
+    expect(
+      await database
+        .connection()
+        .query.selectFrom('user')
+        .selectAll()
+        .execute(),
+    ).toHaveLength(1);
+  });
 
   it('rolls back the user if credential insertion fails and can retry', async () => {
     const database = await setup();

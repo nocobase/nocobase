@@ -165,6 +165,32 @@ describe('API documentation access and the Better Auth fragment', () => {
     });
   });
 
+  it('refuses a credential another plugin issues, such as an agent run token', async () => {
+    const remove = app.container
+      .resolve(authenticationToken)
+      .addCredentialResolver(async (headers) =>
+        headers.get('x-test-run-token')
+          ? {
+              type: 'run',
+              id: 'run-1',
+              userId: session.user.id,
+              scheme: 'runToken',
+            }
+          : undefined,
+      );
+    try {
+      const response = await request('/api/swagger', {
+        'x-test-run-token': 'token',
+      });
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'API_DOCS_UNAUTHENTICATED' },
+      });
+    } finally {
+      remove();
+    }
+  });
+
   it('serves the document and the Swagger UI page to a signed-in session, without touching its cookies', async () => {
     const document = await request('/api/swagger', { cookie: session.cookie });
     expect(document.status).toBe(200);

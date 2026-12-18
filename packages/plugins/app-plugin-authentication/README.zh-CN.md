@@ -75,7 +75,7 @@ users:
     password: your-initial-password
 ```
 
-不配置整个 `initialAdmin` 节点时，保留默认账号 `nocobase/admin123`；显式配置时必须提供非空密码，省略用户名则使用 `nocobase`，省略邮箱则使用 `admin@nocobase.com`。用户名支持 3–30 个字母、数字、下划线或点，邮箱须为有效地址，两者存储时均转为小写。密码经哈希后写入数据库，配置值不传给 Better Auth 的运行时 options。
+不配置整个 `initialAdmin` 节点时，非生产环境保留默认账号 `nocobase/admin123`；`NODE_ENV=production` 时缺少 `users.initialAdmin`，或密码仍是 `config.example.yml` 中的示例值（如 `admin123`），Seed 会拒绝执行并报错。显式配置时必须提供非空密码，长度须在 `auth.emailAndPassword.minPasswordLength` 与 `maxPasswordLength` 之间（默认 8–128），省略用户名则使用 `nocobase`，省略邮箱则使用 `admin@nocobase.com`。用户名支持 3–30 个字母、数字、下划线或点，邮箱须为有效地址，两者存储时均转为小写。密码经哈希后写入数据库，配置值不传给 Better Auth 的运行时 options。
 
 配置只在用户表为空时生效。已有安装、重复执行 Seed 或之后修改配置，都不会重置账号或密码。root 授权 Seed 使用相同配置中的用户名定位管理员。
 

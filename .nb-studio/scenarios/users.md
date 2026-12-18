@@ -71,7 +71,7 @@ function: User management
   {
     "key": "users.disable",
     "title": "An administrator disables a user",
-    "expected": "The account is shown as disabled and the user cannot start a new session.",
+    "expected": "The account is shown as disabled. The user cannot start a new session, and their open sessions, API keys and earlier password reset links stop working, including for changing their profile or password.",
     "permission": true
   },
   {
@@ -83,7 +83,7 @@ function: User management
   {
     "key": "users.reset-password",
     "title": "An administrator resets a user's password",
-    "expected": "The selected user can sign in using the newly set password.",
+    "expected": "The selected user can sign in using the newly set password, and a password reset link sent to them before the reset no longer changes the password.",
     "permission": true
   },
   {

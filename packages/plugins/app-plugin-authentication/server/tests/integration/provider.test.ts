@@ -31,6 +31,7 @@ vi.mock('../../auth.js', async (importOriginal) => {
 import {
   AuthenticationProvider,
   createCookiePrefix,
+  redactLogDetails,
   resolvePublicPath,
   toPublicRequest,
 } from '../../providers/authentication.js';
@@ -309,6 +310,79 @@ describe('authentication provider', () => {
     );
     expect(publicRequest.headers.get('x-test')).toBe('value');
     await expect(publicRequest.json()).resolves.toEqual({ username: 'admin' });
+
+    // The spelling the audit records is the one Better Auth serves, with or without a base path.
+    for (const [base, expected] of [
+      ['/main', 'http://localhost/main/api/auth/sign-in/email?x=1'],
+      ['', 'http://localhost/api/auth/sign-in/email?x=1'],
+    ] as const)
+      expect(
+        toPublicRequest(
+          new Request('http://localhost/api//auth/sign-in/email//?x=1'),
+          base,
+        ).url,
+      ).toBe(expected);
+    const canonical = new Request('http://localhost/api/auth/get-session');
+    expect(toPublicRequest(canonical, '')).toBe(canonical);
+  });
+
+  it('logs Better Auth at the application level with its details redacted at any depth', async () => {
+    const log = { level: 'info', info: vi.fn(), warn: vi.fn() };
+    const container = createDependencies();
+    container.instance(loggingToken, {
+      getLogger: () => log,
+    } as never);
+    const provider = new AuthenticationProvider({
+      appName: 'main',
+      publicBasePath: '/',
+      config: await createConfig(),
+      container,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+      router: new Hono(),
+    });
+    provider.register();
+    container.resolve(authenticationToken);
+    const logger = createAuthentication.mock.lastCall?.[0]?.logger;
+    expect(logger?.level).toBe('info');
+    logger?.log?.('warn', 'Sign-in failed', {
+      body: { email: 'a@example.com', password: 'secret-value' },
+      headers: [{ authorization: 'Bearer abc', cookie: 'x=1' }],
+    });
+    expect(log.warn).toHaveBeenCalledWith(
+      {
+        details: [
+          {
+            body: { email: 'a@example.com', password: '[REDACTED]' },
+            headers: [{ authorization: '[REDACTED]', cookie: '[REDACTED]' }],
+          },
+        ],
+      },
+      'Sign-in failed',
+    );
+    expect(redactLogDetails('header Bearer abc.def')).toBe(
+      'header Bearer [REDACTED]',
+    );
+  });
+
+  it('backs Better Auth with the cache only when every instance shares it', async () => {
+    const container = createDependencies();
+    const caching = container.resolve(cachingToken) as unknown as {
+      describe: ReturnType<typeof vi.fn>;
+    };
+    caching.describe.mockReturnValue({ sharing: 'shared' });
+    const provider = new AuthenticationProvider({
+      appName: 'main',
+      publicBasePath: '/',
+      config: await createConfig(),
+      container,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+      router: new Hono(),
+    });
+    provider.register();
+    container.resolve(authenticationToken);
+    expect(createAuthentication.mock.lastCall?.[0]).toHaveProperty(
+      'secondaryStorage',
+    );
   });
 
   it('separates cookies of apps that share a host but not a port', () => {

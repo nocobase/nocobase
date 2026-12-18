@@ -19,21 +19,27 @@ export function accountDisabledError(): APIError {
 }
 
 /**
- * Makes the session lookups of one Better Auth request refuse inactive accounts. A stored session (database or
- * secondary storage) of a disabled or deleted user resolves to no session, without another query: the lookup already
- * reads the user. On `/get-session`, an API key plugin answers with the key's user before any later hook can look at
- * it, so the user lookup it makes refuses inactive accounts too.
+ * Makes the session lookups of one Better Auth request refuse inactive accounts. A stored session of a disabled or
+ * deleted user resolves to no session. Reads use the user the lookup returns, which costs nothing more; a session kept
+ * in secondary storage carries a copy of the user, so a write (any method but GET) reads the account itself as well.
+ * On `/get-session`, an API key plugin answers with the key's user before any later hook can look at it, so the user
+ * lookup it makes refuses inactive accounts too.
  */
 export function guardSessionLookups(ctx: {
   readonly path?: string;
+  readonly request?: Request;
   readonly context: Pick<AuthContext, 'internalAdapter'>;
 }): void {
   const adapter = ctx.context.internalAdapter;
+  const write = ctx.request !== undefined && ctx.request.method !== 'GET';
   const guarded: AuthContext['internalAdapter'] = {
     ...adapter,
     findSession: async (token) => {
       const found = await adapter.findSession(token);
-      return found && isInactiveUser(found.user) ? null : found;
+      if (!found || isInactiveUser(found.user)) return null;
+      if (write && isInactiveUser(await adapter.findUserById(found.user.id)))
+        return null;
+      return found;
     },
   };
   if (ctx.path === '/get-session')

@@ -136,7 +136,9 @@ Prefer props and page composition in `client/pages/auth/`, then new application 
 - Never log a password, session token, verification value, ticket, or OAuth
   token. Log user ids, request ids, and outcomes.
 - A disabled account is rejected at sign-in with `403 ACCOUNT_DISABLED`, and
-  its existing sessions and realtime connections are revoked at once. Do not
+  its existing sessions and realtime connections are revoked at once. A
+  disabled or deleted account is refused on every `/api/auth/*` endpoint too,
+  whatever credential it presents (session, cached cookie, API key). Do not
   add a parallel "active" flag.
 
 ## Verification
@@ -163,7 +165,7 @@ Prefer props and page composition in `client/pages/auth/`, then new application 
 
 ## Initial administrator
 
-Before the first seed run, set `users.initialAdmin.username`, `users.initialAdmin.email` and `users.initialAdmin.password` in application configuration to customize the bootstrap account. Omitting the entire node preserves `nocobase` / `admin@nocobase.com` / `admin123`; an explicit node requires a nonempty password and defaults the username to `nocobase` and the email to `admin@nocobase.com`. Usernames contain 3–30 letters, digits, underscores or dots, emails must be valid addresses, and both are stored lowercase. Initialization only runs when the user table is empty, hashes the password and grants the newly created account root permission through the authorization plugin. After initialization, configuration changes do not reset accounts or rerun the recorded seeds. The root permission seed selects the administrator by the same configured username. Use the user administration service for subsequent account changes. Do not edit historical seeds or add a competing administrator seed.
+Before the first seed run, set `users.initialAdmin.username`, `users.initialAdmin.email` and `users.initialAdmin.password` in application configuration to customize the bootstrap account. Omitting the entire node preserves `nocobase` / `admin@nocobase.com` / `admin123` outside production; with `NODE_ENV=production` the seed refuses to run without `users.initialAdmin`, or with a password that is still a `config.example.yml` placeholder such as `admin123`. An explicit node requires a nonempty password between `auth.emailAndPassword.minPasswordLength` and `maxPasswordLength` (8 and 128 by default) and defaults the username to `nocobase` and the email to `admin@nocobase.com`. Usernames contain 3–30 letters, digits, underscores or dots, emails must be valid addresses, and both are stored lowercase. Initialization only runs when the user table is empty, hashes the password and grants the newly created account root permission through the authorization plugin. After initialization, configuration changes do not reset accounts or rerun the recorded seeds. The root permission seed selects the administrator by the same configured username. Use the user administration service for subsequent account changes. Do not edit historical seeds or add a competing administrator seed.
 
 ## Trusted server session creation
 
