@@ -7,7 +7,7 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.list",
     "title": "A user reviews their connected mail accounts",
-    "expected": "The account list shows accounts available to the signed-in user, with Refresh as the icon button after Connect account and a \"Refresh\" tooltip on hover and keyboard focus; while it reloads the accounts its icon spins and further presses do nothing. A member without Mail access sees no My mailboxes entry in Personal settings.",
+    "expected": "The account list shows accounts available to the signed-in user, with Refresh as the icon button after Connect account and a \"Refresh\" tooltip on hover and keyboard focus; while it reloads the accounts its icon spins and further presses do nothing. If refreshing the account list fails, the error is shown and Refresh works again. A member without Mail access sees no My mailboxes entry in Personal settings.",
     "permission": true
   },
   {
