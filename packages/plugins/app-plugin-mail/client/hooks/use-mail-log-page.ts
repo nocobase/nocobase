@@ -44,7 +44,8 @@ export function useReportLoading(
 
 /**
  * One page of a paged list, loaded whenever `load` (memoize it on its filters), the page or the page size changes, or
- * `reload` is called. A new `load` starts over on the first page. The last page stays shown while the next loads.
+ * `reload` is called. A new `load` starts over on the first page. The last page stays shown while the next loads, and
+ * none is shown once it fails.
  */
 export function useMailLogPage<T>(
   load: (page: number, pageSize: number) => Promise<MailOffsetPage<T>>,
@@ -90,9 +91,11 @@ export function useMailLogPage<T>(
     };
   }, [request, t]);
   const current = settled?.request === request ? settled : undefined;
+  // A page that failed shows no rows rather than those of the page before, which no longer match the filters or page.
+  const visible = current?.error ? undefined : shown;
   return {
-    items: shown?.items ?? [],
-    total: shown?.total ?? 0,
+    items: visible?.items ?? [],
+    total: visible?.total ?? 0,
     page: paging.page,
     pageSize: paging.pageSize,
     loading: !current,

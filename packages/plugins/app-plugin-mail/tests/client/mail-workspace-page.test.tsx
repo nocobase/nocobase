@@ -4138,6 +4138,26 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         await new Promise((resolve) => setTimeout(resolve, 350));
       });
       expect(mail.listManagedMessages).toHaveBeenCalledTimes(calls);
+      // The subject search still applies while the participant waits to be corrected.
+      await user.type(
+        screen.getByRole('textbox', { name: 'Subject keyword' }),
+        'renewal',
+      );
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
+          expect.objectContaining({ q: 'renewal' }),
+        ),
+      );
+      expect(mail.listManagedMessages.mock.lastCall![0]).not.toHaveProperty(
+        'participant',
+      );
+      // A list that fails to load shows no rows from before.
+      mail.listManagedMessages.mockRejectedValueOnce(
+        new Error('Team mail down'),
+      );
+      await user.click(screen.getByRole('checkbox', { name: 'Starred only' }));
+      expect(await screen.findByText('Team mail down')).toBeInTheDocument();
+      expect(screen.queryAllByRole('button', { name: 'one' })).toEqual([]);
 
       await user.click(screen.getByRole('button', { name: 'Reset filters' }));
       await waitFor(() =>
