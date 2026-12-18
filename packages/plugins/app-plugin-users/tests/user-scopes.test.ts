@@ -148,6 +148,66 @@ describe('user scopes', () => {
       ).resolves.toEqual(['Erin']);
     });
 
+    it('checks normalized dependencies before resolving and accepts an unset optional field', async () => {
+      const resolve = vi.fn(async () => [ids.Alice!]);
+      scopes.register({
+        key: 'fixed',
+        title: 'Fixed',
+        params: z.strictObject({}),
+        resolve,
+      });
+      scopes.register({
+        key: 'field',
+        title: 'Field',
+        params: z.strictObject({ field: z.string().trim().min(1) }),
+        needs: ({ field }) => ({
+          subject: true,
+          variables: [`values.${field}`],
+        }),
+        resolve: async ({ field }, { variables, subjectId }) => {
+          const value = (variables!.values as Record<string, string>)[field];
+          return value ? [subjectId!, value] : [];
+        },
+      });
+      const conditions = [
+        { type: 'fixed' },
+        { type: 'field', params: { field: ' owner ' } },
+      ];
+      expect(() => scopes.validate([{ type: 'field' }])).toThrow(
+        expect.objectContaining({ index: 0, field: 'params.field' }),
+      );
+      expect(() => scopes.validate(conditions)).toThrow(
+        expect.objectContaining({
+          code: 'USER_SCOPE_SUBJECT_REQUIRED',
+          index: 1,
+          field: 'subjectId',
+        }),
+      );
+      expect(
+        scopes.validate(conditions, { subject: true, variables: true }),
+      ).toEqual([{}, { subject: true, variables: ['values.owner'] }]);
+      await expect(
+        scopes.resolve(conditions, { subjectId: ids.Bob }),
+      ).rejects.toMatchObject({
+        code: 'USER_SCOPE_VARIABLES_REQUIRED',
+        index: 1,
+        field: 'variables',
+      });
+      expect(resolve).not.toHaveBeenCalled();
+      await expect(
+        scopes.resolve(conditions, {
+          subjectId: ids.Bob,
+          variables: { values: {} },
+        }),
+      ).resolves.toEqual([ids.Alice]);
+      await expect(
+        scopes.resolve(conditions, {
+          subjectId: ids.Bob,
+          variables: { values: { owner: ids.Carol } },
+        }),
+      ).resolves.toEqual([ids.Alice, ids.Bob, ids.Carol]);
+    });
+
     it('resolves a type another plugin registers, in its place in the order', async () => {
       const release = scopes.register({
         key: 'department',
@@ -709,6 +769,37 @@ describe('user scopes', () => {
           fieldViolations: [{ field: 'conditions.0.params.roles' }],
         },
       });
+    });
+
+    it('refuses variable-dependent conditions even when a preview request supplies values', async () => {
+      const resolve = vi.fn(async () => []);
+      scopes.register({
+        key: 'field',
+        title: 'Field',
+        params: z.strictObject({}),
+        needs: () => ({ variables: ['values.owner'] }),
+        resolve,
+      });
+      const router = await createPluginRouter(application('allowed'));
+      const conditions = [{ type: 'field' }];
+      for (const body of [
+        { conditions },
+        { conditions, variables: { values: { owner: ids.Alice } } },
+      ]) {
+        const response = await router.request(
+          '/users/scopes/resolve',
+          post(body),
+        );
+        expect(response.status).toBe(400);
+        if (!('variables' in body))
+          expect(await response.json()).toMatchObject({
+            error: {
+              reason: 'USER_SCOPE_VARIABLES_REQUIRED',
+              fieldViolations: [{ field: 'conditions.0.variables' }],
+            },
+          });
+      }
+      expect(resolve).not.toHaveBeenCalled();
     });
 
     it('previews a condition relative to a person for the signed-in user, and for someone else only with update on that user', async () => {

@@ -294,6 +294,7 @@ const zhCN: UsersResource = {
     resetCondition: '重置条件',
     errors: {
       incomplete: '请完成或删除此条件。',
+      unavailable: '当前位置无法使用此条件。',
       typeNotFound: '服务端没有这种条件类型。',
       subjectRequired: '此条件取决于发起人，当前没有可用于预览的人员。',
       referenceNotFound:

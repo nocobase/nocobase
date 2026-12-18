@@ -94,6 +94,10 @@ export {
   InvitationLoginLink,
   InvitationProblem,
 } from './pages/invitation/invitation-components.js';
+export type {
+  UserScopeCapabilities,
+  UserScopeNeeds,
+} from '../shared/user-scope.js';
 export {
   UserScopePicker,
   type UserScopePickerProps,
@@ -103,6 +107,7 @@ export {
   userScopeTypesToken,
   useUserScopeTypeRegistry,
   useUserScopeTypes,
+  type UserScopeScene,
   type UserScopeParamsEditorProps,
   type UserScopeTypeDefinition,
 } from './user-scopes/registry.js';

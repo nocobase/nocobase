@@ -5,6 +5,16 @@ function: User scopes (choosing people)
 ```json
 [
   {
+    "key": "user-scopes.available-conditions",
+    "title": "A user chooses a condition that can run in the current context",
+    "expected": "Add condition lists only the permitted types whose required context is available. A record field condition is offered only with a record, and selecting it hides the generic user preview."
+  },
+  {
+    "key": "user-scopes.repair-context",
+    "title": "A user corrects a saved condition that requires unavailable record data",
+    "expected": "The saved card stays visible with an error until the user removes it or switches to a supported option. With only valid fixed choices left, Preview users is available again."
+  },
+  {
     "key": "user-scopes.repeated-people",
     "title": "An administrator opens a saved selection that repeats a person",
     "expected": "Each enabled person appears once in first-selected order and the total matches the number of people shown."

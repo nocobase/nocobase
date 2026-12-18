@@ -324,6 +324,7 @@ const viVN: LocaleResource<typeof enUS> = {
     resetCondition: 'Đặt lại điều kiện',
     errors: {
       incomplete: 'Hãy hoàn thành hoặc xóa điều kiện này.',
+      unavailable: 'Không thể dùng điều kiện này ở đây.',
       typeNotFound: 'Máy chủ không có loại điều kiện này.',
       subjectRequired:
         'Điều kiện này phụ thuộc vào người bắt đầu công việc và không có người nào để xem trước.',
