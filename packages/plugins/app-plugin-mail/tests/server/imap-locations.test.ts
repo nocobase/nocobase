@@ -1676,6 +1676,7 @@ describe('IMAP operations on verified copies', () => {
     );
     const attachment = message!.attachments[0];
     const logouts = server.logouts;
+    const closes = server.closes;
     const content = await service().getAttachment(
       owner,
       accountId,
@@ -1685,7 +1686,8 @@ describe('IMAP operations on verified copies', () => {
     // The connection stays open while the stream is in use.
     expect(server.logouts).toBe(logouts);
     await content.stream.cancel();
-    expect(server.logouts).toBe(logouts + 1);
+    expect(server.closes).toBe(closes + 1);
+    expect(server.logouts).toBe(logouts);
 
     const adapter = await adapters.resolve(
       (await store.getAccount(accountId))!,

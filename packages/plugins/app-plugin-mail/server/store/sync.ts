@@ -822,6 +822,17 @@ export class MailSyncStore {
           .select('id')
           .where('accountId', '=', input.run.accountId)
           .where('status', '=', 'invalid')
+          .where((builder) =>
+            builder(
+              'messageId',
+              'in',
+              builder
+                .selectFrom('mailMessages')
+                .select('id')
+                .where('accountId', '=', input.run.accountId)
+                .where('imapOrphanRunId', 'is', null),
+            ),
+          )
           .where(
             'updatedAt',
             '<',
@@ -1770,7 +1781,22 @@ export function createImapLocationPersistence(
     async listKnownLocations() {
       const query = database.query();
       const rows = await select(query)
-        .where('status', '!=', 'invalid')
+        // An interrupted verification can leave an orphan whose only evidence
+        // is an invalid location. Recheck it before authorizing cleanup.
+        .where((builder) =>
+          builder.or([
+            builder('status', '!=', 'invalid'),
+            builder(
+              'messageId',
+              'in',
+              builder
+                .selectFrom('mailMessages')
+                .select('id')
+                .where('accountId', '=', accountId)
+                .where('imapOrphanRunId', 'is not', null),
+            ),
+          ]),
+        )
         .execute<ImapLocationRow>();
       return resolve(query, rows);
     },

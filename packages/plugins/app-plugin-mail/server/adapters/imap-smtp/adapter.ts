@@ -137,6 +137,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     NormalizedMailFolder['type']
   >();
   private imapClient?: ImapFlow;
+  private downloadStream?: Readable;
   private readonly commandMetrics = new ImapCommandMetrics();
   private stopCommandObservation?: () => void;
   private readonly yieldReasons = new Set<'push' | 'uidnext' | 'budget'>();
@@ -1063,15 +1064,19 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           'provider',
           false,
         );
-      download.content.once('end', release);
-      download.content.once('error', () => {
-        this.closeImap();
+      const stream = download.content;
+      this.downloadStream = stream;
+      const finish = () => {
+        if (this.downloadStream === stream) {
+          this.downloadStream = undefined;
+          if (!stream.readableEnded && this.imapClient === client)
+            this.closeImap();
+        }
         release?.();
-      });
-      download.content.once('close', () => {
-        if (!download.content.readableEnded) this.closeImap();
-        release?.();
-      });
+      };
+      stream.once('end', finish);
+      stream.once('error', finish);
+      stream.once('close', finish);
       streamed = true;
       if (signal) addAbortSignal(signal, download.content);
       return {
@@ -1714,6 +1719,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     this.stopCommandObservation?.();
     this.stopCommandObservation = undefined;
     this.smtpTransport.close();
+    // Web stream cancellation can close the adapter before Node emits close.
+    if (this.downloadStream && !this.downloadStream.readableEnded) {
+      this.downloadStream = undefined;
+      this.closeImap();
+    }
     const client = this.imapClient;
     this.imapClient = undefined;
     if (!client) return;

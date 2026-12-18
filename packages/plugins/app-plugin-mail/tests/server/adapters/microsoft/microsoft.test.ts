@@ -362,7 +362,12 @@ describe('Microsoft Mail Provider', () => {
                 size: 4,
               },
             ],
+            '@odata.nextLink':
+              'https://graph.microsoft.com/v1.0/me/messages/inline-message/attachments?$skip=1',
           }),
+        )
+        .mockResolvedValueOnce(
+          Response.json({ value: [{ id: 'second', name: 'second.txt' }] }),
         );
       vi.stubGlobal('fetch', fetchMock);
       const adapter = new MicrosoftMailProviderAdapter(
@@ -389,7 +394,17 @@ describe('Microsoft Mail Provider', () => {
         'messages' in result.value ? result.value.messages[0] : result.value;
       expect(normalized.attachments).toMatchObject([
         { providerAttachmentId: 'image-1', contentId: 'logo', inline: true },
+        { providerAttachmentId: 'second' },
       ]);
+      expect(
+        new URL(String(fetchMock.mock.calls[1][0])).searchParams.get('$top'),
+      ).toBe('100');
+      fetchMock.mockResolvedValueOnce(
+        Response.json({ contentBytes: 'YQ==', size: 55 }),
+      );
+      expect(
+        await adapter.getAttachment('inline-message', 'second'),
+      ).toMatchObject({ ok: true, value: { size: 1 } });
       expect(String(fetchMock.mock.calls[1][0])).toContain(
         '/messages/inline-message/attachments?',
       );

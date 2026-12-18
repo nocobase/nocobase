@@ -37,7 +37,14 @@ async function widenJson(
   };
   const add = async (field: string) =>
     builder.alterCollection(table, (c) => {
-      c.json(field, { db: { nativeType: 'clob' } });
+      // Oracle requires a default to add a mandatory column to a populated table.
+      const array = ['attachments', 'references', 'replyTo'].includes(field);
+      const required =
+        array || ['recipients', 'cursor', 'policy'].includes(field);
+      c.json(field, {
+        db: { nativeType: 'clob' },
+        ...(required ? { nullable: false, defaultValue: array ? [] : {} } : {}),
+      });
     });
   for (const field of fields) {
     await add(temporary);
