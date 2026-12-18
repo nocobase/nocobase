@@ -4071,6 +4071,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
             cc: [{ address: 'carol@example.com' }],
             folderIds: ['INBOX'],
             contentStatus: id === 'two' ? 'deferred' : 'complete',
+            html:
+              id === 'one'
+                ? '<p>Body one</p><img src="cid:logo" alt="Logo">'
+                : undefined,
             attachments: [
               {
                 id: `${id}-file`,
@@ -4080,6 +4084,25 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
                 contentType: 'application/pdf',
                 size: 2048,
                 inline: false,
+              },
+              {
+                id: `${id}-logo`,
+                messageId: id,
+                providerAttachmentId: 'provider-logo',
+                fileName: 'logo.png',
+                contentType: 'image/png',
+                size: 64,
+                inline: true,
+                contentId: 'logo',
+              },
+              {
+                id: `${id}-terms`,
+                messageId: id,
+                providerAttachmentId: 'provider-terms',
+                fileName: 'terms.pdf',
+                contentType: 'application/pdf',
+                size: 1024,
+                inline: true,
               },
             ],
           }),
@@ -4115,7 +4138,17 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       await user.click(row!);
 
       const sheet = await screen.findByRole('dialog', { name: 'one' });
-      expect(await within(sheet).findByText('Body one')).toBeInTheDocument();
+      // Another member's inline images load through the management API, and an inline PDF stays downloadable.
+      const body = await within(sheet).findByTitle<HTMLIFrameElement>('one');
+      expect(body.srcdoc).toContain(
+        '/api/mail/management/accounts/account-1/messages/one/attachments/one-logo',
+      );
+      expect(
+        within(sheet).getByRole('button', { name: 'Download terms.pdf' }),
+      ).toBeInTheDocument();
+      expect(
+        within(sheet).queryByRole('button', { name: 'Download logo.png' }),
+      ).not.toBeInTheDocument();
       expect(
         within(sheet).getByText('Bob <bob@example.com>'),
       ).toBeInTheDocument();
