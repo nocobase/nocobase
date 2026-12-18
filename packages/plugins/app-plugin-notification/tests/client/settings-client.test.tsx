@@ -892,6 +892,35 @@ describe('notification settings page', () => {
     expect(refresh).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('keeps Refresh busy until the delivery log opened after another tab arrives', async () => {
+    const pending: ((response: Response) => void)[] = [];
+    let deliveryReads = 0;
+    await renderSettings(['read', 'manage'], [channel({})], [], {
+      answer: ({ method, path }) => {
+        if (method === 'GET' && path === 'notifications/runtimeSettings')
+          return new Response(null, { status: 404 });
+        if (method !== 'GET' || path !== 'notifications/deliveries')
+          return undefined;
+        deliveryReads += 1;
+        return new Promise<Response>((resolve) => pending.push(resolve));
+      },
+    });
+    await rowOf('mail');
+    fireEvent.click(screen.getByRole('tab', { name: 'Runtime settings' }));
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    // The runtime settings unmount after the log mounts; that must not clear the log's loading.
+    fireEvent.click(screen.getByRole('tab', { name: 'Delivery log' }));
+    await waitFor(() => expect(deliveryReads).toBe(1));
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(refresh);
+    expect(deliveryReads).toBe(1);
+    pending[0]!(new Response(null, { status: 500 }));
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    fireEvent.click(refresh);
+    await waitFor(() => expect(deliveryReads).toBe(2));
+  });
+
   it('opens the guide to adding a notification template from the header of its tab', async () => {
     await renderSettings(['read'], [channel({})], []);
     expect(

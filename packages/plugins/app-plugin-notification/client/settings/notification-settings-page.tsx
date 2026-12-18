@@ -142,7 +142,7 @@ export function NotificationSettingsPage(): ReactElement {
             onChanged={reload}
             channels={channels}
             kinds={kinds.state === 'ready' ? kinds.data : undefined}
-            onLoadingChange={onTabLoadingChange}
+            onLoadingChange={onTabLoadingChange.deliveries}
           />
         </TabsContent>
         <TabsContent value='runtime' className='pt-4'>
@@ -151,7 +151,7 @@ export function NotificationSettingsPage(): ReactElement {
             onGuide={() => openGuide('retry')}
             focusField={field}
             onFocused={clearField}
-            onLoadingChange={onTabLoadingChange}
+            onLoadingChange={onTabLoadingChange.runtime}
           />
         </TabsContent>
       </Tabs>

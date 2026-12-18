@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import {
@@ -42,8 +42,8 @@ interface NotificationSettingsState {
   refresh: () => void;
   /** Whether the page's channels, kinds or the open tab's list are loading, so Refresh shows it and ignores presses. */
   refreshing: boolean;
-  /** For the open tab to tell whether its own list is loading; pass it as the tab's `onLoadingChange`. */
-  onTabLoadingChange: (loading: boolean) => void;
+  /** For each tab to tell whether its own list is loading; pass a tab its entry as `onLoadingChange`. */
+  onTabLoadingChange: Readonly<Record<Tab, (loading: boolean) => void>>;
   /** When `refresh()` ran last, as a timestamp, so a tab that loads its own data can load it again; 0 before. */
   revision: number;
   /** Failed deliveries in the last 24 hours, over every channel. */
@@ -80,7 +80,25 @@ export function useNotificationSettings(): NotificationSettingsState {
     () => api.kinds(),
     'kinds',
   );
-  const [tabLoading, setTabLoading] = useState(false);
+  // Kept per tab: a tab left behind reports it stopped loading after the next one reported it started.
+  const [loadingTabs, setLoadingTabs] = useState<
+    Readonly<Partial<Record<Tab, boolean>>>
+  >({});
+  const onTabLoadingChange = useMemo(
+    () =>
+      Object.fromEntries(
+        NOTIFICATION_SETTINGS_TABS.map((name) => [
+          name,
+          (loading: boolean) =>
+            setLoadingTabs((current) =>
+              Boolean(current[name]) === loading
+                ? current
+                : { ...current, [name]: loading },
+            ),
+        ]),
+      ) as Record<Tab, (loading: boolean) => void>,
+    [],
+  );
   const [revision, setRevision] = useState(0);
   const [adding, setAdding] = useState(false);
   const [guide, setGuide] = useState<string | null>(null);
@@ -147,8 +165,8 @@ export function useNotificationSettings(): NotificationSettingsState {
       reloadKinds();
       setRevision(Date.now());
     },
-    refreshing: channelsLoading || kindsLoading || tabLoading,
-    onTabLoadingChange: setTabLoading,
+    refreshing: channelsLoading || kindsLoading || Boolean(loadingTabs[tab]),
+    onTabLoadingChange,
     revision,
     failures,
     tab,
