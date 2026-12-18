@@ -1054,57 +1054,78 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     },
   );
 
-  it('includes copied reply images in the outgoing attachments without forwarding ordinary files', async () => {
-    const message = {
-      ...createUnreadMessage('image-reply'),
-      read: true,
-      replyTo: [],
-      from: { address: 'sender@example.com' },
-      html: '<p>Original body</p><img src="cid:logo">',
-      attachments: [
-        {
-          id: 'logo',
-          messageId: 'image-reply',
-          providerAttachmentId: 'logo',
-          fileName: 'logo.png',
-          contentType: 'image/png',
-          size: 3,
-          inline: true,
-          contentId: 'logo',
-        },
-      ],
-    };
-    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
-    mail.getMessage.mockResolvedValue(message);
-    mail.downloadAttachment.mockResolvedValue(new Response('png').body);
-    mail.uploadAttachment.mockResolvedValue({
-      id: 'reply-image',
-      fileName: 'logo.png',
-      contentType: 'image/png',
-      size: 3,
-      expiresAt: '',
-    });
-    await renderPage(<MailWorkspacePage />);
-    await user.click(
-      await screen.findByRole('button', { name: /image-reply/ }),
-    );
-    await user.click(await screen.findByRole('button', { name: 'Reply' }));
-    const editor = await screen.findByLabelText('Message body');
-    seedRichTextHtml(editor, '<p>My reply</p>');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
-    );
-    await user.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() =>
-      expect(mail.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attachmentIds: ['reply-image'],
-          replyBodyIncluded: true,
-          html: expect.stringContaining('cid:nocobase-reply-image@mail.inline'),
-        }),
-      ),
-    );
-  });
+  it.each([
+    ['includes', false],
+    ['leaves out', true],
+  ])(
+    '%s copied reply images in the outgoing attachments when the quote is removed: %s',
+    async (_name, removeQuote) => {
+      const message = {
+        ...createUnreadMessage('image-reply'),
+        read: true,
+        replyTo: [],
+        from: { address: 'sender@example.com' },
+        html: '<p>Original body</p><img src="cid:logo">',
+        attachments: [
+          {
+            id: 'logo',
+            messageId: 'image-reply',
+            providerAttachmentId: 'logo',
+            fileName: 'logo.png',
+            contentType: 'image/png',
+            size: 3,
+            inline: true,
+            contentId: 'logo',
+          },
+        ],
+      };
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
+      mail.getMessage.mockResolvedValue(message);
+      mail.downloadAttachment.mockResolvedValue(new Response('png').body);
+      mail.uploadAttachment.mockResolvedValue({
+        id: 'reply-image',
+        fileName: 'logo.png',
+        contentType: 'image/png',
+        size: 3,
+        expiresAt: '',
+      });
+      await renderPage(<MailWorkspacePage />);
+      await user.click(
+        await screen.findByRole('button', { name: /image-reply/ }),
+      );
+      await user.click(await screen.findByRole('button', { name: 'Reply' }));
+      const editor = await screen.findByLabelText('Message body');
+      seedRichTextHtml(editor, '<p>My reply</p>');
+      if (removeQuote) {
+        await user.click(
+          screen.getByRole('button', { name: 'Remove quoted content' }),
+        );
+        // The quote's image does not turn into an ordinary attachment.
+        expect(
+          screen.queryByRole('button', { name: 'Remove logo.png' }),
+        ).not.toBeInTheDocument();
+      }
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
+      );
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() =>
+        expect(mail.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining(
+            removeQuote
+              ? { attachmentIds: [], html: '<p>My reply</p>' }
+              : {
+                  attachmentIds: ['reply-image'],
+                  replyBodyIncluded: true,
+                  html: expect.stringContaining(
+                    'cid:nocobase-reply-image@mail.inline',
+                  ),
+                },
+          ),
+        ),
+      );
+    },
+  );
 
   it('marks opened unread mail as read and immediately invalidates the unread badge', async () => {
     const message = createUnreadMessage('opened');
@@ -2745,24 +2766,49 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
-  it('closes immediately and flushes the draft in the background without a confirmation', async () => {
-    const user = userEvent.setup();
-    await renderPage(<MailWorkspacePage />);
-    const compose = await screen.findByRole('button', { name: 'Compose' });
-    await waitFor(() => expect(compose).toBeEnabled());
-    await user.click(compose);
-    await setFormValue(await screen.findByLabelText('To'), 'draft@example.com');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByLabelText('To')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('dialog', { name: 'Close this message?' }),
-    ).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(mail.saveDraft).toHaveBeenCalledWith(
-        expect.objectContaining({ to: [{ address: 'draft@example.com' }] }),
-      ),
-    );
-  });
+  it.each([
+    ['its sender is known', false],
+    ['its senders are still loading', true],
+  ])(
+    'closes immediately and flushes the draft in the background without a confirmation when %s',
+    async (_name, sendersPending) => {
+      const user = userEvent.setup();
+      let releaseSenders = (): void => {};
+      if (sendersPending) {
+        const identities = mail.listIdentities.getMockImplementation()!;
+        const released = new Promise<void>((resolve) => {
+          releaseSenders = resolve;
+        });
+        mail.listIdentities.mockImplementation(async (accountId: string) => {
+          await released;
+          return identities(accountId);
+        });
+      }
+      await renderPage(<MailWorkspacePage />);
+      const compose = await screen.findByRole('button', { name: 'Compose' });
+      await waitFor(() => expect(compose).toBeEnabled());
+      await user.click(compose);
+      await setFormValue(
+        await screen.findByLabelText('To'),
+        'draft@example.com',
+      );
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByLabelText('To')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('dialog', { name: 'Close this message?' }),
+      ).not.toBeInTheDocument();
+      releaseSenders();
+      await waitFor(() =>
+        expect(mail.saveDraft).toHaveBeenCalledWith(
+          expect.objectContaining({
+            identityId: 'identity-1',
+            to: [{ address: 'draft@example.com' }],
+          }),
+        ),
+      );
+      expect(mail.saveDraft).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('binds current record values when applying a template', async () => {
     mail.listTemplates.mockResolvedValue([
@@ -2822,50 +2868,61 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
-  it('removes inline attachment references when the image is deleted from the body', async () => {
-    await renderPage(<MailWorkspacePage />);
-    const compose = await screen.findByRole('button', { name: 'Compose' });
-    // Compose is rendered before account and provider metadata enables it.
-    await waitFor(() => expect(compose).toBeEnabled());
-    await user.click(compose);
-    await setFormValue(
-      await screen.findByLabelText('To'),
-      'recipient@example.com',
-    );
-    await setFormValue(screen.getByLabelText('Subject'), 'Inline image');
-    const file = new File(['image'], 'inline.png', { type: 'image/png' });
-    const input = await waitFor(() => {
-      const candidate = document.querySelector(
-        'input[accept="image/png,image/jpeg,image/gif,image/webp"]',
+  it.each([
+    ['drops', false],
+    ['keeps', true],
+  ])(
+    '%s the inline attachment of an image deleted from the body, when undo restores it: %s',
+    async (_name, undo) => {
+      await renderPage(<MailWorkspacePage />);
+      const compose = await screen.findByRole('button', { name: 'Compose' });
+      // Compose is rendered before account and provider metadata enables it.
+      await waitFor(() => expect(compose).toBeEnabled());
+      await user.click(compose);
+      await setFormValue(
+        await screen.findByLabelText('To'),
+        'recipient@example.com',
       );
-      expect(candidate).toBeInstanceOf(HTMLInputElement);
-      return candidate as HTMLInputElement;
-    });
-    await user.upload(input, file);
-    await waitFor(() =>
-      expect(screen.getByAltText('inline.png')).toHaveAttribute(
-        'src',
-        '/api/mail/attachments/attachment-1',
-      ),
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Remove report.txt' }),
-    ).not.toBeInTheDocument();
-    const editor = screen.getByLabelText('Message body');
-    seedRichTextHtml(editor, '<p>Remaining text</p>');
-    expect(
-      screen.queryByRole('button', { name: 'Remove report.txt' }),
-    ).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() =>
-      expect(mail.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attachmentIds: [],
-          html: '<p>Remaining text</p>',
-        }),
-      ),
-    );
-  });
+      await setFormValue(screen.getByLabelText('Subject'), 'Inline image');
+      const file = new File(['image'], 'inline.png', { type: 'image/png' });
+      const input = await waitFor(() => {
+        const candidate = document.querySelector(
+          'input[accept="image/png,image/jpeg,image/gif,image/webp"]',
+        );
+        expect(candidate).toBeInstanceOf(HTMLInputElement);
+        return candidate as HTMLInputElement;
+      });
+      await user.upload(input, file);
+      await waitFor(() =>
+        expect(screen.getByAltText('inline.png')).toHaveAttribute(
+          'src',
+          '/api/mail/attachments/attachment-1',
+        ),
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Remove report.txt' }),
+      ).not.toBeInTheDocument();
+      const editor = screen.getByLabelText('Message body');
+      const withImage = editor.innerHTML;
+      seedRichTextHtml(editor, '<p>Remaining text</p>');
+      expect(
+        screen.queryByRole('button', { name: 'Remove report.txt' }),
+      ).not.toBeInTheDocument();
+      // Undo puts the image back as it was in the editor.
+      if (undo) seedRichTextHtml(editor, withImage);
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() =>
+        expect(mail.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            attachmentIds: undo ? ['attachment-1'] : [],
+            html: undo
+              ? expect.stringContaining('cid:')
+              : '<p>Remaining text</p>',
+          }),
+        ),
+      );
+    },
+  );
 
   it('previews an uploaded inline image and sends image-only HTML with its attachment', async () => {
     await renderPage(<MailWorkspacePage />);
@@ -3226,6 +3283,22 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         'nocobase:mail:last-compose-account:v1:user-1',
       ),
     ).toBe('account-3');
+    // The messages left behind the other senders keep their edits as drafts.
+    await waitFor(() =>
+      expect(mail.saveDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: 'account-1',
+          subject: 'First draft',
+          attachmentIds: ['attachment-1'],
+        }),
+      ),
+    );
+    expect(mail.saveDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountId: 'account-2',
+        subject: 'Second draft',
+      }),
+    );
   });
 
   it('keeps available senders when another account fails and excludes inactive or receive-only accounts', async () => {
