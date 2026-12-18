@@ -2,6 +2,7 @@ import * as transports from '@nocobase/mailer';
 import { createServer } from 'node:http';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTestApp } from '@nocobase/app-testing/server';
+import type { AppConfig } from '@nocobase/app-server/config';
 import { mailSenderFactoryToken } from '@nocobase/app-server/mailers';
 import { userManagementServiceToken } from '../server/tokens.js';
 import { createStandaloneServer } from './fixtures/mail-app/server/standalone.js';
@@ -119,6 +120,78 @@ it('submits and accepts an invitation with the default mailer and no Notificatio
     expect(requests).toHaveLength(3);
     // Users and Auth each allocated one transport for their own sender, plus the extra consumer.
     expect(createTransport).toHaveBeenCalledTimes(3);
+  } finally {
+    await app.close();
+    await new Promise<void>((resolve) => receiver.close(() => resolve()));
+  }
+});
+
+it('sends invitations through the first mailer added at runtime, without a restart', async () => {
+  const requests: { body: { text: string } }[] = [];
+  const receiver = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    requests.push({ body: JSON.parse(Buffer.concat(chunks).toString()) });
+    response.setHeader('content-type', 'application/json');
+    response.end(JSON.stringify({ id: 'synthetic-submission' }));
+  });
+  await new Promise<void>((resolve) =>
+    receiver.listen(0, '127.0.0.1', resolve),
+  );
+  const address = receiver.address();
+  if (!address || typeof address === 'string')
+    throw new Error('No fixture port.');
+  const nativeFetch = globalThis.fetch;
+  vi.stubGlobal('fetch', (_url: string, options: RequestInit) =>
+    nativeFetch(`http://127.0.0.1:${address.port}/emails`, options),
+  );
+  const app = await createTestApp({
+    createServer: createStandaloneServer,
+    // Settings saved on a page go to the configuration store; the fixture keeps one in memory.
+    config: { config: { store: { type: 'memory' } } },
+  });
+  try {
+    const signedUp = await app.request('/auth/sign-up/email', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Inviter',
+        email: 'inviter@example.test',
+        password: 'synthetic-password',
+      }),
+    });
+    const { user } = (await signedUp.json()) as { user: { id: string } };
+    const users = app.application.container.resolve(userManagementServiceToken);
+    const [unsent] = await users.invite({
+      emails: ['first@example.test'],
+      invitedBy: user.id,
+    });
+    expect(unsent.emailSent).toBe(false);
+
+    // The first mailer, as System settings › Notifications adds it, becomes the default.
+    const config = app.application.config as AppConfig;
+    await config.update(
+      [
+        {
+          op: 'set',
+          path: 'mailers.system',
+          value: {
+            provider: 'resend',
+            apiKey: 'synthetic-key',
+            from: 'sender@example.test',
+          },
+        },
+        { op: 'set', path: 'mailers.default', value: 'system' },
+      ],
+      { expectedRevision: config.revisions().store! },
+    );
+    const [sent] = await users.invite({
+      emails: ['second@example.test'],
+      invitedBy: user.id,
+    });
+    expect(sent.emailSent).toBe(true);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].body.text).toMatch(/\/main\/invite\//u);
   } finally {
     await app.close();
     await new Promise<void>((resolve) => receiver.close(() => resolve()));
