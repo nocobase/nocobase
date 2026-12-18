@@ -393,13 +393,21 @@ describe('file storage page', () => {
     )!;
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(refresh).toBeDefined());
+    // While the refresh runs, Refresh shows it and ignores another press.
+    expect(screen.getByRole('button', { name: 'Refresh' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(reads).toBe(2);
     fireEvent.click(within(row).getByRole('button', { name: 'Check local' }));
     expect(await within(row).findByText('Read and write OK')).toBeTruthy();
     await act(async () => refresh!(json({ data: storageView() })));
     await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: 'Refresh' }),
-      ).not.toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Refresh' })).toHaveAttribute(
+        'aria-busy',
+        'false',
+      ),
     );
     expect(within(row).getByText('Read and write OK')).toBeTruthy();
     expect(within(row).queryByText('Not checked')).toBeNull();

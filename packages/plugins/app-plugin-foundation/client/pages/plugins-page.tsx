@@ -1,7 +1,7 @@
 import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { PendingButton } from '#components/pending-button';
+import { RefreshButton } from '#components/refresh-button';
 import { resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -11,7 +11,6 @@ import {
   Notice,
   CommandDialog,
 } from '@nocobase/app-plugin-foundation/client/page-kit';
-import { RefreshCw } from 'lucide-react';
 
 import type { ReactElement } from 'react';
 
@@ -34,23 +33,17 @@ export default function PluginsPage(): ReactElement {
   } = usePluginCatalog(i18n.language);
   // A failed refresh keeps the list it had; 401 and 403 get their own message instead of a generic failure.
   const state = resolveListState(query, rows.length);
-  const refreshing = query.isFetching && !query.isPending;
   return (
     <PageContainer>
       <PageHeader
         title={t('page.title')}
         description={t('page.description')}
         actions={
-          <PendingButton
-            variant='outline'
-            busy={refreshing}
-            pendingLabel={t('page.refreshing')}
-            disabled={query.isFetching}
-            onClick={() => void query.refetch()}
-          >
-            <RefreshCw aria-hidden='true' data-icon='inline-start' />
-            {t('page.refresh')}
-          </PendingButton>
+          <RefreshButton
+            label={t('page.refresh')}
+            refreshing={query.isFetching}
+            onRefresh={() => void query.refetch()}
+          />
         }
       />
 

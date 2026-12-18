@@ -31,7 +31,6 @@ const ruRU: LocaleResource<typeof enUS> = {
     description: 'Настройки хранилища и функции, использующие каждый диск.',
     checkAction: 'Проверить хранилище',
     refresh: 'Обновить',
-    refreshing: 'Обновление…',
     refreshErrors: {
       failed: 'Не удалось обновить. Показаны последние загруженные данные.',
       forbidden:

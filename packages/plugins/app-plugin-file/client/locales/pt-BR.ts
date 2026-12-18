@@ -33,7 +33,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Veja as configurações de armazenamento e os recursos que usam cada disco.',
     checkAction: 'Verificar armazenamento',
     refresh: 'Atualizar',
-    refreshing: 'Atualizando…',
     refreshErrors: {
       failed: 'Falha ao atualizar. Exibindo os últimos dados carregados.',
       forbidden:

@@ -24,7 +24,6 @@ const esES: LocaleResource<typeof enUS> = {
     attention_many: '{{count}} plugins requieren atención y aparecen primero.',
     search: 'Buscar por nombre o paquete',
     refresh: 'Actualizar',
-    refreshing: 'Actualizando…',
     empty: 'Ningún plugin coincide.',
   },
   filters: {

@@ -30,6 +30,7 @@ import {
 } from '../hooks/use-mail-accounts-settings.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
+import { RefreshButton } from '../components/refresh-button.js';
 import { Button } from '../components/ui/button.js';
 import { Card } from '../components/ui/card.js';
 import { MailFormError } from '../components/mail-form-error.js';
@@ -46,7 +47,7 @@ import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { SkeletonRows } from '../components/mail-skeleton-rows.js';
 import { TabError } from '../components/mail-tab-error.js';
 import { useMailLeaveGuard } from '../hooks/use-mail-discard-confirm.js';
-import { PenLine, RefreshCw } from 'lucide-react';
+import { PenLine } from 'lucide-react';
 import {
   mailErrorMessage,
   type MailAccountView,
@@ -288,17 +289,11 @@ function ActivityTab(): ReactElement {
             ))}
           </TabsList>
         </Tabs>
-        <Button
-          disabled={current.loading}
-          onClick={current.reload}
-          variant='outline'
-        >
-          <RefreshCw
-            aria-hidden='true'
-            className={current.loading ? 'animate-spin' : undefined}
-          />
-          {t('actions.refresh', { defaultValue: 'Refresh' })}
-        </Button>
+        <RefreshButton
+          label={t('actions.refresh', { defaultValue: 'Refresh' })}
+          onRefresh={current.reload}
+          refreshing={current.loading}
+        />
       </div>
       {current.error || actionError ? (
         <div className='border-b px-4 py-3'>

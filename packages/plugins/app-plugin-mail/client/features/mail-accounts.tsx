@@ -9,7 +9,6 @@ import {
   Link2,
   Mail,
   PenLine,
-  RefreshCw,
   Tag,
 } from 'lucide-react';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -62,6 +61,7 @@ import {
 import { MailConfirmDialog } from '../components/mail-confirm-dialog.js';
 import { MailFormError } from '../components/mail-form-error.js';
 import { SkeletonRows } from '../components/mail-skeleton-rows.js';
+import { RefreshButton } from '../components/refresh-button.js';
 import { RowActions } from '../components/row-actions.js';
 import { syncRunTone } from '../lib/mail-log-tone.js';
 import { MailDataList } from '../components/mail-data-list.js';
@@ -444,13 +444,11 @@ export function MailAccountsView({
     </Button>
   );
   const refreshButton = (
-    <Button disabled={loading} onClick={refreshAll} variant='outline'>
-      <RefreshCw
-        aria-hidden='true'
-        className={loading ? 'animate-spin' : undefined}
-      />
-      {t('actions.refresh', { defaultValue: 'Refresh' })}
-    </Button>
+    <RefreshButton
+      label={t('actions.refresh', { defaultValue: 'Refresh' })}
+      onRefresh={refreshAll}
+      refreshing={loading}
+    />
   );
 
   const reauthorizationAccounts = accounts.filter(
@@ -592,8 +590,8 @@ export function MailAccountsView({
           </h2>
           {embedded ? (
             <div className='flex flex-wrap items-center gap-2'>
-              {refreshButton}
               {connectButton}
+              {refreshButton}
             </div>
           ) : null}
         </div>

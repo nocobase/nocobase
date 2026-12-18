@@ -19,7 +19,6 @@ const enUS = {
     attention_other: '{{count}} plugins need attention and are listed first.',
     search: 'Search by name or package',
     refresh: 'Refresh',
-    refreshing: 'Refreshing…',
     empty: 'No plugins match.',
   },
   filters: {

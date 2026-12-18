@@ -25,7 +25,6 @@ const deDE: LocaleResource<typeof enUS> = {
       '{{count}} Plugins brauchen Aufmerksamkeit und stehen ganz oben.',
     search: 'Nach Name oder Paket suchen',
     refresh: 'Aktualisieren',
-    refreshing: 'Wird aktualisiert…',
     empty: 'Kein Plugin passt.',
   },
   filters: {

@@ -1068,23 +1068,36 @@ it.each([
 it('rereads the list and the open table, bypassing the server’s cache, when Refresh is pressed', async () => {
   const user = userEvent.setup();
   const reads: string[] = [];
-  await mount(({ path, query }) => {
+  let release: (() => void) | undefined;
+  await mount(async ({ path, query }) => {
     if (path.endsWith('/connections')) return { data: [main] };
     reads.push(
       `${path.replace(/^.*\/collections/u, '')}:${query?.refresh ?? ''}`,
     );
-    if (path.endsWith('/collections')) return { data: [table('orders')] };
+    if (path.endsWith('/collections')) {
+      // The refreshed list answers only when the test releases it.
+      if (query?.refresh) await new Promise<void>((done) => (release = done));
+      return { data: [table('orders')] };
+    }
     if (path.endsWith('/orders')) return detail('orders');
     throw new Error(`Unexpected request: ${path}`);
   }, '/settings/database-explorer?table=orders');
   await screen.findByRole('table', { name: 'Fields of orders' });
   expect(reads.toSorted()).toEqual(['/orders:', ':']);
+  const refresh = screen.getByRole('button', { name: 'Refresh' });
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
 
   reads.length = 0;
-  await user.click(screen.getByRole('button', { name: 'Refresh' }));
+  await user.click(refresh);
   await vi.waitFor(() =>
     expect(reads.toSorted()).toEqual(['/orders:true', ':true']),
   );
+  // While the list is reread, Refresh shows it and ignores another press.
+  expect(refresh).toHaveAttribute('aria-busy', 'true');
+  await user.click(refresh);
+  expect(reads.toSorted()).toEqual(['/orders:true', ':true']);
+  release!();
+  await vi.waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
   expect(
     await screen.findByRole('table', { name: 'Fields of orders' }),
   ).toBeInTheDocument();

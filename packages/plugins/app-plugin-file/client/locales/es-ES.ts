@@ -32,7 +32,6 @@ const esES: LocaleResource<typeof enUS> = {
       'Consulta la configuración del almacenamiento y las funciones que usan cada disco.',
     checkAction: 'Comprobar almacenamiento',
     refresh: 'Actualizar',
-    refreshing: 'Actualizando…',
     refreshErrors: {
       failed: 'No se pudo actualizar. Se muestran los últimos datos cargados.',
       forbidden:

@@ -34,7 +34,6 @@ const frFR: LocaleResource<typeof enUS> = {
       'Consultez les paramètres de stockage et les fonctionnalités qui utilisent chaque disque.',
     checkAction: 'Vérifier le stockage',
     refresh: 'Actualiser',
-    refreshing: 'Actualisation…',
     refreshErrors: {
       failed:
         'L’actualisation a échoué. Les dernières données chargées sont affichées.',

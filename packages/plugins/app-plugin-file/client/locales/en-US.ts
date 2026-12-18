@@ -27,7 +27,6 @@ export default {
     description: 'View storage settings and the features that use each disk.',
     checkAction: 'Check storage',
     refresh: 'Refresh',
-    refreshing: 'Refreshing…',
     refreshErrors: {
       failed: 'Refresh failed. Showing the last loaded data.',
       forbidden:

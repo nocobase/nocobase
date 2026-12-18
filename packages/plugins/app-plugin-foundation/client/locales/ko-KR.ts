@@ -24,7 +24,6 @@ const koKR: LocaleResource<typeof enUS> = {
       '플러그인 {{count}}개에 확인이 필요하며 맨 위에 표시됩니다.',
     search: '이름 또는 패키지로 검색',
     refresh: '새로 고침',
-    refreshing: '새로 고치는 중…',
     empty: '일치하는 플러그인이 없습니다.',
   },
   filters: {

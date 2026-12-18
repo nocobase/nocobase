@@ -18,6 +18,11 @@ import { useLocation, useSearchParams } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 import { LoadingLine, Recovery, StatusLine } from './feedback.js';
 import { FieldsPanel, type StructureView } from './fields.js';
 import { PARAM, readTables, type TableListing } from './model.js';
@@ -58,6 +63,8 @@ export default function DatabaseExplorerPage(): ReactElement {
     connections.status === 'ready' && connections.data.items.length > 0;
   // Pressing Refresh rereads the table list and the open table, dropping what the server cached about them.
   const [refreshCount, setRefreshCount] = useState(0);
+  // The table list is being read, so Refresh spins and ignores presses until it settles.
+  const [reading, setReading] = useState(false);
   return (
     <PageContainer
       className={cn(
@@ -75,13 +82,11 @@ export default function DatabaseExplorerPage(): ReactElement {
           failure ? (
             <Recovery failure={failure} onRetry={connections.reload} />
           ) : explorer ? (
-            <Button
-              variant='outline'
-              onClick={() => setRefreshCount((value) => value + 1)}
-            >
-              <RefreshCw aria-hidden='true' />
-              {t('databaseExplorer.refresh')}
-            </Button>
+            <RefreshButton
+              label={t('databaseExplorer.refresh')}
+              refreshing={reading}
+              onRefresh={() => setRefreshCount((value) => value + 1)}
+            />
           ) : undefined
         }
       />
@@ -90,6 +95,7 @@ export default function DatabaseExplorerPage(): ReactElement {
           client={client}
           connections={connections.data}
           refreshCount={refreshCount}
+          onReadingChange={setReading}
         />
       ) : (
         <section className='rounded-lg border bg-card'>
@@ -104,14 +110,57 @@ export default function DatabaseExplorerPage(): ReactElement {
   );
 }
 
+/**
+ * The page's Refresh: an outline icon button named and tooltipped "Refresh" that ends the header's actions. While
+ * `refreshing` the icon spins, the button keeps its size and further presses are ignored.
+ */
+function RefreshButton({
+  label,
+  refreshing,
+  onRefresh,
+}: {
+  label: string;
+  refreshing: boolean;
+  onRefresh: () => void;
+}): ReactElement {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type='button'
+            variant='outline'
+            size='icon'
+            aria-label={label}
+            aria-busy={refreshing}
+            aria-disabled={refreshing || undefined}
+            onClick={() => {
+              if (!refreshing) onRefresh();
+            }}
+          />
+        }
+      >
+        <RefreshCw
+          aria-hidden='true'
+          className={cn(refreshing && 'animate-spin')}
+        />
+      </TooltipTrigger>
+      <TooltipContent side='bottom'>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 function Explorer({
   client,
   connections,
   refreshCount,
+  onReadingChange,
 }: {
   client: DatabaseExplorerClient;
   connections: ConnectionListResult;
   refreshCount: number;
+  /** Told whether the table list is being read, so the page's Refresh can show it. */
+  onReadingChange: (reading: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -142,6 +191,11 @@ function Explorer({
     seenRefresh.current = refreshCount;
     reloadTables();
   }, [refreshCount, reloadTables]);
+  const readingTables = Boolean(summary) && tables.status === 'loading';
+  useEffect(() => {
+    onReadingChange(readingTables);
+  }, [onReadingChange, readingTables]);
+  useEffect(() => () => onReadingChange(false), [onReadingChange]);
   const knownTables = useMemo(
     () =>
       tables.status === 'ready'
