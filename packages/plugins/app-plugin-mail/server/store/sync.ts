@@ -803,6 +803,26 @@ export class MailSyncStore {
       // Only the step that finishes the run, after every batch and two
       // matching verification passes, may remove messages without copies.
       if (imap?.cleanup && input.status === 'completed' && !pendingPush) {
+        const obsolete = await connection.query
+          .selectFrom<ImapLocationRow>('mailMessageImapLocations')
+          .select('id')
+          .where('accountId', '=', input.run.accountId)
+          .where('status', '=', 'invalid')
+          .where(
+            'updatedAt',
+            '<',
+            new Date(Date.now() - 7 * 86400000).toISOString(),
+          )
+          .orderBy('updatedAt', 'asc')
+          .limit(200)
+          .pluck<string>('id');
+        if (obsolete.length)
+          await connection.query
+            .deleteFrom('mailMessageImapLocations')
+            .where('accountId', '=', input.run.accountId)
+            .where('id', 'in', obsolete)
+            .where('status', '=', 'invalid')
+            .execute();
         await deleteImapOrphans(
           connection.query,
           input.run.accountId,
@@ -1645,13 +1665,23 @@ export function createImapLocationPersistence(
     },
     async findLocations(tuples) {
       const found: ImapLocationRow[] = [];
+      const groups = new Map<string, number[]>();
       for (const tuple of tuples) {
-        const row = await select(database.query())
-          .where('providerFolderId', '=', tuple.folder)
-          .where('uidValidity', '=', tuple.uidValidity)
-          .where('uid', '=', tuple.uid)
-          .executeTakeFirst<ImapLocationRow>();
-        if (row) found.push(row);
+        const key = JSON.stringify([tuple.folder, tuple.uidValidity]);
+        const group = groups.get(key) ?? [];
+        group.push(tuple.uid);
+        groups.set(key, group);
+      }
+      for (const [key, uids] of groups) {
+        const [folder, validity] = JSON.parse(key) as [string, string];
+        for (const batch of chunks(uids, 200))
+          found.push(
+            ...(await select(database.query())
+              .where('providerFolderId', '=', folder)
+              .where('uidValidity', '=', validity)
+              .where('uid', 'in', batch)
+              .execute<ImapLocationRow>()),
+          );
       }
       return resolve(database.query(), found);
     },
@@ -1708,23 +1738,28 @@ export function createImapLocationPersistence(
         )
         .execute<Pick<MessageRow, 'id'>>();
       if (messages.length === 0) return [];
-      const rows = await select(query)
-        .where(
-          'messageId',
-          'in',
-          messages.map((message) => message.id),
-        )
-        .where('status', '=', 'valid')
-        .orderBy('createdAt', 'asc')
-        .orderBy('id', 'asc')
-        .execute<ImapLocationRow>();
+      const rows: ImapLocationRow[] = [];
+      for (const batch of chunks(
+        messages.map((message) => message.id),
+        200,
+      ))
+        rows.push(
+          ...(await select(query)
+            .where('messageId', 'in', batch)
+            .where('status', '=', 'valid')
+            .orderBy('createdAt', 'asc')
+            .orderBy('id', 'asc')
+            .execute<ImapLocationRow>()),
+        );
       return (await resolve(query, rows)).filter(
         (location) => location.providerMessageId === providerMessageId,
       );
     },
     async listKnownLocations() {
       const query = database.query();
-      const rows = await select(query).execute<ImapLocationRow>();
+      const rows = await select(query)
+        .where('status', '!=', 'invalid')
+        .execute<ImapLocationRow>();
       return resolve(query, rows);
     },
     async getPushRequestedAt() {

@@ -83,6 +83,32 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
   let executor: InlineJobExecutor | undefined;
   let runtime: MailRuntime | undefined;
 
+  it('does not remove a renewed upload from a stale cleanup page', async () => {
+    const id = randomUUID();
+    const remove = vi.fn(async () => {});
+    await store.createOutboundAttachment({
+      id,
+      userId: 'user-1',
+      disk: 'local',
+      key: id,
+      fileName: 'a',
+      contentType: 'text/plain',
+      size: 1,
+      createdAt: '2000-01-01T00:00:00.000Z',
+      expiresAt: '2000-01-02T00:00:00.000Z',
+    });
+    const now = new Date().toISOString();
+    expect(await store.listExpiredOutboundAttachments(now, 100)).toHaveLength(
+      1,
+    );
+    await store.extendOutboundAttachments(
+      'user-1',
+      [id],
+      '2099-01-01T00:00:00.000Z',
+    );
+    expect(await store.deleteOutboundAttachment(id, now, remove)).toBe(false);
+    expect(remove).not.toHaveBeenCalled();
+  });
   beforeEach(async () => {
     database = await createMailTestDatabase();
     store = createDatabaseMailStore(database);

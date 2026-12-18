@@ -92,7 +92,8 @@ export class MailImapIdle {
         ) {
           if (watch.timer) clearTimeout(watch.timer);
           watch.timer = undefined;
-          watch.failures = 10;
+          this.retry(watch, true);
+          return;
         }
         this.retry(watch);
       })
@@ -244,7 +245,7 @@ export class MailImapIdle {
       });
   }
 
-  private retry(watch: Watch): void {
+  private retry(watch: Watch, authenticationFailed = false): void {
     if (!this.current(watch) || watch.timer) return;
     const client = watch.client;
     watch.client = undefined;
@@ -256,10 +257,9 @@ export class MailImapIdle {
       watch.failures = 0;
     watch.selectedAt = undefined;
     // Set the timer first: closing may synchronously emit another close event.
-    const delay = Math.min(
-      900_000,
-      1_000 * 2 ** Math.min(watch.failures++, 10),
-    );
+    const delay = authenticationFailed
+      ? 900_000
+      : Math.min(60_000, 1000 * 2 ** Math.min(watch.failures++, 6));
     watch.timer = setTimeout(() => {
       watch.timer = undefined;
       this.connect(watch);

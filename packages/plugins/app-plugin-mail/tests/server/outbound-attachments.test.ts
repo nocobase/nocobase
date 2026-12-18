@@ -16,7 +16,12 @@ describe('outbound attachment cleanup', () => {
       createdAt: '2026-09-01T00:00:00.000Z',
       expiresAt: '2026-09-02T00:00:00.000Z',
     };
-    const deleteOutboundAttachment = vi.fn(async () => true);
+    const deleteOutboundAttachment = vi.fn(
+      async (_id: string, _now: string, remove: () => Promise<void>) => {
+        await remove();
+        return true;
+      },
+    );
     const store = {
       listExpiredOutboundAttachments: async () => [attachment],
       deleteOutboundAttachment,
@@ -38,7 +43,9 @@ describe('outbound attachment cleanup', () => {
     await expect(
       storage.cleanupExpired('2026-09-03T00:00:00.000Z'),
     ).resolves.toBe(0);
-    expect(deleteOutboundAttachment).not.toHaveBeenCalled();
+    await expect(
+      deleteOutboundAttachment.mock.results[0].value,
+    ).rejects.toThrow('Storage unavailable');
   });
 
   it('continues past a full page of objects that fail deletion', async () => {
@@ -64,7 +71,12 @@ describe('outbound attachment cleanup', () => {
       .fn()
       .mockResolvedValueOnce(failed)
       .mockResolvedValueOnce([later]);
-    const deleteOutboundAttachment = vi.fn(async () => true);
+    const deleteOutboundAttachment = vi.fn(
+      async (_id: string, _now: string, remove: () => Promise<void>) => {
+        await remove();
+        return true;
+      },
+    );
     const storage = new DriveMailOutboundAttachmentStorage(
       {
         listExpiredOutboundAttachments,
@@ -91,6 +103,10 @@ describe('outbound attachment cleanup', () => {
       100,
       { expiresAt: expiredAt, id: 'failed-099' },
     );
-    expect(deleteOutboundAttachment).toHaveBeenCalledWith('later-attachment');
+    expect(deleteOutboundAttachment).toHaveBeenCalledWith(
+      'later-attachment',
+      '2026-09-03T00:00:00.000Z',
+      expect.any(Function),
+    );
   });
 });

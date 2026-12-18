@@ -222,7 +222,6 @@ export async function upsertFolders(
       ...folder,
     };
     if (existing) {
-      await assertDraftEditable(query, accountId, existing.id);
       await query
         .updateTable<FolderRow>('mailFolders')
         .set(row)
@@ -388,13 +387,30 @@ export async function upsertImapMessages(
 ): Promise<void> {
   const protections = await query
     .selectFrom<ImapLocationRow>(IMAP_LOCATIONS)
-    .select(['id', 'messageId'])
+    .selectAll()
     .where('accountId', '=', accountId)
     .where('status', '=', 'pending')
     .where('invalidationReason', 'like', 'move-%')
-    .execute<Pick<ImapLocationRow, 'id' | 'messageId'>>();
-  const protectedIds = new Set(protections.map((row) => row.messageId));
-  const protectedLocations = new Set(protections.map((row) => row.id));
+    .execute<ImapLocationRow>();
+  // A stale source without COPYUID can be reconciled from a verified remote copy.
+  // Never issue another MOVE or delete a remote message based on this observation.
+  const destinations = new Set(
+    protections.map((row) => row.invalidationReason),
+  );
+  const observed = new Map(copies.map((copy) => [copy.observed?.id, copy]));
+  const active = protections.filter((row) => {
+    const reason = row.invalidationReason;
+    if (
+      !reason?.startsWith('move-source:') ||
+      destinations.has(reason.replace('move-source:', 'move-destination:')) ||
+      Date.parse(row.updatedAt) > Date.now() - 300000
+    )
+      return true;
+    const copy = observed.get(row.id);
+    return !copy || !unchanged(row, copy.observed) || copy.flagsOnly;
+  });
+  const protectedIds = new Set(active.map((row) => row.messageId));
+  const protectedLocations = new Set(active.map((row) => row.id));
   const safe: ImapCopyEvidence[] = [];
   const mirrors = new Map<string, string>();
   for (const copy of copies) {
@@ -445,16 +461,17 @@ export async function upsertImapMessages(
     safe.push(copy);
   }
   copies = safe;
+  const fullIds = new Set(
+    safe
+      .filter((copy) => !copy.flagsOnly)
+      .map((copy) => copy.providerMessageId),
+  );
   const representatives = new Map<string, NormalizedMailMessage>();
   for (const message of messages) {
     // A remote draft mirror never overwrites locally authored content or UUID.
     if (
       mirrors.has(message.providerMessageId) ||
-      !safe.some(
-        (copy) =>
-          !copy.flagsOnly &&
-          copy.providerMessageId === message.providerMessageId,
-      )
+      !fullIds.has(message.providerMessageId)
     )
       continue;
     const current = representatives.get(message.providerMessageId);
@@ -583,8 +600,26 @@ export async function applyImapLocationChanges(
     if (
       row?.status === 'pending' &&
       row.invalidationReason?.startsWith('move-')
-    )
-      continue;
+    ) {
+      if (
+        !row.invalidationReason.startsWith('move-source:') ||
+        change.reason !== 'uid-missing' ||
+        Date.parse(row.updatedAt) > Date.now() - 300000
+      )
+        continue;
+      const mapped = await query
+        .selectFrom<ImapLocationRow>(IMAP_LOCATIONS)
+        .select('id')
+        .where('accountId', '=', accountId)
+        .where('messageId', '=', row.messageId)
+        .where(
+          'invalidationReason',
+          '=',
+          row.invalidationReason.replace('move-source:', 'move-destination:'),
+        )
+        .executeTakeFirst();
+      if (mapped) continue;
+    }
     if (!unchanged(row, change.observed))
       throw new Error('The IMAP copy changed during verification.');
     if (!row) continue;
