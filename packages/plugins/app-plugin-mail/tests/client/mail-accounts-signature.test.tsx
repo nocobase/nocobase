@@ -1824,6 +1824,8 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
         expect(mail.listFolderChoices).toHaveBeenCalledWith('account-b'),
       );
       expect(mail.listFolderChoices).not.toHaveBeenCalledWith('account-a');
+      // The return parameters leave the address, so a reload does not announce the connection again.
+      expect(window.location.search).toBe('');
     } finally {
       window.history.replaceState(null, '', previous);
     }
