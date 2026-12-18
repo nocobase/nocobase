@@ -669,9 +669,8 @@ describe('sidebar shell', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Navigation' });
     expect(sheet).toHaveAttribute('data-sidebar', 'sidebar');
     await user.click(within(sheet).getByRole('link', { name: 'Home' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    // A followed link removes the drawer at once, without waiting for its exit animation.
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open navigation' }));
     await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', {

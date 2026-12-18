@@ -1,5 +1,6 @@
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
+  cliRoute,
   apiErrorResponses,
   describeRoute,
   listResponse,
@@ -38,6 +39,7 @@ export function knowledgeListEmbeddingModelsRoute(
       tags,
       summary: 'List embedding models available to Knowledge',
       operationId: 'knowledgeListEmbeddingModels',
+      ...cliRoute({ command: 'kb embedding-model list' }),
       description: 'Requires kb.indexing/read.',
       responses: {
         200: listResponse(

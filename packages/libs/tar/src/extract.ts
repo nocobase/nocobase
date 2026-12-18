@@ -1,7 +1,9 @@
 import { createReadStream } from 'node:fs';
-import { lstat, mkdtemp, readFile, rm } from 'node:fs/promises';
-import os from 'node:os';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip } from 'node:zlib';
+import { Parser } from 'node-tar';
 import {
   backend,
   compression,
@@ -11,7 +13,7 @@ import {
   type NativeProcessOptions,
   type TarOptions,
 } from './backend.ts';
-import { scan, type TarEntry } from './list.ts';
+import { fromHeader, scan, type TarEntry } from './list.ts';
 
 export interface ExtractOptions extends TarOptions, NativeProcessOptions {
   /** Restricts the safe default types (File, Directory and Link). */
@@ -36,10 +38,18 @@ function safePath(name: string, options: ExtractOptions): string {
     (name.includes('//') || name.includes('\\') || parts.includes('.'))
   )
     throw new TarError('UNSAFE_ENTRY');
-  const output = parts
-    .slice(options.strip ?? 0)
-    .filter((part) => part && part !== '.')
-    .join('/');
+  // Reuse canonical names in the conflict map instead of retaining a second
+  // copy of every path alongside the returned entries.
+  const output =
+    !options.strip &&
+    !name.includes('\\') &&
+    !parts.includes('.') &&
+    !parts.includes('')
+      ? name
+      : parts
+          .slice(options.strip ?? 0)
+          .filter((part) => part && part !== '.')
+          .join('/');
   if (
     /^[a-z]:/i.test(name) ||
     /^[a-z]:/i.test(output) ||
@@ -51,7 +61,7 @@ function safePath(name: string, options: ExtractOptions): string {
   return output;
 }
 
-function validator(options: ExtractOptions) {
+function validator(options: ExtractOptions, read?: ReadOptions) {
   const paths = new Map<string, 'parent' | 'directory' | 'file'>();
   const strip = options.strip ?? 0;
   if (!Number.isSafeInteger(strip) || strip < 0)
@@ -60,27 +70,57 @@ function validator(options: ExtractOptions) {
     if (
       !Number.isSafeInteger(entry.size) ||
       entry.size < 0 ||
-      !['Directory', 'File', 'Link'].includes(entry.type) ||
+      (!['Directory', 'File', 'Link'].includes(entry.type) &&
+        !(entry.type === 'SymbolicLink' && read?.allowSymlinks)) ||
       (options.allowedTypes && !options.allowedTypes.includes(entry.type))
     )
       throw new TarError('UNSAFE_ENTRY');
+    // A native tar path can be a slice of a whole listing line. Detach it
+    // before both the conflict map and the restore callback retain it.
+    // UTF-16 preserves the original code units, including unpaired surrogates.
+    if (!read && options.noDuplicates)
+      entry.path = Buffer.from(entry.path, 'utf16le').toString('utf16le');
     const output = safePath(entry.path, options);
+    if (read && !output && entry.type !== 'Directory')
+      throw new TarError('UNSAFE_ENTRY');
     if (entry.type === 'Link' && !safePath(entry.linkpath ?? '', options))
       throw new TarError('UNSAFE_ENTRY');
+    if (entry.type === 'SymbolicLink') {
+      const target = entry.linkpath;
+      if (
+        !target ||
+        target.includes('\\') ||
+        path.win32.isAbsolute(target) ||
+        /^[a-z]:/i.test(target)
+      )
+        throw new TarError('UNSAFE_ENTRY');
+      const resolved = path.posix.join(path.posix.dirname(output), target);
+      if (!safePath(resolved, options)) throw new TarError('UNSAFE_ENTRY');
+    }
     if (options.noDuplicates && output) {
       const prior = paths.get(output);
       const directory = entry.type === 'Directory';
-      if (prior && !(directory && prior === 'parent'))
+      if (
+        prior &&
+        !(
+          directory &&
+          (prior === 'parent' ||
+            (prior === 'directory' && read?.allowRepeatedDirectories))
+        )
+      )
         throw new TarError('DUPLICATE_ENTRY');
       paths.set(output, directory ? 'directory' : 'file');
       for (
-        let i = output.indexOf('/');
-        i >= 0;
-        i = output.indexOf('/', i + 1)
+        let i = output.lastIndexOf('/');
+        i > 0;
+        i = output.lastIndexOf('/', i - 1)
       ) {
         const parent = output.slice(0, i);
-        if (paths.get(parent) === 'file') throw new TarError('DUPLICATE_ENTRY');
-        if (!paths.has(parent)) paths.set(parent, 'parent');
+        const kind = paths.get(parent);
+        if (kind === 'file') throw new TarError('DUPLICATE_ENTRY');
+        // An existing directory already has all its ancestors recorded.
+        if (kind) break;
+        paths.set(parent, 'parent');
       }
     }
     options.validateEntry?.(entry);
@@ -145,9 +185,16 @@ export function extractArchive(
 }
 
 export interface ReadOptions extends Omit<ExtractOptions, 'entries' | 'strip'> {
+  /** Set to false to return an empty entries array while still validating every header. */
+  includeEntries?: boolean;
   /** Limits apply to selected files only. */
   maxEntryBytes?: number;
   maxFiles?: number;
+  /** Inspect relative links as metadata only. Each target is checked lexically
+   * against the archive root. Link chains are neither resolved nor followed. */
+  allowSymlinks?: boolean;
+  /** Permit repeated directory headers, never conflicting paths. */
+  allowRepeatedDirectories?: boolean;
 }
 
 export function readArchiveFiles(
@@ -157,40 +204,93 @@ export function readArchiveFiles(
 ): Promise<{ entries: TarEntry[]; files: Map<string, Buffer> }> {
   return operation(options, async (signal) => {
     const entries: TarEntry[] = [];
-    const selected: TarEntry[] = [];
-    const validate = validator({ ...options, noDuplicates: true });
-    await scan(file, options, signal, (entry) => {
-      validate(entry);
-      entries.push(entry);
-      if (!selector(entry)) return;
-      if (entry.type !== 'File') throw new TarError('UNSAFE_ENTRY');
-      if (
-        entry.size > (options.maxEntryBytes ?? Infinity) ||
-        selected.length >= (options.maxFiles ?? Infinity)
-      )
-        throw new TarError('ENTRY_TOO_LARGE');
-      selected.push(entry);
+    const selected = new Map<TarEntry, Buffer[]>();
+    const validate = validator({ ...options, noDuplicates: true }, options);
+    const kind = await backend(signal, options.inheritProcessGroup);
+    // Validate and select each header as it is parsed. Only selected bodies
+    // are copied; every other body is skipped without an event.
+    let checked = false;
+    let current: Buffer[] | undefined;
+    const parser = new Parser({
+      strict: true,
+      platform: 'posix',
+      filter(_, header) {
+        const entry = fromHeader(header);
+        validate(entry);
+        signal.throwIfAborted();
+        checked = true;
+        if (options.includeEntries !== false) entries.push(entry);
+        current = undefined;
+        if (!selector(entry)) return false;
+        if (entry.type !== 'File') throw new TarError('UNSAFE_ENTRY');
+        if (
+          entry.size > (options.maxEntryBytes ?? Infinity) ||
+          selected.size >= (options.maxFiles ?? Infinity)
+        )
+          throw new TarError('ENTRY_TOO_LARGE');
+        selected.set(entry, (current = []));
+        return true;
+      },
     });
-    const files = new Map<string, Buffer>();
-    if (!selected.length) return { entries, files };
-    const dir = await mkdtemp(path.join(os.tmpdir(), 'tar-read-'));
-    try {
-      await extractChecked(
-        file,
-        dir,
-        { ...options, entries: selected.map((entry) => entry.path) },
-        signal,
-      );
-      for (const entry of selected) {
-        const name = path.join(dir, entry.path);
-        const info = await lstat(name);
-        if (!info.isFile() || info.size !== entry.size)
-          throw new TarError('ARCHIVE_FAILED');
-        files.set(entry.path, await readFile(name, { signal }));
+    function parse() {
+      for (;;) {
+        signal.throwIfAborted();
+        const event = parser.next();
+        if (!event) return;
+        if (event.type === 'entry') {
+          // node-tar skips filter for unsupported types, but still emits the header.
+          if (!checked) {
+            current = undefined;
+            validate(fromHeader(event.entry));
+          }
+          checked = false;
+        }
+        // A body is a view into the input chunk. Copy it so the chunk can go.
+        if (event.type === 'body') current?.push(Buffer.from(event.data));
       }
-      return { entries, files };
-    } finally {
-      await rm(dir, { force: true, recursive: true });
     }
+    // A highly compressible prefix can exceed the ratio on its own. Both
+    // decoders use the complete archive size, independent of read-ahead.
+    const limit =
+      options.gzip === false ? Infinity : 1000 * (await stat(file)).size;
+    async function consume(input: AsyncIterable<Buffer>) {
+      let inflated = 0;
+      for await (const chunk of input) {
+        signal.throwIfAborted();
+        // Count even the padding after the parser has seen the end of the archive.
+        inflated += chunk.length;
+        if (inflated > limit) throw new TarError('ARCHIVE_FAILED');
+        parser.push(chunk);
+        parse();
+      }
+      parser.end();
+      parse();
+    }
+    if (options.gzip !== false && kind.endsWith('+pigz')) {
+      // pigz inflates outside the application process. Read its output
+      // with backpressure to the end so a corrupt trailer still fails.
+      await run('reading', ['-dc', '--', path.resolve(file)], signal, {
+        command: 'pigz',
+        inheritProcessGroup: options.inheritProcessGroup,
+        stream: consume,
+      });
+    } else {
+      // Without pigz, Node's zlib inflates in the thread pool, faster than
+      // a gzip process and without a second copy of the stream in a pipe.
+      const source = createReadStream(file, { signal });
+      if (options.gzip === false) await consume(source);
+      else {
+        // Larger output chunks reduce parser calls during large archive scans.
+        const gunzip = createGunzip({ chunkSize: 256 * 1024 });
+        await pipeline(source, gunzip, consume, { signal });
+      }
+    }
+    const files = new Map<string, Buffer>();
+    for (const [entry, chunks] of selected) {
+      const content = Buffer.concat(chunks);
+      if (content.length !== entry.size) throw new TarError('ARCHIVE_FAILED');
+      files.set(entry.path, content);
+    }
+    return { entries, files };
   });
 }

@@ -1,5 +1,6 @@
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import {
+  cliRoute,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -43,6 +44,7 @@ export function knowledgeReplaceIndexingSettingsRoute(
       tags,
       summary: 'Replace global Knowledge index settings',
       operationId: 'knowledgeReplaceIndexingSettings',
+      ...cliRoute({ command: 'kb indexing settings set' }),
       description:
         'Requires kb.indexing/manage. A non-null configuration acknowledges reindexing all spaces and possible model costs. A receipt confirms durable acceptance, not completion.',
       responses: {

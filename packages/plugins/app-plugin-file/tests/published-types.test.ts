@@ -145,6 +145,10 @@ export const routes: ReturnType<typeof defineFileRepositoryApiRoutes> =
       strict: true,
       skipLibCheck: false,
       noEmit: true,
+      // The linked dependencies are workspace packages whose `types` entries point at sources, which import siblings
+      // with `.ts` extensions as Node's type stripping requires. Published declarations of those packages never reach
+      // their sources, so accepting the extension here does not hide a problem a published consumer would meet.
+      allowImportingTsExtensions: true,
       types: ['node'],
       typeRoots: [path.join(appRoot, 'node_modules/@types')],
       jsx: ts.JsxEmit.ReactJSX,

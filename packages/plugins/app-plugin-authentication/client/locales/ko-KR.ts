@@ -107,11 +107,16 @@ const koKR: LocaleResource<typeof enUS> = {
         '이미 계정이 있는 이메일로 가입하면 사용자에게 아무런 안내가 없습니다. 가입 후 로그인, 이메일 인증 또는 기존 사용자 알림을 켜세요.',
       view: '보기',
     },
-    status: { enabled: '켜짐', notConfigured: '설정 안 됨' },
+    status: {
+      enabled: '켜짐',
+      incomplete: '미완료',
+      notConfigured: '설정 안 됨',
+    },
     methods: {
       details: '자세히',
       howToEnable: '켜는 방법',
       addProvider: '제공자 추가',
+      missingSettings: '{{provider}}에 {{settings}}이(가) 없습니다',
       migration: '데이터베이스 마이그레이션',
       noteRedeploy:
         '로그인 방식을 켜려면 코드나 구성을 변경하고 다시 배포해야 합니다. 새 테이블이 필요한 방식(2단계 인증, 패스키)은 데이터베이스 마이그레이션도 필요합니다. 이 페이지에서는 아무것도 저장되지 않습니다.',

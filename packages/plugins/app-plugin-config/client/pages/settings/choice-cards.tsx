@@ -155,3 +155,65 @@ export function PresetPreview({
     </span>
   );
 }
+
+/**
+ * The sidebar styles in miniature, in the light scheme's fixed colors: against the edge (a bordered column), floating
+ * (a card held off every edge) and inset (the sidebar on the ground, the page a raised card beside it).
+ */
+export function SidebarThumbnail({
+  variant,
+}: {
+  readonly variant: 'sidebar' | 'floating' | 'inset';
+}): ReactElement {
+  const colors = MODE_PANES.light;
+  const nav = (
+    <>
+      <span className={cn('h-1 w-full rounded-xs', colors.brand)} />
+      <span className={cn('h-1 w-3/4 rounded-xs', colors.line)} />
+      <span className={cn('h-1 w-3/4 rounded-xs', colors.line)} />
+    </>
+  );
+  const page = (
+    <>
+      <span className={cn('h-1.5 w-2/5 shrink-0 rounded-xs', colors.line)} />
+      <span
+        className={cn('flex-1 rounded-sm border', colors.surface)}
+        aria-hidden='true'
+      />
+    </>
+  );
+  return (
+    <span
+      aria-hidden='true'
+      data-sidebar-thumbnail={variant}
+      className={cn(
+        'flex h-14 overflow-hidden rounded-md border border-foreground/10',
+        colors.ground,
+        variant === 'sidebar' ? '' : 'gap-1.5 p-1.5',
+      )}
+    >
+      <span
+        className={cn(
+          'flex w-7 shrink-0 flex-col gap-1 p-1.5',
+          variant === 'sidebar' && 'border-r border-[#e4e4e7] bg-white',
+          variant === 'floating' && 'rounded-sm border shadow-xs',
+          variant === 'floating' && colors.surface,
+        )}
+      >
+        {nav}
+      </span>
+      <span
+        className={cn(
+          'flex min-w-0 flex-1 flex-col gap-1',
+          variant === 'inset'
+            ? cn('rounded-sm border p-1.5 shadow-xs', colors.surface)
+            : variant === 'sidebar'
+              ? 'p-1.5'
+              : '',
+        )}
+      >
+        {page}
+      </span>
+    </span>
+  );
+}

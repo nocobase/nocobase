@@ -1,0 +1,355 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest';
+import {
+  TestI18nProvider,
+  createTestI18nRuntime,
+} from '@nocobase/i18n/testing';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactElement, ReactNode } from 'react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import enUS from '../client/locales/en-US.js';
+import locales from '../client/locales/index.js';
+import { API_KEYS_NAMESPACE } from '../client/namespace.js';
+
+const mocks = vi.hoisted(() => ({
+  canChecks: new Map<string, { can: boolean; isPending: boolean }>(),
+  events: [] as {
+    readonly id: string;
+    readonly action:
+      | 'create'
+      | 'update'
+      | 'permissions'
+      | 'rotate'
+      | 'disable'
+      | 'enable'
+      | 'delete'
+      | 'adopt';
+    readonly actor: { readonly id: string; readonly name: string } | null;
+    readonly details: Readonly<Record<string, unknown>> | null;
+    readonly createdAt: string;
+  }[],
+}));
+
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: (check: unknown) => {
+    const result = mocks.canChecks.get(JSON.stringify(check)) ?? {
+      can: false,
+      isPending: false,
+    };
+    return { ...result, error: undefined, retry: () => undefined };
+  },
+}));
+
+vi.mock('../client/lib/admin-api.js', () => ({
+  useApiKeysAdminApi: () => ({
+    events: async () => mocks.events,
+  }),
+}));
+
+import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
+import { KeyScopeSummary } from '../client/components/key-parts.js';
+import { ApiKeysSettingsFrame } from '../client/components/settings-frame.js';
+import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.js';
+import { SystemKeyActivity } from '../client/pages/system-key-detail-content.js';
+
+async function renderUi(
+  ui: ReactElement,
+  initialEntries: string[] = ['/'],
+  locale = 'en-US',
+) {
+  const runtime = await createTestI18nRuntime({
+    locale,
+    namespaces: { [API_KEYS_NAMESPACE]: locales },
+  });
+  return render(
+    <TestI18nProvider runtime={runtime} namespace={API_KEYS_NAMESPACE}>
+      <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+    </TestI18nProvider>,
+  );
+}
+
+function LocationProbe(): ReactElement {
+  const { pathname } = useLocation();
+  return <div data-testid='location'>{pathname}</div>;
+}
+
+afterEach(() => {
+  cleanup();
+  mocks.canChecks.clear();
+  mocks.events = [];
+});
+
+describe('@nocobase/app-plugin-api-keys client UI', () => {
+  it('renders the three top tabs under API keys and switches routes between them', async () => {
+    const user = userEvent.setup();
+    const wrap = (tab: 'system' | 'members' | 'rules', body: ReactNode) => (
+      <ApiKeysSettingsFrame tab={tab}>
+        {body}
+        <LocationProbe />
+      </ApiKeysSettingsFrame>
+    );
+    await renderUi(
+      <Routes>
+        <Route
+          path='/settings/api-keys'
+          element={wrap('system', <div>system-body</div>)}
+        />
+        <Route
+          path='/settings/api-keys/members'
+          element={wrap('members', <div>members-body</div>)}
+        />
+        <Route
+          path='/settings/api-keys/rules'
+          element={wrap('rules', <div>rules-body</div>)}
+        />
+      </Routes>,
+      ['/settings/api-keys'],
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'API keys' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Personal keys/i }),
+    ).toHaveAttribute('href', '/me/api-keys');
+    expect(screen.getByRole('tab', { name: 'System keys' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    await user.click(screen.getByRole('tab', { name: 'Key rules' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/settings/api-keys/rules',
+    );
+    expect(screen.getByText('rules-body')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'Review member keys' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/settings/api-keys/members',
+    );
+    expect(screen.getByText('members-body')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'System keys' }));
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      '/settings/api-keys',
+    );
+  });
+
+  it('shows the Key rules link only when page access, read and manage are all granted', async () => {
+    const pageKey = JSON.stringify(pageAccess('settings.apiKeys'));
+    const readKey = JSON.stringify(actionAccess('apiKeys', 'read'));
+    const manageKey = JSON.stringify(actionAccess('apiKeys', 'manage'));
+
+    // Pending checks render nothing so admins do not see a flash of the member copy.
+    mocks.canChecks.set(pageKey, { can: false, isPending: true });
+    mocks.canChecks.set(readKey, { can: false, isPending: false });
+    mocks.canChecks.set(manageKey, { can: false, isPending: false });
+    const pending = await renderUi(<SameAsMeOffNotice />);
+    expect(pending.container).toBeEmptyDOMElement();
+    cleanup();
+
+    // Manage without page access or read must not expose a dead link.
+    mocks.canChecks.set(pageKey, { can: false, isPending: false });
+    mocks.canChecks.set(readKey, { can: true, isPending: false });
+    mocks.canChecks.set(manageKey, { can: true, isPending: false });
+    await renderUi(<SameAsMeOffNotice />);
+    expect(screen.getByText(enUS.create.sameAsMeOff)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Go to Key rules/i })).toBeNull();
+    cleanup();
+
+    // All three grants show the exact path and link to Key rules.
+    mocks.canChecks.set(pageKey, { can: true, isPending: false });
+    mocks.canChecks.set(readKey, { can: true, isPending: false });
+    mocks.canChecks.set(manageKey, { can: true, isPending: false });
+    await renderUi(<SameAsMeOffNotice />);
+    expect(
+      screen.getByText(enUS.create.sameAsMeOffManager),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Go to Key rules/i }),
+    ).toHaveAttribute('href', '/settings/api-keys/rules');
+  });
+
+  it('supports hiding the Custom badge for system keys and relabeling Same as me for member review', async () => {
+    const permissions = {
+      grants: [
+        {
+          resource: { type: 'resource', id: 'orders' },
+          actions: [{ action: 'read' }],
+        },
+      ],
+    };
+    await renderUi(
+      <>
+        <KeyScopeSummary permissions={permissions} showCustomBadge={false} />
+        <KeyScopeSummary
+          permissions={null}
+          sameAsMeLabel={enUS.members.inheritsMember}
+        />
+      </>,
+    );
+    expect(screen.queryByText(enUS.common.custom)).toBeNull();
+    expect(screen.getByText(/1 permission on 1 object/i)).toBeInTheDocument();
+    expect(screen.getByText(enUS.members.inheritsMember)).toBeInTheDocument();
+  });
+
+  it('folds long permission changes with changed entries first and expands entries independently', async () => {
+    const user = userEvent.setup();
+    const baseGrants = [
+      {
+        resource: { type: 'resource', id: 'a' },
+        actions: [{ action: 'read' }],
+      },
+      {
+        resource: { type: 'resource', id: 'b' },
+        actions: [{ action: 'read' }],
+      },
+      {
+        resource: { type: 'resource', id: 'c' },
+        actions: [{ action: 'read' }],
+      },
+      {
+        resource: { type: 'resource', id: 'd' },
+        actions: [{ action: 'read' }],
+      },
+    ];
+    mocks.events = [
+      {
+        id: 'evt-1',
+        action: 'permissions',
+        actor: { id: 'u1', name: 'Super Admin' },
+        createdAt: '2026-12-17T03:11:00.000Z',
+        details: {
+          before: { grants: baseGrants },
+          after: {
+            grants: [
+              ...baseGrants,
+              {
+                resource: { type: 'resource', id: 'z-added' },
+                actions: [{ action: 'manage' }],
+              },
+            ],
+          },
+        },
+      },
+      {
+        id: 'evt-2',
+        action: 'permissions',
+        actor: { id: 'u1', name: 'Super Admin' },
+        createdAt: '2026-12-17T03:10:00.000Z',
+        details: {
+          before: { grants: baseGrants },
+          after: { grants: baseGrants.slice(0, 1) },
+        },
+      },
+    ];
+
+    await renderUi(<SystemKeyActivity identityId='sys-1' revision={0} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', { name: 'Show all changes' }),
+      ).toHaveLength(2),
+    );
+    // The newly added 5th resource is surfaced immediately in the folded top 3 lines alongside delta counts.
+    expect(screen.getByText('+1 added')).toBeInTheDocument();
+    expect(screen.getByText('−3 removed')).toBeInTheDocument();
+    expect(screen.getByText(/\+ z-added: manage/)).toBeInTheDocument();
+    expect(screen.queryByText(/^d: read$/)).toBeNull();
+
+    // Expanding the first entry leaves the second entry folded.
+    const [firstToggle] = screen.getAllByRole('button', {
+      name: 'Show all changes',
+    });
+    await user.click(firstToggle!);
+    expect(
+      screen.getByRole('button', { name: 'Collapse' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('button', { name: 'Show all changes' }),
+    ).toHaveLength(1);
+    expect(screen.getAllByText('d: read').length).toBeGreaterThan(0);
+  });
+
+  it('renders structured details for lifecycle events in Change history', async () => {
+    const user = userEvent.setup();
+    mocks.events = [
+      {
+        id: 'evt-disable',
+        action: 'disable',
+        actor: null,
+        createdAt: '2026-12-17T03:15:00.000Z',
+        details: { reason: 'idle', idleDays: 60 },
+      },
+      {
+        id: 'evt-rotate',
+        action: 'rotate',
+        actor: { id: 'u1', name: 'Super Admin' },
+        createdAt: '2026-12-17T03:14:00.000Z',
+        details: { start: 'nb_rot9' },
+      },
+      {
+        id: 'evt-update',
+        action: 'update',
+        actor: { id: 'u1', name: 'Super Admin' },
+        createdAt: '2026-12-17T03:13:00.000Z',
+        details: {
+          before: { name: 'ERP', description: null, ownerId: 'u1' },
+          after: { name: 'ERP sync', description: 'Nightly', ownerId: 'u2' },
+        },
+      },
+      {
+        id: 'evt-create',
+        action: 'create',
+        actor: { id: 'u1', name: 'Super Admin' },
+        createdAt: '2026-12-17T03:12:00.000Z',
+        details: {
+          expiresInDays: 90,
+          permissions: {
+            grants: [
+              {
+                resource: { type: 'resource', id: 'a' },
+                actions: [{ action: 'read' }],
+              },
+              {
+                resource: { type: 'resource', id: 'b' },
+                actions: [{ action: 'read' }],
+              },
+              {
+                resource: { type: 'resource', id: 'c' },
+                actions: [{ action: 'read' }],
+              },
+              {
+                resource: { type: 'resource', id: 'd' },
+                actions: [{ action: 'read' }],
+              },
+            ],
+          },
+        },
+      },
+    ];
+
+    await renderUi(<SystemKeyActivity identityId='sys-1' revision={0} />);
+
+    await waitFor(() =>
+      expect(
+        screen.getByText('Disabled automatically after 60 idle days'),
+      ).toBeInTheDocument(),
+    );
+    expect(screen.getByText('nb_rot9…')).toBeInTheDocument();
+    expect(screen.getByText('Name: ERP → ERP sync')).toBeInTheDocument();
+    expect(
+      screen.getByText('Description: Nothing → Nightly'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Owner changed')).toBeInTheDocument();
+    expect(screen.getByText('Expires in 90 days')).toBeInTheDocument();
+    expect(screen.getByText('+1 more')).toBeInTheDocument();
+    expect(screen.queryByText('d: read')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Show all changes' }));
+    expect(screen.getByText('d: read')).toBeInTheDocument();
+  });
+});

@@ -1,3 +1,4 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import * as React from 'react';
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 import { cn } from 'cn';
@@ -5,9 +6,19 @@ import { cn } from 'cn';
 import { Button } from './button.js';
 
 function AlertDialog({
+  backDismiss,
   ...props
-}: AlertDialogPrimitive.Root.Props): React.JSX.Element {
-  return <AlertDialogPrimitive.Root data-slot='alert-dialog' {...props} />;
+}: AlertDialogPrimitive.Root.Props & {
+  backDismiss?: boolean;
+}): React.JSX.Element {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return (
+    <AlertDialogPrimitive.Root
+      data-slot='alert-dialog'
+      {...props}
+      {...dismiss}
+    />
+  );
 }
 
 function AlertDialogTrigger({
@@ -45,16 +56,13 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = 'default',
-  nested = false,
   ...props
 }: AlertDialogPrimitive.Popup.Props & {
   size?: 'default' | 'sm';
-  /** Opened from inside another dialog or sheet: Base UI renders a nested dialog's backdrop only when forced. */
-  nested?: boolean;
 }): React.JSX.Element {
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay forceRender={nested} />
+      <AlertDialogOverlay forceRender />
       <AlertDialogPrimitive.Popup
         data-slot='alert-dialog-content'
         data-size={size}

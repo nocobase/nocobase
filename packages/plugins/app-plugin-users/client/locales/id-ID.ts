@@ -160,7 +160,8 @@ const idID: LocaleResource<typeof enUS> = {
     passwordPolicy: 'Kata sandi tidak memenuhi kebijakan kata sandi saat ini.',
     required: 'Isi bidang ini',
     retry: 'Coba lagi',
-    revokeHint: 'Pengguna ini perlu masuk lagi.',
+    revokeHint:
+      'Akun ini akan keluar dari semua browser dan perangkat. Pengguna harus masuk lagi untuk melanjutkan.',
     revokeRoleHint:
       'Akses yang diberikan oleh peran yang tercantum akan dicabut.',
     revokeRoleTitle: 'Cabut peran dari "{{name}}"?',

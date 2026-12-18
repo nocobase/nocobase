@@ -195,6 +195,8 @@ it('lists the roles beside the editor, opens the first one and only offers a tit
   expect(within(list).getByText(words.protected)).toBeVisible();
   // The first role opens at once: the system administrator, which has nothing to set.
   expect(await screen.findByText(editor.unrestrictedDescription)).toBeVisible();
+  // The description already says the permissions are read-only, so the tabs do not repeat it.
+  expect(screen.queryByText(words.permissionReadOnlyHint)).toBeNull();
   // Members is a tab beside the permission tabs; an unrestricted role shows its permission tabs read-only, with every
   // page and action on.
   expect(

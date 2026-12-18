@@ -20,7 +20,7 @@ export function accessText(key: string): {
 
 /**
  * The settings items in the order the permission workspace lists them, each the authorization of the System settings
- * page of the same name: Agent, Model services, Runtimes, Skills and Usage.
+ * page of the same name: Agent, Model services, Runtimes, Skills, Usage and MCP access.
  */
 export const SETTINGS_ACTIONS = {
   'agents.agents': ['read', 'manage'],
@@ -31,35 +31,8 @@ export const SETTINGS_ACTIONS = {
   'agents.mcp': ['read', 'manage'],
 } as const;
 
-/**
- * Actions a settings item holds beside its page's `read` and `manage`: `agents.mcp/use` lets a person (or an API key
- * whose scope includes it) call the application through its MCP Server, as `agents.cli/use` does for the CLI. It sits on
- * the MCP Server settings item because one resource id carries both, and it names no records.
- */
-export const SETTINGS_EXTRA_ACTIONS: Readonly<
-  Record<
-    string,
-    Readonly<
-      Record<
-        string,
-        {
-          readonly title: { readonly key: string; readonly ns: string };
-          readonly description: { readonly key: string; readonly ns: string };
-        }
-      >
-    >
-  >
-> = {
-  'agents.mcp': {
-    use: {
-      title: accessText('mcpUse.title'),
-      description: accessText('mcpUse.description'),
-    },
-  },
-};
-
 /** The action that lets a caller use the MCP Server (`/api/mcp`). */
-export const MCP_USE_ACTION = 'agents.mcp/use';
+export const MCP_USE_ACTION = 'agents.mcpClient/use';
 
 export type SettingsItem = keyof typeof SETTINGS_ACTIONS;
 
@@ -78,6 +51,7 @@ export type SettingsAction = 'read' | 'manage';
 export const BUSINESS_ACTIONS = {
   'agents.workspace': ['edit'],
   'agents.cli': ['use'],
+  'agents.mcpClient': ['use'],
 } as const;
 
 export type Business = keyof typeof BUSINESS_ACTIONS;
@@ -125,6 +99,7 @@ export type Relation = 'own';
 export const RELATIONS: Readonly<Record<BusinessKey, Relation | null>> = {
   'agents.workspace/edit': 'own',
   'agents.cli/use': null,
+  [MCP_USE_ACTION]: null,
 };
 
 /** The authorization resource type the businesses are registered under; every business id starts with it. */

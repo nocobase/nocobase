@@ -113,11 +113,16 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Cadastrar-se com um e-mail que já tem conta não dá nenhuma orientação à pessoa. Ative o login após o cadastro, a verificação de e-mail ou um aviso de usuário existente.',
       view: 'Ver',
     },
-    status: { enabled: 'Ativado', notConfigured: 'Não configurado' },
+    status: {
+      enabled: 'Ativado',
+      incomplete: 'Incompleto',
+      notConfigured: 'Não configurado',
+    },
     methods: {
       details: 'Detalhes',
       howToEnable: 'Como ativar',
       addProvider: 'Adicionar um provedor',
+      missingSettings: 'Falta {{settings}} em {{provider}}',
       migration: 'Migração de banco de dados',
       noteRedeploy:
         'Ativar um método de login significa alterar código ou configuração e reimplantar; os métodos que precisam de novas tabelas (autenticação em duas etapas, passkeys) também exigem uma migração do banco de dados. Esta página não salva nada.',

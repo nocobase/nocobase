@@ -461,6 +461,30 @@
       "registryDependencies": ["button", "tooltip"]
     },
     {
+      "name": "drawer",
+      "type": "registry:component",
+      "title": "Drawer",
+      "description": "A touch drawer for navigation, filters and pane details. Drag toward the opening edge to dismiss it.",
+      "categories": ["route-overlays"],
+      "meta": { "group": "Route overlays", "iframeHeight": 540 },
+      "dependencies": [
+        "@base-ui/react@^1.7.0",
+        "@nocobase/app-client@^4.0.0-beta.23",
+        "@nocobase/i18n@^1.0.0-beta.4",
+        "cn@^0.4.0",
+        "lucide-react@^0.487.0"
+      ],
+      "registryDependencies": ["button"],
+      "docs": "Match swipeDirection to the content side (down for bottom). Translate actions.close in the host namespace.",
+      "files": [
+        {
+          "path": "ui/drawer.tsx",
+          "type": "registry:component",
+          "target": "client/components/ui/drawer.tsx"
+        }
+      ]
+    },
+    {
       "name": "data-table",
       "type": "registry:component",
       "title": "Data Table",
@@ -473,11 +497,11 @@
         "lucide-react@^0.487.0"
       ],
       "registryDependencies": [
+        "@nocobase/drawer",
         "table",
         "button",
         "select",
         "dropdown-menu",
-        "sheet",
         "input-group",
         "input",
         "popover",

@@ -2,6 +2,8 @@
 import { ApiClientError, useApiClient } from '@nocobase/app-client';
 import { useMemo } from 'react';
 
+import { APPEARANCE_ASSET_PATH } from '../../../shared/assets.js';
+
 export interface ConfigItemView {
   readonly path: string;
   readonly value: unknown;
@@ -21,6 +23,8 @@ export interface SettingsView {
   readonly revision: string;
   readonly storeEnabled: boolean;
   readonly canManage: boolean;
+  /** Whether brand images can be uploaded: the application has a default disk to store them on. */
+  readonly uploadsEnabled?: boolean;
   readonly items: readonly ConfigItemView[];
   /** The languages the application offers. */
   readonly locales: readonly {
@@ -40,6 +44,8 @@ export interface SettingsApi {
     revision: string,
     values: Readonly<Record<string, unknown>>,
   ): Promise<SettingsUpdate>;
+  /** Stores a brand image and returns the path to save as its setting. */
+  uploadAsset(file: File): Promise<string>;
 }
 
 export function useSettingsApi(): SettingsApi {
@@ -57,6 +63,16 @@ export function useSettingsApi(): SettingsApi {
           json: { ...values, revision },
         });
         return response.data;
+      },
+      async uploadAsset(file) {
+        const body = new FormData();
+        body.append('file', file);
+        const response = await client.request<{ data: { url: string } }>({
+          path: APPEARANCE_ASSET_PATH.slice(1),
+          method: 'POST',
+          body,
+        });
+        return response.data.url;
       },
     };
   }, [client]);

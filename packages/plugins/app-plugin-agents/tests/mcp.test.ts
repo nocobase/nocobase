@@ -731,7 +731,7 @@ describe('MCP routes', () => {
 
   it('answers 404 while off, 405 to GET and DELETE, and only to an API key with use permission', async () => {
     const { t, router, rpc } = await mount();
-    const user = { 'x-test-user': 'ada', 'x-test-can': 'agents.mcp/use' };
+    const user = { 'x-test-user': 'ada', 'x-test-can': 'agents.mcpClient/use' };
     expect(
       (await rpc({ ...user, authorization: 'Bearer key-ada' })).status,
     ).toBe(404);
@@ -752,6 +752,19 @@ describe('MCP routes', () => {
       ).status,
     ).toBe(403);
 
+    for (const permission of [
+      'agents.mcp/read',
+      'agents.mcp/manage',
+      'agents.cli/use',
+      'agents.workspace/edit.all',
+    ]) {
+      const denied = await rpc({
+        ...user,
+        'x-test-can': permission,
+        'x-api-key': 'key-ada',
+      });
+      expect(denied.status).toBe(403);
+    }
     const answer = await rpc(
       { ...user, authorization: 'Bearer key-ada', cookie: 'session=abc' },
       {
@@ -842,6 +855,10 @@ describe('MCP routes', () => {
         body: JSON.stringify(body),
       });
     expect((await get('')).status).toBe(403);
+    expect((await get('agents.mcpClient/use')).status).toBe(403);
+    expect(
+      (await patch('agents.mcpClient/use', { enabled: true })).status,
+    ).toBe(403);
     const read = await get('agents.mcp/read');
     expect(read.status).toBe(200);
     expect(await read.json()).toMatchObject({
@@ -873,7 +890,7 @@ describe('MCP routes', () => {
     ]);
 
     const info = await router.request('http://app.test/agents/mcp/info', {
-      headers: { 'x-test-user': 'ada', 'x-test-can': 'agents.mcp/use' },
+      headers: { 'x-test-user': 'ada', 'x-test-can': 'agents.mcpClient/use' },
     });
     expect(await info.json()).toEqual({
       data: {

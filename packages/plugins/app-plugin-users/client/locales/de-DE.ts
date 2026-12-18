@@ -168,7 +168,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Das Passwort entspricht nicht der aktuellen Passwortrichtlinie.',
     required: 'Füllen Sie dieses Feld aus',
     retry: 'Erneut versuchen',
-    revokeHint: 'Dieser Benutzer muss sich erneut anmelden.',
+    revokeHint:
+      'Dieses Konto wird in allen Browsern und auf allen Geräten abgemeldet. Der Benutzer muss sich erneut anmelden, um weiterzuarbeiten.',
     revokeRoleHint:
       'Der durch die aufgeführten Rollen gewährte Zugriff wird entfernt.',
     revokeRoleTitle: 'Rollen von „{{name}}“ entziehen?',

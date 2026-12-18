@@ -1,19 +1,24 @@
 // db-test-portability: sqlite-only — exercise the native backup API and on-disk restore.
 import { createHash } from 'node:crypto';
+import { watch } from 'node:fs';
 import {
   mkdir,
   mkdtemp,
   readFile,
   readdir,
   rm,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { detectTarBackend, resetTarBackendForTests } from '@nocobase/tar';
 import Sqlite from 'better-sqlite3';
-import { create } from 'tar';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { create, Header } from 'tar';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openArchive } from '../src/archive.js';
 import {
   BackupError,
   createBackup,
@@ -148,6 +153,8 @@ describe('SQLite application backup', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
+    resetTarBackendForTests();
     await rm(root, { recursive: true, force: true });
   });
 
@@ -431,11 +438,167 @@ describe('SQLite application backup', () => {
     rolledBack.close();
   });
 
-  it('rejects a non-regular archive member', async () => {
-    await create({ cwd: disk, gzip: true, file: archive }, ['dangling']);
-    expect(await verifyBackup(archive)).toMatchObject({
-      ok: false,
-      problems: [{ code: 'BACKUP_UNSAFE_PATH' }],
+  async function selectBackend(fallback: boolean) {
+    if (fallback) vi.stubEnv('PATH', root);
+    else vi.unstubAllEnvs();
+    resetTarBackendForTests();
+    return detectTarBackend();
+  }
+
+  it.skipIf(process.platform === 'win32').each([true, false])(
+    'restores across native and fallback backends (fallback writer %s)',
+    async (fallback) => {
+      const writer = await selectBackend(fallback);
+      const saved = await createOnline();
+      const reader = await selectBackend(!fallback);
+      expect(fallback ? writer : reader).toBe('node-tar');
+      expect(fallback ? reader : writer).toMatch(
+        /^(gnu-tar|bsdtar)\+(pigz|gzip)$/,
+      );
+      const directory = join(root, 'opened');
+      await openArchive(archive, directory, saved.sha256);
+      for (const name of ['', 'db', 'files', 'files/local']) {
+        expect((await stat(join(directory, name))).mode & 0o777).toBe(0o700);
+      }
+      for (const name of [
+        'manifest.json',
+        'index.jsonl',
+        'db/main.sqlite',
+        'files/local/upload.txt',
+      ]) {
+        expect((await stat(join(directory, name))).mode & 0o777).toBe(0o600);
+      }
+      expect((await stat(archive)).mode & 0o777).toBe(0o600);
+      await expect(createOnline()).rejects.toMatchObject({
+        code: 'BACKUP_OUTPUT_EXISTS',
+      });
+      await writeFile(join(disk, 'upload.txt'), 'changed');
+      online = false;
+      await restoreBackup(archive, target, { sha256: saved.sha256 });
+      expect(await readFile(join(disk, 'upload.txt'), 'utf8')).toBe(
+        'old upload',
+      );
+    },
+  );
+
+  it.each([true, false])(
+    'rejects unsafe entries before writing files (fallback %s)',
+    async (fallback) => {
+      await selectBackend(fallback);
+      const path = 'files/local/a';
+      const file = new Header({ path, type: 'File', size: 0 });
+      const child = new Header({ path: path + '/b', type: 'File', size: 0 });
+      for (const members of [
+        [
+          new Header({
+            path,
+            type: 'SymbolicLink',
+            linkpath: 'db/main',
+            size: 0,
+          }),
+        ],
+        [new Header({ path, type: 'Link', linkpath: 'db/main', size: 0 })],
+        [new Header({ path, type: 'FIFO', size: 0 })],
+        [new Header({ path, type: 'Directory', size: 0 })],
+        ...[
+          '../escape',
+          '/db/main',
+          'files/local/../x',
+          'files/local/a:b',
+          'other',
+          'db/a/b',
+          'files/local',
+        ].map((name) => [new Header({ path: name, type: 'File', size: 0 })]),
+        [file, file],
+        [file, child],
+        [child, file],
+      ]) {
+        const blocks = [
+          new Header({ path: 'index.jsonl', type: 'File', size: 0 }),
+          ...members,
+        ].map((header) => {
+          header.encode();
+          return header.block!;
+        });
+        await writeFile(
+          archive,
+          gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)])),
+        );
+        const directory = join(root, 'unpacked');
+        await expect(openArchive(archive, directory)).rejects.toMatchObject({
+          code: 'BACKUP_UNSAFE_PATH',
+        });
+        expect(await readdir(directory)).toEqual([]);
+        await rm(directory, { recursive: true });
+      }
+    },
+  );
+
+  it.each([true, false])(
+    'checks the digest before parsing and requires gzip (fallback %s)',
+    async (fallback) => {
+      await selectBackend(fallback);
+      await create({ cwd: disk, file: archive }, ['upload.txt']);
+      await expect(
+        inspectBackup(archive, { sha256: '0'.repeat(64) }),
+      ).rejects.toMatchObject({ code: 'BACKUP_DIGEST_MISMATCH' });
+      await expect(inspectBackup(archive)).rejects.toMatchObject({
+        code: 'BACKUP_INVALID_ARCHIVE',
+      });
+      await writeFile(archive, gzipSync('broken tar'));
+      await expect(inspectBackup(archive)).rejects.toMatchObject({
+        code: 'BACKUP_INVALID_ARCHIVE',
+      });
+      await rm(archive);
+      await createOnline();
+      const bytes = await readFile(archive);
+      await writeFile(archive, bytes.subarray(0, -6));
+      await expect(inspectBackup(archive)).rejects.toMatchObject({
+        code: 'BACKUP_INVALID_ARCHIVE',
+      });
+    },
+  );
+
+  it('cleans up an unpublished archive when compression is cancelled', async () => {
+    const controller = new AbortController();
+    const output = join(disk, 'exports');
+    const watcher = watch(output, (_, name) => {
+      if (name?.startsWith('.test.tgz.partial-')) controller.abort();
     });
+    try {
+      await expect(
+        createBackup(target, {
+          output: archive,
+          signal: controller.signal,
+          excludeDisks: ['artifacts'],
+        }),
+      ).rejects.toMatchObject({ code: 'BACKUP_ABORTED' });
+      expect(await readdir(output)).toEqual([]);
+    } finally {
+      watcher.close();
+    }
+  });
+
+  it('propagates cancellation during archive extraction', async () => {
+    await createOnline();
+    const controller = new AbortController();
+    const watcher = watch(root, (_, name) => {
+      if (name === 'unpacked') controller.abort();
+    });
+    try {
+      await expect(
+        openArchive(
+          archive,
+          join(root, 'unpacked'),
+          undefined,
+          controller.signal,
+        ),
+      ).rejects.toMatchObject({ code: 'BACKUP_ABORTED' });
+      expect(
+        (await readdir(root)).some((name) => name.startsWith('input-')),
+      ).toBe(false);
+    } finally {
+      watcher.close();
+    }
   });
 });

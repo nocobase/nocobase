@@ -23,8 +23,15 @@ export function registerApiKeySettings(authz: AppAuthorization): void {
     title: text('permissions.apiKeys'),
     humanOnly,
     actions: {
-      read: { title: text('permissions.read') },
-      manage: { title: text('permissions.manage'), risk: 'high' },
+      read: {
+        title: text('permissions.read'),
+        defaultFor: ['settings.apiKeys'],
+      },
+      manage: {
+        title: text('permissions.manage'),
+        risk: 'high',
+        requires: ['read'],
+      },
     },
   });
   authz.resources.define({

@@ -37,6 +37,18 @@ const ptBR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'Clientes MCP',
+        description: 'Conecte clientes de IA externos com uma chave de API.',
+        actions: {
+          use: {
+            title: 'Usar MCP',
+            description:
+              'Conectar clientes de IA externos ao aplicativo pelo servidor MCP, limitado ao que quem chama pode fazer.',
+            all: 'Usar MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -48,10 +60,9 @@ const ptBR: LocaleResource<typeof enUS> = {
         mcp: 'Servidor MCP',
       },
     },
-    mcpUse: {
-      title: 'Usar',
-      description:
-        'Conectar clientes de IA externos ao aplicativo pelo servidor MCP, limitado ao que quem chama pode fazer.',
+    mcpSettings: {
+      read: 'Ver configurações',
+      manage: 'Gerenciar configurações',
     },
     actions: {
       read: 'Visualizar',

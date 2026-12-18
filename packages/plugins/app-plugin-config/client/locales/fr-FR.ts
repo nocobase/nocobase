@@ -47,6 +47,10 @@ const frFR: ConfigClientResource = {
   sections: { client: { title: 'Interface et apparence' } },
   clientPanel: {
     preview: {
+      scheme: 'Jeu de couleurs de l’aperçu',
+      sidebar: 'Barre latérale de l’aperçu',
+      expanded: 'Dépliée',
+      collapsed: 'Repliée',
       label: 'Aperçu en direct',
       unsaved: 'Inclut des modifications non enregistrées',
       settings: 'Paramètres système',
@@ -54,6 +58,26 @@ const frFR: ConfigClientResource = {
     },
     basics: { title: 'Informations générales' },
     brand: {
+      hint: 'Importez une image, ou saisissez un chemin commençant par / sous public/ ou un lien https://',
+      hintNoUploads:
+        'Saisissez un chemin commençant par / sous public/ ou un lien https://. L’import d’images nécessite un disque de stockage par défaut.',
+      darkPreview: 'Aperçu sombre',
+      watermarkRule:
+        'Activé par défaut jusqu’à ce que vous définissiez votre propre logo, puis désactivé',
+      fallbacks: {
+        dark: 'Non défini : utilise le logo clair',
+        mark: 'Non défini : utilise le logo clair',
+        markDark: 'Non défini : utilise l’emblème clair',
+      },
+      image: {
+        upload: 'Importer',
+        invalid:
+          'Un chemin local commence par /, comme /logo.svg, ou utilisez un lien https://',
+        failed: 'L’image n’a pas pu être chargée. Vérifiez l’adresse.',
+        type: 'Utilisez une image PNG, JPEG, WebP, SVG ou ICO.',
+        size: 'L’image ne doit pas dépasser 2 Mo.',
+        uploadFailed: 'L’image n’a pas pu être importée. Réessayez.',
+      },
       title: 'Marque',
       logo: 'Logo',
       appTitle: 'Titre de l’application',
@@ -68,6 +92,7 @@ const frFR: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: 'Valeurs par défaut pour tous ; chacun peut les changer dans ses préférences',
       title: 'Jeu de couleurs et thème',
       scheme: 'Jeu de couleurs par défaut',
       schemes: {
@@ -79,6 +104,8 @@ const frFR: ConfigClientResource = {
       themes: { default: { title: 'Aéré' }, compact: { title: 'Compact' } },
     },
     layout: {
+      openModeHint:
+        'Comment les paramètres personnels s’ouvrent depuis le menu du compte',
       title: 'Navigation et mise en page',
       sidebar: 'Style de la barre latérale',
       sidebars: {
@@ -92,7 +119,8 @@ const frFR: ConfigClientResource = {
         header: { title: 'En-tête, à côté de l’avatar' },
         none: {
           title: 'Masqué',
-          description: 'Ouvert uniquement par son adresse',
+          description:
+            'Avec Masqué, les paramètres système ne s’ouvrent que depuis leur adresse, /settings',
         },
       },
       openModes: { page: 'Page', dialog: 'Boîte de dialogue' },

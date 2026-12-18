@@ -150,6 +150,8 @@ export interface AuthorizationOptionsResponse {
     name: string;
     title?: LocalizedText;
     fields: readonly string[];
+    /** Strategies applicable to this table in a data rule editor. */
+    recordAccess?: readonly string[];
   }[];
 }
 
@@ -327,6 +329,8 @@ export interface ConfigurationHealth {
 export interface ConfiguredPermissionSet {
   key: string;
   title?: PermissionSet['title'];
+  /** The set is its owner's implementation detail, such as a system key's own set, not a role. */
+  hidden?: boolean;
   /** The principal itself for a direct assignment, else an inherited subject. */
   sources: readonly AuthorizationSubject[];
 }

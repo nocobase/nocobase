@@ -1,3 +1,4 @@
+import { renameSync } from 'node:fs';
 import {
   mkdir,
   mkdtemp,
@@ -11,7 +12,7 @@ import {
 } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { Header } from 'node-tar';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
@@ -34,6 +35,7 @@ beforeEach(async () => {
   resetTarBackendForTests();
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   resetTarBackendForTests();
   await rm(dir, { force: true, recursive: true });
@@ -140,18 +142,207 @@ it.each([true, false])(
     const names: string[] = [];
     await listArchive(file, { onEntry: (entry) => names.push(entry.path) });
     expect(names).toEqual(['-option', 'src/', 'src/a b', 'src/x']);
-    const { files } = await readArchiveFiles(
+    const { files, entries } = await readArchiveFiles(
       file,
-      (entry) => entry.path === '-option',
-      { maxFiles: 1, maxEntryBytes: 3 },
+      (entry) => entry.path === 'src/a b',
+      { maxFiles: 1, maxEntryBytes: 3, includeEntries: false },
     );
-    expect(files.get('-option')?.toString()).toBe('opt');
+    expect(entries).toEqual([]);
+    expect(files.get('src/a b')?.toString()).toBe('a b');
     for (const limits of [{ maxFiles: 1 }, { maxEntryBytes: 2 }])
       await expect(
         readArchiveFiles(file, (entry) => entry.type === 'File', limits),
       ).rejects.toMatchObject({ code: 'ENTRY_TOO_LARGE' });
     await extractArchive(file, out, { strip: 1, entries: ['src/a b'] });
     expect(await readdir(out)).toEqual(['a b']);
+  },
+);
+
+it.each([true, false])(
+  'reads selected bytes across chunks without reopening the archive (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    const large = Buffer.alloc(5 * 1024 * 1024 + 1, 42);
+    for (let i = 0; i < large.length; i += 1024) large[i] = i / 1024;
+    large[large.length - 1] = 1;
+    await writeFile(path.join(dir, 'empty'), '');
+    await writeFile(path.join(dir, 'large'), large);
+    await writeFile(path.join(dir, 'last'), 'last');
+    await createArchive(file, {
+      cwd: dir,
+      entries: ['empty', 'large', 'last'],
+    });
+    const { files, entries } = await readArchiveFiles(file, (entry) => {
+      if (entry.path === 'empty') renameSync(file, file + '.moved');
+      return entry.path !== 'last';
+    });
+    expect(entries.map((entry) => entry.path)).toEqual([
+      'empty',
+      'large',
+      'last',
+    ]);
+    expect([...files.keys()]).toEqual(['empty', 'large']);
+    expect(files.get('empty')?.length).toBe(0);
+    expect(files.get('large')?.equals(large)).toBe(true);
+  },
+);
+
+it('rejects an unsafe or conflicting header after the selected file', async () => {
+  const ok = new Header({ path: 'ok', type: 'File', size: 0 });
+  for (const [name, code] of [
+    ['../outside', 'UNSAFE_ENTRY'],
+    ['./ok', 'DUPLICATE_ENTRY'],
+    ['ok//./x/y', 'DUPLICATE_ENTRY'],
+  ]) {
+    await writeHeaders(ok, new Header({ path: name, type: 'File', size: 0 }));
+    await expect(
+      readArchiveFiles(file, (entry) => entry.path === 'ok', {
+        includeEntries: false,
+      }),
+    ).rejects.toMatchObject({ code });
+  }
+});
+
+it('allows a highly compressible first file within the whole archive limit', async () => {
+  // Concatenate gzip members to avoid allocating the entire 64 MiB fixture.
+  const size = 64 * 1024 * 1024;
+  const large = new Header({ path: 'large', type: 'File', size });
+  large.encode();
+  const last = new Header({ path: 'last', type: 'File', size: 2 });
+  last.encode();
+  const zeros = gzipSync(Buffer.alloc(size / 8));
+  const prefix = Buffer.concat([
+    gzipSync(large.block!),
+    ...Array<Buffer>(8).fill(zeros),
+  ]);
+  expect(prefix.length).toBeLessThan(64 * 1024);
+  const tail = gzipSync(
+    Buffer.concat([last.block!, Buffer.from('ok'), Buffer.alloc(1534)]),
+    { level: 0 },
+  );
+  await writeFile(file, Buffer.concat([prefix, tail]));
+  vi.stubEnv('PATH', dir);
+  const { files } = await readArchiveFiles(
+    file,
+    (entry) => entry.path === 'last',
+  );
+  expect(files.get('last')?.toString()).toBe('ok');
+});
+
+it.skipIf(process.platform === 'win32').each(['pigz', 'zlib'])(
+  'rejects unsupported headers and excessive padding after a selected file with %s',
+  async (decoder) => {
+    await binary('tar', 'echo "GNU tar"');
+    if (decoder === 'pigz')
+      await binary('pigz', 'PATH=/usr/bin:/bin exec gzip "$@"');
+    vi.stubEnv('PATH', dir);
+    expect(await detectTarBackend()).toBe(
+      decoder === 'pigz' ? 'gnu-tar+pigz' : 'gnu-tar+gzip',
+    );
+
+    const ok = new Header({ path: 'ok', type: 'File', size: 2 });
+    ok.encode();
+    const first = Buffer.concat([
+      ok.block!,
+      Buffer.from('ok'),
+      Buffer.alloc(510),
+    ]);
+    const read = () =>
+      readArchiveFiles(file, (entry) => entry.path === 'ok', {
+        includeEntries: false,
+      });
+    const skipped = new Header({ path: 'skip', type: 'File', size: 0 });
+    skipped.encode();
+    for (const flag of ['V', 'M', 'I', 'Z']) {
+      // Header.encode cannot emit unknown flags. Set the raw type and
+      // recalculate the tar checksum with the checksum field blanked.
+      const header = new Header({ path: 'dist/.env', type: 'File', size: 0 });
+      header.encode();
+      const block = Buffer.from(header.block!);
+      block.write(flag, 156);
+      block.fill(32, 148, 156);
+      const sum = block.reduce((total, byte) => total + byte, 0);
+      block.write(sum.toString(8).padStart(6, '0') + '\0 ', 148);
+      await writeFile(
+        file,
+        gzipSync(
+          Buffer.concat([first, skipped.block!, block, Buffer.alloc(1024)]),
+        ),
+      );
+      await expect(read()).rejects.toMatchObject({ code: 'UNSAFE_ENTRY' });
+    }
+
+    const padded = Buffer.concat([first, Buffer.alloc(8 * 1024 * 1024)]);
+    const compressed = gzipSync(padded);
+    expect(padded.length).toBeGreaterThan(1000 * compressed.length);
+    await writeFile(file, compressed);
+    await expect(read()).rejects.toMatchObject({ code: 'ARCHIVE_FAILED' });
+  },
+);
+
+it.each([true, false])(
+  'checks the gzip trailer even after finding the selected file (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    await writeHeaders(new Header({ path: 'ok', type: 'File', size: 0 }));
+    const bytes = await readFile(file);
+    await writeFile(file, bytes.subarray(0, -6));
+    await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
+      code: 'ARCHIVE_FAILED',
+    });
+  },
+);
+
+it('reads a plain archive when gzip is disabled', async () => {
+  await writeFile(path.join(dir, 'data'), 'plain');
+  await createArchive(file, { cwd: dir, entries: ['data'], gzip: false });
+  const { files } = await readArchiveFiles(file, () => true, { gzip: false });
+  expect(files.get('data')?.toString()).toBe('plain');
+});
+
+it.each(
+  process.platform === 'win32' ? ['zlib', 'plain'] : ['pigz', 'zlib', 'plain'],
+)(
+  'stops validation and selection within a buffered chunk on cancellation with %s',
+  async (decoder) => {
+    if (decoder === 'pigz') {
+      await binary('tar', 'echo "GNU tar"');
+      await binary('pigz', 'PATH=/usr/bin:/bin exec gzip "$@"');
+    }
+    vi.stubEnv('PATH', dir);
+    await writeHeaders(
+      new Header({ path: 'first', type: 'File', size: 0 }),
+      new Header({ path: 'second', type: 'File', size: 0 }),
+    );
+    if (decoder === 'plain')
+      await writeFile(file, gunzipSync(await readFile(file)));
+    for (const abortAt of ['validate', 'select']) {
+      const controller = new AbortController();
+      const seen: string[] = [];
+      await expect(
+        readArchiveFiles(
+          file,
+          (entry) => {
+            seen.push('select ' + entry.path);
+            controller.abort();
+            return true;
+          },
+          {
+            gzip: decoder !== 'plain',
+            signal: controller.signal,
+            validateEntry(entry) {
+              seen.push('validate ' + entry.path);
+              if (abortAt === 'validate') controller.abort();
+            },
+          },
+        ),
+      ).rejects.toMatchObject({ code: 'ARCHIVE_CANCELLED' });
+      expect(seen).toEqual(
+        abortAt === 'validate'
+          ? ['validate first']
+          : ['validate first', 'select first'],
+      );
+    }
   },
 );
 
@@ -226,6 +417,11 @@ it.each([true, false])(
           noDuplicates: true,
         }),
       ).rejects.toMatchObject({ code });
+      await expect(
+        readArchiveFiles(file, (entry) => entry.path === 'ok', {
+          reservedRootPaths: ['.reserved'],
+        }),
+      ).rejects.toMatchObject({ code });
       expect(await readdir(out)).toEqual([]);
     }
   },
@@ -274,5 +470,92 @@ wait`,
     });
     const pid = Number(await readFile(path.join(dir, 'pid'), 'utf8'));
     expect(() => process.kill(pid, 0)).toThrow();
+  },
+);
+
+it.skipIf(process.platform === 'win32').each([true, false])(
+  'reads UTF-8 names in one pass and waits for pigz to succeed (pigz %s)',
+  async (pigz) => {
+    const name = 'café/清单.json';
+    const header = new Header({ path: name, type: 'File', size: 2 });
+    header.encode();
+    await writeFile(
+      file,
+      gzipSync(
+        Buffer.concat([header.block!, Buffer.from('{}'), Buffer.alloc(1534)]),
+      ),
+    );
+    await binary(
+      'tar',
+      'if [ "$1" = "--version" ]; then echo "GNU tar"; else exit 1; fi',
+    );
+    // Without pigz Node inflates in process; a gzip process is never started.
+    for (const command of pigz ? ['pigz', 'gzip'] : ['gzip'])
+      await binary(
+        command,
+        `if [ "$1" = "--version" ]; then echo ${command}; exit; fi
+echo ${command} >> "${dir}/calls"
+PATH=/usr/bin:/bin gzip "$@" || exit 1
+if [ -f "${dir}/fail" ]; then exit 2; fi`,
+      );
+    vi.stubEnv('PATH', dir);
+    const { files } = await readArchiveFiles(
+      file,
+      (entry) => entry.path === name,
+    );
+    expect(files.get(name)?.toString()).toBe('{}');
+    const calls = () =>
+      readFile(path.join(dir, 'calls'), 'utf8').catch(() => '');
+    expect(await calls()).toBe(pigz ? 'pigz\n' : '');
+    if (!pigz) return;
+    await writeFile(path.join(dir, 'fail'), '');
+    await expect(readArchiveFiles(file, () => true)).rejects.toMatchObject({
+      code: 'ARCHIVE_FAILED',
+      message: 'pigz failed (2) during reading',
+    });
+  },
+);
+
+it.each([true, false])(
+  'only permits legacy links and repeated directories for opt-in inspection (fallback %s)',
+  async (fallback) => {
+    if (fallback) vi.stubEnv('PATH', dir);
+    const directory = new Header({ path: 'deps/', type: 'Directory', size: 0 });
+    const link = (linkpath: string) =>
+      new Header({ path: 'deps/pkg', type: 'SymbolicLink', linkpath, size: 0 });
+    const manifest = new Header({ path: 'manifest', type: 'File', size: 0 });
+    const select = (entry: { path: string }) => entry.path === 'manifest';
+    const options = {
+      allowRepeatedDirectories: true,
+      allowSymlinks: true,
+      noDuplicates: true,
+    };
+    await writeHeaders(manifest, directory, directory, link('../manifest'));
+    await expect(readArchiveFiles(file, select)).rejects.toMatchObject({
+      code: 'DUPLICATE_ENTRY',
+    });
+    const { entries, files } = await readArchiveFiles(file, select, options);
+    expect(entries.at(-1)?.linkpath).toBe('../manifest');
+    expect([...files.keys()]).toEqual(['manifest']);
+    await expect(
+      readArchiveFiles(file, (entry) => entry.type === 'SymbolicLink', options),
+    ).rejects.toMatchObject({ code: 'UNSAFE_ENTRY' });
+    await writeHeaders(manifest, link('../manifest'));
+    await expect(extractArchive(file, out, options)).rejects.toMatchObject({
+      code: 'UNSAFE_ENTRY',
+    });
+    expect(await readdir(out)).toEqual([]);
+    await writeHeaders(manifest, link('../../outside'));
+    await expect(readArchiveFiles(file, select, options)).rejects.toMatchObject(
+      { code: 'UNSAFE_ENTRY' },
+    );
+    await writeHeaders(
+      manifest,
+      link('../manifest'),
+      new Header({ path: 'deps/pkg/child', type: 'File', size: 0 }),
+    );
+    await expect(readArchiveFiles(file, select, options)).rejects.toMatchObject(
+      { code: 'DUPLICATE_ENTRY' },
+    );
   },
 );

@@ -19,6 +19,7 @@ const preinstalled = [
   { group: 'components', item: 'flow-diagram' },
   { group: 'components', item: 'feedback-form' },
   { group: 'components', item: 'data-table' },
+  { group: 'components', item: 'drawer' },
   { group: 'components', item: 'list-feedback' },
   { group: 'components', item: 'loading' },
   { group: 'components', item: 'pending-button' },

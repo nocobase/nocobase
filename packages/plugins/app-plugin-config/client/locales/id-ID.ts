@@ -44,6 +44,10 @@ const idID: ConfigClientResource = {
   sections: { client: { title: 'Antarmuka dan tampilan' } },
   clientPanel: {
     preview: {
+      scheme: 'Skema warna pratinjau',
+      sidebar: 'Bilah samping pratinjau',
+      expanded: 'Dibentangkan',
+      collapsed: 'Diciutkan',
       label: 'Pratinjau langsung',
       unsaved: 'Termasuk perubahan yang belum disimpan',
       settings: 'Pengaturan sistem',
@@ -51,6 +55,26 @@ const idID: ConfigClientResource = {
     },
     basics: { title: 'Informasi dasar' },
     brand: {
+      hint: 'Unggah gambar, atau masukkan jalur yang diawali / di bawah public/ atau tautan https://',
+      hintNoUploads:
+        'Masukkan jalur yang diawali / di bawah public/ atau tautan https://. Mengunggah memerlukan disk penyimpanan berkas bawaan.',
+      darkPreview: 'Pratinjau gelap',
+      watermarkRule:
+        'Aktif secara bawaan sampai Anda mengatur logo sendiri, lalu nonaktif',
+      fallbacks: {
+        dark: 'Belum diatur: memakai logo terang',
+        mark: 'Belum diatur: memakai logo terang',
+        markDark: 'Belum diatur: memakai tanda terang',
+      },
+      image: {
+        upload: 'Unggah',
+        invalid:
+          'Jalur lokal diawali /, seperti /logo.svg, atau gunakan tautan https://',
+        failed: 'Gambar tidak dapat dimuat. Periksa alamatnya.',
+        type: 'Gunakan gambar PNG, JPEG, WebP, SVG, atau ICO.',
+        size: 'Gambar paling besar 2 MB.',
+        uploadFailed: 'Gambar tidak dapat diunggah. Coba lagi.',
+      },
       title: 'Merek',
       logo: 'Logo',
       appTitle: 'Judul aplikasi',
@@ -65,6 +89,7 @@ const idID: ConfigClientResource = {
       },
     },
     appearance: {
+      hint: 'Bawaan untuk semua orang; setiap orang dapat mengubahnya di Preferensi',
       title: 'Skema warna dan tema',
       scheme: 'Skema warna bawaan',
       schemes: {
@@ -76,6 +101,7 @@ const idID: ConfigClientResource = {
       themes: { default: { title: 'Lapang' }, compact: { title: 'Ringkas' } },
     },
     layout: {
+      openModeHint: 'Cara pengaturan pribadi dibuka dari menu akun',
       title: 'Navigasi dan tata letak',
       sidebar: 'Gaya bilah sisi',
       sidebars: {
@@ -89,7 +115,8 @@ const idID: ConfigClientResource = {
         header: { title: 'Header, di samping avatar' },
         none: {
           title: 'Tersembunyi',
-          description: 'Hanya dibuka dari alamatnya',
+          description:
+            'Dengan Tersembunyi, Pengaturan sistem hanya terbuka dari alamatnya, /settings',
         },
       },
       openModes: { page: 'Halaman', dialog: 'Dialog' },

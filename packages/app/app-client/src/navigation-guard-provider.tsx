@@ -24,6 +24,7 @@ import {
   type NavigationAttempt,
   type NavigationGuard,
 } from './navigation-guard.js';
+import { OverlayBackContext, OverlayBackStack } from './overlay-back-stack.js';
 
 function historyIndex(navigator: Navigator): number | undefined {
   if (
@@ -83,6 +84,24 @@ export function NavigationGuardProvider({
       generationRef.current += 1;
     };
   }, [incoming]);
+  // During a POP confirmation the browser is already on another entry. A guard's
+  // own prompt must never push the editor URL over that destination.
+  const decidingPop = useRef(false);
+  useLayoutEffect(() => {
+    decidingPop.current = incoming !== accepted.context;
+  }, [incoming, accepted]);
+  const overlays = useMemo(
+    () =>
+      new OverlayBackStack(
+        navigator,
+        acceptedLocationRef,
+        navigation.basename,
+        pendingRef,
+        decidingPop,
+      ),
+    [navigator, navigation.basename],
+  );
+  useLayoutEffect(() => overlays.listen(), [overlays]);
   const allows = useCallback(
     (attempt: NavigationAttempt): boolean | Promise<boolean> => {
       if (restoringRef.current) return false;
@@ -109,9 +128,10 @@ export function NavigationGuardProvider({
         })
         .finally(() => {
           pendingRef.current = false;
+          overlays.cleanup();
         });
     },
-    [allows],
+    [allows, overlays],
   );
   const target = useCallback(
     (to: To) => {
@@ -140,24 +160,28 @@ export function NavigationGuardProvider({
       ...navigator,
       push: (...args) => {
         const destination = target(args[0]);
+        const overlay = overlayEntry(destination, args[1]);
         const proceed = (): void => {
+          if (!overlay) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 1 };
           navigator.push(...args);
         };
-        if (overlayEntry(destination, args[1])) proceed();
+        if (overlay) proceed();
         else requestNavigation({ action: 'push', destination }, proceed);
       },
       replace: (...args) => {
         const destination = target(args[0]);
+        const overlay = overlayEntry(destination, args[1]);
         const proceed = (): void => {
+          if (!overlay) overlays.reset();
           approvedRef.current = { index: historyIndex(navigator), delta: 0 };
           navigator.replace(...args);
         };
-        if (overlayEntry(destination, args[1])) proceed();
+        if (overlay) proceed();
         else requestNavigation({ action: 'replace', destination }, proceed);
       },
     }),
-    [requestNavigation, navigator, target, overlayEntry],
+    [requestNavigation, navigator, target, overlayEntry, overlays],
   );
   const scopedNavigation = useMemo(
     () => ({ ...navigation, navigator: guardedNavigator }),
@@ -182,10 +206,18 @@ export function NavigationGuardProvider({
         wasApproved.index !== undefined &&
         wasApproved.index === accepted.index &&
         index === wasApproved.index + wasApproved.delta;
+      const overlay = isOverlayEntryChange(
+        accepted.context.location,
+        incoming.location,
+      );
       const accept = (): void => {
-        if (!tracked && !contiguous) historyEntries.clear();
+        if (!tracked && !contiguous && !overlay) historyEntries.clear();
         historyEntries.set(incoming.location.key, index);
         restoringRef.current = false;
+        decidingPop.current = false;
+        if (overlay) overlays.accept(incoming.location);
+        else if (accepted.context.location.key !== incoming.location.key)
+          overlays.reset();
         setAccepted({ context: incoming, index });
       };
       if (
@@ -194,7 +226,7 @@ export function NavigationGuardProvider({
           incoming.location.search === accepted.context.location.search &&
           incoming.location.hash === accepted.context.location.hash) ||
         // An overlay's own entry: Back closes the overlay, not the page.
-        isOverlayEntryChange(accepted.context.location, incoming.location)
+        overlay
       ) {
         accept();
         return;
@@ -250,6 +282,7 @@ export function NavigationGuardProvider({
     allows,
     navigator,
     navigation.basename,
+    overlays,
     historyEntries,
   ]);
 
@@ -258,7 +291,9 @@ export function NavigationGuardProvider({
     <NavigationGuardContext.Provider value={guards}>
       <UNSAFE_NavigationContext.Provider value={scopedNavigation}>
         <UNSAFE_LocationContext.Provider value={accepted.context}>
-          {children}
+          <OverlayBackContext.Provider value={overlays}>
+            {children}
+          </OverlayBackContext.Provider>
         </UNSAFE_LocationContext.Provider>
       </UNSAFE_NavigationContext.Provider>
     </NavigationGuardContext.Provider>

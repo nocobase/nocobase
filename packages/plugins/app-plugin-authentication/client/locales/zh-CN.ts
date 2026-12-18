@@ -94,11 +94,16 @@ const zhCN: AuthenticationResource = {
         '已注册的邮箱再次注册时，用户收不到任何提示。请开启注册后直接登录、验证邮箱或已有用户提醒。',
       view: '查看',
     },
-    status: { enabled: '已开启', notConfigured: '未配置' },
+    status: {
+      enabled: '已开启',
+      incomplete: '待补全',
+      notConfigured: '未配置',
+    },
     methods: {
       details: '详情',
       howToEnable: '如何开启',
       addProvider: '添加提供方',
+      missingSettings: '{{provider}} 缺少 {{settings}}',
       migration: '数据库迁移',
       noteRedeploy:
         '开启新的登录方式要改代码或配置并重新部署；需要新数据表的（两步验证、通行密钥）还要加一个数据库迁移。本页不保存任何配置。',

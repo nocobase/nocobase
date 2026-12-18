@@ -2519,6 +2519,18 @@ const deDE: LocaleResource<typeof enUS> = {
           },
         },
       },
+      mcpClient: {
+        title: 'MCP-Clients',
+        description: 'Externe KI-Clients mit einem API-Schlüssel verbinden.',
+        actions: {
+          use: {
+            title: 'MCP verwenden',
+            description:
+              'Externe KI-Clients über den MCP-Zugriff mit der Anwendung verbinden, beschränkt auf das, was der Aufrufer darf.',
+            all: 'MCP verwenden',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -2530,10 +2542,9 @@ const deDE: LocaleResource<typeof enUS> = {
         mcp: 'MCP-Zugriff',
       },
     },
-    mcpUse: {
-      title: 'Verwenden',
-      description:
-        'Externe KI-Clients über den MCP-Zugriff mit der Anwendung verbinden, beschränkt auf das, was der Aufrufer darf.',
+    mcpSettings: {
+      read: 'Einstellungen anzeigen',
+      manage: 'Einstellungen verwalten',
     },
     actions: {
       read: 'Anzeigen',
@@ -2650,7 +2661,21 @@ const deDE: LocaleResource<typeof enUS> = {
     total: '{{count}} insgesamt',
   },
   cli: shellEnUS.cli,
-  mcp: mcpEnUS.mcp,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      'Sie haben „Einstellungen anzeigen“. Zum Ändern der MCP-Konfiguration benötigen Sie „Einstellungen verwalten“.',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'Verbinden Sie sich mit einem API-Schlüssel. Mitglieder und eingeschränkte Schlüssel benötigen die Geschäftsberechtigung „MCP verwenden“.',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'Erstellen Sie einen eingeschränkten API-Schlüssel nur mit „MCP verwenden“ und den erforderlichen Aktionen.',
+    },
+  },
 };
 
 export default deDE;

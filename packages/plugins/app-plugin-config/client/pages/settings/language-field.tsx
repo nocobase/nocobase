@@ -10,7 +10,7 @@ import {
 
 import type { Translate } from '../../lib/format.js';
 import { fieldsOf, type SettingsFormProps } from './fields.js';
-import { LockNote, ResetButton } from './setting-field.js';
+import { FieldHeader } from './setting-field.js';
 import type { SettingsView } from './api.js';
 
 /** The language people who chose none of their own see; nothing where the application declares no such setting. */
@@ -33,32 +33,24 @@ export function LanguageField({
   }));
   return (
     <div className='min-w-0 space-y-1.5' data-path={field.path}>
-      <div className='flex flex-wrap items-center gap-1.5'>
-        <label htmlFor={id} className='text-xs font-medium'>
-          {label}
-        </label>
-        <LockNote field={field} t={t} />
-      </div>
-      <div className='flex items-center gap-2'>
-        <Select
-          items={options}
-          value={typeof field.value === 'string' ? field.value : null}
-          disabled={!field.editable}
-          onValueChange={(next) => next !== null && field.set(next)}
-        >
-          <SelectTrigger id={id} className='w-full'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {options.map((option) => (
-              <SelectItem key={option.value} value={option.value}>
-                {option.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <ResetButton field={field} label={label} t={t} />
-      </div>
+      <FieldHeader field={field} label={label} htmlFor={id} t={t} />
+      <Select
+        items={options}
+        value={typeof field.value === 'string' ? field.value : null}
+        disabled={!field.editable}
+        onValueChange={(next) => next !== null && field.set(next)}
+      >
+        <SelectTrigger id={id} className='w-full'>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }
