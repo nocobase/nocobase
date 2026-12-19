@@ -26,6 +26,7 @@ export class PluginLocalizationClientV2 extends Plugin<any, Application> {
     this.pluginSettingsManager.addPageTabItem({
       menuKey: LOCALIZATION_SETTINGS_KEY,
       key: 'index',
+      aclSnippet: LOCALIZATION_ACL_SNIPPET,
       title: this.t('Localization'),
       componentLoader: () => import('./pages/LocalizationPage'),
     });
