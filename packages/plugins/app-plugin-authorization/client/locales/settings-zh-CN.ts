@@ -345,6 +345,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   invalidRequest: '部分内容无效，请检查填写内容或筛选条件后重试。',
   retry: '重试',
   loading: '加载中',
+  loadMore: '加载更多（已显示 {{shown}} / {{total}}）',
+  loadingMore: '加载中…',
   denied: '没有执行此操作的权限，请联系管理员。',
   missing: '记录不存在或已被删除。',
   conflict: '此操作与当前数据冲突，请查看最新记录后再试。',
@@ -472,7 +474,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     onlyTypes: '此角色只能添加{{types}}。',
     typeNotAllowed: '此角色不能添加{{type}}。',
     immediate: '成员增删即时生效，不影响未保存的权限修改。',
-    more: '显示 {{total}} 个中的 {{shown}} 个，搜索以缩小范围。',
   },
   keyPermissions: {
     missing: '你没有：{{actions}}',

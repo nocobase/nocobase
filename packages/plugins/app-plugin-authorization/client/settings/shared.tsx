@@ -135,3 +135,35 @@ export function ConfirmAction({
     </AlertDialog>
   );
 }
+
+/** The last item of a paged list (`<ul>`) while more remain: loads the next page, and shows how many are listed so far. */
+export function LoadMoreButton({
+  shown,
+  total,
+  loading,
+  onClick,
+}: {
+  readonly shown: number;
+  readonly total: number;
+  readonly loading: boolean;
+  readonly onClick: () => void;
+}): ReactElement | null {
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
+  if (shown >= total) return null;
+  return (
+    <li className='p-1'>
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        className='w-full'
+        disabled={loading}
+        onClick={onClick}
+      >
+        {loading
+          ? t('settings.loadingMore')
+          : t('settings.loadMore', { shown, total })}
+      </Button>
+    </li>
+  );
+}
