@@ -110,16 +110,13 @@ it('shows the phone column from the list response, empty for a user who has no p
 it('sends the phone in the same create request as the other fields', async () => {
   const user = userEvent.setup();
   const view = await renderUsers('/users/create');
+  await user.type(await screen.findByRole('textbox', { name: 'Name' }), 'Bob');
   await user.type(
-    await screen.findByRole('textbox', { name: 'Name *' }),
-    'Bob',
-  );
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email *' }),
+    screen.getByRole('textbox', { name: 'Email' }),
     'bob@example.test',
   );
   await user.type(
-    screen.getByLabelText(`${enUS.management.password} *`),
+    screen.getByLabelText(enUS.management.password, { exact: false }),
     'long-enough-password',
   );
   await user.type(

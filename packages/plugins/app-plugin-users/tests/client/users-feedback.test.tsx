@@ -850,7 +850,10 @@ describe('Invite users', () => {
       await screen.findByRole('button', { name: enUS.invitations.invite }),
     );
     const dialog = within(await screen.findByRole('dialog'));
-    const input = dialog.getByLabelText(`${enUS.invitations.emails} *`);
+    const input = dialog.getByRole('textbox', {
+      name: enUS.invitations.emails,
+    });
+    expect(input).toHaveAttribute('aria-required', 'true');
     await user.type(input, 'new@example.test, reserved@example.test');
     await user.click(
       dialog.getByRole('button', { name: enUS.invitations.send }),
@@ -1056,7 +1059,7 @@ describe('Invite users', () => {
     );
     const dialog = await screen.findByRole('dialog');
     await user.type(
-      within(dialog).getByLabelText(`${enUS.invitations.emails} *`),
+      within(dialog).getByRole('textbox', { name: enUS.invitations.emails }),
       'frank@example.test',
     );
     const send = within(dialog).getByRole('button', {

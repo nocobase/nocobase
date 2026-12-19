@@ -155,10 +155,16 @@ function TaskForm({
     >
       <BusinessFailure error={failure} />
       <div className='flex flex-col gap-2'>
-        <Label htmlFor='task-title'>{t('business.form.title')} *</Label>
+        <Label htmlFor='task-title'>
+          {t('business.form.title')}
+          <span aria-hidden='true' className='text-destructive'>
+            *
+          </span>
+        </Label>
         <Input
           ref={titleRef}
           id='task-title'
+          aria-required='true'
           value={title}
           disabled={pending}
           aria-invalid={invalidTitle}
@@ -173,11 +179,15 @@ function TaskForm({
       </div>
       <div className='flex flex-col gap-2'>
         <Label htmlFor='task-description'>
-          {t('business.form.description')} *
+          {t('business.form.description')}
+          <span aria-hidden='true' className='text-destructive'>
+            *
+          </span>
         </Label>
         <Textarea
           ref={descriptionRef}
           id='task-description'
+          aria-required='true'
           value={description}
           disabled={pending}
           aria-invalid={invalidDescription}
@@ -193,7 +203,12 @@ function TaskForm({
         ) : null}
       </div>
       <div className='flex flex-col gap-2'>
-        <Label htmlFor='task-assignee'>{t('business.assignee')} *</Label>
+        <Label htmlFor='task-assignee'>
+          {t('business.assignee')}
+          <span aria-hidden='true' className='text-destructive'>
+            *
+          </span>
+        </Label>
         <BusinessFailure
           error={users.error}
           retry={() => void users.reload()}
@@ -216,6 +231,7 @@ function TaskForm({
           <SelectTrigger
             ref={assigneeRef}
             id='task-assignee'
+            aria-required='true'
             className='w-full'
             aria-invalid={invalidAssignee}
             aria-describedby={

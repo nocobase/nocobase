@@ -291,10 +291,16 @@ function InviteUsersDialog({
             }}
           >
             <div className='flex flex-col gap-2'>
-              <Label htmlFor={emailsId}>{t('invitations.emails')} *</Label>
+              <Label htmlFor={emailsId}>
+                {t('invitations.emails')}
+                <span aria-hidden='true' className='text-destructive'>
+                  *
+                </span>
+              </Label>
               <Textarea
                 id={emailsId}
                 name='emails'
+                aria-required='true'
                 rows={3}
                 value={text}
                 disabled={busy}
