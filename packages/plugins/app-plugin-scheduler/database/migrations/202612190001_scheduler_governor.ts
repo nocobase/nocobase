@@ -13,9 +13,6 @@ import {
 // under a job name derived from their key, which keeps its value, stay switchable as before and cannot be run by
 // hand. Job names cannot contain `:`, so the key is percent-encoded for `%` and `:` only: distinct keys keep distinct
 // job names (`a:b` and `a.b` both stay registrable) and a key without either is its own job name.
-//
-// The observation deadline and the index on target references served the polling of external targets the former
-// executor did; nothing reads them any more.
 const SCHEDULER_SCOPE = '@nocobase/app-plugin-scheduler';
 
 /** The job name a `defineSchedule()` key runs under. Kept in step with `legacyJobName` in `server/legacy-compat.ts`. */
@@ -69,16 +66,12 @@ const migration: MigrationDefinition = defineMigration({
         collection.string('activeLeaseToken');
         collection.string('activeOccurrenceId');
         collection.datetimeTz('leaseExpiresAt');
-        collection.integer('scheduledCount', {
-          nullable: false,
-          defaultValue: 0,
-        });
       });
     // QueryAdapter has no column-assignment expression; bounded batches work on every supported database.
     for (;;) {
       const rows = await query
         .selectFrom('schedule_definitions')
-        .select(['id', 'key', 'runCount'])
+        .select(['id', 'key'])
         .where('scope', 'is', null)
         .orderBy('id')
         .limit(500)
@@ -93,8 +86,6 @@ const migration: MigrationDefinition = defineMigration({
             visibility: 'business',
             pausable: true,
             manualTrigger: false,
-            // Every firing so far was a scheduled one: they keep counting against the schedule's limit.
-            scheduledCount: Number(row.runCount ?? 0),
           })
           .where('id', '=', row.id as string)
           .execute();
@@ -126,11 +117,6 @@ const migration: MigrationDefinition = defineMigration({
         collection.string('leaseToken');
         collection.datetimeTz('leaseExpiresAt');
       });
-    if (await hasField(builder, 'scheduleOccurrences', 'observationDeadlineAt'))
-      await builder.alterCollection('scheduleOccurrences', (collection) => {
-        collection.dropIndex('schedule_occurrences_target_reference_idx');
-        collection.dropField('observationDeadlineAt');
-      });
     if (
       !(await hasIndex(
         builder,
@@ -155,6 +141,8 @@ const migration: MigrationDefinition = defineMigration({
   async down({ builder }: MigrationContext): Promise<void> {
     await builder.alterCollection('scheduleOccurrences', (collection) => {
       collection.dropIndex('schedule_occurrences_status_keyset_idx');
+      collection.dropIndex('schedule_occurrences_schedule_keyset_idx');
+      collection.dropIndex('schedule_occurrences_schedule_status_idx');
     });
     await builder.alterCollection('scheduleOccurrences', (collection) => {
       collection.dropField('leaseExpiresAt');
@@ -162,44 +150,12 @@ const migration: MigrationDefinition = defineMigration({
       collection.dropField('triggeredByUserId');
       collection.dropField('durationMs');
       collection.dropField('triggerType');
-      collection.datetimeTz('observationDeadlineAt');
-    });
-    // The earlier indexes are recreated in the order they were made, so the schema reads as it did, the index behind
-    // the foreign key included. Until that one is back, this migration's index on `scheduleId` serves the key, which
-    // MySQL requires.
-    await builder.alterCollection('scheduleOccurrences', (collection) => {
-      collection.dropIndex('schedule_occurrences_status_idx');
-      collection.dropIndex('schedule_occurrences_schedule_scheduled_idx');
-      collection.dropIndex('schedule_occurrences_scheduled_idx');
-      collection.dropIndex('idx_schedule_occurrences_schedule_id');
-    });
-    await builder.alterCollection('scheduleOccurrences', (collection) => {
-      collection.index(['targetReferenceType', 'targetReferenceId'], {
-        name: 'schedule_occurrences_target_reference_idx',
-      });
-      collection.index(['scheduleId'], {
-        name: 'idx_schedule_occurrences_schedule_id',
-      });
-      collection.index(['scheduledAt', 'id'], {
-        name: 'schedule_occurrences_scheduled_idx',
-      });
-      collection.index(['scheduleId', 'scheduledAt'], {
-        name: 'schedule_occurrences_schedule_scheduled_idx',
-      });
-      collection.index(['status'], {
-        name: 'schedule_occurrences_status_idx',
-      });
-    });
-    await builder.alterCollection('scheduleOccurrences', (collection) => {
-      collection.dropIndex('schedule_occurrences_schedule_keyset_idx');
-      collection.dropIndex('schedule_occurrences_schedule_status_idx');
     });
     await builder.alterCollection('scheduleDefinitions', (collection) => {
       collection.dropIndex('schedule_definitions_lifecycle_visibility_idx');
       collection.dropIndex('schedule_definitions_scope_job_unique');
     });
     await builder.alterCollection('scheduleDefinitions', (collection) => {
-      collection.dropField('scheduledCount');
       collection.dropField('leaseExpiresAt');
       collection.dropField('activeOccurrenceId');
       collection.dropField('activeLeaseToken');

@@ -1,42 +1,48 @@
 import { describeMigration } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
+type MigrationConnection = Parameters<
+  NonNullable<Parameters<typeof describeMigration>[1]['before']>
+>[0]['connection'];
+
 import { schedulerMigrations } from './support/migrations.js';
+
+async function seedHistory(connection: MigrationConnection): Promise<void> {
+  const definitions = connection.repository('scheduleDefinitions');
+  await definitions.createOne({
+    values: { ...definitionRow('legacy', 'api-keys:cleanup'), runCount: 3 },
+  });
+  // A key with a dot next to the same key with a colon: both must keep a job name of their own.
+  await definitions.createOne({
+    values: definitionRow('dotted', 'api-keys.cleanup'),
+  });
+  await definitions.createOne({
+    values: definitionRow('percent', 'api-keys%3Acleanup'),
+  });
+  await connection.repository('scheduleOccurrences').createOne({
+    values: {
+      id: 'legacy-run',
+      scheduleId: 'legacy',
+      definitionHash: 'hash',
+      status: 'succeeded',
+      targetType: 'cleanup',
+      targetReferenceType: 'task',
+      targetReferenceId: '7',
+      executionCount: 1,
+      scheduledAt: '2026-12-01T03:00:00.000Z',
+      startedAt: '2026-12-01T03:00:00.000Z',
+      lastStartedAt: '2026-12-01T03:00:00.000Z',
+      observationDeadlineAt: '2026-12-01T04:00:00.000Z',
+      finishedAt: '2026-12-01T03:00:01.000Z',
+      createdAt: '2026-12-01T03:00:00.000Z',
+      updatedAt: '2026-12-01T03:00:01.000Z',
+    },
+  });
+}
 
 describeMigration('202612190001_scheduler_governor', {
   sources: schedulerMigrations,
-  before: async ({ connection }) => {
-    const definitions = connection.repository('scheduleDefinitions');
-    await definitions.createOne({
-      values: { ...definitionRow('legacy', 'api-keys:cleanup'), runCount: 3 },
-    });
-    // A key with a dot next to the same key with a colon: both must keep a job name of their own.
-    await definitions.createOne({
-      values: definitionRow('dotted', 'api-keys.cleanup'),
-    });
-    await definitions.createOne({
-      values: definitionRow('percent', 'api-keys%3Acleanup'),
-    });
-    await connection.repository('scheduleOccurrences').createOne({
-      values: {
-        id: 'legacy-run',
-        scheduleId: 'legacy',
-        definitionHash: 'hash',
-        status: 'succeeded',
-        targetType: 'cleanup',
-        targetReferenceType: 'task',
-        targetReferenceId: '7',
-        executionCount: 1,
-        scheduledAt: '2026-12-01T03:00:00.000Z',
-        startedAt: '2026-12-01T03:00:00.000Z',
-        lastStartedAt: '2026-12-01T03:00:00.000Z',
-        observationDeadlineAt: '2026-12-01T04:00:00.000Z',
-        finishedAt: '2026-12-01T03:00:01.000Z',
-        createdAt: '2026-12-01T03:00:00.000Z',
-        updatedAt: '2026-12-01T03:00:01.000Z',
-      },
-    });
-  },
+  before: ({ connection }) => seedHistory(connection),
   up: async ({ connection, expectCollection }) => {
     const definitions = expectCollection('scheduleDefinitions');
     for (const field of [
@@ -67,13 +73,6 @@ describeMigration('202612190001_scheduler_governor', {
     await occurrences.toHaveField('triggerType', { nullable: false });
     await occurrences.toHaveIndex(['scheduleId', 'scheduledAt', 'id']);
     await occurrences.toHaveIndex(['status', 'scheduledAt', 'id']);
-    await definitions.toHaveField('scheduledCount', { nullable: false });
-    // Only the polling of external targets used these.
-    await occurrences.not.toHaveField('observationDeadlineAt');
-    await occurrences.not.toHaveIndex([
-      'targetReferenceType',
-      'targetReferenceId',
-    ]);
 
     // A schedule defined with the former defineSchedule() keeps its row, key, history and switch, as a business job.
     const repository = connection.repository('scheduleDefinitions');
@@ -84,7 +83,6 @@ describeMigration('202612190001_scheduler_governor', {
       scope: '@nocobase/app-plugin-scheduler',
       jobName: 'api-keys%3Acleanup',
       runCount: 3,
-      scheduledCount: 3,
       visibility: 'business',
       overlap: 'skip',
       pausable: true,
@@ -112,6 +110,38 @@ describeMigration('202612190001_scheduler_governor', {
       'activeLeaseToken',
     );
     await expectCollection('scheduleOccurrences').not.toHaveField('leaseToken');
+  },
+});
+
+describeMigration('202612190002_scheduler_run_limits', {
+  sources: schedulerMigrations,
+  before: ({ connection }) => seedHistory(connection),
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('scheduleDefinitions').toHaveField(
+      'scheduledCount',
+      { nullable: false },
+    );
+    // Only the polling of external targets used these.
+    const occurrences = expectCollection('scheduleOccurrences');
+    await occurrences.not.toHaveField('observationDeadlineAt');
+    await occurrences.not.toHaveIndex([
+      'targetReferenceType',
+      'targetReferenceId',
+    ]);
+    const repository = connection.repository('scheduleDefinitions');
+    await expect(
+      repository.findOne({ filter: { id: 'legacy' } }),
+    ).resolves.toMatchObject({ runCount: 3, scheduledCount: 3 });
+    await expect(
+      repository.findOne({ filter: { id: 'dotted' } }),
+    ).resolves.toMatchObject({ scheduledCount: 0 });
+    await expect(
+      connection
+        .repository('scheduleOccurrences')
+        .findOne({ filter: { id: 'legacy-run' } }),
+    ).resolves.toMatchObject({ scheduleId: 'legacy', status: 'succeeded' });
+  },
+  down: async ({ expectCollection }) => {
     await expectCollection('scheduleOccurrences').toHaveField(
       'observationDeadlineAt',
     );
