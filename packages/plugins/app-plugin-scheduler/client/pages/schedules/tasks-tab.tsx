@@ -188,7 +188,7 @@ export function TasksTab({
                 action: (
                   <button
                     type='button'
-                    className='font-medium text-primary underline-offset-4 hover:underline'
+                    className='cursor-pointer font-medium text-primary underline-offset-4 hover:underline'
                     onClick={onShowRuns}
                   >
                     {t('tasks.notes.showRuns')}
