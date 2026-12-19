@@ -280,6 +280,8 @@ const messages = {
     search: 'Search',
     change: 'Change',
     none: 'Nothing found.',
+    loadMore: 'Load more ({{shown}} of {{total}})',
+    loading: 'Loading…',
   },
   create: {
     title: 'New personal key',

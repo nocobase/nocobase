@@ -55,10 +55,11 @@ import {
 } from './permission-check-context.js';
 import { PermissionOverview } from './permission-check-overview.js';
 import { permissionWorkspace } from './permission-workspace.js';
-import { SettingsError, SettingsLoading } from './shared.js';
+import { LoadMoreButton, SettingsError, SettingsLoading } from './shared.js';
 import { tabOwnership, tabsFor } from './tab-grants.js';
 import { PERMISSION_CHECK_TAB } from './tab-keys.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
+import { useSubjectPages } from './use-subject-pages.js';
 
 /** The surface whose catalog and user directory the page reads; it answers only an unrestricted viewer. */
 const SURFACE = 'inspector';
@@ -379,27 +380,12 @@ function UserPicker({
   const authz = useAuthorizationClient();
   const [chosen, setChosen] = useState<SubjectOption>();
   const [query, setQuery] = useState('');
-  const search = query.trim();
-  // Searching waits for a pause in typing, so each keystroke does not send a request.
-  const [debounced, setDebounced] = useState(search);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(search), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
-  const found = useLoad(
-    useMemo(
-      () =>
-        value
-          ? undefined
-          : () =>
-              authz.listSubjects(SURFACE, 'user', {
-                ...(debounced ? { search: debounced } : {}),
-                page: 1,
-                pageSize: 10,
-              }),
-      [authz, debounced, value],
-    ),
-  );
+  const found = useSubjectPages({
+    path: SURFACE,
+    type: 'user',
+    search: query.trim(),
+    enabled: !value,
+  });
 
   useEffect(() => {
     if (!value) return;
@@ -461,17 +447,17 @@ function UserPicker({
         onChange={(event) => setQuery(event.target.value)}
       />
       <SettingsError error={found.error} retry={found.retry} />
-      {!found.data || debounced !== search ? (
+      {!found.result || found.result.key !== found.key ? (
         found.error ? null : (
           <SettingsLoading />
         )
-      ) : found.data.items.length === 0 ? (
+      ) : found.result.items.length === 0 ? (
         <p className='py-4 text-sm text-muted-foreground'>
           {t('settings.permissionCheck.noUsers')}
         </p>
       ) : (
         <ul className='max-h-72 divide-y overflow-y-auto rounded-lg border'>
-          {found.data.items.map((item) => (
+          {found.result.items.map((item) => (
             <li key={item.id}>
               <button
                 type='button'
@@ -490,6 +476,12 @@ function UserPicker({
               </button>
             </li>
           ))}
+          <LoadMoreButton
+            shown={found.result.items.length}
+            total={found.result.total}
+            loading={found.loadingMore}
+            onClick={found.loadMore}
+          />
         </ul>
       )}
     </div>

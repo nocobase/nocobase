@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/typescript7",
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "description": "Native TypeScript compiler for NocoBase application development.",
   "license": "Apache-2.0",
   "engines": {

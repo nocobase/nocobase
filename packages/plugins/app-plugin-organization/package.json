@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-organization",
   "displayName": "Organization",
   "description": "Department and member management for NocoBase applications.",
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {

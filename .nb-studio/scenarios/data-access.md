@@ -27,6 +27,11 @@ function: Default access, sharing, and restrictions
     "expected": "A recipient error prevents creation or replacement of the rule, and the list stays unchanged."
   },
   {
+    "key": "data-access.subjects-load-more",
+    "title": "An administrator applies a data rule to someone beyond the first 20 people",
+    "expected": "With more than 20 users, Add in a sharing or restriction rule's Shared with or Applies to dialog lists 20 people with Load more (20 of N) at the bottom of the list; loading more appends further people, a search starts again from the first page, and the added person appears as a chip in the rule."
+  },
+  {
     "key": "data-rules.required-marks-create",
     "title": "An administrator sees which fields a new data rule requires",
     "expected": "In the new Default access, sharing rule, and restriction rule drawers, Business object, Shared with, and Applies to show a red asterisk, and assistive technology announces each of them as required. Reason (optional) has no asterisk."

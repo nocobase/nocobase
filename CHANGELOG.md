@@ -2,6 +2,80 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-19.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-19.1)
+
+### 🎉 New Features
+
+- **[Agents]** Add MCP access, an MCP server through which external AI clients such as Claude Code and Cursor can use the application's business API with an API key, under the caller's permissions, with settings to enable it, limit it to reads and choose the exposed modules. ([#12186](https://github.com/nocobase/nocobase/pull/12186))
+- **[Authentication]** Change registration, password, password reset, session and sign-in rate limit settings directly on System settings › Authentication without a restart; password reset, email verification and invitations send through the mailer added on System settings › Notifications right away, and email verification no longer needs code. ([#12234](https://github.com/nocobase/nocobase/pull/12234))
+- **[Notifications]** Add, edit and delete notification channels and change notification runtime settings directly on System settings › Notifications, which now looks and works like Mailboxes; channel changes, retries, rate limits and the browser push key apply without a restart; a new email channel creates an application mailer that password reset and invitations can use too. ([#12235](https://github.com/nocobase/nocobase/pull/12235))
+- **[Configuration]** The brand watermark on Interface and appearance can now be replaced with an uploaded image, a path or a link, or left empty to show no watermark, and sits with the logos and the browser tab icon. ([#12255](https://github.com/nocobase/nocobase/pull/12255))
+- **[Users]** The user picker now offers conditions that fit the current context and flags saved conditions that need unavailable data. ([#12285](https://github.com/nocobase/nocobase/pull/12285))
+
+### 🚀 Improvements
+
+- **[Client]** On phones, use Back to close dialogs one at a time and drag navigation and filter drawers to dismiss them. ([#12209](https://github.com/nocobase/nocobase/pull/12209))
+- **[Backup]** Create and extract large backups faster on systems with native tar and parallel gzip (`pigz`); restoring needs temporary space for one extra copy of the backup. ([#12215](https://github.com/nocobase/nocobase/pull/12215))
+- **[Permissions]**
+  - Permission check's low-level debug view shows operations an unrestricted role or a whole-table grant reaches as every record and field instead of "conditional", and a system key's own permission set is no longer listed as a role of the key's holder. ([#12219](https://github.com/nocobase/nocobase/pull/12219))
+  - The permission editor keeps the reason an operation stayed off in view while scrolling, shows groups as section labels, marks partly selected boxes with a dash and locked boxes in grey, and words the System administrator and API key notes more clearly. ([#12237](https://github.com/nocobase/nocobase/pull/12237))
+  - Mark "Shared with" and "Applies to" as required in sharing and restriction rules, with the same red asterisk as "Business object". ([#12270](https://github.com/nocobase/nocobase/pull/12270))
+- **[API keys]**
+  - API keys settings now organize System keys, Review member keys and Key rules into top tabs with a Personal keys button, rename Personal settings to Personal API keys, explain how to enable Same as me when off, make the whole name cell clickable, and fold Change history with permission diffs and lifecycle details. ([#12223](https://github.com/nocobase/nocobase/pull/12223))
+  - Show API key expiry and Key rules durations as light gray segmented choices like the appearance settings, with ruled-out options struck through and arrow-key navigation. ([#12266](https://github.com/nocobase/nocobase/pull/12266))
+- **[Mailboxes]** Give the mailbox pages the same buttons, dialogs, tabs and tables as the rest of the application, and edit the mailbox runtime settings directly on the page. ([#12225](https://github.com/nocobase/nocobase/pull/12225))
+- **[Configuration]**
+  - Interface and appearance now shows the default color scheme and theme with the same picture cards as Preferences, and a save shows a toast and reloads the page to apply it; a custom sidebar footer title is now a Professional and Enterprise feature. ([#12227](https://github.com/nocobase/nocobase/pull/12227))
+  - Upload logos and the browser tab icon in Interface and appearance, see whether each image loads, and preview the page in light or dark with the sidebar expanded or collapsed. ([#12241](https://github.com/nocobase/nocobase/pull/12241))
+- **[HTTP API]** `nocobase openapi check` reports a route whose CLI command would be listed apart from the other commands of its tag and says which `cliRoute({ command })` to add; the Knowledge index settings commands move under `kb`. ([#12230](https://github.com/nocobase/nocobase/pull/12230))
+- **[Deployment]**
+  - Reading metadata from large release archives takes less time and uses less memory in the application process. ([#12238](https://github.com/nocobase/nocobase/pull/12238))
+  - Reading release archives no longer starts a second Node.js process: it uses pigz when installed, needs about 100 MiB less memory and validates every entry without retaining the complete file list. ([#12239](https://github.com/nocobase/nocobase/pull/12239))
+  - Large release archives are scanned faster on systems without pigz. ([#12252](https://github.com/nocobase/nocobase/pull/12252))
+- **[Agents]** Grant Use MCP to roles and scoped API keys under Business operations, independently of permissions to view or manage MCP settings. ([#12240](https://github.com/nocobase/nocobase/pull/12240))
+- **[App templates]** System settings now opens on Users and orders its menu by accounts, AI and messages, data and files, then application and system, with MCP inside the AI submenu. ([#12254](https://github.com/nocobase/nocobase/pull/12254))
+- **[Interface]**
+  - Refresh on the Mailboxes, Plugins, Database and File storage settings pages and in My mailboxes is now one icon button with a tooltip at the end of its actions, spinning while it refreshes and ignoring repeated presses. ([#12256](https://github.com/nocobase/nocobase/pull/12256))
+  - Clearer, shorter descriptions and hints across System settings and Personal settings, with links to Preferences, the settings address, Roles and permissions and schedule runs. ([#12267](https://github.com/nocobase/nocobase/pull/12267))
+  - Filter bars in System settings (API keys member review, Schedules, Plugins) now share one look: search first, gray segmented filters and a Reset button, and the Mail accounts tab hides its status row when there is no status to choose. ([#12268](https://github.com/nocobase/nocobase/pull/12268))
+- **[Notifications]**
+  - Dismiss the failure banners of the Notifications and Mailboxes settings pages with their close button or by opening the failures; they stay hidden until something fails again. ([#12259](https://github.com/nocobase/nocobase/pull/12259))
+  - Show Refresh on the Notifications settings page as one icon button with a "Refresh" tooltip at the end of the header actions, which spins while it refreshes and ignores repeated presses. ([#12263](https://github.com/nocobase/nocobase/pull/12263))
+- **[Agent runner]**
+  - Connected applications can receive host CPU usage, memory, swap, load averages and uptime in runner heartbeats. ([#12265](https://github.com/nocobase/nocobase/pull/12265))
+  - Agent runners now use disk reserves received through heartbeats for cleanup and task claiming. ([#12299](https://github.com/nocobase/nocobase/pull/12299))
+- **[Skills]** Application development guidance and UI examples now keep tables on phones by default, scrolling inside their frame; phone cards are an optional choice. ([#12274](https://github.com/nocobase/nocobase/pull/12274))
+- **[Users]** Shorten the Chinese, Japanese, and Korean labels for the Users settings page to match the noun-only style of the other System settings items. ([#12297](https://github.com/nocobase/nocobase/pull/12297))
+
+### 🐛 Bug Fixes
+
+- **[Users]**
+  - The invitation page marks Name and Password as required and shows its errors in the language the visitor switches to; a refused Disable, such as for the last superuser, can no longer be resubmitted from the same dialog; the Revoke sessions confirmation says the account is signed out on every browser and device. ([#12214](https://github.com/nocobase/nocobase/pull/12214))
+  - Protect administrator and service accounts and limit role assignments and invitations to the sender’s permissions. ([#12262](https://github.com/nocobase/nocobase/pull/12262))
+  - Fix missed invitation conflicts, incomplete large role results and conflicting preference saves across tabs. ([#12271](https://github.com/nocobase/nocobase/pull/12271))
+  - Fix invitation sign-in getting stuck, language flashes, endless preference requests, stuck retries in user actions and forms, empty single roles, invitation limits, user scope picker issues and several translations. ([#12275](https://github.com/nocobase/nocobase/pull/12275))
+  - Show required fields in the user form, the invitation dialog, the knowledge change proposal and the realtime example's new task form with a red asterisk, and announce them as required to screen readers. ([#12277](https://github.com/nocobase/nocobase/pull/12277))
+- **[Permissions]**
+  - Permission editors show a module or group as fully checked once everything it can turn on is on, a second click turns the group off, and each high-risk user operation explains its own risk. ([#12216](https://github.com/nocobase/nocobase/pull/12216))
+  - Adding members to the built-in Member role offers only users and says so, and a refused member type now shows why instead of a generic error. ([#12242](https://github.com/nocobase/nocobase/pull/12242))
+  - Data rules now exclude scopes that require missing table fields and sharing rules require at least one recipient on every save. ([#12243](https://github.com/nocobase/nocobase/pull/12243))
+- **[Authentication]**
+  - Authentication settings no longer show single sign-on or social sign-in as on when a provider lacks a required setting such as its client secret; the row shows "Incomplete" and names what is missing. ([#12220](https://github.com/nocobase/nocobase/pull/12220))
+  - Harden sign-in security: disabled and deleted accounts are refused everywhere, rate limits use the real client address, every sign-in and account security change is audited, and production no longer creates the default admin123 administrator. ([#12269](https://github.com/nocobase/nocobase/pull/12269))
+  - Fixed account filtering and session changes in user management and hid incomplete sign-in providers from account linking. ([#12295](https://github.com/nocobase/nocobase/pull/12295))
+  - Changing your password while signing out other devices now keeps this device signed in and marked as current, brief server errors no longer sign you out, and the device list asks you to sign in again instead of offering a retry that keeps failing. ([#12296](https://github.com/nocobase/nocobase/pull/12296))
+- **[Agents]** Support right-swipe dismissal, layered history back navigation, and clean full-screen return on the mobile Agent conversation panel. ([#12249](https://github.com/nocobase/nocobase/pull/12249))
+- **[App templates]**
+  - On phones, the app bar and page headers stay on screen when the software keyboard opens, and the Agent panel fits the visible area above it. ([#12250](https://github.com/nocobase/nocobase/pull/12250))
+  - On a phone, System settings opens on a searchable list of settings pages, the back arrow on any settings page returns to that list, and both settings lists offer Back to the page you left. ([#12251](https://github.com/nocobase/nocobase/pull/12251))
+- **[Configuration]** Center the text of the System settings entry and Personal settings open mode choices on the Interface and appearance page. ([#12257](https://github.com/nocobase/nocobase/pull/12257))
+- **[Mailboxes]**
+  - Protect mailboxes from malicious message HTML, cross-site mailbox binding, plaintext credential storage, unencrypted or internal IMAP/SMTP connections, and access to other members' drafts and private mail data. ([#12261](https://github.com/nocobase/nocobase/pull/12261))
+  - Fixed interrupted mail delivery, missing attachments, and mailbox sync failures during concurrent operations. ([#12272](https://github.com/nocobase/nocobase/pull/12272))
+  - Fix broken inline images in Team mailboxes, a crash when choosing the initial sync date, and forwarding or reloading messages whose body was not downloaded; Mail settings now show each Provider's configuration key, label every Gmail push address with its Provider, keep the form after a configuration conflict and validate their fields. ([#12276](https://github.com/nocobase/nocobase/pull/12276))
+- **[Notifications]** Keep notification settings table rows and open row menus mounted when the page refreshes or updates loading state. ([#12280](https://github.com/nocobase/nocobase/pull/12280))
+- **[Agent runner]** Single-app runners resume polling immediately after isolated early wakes, and Mac runners report available memory more accurately. ([#12293](https://github.com/nocobase/nocobase/pull/12293))
+
 ## [nocobase-v3-beta/2026-12-17.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.2)
 
 ### 🎉 New Features

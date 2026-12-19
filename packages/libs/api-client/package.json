@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/api-client",
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "description": "Fetch-based HTTP and remote repository client for NocoBase APIs.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
