@@ -17,14 +17,12 @@ export interface AuthenticationActionState<Input> {
 export interface PasswordLoginInput {
   readonly identifier: string;
   readonly password: string;
-  readonly redirectTo?: string;
 }
 
 export interface PasswordRegistrationInput {
   readonly email: string;
   readonly name: string;
   readonly password: string;
-  readonly redirectTo?: string;
   readonly username: string;
 }
 

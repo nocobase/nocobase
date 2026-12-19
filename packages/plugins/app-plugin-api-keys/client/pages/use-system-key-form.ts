@@ -19,7 +19,28 @@ import {
 import { useApiKeysApi } from '../lib/api.js';
 import type { CreateSystemKeyInput } from '../lib/admin-api.js';
 
+import type {
+  KeyOption,
+  KeyOptionPage,
+} from '../components/key-option-picker.js';
+
 const NEVER = 'never' as const;
+/** How many people one page of the owner picker lists. */
+const USERS_PAGE = 20;
+
+interface UserOption {
+  readonly id: string;
+  readonly name: string;
+  readonly email?: string | null | undefined;
+}
+
+function userOption(user: UserOption): KeyOption {
+  return {
+    id: user.id,
+    title: user.name || user.email || user.id,
+    ...(user.email ? { description: user.email } : {}),
+  };
+}
 interface SystemKeyCreationState {
   grantable: GrantablePermissions | undefined;
   loadError: unknown;
@@ -98,13 +119,9 @@ interface SystemKeyFormModel {
   submitting: boolean;
   sources: Set<string>;
   granted: Set<string>;
-  searchUsers: (query: string) => Promise<
-    {
-      id: string;
-      title: string;
-      description?: string | undefined;
-    }[]
-  >;
+  searchUsers: (query: string, page: number) => Promise<KeyOptionPage>;
+  /** Names an owner by id: the signed-in person from their session, anyone else from the user directory. */
+  resolveUser: (id: string) => Promise<KeyOption | undefined>;
   submit: () => Promise<void>;
 }
 
@@ -176,20 +193,32 @@ export function useSystemKeyForm(
   const sources = new Set(grantable.objectSources);
   const granted = new Set(grants.map((grant) => grant.resource.id));
   const searchUsers = useCallback(
-    async (query: string) => {
+    async (query: string, page: number): Promise<KeyOptionPage> => {
       const answer = await client.request<{
-        data: { id: string; name: string; email?: string }[];
+        data: UserOption[];
+        meta: { total: number };
       }>({
         path: 'users',
-        query: { ...(query ? { q: query } : {}), pageSize: '10' },
+        query: {
+          ...(query ? { q: query } : {}),
+          page: String(page),
+          pageSize: String(USERS_PAGE),
+        },
       });
-      return answer.data.map((user) => ({
-        id: user.id,
-        title: user.name,
-        ...(user.email ? { description: user.email } : {}),
-      }));
+      return { items: answer.data.map(userOption), total: answer.meta.total };
     },
     [client],
+  );
+  const sessionUser = session?.user;
+  const resolveUser = useCallback(
+    async (id: string): Promise<KeyOption | undefined> => {
+      if (sessionUser?.id === id) return userOption(sessionUser);
+      const answer = await client.request<{ data: UserOption }>({
+        path: `users/${encodeURIComponent(id)}`,
+      });
+      return userOption(answer.data);
+    },
+    [client, sessionUser],
   );
 
   const submit = async (): Promise<void> => {
@@ -256,6 +285,7 @@ export function useSystemKeyForm(
     sources,
     granted,
     searchUsers,
+    resolveUser,
     submit,
   };
 }

@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '../components/ui/table.js';
+import { isAppPath } from '../app-path.js';
 import { usePermission } from '../permissions.js';
 import { authenticationClientSettingsToken } from '../tokens.js';
 import { providerEntries, signInEntryName } from './sign-in-entries.js';
@@ -373,8 +374,12 @@ function MethodAction({
   readonly method: AuthenticationSignInMethod;
 }): ReactElement | null {
   const { t } = useAuthenticationTranslation();
-  const to = method.detailsPath
+  // Another plugin names its details page; only a page in this application is linked.
+  const details = isAppPath(method.detailsPath)
     ? method.detailsPath
+    : undefined;
+  const to = details
+    ? details
     : method.guide &&
         (method.status === 'notConfigured' || ADDS_PROVIDERS.has(method.guide))
       ? GUIDE_PATHS[method.guide]
@@ -388,7 +393,7 @@ function MethodAction({
       render={<Link to={to} />}
       nativeButton={false}
     >
-      {method.detailsPath
+      {details
         ? t('settings.methods.details')
         : method.status === 'enabled'
           ? t('settings.methods.addProvider')

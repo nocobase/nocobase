@@ -562,7 +562,7 @@ function Segmented({
 }
 
 const linkClass =
-  'font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none';
+  'cursor-pointer font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none';
 
 /** Opens the person's own Preferences, where what they choose wins over the defaults set here. */
 function PreferencesLink({ t }: { readonly t: Translate }): ReactElement {

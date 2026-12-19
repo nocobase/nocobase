@@ -43,10 +43,15 @@ import {
   type AuthenticationProviderSummary,
 } from '../settings/data.js';
 import { describeDevice } from './device.js';
-import { canUnlink, passwordSignInKnownOn } from './linked-accounts.js';
+import {
+  canUnlink,
+  linkCallbackUrl,
+  passwordSignInKnownOn,
+} from './linked-accounts.js';
 import { Panel, RetryButton } from './shared.js';
 import { useAuthenticationTranslation } from './i18n.js';
 import {
+  needsFreshSignIn,
   unwrap,
   type DeviceSession,
   type LinkedAccount,
@@ -61,25 +66,38 @@ function useDateTime(): (value: Date | string) => string {
     });
 }
 
-/** A list that has not been read: a spinner while it loads, or what failed and a retry. */
+/**
+ * A list that has not been read: a spinner while it loads, or what failed and a retry. A read refused until the person
+ * signs in again (`SESSION_NOT_FRESH`) says so instead, without a retry that would only fail again.
+ */
 function ListPending({
   failed,
   loading,
   onRetry,
   message,
+  error,
 }: {
   readonly failed: boolean;
   readonly loading: boolean;
   readonly onRetry: () => void;
   readonly message: ReactNode;
+  /** Why the read failed. */
+  readonly error?: unknown;
 }): ReactElement {
+  const resolveError = useAuthenticationErrorResolver();
   return failed ? (
     <div
       role='alert'
       className='flex flex-wrap items-center justify-center gap-3 px-4 py-6 text-sm text-muted-foreground'
     >
-      {message}
-      <RetryButton onRetry={onRetry} retrying={loading} />
+      {needsFreshSignIn(error) ? (
+        resolveError(error)?.message
+      ) : (
+        <>
+          {message}
+          <RetryButton onRetry={onRetry} retrying={loading} />
+        </>
+      )}
     </div>
   ) : (
     <div className='flex justify-center py-6' aria-busy>
@@ -170,6 +188,7 @@ export function PasswordPanel({
       {hasPassword === undefined ? (
         <ListPending
           failed={accounts?.failed ?? false}
+          error={accounts?.error}
           loading={accounts?.loading ?? true}
           onRetry={() => accounts?.reload()}
           message={t('account.loadFailed')}
@@ -213,6 +232,8 @@ function ChangePasswordDialog({
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
   const [revokeOthers, setRevokeOthers] = useState(true);
+  // Known to be the only signed-in device: there is nothing to sign out.
+  const offerRevoke = otherDevices !== 0;
   const [error, setError] = useState<string>();
   // Whether a password change is still being answered. It belongs to the request, not to the form: closing the
   // dialog empties the form but leaves it set, so a reopened dialog cannot send a second change until the first ends.
@@ -245,7 +266,8 @@ function ChangePasswordDialog({
         client.changePassword({
           currentPassword: current,
           newPassword: next,
-          revokeOtherSessions: revokeOthers,
+          // With no other device there is nothing to sign out, and this one keeps its session.
+          revokeOtherSessions: offerRevoke && revokeOthers,
         }),
       );
       // The password changed even if the dialog was closed meanwhile: say so and take the new session.
@@ -257,7 +279,10 @@ function ChangePasswordDialog({
       // Signing out the other devices gives this one a new session.
       onChanged(result?.token ?? undefined);
     } catch (failure) {
-      if (stillOpen()) setError(resolveError(failure)?.message);
+      const message = resolveError(failure)?.message ?? t('account.failed');
+      // A dialog closed meanwhile has no form to show it in: the person still learns the password did not change.
+      if (stillOpen()) setError(message);
+      else toaster.show({ type: 'error', title: message });
     } finally {
       inFlight.current = false;
       setPending(false);
@@ -309,17 +334,19 @@ function ChangePasswordDialog({
               onChange={(event) => setConfirm(event.target.value)}
             />
           </div>
-          <Label className='flex items-center gap-2 font-normal'>
-            <Checkbox
-              checked={revokeOthers}
-              onCheckedChange={(value) => setRevokeOthers(value)}
-            />
-            {otherDevices === undefined
-              ? t('account.password.revokeOthers')
-              : t('account.password.revokeOthersCount', {
-                  count: otherDevices,
-                })}
-          </Label>
+          {offerRevoke ? (
+            <Label className='flex items-center gap-2 font-normal'>
+              <Checkbox
+                checked={revokeOthers}
+                onCheckedChange={(value) => setRevokeOthers(value)}
+              />
+              {otherDevices === undefined
+                ? t('account.password.revokeOthers')
+                : t('account.password.revokeOthersCount', {
+                    count: otherDevices,
+                  })}
+            </Label>
+          ) : null}
           {error ? (
             <p role='alert' className='text-sm text-destructive'>
               {error}
@@ -351,10 +378,13 @@ function ChangePasswordDialog({
 export function DevicesPanel({
   client,
   currentToken,
+  syncing = false,
   sessions,
 }: {
   readonly client: AuthClient;
   readonly currentToken?: string;
+  /** This device's session was replaced and has not been read since; see `useAccountSecurity`. */
+  readonly syncing?: boolean;
   readonly sessions: ListQuery<DeviceSession>;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
@@ -363,8 +393,9 @@ export function DevicesPanel({
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
   const [confirming, setConfirming] = useState(false);
-  // While the list is read again, or after that read failed, it may be out of date: nothing acts on it.
-  const settled = !sessions.loading && !sessions.failed;
+  // While the list is read again, or after that read failed, it may be out of date, and while this device's renewed
+  // session has not been read it may not be known which device is this one: nothing acts on it.
+  const settled = !syncing && !sessions.loading && !sessions.failed;
   const items = [...(sessions.items ?? [])].sort((a, b) =>
     a.token === currentToken
       ? -1
@@ -373,6 +404,8 @@ export function DevicesPanel({
         : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   );
   const others = items.filter((item) => item.token !== currentToken).length;
+  // Signing out one device is offered only once this device is found in the list, so it can never be this one.
+  const knowsThisDevice = items.some((item) => item.token === currentToken);
   const run = async (
     key: string,
     action: () => Promise<unknown>,
@@ -435,6 +468,7 @@ export function DevicesPanel({
       {sessions.items === undefined ? (
         <ListPending
           failed={sessions.failed}
+          error={sessions.error}
           loading={sessions.loading}
           onRetry={sessions.reload}
           message={t('account.devices.loadFailed')}
@@ -444,6 +478,7 @@ export function DevicesPanel({
           {sessions.failed ? (
             <ListPending
               failed
+              error={sessions.error}
               loading={sessions.loading}
               onRetry={sessions.reload}
               message={t('account.devices.loadFailed')}
@@ -497,7 +532,9 @@ export function DevicesPanel({
                       <Button
                         size='sm'
                         variant='outline'
-                        disabled={busy !== undefined || !settled}
+                        disabled={
+                          busy !== undefined || !settled || !knowsThisDevice
+                        }
                         onClick={() =>
                           void run(
                             item.id,
@@ -566,6 +603,7 @@ export function LinkedAccountsPanel({
     return panel(
       <ListPending
         failed={failed && !providers.isPending}
+        error={accounts.items ? undefined : accounts.error}
         loading={providers.isFetching || accounts.loading}
         onRetry={() => {
           if (!providers.data) providers.refetch();
@@ -587,20 +625,28 @@ export function LinkedAccountsPanel({
   ): Promise<void> => {
     setBusy(provider.id);
     try {
-      const callbackURL = window.location.href;
       // `genericOAuth()` providers are Better Auth social providers too, so every provider links through
-      // `linkSocial`; a failure is reported as it is.
+      // `linkSocial`; a failure is reported as it is. The page leaves for the provider once, here: Better Auth's
+      // client would otherwise leave as well.
       const result = await unwrap(
-        client.linkSocial({ provider: provider.id, callbackURL }),
+        client.linkSocial({
+          provider: provider.id,
+          callbackURL: linkCallbackUrl(window.location.href),
+          disableRedirect: true,
+        }),
       );
       const url = (result as { url?: string } | null)?.url;
-      if (url) window.location.assign(url);
+      if (url) {
+        // Stays busy while the provider's page loads, so a second click starts no second link.
+        window.location.assign(url);
+        return;
+      }
+      setBusy(undefined);
     } catch (failure) {
       toaster.show({
         type: 'error',
         title: resolveError(failure)?.message ?? t('account.failed'),
       });
-    } finally {
       setBusy(undefined);
     }
   };
@@ -627,6 +673,7 @@ export function LinkedAccountsPanel({
       {accounts.failed ? (
         <ListPending
           failed
+          error={accounts.error}
           loading={accounts.loading}
           onRetry={accounts.reload}
           message={t('account.linked.loadFailed')}

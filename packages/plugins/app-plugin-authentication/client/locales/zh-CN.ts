@@ -35,6 +35,10 @@ const zhCN: AuthenticationResource = {
     SESSION_NOT_FRESH: '为了账号安全，请退出后重新登录，再试一次。',
     ACCOUNT_NOT_FOUND: '找不到这个账号，请刷新页面后重试。',
     APP_ACCESS_DENIED: '你的账号没有访问这个应用的权限。',
+    SESSION_EXPIRED: '登录已过期，请重新登录后再试。',
+    SOCIAL_ACCOUNT_ALREADY_LINKED: '这个外部账号已关联到其他用户。',
+    LINKED_ACCOUNT_ALREADY_EXISTS: '你已经关联过这个账号。',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: '你的账号还没有设置密码。',
   },
   settings: {
     title: '身份认证',
@@ -411,7 +415,7 @@ const zhCN: AuthenticationResource = {
   account: {
     title: '账号与安全',
     navigationDescription: '你的登录信息、密码和登录过的设备。',
-    description: '你的登录信息、密码和登录过的设备。只影响你本人。',
+    description: '查看个人登录信息、修改密码并管理已登录的设备。',
     cancel: '取消',
     save: '保存',
     failed: '出了点问题，请重试。',
@@ -455,7 +459,7 @@ const zhCN: AuthenticationResource = {
       lastUsed: '最近使用 {{date}}',
       signOut: '退出',
       signedOut: '设备已退出',
-      note: '命令行工具通过 /device 批准登录后也会出现在这里；退出即撤销它的登录。API 密钥不在这里。',
+      note: '通过 /device 授权登录的命令行工具也会显示在此处，退出后需重新登录。API 密钥不在此列。',
     },
     linked: {
       title: '第三方账号',

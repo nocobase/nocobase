@@ -29,7 +29,7 @@ export function UserMenu(): ReactElement {
     client,
     session,
     isPending: isLoading,
-    refresh,
+    signedOut,
   } = useAuthentication();
   const identity = session?.user
     ? {
@@ -136,7 +136,9 @@ export function UserMenu(): ReactElement {
                     });
                     return;
                   }
-                  await refresh();
+                  // The server confirmed it: nobody is signed in here any more, even if reading the session
+                  // again would fail.
+                  signedOut();
                 } catch (error) {
                   toaster.show({
                     type: 'error',

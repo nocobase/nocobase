@@ -26,4 +26,22 @@ describe('usePasswordResetRequest', () => {
     );
     expect(result.current.isSuccess).toBe(true);
   });
+
+  it('sends one request for a double submit', async () => {
+    const answer = Promise.withResolvers<unknown>();
+    requestPasswordReset.mockReset().mockReturnValue(answer.promise);
+    const { result } = renderHook(() => usePasswordResetRequest());
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.submit({ email: 'alice@example.com' });
+      void result.current.submit({ email: 'alice@example.com' });
+    });
+    expect(requestPasswordReset).toHaveBeenCalledOnce();
+    await act(async () => {
+      answer.resolve({});
+      await first;
+    });
+    expect(result.current.isSuccess).toBe(true);
+    expect(result.current.isPending).toBe(false);
+  });
 });

@@ -65,6 +65,11 @@ function: Personal and system API keys
     "permission": true
   },
   {
+    "key": "api-keys.system-key-owner",
+    "title": "An administrator chooses the owner of a new system key",
+    "expected": "New system key shows the signed-in administrator as the owner by name and email, never a user ID. Change lists 20 people in a scrollable list with Load more (20 of N) at the bottom when there are more; the chosen person's name and email then show as the owner."
+  },
+  {
     "key": "api-keys.system-key-quick",
     "title": "An administrator sets a system key to read only",
     "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change."

@@ -237,6 +237,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     search: '搜索',
     change: '更换',
     none: '没有找到。',
+    loadMore: '加载更多（已显示 {{shown}} / {{total}}）',
+    loading: '加载中…',
   },
   create: {
     title: '新建个人密钥',

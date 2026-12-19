@@ -46,6 +46,12 @@ const idID: LocaleResource<typeof enUS> = {
     ACCOUNT_NOT_FOUND:
       'Akun ini tidak ditemukan. Muat ulang halaman dan coba lagi.',
     APP_ACCESS_DENIED: 'Akun Anda tidak memiliki akses ke aplikasi ini.',
+    SESSION_EXPIRED:
+      'Sesi Anda telah berakhir. Masuk lagi, lalu coba sekali lagi.',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      'Akun eksternal ini sudah ditautkan ke pengguna lain.',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'Anda sudah menautkan akun ini.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: 'Akun Anda tidak memiliki kata sandi.',
   },
   settings: {
     title: 'Autentikasi',

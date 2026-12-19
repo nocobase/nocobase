@@ -155,7 +155,7 @@ it('shows the effective settings and runs the connection test', async () => {
     await screen.findByRole('heading', { name: 'LDAP / Active Directory' }),
   ).toBeInTheDocument();
   // The configuration has an error, so the badge does not read as all fine.
-  expect(screen.getByText('On, with errors')).toBeInTheDocument();
+  expect(await screen.findByText('On, with errors')).toBeInTheDocument();
   expect(screen.getByText('ldaps://dc2.example.com')).toBeInTheDocument();
   // Permission sets by title with their key, and a missing one marked.
   expect(screen.getByText(/Staff members/u)).toBeInTheDocument();

@@ -105,6 +105,7 @@ function CreateForm({
     sources,
     granted,
     searchUsers,
+    resolveUser,
     submit,
   } = useSystemKeyForm(t, { grantable, onCreated });
 
@@ -168,6 +169,7 @@ function CreateForm({
             value={ownerId ?? ''}
             onChange={setOwnerId}
             search={searchUsers}
+            resolve={resolveUser}
             label={t('system.create.owner')}
           />
           <p className='text-xs text-muted-foreground'>

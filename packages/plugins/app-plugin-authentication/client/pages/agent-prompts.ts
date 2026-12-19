@@ -120,8 +120,12 @@ export function providerPrompt(
  * security sections and the sign-in steps this plugin does not provide.
  */
 export function methodPrompt(t: Translate, input: MethodPromptInput): string {
-  // A string literal, as it goes into the configuration: twoFactor({ issuer: 'Acme' }).
-  const appName = `'${input.appName.replace(/['\\]/gu, '\\$&')}'`;
+  // A string literal, as it goes into the configuration: twoFactor({ issuer: 'Acme' }). A line break in the name is
+  // escaped too, or the literal would end at it.
+  const appName = `'${input.appName
+    .replace(/['\\]/gu, '\\$&')
+    .replace(/\r/gu, '\\r')
+    .replace(/\n/gu, '\\n')}'`;
   const values = { appName, origin: input.origin };
   const steps = ['add', 'migration', 'account', 'signIn', 'tests'] as const;
   return [

@@ -198,6 +198,10 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
   await user.click(
     await within(picker).findByRole('button', { name: 'Add Alice' }),
   );
+  // Everyone fits on the first page, so the list offers nothing more to load.
+  expect(
+    within(picker).queryByRole('button', { name: /Load more/ }),
+  ).not.toBeInTheDocument();
   await user.keyboard('{Escape}');
   await waitFor(() => expect(picker).not.toBeInTheDocument());
   await within(sheet).findByText('Alice');

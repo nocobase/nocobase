@@ -31,7 +31,13 @@ import {
 } from '#components/ui/table';
 import type { LocalizedText, SubjectOption } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
-import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
+import {
+  ConfirmAction,
+  LoadMoreButton,
+  SettingsError,
+  SettingsLoading,
+} from './shared.js';
+import { useSubjectPages } from './use-subject-pages.js';
 import {
   SURFACE,
   subjectKey,
@@ -41,8 +47,6 @@ import {
 } from './use-role-members.js';
 
 export type { RoleMemberType, RoleMembersState } from './use-role-members.js';
-
-const PAGE_SIZE = 20;
 
 /**
  * Who holds a role. Adding and removing a member takes effect at once, apart from the role's unsaved permission
@@ -320,44 +324,11 @@ function AddMembers({
   const [type, setType] = useState(types[0]?.type ?? '');
   const [refused, setRefused] = useState<string>();
   const [query, setQuery] = useState('');
-  const [result, setResult] = useState<{
-    readonly key: string;
-    readonly items: readonly SubjectOption[];
-    readonly total: number;
-  }>();
+  const pages = useSubjectPages({ path: SURFACE, type, search: query.trim() });
+  const { key, result } = pages;
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState<string>();
   const [added, setAdded] = useState<ReadonlySet<string>>(() => new Set());
-  const search = query.trim();
-  const key = `${type}\n${search}`;
-
-  useEffect(() => {
-    if (!type) return;
-    let active = true;
-    // Searching waits for a pause in typing, so each keystroke does not send a request.
-    const timer = setTimeout(() => {
-      authz
-        .listSubjects(SURFACE, type, {
-          ...(search ? { search } : {}),
-          page: 1,
-          pageSize: PAGE_SIZE,
-        })
-        .then(
-          (page) => {
-            if (!active) return;
-            setError(undefined);
-            setResult({ key, ...page });
-          },
-          (next: unknown) => {
-            if (active) setError(next);
-          },
-        );
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [authz, type, search, key]);
 
   const add = async (option: SubjectOption): Promise<void> => {
     const subject = { type, id: option.id };
@@ -435,6 +406,7 @@ function AddMembers({
                   onClick={() => {
                     setType(item.type);
                     setRefused(undefined);
+                    setError(undefined);
                   }}
                 >
                   {text(item.title)}
@@ -448,16 +420,22 @@ function AddMembers({
             value={query}
             placeholder={t('settings.members.search')}
             aria-label={t('settings.members.search')}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setError(undefined);
+              setQuery(event.target.value);
+            }}
           />
-          <SettingsError error={error} />
+          <SettingsError
+            error={pages.error ?? error}
+            {...(pages.error ? { retry: pages.retry } : {})}
+          />
           {refused && (
             <Alert variant='destructive'>
               <AlertDescription>{refused}</AlertDescription>
             </Alert>
           )}
           {!result || result.key !== key ? (
-            error ? null : (
+            pages.error ? null : (
               <SettingsLoading />
             )
           ) : result.items.length === 0 ? (
@@ -505,18 +483,14 @@ function AddMembers({
                   </li>
                 );
               })}
+              <LoadMoreButton
+                shown={result.items.length}
+                total={result.total}
+                loading={pages.loadingMore}
+                onClick={pages.loadMore}
+              />
             </ul>
           )}
-          {result &&
-            result.key === key &&
-            result.total > result.items.length && (
-              <p className='text-xs text-muted-foreground'>
-                {t('settings.members.more', {
-                  shown: result.items.length,
-                  total: result.total,
-                })}
-              </p>
-            )}
         </div>
       </DialogContent>
     </Dialog>

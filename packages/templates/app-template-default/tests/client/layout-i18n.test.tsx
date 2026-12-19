@@ -317,7 +317,7 @@ it('opens the settings navigation from the Settings entry and leads back', async
   expect(
     within(screen.getByRole('navigation', { name: '设置导航' })).getByRole(
       'link',
-      { name: '用户管理' },
+      { name: '用户' },
     ),
   ).toHaveAttribute('href', '/settings/users');
   fireEvent.click(screen.getByRole('link', { name: '返回' }));

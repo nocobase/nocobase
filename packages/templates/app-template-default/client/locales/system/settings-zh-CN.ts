@@ -52,7 +52,7 @@ const settings = {
   roles: '角色',
   newRole: '新建角色',
   editRole: '编辑角色',
-  users: '用户管理',
+  users: '用户',
   newUser: '新建用户',
   name: '姓名',
   enabled: '启用',

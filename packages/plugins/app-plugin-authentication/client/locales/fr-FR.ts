@@ -49,6 +49,12 @@ const frFR: LocaleResource<typeof enUS> = {
     ACCOUNT_NOT_FOUND:
       'Ce compte est introuvable. Actualisez la page et réessayez.',
     APP_ACCESS_DENIED: "Votre compte n'a pas accès à cette application.",
+    SESSION_EXPIRED:
+      'Votre session a expiré. Reconnectez-vous, puis réessayez.',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      'Ce compte externe est déjà associé à un autre utilisateur.',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'Vous avez déjà associé ce compte.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: "Votre compte n'a pas de mot de passe.",
   },
   settings: {
     title: 'Authentification',

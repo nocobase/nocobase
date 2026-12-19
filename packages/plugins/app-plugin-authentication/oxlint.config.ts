@@ -4,9 +4,6 @@ import {
 } from '@nocobase/dev-config/oxlint';
 
 export default createClientLibraryConfig({
-  // Registry sources are typechecked and linted through the Default Template's
-  // preinstalled snapshot rather than this package's declaration build.
-  ignores: ['registry/**', 'ui/**'],
   // The primitives in client/components/ui are shadcn registry output.
   overrides: [
     ...createShadcnRegistryConfig(),

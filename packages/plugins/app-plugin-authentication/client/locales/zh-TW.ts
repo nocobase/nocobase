@@ -37,6 +37,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     SESSION_NOT_FRESH: '為了帳號安全，請登出後重新登入，再試一次。',
     ACCOUNT_NOT_FOUND: '找不到這個帳號，請重新整理頁面後再試。',
     APP_ACCESS_DENIED: '你的帳號沒有存取此應用程式的權限。',
+    SESSION_EXPIRED: '登入已過期，請重新登入後再試一次。',
+    SOCIAL_ACCOUNT_ALREADY_LINKED: '這個外部帳號已連結到其他使用者。',
+    LINKED_ACCOUNT_ALREADY_EXISTS: '你已經連結過這個帳號。',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: '你的帳號尚未設定密碼。',
   },
   settings: {
     title: '身分驗證',
