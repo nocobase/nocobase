@@ -143,7 +143,7 @@ export function InvitationLoginLink({
  */
 export function InvitationSignInAgain(): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
-  const { session, client, refresh } = useAuthentication();
+  const { session, client, signedOut } = useAuthentication();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -162,7 +162,7 @@ export function InvitationSignInAgain(): ReactElement {
         return;
       }
       // Published before leaving, so the guest sign-in page sees no session to send home.
-      await refresh();
+      signedOut();
       void navigate('/login', { replace: true });
     } catch {
       setFailed(true);
@@ -213,7 +213,8 @@ export function InvitationAcceptForm({
   const { token, users } = page;
   const { t, i18n } = useTranslation(USERS_NAMESPACE);
   const toaster = useToaster();
-  const { session, isPending, client, refresh } = useAuthentication();
+  const { session, isPending, client, refresh, signedOut } =
+    useAuthentication();
   const resolveLoginError = useAuthenticationErrorResolver();
   const [signingIn, setSigningIn] = useState(false);
   const [loginError, setLoginError] = useState<AuthenticationActionError>();
@@ -254,7 +255,8 @@ export function InvitationAcceptForm({
           });
           return;
         }
-        await refresh();
+        // The server confirmed it, so nobody is signed in here even if reading the session again would fail.
+        signedOut();
       } finally {
         setSigningOut(false);
       }

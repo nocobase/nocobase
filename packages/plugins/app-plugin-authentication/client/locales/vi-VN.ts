@@ -48,6 +48,12 @@ const viVN: LocaleResource<typeof enUS> = {
       'Không tìm thấy tài khoản này. Hãy tải lại trang và thử lại.',
     APP_ACCESS_DENIED:
       'Tài khoản của bạn không có quyền truy cập ứng dụng này.',
+    SESSION_EXPIRED:
+      'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại rồi thử lại.',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      'Tài khoản bên ngoài này đã được liên kết với người dùng khác.',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'Bạn đã liên kết tài khoản này rồi.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: 'Tài khoản của bạn chưa có mật khẩu.',
   },
   settings: {
     title: 'Xác thực',

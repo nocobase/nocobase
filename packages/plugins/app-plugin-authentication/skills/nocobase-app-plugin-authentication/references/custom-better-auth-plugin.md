@@ -126,7 +126,7 @@ the browser. The session must be a Better Auth session so `auth.required()`,
 
 ## Storing the binding
 
-When the platform only yields standard provider data, reuse `account`: `providerId` identifies a stable configured provider, `accountId` is its subject, and `userId` identifies the application user. Better Auth 1.7.5 uses the unique pair `providerId + accountId`; the account table has no `issuer` column. Give distinct identity issuers distinct provider IDs, including separate tenants of the same platform, and continue verifying the protocol issuer and audience. Do not reuse a provider ID for a different issuer or merge identities by email. When the protocol needs queryable extras such as a tenant or device id, declare a model in the plugin's `schema` and create it with an application migration:
+When the platform only yields standard provider data, reuse `account`: `providerId` identifies a stable configured provider, `accountId` is its subject, and `userId` identifies the application user. Better Auth 1.7.21 finds an account by the pair `providerId + accountId`, which the authentication plugin's `account` table makes unique; the table has no `issuer` column. Give distinct identity issuers distinct provider IDs, including separate tenants of the same platform, and continue verifying the protocol issuer and audience. Do not reuse a provider ID for a different issuer or merge identities by email. When the protocol needs queryable extras such as a tenant or device id, declare a model in the plugin's `schema` and create it with an application migration:
 
 ```ts
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
@@ -248,6 +248,10 @@ Add `ticketAuth({ ... })` to `plugins` in `server/config/auth.ts`; the
 endpoint becomes `POST /api/auth/sign-in/ticket` with no extra route. On the
 client, post the ticket through the Better Auth client's `$fetch` or the
 application API client, then call `refresh()` from `useAuthentication()`.
+
+The `message` of an `APIError` or of `$ERROR_CODES` is for logs and API callers; it never reaches the person through the plugin's client. `useAuthenticationErrorResolver()` from `@nocobase/app-plugin-authentication/client/actions` turns a failed call into `{ message, code }`, where `message` is the authentication plugin's localized text for codes it knows and a generic message otherwise, so a new code such as `TICKET_EXPIRED` arrives as `code` with the generic message. Translate the plugin's own codes in the page that calls the endpoint, from the application's locales, by `error.code`.
+
+To show the method on System settings › Authentication, add a row with `signInMethodsToken.add()` (see the Skill's `SKILL.md`). Its `describe()` reports only `enabled` or `notConfigured`: the `incomplete` status and `incompleteProviders` are computed only for `socialProviders` and `genericOAuth()` providers that lack a required setting, so a custom method that is missing its settings reports `notConfigured` with the `configPath` to fix.
 
 ## Tests
 

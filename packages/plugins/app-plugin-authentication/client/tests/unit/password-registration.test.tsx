@@ -66,4 +66,21 @@ describe('usePasswordRegistration', () => {
     expect(result.current.isPending).toBe(false);
     expect(result.current.error?.code).toBe('NETWORK_ERROR');
   });
+
+  it('sends one registration for a double submit', async () => {
+    const answer = Promise.withResolvers<unknown>();
+    email.mockReturnValue(answer.promise);
+    const { result } = renderHook(() => usePasswordRegistration());
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.submit(input);
+      void result.current.submit(input);
+    });
+    await act(async () => {
+      answer.resolve({ token: null, user: { id: 'synthetic' } });
+      await first;
+    });
+    expect(email).toHaveBeenCalledOnce();
+    expect(result.current.isSuccess).toBe(true);
+  });
 });

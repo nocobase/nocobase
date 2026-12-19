@@ -50,6 +50,12 @@ const deDE: LocaleResource<typeof enUS> = {
     ACCOUNT_NOT_FOUND:
       'Dieses Konto wurde nicht gefunden. Laden Sie die Seite neu und versuchen Sie es erneut.',
     APP_ACCESS_DENIED: 'Ihr Konto hat keinen Zugriff auf diese Anwendung.',
+    SESSION_EXPIRED:
+      'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und versuchen Sie es noch einmal.',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      'Dieses externe Konto ist bereits mit einem anderen Benutzer verknüpft.',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'Sie haben dieses Konto bereits verknüpft.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: 'Ihr Konto hat kein Passwort.',
   },
   settings: {
     title: 'Authentifizierung',

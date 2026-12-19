@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -88,6 +95,8 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
 const { MethodsTab, RegistrationTab, PasswordTab, SessionTab } =
   await import('../../pages/authentication-settings-page-content.js');
 const { ApiClientError } = await import('@nocobase/app-client');
+const { useAuthenticationSettings } = await import('../../settings/data.js');
+const { usePermission } = await import('../../permissions.js');
 // The shared page frame, marked so a test can tell it from a hand-written one with the same markup.
 vi.mock('../../components/page-container.js', async (importOriginal) => {
   const { PageContainer } =
@@ -334,6 +343,88 @@ describe('the sign-in methods of the Authentication page', () => {
     const link = row.querySelector('a');
     expect(link).toHaveTextContent('How to enable');
     expect(link?.getAttribute('href')).toBe('/sso?type=social');
+  });
+});
+
+describe('the links of the sign-in methods', () => {
+  it('links a method’s details only to a page in this application', () => {
+    i18n.resource = enUS;
+    show(
+      <MethodsTab
+        settings={{
+          ...settings,
+          methods: [
+            {
+              ...method('ldap', undefined, []),
+              status: 'enabled',
+              detailsPath: '/settings/authentication/ldap',
+            },
+            {
+              ...method('elsewhere', undefined, []),
+              status: 'enabled',
+              detailsPath: '/\t/evil.example',
+            },
+          ],
+        }}
+      />,
+    );
+    expect(
+      screen.getByTestId('sign-in-method-ldap').querySelector('a'),
+    ).toHaveAttribute('href', '/settings/authentication/ldap');
+    expect(
+      screen.getByTestId('sign-in-method-elsewhere').querySelector('a'),
+    ).toBeNull();
+  });
+});
+
+describe('reading the settings', () => {
+  it('sends one read for the page and a guide opened over it, even once the page has read, and a new one on refetch', async () => {
+    const request = vi.fn(() => Promise.resolve({ data: settings }));
+    api.request = request;
+    let refetch!: () => void;
+    function Reader({ name }: { readonly name: string }): ReactElement {
+      const query = useAuthenticationSettings();
+      refetch = query.refetch;
+      return <p>{query.data ? `${name} read` : `${name} reading`}</p>;
+    }
+    // The guide's page loads after the Authentication page has read the settings.
+    const { rerender } = render(<Reader name='Page' />);
+    expect(await screen.findByText('Page read')).toBeInTheDocument();
+    rerender(
+      <>
+        <Reader name='Page' />
+        <Reader name='Guide' />
+      </>,
+    );
+    expect(await screen.findByText('Guide read')).toBeInTheDocument();
+    expect(request).toHaveBeenCalledOnce();
+    await act(async () => refetch());
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a permission the page asks about', () => {
+  it('shows no earlier answer while another requirement is checked', async () => {
+    const answers: Record<string, (allowed: boolean) => void> = {};
+    permission.check = vi.fn(
+      (requirement: { readonly resource: { readonly id: string } }) =>
+        new Promise<boolean>((resolve) => {
+          answers[requirement.resource.id] = resolve;
+        }),
+    ) as unknown as () => Promise<boolean>;
+    const { result, rerender } = renderHook(
+      ({ id }: { readonly id: string }) =>
+        usePermission({ resource: { type: 'page', id }, action: 'view' }),
+      { initialProps: { id: 'settings.users' } },
+    );
+    expect(result.current).toBe(false);
+    await act(async () => answers['settings.users']!(true));
+    expect(result.current).toBe(true);
+    rerender({ id: 'settings.notifications' });
+    expect(result.current).toBe(false);
+    await act(async () => answers['settings.notifications']!(false));
+    expect(result.current).toBe(false);
+    permission.check = undefined;
   });
 });
 

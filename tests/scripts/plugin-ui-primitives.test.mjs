@@ -41,10 +41,8 @@ const compactAlertDialog = {
 const exceptions = {
   'app-plugin-foundation/button': smallButtonText,
   'app-plugin-agents/dialog': compactDialog,
-  'app-plugin-authentication/dialog': compactDialog,
   'app-plugin-knowledge/dialog': compactDialog,
   'app-plugin-agents/alert-dialog': compactAlertDialog,
-  'app-plugin-authentication/alert-dialog': compactAlertDialog,
   'app-plugin-knowledge/alert-dialog': compactAlertDialog,
   'app-plugin-notification-web-push/alert-dialog': compactAlertDialog,
   'app-plugin-scheduler/alert-dialog': compactAlertDialog,

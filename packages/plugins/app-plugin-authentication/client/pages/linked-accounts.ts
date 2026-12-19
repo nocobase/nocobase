@@ -54,3 +54,14 @@ export function passwordSignInKnownOn(config: PublicConfigReader): boolean {
     config.get('auth.emailAndPassword.enabled') !== false
   );
 }
+
+/**
+ * Where a provider returns after linking: this page without the `error` a failed earlier link appended, so a later
+ * success does not come back still reporting it.
+ */
+export function linkCallbackUrl(href: string): string {
+  const url = new URL(href);
+  url.searchParams.delete('error');
+  url.searchParams.delete('error_description');
+  return url.href;
+}
