@@ -1,4 +1,5 @@
 import { chmodSync, unlinkSync } from 'node:fs';
+import { validateAuditConfig } from '../src/config.js';
 import { FileAuditOutput } from '../src/file-output.js';
 import { createFileAuditDriver } from '../src/file-transport.js';
 import { AuditProvider } from '../src/runtime.js';
@@ -38,6 +39,76 @@ import {
 import { expect, it, vi } from 'vitest';
 
 vi.mock('node:fs', { spy: true });
+
+it('publishes only retention for live store writes and composes custom defaults and validation', async () => {
+  const factory = defineAuditConfig();
+  expect(factory()).toEqual({
+    enabled: true,
+    autoDetect: false,
+    retentionDays: 180,
+  });
+  expect(factory.rules).toMatchObject({
+    public: [],
+    writable: ['retentionDays'],
+    apply: [{ '*': 'restart', retentionDays: 'live' }],
+    liveMode: 'read-on-use',
+    fields: {
+      retentionDays: { type: 'number', default: 180 },
+      enabled: { type: 'boolean', default: true },
+      autoDetect: { type: 'boolean', default: false },
+      captureBody: { type: 'boolean' },
+    },
+    env: {
+      AUDIT_RETENTION_DAYS: {
+        path: 'retentionDays',
+        type: 'integer',
+        required: false,
+      },
+    },
+  });
+  const validate = vi.fn();
+  const custom = defineAuditConfig(
+    { retentionDays: 30, enabled: false },
+    validate,
+  );
+  expect(custom()).toEqual({
+    enabled: false,
+    autoDetect: false,
+    retentionDays: 30,
+  });
+  expect(custom.rules.fields?.retentionDays.default).toBe(30);
+  const config = new AppConfig();
+  await config.loadAll();
+  config.mergeDefaults({ audit: { retentionDays: 1 } });
+  config.defineSections(new Map([['audit', custom.rules]]));
+  expect(await config.validate()).toMatchObject([
+    { path: 'audit.retentionDays' },
+  ]);
+  expect(validate).toHaveBeenCalledOnce();
+});
+
+it('limits the global retention to whole days without narrowing file overrides', () => {
+  const error = vi.fn();
+  for (const retentionDays of [undefined, 7, 3650])
+    validateAuditConfig(
+      {
+        retentionDays,
+        transports: {
+          local: {
+            driver: 'file',
+            options: { path: 'audit.jsonl', retentionDays: 0.5 },
+          },
+        },
+      },
+      error,
+    );
+  expect(error).not.toHaveBeenCalled();
+  for (const retentionDays of [6, 3651, 7.5, '30', null, NaN, Infinity]) {
+    error.mockClear();
+    validateAuditConfig({ retentionDays }, error);
+    expect(error).toHaveBeenCalledWith('retentionDays', expect.any(String));
+  }
+});
 
 async function start(
   rootDir: string,
@@ -417,6 +488,41 @@ it('rejects invalid built-in file options during startup', async () => {
     );
   } finally {
     await app.shutdown();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('inherits global retention at startup and keeps explicit file policies', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'audit-file-'));
+  const expired = path.join(root, 'inherited.2020-01-01.000000.jsonl');
+  const kept = path.join(root, 'explicit.2020-01-01.000000.jsonl');
+  const modified = new Date(Date.now() - 10 * 86_400_000);
+  for (const file of [expired, kept]) {
+    await writeFile(file, '{}\n', { mode: 0o600 });
+    await utimes(file, modified, modified);
+  }
+  const app = await start(root, {
+    retentionDays: 7,
+    transports: {
+      inherited: {
+        driver: 'file',
+        options: { path: path.join(root, 'inherited.jsonl') },
+      },
+      explicit: {
+        driver: 'file',
+        options: { path: path.join(root, 'explicit.jsonl'), retentionDays: 20 },
+      },
+    },
+  });
+  try {
+    try {
+      await app.start();
+    } finally {
+      await app.shutdown();
+    }
+    expect(await readdir(root)).not.toContain(path.basename(expired));
+    expect(await readFile(kept, 'utf8')).toBe('{}\n');
+  } finally {
     await rm(root, { recursive: true, force: true });
   }
 });

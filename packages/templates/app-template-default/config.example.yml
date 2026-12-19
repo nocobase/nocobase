@@ -30,7 +30,11 @@
 # Only one application instance may write to a given directory and file prefix: give each
 # instance or process its own path.
 # Remove the comment markers to enable this example.
+# Set AUDIT_RETENTION_DAYS or use retentionDays below (integer, 7 to 3650).
+# File destinations inherit this at startup unless options.retentionDays overrides it.
+# To enforce a baseline, set config.locked: [audit.retentionDays] as shown below.
 # audit:
+#   retentionDays: 180
 #   enabled: true
 #   autoDetect: false
 #   transports:
@@ -39,7 +43,6 @@
 #       options:
 #         path: logs/audit.jsonl
 #         maxFileSizeMB: 50
-#         retentionDays: 180
 
 # Realtime defaults to inMemory when broker is omitted. An explicit broker requires adapter.
 # For local-only selection: realtime: { broker: { adapter: inMemory } }.
@@ -367,7 +370,7 @@ logging:
 # config:
 #   store:
 #     type: database # database (default), another registered store, or none.
-#   locked: [logging.level]
+#   locked: [audit.retentionDays]
 #   notifier:
 #     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides
 #   sync:
