@@ -68,12 +68,14 @@ describe('PluginPublicFormsClientV2', () => {
     expect(app.pluginSettingsManager.addPageTabItem).toHaveBeenCalledWith({
       menuKey: PUBLIC_FORMS_NAMESPACE,
       key: 'index',
+      aclSnippet: 'pm.public-forms',
       title: 'Public forms',
       componentLoader: expect.any(Function),
     });
     expect(app.pluginSettingsManager.addPageTabItem).toHaveBeenCalledWith({
       menuKey: PUBLIC_FORMS_NAMESPACE,
       key: ':name',
+      aclSnippet: 'pm.public-forms',
       title: false,
       hidden: true,
       componentLoader: expect.any(Function),

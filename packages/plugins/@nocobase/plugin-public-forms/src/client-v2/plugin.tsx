@@ -34,6 +34,7 @@ export class PluginPublicFormsClientV2 extends Plugin<Record<string, never>, App
     this.pluginSettingsManager.addPageTabItem({
       menuKey: PUBLIC_FORMS_NAMESPACE,
       key: 'index',
+      aclSnippet: 'pm.public-forms',
       title,
       componentLoader: () => import('./pages/PublicFormsSettingsPage'),
     });
@@ -41,6 +42,7 @@ export class PluginPublicFormsClientV2 extends Plugin<Record<string, never>, App
     this.pluginSettingsManager.addPageTabItem({
       menuKey: PUBLIC_FORMS_NAMESPACE,
       key: ':name',
+      aclSnippet: 'pm.public-forms',
       title: false,
       hidden: true,
       componentLoader: () => import('./pages/PublicFormsSettingsDetailPage'),
