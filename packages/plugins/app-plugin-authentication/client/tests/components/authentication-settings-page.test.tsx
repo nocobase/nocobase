@@ -378,7 +378,7 @@ describe('the links of the sign-in methods', () => {
 });
 
 describe('reading the settings', () => {
-  it('sends one read for the page and a guide opened over it, and a new one on refetch', async () => {
+  it('sends one read for the page and a guide opened over it, even once the page has read, and a new one on refetch', async () => {
     const request = vi.fn(() => Promise.resolve({ data: settings }));
     api.request = request;
     let refetch!: () => void;
@@ -387,14 +387,16 @@ describe('reading the settings', () => {
       refetch = query.refetch;
       return <p>{query.data ? `${name} read` : `${name} reading`}</p>;
     }
-    render(
+    // The guide's page loads after the Authentication page has read the settings.
+    const { rerender } = render(<Reader name='Page' />);
+    expect(await screen.findByText('Page read')).toBeInTheDocument();
+    rerender(
       <>
         <Reader name='Page' />
         <Reader name='Guide' />
       </>,
     );
     expect(await screen.findByText('Guide read')).toBeInTheDocument();
-    expect(screen.getByText('Page read')).toBeInTheDocument();
     expect(request).toHaveBeenCalledOnce();
     await act(async () => refetch());
     expect(request).toHaveBeenCalledTimes(2);

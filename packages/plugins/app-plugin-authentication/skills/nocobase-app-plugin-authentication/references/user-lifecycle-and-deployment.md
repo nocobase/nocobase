@@ -17,30 +17,31 @@ const users = app.container.resolve(userAdministrationServiceToken);
 await users.disable(userId);
 ```
 
-| Method                                              | Effect                                                                                                                        |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `list({ page, pageSize, search, status, userIds })` | Paged users; `pageSize` caps at 100; `status` is `'enabled'` or `'disabled'`                                                  |
-| `get(userId)`                                       | One user or `undefined`                                                                                                       |
-| `create({ name, email, username?, password })`      | Creates the user and a credential account; email and username are normalized to lower case                                    |
-| `update(userId, { name?, email?, username? })`      | `username: null` clears it                                                                                                    |
-| `disable(userId)`                                   | Sets `disabledAt`, deletes every session and pending reset link, disconnects realtime; sign-in returns `403 ACCOUNT_DISABLED` |
-| `enable(userId)`                                    | Clears `disabledAt`; the user signs in again, old sessions stay gone                                                          |
-| `resetPassword(userId, password)`                   | Rehashes, revokes sessions and invalidates reset links sent before                                                            |
-| `revokeSessions(userId)`                            | Deletes sessions and disconnects realtime without changing state                                                              |
-| `withConnection(connection)`                        | Binds every operation to a caller-owned transaction                                                                           |
+| Method                                                                          | Effect                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `list({ page, pageSize, search, status, userIds, kind, sort, order }, policy?)` | Paged `{ items, total, page, pageSize }`; `pageSize` defaults to 20 and caps at 100; `status` is `'enabled'` or `'disabled'`; `kind` is `'person'` (default), `'service'` or `'all'`; `sort` is `name`, `email` or `createdAt` (default, newest first) |
+| `get(userId, policy?, kind?)`                                                   | One user or `undefined`                                                                                                                                                                                                                                |
+| `create({ name, email, username?, password })`                                  | Creates a person and a credential account; email and username are normalized to lower case and the username is checked against the `username()` plugin's rules                                                                                         |
+| `createServiceAccount({ name, description? })`                                  | Creates a service account (see [below](#service-accounts))                                                                                                                                                                                             |
+| `updateServiceAccount(userId, { name?, description? })`                         | Renames a service account or changes its description; `USER_NOT_FOUND` for a person                                                                                                                                                                    |
+| `update(userId, { name?, email?, username? })`                                  | People only; `username: null` clears it; a changed email becomes unverified                                                                                                                                                                            |
+| `disable(userId, kind?)`                                                        | Sets `disabledAt`, deletes every session and pending reset link, disconnects realtime; sign-in returns `403 ACCOUNT_DISABLED`                                                                                                                          |
+| `enable(userId, kind?)`                                                         | Clears `disabledAt`; the user signs in again, old sessions stay gone                                                                                                                                                                                   |
+| `resetPassword(userId, password)`                                               | Rehashes (or adds a credential account), revokes sessions and invalidates reset links sent before; refused for a service account                                                                                                                       |
+| `passwordPolicy()`                                                              | `{ minLength, maxLength }` that `create` and `resetPassword` accept, for a form to state them; optional on the interface                                                                                                                               |
+| `revokeSessions(userId, kind?)`                                                 | Deletes sessions and disconnects realtime without changing state                                                                                                                                                                                       |
+| `remove(userId, actorId, locale?)`, `removeMany(userIds, actorId, locale?)`     | Soft-deletes accounts (see [joining account removal](#joining-account-removal))                                                                                                                                                                        |
+| `findPeopleByIds`, `historicalPersonNames`, `listPeople`, `countPeople`         | Trusted directory reads (see [reading a person directory](#reading-a-person-directory))                                                                                                                                                                |
+| `withConnection(connection)`                                                    | Binds every operation to a caller-owned transaction                                                                                                                                                                                                    |
 
-Errors are `UserAdministrationError` with a `code` of `USER_NOT_FOUND`,
-`USER_EMAIL_CONFLICT`, `USER_USERNAME_CONFLICT`, `USER_IDENTITY_CONFLICT`,
-`PASSWORD_TOO_SHORT`, or `PASSWORD_TOO_LONG`. Map them to stable HTTP
-responses; do not surface database errors.
+Errors are `UserAdministrationError` with a `code` of `USER_NOT_FOUND`, `USER_EMAIL_CONFLICT`, `USER_USERNAME_CONFLICT`, `USER_IDENTITY_CONFLICT`, `INVALID_USERNAME`, `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`, or `SERVICE_ACCOUNT_NO_PASSWORD`. `INVALID_USERNAME` comes from `create` and `update` when the username breaks the length limits (3 to 30 characters by default) or the validator (letters, digits, underscores and dots by default) of the application's `username()` plugin, checked before Better Auth's own hooks would fail; the Users plugin answers it with `400` and a field violation on `username`. `SERVICE_ACCOUNT_NO_PASSWORD` comes from `resetPassword` on a service account. Map the codes to stable HTTP responses; do not surface database errors. A batch removal that includes the caller's own account throws a `TypeError` instead.
 
 Use `withConnection` when a user change must commit with other rows, for
 example creating a user together with its role assignment. The Users plugin's
 role scope registry is the place to hook application roles into that flow;
-read `nocobase-app-plugin-users` for it. There is no user deletion.
+read `nocobase-app-plugin-users` for it.
 
-The service does not delete a user and does not send email. Compose a
-notification yourself after `resetPassword` when the flow needs one.
+The service does not send email. Compose a notification yourself after `resetPassword` when the flow needs one.
 
 ## Service accounts
 
@@ -130,14 +131,25 @@ them. Anything that can be done afterwards belongs in a job or a workflow.
 
 ## Email verification and password reset
 
-The password-reset pages ship, the email does not. Configure the sender:
+The password-reset pages ship in the template, and the plugin sends the reset email itself through the application's `mailers`; no notification or mailbox plugin is involved. Declare a mailer with `defineMailersConfig` (from `@nocobase/app-server/mailers/config`), optionally select one with `auth.passwordReset.mailer` (otherwise `mailers.default`), set `app.publicOrigin`, and set `auth.passwordReset.enabled: true`:
+
+```yaml
+app:
+  publicOrigin: https://app.example.com
+auth:
+  passwordReset:
+    enabled: true
+    mailer: system # optional; any mailer name, defaults to mailers.default
+```
+
+The sender is chosen again for each email, so a mailer added or changed at runtime is used without a restart. `auth.passwordReset.template` replaces the default English and Chinese message. While `emailAndPassword.requireEmailVerification` is on and the code sets no `emailVerification.sendVerificationEmail`, the plugin sends the verification email through the same mailer. Inline `auth.email` and the deprecated `auth.passwordReset.emailChannel` remain only for older applications; [authentication email](authentication-email.md) has the precedence, the environment variables and the migration.
+
+A custom sender in `server/config/auth.ts` takes precedence and is the exception, for an application that must send through its own service:
 
 ```ts
 emailAndPassword: {
   enabled: true,
-  sendResetPassword: async ({ user, url }) => {
-    await mailer.send({ to: user.email, template: 'reset-password', url });
-  },
+  sendResetPassword: async ({ user, url }) => { /* ... */ },
 },
 emailVerification: {
   sendOnSignUp: true,
@@ -145,14 +157,13 @@ emailVerification: {
 },
 ```
 
-Send through the application's notification plugin rather than a second mail client; `nocobase-app-plugin-notification` describes the channel to use. The `url` first reaches Better Auth's token-bearing API reset endpoint, then redirects to the application's reset page. Rules that apply to any implementation:
+Explicit `auth.passwordReset.enabled: false` closes every reset endpoint, a custom sender included. The `url` first reaches Better Auth's token-bearing API reset endpoint, then redirects to the application's reset page. Rules that apply to any implementation:
 
 - Respond the same whether or not the email exists.
 - Keep the redirect on an allowlist that is the application's own origin.
 - Let Better Auth own token expiry and single use; do not add a parallel
   token table.
-- Do not expose the forgot-password link in production until the sender is
-  configured and tested.
+- Do not expose the forgot-password link until the sender is configured and tested; the template shows it only while `usePasswordResetCapability()` returns `true`.
 
 **Request-log limitation.** This feature does not change request-logging middleware. Better Auth default email links first visit a token-bearing API path before redirecting to the page; request path and message logs can record that token. Default logging output sanitizes token query values in Referer strings, but raw/custom outputs may retain them. Treat request logging and external access logs as a separate security boundary and resolve this risk before exposing the flow; existing mailer/authentication diagnostic safeguards do not protect these request records.
 

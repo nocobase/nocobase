@@ -34,31 +34,53 @@ export interface Query<TData> {
   readonly replace: (data: TData) => void;
 }
 
-// The reads each application's `ApiClient` has in flight, by path. A guide opened directly renders inside the
-// Authentication page, and both read the settings at once: the second joins the first instead of sending its own.
-const inFlight = new WeakMap<ApiClient, Map<string, Promise<unknown>>>();
+// The reads each application's `ApiClient` shares, by path, while a reader of that path is mounted. A guide renders
+// inside the Authentication page, so opened directly both read the settings: the guide takes the page's read, finished
+// or not, instead of sending its own. The read is forgotten once nothing that uses it is mounted.
+interface SharedRead {
+  request: Promise<unknown>;
+  readers: number;
+}
+const shared = new WeakMap<ApiClient, Map<string, SharedRead>>();
 
+/** Starts reading `path`, or joins the shared read; `fresh` always reads again. Returns the read and its release. */
 function read<TData>(
   api: ApiClient,
   path: string,
   fresh: boolean,
-): Promise<TData> {
-  let reads = inFlight.get(api);
+): { readonly request: Promise<TData>; readonly release: () => void } {
+  let reads = shared.get(api);
   if (!reads) {
     reads = new Map();
-    inFlight.set(api, reads);
+    shared.set(api, reads);
   }
-  const running = reads.get(path);
+  let entry = reads.get(path);
+  if (!entry) {
+    entry = { request: Promise.resolve(), readers: 0 };
+    reads.set(path, entry);
+    fresh = true;
+  }
   // A `refetch()` asks for what is true now, so it never joins a read started before it.
-  if (running && !fresh) return running as Promise<TData>;
-  const request = api
-    .request<{ readonly data: TData }>({ path })
-    .then((response) => response.data)
-    .finally(() => {
-      if (reads.get(path) === request) reads.delete(path);
-    });
-  reads.set(path, request);
-  return request;
+  if (fresh)
+    entry.request = api
+      .request<{ readonly data: TData }>({ path })
+      .then((response) => response.data);
+  entry.readers += 1;
+  const current = entry;
+  let released = false;
+  return {
+    request: current.request as Promise<TData>,
+    release: () => {
+      if (released) return;
+      released = true;
+      current.readers -= 1;
+      // Forgotten a moment later, so a reader mounting again at once (React's development double mount) rejoins it.
+      setTimeout(() => {
+        if (current.readers === 0 && reads.get(path) === current)
+          reads.delete(path);
+      }, 0);
+    },
+  };
 }
 
 function useRead<TData>(path: string): Query<TData> {
@@ -72,7 +94,8 @@ function useRead<TData>(path: string): Query<TData> {
   }>({ isPending: true, isFetching: true });
   useEffect(() => {
     let active = true;
-    read<TData>(api, path, attempt > 0).then(
+    const { request, release } = read<TData>(api, path, attempt > 0);
+    request.then(
       (data) => {
         if (active)
           setState({
@@ -87,15 +110,22 @@ function useRead<TData>(path: string): Query<TData> {
     );
     return () => {
       active = false;
+      release();
     };
   }, [api, path, attempt]);
   const refetch = useCallback(() => {
     setState((current) => ({ ...current, isFetching: true }));
     setAttempt((value) => value + 1);
   }, []);
-  const replace = useCallback((data: TData) => {
-    setState({ data, isPending: false, isFetching: false });
-  }, []);
+  const replace = useCallback(
+    (data: TData) => {
+      // A guide opened later takes what was saved, not the read before it.
+      const entry = shared.get(api)?.get(path);
+      if (entry) entry.request = Promise.resolve(data);
+      setState({ data, isPending: false, isFetching: false });
+    },
+    [api, path],
+  );
   return { ...state, refetch, replace };
 }
 
