@@ -25,8 +25,11 @@ interface PluginPermissionsTableProps {
 
 function normalizeSettingsItem(item: PluginSettingsPageType): PluginSettingsPageType {
   const children = (item.children ?? [])
-    .filter((child) => child.key !== item.key && child.title !== item.title)
-    .filter((child) => !item.aclSnippet || child.aclSnippet !== item.aclSnippet)
+    .filter((child) => {
+      if (child.key === item.key || (item.aclSnippet && child.aclSnippet === item.aclSnippet)) return false;
+      // A tab may share the group title but have its own permission. Keep default pages folded.
+      return child.title !== item.title || (item.showTabs === true && !!item.aclSnippet && !!child.aclSnippet);
+    })
     .map((child) => normalizeSettingsItem(child));
 
   if (!children.length) {
