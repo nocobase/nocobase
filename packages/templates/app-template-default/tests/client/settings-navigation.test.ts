@@ -24,9 +24,9 @@ import {
   remaining,
   resolveSettingsMenu,
   submenu,
-  systemSettingsMenu,
   type SettingsMenuNode,
-} from '../../client/config/settings-menu.js';
+} from '@nocobase/app-client';
+import { systemSettingsMenu } from '../../client/config/settings-menu.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,

@@ -13,7 +13,7 @@ import {
   remaining,
   resolveSettingsMenu,
   type SettingsMenuNode,
-} from '../../client/config/settings-menu.js';
+} from '@nocobase/app-client';
 import personal from '../../client/pages/me/routes.js';
 import shell from '../../client/pages/settings/shell-routes.js';
 import {

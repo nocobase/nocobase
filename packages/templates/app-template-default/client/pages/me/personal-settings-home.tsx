@@ -1,3 +1,7 @@
+import {
+  firstSettingsMenuPage,
+  resolveSettingsMenu,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useContext, useMemo, type ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router';
@@ -7,11 +11,7 @@ import { PageContainer } from '#components/page-container';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { useSidebar } from '#components/ui/sidebar';
 
-import {
-  firstSettingsMenuPage,
-  personalSettingsMenu,
-  resolveSettingsMenu,
-} from '../../config/settings-menu.js';
+import { personalSettingsMenu } from '../../config/settings-menu.js';
 import { SettingsDirectory } from '../../layouts/components/settings-directory.js';
 import { PersonalSettingsDialogScope } from '../../routing/personal-settings-dialog-scope.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
