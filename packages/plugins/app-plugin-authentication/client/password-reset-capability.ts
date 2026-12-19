@@ -1,5 +1,5 @@
 import { useApiClient, type ApiClient } from '@nocobase/app-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface PasswordResetCapability {
   readonly passwordResetAvailable: boolean;
@@ -84,14 +84,17 @@ export function usePasswordResetCapability(): PasswordResetCapabilityQuery {
     };
   });
 
+  // Each read's number: only the latest one's answer is shown, so a refetch is not replaced by a read before it.
+  const latest = useRef(0);
   useEffect(() => {
-    let active = true;
+    const read = ++latest.current;
     void requestCapability(api).then(
       (data) => {
-        if (active) setState({ data, isPending: false, isError: false });
+        if (read === latest.current)
+          setState({ data, isPending: false, isError: false });
       },
       () => {
-        if (active)
+        if (read === latest.current)
           setState((current) => ({
             ...current,
             isPending: false,
@@ -100,17 +103,25 @@ export function usePasswordResetCapability(): PasswordResetCapabilityQuery {
       },
     );
     return () => {
-      active = false;
+      // Unmounted or another host: nothing answers into this state any more.
+      if (read === latest.current) latest.current += 1;
     };
   }, [api]);
 
   const refetch = useCallback(async (): Promise<void> => {
+    const read = ++latest.current;
     setState((current) => ({ ...current, isPending: true, isError: false }));
     try {
       const data = await requestCapability(api, true);
-      setState({ data, isPending: false, isError: false });
+      if (read === latest.current)
+        setState({ data, isPending: false, isError: false });
     } catch {
-      setState((current) => ({ ...current, isPending: false, isError: true }));
+      if (read === latest.current)
+        setState((current) => ({
+          ...current,
+          isPending: false,
+          isError: true,
+        }));
     }
   }, [api]);
 
