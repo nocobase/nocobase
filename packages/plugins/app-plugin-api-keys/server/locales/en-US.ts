@@ -1,6 +1,8 @@
 import audit from '../../locales/en-US.js';
 
-const resource = {
+const resource: typeof audit & {
+  scheduler: { idle: { title: string; description: string } };
+} = {
   ...audit,
   scheduler: {
     idle: {
