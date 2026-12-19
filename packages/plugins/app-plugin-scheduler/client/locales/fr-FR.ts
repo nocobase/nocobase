@@ -215,7 +215,6 @@ const frFR: SchedulerResource = {
     'handler-not-registered':
       'Aucune instance ne disposait du code de cette tâche',
     'execute-failed': 'La tâche a échoué ; consultez le journal du serveur',
-    'governor-unavailable': 'La base de données était injoignable à l’échéance',
     'never-started': 'Aucune instance n’a pris en charge cette exécution',
   },
   run: {

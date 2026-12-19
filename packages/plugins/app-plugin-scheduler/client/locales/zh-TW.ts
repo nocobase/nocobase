@@ -205,7 +205,6 @@ const zhTW: SchedulerResource = {
     interrupted: '已中斷：應用程式已停止',
     'handler-not-registered': '沒有執行個體包含此任務的程式碼',
     'execute-failed': '任務執行失敗，請查看伺服器日誌',
-    'governor-unavailable': '到期時無法連線至資料庫',
     'never-started': '沒有執行個體領取這次執行',
   },
   run: {

@@ -216,8 +216,6 @@ const esES: SchedulerResource = {
     interrupted: 'Interrumpida: la aplicación se detuvo',
     'handler-not-registered': 'Ninguna instancia tenía el código de esta tarea',
     'execute-failed': 'La tarea falló; consulta el registro del servidor',
-    'governor-unavailable':
-      'No se pudo acceder a la base de datos en la hora prevista',
     'never-started': 'Ninguna instancia recogió esta ejecución',
   },
   run: {

@@ -211,7 +211,6 @@ const idID: SchedulerResource = {
     interrupted: 'Terputus: aplikasi dimatikan',
     'handler-not-registered': 'Tidak ada instans yang memiliki kode tugas ini',
     'execute-failed': 'Tugas gagal; lihat log server',
-    'governor-unavailable': 'Basis data tidak dapat dijangkau saat jatuh tempo',
     'never-started': 'Tidak ada instans yang mengambil eksekusi ini',
   },
   run: {

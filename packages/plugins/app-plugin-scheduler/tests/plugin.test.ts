@@ -23,7 +23,7 @@ describe('@nocobase/app-plugin-scheduler', () => {
     expect(plugin.queue).toBeUndefined();
   });
 
-  it('publishes App Agent guidance for declaring and dispatching schedules', () => {
+  it('publishes one App Agent guide built on @nocobase/jobs', () => {
     const source = readFileSync(
       new URL(
         '../skills/nocobase-app-plugin-scheduler/SKILL.md',
@@ -33,21 +33,19 @@ describe('@nocobase/app-plugin-scheduler', () => {
     );
     expect(packageMetadata.files).toContain('skills');
     expect(source).toContain('name: nocobase-app-plugin-scheduler');
-    const references = Array.from(
-      source.matchAll(/\]\((references\/[^)]+)\)/g),
-      (match) => match[1],
-    );
-    expect(references.length).toBeGreaterThan(0);
-    for (const reference of references) {
-      const content = readFileSync(
-        new URL(
-          `../skills/nocobase-app-plugin-scheduler/${reference}`,
-          import.meta.url,
-        ),
-        'utf8',
-      );
-      expect(content.trim().length).toBeGreaterThan(0);
-    }
+    expect(source).toContain('jobExecutorServiceToken');
+    expect(source).toMatch(/idempotent/i);
+    // One self-contained guide: every relative link it keeps must resolve.
+    for (const [, link] of source.matchAll(/\]\(((?!https?:)[^)#]+)\)/g))
+      expect(
+        readFileSync(
+          new URL(
+            `../skills/nocobase-app-plugin-scheduler/${link}`,
+            import.meta.url,
+          ),
+          'utf8',
+        ).trim(),
+      ).not.toBe('');
   });
 
   it('translates every server text into all twelve languages', async () => {

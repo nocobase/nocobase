@@ -214,8 +214,6 @@ const ptBR: SchedulerResource = {
     interrupted: 'Interrompida: a aplicação foi encerrada',
     'handler-not-registered': 'Nenhuma instância tinha o código desta tarefa',
     'execute-failed': 'A tarefa falhou; consulte o log do servidor',
-    'governor-unavailable':
-      'Não foi possível acessar o banco de dados no horário previsto',
     'never-started': 'Nenhuma instância assumiu esta execução',
   },
   run: {

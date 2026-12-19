@@ -213,7 +213,6 @@ const viVN: SchedulerResource = {
     interrupted: 'Bị gián đoạn: ứng dụng đã tắt',
     'handler-not-registered': 'Không phiên bản nào có mã của tác vụ này',
     'execute-failed': 'Tác vụ thất bại; xem nhật ký máy chủ',
-    'governor-unavailable': 'Không kết nối được cơ sở dữ liệu khi đến hạn',
     'never-started': 'Không phiên bản nào nhận lần chạy này',
   },
   run: {

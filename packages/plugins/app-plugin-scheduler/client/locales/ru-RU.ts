@@ -221,7 +221,6 @@ const ruRU: SchedulerResource = {
     interrupted: 'Прерван: приложение остановилось',
     'handler-not-registered': 'Ни у одного экземпляра не было кода этой задачи',
     'execute-failed': 'Задача завершилась ошибкой; см. журнал сервера',
-    'governor-unavailable': 'В назначенное время база данных была недоступна',
     'never-started': 'Ни один экземпляр не взял этот запуск',
   },
   run: {

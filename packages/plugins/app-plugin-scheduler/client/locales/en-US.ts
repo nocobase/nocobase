@@ -213,7 +213,6 @@ const enUS = {
     interrupted: 'Interrupted: the application shut down',
     'handler-not-registered': 'No instance had the code for this task',
     'execute-failed': 'The task failed; see the server log',
-    'governor-unavailable': 'The database could not be reached when it was due',
     'never-started': 'No instance picked up this run',
   },
   run: {

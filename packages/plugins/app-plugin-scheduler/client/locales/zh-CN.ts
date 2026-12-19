@@ -205,7 +205,6 @@ const zhCN: SchedulerResource = {
     interrupted: '已中断：应用已停止',
     'handler-not-registered': '没有实例包含该任务的代码',
     'execute-failed': '任务执行失败，请查看服务端日志',
-    'governor-unavailable': '到点时无法连接数据库',
     'never-started': '没有实例领取这次执行',
   },
   run: {

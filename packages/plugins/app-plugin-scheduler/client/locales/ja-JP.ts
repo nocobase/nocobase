@@ -210,7 +210,6 @@ const jaJP: SchedulerResource = {
     'handler-not-registered':
       'このタスクのコードを持つインスタンスがありませんでした',
     'execute-failed': 'タスクが失敗しました。サーバーログを確認してください',
-    'governor-unavailable': '予定時刻にデータベースへ接続できませんでした',
     'never-started': 'この実行を引き受けたインスタンスがありませんでした',
   },
   run: {

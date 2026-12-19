@@ -219,8 +219,6 @@ const deDE: SchedulerResource = {
     interrupted: 'Unterbrochen: Die Anwendung wurde beendet',
     'handler-not-registered': 'Keine Instanz hatte den Code dieser Aufgabe',
     'execute-failed': 'Die Aufgabe ist fehlgeschlagen; siehe Serverprotokoll',
-    'governor-unavailable':
-      'Die Datenbank war zum Fälligkeitszeitpunkt nicht erreichbar',
     'never-started': 'Keine Instanz hat diese Ausführung übernommen',
   },
   run: {

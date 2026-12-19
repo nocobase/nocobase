@@ -211,7 +211,6 @@ const koKR: SchedulerResource = {
     interrupted: '중단됨: 애플리케이션이 종료되었습니다',
     'handler-not-registered': '이 작업의 코드를 가진 인스턴스가 없었습니다',
     'execute-failed': '작업이 실패했습니다. 서버 로그를 확인하세요',
-    'governor-unavailable': '예정 시각에 데이터베이스에 연결할 수 없었습니다',
     'never-started': '이 실행을 가져간 인스턴스가 없었습니다',
   },
   run: {

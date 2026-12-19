@@ -179,7 +179,7 @@ async function closeAbandoned(
       .updateTable(OCCURRENCES)
       .set({
         status: 'interrupted',
-        reason: 'not-started',
+        reason: 'never-started',
         finishedAt: now,
         updatedAt: now,
       })
