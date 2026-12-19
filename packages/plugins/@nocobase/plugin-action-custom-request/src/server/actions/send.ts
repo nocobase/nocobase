@@ -10,34 +10,12 @@
 import { Context, Next } from '@nocobase/actions';
 import { parse, serverRequest } from '@nocobase/utils';
 
-import { appendArrayColumn } from '@nocobase/evaluators';
 import Application from '@nocobase/server';
-import axios, { type AxiosRequestConfig } from 'axios';
-import set from 'lodash/set';
+import axios from 'axios';
 import { Readable } from 'node:stream';
 import { URL } from 'node:url';
 import CustomRequestPlugin from '../plugin';
-
-const UnsafePathSegments = new Set(['__proto__', 'prototype', 'constructor']);
-
-const hasUnsafePathSegment = (path: string) => {
-  return path
-    .split(/[.[\]]+/)
-    .filter(Boolean)
-    .some((segment) => UnsafePathSegments.has(segment));
-};
-
-const applyVarsToVariables = (variables: Record<string, any>, vars: unknown) => {
-  if (!vars || typeof vars !== 'object' || Array.isArray(vars)) {
-    return;
-  }
-  for (const [key, value] of Object.entries(vars as Record<string, any>)) {
-    if (!key || typeof key !== 'string' || hasUnsafePathSegment(key)) {
-      continue;
-    }
-    set(variables, key, value);
-  }
-};
+import { renderRequestTemplate, resolveRequestTarget, templateResolver } from '../request-template';
 
 function toJSON(value) {
   if (typeof value === 'string') {
@@ -50,15 +28,6 @@ function toJSON(value) {
   return value;
 }
 
-const getHeaders = (headers: Record<string, any>) => {
-  return Object.keys(headers).reduce((hds, key) => {
-    if (key.toLocaleLowerCase().startsWith('x-')) {
-      hds[key] = headers[key];
-    }
-    return hds;
-  }, {});
-};
-
 const arrayToObject = (arr: { name: string; value: string }[]) => {
   return arr.reduce((acc, cur) => {
     acc[cur.name] = cur.value;
@@ -66,55 +35,40 @@ const arrayToObject = (arr: { name: string; value: string }[]) => {
   }, {});
 };
 
-const omitNullAndUndefined = (obj: any) => {
-  return Object.keys(obj).reduce((acc, cur) => {
-    if (obj[cur] !== null && typeof obj[cur] !== 'undefined') {
-      acc[cur] = obj[cur];
-    }
-    return acc;
-  }, {});
-};
-
-const RuntimeTargetOptionKeys = new Set([
-  'url',
-  'baseURL',
-  'proxy',
-  'socketPath',
+// These transport options can change the endpoint or bypass the redirect checks. Do not silently drop saved values.
+const unsupportedTransport = [
+  'adapter',
   'transport',
+  'socketPath',
   'httpAgent',
   'httpsAgent',
-]);
+  'lookup',
+  'beforeRedirect',
+  'http2Options',
+  'transformRequest',
+];
 
-const getForbiddenRuntimeTargetOptionKeys = (runtimeOptions: unknown) => {
-  if (!runtimeOptions || typeof runtimeOptions !== 'object' || Array.isArray(runtimeOptions)) {
-    return [];
-  }
+function isLoginCredential(name: string) {
+  return /^(?:authorization|api[-_]?key|(?:access[-_]?|refresh[-_]?|id[-_]?)?token)$/i.test(name);
+}
 
-  return Object.keys(runtimeOptions).filter((key) => RuntimeTargetOptionKeys.has(key));
-};
+function isProtectedHeader(name: string) {
+  return (
+    /^(?:cookie2?|host|forwarded|x-forwarded-.*|x-app|x-role|x-authenticator|connection|content-length|transfer-encoding|(?:x-)?(?:token|signature))$/i.test(
+      name,
+    ) ||
+    /(?:^|[-_])(?:auth(?:entication|orization)?|api[-_]?key|secret|credentials?|access[-_]?token|refresh[-_]?token|id[-_]?token)(?:$|[-_])/i.test(
+      name,
+    )
+  );
+}
 
-const CurrentUserVariableRegExp = /{{\s*(?:ctx\.)?(currentUser[^}]+)\s*}}/g;
+function isCredentialQuery(name: string) {
+  return isProtectedHeader(name) || /(?:^|[-_])(?:token|signature)(?:$|[-_])/i.test(name);
+}
 
-const getCurrentUserAppends = (str: string, user) => {
-  const matched = str.matchAll(CurrentUserVariableRegExp);
-  return Array.from(matched)
-    .map((item) => {
-      const keys = item?.[1].split('.') || [];
-      const appendKey = keys[1];
-      if (keys.length > 2 && !Reflect.has(user || {}, appendKey)) {
-        return appendKey;
-      }
-    })
-    .filter(Boolean);
-};
-
-export const getParsedValue = (value, variables) => {
-  const template = parse(value);
-  template.parameters.forEach(({ key }) => {
-    appendArrayColumn(variables, key);
-  });
-  return template(variables);
-};
+export const getParsedValue = (value: unknown, variables: Record<string, unknown>) =>
+  renderRequestTemplate(value, templateResolver(variables));
 
 const getRequestBaseURL = (ctx: Context) => {
   if (ctx.protocol && ctx.host) {
@@ -131,48 +85,19 @@ const getRequestBaseURL = (ctx: Context) => {
 const isRelativePath = (url?: string) =>
   typeof url === 'string' && !!url && !URL.canParse(url) && !url.trim().startsWith('//') && !url.includes('\\');
 
-function getSessionAuthPolicy(ctx: Context, config: AxiosRequestConfig, options: Record<string, unknown>) {
-  if (!isRelativePath(config.url) || config.auth || getForbiddenRuntimeTargetOptionKeys(options).length) {
-    return;
-  }
-  for (const [name, value] of Object.entries(config.headers ?? {})) {
-    const key = name.trim().toLowerCase();
-    if (key === 'authorization' || key === 'host' || (key === 'x-app' && value !== ctx.app.name)) {
-      return;
-    }
-  }
-
-  // Evaluate the resolved URL without changing how the request is routed.
-  if (!config.baseURL || !URL.canParse(config.baseURL)) return;
-  const { origin } = new URL(config.baseURL);
-  const apiPath = ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api';
-  const prefix = apiPath.trim().replace(/^\/?/, '/').replace(/\/+$/, '');
-  const isLocalApi = (target: URL) =>
-    target.origin === origin &&
-    target.pathname.startsWith(`${prefix}/`) &&
-    !target.pathname.startsWith(`${prefix}/__app/`) &&
-    !target.searchParams.has('__appName');
-
-  if (!isLocalApi(new URL(axios.getUri(config)))) return;
-  return {
-    keepAuthorizationOnRedirect: (target: URL, location: string) => isRelativePath(location) && isLocalApi(target),
-  };
-}
-
 export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) {
   const resourceName = ctx.action.resourceName;
   const { filterByTk, values = {} } = ctx.action.params;
-  const {
-    currentRecord = {
-      id: 0,
-      appends: [],
-      data: {},
-    },
-    $nForm,
-    $nSelectedRecord,
-    vars,
-    options: runtimeOptions,
-  } = values;
+  const { currentRecord = {}, $nForm, $nSelectedRecord, vars, options: runtimeOptions } = values;
+
+  if (
+    typeof filterByTk !== 'string' ||
+    !filterByTk ||
+    (runtimeOptions != null &&
+      (typeof runtimeOptions !== 'object' || Array.isArray(runtimeOptions) || Object.keys(runtimeOptions).length > 0))
+  ) {
+    return ctx.throw(400, ctx.t('Invalid custom request inputs', { ns: 'action-custom-request' }));
+  }
 
   // root role has all permissions
   if (ctx.state.currentRole !== 'root') {
@@ -212,25 +137,29 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
     ctx.throw(404, 'request config not found');
   }
 
-  const forbiddenRuntimeOptionKeys = getForbiddenRuntimeTargetOptionKeys(runtimeOptions);
-  if (forbiddenRuntimeOptionKeys.length) {
-    return ctx.throw(
-      400,
-      ctx.t('Runtime request options cannot override the request target', { ns: 'action-custom-request' }),
-    );
-  }
-
   ctx.withoutDataWrapping = true;
-
-  const mergedOptions = {
-    ...(requestConfig.options || {}),
-    ...omitNullAndUndefined(runtimeOptions || {}),
-  };
-
-  const { dataSourceKey, collectionName, url, headers = [], params = [], data = {}, ...options } = mergedOptions;
+  const {
+    dataSourceKey,
+    collectionName,
+    url,
+    headers = [],
+    params = [],
+    data = {},
+    baseURL,
+    allowAbsoluteUrls,
+    ...savedOptions
+  } = requestConfig.options || {};
   if (!url) {
     return ctx.throw(400, ctx.t('Please configure the request settings first', { ns: 'action-custom-request' }));
   }
+  if (
+    unsupportedTransport.some((key) => savedOptions[key] != null) ||
+    (savedOptions.httpVersion != null && Number(savedOptions.httpVersion) !== 1)
+  ) {
+    return ctx.throw(400, ctx.t('Unsupported saved custom request transport', { ns: 'action-custom-request' }));
+  }
+  const bodyTemplate = toJSON(data);
+  const templateKeys: string[] = parse([url, headers, params, bodyTemplate]).parameters.map(({ key }) => key);
   let currentRecordValues = {};
   if (collectionName && typeof currentRecord.id !== 'undefined') {
     const app = ctx.app as Application;
@@ -247,10 +176,9 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
 
   let currentUser = ctx.auth.user;
 
-  const userAppends = getCurrentUserAppends(
-    JSON.stringify(url) + JSON.stringify(headers) + JSON.stringify(params) + JSON.stringify(data),
-    ctx.auth.user,
-  );
+  const userAppends = templateKeys
+    .map((key) => /^(?:ctx\.)?currentUser\.([^.]+)\./.exec(key)?.[1])
+    .filter((name) => name && !Reflect.has(currentUser || {}, name));
   if (userAppends.length) {
     currentUser =
       (
@@ -261,57 +189,161 @@ export async function send(this: CustomRequestPlugin, ctx: Context, next: Next) 
       )?.toJSON() || {};
   }
 
-  const token = ctx.getBearerToken();
-  const variables = {
-    currentRecord: {
-      ...currentRecordValues,
-      ...currentRecord.data,
-    },
-    currentUser,
+  const serverVariables = {
+    currentUser: currentUser?.toJSON?.() ?? currentUser,
     currentTime: new Date().toISOString(),
-    $nToken: token,
+    $env: { ...ctx.app.environment.getVariables() },
+  };
+  const variables = {
+    ...serverVariables,
+    currentRecord: { ...currentRecordValues, ...currentRecord.data },
     $nForm,
-    $env: ctx.app.environment.getVariables(),
     $nSelectedRecord,
   };
-  applyVarsToVariables(variables, vars);
+  const requestBaseURL = getRequestBaseURL(ctx);
+  // Normalize default ports for origin comparisons only. Keep the incoming URL for routing.
+  const origin = requestBaseURL && URL.canParse(requestBaseURL) ? new URL(requestBaseURL).origin : undefined;
+  let destination: ReturnType<typeof resolveRequestTarget>;
+  try {
+    destination = resolveRequestTarget(
+      url,
+      origin,
+      ctx.app.environment.getNonSecretVariables(),
+      templateResolver({ ...variables, $env: undefined }, vars),
+      baseURL,
+      allowAbsoluteUrls,
+    );
+  } catch {
+    return ctx.throw(400, ctx.t('Invalid configured request target', { ns: 'action-custom-request' }));
+  }
+  const apiPath = ctx.app.resourceManager.options.prefix || process.env.API_BASE_PATH || '/api';
+  const prefix = apiPath.trim().replace(/^\/?/, '/').replace(/\/+$/, '');
+  const isAppApi = (target: URL) =>
+    target.origin === origin &&
+    target.pathname.startsWith(`${prefix}/`) &&
+    !target.pathname.startsWith(`${prefix}/__app/`) &&
+    !target.searchParams.has('__appName');
 
-  const urlVariables = {
-    ...variables,
-    $env: ctx.app.environment.getNonSecretVariables(),
+  const { target } = destination;
+  const localApi = isAppApi(target);
+  const token = localApi ? ctx.getBearerToken() : undefined;
+  const resolveBusiness = templateResolver({ ...variables, $nToken: token }, vars);
+  const resolveHeader = templateResolver({ ...serverVariables, $nToken: token });
+  const configuredHeaders = Object.create(null) as Record<string, string>;
+  // The header name belongs to the saved configuration. Business input can fill its value only.
+  const resolveServerValue = (key: string) => {
+    if (
+      !['$env', '$nToken', 'currentUser', 'currentTime'].includes(key.split('.')[0]) &&
+      !key.startsWith('ctx.currentUser.')
+    ) {
+      ctx.throw(400, ctx.t('Request headers must use server-side values', { ns: 'action-custom-request' }));
+    }
+    return resolveHeader(key);
   };
-
+  for (const { name, value } of headers) {
+    const headerName = String(renderRequestTemplate(name, resolveServerValue)).trim();
+    const headerValue = renderRequestTemplate(
+      value,
+      isProtectedHeader(headerName) ? resolveServerValue : resolveBusiness,
+    );
+    if (headerValue != null) configuredHeaders[headerName] = String(headerValue);
+  }
+  const headerNames = new Set(Object.keys(configuredHeaders).map((name) => name.toLowerCase()));
+  const customRoute =
+    headerNames.has('host') ||
+    Object.entries(configuredHeaders).some(([name, value]) => name.toLowerCase() === 'x-app' && value !== ctx.app.name);
+  const requestHeaders: Record<string, string> = {
+    ...(localApi && ctx.state.currentRole && { 'X-Role': ctx.state.currentRole }),
+    ...(localApi && ctx.auth.authenticator?.name && { 'X-Authenticator': ctx.auth.authenticator.name }),
+    ...(localApi && ctx.get('X-App') && { 'X-App': ctx.app.name }),
+    ...configuredHeaders,
+  };
   const axiosRequestConfig = {
-    baseURL: getRequestBaseURL(ctx),
-    ...options,
-    url: getParsedValue(url, urlVariables),
-    headers: {
-      ...getHeaders(ctx.headers),
-      ...omitNullAndUndefined(getParsedValue(arrayToObject(headers), variables)),
-    },
-    params: getParsedValue(arrayToObject(params), variables),
-    data: getParsedValue(toJSON(data), variables),
+    ...savedOptions,
+    url: destination.url,
+    baseURL: requestBaseURL,
+    headers: requestHeaders,
+    params: renderRequestTemplate(arrayToObject(params), resolveBusiness),
+    data: renderRequestTemplate(bodyTemplate, resolveBusiness),
   };
 
-  const sessionAuth = token ? getSessionAuthPolicy(ctx, axiosRequestConfig, options) : undefined;
-  if (sessionAuth) {
+  // Check the final query as well as the URL. An explicit app selector disables session authentication.
+  const currentApi = localApi && !customRoute && isAppApi(new URL(axios.getUri(axiosRequestConfig)));
+  const inheritedHeaders: string[] = [];
+  if (currentApi) {
+    for (const name of ['X-Locale', 'X-Timezone']) {
+      const value = ctx.get(name);
+      if (value && !headerNames.has(name.toLowerCase())) {
+        requestHeaders[name] = value;
+        inheritedHeaders.push(name);
+      }
+    }
+  }
+  const automaticAuth =
+    currentApi &&
+    token &&
+    isRelativePath(destination.url) &&
+    baseURL === undefined &&
+    !('proxy' in savedOptions) &&
+    !savedOptions.auth &&
+    !headerNames.has('authorization');
+  if (automaticAuth) {
     axiosRequestConfig.headers.Authorization = 'Bearer ' + token;
   }
+  const keepAuthorizationOnRedirect = automaticAuth
+    ? (target: URL, location: string) => isRelativePath(location) && isAppApi(target)
+    : undefined;
 
-  const requestUrl = axios.getUri(axiosRequestConfig);
-  this.logger.info(`custom-request:send:${filterByTk} request url ${requestUrl}`);
-  this.logger.info(
-    `custom-request:send:${filterByTk} request config ${JSON.stringify({
-      ...axiosRequestConfig,
-      headers: {
-        ...axiosRequestConfig.headers,
-        Authorization: null,
-      },
-    })}`,
-  );
-
+  // A redirect can replay the body as well as the headers. Keep requests with explicit token templates inside the API.
+  const usesTokenTemplate = token && templateKeys.includes('$nToken');
+  // Unlike headers, a credential embedded in a query cannot be reliably removed from a service's redirect URL.
+  const credentialQuery =
+    Array.from(target.searchParams.keys()).some(isCredentialQuery) ||
+    Object.keys(axiosRequestConfig.params).some(isCredentialQuery) ||
+    params.some(({ value }) => /{{\s*\$(?:env\.|nToken\s*})/.test(String(value)));
+  this.logger.info(`custom-request:send:${filterByTk} request`);
   try {
-    const res = await serverRequest(axiosRequestConfig, sessionAuth?.keepAuthorizationOnRedirect);
+    const res = await serverRequest(
+      axiosRequestConfig,
+      keepAuthorizationOnRedirect,
+      (nextUrl, nextHeaders, nextRequest) => {
+        if (nextUrl.origin !== target.origin) {
+          // Headers may contain arbitrary vendor credentials. Carry none of them to a different origin.
+          // A 307/308 can also replay a body, even for GET. A POST rewritten to GET has already dropped its body.
+          const body = axiosRequestConfig.data;
+          const hasBody = body != null && body !== '' && (typeof body !== 'object' || Object.keys(body).length > 0);
+          const droppedBody =
+            nextRequest.method === 'GET' && !['GET', 'HEAD'].includes((savedOptions.method || 'GET').toUpperCase());
+          // A service can issue a signed download URL. Block explicit login credentials on each new destination.
+          const nextHasCredentials = Array.from(nextUrl.searchParams.keys()).some(isLoginCredential);
+          if (
+            (hasBody && !droppedBody) ||
+            credentialQuery ||
+            nextHasCredentials ||
+            nextUrl.username ||
+            nextUrl.password
+          ) {
+            throw new Error(
+              ctx.t('Cannot forward custom request credentials or body to another origin', {
+                ns: 'action-custom-request',
+              }),
+            );
+          }
+          for (const name of Object.keys(nextHeaders)) delete nextHeaders[name];
+          delete nextRequest.auth;
+          return;
+        }
+        if (isAppApi(nextUrl)) return;
+        for (const name of inheritedHeaders) delete nextHeaders[name];
+        if (usesTokenTemplate) {
+          throw new Error(
+            ctx.t('Cannot redirect a request containing the user token outside the API', {
+              ns: 'action-custom-request',
+            }),
+          );
+        }
+      },
+    );
     this.logger.info(`custom-request:send:${filterByTk} success`);
     ctx.body = res.data;
     if (res.headers['content-disposition']) {
