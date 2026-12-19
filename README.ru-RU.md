@@ -69,7 +69,7 @@ https://github.com/user-attachments/assets/834b997a-5c6a-47e3-a52f-c27f3edcbf23
 <summary>Или создайте вручную через терминал</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check

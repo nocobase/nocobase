@@ -69,7 +69,7 @@ Yêu cầu Node.js 24+ và pnpm 11. Người dùng Windows hãy sử dụng WSL.
 <summary>Hoặc tạo thủ công từ terminal</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check
