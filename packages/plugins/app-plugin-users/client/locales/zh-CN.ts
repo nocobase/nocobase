@@ -182,7 +182,7 @@ const zhCN: UsersResource = {
     usernameHint: '3～30 个字符，仅支持英文字母、数字、下划线和英文句点',
     outcomeUnknown:
       '上次提交结果未知，已保留您的输入。请点击“重试”按原内容重新提交，或到用户列表中确认是否已保存。',
-    users: '用户管理',
+    users: '用户',
     usersDescription: '管理用户账号、角色及登录会话。',
   },
   invitations: {

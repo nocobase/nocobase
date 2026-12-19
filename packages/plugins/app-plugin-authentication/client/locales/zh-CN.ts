@@ -35,6 +35,10 @@ const zhCN: AuthenticationResource = {
     SESSION_NOT_FRESH: '为了账号安全，请退出后重新登录，再试一次。',
     ACCOUNT_NOT_FOUND: '找不到这个账号，请刷新页面后重试。',
     APP_ACCESS_DENIED: '你的账号没有访问这个应用的权限。',
+    SESSION_EXPIRED: '登录已过期，请重新登录后再试。',
+    SOCIAL_ACCOUNT_ALREADY_LINKED: '这个外部账号已关联到其他用户。',
+    LINKED_ACCOUNT_ALREADY_EXISTS: '你已经关联过这个账号。',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: '你的账号还没有设置密码。',
   },
   settings: {
     title: '身份认证',

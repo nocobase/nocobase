@@ -24,8 +24,14 @@ function: Personal settings
   {
     "key": "personal-settings.change-password",
     "title": "A signed-in user changes their password",
-    "expected": "The new password works on the next sign-in and the previous password is rejected.",
+    "expected": "The new password works on the next sign-in and the previous password is rejected. With Sign out of other devices checked, the other devices are signed out while this one stays signed in and still shows as This device on Account & security, also after leaving and coming back, even when the server is briefly unavailable right after the change; when no other device is signed in, the option is not offered.",
     "permission": true
+  },
+  {
+    "key": "personal-settings.devices-sign-in-again",
+    "title": "A user whose sign-in is too old opens their signed-in devices",
+    "expected": "Instead of the device list, Account & security says to sign out and sign in again, without a Retry button; after signing in again, the device list shows.",
+    "permission": false
   },
   {
     "key": "personal-settings.language",

@@ -184,7 +184,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     usernameHint: '3～30 個字元，僅支援英文字母、數字、底線和英文句點',
     outcomeUnknown:
       '上次提交結果未知，已保留您的輸入。請點擊「重試」依原內容重新提交，或到使用者清單中確認是否已儲存。',
-    users: '使用者管理',
+    users: '使用者',
     usersDescription: '管理使用者帳號、角色及登入工作階段。',
   },
   invitations: {

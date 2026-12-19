@@ -50,6 +50,13 @@ const jaJP: LocaleResource<typeof enUS> = {
       'このアカウントが見つかりません。ページを再読み込みして、もう一度お試しください。',
     APP_ACCESS_DENIED:
       'このアカウントには、このアプリケーションへのアクセス権がありません。',
+    SESSION_EXPIRED:
+      'セッションの有効期限が切れました。もう一度サインインしてから、再度お試しください。',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      'この外部アカウントは別のユーザーにリンクされています。',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'このアカウントはすでにリンクされています。',
+    CREDENTIAL_ACCOUNT_NOT_FOUND:
+      'このアカウントにはパスワードが設定されていません。',
   },
   settings: {
     title: '認証',

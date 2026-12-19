@@ -47,6 +47,12 @@ const esES: LocaleResource<typeof enUS> = {
     ACCOUNT_NOT_FOUND:
       'No se encontró esta cuenta. Vuelve a cargar la página e inténtalo de nuevo.',
     APP_ACCESS_DENIED: 'Tu cuenta no tiene acceso a esta aplicación.',
+    SESSION_EXPIRED:
+      'Tu sesión ha caducado. Vuelve a iniciar sesión e inténtalo de nuevo.',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      'Esta cuenta externa ya está vinculada a otro usuario.',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'Ya has vinculado esta cuenta.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: 'Tu cuenta no tiene contraseña.',
   },
   settings: {
     title: 'Autenticación',

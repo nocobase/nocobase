@@ -44,6 +44,11 @@ const ruRU: LocaleResource<typeof enUS> = {
     ACCOUNT_NOT_FOUND:
       'Аккаунт не найден. Обновите страницу и повторите попытку.',
     APP_ACCESS_DENIED: 'У вашего аккаунта нет доступа к этому приложению.',
+    SESSION_EXPIRED: 'Сеанс истёк. Войдите снова и повторите попытку.',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      'Этот внешний аккаунт уже привязан к другому пользователю.',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'Вы уже привязали этот аккаунт.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: 'У вашего аккаунта нет пароля.',
   },
   settings: {
     title: 'Аутентификация',
