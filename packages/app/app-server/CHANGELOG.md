@@ -1,5 +1,62 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.24
+
+### Minor Changes
+
+- 66f2678: Make the brand watermark an image setting on System settings › Interface and appearance, laid out with the logos and the browser tab icon: it shows the built-in NocoBase watermark by default, takes an uploaded image, a path or a link of your own, and shows no watermark when left empty, in the application and in the live preview alike. `client.app.watermark` now accepts an image address or `''`; `true` and `false` from earlier versions keep showing or hiding the NocoBase watermark, and a custom logo no longer turns the watermark off by itself.
+
+  A configuration field can now declare every scalar type it accepts with `types`, so a runtime write may replace a value of another type, such as a `config.yml` switch, while every other field still keeps its type. On Interface and appearance, Reset to default on the brand watermark always brings back the NocoBase watermark, even over a value set in `config.yml`.
+
+### Patch Changes
+
+- d1ce77c: Add MCP access, an MCP server for external AI clients: clients such as Claude Code, Cursor, Codex and OpenCode connect to `/api/mcp` with an API key and use the application's business API through three tools (`list_modules`, `list_actions`, `invoke_action`), each call running with the caller's role permissions, row-level rules and key scope. It is off by default. The MCP entry of System settings (MCP access) turns it on, limits it to reads and chooses the modules it exposes, group by group, and the account menu's "Use in MCP client" shows the endpoint, each client's configuration and a prompt any other coding agent can follow to add the server, leaving the API key for the person to fill in. Request logs name MCP calls `mcp`.
+- dda452b: Apps served in-process by the App host now see the address of the connection the host accepted. `getClientAddress()` reads it, so per-client rate limits and the authentication rate limits count each client separately instead of putting every request in one shared bucket.
+- 91c033b: When `app.publicOrigin` is set, the configured browser tab icon is written into the page as a full URL on it, like the shared-link image, so a proxy that rewrites the page's root-relative URLs cannot point the icon at another file.
+- 94a6905: Application mailers apply without a restart: `mailers` is declared live, and senders read it on every send. A changed mailer opens a new connection for the next message while messages already being sent finish on the previous one, a sender that follows `mailers.default` follows a changed default, and a mailer removed meanwhile fails the message as a configuration error.
+- 94a6905: Configure notification channels and runtime settings on System settings › Notifications, with the look and behaviour of Mail.
+
+  - Channels are a table with search, type and status filters and pagination. Each row shows the channel's name, type, status (Normal or Needs attention) and deliveries in the last 24 hours, and offers Test, Edit and Delete. A channel's problems and how to fix them appear in its edit dialog.
+  - Channels can be added, changed, turned off and deleted on the page, and the change applies at once, without a restart: the next delivery starts a new channel or rebuilds a changed one, sends already running finish on the instance they started with, and a turned-off or deleted channel takes no new deliveries. The values are saved to `notification.channels` through the application configuration, with a revision: when someone else saved first, the page says so and loads the latest values. Each channel type declares its own fields, and secrets are masked and left unchanged when empty.
+  - A new Runtime settings tab edits retries, rate limits and browser push (`push.privateKey`, which can be generated, and `push.contact`) in one form with a save bar that appears once something changed. Only changed values are sent, and leaving with unsaved changes asks first. It also shows the job queue backend deliveries run on, which the deployment chooses through `notification.jobs` and `jobs.default`. Retries, rate limits and the browser push key and contact apply as soon as they are saved, without a restart: browsers subscribed with an earlier key are no longer pushed to and subscribe again when they next open the application.
+  - A new email channel is backed by an application mailer: the type list offers one Email type, whose form chooses SMTP or Resend and fills in its settings, and saving creates the mailer under `mailers` with the channel's name and the channel in one update. The first mailer becomes `mailers.default`, and the edit dialog can make another one the default. Password reset, user invitations and other channels can send through the same mailer: the dialog says what else uses it, and deleting the channel is refused, on the page and by the API, while anything does; otherwise the channel and its mailer are deleted together. Mailers defined in `config.yml` or the environment that no channel uses are listed too; saving one adds its channel. Channels and mailers from `config.yml` can be changed on the page like any other: the values saved here override `config.yml`, fields an environment variable sets stay read only and name the variable, and instead of Delete they offer Restore config.yml values, which removes what was saved here in one update. Existing SMTP and Resend channels with inline settings keep working and can still be edited, but are no longer offered for new channels.
+  - When the configuration store is disabled, a value is set by an environment variable or the user may not configure notifications, values are read-only and the page says where they come from; the guide to changing `config.yml` remains for that case.
+  - The Notification templates tab has an Add notification template button. Templates are added in code by the plugin that owns the business event, so it opens a dialog with a prompt for a development agent, in the interface language, ready to copy.
+  - A channel problem that a setting elsewhere on the page fixes links to it: the browser push contact and key warnings link to Runtime settings › Browser push, which opens that tab and focuses the field.
+  - A Feishu group bot's secret is labelled after Feishu's own "signature verification" option in Chinese, so it matches what Feishu shows; DingTalk keeps its "signing" label.
+  - Tabs no longer show counts, "Notification types" is called "Notification templates" in the interface, and the delivery log's status filter is a segmented control. The API and the `kind` field are unchanged.
+  - The page no longer hints at `SECRETS_KEYS`, and an unready key store no longer marks the browser push channel as needing attention.
+  - New routes: `POST /api/notifications/channels`, `PATCH` and `DELETE /api/notifications/channels/{name}`, `GET` and `PATCH /api/notifications/runtimeSettings`.
+  - `@nocobase/app-server`: a stored notification channel can be deleted even though the configuration derives a `provider` alias for it.
+
+- fbd0875: `nocobase openapi check` reports a route whose derived CLI command would form a group of its own beside the groups the other routes of its tag name with `cliRoute({ command })`, as `users get` did beside `user list`, and says which `cliRoute({ command })` to add. The app and plugin development Skills describe the rule. The Knowledge index settings commands move from the separate `knowledge` group into `kb`: `kb indexing settings get|set`, `kb indexing status`, `kb indexing rebuild`, `kb indexing retry`, `kb indexing instance list` and `kb embedding-model list`.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [85b372e]
+- Updated dependencies [8b26c0e]
+- Updated dependencies [cf23bfe]
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/backup@3.0.0-beta.1
+  - @nocobase/app-websocket@3.0.0-beta.1
+  - @nocobase/caching@3.0.0-beta.1
+  - @nocobase/config@3.0.0-beta.1
+  - @nocobase/db-mssql@3.0.0-beta.1
+  - @nocobase/db-mysql@3.0.0-beta.1
+  - @nocobase/db-oracle@3.0.0-beta.1
+  - @nocobase/db-postgres@3.0.0-beta.1
+  - @nocobase/db-sqlite@3.0.0-beta.1
+  - @nocobase/drive@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/jobs@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+  - @nocobase/mailer@3.0.0-beta.1
+  - @nocobase/message-broker@3.0.0-beta.1
+  - @nocobase/queue@3.0.0-beta.1
+  - @nocobase/realtime@3.0.0-beta.1
+  - @nocobase/secrets@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+  - @nocobase/session@3.0.0-beta.1
+  - @nocobase/snowflake@3.0.0-beta.1
+
 ## 5.0.0-beta.23
 
 ### Patch Changes

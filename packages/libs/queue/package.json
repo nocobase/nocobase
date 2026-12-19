@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/queue",
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "description": "Application queues with an in-process backend and application-owned backend implementations.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",

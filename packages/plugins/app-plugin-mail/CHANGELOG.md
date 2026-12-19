@@ -1,5 +1,74 @@
 # @nocobase/app-plugin-mail
 
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- 02ed71b: Let people dismiss the failed synchronizations and failed sends of the Mailboxes settings banner, each kind on its own, with the banner's close button or by opening that kind's log; a dismissed kind stays hidden on every tab and visit until it fails again. The settings sync and send logs report when the latest matching record last changed (`meta.latestUpdatedAt`).
+- a2675d6: Align Mail's pages with the rest of the application and edit the runtime settings in place.
+
+  - Buttons, inputs, dialogs, menus, badges and date fields take the application template's sizes and styles, in both densities and in dark mode.
+  - System settings › Mailboxes › Runtime configuration is one form with a save bar that appears once something changed, instead of a dialog for each group.
+  - Page tabs, status filters, tables and pagination look and work as on other pages. The numbered pages and the page jump are gone.
+  - Deleting a message permanently, applying a template and sending without a subject ask in a dialog of the application, and a scheduled send uses a calendar with a time and refuses a time in the past.
+  - An open date calendar no longer loses a click when the form around it renders again, and an HTML message no longer cuts off its last line.
+  - The Mail list pages by conversation: a page holds up to 50 conversations, its count and Select all agree, a conversation no longer appears on two pages, and an action on a conversation reaches all of its matching messages. `GET /api/mail/conversations` (`MailClient.listConversations()`) answers these rows, and `MailMessageList` takes them as `rows`; its `messages` prop still works and is deprecated, because it cannot keep a conversation on one page.
+
+- 4e58728: Harden Mail against hostile messages, cross-site account binding and internal network access. Message HTML is now parsed in an inert document; forms, SVG, MathML and other active subtrees are removed before any traversal, so markup can no longer hide scripts from the sanitizer or crash the workspace, and a body that still fails to render shows a notice instead. Mail markup never loads an image or CSS URL from the application's host: received mail shows Mail's attachment URLs only where they replace the message's own inline CIDs, the composer only for its own uploads, sender CSS loses `@import` and such URLs, and decoded CSS can no longer close its `style` element. Connecting a Gmail or Microsoft 365 mailbox now binds the OAuth callback to the browser and user that started it with a short-lived HttpOnly cookie, through the new `browserBindingHash` column of `mailAuthorizationStates`. The built-in credential store encrypts OAuth tokens and IMAP/SMTP passwords with the application's `secrets.keys`, reads existing plain rows and re-encrypts them with `nocobase secrets rotate`, and warns when no key is configured. IMAP/SMTP connections without implicit TLS now require STARTTLS, and every connection refuses loopback, private, link-local and metadata addresses, including after DNS resolution, with `MAIL_HOST_NOT_ALLOWED` and one message saying the server address is not allowed; deployments opt out with `mail.imapSmtp.allowPlaintext` (`MAIL_IMAP_SMTP_ALLOW_PLAINTEXT`) and `mail.imapSmtp.allowedPrivateHosts` (`MAIL_IMAP_SMTP_ALLOWED_PRIVATE_HOSTS`). A push webhook URL saved at runtime must use `app.publicOrigin`, and Gmail push can be verified by its Pub/Sub OIDC token instead of a secret in the URL once both `mail.gmailPushAudience` (`MAIL_GMAIL_PUSH_AUDIENCE`) and `mail.gmailPushServiceAccount` (`MAIL_GMAIL_PUSH_SERVICE_ACCOUNT`) are set; the token must carry that service account as a verified email. The OAuth callback fails without completing the authorization when the session cannot be read. Every `/api/me/mail/*` route now requires `mail.workspace/use`. Team mailboxes no longer list or open members' drafts and never show their notes, to-dos or labels. Another member's sync run answers 404 like a missing one, bulk sending checks the account before its idempotency key, and a missing or expired upload answers 404.
+
+### Patch Changes
+
+- c861b2a: Keep mail delivery, attachment cleanup and mailbox synchronization reliable during concurrent requests and provider interruptions.
+- 887a818: Fix inline images in Team mailboxes, a crash when clearing the initial sync date, and forwarding or retrying messages whose body was not downloaded; keep the composer's inline attachments, draft status and scheduled time consistent; keep the workspace page and open conversation after archiving or deleting. Mail settings show each Provider's configuration key, label every Gmail push address with its Provider, recover from a configuration conflict without losing the form, and validate lengths, credentials in URLs and return pages. Translate leftover copy, add singular count forms, drop unused locale keys, load `MailWorkspacePage` and `MailAccountsPage` lazily from the client entry, declare `#components`, `#lib` and `#hooks` imports, remove the unused `@sinclair/typebox` dependency, and correct the README and Skill.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- 343dc6b: Make the filter bars of the settings lists alike: Review member keys, the Schedules and Runs tabs of Schedules and the Plugins list put the search first, then their filters as gray segments (Schedules and Plugins keep their counts), side by side from the left and wrapping on a narrow screen, and show a Reset button while any filter or search differs from its default. The Runs tab chooses its schedule in a searchable field and its time range in a standard select instead of the browser's native lists. The Mail accounts tab hides its status row while there is no status to choose.
+- 91b804a: Show Refresh on the Mailboxes, Plugins, Database and File storage settings pages and in My mailboxes as one outline icon button with a "Refresh" tooltip that ends its group of actions, spins while it refreshes and ignores repeated presses until the refresh finishes.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [c95f9f0]
+- Updated dependencies [e5e13c9]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [a1191ca]
+- Updated dependencies [eb81b81]
+- Updated dependencies [343dc6b]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.1
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-plugin-concurrency@3.0.0-beta.1
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/jobs@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 1.0.0-beta.39

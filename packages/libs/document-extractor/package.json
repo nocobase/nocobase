@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/document-extractor",
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "description": "Worker-isolated local document text extraction without application or model dependencies.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",

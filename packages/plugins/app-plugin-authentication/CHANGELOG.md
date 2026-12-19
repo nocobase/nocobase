@@ -1,5 +1,59 @@
 # @nocobase/app-plugin-authentication
 
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- 5879c10: Edit the registration, password and session settings in place on System settings › Authentication.
+
+  - The Registration, Password & recovery and Sessions & security tabs are forms of setting cards with a save bar that appears once something changed. Saving sends only the changed settings with the configuration revision; when someone else saved first, their values are loaded and the input is kept. Leaving the page with unsaved changes asks first.
+  - Self-registration, sign-in after registering, email verification, password lengths, password reset and its mailer, session lifetime and refresh, session storage, the session cookie cache and rate limiting can be changed there, and apply to new requests without a restart. Email verification is refused while the application has no verification email sender.
+  - A setting an environment variable, the code or `config.locked` fixes, or every setting while the application keeps no configuration store or the reader lacks the new `Configure` permission of Authentication, shows its value as text with where it comes from.
+  - Password reset and email verification send through the application mailers chosen at each email, so the first mailer added on System settings › Notifications, or a changed default, is used without a restart. The mailer select follows the default mailer unless another is chosen, and lists every other mailer once by name.
+  - Email verification no longer needs code: while it is required and the code sends no verification email itself, the verification email goes out through the same mailer as password reset, in English and Chinese like the reset email. A code callback still takes precedence. Turning verification on is refused until a mailer and `app.publicOrigin` let the email be sent, and turning password recovery on is refused until something can send the reset email.
+  - The Invitation emails row on Registration chooses the invitation mailer (`users.invitations.mailer`) the same way, saved with the other settings in one update and used by the next invitation.
+  - Without any mailer or other sender, the mailer row shows no select, only a link to adding an email channel on System settings › Notifications, and email verification and the new Invitation emails row on Registration show the same link. A sender the deployment sets, such as `auth.email` or a legacy channel, is shown as it is.
+  - The Sessions & security card of accounts that cannot sign in counts disabled users and service accounts, as Authentication refuses them and leaving out deleted accounts: "None" when there are none, otherwise the number, with disabled users linking to User management filtered to them for those who may open it. `GET /api/authentication/settings` reports them as `security.blockedAccounts`.
+  - When saving is refused, the reason the server gives shows under the setting it names, and a reason no setting holds is listed in the save bar.
+  - The Sign-in methods tab lists the methods in a table like the other settings tables, with the status badges they use.
+  - `PATCH /api/authentication/settings` saves the settings, and `GET /api/authentication/settings` reports for each setting whether it is `editable`, the mailers password reset can use, and the `configuration` revision.
+  - The "How to change" snippets and the explanations under each setting are gone: the setting names, controls, options and units say what they do, and only the problems at the top, input errors and where a fixed value comes from remain.
+
+### Patch Changes
+
+- dda452b: Harden the authentication boundary. Disabled and deleted accounts are refused on every `/api/auth/*` endpoint, whatever credential they present, and neither the session cookie cache nor a shared cache's copy of the session keeps a revoked session or a disabled or deleted account signed in, including on Better Auth's own `/get-session`. Better Auth's rate limits and session IP addresses use the address anchored to the connection peer, so forged forwarding headers no longer bypass sign-in limits and direct connections no longer share one bucket; invalid `trustedProxies` entries stop startup. Trailing slashes no longer skip the audit, which now also records password reset requests, email changes, account deletion, session revocation, account linking, provider sign-ins, device, two-factor and passkey operations, and the ID of created or revoked API keys. Better Auth logs follow the application log level with their details redacted. In production the initial administrator seed refuses to run without `users.initialAdmin` or with the example password, and the initial password must respect the configured password lengths; installations that already ran this seed see a checksum warning on the next `nocobase db apply`, which `nocobase db repair` clears. Every key in `auth.secrets` must be non-empty and not the example placeholder. OAuth tokens are encrypted at rest by default, Better Auth uses the cache as secondary storage only when the cache is shared between instances, every password reset ends earlier sessions and live connections, reset links issued before the password last changed stop working, an administrator's password reset, disable or deletion removes pending reset links, a link sent before an account was disabled stays invalid after it is enabled again, whatever the configured link lifetime (a new `lastDisabledAt` column on users records when each account was last disabled; the upgrade fills it in for accounts that are disabled at that time), and changing a user's email asks for verification again. The API documentation refuses issued credentials such as agent run tokens, and the username availability check requires a sign-in while sign-up is closed.
+- 7643de5: System settings › Authentication no longer reports single sign-on or social sign-in as on when its providers lack required settings. A provider configured without its client id or client secret, or a `genericOAuth()` provider without a discovery or authorization URL, is now named on its row with what it lacks, and the row shows "Incomplete" while no provider is complete. `GET /api/authentication/settings` reports this as the `incomplete` status and the new `incompleteProviders` field.
+- af5da5b: Keep people signed in when a session read fails with a server error, a rate limit or a lost connection, and keep a signed-in page mounted while the session is read again. Changing the password with "Sign out of other devices" now takes the new session in place, so this device stays marked current and realtime follows it. The device list says to sign in again instead of offering a retry that keeps failing, the password actions ignore a second submit, and a `redirect` with control characters no longer breaks sign-in. The unused `redirectTo` option of the password sign-in and registration actions is removed, error messages no longer load every English page message, and the skill and README now match Better Auth 1.7 and the current permission model.
+- 85b372e: Keep authentication filters scoped, match literal text across databases, and guard concurrent account updates.
+- 85b372e: Recognize multiple generic OAuth registrations and list only complete providers with their type for account linking.
+- 85b372e: Isolate people from service accounts in user management, defer session changes until commit, and index active directory searches.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- af5da5b: Signing out now leaves the signed-in pages as soon as the server confirms it, even when the next session read fails, and a password change that signs out other devices keeps this device marked current until its new session can be read. `useAuthentication()` adds `signedOut()`, `adoptSession(token)` and `pendingSessionToken`.
+- 3b3e2a0: Fix invitation identity checks and concurrent state changes, large role filters, scoped account creation and preference updates. Clean up deleted users' preferences and direct role assignments.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/caching@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/mailer@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 2.0.0-beta.35
