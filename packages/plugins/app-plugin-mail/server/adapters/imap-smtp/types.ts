@@ -144,7 +144,7 @@ export interface ImapLocationPersistence {
   ): Promise<readonly ImapStoredLocation[]>;
   findMessageSources(
     providerMessageIds: readonly string[],
-  ): Promise<ReadonlyMap<string, ImapIdSource | undefined>>;
+  ): Promise<ReadonlyMap<string, ImapIdSource | 'submitted' | undefined>>;
   /** Valid copies of the message owning this provider ID (or remote draft ID). */
   listValidLocations(
     providerMessageId: string,

@@ -31,6 +31,12 @@ function: Mail drafts and sending
     "requires": ["mail"]
   },
   {
+    "key": "mail-compose.sync-sent",
+    "title": "A user reviews a sent message or reply after IMAP sync",
+    "expected": "Sent, the conversation, and Team mailboxes each show one copy. The sender still sees the note, labels, and to-do status added before sync.",
+    "requires": ["mail"]
+  },
+  {
     "key": "mail-compose.send-bulk",
     "title": "A user sends messages to multiple test recipients",
     "expected": "Each test recipient receives one separate message when the sender has Send permission. Without it, bulk delivery is unavailable.",

@@ -44,7 +44,7 @@ import {
   loadMailMessages,
   loadMailMessageSummaries,
 } from './message-queries.js';
-import { upsertMessages } from './message-writes.js';
+import { syncedMessages, upsertMessages } from './message-writes.js';
 import { deleteMessageParticipants } from './message-participants.js';
 import {
   type MessageFolderRow,
@@ -236,13 +236,22 @@ export class MailMessagesStore {
       await lockWritableAccount(connection.query, accountId);
       await upsertMessages(connection.query, accountId, [message]);
     });
-    const row = await this.database
+    let row = await this.database
       .query()
       .selectFrom<MessageRow>('mailMessages')
       .selectAll()
       .where('accountId', '=', accountId)
       .where('providerMessageId', '=', message.providerMessageId)
       .executeTakeFirst<MessageRow>();
+    if (
+      !row &&
+      !message.draft &&
+      message.internetMessageId === message.providerMessageId
+    )
+      row = await syncedMessages(this.database.query(), accountId)
+        .selectAll()
+        .where('internetMessageId', '=', message.providerMessageId)
+        .executeTakeFirst<MessageRow>();
     if (!row) throw new Error('Saved mail message was not found.');
     return (await loadMailMessages(this.database.query(), [row]))[0];
   }

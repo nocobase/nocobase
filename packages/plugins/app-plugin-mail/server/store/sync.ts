@@ -42,6 +42,7 @@ import {
   removeStaleMessageFolders,
   unlinkProviderFolders,
   upsertFolders,
+  submittedMessages,
   upsertImapMessages,
   upsertMessages,
   validateImapStoredLocation,
@@ -1714,12 +1715,13 @@ export function createImapLocationPersistence(
       return resolve(database.query(), found);
     },
     async findMessageSources(providerMessageIds) {
-      const sources = new Map<string, ImapIdSource | undefined>();
+      const sources = new Map<string, ImapIdSource | 'submitted' | undefined>();
       for (const ids of chunks(providerMessageIds, 100)) {
         const rows = await database
           .query()
           .selectFrom<MessageRow>('mailMessages')
           .select([
+            'id',
             'providerMessageId',
             'providerDraftMessageId',
             'imapIdSource',
@@ -1733,11 +1735,26 @@ export function createImapLocationPersistence(
             ]),
           )
           .execute<MessageRow>();
+        // A local SMTP placeholder leaves its RFC identity available to the first copy.
+        const pending = rows
+          .filter(
+            (row) => !row.imapIdSource && ids.includes(row.providerMessageId),
+          )
+          .map((row) => row.providerMessageId);
+        const available = new Set(
+          pending.length
+            ? (
+                await submittedMessages(database.query(), accountId, pending)
+              ).map((row) => row.id)
+            : [],
+        );
         for (const row of rows) {
           if (ids.includes(row.providerMessageId))
             sources.set(
               row.providerMessageId,
-              (row.imapIdSource ?? undefined) as ImapIdSource | undefined,
+              available.has(row.id)
+                ? 'submitted'
+                : ((row.imapIdSource ?? undefined) as ImapIdSource | undefined),
             );
           if (
             row.providerDraftMessageId &&

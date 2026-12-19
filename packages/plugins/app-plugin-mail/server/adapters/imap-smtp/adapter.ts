@@ -2223,6 +2223,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
         if (
           sources.has(id) &&
           sources.get(id) !== undefined &&
+          sources.get(id) !== 'submitted' &&
           sources.get(id) !== 'rfc-message-id'
         ) {
           throw Object.assign(
@@ -2237,6 +2238,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           claimer
             ? await this.sameRawCopies(claimer, copy, signal)
             : !sources.has(id) ||
+              (sources.get(id) === 'submitted' && !copy.message.draft) ||
               (sources.get(id) === 'rfc-message-id' &&
                 (await this.matchesStoredCopy(id, copy, signal)))
         ) {
