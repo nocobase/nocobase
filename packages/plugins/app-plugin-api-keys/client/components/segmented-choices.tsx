@@ -19,6 +19,9 @@ export function SegmentedChoices<T extends string | number | null>({
   onChange,
   disabled = false,
   unavailable,
+  id,
+  invalid = false,
+  describedBy,
 }: {
   readonly label: string;
   readonly value: T;
@@ -29,6 +32,10 @@ export function SegmentedChoices<T extends string | number | null>({
   readonly disabled?: boolean;
   /** Options a rule rules out: shown struck through and never chosen. */
   readonly unavailable?: (choice: T) => boolean;
+  readonly id?: string;
+  /** Marks the group as failing validation; `describedBy` names its error message. */
+  readonly invalid?: boolean;
+  readonly describedBy?: string;
 }): ReactElement {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const ruledOut = (choice: T): boolean => unavailable?.(choice) ?? false;
@@ -56,8 +63,11 @@ export function SegmentedChoices<T extends string | number | null>({
 
   return (
     <div
+      id={id}
       role='radiogroup'
       aria-label={label}
+      aria-invalid={invalid || undefined}
+      aria-describedby={describedBy}
       aria-disabled={disabled || undefined}
       data-disabled={disabled || undefined}
       className={cn(
@@ -66,6 +76,7 @@ export function SegmentedChoices<T extends string | number | null>({
         disabled
           ? 'border border-dashed border-border bg-transparent'
           : 'border border-transparent bg-muted',
+        invalid && 'border-destructive ring-3 ring-destructive/20',
       )}
     >
       {choices.map((choice, index) => {

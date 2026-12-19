@@ -10,6 +10,12 @@ import type {
 } from '../../shared/scopes.js';
 import type { SystemKeysOutletContext } from './system-keys.js';
 import { useApiKeysAdminApi, type SystemKey } from '../lib/admin-api.js';
+import {
+  isNameMissing,
+  serverErrorField,
+  withoutError,
+  type KeyFieldErrors,
+} from '../lib/key-form-errors.js';
 import { useApiKeysApi } from '../lib/api.js';
 import type { CreateSystemKeyInput } from '../lib/admin-api.js';
 
@@ -100,6 +106,15 @@ interface SystemKeyFormModel {
   setObjects: Dispatch<
     SetStateAction<Readonly<Record<string, readonly string[]>>>
   >;
+  /** Picks the records a business is limited to, or every record with `undefined`. */
+  pickRecords: (business: string, next: readonly string[] | undefined) => void;
+  /** What the last submission found wrong, by field; see `KeyFieldErrors`. Editing a field clears its error. */
+  fieldErrors: KeyFieldErrors;
+  /** Why the last submission failed when no field is to blame, shown at the top of the form. */
+  formError: string | undefined;
+  /** How many submissions have failed, so the page can move focus to the first error after each one. */
+  failures: number;
+  /** @deprecated The form error, or else the first field error; show `formError` and `fieldErrors` instead. */
   error: string | undefined;
   submitting: boolean;
   sources: Set<string>;
@@ -136,7 +151,44 @@ export function useSystemKeyForm(
   const [objects, setObjects] = useState<
     Readonly<Record<string, readonly string[]>>
   >({});
-  const [error, setError] = useState<string>();
+  const [fieldErrors, setFieldErrors] = useState<KeyFieldErrors>({});
+  const [formError, setFormError] = useState<string>();
+  const [failures, setFailures] = useState(0);
+  const clearError = (...fields: string[]): void =>
+    setFieldErrors((current) => fields.reduce(withoutError, current));
+  const changeName: Dispatch<SetStateAction<string>> = (value) => {
+    setName(value);
+    clearError('name');
+  };
+  const changeExpiry: Dispatch<SetStateAction<number | 'never'>> = (value) => {
+    setExpiry(value);
+    clearError('expiry');
+  };
+  const changeGrants: Dispatch<
+    SetStateAction<readonly KeyPermissionGrant[]>
+  > = (value) => {
+    setGrants(value);
+    clearError('permissions');
+  };
+  const changeObjects: Dispatch<
+    SetStateAction<Readonly<Record<string, readonly string[]>>>
+  > = (value) => {
+    setObjects(value);
+    clearError('permissions');
+  };
+  const pickRecords = (
+    business: string,
+    next: readonly string[] | undefined,
+  ): void =>
+    setObjects((current) => {
+      const { [business]: _removed, ...rest } = current;
+      return next === undefined ? rest : { ...rest, [business]: next };
+    });
+  const fail = (errors: KeyFieldErrors, message?: string): void => {
+    setFieldErrors(errors);
+    setFormError(message);
+    setFailures((count) => count + 1);
+  };
   const [submitting, setSubmitting] = useState(false);
   const sources = new Set(grantable.objectSources);
   const granted = new Set(grants.map((grant) => grant.resource.id));
@@ -170,9 +222,8 @@ export function useSystemKeyForm(
   );
 
   const submit = async (): Promise<void> => {
-    setError(undefined);
-    if (!name.trim()) {
-      setError(t('create.errors.INVALID_NAME'));
+    if (isNameMissing(name)) {
+      fail({ name: t('create.errors.NAME_REQUIRED') });
       return;
     }
     const picked = Object.fromEntries(
@@ -190,20 +241,23 @@ export function useSystemKeyForm(
     };
     const validationError = validate?.(input);
     if (validationError) {
-      setError(validationError);
+      fail({}, validationError);
       return;
     }
+    setFieldErrors({});
+    setFormError(undefined);
     setSubmitting(true);
     try {
       onCreated(await admin.createSystemKey(input));
     } catch (failure) {
       const reason =
         failure instanceof ApiClientError ? failure.reason : undefined;
-      setError(
-        reason
-          ? t(`create.errors.${reason}`, { defaultValue: t('create.failed') })
-          : t('create.failed'),
-      );
+      const message = reason
+        ? t(`create.errors.${reason}`, { defaultValue: t('create.failed') })
+        : t('create.failed');
+      const field = serverErrorField(reason, ['name', 'expiry', 'permissions']);
+      if (field) fail({ [field]: message });
+      else fail({}, message);
     } finally {
       setSubmitting(false);
     }
@@ -211,18 +265,22 @@ export function useSystemKeyForm(
 
   return {
     name,
-    setName,
+    setName: changeName,
     description,
     setDescription,
     ownerId,
     setOwnerId,
     expiry,
-    setExpiry,
+    setExpiry: changeExpiry,
     grants,
-    setGrants,
+    setGrants: changeGrants,
     objects,
-    setObjects,
-    error,
+    setObjects: changeObjects,
+    pickRecords,
+    fieldErrors,
+    formError,
+    failures,
+    error: formError ?? Object.values(fieldErrors)[0],
     submitting,
     sources,
     granted,

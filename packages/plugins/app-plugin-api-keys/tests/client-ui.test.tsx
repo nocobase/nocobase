@@ -17,6 +17,11 @@ import locales from '../client/locales/index.js';
 import { API_KEYS_NAMESPACE } from '../client/namespace.js';
 
 const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  createSystemKey: vi.fn(),
+  // The permission table shows its rows in the opposite order to the grants, as its grouping may.
+  reverseRows: false,
+  ignoreReveal: false,
   rules: vi.fn(),
   saveRules: vi.fn(),
   toasts: [] as { readonly type: string; readonly title: string }[],
@@ -95,9 +100,113 @@ const adminApi = vi.hoisted(() => ({
   events: async () => mocks.events,
   rules: (...args: unknown[]) => mocks.rules(...args),
   saveRules: (...args: unknown[]) => mocks.saveRules(...args),
+  createSystemKey: (...args: unknown[]) => mocks.createSystemKey(...args),
 }));
 vi.mock('../client/lib/admin-api.js', () => ({
   useApiKeysAdminApi: () => adminApi,
+}));
+
+const grantable = vi.hoisted(() => ({
+  unrestricted: false,
+  grants: [
+    {
+      resource: { type: 'resource', id: 'orders' },
+      title: 'Orders',
+      actions: [{ action: 'view', title: 'View', humanOnly: null, risk: null }],
+    },
+    {
+      resource: { type: 'resource', id: 'invoices' },
+      title: 'Invoices',
+      actions: [{ action: 'view', title: 'View', humanOnly: null, risk: null }],
+    },
+  ],
+  templates: [],
+  objectSources: ['orders', 'invoices'],
+  maxScopedKeyDays: null,
+  defaultExpiresInDays: 90,
+  mayCreate: true,
+  allowSameAsMe: true,
+}));
+
+vi.mock('../client/lib/api.js', () => {
+  const api = {
+    grantable: async () => grantable,
+    create: mocks.create,
+  };
+  return { useApiKeysApi: () => api };
+});
+
+// The authorization plugin's table: a way to clear every permission, to change a grant without touching the others,
+// to hide the Orders row as a search would, and every row as another tab would, then each shown row's extra, such as
+// its records. A request to show rows shows them all again, unless `ignoreReveal` stands for rows it cannot show.
+vi.mock('../client/components/permission-table.js', async () => {
+  const { useState } = await import('react');
+  function PermissionTable(props: {
+    readonly value: readonly { readonly resource: { readonly id: string } }[];
+    readonly onChange: (
+      next: readonly { readonly resource: { readonly id: string } }[],
+    ) => void;
+    readonly objectExtra?: (resource: { readonly id: string }) => ReactNode;
+    readonly reveal?: {
+      readonly resources: readonly { readonly id: string }[];
+    };
+  }): ReactElement {
+    const [hidden, setHidden] = useState<'none' | 'orders' | 'all'>('none');
+    const [revealed, setRevealed] = useState(props.reveal);
+    if (revealed !== props.reveal) {
+      setRevealed(props.reveal);
+      if (props.reveal && !mocks.ignoreReveal) setHidden('none');
+    }
+    const rows = props.value.filter(
+      (grant) =>
+        hidden === 'none' ||
+        (hidden === 'orders' && grant.resource.id !== 'orders'),
+    );
+    return (
+      <div>
+        <button type='button' onClick={() => props.onChange([])}>
+          Clear permissions
+        </button>
+        <button type='button' onClick={() => props.onChange([...props.value])}>
+          Change another grant
+        </button>
+        <button type='button' onClick={() => setHidden('orders')}>
+          Hide Orders
+        </button>
+        <button type='button' onClick={() => setHidden('all')}>
+          Open another tab
+        </button>
+        {(mocks.reverseRows ? [...rows].reverse() : rows).map((grant) => (
+          <div key={grant.resource.id}>
+            {props.objectExtra?.(grant.resource)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return { PermissionTable };
+});
+
+// A record picker whose button limits the row to no records yet.
+vi.mock('../client/components/record-picker.js', () => ({
+  RecordPicker: (props: {
+    readonly business?: string;
+    readonly id?: string;
+    readonly invalid?: boolean;
+    readonly describedBy?: string;
+    readonly onChange?: (next: readonly string[]) => void;
+  }) => (
+    <button
+      type='button'
+      id={props.id}
+      aria-invalid={props.invalid || undefined}
+      aria-describedby={props.describedBy}
+      onClick={() => props.onChange?.([])}
+    >
+      Limit {props.business} records
+    </button>
+  ),
+  ScopeRecordPicker: () => null,
 }));
 
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
@@ -119,6 +228,8 @@ import { SegmentedChoices } from '../client/components/segmented-choices.js';
 import { ApiKeysSettingsFrame } from '../client/components/settings-frame.js';
 import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.js';
 import { SystemKeyActivity } from '../client/pages/system-key-detail-content.js';
+import PersonalKeyCreatePage from '../client/pages/personal-key-create.js';
+import SystemKeyCreatePage from '../client/pages/system-key-create.js';
 import {
   KeyOptionPicker,
   type KeyOption,
@@ -146,6 +257,33 @@ async function renderUi(
 function LocationProbe(): ReactElement {
   const { pathname } = useLocation();
   return <div data-testid='location'>{pathname}</div>;
+}
+
+function serverError(reason: string): ApiClientError {
+  return new ApiClientError(reason, {
+    status: 400,
+    reason,
+    method: 'POST',
+    url: '/api/apiKeys',
+  });
+}
+
+/** The error message an invalid control points at with `aria-describedby`. */
+function describedError(control: HTMLElement): HTMLElement | null {
+  const id = control.getAttribute('aria-describedby');
+  return id ? document.getElementById(id) : null;
+}
+
+/** Every alert in the form belongs to a field or is the form's own alert at the top: none sits above the actions. */
+function expectNoErrorAboveActions(): void {
+  const actions = screen.getByRole('button', {
+    name: 'Create key',
+  }).parentElement;
+  let node = actions?.previousElementSibling;
+  while (node && node.getAttribute('aria-hidden') === 'true')
+    node = node.previousElementSibling;
+  expect(node?.matches('[role=alert]')).toBe(false);
+  expect(node?.querySelector('[role=alert]:not([id])') ?? null).toBeNull();
 }
 
 const ruleSetting = (
@@ -202,6 +340,11 @@ function rulesForm({
 
 afterEach(() => {
   cleanup();
+  mocks.create.mockReset();
+  mocks.createSystemKey.mockReset();
+  mocks.reverseRows = false;
+  mocks.ignoreReveal = false;
+  Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
   mocks.canChecks.clear();
   mocks.events = [];
   mocks.rules.mockReset();
@@ -800,6 +943,303 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show all changes' }));
     expect(screen.getByText('d: read')).toBeInTheDocument();
+  });
+
+  describe('creating a personal key', () => {
+    it('shows every problem under its field, sends nothing and focuses the first one', async () => {
+      const user = userEvent.setup();
+      await renderUi(<PersonalKeyCreatePage />);
+      const name = await screen.findByRole('textbox', { name: /Name/ });
+      expect(name).toHaveAttribute('aria-required', 'true');
+      expect(name).not.toHaveAttribute('aria-invalid');
+
+      await user.type(name, '   ');
+      await user.click(
+        screen.getByRole('button', { name: 'Clear permissions' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(name).toHaveAttribute('aria-invalid', 'true');
+      const nameError = describedError(name);
+      expect(nameError).toHaveTextContent('Enter a name.');
+      // Right below the input, inside the same field.
+      expect(name.closest('[data-slot=field]')).toContainElement(nameError);
+      const permissions = screen.getByRole('group', { name: 'What it can do' });
+      expect(describedError(permissions)).toHaveTextContent(
+        'Choose at least one permission.',
+      );
+      expect(permissions).toHaveAttribute('data-invalid', 'true');
+      expect(name).toHaveFocus();
+      expectNoErrorAboveActions();
+
+      // Fixing a field clears its own error at once; the others stay until the next submission.
+      await user.type(name, 'Reports');
+      expect(name).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByText('Enter a name.')).toBeNull();
+      expect(
+        screen.getByText('Choose at least one permission.'),
+      ).toBeInTheDocument();
+    });
+
+    it("asks for a row's records under its picker and focuses it", async () => {
+      const user = userEvent.setup();
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      const picker = screen.getByRole('button', {
+        name: 'Limit orders records',
+      });
+      await user.click(picker);
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(picker).toHaveAttribute('aria-invalid', 'true');
+      expect(describedError(picker)).toHaveTextContent(
+        'Choose the records for Orders.',
+      );
+      expect(picker).toHaveFocus();
+
+      // Changing another grant keeps the row's error: its records are still unchosen.
+      await user.click(
+        screen.getByRole('button', { name: 'Change another grant' }),
+      );
+      expect(picker).toHaveAttribute('aria-invalid', 'true');
+      expect(describedError(picker)).toHaveTextContent(
+        'Choose the records for Orders.',
+      );
+    });
+
+    it('focuses the first records error in the order the table shows its rows', async () => {
+      const user = userEvent.setup();
+      mocks.reverseRows = true;
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit invoices records' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(
+        screen.getByRole('button', { name: 'Limit invoices records' }),
+      ).toHaveFocus();
+      expect(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      ).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('focuses a shown records error first, keeping the view, and repeats a hidden one under the table', async () => {
+      const user = userEvent.setup();
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit invoices records' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Hide Orders' }));
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      const invoices = screen.getByRole('button', {
+        name: 'Limit invoices records',
+      });
+      await waitFor(() => expect(invoices).toHaveFocus());
+      expect(describedError(invoices)).toHaveTextContent(
+        'Choose the records for Invoices.',
+      );
+      // The search stays: Orders is still hidden, its error said under the table.
+      expect(
+        screen.queryByRole('button', { name: 'Limit orders records' }),
+      ).toBeNull();
+      const permissions = screen.getByRole('group', { name: 'What it can do' });
+      expect(describedError(permissions)).toHaveTextContent(
+        'Choose the records for Orders.',
+      );
+    });
+
+    it('shows the rows with a records error when the table shows none of them, and focuses the first', async () => {
+      const user = userEvent.setup();
+      mocks.reverseRows = true;
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit invoices records' }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Open another tab' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      const invoices = await screen.findByRole('button', {
+        name: 'Limit invoices records',
+      });
+      await waitFor(() => expect(invoices).toHaveFocus());
+      // Both rows are back with their grants and errors; nothing is left for the table to repeat.
+      expect(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      ).toHaveAttribute('aria-invalid', 'true');
+      expect(invoices).toHaveAttribute('aria-invalid', 'true');
+      const permissions = screen.getByRole('group', { name: 'What it can do' });
+      expect(permissions).not.toHaveAttribute('data-invalid');
+    });
+
+    it('repeats a records error under the table and focuses it when the row cannot be shown', async () => {
+      const user = userEvent.setup();
+      mocks.ignoreReveal = true;
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Hide Orders' }));
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      const permissions = screen.getByRole('group', { name: 'What it can do' });
+      await waitFor(() => expect(permissions).toHaveFocus());
+      expect(permissions).toHaveAttribute('data-invalid', 'true');
+      expect(describedError(permissions)).toHaveTextContent(
+        'Choose the records for Orders.',
+      );
+    });
+
+    it('does not check permissions for a Same as me key', async () => {
+      const user = userEvent.setup();
+      mocks.create.mockReturnValue(new Promise(() => undefined));
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Clear permissions' }),
+      );
+      await user.click(screen.getByRole('radio', { name: /Same as me/ }));
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Reports', permissions: null }),
+      );
+    });
+
+    it("shows a server error under the field it names, and any other at the form's top", async () => {
+      const user = userEvent.setup();
+      mocks.create.mockRejectedValueOnce(serverError('INVALID_EXPIRY'));
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      const expiry = await screen.findByRole('radiogroup', {
+        name: 'Expires in',
+        invalid: true,
+      });
+      expect(describedError(expiry)).toHaveTextContent(
+        'Choose an expiry your administrator allows.',
+      );
+      await waitFor(() =>
+        expect(screen.getByRole('radio', { name: '90 days' })).toHaveFocus(),
+      );
+      expectNoErrorAboveActions();
+
+      mocks.create.mockRejectedValueOnce(
+        serverError('KEY_SCOPE_EXCEEDS_YOURS'),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+      const alert = await screen.findByText(
+        'The key would do more than you can do now. Reload and choose again.',
+      );
+      const formAlert = alert.closest('[data-slot=alert]');
+      expect(formAlert?.parentElement?.firstElementChild).toBe(formAlert);
+      await waitFor(() => expect(formAlert).toHaveFocus());
+      expect(expiry).not.toHaveAttribute('aria-invalid');
+      expectNoErrorAboveActions();
+    });
+  });
+
+  describe('creating a system key', () => {
+    it('shows a missing name under the input, sends nothing and focuses it', async () => {
+      const user = userEvent.setup();
+      await renderUi(<SystemKeyCreatePage />);
+      const name = await screen.findByRole('textbox', { name: /Name/ });
+      expect(name).toHaveAttribute('aria-required', 'true');
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.createSystemKey).not.toHaveBeenCalled();
+      expect(name).toHaveAttribute('aria-invalid', 'true');
+      expect(describedError(name)).toHaveTextContent('Enter a name.');
+      expect(name.closest('[data-slot=field]')).toContainElement(
+        describedError(name),
+      );
+      expect(name).toHaveFocus();
+      expectNoErrorAboveActions();
+    });
+
+    it("shows a server error under the field it names, and any other at the form's top", async () => {
+      const user = userEvent.setup();
+      const scrolled: Element[] = [];
+      HTMLElement.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this);
+      };
+      mocks.createSystemKey.mockRejectedValueOnce(serverError('EMPTY_SCOPE'));
+      await renderUi(<SystemKeyCreatePage />);
+      // On a phone the table is taller than the screen.
+      const table = await screen.findByRole('group', {
+        name: 'What it can do',
+      });
+      table.getBoundingClientRect = () => new DOMRect(0, 0, 390, 2000);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Sync',
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      const permissions = await screen.findByRole('group', {
+        name: 'What it can do',
+      });
+      await waitFor(() =>
+        expect(describedError(permissions)).toHaveTextContent(
+          'Choose at least one permission.',
+        ),
+      );
+      await waitFor(() => expect(permissions).toHaveFocus());
+      // The message below the tall table is brought into view, not the table's middle.
+      expect(scrolled.at(-1)).toBe(describedError(permissions));
+
+      mocks.createSystemKey.mockRejectedValueOnce(
+        serverError('SYSTEM_KEY_SCOPE'),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+      const alert = await screen.findByText(/A system key acts as no member/);
+      const formAlert = alert.closest('[data-slot=alert]');
+      expect(formAlert?.parentElement?.firstElementChild).toBe(formAlert);
+      await waitFor(() => expect(formAlert).toHaveFocus());
+      expectNoErrorAboveActions();
+    });
   });
 
   it('lists key options twenty at a time and loads them to the end even when a key is added while paging', async () => {

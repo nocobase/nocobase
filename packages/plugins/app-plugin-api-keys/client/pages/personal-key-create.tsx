@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon, InfoIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
-import { type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -17,6 +17,10 @@ import {
 } from '@nocobase/app-plugin-api-keys/client/key-components';
 import {
   KeyCreateActions,
+  KeyFormAlert,
+  errorId,
+  focusFirst,
+  invalidProps,
   PermissionTable,
   RecordPicker,
   SegmentedChoices,
@@ -32,6 +36,13 @@ import {
 } from '@nocobase/app-plugin-api-keys/client/page-parts/personal-key-create';
 
 const NEVER = 'never' as const;
+const FORM_ERROR_ID = 'api-key-form-error';
+const PERMISSIONS_ID = 'api-key-permissions';
+
+/** The id of the record picker of a business's row. */
+function recordsId(business: string): string {
+  return `api-key-records-${business}`;
+}
 
 export default function PersonalKeyCreatePage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-api-keys');
@@ -83,12 +94,14 @@ function CreateForm({
     setMode,
     grants,
     objects,
-    setObjects,
+    pickRecords,
     template,
     changeGrants,
     updateRisky,
     max,
-    error,
+    fieldErrors,
+    formError,
+    failures,
     submitting,
     scoped,
     choices,
@@ -106,6 +119,80 @@ function CreateForm({
     selectEverything,
     clearGrants,
   } = usePersonalKeyForm(t, { grantable, onCreated });
+
+  // After a failed submission, the focus goes to the first error from the top of the page. Rows with a records error
+  // go in the order the table shows them; while the table shows none of them, such as when they are on another tab,
+  // filtered out or in a folded group, it first shows the first one, keeping the grants. A row it still cannot show
+  // has its error repeated under the table.
+  const [reveal, setReveal] = useState<{
+    readonly resources: readonly {
+      readonly type: string;
+      readonly id: string;
+    }[];
+  }>();
+  const [unseen, setUnseen] = useState<{ readonly rows: readonly string[] }>();
+  const recordsErrors = (): readonly string[] =>
+    Object.keys(fieldErrors)
+      .filter((field) => field.startsWith('records:'))
+      .map((field) => field.slice('records:'.length));
+  const hiddenRows = (): readonly string[] =>
+    recordsErrors().filter(
+      (business) => !document.getElementById(recordsId(business)),
+    );
+  useEffect(() => {
+    if (!failures) return;
+    const errored = recordsErrors();
+    const hidden = hiddenRows();
+    if (errored.length && hidden.length === errored.length) {
+      // oxlint-disable-next-line react-hooks/set-state-in-effect -- Which rows the table rendered is only known from the DOM.
+      setReveal({
+        resources: hidden.map(
+          (business) =>
+            grants.find((grant) => grant.resource.id === business)
+              ?.resource ?? { type: 'resource', id: business },
+        ),
+      });
+      return;
+    }
+    setUnseen({ rows: hidden });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Checked once per failed submission, not on every edit.
+  }, [failures]);
+  useEffect(() => {
+    if (!reveal) return;
+    // oxlint-disable-next-line react-hooks/set-state-in-effect -- Which rows the table shows now is only known from the DOM.
+    setUnseen({ rows: hiddenRows() });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Checked once the table has shown the rows asked for.
+  }, [reveal]);
+  const unseenErrors = (unseen?.rows ?? []).flatMap((business) => {
+    const message = fieldErrors[`records:${business}`];
+    return message ? [{ business, message }] : [];
+  });
+  const tableError =
+    Boolean(fieldErrors.permissions) || unseenErrors.length > 0;
+
+  useEffect(() => {
+    if (!unseen) return;
+    const fields: [string, string][] = [
+      ['name', 'api-key-name'],
+      ['scope', 'api-key-scope'],
+      ['expiry', 'api-key-expiry'],
+    ];
+    const rows = [
+      ...(document
+        .getElementById(PERMISSIONS_ID)
+        ?.querySelectorAll<HTMLElement>(
+          '[id^="api-key-records-"][aria-invalid="true"]',
+        ) ?? []),
+    ].map((element) => element.id);
+    focusFirst([
+      ...(formError ? [FORM_ERROR_ID] : []),
+      ...fields.filter(([field]) => fieldErrors[field]).map(([, id]) => id),
+      ...(fieldErrors.permissions ? [PERMISSIONS_ID] : []),
+      ...rows,
+      ...(unseen.rows.length ? [PERMISSIONS_ID] : []),
+    ]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Focus moves once per failed submission, not on every edit.
+  }, [unseen]);
   const quick = {
     templates: grantable.templates.map((entry) => ({
       id: entry.id,
@@ -147,11 +234,21 @@ function CreateForm({
           void submit();
         }}
       >
-        <Field label={t('create.name')} htmlFor='api-key-name'>
+        {formError ? (
+          <KeyFormAlert id={FORM_ERROR_ID}>{formError}</KeyFormAlert>
+        ) : null}
+        <Field
+          label={t('create.name')}
+          htmlFor='api-key-name'
+          required
+          error={fieldErrors.name}
+        >
           <Input
             id='api-key-name'
             value={name}
             maxLength={100}
+            aria-required='true'
+            {...invalidProps('api-key-name', fieldErrors.name)}
             placeholder={t('create.namePlaceholder')}
             className='max-w-md'
             onChange={(event) => setName(event.target.value)}
@@ -168,11 +265,17 @@ function CreateForm({
             onChange={(event) => setDescription(event.target.value)}
           />
         </Field>
-        <Field label={t('create.scope')}>
+        <Field
+          label={t('create.scope')}
+          error={fieldErrors.scope}
+          errorFor='api-key-scope'
+        >
           <div className='grid max-w-2xl gap-2'>
             <div
+              id='api-key-scope'
               role='radiogroup'
               aria-label={t('create.scope')}
+              {...invalidProps('api-key-scope', fieldErrors.scope)}
               className='grid gap-2'
             >
               <Choice
@@ -195,9 +298,18 @@ function CreateForm({
             {grantable.allowSameAsMe ? null : <SameAsMeOffNotice />}
           </div>
         </Field>
-        <Field label={t('create.expiry')}>
+        <Field
+          label={t('create.expiry')}
+          error={fieldErrors.expiry}
+          errorFor='api-key-expiry'
+        >
           <div className='grid gap-1.5'>
             <SegmentedChoices
+              id='api-key-expiry'
+              invalid={Boolean(fieldErrors.expiry)}
+              describedBy={
+                fieldErrors.expiry ? errorId('api-key-expiry') : undefined
+              }
               label={t('create.expiry')}
               value={shownExpiry}
               choices={[...choices, NEVER]}
@@ -218,30 +330,73 @@ function CreateForm({
         </Field>
         {scoped ? (
           <div className='grid min-w-0 gap-2'>
-            <span className='text-sm font-medium'>{t('detail.what')}</span>
-            <PermissionTable
-              value={grants}
-              onChange={changeGrants}
-              onRisky={updateRisky}
-              ceiling={grantable}
-              quick={quick}
-              objectExtra={(resource) =>
-                sources.has(resource.id) && granted.has(resource.id) ? (
-                  <RecordPicker
-                    business={resource.id}
-                    value={objects[resource.id]}
-                    onChange={(next) =>
-                      setObjects((current) => {
-                        const { [resource.id]: _removed, ...rest } = current;
-                        return next === undefined
-                          ? rest
-                          : { ...rest, [resource.id]: next };
-                      })
-                    }
-                  />
-                ) : undefined
+            <span
+              id='api-key-permissions-label'
+              className={`text-sm font-medium ${tableError ? 'text-destructive' : ''}`}
+            >
+              {t('detail.what')}
+            </span>
+            <div
+              id={PERMISSIONS_ID}
+              role='group'
+              tabIndex={-1}
+              aria-labelledby='api-key-permissions-label'
+              aria-describedby={
+                tableError ? errorId(PERMISSIONS_ID) : undefined
               }
-            />
+              data-invalid={tableError ? true : undefined}
+              className='min-w-0 rounded-xl outline-none data-invalid:ring-1 data-invalid:ring-destructive focus-visible:ring-3 focus-visible:ring-ring/50 data-invalid:focus-visible:ring-destructive/40'
+            >
+              <PermissionTable
+                value={grants}
+                onChange={changeGrants}
+                onRisky={updateRisky}
+                ceiling={grantable}
+                quick={quick}
+                reveal={reveal}
+                objectExtra={(resource) => {
+                  if (!sources.has(resource.id) || !granted.has(resource.id))
+                    return undefined;
+                  const id = recordsId(resource.id);
+                  const recordsError = fieldErrors[`records:${resource.id}`];
+                  return (
+                    <span className='grid justify-items-start gap-1'>
+                      <RecordPicker
+                        id={id}
+                        business={resource.id}
+                        value={objects[resource.id]}
+                        invalid={Boolean(recordsError)}
+                        describedBy={recordsError ? errorId(id) : undefined}
+                        onChange={(next) => pickRecords(resource.id, next)}
+                      />
+                      {recordsError ? (
+                        <span
+                          id={errorId(id)}
+                          role='alert'
+                          className='text-sm text-destructive'
+                        >
+                          {recordsError}
+                        </span>
+                      ) : null}
+                    </span>
+                  );
+                }}
+              />
+            </div>
+            {tableError ? (
+              <div
+                id={errorId(PERMISSIONS_ID)}
+                role='alert'
+                className='grid gap-0.5 text-sm text-destructive'
+              >
+                {fieldErrors.permissions ? (
+                  <p>{fieldErrors.permissions}</p>
+                ) : null}
+                {unseenErrors.map(({ business, message }) => (
+                  <p key={business}>{message}</p>
+                ))}
+              </div>
+            ) : null}
             <p className='text-xs text-muted-foreground'>
               {t('create.dataRules')}
             </p>
@@ -275,11 +430,6 @@ function CreateForm({
             </Alert>
           </div>
         )}
-        {error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error}
-          </p>
-        ) : null}
         <KeyCreateActions submitting={submitting} onCancel={onCancel} />
       </form>
     </>
