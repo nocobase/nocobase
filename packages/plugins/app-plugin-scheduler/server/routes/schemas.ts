@@ -226,6 +226,10 @@ const lastRun = z
 
 const scheduleFields = {
   id: z.string(),
+  sourceType: z.enum(['code', 'managed']).meta({
+    description:
+      '`code` for a job a plugin registers; `managed` is reserved for Schedules administrators create later.',
+  }),
   scope: z.string().meta({
     description:
       'The package that registered the job, by convention its package name.',
@@ -309,13 +313,19 @@ const jobs = z
     configuration: z.string().nullable(),
     selectedBy: z.enum(['scheduler.jobs', 'jobs.default', 'built-in']),
     adapter: z.string(),
-    multiInstance: z.boolean(),
+    multiInstance: z.boolean().meta({
+      description:
+        'Whether the configured backend is shared by instances. It does not check that every instance uses it.',
+    }),
     persistencePath: z.string().optional(),
     concurrency: z.number().int().min(1),
     attempts: z.number().int().min(1),
     namespace: z.string().optional(),
     connection: z.string().optional().meta({
       description: 'The backend address; credentials are never included.',
+    }),
+    queueStatus: z.enum(['reachable', 'unreachable']).meta({
+      description: 'Whether this instance read its job queues just now.',
     }),
     queues: z.array(
       z.object({

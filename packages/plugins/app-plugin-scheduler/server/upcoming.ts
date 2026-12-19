@@ -8,7 +8,8 @@ export interface UpcomingRunsInput {
   readonly from?: string;
   readonly to?: string;
   readonly limit?: number;
-  readonly runCount: number;
+  /** Scheduled firings so far: what counts against `limit`; manual runs do not. */
+  readonly scheduledCount: number;
   /** The firing planned next, as the backend last reported it; an interval counts from it. */
   readonly nextRunAt?: string;
 }
@@ -26,7 +27,7 @@ export function upcomingRuns(
   const remaining =
     schedule.limit === undefined
       ? count
-      : Math.min(count, Math.max(schedule.limit - schedule.runCount, 0));
+      : Math.min(count, Math.max(schedule.limit - schedule.scheduledCount, 0));
   if (remaining === 0) return [];
   // `from` is inclusive while the parser starts strictly after its current date, as the executor's rule does.
   const start = schedule.from

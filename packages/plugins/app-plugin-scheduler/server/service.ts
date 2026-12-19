@@ -1,6 +1,7 @@
 import type { AppConfigAccessor } from '@nocobase/app-server/config';
 import { ApiError } from '@nocobase/app-server/router';
 import type {
+  JobsLogger,
   ManagedJobExecutorService,
   ScheduleExecutor,
 } from '@nocobase/jobs';
@@ -30,6 +31,7 @@ import {
   dateOf,
   isoOf,
   jsonOf,
+  leaseOf,
   numberOf,
   occurrenceView,
   type DefinitionRow,
@@ -66,6 +68,7 @@ export interface SchedulerAdministrationOptions {
   readonly config: AppConfigAccessor;
   readonly describeJobs: () => SchedulerJobsDescription;
   readonly now?: () => Date;
+  readonly logger?: JobsLogger;
 }
 
 /** What the Scheduler's HTTP routes read and change. Internal to this package; reached through its token. */
@@ -129,7 +132,7 @@ export class SchedulerAdministration {
                 ...(from ? { from } : {}),
                 ...(to ? { to } : {}),
                 ...(limit !== undefined ? { limit } : {}),
-                runCount: view.runCount,
+                scheduledCount: Number(row.scheduledCount ?? 0),
                 ...(view.nextRunAt ? { nextRunAt: view.nextRunAt } : {}),
               },
               UPCOMING_RUNS,
@@ -156,11 +159,7 @@ export class SchedulerAdministration {
     const page = rows.slice(0, query.limit);
     const now = this.now();
     const data = page.map((row) => {
-      const view = occurrenceView(row, now, {
-        overlap: row.definitionOverlap,
-        activeOccurrenceId: row.definitionActiveOccurrenceId,
-        leaseExpiresAt: row.definitionLeaseExpiresAt,
-      });
+      const view = occurrenceView(row, now, leaseOf(row));
       if (!translate) return view;
       const label = labelOf(row.scheduleTitleI18n);
       const fallback =
@@ -193,21 +192,45 @@ export class SchedulerAdministration {
       );
     this.assertActive(row);
     const executor = this.executor(row);
-    const database = this.options.store;
-    await database.setEnabled(row.id, enabled);
-    if (enabled) {
-      const descriptor = this.options
-        .jobs()
-        ?.listRegisteredSchedules()
-        .find(
-          ({ scope, job }) => scope === row.scope && job.name === row.jobName,
+    const descriptor = enabled
+      ? this.options
+          .jobs()
+          ?.listRegisteredSchedules()
+          .find(
+            ({ scope, job }) => scope === row.scope && job.name === row.jobName,
+          )
+      : undefined;
+    if (enabled && !descriptor) throw this.unavailable();
+    const previous = Boolean(Number(row.enabled));
+    // The switch is saved first, because writing the rule asks the governor, which reads it. When the backend then
+    // refuses, the switch goes back, so the page never shows a state the backend does not have.
+    await this.store.setEnabled(row.id, enabled);
+    try {
+      if (descriptor) {
+        const receipt = await executor.addJob(descriptor.job);
+        if (receipt.scheduledAt)
+          await this.store.setNextRun(row.id, receipt.scheduledAt);
+      } else {
+        await executor.removeJob(String(row.jobName));
+      }
+    } catch (cause) {
+      await this.store
+        .setEnabled(row.id, previous)
+        .catch((restoreError) =>
+          this.options.logger?.error(
+            { error: restoreError, scheduleId: row.id },
+            'Could not restore the switch of a schedule the backend refused to change',
+          ),
         );
-      if (!descriptor) throw this.unavailable();
-      const receipt = await executor.addJob(descriptor.job);
-      if (receipt.scheduledAt)
-        await database.setNextRun(row.id, receipt.scheduledAt);
-    } else {
-      await executor.removeJob(String(row.jobName));
+      this.options.logger?.error(
+        { error: cause, scheduleId: row.id, enabled },
+        'The jobs backend refused to switch a schedule',
+      );
+      throw error(
+        'UNAVAILABLE',
+        SCHEDULER_ERROR_REASONS.unavailable,
+        'The jobs backend could not be changed; the schedule keeps its previous state.',
+      );
     }
     const [view] = await this.views(
       [await this.store.requireDefinition(id)],
@@ -237,20 +260,17 @@ export class SchedulerAdministration {
     const row = await this.store.requireDefinition(occurrence.scheduleId);
     this.assertManual(row);
     this.assertActive(row);
-    // A firing still marked running whose lease expired is closed first, as the next firing would.
-    const closed =
-      occurrence.status === 'running'
-        ? await this.options.governor.closeExpired(occurrence)
-        : true;
+    // A firing still marked running whose lease expired is closed first, as the next firing would; one still alive,
+    // or finished meanwhile, answers its current status.
     const status =
-      occurrence.status === 'running' && closed
-        ? 'interrupted'
+      occurrence.status === 'running'
+        ? (await this.options.governor.closeExpired(occurrence)).status
         : occurrence.status;
-    if (!closed || !RETRYABLE_STATUSES.includes(status))
+    if (!RETRYABLE_STATUSES.includes(status))
       throw error(
         'ABORTED',
         SCHEDULER_ERROR_REASONS.notRetryable,
-        `Only a failed or interrupted run can be retried; this one is ${closed ? status : 'still running'}.`,
+        `Only a failed or interrupted run can be retried; this one is ${status === 'running' ? 'still running' : status}.`,
       );
     return this.enqueue(await this.store.requireDefinition(row.id), userId);
   }
@@ -274,12 +294,16 @@ export class SchedulerAdministration {
       });
     } catch (cause) {
       await this.options.governor.discardManual(manual.occurrenceId);
-      throw new ApiError({
-        status: 'UNAVAILABLE',
-        reason: SCHEDULER_ERROR_REASONS.unavailable,
-        domain: SCHEDULER,
-        message: `The schedule could not be run: ${cause instanceof Error ? cause.message : String(cause)}`,
-      });
+      // The backend's message may name its connection; it goes to the log, not to the browser.
+      this.options.logger?.error(
+        { error: cause, scheduleId: row.id },
+        'The jobs backend refused a manual run',
+      );
+      throw error(
+        'UNAVAILABLE',
+        SCHEDULER_ERROR_REASONS.unavailable,
+        'The schedule could not be run: the jobs backend is not available.',
+      );
     }
     return {
       occurrenceId: manual.occurrenceId,
@@ -299,7 +323,20 @@ export class SchedulerAdministration {
   public async jobsView(canManage: boolean): Promise<SchedulerJobsView> {
     const description = this.options.describeJobs();
     const jobs = this.options.jobs();
-    const queues = jobs ? await jobs.describeQueues().catch(() => []) : [];
+    let queues: Awaited<
+      ReturnType<ManagedJobExecutorService['describeQueues']>
+    > = [];
+    let queueStatus: SchedulerJobsView['queueStatus'] = 'unreachable';
+    if (jobs)
+      try {
+        queues = await jobs.describeQueues();
+        queueStatus = 'reachable';
+      } catch (cause) {
+        this.options.logger?.warn(
+          { error: cause },
+          'Could not read the job queues',
+        );
+      }
     return {
       configuration: description.configuration,
       selectedBy: description.selectedBy,
@@ -312,6 +349,7 @@ export class SchedulerAdministration {
       attempts: description.attempts,
       ...(description.namespace ? { namespace: description.namespace } : {}),
       ...(description.connection ? { connection: description.connection } : {}),
+      queueStatus,
       queues: queues.map((queue) => ({
         scope: queue.scope,
         backend: queue.backend,
@@ -420,7 +458,7 @@ export class SchedulerAdministration {
                   ...(from ? { from } : {}),
                   ...(to ? { to } : {}),
                   ...(limit !== undefined ? { limit } : {}),
-                  runCount,
+                  scheduledCount: Number(row.scheduledCount ?? 0),
                   ...(stored ? { nextRunAt: stored.toISOString() } : {}),
                 },
                 1,
@@ -432,6 +470,7 @@ export class SchedulerAdministration {
         : undefined;
       return {
         id: row.id,
+        sourceType: row.sourceType === 'managed' ? 'managed' : 'code',
         scope: row.scope ?? '',
         jobName,
         backendName: row.backendName ?? 'memory',

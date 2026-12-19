@@ -94,6 +94,11 @@ export async function createSchedulerInstance(
     database,
     appName: 'main',
     findExecutor: (scope) => service.findScheduleExecutor(scope),
+    registeredNames: (scope) =>
+      service
+        .listRegisteredSchedules()
+        .filter((descriptor) => descriptor.scope === scope)
+        .map((descriptor) => descriptor.job.name),
     ...options,
   });
   const waiting = new Map<string, ((event: ScheduleEvent) => void)[]>();
@@ -144,8 +149,11 @@ export function visibleJob(overrides: Partial<ScheduleJob> = {}): ScheduleJob {
   };
 }
 
-export function storeOf(database: () => DatabaseManager): ScheduleStore {
-  return new ScheduleStore(database, 'main');
+export function storeOf(
+  database: () => DatabaseManager,
+  now?: () => Date,
+): ScheduleStore {
+  return new ScheduleStore(database, 'main', now);
 }
 
 export function definitions(database: DatabaseManager): Promise<Row[]> {

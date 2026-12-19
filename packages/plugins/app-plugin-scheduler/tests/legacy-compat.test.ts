@@ -67,12 +67,19 @@ describe('deprecated schedulerServiceToken', () => {
         manualTrigger: false,
       },
     });
-    expect(job!.name).toBe('api-keys.cleanup');
+    expect(job!.name).toBe('api-keys%3Acleanup');
     await expect(job!.execute(context)).resolves.toEqual({ deleted: 4 });
     expect(start).toHaveBeenCalledWith(
       { days: 7 },
-      { scheduleId: 'api-keys.cleanup', occurrenceId: 'run-1' },
+      { scheduleId: 'api-keys%3Acleanup', occurrenceId: 'run-1' },
     );
+  });
+
+  it('gives distinct former keys distinct job names', () => {
+    const names = ['a:b', 'a.b', 'a%3Ab', 'plain'].map(legacyJobName);
+    expect(names).toEqual(['a%3Ab', 'a.b', 'a%253Ab', 'plain']);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.every((name) => !name.includes(':'))).toBe(true);
   });
 
   it('fails a firing whose target is missing, invalid or failed, and refuses a duplicate key', async () => {

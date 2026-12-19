@@ -25,6 +25,8 @@ import {
 } from '@nocobase/service-provider';
 import { CronExpressionParser } from 'cron-parser';
 
+import { SCHEDULE_OUTCOME, type ScheduleCompletion } from './governor.js';
+
 export type JsonValue =
   null | boolean | number | string | JsonValue[] | JsonObject;
 export type JsonObject = { readonly [key: string]: JsonValue };
@@ -99,7 +101,10 @@ export interface ScheduleTargetType<TConfig extends JsonObject = JsonObject> {
 /** @deprecated */
 export interface ScheduleTargetHandle {
   readonly type: string;
-  /** Accepted and ignored: a firing's outcome is what its `execute` returns or throws. */
+  /**
+   * Records the result of a firing whose target answered `accepted`: the run stays `waiting` until it is reported, and
+   * a result reported twice or for a run already closed is ignored.
+   */
   reportCompletion(
     occurrenceId: string,
     reference: ScheduleTargetReference,
@@ -175,7 +180,7 @@ export function defineSchedule(
 
 /** The job name a former key runs under: job names cannot contain `:`. */
 export function legacyJobName(key: string): string {
-  return key.replaceAll(':', '.');
+  return key.replaceAll('%', '%25').replaceAll(':', '%3A');
 }
 
 export interface LegacySchedulerOptions {
@@ -183,6 +188,12 @@ export interface LegacySchedulerOptions {
   /** Adds a job to the Scheduler's executor once the provider has started; before that, start() adds them all. */
   readonly addJob: (job: ScheduleJob) => Promise<unknown> | undefined;
   readonly drain: () => Promise<void>;
+  /** Records the late result of a firing, given the job names it may have run under. */
+  readonly complete?: (
+    jobNames: readonly string[],
+    jobId: string,
+    completion: ScheduleCompletion,
+  ) => Promise<boolean>;
 }
 
 /** The former service bridged onto `@nocobase/jobs`. */
@@ -223,7 +234,27 @@ export class LegacySchedulerService implements SchedulerService {
     this.targets.set(target.type, target as unknown as ScheduleTargetType);
     return {
       type: target.type,
-      reportCompletion: () => Promise.resolve(),
+      reportCompletion: async (occurrenceId, _reference, completion) => {
+        // The firing's job id is the occurrence id the target was given; the schedules of this target type are the
+        // job names it may have run under.
+        const jobNames = [...this.definitions.values()]
+          .filter(
+            (job) =>
+              (job.payload as { target?: { type?: string } } | undefined)
+                ?.target?.type === target.type,
+          )
+          .map((job) => job.name);
+        const recorded = await this.options.complete?.(jobNames, occurrenceId, {
+          status: completion.status,
+          ...(completion.reason ? { reason: completion.reason } : {}),
+          ...(completion.result ? { result: completion.result } : {}),
+        });
+        if (!recorded)
+          this.options.logger?.warn(
+            { type: target.type, occurrenceId },
+            'Ignored the completion of a schedule run that is not waiting for one',
+          );
+      },
     };
   }
 
@@ -271,12 +302,17 @@ export class LegacySchedulerService implements SchedulerService {
           case 'completed':
             return result.result ? { ...result.result } : undefined;
           case 'accepted':
+            // The run stays `waiting` until the target reports its result.
             return {
               accepted: { ...result.reference },
               ...(result.receipt ? { receipt: { ...result.receipt } } : {}),
+              [SCHEDULE_OUTCOME]: { status: 'waiting' },
             };
           case 'skipped':
-            return { skipped: result.reason };
+            return {
+              skipped: result.reason,
+              [SCHEDULE_OUTCOME]: { status: 'skipped', reason: result.reason },
+            };
           case 'failed':
             throw new Error(result.reason);
         }

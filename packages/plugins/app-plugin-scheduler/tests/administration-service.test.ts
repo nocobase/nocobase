@@ -1,5 +1,9 @@
 import type { TestDatabase } from '@nocobase/app-testing/server';
 import { AppConfig } from '@nocobase/app-server/config';
+import type {
+  ManagedJobExecutorService,
+  ScheduleExecutor,
+} from '@nocobase/jobs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { defineSchedulerConfig } from '../server/config.js';
@@ -36,11 +40,12 @@ async function configuration() {
 async function administration(
   instance: SchedulerInstance,
   now?: () => Date,
+  jobs: ManagedJobExecutorService = instance.service,
 ): Promise<SchedulerAdministration> {
   return new SchedulerAdministration({
-    store: storeOf(() => db.database),
+    store: storeOf(() => db.database, now),
     governor: instance.governor,
-    jobs: () => instance.service,
+    jobs: () => jobs,
     config: await configuration(),
     describeJobs: () => ({
       configuration: 'default',
@@ -264,6 +269,27 @@ describe('SchedulerAdministration', () => {
     expect((await occurrences(db.database))[0]).toMatchObject({
       status: 'running',
     });
+    // Every read agrees: the list's last run, both histories' status filters and the attention count.
+    const list = await admin.list({ page: 1, pageSize: 20 }, translate, true);
+    expect(list.data[0]!.lastRun).toMatchObject({
+      id: lostId,
+      status: 'interrupted',
+    });
+    expect(list.meta.counts.attention).toBe(1);
+    const detail = await admin.detail(scheduleId, translate);
+    expect(detail.lastRun).toMatchObject({ status: 'interrupted' });
+    for (const scoped of [{ scheduleId }, {}]) {
+      const interrupted = await admin.occurrences(
+        { ...scoped, statuses: ['interrupted'], limit: 20 },
+        translate,
+      );
+      expect(interrupted.data.map((run) => run.id)).toEqual([lostId]);
+      const running = await admin.occurrences(
+        { ...scoped, statuses: ['running'], limit: 20 },
+        translate,
+      );
+      expect(running.data).toEqual([]);
+    }
 
     const ended = node.recorded('ScheduleEnd');
     const retried = await admin.retry(lostId, 'user-3');
@@ -279,6 +305,138 @@ describe('SchedulerAdministration', () => {
       status: 'succeeded',
     });
     gate.resolve();
+  });
+
+  it('refuses to retry a run that is still alive, and hides what the backend said when a run cannot be enqueued', async () => {
+    const gate = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    await register({
+      execute: async () => {
+        started.resolve();
+        await gate.promise;
+      },
+    });
+    const admin = await administration(node);
+    const start = node.recorded('ScheduleStart');
+    const ended = node.recorded('ScheduleEnd');
+    const running = await admin.run(scheduleId, 'user-1');
+    await started.promise;
+    await start;
+    await expect(
+      admin.retry(running.occurrenceId, 'user-1'),
+    ).rejects.toMatchObject({
+      status: 'ABORTED',
+      reason: 'OCCURRENCE_NOT_RETRYABLE',
+      message: expect.stringContaining('still running'),
+    });
+    gate.resolve();
+    await ended;
+
+    const broken = await administration(
+      node,
+      undefined,
+      withExecutor(node, {
+        triggerNow: () =>
+          Promise.reject(new Error('redis://admin:s3cret@cache:6379 refused')),
+      }),
+    );
+    const refused = await broken.run(scheduleId, 'user-1').catch((e) => e);
+    expect(refused).toMatchObject({
+      status: 'UNAVAILABLE',
+      reason: 'SCHEDULER_UNAVAILABLE',
+    });
+    expect(String(refused.message)).not.toContain('s3cret');
+    // The pending run it recorded is withdrawn.
+    expect(await occurrences(db.database)).toHaveLength(1);
+  });
+
+  it('keeps the switch where it was when the backend refuses to pause or resume', async () => {
+    await register({});
+    const refusing = await administration(
+      node,
+      undefined,
+      withExecutor(node, {
+        removeJob: () => Promise.reject(new Error('backend down')),
+        addJob: () => Promise.reject(new Error('backend down')),
+      }),
+    );
+    await expect(
+      refusing.setEnabled(scheduleId, false, translate),
+    ).rejects.toMatchObject({ status: 'UNAVAILABLE' });
+    expect(Boolean(Number((await definitions(db.database))[0]!.enabled))).toBe(
+      true,
+    );
+    expect(await node.executor().getJob('nightly')).toBeDefined();
+
+    const admin = await administration(node);
+    await admin.setEnabled(scheduleId, false, translate);
+    await expect(
+      refusing.setEnabled(scheduleId, true, translate),
+    ).rejects.toMatchObject({ status: 'UNAVAILABLE' });
+    expect(Boolean(Number((await definitions(db.database))[0]!.enabled))).toBe(
+      false,
+    );
+    expect(await node.executor().getJob('nightly')).toBeUndefined();
+  });
+
+  it('redacts history written before redaction existed as it reads it', async () => {
+    await register({});
+    const admin = await administration(node);
+    await db.database
+      .query()
+      .insertInto('schedule_occurrences')
+      .values({
+        id: 'legacy-row',
+        scheduleId,
+        definitionHash: 'hash',
+        status: 'failed',
+        reason: 'login failed for postgres://app:hunter2@db/app',
+        targetType: 'job',
+        resultSummary: JSON.stringify({
+          rows: 3,
+          nested: { apiToken: 'secret-value', list: [{ password: 'p4ss' }] },
+        }),
+        executionCount: 1,
+        scheduledAt: new Date('2026-12-01T00:00:00.000Z'),
+        startedAt: new Date('2026-12-01T00:00:00.000Z'),
+        lastStartedAt: new Date('2026-12-01T00:00:00.000Z'),
+        finishedAt: new Date('2026-12-01T00:00:01.000Z'),
+        createdAt: new Date('2026-12-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-12-01T00:00:01.000Z'),
+        triggerType: 'scheduled',
+      })
+      .execute();
+    for (const page of [
+      await admin.occurrences({ scheduleId, limit: 20 }),
+      await admin.occurrences({ limit: 20 }, translate),
+    ]) {
+      const text = JSON.stringify(page.data);
+      expect(text).toContain('"rows":3');
+      for (const secret of ['hunter2', 'secret-value', 'p4ss'])
+        expect(text).not.toContain(secret);
+    }
+  });
+
+  it('says whether the job queues answered, instead of showing an empty list when they did not', async () => {
+    await register({});
+    const admin = await administration(node);
+    await expect(admin.jobsView(true)).resolves.toMatchObject({
+      queueStatus: 'reachable',
+    });
+    const unreachable = await administration(
+      node,
+      undefined,
+      new Proxy(node.service, {
+        get: (target, property, receiver) =>
+          property === 'describeQueues'
+            ? () => Promise.reject(new Error('connect ECONNREFUSED'))
+            : Reflect.get(target, property, receiver),
+      }),
+    );
+    await expect(unreachable.jobsView(true)).resolves.toMatchObject({
+      queueStatus: 'unreachable',
+      queues: [],
+    });
   });
 
   it('pages history newest first by a (scheduledAt, id) cursor and filters it', async () => {
@@ -320,3 +478,24 @@ describe('SchedulerAdministration', () => {
     expect(Number(definition!.runCount)).toBe(5);
   });
 });
+
+/** The instance's jobs service, with some methods of the `reports` executor replaced. */
+function withExecutor(
+  instance: SchedulerInstance,
+  overrides: Partial<Record<keyof ScheduleExecutor, unknown>>,
+): ManagedJobExecutorService {
+  const executor = instance.executor();
+  const patched = new Proxy(executor, {
+    get: (target, property, receiver) =>
+      property in overrides
+        ? overrides[property as keyof ScheduleExecutor]
+        : Reflect.get(target, property, receiver),
+  });
+  return new Proxy(instance.service, {
+    get: (target, property, receiver) =>
+      property === 'findScheduleExecutor'
+        ? (scope: string) =>
+            scope === 'reports' ? patched : target.findScheduleExecutor(scope)
+        : Reflect.get(target, property, receiver),
+  });
+}

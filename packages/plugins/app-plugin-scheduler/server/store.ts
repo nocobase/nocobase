@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 
-import type { DatabaseManager, Row } from '@nocobase/db';
+import type {
+  DatabaseManager,
+  Expression,
+  ExpressionBuilder,
+  Row,
+  SqlBool,
+} from '@nocobase/db';
 
 import type {
   OccurrenceStatus,
@@ -11,6 +17,7 @@ import type {
   ScheduleTriggerType,
   ScheduleVisibility,
 } from '../shared/types.js';
+import { redactReason, redactSummary } from './redact.js';
 
 export const DEFINITIONS = 'schedule_definitions';
 export const OCCURRENCES = 'schedule_occurrences';
@@ -54,6 +61,8 @@ export interface DefinitionRow extends Row {
   nextRunAt?: Date | string | number | null;
   lastRunAt?: Date | string | number | null;
   runCount: number;
+  /** Scheduled firings counted against `runLimit`; manual runs and retries are not. */
+  scheduledCount?: number | string | null;
   lastOccurrenceId?: string | null;
   createdAt: Date | string | number;
   updatedAt: Date | string | number;
@@ -179,11 +188,58 @@ export interface DefinitionQuery {
   readonly limit: number;
 }
 
+type Eb = ExpressionBuilder;
+
+/**
+ * The SQL form of {@link leaseLost} on an occurrence `o` joined to its definition `d`: a `running` run whose lease is
+ * gone reads as `interrupted` everywhere, filters included.
+ */
+export function lostLease(eb: Eb, now: Date): Expression<SqlBool> {
+  return eb.and([
+    eb('o.status', '=', 'running'),
+    eb.or([
+      eb.and([
+        eb('o.leaseExpiresAt', 'is not', null),
+        eb('o.leaseExpiresAt', '<=', now),
+      ]),
+      eb.and([
+        eb('o.leaseExpiresAt', 'is', null),
+        eb.or([
+          eb('d.overlap', '=', 'allow'),
+          eb('o.leaseToken', 'is', null),
+          eb('d.activeOccurrenceId', 'is', null),
+          eb('d.activeOccurrenceId', '<>', eb.ref('o.id')),
+          eb('d.leaseExpiresAt', 'is', null),
+          eb('d.leaseExpiresAt', '<=', now),
+        ]),
+      ]),
+    ]),
+  ]);
+}
+
+/** Runs whose status, as the API reads it, is one of `statuses`. */
+function statusIn(
+  eb: Eb,
+  statuses: readonly OccurrenceStatus[],
+  now: Date,
+): Expression<SqlBool> {
+  const stored = statuses.filter((status) => status !== 'running');
+  const clauses: Expression<SqlBool>[] = [];
+  if (stored.length) clauses.push(eb('o.status', 'in', [...stored]));
+  if (statuses.includes('running'))
+    clauses.push(
+      eb.and([eb('o.status', '=', 'running'), eb.not(lostLease(eb, now))]),
+    );
+  if (statuses.includes('interrupted')) clauses.push(lostLease(eb, now));
+  return eb.or(clauses);
+}
+
 /** Reads the definitions and run history of one application. Writes belong to the governor and the routes. */
 export class ScheduleStore {
   public constructor(
     private readonly database: () => DatabaseManager,
     public readonly appName: string,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   private query() {
@@ -257,15 +313,16 @@ export class ScheduleStore {
     return counts;
   }
 
-  /** Active schedules whose latest firing failed. */
+  /** Active schedules whose latest firing failed, was interrupted or lost its instance. */
   private async countAttention(): Promise<number> {
+    const now = this.now();
     const row = await this.query()
       .selectFrom(`${DEFINITIONS} as d`)
       .innerJoin(`${OCCURRENCES} as o`, 'o.id', 'd.lastOccurrenceId')
       .select((eb) => [eb.fn.countAll().as('total')])
       .where('d.appName', '=', this.appName)
       .where('d.lifecycleState', '=', 'active')
-      .where('o.status', 'in', ['failed', 'interrupted'])
+      .where((eb) => statusIn(eb, ['failed', 'interrupted'], now))
       .executeTakeFirst<Row>();
     return Number(row?.total ?? 0);
   }
@@ -282,38 +339,32 @@ export class ScheduleStore {
     return Number(row?.total ?? 0);
   }
 
-  /** The latest firing of each definition, by occurrence id. */
+  /** The latest firing of each definition, by occurrence id, as the API reads it. */
   public async lastRuns(
     occurrenceIds: readonly string[],
   ): Promise<Map<string, ScheduleLastRun>> {
     const result = new Map<string, ScheduleLastRun>();
     if (occurrenceIds.length === 0) return result;
     const rows = await this.query()
-      .selectFrom<OccurrenceRow>(OCCURRENCES)
-      .select([
-        'id',
-        'status',
-        'reason',
-        'triggerType',
-        'scheduledAt',
-        'finishedAt',
-        'durationMs',
-      ])
-      .where('id', 'in', [...occurrenceIds])
-      .execute<OccurrenceRow>();
+      .selectFrom(`${OCCURRENCES} as o`)
+      .innerJoin(`${DEFINITIONS} as d`, 'd.id', 'o.scheduleId')
+      .selectAll('o')
+      .select(DEFINITION_LEASE)
+      .where('o.id', 'in', [...occurrenceIds])
+      .execute<OccurrenceRow & DefinitionLease>();
+    const now = this.now();
     for (const row of rows) {
-      const reason = row.reason ?? undefined;
-      const scheduledAt = isoOf(row.scheduledAt);
-      const finishedAt = isoOf(row.finishedAt);
-      const durationMs = numberOf(row.durationMs);
-      result.set(String(row.id), {
-        id: String(row.id),
-        status: row.status,
-        triggerType: row.triggerType ?? 'scheduled',
-        ...(reason ? { reason } : {}),
-        ...(scheduledAt ? { scheduledAt } : {}),
-        ...(finishedAt ? { finishedAt } : {}),
-        ...(durationMs !== undefined ? { durationMs } : {}),
+      const view = occurrenceView(row, now, leaseOf(row));
+      result.set(view.id, {
+        id: view.id,
+        status: view.status,
+        triggerType: view.triggerType,
+        ...(view.reason ? { reason: view.reason } : {}),
+        scheduledAt: view.scheduledAt,
+        ...(view.finishedAt ? { finishedAt: view.finishedAt } : {}),
+        ...(view.durationMs !== undefined
+          ? { durationMs: view.durationMs }
+          : {}),
       });
     }
     return result;
@@ -344,11 +395,7 @@ export class ScheduleStore {
       .selectFrom(`${OCCURRENCES} as o`)
       .innerJoin(`${DEFINITIONS} as d`, 'd.id', 'o.scheduleId')
       .selectAll('o')
-      .select([
-        'd.overlap as definitionOverlap',
-        'd.activeOccurrenceId as definitionActiveOccurrenceId',
-        'd.leaseExpiresAt as definitionLeaseExpiresAt',
-      ])
+      .select(DEFINITION_LEASE)
       .where('o.id', '=', id)
       .where('d.appName', '=', this.appName)
       .executeTakeFirst<OccurrenceRow & DefinitionLease>();
@@ -397,11 +444,7 @@ export class ScheduleStore {
       .selectFrom(`${OCCURRENCES} as o`)
       .innerJoin(`${DEFINITIONS} as d`, 'd.id', 'o.scheduleId')
       .selectAll('o')
-      .select([
-        'd.overlap as definitionOverlap',
-        'd.activeOccurrenceId as definitionActiveOccurrenceId',
-        'd.leaseExpiresAt as definitionLeaseExpiresAt',
-      ])
+      .select(DEFINITION_LEASE)
       .where('d.appName', '=', this.appName);
     if (withTitles)
       selected = selected.select([
@@ -411,8 +454,10 @@ export class ScheduleStore {
       ]);
     if (query.scheduleId !== undefined)
       selected = selected.where('o.scheduleId', '=', query.scheduleId);
-    if (query.statuses?.length)
-      selected = selected.where('o.status', 'in', [...query.statuses]);
+    const now = this.now();
+    const statuses = query.statuses;
+    if (statuses?.length)
+      selected = selected.where((eb) => statusIn(eb, statuses, now));
     if (query.triggerType)
       selected = selected.where('o.triggerType', '=', query.triggerType);
     if (query.from)
@@ -442,8 +487,30 @@ export class ScheduleStore {
 /** The lease of an occurrence's definition, read with the occurrence. */
 export interface DefinitionLease {
   definitionOverlap?: string | null;
+  definitionActiveLeaseToken?: string | null;
   definitionActiveOccurrenceId?: string | null;
   definitionLeaseExpiresAt?: Date | string | number | null;
+}
+
+/** The columns that read {@link DefinitionLease} from a definition joined as `d`. */
+export const DEFINITION_LEASE: string[] = [
+  'd.overlap as definitionOverlap',
+  'd.activeLeaseToken as definitionActiveLeaseToken',
+  'd.activeOccurrenceId as definitionActiveOccurrenceId',
+  'd.leaseExpiresAt as definitionLeaseExpiresAt',
+];
+
+/** The definition side of {@link leaseLost} for a row read with {@link DEFINITION_LEASE}. */
+export function leaseOf(row: DefinitionLease): {
+  overlap?: string | null;
+  activeOccurrenceId?: string | null;
+  leaseExpiresAt?: Date | string | number | null;
+} {
+  return {
+    overlap: row.definitionOverlap,
+    activeOccurrenceId: row.definitionActiveOccurrenceId,
+    leaseExpiresAt: row.definitionLeaseExpiresAt,
+  };
 }
 
 /**
@@ -487,8 +554,11 @@ export function occurrenceView(
     isoOf(row.scheduledAt) ?? isoOf(row.startedAt) ?? now.toISOString();
   const finishedAt = isoOf(row.finishedAt);
   const durationMs = numberOf(row.durationMs);
-  const summary = jsonOf(row.resultSummary);
-  const reason = expired ? 'lease-expired' : (row.reason ?? undefined);
+  // History written before redaction existed is redacted as it is read.
+  const summary = jsonOf(redactSummary(jsonOf(row.resultSummary)));
+  const reason = expired
+    ? 'lease-expired'
+    : (redactReason(row.reason ?? undefined) ?? undefined);
   return {
     id: String(row.id),
     scheduleId: String(row.scheduleId),

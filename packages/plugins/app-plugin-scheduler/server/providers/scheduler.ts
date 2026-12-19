@@ -14,7 +14,7 @@ import type {
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { readSchedulerSettings, type SchedulerConfig } from '../config.js';
-import { SchedulerGovernor } from '../governor.js';
+import { SchedulerGovernor, type OrphanSchedule } from '../governor.js';
 import { describeSchedulerJobs } from '../jobs-info.js';
 import {
   LegacySchedulerService,
@@ -72,6 +72,10 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
       appName: this.app.appName,
       logger,
       findExecutor: (scope) => this.jobs()?.findScheduleExecutor(scope),
+      registeredNames: (scope) =>
+        (this.jobs()?.listRegisteredSchedules() ?? [])
+          .filter((descriptor) => descriptor.scope === scope)
+          .map((descriptor) => descriptor.job.name),
     });
     this.governor = governor;
     // Synchronous and without IO: the governor reaches the database only once a schedule is written or fires.
@@ -83,6 +87,7 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
           store: new ScheduleStore(database, this.app.appName),
           governor,
           jobs: () => this.jobs(),
+          logger,
           config: this.app.config,
           describeJobs: () =>
             describeSchedulerJobs({
@@ -100,6 +105,13 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
         addJob: (job) =>
           this.started ? this.executor?.addJob(job) : undefined,
         drain: () => this.executor?.shutdown() ?? Promise.resolve(),
+        complete: (jobNames, jobId, completion) =>
+          governor.completeWaiting(
+            SCHEDULER_SCOPE,
+            jobNames,
+            jobId,
+            completion,
+          ),
       });
       return this.legacy;
     });
@@ -135,7 +147,7 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
     const jobs = this.jobs();
     if (!jobs || !this.governor) return;
     if (!readSchedulerSettings(this.app.config).autoPrune) return;
-    let orphans: { scope: string; jobName: string }[];
+    let orphans: OrphanSchedule[];
     try {
       orphans = await this.governor.archiveUnregistered(
         jobs.listRegisteredSchedules(),
@@ -152,12 +164,16 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
       { schedules: orphans },
       'Archived the schedules no loaded plugin registers',
     );
-    for (const { scope, jobName } of orphans) {
+    for (const { scope, jobName, backendName } of orphans) {
       try {
-        // A scope no loaded plugin uses has no executor yet: open one without consuming, to remove its rule.
+        // A scope no loaded plugin uses has no executor yet: open one on the backend the rule was written to, without
+        // consuming, to remove its rule.
         let executor = jobs.findScheduleExecutor(scope);
         if (!executor) {
-          executor = jobs.getScheduleExecutor(scope);
+          executor = jobs.getScheduleExecutor(
+            scope,
+            backendName === 'memory' ? undefined : backendName,
+          );
           await executor.setup({ consume: false });
         }
         await executor.removeJob(jobName);

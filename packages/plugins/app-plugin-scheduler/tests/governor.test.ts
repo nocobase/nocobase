@@ -1,8 +1,14 @@
 import type { TestDatabase } from '@nocobase/app-testing/server';
+import type { ScheduleEvent } from '@nocobase/jobs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LEASE_TTL_MS } from '../server/governor.js';
-import { definitionIdOf, occurrenceIdOf } from '../server/store.js';
+import { LegacySchedulerService } from '../server/legacy-compat.js';
+import {
+  ScheduleStore,
+  definitionIdOf,
+  occurrenceIdOf,
+} from '../server/store.js';
 import {
   createSchedulerDatabase,
   createSchedulerInstance,
@@ -101,16 +107,19 @@ describe('SchedulerGovernor registration', () => {
     expect(Boolean(Number(row!.enabled))).toBe(true);
   });
 
-  it('archives the schedules a scope stops registering and removes their rules', async () => {
+  it('archives the schedules a scope stops registering and removes their rules, and only hides the ones it keeps internal', async () => {
     const first = await instance();
     await first.executor().addJob(visibleJob());
     await first.executor().addJob(visibleJob({ name: 'weekly' }));
+    await first.executor().addJob(visibleJob({ name: 'poll' }));
     await first.executor().setup();
     await first.dispose();
     instances.splice(instances.indexOf(first), 1);
 
     const next = await instance();
     await next.executor().addJob(visibleJob());
+    // Still registered, no longer shown: its rule must keep firing.
+    await next.executor().addJob(visibleJob({ name: 'poll', meta: undefined }));
     await next.executor().setup();
     await settle(10);
     const rows = await definitions(db.database);
@@ -120,9 +129,11 @@ describe('SchedulerGovernor registration', () => {
       expect.arrayContaining([
         ['nightly', 'active', null],
         ['weekly', 'inactive', 'definition_removed'],
+        ['poll', 'inactive', 'definition_hidden'],
       ]),
     );
     expect(await next.executor().getJob('weekly')).toBeUndefined();
+    expect(await next.executor().getJob('poll')).toBeDefined();
     // A whole plugin gone: nothing registers its scope any more.
     await next.executor('billing').addJob(visibleJob({ name: 'invoice' }));
     await next.executor('billing').setup();
@@ -131,10 +142,18 @@ describe('SchedulerGovernor registration', () => {
         .listRegisteredSchedules()
         .filter((schedule) => schedule.scope !== 'billing'),
     );
-    expect(orphans).toEqual([{ scope: 'billing', jobName: 'invoice' }]);
+    expect(orphans).toEqual([
+      { scope: 'billing', jobName: 'invoice', backendName: 'memory' },
+    ]);
+    // After a full start, a job registered without meta.visibility is hidden, not orphaned.
+    await next.executor('billing').addJob(visibleJob({ name: 'sync' }));
+    await next.executor('billing').removeJob('sync');
+    await expect(
+      next.governor.archiveUnregistered(next.service.listRegisteredSchedules()),
+    ).resolves.toEqual([]);
   });
 
-  it('caps the remaining runs of a limited schedule by the runs already recorded', async () => {
+  it('caps the remaining runs of a limited schedule by its scheduled firings, not by manual runs', async () => {
     const { executor, recorded } = await instance();
     const job = visibleJob({ options: { cron: '0 0 1 1 *', limit: 3 } });
     await executor().addJob(job);
@@ -142,10 +161,40 @@ describe('SchedulerGovernor registration', () => {
     const ended = recorded('ScheduleEnd');
     await executor().triggerNow('nightly');
     await ended;
+    const [manual] = await definitions(db.database);
+    expect([Number(manual!.runCount), Number(manual!.scheduledCount)]).toEqual([
+      1, 0,
+    ]);
     const second = await instance();
     await second.executor().addJob(job);
     await second.executor().setup();
-    expect((await second.executor().getJob('nightly'))?.options.limit).toBe(2);
+    expect((await second.executor().getJob('nightly'))?.options.limit).toBe(3);
+
+    await db.database
+      .query()
+      .updateTable('schedule_definitions')
+      .set({ scheduledCount: 1 })
+      .where('id', '=', scheduleId)
+      .execute();
+    const third = await instance();
+    await third.executor().addJob(job);
+    await third.executor().setup();
+    expect((await third.executor().getJob('nightly'))?.options.limit).toBe(2);
+  });
+
+  it('refuses to write or run a visible schedule while its tables cannot be read', async () => {
+    const flaky = flakyDatabase(db.database);
+    const node = await instance({}, () => flaky.database);
+    const execute = vi.fn(async () => undefined);
+    await node.executor().addJob(visibleJob({ execute }));
+    flaky.failNext(3);
+    await expect(node.executor().setup()).rejects.toThrow(
+      'The Scheduler cannot read its schedules',
+    );
+    expect(await definitions(db.database)).toEqual([]);
+    // The database is back: the next setup checks and writes it.
+    await node.executor().setup();
+    expect(await node.executor().getJob('nightly')).toBeDefined();
   });
 });
 
@@ -465,5 +514,285 @@ describe('SchedulerGovernor runs', () => {
     const [finished] = await occurrences(db.database);
     expect(finished).toMatchObject({ status: 'succeeded' });
     expect(finished!.leaseExpiresAt).toBeNull();
+  });
+});
+
+describe('SchedulerGovernor fencing', () => {
+  const event = (
+    name: ScheduleEvent['name'],
+    jobId: string,
+    extra: Partial<ScheduleEvent> = {},
+  ): ScheduleEvent => ({
+    name,
+    scope: 'reports',
+    backendName: 'memory',
+    jobName: 'nightly',
+    jobId,
+    trigger: 'manual',
+    scheduledAt: new Date('2026-12-19T00:00:00.000Z'),
+    runAt: new Date('2026-12-19T00:00:00.000Z'),
+    ...extra,
+  });
+  const run = (jobId: string) => ({
+    scope: 'reports',
+    jobName: 'nightly',
+    jobId,
+    trigger: 'manual' as const,
+    overlap: 'skip' as const,
+  });
+
+  // Instance A takes the lease, then stalls before its start is recorded; B takes the schedule over meanwhile.
+  async function stalledStart(sameJobId: boolean) {
+    const clock = manualClock();
+    const a = await instance({
+      now: clock.now,
+      heartbeatIntervalMs: 3_600_000,
+    });
+    const b = await instance({ now: clock.now });
+    for (const node of [a, b]) {
+      await node.executor().addJob(visibleJob());
+      await node.executor().setup();
+    }
+    await expect(a.governor.onBeforeRun(run('a'))).resolves.toBe('run');
+    clock.advance(LEASE_TTL_MS + 1);
+    const bJob = sameJobId ? 'a' : 'b';
+    await expect(b.governor.onBeforeRun(run(bJob))).resolves.toBe('run');
+    await b.governor.onEvent(event('ScheduleStart', bJob));
+    // A resumes: its start and its end come late.
+    await a.governor.onEvent(event('ScheduleStart', 'a'));
+    await a.governor.onEvent(
+      event('ScheduleEnd', 'a', { result: { from: 'stalled' } }),
+    );
+    await b.governor.onEvent(
+      event('ScheduleEnd', bJob, { result: { from: 'current' } }),
+    );
+    return { bId: occurrenceIdOf(scheduleId, bJob) };
+  }
+
+  it('records nothing from a start delivered after another instance took the schedule over', async () => {
+    const { bId } = await stalledStart(false);
+    const rows = await occurrences(db.database);
+    expect(rows.map((row) => [row.id, row.status])).toEqual([
+      [bId, 'succeeded'],
+    ]);
+    expect(JSON.parse(String(rows[0]!.resultSummary))).toEqual({
+      from: 'current',
+    });
+    const [definition] = await definitions(db.database);
+    expect(Number(definition!.runCount)).toBe(1);
+    expect(definition!.lastOccurrenceId).toBe(bId);
+    expect(definition!.activeLeaseToken).toBeNull();
+  });
+
+  it('does not reopen or overwrite a run of the same firing another instance took over', async () => {
+    const { bId } = await stalledStart(true);
+    const [row] = await occurrences(db.database);
+    expect(row).toMatchObject({ id: bId, status: 'succeeded' });
+    expect(Number(row!.executionCount)).toBe(1);
+    expect(JSON.parse(String(row!.resultSummary))).toEqual({
+      from: 'current',
+    });
+    const [definition] = await definitions(db.database);
+    expect(Number(definition!.runCount)).toBe(1);
+  });
+
+  it('leaves a run whose lease was renewed after it was read alone, and closes it once it is lost', async () => {
+    const clock = manualClock();
+    const node = await instance({
+      now: clock.now,
+      heartbeatIntervalMs: 3_600_000,
+    });
+    await node.executor().addJob(visibleJob());
+    await node.executor().setup();
+    await node.governor.onBeforeRun(run('a'));
+    await node.governor.onEvent(event('ScheduleStart', 'a'));
+    const store = new ScheduleStore(() => db.database, 'main', clock.now);
+    const id = occurrenceIdOf(scheduleId, 'a');
+    clock.advance(LEASE_TTL_MS + 1);
+    const stale = (await store.occurrence(id))!;
+    // The heartbeat lands between the read and the close.
+    await db.database
+      .query()
+      .updateTable('schedule_definitions')
+      .set({ leaseExpiresAt: new Date(clock.now().getTime() + LEASE_TTL_MS) })
+      .where('id', '=', scheduleId)
+      .execute();
+    await expect(node.governor.closeExpired(stale)).resolves.toEqual({
+      status: 'running',
+      closed: false,
+    });
+    expect((await occurrences(db.database))[0]).toMatchObject({
+      status: 'running',
+    });
+    clock.advance(LEASE_TTL_MS + 1);
+    await expect(
+      node.governor.closeExpired((await store.occurrence(id))!),
+    ).resolves.toEqual({ status: 'interrupted', closed: true });
+    const [definition] = await definitions(db.database);
+    expect(definition!.activeLeaseToken).toBeNull();
+  });
+});
+
+describe('SchedulerGovernor start barrier', () => {
+  it('keeps the lease locked while a start is written, so a takeover waits and finds it renewed', async () => {
+    const clock = manualClock();
+    const gate = Promise.withResolvers<void>();
+    const paused = Promise.withResolvers<void>();
+    let armed = false;
+    // Pauses A between the lease check and the occurrence insert of its start.
+    const barrier = new Proxy(db.database, {
+      get(target, property, receiver) {
+        if (property === 'transaction')
+          return (callback: (connection: unknown) => Promise<unknown>) =>
+            target.transaction(async (connection) => {
+              const query = new Proxy(connection.query, {
+                get(inner, name, innerReceiver) {
+                  const value: unknown = Reflect.get(
+                    inner,
+                    name,
+                    innerReceiver,
+                  );
+                  if (name === 'selectFrom' && armed)
+                    return (table: string) => {
+                      const builder = (
+                        inner.selectFrom as (t: string) => unknown
+                      )(table);
+                      if (table !== 'schedule_occurrences') return builder;
+                      armed = false;
+                      paused.resolve();
+                      return new Proxy(builder as object, {
+                        get(b, key, r) {
+                          const member: unknown = Reflect.get(b, key, r);
+                          if (typeof member !== 'function') return member;
+                          return (...args: unknown[]) => {
+                            const next = (
+                              member as (...a: unknown[]) => unknown
+                            ).apply(b, args);
+                            if (key !== 'executeTakeFirst') return next;
+                            return gate.promise.then(() => next);
+                          };
+                        },
+                      });
+                    };
+                  return typeof value === 'function'
+                    ? value.bind(inner)
+                    : value;
+                },
+              });
+              return callback({ ...connection, query });
+            });
+        const value: unknown = Reflect.get(target, property, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const a = await instance(
+      { now: clock.now, heartbeatIntervalMs: 3_600_000 },
+      () => barrier,
+    );
+    const b = await instance({ now: clock.now });
+    for (const node of [a, b]) {
+      await node.executor().addJob(visibleJob());
+      await node.executor().setup();
+    }
+    const input = (jobId: string) => ({
+      scope: 'reports',
+      jobName: 'nightly',
+      jobId,
+      trigger: 'manual' as const,
+      overlap: 'skip' as const,
+    });
+    await a.governor.onBeforeRun(input('a'));
+    clock.advance(LEASE_TTL_MS - 1);
+    armed = true;
+    const start = a.governor.onEvent({
+      name: 'ScheduleStart',
+      scope: 'reports',
+      backendName: 'memory',
+      jobName: 'nightly',
+      jobId: 'a',
+      trigger: 'manual',
+      scheduledAt: clock.now(),
+      runAt: clock.now(),
+    });
+    await paused.promise;
+    // A's lease would have run out by now, had its start not renewed it.
+    clock.advance(2);
+    const takeover = b.governor.onBeforeRun(input('b'));
+    await settle(20);
+    gate.resolve();
+    await start;
+    await expect(takeover).resolves.toBe('skip');
+    const [row] = await occurrences(db.database);
+    expect(row).toMatchObject({
+      id: occurrenceIdOf(scheduleId, 'a'),
+      status: 'running',
+    });
+  }, 15_000);
+});
+
+describe('SchedulerGovernor outcomes of former targets', () => {
+  const scope = '@nocobase/app-plugin-scheduler';
+
+  it('keeps an accepted firing waiting until its target reports, and records a skipped one as skipped', async () => {
+    const node = await instance();
+    const legacy = new LegacySchedulerService({
+      addJob: () => undefined,
+      drain: async () => undefined,
+      complete: (jobNames, jobId, completion) =>
+        node.governor.completeWaiting(scope, jobNames, jobId, completion),
+    });
+    let answer: 'accepted' | 'skipped' = 'accepted';
+    const handle = legacy.registerTarget({
+      type: 'export',
+      title: 'Export',
+      validate: () => ({ valid: true }),
+      start: async () =>
+        answer === 'accepted'
+          ? { state: 'accepted', reference: { type: 'task', id: '7' } }
+          : { state: 'skipped', reason: 'nothing to export' },
+    });
+    legacy.defineSchedule({
+      key: 'exports:nightly',
+      title: 'Nightly export',
+      schedule: { cron: '0 3 * * *' },
+      target: { type: 'export', config: {} },
+    });
+    const executor = node.executor(scope);
+    for (const job of legacy.jobs()) await executor.addJob(job);
+    await executor.setup();
+    const id = definitionIdOf('main', scope, 'exports%3Anightly');
+    const status = async (jobId: string) =>
+      (await occurrences(db.database)).find(
+        (row) => row.id === occurrenceIdOf(id, jobId),
+      );
+
+    const accepted = node.recorded('ScheduleEnd');
+    const first = await executor.triggerNow('exports%3Anightly');
+    await accepted;
+    expect(await status(first.jobId)).toMatchObject({ status: 'waiting' });
+    await handle.reportCompletion(
+      first.jobId,
+      { type: 'task', id: '7' },
+      { status: 'failed', reason: 'export failed: password=hunter2' },
+    );
+    const failed = await status(first.jobId);
+    expect(failed).toMatchObject({ status: 'failed' });
+    expect(String(failed!.reason)).not.toContain('hunter2');
+    // A second report of a closed run changes nothing.
+    await handle.reportCompletion(
+      first.jobId,
+      { type: 'task', id: '7' },
+      { status: 'succeeded' },
+    );
+    expect(await status(first.jobId)).toMatchObject({ status: 'failed' });
+
+    answer = 'skipped';
+    const skipped = node.recorded('ScheduleEnd');
+    const second = await executor.triggerNow('exports%3Anightly');
+    await skipped;
+    expect(await status(second.jobId)).toMatchObject({
+      status: 'skipped',
+      reason: 'nothing to export',
+    });
   });
 });

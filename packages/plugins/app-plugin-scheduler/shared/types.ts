@@ -54,8 +54,31 @@ export interface ScheduleRule {
   readonly timezone: string;
 }
 
+/**
+ * Where a Schedule comes from. `code`: a plugin registered it with `ScheduleExecutor.addJob()`. `managed` is reserved
+ * for the second phase, when an administrator creates a Schedule from a {@link ScheduleTemplate}; nothing writes it
+ * yet.
+ */
+export type ScheduleSourceType = 'code' | 'managed';
+
+/**
+ * Reserved for the second phase and not read by anything yet: what a plugin will offer administrators to create
+ * `managed` Schedules from, through `registerScheduleTemplate()`. Kept here so that the page's "New schedule" entry
+ * and the stored `sourceType` have one shape to grow into.
+ */
+export interface ScheduleTemplate {
+  /** Unique within its scope; the managed Schedules created from it run the job of this name. */
+  readonly name: string;
+  readonly scope: string;
+  readonly title: string | { readonly key: string; readonly ns: string };
+  readonly description?: string | { readonly key: string; readonly ns: string };
+  /** The JSON Schema of the payload an administrator fills in. */
+  readonly payloadSchema?: Readonly<Record<string, unknown>>;
+}
+
 export interface ScheduleView extends ScheduleRule {
   readonly id: string;
+  readonly sourceType: ScheduleSourceType;
   /** The package that registered the job, by convention its package name. */
   readonly scope: string;
   readonly jobName: string;
@@ -157,6 +180,11 @@ export interface SchedulerJobsView {
   readonly attempts: number;
   readonly namespace?: string;
   readonly connection?: string;
+  /**
+   * Whether this instance read its job queues just now. `multiInstance` only says the configured backend is shared;
+   * this says it answers. Neither checks that every instance runs the same configuration.
+   */
+  readonly queueStatus: 'reachable' | 'unreachable';
   readonly queues: readonly SchedulerQueueView[];
   readonly settings: SchedulerSettingsView;
 }

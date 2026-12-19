@@ -5,8 +5,10 @@ import type { SchedulerSettings } from './config.js';
 import type { SchedulerGovernor } from './governor.js';
 import {
   DEFINITIONS,
+  DEFINITION_LEASE,
   OCCURRENCES,
   leaseLost,
+  leaseOf,
   type DefinitionLease,
   type OccurrenceRow,
 } from './store.js';
@@ -137,11 +139,7 @@ async function closeAbandoned(
       .selectFrom(`${OCCURRENCES} as o`)
       .innerJoin(`${DEFINITIONS} as d`, 'd.id', 'o.scheduleId')
       .selectAll('o')
-      .select([
-        'd.overlap as definitionOverlap',
-        'd.activeOccurrenceId as definitionActiveOccurrenceId',
-        'd.leaseExpiresAt as definitionLeaseExpiresAt',
-      ])
+      .select(DEFINITION_LEASE)
       .where('d.appName', '=', options.appName)
       .where('o.status', '=', 'running')
       .where('o.lastStartedAt', '<', startedBefore)
@@ -150,16 +148,12 @@ async function closeAbandoned(
       .limit(BATCH)
       .execute<OccurrenceRow & DefinitionLease>();
     for (const row of rows) {
-      const lost = leaseLost(
-        row,
-        {
-          overlap: row.definitionOverlap,
-          activeOccurrenceId: row.definitionActiveOccurrenceId,
-          leaseExpiresAt: row.definitionLeaseExpiresAt,
-        },
-        now,
-      );
-      if (lost && (await options.governor.closeExpired(row))) closed += 1;
+      // Counted only when this run closes it: one renewed or finished meanwhile is left as it is.
+      if (
+        leaseLost(row, leaseOf(row), now) &&
+        (await options.governor.closeExpired(row)).closed
+      )
+        closed += 1;
     }
     if (rows.length < BATCH) break;
     after = String(rows.at(-1)!.id);
