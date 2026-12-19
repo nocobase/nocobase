@@ -1,39 +1,80 @@
 /**
- * One run in a side sheet: its result and reason, the timeline (started, accepted by the target, finished), how often it
- * was delivered, the target, the related item the target links to (`target.href`) and the target's receipt. A run
- * waiting for its result says the scheduler sets no timeout of its own.
+ * One run in a side drawer: its status and trigger, the timeline from the planned time to how it ended (coloured by
+ * that end), the redacted reason, and what the job returned as indented JSON with a copy button. A failed or
+ * interrupted run of a task that allows manual runs can be run again from here.
  */
 import { useLocale } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { InfoIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from '../../components/ui/sheet.js';
-import type { Occurrence } from '../../lib/api.js';
-import { formatTime } from '../../lib/format.js';
+import type { OccurrenceView, ScheduleView } from '../../lib/api.js';
+import { formatFullTime } from '../../lib/format.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
-import { reasonText, summaryText } from './occurrence-text.js';
-import { Code, Field, StatusTag } from './parts.js';
+import { canRetry, runTime } from '../../lib/schedule-state.js';
+import type { OccurrenceStatus } from '../../../shared/types.js';
+import { durationOf, reasonText, summaryJson } from './occurrence-text.js';
+import { CopyButton, StatusTag, TriggerTag } from './parts.js';
+import { RetryButton } from './schedule-actions.js';
 
 export interface OpenRun {
-  readonly occurrence: Occurrence;
-  readonly title: string;
-  readonly targetLabel?: string;
+  readonly occurrence: OccurrenceView;
+  readonly schedule?: ScheduleView;
 }
 
-const UNFINISHED = new Set(['pending', 'running', 'waiting']);
+type StepTone = 'success' | 'danger' | 'warning' | 'pending';
+
+const STEP_TONES: Readonly<Record<StepTone, string>> = {
+  success: 'bg-emerald-600',
+  danger: 'bg-destructive',
+  warning: 'bg-amber-500',
+  pending: 'bg-muted-foreground/30',
+};
+
+/** How a run ended, as its last step reads and is coloured. */
+function endOf(status: OccurrenceStatus): {
+  readonly key: string;
+  readonly tone: StepTone;
+} {
+  switch (status) {
+    case 'succeeded':
+      return { key: 'succeeded', tone: 'success' };
+    case 'failed':
+    case 'timed_out':
+      return { key: 'failed', tone: 'danger' };
+    case 'skipped':
+      return { key: 'skipped', tone: 'warning' };
+    case 'interrupted':
+    case 'cancelled':
+      return { key: 'interrupted', tone: 'warning' };
+    case 'pending':
+    case 'running':
+    case 'waiting':
+      return { key: 'unfinished', tone: 'pending' };
+    default:
+      return { key: 'finished', tone: 'success' };
+  }
+}
 
 export function RunSheet({
   run,
+  canManage,
+  now,
   onClose,
+  onRetried,
 }: {
   readonly run: OpenRun | undefined;
+  readonly canManage: boolean;
+  readonly now: number;
   readonly onClose: () => void;
+  readonly onRetried: () => void;
 }): ReactElement {
   return (
     <Sheet
@@ -43,125 +84,155 @@ export function RunSheet({
       }}
     >
       <SheetContent className='w-full overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg'>
-        {run ? <RunContent run={run} /> : null}
+        {run ? (
+          <RunContent
+            run={run}
+            canManage={canManage}
+            now={now}
+            onRetried={onRetried}
+          />
+        ) : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function RunContent({ run }: { readonly run: OpenRun }): ReactElement {
+function RunContent({
+  run,
+  canManage,
+  now,
+  onRetried,
+}: {
+  readonly run: OpenRun;
+  readonly canManage: boolean;
+  readonly now: number;
+  readonly onRetried: () => void;
+}): ReactElement {
   const { t } = useSchedulerTranslation();
   const { locale } = useLocale();
-  const { occurrence } = run;
+  const { occurrence, schedule } = run;
+  const title =
+    occurrence.scheduleTitle ?? schedule?.title ?? occurrence.scheduleId;
   const at = (iso: string | undefined) =>
-    formatTime(iso, locale, new Date(), true);
-  const planned = occurrence.scheduledAt ?? occurrence.startedAt;
+    formatFullTime(iso, locale) ?? t('page.none');
   const reason = reasonText(t, occurrence.reason);
-  const summary = summaryText(occurrence.resultSummary);
-  const finished = !UNFINISHED.has(occurrence.status);
-  const steps = [
+  const summary = summaryJson(occurrence.resultSummary);
+  const end = endOf(occurrence.status);
+  const started =
+    occurrence.status !== 'pending' && occurrence.status !== 'skipped';
+  const steps: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly time: string;
+    readonly tone: StepTone;
+  }[] = [
     {
-      key: 'started',
-      label: t('run.started'),
-      time: at(occurrence.startedAt),
-      done: true,
+      key: 'planned',
+      label: t('run.planned'),
+      time: at(runTime(occurrence)),
+      tone: 'success',
     },
-    ...(occurrence.acceptedAt || occurrence.status === 'waiting'
+    ...(started
       ? [
           {
-            key: 'accepted',
-            label: t('run.accepted'),
-            time: at(occurrence.acceptedAt),
-            done: occurrence.acceptedAt !== undefined,
+            key: 'started',
+            label: t('run.started'),
+            time: at(occurrence.startedAt),
+            tone: 'success' as const,
           },
         ]
       : []),
     {
-      key: 'finished',
-      label: t('run.finished'),
-      time: finished ? at(occurrence.finishedAt) : t('run.notYet'),
-      done: finished,
+      key: 'end',
+      label: t(`run.end.${end.key}`),
+      time:
+        end.tone === 'pending'
+          ? t('run.notYet')
+          : at(occurrence.finishedAt ?? occurrence.startedAt),
+      tone: end.tone,
     },
   ];
+  const duration = durationOf(occurrence, now, locale);
   return (
     <>
       <SheetHeader className='border-b pr-12'>
-        <SheetTitle>
-          {t('run.title', { title: run.title, time: at(planned) })}
-        </SheetTitle>
+        <SheetTitle>{title}</SheetTitle>
+        <SheetDescription className='font-mono text-xs'>
+          {occurrence.id}
+        </SheetDescription>
       </SheetHeader>
       <div className='space-y-5 px-4 pb-6'>
         <div className='flex flex-wrap items-center gap-2'>
           <StatusTag status={occurrence.status} />
-          {reason ? (
-            <span className='text-sm text-muted-foreground'>{reason}</span>
+          <TriggerTag occurrence={occurrence} />
+          {duration ? (
+            <span className='ml-auto font-mono text-xs text-muted-foreground'>
+              {t('run.duration', { duration })}
+            </span>
           ) : null}
         </div>
         <section>
-          <h3 className='mb-2 text-sm font-medium'>{t('run.timeline')}</h3>
-          <ol className='space-y-3'>
+          <h3 className='sr-only'>{t('run.timeline')}</h3>
+          <ol className='relative space-y-4 border-l border-border pl-5'>
             {steps.map((step) => (
-              <li key={step.key} className='flex gap-3'>
+              <li key={step.key} className='relative'>
                 <span
+                  aria-hidden
                   className={cn(
-                    'mt-1.5 size-2.5 shrink-0 rounded-full',
-                    step.done ? 'bg-emerald-600' : 'bg-muted-foreground/30',
+                    'absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full ring-4 ring-background',
+                    STEP_TONES[step.tone],
                   )}
                 />
-                <div>
-                  <div className='text-sm font-medium'>{step.label}</div>
-                  <div className='text-xs text-muted-foreground'>
-                    {step.time ?? t('page.none')}
-                  </div>
+                <div className='text-sm font-medium'>{step.label}</div>
+                <div className='font-mono text-xs text-muted-foreground'>
+                  {step.time}
                 </div>
               </li>
             ))}
           </ol>
         </section>
-        <dl className='divide-y'>
-          <Field label={t('run.executions')}>{occurrence.executionCount}</Field>
-          <Field label={t('run.target')}>
-            <span className='inline-flex flex-wrap items-center gap-1.5'>
-              {run.targetLabel && run.targetLabel !== occurrence.target.type ? (
-                <span>{run.targetLabel}</span>
-              ) : null}
-              <Code>{occurrence.target.type}</Code>
-            </span>
-          </Field>
-          {occurrence.target.href || occurrence.target.reference ? (
-            <Field label={t('run.related')}>
-              {occurrence.target.href ? (
-                <a
-                  href={occurrence.target.href}
-                  className='underline underline-offset-4'
-                >
-                  {occurrence.target.reference
-                    ? `${occurrence.target.reference.type} #${occurrence.target.reference.id}`
-                    : occurrence.target.href}
-                </a>
-              ) : (
-                `${occurrence.target.reference!.type} #${occurrence.target.reference!.id}`
-              )}
-            </Field>
-          ) : null}
-          {occurrence.targetReceipt ? (
-            <Field label={t('run.receipt')}>
-              <Code>{JSON.stringify(occurrence.targetReceipt)}</Code>
-            </Field>
-          ) : null}
-          {summary ? (
-            <Field label={t('run.summary')}>
-              <span className='break-words'>{summary}</span>
-            </Field>
-          ) : null}
-        </dl>
-        {occurrence.status === 'waiting' ? (
-          <div className='flex gap-2 rounded-lg bg-sky-500/10 p-3 text-xs text-sky-900 dark:text-sky-200'>
-            <InfoIcon className='mt-0.5 size-4 shrink-0' />
-            <p>{t('run.waitingNote')}</p>
+        {reason ? (
+          <div
+            className={cn(
+              'rounded-lg border p-3 text-sm',
+              end.tone === 'danger'
+                ? 'border-destructive/30 bg-destructive/5'
+                : 'border-amber-500/30 bg-amber-500/5',
+            )}
+          >
+            <div className='mb-1 font-medium'>{t('run.reason')}</div>
+            <p className='[overflow-wrap:anywhere]'>{reason}</p>
           </div>
         ) : null}
+        <section>
+          <div className='mb-1.5 flex items-center justify-between gap-2'>
+            <h3 className='text-xs text-muted-foreground'>
+              {t('run.summary')}
+            </h3>
+            {summary ? (
+              <CopyButton text={summary} label={t('run.copyJson')} />
+            ) : null}
+          </div>
+          <pre className='max-h-80 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs'>
+            {summary ?? t('run.noSummary')}
+          </pre>
+        </section>
+        {occurrence.executionCount > 1 ? (
+          <p className='text-xs text-muted-foreground'>
+            {t('run.executions', { count: occurrence.executionCount })}
+          </p>
+        ) : null}
       </div>
+      {canRetry(occurrence, schedule, canManage) ? (
+        <SheetFooter className='border-t'>
+          <RetryButton
+            occurrence={occurrence}
+            title={title}
+            onDone={onRetried}
+            primary
+          />
+        </SheetFooter>
+      ) : null}
     </>
   );
 }

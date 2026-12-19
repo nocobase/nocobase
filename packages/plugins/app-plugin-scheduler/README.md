@@ -1,70 +1,60 @@
 # @nocobase/app-plugin-scheduler
 
-Code-defined scheduling for NocoBase applications.
+The administration side of the application's recurring jobs. Jobs are written with the jobs service from `@nocobase/app-server/jobs` (`getScheduleExecutor(scope).addJob(...)`); this plugin records every job registered with `meta.visibility` `system` or `business`, shows them on a read-only page, keeps an overlap-free job to one run across instances, records each run and prunes the history. Without the plugin the same jobs run unchanged and nothing is recorded. The guide for writing a job is the `nocobase-app-plugin-scheduler` Skill in `skills/`.
 
-A plugin or application registers a schedule by resolving `schedulerServiceToken`
-and calling `defineSchedule(definition)` during `register()` or `boot()`,
-the same way it calls `registerTarget()`:
+## What the plugin does
 
-```ts
-import { schedulerServiceToken } from '@nocobase/app-plugin-scheduler/server/tokens';
+- **Records definitions automatically.** When a job is added, its scope, name, rule, title, description and policy (`overlap`, `pausable`, `manualTrigger`) are written to `schedule_definitions`. A job its code no longer registers is archived and its rule removed when its scope sets up, and, with `scheduler.autoPrune` on, once the application has started, for scopes no loaded plugin opens, on the backend the rule was written to. A job still registered without `meta.visibility` is only hidden from the page: its rule keeps firing. Nothing needs synchronizing by hand.
+- **Refuses what it cannot check.** While the Scheduler's tables cannot be read, a visible job is neither written to the backend nor run, so a paused job is never switched back on by a database blip; the scope's setup fails and the next setup tries again. A `limit` counts scheduled firings only: running a job by hand does not use it up.
+- **Runs an overlap-free job once across instances.** A firing of a job with `overlap: 'skip'` takes a lease on its definition row with one conditional update and renews it every 20 seconds. Another instance's firing is recorded `skipped`. A lease not renewed for 60 seconds may be taken over by the next firing, which marks the lost run `interrupted`; when the lost instance finishes later, its result is discarded, so it never overwrites the newer run. A firing's start is written in one transaction with a conditional renewal of its lease, so a start delivered late writes nothing either. Each `overlap: 'allow'` run holds its own lease. A retry the backend makes under the same job id reopens the run by the attempt number it records, on whichever instance it runs; an earlier attempt that comes back late changes nothing. A paused job whose rule is still in the backend does not fire on schedule.
+- **Counts each run once.** A run is counted on its definition while that row is locked by the transaction that records the start, so firings starting together on several instances are all counted.
+- **Records each run** with its trigger (`scheduled` or `manual`, and who ran it), duration, a one-line failure reason and the job's returned summary, with values under keys such as `password`, `token`, `secret` or `key` redacted and at most 16 KB kept; history written before redaction existed is redacted as it is read. A run whose start could not be recorded, for example during a database blip, is still recorded when it ends.
+- **Prunes history daily** with the system job `prune-occurrences`: runs planned more than `retentionDays` ago are deleted, then each job keeps its newest `maxOccurrencesPerSchedule` runs, failed and interrupted runs within the retention window kept beyond the limit. It also closes runs left `running` by a stopped instance and manual runs nobody picked up within a day.
 
-public override async boot(): Promise<void> {
-  if (!this.app.container.has(schedulerServiceToken)) return;
-  this.app.container.resolve(schedulerServiceToken).defineSchedule({
-    key: 'daily-sync',
-    title: 'Daily sync',
-    schedule: { cron: '0 0 2 * * *', timezone: 'UTC' },
-    target: {
-      // A target type the application or a plugin registered with `registerTarget()`.
-      type: 'app.daily-sync',
-      config: { batchSize: 100 },
-    },
-  });
-}
-```
+**Make runs idempotent.** A process frozen for longer than the lease can resume after another instance took the job over: its result is discarded, but whatever it already did outside the database happened twice. A job with external side effects must be safe to repeat, for example keyed by the run's `jobId`.
 
-The plugin reconciles declarations into `schedule_definitions` and hands each schedule's rule to the application's jobs service from `@nocobase/app-server/jobs`, on its own `@nocobase/app-plugin-scheduler` scope, with the concurrency and attempts of the `jobs` configuration it runs on. The application's `jobs` configuration selects the backend: `redis` runs every firing once across any number of instances, and `memory` — also the built-in fallback when `jobs.default` is not set — serves one process, keeping its state in memory and writing it under `storage/jobs` when the application stops. The application must compose `JobExecutorServiceProvider`. Scheduler records each firing as an idempotent occurrence whose id is the firing's job id, keeps the run count, last run and next run on the definition, and provides an authenticated, authorized API for listing schedules, inspecting their occurrences and enabling or disabling them. Raw target config is never returned by the API.
+## Page and permissions
 
-## Schedules settings page
+The Client plugin registers **Settings → Automation → Schedules** (`/settings/automation/schedules`). The Tasks tab lists jobs by type (business or system) with their state, rule, next and last run; the Runs tab shows the history of every job, filtered by job, result, trigger and time; the Configuration tab shows the jobs backend, its queues and the history settings with where each value comes from. Everything is read-only unless the job's code allows a change and the user may manage schedules: then the page shows a switch for `pausable` jobs, **Run now** for `manualTrigger` jobs and **Retry** for their failed or interrupted runs. Replace the page with a component for the route id `@nocobase/app-plugin-scheduler:schedules` in `routeComponentOverrides`.
 
-The Client plugin registers the System settings page **Schedules** at `/settings/automation/schedules`, in the built-in automation category, so an application only lists `scheduler()` in its `client/plugins.ts`. It has three tabs: Tasks lists every Schedule with its state, rule, next and last run and totals, opens a Schedule's detail and runs, and pauses or resumes it; Runs shows the history of every Schedule, filtered by Schedule, result and time range; Configuration shows, read-only, the `jobs` configuration Schedules run on, where each value comes from, how to switch to Redis, and the Schedules still active in the database that the running code no longer defines, with the `scheduler sync --finalize` command that cleans them up. The page creates and edits nothing: rules live in code. To replace it entirely, pass a component for the route id `@nocobase/app-plugin-scheduler:schedules` in the application's `routeComponentOverrides`.
+`page:settings.schedules/access` opens the page. `scheduler.schedules/read` reads jobs and runs; `scheduler.schedules/manage` pauses, resumes, runs and retries them and changes the history settings. Neither implies the other, and every route checks its action before looking anything up.
 
-`page:settings.schedules/access` opens Schedules. `scheduler.schedules/read` allows reading schedules and their history. `scheduler.schedules/manage` allows enabling and disabling schedules. The routes are `GET /api/scheduler/schedules` (with `meta.jobs`), `GET /api/scheduler/schedules/:id` (with `upcomingRuns`), `GET /api/scheduler/schedules/:id/occurrences`, `GET /api/scheduler/occurrences` (the history of every Schedule, filtered by `scheduleId`, `status`, `from` and `to`), and `POST /api/scheduler/schedules/:id/enable` and `/disable`.
+| Operation                     | Route                                                  | Action   |
+| ----------------------------- | ------------------------------------------------------ | -------- |
+| `schedulerListSchedules`      | `GET /api/scheduler/schedules`                         | `read`   |
+| `schedulerGetSchedule`        | `GET /api/scheduler/schedules/:scheduleId`             | `read`   |
+| `schedulerListOccurrences`    | `GET /api/scheduler/schedules/:scheduleId/occurrences` | `read`   |
+| `schedulerListAllOccurrences` | `GET /api/scheduler/occurrences`                       | `read`   |
+| `schedulerEnableSchedule`     | `POST /api/scheduler/schedules/:scheduleId/enable`     | `manage` |
+| `schedulerDisableSchedule`    | `POST /api/scheduler/schedules/:scheduleId/disable`    | `manage` |
+| `schedulerRunSchedule`        | `POST /api/scheduler/schedules/:scheduleId/run`        | `manage` |
+| `schedulerRetryOccurrence`    | `POST /api/scheduler/occurrences/:occurrenceId/retry`  | `manage` |
+| `schedulerUpdateConfig`       | `PATCH /api/scheduler/config`                          | `manage` |
 
-The schedules follow `jobs.default` unless `scheduler.jobs` — or the `SCHEDULER_JOBS` environment variable — names another `jobs` configuration for them, such as a Redis configuration with its own `concurrency`. A name the `jobs` section does not define stops the application from starting. Keep `attempts` at `1` for that configuration: a failed dispatch is recorded as the occurrence's outcome, so a retry of the same firing finds it recorded and runs nothing.
+Every answer is sent with `Cache-Control: private, no-store`, every write is audited, and run history pages by a `(scheduledAt, id)` cursor. A switch or run the job's code does not allow answers 403 `SCHEDULE_OPERATION_DISABLED`; running an overlap-free job that is running answers 409 `SCHEDULE_ALREADY_RUNNING`, and retrying a run that is still alive or succeeded answers 409 `OCCURRENCE_NOT_RETRYABLE`. When the jobs backend refuses a switch or a run, the answer is 503 `SCHEDULER_UNAVAILABLE`, the switch keeps its previous state and the backend's message goes to the server log only; a rule the backend took stays switched on even when its next firing could not be noted. The Configuration tab says whether the backend the plugin's jobs run on answered: reachable when the plugin's own executor read its rules (or, without one, a job queue on the same configuration read its counts) within three seconds, not reachable when that failed, and not verified when this instance had nothing on it to ask. It does not check that every instance uses the same configuration. A cluster check reads the same answer from `schedulerReadinessToken` (`@nocobase/app-plugin-scheduler/server`) with `probe()`; the plugin registers no check itself. The routes are documented under the `Scheduler` tag at `/api/swagger/docs`.
 
-`schedulerServiceToken` is the plugin's whole extension surface, with two methods. `registerTarget()` declares what a schedule can point at: how a config is validated, how a firing starts, and how a run that finishes later is inspected, and it returns the handle that reports a terminal outcome. `defineSchedule(definition)` registers a schedule itself; `key` must be unique within the application and forms the schedule's stable identity. Both are read once when the App syncs during startup, so call them from `register()` or `boot()`. Reading and changing schedules afterward is reachable through the HTTP API and the `scheduler sync` command rather than through the service. The HTTP API lives under `/api/scheduler` and is documented under the `Scheduler` tag at `/api/swagger/docs` in the running application.
+## Configuration
 
-Run a non-destructive synchronization with `pnpm nocobase scheduler sync`. A deployment may run `node dist/cli/index.js scheduler sync --finalize` once per App, from any directory, or `pnpm nocobase scheduler sync --finalize` inside `dist/`, to deactivate declarations missing from the complete manifest. The one-shot command writes rules without starting the schedule worker. On the `memory` adapter a running application overwrites what it wrote when it stops; that loses nothing, because every start synchronizes again from the code and removes again the rules of disabled and deactivated definitions.
+An application declares the `scheduler` section with `defineSchedulerConfig()` from `@nocobase/app-plugin-scheduler/server`:
 
-This version replaces the queue-backed scheduling of earlier releases and
-migrates nothing from `queue_schedules` or `queue_jobs`: rules are written again
-on the next start, and run counts start from zero.
+| Key                                   | Environment                              | Default            | Changed on the page |
+| ------------------------------------- | ---------------------------------------- | ------------------ | ------------------- |
+| `scheduler.jobs`                      | `SCHEDULER_JOBS`                         | `jobs.default`     | No, restart         |
+| `scheduler.retentionDays`             | `SCHEDULER_RETENTION_DAYS`               | `90` (1–3650)      | Yes, next cleanup   |
+| `scheduler.maxOccurrencesPerSchedule` | `SCHEDULER_MAX_OCCURRENCES_PER_SCHEDULE` | `1000` (100–50000) | Yes, next cleanup   |
+| `scheduler.autoPrune`                 | `SCHEDULER_AUTO_PRUNE`                   | `true`             | No, restart         |
+
+`scheduler.jobs` names the `jobs` configuration the plugin's own jobs and the deprecated `defineSchedule()` schedules run on. A section declared without the history settings reads their defaults and shows them read-only. An application whose `server/config/scheduler.ts` declares only `jobs`, as the default template's does, saves nothing on the page until it uses `defineSchedulerConfig()`.
+
+## Deprecated compatibility
+
+`schedulerServiceToken` from `@nocobase/app-plugin-scheduler/server/tokens` still resolves: `defineSchedule()` adds a `business`, pausable job under the plugin's scope whose run calls the target given to `registerTarget()`, and `drain()` shuts that executor down. The job's name is the key with `%` and `:` percent-encoded (`api-keys:cleanup` runs as `api-keys%3Acleanup`), so distinct keys keep distinct jobs; the key itself is kept. A target answering `skipped` records a skipped run; one answering `accepted` leaves the run `waiting` until `reportCompletion()` reports its result for the reference it answered with. A report for another reference, such as one from a target started before another instance took the run over, is ignored; one made before the run is recorded `waiting` is kept on the run, redacted and within 16 KB like any summary, applied then and cleared once the run ends. The target starts only once the run's start is recorded. Existing definitions keep their rows and history. `pnpm nocobase scheduler sync` only prints that schedules synchronize automatically. Each logs a deprecation warning once; move to `getScheduleExecutor(scope).addJob()` and remove the plugin's entry from `cli/plugins.ts`.
 
 ## Verification
 
 ```bash
-pnpm --filter @nocobase/app-plugin-scheduler lint
-pnpm --filter @nocobase/app-plugin-scheduler typecheck
-pnpm --filter @nocobase/app-plugin-scheduler test
-pnpm --filter @nocobase/app-plugin-scheduler build
-pnpm --filter @nocobase/app-plugin-scheduler test:integration  # needs Docker; runs against Redis
+pnpm --filter @nocobase/app-plugin-scheduler check
 ```
-
-## Draining before dependency shutdown
-
-Resolve `schedulerServiceToken` from `@nocobase/app-plugin-scheduler/server/tokens` and call `drain(): Promise<void>` before releasing services used by schedule targets. For reverse-order provider shutdown, an application can register a final provider whose `shutdown()` returns `this.app.container.resolve(schedulerServiceToken).drain()`. Stop host HTTP admission and drain other business executors in the appropriate application order; Scheduler does not own them.
-
-The first call synchronously stops admission of reconciliation checks and clears the reconciliation timer. Already admitted checks may overlap as before. Drain waits for those checks, their observation/completion writes, and the existing configured schedule executor, including its state persistence and event delivery. Completion reports remain accepted while the executor or checks are draining. Once both settle, the report entry closes and drain waits for all previously accepted reports and event records before releasing the subscription. A late `reportCompletion()` rejects with `The Scheduler has been drained.` before any storage access, even if drain failed.
-
-Concurrent and repeated calls, including the plugin provider's final shutdown, return the same promise and the same success or failure. A failure does not finish drain early: other admitted work settles first. A single failure is rethrown unchanged; multiple failures use `AggregateError.errors`. Scheduler observes its own event-record failures even though Jobs logs subscriber errors. Infrastructure failures observed by an in-flight reconciliation are included; target inspection failures still mean an unknown target state, and business terminal outcomes retain their existing meaning. Failures already settled before drain began remain the responsibility of their original callers/logs.
-
-Drain is a one-way, process-local boundary with no restart or retry. It does not wait for every durable `waiting` occurrence or for human approval; later processes can use the existing recovery path. It neither cancels business work nor imposes a new deadline. Keep dependencies available until the drain promise settles, and propagate rejection to the host's shutdown error handling. Do not await drain from inside a target, inspection or completion operation that drain itself must wait for.
-
-The same boundary works with an empty manifest, sync-only startup and partial startup failure. Shutdown uses the already selected `scheduler.jobs` executor and does not create a replacement. This contract requires a Jobs revision whose Schedule executor waits for queued event delivery even when backend shutdown fails; the older failure path that returns before delivery is insufficient.
-
-Tracking adds only process-local state and promises. Requests, ticks, claims and runs add no SQL, network request, durable write, transaction or lock. Existing shutdown state-file persistence and occurrence/event writes still occur and must complete; drain does not make those costs zero.
 
 ## Ejecting pages and API routes
 

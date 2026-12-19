@@ -6057,9 +6057,6 @@ importers:
       '@nocobase/authorization':
         specifier: workspace:^
         version: link:../../libs/authorization
-      '@nocobase/jobs':
-        specifier: workspace:^
-        version: link:../../libs/jobs
       '@oclif/core':
         specifier: 'catalog:'
         version: 4.14.0
@@ -6094,6 +6091,9 @@ importers:
       '@nocobase/app-testing':
         specifier: workspace:*
         version: link:../../tools/app-testing
+      '@nocobase/audit':
+        specifier: workspace:*
+        version: link:../../libs/audit
       '@nocobase/db':
         specifier: workspace:*
         version: link:../../libs/db
@@ -6103,6 +6103,9 @@ importers:
       '@nocobase/i18n':
         specifier: workspace:*
         version: link:../../libs/i18n
+      '@nocobase/jobs':
+        specifier: workspace:*
+        version: link:../../libs/jobs
       '@nocobase/service-provider':
         specifier: workspace:*
         version: link:../../libs/service-provider
