@@ -109,6 +109,44 @@ describe('apiKeys configuration', () => {
     ).toEqual(['warning maxScopedKeyDays']);
   });
 
+  it.each([
+    ['personalMaxDays', 366],
+    ['personalMaxDays', -1],
+    ['maxScopedKeyDays', 366],
+    ['maxScopedKeyDays', -1],
+  ] as const)(
+    'refuses %s: %i in config.yml under a stored longest lifetime',
+    (field, days) => {
+      // The store's 0 applies, but config.yml stays what restoring returns to and must hold a valid value.
+      const deployed = { maxScopedKeyDays: 90, [field]: days };
+      expect(
+        validate(
+          { ...deployed, personalMaxDays: 0 },
+          ['personalMaxDays'],
+          deployed,
+        )
+          .map((issue) => issue.split(':')[0])
+          .filter((issue) => issue.startsWith('error')),
+      ).toEqual([`error ${field}`]);
+    },
+  );
+
+  it.each([
+    ['personalDefaultDays', 366],
+    ['personalDefaultDays', -1],
+    ['idleDisableDays', 366],
+    ['idleDisableDays', 7],
+  ] as const)(
+    'refuses %s: %i in config.yml under a stored value',
+    (field, days) => {
+      expect(
+        validate({ [field]: 30 }, [field], { [field]: days }).map(
+          (issue) => issue.split(':')[0],
+        ),
+      ).toEqual([`error ${field}`]);
+    },
+  );
+
   it('lets an unset default expiry follow a shorter longest-allowed', () => {
     // The default 90 days comes from the code, not from the deployment or the page.
     const issues: string[] = [];

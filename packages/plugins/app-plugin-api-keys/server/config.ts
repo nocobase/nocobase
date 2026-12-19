@@ -88,9 +88,40 @@ export function ruleDays(value: unknown): number | null {
   return isWholeNumber(value) && value > 0 ? value : null;
 }
 
+/** The ranges of the rules counted in days, by field, each with what a value outside it is told. */
+const DAY_RULES = {
+  personalMaxDays: {
+    accepts: (days: number) => days >= 0 && days <= MAX_RULE_DAYS,
+    message: `must be 0 for no limit or a whole number of days from 1 to ${MAX_RULE_DAYS}.`,
+  },
+  maxScopedKeyDays: {
+    accepts: (days: number) => days >= 0 && days <= MAX_RULE_DAYS,
+    message: `must be 0 for no limit or a whole number of days from 1 to ${MAX_RULE_DAYS}.`,
+  },
+  personalDefaultDays: {
+    accepts: (days: number) => days >= 1 && days <= MAX_RULE_DAYS,
+    message: `must be a whole number of days from 1 to ${MAX_RULE_DAYS}.`,
+  },
+  idleDisableDays: {
+    accepts: (days: number) =>
+      days === 0 || (days >= MIN_IDLE_DISABLE_DAYS && days <= MAX_RULE_DAYS),
+    message: `must be 0 to turn it off or a whole number of days from ${MIN_IDLE_DISABLE_DAYS} to ${MAX_RULE_DAYS}, leaving a week for the reminder.`,
+  },
+} as const;
+
+type DayRuleField = keyof typeof DAY_RULES;
+
+/** Whether `days` is unset, `null` or a whole number in `field`'s range. */
+const inRange = (field: DayRuleField, days: unknown) =>
+  days === undefined ||
+  days === null ||
+  (isWholeNumber(days) && DAY_RULES[field].accepts(days));
+
 /**
- * Checks the rules wherever they come from, as startup, every reload, `config check` and every save do: the ranges, the
- * default expiry against the longest allowed, and the former name `maxScopedKeyDays`.
+ * Checks the rules wherever they come from, as startup, every reload, `config check` and every save do, in three passes:
+ * what the deployment itself sets (config.yml and the environment), so a value saved to the store cannot hide an
+ * invalid one underneath; whether the former name `maxScopedKeyDays` disagrees with `personalMaxDays` there; and the
+ * values that apply, with the default expiry against the longest allowed.
  */
 export function validateApiKeysConfig(
   value: ApiKeysConfig,
@@ -98,6 +129,13 @@ export function validateApiKeysConfig(
 ): void {
   const explicit = (path: string) =>
     context.isUserProvided(path) || context.isStored?.(path) === true;
+  // What the deployment sets at `path`; a host without layers counts a stored value as not the deployment's.
+  const deployed = (path: keyof ApiKeysConfig): unknown =>
+    context.deployed
+      ? context.deployed(path)
+      : context.isStored?.(path) !== true && context.isUserProvided(path)
+        ? value[path]
+        : undefined;
   for (const path of ['keyAdministrationRoutes', 'systemApiKeyRoutes'] as const)
     if (value[path] !== undefined && typeof value[path] !== 'boolean')
       context.error(path, 'must be a boolean.');
@@ -113,43 +151,29 @@ export function validateApiKeysConfig(
   )
     context.error('allowSameAsMe', 'must be a boolean.');
 
-  const maxDays = (path: 'personalMaxDays' | 'maxScopedKeyDays') => {
-    const days = value[path];
-    if (days === undefined || days === null) return true;
-    if (isWholeNumber(days) && days >= 0 && days <= MAX_RULE_DAYS) return true;
-    context.error(
-      path,
-      `must be 0 for no limit or a whole number of days from 1 to ${MAX_RULE_DAYS}.`,
-    );
-    return false;
-  };
-  maxDays('personalMaxDays');
-  let max = ruleDays(value.personalMaxDays);
-  if (value.maxScopedKeyDays !== undefined && maxDays('maxScopedKeyDays')) {
-    const legacy = ruleDays(value.maxScopedKeyDays);
-    // The two names are compared as the deployment sets them (config.yml and the environment), before a value saved
-    // to the store applies over both: a saved value may replace the former name, but cannot hide that config.yml
-    // disagrees with itself. A host without layers counts a stored value as not the deployment's.
-    const deployedMax = context.deployed
-      ? context.deployed('personalMaxDays')
-      : context.isStored?.('personalMaxDays') !== true &&
-          context.isUserProvided('personalMaxDays')
-        ? value.personalMaxDays
-        : undefined;
-    if (deployedMax === undefined) {
-      // A value saved to the store wins over the former name; without one, the former name sets the limit.
-      if (!explicit('personalMaxDays')) max = legacy;
+  // 1. What the deployment sets, each on its own, whatever the store saves over it.
+  const refused = new Set<DayRuleField>();
+  for (const field of Object.keys(DAY_RULES) as DayRuleField[])
+    if (!inRange(field, deployed(field))) {
+      context.error(field, DAY_RULES[field].message);
+      refused.add(field);
+    }
+
+  // 2. The former name against the current one, both as the deployment sets them.
+  const deployedLegacy = deployed('maxScopedKeyDays');
+  const legacyApplies =
+    deployedLegacy !== undefined && !refused.has('maxScopedKeyDays');
+  if (legacyApplies) {
+    const deployedMax = deployed('personalMaxDays');
+    if (deployedMax === undefined)
       context.warning(
         'maxScopedKeyDays',
         'is a former name: rename it to apiKeys.personalMaxDays.',
         { fix: 'Rename apiKeys.maxScopedKeyDays to apiKeys.personalMaxDays.' },
       );
-    } else if (
-      (deployedMax === null ||
-        (isWholeNumber(deployedMax) &&
-          deployedMax >= 0 &&
-          deployedMax <= MAX_RULE_DAYS)) &&
-      ruleDays(deployedMax) !== legacy
+    else if (
+      !refused.has('personalMaxDays') &&
+      ruleDays(deployedMax) !== ruleDays(deployedLegacy)
     )
       context.error(
         'maxScopedKeyDays',
@@ -164,41 +188,35 @@ export function validateApiKeysConfig(
       );
   }
 
+  // 3. The values that apply, a saved one included, and how they fit together.
+  for (const field of [
+    'personalMaxDays',
+    'personalDefaultDays',
+    'idleDisableDays',
+  ] as const)
+    if (!refused.has(field) && !inRange(field, value[field])) {
+      context.error(field, DAY_RULES[field].message);
+      refused.add(field);
+    }
+  // A personalMaxDays that is set, saved to the store or not, wins over the former name; without one, the former
+  // name sets the limit.
+  const max =
+    !explicit('personalMaxDays') && legacyApplies
+      ? ruleDays(deployedLegacy)
+      : ruleDays(value.personalMaxDays);
   const defaultDays = value.personalDefaultDays;
-  if (defaultDays !== undefined && defaultDays !== null) {
-    if (
-      !isWholeNumber(defaultDays) ||
-      defaultDays < 1 ||
-      defaultDays > MAX_RULE_DAYS
-    )
-      context.error(
-        'personalDefaultDays',
-        `must be a whole number of days from 1 to ${MAX_RULE_DAYS}.`,
-      );
-    // Left at its default, it follows a shorter longest-allowed instead.
-    else if (
-      explicit('personalDefaultDays') &&
-      max !== null &&
-      defaultDays > max
-    )
-      context.error(
-        'personalDefaultDays',
-        'cannot be longer than apiKeys.personalMaxDays.',
-      );
-  }
-
-  const idle = value.idleDisableDays;
+  // Left at its default, it follows a shorter longest-allowed instead.
   if (
-    idle !== undefined &&
-    idle !== null &&
-    !(
-      isWholeNumber(idle) &&
-      (idle === 0 || (idle >= MIN_IDLE_DISABLE_DAYS && idle <= MAX_RULE_DAYS))
-    )
+    !refused.has('personalDefaultDays') &&
+    !refused.has('personalMaxDays') &&
+    isWholeNumber(defaultDays) &&
+    explicit('personalDefaultDays') &&
+    max !== null &&
+    defaultDays > max
   )
     context.error(
-      'idleDisableDays',
-      `must be 0 to turn it off or a whole number of days from ${MIN_IDLE_DISABLE_DAYS} to ${MAX_RULE_DAYS}, leaving a week for the reminder.`,
+      'personalDefaultDays',
+      'cannot be longer than apiKeys.personalMaxDays.',
     );
 }
 
