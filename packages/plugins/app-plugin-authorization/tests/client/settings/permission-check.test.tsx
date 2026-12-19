@@ -397,6 +397,54 @@ it('starts again from the first page when a search is cleared before its results
   expect(pages.some((query) => query.page === '3')).toBe(false);
 });
 
+it('loads more users after one is picked while a next page is on its way and the user is changed', async () => {
+  const user = userEvent.setup();
+  const people = Array.from({ length: 45 }, (_, index) => ({
+    id: `u${index + 1}`,
+    title: `Person ${index + 1}`,
+  }));
+  let release: (() => void) | undefined;
+  let held = true;
+  const state = fixture({
+    users: async (query) => {
+      const page = Number(query.page);
+      // The first second page answers only when released, after the user is changed.
+      if (page === 2 && held) {
+        held = false;
+        await new Promise<void>((resolve) => (release = resolve));
+      }
+      return {
+        data: people.slice((page - 1) * 20, page * 20),
+        meta: { total: people.length },
+      };
+    },
+  });
+  await renderWithApp(page(), {
+    route: '/permission-check',
+    fetch: fetch(state),
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+  );
+  await waitFor(() => expect(release).toBeDefined());
+  await user.click(screen.getByText('Person 3'));
+  await user.click(
+    await screen.findByRole('button', {
+      name: words.changeUser,
+    }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+  ).toBeEnabled();
+  release!();
+  await user.click(
+    screen.getByRole('button', { name: 'Load more (20 of 45)' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Load more (40 of 45)' }),
+  ).toBeEnabled();
+});
+
 it('lays out what a member may do as the role editor does, reading each part once', async () => {
   const user = userEvent.setup();
   const table = (scope: unknown, allFields: boolean, reason: unknown) => ({

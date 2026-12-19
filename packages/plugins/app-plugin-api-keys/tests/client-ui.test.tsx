@@ -679,6 +679,54 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(pages.some(([, page]) => page === 3)).toBe(false);
   });
 
+  it('loads more key options after one is picked while a next page is on its way and the picker is opened again', async () => {
+    const user = userEvent.setup();
+    const keys: KeyOption[] = Array.from({ length: 45 }, (_, index) => ({
+      id: `k${index + 1}`,
+      title: `Key ${index + 1}`,
+    }));
+    let release: (() => void) | undefined;
+    let held = true;
+    const search = vi.fn(async (_query: string, page: number) => {
+      // The first second page is held until the test lets it through, after the picker is opened again.
+      if (page === 2 && held) {
+        held = false;
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      }
+      return { items: keys.slice((page - 1) * 20, page * 20), total: 45 };
+    });
+    function Picker(): ReactElement {
+      const [value, setValue] = useState('');
+      return (
+        <KeyOptionPicker
+          value={value}
+          onChange={(id) => setValue(id ?? '')}
+          search={search}
+          label='System key'
+        />
+      );
+    }
+    await renderUi(<Picker />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+    );
+    await waitFor(() => expect(release).toBeDefined());
+    await user.click(screen.getByText('Key 3'));
+    await user.click(screen.getByRole('button', { name: 'Change' }));
+    expect(
+      await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+    ).toBeEnabled();
+    release?.();
+    await user.click(
+      screen.getByRole('button', { name: 'Load more (20 of 45)' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Load more (40 of 45)' }),
+    ).toBeEnabled();
+  });
+
   it('names the default owner of a new system key and pages the people to choose from', async () => {
     const captured: { form?: ReturnType<typeof useSystemKeyForm> } = {};
     function Owner(): ReactElement {

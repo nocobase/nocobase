@@ -77,6 +77,8 @@ export function useSubjectPages({
     let active = true;
     // Searching waits for a pause in typing, so each keystroke does not send a request.
     const timer = setTimeout(() => {
+      // This first page outdates any next page still on its way, which can no longer clear its own loading state.
+      setMoreFor(undefined);
       authz
         .listSubjects(path, type, {
           ...(search ? { search } : {}),

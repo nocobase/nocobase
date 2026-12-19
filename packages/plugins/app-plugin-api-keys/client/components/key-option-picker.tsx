@@ -103,6 +103,8 @@ export function KeyOptionPicker({
     let active = true;
     // Searching waits for a pause in typing, so each keystroke does not send a request.
     const timer = setTimeout(() => {
+      // This first page outdates any next page still on its way, which can no longer clear its own loading state.
+      setMoreFor(undefined);
       fetchPage(term, 1).then(
         (found) => {
           if (!active || id !== request.current) return;
