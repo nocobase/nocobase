@@ -133,27 +133,43 @@ function storedCompletion(completion: ScheduleCompletion): StoredCompletion {
 const bytesOf = (value: unknown) =>
   Buffer.byteLength(JSON.stringify(value), 'utf8');
 
-/** The kept reports as stored: the newest first to stay, older ones dropped, and a summary dropped last of all. */
+/** The longest reason a report keeps once the kept reports have to be compacted to fit. */
+const COMPACT_REASON_LENGTH = 120;
+
+const TRUNCATED_SUMMARY = JSON.stringify({
+  truncated: true,
+  limit: MAX_SUMMARY_BYTES,
+});
+
+/** A report reduced to what settles a run: its reference and status, a short reason and a placeholder summary. */
+function compactReport(report: EarlyReport): EarlyReport {
+  const { status, reason, resultSummary } = report.completion;
+  return {
+    reference: report.reference,
+    completion: {
+      status,
+      reason:
+        reason && reason.length > COMPACT_REASON_LENGTH
+          ? `${reason.slice(0, COMPACT_REASON_LENGTH - 1)}…`
+          : reason,
+      ...(resultSummary === undefined
+        ? {}
+        : { resultSummary: resultSummary === null ? null : TRUNCATED_SUMMARY }),
+    },
+  };
+}
+
+/**
+ * The kept reports as stored, within {@link MAX_SUMMARY_BYTES}. Over the limit, every report first gives up its summary
+ * and the length of its reason, so each keeps the reference and status that settle a run whichever target the run
+ * ends up waiting for; only when those alone still exceed it are the oldest reports dropped.
+ */
 function boundedReports(reports: readonly EarlyReport[]): string {
-  let kept = [...reports];
+  if (bytesOf({ reports }) <= MAX_SUMMARY_BYTES)
+    return JSON.stringify({ reports });
+  let kept = reports.map(compactReport);
   while (kept.length > 1 && bytesOf({ reports: kept }) > MAX_SUMMARY_BYTES)
     kept = kept.slice(1);
-  if (bytesOf({ reports: kept }) > MAX_SUMMARY_BYTES) {
-    const [only] = kept;
-    kept = [
-      {
-        reference: only.reference,
-        completion: {
-          status: only.completion.status,
-          reason: only.completion.reason,
-          resultSummary: JSON.stringify({
-            truncated: true,
-            limit: MAX_SUMMARY_BYTES,
-          }),
-        },
-      },
-    ];
-  }
   return JSON.stringify({ reports: kept });
 }
 

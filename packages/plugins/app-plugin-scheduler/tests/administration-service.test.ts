@@ -427,41 +427,94 @@ describe('SchedulerAdministration', () => {
     expect(await node.executor().getJob('nightly')).toBeUndefined();
   });
 
-  it('keeps the switch and the rule in step when a repeated switch-on is refused or a switch-off fails after removing the rule', async () => {
+  it('never switches a paused schedule on when the backend fails or times out, whichever way it is switched', async () => {
     await register({});
     const executor = node.service.findScheduleExecutor('reports')!;
+    const admin = await administration(node);
     const enabled = async () =>
       Boolean(Number((await definitions(db.database))[0]!.enabled));
-    // Switching on a schedule already on, refused before anything is written: its rule stays and so does the switch.
-    const refusing = await administration(
-      node,
-      undefined,
-      withExecutor(node, {
-        addJob: () => Promise.reject(new Error('backend down')),
-      }),
-    );
-    await expect(
-      refusing.setEnabled(scheduleId, true, translate),
-    ).rejects.toMatchObject({ status: 'UNAVAILABLE' });
-    expect(await enabled()).toBe(true);
-    expect(await node.executor().getJob('nightly')).toBeDefined();
+    const rule = async () =>
+      (await node.executor().getJob('nightly')) !== undefined;
+    const firesOnSchedule = () =>
+      node.governor.onBeforeRun({
+        scope: 'reports',
+        jobName: 'nightly',
+        jobId: `probe-${Math.random()}`,
+        overlap: 'skip',
+        trigger: 'scheduled',
+      });
+    // `refused`: the backend fails before changing anything; `timeout`: it applies the change, then fails.
+    const failing = (kind: 'refused' | 'timeout', lookup = true) =>
+      administration(
+        node,
+        undefined,
+        withExecutor(node, {
+          addJob: async (job: Parameters<typeof executor.addJob>[0]) => {
+            if (kind === 'timeout') await executor.addJob(job);
+            throw new Error(`backend ${kind}`);
+          },
+          removeJob: async (name: string) => {
+            if (kind === 'timeout') await executor.removeJob(name);
+            throw new Error(`backend ${kind}`);
+          },
+          ...(lookup
+            ? {}
+            : { getJob: () => Promise.reject(new Error('lookup timed out')) }),
+        }),
+      );
+    // previous × requested × failure → whether the request settles, and the switch and the rule it leaves.
+    const table = [
+      [true, true, 'refused', 'rejects', true, true],
+      [true, true, 'timeout', 'rejects', true, true],
+      [false, true, 'refused', 'rejects', false, false],
+      [false, true, 'timeout', 'rejects', false, false],
+      [true, false, 'refused', 'rejects', true, true],
+      [true, false, 'timeout', 'resolves', false, false],
+      [false, false, 'refused', 'resolves', false, false],
+      [false, false, 'timeout', 'resolves', false, false],
+    ] as const;
+    for (const [previous, requested, kind, settles, on, held] of table) {
+      await admin.setEnabled(scheduleId, previous, translate);
+      const request = (await failing(kind)).setEnabled(
+        scheduleId,
+        requested,
+        translate,
+      );
+      if (settles === 'rejects')
+        await expect(request).rejects.toMatchObject({ status: 'UNAVAILABLE' });
+      else await expect(request).resolves.toMatchObject({ enabled: false });
+      expect([
+        previous,
+        requested,
+        kind,
+        await enabled(),
+        await rule(),
+      ]).toEqual([previous, requested, kind, on, held]);
+    }
 
-    // Switching off, the backend removes the rule and then times out: the schedule is paused, as asked.
-    const timingOut = await administration(
-      node,
-      undefined,
-      withExecutor(node, {
-        removeJob: async (name: string) => {
-          await executor.removeJob(name);
-          throw new Error('backend timed out');
-        },
-      }),
-    );
+    // The backend cannot say whether it still holds the rule: a schedule that was on ends paused, never on.
+    for (const requested of [true, false]) {
+      await admin.setEnabled(scheduleId, true, translate);
+      await expect(
+        (await failing('refused', false)).setEnabled(
+          scheduleId,
+          requested,
+          translate,
+        ),
+      ).rejects.toMatchObject({ status: 'UNAVAILABLE' });
+      expect([requested, await enabled(), await rule()]).toEqual([
+        requested,
+        false,
+        true,
+      ]);
+      await expect(firesOnSchedule()).resolves.toBe('skip');
+    }
+    // Pausing it again fails while the rule is still there: it stays paused and its scheduled firings stay refused.
     await expect(
-      timingOut.setEnabled(scheduleId, false, translate),
-    ).resolves.toMatchObject({ enabled: false, scheduleStatus: 'paused' });
-    expect(await enabled()).toBe(false);
-    expect(await node.executor().getJob('nightly')).toBeUndefined();
+      (await failing('refused')).setEnabled(scheduleId, false, translate),
+    ).rejects.toMatchObject({ status: 'UNAVAILABLE' });
+    expect([await enabled(), await rule()]).toEqual([false, true]);
+    await expect(firesOnSchedule()).resolves.toBe('skip');
   });
 
   it('redacts history written before redaction existed as it reads it', async () => {

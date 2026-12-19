@@ -1096,6 +1096,55 @@ describe('SchedulerGovernor outcomes of former targets', () => {
     });
   });
 
+  it('keeps every reference and status when the kept reports outgrow the limit, so the current one still settles the run', async () => {
+    const node = await instance();
+    await node.executor().addJob(visibleJob());
+    await node.executor().setup();
+    const sized = (id: string, status: 'succeeded' | 'failed') =>
+      node.governor.completeWaiting(
+        'reports',
+        ['nightly'],
+        'a',
+        { type: 'task', id },
+        {
+          status,
+          reason: status === 'failed' ? 'r'.repeat(300) : undefined,
+          result: { from: id, log: 'x'.repeat(9_000) },
+        },
+      );
+    await node.governor.onBeforeRun(run);
+    await node.governor.onEvent(event('ScheduleStart'));
+    // The current target reports success first, then the former one reports failure, each with 9 KB of log.
+    await expect(sized('2', 'succeeded')).resolves.toBe(true);
+    await expect(sized('1', 'failed')).resolves.toBe(true);
+    const stored = String((await occurrences(db.database))[0]!.targetReceipt);
+    expect(Buffer.byteLength(stored, 'utf8')).toBeLessThanOrEqual(16_384);
+    const { reports } = JSON.parse(stored) as {
+      reports: {
+        reference: { id: string };
+        completion: { status: string; reason: string | null };
+      }[];
+    };
+    expect(
+      reports.map(({ reference, completion }) => [
+        reference.id,
+        completion.status,
+      ]),
+    ).toEqual([
+      ['2', 'succeeded'],
+      ['1', 'failed'],
+    ]);
+    expect(reports[1]!.completion.reason!.length).toBeLessThanOrEqual(120);
+
+    await node.governor.onEvent(event('ScheduleEnd', { result: waiting('2') }));
+    const [row] = await occurrences(db.database);
+    expect(row).toMatchObject({ status: 'succeeded', targetReceipt: null });
+    expect(JSON.parse(String(row!.resultSummary))).toEqual({
+      truncated: true,
+      limit: 16_384,
+    });
+  });
+
   it('records a former target that reports before its start returns', async () => {
     const node = await instance();
     const legacy = new LegacySchedulerService({
