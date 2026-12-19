@@ -1,13 +1,20 @@
 // @vitest-environment node
 
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describeMigration } from '@nocobase/app-testing/server';
+import {
+  describeMigration,
+  type MigrationTestContext,
+} from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
 import { API_KEY_TABLE_NAME } from '@better-auth/api-key';
 
 import { apiKey } from '../server/api-keys.js';
+
+const require = createRequire(import.meta.url);
 
 const sources = [
   {
@@ -124,5 +131,91 @@ describeMigration('202611220003_api_keys_manager_notices', {
   },
   down: async ({ expectCollection }) => {
     await expectCollection('apiKeyManagerNotices').not.toExist();
+  },
+});
+
+const withConfigStore = [
+  ...sources,
+  {
+    packageName: '@nocobase/app-plugin-config',
+    directory: path.join(
+      path.dirname(require.resolve('@nocobase/app-plugin-config/package.json')),
+      'database/migrations',
+    ),
+  },
+];
+const storeEntries = (connection: MigrationTestContext['connection']) =>
+  connection.query
+    .selectFrom('configEntries')
+    .select(['path', 'value', 'updatedBy'])
+    .orderBy('path')
+    .execute<{ path: string; value: unknown; updatedBy: string | null }>();
+const storeRevision = async (connection: MigrationTestContext['connection']) =>
+  Number(
+    (
+      await connection.query
+        .selectFrom('configMeta')
+        .select(['revision'])
+        .where('id', '=', 'store')
+        .executeTakeFirstOrThrow<{ revision: number | string }>()
+    ).revision,
+  );
+const json = (value: unknown) =>
+  typeof value === 'string' ? (JSON.parse(value) as unknown) : value;
+
+describeMigration('202612190001_api_keys_rules_config_store', {
+  sources: withConfigStore,
+  before: async ({ connection }) => {
+    // Saved with no longest lifetime and idle disabling off; same-as-me was already saved in the store.
+    await connection.query
+      .insertInto('apiKeyRules')
+      .values({
+        id: 'default',
+        allowSameAsMe: false,
+        personalMaxDays: null,
+        personalDefaultDays: 30,
+        idleDisableDays: null,
+        updatedById: 'admin-1',
+        updatedAt: new Date(),
+      })
+      .execute();
+    await connection.query
+      .insertInto('configEntries')
+      .values({
+        path: 'apiKeys.allowSameAsMe',
+        value: JSON.stringify(true),
+        sealedValue: null,
+        updatedAt: new Date().toISOString(),
+        updatedBy: 'admin-2',
+      })
+      .execute();
+  },
+  up: async ({ connection }) => {
+    expect(
+      (await storeEntries(connection)).map((entry) => ({
+        ...entry,
+        value: json(entry.value),
+      })),
+    ).toEqual([
+      { path: 'apiKeys.allowSameAsMe', value: true, updatedBy: 'admin-2' },
+      { path: 'apiKeys.idleDisableDays', value: 0, updatedBy: 'admin-1' },
+      { path: 'apiKeys.personalDefaultDays', value: 30, updatedBy: 'admin-1' },
+      { path: 'apiKeys.personalMaxDays', value: 0, updatedBy: 'admin-1' },
+    ]);
+    // Raised once, so running instances reload; applying it again finds everything stored.
+    expect(await storeRevision(connection)).toBe(1);
+    // The table stays for a rollback.
+    expect(
+      await connection.query.selectFrom('apiKeyRules').select(['id']).execute(),
+    ).toEqual([{ id: 'default' }]);
+  },
+});
+
+describeMigration('202612190001_api_keys_rules_config_store', {
+  sources: withConfigStore,
+  up: async ({ connection }) => {
+    // No rules were saved: config.yml and the defaults keep applying.
+    expect(await storeEntries(connection)).toEqual([]);
+    expect(await storeRevision(connection)).toBe(0);
   },
 });

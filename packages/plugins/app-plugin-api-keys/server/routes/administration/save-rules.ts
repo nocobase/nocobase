@@ -1,23 +1,24 @@
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
-  auditOperationName,
   type ApiKeysConfig,
   memberApiKeysToken,
-  scopedApiKeysToken,
   access,
   handleApiKeysRouteError,
   keyRouteGuards,
   tags,
   manageAccess,
-  RulesSchema,
+  readRulesView,
   RulesInput,
+  RulesSavedSchema,
+  updateRules,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { describeAudit } from '@nocobase/audit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
+  apiErrorResponse,
   apiErrorResponses,
   apiValidator,
   dataResponse,
@@ -37,30 +38,53 @@ const apiKeysSaveRules: AppApiRouteContribution<AppPluginApplication> =
       config.get<ApiKeysConfig>('apiKeys')?.keyAdministrationRoutes === false
     )
       return router;
-    const keys = container.resolve(scopedApiKeysToken);
-    return router.onError(handleApiKeysRouteError).put(
-      '/apiKeys/rules',
-      keyRouteGuards(container),
-      access('manage'),
-      describeAudit({
-        operationName: auditOperationName('updateRules'),
-        resource: 'settings:apiKeys',
-        target: () => ({ collection: 'apiKeyRules', key: 'default' }),
-      }),
-      describeRoute({
-        ...cliRoute(false),
-        tags,
-        summary: 'Save the rules for API keys',
-        operationId: 'apiKeysSaveRules',
-        description: `${manageAccess} They act on keys made or rotated afterwards; idle disabling acts on every key, counting idle time from now (\`INVALID_RULES\` for values out of range).`,
-        responses: { 200: dataResponse(RulesSchema), ...apiErrorResponses },
-      }),
-      apiValidator('json', RulesInput),
-      async (context) =>
-        context.json({
-          data: await keys.setRules(context.req.valid('json'), userId(context)),
+    return router
+      .onError(async (error, context) =>
+        handleApiKeysRouteError(
+          (await config.toApiError?.(error)) ?? error,
+          context,
+        ),
+      )
+      .patch(
+        '/apiKeys/rules',
+        keyRouteGuards(container),
+        access('manage'),
+        describeRoute({
+          ...cliRoute(false),
+          tags,
+          summary: 'Change the rules for API keys',
+          operationId: 'apiKeysSaveRules',
+          description: `${manageAccess} Saves the rules given to the application's configuration store, over \`config.yml\`; rules left out stay as they are. \`null\` days mean no limit or off. \`restore\` removes the values saved here, for every rule (\`true\`) or the ones named, so \`config.yml\` or the defaults apply again. They apply at once to keys made or rotated afterwards. \`change.takesEffect\` is \`shadowed\` while an environment variable keeps a value in use.`,
+          responses: {
+            200: dataResponse(
+              RulesSavedSchema,
+              'The rules after the change, and what it changed.',
+            ),
+            ...apiErrorResponses,
+            400: apiErrorResponse(
+              400,
+              'A value is out of range (`CONFIG_INVALID`), the deployment locks a rule (`CONFIG_PATH_NOT_WRITABLE`), the application saves no settings at runtime (`CONFIG_STORE_DISABLED`, `API_KEY_RULES_READ_ONLY`), or a rule is both changed and restored (`INVALID_RULES`).',
+            ),
+            409: apiErrorResponse(
+              409,
+              'Someone else changed the configuration first (`CONFIG_REVISION_CONFLICT`); read it again and resubmit.',
+            ),
+          },
         }),
-    );
+        // The configuration records the change itself, without values.
+        describeAudit(false),
+        apiValidator('json', RulesInput),
+        async (context) => {
+          const change = await updateRules(
+            config,
+            context.req.valid('json'),
+            userId(context),
+          );
+          return context.json({
+            data: { rules: readRulesView(config, true), change },
+          });
+        },
+      );
   });
 
 export default apiKeysSaveRules;

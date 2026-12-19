@@ -39,9 +39,10 @@ If a store contains sealed entries and no keys are configured, loading fails wit
 
 ## Migrate a writable path
 
-When renaming or removing a `writable` field, include a migration in the owning plugin in the same PR to prevent `CONFIG_STORE_ORPHAN`. Declare `@nocobase/app-plugin-config` as a `peerDependency`. Import the helpers from `@nocobase/app-plugin-config/server`, pass full application paths and keep the migration's default transaction.
+When renaming or removing a `writable` field, include a migration in the owning plugin in the same PR to prevent `CONFIG_STORE_ORPHAN`. Declare `@nocobase/app-plugin-config` as a `peerDependency`. Import the helpers from `@nocobase/app-plugin-config/server/migration`, which loads only them (not the whole plugin as `@nocobase/app-plugin-config/server` does), pass full application paths and keep the migration's default transaction.
 
 - Await `renameConfigStoreEntry(context, oldPath, newPath, { overwrite })`. By default an existing destination wins and the helper returns `skipped`, leaving both entries. If keeping the destination, explicitly remove the obsolete source. Use `overwrite: true` only when the source should replace it. Moving a sealed value requires the original keys to reseal it for the new path.
 - Await `removeConfigStoreEntry(context, path)` for a deleted field. It can remove a sealed entry without opening it. Both helpers return `missing` when there is no source entry or the store tables do not exist yet.
+- Await `seedConfigStoreEntries(context, [{ path, value, updatedBy }], { overwrite })` to move settings a plugin kept in its own table into the store. Values must be plain and non-`null`; a path that already holds a value keeps it unless `overwrite: true`. It returns `seeded`, `skipped` or `missing` and never seals, so do not seed a secret path.
 
 Test with a saved override and verify that the new path resolves correctly or the removed override is gone. Check for orphan warnings with `pnpm nocobase config check`. These helpers cover the database store only.

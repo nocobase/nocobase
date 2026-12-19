@@ -232,7 +232,46 @@ const messages = {
     noLimit: 'No limit',
     readOnly: 'Only someone who manages system keys can change the rules.',
     saved: 'Rules saved',
+    restored: 'Rule restored',
     failed: 'Could not save the rules.',
+    allowed: 'allowed',
+    notAllowed: 'not allowed',
+    sourceLabel: 'Source:',
+    source: {
+      default: 'Default',
+      config: 'config.yml',
+      environment: 'Environment variable',
+      store: 'Saved here',
+      code: 'Application code',
+    },
+    reason: {
+      environment: 'Change {{name}} to change this rule.',
+      locked: 'Locked by the deployment (config.locked).',
+      notWritable: 'Set by the deployment; change it in config.yml.',
+    },
+    restoreConfig: 'Restore the config.yml value ({{value}})',
+    restoreDefault: 'Restore the default ({{value}})',
+    storeDisabled:
+      'This application does not save settings while it runs (config.store.type: none). Change the rules in config.yml or the API_KEYS_* environment variables, then restart.',
+    shadowed:
+      'Saved, but an environment variable keeps the value in use: {{names}}.',
+    errors: {
+      conflict:
+        'Someone else changed the settings first. The latest rules are loaded; check them and save again.',
+      conflictPending:
+        'Someone else changed the settings first, and this server has not loaded their change yet. Your changes are kept; save again in a moment.',
+      readOnly: 'This application cannot save the rules while it runs.',
+      locked: 'The deployment locks a rule you changed.',
+      invalid: 'A rule is out of range. Check the values and save again.',
+      forbidden: 'You may not change the rules.',
+      failed: 'Could not save the rules.',
+    },
+    leave: {
+      title: 'Discard unsaved changes?',
+      description: 'Your changes to the key rules have not been saved.',
+      keep: 'Keep editing',
+      discard: 'Discard changes',
+    },
   },
   check: {
     systemKey: 'System key',

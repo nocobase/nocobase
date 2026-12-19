@@ -36,6 +36,7 @@ import { apiKey } from '../server/api-keys.js';
 import { IdleKeys, type IdleReminder } from '../server/idle.js';
 import { MemberKeys } from '../server/member-keys.js';
 import { mountApiKeyRoutes } from './helpers/routes.js';
+import type { ApiKeysConfig } from '../server/config.js';
 import { ScopedApiKeys, connectOwnKeyPolicy } from '../server/scoped-keys.js';
 import { createApiKeyScopes } from '../server/scopes.js';
 import { registerApiKeySettings } from '../server/settings.js';
@@ -79,6 +80,8 @@ describe('system keys', () => {
   let authz: AppAuthorization;
   let users: UserAdministrationService;
   let keys: ScopedApiKeys;
+  /** `apiKeys` as the application's configuration would give it; the rules change by replacing it. */
+  let keysConfig: ApiKeysConfig = {};
   let systemKeys: SystemApiKeys;
   let app: Hono;
   let routeApp: AppPluginApplication;
@@ -219,7 +222,7 @@ describe('system keys', () => {
       connection: () => database.connection(),
       scopes: createApiKeyScopes(),
       authorization: () => authz,
-      config: () => ({}),
+      config: () => keysConfig,
     });
     systemKeys = new SystemApiKeys({
       connection: () => database.connection(),
@@ -339,7 +342,7 @@ describe('system keys', () => {
       ['GET', '/apiKeys/members'],
       ['DELETE', '/apiKeys/members/missing-key'],
       ['GET', '/apiKeys/rules'],
-      ['PUT', '/apiKeys/rules'],
+      ['PATCH', '/apiKeys/rules'],
     ]) {
       expect((await call('/no-admin' + path, adminCookie, method)).status).toBe(
         404,
@@ -1291,15 +1294,12 @@ describe('system keys', () => {
       { name: 'laptop', expiresInDays: 7, permissions: readOrders },
       await keys.identityOf(memberId),
     );
-    await keys.setRules(
-      {
-        allowSameAsMe: true,
-        personalMaxDays: null,
-        personalDefaultDays: 90,
-        idleDisableDays: null,
-      },
-      adminId,
-    );
+    keysConfig = {
+      allowSameAsMe: true,
+      personalMaxDays: null,
+      personalDefaultDays: 90,
+      idleDisableDays: null,
+    };
     const full = await keys.create(
       memberId,
       { name: 'script', expiresInDays: 7, permissions: null },
@@ -1343,20 +1343,21 @@ describe('system keys', () => {
   });
 
   it('applies the rules to keys made or rotated afterwards', async () => {
-    const save = (input: Record<string, unknown>) =>
-      call('/apiKeys/rules', adminCookie, 'PUT', {
+    const save = (input: ApiKeysConfig) => {
+      keysConfig = {
         allowSameAsMe: false,
         personalMaxDays: null,
         personalDefaultDays: 30,
         idleDisableDays: null,
         ...input,
-      });
+      };
+    };
     const before = await keys.create(
       memberId,
       { name: 'long', expiresInDays: 365, permissions: readOrders },
       await keys.identityOf(memberId),
     );
-    expect((await save({ personalMaxDays: 30 })).status).toBe(200);
+    save({ personalMaxDays: 30 });
     const rejected = await call('/no-admin/apiKeys', adminCookie, 'POST', {
       name: 'too long',
       expiresInDays: 60,
@@ -1390,9 +1391,6 @@ describe('system keys', () => {
       new Date(rotated.key.expiresAt!).getTime() -
       new Date(rotated.key.createdAt).getTime();
     expect(Math.round(lifetime / DAY)).toBe(30);
-    expect(
-      (await save({ personalDefaultDays: 60, personalMaxDays: 30 })).status,
-    ).toBe(400);
   });
 
   it('disables idle keys by the rule each key took when issued or rotated, a week after reminding, and reminds of a system key expiring', async () => {
@@ -1406,24 +1404,22 @@ describe('system keys', () => {
         return Promise.resolve();
       },
     });
-    const rules = (idleDisableDays: number | null) =>
-      keys.setRules(
-        {
-          allowSameAsMe: false,
-          personalMaxDays: 30,
-          personalDefaultDays: 30,
-          idleDisableDays,
-        },
-        adminId,
-      );
-    await rules(null);
+    const rules = (idleDisableDays: number | null) => {
+      keysConfig = {
+        allowSameAsMe: false,
+        personalMaxDays: 30,
+        personalDefaultDays: 30,
+        idleDisableDays,
+      };
+    };
+    rules(null);
     // Made while the rule is off: the rule turned on later does not reach it.
     const older = await keys.create(
       memberId,
       { name: 'older', expiresInDays: 30, permissions: readOrders },
       await keys.identityOf(memberId),
     );
-    await rules(30);
+    rules(30);
     const fresh = await keys.create(
       memberId,
       { name: 'fresh', expiresInDays: 30, permissions: readOrders },
@@ -1444,7 +1440,7 @@ describe('system keys', () => {
     await idle.sweep(at(29));
     expect(await enabled(fresh.key.id)).toBe(true);
     // A change of the rule does not reach a key already made.
-    await rules(60);
+    rules(60);
     await idle.sweep(at(31));
     expect(await enabled(fresh.key.id)).toBe(false);
     expect(await enabled(older.key.id)).toBe(true);
@@ -1457,7 +1453,7 @@ describe('system keys', () => {
     await idle.sweep(new Date(rotatedAt + 53 * DAY));
     expect(about(older.key.id)).toHaveLength(1);
     // A system key's owner is told once that it expires within a week.
-    await rules(null);
+    rules(null);
     const expiring = await systemKeys.create(adminId, {
       name: 'expiring',
       ownerId: adminId,
@@ -1477,15 +1473,12 @@ describe('system keys', () => {
     ]);
   });
   it('applies idle disabling to a personal key issued from the native sign-in endpoint', async () => {
-    await keys.setRules(
-      {
-        allowSameAsMe: true,
-        personalMaxDays: null,
-        personalDefaultDays: 30,
-        idleDisableDays: 30,
-      },
-      adminId,
-    );
+    keysConfig = {
+      allowSameAsMe: true,
+      personalMaxDays: null,
+      personalDefaultDays: 30,
+      idleDisableDays: 30,
+    };
     const disconnect = await connectOwnKeyPolicy(auth, keys);
     try {
       const response = await auth.handler(
