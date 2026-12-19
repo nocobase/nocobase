@@ -20,7 +20,7 @@ export interface SchedulerJobsDescription {
   readonly pluginRegistered: boolean;
   /** Whether more than one instance may run the Schedules: every adapter but `memory`. */
   readonly multiInstance: boolean;
-  /** Where the memory adapter writes its rules on shutdown, relative to the application when it lies inside it. */
+  /** Where the memory adapter writes its rules on shutdown, relative to the application; absent when outside it. */
   readonly persistencePath?: string;
   readonly concurrency: number;
   readonly attempts: number;
@@ -82,9 +82,7 @@ export function describeSchedulerJobs({
     adapter,
     pluginRegistered: true,
     multiInstance: !memory,
-    ...(memory
-      ? { persistencePath: persistencePath(selected, rootDir, storagePath) }
-      : {}),
+    ...(memory ? persistencePath(selected, rootDir, storagePath) : {}),
     concurrency: positiveInteger(selected?.concurrency),
     attempts: positiveInteger(selected?.attempts),
     ...(memory
@@ -172,11 +170,12 @@ function positiveInteger(value: unknown): number {
     : 1;
 }
 
+/** The state directory relative to the application. A directory outside it is not named: its path would tell a reader about the host. */
 function persistencePath(
   selected: Settings | undefined,
   rootDir: string,
   storagePath: string,
-): string {
+): { persistencePath?: string } {
   const configured = asSettings(selected?.persistence)?.path;
   const absolute =
     typeof configured === 'string' && configured
@@ -184,8 +183,8 @@ function persistencePath(
       : storagePath;
   const relative = path.relative(rootDir, absolute);
   return relative && !relative.startsWith('..') && !path.isAbsolute(relative)
-    ? relative.split(path.sep).join('/')
-    : absolute;
+    ? { persistencePath: relative.split(path.sep).join('/') }
+    : {};
 }
 
 /** `host:port`, or the URL without user name and password; nothing else of the connection leaves the server. */

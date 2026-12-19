@@ -2,309 +2,353 @@ import type { SchedulerResource } from './en-US.js';
 
 const ptBR: SchedulerResource = {
   // Titles the server registers with the authorization catalog, which resolve in this plugin's namespace.
-  authorization: {
-    title: 'Tarefas agendadas',
-    read: 'Visualizar',
-    manage: 'Gerenciar',
-  },
-  nav: { automation: 'Automação', schedules: 'Tarefas agendadas' },
+  authorization: { title: 'Agendamentos', read: 'Ler', manage: 'Gerenciar' },
+  nav: { automation: 'Automação', schedules: 'Agendamentos' },
   page: {
-    title: 'Tarefas agendadas',
+    title: 'Agendamentos',
     description:
-      'Tarefas que os plugins e a aplicação definem no código e que são executadas conforme uma programação. Veja quando são executadas e como cada execução terminou, e pause ou retome cada uma. As regras ficam no código; esta página não pode criá-las nem alterá-las.',
-    loadFailed: 'Não foi possível carregar as tarefas agendadas.',
+      'Acompanhe e controle as tarefas de negócio e de manutenção do sistema registradas no @nocobase/jobs.',
+    loadFailed: 'Não foi possível carregar os agendamentos.',
+    loading: 'Carregando…',
     retry: 'Tentar novamente',
     reset: 'Redefinir',
+    refresh: 'Atualizar',
+    newTask: 'Nova tarefa (fase 2)',
+    newTaskHint:
+      'A criação de tarefas nesta página chegará em uma versão futura.',
     close: 'Fechar',
-    copy: 'Copiar',
     copied: 'Copiado',
     loadMore: 'Carregar mais',
     none: '—',
     tabs: { tasks: 'Tarefas', runs: 'Execuções', config: 'Configuração' },
   },
+  visibility: { business: 'Negócio', system: 'Manutenção do sistema' },
+  scheduleStatus: {
+    active: 'Ativa',
+    paused: 'Pausada',
+    inactive: 'Removida do código',
+  },
   tasks: {
     attention: {
-      title_one: '{{count}} item precisa de atenção',
-      title_many: '{{count}} itens precisam de atenção',
-      title_other: '{{count}} itens precisam de atenção',
-      target:
-        'O destino {{target}} de “{{title}}” não está disponível ({{state}}), então cada disparo é registrado como ignorado.',
-      waiting:
-        'A execução de “{{title}}” iniciada {{time}} ainda está aguardando o resultado.',
-      failed: 'A última execução de “{{title}}” terminou como {{status}}.',
+      title_one: '{{count}} tarefa falhou na última execução:',
+      title_other: '{{count}} tarefas falharam na última execução:',
+      title_many: '{{count}} tarefas falharam na última execução:',
+      first: '{{title}} ({{reason}})',
+      open: 'Ver detalhes e executar novamente',
     },
-    stats: {
-      total: 'Tarefas agendadas',
-      running: 'Ativas',
-      attention: 'Precisam de atenção',
+    kpi: {
+      all: 'Todas as tarefas',
+      allSub: 'Negócio {{business}} · Sistema {{system}}',
+      enabled: 'Ativas',
+      enabledSub: 'Pausadas {{paused}}',
+      attention: 'Exigem atenção',
+      attentionSub: 'Última execução falhou',
+      healthy: 'Tudo funcionando bem',
       next: 'Próxima execução',
-      nextOf: 'Próxima execução · {{title}}',
+      nextNone: 'Nada previsto',
     },
-    filters: {
+    segments: {
+      label: 'Tipo de tarefa',
       all: 'Todas',
-      running: 'Ativas',
-      attention: 'Precisam de atenção',
-      paused: 'Pausadas',
-      removed: 'Removidas do código',
-      search: 'Pesquisar por nome ou key',
+      business: 'Negócio',
+      system: 'Manutenção do sistema',
     },
+    state: {
+      label: 'Status',
+      all: 'Todos os status',
+      enabled: 'Ativa',
+      paused: 'Pausada',
+      attention: 'Exige atenção',
+      inactive: 'Removida do código',
+    },
+    search: 'Pesquisar por nome, scope ou job',
     columns: {
-      task: 'Tarefa',
+      task: 'Tarefa e responsável',
       rule: 'Regra',
       next: 'Próxima execução',
       last: 'Última execução',
-      totals: 'Totais',
-      state: 'Status',
-      enabled: 'Ativada',
+      actions: 'Ações',
     },
-    totals: '{{runs}} execuções · {{succeeded}} bem-sucedidas',
-    noMatch: 'Nenhuma tarefa agendada corresponde a estes filtros.',
-    enable: 'Retomar “{{title}}”',
-    disable: 'Pausar “{{title}}”',
-    toggleFailed: 'Não foi possível alterar a tarefa agendada.',
-    readOnly:
-      'Você pode ver as tarefas agendadas, mas não pausá-las nem retomá-las.',
-    notes: {
-      running:
-        '“Ativa” significa apenas que a tarefa está ativada e seu destino existe; o resultado de cada execução indica se o trabalho foi bem-sucedido. Os totais contam todos os disparos, incluindo falhas e ignorados.',
-      showRuns: 'Ver execuções',
-      pause:
-        'Pausar afeta apenas as execuções seguintes. Atualizações de código e novas implantações mantêm a chave como está.',
-      removed:
-        'As tarefas removidas do código mantêm o histórico de execuções e não podem ser reativadas.',
-      internal:
-        'Trabalhos internos em segundo plano, como novas tentativas de notificações, sincronização de e-mail, indexação de conhecimento e limpeza de execuções de agentes, não aparecem aqui; seus plugins os gerenciam.',
+    noMatch: 'Nenhuma tarefa corresponde a estes filtros.',
+    neverRan: 'Nunca executada',
+    readOnly: {
+      active: 'Somente leitura · Ativa',
+      paused: 'Somente leitura · Pausada',
+      inactive: 'Removida do código',
     },
-  },
-  state: {
-    running: 'Ativa',
-    paused: 'Pausada',
-    unavailable: 'Destino indisponível',
-    removed: 'Removida do código',
-  },
-  targetState: {
-    ready: 'Disponível',
-    disabled: 'Desativado',
-    missing: 'Inexistente',
-    invalid: 'Configuração inválida',
-  },
-  pause: {
-    title: 'Pausar “{{title}}”?',
-    description:
-      'Ela deixa de ser executada no horário até que alguém a retome.',
-    running:
-      'Execuções já iniciadas ou aguardando resultado não são canceladas.',
-    missed:
-      'Ao retomar, ela continua a partir do próximo horário previsto; execuções perdidas durante a pausa não são recuperadas.',
-    redeploy: 'Uma nova implantação não a retoma.',
-    limit:
-      'Em uma tarefa com limite de execuções, as execuções feitas até agora continuam contando.',
-    cancel: 'Cancelar',
-    confirm: 'Pausar',
+    readOnlyHint:
+      'O código dela não permite pausá-la nem executá-la nesta página.',
+    note: 'As tarefas são somente leitura, a menos que o código defina `pausable` ou `manualTrigger`. Jobs internos em segundo plano que rodam a cada poucos segundos não são listados.',
   },
   empty: {
     title: 'Ainda não há tarefas agendadas',
     description:
-      'As tarefas agendadas são definidas no código com `defineSchedule` por plugins ou pela aplicação. Instale um plugin que defina tarefas agendadas, ou defina uma na aplicação e reinicie, e elas aparecerão aqui.',
-    internal:
-      'Trabalhos internos em segundo plano, como novas tentativas de notificações, sincronização de e-mail e indexação de conhecimento, não aparecem aqui; eles continuam sendo executados com suas próprias regras.',
+      'As tarefas aparecem aqui quando um plugin ou a aplicação as registra com `scheduleExecutor.addJob()` do `@nocobase/jobs` e define `meta.visibility`. Reinicie a aplicação depois de adicionar uma.',
+  },
+  actions: {
+    cancel: 'Cancelar',
+    enable: 'Retomar “{{title}}”',
+    disable: 'Pausar “{{title}}”',
+    paused: '“{{title}}” pausada.',
+    resumed: '“{{title}}” retomada.',
+    toggleFailed: 'Não foi possível alterar a tarefa.',
+    pause: {
+      title: 'Pausar “{{title}}”?',
+      description:
+        'Ela deixa de executar conforme o agendamento até alguém retomá-la. Uma execução em andamento não é cancelada. A pausa permanece após reinícios e novas implantações.',
+      confirm: 'Pausar',
+    },
+    run: {
+      label: 'Executar agora',
+      aria: 'Executar “{{title}}” agora',
+      title: 'Executar esta tarefa agora?',
+      description:
+        'Executa “{{title}}” ({{scope}} · {{jobName}}) uma vez agora. A execução é registrada como manual e auditada; o agendamento não muda.',
+      confirm: 'Executar agora',
+      started: 'Execução de “{{title}}” iniciada.',
+      failed: 'Não foi possível executar a tarefa.',
+    },
+    retry: {
+      label: 'Executar novamente',
+      again: 'Executar mais uma vez',
+      title: 'Executar esta tarefa novamente?',
+      description:
+        'Inicia uma nova execução manual de “{{title}}”. A execução que falhou permanece no histórico como está.',
+      confirm: 'Executar novamente',
+      started: 'Nova execução de “{{title}}” iniciada.',
+      failed: 'Não foi possível executar novamente.',
+    },
+    errors: {
+      alreadyRunning:
+        'A tarefa ainda está em execução e não permite execuções sobrepostas; tente novamente quando terminar.',
+      operationDisabled: 'O código da tarefa não permite esta ação.',
+      notRetryable:
+        'Somente uma execução que falhou ou foi interrompida pode ser executada novamente.',
+      inactive: 'A tarefa não é mais registrada pelo código.',
+      unavailable:
+        'O executor da tarefa não está disponível nesta instância no momento.',
+    },
   },
   detail: {
-    back: 'Tarefas agendadas',
-    notFound: 'Esta tarefa agendada não existe.',
-    key: 'Key',
+    back: 'Voltar às tarefas',
+    notFound: 'Não foi possível carregar esta tarefa.',
+    readOnly: 'Somente leitura',
+    running: 'Em execução',
+    inactive:
+      'O código não registra mais esta tarefa, então ela não é executada. O histórico é mantido.',
+    facts: 'Regra e informações de execução',
+    syncedFromCode: 'Sincronizada a partir do código na inicialização',
+    scope: 'Scope / nome do job',
     rule: 'Regra',
-    upcoming: 'Próximas execuções',
-    noUpcoming: 'Nenhuma prevista',
-    window: 'Período · limite de execuções',
-    unlimited: 'Ilimitado',
-    windowFrom: 'a partir de {{time}}',
-    windowTo: 'até {{time}}',
-    limit_one: '{{count}} execução',
-    limit_many: '{{count}} execuções',
-    limit_other: '{{count}} execuções',
-    target: 'Destino',
-    totals: 'Totais',
-    source: 'Definida em',
-    sourceCode:
-      'Código (`defineSchedule`). Para alterar a regra ou o destino, altere o código e implante novamente.',
-    runs: 'Execuções',
-    noRuns: 'Ainda não há execuções.',
-    runsNote:
-      'As execuções são listadas da mais recente para a mais antiga. A configuração do destino de uma execução nunca é retornada nem exibida. Um número de tentativas maior que 1 significa que a mesma execução foi entregue novamente; ela continua contando como uma execução.',
+    timezone: 'Fuso horário',
+    backend: 'Backend',
+    policy: 'O que esta página pode fazer',
+    policyReadOnly:
+      'Somente leitura (não pode ser pausada nem executada manualmente)',
+    pausable: 'Pode ser pausada',
+    notPausable: 'Não pode ser pausada',
+    manual: 'Pode ser executada manualmente',
+    notManual: 'Não pode ser executada manualmente',
+    overlap: 'Quando a execução anterior ainda está em andamento',
+    overlaps: { skip: 'Pular esta execução', allow: 'Executar mesmo assim' },
+    totals: 'Execuções / com sucesso',
+    totalsValue: '{{runs}} / {{succeeded}}',
+    upcoming: 'Próximas 3 execuções previstas',
+    noUpcoming:
+      'Nada previsto: a tarefa está pausada ou não é mais registrada pelo código.',
+    runs: 'Execuções desta tarefa',
+    runsHint:
+      'Abra uma execução para ver a linha do tempo e o resumo ocultado.',
+    noRuns: 'Nenhuma execução corresponde a estes filtros.',
   },
   runs: {
-    allTasks: 'Todas as tarefas agendadas',
-    noTaskMatches: 'Nenhuma tarefa agendada corresponde',
-    groups: {
-      all: 'Todas',
-      failed: 'Com falha · tempo esgotado',
-      waiting: 'Aguardando resultado',
-      skipped: 'Ignoradas',
-      succeeded: 'Bem-sucedidas',
-    },
+    task: 'Tarefa',
+    status: 'Status',
+    trigger: 'Origem',
+    range: 'Período',
+    allTasks: 'Todas as tarefas',
+    allStatuses: 'Todos os status',
+    allTriggers: 'Todas as origens',
     ranges: {
       day: 'Últimas 24 horas',
       week: 'Últimos 7 dias',
       month: 'Últimos 30 dias',
       quarter: 'Últimos 90 dias',
+      all: 'Todo o período',
     },
     columns: {
-      planned: 'Horário previsto',
-      task: 'Tarefa agendada',
-      result: 'Resultado',
-      reason: 'Motivo · relacionado',
-      executions: 'Tentativas',
+      time: 'Horário previsto',
+      task: 'Tarefa',
+      trigger: 'Origem',
+      status: 'Status',
       duration: 'Duração',
-      summary: 'Resumo do resultado',
+      summary: 'Resumo / motivo',
+      actions: 'Ações',
     },
+    details: 'Detalhes',
+    detailsOf: 'Detalhes da execução de {{title}} às {{time}}',
     noRuns: 'Nenhuma execução corresponde a estes filtros.',
-    notes: {
-      order:
-        'Execuções de todas as tarefas agendadas, da mais recente para a mais antiga. Falhas, tempos esgotados e esperas longas também aparecem no topo da aba Tarefas.',
-      removed: 'As tarefas removidas do código mantêm seu histórico aqui.',
-    },
+    kept_one: 'O histórico é mantido por {{count}} dia',
+    kept_other: 'O histórico é mantido por {{count}} dias',
+    kept_many: 'O histórico é mantido por {{count}} dias',
+  },
+  trigger: {
+    scheduled: 'Agendada',
+    manual: 'Manual',
+    manualBy: 'Manual · usuário {{user}}',
   },
   status: {
     pending: 'Na fila',
     running: 'Em execução',
-    waiting: 'Aguardando resultado',
-    succeeded: 'Bem-sucedida',
-    failed: 'Com falha',
-    skipped: 'Ignorada',
+    succeeded: 'Sucesso',
+    failed: 'Falhou',
+    skipped: 'Pulada',
+    interrupted: 'Interrompida',
+    waiting: 'Aguardando o resultado',
     cancelled: 'Cancelada',
     timed_out: 'Tempo esgotado',
     triggered: 'Disparada (registro antigo)',
   },
   reason: {
-    'target-missing': 'O destino não existe',
-    'target-disabled': 'O destino está desativado',
-    'target-invalid': 'A configuração do destino é inválida',
-    'target-not-found': 'O tipo de destino não está registrado',
-    'invalid-config': 'A configuração do destino é inválida',
-    'dispatch-failed': 'Falhou ao iniciar; consulte o log do servidor',
-    'observer-failed': 'Falha ao verificar o resultado do destino',
-    'observer-unavailable': 'O destino não consegue informar seu resultado',
+    overlap: 'Pulada: a execução anterior ainda estava em andamento',
+    'lease-expired':
+      'Interrompida: a instância parou de responder e outra assumiu',
+    interrupted: 'Interrompida: a aplicação foi encerrada',
+    'handler-not-registered': 'Nenhuma instância tinha o código desta tarefa',
+    'execute-failed': 'A tarefa falhou; consulte o log do servidor',
+    'never-started': 'Nenhuma instância assumiu esta execução',
   },
   run: {
-    title: '{{title}} · {{time}}',
     timeline: 'Linha do tempo',
+    planned: 'Prevista',
     started: 'Iniciada',
-    accepted: 'Aceita pelo destino',
-    finished: 'Concluída',
-    notYet: 'Ainda sem resultado',
-    executions: 'Tentativas',
-    target: 'Destino',
-    related: 'Relacionado',
-    receipt: 'Comprovante',
-    summary: 'Resumo do resultado',
-    reason: 'Motivo',
-    waitingNote:
-      'Enquanto uma execução aguarda o resultado, o agendador consulta o estado do destino até que ele informe sucesso, falha, cancelamento ou tempo esgotado. O agendador não define nenhum tempo limite; quem decide é o destino. Quando uma execução aguarda por muito tempo, abra o item relacionado para ver o progresso.',
+    end: {
+      succeeded: 'Sucesso',
+      failed: 'Falhou',
+      skipped: 'Pulada',
+      interrupted: 'Interrompida',
+      unfinished: 'Ainda não terminou',
+      finished: 'Terminada',
+    },
+    notYet: 'Ainda em andamento',
+    duration: 'Levou {{duration}}',
+    reason: 'Motivo (ocultado)',
+    summary: 'O que a tarefa retornou (ocultado)',
+    noSummary: 'Nada retornado',
+    copyJson: 'Copiar JSON',
+    executions_one: 'Entregue {{count}} vez.',
+    executions_other:
+      'Entregue {{count}} vezes: uma instância a assumiu ou tentou novamente.',
+    executions_many:
+      'Entregue {{count}} vezes: uma instância a assumiu ou tentou novamente.',
   },
   config: {
-    memory:
-      'As tarefas agendadas são executadas na memória desta instância: adequado apenas para uma única instância.',
-    memoryHint:
-      'Com uma instância não há nada a mudar; para executar várias, siga “Mudar para Redis” abaixo.',
-    shared:
-      'As tarefas agendadas são executadas em {{adapter}}: várias instâncias podem executá-las.',
-    columns: {
-      setting: 'Configuração',
-      value: 'Valor atual',
-      effect: 'Efeito nas tarefas agendadas',
-      source: 'Origem',
+    backend: {
+      title: 'Backend de agendamento (@nocobase/jobs)',
+      reachable: 'Backend compartilhado · acessível',
+      unreachable: 'Backend compartilhado · inacessível',
+      unverified: 'Backend compartilhado · não verificado',
+      single: 'Somente uma instância',
+      configuration: 'Configuração do Jobs',
+      builtIn: 'memory (padrão embutido)',
+      adapter: 'Adaptador',
+      multiInstance: 'Várias instâncias',
+      supported:
+        'Suportado (fila compartilhada, cada execução em uma instância)',
+      unsupported: 'Não suportado (memória de um único processo)',
+      stateDirectory: 'Diretório de estado',
+      connection: 'Conexão',
+      namespace: 'Namespace',
+      concurrency: 'Concorrência / tentativas',
+      clusterNote:
+        'Regras e execuções manuais são compartilhadas por todas as instâncias, e cada execução acontece em uma delas.',
+      memoryNote:
+        'O modo memory atende ao desenvolvimento e a implantações de uma única instância. Para executar várias instâncias, instale `@nocobase/app-plugin-jobs-redis` e troque o backend em `config.yml`:',
+    },
+    queues: {
+      title: 'Saúde das filas',
+      empty: 'Nenhuma fila de jobs está ativa nesta instância.',
+      noCounts: 'Este backend não informa contagens.',
+      unreachable:
+        'Esta instância não conseguiu ler as filas de jobs agora; veja o log do servidor.',
+      waiting: 'Aguardando {{count}}',
+      active: 'Ativos {{count}}',
+      delayed: 'Atrasados {{count}}',
+      failed: 'Com falha {{count}}',
+    },
+    retention: {
+      title: 'Retenção do histórico',
+      description:
+        'Definida por `scheduler.retentionDays` e `scheduler.maxOccurrencesPerSchedule`. A tarefa de sistema embutida “Limpar o histórico de agendamentos” exclui as execuções antigas todos os dias.',
+      label: 'Manter execuções por',
+      days_one: '{{count}} dia',
+      days_other: '{{count}} dias',
+      days_many: '{{count}} dias',
+      custom: 'Dias',
+      maxLabel: 'Máximo de execuções mantidas por tarefa',
+      maxHint:
+        '100–50.000; execuções com falha dentro do período de retenção são mantidas primeiro.',
+      invalid:
+        'Informe números inteiros: de 1 a 3.650 dias e de 100 a 50.000 execuções por tarefa.',
+      save: 'Salvar',
+      saved: 'Retenção salva.',
+      saveFailed: 'Não foi possível salvar a retenção.',
+      conflict:
+        'Outra pessoa alterou a configuração antes; ela foi recarregada. Tente novamente.',
+      shadowed:
+        'Salvo, mas uma variável de ambiente ainda define o valor em uso.',
+      restore: 'Restaurar padrões',
+      restored: 'Retenção restaurada para os valores da implantação.',
+      source: 'Origem: {{source}}',
     },
     sources: {
-      environment: 'Variável de ambiente',
-      config: 'config.yml',
       default: 'Padrão',
-      backend: 'Definido pelo backend',
+      config: 'config.yml',
+      environment: 'Variável de ambiente',
+      environmentNamed: 'Variável de ambiente {{env}}',
+      store: 'Salvo nesta página',
+      code: 'Código',
     },
-    rows: {
-      configuration: 'Configuração de jobs',
-      backend: 'Backend',
-      multiInstance: 'Várias instâncias',
-      concurrency: 'Concorrência',
-      attempts: 'Tentativas',
-      connection: 'Conexão',
+    readonly: {
+      permission: 'Você precisa da permissão Gerenciar para alterar.',
+      storeDisabled:
+        'Esta aplicação não salva configurações em tempo de execução; altere em config.yml.',
+      locked: 'A implantação bloqueia esta configuração.',
+      shadowedByEnv: 'Uma variável de ambiente a define.',
+      notWritable:
+        'A configuração da aplicação não permite que esta página a altere; defina em config.yml.',
     },
-    builtIn: 'memory integrada',
-    selectedByScheduler:
-      'Escolhido por `scheduler.jobs` (`SCHEDULER_JOBS`) apenas para as tarefas agendadas.',
-    selectedByDefault:
-      '`scheduler.jobs` não está definido, então as tarefas agendadas seguem `jobs.default`.',
-    selectedByBuiltIn:
-      'Nem `scheduler.jobs` nem `jobs.default` estão definidos, então o padrão integrado é aplicado.',
-    memoryBackend: 'memory (esta instância)',
-    memoryEffect:
-      'As regras ficam na memória deste processo e são gravadas em {{path}} quando ele para normalmente.',
-    sharedEffect:
-      'As regras ficam em {{adapter}}, compartilhadas por todas as instâncias.',
-    plugin: '{{plugin}} registrado',
-    supported: 'Compatível',
-    unsupported: 'Não compatível',
-    multiSupported:
-      'Cada disparo é executado em uma única instância; quando uma instância falha, uma execução pode ocasionalmente ser entregue novamente.',
-    multiUnsupported:
-      'Cada instância executa cada tarefa agendada por conta própria, então a mesma tarefa é executada várias vezes.',
-    concurrencyEffect_zero:
-      'Até {{count}} execuções ao mesmo tempo; as demais aguardam na fila.',
-    concurrencyEffect_one:
-      'Uma execução por vez; uma execução lenta faz as outras que vencem aguardarem.',
-    concurrencyEffect_many:
-      'Até {{count}} execuções ao mesmo tempo; as demais aguardam na fila.',
-    concurrencyEffect_other:
-      'Até {{count}} execuções ao mesmo tempo; as demais aguardam na fila.',
-    attemptsOk: 'Correto',
-    attemptsWarn: 'Deveria ser 1',
-    attemptsEffect:
-      'Uma execução com falha é registrada como falha e a tarefa é executada novamente no próximo horário; mantenha este valor em 1.',
-    attemptsWarnEffect:
-      'Uma execução com falha já fica registrada, então uma nova tentativa da mesma execução não faz nada; defina as tentativas como 1.',
-    connectionValue: '{{connection}} · namespace {{namespace}}',
-    namespaceOnly: 'namespace {{namespace}}',
-    connectionEffect: 'A senha nunca é exibida.',
-    redis: {
-      title: 'Mudar para Redis (para várias instâncias)',
-      step1:
-        'Instale o plugin comercial `@nocobase/app-plugin-jobs-redis` e registre-o em todas as instâncias.',
-      step2:
-        'Adicione um backend Redis ao `config.yml` e aponte as tarefas agendadas para ele (trecho abaixo).',
-      step3:
-        'Implante novamente todas as instâncias, depois volte e verifique se “Várias instâncias” mostra Compatível.',
-      warning:
-        'Se o nome estiver errado, o plugin não estiver registrado ou o Redis não puder ser acessado, a aplicação não inicia; ela nunca volta para memory.',
+    safety: {
+      title: 'Padrões seguros e sincronização automática',
+      declare:
+        'As tarefas são declaradas no código com `scheduleExecutor.addJob()` do `@nocobase/jobs`; `meta.visibility` as adiciona a esta página.',
+      readOnly:
+        '**Somente leitura por padrão** (`pausable: false`, `manualTrigger: false`): só uma tarefa cujo código permita mostra um interruptor ou “Executar agora”, e apenas para administradores com Gerenciar.',
+      sync: 'Cada inicialização sincroniza tarefas adicionadas, alteradas e removidas e limpa suas regras. Nenhum comando precisa ser executado.',
+      idempotent:
+        'Uma tarefa com efeitos fora da aplicação deve ser idempotente: em casos raros uma execução pode acontecer duas vezes.',
+      autoPrune:
+        'arquiva tarefas de plugins que não são mais carregados: {{value}} ({{source}}).',
+      on: 'ativado',
+      off: 'desativado',
     },
-    removed: {
-      title: 'Tarefas agendadas removidas do código',
-      consistent: 'Consistente, nada a fazer.',
-      consistentHint:
-        'Quando uma tarefa agendada é excluída do código e implantada, ela aparece aqui com instruções de limpeza.',
-      warning_one:
-        '{{count}} tarefa agendada não está mais no código desta versão, mas ainda não foi limpa.',
-      warning_many:
-        '{{count}} tarefas agendadas não estão mais no código desta versão, mas ainda não foram limpas.',
-      warning_other:
-        '{{count}} tarefas agendadas não estão mais no código desta versão, mas ainda não foram limpas.',
-      warningHint:
-        'Elas não são executadas no horário (o log mostra “A schedule fired that this instance has no definition for”), mas a lista de tarefas as exibe normalmente.',
-      columns: {
-        task: 'Tarefa agendada',
-        last: 'Última execução',
-        after: 'Após a limpeza',
-      },
-      after:
-        'Marcada como “Removida do código”, nunca mais dispara e mantém o histórico.',
-      neverRan: 'Nunca executada',
-      how: 'Como limpar',
-      howHint:
-        'Quando todas as instâncias estiverem executando a nova versão, execute isto uma vez em qualquer servidor:',
-      why: 'Por que não automaticamente: durante uma implantação gradual, versões antigas e novas são executadas lado a lado, e uma limpeza automática poderia remover tarefas que a versão antiga ainda usa.',
-      full: 'Execute apenas em uma build completa que inclua todos os plugins; caso contrário, as tarefas dos plugins que ela não carregou também serão marcadas como removidas.',
-    },
-    readOnly:
-      'Esta página é somente leitura: estas configurações ficam na configuração da aplicação e entram em vigor na próxima implantação.',
+  },
+  every: {
+    milliseconds_one: 'A cada milissegundo',
+    milliseconds_other: 'A cada {{count}} milissegundos',
+    milliseconds_many: 'A cada {{count}} milissegundos',
+    seconds_one: 'A cada segundo',
+    seconds_other: 'A cada {{count}} segundos',
+    seconds_many: 'A cada {{count}} segundos',
+    minutes_one: 'A cada minuto',
+    minutes_other: 'A cada {{count}} minutos',
+    minutes_many: 'A cada {{count}} minutos',
+    hours_one: 'A cada hora',
+    hours_other: 'A cada {{count}} horas',
+    hours_many: 'A cada {{count}} horas',
+    days_one: 'Todos os dias',
+    days_other: 'A cada {{count}} dias',
+    days_many: 'A cada {{count}} dias',
   },
   cron: {
     everyMinute: 'A cada minuto',

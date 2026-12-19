@@ -1,8 +1,17 @@
-import type { MiddlewareHandler } from 'hono';
+import type { Context, MiddlewareHandler } from 'hono';
 import { type AuthorizationEnv } from '@nocobase/app-plugin-authorization';
+import type { AuditRouteOptions } from '@nocobase/audit';
+import { i18nToken } from '@nocobase/app-server/i18n';
 import { ApiError, apiErrorResponse } from '@nocobase/app-server/router';
+import { getRequestTranslator } from '@nocobase/i18n/server';
+import type { ServiceContainer } from '@nocobase/service-provider';
 import { createMiddleware } from 'hono/factory';
+
 import { scheduleAccess, type SchedulerAction } from '../shared/access.js';
+import type { LabelTranslator } from './service.js';
+import { OccurrenceNotFoundError, ScheduleNotFoundError } from './store.js';
+import labels from './locales/en-US.js';
+
 /** The URL namespace of this plugin, and the `domain` of every error it reports. */
 export const SCHEDULER_ERROR_DOMAIN: string = 'scheduler';
 
@@ -14,6 +23,20 @@ export const scheduleNotFoundResponse: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(
     404,
     'No Schedule with this id exists in the application (`SCHEDULE_NOT_FOUND`).',
+  );
+
+/** Reusable occurrenceNotFoundResponse for this plugin's API routes. */
+export const occurrenceNotFoundResponse: ReturnType<typeof apiErrorResponse> =
+  apiErrorResponse(
+    404,
+    'No run with this id exists in the application (`OCCURRENCE_NOT_FOUND`).',
+  );
+
+/** Reusable unavailableResponse for this plugin's API routes. */
+export const unavailableResponse: ReturnType<typeof apiErrorResponse> =
+  apiErrorResponse(
+    503,
+    'The plugin that registers the Schedule is not running in this instance, or its executor could not take the run (`SCHEDULER_UNAVAILABLE`).',
   );
 
 /** Reusable readDescription for this plugin's API routes. */
@@ -53,51 +76,110 @@ export function requireSettings(
   });
 }
 
-/** Reusable scheduleNotFound for this plugin's API routes. */
-export function scheduleNotFound(scheduleId: string): ApiError {
-  return new ApiError({
-    status: 'NOT_FOUND',
-    reason: 'SCHEDULE_NOT_FOUND',
-    domain: SCHEDULER_ERROR_DOMAIN,
-    message: `Schedule ${scheduleId} was not found.`,
-  });
+/** Whether the caller may change Schedules, for the page to show its buttons. */
+export async function canManageSchedules(
+  context: Pick<Context<AuthorizationEnv>, 'get'>,
+): Promise<boolean> {
+  return context.get('authz').can(scheduleAccess('manage'));
 }
 
-/** Reusable schedulerServiceToken for this plugin's API routes. */
-export { schedulerServiceToken } from './services/scheduler.js';
+/** Every answer of this plugin is per user and changes with each run: never cached. */
+export const noStore: MiddlewareHandler = createMiddleware(
+  async (context, next) => {
+    context.header('Cache-Control', 'private, no-store');
+    await next();
+    context.res.headers.set('Cache-Control', 'private, no-store');
+  },
+);
 
-/** Reusable ScheduleNotFoundError for this plugin's API routes. */
-export { ScheduleNotFoundError } from './store.js';
+/** Renders this plugin's not-found errors; hands the rest on. */
+export function schedulerError(error: Error): Error {
+  if (error instanceof ScheduleNotFoundError)
+    return new ApiError({
+      status: 'NOT_FOUND',
+      reason: 'SCHEDULE_NOT_FOUND',
+      domain: SCHEDULER_ERROR_DOMAIN,
+      message: `Schedule ${error.scheduleId} was not found.`,
+    });
+  if (error instanceof OccurrenceNotFoundError)
+    return new ApiError({
+      status: 'NOT_FOUND',
+      reason: 'OCCURRENCE_NOT_FOUND',
+      domain: SCHEDULER_ERROR_DOMAIN,
+      message: `Run ${error.occurrenceId} was not found.`,
+    });
+  return error;
+}
 
-/** Reusable encodeHistoryPageToken for this plugin's API routes. */
-export { encodeHistoryPageToken } from './routes/schemas.js';
+/**
+ * Translates the titles plugins register (`{ key, ns }`) into the language of the request, from their server locales,
+ * falling back to the text stored with the Schedule.
+ */
+export function labelTranslator(
+  context: Context,
+  container: ServiceContainer,
+): LabelTranslator {
+  let translate:
+    ((key: string, options: Record<string, unknown>) => string) | undefined;
+  try {
+    translate = getRequestTranslator(context) as typeof translate;
+  } catch {
+    // A router mounted without the i18n middleware: the application's default language.
+    translate = container.has(i18nToken)
+      ? container.resolve(i18nToken).getFixedT('@nocobase/app-plugin-scheduler')
+      : undefined;
+  }
+  return ({ key, ns }, defaultValue) => {
+    if (!translate) return defaultValue;
+    const text = translate(key, { ns, defaultValue });
+    return typeof text === 'string' && text && text !== key
+      ? text
+      : defaultValue;
+  };
+}
 
-/** Reusable HistoryListQuery for this plugin's API routes. */
-export { HistoryListQuery } from './routes/schemas.js';
+/** The signed-in user's id, recorded on a manual run. */
+export function userIdOf(context: Context): string | undefined {
+  const auth = context.get('auth' as never) as
+    { user?: { id?: unknown } } | undefined;
+  const id = auth?.user?.id;
+  return typeof id === 'string' ||
+    typeof id === 'number' ||
+    typeof id === 'bigint'
+    ? String(id)
+    : undefined;
+}
 
-/** Reusable HistoryPageMeta for this plugin's API routes. */
-export { HistoryPageMeta } from './routes/schemas.js';
+type Operation = keyof typeof labels.audit.operations;
 
-/** Reusable ScheduleOccurrenceSchema for this plugin's API routes. */
-export { ScheduleOccurrenceSchema } from './routes/schemas.js';
+/** The audit log's name for a write, in every language the server speaks. */
+export function auditOperationName(
+  operation: Operation,
+): NonNullable<AuditRouteOptions['operationName']> {
+  return {
+    ns: '@nocobase/app-plugin-scheduler',
+    key: `audit.operations.${operation}`,
+    defaultValue: labels.audit.operations[operation],
+  };
+}
 
-/** Reusable ScheduleListQuery for this plugin's API routes. */
-export { ScheduleListQuery } from './routes/schemas.js';
+/** Reusable schedulerAdministrationToken for this plugin's API routes. */
+export { schedulerAdministrationToken } from './service.js';
 
-/** Reusable SchedulePageMeta for this plugin's API routes. */
-export { SchedulePageMeta } from './routes/schemas.js';
-
-/** Reusable ScheduleSchema for this plugin's API routes. */
-export { ScheduleSchema } from './routes/schemas.js';
-
-/** Reusable ScheduleDetailSchema for this plugin's API routes. */
-export { ScheduleDetailSchema } from './routes/schemas.js';
-
-/** Reusable ScheduleParams for this plugin's API routes. */
-export { ScheduleParams } from './routes/schemas.js';
-
-/** Reusable encodeOccurrencePageToken for this plugin's API routes. */
-export { encodeOccurrencePageToken } from './routes/schemas.js';
-
-/** Reusable OccurrenceListQuery for this plugin's API routes. */
-export { OccurrenceListQuery } from './routes/schemas.js';
+/** Reusable route schemas for this plugin's API routes. */
+export {
+  ConfigUpdateInput,
+  ConfigChangeSchema,
+  OccurrenceListQuery,
+  OccurrenceParams,
+  OccurrencePageMeta,
+  OccurrenceSchema,
+  RunReceiptSchema,
+  ScheduleDetailSchema,
+  ScheduleListQuery,
+  SchedulePageMeta,
+  ScheduleParams,
+  ScheduleSchema,
+  encodePageToken,
+  occurrenceQueryOf,
+} from './routes/schemas.js';

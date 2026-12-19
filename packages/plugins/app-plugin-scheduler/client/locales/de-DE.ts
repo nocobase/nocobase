@@ -2,302 +2,348 @@ import type { SchedulerResource } from './en-US.js';
 
 const deDE: SchedulerResource = {
   // Titles the server registers with the authorization catalog, which resolve in this plugin's namespace.
-  authorization: {
-    title: 'Geplante Aufgaben',
-    read: 'Lesen',
-    manage: 'Verwalten',
-  },
-  nav: { automation: 'Automatisierung', schedules: 'Geplante Aufgaben' },
+  authorization: { title: 'Zeitpläne', read: 'Lesen', manage: 'Verwalten' },
+  nav: { automation: 'Automatisierung', schedules: 'Zeitpläne' },
   page: {
-    title: 'Geplante Aufgaben',
+    title: 'Zeitpläne',
     description:
-      'Aufgaben, die Plugins und die Anwendung im Code definieren und nach Zeitplan ausführen. Hier sehen Sie, wann sie laufen und wie jede Ausführung endete, und können sie pausieren oder fortsetzen. Ihre Regeln stehen im Code; diese Seite kann sie weder anlegen noch ändern.',
-    loadFailed: 'Die geplanten Aufgaben konnten nicht geladen werden.',
+      'Fachliche Aufgaben und Systemwartungsaufgaben, die bei @nocobase/jobs registriert sind, beobachten und steuern.',
+    loadFailed: 'Die Zeitpläne konnten nicht geladen werden.',
+    loading: 'Wird geladen…',
     retry: 'Erneut versuchen',
     reset: 'Zurücksetzen',
+    refresh: 'Aktualisieren',
+    newTask: 'Neue Aufgabe (Phase 2)',
+    newTaskHint:
+      'Aufgaben auf dieser Seite anzulegen, folgt in einer späteren Version.',
     close: 'Schließen',
-    copy: 'Kopieren',
     copied: 'Kopiert',
     loadMore: 'Mehr laden',
     none: '—',
     tabs: { tasks: 'Aufgaben', runs: 'Ausführungen', config: 'Konfiguration' },
   },
+  visibility: { business: 'Fachlich', system: 'Systemwartung' },
+  scheduleStatus: {
+    active: 'Aktiv',
+    paused: 'Pausiert',
+    inactive: 'Aus dem Code entfernt',
+  },
   tasks: {
     attention: {
-      title_one: '{{count}} Eintrag erfordert Aufmerksamkeit',
-      title_other: '{{count}} Einträge erfordern Aufmerksamkeit',
-      target:
-        'Das Ziel {{target}} von „{{title}}“ ist nicht verfügbar ({{state}}), daher wird jede Auslösung als übersprungen erfasst.',
-      waiting:
-        'Die Ausführung von „{{title}}“, gestartet {{time}}, wartet noch auf ihr Ergebnis.',
-      failed: 'Die letzte Ausführung von „{{title}}“ endete mit {{status}}.',
+      title_one:
+        '{{count}} Aufgabe ist bei ihrer letzten Ausführung fehlgeschlagen:',
+      title_other:
+        '{{count}} Aufgaben sind bei ihrer letzten Ausführung fehlgeschlagen:',
+      first: '{{title}} ({{reason}})',
+      open: 'Details ansehen und erneut ausführen',
     },
-    stats: {
-      total: 'Geplante Aufgaben',
-      running: 'Aktiv',
-      attention: 'Erfordern Aufmerksamkeit',
-      next: 'Nächste Ausführung',
-      nextOf: 'Nächste Ausführung · {{title}}',
+    kpi: {
+      all: 'Alle Aufgaben',
+      allSub: 'Fachlich {{business}} · System {{system}}',
+      enabled: 'Aktiv',
+      enabledSub: 'Pausiert {{paused}}',
+      attention: 'Prüfen',
+      attentionSub: 'Letzte Ausführung fehlgeschlagen',
+      healthy: 'Alles läuft einwandfrei',
+      next: 'Als Nächstes',
+      nextNone: 'Nichts geplant',
     },
-    filters: {
+    segments: {
+      label: 'Aufgabentyp',
       all: 'Alle',
-      running: 'Aktiv',
-      attention: 'Erfordern Aufmerksamkeit',
-      paused: 'Pausiert',
-      removed: 'Aus dem Code entfernt',
-      search: 'Nach Name oder Key suchen',
+      business: 'Fachlich',
+      system: 'Systemwartung',
     },
+    state: {
+      label: 'Status',
+      all: 'Alle Status',
+      enabled: 'Aktiv',
+      paused: 'Pausiert',
+      attention: 'Prüfen',
+      inactive: 'Aus dem Code entfernt',
+    },
+    search: 'Nach Name, Scope oder Job suchen',
     columns: {
-      task: 'Aufgabe',
+      task: 'Aufgabe und Eigentümer',
       rule: 'Regel',
       next: 'Nächste Ausführung',
       last: 'Letzte Ausführung',
-      totals: 'Summen',
-      state: 'Status',
-      enabled: 'Aktiviert',
+      actions: 'Aktionen',
     },
-    totals: '{{runs}} ausgeführt · {{succeeded}} erfolgreich',
-    noMatch: 'Keine geplante Aufgabe entspricht diesen Filtern.',
-    enable: '„{{title}}“ fortsetzen',
-    disable: '„{{title}}“ pausieren',
-    toggleFailed: 'Die geplante Aufgabe konnte nicht geändert werden.',
-    readOnly:
-      'Sie können geplante Aufgaben ansehen, aber nicht pausieren oder fortsetzen.',
-    notes: {
-      running:
-        '„Aktiv“ bedeutet nur, dass die Aufgabe aktiviert ist und ihr Ziel existiert; ob die Arbeit gelungen ist, zeigt das Ergebnis jeder Ausführung. Die Summen zählen jede Auslösung, einschließlich Fehlschlägen und übersprungenen.',
-      showRuns: 'Ausführungen ansehen',
-      pause:
-        'Pausieren wirkt sich nur auf spätere Ausführungen aus. Code-Updates und erneute Deployments lassen den Schalter unverändert.',
-      removed:
-        'Aus dem Code entfernte Aufgaben behalten ihren Ausführungsverlauf und können nicht wieder aktiviert werden.',
-      internal:
-        'Interne Hintergrundjobs wie erneute Benachrichtigungsversuche, E-Mail-Synchronisierung, Wissensindizierung und das Aufräumen von Agent-Ausführungen werden hier nicht aufgeführt; ihre Plugins verwalten sie.',
+    noMatch: 'Keine Aufgabe entspricht diesen Filtern.',
+    neverRan: 'Noch nie ausgeführt',
+    readOnly: {
+      active: 'Schreibgeschützt · Aktiv',
+      paused: 'Schreibgeschützt · Pausiert',
+      inactive: 'Aus dem Code entfernt',
     },
-  },
-  state: {
-    running: 'Aktiv',
-    paused: 'Pausiert',
-    unavailable: 'Ziel nicht verfügbar',
-    removed: 'Aus dem Code entfernt',
-  },
-  targetState: {
-    ready: 'Verfügbar',
-    disabled: 'Deaktiviert',
-    missing: 'Fehlt',
-    invalid: 'Ungültige Konfiguration',
-  },
-  pause: {
-    title: '„{{title}}“ pausieren?',
-    description:
-      'Sie wird nicht mehr planmäßig ausgeführt, bis jemand sie fortsetzt.',
-    running:
-      'Bereits gestartete oder auf ein Ergebnis wartende Ausführungen werden nicht abgebrochen.',
-    missed:
-      'Nach dem Fortsetzen geht es mit dem nächsten geplanten Zeitpunkt weiter; während der Pause verpasste Ausführungen werden nicht nachgeholt.',
-    redeploy: 'Ein erneutes Deployment setzt sie nicht fort.',
-    limit:
-      'Bei einer Aufgabe mit Ausführungslimit zählen die bisherigen Ausführungen weiter.',
-    cancel: 'Abbrechen',
-    confirm: 'Pausieren',
+    readOnlyHint:
+      'Ihr Code erlaubt nicht, sie auf dieser Seite zu pausieren oder auszuführen.',
+    note: 'Aufgaben sind schreibgeschützt, sofern ihr Code nicht `pausable` oder `manualTrigger` setzt. Interne Hintergrundjobs, die alle paar Sekunden laufen, werden nicht aufgeführt.',
   },
   empty: {
     title: 'Noch keine geplanten Aufgaben',
     description:
-      'Geplante Aufgaben werden von Plugins oder der Anwendung im Code mit `defineSchedule` definiert. Installieren Sie ein Plugin, das geplante Aufgaben definiert, oder definieren Sie eine in der Anwendung und starten Sie neu – dann erscheinen sie hier.',
-    internal:
-      'Interne Hintergrundjobs wie erneute Benachrichtigungsversuche, E-Mail-Synchronisierung und Wissensindizierung werden hier nicht aufgeführt; sie laufen weiter nach ihren eigenen Regeln.',
+      'Aufgaben erscheinen hier, wenn ein Plugin oder die Anwendung sie mit `scheduleExecutor.addJob()` aus `@nocobase/jobs` registriert und `meta.visibility` setzt. Starten Sie die Anwendung danach neu.',
+  },
+  actions: {
+    cancel: 'Abbrechen',
+    enable: '„{{title}}“ fortsetzen',
+    disable: '„{{title}}“ pausieren',
+    paused: '„{{title}}“ pausiert.',
+    resumed: '„{{title}}“ fortgesetzt.',
+    toggleFailed: 'Die Aufgabe konnte nicht geändert werden.',
+    pause: {
+      title: '„{{title}}“ pausieren?',
+      description:
+        'Sie läuft nicht mehr nach Zeitplan, bis jemand sie fortsetzt. Eine laufende Ausführung wird nicht abgebrochen. Die Pause bleibt über Neustarts und erneute Bereitstellungen hinweg bestehen.',
+      confirm: 'Pausieren',
+    },
+    run: {
+      label: 'Jetzt ausführen',
+      aria: '„{{title}}“ jetzt ausführen',
+      title: 'Diese Aufgabe jetzt ausführen?',
+      description:
+        'Führt „{{title}}“ ({{scope}} · {{jobName}}) jetzt einmal aus. Die Ausführung wird als manuell erfasst und protokolliert; der Zeitplan ändert sich nicht.',
+      confirm: 'Jetzt ausführen',
+      started: 'Ausführung von „{{title}}“ gestartet.',
+      failed: 'Die Aufgabe konnte nicht ausgeführt werden.',
+    },
+    retry: {
+      label: 'Wiederholen',
+      again: 'Erneut ausführen',
+      title: 'Diese Aufgabe erneut ausführen?',
+      description:
+        'Startet eine neue manuelle Ausführung von „{{title}}“. Die fehlgeschlagene Ausführung bleibt unverändert im Verlauf.',
+      confirm: 'Erneut ausführen',
+      started: 'Neue Ausführung von „{{title}}“ gestartet.',
+      failed: 'Die Ausführung konnte nicht wiederholt werden.',
+    },
+    errors: {
+      alreadyRunning:
+        'Die Aufgabe läuft noch und erlaubt keine überlappenden Ausführungen; versuchen Sie es nach ihrem Ende erneut.',
+      operationDisabled: 'Der Code der Aufgabe erlaubt diese Aktion nicht.',
+      notRetryable:
+        'Nur eine fehlgeschlagene oder unterbrochene Ausführung kann wiederholt werden.',
+      inactive: 'Die Aufgabe wird nicht mehr vom Code registriert.',
+      unavailable:
+        'Der Ausführer der Aufgabe ist auf dieser Instanz gerade nicht verfügbar.',
+    },
   },
   detail: {
-    back: 'Geplante Aufgaben',
-    notFound: 'Diese geplante Aufgabe existiert nicht.',
-    key: 'Key',
+    back: 'Zurück zu den Aufgaben',
+    notFound: 'Diese Aufgabe konnte nicht geladen werden.',
+    readOnly: 'Schreibgeschützt',
+    running: 'Läuft gerade',
+    inactive:
+      'Ihr Code registriert diese Aufgabe nicht mehr, daher läuft sie nicht. Ihr Verlauf bleibt erhalten.',
+    facts: 'Regel und Ausführungsinformationen',
+    syncedFromCode: 'Beim Start aus dem Code synchronisiert',
+    scope: 'Scope / Jobname',
     rule: 'Regel',
-    upcoming: 'Nächste Ausführungen',
-    noUpcoming: 'Keine geplant',
-    window: 'Zeitraum · Ausführungslimit',
-    unlimited: 'Unbegrenzt',
-    windowFrom: 'ab {{time}}',
-    windowTo: 'bis {{time}}',
-    limit_one: '{{count}} Ausführung',
-    limit_other: '{{count}} Ausführungen',
-    target: 'Ziel',
-    totals: 'Summen',
-    source: 'Definiert in',
-    sourceCode:
-      'Code (`defineSchedule`). Um die Regel oder das Ziel zu ändern, ändern Sie den Code und deployen Sie erneut.',
-    runs: 'Ausführungen',
-    noRuns: 'Noch keine Ausführungen.',
-    runsNote:
-      'Ausführungen werden mit der neuesten zuerst aufgeführt. Die Zielkonfiguration einer Ausführung wird nie zurückgegeben oder angezeigt. Eine Zustellungsanzahl über 1 bedeutet, dass dieselbe Ausführung erneut zugestellt wurde; sie zählt dennoch als eine Ausführung.',
+    timezone: 'Zeitzone',
+    backend: 'Backend',
+    policy: 'Was diese Seite darf',
+    policyReadOnly:
+      'Schreibgeschützt (nicht pausierbar, nicht manuell ausführbar)',
+    pausable: 'Pausierbar',
+    notPausable: 'Nicht pausierbar',
+    manual: 'Manuell ausführbar',
+    notManual: 'Nicht manuell ausführbar',
+    overlap: 'Wenn die vorige Ausführung noch läuft',
+    overlaps: {
+      skip: 'Diese Ausführung überspringen',
+      allow: 'Trotzdem ausführen',
+    },
+    totals: 'Ausführungen / erfolgreich',
+    totalsValue: '{{runs}} / {{succeeded}}',
+    upcoming: 'Nächste 3 geplante Ausführungen',
+    noUpcoming:
+      'Nichts geplant: Die Aufgabe ist pausiert oder wird nicht mehr vom Code registriert.',
+    runs: 'Ausführungen dieser Aufgabe',
+    runsHint:
+      'Öffnen Sie eine Ausführung, um Zeitleiste und geschwärzte Zusammenfassung zu sehen.',
+    noRuns: 'Keine Ausführung entspricht diesen Filtern.',
   },
   runs: {
-    allTasks: 'Alle geplanten Aufgaben',
-    noTaskMatches: 'Keine passende geplante Aufgabe',
-    groups: {
-      all: 'Alle',
-      failed: 'Fehlgeschlagen · Zeitüberschreitung',
-      waiting: 'Wartet auf Ergebnis',
-      skipped: 'Übersprungen',
-      succeeded: 'Erfolgreich',
-    },
+    task: 'Aufgabe',
+    status: 'Status',
+    trigger: 'Auslöser',
+    range: 'Zeitraum',
+    allTasks: 'Alle Aufgaben',
+    allStatuses: 'Alle Status',
+    allTriggers: 'Alle Auslöser',
     ranges: {
       day: 'Letzte 24 Stunden',
       week: 'Letzte 7 Tage',
       month: 'Letzte 30 Tage',
       quarter: 'Letzte 90 Tage',
+      all: 'Gesamter Zeitraum',
     },
     columns: {
-      planned: 'Geplante Zeit',
-      task: 'Geplante Aufgabe',
-      result: 'Ergebnis',
-      reason: 'Grund · Bezug',
-      executions: 'Zustellungen',
+      time: 'Geplante Zeit',
+      task: 'Aufgabe',
+      trigger: 'Auslöser',
+      status: 'Status',
       duration: 'Dauer',
-      summary: 'Ergebniszusammenfassung',
+      summary: 'Zusammenfassung / Grund',
+      actions: 'Aktionen',
     },
-    noRuns: 'Keine Ausführungen entsprechen diesen Filtern.',
-    notes: {
-      order:
-        'Ausführungen aller geplanten Aufgaben, die neueste zuerst. Fehlschläge, Zeitüberschreitungen und lange Wartezeiten erscheinen auch oben im Tab Aufgaben.',
-      removed: 'Aus dem Code entfernte Aufgaben behalten hier ihren Verlauf.',
-    },
+    details: 'Details',
+    detailsOf: 'Details der Ausführung von {{title}} um {{time}}',
+    noRuns: 'Keine Ausführung entspricht diesen Filtern.',
+    kept_one: 'Der Verlauf wird {{count}} Tag aufbewahrt',
+    kept_other: 'Der Verlauf wird {{count}} Tage aufbewahrt',
+  },
+  trigger: {
+    scheduled: 'Geplant',
+    manual: 'Manuell',
+    manualBy: 'Manuell · Benutzer {{user}}',
   },
   status: {
     pending: 'In Warteschlange',
     running: 'Läuft',
-    waiting: 'Wartet auf Ergebnis',
     succeeded: 'Erfolgreich',
     failed: 'Fehlgeschlagen',
     skipped: 'Übersprungen',
+    interrupted: 'Unterbrochen',
+    waiting: 'Wartet auf das Ergebnis',
     cancelled: 'Abgebrochen',
     timed_out: 'Zeitüberschreitung',
     triggered: 'Ausgelöst (älterer Eintrag)',
   },
   reason: {
-    'target-missing': 'Das Ziel existiert nicht',
-    'target-disabled': 'Das Ziel ist deaktiviert',
-    'target-invalid': 'Die Konfiguration des Ziels ist ungültig',
-    'target-not-found': 'Der Zieltyp ist nicht registriert',
-    'invalid-config': 'Die Konfiguration des Ziels ist ungültig',
-    'dispatch-failed': 'Beim Start fehlgeschlagen; siehe Serverprotokoll',
-    'observer-failed':
-      'Die Prüfung des Ergebnisses des Ziels ist fehlgeschlagen',
-    'observer-unavailable': 'Das Ziel kann sein Ergebnis nicht melden',
+    overlap: 'Übersprungen: Die vorige Ausführung lief noch',
+    'lease-expired':
+      'Unterbrochen: Ihre Instanz reagierte nicht mehr und eine andere hat übernommen',
+    interrupted: 'Unterbrochen: Die Anwendung wurde beendet',
+    'handler-not-registered': 'Keine Instanz hatte den Code dieser Aufgabe',
+    'execute-failed': 'Die Aufgabe ist fehlgeschlagen; siehe Serverprotokoll',
+    'never-started': 'Keine Instanz hat diese Ausführung übernommen',
   },
   run: {
-    title: '{{title}} · {{time}}',
-    timeline: 'Zeitverlauf',
+    timeline: 'Zeitleiste',
+    planned: 'Geplant',
     started: 'Gestartet',
-    accepted: 'Vom Ziel angenommen',
-    finished: 'Beendet',
-    notYet: 'Noch kein Ergebnis',
-    executions: 'Zustellungen',
-    target: 'Ziel',
-    related: 'Bezug',
-    receipt: 'Empfangsbestätigung',
-    summary: 'Ergebniszusammenfassung',
-    reason: 'Grund',
-    waitingNote:
-      'Solange eine Ausführung auf ihr Ergebnis wartet, fragt der Scheduler das Ziel nach seinem Zustand, bis es Erfolg, Fehlschlag, Abbruch oder Zeitüberschreitung meldet. Der Scheduler setzt selbst kein Zeitlimit; das entscheidet das Ziel. Wartet eine Ausführung lange, öffnen Sie den zugehörigen Eintrag, um den Fortschritt zu sehen.',
+    end: {
+      succeeded: 'Erfolgreich',
+      failed: 'Fehlgeschlagen',
+      skipped: 'Übersprungen',
+      interrupted: 'Unterbrochen',
+      unfinished: 'Noch nicht beendet',
+      finished: 'Beendet',
+    },
+    notYet: 'Läuft noch',
+    duration: 'Dauerte {{duration}}',
+    reason: 'Grund (geschwärzt)',
+    summary: 'Rückgabe der Aufgabe (geschwärzt)',
+    noSummary: 'Keine Rückgabe',
+    copyJson: 'JSON kopieren',
+    executions_one: '{{count}}-mal zugestellt.',
+    executions_other:
+      '{{count}}-mal zugestellt: Eine Instanz hat sie übernommen oder wiederholt.',
   },
   config: {
-    memory:
-      'Geplante Aufgaben laufen im Speicher dieser Instanz: nur für eine einzelne Instanz geeignet.',
-    memoryHint:
-      'Bei einer Instanz ist nichts zu ändern; für mehrere folgen Sie „Zu Redis wechseln“ unten.',
-    shared:
-      'Geplante Aufgaben laufen auf {{adapter}}: mehrere Instanzen können sie ausführen.',
-    columns: {
-      setting: 'Einstellung',
-      value: 'Aktueller Wert',
-      effect: 'Auswirkung auf geplante Aufgaben',
-      source: 'Quelle',
+    backend: {
+      title: 'Planungs-Backend (@nocobase/jobs)',
+      reachable: 'Gemeinsames Backend · erreichbar',
+      unreachable: 'Gemeinsames Backend · nicht erreichbar',
+      unverified: 'Gemeinsames Backend · nicht geprüft',
+      single: 'Nur eine Instanz',
+      configuration: 'Jobs-Konfiguration',
+      builtIn: 'memory (integrierter Standard)',
+      adapter: 'Adapter',
+      multiInstance: 'Mehrere Instanzen',
+      supported:
+        'Unterstützt (gemeinsame Warteschlange, jede Ausführung auf einer Instanz)',
+      unsupported: 'Nicht unterstützt (Speicher eines Prozesses)',
+      stateDirectory: 'Zustandsverzeichnis',
+      connection: 'Verbindung',
+      namespace: 'Namensraum',
+      concurrency: 'Parallelität / Versuche',
+      clusterNote:
+        'Regeln und manuelle Ausführungen werden von allen Instanzen geteilt, und jede Ausführung findet auf einer davon statt.',
+      memoryNote:
+        'Der memory-Modus eignet sich für Entwicklung und Bereitstellungen mit einer Instanz. Für mehrere Instanzen installieren Sie `@nocobase/app-plugin-jobs-redis` und wechseln das Backend in `config.yml`:',
+    },
+    queues: {
+      title: 'Zustand der Warteschlangen',
+      empty: 'Auf dieser Instanz ist keine Job-Warteschlange aktiv.',
+      noCounts: 'Dieses Backend meldet keine Zahlen.',
+      unreachable:
+        'Diese Instanz konnte die Job-Warteschlangen gerade nicht lesen; siehe Server-Log.',
+      waiting: 'Wartend {{count}}',
+      active: 'Aktiv {{count}}',
+      delayed: 'Verzögert {{count}}',
+      failed: 'Fehlgeschlagen {{count}}',
+    },
+    retention: {
+      title: 'Aufbewahrung des Ausführungsverlaufs',
+      description:
+        'Festgelegt durch `scheduler.retentionDays` und `scheduler.maxOccurrencesPerSchedule`. Die integrierte Systemaufgabe „Ausführungsverlauf der Zeitpläne bereinigen“ löscht ältere Ausführungen täglich.',
+      label: 'Ausführungen aufbewahren für',
+      days_one: '{{count}} Tag',
+      days_other: '{{count}} Tage',
+      custom: 'Tage',
+      maxLabel: 'Höchstens aufbewahrte Ausführungen pro Aufgabe',
+      maxHint:
+        '100–50.000; fehlgeschlagene Ausführungen im Aufbewahrungszeitraum werden bevorzugt behalten.',
+      invalid:
+        'Geben Sie ganze Zahlen ein: 1 bis 3.650 Tage und 100 bis 50.000 Ausführungen pro Aufgabe.',
+      save: 'Speichern',
+      saved: 'Aufbewahrung gespeichert.',
+      saveFailed: 'Die Aufbewahrung konnte nicht gespeichert werden.',
+      conflict:
+        'Jemand anderes hat die Konfiguration zuerst geändert; sie wurde neu geladen. Versuchen Sie es erneut.',
+      shadowed:
+        'Gespeichert, aber eine Umgebungsvariable legt den verwendeten Wert weiterhin fest.',
+      restore: 'Standardwerte wiederherstellen',
+      restored: 'Aufbewahrung auf die Werte der Bereitstellung zurückgesetzt.',
+      source: 'Quelle: {{source}}',
     },
     sources: {
-      environment: 'Umgebungsvariable',
-      config: 'config.yml',
       default: 'Standard',
-      backend: 'Vom Backend festgelegt',
+      config: 'config.yml',
+      environment: 'Umgebungsvariable',
+      environmentNamed: 'Umgebungsvariable {{env}}',
+      store: 'Auf dieser Seite gespeichert',
+      code: 'Code',
     },
-    rows: {
-      configuration: 'Jobs-Konfiguration',
-      backend: 'Backend',
-      multiInstance: 'Mehrere Instanzen',
-      concurrency: 'Parallelität',
-      attempts: 'Versuche',
-      connection: 'Verbindung',
+    readonly: {
+      permission: 'Zum Ändern benötigen Sie die Berechtigung „Verwalten“.',
+      storeDisabled:
+        'Diese Anwendung speichert zur Laufzeit keine Einstellungen; ändern Sie sie in config.yml.',
+      locked: 'Die Bereitstellung sperrt diese Einstellung.',
+      shadowedByEnv: 'Eine Umgebungsvariable legt sie fest.',
+      notWritable:
+        'Die Konfiguration der Anwendung erlaubt dieser Seite keine Änderung; legen Sie sie in config.yml fest.',
     },
-    builtIn: 'Integrierter memory',
-    selectedByScheduler:
-      'Durch `scheduler.jobs` (`SCHEDULER_JOBS`) eigens für geplante Aufgaben gewählt.',
-    selectedByDefault:
-      '`scheduler.jobs` ist nicht gesetzt, daher folgen geplante Aufgaben `jobs.default`.',
-    selectedByBuiltIn:
-      'Weder `scheduler.jobs` noch `jobs.default` ist gesetzt, daher gilt der integrierte Standard.',
-    memoryBackend: 'memory (diese Instanz)',
-    memoryEffect:
-      'Die Regeln liegen im Speicher dieses Prozesses und werden bei normalem Beenden nach {{path}} geschrieben.',
-    sharedEffect:
-      'Die Regeln liegen in {{adapter}}, gemeinsam für alle Instanzen.',
-    plugin: '{{plugin}} registriert',
-    supported: 'Unterstützt',
-    unsupported: 'Nicht unterstützt',
-    multiSupported:
-      'Jede Auslösung läuft auf genau einer Instanz; stürzt eine Instanz ab, kann eine Ausführung gelegentlich erneut zugestellt werden.',
-    multiUnsupported:
-      'Jede Instanz führt jede geplante Aufgabe selbst aus, daher läuft dieselbe Aufgabe mehrfach.',
-    concurrencyEffect_one:
-      'Eine Ausführung gleichzeitig; eine langsame Ausführung lässt andere fällige warten.',
-    concurrencyEffect_other:
-      'Bis zu {{count}} Ausführungen gleichzeitig; weitere warten in der Schlange.',
-    attemptsOk: 'Korrekt',
-    attemptsWarn: 'Sollte 1 sein',
-    attemptsEffect:
-      'Eine fehlgeschlagene Ausführung wird als fehlgeschlagen erfasst und die Aufgabe läuft zum nächsten Zeitpunkt erneut; belassen Sie den Wert bei 1.',
-    attemptsWarnEffect:
-      'Eine fehlgeschlagene Ausführung ist bereits erfasst, daher bewirkt ein Wiederholen derselben Ausführung nichts; setzen Sie die Versuche auf 1.',
-    connectionValue: '{{connection}} · namespace {{namespace}}',
-    namespaceOnly: 'namespace {{namespace}}',
-    connectionEffect: 'Das Passwort wird nie angezeigt.',
-    redis: {
-      title: 'Zu Redis wechseln (für mehrere Instanzen)',
-      step1:
-        'Installieren Sie das kommerzielle Plugin `@nocobase/app-plugin-jobs-redis` und registrieren Sie es auf jeder Instanz.',
-      step2:
-        'Fügen Sie in `config.yml` ein Redis-Backend hinzu und lassen Sie die geplanten Aufgaben darauf verweisen (Ausschnitt unten).',
-      step3:
-        'Deployen Sie alle Instanzen erneut, kommen Sie dann zurück und prüfen Sie, dass „Mehrere Instanzen“ Unterstützt anzeigt.',
-      warning:
-        'Ist der Name falsch, das Plugin nicht registriert oder Redis nicht erreichbar, startet die Anwendung nicht; sie fällt nie auf memory zurück.',
+    safety: {
+      title: 'Sichere Standardwerte und automatische Synchronisierung',
+      declare:
+        'Aufgaben werden im Code mit `scheduleExecutor.addJob()` aus `@nocobase/jobs` deklariert; `meta.visibility` fügt sie dieser Seite hinzu.',
+      readOnly:
+        '**Standardmäßig schreibgeschützt** (`pausable: false`, `manualTrigger: false`): Nur eine Aufgabe, deren Code es erlaubt, zeigt einen Schalter oder „Jetzt ausführen“, und nur Administratoren mit „Verwalten“.',
+      sync: 'Jeder Start synchronisiert hinzugefügte, geänderte und entfernte Aufgaben und räumt ihre Regeln auf. Es muss kein Befehl ausgeführt werden.',
+      idempotent:
+        'Eine Aufgabe mit Nebenwirkungen außerhalb der Anwendung sollte idempotent sein: In seltenen Fällen kann eine Ausführung zweimal stattfinden.',
+      autoPrune:
+        'archiviert Aufgaben von Plugins, die nicht mehr geladen werden: {{value}} ({{source}}).',
+      on: 'an',
+      off: 'aus',
     },
-    removed: {
-      title: 'Aus dem Code entfernte geplante Aufgaben',
-      consistent: 'Konsistent, nichts zu tun.',
-      consistentHint:
-        'Wird eine geplante Aufgabe aus dem Code gelöscht und deployt, erscheint sie hier mit einer Anleitung zum Aufräumen.',
-      warning_one:
-        '{{count}} geplante Aufgabe ist nicht mehr im Code dieser Version, wurde aber noch nicht aufgeräumt.',
-      warning_other:
-        '{{count}} geplante Aufgaben sind nicht mehr im Code dieser Version, wurden aber noch nicht aufgeräumt.',
-      warningHint:
-        'Sie laufen bei Fälligkeit nicht (das Protokoll zeigt „A schedule fired that this instance has no definition for“), die Aufgabenliste zeigt sie aber wie gewohnt an.',
-      columns: {
-        task: 'Geplante Aufgabe',
-        last: 'Letzte Ausführung',
-        after: 'Nach dem Aufräumen',
-      },
-      after:
-        'Als „Aus dem Code entfernt“ markiert, wird nie wieder ausgelöst, Verlauf bleibt erhalten.',
-      neverRan: 'Nie ausgeführt',
-      how: 'So räumen Sie auf',
-      howHint:
-        'Sobald alle Instanzen die neue Version ausführen, führen Sie dies einmal auf einem beliebigen Server aus:',
-      why: 'Warum nicht automatisch: Während eines Rolling Deployments laufen alte und neue Versionen nebeneinander, und ein automatisches Aufräumen könnte Aufgaben entfernen, die die alte Version noch nutzt.',
-      full: 'Führen Sie es nur auf einem vollständigen Build mit allen Plugins aus; andernfalls werden auch die Aufgaben nicht geladener Plugins als entfernt markiert.',
-    },
-    readOnly:
-      'Diese Seite ist schreibgeschützt: Diese Einstellungen stehen in der Konfiguration der Anwendung und werden beim erneuten Deployment wirksam.',
+  },
+  every: {
+    milliseconds_one: 'Jede Millisekunde',
+    milliseconds_other: 'Alle {{count}} Millisekunden',
+    seconds_one: 'Jede Sekunde',
+    seconds_other: 'Alle {{count}} Sekunden',
+    minutes_one: 'Jede Minute',
+    minutes_other: 'Alle {{count}} Minuten',
+    hours_one: 'Jede Stunde',
+    hours_other: 'Alle {{count}} Stunden',
+    days_one: 'Jeden Tag',
+    days_other: 'Alle {{count}} Tage',
   },
   cron: {
     everyMinute: 'Jede Minute',

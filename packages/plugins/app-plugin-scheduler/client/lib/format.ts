@@ -206,3 +206,61 @@ export function utcOffset(timeZone: string, at: Date = new Date()): string {
     return '';
   }
 }
+
+/** A fixed interval in its largest whole unit, such as “Every 5 minutes”; a remainder falls back to seconds. */
+export function describeEvery(everyMs: number, t: Translate): string {
+  const units = [
+    ['days', 86_400_000],
+    ['hours', 3_600_000],
+    ['minutes', 60_000],
+    ['seconds', 1000],
+  ] as const;
+  for (const [unit, size] of units)
+    if (everyMs >= size && everyMs % size === 0)
+      return t(`every.${unit}`, { count: everyMs / size });
+  return t('every.milliseconds', { count: everyMs });
+}
+
+/** When a task fires, in words: its interval or its cron rule. */
+export function describeRule(
+  rule: { readonly cron?: string; readonly everyMs?: number },
+  t: Translate,
+  locale: string,
+  describer?: CronDescriber,
+): string {
+  if (rule.everyMs !== undefined) return describeEvery(rule.everyMs, t);
+  return rule.cron ? describeCron(rule.cron, t, locale, describer) : '';
+}
+
+/** The rule as written: the cron expression, or the interval in milliseconds. */
+export function ruleExpression(rule: {
+  readonly cron?: string;
+  readonly everyMs?: number;
+}): string {
+  if (rule.everyMs !== undefined) return `every ${rule.everyMs}ms`;
+  return rule.cron ?? '';
+}
+
+/** How far a moment is from `now`, such as “in 14 minutes” or “2 hours ago”. */
+export function formatRelative(
+  iso: string | undefined,
+  locale: string,
+  now: number = Date.now(),
+): string | undefined {
+  if (!iso) return undefined;
+  const at = Date.parse(iso);
+  if (Number.isNaN(at)) return undefined;
+  const seconds = Math.round((at - now) / 1000);
+  const format = new Intl.RelativeTimeFormat(locale || 'en-US', {
+    numeric: 'auto',
+  });
+  const units = [
+    ['day', 86_400],
+    ['hour', 3600],
+    ['minute', 60],
+  ] as const;
+  for (const [unit, size] of units)
+    if (Math.abs(seconds) >= size)
+      return format.format(Math.round(seconds / size), unit);
+  return format.format(seconds, 'second');
+}

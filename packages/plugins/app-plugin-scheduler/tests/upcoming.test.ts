@@ -8,7 +8,7 @@ describe('upcomingRuns', () => {
   it('plans the next firings in the Schedule time zone', () => {
     expect(
       upcomingRuns(
-        { cron: '0 9 * * *', timezone: 'Asia/Shanghai', runCount: 0 },
+        { cron: '0 9 * * *', timezone: 'Asia/Shanghai', scheduledCount: 0 },
         3,
         NOW,
       ),
@@ -26,7 +26,7 @@ describe('upcomingRuns', () => {
           cron: '0 * * * *',
           timezone: 'UTC',
           from: '2026-12-01T00:00:00.000Z',
-          runCount: 0,
+          scheduledCount: 0,
         },
         2,
         NOW,
@@ -38,7 +38,7 @@ describe('upcomingRuns', () => {
           cron: '0 * * * *',
           timezone: 'UTC',
           to: '2026-11-21T04:00:00.000Z',
-          runCount: 0,
+          scheduledCount: 0,
         },
         3,
         NOW,
@@ -46,14 +46,14 @@ describe('upcomingRuns', () => {
     ).toEqual(['2026-11-21T03:00:00.000Z', '2026-11-21T04:00:00.000Z']);
     expect(
       upcomingRuns(
-        { cron: '0 * * * *', timezone: 'UTC', limit: 5, runCount: 4 },
+        { cron: '0 * * * *', timezone: 'UTC', limit: 5, scheduledCount: 4 },
         3,
         NOW,
       ),
     ).toEqual(['2026-11-21T03:00:00.000Z']);
     expect(
       upcomingRuns(
-        { cron: '0 * * * *', timezone: 'UTC', limit: 5, runCount: 5 },
+        { cron: '0 * * * *', timezone: 'UTC', limit: 5, scheduledCount: 5 },
         3,
         NOW,
       ),

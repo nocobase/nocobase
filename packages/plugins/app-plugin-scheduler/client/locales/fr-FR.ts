@@ -2,310 +2,355 @@ import type { SchedulerResource } from './en-US.js';
 
 const frFR: SchedulerResource = {
   // Titles the server registers with the authorization catalog, which resolve in this plugin's namespace.
-  authorization: {
-    title: 'Tâches planifiées',
-    read: 'Consulter',
-    manage: 'Gérer',
-  },
-  nav: { automation: 'Automatisation', schedules: 'Tâches planifiées' },
+  authorization: { title: 'Planifications', read: 'Lire', manage: 'Gérer' },
+  nav: { automation: 'Automatisation', schedules: 'Planifications' },
   page: {
-    title: 'Tâches planifiées',
+    title: 'Planifications',
     description:
-      'Tâches que les plugins et l’application définissent dans le code et exécutent selon un calendrier. Voyez quand elles s’exécutent et comment chaque exécution s’est terminée, et mettez-les en pause ou reprenez-les. Leurs règles vivent dans le code ; cette page ne peut ni les créer ni les modifier.',
-    loadFailed: 'Impossible de charger les tâches planifiées.',
+      'Surveiller et piloter les tâches métier et de maintenance système enregistrées auprès de @nocobase/jobs.',
+    loadFailed: 'Impossible de charger les planifications.',
+    loading: 'Chargement…',
     retry: 'Réessayer',
     reset: 'Réinitialiser',
+    refresh: 'Actualiser',
+    newTask: 'Nouvelle tâche (phase 2)',
+    newTaskHint:
+      'La création de tâches sur cette page arrivera dans une version ultérieure.',
     close: 'Fermer',
-    copy: 'Copier',
     copied: 'Copié',
     loadMore: 'Charger plus',
     none: '—',
     tabs: { tasks: 'Tâches', runs: 'Exécutions', config: 'Configuration' },
   },
+  visibility: { business: 'Métier', system: 'Maintenance système' },
+  scheduleStatus: {
+    active: 'Activée',
+    paused: 'En pause',
+    inactive: 'Retirée du code',
+  },
   tasks: {
     attention: {
-      title_one: '{{count}} élément requiert votre attention',
-      title_many: '{{count}} éléments requièrent votre attention',
-      title_other: '{{count}} éléments requièrent votre attention',
-      target:
-        'La cible {{target}} de « {{title}} » est indisponible ({{state}}), donc chaque déclenchement est enregistré comme ignoré.',
-      waiting:
-        'L’exécution de « {{title}} » démarrée {{time}} attend toujours son résultat.',
-      failed:
-        'La dernière exécution de « {{title}} » s’est terminée avec le statut {{status}}.',
+      title_one: '{{count}} tâche a échoué lors de sa dernière exécution :',
+      title_other:
+        '{{count}} tâches ont échoué lors de leur dernière exécution :',
+      title_many:
+        '{{count}} tâches ont échoué lors de leur dernière exécution :',
+      first: '{{title}} ({{reason}})',
+      open: 'Voir le détail et relancer',
     },
-    stats: {
-      total: 'Tâches planifiées',
-      running: 'Actives',
-      attention: 'À traiter',
+    kpi: {
+      all: 'Toutes les tâches',
+      allSub: 'Métier {{business}} · Système {{system}}',
+      enabled: 'Activées',
+      enabledSub: 'En pause {{paused}}',
+      attention: 'À vérifier',
+      attentionSub: 'Dernière exécution en échec',
+      healthy: 'Tout fonctionne correctement',
       next: 'Prochaine exécution',
-      nextOf: 'Prochaine exécution · {{title}}',
+      nextNone: 'Rien de prévu',
     },
-    filters: {
+    segments: {
+      label: 'Type de tâche',
       all: 'Toutes',
-      running: 'Actives',
-      attention: 'À traiter',
-      paused: 'En pause',
-      removed: 'Retirées du code',
-      search: 'Rechercher par nom ou key',
+      business: 'Métier',
+      system: 'Maintenance système',
     },
+    state: {
+      label: 'Statut',
+      all: 'Tous les statuts',
+      enabled: 'Activée',
+      paused: 'En pause',
+      attention: 'À vérifier',
+      inactive: 'Retirée du code',
+    },
+    search: 'Rechercher par nom, scope ou job',
     columns: {
-      task: 'Tâche',
+      task: 'Tâche et propriétaire',
       rule: 'Règle',
       next: 'Prochaine exécution',
       last: 'Dernière exécution',
-      totals: 'Totaux',
-      state: 'Statut',
-      enabled: 'Activée',
+      actions: 'Actions',
     },
-    totals: '{{runs}} exécutions · {{succeeded}} réussies',
-    noMatch: 'Aucune tâche planifiée ne correspond à ces filtres.',
-    enable: 'Reprendre « {{title}} »',
-    disable: 'Mettre en pause « {{title}} »',
-    toggleFailed: 'Impossible de modifier la tâche planifiée.',
-    readOnly:
-      'Vous pouvez consulter les tâches planifiées, mais pas les mettre en pause ni les reprendre.',
-    notes: {
-      running:
-        '« Active » signifie seulement que la tâche est activée et que sa cible existe ; le résultat de chaque exécution indique si le travail a réussi. Les totaux comptent chaque déclenchement, échecs et ignorés compris.',
-      showRuns: 'Voir les exécutions',
-      pause:
-        'La mise en pause ne concerne que les exécutions suivantes. Les mises à jour du code et les redéploiements laissent l’interrupteur tel quel.',
-      removed:
-        'Les tâches retirées du code conservent leur historique d’exécutions et ne peuvent pas être réactivées.',
-      internal:
-        'Les tâches internes en arrière-plan, comme les nouvelles tentatives de notifications, la synchronisation des e-mails, l’indexation des connaissances et le nettoyage des exécutions d’agents, ne sont pas listées ici ; leurs plugins les gèrent.',
+    noMatch: 'Aucune tâche ne correspond à ces filtres.',
+    neverRan: 'Jamais exécutée',
+    readOnly: {
+      active: 'Lecture seule · Active',
+      paused: 'Lecture seule · En pause',
+      inactive: 'Retirée du code',
     },
-  },
-  state: {
-    running: 'Active',
-    paused: 'En pause',
-    unavailable: 'Cible indisponible',
-    removed: 'Retirée du code',
-  },
-  targetState: {
-    ready: 'Disponible',
-    disabled: 'Désactivée',
-    missing: 'Introuvable',
-    invalid: 'Configuration invalide',
-  },
-  pause: {
-    title: 'Mettre en pause « {{title}} » ?',
-    description:
-      'Elle ne s’exécutera plus à l’heure prévue jusqu’à ce que quelqu’un la reprenne.',
-    running:
-      'Les exécutions déjà démarrées ou en attente de résultat ne sont pas annulées.',
-    missed:
-      'À la reprise, elle continue à partir de la prochaine heure prévue ; les exécutions manquées pendant la pause ne sont pas rattrapées.',
-    redeploy: 'Un redéploiement ne la reprend pas.',
-    limit:
-      'Pour une tâche avec une limite d’exécutions, les exécutions déjà effectuées continuent de compter.',
-    cancel: 'Annuler',
-    confirm: 'Mettre en pause',
+    readOnlyHint:
+      'Son code ne permet pas de la mettre en pause ni de l’exécuter depuis cette page.',
+    note: 'Les tâches sont en lecture seule sauf si leur code définit `pausable` ou `manualTrigger`. Les tâches de fond internes qui s’exécutent toutes les quelques secondes ne sont pas listées.',
   },
   empty: {
     title: 'Aucune tâche planifiée pour le moment',
     description:
-      'Les tâches planifiées sont définies dans le code avec `defineSchedule` par les plugins ou l’application. Installez un plugin qui définit des tâches planifiées, ou définissez-en une dans l’application et redémarrez : elles apparaîtront ici.',
-    internal:
-      'Les tâches internes en arrière-plan, comme les nouvelles tentatives de notifications, la synchronisation des e-mails et l’indexation des connaissances, ne sont pas listées ici ; elles continuent de s’exécuter selon leurs propres règles.',
+      'Les tâches apparaissent ici lorsqu’un plugin ou l’application les enregistre avec `scheduleExecutor.addJob()` de `@nocobase/jobs` et définit `meta.visibility`. Redémarrez l’application après en avoir ajouté une.',
+  },
+  actions: {
+    cancel: 'Annuler',
+    enable: 'Reprendre « {{title}} »',
+    disable: 'Mettre en pause « {{title}} »',
+    paused: '« {{title}} » mise en pause.',
+    resumed: '« {{title}} » reprise.',
+    toggleFailed: 'Impossible de modifier la tâche.',
+    pause: {
+      title: 'Mettre en pause « {{title}} » ?',
+      description:
+        'Elle ne s’exécute plus selon sa planification jusqu’à ce que quelqu’un la reprenne. Une exécution en cours n’est pas annulée. La pause persiste après les redémarrages et les redéploiements.',
+      confirm: 'Mettre en pause',
+    },
+    run: {
+      label: 'Exécuter maintenant',
+      aria: 'Exécuter « {{title}} » maintenant',
+      title: 'Exécuter cette tâche maintenant ?',
+      description:
+        'Exécute « {{title}} » ({{scope}} · {{jobName}}) une fois maintenant. L’exécution est enregistrée comme manuelle et auditée ; la planification ne change pas.',
+      confirm: 'Exécuter maintenant',
+      started: 'Exécution de « {{title}} » lancée.',
+      failed: 'Impossible d’exécuter la tâche.',
+    },
+    retry: {
+      label: 'Relancer',
+      again: 'Exécuter à nouveau',
+      title: 'Exécuter à nouveau cette tâche ?',
+      description:
+        'Lance une nouvelle exécution manuelle de « {{title}} ». L’exécution en échec reste telle quelle dans l’historique.',
+      confirm: 'Exécuter à nouveau',
+      started: 'Nouvelle exécution de « {{title}} » lancée.',
+      failed: 'Impossible de relancer l’exécution.',
+    },
+    errors: {
+      alreadyRunning:
+        'La tâche est encore en cours et n’autorise pas les exécutions simultanées ; réessayez une fois terminée.',
+      operationDisabled: 'Le code de la tâche n’autorise pas cette action.',
+      notRetryable:
+        'Seule une exécution en échec ou interrompue peut être relancée.',
+      inactive: 'La tâche n’est plus enregistrée par le code.',
+      unavailable:
+        'L’exécuteur de la tâche n’est pas disponible sur cette instance pour le moment.',
+    },
   },
   detail: {
-    back: 'Tâches planifiées',
-    notFound: 'Cette tâche planifiée n’existe pas.',
-    key: 'Key',
+    back: 'Retour aux tâches',
+    notFound: 'Impossible de charger cette tâche.',
+    readOnly: 'Lecture seule',
+    running: 'En cours d’exécution',
+    inactive:
+      'Son code n’enregistre plus cette tâche, elle ne s’exécute donc plus. Son historique est conservé.',
+    facts: 'Règle et informations d’exécution',
+    syncedFromCode: 'Synchronisée depuis le code au démarrage',
+    scope: 'Scope / nom du job',
     rule: 'Règle',
-    upcoming: 'Prochaines exécutions',
-    noUpcoming: 'Aucune prévue',
-    window: 'Période · limite d’exécutions',
-    unlimited: 'Illimitée',
-    windowFrom: 'à partir du {{time}}',
-    windowTo: 'jusqu’au {{time}}',
-    limit_one: '{{count}} exécution',
-    limit_many: '{{count}} exécutions',
-    limit_other: '{{count}} exécutions',
-    target: 'Cible',
-    totals: 'Totaux',
-    source: 'Définie dans',
-    sourceCode:
-      'Code (`defineSchedule`). Pour modifier la règle ou la cible, modifiez le code et redéployez.',
-    runs: 'Exécutions',
-    noRuns: 'Aucune exécution pour le moment.',
-    runsNote:
-      'Les exécutions sont listées de la plus récente à la plus ancienne. La configuration de la cible d’une exécution n’est jamais renvoyée ni affichée. Un nombre de tentatives supérieur à 1 signifie que la même exécution a été livrée à nouveau ; elle compte toujours comme une seule exécution.',
+    timezone: 'Fuseau horaire',
+    backend: 'Backend',
+    policy: 'Ce que cette page peut faire',
+    policyReadOnly: 'Lecture seule (pause et exécution manuelle impossibles)',
+    pausable: 'Peut être mise en pause',
+    notPausable: 'Ne peut pas être mise en pause',
+    manual: 'Exécution manuelle possible',
+    notManual: 'Exécution manuelle impossible',
+    overlap: 'Si l’exécution précédente est encore en cours',
+    overlaps: { skip: 'Ignorer cette exécution', allow: 'Exécuter quand même' },
+    totals: 'Exécutions / réussies',
+    totalsValue: '{{runs}} / {{succeeded}}',
+    upcoming: '3 prochaines exécutions prévues',
+    noUpcoming:
+      'Rien de prévu : la tâche est en pause ou n’est plus enregistrée par le code.',
+    runs: 'Exécutions de cette tâche',
+    runsHint:
+      'Ouvrez une exécution pour voir sa chronologie et son résumé expurgé.',
+    noRuns: 'Aucune exécution ne correspond à ces filtres.',
   },
   runs: {
-    allTasks: 'Toutes les tâches planifiées',
-    noTaskMatches: 'Aucune tâche planifiée ne correspond',
-    groups: {
-      all: 'Toutes',
-      failed: 'Échec · délai dépassé',
-      waiting: 'En attente de résultat',
-      skipped: 'Ignorées',
-      succeeded: 'Réussies',
-    },
+    task: 'Tâche',
+    status: 'Statut',
+    trigger: 'Déclencheur',
+    range: 'Période',
+    allTasks: 'Toutes les tâches',
+    allStatuses: 'Tous les statuts',
+    allTriggers: 'Tous les déclencheurs',
     ranges: {
       day: 'Dernières 24 heures',
       week: '7 derniers jours',
       month: '30 derniers jours',
       quarter: '90 derniers jours',
+      all: 'Toute la période',
     },
     columns: {
-      planned: 'Heure prévue',
-      task: 'Tâche planifiée',
-      result: 'Résultat',
-      reason: 'Motif · lié',
-      executions: 'Tentatives',
+      time: 'Heure prévue',
+      task: 'Tâche',
+      trigger: 'Déclencheur',
+      status: 'Statut',
       duration: 'Durée',
-      summary: 'Résumé du résultat',
+      summary: 'Résumé / raison',
+      actions: 'Actions',
     },
+    details: 'Détails',
+    detailsOf: 'Détails de l’exécution de {{title}} à {{time}}',
     noRuns: 'Aucune exécution ne correspond à ces filtres.',
-    notes: {
-      order:
-        'Exécutions de toutes les tâches planifiées, de la plus récente à la plus ancienne. Les échecs, les délais dépassés et les longues attentes apparaissent aussi en haut de l’onglet Tâches.',
-      removed: 'Les tâches retirées du code conservent ici leur historique.',
-    },
+    kept_one: 'L’historique est conservé {{count}} jour',
+    kept_other: 'L’historique est conservé {{count}} jours',
+    kept_many: 'L’historique est conservé {{count}} jours',
+  },
+  trigger: {
+    scheduled: 'Planifiée',
+    manual: 'Manuelle',
+    manualBy: 'Manuelle · utilisateur {{user}}',
   },
   status: {
     pending: 'En file d’attente',
     running: 'En cours',
-    waiting: 'En attente de résultat',
     succeeded: 'Réussie',
     failed: 'Échec',
     skipped: 'Ignorée',
+    interrupted: 'Interrompue',
+    waiting: 'En attente du résultat',
     cancelled: 'Annulée',
     timed_out: 'Délai dépassé',
     triggered: 'Déclenchée (ancien enregistrement)',
   },
   reason: {
-    'target-missing': 'La cible n’existe pas',
-    'target-disabled': 'La cible est désactivée',
-    'target-invalid': 'La configuration de la cible est invalide',
-    'target-not-found': 'Le type de cible n’est pas enregistré',
-    'invalid-config': 'La configuration de la cible est invalide',
-    'dispatch-failed': 'Échec au démarrage ; consultez le journal du serveur',
-    'observer-failed': 'La vérification du résultat de la cible a échoué',
-    'observer-unavailable': 'La cible ne peut pas communiquer son résultat',
+    overlap: 'Ignorée : l’exécution précédente était encore en cours',
+    'lease-expired':
+      'Interrompue : son instance a cessé de répondre et une autre a pris le relais',
+    interrupted: 'Interrompue : l’application s’est arrêtée',
+    'handler-not-registered':
+      'Aucune instance ne disposait du code de cette tâche',
+    'execute-failed': 'La tâche a échoué ; consultez le journal du serveur',
+    'never-started': 'Aucune instance n’a pris en charge cette exécution',
   },
   run: {
-    title: '{{title}} · {{time}}',
     timeline: 'Chronologie',
+    planned: 'Prévue',
     started: 'Démarrée',
-    accepted: 'Acceptée par la cible',
-    finished: 'Terminée',
-    notYet: 'Pas encore de résultat',
-    executions: 'Tentatives',
-    target: 'Cible',
-    related: 'Lié',
-    receipt: 'Accusé de réception',
-    summary: 'Résumé du résultat',
-    reason: 'Motif',
-    waitingNote:
-      'Tant qu’une exécution attend son résultat, le planificateur interroge la cible sur son état jusqu’à ce qu’elle signale une réussite, un échec, une annulation ou un délai dépassé. Le planificateur ne fixe lui-même aucun délai ; c’est la cible qui décide. Si une exécution attend longtemps, ouvrez l’élément lié pour suivre sa progression.',
+    end: {
+      succeeded: 'Réussie',
+      failed: 'Échec',
+      skipped: 'Ignorée',
+      interrupted: 'Interrompue',
+      unfinished: 'Pas encore terminée',
+      finished: 'Terminée',
+    },
+    notYet: 'Toujours en cours',
+    duration: 'A duré {{duration}}',
+    reason: 'Raison (expurgée)',
+    summary: 'Ce que la tâche a renvoyé (expurgé)',
+    noSummary: 'Rien de renvoyé',
+    copyJson: 'Copier le JSON',
+    executions_one: 'Livrée {{count}} fois.',
+    executions_other:
+      'Livrée {{count}} fois : une instance l’a reprise ou relancée.',
+    executions_many:
+      'Livrée {{count}} fois : une instance l’a reprise ou relancée.',
   },
   config: {
-    memory:
-      'Les tâches planifiées s’exécutent dans la mémoire de cette instance : convient uniquement à une seule instance.',
-    memoryHint:
-      'Avec une seule instance, rien à changer ; pour en exécuter plusieurs, suivez « Passer à Redis » ci-dessous.',
-    shared:
-      'Les tâches planifiées s’exécutent sur {{adapter}} : plusieurs instances peuvent les exécuter.',
-    columns: {
-      setting: 'Paramètre',
-      value: 'Valeur actuelle',
-      effect: 'Effet sur les tâches planifiées',
-      source: 'Source',
+    backend: {
+      title: 'Backend de planification (@nocobase/jobs)',
+      reachable: 'Backend partagé · joignable',
+      unreachable: 'Backend partagé · injoignable',
+      unverified: 'Backend partagé · non vérifié',
+      single: 'Une seule instance',
+      configuration: 'Configuration de Jobs',
+      builtIn: 'memory (valeur intégrée par défaut)',
+      adapter: 'Adaptateur',
+      multiInstance: 'Plusieurs instances',
+      supported:
+        'Pris en charge (file partagée, chaque exécution sur une instance)',
+      unsupported: 'Non pris en charge (mémoire d’un seul processus)',
+      stateDirectory: 'Répertoire d’état',
+      connection: 'Connexion',
+      namespace: 'Espace de noms',
+      concurrency: 'Concurrence / tentatives',
+      clusterNote:
+        'Les règles et les exécutions manuelles sont partagées par toutes les instances, et chaque exécution a lieu sur l’une d’elles.',
+      memoryNote:
+        'Le mode memory convient au développement et aux déploiements à une seule instance. Pour plusieurs instances, installez `@nocobase/app-plugin-jobs-redis` et changez de backend dans `config.yml` :',
+    },
+    queues: {
+      title: 'État des files',
+      empty: 'Aucune file de jobs n’est active sur cette instance.',
+      noCounts: 'Ce backend ne fournit pas de compteurs.',
+      unreachable:
+        'Cette instance n’a pas pu lire les files de tâches à l’instant ; consultez le journal du serveur.',
+      waiting: 'En attente {{count}}',
+      active: 'Actifs {{count}}',
+      delayed: 'Différés {{count}}',
+      failed: 'En échec {{count}}',
+    },
+    retention: {
+      title: 'Conservation de l’historique',
+      description:
+        'Défini par `scheduler.retentionDays` et `scheduler.maxOccurrencesPerSchedule`. La tâche système intégrée « Nettoyer l’historique des planifications » supprime chaque jour les exécutions plus anciennes.',
+      label: 'Conserver les exécutions',
+      days_one: '{{count}} jour',
+      days_other: '{{count}} jours',
+      days_many: '{{count}} jours',
+      custom: 'Jours',
+      maxLabel: 'Exécutions conservées au maximum par tâche',
+      maxHint:
+        '100 à 50 000 ; les exécutions en échec dans la période de conservation sont gardées en priorité.',
+      invalid:
+        'Saisissez des nombres entiers : 1 à 3 650 jours et 100 à 50 000 exécutions par tâche.',
+      save: 'Enregistrer',
+      saved: 'Conservation enregistrée.',
+      saveFailed: 'Impossible d’enregistrer la conservation.',
+      conflict:
+        'Quelqu’un d’autre a modifié la configuration avant vous ; elle a été rechargée. Réessayez.',
+      shadowed:
+        'Enregistré, mais une variable d’environnement fixe toujours la valeur utilisée.',
+      restore: 'Rétablir les valeurs par défaut',
+      restored: 'Conservation rétablie aux valeurs du déploiement.',
+      source: 'Source : {{source}}',
     },
     sources: {
-      environment: 'Variable d’environnement',
-      config: 'config.yml',
       default: 'Par défaut',
-      backend: 'Défini par le backend',
+      config: 'config.yml',
+      environment: 'Variable d’environnement',
+      environmentNamed: 'Variable d’environnement {{env}}',
+      store: 'Enregistrée sur cette page',
+      code: 'Code',
     },
-    rows: {
-      configuration: 'Configuration jobs',
-      backend: 'Backend',
-      multiInstance: 'Plusieurs instances',
-      concurrency: 'Concurrence',
-      attempts: 'Tentatives',
-      connection: 'Connexion',
+    readonly: {
+      permission: 'Vous avez besoin de l’autorisation Gérer pour la modifier.',
+      storeDisabled:
+        'Cette application n’enregistre aucun réglage à l’exécution ; modifiez-le dans config.yml.',
+      locked: 'Le déploiement verrouille ce réglage.',
+      shadowedByEnv: 'Une variable d’environnement le définit.',
+      notWritable:
+        'La configuration de l’application ne permet pas à cette page de le modifier ; définissez-le dans config.yml.',
     },
-    builtIn: 'memory intégrée',
-    selectedByScheduler:
-      'Choisi par `scheduler.jobs` (`SCHEDULER_JOBS`) pour les seules tâches planifiées.',
-    selectedByDefault:
-      '`scheduler.jobs` n’est pas défini, donc les tâches planifiées suivent `jobs.default`.',
-    selectedByBuiltIn:
-      'Ni `scheduler.jobs` ni `jobs.default` ne sont définis, donc la valeur par défaut intégrée s’applique.',
-    memoryBackend: 'memory (cette instance)',
-    memoryEffect:
-      'Les règles résident dans la mémoire de ce processus et sont écrites dans {{path}} lors d’un arrêt normal.',
-    sharedEffect:
-      'Les règles résident dans {{adapter}}, partagées par toutes les instances.',
-    plugin: '{{plugin}} enregistré',
-    supported: 'Pris en charge',
-    unsupported: 'Non pris en charge',
-    multiSupported:
-      'Chaque déclenchement s’exécute sur une seule instance ; si une instance plante, une exécution peut parfois être livrée à nouveau.',
-    multiUnsupported:
-      'Chaque instance exécute chaque tâche planifiée de son côté, donc la même tâche s’exécute plusieurs fois.',
-    concurrencyEffect_zero:
-      'Jusqu’à {{count}} exécutions à la fois ; les autres attendent leur tour.',
-    concurrencyEffect_one:
-      'Une exécution à la fois ; une exécution lente fait attendre les autres arrivées à échéance.',
-    concurrencyEffect_many:
-      'Jusqu’à {{count}} exécutions à la fois ; les autres attendent leur tour.',
-    concurrencyEffect_other:
-      'Jusqu’à {{count}} exécutions à la fois ; les autres attendent leur tour.',
-    attemptsOk: 'Correct',
-    attemptsWarn: 'Devrait être 1',
-    attemptsEffect:
-      'Une exécution échouée est enregistrée comme échec et la tâche s’exécute de nouveau à l’heure suivante ; laissez cette valeur à 1.',
-    attemptsWarnEffect:
-      'Une exécution échouée est déjà enregistrée, donc une nouvelle tentative de la même exécution n’a aucun effet ; réglez les tentatives sur 1.',
-    connectionValue: '{{connection}} · namespace {{namespace}}',
-    namespaceOnly: 'namespace {{namespace}}',
-    connectionEffect: 'Le mot de passe n’est jamais affiché.',
-    redis: {
-      title: 'Passer à Redis (pour plusieurs instances)',
-      step1:
-        'Installez le plugin commercial `@nocobase/app-plugin-jobs-redis` et enregistrez-le sur chaque instance.',
-      step2:
-        'Ajoutez un backend Redis à `config.yml` et faites-y pointer les tâches planifiées (extrait ci-dessous).',
-      step3:
-        'Redéployez toutes les instances, puis revenez vérifier que « Plusieurs instances » indique Pris en charge.',
-      warning:
-        'Si le nom est erroné, si le plugin n’est pas enregistré ou si Redis est injoignable, l’application ne démarre pas ; elle ne se replie jamais sur memory.',
+    safety: {
+      title: 'Valeurs sûres par défaut et synchronisation automatique',
+      declare:
+        'Les tâches sont déclarées dans le code avec `scheduleExecutor.addJob()` de `@nocobase/jobs` ; `meta.visibility` les ajoute à cette page.',
+      readOnly:
+        '**Lecture seule par défaut** (`pausable: false`, `manualTrigger: false`) : seule une tâche dont le code l’autorise affiche un interrupteur ou « Exécuter maintenant », et uniquement aux administrateurs disposant de Gérer.',
+      sync: 'Chaque démarrage synchronise les tâches ajoutées, modifiées et supprimées et nettoie leurs règles. Aucune commande n’est nécessaire.',
+      idempotent:
+        'Une tâche ayant des effets hors de l’application doit être idempotente : dans de rares cas, une exécution peut avoir lieu deux fois.',
+      autoPrune:
+        'archive les tâches des plugins qui ne sont plus chargés : {{value}} ({{source}}).',
+      on: 'activé',
+      off: 'désactivé',
     },
-    removed: {
-      title: 'Tâches planifiées retirées du code',
-      consistent: 'Cohérent, rien à faire.',
-      consistentHint:
-        'Lorsqu’une tâche planifiée est supprimée du code et déployée, elle apparaît ici avec la marche à suivre pour la nettoyer.',
-      warning_one:
-        '{{count}} tâche planifiée ne figure plus dans le code de cette version mais n’a pas été nettoyée.',
-      warning_many:
-        '{{count}} tâches planifiées ne figurent plus dans le code de cette version mais n’ont pas été nettoyées.',
-      warning_other:
-        '{{count}} tâches planifiées ne figurent plus dans le code de cette version mais n’ont pas été nettoyées.',
-      warningHint:
-        'Elles ne s’exécutent pas à l’échéance (le journal affiche « A schedule fired that this instance has no definition for »), mais la liste des tâches les affiche comme d’habitude.',
-      columns: {
-        task: 'Tâche planifiée',
-        last: 'Dernière exécution',
-        after: 'Après nettoyage',
-      },
-      after:
-        'Marquée « Retirée du code », ne se déclenche plus jamais, historique conservé.',
-      neverRan: 'Jamais exécutée',
-      how: 'Comment nettoyer',
-      howHint:
-        'Une fois que toutes les instances exécutent la nouvelle version, lancez ceci une fois sur n’importe quel serveur :',
-      why: 'Pourquoi pas automatiquement : pendant un déploiement progressif, l’ancienne et la nouvelle version tournent côte à côte, et un nettoyage automatique pourrait supprimer des tâches que l’ancienne version utilise encore.',
-      full: 'Lancez-le uniquement sur un build complet incluant tous les plugins ; sinon, les tâches des plugins non chargés seront aussi marquées comme retirées.',
-    },
-    readOnly:
-      'Cette page est en lecture seule : ces paramètres résident dans la configuration de l’application et prennent effet au redéploiement.',
+  },
+  every: {
+    milliseconds_one: 'Chaque milliseconde',
+    milliseconds_other: 'Toutes les {{count}} millisecondes',
+    milliseconds_many: 'Toutes les {{count}} millisecondes',
+    seconds_one: 'Toutes les secondes',
+    seconds_other: 'Toutes les {{count}} secondes',
+    seconds_many: 'Toutes les {{count}} secondes',
+    minutes_one: 'Toutes les minutes',
+    minutes_other: 'Toutes les {{count}} minutes',
+    minutes_many: 'Toutes les {{count}} minutes',
+    hours_one: 'Toutes les heures',
+    hours_other: 'Toutes les {{count}} heures',
+    hours_many: 'Toutes les {{count}} heures',
+    days_one: 'Tous les jours',
+    days_other: 'Tous les {{count}} jours',
+    days_many: 'Tous les {{count}} jours',
   },
   cron: {
     everyMinute: 'Toutes les minutes',
