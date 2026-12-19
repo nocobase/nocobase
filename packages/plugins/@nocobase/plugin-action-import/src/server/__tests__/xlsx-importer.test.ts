@@ -3210,21 +3210,28 @@ describe('importer with specical field type', () => {
     });
 
     it.each([
-      // The database rejects the insert of the whole chunk, so no single row can be named.
+      // The insert of the whole chunk is rejected, so no single row can be named.
       { chunkSize: undefined, rowIndex: 1, endRowIndex: 5, rowData: undefined },
       // One row per chunk, so the failing chunk is the failing row.
       { chunkSize: 1, rowIndex: 2, endRowIndex: undefined, rowData: ['Row B', null] },
     ])(
-      'should not name the last row of the chunk when the database rejects a row (chunkSize: $chunkSize)',
+      'should not name the last row of the chunk when the insert rejects a row (chunkSize: $chunkSize)',
       async ({ chunkSize, rowIndex, endRowIndex, rowData }) => {
         const Order = app.db.collection({
           name: 'orders',
           fields: [
             { type: 'string', name: 'title', interface: 'input' },
-            { type: 'string', name: 'code', interface: 'input', allowNull: false },
+            { type: 'string', name: 'code', interface: 'input' },
           ],
         });
         await app.db.sync();
+        // Rejects the insert after every row of the chunk is parsed, the same way on every database. A NOT NULL column is
+        // not used because SQLite reports it as a unique constraint error, which the importer reports without a row.
+        app.db.on('orders.beforeBulkCreate', (instances) => {
+          if (instances.some((instance) => !instance.get('code'))) {
+            throw new Error('code is required');
+          }
+        });
 
         const columns = [
           { dataIndex: ['title'], defaultTitle: 'Title' },
@@ -3233,7 +3240,7 @@ describe('importer with specical field type', () => {
         const templateCreator = new TemplateCreator({ collection: Order, columns });
         const template = (await templateCreator.run({ returnXLSXWorkbook: true })) as XLSX.WorkBook;
         const worksheet = template.Sheets[template.SheetNames[0]];
-        // Row B has no code, which only the NOT NULL constraint of the database rejects.
+        // Row B has no code, which only the insert rejects.
         XLSX.utils.sheet_add_aoa(
           worksheet,
           [['Row A', 'a'], ['Row B'], ['Row C', 'c'], ['Row D', 'd'], ['Row E', 'e']],
