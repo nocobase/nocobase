@@ -50,6 +50,21 @@ function: Application setup and operations
     "permission": true
   },
   {
+    "key": "application-tools.reject-deprecated-plugin",
+    "title": "An operator avoids registering a retired plugin by mistake",
+    "expected": "First registration and retries leave dependency declarations unchanged and suggest a replacement and the override flag. A later Skills sync adds no Skills from the rejected installation. Legacy approval and task center both point to @nocobase/app-plugin-approvals."
+  },
+  {
+    "key": "application-tools.allow-deprecated-plugin",
+    "title": "An operator explicitly enables a retired plugin",
+    "expected": "Registration with --allow-deprecated succeeds with a deprecation warning."
+  },
+  {
+    "key": "application-tools.retain-deprecated-plugin",
+    "title": "An operator maintains an existing legacy registration",
+    "expected": "The plugin stays registered across repeat registration, upgrade and restart without an override."
+  },
+  {
     "key": "application-tools.register-plugin",
     "title": "An app operator registers a plugin",
     "expected": "The application reports the plugin registration and exposes the plugin's enabled feature after restart.",
