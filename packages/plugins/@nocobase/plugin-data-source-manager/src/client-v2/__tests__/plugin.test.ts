@@ -195,9 +195,13 @@ describe('PluginDataSourceManagerClientV2', () => {
       expect.objectContaining({
         key: 'data-source-manager',
         title: 't:Data sources',
+        aclSnippet: 'pm.data-source-manager*',
       }),
     );
-    expect(app.pluginSettingsManager.addPageTabItem).toHaveBeenCalledTimes(2);
+    expect(app.pluginSettingsManager.addPageTabItem.mock.calls.map(([item]) => [item.key, item.aclSnippet])).toEqual([
+      ['list', 'pm.data-source-manager*'],
+      [':name/collections', 'pm.data-source-manager*'],
+    ]);
     expect(app.dataSourceManager.registerLoader).toHaveBeenCalledWith('*', expect.any(Function));
 
     const loader = app.dataSourceManager.registerLoader.mock.calls[0][1];
