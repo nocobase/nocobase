@@ -3208,5 +3208,66 @@ describe('importer with specical field type', () => {
       expect(error.name).toBe('ImportValidationError');
       expect(error.params?.rowIndex).toBe(6);
     });
+
+    it.each([
+      // The insert of the whole chunk is rejected, so no single row can be named.
+      { chunkSize: undefined, rowIndex: 1, endRowIndex: 5, rowData: undefined },
+      // One row per chunk, so the failing chunk is the failing row.
+      { chunkSize: 1, rowIndex: 2, endRowIndex: undefined, rowData: ['Row B', null] },
+    ])(
+      'should not name the last row of the chunk when the insert rejects a row (chunkSize: $chunkSize)',
+      async ({ chunkSize, rowIndex, endRowIndex, rowData }) => {
+        const Order = app.db.collection({
+          name: 'orders',
+          fields: [
+            { type: 'string', name: 'title', interface: 'input' },
+            { type: 'string', name: 'code', interface: 'input' },
+          ],
+        });
+        await app.db.sync();
+        // Rejects the insert after every row of the chunk is parsed, the same way on every database. A NOT NULL column is
+        // not used because SQLite reports it as a unique constraint error, which the importer reports without a row.
+        app.db.on('orders.beforeBulkCreate', (instances) => {
+          if (instances.some((instance) => !instance.get('code'))) {
+            throw new Error('code is required');
+          }
+        });
+
+        const columns = [
+          { dataIndex: ['title'], defaultTitle: 'Title' },
+          { dataIndex: ['code'], defaultTitle: 'Code' },
+        ];
+        const templateCreator = new TemplateCreator({ collection: Order, columns });
+        const template = (await templateCreator.run({ returnXLSXWorkbook: true })) as XLSX.WorkBook;
+        const worksheet = template.Sheets[template.SheetNames[0]];
+        // Row B has no code, which only the insert rejects.
+        XLSX.utils.sheet_add_aoa(
+          worksheet,
+          [['Row A', 'a'], ['Row B'], ['Row C', 'c'], ['Row D', 'd'], ['Row E', 'e']],
+          { origin: 'A2' },
+        );
+
+        const importer = new XlsxImporter({
+          collectionManager: app.mainDataSource.collectionManager,
+          collection: Order,
+          columns,
+          workbook: template,
+          ...(chunkSize ? { chunkSize } : {}),
+        });
+
+        let error: any;
+        try {
+          await importer.run();
+        } catch (e) {
+          error = e;
+        }
+
+        expect(error).toBeDefined();
+        expect(error.name).toBe('ImportError');
+        expect(error.rowIndex).toBe(rowIndex);
+        expect(error.endRowIndex).toBe(endRowIndex);
+        expect(error.rowData).toEqual(rowData);
+      },
+    );
   });
 });

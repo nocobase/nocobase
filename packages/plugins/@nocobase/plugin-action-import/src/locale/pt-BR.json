@@ -49,6 +49,7 @@
   "another import action is running, please try again later.": "another import action is running, please try again later.",
   "can not find value": "Não foi possível encontrar o valor",
   "import-error": "Failed to import row {{rowIndex}}, row data: {{rowData}}, cause: {{causeMessage}}",
+  "import-rows-error": "Failed to import rows {{rowIndex}} to {{endRowIndex}}, cause: {{causeMessage}}",
   "password is empty": "A senha está vazia",
   "{{successCount}} records have been successfully imported": "{{successCount}} records have been successfully imported"
 }

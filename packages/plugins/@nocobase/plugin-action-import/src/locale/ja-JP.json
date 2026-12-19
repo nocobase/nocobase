@@ -48,6 +48,7 @@
   "another import action is running, please try again later.": "別のインポート処理が実行中です。後でもう一度お試しください。",
   "can not find value": "該当する値を見つけることができません",
   "import-error": "行{{rowIndex}}のインポートに失敗しました。行データ：{{rowData}} 原因：{{causeMessage}}",
+  "import-rows-error": "行{{rowIndex}}から行{{endRowIndex}}のインポートに失敗しました。原因：{{causeMessage}}",
   "password is empty": "パスワードが入力されていません",
   "{{successCount}} records have been successfully imported": "{{successCount}}件のデータが正常にインポートされました"
 }

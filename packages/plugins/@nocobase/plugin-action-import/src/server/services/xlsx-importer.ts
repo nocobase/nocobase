@@ -450,9 +450,9 @@ export class XlsxImporter extends EventEmitter {
     // (including errors thrown by toValue() during row parsing, before performInsert)
     // always triggers a rollback of the per-chunk transaction.
     const rows = [];
-    // Tracks which row in the current chunk is being parsed, so DB-level errors that
-    // surface after parsing can still report a meaningful row index.
-    let inChunkRowIndex = 0;
+    // Tracks which row in the current chunk is being parsed. It is reset to null once parsing is done, because the
+    // insert below covers every row of the chunk at once.
+    let inChunkRowIndex: number | null = null;
     try {
       for (let i = 0; i < chunkRows.length; i++) {
         inChunkRowIndex = i;
@@ -461,6 +461,7 @@ export class XlsxImporter extends EventEmitter {
         await this.handleRowValuesWithColumns(row, rowValues, chunkRunOptions, columns, chunkStartRowIndex + i);
         rows.push(rowValues);
       }
+      inChunkRowIndex = null;
 
       await this.loggerService.measureExecutedTime(
         async () =>
@@ -492,22 +493,27 @@ export class XlsxImporter extends EventEmitter {
         throw new Error(`${translate('Unique constraint error, fields:')} ${JSON.stringify(error.fields)}`);
       }
 
-      // For DB-level errors raised by bulkCreate we cannot know which row triggered
-      // the failure, so we report the first row of the chunk. Parse-time errors below
-      // bubble up via ImportValidationError above with their own precise rowIndex.
-      const failedRowIndex = chunkStartRowIndex + inChunkRowIndex;
+      // For DB-level errors raised by bulkCreate we cannot know which row triggered the failure, so a chunk with
+      // more than one row is reported as the range of rows it covers rather than as a single row.
+      const failedRowIndex = chunkStartRowIndex + (inChunkRowIndex ?? 0);
+      const endRowIndex =
+        inChunkRowIndex === null && chunkRows.length > 1 ? chunkStartRowIndex + chunkRows.length - 1 : undefined;
+      const rowData = endRowIndex ? undefined : chunkRows[inChunkRowIndex ?? 0];
       if (error.params?.rowIndex) {
         error.params.rowIndex = failedRowIndex;
       }
-      this.logger?.error(`Import error at row ${failedRowIndex}: ${error.message}`, {
+      const failedRows = endRowIndex ? `rows ${failedRowIndex}-${endRowIndex}` : `row ${failedRowIndex}`;
+      this.logger?.error(`Import error at ${failedRows}: ${error.message}`, {
         rowIndex: failedRowIndex,
-        rowData: chunkRows[inChunkRowIndex],
+        endRowIndex,
+        rowData,
         originalError: error.stack || error.toString(),
       });
 
-      throw new ImportError(`Import failed at row ${failedRowIndex}`, {
+      throw new ImportError(`Import failed at ${failedRows}`, {
         rowIndex: failedRowIndex,
-        rowData: chunkRows[inChunkRowIndex],
+        endRowIndex,
+        rowData,
         cause: error,
       });
     }

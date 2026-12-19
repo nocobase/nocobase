@@ -84,11 +84,12 @@ export class PluginActionImportServer extends Plugin {
         ctx.status = 400;
         const causeError = err.cause;
         errorHandlerPlugin.errorHandler.renderError(causeError, ctx);
-        const message = ctx.i18n.t('import-error', {
+        const message = ctx.i18n.t(err.endRowIndex ? 'import-rows-error' : 'import-error', {
           interpolation: { escapeValue: false },
           ns: 'action-import',
           rowData: JSON.stringify(err.rowData),
           rowIndex: err.rowIndex,
+          endRowIndex: err.endRowIndex,
           causeMessage: ctx.body.errors[0].message,
         });
         ctx.body = {
