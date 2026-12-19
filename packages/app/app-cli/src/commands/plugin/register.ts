@@ -7,6 +7,7 @@ import type { CommandSuccessStatus } from '@nocobase/cli-envelope';
 
 import { CommandError } from '../../command/errors.ts';
 import { AppCommand } from '../../context.ts';
+import { snapshotDependencyFiles } from '../../lib/package-manager.ts';
 import {
   addDependencyCommand,
   appPackageManager,
@@ -172,6 +173,7 @@ export default class PluginRegister extends AppCommand {
     app: Interfaces.OptionFlag<string | undefined>;
     'workspace-root': Interfaces.OptionFlag<string | undefined>;
     version: Interfaces.OptionFlag<string | undefined>;
+    'allow-deprecated': Interfaces.BooleanFlag<boolean>;
     disabled: Interfaces.BooleanFlag<boolean>;
     'no-install': Interfaces.BooleanFlag<boolean>;
     'no-skills': Interfaces.BooleanFlag<boolean>;
@@ -191,6 +193,10 @@ export default class PluginRegister extends AppCommand {
     version: Flags.string({
       description:
         'Version range to install. Defaults to workspace:^ in workspace mode, otherwise the declared range or the latest published version for a new plugin.',
+    }),
+    'allow-deprecated': Flags.boolean({
+      default: false,
+      description: 'Allow first-time registration of deprecated plugins.',
     }),
     disabled: Flags.boolean({
       default: false,
@@ -264,6 +270,7 @@ export default class PluginRegister extends AppCommand {
       readonly app?: string;
       readonly 'workspace-root'?: string;
       readonly version?: string;
+      readonly 'allow-deprecated': boolean;
       readonly disabled: boolean;
       readonly 'no-install': boolean;
       readonly 'no-skills': boolean;
@@ -286,13 +293,12 @@ export default class PluginRegister extends AppCommand {
         `${packageName} is registered. Run plugin unregister to keep it preinstalled.`,
       );
     }
-    if (
-      flags.disabled &&
-      Object.hasOwn(
-        (await readAppPackage(appRoot)).dependencies ?? {},
-        packageName,
-      )
-    ) {
+    // Installation can add a dependency, which by itself enables a Skills-only plugin.
+    const wasDependency = Object.hasOwn(
+      (await readAppPackage(appRoot)).dependencies ?? {},
+      packageName,
+    );
+    if (flags.disabled && wasDependency) {
       await checkRetainedPluginReferences(
         appRoot,
         await planPluginUnregistration({ appRoot, packageName }),
@@ -317,6 +323,29 @@ export default class PluginRegister extends AppCommand {
 
     const manifest = await readManifest(installed.directory);
     if (manifest.nocobase?.pluginPolicy === 'deprecated') {
+      if (
+        !flags['allow-deprecated'] &&
+        !(wasDependency && hasNoRuntimeEntries(manifest)) &&
+        !(await resolveRegisteredPluginNames(appRoot)).includes(packageName)
+      ) {
+        // Skills sync and CLI discovery also scan unregistered dependencies.
+        await installed.restore?.();
+        const replacement =
+          packageName === '@nocobase/app-plugin-approval' ||
+          packageName === '@nocobase/app-plugin-task-center'
+            ? 'Use @nocobase/app-plugin-approvals instead.'
+            : 'Check the plugin documentation for a supported replacement.';
+        throw new CommandError(
+          `${packageName} is deprecated and was not registered.`,
+          {
+            code: 'PLUGIN_DEPRECATED',
+            suggestions: [
+              replacement,
+              'To register it anyway, rerun the command with --allow-deprecated.',
+            ],
+          },
+        );
+      }
       this.warn(
         `${packageName} is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.`,
       );
@@ -333,7 +362,8 @@ export default class PluginRegister extends AppCommand {
       pluginDirectory: installed.directory,
     });
 
-    if (!plan.changed && !flags.disabled) {
+    // The package manager may have just enabled a Skills-only plugin by adding the dependency.
+    if (!plan.changed && !flags.disabled && wasDependency) {
       this.setStatus('success-noop');
       this.log(`${packageName} is already registered.`);
       return {
@@ -479,7 +509,11 @@ export default class PluginRegister extends AppCommand {
     development: boolean;
     version?: string;
   }): Promise<
-    | { directory: string; commands: PluginCommandInvocation[] }
+    | {
+        directory: string;
+        commands: PluginCommandInvocation[];
+        restore?: () => Promise<void>;
+      }
     | PluginRegisterInstallRequiredResult
   > {
     const existing = await installedPluginDirectory(appRoot, packageName);
@@ -526,6 +560,7 @@ export default class PluginRegister extends AppCommand {
       };
     }
 
+    const restore = await snapshotDependencyFiles(appRoot, packageManager);
     this.log(`${packageManager} ${args.join(' ')}`);
     // Under --json the package manager's own output would corrupt the one document on stdout, so it is collected
     // instead of shown; a failure then surfaces as the error the run fails with.
@@ -549,7 +584,7 @@ export default class PluginRegister extends AppCommand {
         `${packageManager} reported success but ${packageName} is not in node_modules.`,
       );
     }
-    return { directory, commands: [] };
+    return { directory, commands: [], restore };
   }
 
   private describe(
@@ -625,7 +660,11 @@ async function isSkillsOnly(
 ): Promise<boolean> {
   const directory = await installedPluginDirectory(appRoot, packageName);
   if (directory === undefined) return false;
-  const exports = (await readManifest(directory)).exports ?? {};
+  return hasNoRuntimeEntries(await readManifest(directory));
+}
+
+function hasNoRuntimeEntries(manifest: PluginManifest): boolean {
+  const exports = manifest.exports ?? {};
   return ['./client', './server', './cli'].every(
     (entry) => exports[entry] == null,
   );

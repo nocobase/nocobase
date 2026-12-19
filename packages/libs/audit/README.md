@@ -8,6 +8,7 @@ Add the `audit` section to the application's `config.yml`:
 
 ```yaml
 audit:
+  retentionDays: 180
   captureBody: false
   redact:
     fields:
@@ -20,8 +21,9 @@ audit:
       options:
         path: logs/audit.jsonl
         maxFileSizeMB: 50
-        retentionDays: 180
 ```
+
+Set the default retention to an integer from 7 through 3650 days with `audit.retentionDays` (default 180) or `AUDIT_RETENTION_DAYS`. Only this audit setting accepts runtime store writes. Readers see the new value on their next configuration read. To enforce a deployment baseline, add `locked: [audit.retentionDays]` under `config` in `config.yml`. Capture, masking and destinations remain deployment settings and require a restart.
 
 An application without destinations collects no audit events. With at least one destination, `audit.enabled` defaults to `true` and the app records explicitly declared operations. `audit.enabled: false` disables collection and delivery. `audit.autoDetect` defaults to `false`. Enable it to also record documented POST, PATCH, PUT, and DELETE operations that have an operation ID and are visible in the API document. An explicit `describeAudit(false)` excludes a route. A route whose `describeRoute()` hides it with a function is excluded only when the function returns `true` for the request; one that throws counts as hidden. A dynamic declaration that returns `undefined` leaves the route eligible for automatic detection. The audit provider reads generated Repository endpoint metadata before guards, records mutations, and excludes queries.
 
@@ -41,7 +43,7 @@ The `path` sets a filename prefix. Use a `.jsonl` basename with letters, digits,
 
 `rotating-file-stream` 4.0.0 appends JSON Lines and rolls segments by UTC date and size, independently of application logging. For `logs/audit.jsonl`, the first segment on November 26 UTC is `logs/audit.2026-11-26.000000.jsonl`. At startup the stream only considers the highest number for that date. A full segment advances the number. An incomplete tail triggers a warning and the next number, leaving the damaged segment in place until its retention period expires. Lower numbers stay archived on subsequent restarts. `maxFileSizeMB` defaults to 50 (50 × 1,048,576 bytes). A record that reaches or exceeds the limit stays whole in the current segment, and the stream then opens the next segment. Size and midnight rotation can leave an empty segment, even while the application is idle.
 
-The library provides retention by count or total size. Audit uses the file's last modification time to keep each archive for at least `retentionDays`, which defaults to 180 days of 24 hours. Both options accept positive finite numbers. Cleanup runs in the background on startup and after rotation, including idle midnight rotation. It only removes expired, private regular files whose names match the target's prefix and segment format. It skips the current UTC day's segments, active files, links, other targets, and the legacy unsegmented file. Cleanup may occur after the retention threshold. Point readers at the new segmented names after upgrading. Configure each output path for one writer process and one application: each application's driver owns its streams, so two applications in one process, or two processes, writing to the same directory and prefix interleave segments and fail the byte-length check. Cleanup scans the directory at most once an hour and again after the UTC date changes. Destinations in that process that resolve to the same prefix share a stream and use the longest retention and smallest size limit registered while the output is open.
+The library provides retention by count or total size. Audit uses the file's last modification time to keep each archive for at least the configured number of 24-hour days. At startup each file destination takes its own `options.retentionDays` or inherits `audit.retentionDays`. Restart to apply changes to open files. Both file options accept positive finite numbers. Cleanup runs in the background on startup and after rotation, including idle midnight rotation. It only removes expired, private regular files whose names match the target's prefix and segment format. It skips the current UTC day's segments, active files, links, other targets, and the legacy unsegmented file. Cleanup may occur after the retention threshold. Point readers at the new segmented names after upgrading. Configure each output path for one writer process and one application: each application's driver owns its streams, so two applications in one process, or two processes, writing to the same directory and prefix interleave segments and fail the byte-length check. Cleanup scans the directory at most once an hour and again after the UTC date changes. Destinations in that process that resolve to the same prefix share a stream and use the longest retention and smallest size limit registered while the output is open.
 
 The library opens the path for append before audit checks that it is a regular file with one hard link and private POSIX permissions. This check is weaker than `O_NOFOLLOW`. For example, a symlink can cause the open to create an empty file outside the directory. The stream keeps its file handle open between writes. The directory and its parent paths must stay under trusted control while the handle is open.
 

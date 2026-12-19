@@ -1,5 +1,61 @@
 # @nocobase/app-plugin-demo-mode
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [5879c10]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [9c18e9b]
+- Updated dependencies [ec289b2]
+- Updated dependencies [d6bb34f]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [4efe5cb]
+- Updated dependencies [a9d710d]
+- Updated dependencies [a1191ca]
+- Updated dependencies [eb81b81]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [48d3a89]
+- Updated dependencies [0609c74]
+- Updated dependencies [d1ce77c]
+- Updated dependencies [faca341]
+- Updated dependencies [e7d8e31]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-plugin-agents@3.0.0-beta.1
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-plugin-users@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-cli@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/jobs@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 0.2.0-beta.20

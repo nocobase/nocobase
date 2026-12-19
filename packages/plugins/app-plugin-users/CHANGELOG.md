@@ -1,5 +1,74 @@
 # @nocobase/app-plugin-users
 
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- 48d3a89: Allow user scope conditions to declare context requirements, validate them before resolution and limit picker choices to available conditions.
+
+### Patch Changes
+
+- 5879c10: Invitation emails choose their mailer at each invitation, so the first mailer added on System settings › Notifications, or a changed default, is used without a restart. `users.invitations.mailer` can be changed at runtime (it is writable and applies live), so System settings › Authentication can choose the invitation mailer.
+- 85b372e: Isolate people from service accounts in user management, defer session changes until commit, and index active directory searches.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- 4efe5cb: Protect privileged and service accounts, restrict delegated role assignments and invitations, and protect passwords in operation receipts.
+- a9d710d: Show required fields in the user form, the invitation dialog, the knowledge change proposal and the realtime example's new task form with the red required mark, and announce them as required to assistive technology.
+- af5da5b: Signing out now leaves the signed-in pages as soon as the server confirms it, even when the next session read fails, and a password change that signs out other devices keeps this device marked current until its new session can be read. `useAuthentication()` adds `signedOut()`, `adoptSession(token)` and `pendingSessionToken`.
+- 3b3e2a0: Fix invitation identity checks and concurrent state changes, large role filters, scoped account creation and preference updates. Clean up deleted users' preferences and direct role assignments.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- 0609c74: Shorten the CJK name of the Users settings page to match the other System settings items: 用户 (zh-CN), 使用者 (zh-TW), ユーザー (ja-JP), and 사용자 (ko-KR).
+- d1ce77c: `GET /api/users/{userId}` is now the CLI command `user get`, beside the other user commands, instead of a separate `users get`, and an API key holding users view is offered it.
+- faca341: Fix invitation sign-in recovery, language and preference races, stuck retries in user actions and forms, empty single-role values, invitation limits, user scope picker issues and translations. `UserForm` is now loaded lazily, the public invitation lookup returns the password policy, and the unused data table search and view options components are removed.
+- e7d8e31: Mark Name and Password as required on the invitation page and show its form errors in the language the visitor switches to; keep the account action confirm button off after a refusal the dialog cannot change, such as disabling the last superuser; and say that revoking sessions signs the account out on every browser and device.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [c95f9f0]
+- Updated dependencies [e5e13c9]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [5879c10]
+- Updated dependencies [02ed71b]
+- Updated dependencies [94a6905]
+- Updated dependencies [42944f8]
+- Updated dependencies [0530f63]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [a1191ca]
+- Updated dependencies [eb81b81]
+- Updated dependencies [343dc6b]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.1
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-plugin-notification@3.0.0-beta.1
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/mailer@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 2.0.0-beta.32

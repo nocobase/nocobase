@@ -3,12 +3,13 @@ import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
   type ApiKeysConfig,
   memberApiKeysToken,
-  scopedApiKeysToken,
   access,
   handleApiKeysRouteError,
   keyRouteGuards,
   tags,
   readAccess,
+  readRulesView,
+  canManageApiKeys,
   RulesSchema,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
@@ -32,7 +33,6 @@ const apiKeysGetRules: AppApiRouteContribution<AppPluginApplication> =
       config.get<ApiKeysConfig>('apiKeys')?.keyAdministrationRoutes === false
     )
       return router;
-    const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/rules',
       keyRouteGuards(container),
@@ -42,10 +42,15 @@ const apiKeysGetRules: AppApiRouteContribution<AppPluginApplication> =
         tags,
         summary: 'Get the rules for API keys',
         operationId: 'apiKeysGetRules',
-        description: `${readAccess} The rules as they apply now: the saved ones, or the application's configuration (\`saved: false\`).`,
+        description: `${readAccess} The rules as they apply now, from the application's configuration (\`apiKeys\`): \`null\` days mean no limit or off. \`fields\` says where each rule comes from (a default, \`config.yml\`, an environment variable or a value saved from the settings page) and whether the caller can change it with \`PATCH /api/apiKeys/rules\`; \`configuration\` gives the revision to save over.`,
+        'x-agent-read-opt-out':
+          'Only administrators may inspect where the deployment sets the API key rules.',
         responses: { 200: dataResponse(RulesSchema), ...apiErrorResponses },
       }),
-      async (context) => context.json({ data: await keys.rules() }),
+      async (context) =>
+        context.json({
+          data: readRulesView(config, await canManageApiKeys(context)),
+        }),
     );
   });
 

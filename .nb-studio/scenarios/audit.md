@@ -5,6 +5,21 @@ function: Audit logs
 ```json
 [
   {
+    "key": "audit.retention",
+    "title": "An administrator changes the default audit retention period",
+    "expected": "The configuration shows the new whole number of days immediately for values from 7 through 3650. Invalid values leave the previous period in effect."
+  },
+  {
+    "key": "audit.retention-lock",
+    "title": "An operator enforces a deployment policy for audit retention",
+    "expected": "When audit.retentionDays is locked, attempts to change it through the runtime store are rejected and the deployment value remains visible."
+  },
+  {
+    "key": "audit.file-retention",
+    "title": "An operator sets a separate retention period for one file destination",
+    "expected": "After restart, an archive older than the global period but younger than the destination override remains in the destination with the longer period and disappears from the destination using the global period."
+  },
+  {
     "key": "audit.localized-operation",
     "title": "An operator reads audit operation names in the stored default language",
     "expected": "After the application restarts with Simplified Chinese as its stored default language, the localized audit label for creating a record reads 创建记录."

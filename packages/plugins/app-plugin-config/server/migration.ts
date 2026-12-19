@@ -1,4 +1,8 @@
-import { checkConfigStorePath, ConfigStoreError } from '@nocobase/config';
+import {
+  checkConfigStorePath,
+  ConfigStoreError,
+  type ConfigStoreValue,
+} from '@nocobase/config';
 import {
   isSecretsError,
   secretsServiceToken,
@@ -127,6 +131,102 @@ export async function removeConfigStoreEntry(
     .where('path', '=', path)
     .execute();
   return deletedCount ? 'removed' : 'missing';
+}
+
+/** One value a migration seeds: a full application path, its plain value and who set it, when that is known. */
+export interface ConfigStoreSeedEntry {
+  readonly path: string;
+  /** A plain value; `null` cannot be stored, because the store reads it as no override. */
+  readonly value: Exclude<ConfigStoreValue, null>;
+  /** The user who set the value where it was kept before, recorded as the entry's author. */
+  readonly updatedBy?: string | null;
+}
+
+export interface SeedConfigStoreEntriesOptions {
+  /** Replace values already stored at these paths. By default a stored value is kept and its seed skipped. */
+  readonly overwrite?: boolean;
+}
+
+/**
+ * What a seed did: `seeded` wrote at least one entry, `skipped` found every path already stored and left them, and
+ * `missing` found no store tables, so nothing was written.
+ */
+export type ConfigStoreSeedResult = 'seeded' | 'skipped' | 'missing';
+
+/**
+ * Stores values for writable configuration paths from a plugin's own migration, such as settings that move out of a
+ * plugin table into the configuration store. Each value then applies as if an administrator had saved it from the
+ * settings page, above `config.yml` and below the environment.
+ *
+ * Paths that already hold a value keep it unless `overwrite` is set, so running the migration again, or after someone
+ * saved the setting, changes nothing. Values are stored as plain JSON: do not seed a path the configuration declares
+ * secret, because the store would have to seal it and this helper cannot. The store revision is raised once when
+ * something is written, so running instances reload after the migration commits.
+ */
+export async function seedConfigStoreEntries(
+  context: MigrationQuery,
+  entries: readonly ConfigStoreSeedEntry[],
+  { overwrite = false }: SeedConfigStoreEntriesOptions = {},
+): Promise<ConfigStoreSeedResult> {
+  const paths = new Set<string>();
+  for (const { path, value } of entries) {
+    checkConfigStorePath(path);
+    if (paths.has(path))
+      throw new ConfigStoreError(
+        'CONFIG_PATH_INVALID',
+        `Seed the configuration store path ${path} once.`,
+      );
+    if (value === null || value === undefined)
+      throw new ConfigStoreError(
+        'CONFIG_PATH_INVALID',
+        `Seed a value for the configuration store path ${path}; leave the path out to keep no override.`,
+      );
+    paths.add(path);
+  }
+  if (!paths.size) return 'skipped';
+  if (!(await context.builder.hasCollection(configEntriesTable)))
+    return 'missing';
+  const { query } = context;
+  const stored = async () =>
+    new Set(
+      (
+        await query
+          .selectFrom(configEntriesTable)
+          .select(['path'])
+          .where('path', 'in', [...paths])
+          .execute<{ path: string }>()
+      ).map(({ path }) => path),
+    );
+  const pending = (existing: ReadonlySet<string>) =>
+    entries.filter(({ path }) => overwrite || !existing.has(path));
+  // Nothing to write needs no lock.
+  if (!pending(await stored()).length) return 'skipped';
+
+  const updatedAt = new Date().toISOString();
+  // Lock the revision row first, as a store write does, then read again: a value saved before the lock is kept.
+  await lockRevision(context, updatedAt);
+  const existing = await stored();
+  const writes = pending(existing);
+  for (const { path, value, updatedBy } of writes) {
+    const data = {
+      value,
+      sealedValue: null,
+      updatedAt,
+      updatedBy: updatedBy ?? null,
+    };
+    if (existing.has(path))
+      await query
+        .updateTable(configEntriesTable)
+        .set(data)
+        .where('path', '=', path)
+        .execute();
+    else
+      await query
+        .insertInto(configEntriesTable)
+        .values({ path, ...data })
+        .execute();
+  }
+  return writes.length ? 'seeded' : 'skipped';
 }
 
 /** A sealed value names its path as additional data, so a moved value is sealed again for its new path. */

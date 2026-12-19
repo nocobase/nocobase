@@ -1,5 +1,6 @@
 import { defineAuditConfig, type AuditConfig } from '@nocobase/audit';
 import agents from './agents.js';
+import apiKeys from './api-keys.js';
 import mailers from './mailers.js';
 import {
   defaultAppConfigs,
@@ -35,6 +36,7 @@ const audit = defineAuditConfig();
 
 const defaultConfigs: AppConfigFactory<{
   agents: ReturnType<typeof agents>;
+  apiKeys: ReturnType<typeof apiKeys>;
   mailers: ReturnType<typeof mailers>;
   auth: ReturnType<typeof auth>;
   authorization: ReturnType<typeof authorization>;
@@ -64,6 +66,7 @@ const defaultConfigs: AppConfigFactory<{
   users: ReturnType<typeof users>;
 }> = defaultAppConfigs({
   agents,
+  apiKeys,
   mailers,
   auth,
   authorization,

@@ -10,6 +10,8 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { NavigationGuardProvider } from '@nocobase/app-client';
+
 import enUS from '../client/locales/en-US.js';
 import locales from '../client/locales/index.js';
 import { API_KEYS_NAMESPACE } from '../client/namespace.js';
@@ -20,6 +22,9 @@ const mocks = vi.hoisted(() => ({
   // The permission table shows its rows in the opposite order to the grants, as its grouping may.
   reverseRows: false,
   ignoreReveal: false,
+  rules: vi.fn(),
+  saveRules: vi.fn(),
+  toasts: [] as { readonly type: string; readonly title: string }[],
   canChecks: new Map<string, { can: boolean; isPending: boolean }>(),
   events: [] as {
     readonly id: string;
@@ -65,9 +70,15 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
       };
     },
   };
+  const toaster = {
+    show: (toast: { type: string; title: string }) => {
+      mocks.toasts.push({ type: toast.type, title: toast.title });
+    },
+  };
   return {
     ...(await importOriginal<typeof import('@nocobase/app-client')>()),
     useApiClient: () => client,
+    useToaster: () => toaster,
   };
 });
 
@@ -85,11 +96,14 @@ vi.mock('@nocobase/app-plugin-authorization/client', async () => {
   };
 });
 
+const adminApi = vi.hoisted(() => ({
+  events: async () => mocks.events,
+  rules: (...args: unknown[]) => mocks.rules(...args),
+  saveRules: (...args: unknown[]) => mocks.saveRules(...args),
+  createSystemKey: (...args: unknown[]) => mocks.createSystemKey(...args),
+}));
 vi.mock('../client/lib/admin-api.js', () => ({
-  useApiKeysAdminApi: () => ({
-    events: async () => mocks.events,
-    createSystemKey: mocks.createSystemKey,
-  }),
+  useApiKeysAdminApi: () => adminApi,
 }));
 
 const grantable = vi.hoisted(() => ({
@@ -197,7 +211,17 @@ vi.mock('../client/components/record-picker.js', () => ({
 
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { KeyRulesForm } from '../client/hooks/use-key-rules.js';
+import { ApiClientError } from '@nocobase/app-client';
+import {
+  useKeyRules,
+  type KeyRulesForm,
+} from '../client/hooks/use-key-rules.js';
+import jaJP from '../client/locales/ja-JP.js';
+import type {
+  KeyRuleField,
+  KeyRuleSetting,
+  KeyRules,
+} from '../client/lib/admin-api.js';
 import { KeyRulesContent } from '../client/pages/key-rules-content.js';
 import { KeyScopeSummary } from '../client/components/key-parts.js';
 import { SegmentedChoices } from '../client/components/segmented-choices.js';
@@ -206,7 +230,6 @@ import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.j
 import { SystemKeyActivity } from '../client/pages/system-key-detail-content.js';
 import PersonalKeyCreatePage from '../client/pages/personal-key-create.js';
 import SystemKeyCreatePage from '../client/pages/system-key-create.js';
-import { ApiClientError } from '@nocobase/app-client';
 import {
   KeyOptionPicker,
   type KeyOption,
@@ -224,7 +247,9 @@ async function renderUi(
   });
   return render(
     <TestI18nProvider runtime={runtime} namespace={API_KEYS_NAMESPACE}>
-      <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={initialEntries}>
+        <NavigationGuardProvider>{ui}</NavigationGuardProvider>
+      </MemoryRouter>
     </TestI18nProvider>,
   );
 }
@@ -261,6 +286,58 @@ function expectNoErrorAboveActions(): void {
   expect(node?.querySelector('[role=alert]:not([id])') ?? null).toBeNull();
 }
 
+const ruleSetting = (
+  setting: Partial<KeyRuleSetting> = {},
+): KeyRuleSetting => ({
+  source: 'default',
+  editable: true,
+  stored: false,
+  overridden: false,
+  ...setting,
+});
+
+/** A Key rules form as `useKeyRules` gives it, the rules at their defaults unless overridden. */
+function rulesForm({
+  fields = {},
+  configuration = { revision: '1', storeEnabled: true, canConfigure: true },
+  ...overrides
+}: Partial<Omit<KeyRulesForm, 'rules'>> & {
+  readonly fields?: Partial<Record<KeyRuleField, Partial<KeyRuleSetting>>>;
+  readonly configuration?: KeyRules['configuration'];
+} = {}): KeyRulesForm {
+  const draft = {
+    allowSameAsMe: true,
+    personalMaxDays: null,
+    personalDefaultDays: 90,
+    idleDisableDays: null,
+  };
+  return {
+    rules: {
+      ...draft,
+      idleSince: null,
+      configuration,
+      fields: {
+        allowSameAsMe: ruleSetting(fields.allowSameAsMe),
+        personalMaxDays: ruleSetting(fields.personalMaxDays),
+        personalDefaultDays: ruleSetting(fields.personalDefaultDays),
+        idleDisableDays: ruleSetting(fields.idleDisableDays),
+      },
+    },
+    draft,
+    dirty: false,
+    error: undefined,
+    mayManage: true,
+    editable: () => true,
+    reload: () => undefined,
+    reset: () => undefined,
+    save: async () => undefined,
+    restore: async () => undefined,
+    saving: false,
+    update: () => undefined,
+    ...overrides,
+  };
+}
+
 afterEach(() => {
   cleanup();
   mocks.create.mockReset();
@@ -270,6 +347,9 @@ afterEach(() => {
   Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
   mocks.canChecks.clear();
   mocks.events = [];
+  mocks.rules.mockReset();
+  mocks.saveRules.mockReset();
+  mocks.toasts = [];
   mocks.requests = [];
 });
 
@@ -503,22 +583,7 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
   });
 
   it('links Key rules to Roles and permissions only for whoever may open that page', async () => {
-    const form: KeyRulesForm = {
-      draft: {
-        allowSameAsMe: true,
-        personalMaxDays: null,
-        personalDefaultDays: 90,
-        idleDisableDays: null,
-      },
-      dirty: false,
-      error: undefined,
-      mayManage: true,
-      reload: () => undefined,
-      reset: () => undefined,
-      save: async () => undefined,
-      saving: false,
-      update: () => undefined,
-    };
+    const form = rulesForm();
     function Rules(): ReactElement {
       const { t } = useTranslation(API_KEYS_NAMESPACE);
       return <KeyRulesContent t={t} form={form} />;
@@ -537,6 +602,167 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(
       screen.getByRole('link', { name: enUS.rules.whoMay }),
     ).toHaveAttribute('href', '/settings/roles');
+  });
+
+  it('says where each rule comes from, why it is fixed, and offers to restore a value saved over config.yml', async () => {
+    const user = userEvent.setup();
+    const restore = vi.fn(async () => undefined);
+    const form = rulesForm({
+      restore,
+      editable: (field) =>
+        field === 'allowSameAsMe' || field === 'personalMaxDays',
+      fields: {
+        personalMaxDays: {
+          source: 'store',
+          editable: true,
+          stored: true,
+          overridden: true,
+          restoreValue: 90,
+        },
+        personalDefaultDays: {
+          source: 'store',
+          editable: false,
+          readonlyReason: 'locked',
+          stored: true,
+          overridden: false,
+          restoreValue: 90,
+        },
+        idleDisableDays: {
+          source: 'environment',
+          env: 'API_KEYS_IDLE_DISABLE_DAYS',
+          editable: false,
+          readonlyReason: 'shadowedByEnv',
+          stored: false,
+          overridden: false,
+        },
+      },
+    });
+    function Rules(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      return <KeyRulesContent t={t} form={form} />;
+    }
+    await renderUi(<Rules />);
+    expect(screen.getAllByText(enUS.rules.source.store)).toHaveLength(2);
+    expect(screen.getByText(enUS.rules.reason.locked)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Change API_KEYS_IDLE_DISABLE_DAYS to change this rule.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('radiogroup', { name: enUS.rules.idle.title }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByText(enUS.rules.storeDisabled)).toBeNull();
+    // A value saved before the deployment locked the rule cannot be restored here.
+    expect(screen.getAllByRole('button', { name: /^Restore/ })).toHaveLength(1);
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Restore the config.yml value (90 days)',
+      }),
+    );
+    expect(restore).toHaveBeenCalledWith('personalMaxDays');
+  });
+
+  it('keeps the draft until this server has read the change another process saved first', async () => {
+    const user = userEvent.setup();
+    mocks.canChecks.set(JSON.stringify(actionAccess('apiKeys', 'manage')), {
+      can: true,
+      isPending: false,
+    });
+    const rulesAt = (revision: string, idleDisableDays: number | null) => ({
+      ...rulesForm().rules!,
+      idleDisableDays,
+      configuration: { revision, storeEnabled: true, canConfigure: true },
+    });
+    mocks.rules
+      .mockResolvedValueOnce(rulesAt('1', null))
+      // The first read after the conflict still answers the refused revision.
+      .mockResolvedValueOnce(rulesAt('1', null))
+      .mockResolvedValueOnce(rulesAt('2', 90));
+    mocks.saveRules.mockRejectedValue(
+      new ApiClientError('conflict', {
+        status: 409,
+        reason: 'CONFIG_REVISION_CONFLICT',
+        method: 'PATCH',
+        url: '/apiKeys/rules',
+      }),
+    );
+    function Rules(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      const form = useKeyRules(t);
+      return (
+        <div>
+          <output>{String(form.draft?.idleDisableDays)}</output>
+          <button onClick={() => form.update({ idleDisableDays: 30 })}>
+            change
+          </button>
+          <button onClick={() => void form.save()}>save</button>
+        </div>
+      );
+    }
+    await renderUi(<Rules />);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('null'),
+    );
+    await user.click(screen.getByRole('button', { name: 'change' }));
+    await user.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(mocks.toasts.at(-1)?.title).toBe(
+        enUS.rules.errors.conflictPending,
+      ),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('30');
+    expect(mocks.saveRules).toHaveBeenLastCalledWith(
+      expect.objectContaining({ revision: '1', idleDisableDays: 30 }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(mocks.toasts.at(-1)?.title).toBe(enUS.rules.errors.conflict),
+    );
+    // Theirs is loaded now, with the revision to save over.
+    expect(screen.getByRole('status')).toHaveTextContent('90');
+  });
+
+  it('translates how the key rules are configured into every language', async () => {
+    const pick = (rules: typeof enUS.rules) => [
+      rules.source.store,
+      rules.reason.locked,
+      rules.restoreConfig,
+      rules.errors.conflict,
+      rules.errors.conflictPending,
+      rules.leave.title,
+    ];
+    const english = pick(enUS.rules);
+    for (const [locale, load] of Object.entries(locales)) {
+      if (locale === 'en-US') continue;
+      const { rules } = (await load()).default as typeof enUS;
+      pick(rules).forEach((message, index) =>
+        expect(message, `${locale}: ${english[index]}`).not.toBe(
+          english[index],
+        ),
+      );
+    }
+    expect(jaJP.rules.source.environment).toBe('環境変数');
+    // Pages not translated yet still read in English.
+    expect(jaJP.rules.newKeysOnly).toBe(enUS.rules.newKeysOnly);
+  });
+
+  it('shows every rule read-only when the application saves no settings at runtime', async () => {
+    const form = rulesForm({
+      editable: () => false,
+      configuration: { revision: '3', storeEnabled: false, canConfigure: true },
+    });
+    function Rules(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      return <KeyRulesContent t={t} form={form} />;
+    }
+    await renderUi(<Rules />);
+    expect(screen.getByText(enUS.rules.storeDisabled)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('supports hiding the Custom badge for system keys and relabeling Same as me for member review', async () => {

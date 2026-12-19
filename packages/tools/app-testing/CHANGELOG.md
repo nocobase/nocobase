@@ -1,5 +1,35 @@
 # @nocobase/app-testing
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-cli@3.0.0-beta.1
+  - @nocobase/db-mssql@3.0.0-beta.1
+  - @nocobase/db-mysql@3.0.0-beta.1
+  - @nocobase/db-oracle@3.0.0-beta.1
+  - @nocobase/db-postgres@3.0.0-beta.1
+  - @nocobase/db-sqlite@3.0.0-beta.1
+  - @nocobase/db-testing@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 0.1.0-beta.13

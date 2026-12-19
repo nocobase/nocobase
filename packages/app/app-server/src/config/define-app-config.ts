@@ -25,6 +25,11 @@ export interface ConfigValidationContext {
   isUserProvided(path: string): boolean;
   /** Whether a runtime store override contributes to this path. */
   isStored?(path: string): boolean;
+  /**
+   * The value at `path` from the configuration files and the environment alone, before a store override or a code
+   * default applies, for checking what the deployment itself sets.
+   */
+  deployed?(path: string): unknown;
 }
 
 export interface ConfigIssueOptions {

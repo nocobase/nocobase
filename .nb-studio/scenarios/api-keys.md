@@ -138,6 +138,31 @@ function: Personal and system API keys
     "key": "api-keys.create-validation",
     "title": "A user fixes a key form submitted with missing details",
     "expected": "On New personal key and New system key, Name is labeled above its input with a red asterisk. Submitting with an empty or blank name, or with Custom permissions and nothing selected, creates no key: each problem shows in red right below its own field, the first one is focused and fully visible, and nothing appears above the Create key bar. A refusal not tied to a field shows at the top of the form and is focused. Editing a field removes its message at once."
+  },
+  {
+    "key": "api-keys.key-rules-config-override",
+    "title": "An administrator lifts a config.yml key limit on Key rules and restores it",
+    "expected": "With config.yml limiting personal keys to 90 days and disabling idle keys after 60, Key rules shows both rows from config.yml. After choosing No limit and Off and saving, both rows show Saved here, a new key with permissions may never expire, and each row offers Restore the config.yml value. Restoring brings back 90 days and 60 days from config.yml at once, and a new key longer than 90 days is refused again."
+  },
+  {
+    "key": "api-keys.key-rules-deployment-locks",
+    "title": "An administrator sees which key rules the deployment fixes",
+    "expected": "A rule set by an API_KEYS_* environment variable names that variable and cannot be changed; a rule listed in config.locked says it is locked by the deployment and cannot be changed. With config.store.type none, the page explains that rules are changed in config.yml or the environment, every row is read-only and Save stays disabled."
+  },
+  {
+    "key": "api-keys.key-rules-conflict",
+    "title": "Two administrators save Key rules at the same time",
+    "expected": "When another administrator saved first, saving says the settings changed and loads the latest rules; saving again applies the change. Leaving the page with unsaved changes asks whether to discard them."
+  },
+  {
+    "key": "api-keys.key-rules-upgrade",
+    "title": "Key rules saved before an upgrade keep applying",
+    "expected": "After upgrading an application whose administrator had saved Key rules, the page shows the same values as Saved here, No limit and Off included, and new keys follow them. A value already saved in the configuration store before the upgrade is kept."
+  },
+  {
+    "key": "api-keys.key-rules-cli",
+    "title": "An operator inspects and changes key rules from the command line",
+    "expected": "pnpm nocobase config list shows the four apiKeys rules with their sources, config get explains where a rule comes from, config set apiKeys.idleDisableDays=60 --target store changes what Key rules shows after a reload, and config check warns about the former apiKeys.maxScopedKeyDays name."
   }
 ]
 ```

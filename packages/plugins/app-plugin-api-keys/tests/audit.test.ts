@@ -554,23 +554,19 @@ it('attributes native audit events without retaining credentials or duplicating 
     outcome: 'success',
     targets: [{ collection: 'apikey', key: key.id }],
   });
+  // The configuration service records a change of the rules itself, without values; the route records nothing.
+  const recorded = events.length;
   const rules = await request(
-    'PUT',
+    'PATCH',
     '/api/apiKeys/rules',
-    {
-      allowSameAsMe: true,
-      personalMaxDays: 180,
-      personalDefaultDays: 90,
-      idleDisableDays: null,
-    },
+    { revision: '0', allowSameAsMe: false },
     { cookie },
   );
-  if (rules.status !== 200) throw new Error(await rules.text());
-  expect(events.at(-1)).toMatchObject({
-    action: 'apiKeysSaveRules',
-    actor,
-    targets: [{ collection: 'apiKeyRules', key: 'default' }],
+  expect(rules.status).toBe(400);
+  expect(await rules.json()).toMatchObject({
+    error: { reason: 'API_KEY_RULES_READ_ONLY' },
   });
+  expect(events).toHaveLength(recorded);
 
   const system = await request(
     'POST',

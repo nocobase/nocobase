@@ -1,5 +1,14 @@
 # @nocobase/db-sqlite
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [85b372e]
+- Updated dependencies [cf23bfe]
+  - @nocobase/db@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 0.1.0-beta.8

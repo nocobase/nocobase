@@ -51,33 +51,14 @@ import {
 } from './api-keys.js';
 import { MAX_KEY_NAME } from './constants.js';
 import { isApiKeySession } from './key-sessions.js';
-import {
-  readRules,
-  writeRules,
-  type ApiKeyRules,
-  type ApiKeyRulesInput,
-} from './rules.js';
+import { resolveRules, type ApiKeyRules } from './rules.js';
+import type { ApiKeysConfig } from './config.js';
+
+export type { ApiKeysConfig } from './config.js';
 import { ApiKeyScopeError, type ApiKeyScopes } from './scopes.js';
 
 /** The expiry the editor proposes for a scoped key. */
 export const DEFAULT_SCOPED_KEY_DAYS = 90;
-
-/** `apiKeys` in the application's configuration. */
-export interface ApiKeysConfig {
-  /** Mount the member key and rule administration HTTP API. Defaults to true. */
-  readonly keyAdministrationRoutes?: boolean;
-  /** Mount the system key management HTTP API. Defaults to true. */
-  readonly systemApiKeyRoutes?: boolean;
-  /** The longest a scoped key may live, in days. Unset allows "never expires". */
-  readonly maxScopedKeyDays?: number | null;
-  /**
-   * Whether a person may create a key that is them in full ("same as me": `permissions: null`). Off unless set: such a
-   * key can do everything its owner can, account endpoints included. Keys that exist keep working either way.
-   */
-  readonly allowSameAsMe?: boolean | null;
-  /** The in-app channel reminders about idle keys go to; `inbox` unless set. */
-  readonly inboxChannel?: string;
-}
 
 /** The settings item whose `create` lets a person create keys of their own, when no application policy is set. */
 export const PERSONAL_API_KEYS_SETTINGS = 'personalApiKeys';
@@ -112,6 +93,11 @@ export interface ScopedApiKeysOptions {
   /** The application's authorization, to say what a user holds and to build their identity; optional. */
   readonly authorization?: () => Authorization | undefined;
   readonly config?: () => ApiKeysConfig | undefined;
+  /**
+   * The rules as they apply now, such as `readConfiguredRules(app.config)`, which tells a rule left at its default from
+   * one that was set. Without it they are read from `config`.
+   */
+  readonly rules?: () => ApiKeyRules;
 }
 
 interface KeyRow {
@@ -440,18 +426,10 @@ export class ScopedApiKeys {
     return authz.for(await this.identityOf(userId)).can(check);
   }
 
-  /** The rules for keys now: those an administrator saved, or the application's configuration. */
+  /** The rules for keys now, from the application's configuration. */
   rules(): Promise<ApiKeyRules> {
-    return readRules(this.options.connection(), this.options.config?.());
-  }
-
-  /** Saves the rules for keys; they act on keys made or rotated afterwards. */
-  setRules(input: ApiKeyRulesInput, actorId: string): Promise<ApiKeyRules> {
-    return writeRules(
-      this.options.connection(),
-      this.options.config?.(),
-      input,
-      actorId,
+    return Promise.resolve(
+      this.options.rules?.() ?? resolveRules(this.options.config?.()),
     );
   }
 

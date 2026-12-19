@@ -30,7 +30,11 @@
 # Only one application instance may write to a given directory and file prefix: give each
 # instance or process its own path.
 # Remove the comment markers to enable this example.
+# Set AUDIT_RETENTION_DAYS or use retentionDays below (integer, 7 to 3650).
+# File destinations inherit this at startup unless options.retentionDays overrides it.
+# To enforce a baseline, set config.locked: [audit.retentionDays] as shown below.
 # audit:
+#   retentionDays: 180
 #   enabled: true
 #   autoDetect: false
 #   transports:
@@ -39,7 +43,6 @@
 #       options:
 #         path: logs/audit.jsonl
 #         maxFileSizeMB: 50
-#         retentionDays: 180
 
 # Realtime defaults to inMemory when broker is omitted. An explicit broker requires adapter.
 # For local-only selection: realtime: { broker: { adapter: inMemory } }.
@@ -185,6 +188,16 @@ auth:
     autoSignIn: true
   session:
     storeSessionInDatabase: true
+
+# API key rules, also changed on System settings › API keys › Key rules, where a value saved there overrides this file
+# until it is restored. 0 means no limit for personalMaxDays and off for idleDisableDays. API_KEYS_ALLOW_SAME_AS_ME,
+# API_KEYS_PERSONAL_MAX_DAYS, API_KEYS_PERSONAL_DEFAULT_DAYS and API_KEYS_IDLE_DISABLE_DAYS set them from the
+# environment; to keep one fixed for the deployment, list it in config.locked, such as [apiKeys.personalMaxDays].
+# apiKeys:
+#   allowSameAsMe: false # whether a person may create a key that acts as them in full
+#   personalMaxDays: 90 # the longest a personal key with permissions may live, 1-365 days; 0 sets no limit
+#   personalDefaultDays: 30 # the expiry a new personal key starts with; 90 days, or personalMaxDays when shorter
+#   idleDisableDays: 60 # disable a key unused this many days, 8-365; 0 turns it off
 
 notification:
   # provider remains a compatibility alias for type; both must match when supplied.
@@ -367,7 +380,7 @@ logging:
 # config:
 #   store:
 #     type: database # database (default), another registered store, or none.
-#   locked: [logging.level]
+#   locked: [audit.retentionDays, apiKeys.personalMaxDays]
 #   notifier:
 #     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides
 #   sync:

@@ -2017,11 +2017,12 @@ async function chooseListAction(
 
 /** Chooses an action of the account's action menu. */
 async function chooseAccountMenuItem(name: string): Promise<void> {
-  fireEvent.click(
-    (await findAccountTable()).getByRole('button', {
-      name: 'Actions for sender@example.com',
-    }),
-  );
+  const table = await findAccountTable();
+  const trigger = await table.findByRole('button', {
+    name: 'Actions for sender@example.com',
+    expanded: false,
+  });
+  fireEvent.click(trigger);
   fireEvent.click(
     within(await screen.findByRole('menu')).getByRole('menuitem', { name }),
   );

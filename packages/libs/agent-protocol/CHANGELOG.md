@@ -1,5 +1,18 @@
 # @nocobase/agent-protocol
 
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- dc7da7d: Apply disk reserves received in heartbeats to workspace cleanup, disk reports and task claiming, keeping the strictest active reserve on shared runners.
+- 86a85a2: Report host CPU usage, memory, swap, load averages and uptime in runner heartbeats when available. Older runners and servers remain compatible.
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [cf23bfe]
+  - @nocobase/acp-bridge@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 0.1.0-beta.29

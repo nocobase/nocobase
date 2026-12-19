@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-config",
   "displayName": "Application configuration",
   "description": "Persist application runtime configuration in the default database, let plugins change their settings at runtime and keep instances in step.",
-  "version": "3.0.0-beta.0",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -13,6 +13,10 @@
     "./server": {
       "types": "./server/index.ts",
       "import": "./server/index.ts"
+    },
+    "./server/migration": {
+      "types": "./server/migration.ts",
+      "import": "./server/migration.ts"
     },
     "./client": {
       "types": "./client/index.ts",
@@ -35,6 +39,10 @@
       "./server": {
         "types": "./dist/server/index.d.ts",
         "import": "./dist/server/index.js"
+      },
+      "./server/migration": {
+        "types": "./dist/server/migration.d.ts",
+        "import": "./dist/server/migration.js"
       },
       "./client": {
         "types": "./dist/client/index.d.ts",

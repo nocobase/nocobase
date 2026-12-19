@@ -1,8 +1,12 @@
+import { createTestJobExecutorService } from '@nocobase/jobs/testing';
 import path from 'node:path';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
 
 import {
+  Job,
+  ScheduleReceiptCode,
+  type ScheduleEvent,
   createJobExecutorService,
   type JobsConfig,
   type JobExecutorServiceDependencies,
@@ -16,6 +20,7 @@ import type { ScheduleExecutor } from '../../src/schedule/types.js';
 function fakeExecutor(): ScheduleExecutor {
   return {
     addJob: vi.fn(),
+    triggerNow: vi.fn(),
     removeJob: vi.fn(),
     countJob: vi.fn(),
     listJob: vi.fn(),
@@ -267,5 +272,275 @@ describe('createJobExecutorService', () => {
 
   it('is exported as the package entry point', () => {
     expect(createJobExecutorService).toBeTypeOf('function');
+  });
+});
+
+describe('managed execution', () => {
+  const rule = {
+    name: 'report',
+    options: { cron: '0 0 1 1 *', limit: 4 },
+    payload: 'original',
+    async execute() {
+      return { value: this.payload };
+    },
+  };
+  function fixture(concurrency = 2, attempts = 3) {
+    const logger = {
+      debug: vi.fn(),
+      info: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    };
+    const { service, cleanup } = createTestJobExecutorService({
+      concurrency,
+      attempts,
+      logger,
+    });
+    onTestFinished(cleanup);
+    const executor = service.getScheduleExecutor('reports');
+    const events: ScheduleEvent[] = [];
+    executor.subscribe(async (event) => {
+      events.push(event);
+    });
+    return { service, executor, events, logger };
+  }
+
+  it('runs manual work once without changing the cron rule or consuming its limit', async () => {
+    const { service, executor, events, logger } = fixture();
+    const failure = new Error('failed');
+    await executor.addJob({
+      ...rule,
+      async execute(context) {
+        expect(context.trigger).toBe('manual');
+        if (this.payload === 'bad') throw failure;
+        return { value: this.payload };
+      },
+    });
+    await executor.setup();
+    expect(service.findScheduleExecutor('reports')).toBe(executor);
+    expect(service.listRegisteredSchedules()).toMatchObject([
+      {
+        scope: 'reports',
+        backendName: 'memory',
+        job: {
+          meta: {
+            visibility: 'internal',
+            manualTrigger: false,
+            pausable: false,
+            overlap: 'skip',
+          },
+        },
+      },
+    ]);
+    const before = await executor.getJob(rule.name);
+    await expect(
+      executor.triggerNow(rule.name, { jobId: 'one', payload: 'bad' }),
+    ).resolves.toEqual({
+      jobName: rule.name,
+      jobId: 'one',
+      enqueuedAt: expect.any(Date),
+    });
+    await executor.triggerNow(rule.name, { payload: 'new' });
+    expect(await executor.getJob(rule.name)).toEqual(before);
+    await executor.shutdown();
+    expect(events.map((e) => e.name)).toEqual([
+      'ScheduleStart',
+      'ScheduleError',
+      'ScheduleStart',
+      'ScheduleEnd',
+    ]);
+    expect(events.at(-1)).toMatchObject({
+      trigger: 'manual',
+      scope: 'reports',
+      backendName: 'memory',
+      result: { value: 'new' },
+      durationMs: expect.any(Number),
+    });
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      {
+        scope: 'reports',
+        jobName: 'report',
+        jobId: 'one',
+        attempt: 1,
+        durationMs: expect.any(Number),
+        reason: 'execute-failed',
+        err: failure,
+      },
+      'ScheduleError',
+    );
+    expect(logger.debug.mock.calls.map((call) => call[1])).toEqual([
+      'ScheduleStart',
+      'ScheduleStart',
+      'ScheduleEnd',
+    ]);
+  });
+
+  it('skips a second firing when the first occupies the only slot', async () => {
+    const { executor, events, logger } = fixture(1);
+    const gate = Promise.withResolvers<void>();
+    await executor.addJob({ ...rule, execute: () => gate.promise });
+    await executor.setup();
+    await executor.triggerNow(rule.name);
+    await executor.triggerNow(rule.name);
+    gate.resolve();
+    await executor.shutdown();
+    expect(events.map((event) => event.name)).toEqual([
+      'ScheduleStart',
+      'ScheduleSkipped',
+      'ScheduleEnd',
+    ]);
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'reports' }),
+      'ScheduleSkipped',
+    );
+  });
+
+  it.each(['skip', 'allow'] as const)(
+    'applies local overlap %s to concurrent attempts',
+    async (policy) => {
+      const { executor, events } = fixture();
+      const gate = Promise.withResolvers<void>();
+      const execute = vi.fn(() => gate.promise);
+      await executor.addJob({
+        ...rule,
+        ...(policy === 'allow' ? { meta: { overlap: policy } } : {}),
+        execute,
+      });
+      await executor.setup();
+      await executor.triggerNow(rule.name);
+      await executor.triggerNow(rule.name);
+      gate.resolve();
+      await executor.shutdown();
+      expect(execute).toHaveBeenCalledTimes(policy === 'skip' ? 1 : 2);
+      expect(events[1]).toMatchObject(
+        policy === 'skip'
+          ? { name: 'ScheduleSkipped', reason: 'overlap' }
+          : { name: 'ScheduleStart' },
+      );
+    },
+  );
+
+  it('synchronizes visible jobs, removes disabled rules, retains handlers and drains ordered governor events', async () => {
+    const { service, executor } = fixture();
+    const seen: string[] = [];
+    const gate = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const onScopeReady = vi.fn();
+    const onBeforeRun = vi
+      .fn()
+      .mockResolvedValueOnce('skip')
+      .mockResolvedValue('run');
+    const onBeforeWrite = vi
+      .fn()
+      .mockResolvedValueOnce({ enabled: true, remainingLimit: 2 })
+      .mockResolvedValue({ enabled: false });
+    service.attachScheduleGovernor({
+      onBeforeWrite,
+      onScopeReady,
+      onBeforeRun,
+      async onEvent(event) {
+        if (event.name === 'ScheduleStart') await gate.promise;
+        seen.push(event.name);
+      },
+    });
+    const visible = {
+      ...rule,
+      meta: {
+        visibility: 'system' as const,
+        title: { key: 'title', ns: 'reports' },
+      },
+      async execute() {
+        started.resolve();
+        await gate.promise;
+      },
+    };
+    await executor.addJob(visible);
+    await executor.addJob({ ...rule, name: 'internal' });
+    await executor.setup();
+    expect(onScopeReady).toHaveBeenCalledWith('reports', ['report']);
+    expect(onBeforeWrite).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        scope: 'reports',
+        backendName: 'memory',
+        job: expect.objectContaining({
+          meta: expect.objectContaining({
+            manualTrigger: false,
+            pausable: false,
+          }),
+        }),
+      }),
+    );
+    expect((await executor.getJob(rule.name))?.options.limit).toBe(2);
+    expect((await executor.addJob(visible)).code).toBe(
+      ScheduleReceiptCode.HandlerRegistered,
+    );
+    expect(await executor.getJob(rule.name)).toBeUndefined();
+    await executor.triggerNow(rule.name, { jobId: 'skip' });
+    await executor.triggerNow(rule.name);
+    await started.promise;
+    const closing = executor.shutdown();
+    gate.resolve();
+    await closing;
+    expect(onBeforeRun).toHaveBeenCalledWith({
+      scope: 'reports',
+      jobId: 'skip',
+      jobName: 'report',
+      trigger: 'manual',
+      overlap: 'skip',
+    });
+    expect(seen).toEqual(['ScheduleSkipped', 'ScheduleStart', 'ScheduleEnd']);
+  });
+
+  it('counts queued, running and permanently failed jobs and logs failure once', async () => {
+    const { service, logger } = fixture(1, 1);
+    const executor = service.getJobExecutor('batch');
+    const gate = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    class Task extends Job<number> {
+      static readonly jobName = 'batch';
+      async execute() {
+        if (this.payload === 2) {
+          second.resolve();
+          return;
+        }
+        started.resolve();
+        await gate.promise;
+        throw new Error('failed');
+      }
+    }
+    await executor.setup();
+    const receipt = await executor.addJob(new Task(1));
+    await executor.addJob(new Task(2));
+    await started.promise;
+    const counts = await service.describeQueues();
+    gate.resolve();
+    await second.promise;
+    expect(counts).toEqual([
+      {
+        scope: 'batch',
+        backend: 'memory',
+        counts: { waiting: 1, active: 1, failed: 0 },
+      },
+    ]);
+    expect(await service.describeQueues()).toMatchObject([
+      { counts: { waiting: 0, failed: 1 } },
+    ]);
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      {
+        scope: 'batch',
+        jobName: 'batch',
+        jobId: receipt.jobId,
+        attempt: 1,
+        reason: 'execute-failed',
+        err: expect.any(Error),
+        durationMs: expect.any(Number),
+      },
+      'JobError',
+    );
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'batch' }),
+      'JobStart',
+    );
   });
 });

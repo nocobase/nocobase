@@ -1,5 +1,125 @@
 # @nocobase/app-template-default
 
+## 3.0.0-beta.10
+
+### Minor Changes
+
+- 66f2678: Make the brand watermark an image setting on System settings › Interface and appearance, laid out with the logos and the browser tab icon: it shows the built-in NocoBase watermark by default, takes an uploaded image, a path or a link of your own, and shows no watermark when left empty, in the application and in the live preview alike. `client.app.watermark` now accepts an image address or `''`; `true` and `false` from earlier versions keep showing or hiding the NocoBase watermark, and a custom logo no longer turns the watermark off by itself.
+
+  A configuration field can now declare every scalar type it accepts with `types`, so a runtime write may replace a value of another type, such as a `config.yml` switch, while every other field still keeps its type. On Interface and appearance, Reset to default on the brand watermark always brings back the NocoBase watermark, even over a value set in `config.yml`.
+
+### Patch Changes
+
+- 353e07f: Draw the default color scheme and theme in System settings › Interface and appearance with the same picture cards as Personal settings › Preferences, give Preferences the same section cards and plain language select as System settings, and report a save with a toast that reloads the page when the change takes effect at once. The sidebar footer's own title, subtitle and link are now a Professional and Enterprise feature: Community applications keep the NocoBase footer and no longer offer those settings; footer text a Community application stored or set in `config.yml` is ignored.
+- 91c033b: A logo uploaded on Interface and appearance now loads from the application in the sidebar and on the sign-in page when the client build's static files are published on a CDN; logos shipped under `public/` keep loading from the build's asset base.
+- 050d71a: Ignore the `type="hidden"` attribute on Base UI's hidden native select input in the `DataTable` baseline test so generated applications pass with both `@base-ui/react` 1.9 and 1.10+.
+- ebf826a: Dismiss mobile dialogs with Back and drag navigation and filter drawers closed.
+- d6bb34f: Keep the header and page title bars on screen when a phone's software keyboard opens: the shell follows the dynamic viewport on Android and fits the visible area on iOS Safari, and the Agent panel no longer loses its top to the browser's scroll offset or keeps an empty strip above the keyboard.
+- 5c960f8: Make phone lists keep the `DataTable` table by default in the application development Skill: the UI reference list and queue pages and the plugin development reading-list example no longer pass `renderCard`, so on a phone the table scrolls sideways inside its own frame with search and filters on one row, header sort and row actions by tap. The UI baseline, rules, table and UI Library references and the component checker no longer present phone cards as the default; `renderCard` and the phone Sort menu stay documented as an optional capability for lists that explicitly need cards.
+- fb4f4e2: On a phone, System settings now opens on a searchable list of the pages the viewer may open instead of the first page, so the header's back arrow on any settings page returns to that list; the System settings and Personal settings lists both start with Back to the page the viewer left.
+- eb81b81: Shorten and clarify the descriptions, hints and labels across System settings and Personal settings. Interface and appearance and Preferences now say what they set under their titles; the appearance defaults link to Preferences, the hidden System settings entry shows the application's own settings address, the key rules link to Roles and permissions only for people who may open it, and the Schedules note on Running links to the Runs tab.
+- 6e4de38: Let the System settings menu tests pass in applications composed from the Default template with more plugins, such as the commercial editions: they check the order of the Default pages there, and keep checking the exact menu in the template itself.
+- e0d06ef: Check the default System settings menu against the plugins the template itself registers, so the test keeps passing in an application that registers more plugins, such as a commercial edition.
+- 91b804a: Show Refresh on the Mailboxes, Plugins, Database and File storage settings pages and in My mailboxes as one outline icon button with a "Refresh" tooltip that ends its group of actions, spins while it refreshes and ignores repeated presses until the refresh finishes.
+- af5da5b: Signing out now leaves the signed-in pages as soon as the server confirms it, even when the next session read fails, and a password change that signs out other devices keeps this device marked current until its new session can be read. `useAuthentication()` adds `signedOut()`, `adoptSession(token)` and `pendingSessionToken`.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- 4e58728: Give the template's live configuration test an `app.publicOrigin`, so its stored Mail push webhook address passes the same-origin rule, and check that an address on another origin is refused.
+- 0609c74: Shorten the CJK name of the Users settings page to match the other System settings items: 用户 (zh-CN), 使用者 (zh-TW), ユーザー (ja-JP), and 사용자 (ko-KR).
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [c95f9f0]
+- Updated dependencies [e5e13c9]
+- Updated dependencies [dda452b]
+- Updated dependencies [91c033b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [4141cf3]
+- Updated dependencies [353e07f]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [5879c10]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [02ed71b]
+- Updated dependencies [a2675d6]
+- Updated dependencies [c861b2a]
+- Updated dependencies [4e58728]
+- Updated dependencies [887a818]
+- Updated dependencies [9c18e9b]
+- Updated dependencies [ec289b2]
+- Updated dependencies [d6bb34f]
+- Updated dependencies [5879c10]
+- Updated dependencies [02ed71b]
+- Updated dependencies [94a6905]
+- Updated dependencies [42944f8]
+- Updated dependencies [0530f63]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [4efe5cb]
+- Updated dependencies [a9d710d]
+- Updated dependencies [a1191ca]
+- Updated dependencies [eb81b81]
+- Updated dependencies [343dc6b]
+- Updated dependencies [91b804a]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [48d3a89]
+- Updated dependencies [0609c74]
+- Updated dependencies [d1ce77c]
+- Updated dependencies [faca341]
+- Updated dependencies [e7d8e31]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-plugin-agents@3.0.0-beta.1
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.1
+  - @nocobase/app-plugin-config@3.0.0-beta.1
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-plugin-users@3.0.0-beta.1
+  - @nocobase/app-plugin-mail@3.0.0-beta.1
+  - @nocobase/app-plugin-notification@3.0.0-beta.1
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.1
+  - @nocobase/app-plugin-notification-web-push@3.0.0-beta.1
+  - @nocobase/app-plugin-foundation@3.0.0-beta.1
+  - @nocobase/app-plugin-scheduler@3.0.0-beta.1
+  - @nocobase/app-plugin-file@3.0.0-beta.1
+  - @nocobase/app-cli@3.0.0-beta.1
+  - @nocobase/app-plugin-authz-default-access@3.0.0-beta.1
+  - @nocobase/app-plugin-authz-restriction-rules@3.0.0-beta.1
+  - @nocobase/app-plugin-authz-sharing-rules@3.0.0-beta.1
+  - @nocobase/app-plugin-concurrency@3.0.0-beta.1
+  - @nocobase/app-plugin-database-explorer@3.0.0-beta.1
+  - @nocobase/app-plugin-i18n@3.0.0-beta.1
+  - @nocobase/app-plugin-message-broker@3.0.0-beta.1
+  - @nocobase/app-plugin-notification-in-app@3.0.0-beta.1
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/caching@3.0.0-beta.1
+  - @nocobase/concurrency@3.0.0-beta.1
+  - @nocobase/config@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/jobs@3.0.0-beta.1
+  - @nocobase/lifecycle@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+  - @nocobase/message-broker@3.0.0-beta.1
+  - @nocobase/queue@3.0.0-beta.1
+  - @nocobase/realtime@3.0.0-beta.1
+  - @nocobase/repository-input@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+  - @nocobase/snowflake@3.0.0-beta.1
+
 ## 3.0.0-beta.9
 
 ### Patch Changes

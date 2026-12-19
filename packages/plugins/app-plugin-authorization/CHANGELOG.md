@@ -1,5 +1,49 @@
 # @nocobase/app-plugin-authorization
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- 870b3c5: Mark the "Shared with" and "Applies to" fields of sharing and restriction rules as required with a red asterisk, announce them to assistive technology as a required group, and show the "Business object" asterisk in the same red.
+- 6afc09a: Permission check's low-level debug view now shows operations an unrestricted role or a whole-table grant reaches as every record and field instead of `conditional`, and a system key's own permission set is shown under its own heading instead of among the roles of the key's holder.
+- 7ba8ff4: Fix the permission editor's checkboxes for a module or group: they show as fully checked once every operation they can turn on is on, including modules with only sensitive or high-risk operations, and a second click turns the group off again; high-risk operations still need their own confirmation. The risk warnings of Users now belong to Assign roles and Delete, so viewing users no longer shows the role-assignment warning and deleting users explains its own risk.
+- 5846d2e: Make the permission editor easier to read: a message about an operation that stayed off stays visible at the top of the list while scrolling, group bars read as section labels above their modules, partly selected boxes show a dash, locked boxes are grey, and the System administrator and API key notes are clearer.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- a1191ca: Add members on a role now offers only the member types the role accepts. The built-in Member role, which can only be given to users, no longer offers departments and says that only users can be added. When the server refuses a member type, the dialog says the role cannot be given to that type instead of asking to check the input.
+- eb81b81: Shorten and clarify the descriptions, hints and labels across System settings and Personal settings. Interface and appearance and Preferences now say what they set under their titles; the appearance defaults link to Preferences, the hidden System settings entry shows the application's own settings address, the key rules link to Roles and permissions only for people who may open it, and the Schedules note on Running links to the Runs tab.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- 3cb65d3: Hide and reject record scopes that require missing table fields and require at least one recipient when creating or updating a sharing rule.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [ebf826a]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 1.0.0-beta.51

@@ -75,21 +75,18 @@ describe('config.example.yml', () => {
       const config = new AppConfig().loadFile(file);
       await config.loadAll();
       const audit = config.get('audit');
-      const error = (field: string, message: string) => {
-        throw new Error(`${field} ${message}`);
-      };
-      for (const validate of defineAuditConfig().rules.validators)
-        validate(audit, { error });
+      config.defineSections(new Map([['audit', defineAuditConfig().rules]]));
+      expect(await config.validate()).toEqual([]);
       expect(audit).toEqual({
         enabled: true,
         autoDetect: false,
+        retentionDays: 180,
         transports: {
           localFile: {
             driver: 'file',
             options: {
               path: 'logs/audit.jsonl',
               maxFileSizeMB: 50,
-              retentionDays: 180,
             },
           },
         },
