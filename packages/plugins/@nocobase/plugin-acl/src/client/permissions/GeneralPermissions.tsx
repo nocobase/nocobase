@@ -7,15 +7,15 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { createForm, Form, onFormValuesChange } from '@formily/core';
+import { createForm, onFormValuesChange } from '@formily/core';
 import { connect } from '@formily/react';
 import { uid } from '@formily/shared';
 import { SchemaComponent, useAPIClient } from '@nocobase/client';
-import { useMemoizedFn } from 'ahooks';
+import { useLatest, useMemoizedFn } from 'ahooks';
 import { Checkbox, message } from 'antd';
-import { uniq } from 'lodash';
-import React, { useContext, useMemo } from 'react';
+import React, { useContext, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { enabledSystemSnippets, systemSnippets } from '../../common/settings-snippets';
 import { useACLTranslation } from '../locale';
 import { RolesManagerContext } from '../RolesManagerProvider';
 import { PluginPermissions } from './PluginPermissions';
@@ -29,25 +29,8 @@ const SnippetCheckboxGroup = connect((props) => {
         width: '100%',
         display: 'block',
       }}
-      value={props.value}
-      onChange={(values) => {
-        const snippets = ['ui.*', 'pm', 'pm.*', 'app'];
-        const disallowSnippets = snippets.map((key) => `!${key}`);
-        const value = uniq([...(props.value || []), ...values])
-          .filter((key) => key && !disallowSnippets.includes(key))
-          .map((key) => {
-            if (!snippets.includes(key) || values?.includes(key)) {
-              return key;
-            }
-            return `!${key}`;
-          });
-        for (const key of snippets) {
-          if (!value.includes(key) && !value.includes(`!${key}`)) {
-            value.push(`!${key}`);
-          }
-        }
-        props.onChange(value);
-      }}
+      value={enabledSystemSnippets(props.value)}
+      onChange={props.onChange}
     >
       <div style={{ marginTop: 16 }}>
         <Checkbox value="ui.*">{t('Allows to configure interface')}</Checkbox>
@@ -69,22 +52,49 @@ export const GeneralPermissions: React.FC = () => {
   const { role, setRole } = useContext(RolesManagerContext);
   const { t } = useACLTranslation();
   const api = useAPIClient();
-  const pm = role?.snippets?.includes('pm.*');
+  const enabled = enabledSystemSnippets(role?.snippets);
+  const pm = enabled.includes('pm.*');
 
-  const update = useMemoizedFn(async (form: Form) => {
-    await api.resource('roles').update({
-      filterByTk: role.name,
-      values: { snippets: form.values.snippets },
+  const currentRole = useLatest(role);
+  const pending = useRef(Promise.resolve());
+  const update = useMemoizedFn((snippet: string, enabled: boolean) => {
+    const name = role.name;
+    const save = pending.current.then(async () => {
+      let snippets: string[];
+      try {
+        const response = await api.resource('roles').setSystemSnippet({
+          filterByTk: name,
+          values: { snippet, enabled },
+        });
+        snippets = response.data.data;
+        if (currentRole.current?.name === name) message.success(t('Saved successfully'));
+      } catch {
+        // The API client reports the error. Restore the persisted switches.
+        if (currentRole.current?.name !== name) return;
+        try {
+          const response = await api.resource('roles.snippets', name).list({ paginate: false });
+          snippets = response.data.data;
+        } catch {
+          snippets = role.snippets;
+        }
+      }
+      if (currentRole.current?.name === name && pending.current === save) {
+        setRole({ ...currentRole.current, snippets });
+      }
     });
-    setRole({ ...role, ...form.values });
-    message.success(t('Saved successfully'));
+    pending.current = save;
   });
   const form = useMemo(() => {
+    // Compare consecutive form events, since a second click can precede the first response.
+    let previous = enabledSystemSnippets(role?.snippets);
     return createForm({
       values: role,
       effects() {
-        onFormValuesChange(async (form) => {
-          await update(form);
+        onFormValuesChange((form) => {
+          const next = enabledSystemSnippets(form.values.snippets);
+          const snippet = systemSnippets.find((key) => previous.includes(key) !== next.includes(key));
+          previous = next;
+          if (snippet) update(snippet, next.includes(snippet));
         });
       },
     });
