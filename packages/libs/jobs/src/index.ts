@@ -54,6 +54,7 @@ export {
 export { BackendJobExecutor } from './job/executor.js';
 export {
   jobQueueName,
+  type JobQueueCounts,
   type JobBackend,
   type JobSubmission,
   type JobRun,
@@ -79,6 +80,13 @@ export {
   ScheduleReceiptCode,
   type JobScheduler,
   type ScheduleErrorReason,
+  type ScheduleJobMeta,
+  type ScheduleVisibility,
+  type ScheduleOverlapPolicy,
+  type ScheduleTriggerKind,
+  type ScheduleTriggerOptions,
+  type ScheduleTriggerReceipt,
+  type LocalizedLabel,
   type ScheduleEvent,
   type ScheduleEventName,
   type ScheduleExecutionContext,
@@ -91,6 +99,8 @@ export {
   type Subscriber,
 } from './schedule/types.js';
 export type {
+  ScheduleGovernor,
+  RegisteredScheduleDescriptor,
   JobExecutorService,
   JobsBackendDescription,
   JobsBackendSharing,

@@ -13,6 +13,13 @@ import type {
 import { assertValidScope } from './validation.js';
 import { createWorker } from './create-worker.js';
 import type { JobExecutor } from './job/types.js';
+import { BackendScheduleExecutor } from './schedule/executor.js';
+import { BackendJobExecutor } from './job/executor.js';
+import type { JobQueueCounts } from './job/backend.js';
+import type {
+  ScheduleGovernor,
+  RegisteredScheduleDescriptor,
+} from './types.js';
 import { jobStateFilePath } from './job/memory/state-file.js';
 /** Reports that an executor runs on the built-in memory configuration. */
 export interface JobsFallbackEvent {
@@ -40,6 +47,16 @@ export interface JobExecutorServiceDependencies {
 
 /** The service as its owner holds it: consumers see `JobExecutorService`. */
 export interface ManagedJobExecutorService extends JobExecutorService {
+  attachScheduleGovernor(governor: ScheduleGovernor): void;
+  listRegisteredSchedules(): readonly RegisteredScheduleDescriptor[];
+  findScheduleExecutor(scope: string): ScheduleExecutor | undefined;
+  describeQueues(): Promise<
+    readonly {
+      readonly scope: string;
+      readonly backend: string;
+      readonly counts?: JobQueueCounts;
+    }[]
+  >;
   describe(): JobsDescription;
   /** Shuts every executor down. Safe to call more than once. */
   shutdown(): Promise<void>;
@@ -56,10 +73,53 @@ export function createJobExecutorServiceWith(
     string,
     { config: ResolvedJobsConfig; executor: JobExecutor }
   >();
+  let governor: ScheduleGovernor | undefined;
+  const schedules = new Map<
+    ScheduleExecutor,
+    { scope: string; backend: string }
+  >();
+  const queues = new Map<JobExecutor, { scope: string; backend: string }>();
   let shutdownPromise: Promise<void> | undefined;
 
   return {
     createWorker,
+    attachScheduleGovernor(value) {
+      if (shutdownPromise)
+        throw new Error('The jobs service has been shut down.');
+      governor = value;
+      for (const [executor, { scope, backend }] of schedules)
+        if (executor instanceof BackendScheduleExecutor)
+          executor.configure(scope, backend, value);
+    },
+    listRegisteredSchedules() {
+      return [...schedules.keys()].flatMap((executor) =>
+        executor instanceof BackendScheduleExecutor
+          ? executor.descriptors()
+          : [],
+      );
+    },
+    findScheduleExecutor(scope) {
+      for (const [executor, info] of schedules)
+        if (info.scope === scope) return executor;
+      return undefined;
+    },
+    async describeQueues() {
+      if (shutdownPromise) return [];
+      return Promise.all(
+        [...queues]
+          .filter(
+            ([executor]) =>
+              !(executor instanceof BackendJobExecutor) || executor.active,
+          )
+          .map(async ([executor, info]) => {
+            const counts =
+              executor instanceof BackendJobExecutor
+                ? await executor.counts()
+                : undefined;
+            return { ...info, ...(counts ? { counts } : {}) };
+          }),
+      );
+    },
 
     registerImplementation<TConfig extends ResolvedJobsConfig>(
       name: string,
@@ -84,6 +144,10 @@ export function createJobExecutorServiceWith(
       const selected = registry.select(config, name, scope, dependencies);
       const resolved = selected.config;
       const executor = selected.createScheduleExecutor();
+      const backend = resolved.builtIn ? 'memory' : resolved.key;
+      schedules.set(executor, { scope, backend });
+      if (executor instanceof BackendScheduleExecutor)
+        executor.configure(scope, backend, governor);
       executors.set(identity, executor);
       if (resolved.builtIn) {
         dependencies.onFallback?.({
@@ -123,6 +187,11 @@ export function createJobExecutorServiceWith(
         return shared.executor;
       }
       const executor = selected.createJobExecutor();
+      queues.set(executor, {
+        scope,
+        backend: resolved.builtIn ? 'memory' : resolved.key,
+      });
+      if (executor instanceof BackendJobExecutor) executor.setScope(scope);
       jobs.set(identity, executor);
       if (file !== undefined)
         memoryJobs.set(file, { config: resolved, executor });

@@ -18,6 +18,10 @@
     "./worker": {
       "types": "./src/worker.ts",
       "import": "./src/worker.ts"
+    },
+    "./testing": {
+      "types": "./src/testing.ts",
+      "import": "./src/testing.ts"
     }
   },
   "files": [
@@ -32,6 +36,10 @@
       "./worker": {
         "types": "./dist/worker.d.ts",
         "import": "./dist/worker.js"
+      },
+      "./testing": {
+        "types": "./dist/testing.d.ts",
+        "import": "./dist/testing.js"
       }
     },
     "access": "public"
