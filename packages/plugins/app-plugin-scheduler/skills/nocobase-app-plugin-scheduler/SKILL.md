@@ -69,7 +69,7 @@ export default class ReconcileProvider extends ServiceProvider<AppPluginApplicat
 }
 ```
 
-Put the title and description in the plugin's server locales so the page shows them in every language. A job its code stops registering is archived on the next start; its history stays.
+Put the title and description in the plugin's server locales so the page shows them in every language. A job its code stops registering is archived on the next start and its rule removed; its history stays. Dropping `meta.visibility` only hides a job from the page: it keeps running. A `limit` counts scheduled firings, not runs started by hand.
 
 ## Template 2 — A Job That Hands Long Work to a Queue
 

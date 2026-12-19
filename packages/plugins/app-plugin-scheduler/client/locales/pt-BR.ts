@@ -202,9 +202,9 @@ const ptBR: SchedulerResource = {
     failed: 'Falhou',
     skipped: 'Pulada',
     interrupted: 'Interrompida',
-    waiting: 'Aguardando (registro antigo)',
-    cancelled: 'Cancelada (registro antigo)',
-    timed_out: 'Tempo esgotado (registro antigo)',
+    waiting: 'Aguardando o resultado',
+    cancelled: 'Cancelada',
+    timed_out: 'Tempo esgotado',
     triggered: 'Disparada (registro antigo)',
   },
   reason: {
@@ -241,8 +241,8 @@ const ptBR: SchedulerResource = {
   config: {
     backend: {
       title: 'Backend de agendamento (@nocobase/jobs)',
-      clusterReady:
-        'Pronto para cluster · compartilhado por todas as instâncias',
+      reachable: 'Backend compartilhado · acessível',
+      unreachable: 'Backend compartilhado · inacessível',
       single: 'Somente uma instância',
       configuration: 'Configuração do Jobs',
       builtIn: 'memory (padrão embutido)',
@@ -264,6 +264,8 @@ const ptBR: SchedulerResource = {
       title: 'Saúde das filas',
       empty: 'Nenhuma fila de jobs está ativa nesta instância.',
       noCounts: 'Este backend não informa contagens.',
+      unreachable:
+        'Esta instância não conseguiu ler as filas de jobs agora; veja o log do servidor.',
       waiting: 'Aguardando {{count}}',
       active: 'Ativos {{count}}',
       delayed: 'Atrasados {{count}}',

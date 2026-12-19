@@ -199,9 +199,9 @@ const idID: SchedulerResource = {
     failed: 'Gagal',
     skipped: 'Dilewati',
     interrupted: 'Terputus',
-    waiting: 'Menunggu (catatan lama)',
-    cancelled: 'Dibatalkan (catatan lama)',
-    timed_out: 'Waktu habis (catatan lama)',
+    waiting: 'Menunggu hasil',
+    cancelled: 'Dibatalkan',
+    timed_out: 'Waktu habis',
     triggered: 'Dipicu (catatan lama)',
   },
   reason: {
@@ -238,7 +238,8 @@ const idID: SchedulerResource = {
   config: {
     backend: {
       title: 'Backend penjadwalan (@nocobase/jobs)',
-      clusterReady: 'Siap kluster · dipakai bersama semua instans',
+      reachable: 'Backend bersama · dapat dijangkau',
+      unreachable: 'Backend bersama · tidak dapat dijangkau',
       single: 'Hanya satu instans',
       configuration: 'Konfigurasi Jobs',
       builtIn: 'memory (bawaan)',
@@ -259,6 +260,8 @@ const idID: SchedulerResource = {
       title: 'Kesehatan antrean',
       empty: 'Tidak ada antrean job yang aktif di instans ini.',
       noCounts: 'Backend ini tidak melaporkan jumlah.',
+      unreachable:
+        'Instans ini tidak dapat membaca antrean tugas saat ini; lihat log server.',
       waiting: 'Menunggu {{count}}',
       active: 'Aktif {{count}}',
       delayed: 'Tertunda {{count}}',

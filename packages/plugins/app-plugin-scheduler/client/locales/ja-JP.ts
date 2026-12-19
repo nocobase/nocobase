@@ -197,9 +197,9 @@ const jaJP: SchedulerResource = {
     failed: '失敗',
     skipped: 'スキップ',
     interrupted: '中断',
-    waiting: '結果待ち（旧レコード）',
-    cancelled: 'キャンセル（旧レコード）',
-    timed_out: 'タイムアウト（旧レコード）',
+    waiting: '結果待ち',
+    cancelled: 'キャンセル',
+    timed_out: 'タイムアウト',
     triggered: 'トリガー済み（旧レコード）',
   },
   reason: {
@@ -237,7 +237,8 @@ const jaJP: SchedulerResource = {
   config: {
     backend: {
       title: 'スケジューリングバックエンド（@nocobase/jobs）',
-      clusterReady: 'クラスター対応 · 全インスタンスで共有',
+      reachable: '共有バックエンド · 接続可能',
+      unreachable: '共有バックエンド · 接続不可',
       single: '単一インスタンスのみ',
       configuration: 'Jobs 設定',
       builtIn: 'memory（組み込みの既定値）',
@@ -258,6 +259,8 @@ const jaJP: SchedulerResource = {
       title: 'キューの状態',
       empty: 'このインスタンスで有効なジョブキューはありません。',
       noCounts: 'このバックエンドは件数を報告しません。',
+      unreachable:
+        'このインスタンスは現在ジョブキューを読み取れません。サーバーログを確認してください。',
       waiting: '待機 {{count}}',
       active: '実行中 {{count}}',
       delayed: '遅延 {{count}}',

@@ -34,15 +34,44 @@ function: Schedules
   },
   {
     "key": "schedules.run-now",
-    "title": "A manager runs a task now and retries a failed run",
-    "expected": "Run now asks for confirmation, then a manual run recorded with the manager's name appears in the task's runs and reaches its outcome. Retry on a failed or interrupted run starts a new manual run. Running a task that is already running and does not allow overlap is refused with a message.",
+    "title": "A manager runs a task now",
+    "expected": "Run now asks for confirmation, then a manual run recorded with the manager's user ID appears in the task's runs and reaches its outcome; the task's planned runs do not move.",
+    "permission": true
+  },
+  {
+    "key": "schedules.retry",
+    "title": "A manager retries a failed run",
+    "expected": "Retry on a failed or interrupted run starts a new manual run and leaves the failed one as it was; a run that succeeded or is still running offers no Retry, and asking for one anyway is refused with a message.",
+    "permission": true
+  },
+  {
+    "key": "schedules.overlap-refused",
+    "title": "Running a task that is already running is refused",
+    "expected": "While a run of a task that does not allow overlap is in progress, Run now is refused with a message that the task is running, and no second run is recorded.",
+    "permission": true
+  },
+  {
+    "key": "schedules.pause-resume",
+    "title": "A manager pauses a task and resumes it",
+    "expected": "Switching a pausable task off shows it Paused with no next run, and it does not fire until switched on again; switching it on shows its next run. When the jobs backend refuses the change, the switch stays where it was and an error message is shown.",
     "permission": true
   },
   {
     "key": "schedules.retention",
     "title": "A manager changes how long run history is kept",
-    "expected": "The Configuration tab shows the jobs backend, its queues and the history settings with where each value comes from. Where the application saves settings at runtime, a manager can change the days kept and the most runs per task, or restore the defaults; a value set by an environment variable or the deployment stays read-only with its source shown.",
+    "expected": "The Configuration tab shows the history settings with where each value comes from. Where the application saves settings at runtime, a manager can change the days kept and the most runs per task and save them; a value set by an environment variable or the deployment stays read-only with its source shown, and a save that meets a newer change reloads the settings instead of overwriting them.",
     "permission": true
+  },
+  {
+    "key": "schedules.retention-restore",
+    "title": "A manager restores the default history settings",
+    "expected": "Restore defaults returns the saved history settings to the values the deployment sets and shows that source again.",
+    "permission": true
+  },
+  {
+    "key": "schedules.backend-status",
+    "title": "An administrator checks the jobs backend",
+    "expected": "The Configuration tab shows the jobs backend, its adapter and its queues; a single-instance backend is marked as such, and a shared backend whose queues cannot be read right now is marked not reachable instead of ready."
   },
   {
     "key": "schedules.instance-lost",

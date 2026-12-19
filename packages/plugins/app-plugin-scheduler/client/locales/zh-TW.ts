@@ -194,9 +194,9 @@ const zhTW: SchedulerResource = {
     failed: '失敗',
     skipped: '已略過',
     interrupted: '已中斷',
-    waiting: '等待結果（舊紀錄）',
-    cancelled: '已取消（舊紀錄）',
-    timed_out: '已逾時（舊紀錄）',
+    waiting: '等待結果',
+    cancelled: '已取消',
+    timed_out: '已逾時',
     triggered: '已觸發（舊紀錄）',
   },
   reason: {
@@ -231,7 +231,8 @@ const zhTW: SchedulerResource = {
   config: {
     backend: {
       title: '底層排程後端（@nocobase/jobs）',
-      clusterReady: '叢集就緒 · 多執行個體共用',
+      reachable: '共用後端 · 可連線',
+      unreachable: '共用後端 · 無法連線',
       single: '單機模式 · 僅限單一執行個體',
       configuration: 'Jobs 設定',
       builtIn: 'memory（內建預設）',
@@ -252,6 +253,7 @@ const zhTW: SchedulerResource = {
       title: '佇列健康狀況',
       empty: '目前執行個體上沒有作用中的作業佇列。',
       noCounts: '此後端不提供計數。',
+      unreachable: '此執行個體目前無法讀取任務佇列，請查看伺服器日誌。',
       waiting: '等待 {{count}}',
       active: '執行中 {{count}}',
       delayed: '延遲 {{count}}',

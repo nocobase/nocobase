@@ -204,9 +204,9 @@ const esES: SchedulerResource = {
     failed: 'Fallida',
     skipped: 'Omitida',
     interrupted: 'Interrumpida',
-    waiting: 'En espera (registro antiguo)',
-    cancelled: 'Cancelada (registro antiguo)',
-    timed_out: 'Tiempo agotado (registro antiguo)',
+    waiting: 'Esperando el resultado',
+    cancelled: 'Cancelada',
+    timed_out: 'Tiempo agotado',
     triggered: 'Disparada (registro antiguo)',
   },
   reason: {
@@ -243,7 +243,8 @@ const esES: SchedulerResource = {
   config: {
     backend: {
       title: 'Backend de programación (@nocobase/jobs)',
-      clusterReady: 'Listo para clúster · compartido por todas las instancias',
+      reachable: 'Backend compartido · accesible',
+      unreachable: 'Backend compartido · no accesible',
       single: 'Solo una instancia',
       configuration: 'Configuración de Jobs',
       builtIn: 'memory (valor integrado por defecto)',
@@ -265,6 +266,8 @@ const esES: SchedulerResource = {
       title: 'Estado de las colas',
       empty: 'No hay ninguna cola de trabajos activa en esta instancia.',
       noCounts: 'Este backend no informa recuentos.',
+      unreachable:
+        'Esta instancia no pudo leer las colas de trabajos ahora mismo; consulta el registro del servidor.',
       waiting: 'En espera {{count}}',
       active: 'Activos {{count}}',
       delayed: 'Retrasados {{count}}',

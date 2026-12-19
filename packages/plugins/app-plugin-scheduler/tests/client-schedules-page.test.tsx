@@ -102,6 +102,7 @@ function meta(canManage: boolean): ScheduleListMeta {
       multiInstance: false,
       concurrency: 1,
       attempts: 1,
+      queueStatus: 'reachable',
       queues: [],
       settings,
     },
@@ -374,6 +375,31 @@ describe('Schedules page', () => {
     await waitFor(() =>
       toasts().find((toast) => toast.title === 'Retention saved.'),
     );
+  });
+
+  it('says a shared backend is unreachable instead of ready when its queues do not answer', async () => {
+    await renderPage('/?tab=config', true, (call) =>
+      call.path === 'scheduler/schedules'
+        ? {
+            data: [readOnly, open, system],
+            meta: {
+              ...meta(true),
+              jobs: {
+                ...meta(true).jobs,
+                adapter: 'redis',
+                configuration: 'shared',
+                selectedBy: 'jobs.default',
+                multiInstance: true,
+                queueStatus: 'unreachable',
+              },
+            },
+          }
+        : undefined,
+    );
+    await waitFor(() => hasText('Shared backend · not reachable'));
+    expect(
+      hasText('This instance could not read the job queues just now'),
+    ).toBe(true);
   });
 
   it('shows the retention read-only to a reader without manage', async () => {

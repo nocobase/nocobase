@@ -209,9 +209,9 @@ const ruRU: SchedulerResource = {
     failed: 'Ошибка',
     skipped: 'Пропущен',
     interrupted: 'Прерван',
-    waiting: 'Ожидание (старая запись)',
-    cancelled: 'Отменён (старая запись)',
-    timed_out: 'Истекло время (старая запись)',
+    waiting: 'Ожидание результата',
+    cancelled: 'Отменён',
+    timed_out: 'Истекло время',
     triggered: 'Запущен (старая запись)',
   },
   reason: {
@@ -252,7 +252,8 @@ const ruRU: SchedulerResource = {
   config: {
     backend: {
       title: 'Бэкенд планирования (@nocobase/jobs)',
-      clusterReady: 'Готов к кластеру · общий для всех экземпляров',
+      reachable: 'Общий бэкенд · доступен',
+      unreachable: 'Общий бэкенд · недоступен',
       single: 'Только один экземпляр',
       configuration: 'Конфигурация Jobs',
       builtIn: 'memory (встроенное значение по умолчанию)',
@@ -274,6 +275,8 @@ const ruRU: SchedulerResource = {
       title: 'Состояние очередей',
       empty: 'На этом экземпляре нет активных очередей заданий.',
       noCounts: 'Этот бэкенд не сообщает счётчики.',
+      unreachable:
+        'Этот экземпляр сейчас не смог прочитать очереди задач; см. журнал сервера.',
       waiting: 'Ожидают {{count}}',
       active: 'Активны {{count}}',
       delayed: 'Отложены {{count}}',

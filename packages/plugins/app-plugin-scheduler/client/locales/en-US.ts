@@ -201,9 +201,9 @@ const enUS = {
     failed: 'Failed',
     skipped: 'Skipped',
     interrupted: 'Interrupted',
-    waiting: 'Waiting (older record)',
-    cancelled: 'Cancelled (older record)',
-    timed_out: 'Timed out (older record)',
+    waiting: 'Waiting for the result',
+    cancelled: 'Cancelled',
+    timed_out: 'Timed out',
     triggered: 'Triggered (older record)',
   },
   reason: {
@@ -240,7 +240,8 @@ const enUS = {
   config: {
     backend: {
       title: 'Scheduling backend (@nocobase/jobs)',
-      clusterReady: 'Cluster ready · shared by every instance',
+      reachable: 'Shared backend · reachable',
+      unreachable: 'Shared backend · not reachable',
       single: 'Single instance only',
       configuration: 'Jobs configuration',
       builtIn: 'memory (built-in default)',
@@ -261,6 +262,8 @@ const enUS = {
       title: 'Queue health',
       empty: 'No job queue is active on this instance.',
       noCounts: 'This backend does not report counts.',
+      unreachable:
+        'This instance could not read the job queues just now; see the server log.',
       waiting: 'Waiting {{count}}',
       active: 'Active {{count}}',
       delayed: 'Delayed {{count}}',

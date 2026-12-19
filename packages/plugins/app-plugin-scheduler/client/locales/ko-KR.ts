@@ -199,9 +199,9 @@ const koKR: SchedulerResource = {
     failed: '실패',
     skipped: '건너뜀',
     interrupted: '중단됨',
-    waiting: '결과 대기(이전 기록)',
-    cancelled: '취소됨(이전 기록)',
-    timed_out: '시간 초과(이전 기록)',
+    waiting: '결과 대기',
+    cancelled: '취소됨',
+    timed_out: '시간 초과',
     triggered: '트리거됨(이전 기록)',
   },
   reason: {
@@ -238,7 +238,8 @@ const koKR: SchedulerResource = {
   config: {
     backend: {
       title: '스케줄링 백엔드(@nocobase/jobs)',
-      clusterReady: '클러스터 지원 · 모든 인스턴스가 공유',
+      reachable: '공유 백엔드 · 연결됨',
+      unreachable: '공유 백엔드 · 연결 불가',
       single: '단일 인스턴스 전용',
       configuration: 'Jobs 구성',
       builtIn: 'memory(기본 제공 기본값)',
@@ -259,6 +260,8 @@ const koKR: SchedulerResource = {
       title: '큐 상태',
       empty: '이 인스턴스에서 활성화된 작업 큐가 없습니다.',
       noCounts: '이 백엔드는 개수를 보고하지 않습니다.',
+      unreachable:
+        '이 인스턴스가 지금 작업 큐를 읽지 못했습니다. 서버 로그를 확인하세요.',
       waiting: '대기 {{count}}',
       active: '실행 중 {{count}}',
       delayed: '지연 {{count}}',

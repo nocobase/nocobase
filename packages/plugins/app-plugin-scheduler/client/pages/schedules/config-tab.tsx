@@ -67,9 +67,13 @@ function BackendCard({
           <StatusBadge tone='warning' dot>
             {t('config.backend.single')}
           </StatusBadge>
-        ) : (
+        ) : jobs.queueStatus === 'reachable' ? (
           <StatusBadge tone='success' dot>
-            {t('config.backend.clusterReady')}
+            {t('config.backend.reachable')}
+          </StatusBadge>
+        ) : (
+          <StatusBadge tone='danger' dot>
+            {t('config.backend.unreachable')}
           </StatusBadge>
         )
       }
@@ -159,7 +163,11 @@ function QueueCard({
   const { t } = useSchedulerTranslation();
   return (
     <Card title={t('config.queues.title')}>
-      {jobs.queues.length === 0 ? (
+      {jobs.queueStatus === 'unreachable' ? (
+        <p className='text-sm text-destructive'>
+          {t('config.queues.unreachable')}
+        </p>
+      ) : jobs.queues.length === 0 ? (
         <p className='text-sm text-muted-foreground'>
           {t('config.queues.empty')}
         </p>

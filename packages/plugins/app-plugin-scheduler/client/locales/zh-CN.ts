@@ -194,9 +194,9 @@ const zhCN: SchedulerResource = {
     failed: '失败',
     skipped: '已跳过',
     interrupted: '已中断',
-    waiting: '等待结果（旧记录）',
-    cancelled: '已取消（旧记录）',
-    timed_out: '已超时（旧记录）',
+    waiting: '等待结果',
+    cancelled: '已取消',
+    timed_out: '已超时',
     triggered: '已触发（旧记录）',
   },
   reason: {
@@ -231,7 +231,8 @@ const zhCN: SchedulerResource = {
   config: {
     backend: {
       title: '底层调度后端（@nocobase/jobs）',
-      clusterReady: '集群就绪 · 多实例共享',
+      reachable: '共享后端 · 可连接',
+      unreachable: '共享后端 · 无法连接',
       single: '单机模式 · 仅限单实例',
       configuration: 'Jobs 配置',
       builtIn: 'memory（内置默认）',
@@ -252,6 +253,7 @@ const zhCN: SchedulerResource = {
       title: '队列健康',
       empty: '当前实例上没有活跃的作业队列。',
       noCounts: '该后端不提供计数。',
+      unreachable: '本实例当前无法读取任务队列，请查看服务器日志。',
       waiting: '等待 {{count}}',
       active: '执行中 {{count}}',
       delayed: '延迟 {{count}}',

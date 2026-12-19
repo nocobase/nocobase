@@ -202,9 +202,9 @@ const frFR: SchedulerResource = {
     failed: 'Échec',
     skipped: 'Ignorée',
     interrupted: 'Interrompue',
-    waiting: 'En attente (ancien enregistrement)',
-    cancelled: 'Annulée (ancien enregistrement)',
-    timed_out: 'Délai dépassé (ancien enregistrement)',
+    waiting: 'En attente du résultat',
+    cancelled: 'Annulée',
+    timed_out: 'Délai dépassé',
     triggered: 'Déclenchée (ancien enregistrement)',
   },
   reason: {
@@ -242,7 +242,8 @@ const frFR: SchedulerResource = {
   config: {
     backend: {
       title: 'Backend de planification (@nocobase/jobs)',
-      clusterReady: 'Prêt pour le cluster · partagé par toutes les instances',
+      reachable: 'Backend partagé · joignable',
+      unreachable: 'Backend partagé · injoignable',
       single: 'Une seule instance',
       configuration: 'Configuration de Jobs',
       builtIn: 'memory (valeur intégrée par défaut)',
@@ -264,6 +265,8 @@ const frFR: SchedulerResource = {
       title: 'État des files',
       empty: 'Aucune file de jobs n’est active sur cette instance.',
       noCounts: 'Ce backend ne fournit pas de compteurs.',
+      unreachable:
+        'Cette instance n’a pas pu lire les files de tâches à l’instant ; consultez le journal du serveur.',
       waiting: 'En attente {{count}}',
       active: 'Actifs {{count}}',
       delayed: 'Différés {{count}}',

@@ -201,9 +201,9 @@ const viVN: SchedulerResource = {
     failed: 'Thất bại',
     skipped: 'Đã bỏ qua',
     interrupted: 'Bị gián đoạn',
-    waiting: 'Đang chờ (bản ghi cũ)',
-    cancelled: 'Đã hủy (bản ghi cũ)',
-    timed_out: 'Hết thời gian (bản ghi cũ)',
+    waiting: 'Đang chờ kết quả',
+    cancelled: 'Đã hủy',
+    timed_out: 'Hết thời gian',
     triggered: 'Đã kích hoạt (bản ghi cũ)',
   },
   reason: {
@@ -240,7 +240,8 @@ const viVN: SchedulerResource = {
   config: {
     backend: {
       title: 'Backend lập lịch (@nocobase/jobs)',
-      clusterReady: 'Sẵn sàng cho cụm · dùng chung cho mọi phiên bản',
+      reachable: 'Backend dùng chung · truy cập được',
+      unreachable: 'Backend dùng chung · không truy cập được',
       single: 'Chỉ một phiên bản',
       configuration: 'Cấu hình Jobs',
       builtIn: 'memory (mặc định tích hợp)',
@@ -262,6 +263,8 @@ const viVN: SchedulerResource = {
       title: 'Tình trạng hàng đợi',
       empty: 'Không có hàng đợi job nào đang hoạt động trên phiên bản này.',
       noCounts: 'Backend này không báo cáo số lượng.',
+      unreachable:
+        'Phiên bản này hiện không đọc được hàng đợi công việc; xem nhật ký máy chủ.',
       waiting: 'Đang chờ {{count}}',
       active: 'Đang chạy {{count}}',
       delayed: 'Trì hoãn {{count}}',

@@ -207,9 +207,9 @@ const deDE: SchedulerResource = {
     failed: 'Fehlgeschlagen',
     skipped: 'Übersprungen',
     interrupted: 'Unterbrochen',
-    waiting: 'Wartet (älterer Eintrag)',
-    cancelled: 'Abgebrochen (älterer Eintrag)',
-    timed_out: 'Zeitüberschreitung (älterer Eintrag)',
+    waiting: 'Wartet auf das Ergebnis',
+    cancelled: 'Abgebrochen',
+    timed_out: 'Zeitüberschreitung',
     triggered: 'Ausgelöst (älterer Eintrag)',
   },
   reason: {
@@ -246,7 +246,8 @@ const deDE: SchedulerResource = {
   config: {
     backend: {
       title: 'Planungs-Backend (@nocobase/jobs)',
-      clusterReady: 'Clusterfähig · von allen Instanzen geteilt',
+      reachable: 'Gemeinsames Backend · erreichbar',
+      unreachable: 'Gemeinsames Backend · nicht erreichbar',
       single: 'Nur eine Instanz',
       configuration: 'Jobs-Konfiguration',
       builtIn: 'memory (integrierter Standard)',
@@ -268,6 +269,8 @@ const deDE: SchedulerResource = {
       title: 'Zustand der Warteschlangen',
       empty: 'Auf dieser Instanz ist keine Job-Warteschlange aktiv.',
       noCounts: 'Dieses Backend meldet keine Zahlen.',
+      unreachable:
+        'Diese Instanz konnte die Job-Warteschlangen gerade nicht lesen; siehe Server-Log.',
       waiting: 'Wartend {{count}}',
       active: 'Aktiv {{count}}',
       delayed: 'Verzögert {{count}}',

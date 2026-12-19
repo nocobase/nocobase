@@ -121,22 +121,26 @@ export function useSchedulerApi(): SchedulerApi {
       ).data;
     return {
       async listSchedules(visibility) {
-        const schedules: ScheduleView[] = [];
-        let meta: ScheduleListMeta | undefined;
-        for (let page = 1; ; page += 1) {
-          const response = await list<ScheduleView, ScheduleListMeta>(
-            'schedules',
-            { page, pageSize: PAGE_SIZE, visibility },
-          );
-          schedules.push(...response.data);
-          meta ??= response.meta;
-          if (
-            response.data.length === 0 ||
-            schedules.length >= response.meta.total
-          )
-            break;
-        }
-        return { schedules, meta };
+        // The first page says how many there are; the rest are fetched together, not one after another.
+        const first = await list<ScheduleView, ScheduleListMeta>('schedules', {
+          page: 1,
+          pageSize: PAGE_SIZE,
+          visibility,
+        });
+        const pages = Math.ceil(first.meta.total / PAGE_SIZE);
+        const rest = await Promise.all(
+          Array.from({ length: Math.max(pages - 1, 0) }, (_, index) =>
+            list<ScheduleView, ScheduleListMeta>('schedules', {
+              page: index + 2,
+              pageSize: PAGE_SIZE,
+              visibility,
+            }),
+          ),
+        );
+        return {
+          schedules: [first, ...rest].flatMap((page) => page.data),
+          meta: first.meta,
+        };
       },
       async getSchedule(id) {
         const response = await client.request<{ data: ScheduleDetailView }>({
