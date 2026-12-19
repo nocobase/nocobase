@@ -2,7 +2,7 @@ import type { TestDatabase } from '@nocobase/app-testing/server';
 import type { ScheduleEvent } from '@nocobase/jobs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { LEASE_TTL_MS } from '../server/governor.js';
+import { LEASE_TTL_MS, SCHEDULE_OUTCOME } from '../server/governor.js';
 import { LegacySchedulerService } from '../server/legacy-compat.js';
 import {
   ScheduleStore,
@@ -633,6 +633,139 @@ describe('SchedulerGovernor fencing', () => {
   });
 });
 
+describe('SchedulerGovernor attempts', () => {
+  const event = (
+    name: ScheduleEvent['name'],
+    attempt: number,
+    extra: Partial<ScheduleEvent> = {},
+  ): ScheduleEvent => ({
+    name,
+    scope: 'reports',
+    backendName: 'memory',
+    jobName: 'nightly',
+    jobId: 'a',
+    trigger: 'scheduled',
+    attempt,
+    scheduledAt: new Date('2026-12-19T00:00:00.000Z'),
+    runAt: new Date('2026-12-19T00:00:00.000Z'),
+    ...extra,
+  });
+  const run = (trigger: 'scheduled' | 'manual' = 'scheduled') => ({
+    scope: 'reports',
+    jobName: 'nightly',
+    jobId: 'a',
+    trigger,
+    overlap: 'allow' as const,
+  });
+  const allowJob = () =>
+    visibleJob({
+      meta: { visibility: 'business', overlap: 'allow', pausable: true },
+    });
+
+  it('records the success of a retry once the failed attempt before it was fully recorded, on any instance', async () => {
+    const a = await instance();
+    const b = await instance();
+    const late = await instance();
+    for (const node of [a, b, late]) {
+      await node.executor().addJob(allowJob());
+      await node.executor().setup();
+    }
+    await a.governor.onBeforeRun(run());
+    await a.governor.onEvent(event('ScheduleStart', 1));
+    await a.governor.onEvent(
+      event('ScheduleError', 1, {
+        error: new Error('boom'),
+        reason: 'execute-failed',
+      }),
+    );
+    expect((await occurrences(db.database))[0]).toMatchObject({
+      status: 'failed',
+    });
+    // The retry runs on another instance, which never saw the first attempt.
+    await b.governor.onBeforeRun(run());
+    await b.governor.onEvent(event('ScheduleStart', 2));
+    // The first attempt, delivered once more by an instance that comes back late, changes nothing.
+    await late.governor.onBeforeRun(run());
+    await late.governor.onEvent(event('ScheduleStart', 1));
+    await late.governor.onEvent(
+      event('ScheduleEnd', 1, { result: { from: 'late' } }),
+    );
+    expect((await occurrences(db.database))[0]).toMatchObject({
+      status: 'running',
+    });
+    await b.governor.onEvent(
+      event('ScheduleEnd', 2, { result: { from: 'retry' } }),
+    );
+    const [row] = await occurrences(db.database);
+    expect(row).toMatchObject({ status: 'succeeded', reason: null });
+    expect(Number(row!.attempt)).toBe(2);
+    expect(Number(row!.executionCount)).toBe(2);
+    expect(JSON.parse(String(row!.resultSummary))).toEqual({ from: 'retry' });
+    const [definition] = await definitions(db.database);
+    expect(Number(definition!.runCount)).toBe(1);
+    expect(Number(definition!.scheduledCount)).toBe(1);
+  });
+
+  it('counts every firing that starts at the same time on several instances', async () => {
+    const nodes = [await instance(), await instance(), await instance()];
+    for (const node of nodes) {
+      await node.executor().addJob(allowJob());
+      await node.executor().setup();
+    }
+    await Promise.all(
+      Array.from({ length: 24 }, async (_, index) => {
+        const node = nodes[index % nodes.length]!;
+        const jobId = `firing-${index}`;
+        await node.governor.onBeforeRun({ ...run(), jobId });
+        await node.governor.onEvent(event('ScheduleStart', 1, { jobId }));
+      }),
+    );
+    const [definition] = await definitions(db.database);
+    expect(Number(definition!.runCount)).toBe(24);
+    expect(Number(definition!.scheduledCount)).toBe(24);
+    expect(await occurrences(db.database)).toHaveLength(24);
+  });
+
+  it('does not fire a paused schedule whose rule is still in the backend, and still runs it by hand', async () => {
+    const node = await instance();
+    await node.executor().addJob(visibleJob());
+    await node.executor().addJob(
+      visibleJob({
+        name: 'hourly',
+        meta: { visibility: 'business', overlap: 'allow', pausable: true },
+      }),
+    );
+    await node.executor().setup();
+    await db.database
+      .query()
+      .updateTable('schedule_definitions')
+      .set({ enabled: false })
+      .allowAllRows()
+      .execute();
+    for (const [jobName, overlap] of [
+      ['nightly', 'skip'],
+      ['hourly', 'allow'],
+    ] as const) {
+      const input = { scope: 'reports', jobName, jobId: 'x', overlap };
+      await expect(
+        node.governor.onBeforeRun({ ...input, trigger: 'scheduled' }),
+      ).resolves.toBe('skip');
+      await node.governor.onEvent({
+        ...event('ScheduleSkipped', 1, { jobName, jobId: 'x' }),
+        reason: 'overlap',
+      });
+      await expect(
+        node.governor.onBeforeRun({ ...input, jobId: 'y', trigger: 'manual' }),
+      ).resolves.toBe('run');
+    }
+    const rows = await occurrences(db.database);
+    expect(rows.map((row) => [row.status, row.reason])).toEqual([
+      ['skipped', 'paused'],
+      ['skipped', 'paused'],
+    ]);
+  });
+});
+
 describe('SchedulerGovernor start barrier', () => {
   it('keeps the lease locked while a start is written, so a takeover waits and finds it renewed', async () => {
     const clock = manualClock();
@@ -738,8 +871,14 @@ describe('SchedulerGovernor outcomes of former targets', () => {
     const legacy = new LegacySchedulerService({
       addJob: () => undefined,
       drain: async () => undefined,
-      complete: (jobNames, jobId, completion) =>
-        node.governor.completeWaiting(scope, jobNames, jobId, completion),
+      complete: (jobNames, jobId, reference, completion) =>
+        node.governor.completeWaiting(
+          scope,
+          jobNames,
+          jobId,
+          reference,
+          completion,
+        ),
     });
     let answer: 'accepted' | 'skipped' = 'accepted';
     const handle = legacy.registerTarget({
@@ -794,5 +933,147 @@ describe('SchedulerGovernor outcomes of former targets', () => {
       status: 'skipped',
       reason: 'nothing to export',
     });
+  });
+  const waiting = (id: string): ScheduleEvent['result'] =>
+    ({
+      accepted: { type: 'task', id },
+      [SCHEDULE_OUTCOME]: {
+        status: 'waiting',
+        reference: { type: 'task', id },
+      },
+    }) as unknown as ScheduleEvent['result'];
+  const event = (
+    name: ScheduleEvent['name'],
+    extra: Partial<ScheduleEvent> = {},
+  ): ScheduleEvent => ({
+    name,
+    scope: 'reports',
+    backendName: 'memory',
+    jobName: 'nightly',
+    jobId: 'a',
+    trigger: 'scheduled',
+    scheduledAt: new Date('2026-12-19T00:00:00.000Z'),
+    runAt: new Date('2026-12-19T00:00:00.000Z'),
+    ...extra,
+  });
+  const run = {
+    scope: 'reports',
+    jobName: 'nightly',
+    jobId: 'a',
+    trigger: 'scheduled' as const,
+    overlap: 'skip' as const,
+  };
+  const report = (
+    node: SchedulerInstance,
+    id: string,
+    status: 'succeeded' | 'failed',
+  ) =>
+    node.governor.completeWaiting(
+      'reports',
+      ['nightly'],
+      'a',
+      { type: 'task', id },
+      { status, result: { from: id } },
+    );
+
+  it('accepts a report only for the reference the current run recorded, after another instance took it over', async () => {
+    const clock = manualClock();
+    const a = await instance({
+      now: clock.now,
+      heartbeatIntervalMs: 3_600_000,
+    });
+    const b = await instance({ now: clock.now });
+    for (const node of [a, b]) {
+      await node.executor().addJob(visibleJob());
+      await node.executor().setup();
+    }
+    await a.governor.onBeforeRun(run);
+    await a.governor.onEvent(event('ScheduleStart'));
+    clock.advance(LEASE_TTL_MS + 1);
+    // B takes the same firing over; its target accepts the work as task 2 and the run waits for it.
+    await expect(b.governor.onBeforeRun(run)).resolves.toBe('run');
+    await b.governor.onEvent(event('ScheduleStart'));
+    await b.governor.onEvent(event('ScheduleEnd', { result: waiting('2') }));
+    // A's target, started as task 1 before the takeover, reports first.
+    await a.governor.onEvent(event('ScheduleEnd', { result: waiting('1') }));
+    await expect(report(a, '1', 'failed')).resolves.toBe(false);
+    expect((await occurrences(db.database))[0]).toMatchObject({
+      status: 'waiting',
+      targetReferenceType: 'task',
+      targetReferenceId: '2',
+    });
+    await expect(report(b, '2', 'succeeded')).resolves.toBe(true);
+    const [row] = await occurrences(db.database);
+    expect(row).toMatchObject({ status: 'succeeded' });
+    expect(JSON.parse(String(row!.resultSummary))).toEqual({ from: '2' });
+  });
+
+  it('keeps a report that arrives before its run is waiting, and applies the one for the reference the run records', async () => {
+    const node = await instance();
+    await node.executor().addJob(visibleJob());
+    await node.executor().setup();
+    await node.governor.onBeforeRun(run);
+    await node.governor.onEvent(event('ScheduleStart'));
+    // Both targets report while the run is still running: an old one and the current one.
+    await expect(report(node, '1', 'failed')).resolves.toBe(true);
+    await expect(report(node, '2', 'succeeded')).resolves.toBe(true);
+    expect((await occurrences(db.database))[0]).toMatchObject({
+      status: 'running',
+    });
+    await node.governor.onEvent(event('ScheduleEnd', { result: waiting('2') }));
+    const [row] = await occurrences(db.database);
+    expect(row).toMatchObject({ status: 'succeeded', targetReceipt: null });
+    expect(JSON.parse(String(row!.resultSummary))).toEqual({ from: '2' });
+    await expect(report(node, '1', 'failed')).resolves.toBe(false);
+  });
+
+  it('records a former target that reports before its start returns', async () => {
+    const node = await instance();
+    const legacy = new LegacySchedulerService({
+      addJob: () => undefined,
+      drain: async () => undefined,
+      complete: (jobNames, jobId, reference, completion) =>
+        node.governor.completeWaiting(
+          scope,
+          jobNames,
+          jobId,
+          reference,
+          completion,
+        ),
+      started: (jobName, jobId) =>
+        node.governor.whenStarted(scope, jobName, jobId),
+    });
+    const handle = legacy.registerTarget({
+      type: 'export',
+      title: 'Export',
+      validate: () => ({ valid: true }),
+      start: async (_config, { occurrenceId }) => {
+        await handle.reportCompletion(
+          occurrenceId,
+          { type: 'task', id: '9' },
+          { status: 'succeeded', result: { files: 1 } },
+        );
+        return { state: 'accepted', reference: { type: 'task', id: '9' } };
+      },
+    });
+    legacy.defineSchedule({
+      key: 'exports:fast',
+      title: 'Fast export',
+      schedule: { cron: '0 3 * * *' },
+      target: { type: 'export', config: {} },
+    });
+    const executor = node.executor(scope);
+    for (const job of legacy.jobs()) await executor.addJob(job);
+    await executor.setup();
+    const ended = node.recorded('ScheduleEnd');
+    const { jobId } = await executor.triggerNow('exports%3Afast');
+    await ended;
+    const id = occurrenceIdOf(
+      definitionIdOf('main', scope, 'exports%3Afast'),
+      jobId,
+    );
+    const row = (await occurrences(db.database)).find((item) => item.id === id);
+    expect(row).toMatchObject({ status: 'succeeded' });
+    expect(JSON.parse(String(row!.resultSummary))).toEqual({ files: 1 });
   });
 });

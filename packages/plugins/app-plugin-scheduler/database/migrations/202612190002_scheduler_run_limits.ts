@@ -26,33 +26,35 @@ const migration: MigrationDefinition = defineMigration({
   // `up` checks whether it already ran, so an interrupted run completes when it is run again.
   transaction: false,
   async up({ builder, query }: MigrationContext): Promise<void> {
-    if (!(await hasField(builder, 'scheduleDefinitions', 'scheduledCount'))) {
+    if (!(await hasField(builder, 'scheduleDefinitions', 'scheduledCount')))
       await builder.alterCollection('scheduleDefinitions', (collection) => {
         collection.integer('scheduledCount', {
           nullable: false,
           defaultValue: 0,
         });
       });
-      // QueryAdapter has no column-assignment expression; bounded batches work on every supported database.
-      let after = '';
-      for (;;) {
-        const rows = await query
-          .selectFrom('schedule_definitions')
-          .select(['id', 'runCount'])
-          .where('id', '>', after)
-          .where('runCount', '>', 0)
-          .orderBy('id')
-          .limit(500)
+    // The backfill runs whether or not the field was just added, so a run interrupted after adding it, or between two
+    // batches, completes when it is run again. A definition still at 0 with runs recorded has not been filled in yet:
+    // before this migration, every recorded run was scheduled. Each batch fills in what it selects, so the next one
+    // starts after it without a lower bound on the id (Oracle reads an empty string as NULL, which no id is above).
+    // QueryAdapter has no column-assignment expression; bounded batches work on every supported database.
+    for (;;) {
+      const rows = await query
+        .selectFrom('schedule_definitions')
+        .select(['id', 'runCount'])
+        .where('scheduledCount', '=', 0)
+        .where('runCount', '>', 0)
+        .orderBy('id')
+        .limit(500)
+        .execute();
+      if (rows.length === 0) break;
+      for (const row of rows)
+        await query
+          .updateTable('schedule_definitions')
+          .set({ scheduledCount: Number(row.runCount) })
+          .where('id', '=', row.id as string)
+          .where('scheduledCount', '=', 0)
           .execute();
-        if (rows.length === 0) break;
-        for (const row of rows)
-          await query
-            .updateTable('schedule_definitions')
-            .set({ scheduledCount: Number(row.runCount) })
-            .where('id', '=', row.id as string)
-            .execute();
-        after = String(rows.at(-1)!.id);
-      }
     }
     if (await hasField(builder, 'scheduleOccurrences', 'observationDeadlineAt'))
       await builder.alterCollection('scheduleOccurrences', (collection) => {

@@ -33,8 +33,6 @@ export const LEASE_TTL_MS = 60_000;
 export const HEARTBEAT_INTERVAL_MS = 20_000;
 /** Below this interval a visible schedule writes too much history; registering one logs a warning. */
 export const MIN_VISIBLE_INTERVAL_MS = 60_000;
-/** How many times the run count compare-and-set retries a concurrent change. */
-const RUN_COUNT_ATTEMPTS = 10;
 /** How many times the first read of the Scheduler's tables is tried before the registration fails. */
 const READY_ATTEMPTS = 3;
 const READY_RETRY_MS = 200;
@@ -53,6 +51,14 @@ export const SCHEDULE_OUTCOME: unique symbol = Symbol.for(
 export interface ScheduleOutcome {
   readonly status: 'waiting' | 'skipped';
   readonly reason?: string;
+  /** What a `waiting` firing waits for: its result is accepted only when reported for this reference. */
+  readonly reference?: ScheduleReference;
+}
+
+/** The external work a waiting firing started, such as `{ type: 'task', id: '7' }`. */
+export interface ScheduleReference {
+  readonly type: string;
+  readonly id: string;
 }
 
 /** The result of a firing that ended `waiting`, reported later. */
@@ -86,14 +92,23 @@ interface Lease {
   readonly occurrenceId: string;
   readonly scheduleId: string;
   readonly token: string;
-  /** The token of this process's previous attempt of the same firing, which this attempt may reopen. */
-  readonly previousToken?: string;
   readonly overlap: ScheduleOverlapPolicy;
   timer?: ReturnType<typeof setTimeout>;
   stopped: boolean;
+  /** Settles once the firing's start has been handled: `true` when it was recorded under this lease. */
+  readonly started: Promise<boolean>;
+  start(recorded: boolean): void;
   /** Settles once the firing's terminal event has been handled, written or not. */
   readonly settled: Promise<void>;
   settle(): void;
+}
+
+/** Reports a former target made before its firing was recorded `waiting`, kept on the run until it is. */
+interface EarlyReports {
+  readonly reports: readonly {
+    readonly reference: ScheduleReference;
+    readonly completion: ScheduleCompletion;
+  }[];
 }
 
 export interface SchedulerGovernorOptions {
@@ -129,6 +144,32 @@ export interface OrphanSchedule {
 }
 
 const key = (scope: string, jobName: string) => `${scope}\0${jobName}`;
+
+/** Why the skipped firing recorded next for an occurrence was not run, when it was not an overlap. */
+const PAUSED = 'paused';
+
+const sameReference = (left: ScheduleReference, right: ScheduleReference) =>
+  left.type === right.type && left.id === right.id;
+
+function referenceOf(value: unknown): ScheduleReference | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const { type, id } = value as Record<string, unknown>;
+  return typeof type === 'string' && typeof id === 'string'
+    ? { type, id }
+    : undefined;
+}
+
+function earlyReportsOf(value: unknown): EarlyReports['reports'] {
+  let parsed = value;
+  if (typeof parsed === 'string')
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return [];
+    }
+  const reports = (parsed as Partial<EarlyReports> | null)?.reports;
+  return Array.isArray(reports) ? reports : [];
+}
 
 const updated = (result: { updatedCount?: number }) =>
   (result.updatedCount ?? 0) > 0;
@@ -202,6 +243,8 @@ export class SchedulerGovernor implements ScheduleGovernor {
   private readyPromise: Promise<void> | undefined;
   private readonly registrations = new Map<string, Registration>();
   private readonly leases = new Map<string, Lease>();
+  /** Why the next skipped firing of an occurrence was not run, when it was not an overlap. */
+  private readonly skipReasons = new Map<string, string>();
   private readonly now: () => Date;
   private readonly leaseTtlMs: number;
   private readonly heartbeatIntervalMs: number;
@@ -513,18 +556,17 @@ export class SchedulerGovernor implements ScheduleGovernor {
     // recorded and its lease released, so the retry neither meets its own lease nor is overwritten by it.
     const previous = this.leases.get(occurrenceId);
     if (previous) await previous.settled;
+    // A schedule an administrator paused does not fire on its own, even while a rule its switch could not remove is
+    // still in the backend; running it by hand stays possible.
+    const scheduled = input.trigger === 'scheduled';
     const token = randomUUID();
     if (input.overlap === 'allow') {
+      if (scheduled && !(await this.enabled(registration.id)))
+        return this.skipPaused(occurrenceId);
       // Each firing holds its own lease on its occurrence, written when it starts; nothing to contend for here.
       this.leases.set(
         occurrenceId,
-        this.createLease(
-          occurrenceId,
-          registration.id,
-          token,
-          'allow',
-          previous?.token,
-        ),
+        this.createLease(occurrenceId, registration.id, token, 'allow'),
       );
       return 'run';
     }
@@ -533,31 +575,49 @@ export class SchedulerGovernor implements ScheduleGovernor {
       occurrenceId,
       token,
       previous?.token,
+      scheduled,
     );
+    if (acquired === PAUSED) return this.skipPaused(occurrenceId);
     if (!acquired) return 'skip';
     const lease = this.createLease(
       occurrenceId,
       registration.id,
       token,
       'skip',
-      previous?.token,
     );
     this.leases.set(occurrenceId, lease);
     this.startHeartbeat(lease);
     return 'run';
   }
 
+  private skipPaused(occurrenceId: string): 'skip' {
+    this.skipReasons.set(occurrenceId, PAUSED);
+    return 'skip';
+  }
+
+  private async enabled(scheduleId: string): Promise<boolean> {
+    const row = await this.db()
+      .query()
+      .selectFrom<DefinitionRow>(DEFINITIONS)
+      .select(['enabled'])
+      .where('id', '=', scheduleId)
+      .executeTakeFirst<DefinitionRow>();
+    return Boolean(Number(row?.enabled ?? true));
+  }
+
   /**
    * Takes the definition's lease with one conditional update on its primary key. When another firing holds it, the
    * lease is taken over only once it expired, and the firing that held it is marked `interrupted`, in one transaction
-   * that locks the definition before the occurrence, as every other lease write does.
+   * that locks the definition before the occurrence, as every other lease write does. A scheduled firing takes it
+   * only while the schedule is switched on, and answers {@link PAUSED} otherwise.
    */
   private async acquire(
     scheduleId: string,
     occurrenceId: string,
     token: string,
     ownToken: string | undefined,
-  ): Promise<boolean> {
+    scheduled: boolean,
+  ): Promise<boolean | typeof PAUSED> {
     const now = this.now();
     const lease = {
       activeLeaseToken: token,
@@ -565,23 +625,29 @@ export class SchedulerGovernor implements ScheduleGovernor {
       leaseExpiresAt: new Date(now.getTime() + this.leaseTtlMs),
     };
     for (let attempt = 0; attempt < 3; attempt += 1) {
-      const taken = await this.db()
+      let free = this.db()
         .query()
         .updateTable(DEFINITIONS)
         .set(lease)
         .where('id', '=', scheduleId)
         .where('appName', '=', this.appName)
-        .where('activeLeaseToken', 'is', null)
-        .execute();
-      if (updated(taken)) return true;
+        .where('activeLeaseToken', 'is', null);
+      if (scheduled) free = free.where('enabled', '=', true);
+      if (updated(await free.execute())) return true;
       const held = await this.db()
         .query()
         .selectFrom<DefinitionRow>(DEFINITIONS)
-        .select(['activeLeaseToken', 'activeOccurrenceId', 'leaseExpiresAt'])
+        .select([
+          'activeLeaseToken',
+          'activeOccurrenceId',
+          'leaseExpiresAt',
+          'enabled',
+        ])
         .where('id', '=', scheduleId)
         .executeTakeFirst<DefinitionRow>();
       if (!held)
         throw new Error(`Schedule ${scheduleId} has no definition any more.`);
+      if (scheduled && !Number(held.enabled)) return PAUSED;
       // Released between the two statements: try again.
       if (!held.activeLeaseToken) continue;
       const expiresAt = dateOf(held.leaseExpiresAt);
@@ -595,6 +661,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
           .where('id', '=', scheduleId)
           .where('activeLeaseToken', '=', held.activeLeaseToken!);
         if (!own) takeover = takeover.where('leaseExpiresAt', '<=', now);
+        if (scheduled) takeover = takeover.where('enabled', '=', true);
         if (!updated(await takeover.execute())) return false;
         if (held.activeOccurrenceId && held.activeOccurrenceId !== occurrenceId)
           await connection.query
@@ -618,7 +685,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
           'Took over a schedule whose running firing stopped renewing its lease',
         );
       if (takenOver) return true;
-      // Renewed or released while we looked: read it again.
+      // Renewed, released or paused while we looked: read it again.
     }
     return false;
   }
@@ -628,19 +695,23 @@ export class SchedulerGovernor implements ScheduleGovernor {
     scheduleId: string,
     token: string,
     overlap: ScheduleOverlapPolicy,
-    previousToken: string | undefined,
   ): Lease {
     let settle!: () => void;
     const settled = new Promise<void>((resolve) => {
       settle = resolve;
     });
+    let start!: (recorded: boolean) => void;
+    const started = new Promise<boolean>((resolve) => {
+      start = resolve;
+    });
     return {
       occurrenceId,
       scheduleId,
       token,
-      ...(previousToken ? { previousToken } : {}),
       overlap,
       stopped: false,
+      started,
+      start,
       settled,
       settle,
     };
@@ -708,14 +779,29 @@ export class SchedulerGovernor implements ScheduleGovernor {
     const occurrenceId = occurrenceIdOf(registration.id, event.jobId);
     const lease = this.leases.get(occurrenceId);
     switch (event.name) {
-      case 'ScheduleStart':
-        return this.recordStart(registration, occurrenceId, event, lease);
+      case 'ScheduleStart': {
+        let recorded = false;
+        try {
+          recorded = await this.recordStart(
+            registration,
+            occurrenceId,
+            event,
+            lease,
+          );
+        } finally {
+          lease?.start(recorded);
+        }
+        return;
+      }
       case 'ScheduleSkipped':
         return this.recordSkipped(registration, occurrenceId, event);
       case 'ScheduleEnd':
       case 'ScheduleError':
         // The timer stops first, so a failed write below can never keep the schedule leased.
-        if (lease) this.stopLease(lease);
+        if (lease) {
+          this.stopLease(lease);
+          lease.start(false);
+        }
         try {
           return await this.recordFinish(
             registration,
@@ -733,59 +819,79 @@ export class SchedulerGovernor implements ScheduleGovernor {
   }
 
   /**
-   * Records a firing's start. A firing holding the definition's lease writes it in one transaction that first renews
-   * that lease conditionally on its token: once another instance took the schedule over, the update matches nothing
-   * and nothing is written, and while the transaction runs the definition row stays locked against a takeover.
+   * Resolves once the start of a firing running in this process has been recorded: `true` when it was, `false` when
+   * its lease was lost first or the write failed. A job that starts external work waits for it, so a result reported
+   * back finds its run; a firing without a lease here (not shown by the Scheduler) answers `true` at once.
+   */
+  public async whenStarted(
+    scope: string,
+    jobName: string,
+    jobId: string,
+  ): Promise<boolean> {
+    const registration = this.registrations.get(key(scope, jobName));
+    const lease = registration
+      ? this.leases.get(occurrenceIdOf(registration.id, jobId))
+      : undefined;
+    return lease ? lease.started : true;
+  }
+
+  /**
+   * Records a firing's start, and answers whether it was. A firing holding the definition's lease writes it in one
+   * transaction that first renews that lease conditionally on its token: once another instance took the schedule
+   * over, the update matches nothing and nothing is written, and while the transaction runs the definition row stays
+   * locked against a takeover. Any other firing locks the definition first too, with a plain write, so its run is
+   * counted exactly once however many firings start at the same time.
    */
   private async recordStart(
     registration: Registration,
     occurrenceId: string,
     event: ScheduleEvent,
     lease: Lease | undefined,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const now = this.now();
-    if (lease?.overlap === 'skip') {
-      const written = await this.db().transaction(async (connection) => {
-        const held = await connection.query
-          .updateTable(DEFINITIONS)
-          .set({ leaseExpiresAt: new Date(now.getTime() + this.leaseTtlMs) })
-          .where('id', '=', registration.id)
+    const fenced = lease?.overlap === 'skip';
+    const written = await this.db().transaction(async (connection) => {
+      let lock = connection.query
+        .updateTable(DEFINITIONS)
+        .set(
+          fenced
+            ? { leaseExpiresAt: new Date(now.getTime() + this.leaseTtlMs) }
+            : { updatedAt: now },
+        )
+        .where('id', '=', registration.id);
+      if (fenced)
+        lock = lock
           .where('activeLeaseToken', '=', lease.token)
-          .where('activeOccurrenceId', '=', occurrenceId)
-          .execute();
-        if (!updated(held)) return false;
-        await this.writeStart(
-          connection.query,
-          registration,
-          occurrenceId,
-          event,
-          lease,
-          now,
-        );
-        return true;
-      });
-      if (!written) {
-        this.stopLease(lease);
-        this.options.logger?.warn(
-          { scheduleId: registration.id, occurrenceId },
-          'A firing lost its schedule lease before it was recorded',
-        );
-        return;
-      }
-    } else {
-      await this.writeStart(
-        this.db().query(),
+          .where('activeOccurrenceId', '=', occurrenceId);
+      if (!updated(await lock.execute())) return false;
+      return this.writeStart(
+        connection.query,
         registration,
         occurrenceId,
         event,
         lease,
         now,
       );
-      if (lease) this.startHeartbeat(lease);
+    });
+    if (!written) {
+      if (fenced) {
+        this.stopLease(lease);
+        this.options.logger?.warn(
+          { scheduleId: registration.id, occurrenceId },
+          'A firing lost its schedule lease before it was recorded',
+        );
+      }
+      return false;
     }
+    if (lease && !fenced) this.startHeartbeat(lease);
     await this.advanceNextRun(registration.id, event.nextRunAt);
+    return true;
   }
 
+  /**
+   * Writes a firing's start inside the transaction that locked its definition, and counts it at its first start.
+   * Answers whether it was written.
+   */
   private async writeStart(
     query: Query,
     registration: Registration,
@@ -793,7 +899,8 @@ export class SchedulerGovernor implements ScheduleGovernor {
     event: ScheduleEvent,
     lease: Lease | undefined,
     now: Date,
-  ): Promise<void> {
+  ): Promise<boolean> {
+    const attempt = event.attempt ?? 1;
     const leaseColumns = {
       leaseToken: lease?.token ?? null,
       leaseExpiresAt:
@@ -803,7 +910,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
     };
     const existing = await query
       .selectFrom<OccurrenceRow>(OCCURRENCES)
-      .select(['id', 'status', 'executionCount', 'leaseToken'])
+      .select(['id', 'status', 'executionCount'])
       .where('id', '=', occurrenceId)
       .executeTakeFirst<OccurrenceRow>();
     let first: boolean;
@@ -819,6 +926,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
           targetType: JOB_TARGET,
           resultSummary: null,
           executionCount: 1,
+          attempt,
           scheduledAt: event.scheduledAt,
           startedAt: event.runAt,
           lastStartedAt: event.runAt,
@@ -834,7 +942,8 @@ export class SchedulerGovernor implements ScheduleGovernor {
       first = true;
     } else {
       // A manual run waiting for a worker, a retried attempt, or a firing taken over: it starts (again) here. Without
-      // the definition's lease, only a pending manual run or this process's own previous attempt may be reopened.
+      // the definition's lease, a run is reopened only by a later attempt than the one it recorded, whichever instance
+      // ran that one, or once its own lease has run out; never by an earlier attempt that comes back late.
       const executionCount = Number(existing.executionCount ?? 0);
       let reopen = query
         .updateTable(OCCURRENCES)
@@ -842,9 +951,14 @@ export class SchedulerGovernor implements ScheduleGovernor {
           status: 'running',
           reason: null,
           resultSummary: null,
+          targetReceipt: null,
+          targetReferenceType: null,
+          targetReferenceId: null,
+          acceptedAt: null,
           finishedAt: null,
           durationMs: null,
           executionCount: executionCount + 1,
+          attempt,
           lastStartedAt: event.runAt,
           ...(existing.status === 'pending' ? { startedAt: event.runAt } : {}),
           updatedAt: now,
@@ -852,21 +966,24 @@ export class SchedulerGovernor implements ScheduleGovernor {
         })
         .where('id', '=', occurrenceId)
         .where('executionCount', '=', executionCount);
-      if (lease?.overlap !== 'skip') {
-        const previous = lease?.previousToken;
+      if (lease?.overlap !== 'skip')
         reopen = reopen.where((eb) =>
           eb.or([
             eb('status', '=', 'pending'),
-            ...(previous ? [eb('leaseToken', '=', previous)] : []),
+            eb('attempt', 'is', null),
+            eb('attempt', '<', attempt),
+            eb.and([
+              eb('status', '=', 'running'),
+              eb('leaseExpiresAt', '<=', now),
+            ]),
           ]),
         );
-      }
       if (!updated(await reopen.execute())) {
         this.options.logger?.warn(
-          { scheduleId: registration.id, occurrenceId },
+          { scheduleId: registration.id, occurrenceId, attempt },
           'Did not reopen a run another firing already recorded',
         );
-        return;
+        return false;
       }
       first = executionCount === 0;
     }
@@ -878,13 +995,14 @@ export class SchedulerGovernor implements ScheduleGovernor {
         event.runAt,
         event.trigger,
       );
+    return true;
   }
 
   /**
-   * Counts a firing once, at its first start, on its definition: every run in `runCount`, scheduled ones in
-   * `scheduledCount` too. The query builder has no arithmetic, so the increment is a compare-and-set on the count it
-   * read; inside a lease transaction the definition is locked and it succeeds at once. The latest run only moves
-   * forward in time.
+   * Counts a firing once, on its definition: every run in `runCount`, scheduled ones in `scheduledCount` too. The
+   * query builder has no arithmetic, so the count is read and written back; the caller's transaction has already
+   * locked the definition row with a write, so no other firing can change it in between and no run is lost. The
+   * latest run only moves forward in time.
    */
   private async countRun(
     query: Query,
@@ -893,38 +1011,26 @@ export class SchedulerGovernor implements ScheduleGovernor {
     runAt: Date,
     trigger: ScheduleTriggerKind,
   ): Promise<void> {
-    for (let attempt = 0; attempt < RUN_COUNT_ATTEMPTS; attempt += 1) {
-      const row = await query
-        .selectFrom<DefinitionRow>(DEFINITIONS)
-        .select(['runCount', 'scheduledCount', 'lastRunAt'])
-        .where('id', '=', scheduleId)
-        .executeTakeFirst<DefinitionRow>();
-      if (!row) return;
-      const runCount = Number(row.runCount ?? 0);
-      const scheduledCount = Number(row.scheduledCount ?? 0);
-      const last = dateOf(row.lastRunAt);
-      const latest = !last || last.getTime() <= runAt.getTime();
-      const result = await query
-        .updateTable(DEFINITIONS)
-        .set({
-          runCount: runCount + 1,
-          ...(trigger === 'scheduled'
-            ? { scheduledCount: scheduledCount + 1 }
-            : {}),
-          ...(latest
-            ? { lastRunAt: runAt, lastOccurrenceId: occurrenceId }
-            : {}),
-          updatedAt: this.now(),
-        })
-        .where('id', '=', scheduleId)
-        .where('runCount', '=', runCount)
-        .execute();
-      if (updated(result)) return;
-    }
-    this.options.logger?.warn(
-      { scheduleId, occurrenceId },
-      'Could not count a schedule firing: its definition kept changing',
-    );
+    const row = await query
+      .selectFrom<DefinitionRow>(DEFINITIONS)
+      .select(['runCount', 'scheduledCount', 'lastRunAt'])
+      .where('id', '=', scheduleId)
+      .executeTakeFirst<DefinitionRow>();
+    if (!row) return;
+    const last = dateOf(row.lastRunAt);
+    const latest = !last || last.getTime() <= runAt.getTime();
+    await query
+      .updateTable(DEFINITIONS)
+      .set({
+        runCount: Number(row.runCount ?? 0) + 1,
+        ...(trigger === 'scheduled'
+          ? { scheduledCount: Number(row.scheduledCount ?? 0) + 1 }
+          : {}),
+        ...(latest ? { lastRunAt: runAt, lastOccurrenceId: occurrenceId } : {}),
+        updatedAt: this.now(),
+      })
+      .where('id', '=', scheduleId)
+      .execute();
   }
 
   /** Moves the planned next firing forward only, and only while the schedule is switched on. */
@@ -952,9 +1058,11 @@ export class SchedulerGovernor implements ScheduleGovernor {
     event: ScheduleEvent,
   ): Promise<void> {
     const now = this.now();
+    const paused = this.skipReasons.get(occurrenceId);
+    this.skipReasons.delete(occurrenceId);
     const values = {
       status: 'skipped',
-      reason: event.reason ?? 'overlap',
+      reason: paused ?? event.reason ?? 'overlap',
       finishedAt: now,
       durationMs: event.durationMs ?? 0,
       updatedAt: now,
@@ -975,6 +1083,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
         resultSummary: null,
         targetType: JOB_TARGET,
         executionCount: 0,
+        attempt: event.attempt ?? 1,
         scheduledAt: event.scheduledAt,
         startedAt: event.runAt,
         lastStartedAt: event.runAt,
@@ -1010,14 +1119,24 @@ export class SchedulerGovernor implements ScheduleGovernor {
         : event.reason === 'execute-failed' || event.reason === undefined
           ? redactReason(event.error?.message || 'execute-failed')
           : redactReason(event.reason);
+    const reference =
+      status === 'waiting' ? referenceOf(outcome?.reference) : undefined;
     const values = {
       status,
       reason,
       resultSummary: redactSummary(event.result),
       durationMs: event.durationMs ?? null,
-      finishedAt: now,
+      finishedAt: status === 'waiting' ? null : now,
       leaseExpiresAt: null,
       updatedAt: now,
+      // The reference is written with the outcome, under the lease that guards it: a report is accepted only for it.
+      ...(status === 'waiting'
+        ? {
+            targetReferenceType: reference?.type ?? null,
+            targetReferenceId: reference?.id ?? null,
+            acceptedAt: now,
+          }
+        : {}),
     };
     if (lease?.overlap === 'skip') {
       const written = await this.db().transaction(async (connection) => {
@@ -1040,7 +1159,14 @@ export class SchedulerGovernor implements ScheduleGovernor {
           .where('leaseToken', '=', lease.token)
           .where('status', '=', 'running')
           .execute();
-        return updated(finished) ? ('written' as const) : ('missing' as const);
+        if (!updated(finished)) return 'missing' as const;
+        if (reference)
+          await this.applyEarlyReport(
+            connection.query,
+            occurrenceId,
+            reference,
+          );
+        return 'written' as const;
       });
       if (written === 'stale') {
         this.options.logger?.warn(
@@ -1055,6 +1181,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
           occurrenceId,
           event,
           values,
+          reference,
         );
     } else if (lease) {
       const finished = await this.db()
@@ -1071,11 +1198,20 @@ export class SchedulerGovernor implements ScheduleGovernor {
           occurrenceId,
           event,
           values,
+          reference,
         );
+      else if (reference)
+        await this.applyEarlyReport(this.db().query(), occurrenceId, reference);
     } else {
       // No lease: the control plane could not be reached before the firing (`onBeforeRun` failed), so its start was
       // never recorded. The outcome is still written.
-      await this.recordWithoutStart(registration, occurrenceId, event, values);
+      await this.recordWithoutStart(
+        registration,
+        occurrenceId,
+        event,
+        values,
+        reference,
+      );
     }
     await this.advanceNextRun(registration.id, event.nextRunAt);
   }
@@ -1089,6 +1225,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
     occurrenceId: string,
     event: ScheduleEvent,
     values: Record<string, unknown>,
+    reference: ScheduleReference | undefined,
   ): Promise<void> {
     const open = await this.db()
       .query()
@@ -1102,32 +1239,54 @@ export class SchedulerGovernor implements ScheduleGovernor {
         ]),
       )
       .execute();
-    if (updated(open)) return;
+    if (updated(open)) {
+      if (reference)
+        await this.applyEarlyReport(this.db().query(), occurrenceId, reference);
+      return;
+    }
     const now = this.now();
-    const inserted = await this.insertOnce({
-      id: occurrenceId,
-      scheduleId: registration.id,
-      definitionHash: registration.definitionHash,
-      targetType: JOB_TARGET,
-      executionCount: 1,
-      scheduledAt: event.scheduledAt,
-      startedAt: event.runAt,
-      lastStartedAt: event.runAt,
-      createdAt: now,
-      triggerType: event.trigger,
-      triggeredByUserId: null,
-      leaseToken: null,
-      ...values,
-    });
-    if (inserted)
+    const inserted = await this.db().transaction(async (connection) => {
+      // Locks the definition before the run is written, as a start does, so the run is created and counted once.
+      await connection.query
+        .updateTable(DEFINITIONS)
+        .set({ updatedAt: now })
+        .where('id', '=', registration.id)
+        .execute();
+      const existing = await connection.query
+        .selectFrom(OCCURRENCES)
+        .select('id')
+        .where('id', '=', occurrenceId)
+        .executeTakeFirst();
+      if (existing) return false;
+      await connection.query
+        .insertInto(OCCURRENCES)
+        .values({
+          id: occurrenceId,
+          scheduleId: registration.id,
+          definitionHash: registration.definitionHash,
+          targetType: JOB_TARGET,
+          executionCount: 1,
+          attempt: event.attempt ?? 1,
+          scheduledAt: event.scheduledAt,
+          startedAt: event.runAt,
+          lastStartedAt: event.runAt,
+          createdAt: now,
+          triggerType: event.trigger,
+          triggeredByUserId: null,
+          leaseToken: null,
+          ...values,
+        })
+        .execute();
       await this.countRun(
-        this.db().query(),
+        connection.query,
         registration.id,
         occurrenceId,
         event.runAt,
         event.trigger,
       );
-    else
+      return true;
+    });
+    if (!inserted)
       this.options.logger?.warn(
         { scheduleId: registration.id, occurrenceId, status: values.status },
         'Discarded the outcome of a firing whose run was already closed',
@@ -1135,13 +1294,17 @@ export class SchedulerGovernor implements ScheduleGovernor {
   }
 
   /**
-   * Records the late result of a firing that ended `waiting`, as the deprecated targets report it. Only a waiting run
-   * changes; a result reported twice or for a run already closed is ignored.
+   * Records the late result of a firing that ended `waiting`, as the deprecated targets report it. A result is
+   * accepted only for the reference the run recorded with its outcome, so a target the run started before another
+   * instance took it over cannot close the run the new target belongs to. A result reported while the run is still
+   * running is kept on it and applied once it records that reference; one reported twice or for a run already closed
+   * is ignored.
    */
   public async completeWaiting(
     scope: string,
     jobNames: readonly string[],
     jobId: string,
+    reference: ScheduleReference,
     completion: ScheduleCompletion,
   ): Promise<boolean> {
     const ids: string[] = [];
@@ -1150,9 +1313,22 @@ export class SchedulerGovernor implements ScheduleGovernor {
       if (registration) ids.push(occurrenceIdOf(registration.id, jobId));
     }
     if (!ids.length) return false;
+    const query = this.db().query();
+    if (await this.closeWaiting(query, ids, reference, completion)) return true;
+    for (const id of ids)
+      if (await this.keepEarlyReport(id, reference, completion)) return true;
+    // The run may have been recorded `waiting` between the two: try once more.
+    return this.closeWaiting(query, ids, reference, completion);
+  }
+
+  private async closeWaiting(
+    query: Query,
+    ids: readonly string[],
+    reference: ScheduleReference,
+    completion: ScheduleCompletion,
+  ): Promise<boolean> {
     const now = this.now();
-    const result = await this.db()
-      .query()
+    const result = await query
       .updateTable(OCCURRENCES)
       .set({
         status: completion.status,
@@ -1160,13 +1336,79 @@ export class SchedulerGovernor implements ScheduleGovernor {
         ...(completion.result
           ? { resultSummary: redactSummary(completion.result) }
           : {}),
+        targetReceipt: null,
         finishedAt: now,
         updatedAt: now,
       })
-      .where('id', 'in', ids)
+      .where('id', 'in', [...ids])
       .where('status', '=', 'waiting')
+      .where('targetReferenceType', '=', reference.type)
+      .where('targetReferenceId', '=', reference.id)
       .execute();
     return updated(result);
+  }
+
+  /**
+   * Keeps a report on a run that is still running, in a transaction that locks the run first, so reports made at the
+   * same time are all kept and the outcome written meanwhile either sees this one or makes it fail here.
+   */
+  private keepEarlyReport(
+    occurrenceId: string,
+    reference: ScheduleReference,
+    completion: ScheduleCompletion,
+  ): Promise<boolean> {
+    return this.db().transaction(async (connection) => {
+      const locked = await connection.query
+        .updateTable(OCCURRENCES)
+        .set({ updatedAt: this.now() })
+        .where('id', '=', occurrenceId)
+        .where('status', '=', 'running')
+        .execute();
+      if (!updated(locked)) return false;
+      const row = await connection.query
+        .selectFrom<OccurrenceRow>(OCCURRENCES)
+        .select(['targetReceipt'])
+        .where('id', '=', occurrenceId)
+        .executeTakeFirst<OccurrenceRow>();
+      const reports: EarlyReports['reports'] = [
+        ...earlyReportsOf(row?.targetReceipt).filter(
+          (report) => !sameReference(report.reference, reference),
+        ),
+        { reference, completion },
+      ];
+      await connection.query
+        .updateTable(OCCURRENCES)
+        .set({ targetReceipt: JSON.stringify({ reports }) })
+        .where('id', '=', occurrenceId)
+        .execute();
+      return true;
+    });
+  }
+
+  /** Applies a report kept while the run was running, once the run has recorded the reference it waits for. */
+  private async applyEarlyReport(
+    query: Query,
+    occurrenceId: string,
+    reference: ScheduleReference,
+  ): Promise<void> {
+    const row = await query
+      .selectFrom<OccurrenceRow>(OCCURRENCES)
+      .select(['targetReceipt'])
+      .where('id', '=', occurrenceId)
+      .executeTakeFirst<OccurrenceRow>();
+    const report = earlyReportsOf(row?.targetReceipt).find((item) =>
+      sameReference(
+        referenceOf(item.reference) ?? { type: '', id: '' },
+        reference,
+      ),
+    );
+    if (report)
+      await this.closeWaiting(
+        query,
+        [occurrenceId],
+        reference,
+        report.completion,
+      );
   }
 
   /**

@@ -101,6 +101,12 @@ export interface OccurrenceRow extends Row {
   triggeredByUserId?: string | null;
   leaseToken?: string | null;
   leaseExpiresAt?: Date | string | number | null;
+  /** The backend attempt this run last started. */
+  attempt?: number | string | null;
+  /** What a waiting run's target was given to report on, and reports made before the run was waiting. */
+  targetReferenceType?: string | null;
+  targetReferenceId?: string | null;
+  targetReceipt?: string | Record<string, unknown> | null;
 }
 
 /** The id of the definition `jobName` of `scope` has in `appName`. */

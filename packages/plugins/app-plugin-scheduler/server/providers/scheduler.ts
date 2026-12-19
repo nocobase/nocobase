@@ -105,13 +105,16 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
         addJob: (job) =>
           this.started ? this.executor?.addJob(job) : undefined,
         drain: () => this.executor?.shutdown() ?? Promise.resolve(),
-        complete: (jobNames, jobId, completion) =>
+        complete: (jobNames, jobId, reference, completion) =>
           governor.completeWaiting(
             SCHEDULER_SCOPE,
             jobNames,
             jobId,
+            reference,
             completion,
           ),
+        started: (jobName, jobId) =>
+          governor.whenStarted(SCHEDULER_SCOPE, jobName, jobId),
       });
       return this.legacy;
     });

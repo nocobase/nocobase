@@ -25,7 +25,11 @@ import {
 } from '@nocobase/service-provider';
 import { CronExpressionParser } from 'cron-parser';
 
-import { SCHEDULE_OUTCOME, type ScheduleCompletion } from './governor.js';
+import {
+  SCHEDULE_OUTCOME,
+  type ScheduleCompletion,
+  type ScheduleReference,
+} from './governor.js';
 
 export type JsonValue =
   null | boolean | number | string | JsonValue[] | JsonObject;
@@ -188,12 +192,21 @@ export interface LegacySchedulerOptions {
   /** Adds a job to the Scheduler's executor once the provider has started; before that, start() adds them all. */
   readonly addJob: (job: ScheduleJob) => Promise<unknown> | undefined;
   readonly drain: () => Promise<void>;
-  /** Records the late result of a firing, given the job names it may have run under. */
+  /**
+   * Records the late result of a firing, given the job names it may have run under and the reference its target
+   * answered with; a result for another reference than the one the run recorded is not accepted.
+   */
   readonly complete?: (
     jobNames: readonly string[],
     jobId: string,
+    reference: ScheduleReference,
     completion: ScheduleCompletion,
   ) => Promise<boolean>;
+  /**
+   * Resolves once the start of a firing running here is recorded: `false` when it lost its lease first. A target is
+   * started only after that, so a result it reports at once finds its run.
+   */
+  readonly started?: (jobName: string, jobId: string) => Promise<boolean>;
 }
 
 /** The former service bridged onto `@nocobase/jobs`. */
@@ -234,7 +247,7 @@ export class LegacySchedulerService implements SchedulerService {
     this.targets.set(target.type, target as unknown as ScheduleTargetType);
     return {
       type: target.type,
-      reportCompletion: async (occurrenceId, _reference, completion) => {
+      reportCompletion: async (occurrenceId, reference, completion) => {
         // The firing's job id is the occurrence id the target was given; the schedules of this target type are the
         // job names it may have run under.
         const jobNames = [...this.definitions.values()]
@@ -244,14 +257,19 @@ export class LegacySchedulerService implements SchedulerService {
                 ?.target?.type === target.type,
           )
           .map((job) => job.name);
-        const recorded = await this.options.complete?.(jobNames, occurrenceId, {
-          status: completion.status,
-          ...(completion.reason ? { reason: completion.reason } : {}),
-          ...(completion.result ? { result: completion.result } : {}),
-        });
+        const recorded = await this.options.complete?.(
+          jobNames,
+          occurrenceId,
+          { type: String(reference?.type), id: String(reference?.id) },
+          {
+            status: completion.status,
+            ...(completion.reason ? { reason: completion.reason } : {}),
+            ...(completion.result ? { result: completion.result } : {}),
+          },
+        );
         if (!recorded)
           this.options.logger?.warn(
-            { type: target.type, occurrenceId },
+            { type: target.type, occurrenceId, reference },
             'Ignored the completion of a schedule run that is not waiting for one',
           );
       },
@@ -294,6 +312,9 @@ export class LegacySchedulerService implements SchedulerService {
         const validation = target.validate(config);
         if (!validation.valid)
           throw new Error(validation.reason ?? 'invalid-config');
+        // Another instance took the schedule over before this start was recorded: its target is not started twice.
+        if (this.options.started && !(await this.options.started(name, jobId)))
+          throw new Error('start-not-recorded');
         const result = await target.start(config, {
           scheduleId: name,
           occurrenceId: jobId,
@@ -306,7 +327,13 @@ export class LegacySchedulerService implements SchedulerService {
             return {
               accepted: { ...result.reference },
               ...(result.receipt ? { receipt: { ...result.receipt } } : {}),
-              [SCHEDULE_OUTCOME]: { status: 'waiting' },
+              [SCHEDULE_OUTCOME]: {
+                status: 'waiting',
+                reference: {
+                  type: String(result.reference.type),
+                  id: String(result.reference.id),
+                },
+              },
             };
           case 'skipped':
             return {
