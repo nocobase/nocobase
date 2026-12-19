@@ -891,7 +891,9 @@ describe('Invite users', () => {
       await screen.findByRole('button', { name: enUS.invitations.invite }),
     );
     const dialog = within(await screen.findByRole('dialog'));
-    const input = dialog.getByLabelText(`${enUS.invitations.emails} *`);
+    const input = dialog.getByRole('textbox', {
+      name: enUS.invitations.emails,
+    });
     const send = dialog.getByRole('button', { name: enUS.invitations.send });
     await user.click(input);
     await user.paste(
@@ -952,7 +954,7 @@ describe('Invite users', () => {
     const dialog = within(await screen.findByRole('dialog'));
     const send = dialog.getByRole('button', { name: enUS.invitations.send });
     await user.type(
-      dialog.getByLabelText(`${enUS.invitations.emails} *`),
+      dialog.getByRole('textbox', { name: enUS.invitations.emails }),
       'new@example.test',
     );
     // The roles failed to load: whether one is required is unknown, so nothing can be sent yet.
