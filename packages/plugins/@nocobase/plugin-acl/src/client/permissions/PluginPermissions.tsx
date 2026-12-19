@@ -7,162 +7,62 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { useAPIClient, useApp, useCompile, useRequest } from '@nocobase/client';
-import { Checkbox, message, Table, TableProps } from 'antd';
-import React, { useContext, useMemo, useState } from 'react';
+import { useAPIClient, useApp, useCompile } from '@nocobase/client';
+import { Checkbox, message, Table } from 'antd';
+import { isEqual } from 'lodash';
+import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { flatMap } from 'lodash';
-import { useStyles } from './style';
+import type { PermissionRow } from '../../common/plugin-permissions';
+import { usePluginPermissions } from '../../common/usePluginPermissions';
 import { RolesManagerContext } from '../RolesManagerProvider';
-import lodash from 'lodash';
+import { useStyles } from './style';
 
-const getParentKeys = (tree, func, path = []) => {
-  if (!tree) return [];
-  for (const data of tree) {
-    path.push(data.key);
-    if (func(data)) return path;
-    if (data.children) {
-      const findChildren = getParentKeys(data.children, func, path);
-      if (findChildren.length) return findChildren;
-    }
-    path.pop();
-  }
-  return [];
-};
-const getChildrenKeys = (data = [], arr = []) => {
-  for (const item of data) {
-    arr.push(item.aclSnippet);
-    if (item.children && item.children.length) getChildrenKeys(item.children, arr);
-  }
-  return arr;
-};
-
-export const PluginPermissions: React.FC<{
-  active: boolean;
-}> = ({ active }) => {
+export const PluginPermissions: React.FC<{ active?: boolean }> = ({ active = true }) => {
   const app = useApp();
   const { styles } = useStyles();
-  const { role } = useContext(RolesManagerContext);
+  const { role, setRole } = useContext(RolesManagerContext);
   const api = useAPIClient();
   const compile = useCompile();
-  const settings = app.pluginSettingsManager.getList(false);
-  const allAclSnippets = app.pluginSettingsManager.getAclSnippets();
-  const [snippets, setSnippets] = useState<string[]>(role?.snippets || []);
-  const flatPlugins = useMemo(() => {
-    return flatMap(settings, (item) => {
-      if (item.children) {
-        return [item, ...item.children];
-      } else {
-        return item;
-      }
-    });
-  }, [settings]);
-  const allChecked = useMemo(
-    () => snippets.includes('pm.*') && snippets.every((item) => !item.startsWith('!pm.')),
-    [snippets],
-  );
   const { t } = useTranslation();
-  const { loading, refresh } = useRequest(
-    {
-      resource: 'roles.snippets',
-      resourceOf: role?.name,
-      action: 'list',
-      params: {
-        paginate: false,
-      },
+  const { all, loading, checkboxProps } = usePluginPermissions({
+    active,
+    role,
+    roles: api.resource('roles'),
+    resource: api.resource('roles.snippets', role?.name),
+    settings: app.pluginSettingsManager.getList(false),
+    mobile: {
+      title: t('Mobile', { ns: 'acl' }),
+      available: !!app.pluginManager?.get('@nocobase/plugin-ui-layout'),
     },
-    {
-      ready: !!role && active,
-      refreshDeps: [role?.name],
-      manual: true,
-      onSuccess(data) {
-        setSnippets(
-          data?.data.filter((v) => {
-            return flatPlugins.find((k) => v.includes(`!${k.aclSnippet}`) || !v.startsWith('!pm.'));
-          }) || [],
-        );
-      },
+    onSnippetsChange(snippets) {
+      if (!isEqual(role.snippets, snippets)) {
+        setRole({ ...role, snippets });
+      }
     },
-  );
-  if (!role) {
-    return;
-  }
-  const resource = api.resource('roles.snippets', role?.name);
-  const handleChange = async (checked, record) => {
-    const childrenKeys = getChildrenKeys(record?.children, []);
-    const totalKeys = childrenKeys.concat(record.aclSnippet);
-    if (!checked) {
-      await resource.remove({
-        values: totalKeys.map((v) => '!' + v),
-      });
-      refresh();
-    } else {
-      await resource.add({
-        values: totalKeys.map((v) => '!' + v),
-      });
-      refresh();
-    }
-    message.success(t('Saved successfully'));
-  };
+    onSaved: () => message.success(t('Saved successfully')),
+  });
+
+  if (!role) return null;
   return (
-    <Table
+    <Table<PermissionRow>
       className={styles}
       loading={loading}
-      rowKey={'key'}
+      rowKey="key"
       pagination={false}
-      expandable={{
-        defaultExpandAllRows: true,
-      }}
-      columns={
-        [
-          {
-            dataIndex: 'title',
-            title: t('Plugin name'),
-            render: (value) => {
-              return compile(value);
-            },
-          },
-          {
-            dataIndex: 'accessible',
-            title: (
-              <>
-                <Checkbox
-                  checked={allChecked}
-                  onChange={async () => {
-                    const values = allAclSnippets.map((v) => '!' + v);
-                    if (!allChecked) {
-                      await resource.remove({
-                        values,
-                      });
-                    } else {
-                      await resource.add({
-                        values,
-                      });
-                    }
-                    refresh();
-                    message.success(t('Saved successfully'));
-                  }}
-                />
-                {t('Accessible')}
-              </>
-            ),
-            render: (_, record) => {
-              const checked = !snippets.includes('!' + record.aclSnippet);
-              return <Checkbox checked={checked} onChange={() => handleChange(checked, record)} />;
-            },
-          },
-        ] as TableProps['columns']
-      }
-      dataSource={settings
-        .filter((v) => {
-          return v.isTopLevel !== false;
-        })
-        .map((v) => {
-          if (v.showTabs !== false) {
-            return v;
-          }
-          return lodash.omit(v, 'children');
-        })}
+      expandable={{ defaultExpandAllRows: true }}
+      columns={[
+        {
+          dataIndex: 'title',
+          title: t('Plugin name'),
+          render: (value) => compile(value),
+        },
+        {
+          dataIndex: 'accessible',
+          title: <Checkbox {...checkboxProps(all)}>{t('Accessible')}</Checkbox>,
+          render: (_, record) => <Checkbox {...checkboxProps(record)} />,
+        },
+      ]}
+      dataSource={all.children}
     />
   );
 };
