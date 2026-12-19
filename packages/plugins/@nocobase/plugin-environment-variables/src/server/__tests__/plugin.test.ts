@@ -9,9 +9,13 @@
 
 import type { Filter } from '@nocobase/database';
 import { describe, expect, it } from 'vitest';
-import { restrictValueFilterToPlainText } from '../plugin';
+import { getListFilter } from '../plugin';
 
-describe('restrictValueFilterToPlainText', () => {
+describe('getListFilter', () => {
+  it('restricts an unfiltered list to plain text without management permission', () => {
+    expect(getListFilter(undefined, false)).toEqual({ type: { $eq: 'default' } });
+  });
+
   it.each(['$includes', '$notIncludes', '$eq', '$ne'] as const)(
     'restricts the Value %s operator to plain text variables',
     (operator) => {
@@ -19,7 +23,7 @@ describe('restrictValueFilterToPlainText', () => {
         value: { [operator]: 'test' },
       } as Filter;
 
-      expect(restrictValueFilterToPlainText(filter)).toEqual({
+      expect(getListFilter(filter, true)).toEqual({
         $and: [filter, { type: { $eq: 'default' } }],
       });
     },
@@ -35,7 +39,7 @@ describe('restrictValueFilterToPlainText', () => {
       ],
     };
 
-    expect(restrictValueFilterToPlainText(filter)).toEqual({
+    expect(getListFilter(filter, true)).toEqual({
       $and: [filter, { type: { $eq: 'default' } }],
     });
   });
@@ -45,7 +49,7 @@ describe('restrictValueFilterToPlainText', () => {
     { name: { $includes: 'API' } } as Filter,
     { type: { $eq: 'secret' } } as Filter,
     { $or: [{ name: { $eq: 'API_SECRET' } }, { type: { $eq: 'secret' } }] } as Filter,
-  ])('keeps filters without Value conditions unchanged', (filter) => {
-    expect(restrictValueFilterToPlainText(filter)).toBe(filter);
+  ])('keeps filters without Value conditions unchanged for managers', (filter) => {
+    expect(getListFilter(filter, true)).toBe(filter);
   });
 });

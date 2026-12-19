@@ -29,14 +29,13 @@ function containsValueFilter(filter: unknown): boolean {
   });
 }
 
-export function restrictValueFilterToPlainText(filter?: Filter): Filter | undefined {
-  if (!filter || !containsValueFilter(filter)) {
+export function getListFilter(filter: Filter | undefined, canListSecretNames: boolean): Filter | undefined {
+  if (canListSecretNames && !containsValueFilter(filter)) {
     return filter;
   }
 
-  return {
-    $and: [filter, { type: { $eq: 'default' } }],
-  };
+  const plainText: Filter = { type: { $eq: 'default' } };
+  return filter ? { $and: [filter, plainText] } : plainText;
 }
 
 export class PluginEnvironmentVariablesServer extends Plugin {
@@ -44,6 +43,10 @@ export class PluginEnvironmentVariablesServer extends Plugin {
 
   get aesEncryptor() {
     return this.app.aesEncryptor;
+  }
+
+  private get managementSnippet() {
+    return `pm.${this.name}`;
   }
 
   async handleSyncMessage(message) {
@@ -73,7 +76,7 @@ export class PluginEnvironmentVariablesServer extends Plugin {
   registerACL() {
     this.app.acl.allow('environmentVariables', 'list', 'loggedIn');
     this.app.acl.registerSnippet({
-      name: `pm.${this.name}`,
+      name: this.managementSnippet,
       actions: ['environmentVariables:*', 'app:refresh'],
     });
   }
@@ -194,7 +197,11 @@ export class PluginEnvironmentVariablesServer extends Plugin {
     });
     this.app.resourceManager.registerActionHandler('environmentVariables:list', async (ctx, next) => {
       const repository = this.db.getRepository('environmentVariables');
-      const filter = restrictValueFilterToPlainText(ctx.action.params.filter as Filter | undefined);
+      const roles = this.app.acl.getRoles(ctx.state.currentRoles || [ctx.state.currentRole]);
+      const canListSecretNames = roles.some(
+        (role) => role.name === 'root' || role.effectiveSnippets().allowed.includes(this.managementSnippet),
+      );
+      const filter = getListFilter(ctx.action.params.filter as Filter | undefined, canListSecretNames);
       const items = await repository.find({
         sort: 'name',
         filter,

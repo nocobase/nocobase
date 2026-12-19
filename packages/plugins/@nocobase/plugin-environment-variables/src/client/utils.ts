@@ -45,9 +45,9 @@ const getEnvVariablesValue = (data = []) => {
 export const useGetEnvironmentVariablesCtx = () => {
   const { variablesRequest } = useContext(EnvAndSecretsContext);
   const { data, loading: variablesLoading } = variablesRequest || {};
-  const envVariablesValue = getEnvVariablesValue(data?.data);
-  if (!variablesLoading && data?.data?.length) {
-    return envVariablesValue;
+  // An empty list is valid when the active role cannot see any variables.
+  if (!variablesLoading && Array.isArray(data?.data)) {
+    return getEnvVariablesValue(data.data);
   }
 
   return null;
