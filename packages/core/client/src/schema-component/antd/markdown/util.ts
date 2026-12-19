@@ -7,16 +7,23 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { sanitizeMarkdownHtml } from '@nocobase/utils/client';
 import _ from 'lodash';
 import { useEffect, useState } from 'react';
-import { stripMarkdownIframes } from '@nocobase/client-v2';
 
 export const parseMarkdown = _.memoize(async (text: string) => {
   if (!text) {
     return text;
   }
-  const m = await import('./md');
-  return stripMarkdownIframes(m.default.render(text));
+  try {
+    const { default: md } = await import('./md');
+    const diagramImages = new Set<string>();
+    const html = md.render(text, { diagramImages });
+    return sanitizeMarkdownHtml(html, diagramImages);
+  } catch {
+    parseMarkdown.cache.delete(text);
+    return _.escape(text);
+  }
 });
 
 export function useParseMarkdown(text: string) {
@@ -40,7 +47,7 @@ export function convertToText(markdownText: string) {
   const content = markdownText;
   let temp = document.createElement('div');
   temp.innerHTML = content;
-  const text = temp.innerText;
+  const text = temp.innerText ?? temp.textContent;
   temp = null;
   return text?.replace(/[\n\r]/g, '') || '';
 }
