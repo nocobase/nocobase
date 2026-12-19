@@ -6,6 +6,10 @@ const arEG: AuditLocaleResource = {
       createOne: 'إنشاء سجل',
       updateOne: 'تحديث سجل',
       deleteOne: 'حذف سجل',
+      config: {
+        update: 'تحديث الإعدادات',
+        restart: 'إعادة التشغيل لتطبيق الإعدادات',
+      },
     },
   },
 };
