@@ -29,11 +29,24 @@ interface Listed {
   readonly items: readonly KeyOption[];
   readonly total: number;
   readonly page: number;
+  /** How many options the first page answered; a shorter page is the last one. */
+  readonly size: number;
+}
+
+/** Appends `next` to `items`, listing an option that moved between pages once. */
+function merge(
+  items: readonly KeyOption[],
+  next: readonly KeyOption[],
+): readonly KeyOption[] {
+  const seen = new Set(items.map((option) => option.id));
+  return [...items, ...next.filter((option) => !seen.has(option.id))];
 }
 
 /**
  * Searches keys and picks one by its key id; shows the chosen one with a way to change it. A search that answers a
- * page and a total lists further pages on request; one that answers a plain list shows it whole.
+ * page and a total lists further pages on request; one that answers a plain list shows it whole. When the last page
+ * leaves a gap, because keys were added while paging, the pages listed so far are read again so the list can always
+ * be loaded to its end.
  */
 export function KeyOptionPicker({
   value,
@@ -64,6 +77,13 @@ export function KeyOptionPicker({
   const [moreFor, setMoreFor] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const [chosen, setChosen] = useState<KeyOption>();
+  // A new search drops the list at once: coming back to an earlier one waits for its first page again.
+  const [listedFor, setListedFor] = useState(term);
+  if (listedFor !== term) {
+    setListedFor(term);
+    setListed(undefined);
+    setMoreFor(undefined);
+  }
   // Only the latest request may change the list.
   const request = useRef(0);
   const failed = failure?.query === term ? failure : undefined;
@@ -83,12 +103,16 @@ export function KeyOptionPicker({
     let active = true;
     // Searching waits for a pause in typing, so each keystroke does not send a request.
     const timer = setTimeout(() => {
-      setMoreFor(undefined);
       fetchPage(term, 1).then(
         (found) => {
           if (!active || id !== request.current) return;
           setFailure(undefined);
-          setListed({ query: term, page: 1, ...found });
+          setListed({
+            query: term,
+            page: 1,
+            size: found.items.length,
+            ...found,
+          });
         },
         () => {
           if (!active || id !== request.current) return;
@@ -106,25 +130,39 @@ export function KeyOptionPicker({
     if (!listed || listed.query !== term || loadingMore) return;
     const id = ++request.current;
     const page = listed.page + 1;
-    setMoreFor(term);
-    setFailure(undefined);
-    fetchPage(term, page).then(
-      (found) => {
-        if (id !== request.current) return;
-        setListed((current) => {
-          if (!current || current.query !== term) return current;
-          // An option that moved to a later page while paging is listed once.
-          const seen = new Set(current.items.map((option) => option.id));
+    const { size } = listed;
+    const load = async (): Promise<Listed | undefined> => {
+      const next = await fetchPage(term, page);
+      const items = merge(listed.items, next.items);
+      if (next.items.length >= size && next.items.length > 0)
+        return { query: term, page, size, total: next.total, items };
+      if (items.length >= next.total)
+        return { query: term, page, size, total: items.length, items };
+      // The last page left a gap: read the listed pages again, in order, for a list without one.
+      let fresh: readonly KeyOption[] = [];
+      for (let number = 1; number <= page; number++) {
+        if (id !== request.current) return undefined;
+        const again = await fetchPage(term, number);
+        fresh = merge(fresh, again.items);
+        if (again.items.length < size || again.items.length === 0)
           return {
             query: term,
-            page,
-            total: found.total,
-            items: [
-              ...current.items,
-              ...found.items.filter((option) => !seen.has(option.id)),
-            ],
+            page: number,
+            size,
+            total: fresh.length,
+            items: fresh,
           };
-        });
+        if (number === page)
+          return { query: term, page, size, total: again.total, items: fresh };
+      }
+      return undefined;
+    };
+    setMoreFor(term);
+    setFailure(undefined);
+    load().then(
+      (next) => {
+        if (id !== request.current || !next) return;
+        setListed(next);
         setMoreFor(undefined);
       },
       () => {

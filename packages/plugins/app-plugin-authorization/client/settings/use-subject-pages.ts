@@ -15,10 +15,20 @@ export interface SubjectPages {
   readonly page: number;
 }
 
+/** Appends `next` to `items`, listing a subject that moved between pages once. */
+function merge(
+  items: readonly SubjectOption[],
+  next: readonly SubjectOption[],
+): readonly SubjectOption[] {
+  const seen = new Set(items.map((item) => item.id));
+  return [...items, ...next.filter((item) => !seen.has(item.id))];
+}
+
 /**
  * Lists a subject directory page by page: a new type or search starts again from the first page after a pause in
  * typing, and `loadMore` appends the next page. A response for an earlier type or search is ignored, and a failed
- * next page keeps what is already listed.
+ * next page keeps what is already listed. When the last page leaves a gap, because records were added while paging,
+ * the pages listed so far are read again so the list can always be loaded to its end.
  */
 export function useSubjectPages({
   path,
@@ -49,6 +59,13 @@ export function useSubjectPages({
   }>();
   const [moreFor, setMoreFor] = useState<string>();
   const [attempt, setAttempt] = useState(0);
+  // A new type or search drops the list at once: coming back to an earlier one waits for its first page again.
+  const [listedFor, setListedFor] = useState(key);
+  if (listedFor !== key) {
+    setListedFor(key);
+    setResult(undefined);
+    setMoreFor(undefined);
+  }
   // Only the latest request may change the list.
   const request = useRef(0);
   const error = failure?.key === key ? failure.error : undefined;
@@ -60,7 +77,6 @@ export function useSubjectPages({
     let active = true;
     // Searching waits for a pause in typing, so each keystroke does not send a request.
     const timer = setTimeout(() => {
-      setMoreFor(undefined);
       authz
         .listSubjects(path, type, {
           ...(search ? { search } : {}),
@@ -89,39 +105,46 @@ export function useSubjectPages({
     if (!result || result.key !== key || loadingMore) return;
     const id = ++request.current;
     const page = result.page + 1;
+    const read = (number: number) =>
+      authz.listSubjects(path, type, {
+        ...(search ? { search } : {}),
+        page: number,
+        pageSize: SUBJECT_PAGE_SIZE,
+      });
+    const load = async (): Promise<SubjectPages | undefined> => {
+      const next = await read(page);
+      const items = merge(result.items, next.items);
+      const last = next.items.length < SUBJECT_PAGE_SIZE;
+      if (!last) return { key, page, total: next.total, items };
+      if (items.length >= next.total)
+        return { key, page, total: items.length, items };
+      // The last page left a gap: read the listed pages again, in order, for a list without one.
+      let fresh: readonly SubjectOption[] = [];
+      for (let number = 1; number <= page; number++) {
+        if (id !== request.current) return undefined;
+        const again = await read(number);
+        fresh = merge(fresh, again.items);
+        if (again.items.length < SUBJECT_PAGE_SIZE)
+          return { key, page: number, total: fresh.length, items: fresh };
+        if (number === page)
+          return { key, page, total: again.total, items: fresh };
+      }
+      return undefined;
+    };
     setMoreFor(key);
     setFailure(undefined);
-    authz
-      .listSubjects(path, type, {
-        ...(search ? { search } : {}),
-        page,
-        pageSize: SUBJECT_PAGE_SIZE,
-      })
-      .then(
-        (next) => {
-          if (id !== request.current) return;
-          setResult((current) => {
-            if (!current || current.key !== key) return current;
-            // A subject that moved to a later page while paging is listed once.
-            const seen = new Set(current.items.map((item) => item.id));
-            return {
-              key,
-              page,
-              total: next.total,
-              items: [
-                ...current.items,
-                ...next.items.filter((item) => !seen.has(item.id)),
-              ],
-            };
-          });
-          setMoreFor(undefined);
-        },
-        (next: unknown) => {
-          if (id !== request.current) return;
-          setFailure({ key, error: next, more: true });
-          setMoreFor(undefined);
-        },
-      );
+    load().then(
+      (next) => {
+        if (id !== request.current || !next) return;
+        setResult(next);
+        setMoreFor(undefined);
+      },
+      (next: unknown) => {
+        if (id !== request.current) return;
+        setFailure({ key, error: next, more: true });
+        setMoreFor(undefined);
+      },
+    );
   }, [authz, key, loadingMore, path, result, search, type]);
 
   const retry = useCallback(() => {

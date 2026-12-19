@@ -575,9 +575,9 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(screen.getByText('d: read')).toBeInTheDocument();
   });
 
-  it('lists key options twenty at a time, loading more on request and starting again for a new search', async () => {
+  it('lists key options twenty at a time and loads them to the end even when a key is added while paging', async () => {
     const user = userEvent.setup();
-    const keys: KeyOption[] = Array.from({ length: 45 }, (_, index) => ({
+    const keys: KeyOption[] = Array.from({ length: 25 }, (_, index) => ({
       id: `k${index + 1}`,
       title: `Key ${index + 1}`,
     }));
@@ -586,8 +586,7 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       pages.push([query, page]);
       const matching = keys.filter((key) => key.title.endsWith(query));
       return {
-        // The second page repeats the last key of the first, as when a key is added while paging.
-        items: matching.slice(Math.max(0, (page - 1) * 20 - 1), page * 20),
+        items: matching.slice((page - 1) * 20, page * 20),
         total: matching.length,
       };
     });
@@ -603,13 +602,14 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       );
     }
     await renderUi(<Picker />);
-    await user.click(
-      await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
-    );
-    await user.click(
-      await screen.findByRole('button', { name: 'Load more (40 of 45)' }),
-    );
-    expect(await screen.findByText('Key 45')).toBeVisible();
+    const more = await screen.findByRole('button', {
+      name: 'Load more (20 of 25)',
+    });
+    // A key added at the front pushes Key 20 onto the second page, which then ends short of the new total.
+    keys.unshift({ id: 'k0', title: 'Key 0' });
+    await user.click(more);
+    expect(await screen.findByText('Key 25')).toBeVisible();
+    expect(await screen.findByText('Key 0')).toBeVisible();
     expect(screen.getAllByText('Key 20')).toHaveLength(1);
     expect(
       screen.queryByRole('button', { name: /Load more/ }),
@@ -624,6 +624,59 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(
       screen.queryByRole('textbox', { name: 'System key' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('starts key options again from the first page when a search is cleared before its results arrive', async () => {
+    const user = userEvent.setup();
+    const keys: KeyOption[] = Array.from({ length: 45 }, (_, index) => ({
+      id: `k${index + 1}`,
+      title: `Key ${index + 1}`,
+    }));
+    const pages: [string, number][] = [];
+    let release: (() => void) | undefined;
+    const search = vi.fn(async (query: string, page: number) => {
+      pages.push([query, page]);
+      // The first page after the search is cleared is held until the test lets it through.
+      if (pages.length > 2 && query === '' && page === 1)
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+      const matching = keys.filter((key) => key.title.endsWith(query));
+      return {
+        items: matching.slice((page - 1) * 20, page * 20),
+        total: matching.length,
+      };
+    });
+    await renderUi(
+      <KeyOptionPicker
+        value=''
+        onChange={() => undefined}
+        search={search}
+        label='System key'
+      />,
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Load more (40 of 45)' }),
+    ).toBeVisible();
+    const box = screen.getByRole('textbox', { name: 'System key' });
+    await user.type(box, '5');
+    await user.clear(box);
+    await waitFor(() => expect(release).toBeDefined());
+    expect(screen.queryByText('Key 40')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Load more/ }),
+    ).not.toBeInTheDocument();
+
+    release?.();
+    expect(
+      await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+    ).toBeVisible();
+    expect(screen.queryByText('Key 21')).not.toBeInTheDocument();
+    expect(pages.at(-1)).toEqual(['', 1]);
+    expect(pages.some(([, page]) => page === 3)).toBe(false);
   });
 
   it('names the default owner of a new system key and pages the people to choose from', async () => {
