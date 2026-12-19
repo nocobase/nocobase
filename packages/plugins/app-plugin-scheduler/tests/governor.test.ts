@@ -1027,6 +1027,75 @@ describe('SchedulerGovernor outcomes of former targets', () => {
     await expect(report(node, '1', 'failed')).resolves.toBe(false);
   });
 
+  it('stores a report kept before its run waits redacted and bounded, and clears what no longer applies', async () => {
+    const node = await instance();
+    await node.executor().addJob(visibleJob());
+    await node.executor().setup();
+    const receipt = async () =>
+      (await occurrences(db.database))[0]!.targetReceipt as string | null;
+    const early = (id: string) =>
+      node.governor.completeWaiting(
+        'reports',
+        ['nightly'],
+        'a',
+        { type: 'task', id },
+        {
+          status: 'failed',
+          reason: 'upload failed: password=hunter2',
+          result: { password: 'hunter2', log: 'x'.repeat(17_000) },
+        },
+      );
+
+    // The run ends with an error: the reports kept while it ran are cleared.
+    await node.governor.onBeforeRun(run);
+    await node.governor.onEvent(event('ScheduleStart'));
+    await expect(early('1')).resolves.toBe(true);
+    const stored = (await receipt())!;
+    expect(stored).not.toContain('hunter2');
+    expect(Buffer.byteLength(stored, 'utf8')).toBeLessThanOrEqual(16_384);
+    expect(JSON.parse(stored)).toMatchObject({
+      reports: [
+        {
+          reference: { type: 'task', id: '1' },
+          completion: { status: 'failed' },
+        },
+      ],
+    });
+    await node.governor.onEvent(
+      event('ScheduleError', {
+        error: new Error('boom'),
+        reason: 'execute-failed',
+      }),
+    );
+    expect((await occurrences(db.database))[0]).toMatchObject({
+      status: 'failed',
+      targetReceipt: null,
+    });
+
+    // The run waits for another reference: the kept report can never apply and is cleared.
+    await node.governor.onBeforeRun({ ...run, jobId: 'b' });
+    await node.governor.onEvent(event('ScheduleStart', { jobId: 'b' }));
+    await expect(
+      node.governor.completeWaiting(
+        'reports',
+        ['nightly'],
+        'b',
+        { type: 'task', id: '1' },
+        { status: 'succeeded', result: { token: 'abc' } },
+      ),
+    ).resolves.toBe(true);
+    await node.governor.onEvent(
+      event('ScheduleEnd', { jobId: 'b', result: waiting('2') }),
+    );
+    const waitingRow = (await occurrences(db.database)).find(
+      (row) => row.status === 'waiting',
+    );
+    expect(waitingRow).toMatchObject({
+      targetReferenceId: '2',
+      targetReceipt: null,
+    });
+  });
+
   it('records a former target that reports before its start returns', async () => {
     const node = await instance();
     const legacy = new LegacySchedulerService({

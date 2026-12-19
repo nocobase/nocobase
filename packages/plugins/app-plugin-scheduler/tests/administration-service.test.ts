@@ -427,6 +427,43 @@ describe('SchedulerAdministration', () => {
     expect(await node.executor().getJob('nightly')).toBeUndefined();
   });
 
+  it('keeps the switch and the rule in step when a repeated switch-on is refused or a switch-off fails after removing the rule', async () => {
+    await register({});
+    const executor = node.service.findScheduleExecutor('reports')!;
+    const enabled = async () =>
+      Boolean(Number((await definitions(db.database))[0]!.enabled));
+    // Switching on a schedule already on, refused before anything is written: its rule stays and so does the switch.
+    const refusing = await administration(
+      node,
+      undefined,
+      withExecutor(node, {
+        addJob: () => Promise.reject(new Error('backend down')),
+      }),
+    );
+    await expect(
+      refusing.setEnabled(scheduleId, true, translate),
+    ).rejects.toMatchObject({ status: 'UNAVAILABLE' });
+    expect(await enabled()).toBe(true);
+    expect(await node.executor().getJob('nightly')).toBeDefined();
+
+    // Switching off, the backend removes the rule and then times out: the schedule is paused, as asked.
+    const timingOut = await administration(
+      node,
+      undefined,
+      withExecutor(node, {
+        removeJob: async (name: string) => {
+          await executor.removeJob(name);
+          throw new Error('backend timed out');
+        },
+      }),
+    );
+    await expect(
+      timingOut.setEnabled(scheduleId, false, translate),
+    ).resolves.toMatchObject({ enabled: false, scheduleStatus: 'paused' });
+    expect(await enabled()).toBe(false);
+    expect(await node.executor().getJob('nightly')).toBeUndefined();
+  });
+
   it('redacts history written before redaction existed as it reads it', async () => {
     await register({});
     const admin = await administration(node);

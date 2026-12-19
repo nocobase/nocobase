@@ -220,11 +220,17 @@ export class SchedulerAdministration {
       : undefined;
     if (enabled && !descriptor) throw this.unavailable();
     const previous = Boolean(Number(row.enabled));
-    // The switch is saved first, because writing the rule asks the governor, which reads it. What happens when a
-    // later step fails depends on how far the change got, so that the page never shows a state the backend does not
-    // have: a rule the backend refused is withdrawn and the switch goes back; a rule the backend took stays, with the
-    // switch on, even when its planned firing could not be noted (the page plans it from the rule meanwhile). A paused
-    // schedule whose rule could not be removed does not fire either: the governor refuses its scheduled firings.
+    const jobName = String(row.jobName);
+    // The switch is saved first, because writing the rule asks the governor, which reads it. When the backend then
+    // fails, the outcome is settled from the state before the request and the rule the backend actually holds, so the
+    // page never shows a switch the backend does not have:
+    // - switching on fails: a schedule that was on keeps its rule (a repeated request never removes it) and stays on
+    //   only while that rule exists; one that was paused has any rule stored before the failure withdrawn and stays
+    //   paused.
+    // - switching off fails: when the rule is gone after all, the schedule is paused as asked; when it is still there,
+    //   the switch goes back on; when the backend cannot say, it stays paused and the governor refuses its scheduled
+    //   firings.
+    // A rule the backend took stays, with the switch on, even when its planned firing could not be noted.
     try {
       await this.store.setEnabled(row.id, enabled);
     } catch (cause) {
@@ -235,16 +241,19 @@ export class SchedulerAdministration {
       try {
         receipt = await executor.addJob(descriptor.job);
       } catch (cause) {
-        // The backend may have stored the rule before it failed: withdraw it, then put the switch back.
-        await executor
-          .removeJob(String(row.jobName))
-          .catch((removeError: unknown) =>
-            this.options.logger?.error(
-              { error: removeError, scheduleId: row.id },
-              'Could not withdraw the rule of a schedule the backend refused to switch on; the governor keeps it from firing',
-            ),
-          );
-        await this.restoreSwitch(row.id, previous);
+        let switchedOn = false;
+        if (previous)
+          switchedOn = (await this.ruleExists(executor, jobName)) ?? true;
+        else
+          await executor
+            .removeJob(jobName)
+            .catch((removeError: unknown) =>
+              this.options.logger?.error(
+                { error: removeError, scheduleId: row.id },
+                'Could not withdraw the rule of a schedule the backend refused to switch on; the governor keeps it from firing',
+              ),
+            );
+        await this.restoreSwitch(row.id, switchedOn);
         throw this.switchFailed(cause, row.id, enabled);
       }
       if (receipt.scheduledAt)
@@ -258,10 +267,18 @@ export class SchedulerAdministration {
           );
     } else {
       try {
-        await executor.removeJob(String(row.jobName));
+        await executor.removeJob(jobName);
       } catch (cause) {
-        await this.restoreSwitch(row.id, previous);
-        throw this.switchFailed(cause, row.id, enabled);
+        const exists = await this.ruleExists(executor, jobName);
+        if (exists !== false) {
+          if (exists) await this.restoreSwitch(row.id, true);
+          throw this.switchFailed(cause, row.id, enabled);
+        }
+        // The backend removed the rule before it failed: the schedule is paused, as asked.
+        this.options.logger?.warn(
+          { error: cause, scheduleId: row.id },
+          'The jobs backend reported a failure after removing a rule; the schedule is paused',
+        );
       }
     }
     const [view] = await this.views(
@@ -269,6 +286,22 @@ export class SchedulerAdministration {
       translate,
     );
     return view;
+  }
+
+  /** Whether the backend holds the schedule's rule; `undefined` when it cannot say. */
+  private async ruleExists(
+    executor: ScheduleExecutor,
+    jobName: string,
+  ): Promise<boolean | undefined> {
+    try {
+      return (await executor.getJob(jobName)) !== undefined;
+    } catch (cause) {
+      this.options.logger?.warn(
+        { error: cause, jobName },
+        'Could not read a rule from the jobs backend',
+      );
+      return undefined;
+    }
   }
 
   private async restoreSwitch(id: string, previous: boolean): Promise<void> {

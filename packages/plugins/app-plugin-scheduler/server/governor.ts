@@ -13,7 +13,7 @@ import type {
 } from '@nocobase/jobs';
 
 import type { OccurrenceStatus } from '../shared/types.js';
-import { redactReason, redactSummary } from './redact.js';
+import { MAX_SUMMARY_BYTES, redactReason, redactSummary } from './redact.js';
 import {
   DEFINITIONS,
   OCCURRENCES,
@@ -103,12 +103,58 @@ interface Lease {
   settle(): void;
 }
 
-/** Reports a former target made before its firing was recorded `waiting`, kept on the run until it is. */
-interface EarlyReports {
-  readonly reports: readonly {
-    readonly reference: ScheduleReference;
-    readonly completion: ScheduleCompletion;
-  }[];
+/** A reported result as it is stored: its reason and summary redacted and bounded like any run's. */
+interface StoredCompletion {
+  readonly status: ScheduleCompletion['status'];
+  readonly reason: string | null;
+  /** Absent when the report carried no result, so the run keeps the summary it has. */
+  readonly resultSummary?: string | null;
+}
+
+/**
+ * Reports a former target made before its firing was recorded `waiting`, kept on the run until it is. Each is stored
+ * redacted, and all of them together within {@link MAX_SUMMARY_BYTES}.
+ */
+interface EarlyReport {
+  readonly reference: ScheduleReference;
+  readonly completion: StoredCompletion;
+}
+
+function storedCompletion(completion: ScheduleCompletion): StoredCompletion {
+  return {
+    status: completion.status,
+    reason: redactReason(completion.reason),
+    ...(completion.result
+      ? { resultSummary: redactSummary(completion.result) }
+      : {}),
+  };
+}
+
+const bytesOf = (value: unknown) =>
+  Buffer.byteLength(JSON.stringify(value), 'utf8');
+
+/** The kept reports as stored: the newest first to stay, older ones dropped, and a summary dropped last of all. */
+function boundedReports(reports: readonly EarlyReport[]): string {
+  let kept = [...reports];
+  while (kept.length > 1 && bytesOf({ reports: kept }) > MAX_SUMMARY_BYTES)
+    kept = kept.slice(1);
+  if (bytesOf({ reports: kept }) > MAX_SUMMARY_BYTES) {
+    const [only] = kept;
+    kept = [
+      {
+        reference: only.reference,
+        completion: {
+          status: only.completion.status,
+          reason: only.completion.reason,
+          resultSummary: JSON.stringify({
+            truncated: true,
+            limit: MAX_SUMMARY_BYTES,
+          }),
+        },
+      },
+    ];
+  }
+  return JSON.stringify({ reports: kept });
 }
 
 export interface SchedulerGovernorOptions {
@@ -159,7 +205,7 @@ function referenceOf(value: unknown): ScheduleReference | undefined {
     : undefined;
 }
 
-function earlyReportsOf(value: unknown): EarlyReports['reports'] {
+function earlyReportsOf(value: unknown): readonly EarlyReport[] {
   let parsed: unknown = value;
   if (typeof parsed === 'string')
     try {
@@ -172,7 +218,7 @@ function earlyReportsOf(value: unknown): EarlyReports['reports'] {
   return reports.flatMap((item: unknown) => {
     const report = item as { reference?: unknown; completion?: unknown };
     const reference = referenceOf(report?.reference);
-    const completion = report?.completion as ScheduleCompletion | undefined;
+    const completion = report?.completion as StoredCompletion | undefined;
     return reference && typeof completion?.status === 'string'
       ? [{ reference, completion }]
       : [];
@@ -680,6 +726,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
               finishedAt: now,
               leaseExpiresAt: null,
               updatedAt: now,
+              targetReceipt: null,
             })
             .where('id', '=', held.activeOccurrenceId)
             .where('status', 'in', ['running', 'pending'])
@@ -1145,6 +1192,9 @@ export class SchedulerGovernor implements ScheduleGovernor {
             acceptedAt: now,
           }
         : {}),
+      // Reports kept while the run was running are of no use once it ends, or waits for no reference: only a run
+      // waiting for a reference keeps them, until the one for that reference is applied.
+      ...(reference ? {} : { targetReceipt: null }),
     };
     if (lease?.overlap === 'skip') {
       const written = await this.db().transaction(async (connection) => {
@@ -1321,28 +1371,30 @@ export class SchedulerGovernor implements ScheduleGovernor {
       if (registration) ids.push(occurrenceIdOf(registration.id, jobId));
     }
     if (!ids.length) return false;
+    // Redacted and bounded before anything is written, whether it closes the run or is kept on it for later.
+    const stored = storedCompletion(completion);
     const query = this.db().query();
-    if (await this.closeWaiting(query, ids, reference, completion)) return true;
+    if (await this.closeWaiting(query, ids, reference, stored)) return true;
     for (const id of ids)
-      if (await this.keepEarlyReport(id, reference, completion)) return true;
+      if (await this.keepEarlyReport(id, reference, stored)) return true;
     // The run may have been recorded `waiting` between the two: try once more.
-    return this.closeWaiting(query, ids, reference, completion);
+    return this.closeWaiting(query, ids, reference, stored);
   }
 
   private async closeWaiting(
     query: Query,
     ids: readonly string[],
     reference: ScheduleReference,
-    completion: ScheduleCompletion,
+    completion: StoredCompletion,
   ): Promise<boolean> {
     const now = this.now();
     const result = await query
       .updateTable(OCCURRENCES)
       .set({
         status: completion.status,
-        reason: redactReason(completion.reason),
-        ...(completion.result
-          ? { resultSummary: redactSummary(completion.result) }
+        reason: completion.reason,
+        ...(completion.resultSummary !== undefined
+          ? { resultSummary: completion.resultSummary }
           : {}),
         targetReceipt: null,
         finishedAt: now,
@@ -1363,7 +1415,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
   private keepEarlyReport(
     occurrenceId: string,
     reference: ScheduleReference,
-    completion: ScheduleCompletion,
+    completion: StoredCompletion,
   ): Promise<boolean> {
     return this.db().transaction(async (connection) => {
       const locked = await connection.query
@@ -1378,7 +1430,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
         .select(['targetReceipt'])
         .where('id', '=', occurrenceId)
         .executeTakeFirst<OccurrenceRow>();
-      const reports: EarlyReports['reports'] = [
+      const reports: EarlyReport[] = [
         ...earlyReportsOf(row?.targetReceipt).filter(
           (report) => !sameReference(report.reference, reference),
         ),
@@ -1386,7 +1438,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
       ];
       await connection.query
         .updateTable(OCCURRENCES)
-        .set({ targetReceipt: JSON.stringify({ reports }) })
+        .set({ targetReceipt: boundedReports(reports) })
         .where('id', '=', occurrenceId)
         .execute();
       return true;
@@ -1414,6 +1466,14 @@ export class SchedulerGovernor implements ScheduleGovernor {
         reference,
         report.completion,
       );
+    // Reports for other references can never apply to this run any more.
+    else if (row?.targetReceipt)
+      await query
+        .updateTable(OCCURRENCES)
+        .set({ targetReceipt: null })
+        .where('id', '=', occurrenceId)
+        .where('status', '=', 'waiting')
+        .execute();
   }
 
   /**
@@ -1516,6 +1576,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
           finishedAt: now,
           leaseExpiresAt: null,
           updatedAt: now,
+          targetReceipt: null,
         })
         .where('id', '=', occurrence.id)
         .where('status', '=', 'running');
