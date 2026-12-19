@@ -24,6 +24,8 @@ export class PluginLocaleTesterClientV2 extends Plugin<Record<string, never>, Ap
     this.pluginSettingsManager.addPageTabItem({
       menuKey: 'locale-tester',
       key: 'index',
+      aclSnippet: 'pm.locale-tester',
+      aclSnippetAliases: ['pm.locale-tester.index'],
       title,
       componentLoader: () => import('./pages/LocaleTesterPage'),
     });

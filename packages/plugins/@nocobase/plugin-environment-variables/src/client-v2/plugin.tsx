@@ -20,11 +20,14 @@ export class PluginEnvironmentVariablesClientV2 extends Plugin<Record<string, ne
       title,
       icon: 'TableOutlined',
       aclSnippet: 'pm.environment-variables',
+      aclSnippetAliases: ['pm.environment'],
     });
 
     this.pluginSettingsManager.addPageTabItem({
       menuKey: 'environment',
       key: 'index',
+      aclSnippet: 'pm.environment-variables',
+      aclSnippetAliases: ['pm.environment.index'],
       title,
       componentLoader: () => import('./pages/EnvironmentPage'),
     });

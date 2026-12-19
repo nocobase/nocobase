@@ -283,6 +283,7 @@ export default function PublicFormsSettingsPage() {
     [modal, refresh, resource, t],
   );
 
+  const canConfigure = ctx.app.pluginSettingsManager.hasAuth(`${PUBLIC_FORMS_NAMESPACE}.:name`);
   const handleConfigure = useCallback(
     async (record: PublicFormRecord) => {
       await ensurePublicFormFlowModel(flowEngine, record, t);
@@ -324,14 +325,14 @@ export default function PublicFormsSettingsPage() {
         title: t('Actions'),
         render: (_, record) => (
           <Space>
-            <a onClick={() => handleConfigure(record)}>{t('Configure')}</a>
+            {canConfigure && <a onClick={() => handleConfigure(record)}>{t('Configure')}</a>}
             <a onClick={() => openForm('edit', record)}>{t('Edit')}</a>
             <a onClick={() => handleDelete(record.key)}>{t('Delete')}</a>
           </Space>
         ),
       },
     ],
-    [collectionOptions, handleConfigure, handleDelete, openForm, t, token.colorSuccess],
+    [canConfigure, collectionOptions, handleConfigure, handleDelete, openForm, t, token.colorSuccess],
   );
 
   return (

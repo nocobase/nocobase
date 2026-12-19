@@ -102,7 +102,8 @@ export class PluginAIClient extends Plugin {
     this.app.pluginSettingsManager.add('ai.employees', {
       icon: 'TeamOutlined',
       title: tval('AI employees', { ns: namespace }),
-      aclSnippet: 'pm.ai.employees',
+      aclSnippet: 'pm.ai.ai-employees',
+      aclSnippetAliases: ['pm.ai.employees'],
       Component: Employees,
     });
     this.app.pluginSettingsManager.add('ai.llm-services', {
@@ -129,7 +130,8 @@ export class PluginAIClient extends Plugin {
       sort: 100,
       icon: 'SettingOutlined',
       title: tval('Settings'),
-      aclSnippet: 'pm.ai.settings',
+      aclSnippet: 'pm.ai.ai-settings',
+      aclSnippetAliases: ['pm.ai.settings'],
       Component: AdminSettings,
     });
 

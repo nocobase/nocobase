@@ -41,10 +41,10 @@ describe('plugin-ai v2 settings registration', () => {
     });
     expect(addPageTabItem).toHaveBeenCalledTimes(4);
     expect(addPageTabItem.mock.calls.map(([item]) => [item.menuKey, item.key, item.aclSnippet])).toEqual([
-      ['ai', 'employees', 'pm.ai.employees'],
+      ['ai', 'employees', 'pm.ai.ai-employees'],
       ['ai', 'llm-services', 'pm.ai.llm-services'],
       ['ai', 'mcp-settings', 'pm.ai.mcp-settings'],
-      ['ai', 'settings', 'pm.ai.settings'],
+      ['ai', 'settings', 'pm.ai.ai-settings'],
     ]);
     addPageTabItem.mock.calls.forEach(([item]) => {
       expect(item.componentLoader).toEqual(expect.any(Function));

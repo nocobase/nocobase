@@ -93,6 +93,7 @@ export class PluginDataSourceManagerClient extends Plugin {
       sort: 100,
       showTabs: false,
       aclSnippet: 'pm.data-source-manager*',
+      aclSnippetAliases: ['pm.data-source-manager'],
     });
     this.app.pluginSettingsManager.add(`${NAMESPACE}.list`, {
       title: `{{t("Data sources", { ns: "${NAMESPACE}" })}}`,

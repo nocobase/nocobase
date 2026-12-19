@@ -7,13 +7,15 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { useFilterByTk } from '@nocobase/client';
+import { useApp, useFilterByTk } from '@nocobase/client';
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../locale';
 export function ConfigureLink() {
   const value = useFilterByTk();
   const t = useT();
+  const app = useApp();
+  if (!app.pluginSettingsManager.hasAuth('public-forms/:name')) return null;
 
   return <Link to={`/admin/settings/public-forms/${value}`}>{t('Configure')}</Link>;
 }

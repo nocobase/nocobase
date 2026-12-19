@@ -34,6 +34,8 @@ describe('PluginLocaleTesterClientV2', () => {
     expect(app.pluginSettingsManager.addPageTabItem).toHaveBeenCalledWith({
       menuKey: 'locale-tester',
       key: 'index',
+      aclSnippet: 'pm.locale-tester',
+      aclSnippetAliases: ['pm.locale-tester.index'],
       title: 'Locale tester',
       componentLoader: expect.any(Function),
     });
