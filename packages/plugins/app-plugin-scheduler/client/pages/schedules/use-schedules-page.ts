@@ -1,75 +1,101 @@
 /**
- * Route `/settings/automation/schedules`: the Schedules plugins and the application define in code. Three tabs, kept
- * in `?tab=`: Tasks (`tasks-tab.tsx`), Runs (`runs-tab.tsx`) and Configuration (`config-tab.tsx`). `?schedule=<id>`
- * opens one Schedule's detail in place of the tabs; a run opens in a side sheet over either.
+ * Route `/settings/automation/schedules`: the tasks plugins and the application register with `@nocobase/jobs` and
+ * show here (`meta.visibility`). Three tabs, kept in `?tab=`: Tasks, Runs and Configuration. `?schedule=<id>` opens a
+ * task's detail in place of the tabs, and `?run=<id>` the run drawer over either, so the browser's Back button closes
+ * the drawer and leaves the detail.
  *
- * The route stands behind `scheduler.schedules` read. The switch that pauses and resumes appears only for who also
- * has `manage`; the API checks both again.
+ * The route stands behind `scheduler.schedules` read. Controls appear only where the task's code allows them and the
+ * list says the reader holds `manage` (`meta.canManage`); the API checks both again.
  */
-import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import {
   useLoad,
   useSchedulerApi,
   type Loaded,
+  type OccurrenceView,
+  type ScheduleView,
   type SchedulesAnswer,
-  type Occurrence,
-  type Schedule,
 } from '../../lib/api.js';
-import { scheduleAccess } from '../../../shared/access.js';
-import { type OpenRun } from './run-sheet.js';
+import type { OpenRun } from './run-sheet.js';
 import { useNow } from './use-now.js';
 import { useSearchParam } from './use-search-param.js';
 
 const TABS = ['tasks', 'runs', 'config'] as const;
-type Tab = (typeof TABS)[number];
+export type SchedulesTab = (typeof TABS)[number];
 
-interface SchedulesPageState {
-  now: ReturnType<typeof useNow>;
-  tab: Tab;
-  scheduleId: ReturnType<typeof useSearchParam>[0];
-  run: OpenRun | undefined;
-  canManage: boolean;
-  list: Loaded<SchedulesAnswer>;
-  schedules: readonly Schedule[];
-  openRun: (occurrence: Occurrence, schedule?: Schedule) => void;
-  openSchedule: (id?: string) => void;
-  selectTab: (tab: Tab) => void;
-  closeRun: () => void;
+export interface SchedulesPageState {
+  readonly now: number;
+  readonly tab: SchedulesTab;
+  readonly scheduleId: string | undefined;
+  readonly run: OpenRun | undefined;
+  readonly canManage: boolean;
+  readonly list: Loaded<SchedulesAnswer>;
+  readonly schedules: readonly ScheduleView[];
+  /** Bumps after an action, so the histories on screen load again. */
+  readonly revision: number;
+  readonly scheduleOf: (id: string) => ScheduleView | undefined;
+  readonly openRun: (occurrence: OccurrenceView) => void;
+  readonly closeRun: () => void;
+  readonly openSchedule: (id?: string) => void;
+  readonly selectTab: (tab: SchedulesTab) => void;
+  /** Reloads the list and the histories, after a change or on Refresh. */
+  readonly refresh: () => void;
 }
 
-/** Load the schedules and manage the selected tab, schedule and run. */
+/** Loads the tasks and keeps the selected tab, task and run in the URL. */
 export function useSchedulesPage(): SchedulesPageState {
   const api = useSchedulerApi();
   const now = useNow();
+  const navigate = useNavigate();
   const [tabParam, setTab] = useSearchParam('tab');
-  const tab: Tab = TABS.find((item) => item === tabParam) ?? 'tasks';
+  const tab: SchedulesTab = TABS.find((item) => item === tabParam) ?? 'tasks';
   const [scheduleId, setScheduleId] = useSearchParam('schedule');
-  const [run, setRun] = useState<OpenRun>();
-  const canManage = useCan(scheduleAccess('manage')).can;
+  const [runId, setRunId] = useSearchParam('run');
+  const [opened, setOpened] = useState<OccurrenceView>();
+  const [revision, setRevision] = useState(0);
+  // Whether this page pushed the history entry the drawer is on, so closing can step back instead of adding one.
+  const pushed = useRef(false);
   const list = useLoad(() => api.listSchedules(), 'schedules');
   const schedules = list.data?.schedules ?? [];
-  const openRun = (occurrence: Occurrence, schedule?: Schedule) => {
-    const owner =
-      schedule ?? schedules.find((item) => item.id === occurrence.scheduleId);
-    setRun({
-      occurrence,
-      title: owner?.title ?? occurrence.scheduleId,
-      ...(owner ? { targetLabel: owner.targetSummary.targetLabel } : {}),
-    });
-  };
+  const scheduleOf = (id: string) =>
+    schedules.find((schedule) => schedule.id === id);
+  const occurrence = opened && runId === opened.id ? opened : undefined;
   return {
     now,
     tab,
     scheduleId,
-    run,
-    canManage,
+    run: occurrence
+      ? {
+          occurrence,
+          ...(scheduleOf(occurrence.scheduleId)
+            ? { schedule: scheduleOf(occurrence.scheduleId) }
+            : {}),
+        }
+      : undefined,
+    canManage: list.data?.meta.canManage ?? false,
     list,
     schedules,
-    openRun,
+    revision,
+    scheduleOf,
+    openRun: (value) => {
+      setOpened(value);
+      // A run opened over another replaces it, so one Back still closes the drawer.
+      if (runId === undefined) pushed.current = true;
+      setRunId(value.id, runId !== undefined);
+    },
+    closeRun: () => {
+      if (pushed.current) {
+        pushed.current = false;
+        void navigate(-1);
+      } else setRunId(undefined, true);
+    },
     openSchedule: (id) => setScheduleId(id),
     selectTab: (value) => setTab(value === 'tasks' ? undefined : value, true),
-    closeRun: () => setRun(undefined),
+    refresh: () => {
+      list.reload();
+      setRevision((value) => value + 1);
+    },
   };
 }

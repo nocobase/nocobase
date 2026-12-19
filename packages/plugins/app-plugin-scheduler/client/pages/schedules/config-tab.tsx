@@ -1,370 +1,464 @@
 /**
- * The Configuration tab, read-only: one sentence on whether Schedules can run on several instances, the jobs
- * configuration they run on with each setting's value, effect and source, how to switch to Redis, and the Schedules
- * still active in the database that this instance's code no longer defines, with the command that cleans them up.
+ * The Configuration tab: the jobs backend the tasks run on and whether it is ready for several instances, the health
+ * of its queues, how long run history is kept (saved to the application's configuration with
+ * `PATCH /api/scheduler/config` where the deployment allows it), and the safe defaults the page follows.
  */
-import { useLocale } from '@nocobase/i18n/client';
-import {
-  ChevronRightIcon,
-  CircleCheckIcon,
-  TriangleAlertIcon,
-} from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import { useToaster } from '@nocobase/app-client';
+import { useState, type ReactElement } from 'react';
 
+import { StatusBadge } from '../../components/status-badge.js';
+import { Button } from '../../components/ui/button.js';
+import { Input } from '../../components/ui/input.js';
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '../../components/ui/alert.js';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '../../components/ui/collapsible.js';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../components/ui/table.js';
-import type { ConfigSource, JobsDescription } from '../../lib/api.js';
-import { formatTime } from '../../lib/format.js';
+  errorReason,
+  useSchedulerApi,
+  type SchedulerJobsView,
+  type SchedulerSettingView,
+  type SchedulerSettingsView,
+} from '../../lib/api.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
-import { Code, CommandBlock, Notes, Rich, StatusTag, Tag } from './parts.js';
-
-export const FINALIZE_COMMAND =
-  'node dist/cli/index.js scheduler sync --finalize';
+import { SETTING_LIMITS } from '../../../shared/types.js';
+import { Card, Code, Facts, Rich } from './parts.js';
 
 const REDIS_SNIPPET = `jobs:
+  default: redis
   backends:
     redis:
       adapter: redis
-      # Connection options: see the README of @nocobase/app-plugin-jobs-redis
-      concurrency: 1
-      attempts: 1
-scheduler:
-  jobs: redis`;
+      connection: { host: redis.internal, port: 6379, db: 0 }`;
 
-interface Row {
-  readonly key: string;
-  readonly label: string;
-  readonly value: ReactNode;
-  readonly effect: ReactNode;
-  readonly source: ReactNode;
-}
+const RETENTION_CHOICES = [30, 90, 180, 365] as const;
 
 export function ConfigTab({
   jobs,
+  canManage,
+  onSaved,
 }: {
-  readonly jobs: JobsDescription | undefined;
+  readonly jobs: SchedulerJobsView;
+  readonly canManage: boolean;
+  readonly onSaved: () => void;
 }): ReactElement {
-  const { t } = useSchedulerTranslation();
-  if (!jobs)
-    return (
-      <p className='text-sm text-muted-foreground'>{t('page.loadFailed')}</p>
-    );
-  const source = (value: ConfigSource | undefined) => (
-    <Tag tone='muted'>{t(`config.sources.${value ?? 'default'}`)}</Tag>
-  );
-  const memory = !jobs.multiInstance;
-  const rows: Row[] = [
-    {
-      key: 'configuration',
-      label: t('config.rows.configuration'),
-      value: (
-        <span className='font-medium'>
-          {jobs.configuration ?? t('config.builtIn')}
-        </span>
-      ),
-      effect: (
-        <Rich
-          text={t(
-            jobs.selectedBy === 'scheduler.jobs'
-              ? 'config.selectedByScheduler'
-              : jobs.selectedBy === 'jobs.default'
-                ? 'config.selectedByDefault'
-                : 'config.selectedByBuiltIn',
-          )}
-        />
-      ),
-      source: source(jobs.sources.configuration),
-    },
-    {
-      key: 'backend',
-      label: t('config.rows.backend'),
-      value: (
-        <span className='font-medium'>
-          {memory ? t('config.memoryBackend') : jobs.adapter}
-        </span>
-      ),
-      effect: memory ? (
-        <Rich
-          text={t('config.memoryEffect', {
-            path: `\`${jobs.persistencePath ?? 'storage/jobs'}\``,
-          })}
-        />
-      ) : (
-        <span className='space-y-1'>
-          <Rich text={t('config.sharedEffect', { adapter: jobs.adapter })} />
-          <span className='block'>
-            <Tag tone={jobs.pluginRegistered ? 'success' : 'danger'}>
-              {t('config.plugin', {
-                plugin: `@nocobase/app-plugin-jobs-${jobs.adapter}`,
-              })}
-            </Tag>
-          </span>
-        </span>
-      ),
-      source: source(jobs.sources.adapter),
-    },
-    {
-      key: 'multiInstance',
-      label: t('config.rows.multiInstance'),
-      value: (
-        <Tag tone={memory ? 'danger' : 'success'}>
-          {t(memory ? 'config.unsupported' : 'config.supported')}
-        </Tag>
-      ),
-      effect: t(memory ? 'config.multiUnsupported' : 'config.multiSupported'),
-      source: (
-        <span className='text-xs text-muted-foreground'>
-          {t('config.sources.backend')}
-        </span>
-      ),
-    },
-    {
-      key: 'concurrency',
-      label: t('config.rows.concurrency'),
-      value: <span className='font-medium'>{jobs.concurrency}</span>,
-      effect: t('config.concurrencyEffect', { count: jobs.concurrency }),
-      source: source(jobs.sources.concurrency),
-    },
-    {
-      key: 'attempts',
-      label: t('config.rows.attempts'),
-      value: (
-        <span className='inline-flex items-center gap-1.5 font-medium'>
-          {jobs.attempts}
-          <Tag tone={jobs.attempts === 1 ? 'success' : 'warning'}>
-            {t(
-              jobs.attempts === 1 ? 'config.attemptsOk' : 'config.attemptsWarn',
-            )}
-          </Tag>
-        </span>
-      ),
-      effect: t(
-        jobs.attempts === 1
-          ? 'config.attemptsEffect'
-          : 'config.attemptsWarnEffect',
-      ),
-      source: source(jobs.sources.attempts),
-    },
-    ...(memory
-      ? []
-      : [
-          {
-            key: 'connection',
-            label: t('config.rows.connection'),
-            value: (
-              <Code>
-                {jobs.connection
-                  ? t('config.connectionValue', {
-                      connection: jobs.connection,
-                      namespace: jobs.namespace,
-                    })
-                  : t('config.namespaceOnly', { namespace: jobs.namespace })}
-              </Code>
-            ),
-            effect: t('config.connectionEffect'),
-            source: source(jobs.sources.connection ?? jobs.sources.namespace),
-          },
-        ]),
-  ];
   return (
-    <div className='space-y-6'>
-      <Alert
-        className={
-          memory
-            ? 'border-amber-500/30 bg-amber-500/5 text-amber-900 dark:text-amber-200'
-            : 'border-emerald-500/30 bg-emerald-500/5 text-emerald-900 dark:text-emerald-200'
-        }
-      >
-        {memory ? <TriangleAlertIcon /> : <CircleCheckIcon />}
-        <AlertTitle>
-          {memory
-            ? t('config.memory')
-            : t('config.shared', { adapter: jobs.adapter })}
-        </AlertTitle>
-        {memory ? (
-          <AlertDescription className='text-amber-900/90 dark:text-amber-200/90'>
-            {t('config.memoryHint')}
-          </AlertDescription>
-        ) : null}
-      </Alert>
-      <div className='overflow-hidden rounded-xl border'>
-        <div className='hidden md:block'>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className='pl-4'>
-                  {t('config.columns.setting')}
-                </TableHead>
-                <TableHead>{t('config.columns.value')}</TableHead>
-                <TableHead>{t('config.columns.effect')}</TableHead>
-                <TableHead className='pr-4'>
-                  {t('config.columns.source')}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row) => (
-                <TableRow key={row.key}>
-                  <TableCell className='pl-4 font-medium'>
-                    {row.label}
-                  </TableCell>
-                  <TableCell>{row.value}</TableCell>
-                  <TableCell className='text-xs whitespace-normal text-muted-foreground'>
-                    {row.effect}
-                  </TableCell>
-                  <TableCell className='pr-4'>{row.source}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        <ul className='divide-y md:hidden'>
-          {rows.map((row) => (
-            <li key={row.key} className='space-y-1.5 p-4'>
-              <div className='flex items-center justify-between gap-2'>
-                <span className='text-sm font-medium'>{row.label}</span>
-                {row.source}
-              </div>
-              <div className='text-sm'>{row.value}</div>
-              <div className='text-xs text-muted-foreground'>{row.effect}</div>
-            </li>
-          ))}
-        </ul>
-        <RedisGuide />
-      </div>
-      <RemovedFromCode jobs={jobs} />
-      <Notes items={[t('config.readOnly')]} />
+    <div className='space-y-4'>
+      <BackendCard jobs={jobs} />
+      <QueueCard jobs={jobs} />
+      <RetentionCard
+        settings={jobs.settings}
+        canManage={canManage}
+        onSaved={onSaved}
+      />
+      <SafetyCard autoPrune={jobs.settings.autoPrune} />
     </div>
   );
 }
 
-function RedisGuide(): ReactElement {
+function BackendCard({
+  jobs,
+}: {
+  readonly jobs: SchedulerJobsView;
+}): ReactElement {
   const { t } = useSchedulerTranslation();
+  const memory = !jobs.multiInstance;
   return (
-    <Collapsible className='border-t px-4 py-3'>
-      <CollapsibleTrigger className='group flex items-center gap-1 text-sm text-primary'>
-        <ChevronRightIcon className='size-4 transition-transform group-data-[panel-open]:rotate-90' />
-        {t('config.redis.title')}
-      </CollapsibleTrigger>
-      <CollapsibleContent className='space-y-3 pt-3 text-sm'>
-        <ol className='list-decimal space-y-1 pl-5'>
-          <li>
-            <Rich text={t('config.redis.step1')} />
-          </li>
-          <li>
-            <Rich text={t('config.redis.step2')} />
-          </li>
-          <li>
-            <Rich text={t('config.redis.step3')} />
-          </li>
-        </ol>
-        <pre className='overflow-x-auto rounded-lg bg-zinc-900 p-3 font-mono text-xs text-zinc-50 dark:bg-zinc-800'>
-          {REDIS_SNIPPET}
-        </pre>
-        <p className='text-xs text-amber-700 dark:text-amber-300'>
-          {t('config.redis.warning')}
+    <Card
+      title={t('config.backend.title')}
+      aside={
+        memory ? (
+          <StatusBadge tone='warning' dot>
+            {t('config.backend.single')}
+          </StatusBadge>
+        ) : (
+          <StatusBadge tone='success' dot>
+            {t('config.backend.clusterReady')}
+          </StatusBadge>
+        )
+      }
+    >
+      <Facts
+        items={[
+          {
+            key: 'configuration',
+            label: t('config.backend.configuration'),
+            value:
+              jobs.configuration === null
+                ? t('config.backend.builtIn')
+                : `${jobs.configuration} (${jobs.selectedBy})`,
+            mono: true,
+          },
+          {
+            key: 'adapter',
+            label: t('config.backend.adapter'),
+            value: jobs.adapter,
+            mono: true,
+          },
+          {
+            key: 'multi',
+            label: t('config.backend.multiInstance'),
+            value: t(
+              memory
+                ? 'config.backend.unsupported'
+                : 'config.backend.supported',
+            ),
+          },
+          memory
+            ? {
+                key: 'state',
+                label: t('config.backend.stateDirectory'),
+                value: jobs.persistencePath ?? t('page.none'),
+                mono: true,
+              }
+            : {
+                key: 'connection',
+                label: t('config.backend.connection'),
+                value: jobs.connection ?? t('page.none'),
+                mono: true,
+              },
+          ...(jobs.namespace
+            ? [
+                {
+                  key: 'namespace',
+                  label: t('config.backend.namespace'),
+                  value: jobs.namespace,
+                  mono: true,
+                },
+              ]
+            : []),
+          {
+            key: 'concurrency',
+            label: t('config.backend.concurrency'),
+            value: `concurrency: ${jobs.concurrency} · attempts: ${jobs.attempts}`,
+            mono: true,
+          },
+        ]}
+      />
+      {memory ? (
+        <div className='mt-4 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm'>
+          <p>
+            <Rich text={t('config.backend.memoryNote')} />
+          </p>
+          <pre className='mt-2 overflow-x-auto rounded-md border bg-background p-3 font-mono text-xs'>
+            {REDIS_SNIPPET}
+          </pre>
+        </div>
+      ) : (
+        <p className='mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm'>
+          {t('config.backend.clusterNote')}
         </p>
-      </CollapsibleContent>
-    </Collapsible>
+      )}
+    </Card>
   );
 }
 
-function RemovedFromCode({
+const COUNT_KEYS = ['waiting', 'active', 'delayed', 'failed'] as const;
+
+function QueueCard({
   jobs,
 }: {
-  readonly jobs: JobsDescription;
+  readonly jobs: SchedulerJobsView;
 }): ReactElement {
   const { t } = useSchedulerTranslation();
-  const { locale } = useLocale();
-  const removed = jobs.removedFromCode;
   return (
-    <section className='space-y-3'>
-      <h2 className='text-base font-semibold'>{t('config.removed.title')}</h2>
-      {removed.length === 0 ? (
-        <div className='flex items-start gap-2 rounded-xl border p-4 text-sm'>
-          <CircleCheckIcon className='mt-0.5 size-4 shrink-0 text-emerald-600' />
-          <div>
-            <div className='font-medium'>{t('config.removed.consistent')}</div>
-            <div className='text-xs text-muted-foreground'>
-              {t('config.removed.consistentHint')}
-            </div>
-          </div>
+    <Card title={t('config.queues.title')}>
+      {jobs.queues.length === 0 ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('config.queues.empty')}
+        </p>
+      ) : (
+        <ul className='divide-y'>
+          {jobs.queues.map((queue) => (
+            <li
+              key={`${queue.scope}:${queue.backend}`}
+              className='flex flex-wrap items-center justify-between gap-2 py-2'
+            >
+              <span className='min-w-0 font-mono text-xs [overflow-wrap:anywhere]'>
+                {queue.scope}{' '}
+                <span className='text-muted-foreground'>· {queue.backend}</span>
+              </span>
+              {queue.counts ? (
+                <span className='flex flex-wrap gap-1.5'>
+                  {COUNT_KEYS.filter(
+                    (key) => queue.counts?.[key] !== undefined,
+                  ).map((key) => (
+                    <StatusBadge
+                      key={key}
+                      tone={
+                        key === 'failed' && (queue.counts?.[key] ?? 0) > 0
+                          ? 'danger'
+                          : 'muted'
+                      }
+                    >
+                      {t(`config.queues.${key}`, {
+                        count: queue.counts?.[key] ?? 0,
+                      })}
+                    </StatusBadge>
+                  ))}
+                </span>
+              ) : (
+                <span className='text-xs text-muted-foreground'>
+                  {t('config.queues.noCounts')}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+/** Where a setting comes from, in words. */
+function useSourceLabel(): (setting: SchedulerSettingView) => string {
+  const { t } = useSchedulerTranslation();
+  return (setting) =>
+    setting.source === 'environment' && setting.env
+      ? t('config.sources.environmentNamed', { env: setting.env })
+      : t(`config.sources.${setting.source}`);
+}
+
+function RetentionCard({
+  settings,
+  canManage,
+  onSaved,
+}: {
+  readonly settings: SchedulerSettingsView;
+  readonly canManage: boolean;
+  readonly onSaved: () => void;
+}): ReactElement {
+  const { t } = useSchedulerTranslation();
+  const sourceOf = useSourceLabel();
+  const api = useSchedulerApi();
+  const toaster = useToaster();
+  const retention = settings.retentionDays;
+  const max = settings.maxOccurrencesPerSchedule;
+  const [days, setDays] = useState(String(retention.value));
+  const [limit, setLimit] = useState(String(max.value));
+  const [busy, setBusy] = useState(false);
+  const editable = (setting: SchedulerSettingView) =>
+    canManage && setting.editable && settings.revision !== undefined;
+  const daysValue = Number(days);
+  const limitValue = Number(limit);
+  const daysValid =
+    Number.isInteger(daysValue) &&
+    daysValue >= SETTING_LIMITS.retentionDays.min &&
+    daysValue <= SETTING_LIMITS.retentionDays.max;
+  const limitValid =
+    Number.isInteger(limitValue) &&
+    limitValue >= SETTING_LIMITS.maxOccurrencesPerSchedule.min &&
+    limitValue <= SETTING_LIMITS.maxOccurrencesPerSchedule.max;
+  const changed =
+    (editable(retention) && daysValue !== retention.value) ||
+    (editable(max) && limitValue !== max.value);
+  const save = async (
+    body: Omit<Parameters<typeof api.updateConfig>[0], 'revision'>,
+    done: string,
+  ) => {
+    if (settings.revision === undefined) return;
+    setBusy(true);
+    try {
+      const change = await api.updateConfig({
+        revision: settings.revision,
+        ...body,
+      });
+      setDays(String(change.settings.retentionDays.value));
+      setLimit(String(change.settings.maxOccurrencesPerSchedule.value));
+      void toaster.show({
+        type: change.takesEffect === 'shadowed' ? 'warning' : 'success',
+        title: done,
+        ...(change.takesEffect === 'shadowed'
+          ? { description: t('config.retention.shadowed') }
+          : {}),
+      });
+      onSaved();
+    } catch (error) {
+      const reason = errorReason(error);
+      void toaster.show({
+        type: 'error',
+        title: t('config.retention.saveFailed'),
+        description:
+          reason === 'CONFIG_REVISION_CONFLICT'
+            ? t('config.retention.conflict')
+            : error instanceof Error
+              ? error.message
+              : String(error),
+      });
+      if (reason === 'CONFIG_REVISION_CONFLICT') onSaved();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const readonlyText = (setting: SchedulerSettingView) =>
+    !canManage
+      ? t('config.readonly.permission')
+      : t(`config.readonly.${setting.readonlyReason ?? 'notWritable'}`, {
+          defaultValue: t('config.readonly.notWritable'),
+        });
+  const stored = retention.stored || max.stored;
+  return (
+    <Card
+      title={t('config.retention.title')}
+      aside={
+        <StatusBadge tone='muted'>
+          {t('config.retention.source', { source: sourceOf(retention) })}
+        </StatusBadge>
+      }
+    >
+      <p className='mb-3 text-sm text-muted-foreground'>
+        <Rich text={t('config.retention.description')} />
+      </p>
+      {editable(retention) ? (
+        <div className='flex flex-wrap items-center gap-2'>
+          {RETENTION_CHOICES.map((choice) => (
+            <Button
+              key={choice}
+              size='sm'
+              variant={daysValue === choice ? 'default' : 'outline'}
+              aria-pressed={daysValue === choice}
+              onClick={() => setDays(String(choice))}
+            >
+              {t('config.retention.days', { count: choice })}
+            </Button>
+          ))}
+          <label className='flex items-center gap-2 text-sm'>
+            <span className='text-muted-foreground'>
+              {t('config.retention.custom')}
+            </span>
+            <Input
+              type='number'
+              inputMode='numeric'
+              min={SETTING_LIMITS.retentionDays.min}
+              max={SETTING_LIMITS.retentionDays.max}
+              className='w-24'
+              aria-invalid={!daysValid}
+              value={days}
+              onChange={(event) => setDays(event.target.value)}
+            />
+          </label>
         </div>
       ) : (
-        <div className='space-y-4 rounded-xl border p-4'>
-          <Alert className='border-amber-500/30 bg-amber-500/5 text-amber-900 dark:text-amber-200'>
-            <TriangleAlertIcon />
-            <AlertTitle>
-              {t('config.removed.warning', { count: removed.length })}
-            </AlertTitle>
-            <AlertDescription className='text-amber-900/90 dark:text-amber-200/90'>
-              {t('config.removed.warningHint')}
-            </AlertDescription>
-          </Alert>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('config.removed.columns.task')}</TableHead>
-                <TableHead>{t('config.removed.columns.last')}</TableHead>
-                <TableHead className='hidden md:table-cell'>
-                  {t('config.removed.columns.after')}
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {removed.map((schedule) => (
-                <TableRow key={schedule.id}>
-                  <TableCell className='whitespace-normal'>
-                    <div className='font-medium'>{schedule.title}</div>
-                    <Code>{schedule.key}</Code>
-                  </TableCell>
-                  <TableCell>
-                    {schedule.lastRunAt ? (
-                      <span className='inline-flex flex-wrap items-center gap-1.5'>
-                        {formatTime(schedule.lastRunAt, locale)}
-                        {schedule.lastRun ? (
-                          <StatusTag status={schedule.lastRun.status} />
-                        ) : null}
-                      </span>
-                    ) : (
-                      t('config.removed.neverRan')
-                    )}
-                  </TableCell>
-                  <TableCell className='hidden text-xs whitespace-normal text-muted-foreground md:table-cell'>
-                    {t('config.removed.after')}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <div className='space-y-2'>
-            <h3 className='text-sm font-medium'>{t('config.removed.how')}</h3>
-            <p className='text-xs text-muted-foreground'>
-              {t('config.removed.howHint')}
-            </p>
-            <CommandBlock command={FINALIZE_COMMAND} />
-            <Notes
-              items={[t('config.removed.why'), t('config.removed.full')]}
-            />
-          </div>
-        </div>
+        <ReadonlySetting
+          label={t('config.retention.label')}
+          value={t('config.retention.days', { count: Number(retention.value) })}
+          reason={readonlyText(retention)}
+        />
       )}
-    </section>
+      <div className='mt-3 border-t pt-3'>
+        {editable(max) ? (
+          <label className='flex flex-wrap items-center gap-2 text-sm'>
+            <span>{t('config.retention.maxLabel')}</span>
+            <Input
+              type='number'
+              inputMode='numeric'
+              min={SETTING_LIMITS.maxOccurrencesPerSchedule.min}
+              max={SETTING_LIMITS.maxOccurrencesPerSchedule.max}
+              className='w-28'
+              aria-invalid={!limitValid}
+              value={limit}
+              onChange={(event) => setLimit(event.target.value)}
+            />
+            <span className='text-xs text-muted-foreground'>
+              {t('config.retention.maxHint')}
+            </span>
+          </label>
+        ) : (
+          <ReadonlySetting
+            label={t('config.retention.maxLabel')}
+            value={String(max.value)}
+            reason={readonlyText(max)}
+          />
+        )}
+      </div>
+      {!daysValid || !limitValid ? (
+        <p role='alert' className='mt-2 text-sm text-destructive'>
+          {t('config.retention.invalid')}
+        </p>
+      ) : null}
+      {editable(retention) || editable(max) ? (
+        <div className='mt-3 flex flex-wrap items-center gap-2'>
+          <Button
+            disabled={busy || !changed || !daysValid || !limitValid}
+            onClick={() =>
+              void save(
+                {
+                  ...(editable(retention) && daysValue !== retention.value
+                    ? { retentionDays: daysValue }
+                    : {}),
+                  ...(editable(max) && limitValue !== max.value
+                    ? { maxOccurrencesPerSchedule: limitValue }
+                    : {}),
+                },
+                t('config.retention.saved'),
+              )
+            }
+          >
+            {t('config.retention.save')}
+          </Button>
+          {stored ? (
+            <Button
+              variant='ghost'
+              disabled={busy}
+              onClick={() =>
+                void save({ restore: true }, t('config.retention.restored'))
+              }
+            >
+              {t('config.retention.restore')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function ReadonlySetting({
+  label,
+  value,
+  reason,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly reason: string;
+}): ReactElement {
+  return (
+    <div className='text-sm'>
+      <div className='flex flex-wrap items-baseline gap-2'>
+        <span className='text-muted-foreground'>{label}</span>
+        <span className='font-medium tabular-nums'>{value}</span>
+      </div>
+      <p className='mt-1 text-xs text-muted-foreground'>{reason}</p>
+    </div>
+  );
+}
+
+function SafetyCard({
+  autoPrune,
+}: {
+  readonly autoPrune: SchedulerSettingView;
+}): ReactElement {
+  const { t } = useSchedulerTranslation();
+  const sourceOf = useSourceLabel();
+  return (
+    <Card title={t('config.safety.title')}>
+      <ul className='space-y-1.5 text-sm text-muted-foreground'>
+        <li>
+          <Rich text={t('config.safety.declare')} />
+        </li>
+        <li>
+          <Rich text={t('config.safety.readOnly')} />
+        </li>
+        <li>
+          <Rich text={t('config.safety.sync')} />
+        </li>
+        <li>
+          <Rich text={t('config.safety.idempotent')} />
+        </li>
+      </ul>
+      <p className='mt-3 text-xs text-muted-foreground'>
+        <Code>scheduler.autoPrune</Code>{' '}
+        {t('config.safety.autoPrune', {
+          value: t(autoPrune.value ? 'config.safety.on' : 'config.safety.off'),
+          source: sourceOf(autoPrune),
+        })}
+      </p>
+    </Card>
   );
 }

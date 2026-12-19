@@ -3,85 +3,72 @@ import {
   authorizationToken,
   type AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorHandler,
   apiErrorResponses,
   apiValidator,
-  describeRoute,
   listResponse,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 import {
-  schedulerServiceToken,
-  ScheduleNotFoundError,
-  encodeOccurrencePageToken,
   OccurrenceListQuery,
-  ScheduleOccurrenceSchema,
+  OccurrencePageMeta,
+  OccurrenceSchema,
   ScheduleParams,
-  tags,
-  scheduleNotFoundResponse,
+  encodePageToken,
+  noStore,
+  occurrenceQueryOf,
   readDescription,
   requireSettings,
-  scheduleNotFound,
+  scheduleNotFoundResponse,
+  schedulerAdministrationToken,
+  schedulerError,
+  tags,
 } from '@nocobase/app-plugin-scheduler/server/route-kit';
-import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-import {
-  defineApiRoutes,
-  type AppApiRouteContribution,
-} from '@nocobase/app-server/router';
+
 /** `GET /api/scheduler/schedules/:scheduleId/occurrences`. */
 const route: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes<AppPluginApplication>((app) => {
-    const { container } = app;
+  defineApiRoutes<AppPluginApplication>(({ container }) => {
     const router = new Hono<AuthorizationEnv>();
-
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
-    const scheduler = container.resolve(schedulerServiceToken);
-    const scheduleParams = apiValidator('param', ScheduleParams);
-    const read = requireSettings('read');
+    const scheduler = container.resolve(schedulerAdministrationToken);
     router
-      .onError((error, context) =>
-        apiErrorHandler(
-          error instanceof ScheduleNotFoundError
-            ? scheduleNotFound(error.scheduleId)
-            : error,
-          context,
-        ),
+      .onError(async (error, context) =>
+        apiErrorHandler(schedulerError(error), context),
       )
       .get(
         '/scheduler/schedules/:scheduleId/occurrences',
+        noStore,
         authentication.required({ scopedKeys: true }),
         authorization.middleware(),
-        read,
+        requireSettings('read'),
         describeRoute({
           tags,
-          summary: 'List the occurrences of a Schedule',
+          summary: "List a Schedule's runs",
           operationId: 'schedulerListOccurrences',
-          description: `The firings of a Schedule, newest first. Pages by \`pageToken\`: pass \`meta.nextPageToken\` back unchanged; it is absent on the last page. ${readDescription}`,
+          description: `The runs of one Schedule, newest planned first, narrowed by \`status\`, \`triggerType\` and a \`from\`/\`to\` range of planned times. Pages by a \`(scheduledAt, id)\` cursor: pass \`meta.nextPageToken\` back unchanged as \`pageToken\` with the same filters; a run recorded while paging neither repeats nor hides a row. A run still marked running whose lease expired reads as \`interrupted\`. ${readDescription}`,
           responses: {
-            200: listResponse(ScheduleOccurrenceSchema),
+            200: listResponse(OccurrenceSchema, OccurrencePageMeta),
             ...apiErrorResponses,
             404: scheduleNotFoundResponse,
           },
         }),
-        scheduleParams,
+        apiValidator('param', ScheduleParams),
         apiValidator('query', OccurrenceListQuery),
         async (context) => {
           const { scheduleId } = context.req.valid('param');
-          const { pageSize, pageToken: offset } = context.req.valid('query');
-          if (!(await scheduler.get(scheduleId)))
-            throw scheduleNotFound(scheduleId);
-          // One row past the page tells whether another page follows without counting the whole history.
-          const rows = await scheduler.listOccurrences(scheduleId, {
-            offset,
-            limit: pageSize + 1,
-          });
-          const hasMore = rows.length > pageSize;
+          const page = await scheduler.occurrences(
+            occurrenceQueryOf(context.req.valid('query'), scheduleId),
+          );
           return context.json({
-            data: rows.slice(0, pageSize),
-            meta: hasMore
-              ? { nextPageToken: encodeOccurrencePageToken(offset + pageSize) }
+            data: page.data,
+            meta: page.next
+              ? { nextPageToken: encodePageToken(page.next) }
               : {},
           });
         },

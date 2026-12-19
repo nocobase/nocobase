@@ -1,0 +1,477 @@
+import type { AppConfigAccessor } from '@nocobase/app-server/config';
+import { ApiError } from '@nocobase/app-server/router';
+import type {
+  ManagedJobExecutorService,
+  ScheduleExecutor,
+} from '@nocobase/jobs';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
+
+import {
+  RETRYABLE_STATUSES,
+  SCHEDULER_ERROR_REASONS,
+  type OccurrenceView,
+  type ScheduleDetailView,
+  type ScheduleListMeta,
+  type ScheduleRunReceipt,
+  type SchedulerConfigChange,
+  type SchedulerConfigUpdate,
+  type ScheduleView,
+  type ScheduleVisibility,
+  type SchedulerJobsView,
+} from '../shared/types.js';
+import { readSettingsView, updateSchedulerSettings } from './config.js';
+import type { SchedulerGovernor } from './governor.js';
+import type { SchedulerJobsDescription } from './jobs-info.js';
+import {
+  OccurrenceNotFoundError,
+  dateOf,
+  isoOf,
+  jsonOf,
+  numberOf,
+  occurrenceView,
+  type DefinitionRow,
+  type OccurrenceQuery,
+  type ScheduleStore,
+} from './store.js';
+import { upcomingRuns } from './upcoming.js';
+
+/** Translates a stored label: `{ key, ns }` through the request's language, falling back to `defaultValue`. */
+export type LabelTranslator = (
+  label: { readonly key: string; readonly ns: string },
+  defaultValue: string,
+) => string;
+
+const SCHEDULER = 'scheduler';
+/** How many upcoming firings a Schedule's detail lists. */
+const UPCOMING_RUNS = 3;
+
+const error = (
+  status:
+    | 'PERMISSION_DENIED'
+    | 'ABORTED'
+    | 'FAILED_PRECONDITION'
+    | 'UNAVAILABLE'
+    | 'NOT_FOUND',
+  reason: string,
+  message: string,
+) => new ApiError({ status, reason, domain: SCHEDULER, message });
+
+export interface SchedulerAdministrationOptions {
+  readonly store: ScheduleStore;
+  readonly governor: SchedulerGovernor;
+  readonly jobs: () => ManagedJobExecutorService | undefined;
+  readonly config: AppConfigAccessor;
+  readonly describeJobs: () => SchedulerJobsDescription;
+  readonly now?: () => Date;
+}
+
+/** What the Scheduler's HTTP routes read and change. Internal to this package; reached through its token. */
+export class SchedulerAdministration {
+  private readonly now: () => Date;
+
+  public constructor(private readonly options: SchedulerAdministrationOptions) {
+    this.now = options.now ?? (() => new Date());
+  }
+
+  private get store(): ScheduleStore {
+    return this.options.store;
+  }
+
+  public async list(
+    query: { page: number; pageSize: number; visibility?: ScheduleVisibility },
+    translate: LabelTranslator,
+    canManage: boolean,
+  ): Promise<{ data: ScheduleView[]; meta: ScheduleListMeta }> {
+    const [rows, total, counts, jobs] = await Promise.all([
+      this.store.definitions({
+        ...(query.visibility ? { visibility: query.visibility } : {}),
+        offset: (query.page - 1) * query.pageSize,
+        limit: query.pageSize,
+      }),
+      this.store.countDefinitions(query.visibility),
+      this.store.counts(),
+      this.jobsView(canManage),
+    ]);
+    return {
+      data: await this.views(rows, translate),
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total,
+        counts,
+        canManage,
+        jobs,
+      },
+    };
+  }
+
+  public async detail(
+    id: string,
+    translate: LabelTranslator,
+  ): Promise<ScheduleDetailView> {
+    const row = await this.store.requireDefinition(id);
+    const [view] = await this.views([row], translate);
+    const from = isoOf(row.fromDate);
+    const to = isoOf(row.toDate);
+    const limit = numberOf(row.runLimit);
+    return {
+      ...view,
+      upcomingRuns:
+        view.scheduleStatus === 'active'
+          ? upcomingRuns(
+              {
+                ...(view.cron ? { cron: view.cron } : {}),
+                ...(view.everyMs ? { everyMs: view.everyMs } : {}),
+                timezone: view.timezone,
+                ...(from ? { from } : {}),
+                ...(to ? { to } : {}),
+                ...(limit !== undefined ? { limit } : {}),
+                runCount: view.runCount,
+                ...(view.nextRunAt ? { nextRunAt: view.nextRunAt } : {}),
+              },
+              UPCOMING_RUNS,
+              this.now(),
+            )
+          : [],
+    };
+  }
+
+  /** One page of runs; a cursor past the last row of the page when there may be more. */
+  public async occurrences(
+    query: OccurrenceQuery,
+    translate?: LabelTranslator,
+  ): Promise<{
+    data: OccurrenceView[];
+    next?: { scheduledAt: string; id: string };
+  }> {
+    if (query.scheduleId !== undefined)
+      await this.store.requireDefinition(query.scheduleId);
+    const rows = await this.store.occurrences(
+      { ...query, limit: query.limit + 1 },
+      translate !== undefined,
+    );
+    const page = rows.slice(0, query.limit);
+    const now = this.now();
+    const data = page.map((row) => {
+      const view = occurrenceView(row, now, {
+        overlap: row.definitionOverlap,
+        activeOccurrenceId: row.definitionActiveOccurrenceId,
+        leaseExpiresAt: row.definitionLeaseExpiresAt,
+      });
+      if (!translate) return view;
+      const label = labelOf(row.scheduleTitleI18n);
+      const fallback =
+        row.scheduleTitle || row.scheduleJobName || view.scheduleId;
+      return {
+        ...view,
+        scheduleTitle: label ? translate(label, fallback) : fallback,
+      };
+    });
+    const last = data.at(-1);
+    return {
+      data,
+      ...(rows.length > query.limit && last
+        ? { next: { scheduledAt: last.scheduledAt, id: last.id } }
+        : {}),
+    };
+  }
+
+  public async setEnabled(
+    id: string,
+    enabled: boolean,
+    translate: LabelTranslator,
+  ): Promise<ScheduleView> {
+    const row = await this.store.requireDefinition(id);
+    if (!Number(row.pausable))
+      throw error(
+        'PERMISSION_DENIED',
+        SCHEDULER_ERROR_REASONS.operationDisabled,
+        'This schedule cannot be switched on or off: its code does not set meta.pausable.',
+      );
+    this.assertActive(row);
+    const executor = this.executor(row);
+    const database = this.options.store;
+    await database.setEnabled(row.id, enabled);
+    if (enabled) {
+      const descriptor = this.options
+        .jobs()
+        ?.listRegisteredSchedules()
+        .find(
+          ({ scope, job }) => scope === row.scope && job.name === row.jobName,
+        );
+      if (!descriptor) throw this.unavailable();
+      const receipt = await executor.addJob(descriptor.job);
+      if (receipt.scheduledAt)
+        await database.setNextRun(row.id, receipt.scheduledAt);
+    } else {
+      await executor.removeJob(String(row.jobName));
+    }
+    const [view] = await this.views(
+      [await this.store.requireDefinition(id)],
+      translate,
+    );
+    return view;
+  }
+
+  /** Runs a schedule now, recorded as `manual` and without moving its planned firings. */
+  public async run(
+    id: string,
+    userId: string | undefined,
+  ): Promise<ScheduleRunReceipt> {
+    const row = await this.store.requireDefinition(id);
+    this.assertManual(row);
+    this.assertActive(row);
+    return this.enqueue(row, userId);
+  }
+
+  /** Runs a failed or interrupted firing's schedule again, as a new manual run. */
+  public async retry(
+    occurrenceId: string,
+    userId: string | undefined,
+  ): Promise<ScheduleRunReceipt> {
+    const occurrence = await this.store.occurrence(occurrenceId);
+    if (!occurrence) throw new OccurrenceNotFoundError(occurrenceId);
+    const row = await this.store.requireDefinition(occurrence.scheduleId);
+    this.assertManual(row);
+    this.assertActive(row);
+    // A firing still marked running whose lease expired is closed first, as the next firing would.
+    const closed =
+      occurrence.status === 'running'
+        ? await this.options.governor.closeExpired(occurrence)
+        : true;
+    const status =
+      occurrence.status === 'running' && closed
+        ? 'interrupted'
+        : occurrence.status;
+    if (!closed || !RETRYABLE_STATUSES.includes(status))
+      throw error(
+        'ABORTED',
+        SCHEDULER_ERROR_REASONS.notRetryable,
+        `Only a failed or interrupted run can be retried; this one is ${closed ? status : 'still running'}.`,
+      );
+    return this.enqueue(await this.store.requireDefinition(row.id), userId);
+  }
+
+  private async enqueue(
+    row: DefinitionRow,
+    userId: string | undefined,
+  ): Promise<ScheduleRunReceipt> {
+    const executor = this.executor(row);
+    if (row.overlap !== 'allow' && this.running(row))
+      throw error(
+        'ABORTED',
+        SCHEDULER_ERROR_REASONS.alreadyRunning,
+        'This schedule is running; it does not allow overlapping runs.',
+      );
+    const manual = await this.options.governor.recordManual(row, userId);
+    let receipt: Awaited<ReturnType<ScheduleExecutor['triggerNow']>>;
+    try {
+      receipt = await executor.triggerNow(String(row.jobName), {
+        jobId: manual.jobId,
+      });
+    } catch (cause) {
+      await this.options.governor.discardManual(manual.occurrenceId);
+      throw new ApiError({
+        status: 'UNAVAILABLE',
+        reason: SCHEDULER_ERROR_REASONS.unavailable,
+        domain: SCHEDULER,
+        message: `The schedule could not be run: ${cause instanceof Error ? cause.message : String(cause)}`,
+      });
+    }
+    return {
+      occurrenceId: manual.occurrenceId,
+      scheduleId: row.id,
+      enqueuedAt: receipt.enqueuedAt.toISOString(),
+    };
+  }
+
+  /** Saves the history retention settings to the configuration store. */
+  public updateSettings(
+    input: SchedulerConfigUpdate,
+    actor: string,
+  ): Promise<SchedulerConfigChange> {
+    return updateSchedulerSettings(this.options.config, input, actor);
+  }
+
+  public async jobsView(canManage: boolean): Promise<SchedulerJobsView> {
+    const description = this.options.describeJobs();
+    const jobs = this.options.jobs();
+    const queues = jobs ? await jobs.describeQueues().catch(() => []) : [];
+    return {
+      configuration: description.configuration,
+      selectedBy: description.selectedBy,
+      adapter: description.adapter,
+      multiInstance: description.multiInstance,
+      ...(description.persistencePath
+        ? { persistencePath: description.persistencePath }
+        : {}),
+      concurrency: description.concurrency,
+      attempts: description.attempts,
+      ...(description.namespace ? { namespace: description.namespace } : {}),
+      ...(description.connection ? { connection: description.connection } : {}),
+      queues: queues.map((queue) => ({
+        scope: queue.scope,
+        backend: queue.backend,
+        ...(queue.counts
+          ? {
+              counts: {
+                ...(queue.counts as unknown as Record<string, number>),
+              },
+            }
+          : {}),
+      })),
+      settings: readSettingsView(this.options.config, canManage),
+    };
+  }
+
+  private assertManual(row: DefinitionRow): void {
+    if (!Number(row.manualTrigger))
+      throw error(
+        'PERMISSION_DENIED',
+        SCHEDULER_ERROR_REASONS.operationDisabled,
+        'This schedule cannot be run by hand: its code does not set meta.manualTrigger.',
+      );
+  }
+
+  private assertActive(row: DefinitionRow): void {
+    if (row.lifecycleState !== 'active')
+      throw error(
+        'FAILED_PRECONDITION',
+        SCHEDULER_ERROR_REASONS.inactive,
+        'This schedule is no longer registered by its code.',
+      );
+  }
+
+  private unavailable(): ApiError {
+    return error(
+      'UNAVAILABLE',
+      SCHEDULER_ERROR_REASONS.unavailable,
+      'The plugin that registers this schedule is not running in this instance.',
+    );
+  }
+
+  private executor(row: DefinitionRow): ScheduleExecutor {
+    const executor = row.scope
+      ? this.options.jobs()?.findScheduleExecutor(row.scope)
+      : undefined;
+    if (!executor) throw this.unavailable();
+    return executor;
+  }
+
+  /** Whether a firing holds the schedule's lease now. */
+  private running(row: DefinitionRow): boolean {
+    const expiresAt = dateOf(row.leaseExpiresAt);
+    return Boolean(
+      row.activeLeaseToken &&
+      expiresAt &&
+      expiresAt.getTime() > this.now().getTime(),
+    );
+  }
+
+  private async views(
+    rows: readonly DefinitionRow[],
+    translate: LabelTranslator,
+  ): Promise<ScheduleView[]> {
+    const [lastRuns, succeeded] = await Promise.all([
+      this.store.lastRuns(
+        rows.flatMap((row) =>
+          row.lastOccurrenceId ? [row.lastOccurrenceId] : [],
+        ),
+      ),
+      this.store.succeededCounts(rows.map((row) => row.id)),
+    ]);
+    const now = this.now();
+    return rows.map((row): ScheduleView => {
+      const enabled = Boolean(Number(row.enabled));
+      const active = row.lifecycleState === 'active';
+      const everyMs = numberOf(row.everyMs);
+      const jobName = row.jobName ?? row.key;
+      const titleLabel = labelOf(row.titleI18n);
+      const descriptionLabel = labelOf(row.descriptionI18n);
+      const title = titleLabel
+        ? translate(titleLabel, row.title || jobName)
+        : row.title || jobName;
+      const description = descriptionLabel
+        ? translate(descriptionLabel, row.description ?? '')
+        : (row.description ?? undefined);
+      const from = isoOf(row.fromDate);
+      const to = isoOf(row.toDate);
+      const limit = numberOf(row.runLimit);
+      const runCount = Number(row.runCount ?? 0);
+      const stored = dateOf(row.nextRunAt);
+      const scheduleStatus = !active
+        ? 'inactive'
+        : enabled
+          ? 'active'
+          : 'paused';
+      const nextRunAt =
+        scheduleStatus !== 'active'
+          ? undefined
+          : stored && stored.getTime() > now.getTime()
+            ? stored.toISOString()
+            : upcomingRuns(
+                {
+                  ...(row.cron ? { cron: row.cron } : {}),
+                  ...(everyMs ? { everyMs } : {}),
+                  timezone: row.timezone,
+                  ...(from ? { from } : {}),
+                  ...(to ? { to } : {}),
+                  ...(limit !== undefined ? { limit } : {}),
+                  runCount,
+                  ...(stored ? { nextRunAt: stored.toISOString() } : {}),
+                },
+                1,
+                now,
+              )[0];
+      const lastRunAt = isoOf(row.lastRunAt);
+      const lastRun = row.lastOccurrenceId
+        ? lastRuns.get(row.lastOccurrenceId)
+        : undefined;
+      return {
+        id: row.id,
+        scope: row.scope ?? '',
+        jobName,
+        backendName: row.backendName ?? 'memory',
+        visibility: row.visibility === 'system' ? 'system' : 'business',
+        title,
+        ...(description ? { description } : {}),
+        ...(row.cron ? { cron: row.cron } : {}),
+        ...(everyMs ? { everyMs } : {}),
+        timezone: row.timezone,
+        overlap: row.overlap === 'allow' ? 'allow' : 'skip',
+        pausable: Boolean(Number(row.pausable)),
+        manualTrigger: Boolean(Number(row.manualTrigger)),
+        enabled,
+        lifecycleState: active ? 'active' : 'inactive',
+        ...(row.inactiveReason ? { inactiveReason: row.inactiveReason } : {}),
+        scheduleStatus,
+        running: this.running(row),
+        runCount,
+        succeededCount: succeeded.get(row.id) ?? 0,
+        ...(nextRunAt ? { nextRunAt } : {}),
+        ...(lastRunAt ? { lastRunAt } : {}),
+        ...(lastRun ? { lastRun } : {}),
+      };
+    });
+  }
+}
+
+function labelOf(
+  value: string | null | undefined,
+): { key: string; ns: string } | undefined {
+  const parsed = jsonOf(value);
+  return parsed &&
+    typeof parsed.key === 'string' &&
+    typeof parsed.ns === 'string'
+    ? { key: parsed.key, ns: parsed.ns }
+    : undefined;
+}
+
+/** The administration service the routes resolve. */
+export const schedulerAdministrationToken: ServiceToken<SchedulerAdministration> =
+  createServiceToken<SchedulerAdministration>(
+    '@nocobase/app-plugin-scheduler/administration',
+  );

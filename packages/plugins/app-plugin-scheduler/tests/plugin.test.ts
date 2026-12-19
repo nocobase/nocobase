@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import packageMetadata from '../package.json' with { type: 'json' };
 import plugin from '../server/index.js';
+import serverLocales from '../server/locales/index.js';
 
 describe('@nocobase/app-plugin-scheduler', () => {
   it('declares only its selected Server capabilities', () => {
@@ -46,6 +47,25 @@ describe('@nocobase/app-plugin-scheduler', () => {
         'utf8',
       );
       expect(content.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('translates every server text into all twelve languages', async () => {
+    const keys = (value: unknown, prefix = ''): string[] =>
+      value && typeof value === 'object'
+        ? Object.entries(value).flatMap(([key, child]) =>
+            keys(child, `${prefix}${key}.`),
+          )
+        : [prefix.slice(0, -1)];
+    const english = keys((await serverLocales['en-US']!()).default);
+    expect(english).toContain('audit.operations.runSchedule');
+    expect(Object.keys(serverLocales)).toHaveLength(12);
+    for (const [language, load] of Object.entries(serverLocales)) {
+      const resource = (await load()).default;
+      expect({ language, keys: keys(resource).sort() }).toEqual({
+        language,
+        keys: [...english].sort(),
+      });
     }
   });
 });

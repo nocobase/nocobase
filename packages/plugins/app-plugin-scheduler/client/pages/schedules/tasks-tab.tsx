@@ -1,17 +1,19 @@
 /**
- * The Tasks tab: what needs attention, four totals, filters by state and a search, and every Schedule with its rule,
- * next and last run, totals, state and switch. A row opens the Schedule's detail.
+ * The Tasks tab: a banner for the tasks whose latest run failed, four totals that also filter, the task type as
+ * segments, a status select and a search, and every task with its rule, next and last run and what can be done with it.
+ * Every task is read-only by default; the controls show only where its code and the reader's permission allow them.
  */
 import { useLocale } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { CalendarClockIcon, SearchIcon, TriangleAlertIcon } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
-
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '../../components/ui/alert.js';
+  CalendarClockIcon,
+  ChevronRightIcon,
+  SearchIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
+
 import {
   Empty,
   EmptyDescription,
@@ -21,6 +23,13 @@ import {
 } from '../../components/ui/empty.js';
 import { Input } from '../../components/ui/input.js';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select.js';
+import {
   Table,
   TableBody,
   TableCell,
@@ -28,271 +37,424 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table.js';
-import type { Schedule } from '../../lib/api.js';
+import type {
+  ScheduleCounts,
+  ScheduleView,
+  ScheduleVisibility,
+} from '../../lib/api.js';
 import { useCronDescriber } from '../../lib/cron.js';
 import {
-  describeCron,
+  describeRule,
   formatFullTime,
+  formatRelative,
   formatTime,
   isCommonCron,
+  ruleExpression,
 } from '../../lib/format.js';
-import {
-  attentionOf,
-  scheduleState,
-  type Attention,
-} from '../../lib/schedule-state.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
 import {
-  Code,
-  Notes,
+  matchesSearch,
+  matchesState,
+  needsAttention,
+  nextToRun,
+  STATE_FILTERS,
+  type StateFilter,
+} from '../../lib/schedule-state.js';
+import { reasonText } from './occurrence-text.js';
+import {
   ResetButton,
   Rich,
   Segments,
-  StateTag,
   StatusTag,
+  VisibilityTag,
 } from './parts.js';
-import { ScheduleSwitch } from './schedule-switch.js';
+import { ScheduleActions } from './schedule-actions.js';
 
-const FILTERS = ['all', 'running', 'attention', 'paused', 'removed'] as const;
-type Filter = (typeof FILTERS)[number];
+type VisibilityFilter = 'all' | ScheduleVisibility;
+
+/** The link that opens a task's detail, keeping the rest of the page's URL as it is. */
+function scheduleHref(id: string): string {
+  return `?schedule=${encodeURIComponent(id)}`;
+}
 
 export interface TasksTabProps {
-  readonly schedules: readonly Schedule[];
+  readonly schedules: readonly ScheduleView[];
+  readonly counts: ScheduleCounts;
   readonly now: number;
   readonly canManage: boolean;
   readonly onOpen: (id: string) => void;
-  readonly onChanged: (schedule: Schedule) => void;
-  /** Opens the Runs tab, from the note on what Running and the totals mean; without it the note has no link. */
-  readonly onShowRuns?: () => void;
+  readonly onChanged: () => void;
 }
 
 export function TasksTab({
   schedules,
+  counts,
   now,
   canManage,
   onOpen,
   onChanged,
-  onShowRuns,
 }: TasksTabProps): ReactElement {
   const { t } = useSchedulerTranslation();
-  const [filter, setFilter] = useState<Filter>('all');
+  const { locale } = useLocale();
+  const [visibility, setVisibility] = useState<VisibilityFilter>('all');
+  const [state, setState] = useState<StateFilter>('all');
   const [search, setSearch] = useState('');
-  const attention = useMemo(
-    () =>
-      schedules
-        .map((schedule) => attentionOf(schedule, now))
-        .filter((item): item is Attention => item !== undefined),
-    [schedules, now],
-  );
-  const needing = useMemo(
-    () => new Set(attention.map((item) => item.schedule.id)),
-    [attention],
-  );
-  const matches = (schedule: Schedule, which: Filter): boolean => {
-    const state = scheduleState(schedule);
-    switch (which) {
-      case 'all':
-        return true;
-      case 'attention':
-        return needing.has(schedule.id);
-      case 'running':
-        return state === 'running';
-      case 'paused':
-        return state === 'paused';
-      case 'removed':
-        return state === 'removed';
-    }
-  };
   if (schedules.length === 0) return <EmptySchedules />;
-  const query = search.trim().toLowerCase();
+  const failing = schedules.filter(needsAttention);
+  const next = nextToRun(schedules);
   const shown = schedules.filter(
     (schedule) =>
-      matches(schedule, filter) &&
-      (!query ||
-        schedule.title.toLowerCase().includes(query) ||
-        schedule.key.toLowerCase().includes(query)),
+      (visibility === 'all' || schedule.visibility === visibility) &&
+      matchesState(schedule, state) &&
+      matchesSearch(schedule, search),
   );
-  const running = schedules.filter((item) => scheduleState(item) === 'running');
-  const next = running
-    .filter((item) => item.nextRunAt !== undefined)
-    .sort((a, b) => Date.parse(a.nextRunAt!) - Date.parse(b.nextRunAt!))[0];
+  const filtered = visibility !== 'all' || state !== 'all' || search !== '';
   return (
     <div className='space-y-4'>
-      {attention.length > 0 ? <AttentionAlert items={attention} /> : null}
+      {failing.length > 0 ? (
+        <AttentionBanner schedules={failing} onOpen={onOpen} />
+      ) : null}
       <div className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-        <Stat value={String(schedules.length)} label={t('tasks.stats.total')} />
-        <Stat value={String(running.length)} label={t('tasks.stats.running')} />
-        <Stat
-          value={String(attention.length)}
-          label={t('tasks.stats.attention')}
-          danger={attention.length > 0}
-        />
-        <NextRun schedule={next} now={now} />
-      </div>
-      <div className='flex flex-wrap items-center gap-2'>
-        <div className='relative w-full sm:w-64'>
-          <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('tasks.filters.search')}
-            aria-label={t('tasks.filters.search')}
-            className='pl-8'
-          />
-        </div>
-        <Segments
-          label={t('tasks.columns.state')}
-          value={filter}
-          onChange={setFilter}
-          options={FILTERS.flatMap((which) => {
-            const count = schedules.filter((item) =>
-              matches(item, which),
-            ).length;
-            // An empty state is left out unless it is chosen, so it can still be switched off.
-            if (which !== 'all' && which !== filter && count === 0) return [];
-            return [
-              { value: which, label: t(`tasks.filters.${which}`), count },
-            ];
+        <Kpi
+          active={state === 'all'}
+          onClick={() => setState('all')}
+          label={t('tasks.kpi.all')}
+          value={counts.all}
+          sub={t('tasks.kpi.allSub', {
+            business: counts.business,
+            system: counts.system,
           })}
         />
-        {filter !== 'all' || query ? (
+        <Kpi
+          active={state === 'enabled'}
+          onClick={() => setState('enabled')}
+          label={t('tasks.kpi.enabled')}
+          value={counts.enabled}
+          sub={t('tasks.kpi.enabledSub', { paused: counts.paused })}
+        />
+        <Kpi
+          active={state === 'attention'}
+          onClick={() => setState('attention')}
+          label={t('tasks.kpi.attention')}
+          value={counts.attention}
+          danger={counts.attention > 0}
+          sub={
+            counts.attention > 0
+              ? t('tasks.kpi.attentionSub')
+              : t('tasks.kpi.healthy')
+          }
+        />
+        <Kpi
+          onClick={next ? () => onOpen(next.id) : undefined}
+          label={t('tasks.kpi.next')}
+          value={
+            next
+              ? (formatRelative(next.nextRunAt, locale, now) ?? '')
+              : t('tasks.kpi.nextNone')
+          }
+          small
+          sub={next?.title ?? ''}
+        />
+      </div>
+      <div className='flex flex-wrap items-center gap-2'>
+        <Segments
+          label={t('tasks.segments.label')}
+          value={visibility}
+          onChange={setVisibility}
+          options={[
+            { value: 'all', label: t('tasks.segments.all'), count: counts.all },
+            {
+              value: 'business',
+              label: t('tasks.segments.business'),
+              count: counts.business,
+            },
+            {
+              value: 'system',
+              label: t('tasks.segments.system'),
+              count: counts.system,
+            },
+          ]}
+        />
+        <Select
+          items={STATE_FILTERS.map((value) => ({
+            value,
+            label: t(`tasks.state.${value}`),
+          }))}
+          value={state}
+          onValueChange={(value) => {
+            if (value) setState(value);
+          }}
+        >
+          <SelectTrigger
+            aria-label={t('tasks.state.label')}
+            className='font-normal'
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {STATE_FILTERS.map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(`tasks.state.${value}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {filtered ? (
           <ResetButton
             onClick={() => {
-              setFilter('all');
+              setVisibility('all');
+              setState('all');
               setSearch('');
             }}
           />
         ) : null}
+        <div className='relative w-full sm:ml-auto sm:w-72'>
+          <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
+          <Input
+            type='search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('tasks.search')}
+            aria-label={t('tasks.search')}
+            className='pl-8'
+          />
+        </div>
       </div>
-      {shown.length === 0 ? (
-        <p className='rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'>
-          {t('tasks.noMatch')}
-        </p>
-      ) : (
-        <ScheduleList
-          schedules={shown}
-          now={now}
-          canManage={canManage}
-          onOpen={onOpen}
-          onChanged={onChanged}
-        />
-      )}
-      {canManage ? null : (
-        <p className='text-xs text-muted-foreground'>{t('tasks.readOnly')}</p>
-      )}
-      <Notes
-        items={[
-          onShowRuns
-            ? {
-                text: t('tasks.notes.running'),
-                action: (
-                  <button
-                    type='button'
-                    className='cursor-pointer font-medium text-primary underline-offset-4 hover:underline'
-                    onClick={onShowRuns}
-                  >
-                    {t('tasks.notes.showRuns')}
-                  </button>
-                ),
-              }
-            : t('tasks.notes.running'),
-          t('tasks.notes.pause'),
-          t('tasks.notes.removed'),
-          t('tasks.notes.internal'),
-        ]}
+      <TaskTable
+        schedules={shown}
+        now={now}
+        canManage={canManage}
+        onOpen={onOpen}
+        onChanged={onChanged}
       />
+      <p className='text-xs text-muted-foreground'>
+        <Rich text={t('tasks.note')} />
+      </p>
     </div>
   );
 }
 
-function Stat({
-  value,
+function Kpi({
   label,
+  value,
+  sub,
+  active = false,
   danger = false,
+  small = false,
+  onClick,
 }: {
-  readonly value: string;
   readonly label: string;
+  readonly value: ReactNode;
+  readonly sub: string;
+  readonly active?: boolean;
   readonly danger?: boolean;
+  readonly small?: boolean;
+  readonly onClick?: () => void;
 }): ReactElement {
   return (
-    <div className='rounded-xl border bg-card px-4 py-3'>
+    <button
+      type='button'
+      disabled={!onClick}
+      aria-pressed={onClick ? active : undefined}
+      onClick={onClick}
+      className={cn(
+        'rounded-xl border bg-card p-4 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 enabled:cursor-pointer enabled:hover:bg-muted/40 disabled:cursor-default',
+        active && 'border-foreground/60 ring-1 ring-foreground/20',
+      )}
+    >
+      <div className='text-xs text-muted-foreground'>{label}</div>
       <div
         className={cn(
-          'text-2xl font-semibold tabular-nums',
+          'mt-1 font-semibold tabular-nums',
+          small ? 'text-base' : 'text-2xl',
           danger && 'text-destructive',
         )}
       >
         {value}
       </div>
-      <div className='mt-1 truncate text-xs text-muted-foreground'>{label}</div>
+      <div className='mt-1 truncate text-xs text-muted-foreground'>{sub}</div>
+    </button>
+  );
+}
+
+function AttentionBanner({
+  schedules,
+  onOpen,
+}: {
+  readonly schedules: readonly ScheduleView[];
+  readonly onOpen: (id: string) => void;
+}): ReactElement {
+  const { t } = useSchedulerTranslation();
+  const first = schedules[0];
+  const reason = reasonText(t, first.lastRun?.reason);
+  return (
+    <div
+      role='alert'
+      className='flex flex-col gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between'
+    >
+      <div className='flex min-w-0 items-start gap-2'>
+        <TriangleAlertIcon className='mt-0.5 size-4 shrink-0 text-destructive' />
+        <span className='min-w-0'>
+          <strong className='font-medium'>
+            {t('tasks.attention.title', { count: schedules.length })}
+          </strong>{' '}
+          <span className='text-muted-foreground'>
+            {reason
+              ? t('tasks.attention.first', { title: first.title, reason })
+              : first.title}
+          </span>
+        </span>
+      </div>
+      <Link
+        to={scheduleHref(first.id)}
+        onClick={(event) => {
+          event.preventDefault();
+          onOpen(first.id);
+        }}
+        className='inline-flex shrink-0 items-center gap-1 font-medium text-destructive underline-offset-4 hover:underline'
+      >
+        {t('tasks.attention.open')}
+        <ChevronRightIcon className='size-4' />
+      </Link>
     </div>
   );
 }
 
-function NextRun({
-  schedule,
+function TaskTable({
+  schedules,
   now,
+  canManage,
+  onOpen,
+  onChanged,
 }: {
-  readonly schedule: Schedule | undefined;
+  readonly schedules: readonly ScheduleView[];
   readonly now: number;
+  readonly canManage: boolean;
+  readonly onOpen: (id: string) => void;
+  readonly onChanged: () => void;
 }): ReactElement {
   const { t } = useSchedulerTranslation();
   const { locale } = useLocale();
-  return (
-    <Stat
-      value={
-        formatTime(schedule?.nextRunAt, locale, new Date(now)) ?? t('page.none')
-      }
-      label={
-        schedule
-          ? t('tasks.stats.nextOf', { title: schedule.title })
-          : t('tasks.stats.next')
-      }
-    />
+  const describer = useCronDescriber(
+    schedules.some((schedule) => schedule.cron && !isCommonCron(schedule.cron)),
   );
-}
-
-function AttentionAlert({
-  items,
-}: {
-  readonly items: readonly Attention[];
-}): ReactElement {
-  const { t } = useSchedulerTranslation();
-  const { locale } = useLocale();
   return (
-    <Alert className='border-amber-500/30 bg-amber-500/5 text-amber-900 dark:text-amber-200'>
-      <TriangleAlertIcon />
-      <AlertTitle>
-        {t('tasks.attention.title', { count: items.length })}
-      </AlertTitle>
-      <AlertDescription className='text-amber-900/90 dark:text-amber-200/90'>
-        <ul className='space-y-0.5'>
-          {items.map(({ kind, schedule }) => (
-            <li key={schedule.id}>
-              <Rich
-                text={
-                  kind === 'target'
-                    ? t('tasks.attention.target', {
-                        title: schedule.title,
-                        target: `\`${schedule.targetType}\``,
-                        state: t(`targetState.${schedule.targetState}`),
-                      })
-                    : kind === 'waiting'
-                      ? t('tasks.attention.waiting', {
-                          title: schedule.title,
-                          time: formatTime(schedule.lastRunAt, locale),
-                        })
-                      : t('tasks.attention.failed', {
-                          title: schedule.title,
-                          status: t(`status.${schedule.lastRun?.status}`),
-                        })
-                }
-              />
-            </li>
-          ))}
-        </ul>
-      </AlertDescription>
-    </Alert>
+    <div className='overflow-hidden rounded-xl border'>
+      <Table>
+        <TableHeader>
+          <TableRow className='bg-muted/40 hover:bg-muted/40'>
+            <TableHead>{t('tasks.columns.task')}</TableHead>
+            <TableHead>{t('tasks.columns.rule')}</TableHead>
+            <TableHead>{t('tasks.columns.next')}</TableHead>
+            <TableHead>{t('tasks.columns.last')}</TableHead>
+            <TableHead className='text-right'>
+              {t('tasks.columns.actions')}
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {schedules.length === 0 ? (
+            <TableRow className='hover:bg-transparent'>
+              <TableCell
+                colSpan={5}
+                className='py-8 text-center text-muted-foreground'
+              >
+                {t('tasks.noMatch')}
+              </TableCell>
+            </TableRow>
+          ) : (
+            schedules.map((schedule) => (
+              <TableRow
+                key={schedule.id}
+                className='cursor-pointer'
+                onClick={() => onOpen(schedule.id)}
+              >
+                <TableCell className='max-w-96'>
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <Link
+                      to={scheduleHref(schedule.id)}
+                      onClick={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        onOpen(schedule.id);
+                      }}
+                      className='font-medium underline-offset-4 hover:underline focus-visible:underline'
+                    >
+                      {schedule.title}
+                    </Link>
+                    <VisibilityTag visibility={schedule.visibility} />
+                  </div>
+                  <div className='mt-0.5 truncate font-mono text-xs text-muted-foreground'>
+                    {schedule.scope} · {schedule.jobName}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <div className='whitespace-nowrap'>
+                    {describeRule(schedule, t, locale, describer)}
+                  </div>
+                  <div className='font-mono text-xs text-muted-foreground'>
+                    {ruleExpression(schedule)}
+                    {schedule.cron ? ` · ${schedule.timezone}` : ''}
+                  </div>
+                </TableCell>
+                <TableCell
+                  className='whitespace-nowrap'
+                  title={formatFullTime(schedule.nextRunAt, locale)}
+                >
+                  {schedule.scheduleStatus === 'active' ? (
+                    (formatTime(schedule.nextRunAt, locale, new Date(now)) ??
+                    t('page.none'))
+                  ) : (
+                    <span className='text-muted-foreground'>
+                      {t(`scheduleStatus.${schedule.scheduleStatus}`)}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  {schedule.lastRun ? (
+                    <>
+                      <div className='flex items-center gap-1.5 whitespace-nowrap'>
+                        <StatusTag status={schedule.lastRun.status} />
+                        <span
+                          className='text-xs text-muted-foreground'
+                          title={formatFullTime(schedule.lastRunAt, locale)}
+                        >
+                          {formatRelative(
+                            schedule.lastRun.finishedAt ?? schedule.lastRunAt,
+                            locale,
+                            now,
+                          )}
+                        </span>
+                      </div>
+                      {schedule.lastRun.reason ? (
+                        <div className='mt-0.5 max-w-48 truncate text-xs text-muted-foreground'>
+                          {reasonText(t, schedule.lastRun.reason)}
+                        </div>
+                      ) : null}
+                    </>
+                  ) : (
+                    <span className='text-xs text-muted-foreground'>
+                      {t('tasks.neverRan')}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell
+                  className='text-right'
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <ScheduleActions
+                    schedule={schedule}
+                    canManage={canManage}
+                    onChanged={onChanged}
+                    compact
+                  />
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </div>
   );
 }
 
@@ -308,189 +470,7 @@ function EmptySchedules(): ReactElement {
         <EmptyDescription>
           <Rich text={t('empty.description')} />
         </EmptyDescription>
-        <EmptyDescription className='text-xs'>
-          {t('empty.internal')}
-        </EmptyDescription>
       </EmptyHeader>
     </Empty>
-  );
-}
-
-/** The rule as a sentence, then the cron expression and its time zone. */
-export function Rule({
-  schedule,
-}: {
-  readonly schedule: Pick<Schedule, 'cron' | 'timezone'>;
-}): ReactElement {
-  const { t } = useSchedulerTranslation();
-  const { locale } = useLocale();
-  const describer = useCronDescriber(!isCommonCron(schedule.cron));
-  const sentence = describeCron(schedule.cron, t, locale, describer);
-  return (
-    <div className='min-w-0'>
-      {sentence === schedule.cron ? null : <div>{sentence}</div>}
-      <div className='mt-0.5 text-xs text-muted-foreground'>
-        <Code>{schedule.cron}</Code> · {schedule.timezone}
-      </div>
-    </div>
-  );
-}
-
-function LastRun({
-  schedule,
-  now,
-}: {
-  readonly schedule: Schedule;
-  readonly now: number;
-}): ReactElement {
-  const { t } = useSchedulerTranslation();
-  const { locale } = useLocale();
-  const when = formatTime(schedule.lastRunAt, locale, new Date(now));
-  if (!when)
-    return <span className='text-muted-foreground'>{t('page.none')}</span>;
-  return (
-    <span
-      className='inline-flex flex-wrap items-center gap-1.5'
-      title={formatFullTime(schedule.lastRunAt, locale)}
-    >
-      {when}
-      {schedule.lastRun ? <StatusTag status={schedule.lastRun.status} /> : null}
-    </span>
-  );
-}
-
-function Totals({ schedule }: { readonly schedule: Schedule }): ReactElement {
-  const { t } = useSchedulerTranslation();
-  return (
-    <span className='text-xs text-muted-foreground'>
-      {t('tasks.totals', {
-        runs: schedule.runCount,
-        succeeded: schedule.completedCount,
-      })}
-    </span>
-  );
-}
-
-function ScheduleList({
-  schedules,
-  now,
-  canManage,
-  onOpen,
-  onChanged,
-}: Omit<TasksTabProps, 'schedules'> & {
-  readonly schedules: readonly Schedule[];
-}): ReactElement {
-  const { t } = useSchedulerTranslation();
-  const { locale } = useLocale();
-  const next = (schedule: Schedule) =>
-    scheduleState(schedule) === 'removed' || !schedule.enabled
-      ? undefined
-      : formatTime(schedule.nextRunAt, locale, new Date(now));
-  return (
-    <>
-      <div className='hidden overflow-hidden rounded-xl border md:block'>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className='pl-4'>{t('tasks.columns.task')}</TableHead>
-              <TableHead>{t('tasks.columns.rule')}</TableHead>
-              <TableHead>{t('tasks.columns.next')}</TableHead>
-              <TableHead>{t('tasks.columns.last')}</TableHead>
-              <TableHead>{t('tasks.columns.totals')}</TableHead>
-              <TableHead>{t('tasks.columns.state')}</TableHead>
-              {canManage ? (
-                <TableHead className='pr-4'>
-                  {t('tasks.columns.enabled')}
-                </TableHead>
-              ) : null}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {schedules.map((schedule) => (
-              <TableRow
-                key={schedule.id}
-                className='cursor-pointer'
-                onClick={() => onOpen(schedule.id)}
-              >
-                <TableCell className='pl-4 whitespace-normal'>
-                  <TaskName schedule={schedule} />
-                </TableCell>
-                <TableCell className='whitespace-normal'>
-                  <Rule schedule={schedule} />
-                </TableCell>
-                <TableCell>{next(schedule) ?? t('page.none')}</TableCell>
-                <TableCell>
-                  <LastRun schedule={schedule} now={now} />
-                </TableCell>
-                <TableCell>
-                  <Totals schedule={schedule} />
-                </TableCell>
-                <TableCell>
-                  <StateTag schedule={schedule} />
-                </TableCell>
-                {canManage ? (
-                  <TableCell
-                    className='pr-4'
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <ScheduleSwitch schedule={schedule} onChanged={onChanged} />
-                  </TableCell>
-                ) : null}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <ul className='space-y-3 md:hidden'>
-        {schedules.map((schedule) => (
-          <li
-            key={schedule.id}
-            className='cursor-pointer rounded-xl border bg-card p-4'
-            onClick={() => onOpen(schedule.id)}
-          >
-            <div className='flex items-start justify-between gap-3'>
-              <TaskName schedule={schedule} />
-              {canManage ? (
-                <div onClick={(event) => event.stopPropagation()}>
-                  <ScheduleSwitch schedule={schedule} onChanged={onChanged} />
-                </div>
-              ) : null}
-            </div>
-            <div className='mt-3 text-sm'>
-              <Rule schedule={schedule} />
-            </div>
-            <dl className='mt-3 grid grid-cols-2 gap-2 text-sm'>
-              <div>
-                <dt className='text-xs text-muted-foreground'>
-                  {t('tasks.columns.next')}
-                </dt>
-                <dd>{next(schedule) ?? t('page.none')}</dd>
-              </div>
-              <div>
-                <dt className='text-xs text-muted-foreground'>
-                  {t('tasks.columns.last')}
-                </dt>
-                <dd>
-                  <LastRun schedule={schedule} now={now} />
-                </dd>
-              </div>
-            </dl>
-            <div className='mt-3 flex flex-wrap items-center justify-between gap-2'>
-              <StateTag schedule={schedule} />
-              <Totals schedule={schedule} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
-}
-
-function TaskName({ schedule }: { readonly schedule: Schedule }): ReactElement {
-  return (
-    <div className='min-w-0'>
-      <div className='font-medium'>{schedule.title}</div>
-      <Code className='mt-0.5 inline-block'>{schedule.key}</Code>
-    </div>
   );
 }

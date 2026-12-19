@@ -1,46 +1,63 @@
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { useTranslation } from '@nocobase/i18n/client';
+import { PlusIcon, RefreshCwIcon } from 'lucide-react';
 import {
-  useSchedulesPage,
-  LoadError,
-  ScheduleDetail,
-  TasksTab,
-  RunsTab,
+  Button,
   ConfigTab,
+  ListFeedback,
+  PageContainer,
+  PageHeader,
   RunSheet,
+  RunsTab,
+  ScheduleDetail,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  TasksTab,
+  useSchedulesPage,
 } from '@nocobase/app-plugin-scheduler/client/page-kit';
 
 import type { ReactElement } from 'react';
 
 export default function SchedulesPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-scheduler');
-  const {
-    now,
-    tab,
-    scheduleId,
-    run,
-    canManage,
-    list,
-    schedules,
-    openRun,
-    openSchedule,
-    selectTab,
-    closeRun,
-  } = useSchedulesPage();
+  const page = useSchedulesPage();
+  const { list, schedules, canManage, now, tab, scheduleId, revision } = page;
+  const meta = list.data?.meta;
   return (
-    <section className='w-full space-y-6 p-4 sm:p-6 md:p-8'>
-      <header>
-        <h1 className='font-heading text-2xl font-semibold tracking-tight'>
-          {t('page.title')}
-        </h1>
-        <p className='mt-1.5 max-w-3xl text-sm text-muted-foreground'>
-          {t('page.description')}
-        </p>
-      </header>
+    <PageContainer>
+      <PageHeader
+        title={t('page.title')}
+        description={t('page.description')}
+        actions={
+          <>
+            <Button
+              variant='outline'
+              onClick={page.refresh}
+              disabled={list.loading}
+            >
+              <RefreshCwIcon data-icon='inline-start' />
+              {t('page.refresh')}
+            </Button>
+            {canManage ? (
+              <Button
+                variant='outline'
+                className='border-dashed text-muted-foreground'
+                disabled
+                title={t('page.newTaskHint')}
+              >
+                <PlusIcon data-icon='inline-start' />
+                {t('page.newTask')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
       {list.error && !list.data ? (
-        <LoadError
-          title={t('page.loadFailed')}
+        <ListFeedback
           error={list.error}
+          errorTitle={t('page.loadFailed')}
+          retryLabel={t('page.retry')}
           onRetry={list.reload}
         />
       ) : scheduleId ? (
@@ -48,18 +65,19 @@ export default function SchedulesPage(): ReactElement {
           id={scheduleId}
           now={now}
           canManage={canManage}
-          onBack={() => openSchedule()}
-          onOpenRun={openRun}
-          onChanged={list.reload}
+          revision={revision}
+          onBack={() => page.openSchedule()}
+          onOpenRun={page.openRun}
+          onChanged={page.refresh}
         />
       ) : (
-        <Tabs value={tab} onValueChange={selectTab}>
+        <Tabs value={tab} onValueChange={page.selectTab}>
           <TabsList variant='line' className='w-full justify-start border-b'>
             <TabsTrigger value='tasks' className='flex-none'>
               {t('page.tabs.tasks')}
-              {list.data ? (
-                <span className='text-xs text-muted-foreground'>
-                  {schedules.length}
+              {meta ? (
+                <span className='text-xs text-muted-foreground tabular-nums'>
+                  {meta.total}
                 </span>
               ) : null}
             </TabsTrigger>
@@ -71,34 +89,56 @@ export default function SchedulesPage(): ReactElement {
             </TabsTrigger>
           </TabsList>
           <TabsContent value='tasks' className='pt-4'>
-            {list.data ? (
+            {meta ? (
               <TasksTab
                 schedules={schedules}
+                counts={meta.counts}
                 now={now}
                 canManage={canManage}
-                onOpen={openSchedule}
-                onChanged={list.reload}
-                onShowRuns={() => selectTab('runs')}
+                onOpen={page.openSchedule}
+                onChanged={page.refresh}
               />
             ) : (
-              <p className='text-sm text-muted-foreground'>…</p>
+              <ListFeedback
+                loading
+                loadingLabel={t('page.loading')}
+                errorTitle={t('page.loadFailed')}
+                retryLabel={t('page.retry')}
+                onRetry={list.reload}
+              />
             )}
           </TabsContent>
           <TabsContent value='runs' className='pt-4'>
             {tab === 'runs' ? (
               <RunsTab
                 schedules={schedules}
+                {...(meta ? { settings: meta.jobs.settings } : {})}
                 now={now}
-                onOpen={(occurrence) => openRun(occurrence)}
+                canManage={canManage}
+                revision={revision}
+                onOpen={page.openRun}
+                onRetried={page.refresh}
               />
             ) : null}
           </TabsContent>
           <TabsContent value='config' className='pt-4'>
-            {list.data ? <ConfigTab jobs={list.data.jobs} /> : null}
+            {meta ? (
+              <ConfigTab
+                jobs={meta.jobs}
+                canManage={canManage}
+                onSaved={page.refresh}
+              />
+            ) : null}
           </TabsContent>
         </Tabs>
       )}
-      <RunSheet run={run} onClose={closeRun} />
-    </section>
+      <RunSheet
+        run={page.run}
+        canManage={canManage}
+        now={now}
+        onClose={page.closeRun}
+        onRetried={page.refresh}
+      />
+    </PageContainer>
   );
 }

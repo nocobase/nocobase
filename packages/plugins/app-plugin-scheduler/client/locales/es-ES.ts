@@ -2,306 +2,343 @@ import type { SchedulerResource } from './en-US.js';
 
 const esES: SchedulerResource = {
   // Titles the server registers with the authorization catalog, which resolve in this plugin's namespace.
-  authorization: {
-    title: 'Tareas programadas',
-    read: 'Ver',
-    manage: 'Gestionar',
-  },
-  nav: { automation: 'Automatización', schedules: 'Tareas programadas' },
+  authorization: { title: 'Programaciones', read: 'Leer', manage: 'Gestionar' },
+  nav: { automation: 'Automatización', schedules: 'Programaciones' },
   page: {
-    title: 'Tareas programadas',
+    title: 'Programaciones',
     description:
-      'Tareas que los plugins y la aplicación definen en código y que se ejecutan según un calendario. Consulta cuándo se ejecutan y cómo terminó cada ejecución, y pausa o reanuda cada una. Sus reglas están en el código; esta página no puede crearlas ni modificarlas.',
-    loadFailed: 'No se pudieron cargar las tareas programadas.',
+      'Supervisa y controla las tareas de negocio y de mantenimiento del sistema registradas en @nocobase/jobs.',
+    loadFailed: 'No se pudieron cargar las programaciones.',
+    loading: 'Cargando…',
     retry: 'Reintentar',
     reset: 'Restablecer',
+    refresh: 'Actualizar',
+    newTask: 'Nueva tarea (fase 2)',
+    newTaskHint:
+      'Crear tareas en esta página llegará en una versión posterior.',
     close: 'Cerrar',
-    copy: 'Copiar',
     copied: 'Copiado',
     loadMore: 'Cargar más',
     none: '—',
     tabs: { tasks: 'Tareas', runs: 'Ejecuciones', config: 'Configuración' },
   },
+  visibility: { business: 'Negocio', system: 'Mantenimiento del sistema' },
+  scheduleStatus: {
+    active: 'Activa',
+    paused: 'En pausa',
+    inactive: 'Eliminada del código',
+  },
   tasks: {
     attention: {
-      title_one: '{{count}} elemento requiere atención',
-      title_many: '{{count}} elementos requieren atención',
-      title_other: '{{count}} elementos requieren atención',
-      target:
-        'El destino {{target}} de «{{title}}» no está disponible ({{state}}), por lo que cada activación se registra como omitida.',
-      waiting:
-        'La ejecución de «{{title}}» iniciada {{time}} sigue esperando su resultado.',
-      failed: 'La última ejecución de «{{title}}» terminó como {{status}}.',
+      title_one: '{{count}} tarea falló en su última ejecución:',
+      title_other: '{{count}} tareas fallaron en su última ejecución:',
+      first: '{{title}} ({{reason}})',
+      open: 'Ver detalles y reintentar',
     },
-    stats: {
-      total: 'Tareas programadas',
-      running: 'En marcha',
+    kpi: {
+      all: 'Todas las tareas',
+      allSub: 'Negocio {{business}} · Sistema {{system}}',
+      enabled: 'Activas',
+      enabledSub: 'En pausa {{paused}}',
       attention: 'Requieren atención',
+      attentionSub: 'Última ejecución fallida',
+      healthy: 'Todo funciona correctamente',
       next: 'Próxima ejecución',
-      nextOf: 'Próxima ejecución · {{title}}',
+      nextNone: 'Nada previsto',
     },
-    filters: {
+    segments: {
+      label: 'Tipo de tarea',
       all: 'Todas',
-      running: 'En marcha',
-      attention: 'Requieren atención',
-      paused: 'En pausa',
-      removed: 'Eliminadas del código',
-      search: 'Buscar por nombre o key',
+      business: 'Negocio',
+      system: 'Mantenimiento del sistema',
     },
+    state: {
+      label: 'Estado',
+      all: 'Todos los estados',
+      enabled: 'Activa',
+      paused: 'En pausa',
+      attention: 'Requiere atención',
+      inactive: 'Eliminada del código',
+    },
+    search: 'Buscar por nombre, scope o job',
     columns: {
-      task: 'Tarea',
+      task: 'Tarea y propietario',
       rule: 'Regla',
       next: 'Próxima ejecución',
       last: 'Última ejecución',
-      totals: 'Totales',
-      state: 'Estado',
-      enabled: 'Activada',
+      actions: 'Acciones',
     },
-    totals: '{{runs}} ejecuciones · {{succeeded}} correctas',
-    noMatch: 'Ninguna tarea programada coincide con estos filtros.',
-    enable: 'Reanudar «{{title}}»',
-    disable: 'Pausar «{{title}}»',
-    toggleFailed: 'No se pudo cambiar la tarea programada.',
-    readOnly:
-      'Puedes ver las tareas programadas, pero no pausarlas ni reanudarlas.',
-    notes: {
-      running:
-        '«En marcha» solo significa que la tarea está activada y su destino existe; el resultado de cada ejecución indica si el trabajo tuvo éxito. Los totales cuentan cada activación, incluidos fallos y omisiones.',
-      showRuns: 'Ver ejecuciones',
-      pause:
-        'Pausar solo afecta a las ejecuciones posteriores. Las actualizaciones de código y los redespliegues mantienen el interruptor como está.',
-      removed:
-        'Las tareas eliminadas del código conservan su historial de ejecuciones y no se pueden reactivar.',
-      internal:
-        'Los trabajos internos en segundo plano, como los reintentos de notificaciones, la sincronización de correo, la indexación de conocimiento y la limpieza de ejecuciones de agentes, no aparecen aquí; los gestionan sus plugins.',
+    noMatch: 'Ninguna tarea coincide con estos filtros.',
+    neverRan: 'Nunca se ha ejecutado',
+    readOnly: {
+      active: 'Solo lectura · Activa',
+      paused: 'Solo lectura · En pausa',
+      inactive: 'Eliminada del código',
     },
-  },
-  state: {
-    running: 'En marcha',
-    paused: 'En pausa',
-    unavailable: 'Destino no disponible',
-    removed: 'Eliminada del código',
-  },
-  targetState: {
-    ready: 'Disponible',
-    disabled: 'Desactivado',
-    missing: 'No existe',
-    invalid: 'Configuración no válida',
-  },
-  pause: {
-    title: '¿Pausar «{{title}}»?',
-    description: 'Dejará de ejecutarse a su hora hasta que alguien la reanude.',
-    running:
-      'Las ejecuciones ya iniciadas o a la espera de resultado no se cancelan.',
-    missed:
-      'Al reanudarla continúa desde la siguiente hora prevista; las ejecuciones perdidas durante la pausa no se recuperan.',
-    redeploy: 'Un redespliegue no la reanuda.',
-    limit:
-      'En una tarea con límite de ejecuciones, las realizadas hasta ahora siguen contando.',
-    cancel: 'Cancelar',
-    confirm: 'Pausar',
+    readOnlyHint:
+      'Su código no permite pausarla ni ejecutarla desde esta página.',
+    note: 'Las tareas son de solo lectura salvo que su código defina `pausable` o `manualTrigger`. Los trabajos internos en segundo plano que se ejecutan cada pocos segundos no se muestran.',
   },
   empty: {
     title: 'Aún no hay tareas programadas',
     description:
-      'Las tareas programadas las definen en código los plugins o la aplicación con `defineSchedule`. Instala un plugin que defina tareas programadas, o define una en la aplicación y reinicia, y aparecerán aquí.',
-    internal:
-      'Los trabajos internos en segundo plano, como los reintentos de notificaciones, la sincronización de correo y la indexación de conocimiento, no aparecen aquí; siguen ejecutándose con sus propias reglas.',
+      'Las tareas aparecen aquí cuando un plugin o la aplicación las registra con `scheduleExecutor.addJob()` de `@nocobase/jobs` y define `meta.visibility`. Reinicia la aplicación después de añadir una.',
+  },
+  actions: {
+    cancel: 'Cancelar',
+    enable: 'Reanudar «{{title}}»',
+    disable: 'Pausar «{{title}}»',
+    paused: '«{{title}}» pausada.',
+    resumed: '«{{title}}» reanudada.',
+    toggleFailed: 'No se pudo cambiar la tarea.',
+    pause: {
+      title: '¿Pausar «{{title}}»?',
+      description:
+        'Deja de ejecutarse según la programación hasta que alguien la reanude. Una ejecución en curso no se cancela. La pausa se mantiene tras reinicios y nuevos despliegues.',
+      confirm: 'Pausar',
+    },
+    run: {
+      label: 'Ejecutar ahora',
+      aria: 'Ejecutar «{{title}}» ahora',
+      title: '¿Ejecutar esta tarea ahora?',
+      description:
+        'Ejecuta «{{title}}» ({{scope}} · {{jobName}}) una vez ahora. La ejecución se registra como manual y se audita; la programación no cambia.',
+      confirm: 'Ejecutar ahora',
+      started: 'Se inició una ejecución de «{{title}}».',
+      failed: 'No se pudo ejecutar la tarea.',
+    },
+    retry: {
+      label: 'Reintentar',
+      again: 'Ejecutar de nuevo',
+      title: '¿Ejecutar de nuevo esta tarea?',
+      description:
+        'Inicia una nueva ejecución manual de «{{title}}». La ejecución fallida permanece tal cual en el historial.',
+      confirm: 'Ejecutar de nuevo',
+      started: 'Se inició una nueva ejecución de «{{title}}».',
+      failed: 'No se pudo reintentar la ejecución.',
+    },
+    errors: {
+      alreadyRunning:
+        'La tarea sigue en ejecución y no permite ejecuciones superpuestas; inténtalo de nuevo cuando termine.',
+      operationDisabled: 'El código de la tarea no permite esta acción.',
+      notRetryable:
+        'Solo se puede volver a ejecutar una ejecución fallida o interrumpida.',
+      inactive: 'El código ya no registra esta tarea.',
+      unavailable:
+        'El ejecutor de la tarea no está disponible en esta instancia ahora mismo.',
+    },
   },
   detail: {
-    back: 'Tareas programadas',
-    notFound: 'Esta tarea programada no existe.',
-    key: 'Key',
+    back: 'Volver a las tareas',
+    notFound: 'No se pudo cargar esta tarea.',
+    readOnly: 'Solo lectura',
+    running: 'En ejecución',
+    inactive:
+      'Su código ya no registra esta tarea, por lo que no se ejecuta. Su historial se conserva.',
+    facts: 'Regla e información de ejecución',
+    syncedFromCode: 'Sincronizada desde el código al iniciar',
+    scope: 'Scope / nombre del job',
     rule: 'Regla',
-    upcoming: 'Próximas ejecuciones',
-    noUpcoming: 'Ninguna prevista',
-    window: 'Periodo · límite de ejecuciones',
-    unlimited: 'Sin límite',
-    windowFrom: 'desde {{time}}',
-    windowTo: 'hasta {{time}}',
-    limit_one: '{{count}} ejecución',
-    limit_many: '{{count}} ejecuciones',
-    limit_other: '{{count}} ejecuciones',
-    target: 'Destino',
-    totals: 'Totales',
-    source: 'Definida en',
-    sourceCode:
-      'Código (`defineSchedule`). Para cambiar la regla o el destino, modifica el código y vuelve a desplegar.',
-    runs: 'Ejecuciones',
-    noRuns: 'Aún no hay ejecuciones.',
-    runsNote:
-      'Las ejecuciones se muestran de la más reciente a la más antigua. La configuración del destino de una ejecución nunca se devuelve ni se muestra. Un número de intentos mayor que 1 significa que la misma ejecución se entregó de nuevo; sigue contando como una sola ejecución.',
+    timezone: 'Zona horaria',
+    backend: 'Backend',
+    policy: 'Lo que puede hacer esta página',
+    policyReadOnly: 'Solo lectura (no se puede pausar ni ejecutar manualmente)',
+    pausable: 'Se puede pausar',
+    notPausable: 'No se puede pausar',
+    manual: 'Se puede ejecutar manualmente',
+    notManual: 'No se puede ejecutar manualmente',
+    overlap: 'Si la ejecución anterior sigue en curso',
+    overlaps: {
+      skip: 'Omitir esta ejecución',
+      allow: 'Ejecutar de todos modos',
+    },
+    totals: 'Ejecuciones / correctas',
+    totalsValue: '{{runs}} / {{succeeded}}',
+    upcoming: 'Próximas 3 ejecuciones previstas',
+    noUpcoming:
+      'Nada previsto: la tarea está en pausa o el código ya no la registra.',
+    runs: 'Ejecuciones de esta tarea',
+    runsHint:
+      'Abre una ejecución para ver su cronología y su resumen censurado.',
+    noRuns: 'Ninguna ejecución coincide con estos filtros.',
   },
   runs: {
-    allTasks: 'Todas las tareas programadas',
-    noTaskMatches: 'Ninguna tarea programada coincide',
-    groups: {
-      all: 'Todas',
-      failed: 'Fallidas · tiempo agotado',
-      waiting: 'Esperando resultado',
-      skipped: 'Omitidas',
-      succeeded: 'Correctas',
-    },
+    task: 'Tarea',
+    status: 'Estado',
+    trigger: 'Disparador',
+    range: 'Periodo',
+    allTasks: 'Todas las tareas',
+    allStatuses: 'Todos los estados',
+    allTriggers: 'Todos los disparadores',
     ranges: {
       day: 'Últimas 24 horas',
       week: 'Últimos 7 días',
       month: 'Últimos 30 días',
       quarter: 'Últimos 90 días',
+      all: 'Todo el periodo',
     },
     columns: {
-      planned: 'Hora prevista',
-      task: 'Tarea programada',
-      result: 'Resultado',
-      reason: 'Motivo · relacionado',
-      executions: 'Intentos',
+      time: 'Hora prevista',
+      task: 'Tarea',
+      trigger: 'Disparador',
+      status: 'Estado',
       duration: 'Duración',
-      summary: 'Resumen del resultado',
+      summary: 'Resumen / motivo',
+      actions: 'Acciones',
     },
+    details: 'Detalles',
+    detailsOf: 'Detalles de la ejecución de {{title}} a las {{time}}',
     noRuns: 'Ninguna ejecución coincide con estos filtros.',
-    notes: {
-      order:
-        'Ejecuciones de todas las tareas programadas, de la más reciente a la más antigua. Los fallos, los tiempos agotados y las esperas largas también aparecen en la parte superior de la pestaña Tareas.',
-      removed: 'Las tareas eliminadas del código conservan aquí su historial.',
-    },
+    kept_one: 'El historial se conserva {{count}} día',
+    kept_other: 'El historial se conserva {{count}} días',
+  },
+  trigger: {
+    scheduled: 'Programada',
+    manual: 'Manual',
+    manualBy: 'Manual · usuario {{user}}',
   },
   status: {
     pending: 'En cola',
     running: 'En ejecución',
-    waiting: 'Esperando resultado',
     succeeded: 'Correcta',
     failed: 'Fallida',
     skipped: 'Omitida',
-    cancelled: 'Cancelada',
-    timed_out: 'Tiempo agotado',
-    triggered: 'Activada (registro antiguo)',
+    interrupted: 'Interrumpida',
+    waiting: 'En espera (registro antiguo)',
+    cancelled: 'Cancelada (registro antiguo)',
+    timed_out: 'Tiempo agotado (registro antiguo)',
+    triggered: 'Disparada (registro antiguo)',
   },
   reason: {
-    'target-missing': 'El destino no existe',
-    'target-disabled': 'El destino está desactivado',
-    'target-invalid': 'La configuración del destino no es válida',
-    'target-not-found': 'El tipo de destino no está registrado',
-    'invalid-config': 'La configuración del destino no es válida',
-    'dispatch-failed': 'Falló al iniciarse; consulta el registro del servidor',
-    'observer-failed': 'Falló la comprobación del resultado del destino',
-    'observer-unavailable': 'El destino no puede informar de su resultado',
+    overlap: 'Omitida: la ejecución anterior seguía en curso',
+    'lease-expired':
+      'Interrumpida: su instancia dejó de responder y otra tomó el relevo',
+    interrupted: 'Interrumpida: la aplicación se detuvo',
+    'handler-not-registered': 'Ninguna instancia tenía el código de esta tarea',
+    'execute-failed': 'La tarea falló; consulta el registro del servidor',
+    'governor-unavailable':
+      'No se pudo acceder a la base de datos en la hora prevista',
+    'never-started': 'Ninguna instancia recogió esta ejecución',
   },
   run: {
-    title: '{{title}} · {{time}}',
     timeline: 'Cronología',
+    planned: 'Prevista',
     started: 'Iniciada',
-    accepted: 'Aceptada por el destino',
-    finished: 'Finalizada',
-    notYet: 'Aún sin resultado',
-    executions: 'Intentos',
-    target: 'Destino',
-    related: 'Relacionado',
-    receipt: 'Acuse',
-    summary: 'Resumen del resultado',
-    reason: 'Motivo',
-    waitingNote:
-      'Mientras una ejecución espera su resultado, el programador consulta el estado al destino hasta que informa de éxito, fallo, cancelación o tiempo agotado. El programador no fija ningún tiempo límite; lo decide el destino. Si una ejecución espera mucho, abre el elemento relacionado para ver su progreso.',
+    end: {
+      succeeded: 'Correcta',
+      failed: 'Fallida',
+      skipped: 'Omitida',
+      interrupted: 'Interrumpida',
+      unfinished: 'Aún no ha terminado',
+      finished: 'Terminada',
+    },
+    notYet: 'Aún en curso',
+    duration: 'Tardó {{duration}}',
+    reason: 'Motivo (censurado)',
+    summary: 'Lo que devolvió la tarea (censurado)',
+    noSummary: 'No devolvió nada',
+    copyJson: 'Copiar JSON',
+    executions_one: 'Entregada {{count}} vez.',
+    executions_other:
+      'Entregada {{count}} veces: otra instancia la retomó o la reintentó.',
   },
   config: {
-    memory:
-      'Las tareas programadas se ejecutan en la memoria de esta instancia: solo es adecuado para una única instancia.',
-    memoryHint:
-      'Con una sola instancia no hay nada que cambiar; para ejecutar varias, sigue «Cambiar a Redis» más abajo.',
-    shared:
-      'Las tareas programadas se ejecutan en {{adapter}}: varias instancias pueden ejecutarlas.',
-    columns: {
-      setting: 'Ajuste',
-      value: 'Valor actual',
-      effect: 'Efecto en las tareas programadas',
-      source: 'Origen',
+    backend: {
+      title: 'Backend de programación (@nocobase/jobs)',
+      clusterReady: 'Listo para clúster · compartido por todas las instancias',
+      single: 'Solo una instancia',
+      configuration: 'Configuración de Jobs',
+      builtIn: 'memory (valor integrado por defecto)',
+      adapter: 'Adaptador',
+      multiInstance: 'Varias instancias',
+      supported:
+        'Compatible (cola compartida, cada ejecución en una instancia)',
+      unsupported: 'No compatible (memoria de un solo proceso)',
+      stateDirectory: 'Directorio de estado',
+      connection: 'Conexión',
+      namespace: 'Espacio de nombres',
+      concurrency: 'Concurrencia / intentos',
+      clusterNote:
+        'Las reglas y las ejecuciones manuales se comparten entre todas las instancias, y cada ejecución ocurre en una de ellas.',
+      memoryNote:
+        'El modo memory es adecuado para desarrollo y despliegues de una sola instancia. Para ejecutar varias instancias, instala `@nocobase/app-plugin-jobs-redis` y cambia el backend en `config.yml`:',
+    },
+    queues: {
+      title: 'Estado de las colas',
+      empty: 'No hay ninguna cola de trabajos activa en esta instancia.',
+      noCounts: 'Este backend no informa recuentos.',
+      waiting: 'En espera {{count}}',
+      active: 'Activos {{count}}',
+      delayed: 'Retrasados {{count}}',
+      failed: 'Fallidos {{count}}',
+    },
+    retention: {
+      title: 'Conservación del historial',
+      description:
+        'Se define con `scheduler.retentionDays` y `scheduler.maxOccurrencesPerSchedule`. La tarea de sistema integrada «Limpiar el historial de programaciones» elimina cada día las ejecuciones antiguas.',
+      label: 'Conservar ejecuciones durante',
+      days_one: '{{count}} día',
+      days_other: '{{count}} días',
+      custom: 'Días',
+      maxLabel: 'Máximo de ejecuciones conservadas por tarea',
+      maxHint:
+        '100–50.000; las ejecuciones fallidas dentro del periodo de conservación se conservan primero.',
+      invalid:
+        'Introduce números enteros: de 1 a 3.650 días y de 100 a 50.000 ejecuciones por tarea.',
+      save: 'Guardar',
+      saved: 'Conservación guardada.',
+      saveFailed: 'No se pudo guardar la conservación.',
+      conflict:
+        'Otra persona cambió la configuración antes; se ha vuelto a cargar. Inténtalo de nuevo.',
+      shadowed:
+        'Guardado, pero una variable de entorno sigue fijando el valor en uso.',
+      restore: 'Restablecer valores por defecto',
+      restored: 'Conservación restablecida a los valores del despliegue.',
+      source: 'Origen: {{source}}',
     },
     sources: {
-      environment: 'Variable de entorno',
+      default: 'Por defecto',
       config: 'config.yml',
-      default: 'Predeterminado',
-      backend: 'Definido por el backend',
+      environment: 'Variable de entorno',
+      environmentNamed: 'Variable de entorno {{env}}',
+      store: 'Guardado en esta página',
+      code: 'Código',
     },
-    rows: {
-      configuration: 'Configuración de jobs',
-      backend: 'Backend',
-      multiInstance: 'Varias instancias',
-      concurrency: 'Concurrencia',
-      attempts: 'Intentos',
-      connection: 'Conexión',
+    readonly: {
+      permission: 'Necesitas el permiso Gestionar para cambiarlo.',
+      storeDisabled:
+        'Esta aplicación no guarda ajustes en tiempo de ejecución; cámbialo en config.yml.',
+      locked: 'El despliegue bloquea este ajuste.',
+      shadowedByEnv: 'Lo define una variable de entorno.',
+      notWritable:
+        'La configuración de la aplicación no permite que esta página lo cambie; defínelo en config.yml.',
     },
-    builtIn: 'memory integrada',
-    selectedByScheduler:
-      'Elegido por `scheduler.jobs` (`SCHEDULER_JOBS`) solo para las tareas programadas.',
-    selectedByDefault:
-      '`scheduler.jobs` no está definido, así que las tareas programadas siguen `jobs.default`.',
-    selectedByBuiltIn:
-      'Ni `scheduler.jobs` ni `jobs.default` están definidos, así que se aplica el valor predeterminado integrado.',
-    memoryBackend: 'memory (esta instancia)',
-    memoryEffect:
-      'Las reglas están en la memoria de este proceso y se escriben en {{path}} cuando se detiene normalmente.',
-    sharedEffect:
-      'Las reglas están en {{adapter}}, compartidas por todas las instancias.',
-    plugin: '{{plugin}} registrado',
-    supported: 'Compatible',
-    unsupported: 'No compatible',
-    multiSupported:
-      'Cada activación se ejecuta en una sola instancia; si una instancia falla, ocasionalmente una ejecución puede entregarse de nuevo.',
-    multiUnsupported:
-      'Cada instancia ejecuta cada tarea programada por su cuenta, por lo que la misma tarea se ejecuta varias veces.',
-    concurrencyEffect_one:
-      'Una ejecución a la vez; una ejecución lenta hace esperar a las demás que vencen.',
-    concurrencyEffect_many:
-      'Hasta {{count}} ejecuciones a la vez; las demás esperan en cola.',
-    concurrencyEffect_other:
-      'Hasta {{count}} ejecuciones a la vez; las demás esperan en cola.',
-    attemptsOk: 'Correcto',
-    attemptsWarn: 'Debería ser 1',
-    attemptsEffect:
-      'Una ejecución fallida se registra como fallida y la tarea vuelve a ejecutarse en su siguiente hora; mantén este valor en 1.',
-    attemptsWarnEffect:
-      'Una ejecución fallida ya queda registrada, así que reintentar la misma ejecución no hace nada; establece los intentos en 1.',
-    connectionValue: '{{connection}} · namespace {{namespace}}',
-    namespaceOnly: 'namespace {{namespace}}',
-    connectionEffect: 'La contraseña nunca se muestra.',
-    redis: {
-      title: 'Cambiar a Redis (para varias instancias)',
-      step1:
-        'Instala el plugin comercial `@nocobase/app-plugin-jobs-redis` y regístralo en todas las instancias.',
-      step2:
-        'Añade un backend de Redis a `config.yml` y haz que las tareas programadas lo usen (fragmento abajo).',
-      step3:
-        'Vuelve a desplegar todas las instancias y regresa para comprobar que «Varias instancias» indica Compatible.',
-      warning:
-        'Si el nombre es incorrecto, el plugin no está registrado o no se puede acceder a Redis, la aplicación no se inicia; nunca vuelve a memory.',
+    safety: {
+      title: 'Valores seguros por defecto y sincronización automática',
+      declare:
+        'Las tareas se declaran en el código con `scheduleExecutor.addJob()` de `@nocobase/jobs`; `meta.visibility` las añade a esta página.',
+      readOnly:
+        '**Solo lectura por defecto** (`pausable: false`, `manualTrigger: false`): solo una tarea cuyo código lo permita muestra un interruptor o «Ejecutar ahora», y solo a administradores con Gestionar.',
+      sync: 'Cada inicio sincroniza las tareas añadidas, modificadas y eliminadas y limpia sus reglas. No hace falta ejecutar ningún comando.',
+      idempotent:
+        'Una tarea con efectos fuera de la aplicación debería ser idempotente: en casos poco frecuentes una ejecución puede ocurrir dos veces.',
+      autoPrune:
+        'archiva las tareas de plugins que ya no se cargan: {{value}} ({{source}}).',
+      on: 'activado',
+      off: 'desactivado',
     },
-    removed: {
-      title: 'Tareas programadas eliminadas del código',
-      consistent: 'Coherente, no hay nada que hacer.',
-      consistentHint:
-        'Cuando se elimina una tarea programada del código y se despliega, aparece aquí con instrucciones para limpiarla.',
-      warning_one:
-        '{{count}} tarea programada ya no está en el código de esta versión, pero no se ha limpiado.',
-      warning_many:
-        '{{count}} tareas programadas ya no están en el código de esta versión, pero no se han limpiado.',
-      warning_other:
-        '{{count}} tareas programadas ya no están en el código de esta versión, pero no se han limpiado.',
-      warningHint:
-        'No se ejecutan cuando les toca (el registro muestra “A schedule fired that this instance has no definition for”), pero la lista de tareas las muestra como de costumbre.',
-      columns: {
-        task: 'Tarea programada',
-        last: 'Última ejecución',
-        after: 'Tras la limpieza',
-      },
-      after:
-        'Se marca como «Eliminada del código», no vuelve a activarse y conserva su historial.',
-      neverRan: 'Nunca se ejecutó',
-      how: 'Cómo limpiar',
-      howHint:
-        'Cuando todas las instancias ejecuten la nueva versión, ejecuta esto una vez en cualquier servidor:',
-      why: 'Por qué no es automático: durante un despliegue gradual conviven versiones antiguas y nuevas, y una limpieza automática podría eliminar tareas que la versión antigua aún usa.',
-      full: 'Ejecútalo solo en una compilación completa que incluya todos los plugins; de lo contrario, las tareas de los plugins que no cargó también se marcan como eliminadas.',
-    },
-    readOnly:
-      'Esta página es de solo lectura: estos ajustes están en la configuración de la aplicación y se aplican al volver a desplegar.',
+  },
+  every: {
+    milliseconds_one: 'Cada {{count}} milisegundo',
+    milliseconds_other: 'Cada {{count}} milisegundos',
+    seconds_one: 'Cada segundo',
+    seconds_other: 'Cada {{count}} segundos',
+    minutes_one: 'Cada minuto',
+    minutes_other: 'Cada {{count}} minutos',
+    hours_one: 'Cada hora',
+    hours_other: 'Cada {{count}} horas',
+    days_one: 'Cada día',
+    days_other: 'Cada {{count}} días',
   },
   cron: {
     everyMinute: 'Cada minuto',

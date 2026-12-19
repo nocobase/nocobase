@@ -1,0 +1,389 @@
+// @vitest-environment jsdom
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import scheduler from '../client/index.js';
+import SchedulesPage from '../client/pages/schedules/index.js';
+import type {
+  OccurrenceView,
+  ScheduleListMeta,
+  ScheduleView,
+  SchedulerSettingsView,
+} from '../shared/types.js';
+
+const NAMESPACE = '@nocobase/app-plugin-scheduler';
+
+// Tell React that updates are wrapped in act(), as Testing Library's own helpers do.
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+let unmount: (() => void) | undefined;
+afterEach(() => {
+  unmount?.();
+  unmount = undefined;
+  document.body.innerHTML = '';
+});
+
+function schedule(
+  id: string,
+  overrides: Partial<ScheduleView> = {},
+): ScheduleView {
+  return {
+    id,
+    scope: '@acme/crm',
+    jobName: `${id}-job`,
+    backendName: 'memory',
+    visibility: 'business',
+    title: `Task ${id}`,
+    overlap: 'skip',
+    pausable: false,
+    manualTrigger: false,
+    enabled: true,
+    lifecycleState: 'active',
+    scheduleStatus: 'active',
+    running: false,
+    runCount: 4,
+    succeededCount: 3,
+    cron: '0 2 * * *',
+    timezone: 'UTC',
+    ...overrides,
+  };
+}
+
+const readOnly = schedule('a');
+const open = schedule('b', { pausable: true, manualTrigger: true });
+const system = schedule('c', {
+  visibility: 'system',
+  scope: '@nocobase/app-plugin-scheduler',
+  title: 'Clean up history',
+});
+
+const settings: SchedulerSettingsView = {
+  revision: 'r1',
+  retentionDays: {
+    value: 90,
+    source: 'default',
+    editable: true,
+    stored: false,
+  },
+  maxOccurrencesPerSchedule: {
+    value: 1000,
+    source: 'default',
+    editable: true,
+    stored: false,
+  },
+  autoPrune: { value: true, source: 'default', editable: false, stored: false },
+};
+
+function meta(canManage: boolean): ScheduleListMeta {
+  return {
+    page: 1,
+    pageSize: 100,
+    total: 3,
+    counts: {
+      all: 3,
+      business: 2,
+      system: 1,
+      enabled: 3,
+      paused: 0,
+      attention: 0,
+    },
+    canManage,
+    jobs: {
+      configuration: null,
+      selectedBy: 'built-in',
+      adapter: 'memory',
+      multiInstance: false,
+      concurrency: 1,
+      attempts: 1,
+      queues: [],
+      settings,
+    },
+  };
+}
+
+const failedRun: OccurrenceView = {
+  id: 'o1',
+  scheduleId: 'b',
+  scheduleTitle: 'Task b',
+  status: 'failed',
+  triggerType: 'scheduled',
+  reason: 'execute-failed',
+  executionCount: 1,
+  scheduledAt: '2026-12-19T02:00:00.000Z',
+  startedAt: '2026-12-19T02:00:01.000Z',
+  finishedAt: '2026-12-19T02:00:03.000Z',
+  durationMs: 2000,
+  resultSummary: { deleted: 3 },
+};
+
+function api(canManage: boolean, handle?: (call: ApiCall) => unknown) {
+  const calls = vi.fn((call: ApiCall) => {
+    const answer = handle?.(call);
+    if (answer !== undefined) return answer;
+    if (call.path === 'scheduler/schedules')
+      return { data: [readOnly, open, system], meta: meta(canManage) };
+    if (call.path === 'scheduler/occurrences')
+      return { data: [failedRun], meta: {} };
+    throw new Error(`Unexpected ${call.method} ${call.path}`);
+  });
+  return { calls, fetch: answerApi(calls) };
+}
+
+async function renderPage(
+  route: string,
+  canManage: boolean,
+  handle?: (call: ApiCall) => unknown,
+) {
+  const { calls, fetch } = api(canManage, handle);
+  const rendered = await renderWithApp(<SchedulesPage />, {
+    plugins: [scheduler()],
+    namespace: NAMESPACE,
+    route,
+    fetch,
+  });
+  unmount = rendered.unmount;
+  return { ...rendered, calls };
+}
+
+async function waitFor<T>(find: () => T | null | undefined): Promise<T> {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const found = find();
+    if (found) return found;
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+  }
+  throw new Error('Timed out waiting for the page');
+}
+
+/** The control, anywhere in the document (dialogs are portaled), whose accessible label or text is `name`. */
+function control(name: string): HTMLElement | undefined {
+  return [
+    ...document.querySelectorAll<HTMLElement>('button, [role="switch"], a'),
+  ].find(
+    (element) =>
+      element.getAttribute('aria-label') === name ||
+      element.textContent?.trim() === name,
+  );
+}
+
+function hasText(text: string): boolean {
+  return document.body.textContent?.includes(text) ?? false;
+}
+
+/** The task titles the list shows, each a link to the task. */
+function titles(): string[] {
+  return [...document.querySelectorAll('tbody a')].map(
+    (link) => link.textContent ?? '',
+  );
+}
+
+async function click(element: HTMLElement): Promise<void> {
+  await act(async () => {
+    element.click();
+  });
+}
+
+describe('Schedules page', () => {
+  it('shows every task read-only unless its code opts in, and only to a manager', async () => {
+    await renderPage('/', true);
+    await waitFor(() => hasText('Clean up history'));
+    // Read-only tasks say so instead of offering controls.
+    expect(hasText('Read-only · Running')).toBe(true);
+    expect(control('Pause “Task a”')).toBeUndefined();
+    expect(control('Run “Task a” now')).toBeUndefined();
+    // The task whose code allows it offers a switch and Run now.
+    expect(control('Pause “Task b”')?.getAttribute('role')).toBe('switch');
+    expect(control('Run “Task b” now')).toBeDefined();
+    expect(control('New task (phase 2)')?.hasAttribute('disabled')).toBe(true);
+    // Each title opens the task's detail page.
+    expect(
+      [...document.querySelectorAll('a')].some(
+        (link) =>
+          link.textContent === 'Task a' &&
+          link.getAttribute('href')?.includes('schedule=a'),
+      ),
+    ).toBe(true);
+  });
+
+  it('offers no control to a reader without manage', async () => {
+    await renderPage('/', false);
+    await waitFor(() => hasText('Task b'));
+    expect(control('Pause “Task b”')).toBeUndefined();
+    expect(control('Run “Task b” now')).toBeUndefined();
+    expect(control('New task (phase 2)')).toBeUndefined();
+  });
+
+  it('filters by task type', async () => {
+    await renderPage('/', true);
+    await waitFor(() => hasText('Clean up history'));
+    await click(
+      await waitFor(() =>
+        [...document.querySelectorAll<HTMLElement>('button')].find((button) =>
+          button.textContent?.startsWith('System maintenance'),
+        ),
+      ),
+    );
+    await waitFor(() => !titles().includes('Task a'));
+    expect(titles()).toEqual(['Clean up history']);
+  });
+
+  it('runs a task now after confirming', async () => {
+    const { calls, toasts } = await renderPage('/', true, (call) =>
+      call.method === 'POST' && call.path === 'scheduler/schedules/b/run'
+        ? {
+            data: {
+              occurrenceId: 'o2',
+              scheduleId: 'b',
+              enqueuedAt: '2026-12-19T12:00:00.000Z',
+            },
+          }
+        : undefined,
+    );
+    await click(await waitFor(() => control('Run “Task b” now')));
+    const confirm = await waitFor(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '[role="alertdialog"] button',
+        ),
+      ].find((button) => button.textContent?.trim() === 'Run now'),
+    );
+    expect(calls.mock.calls.some(([call]) => call.method === 'POST')).toBe(
+      false,
+    );
+    await click(confirm);
+    await waitFor(() =>
+      calls.mock.calls.find(
+        ([call]) => call.path === 'scheduler/schedules/b/run',
+      ),
+    );
+    await waitFor(() =>
+      toasts().find((toast) => toast.title === 'Started a run of “Task b”.'),
+    );
+  });
+
+  it('lists runs, opens one in the drawer and retries it', async () => {
+    const { calls } = await renderPage('/?tab=runs', true, (call) =>
+      call.method === 'POST' && call.path === 'scheduler/occurrences/o1/retry'
+        ? {
+            data: {
+              occurrenceId: 'o3',
+              scheduleId: 'b',
+              enqueuedAt: '2026-12-19T12:00:00.000Z',
+            },
+          }
+        : undefined,
+    );
+    const row = await waitFor(() =>
+      [...document.querySelectorAll<HTMLElement>('tbody tr')].find((tr) =>
+        tr.textContent?.includes('Task b'),
+      ),
+    );
+    expect(row.textContent).toContain('The task failed; see the server log');
+    // The default range asks for the last 30 days.
+    const listed = calls.mock.calls.find(
+      ([call]) => call.path === 'scheduler/occurrences',
+    )?.[0];
+    expect(listed?.query?.from).toBeDefined();
+    await click(row);
+    await waitFor(() => hasText('What the task returned (redacted)'));
+    expect(hasText('"deleted": 3')).toBe(true);
+    expect(hasText('Planned')).toBe(true);
+    await click(await waitFor(() => control('Run again')));
+    const confirm = await waitFor(() =>
+      [
+        ...document.querySelectorAll<HTMLElement>(
+          '[role="alertdialog"] button',
+        ),
+      ].find((button) => button.textContent?.trim() === 'Run again'),
+    );
+    await click(confirm);
+    await waitFor(() =>
+      calls.mock.calls.find(
+        ([call]) => call.path === 'scheduler/occurrences/o1/retry',
+      ),
+    );
+  });
+
+  it('opens a read-only task with its policy, planned runs and own history', async () => {
+    const { calls } = await renderPage('/?schedule=a', true, (call) => {
+      if (call.path === 'scheduler/schedules/a')
+        return {
+          data: {
+            ...readOnly,
+            upcomingRuns: [
+              '2026-12-20T02:00:00.000Z',
+              '2026-12-21T02:00:00.000Z',
+              '2026-12-22T02:00:00.000Z',
+            ],
+          },
+        };
+      if (call.path === 'scheduler/schedules/a/occurrences')
+        return { data: [], meta: {} };
+      return undefined;
+    });
+    await waitFor(() => hasText('Next 3 planned runs'));
+    expect(hasText('Read-only (cannot be paused or run manually)')).toBe(true);
+    expect(hasText('Skip this run')).toBe(true);
+    expect(control('Back to tasks')).toBeDefined();
+    expect(control('Run now')).toBeUndefined();
+    expect(document.querySelector('[role="switch"]')).toBeNull();
+    await waitFor(() => hasText('No runs match these filters.'));
+    expect(
+      calls.mock.calls.some(
+        ([call]) => call.path === 'scheduler/schedules/a/occurrences',
+      ),
+    ).toBe(true);
+  });
+
+  it('saves the retention with the revision it read', async () => {
+    const { calls, toasts } = await renderPage('/?tab=config', true, (call) =>
+      call.method === 'PATCH' && call.path === 'scheduler/config'
+        ? {
+            data: {
+              settings: {
+                ...settings,
+                revision: 'r2',
+                retentionDays: {
+                  value: 180,
+                  source: 'store',
+                  editable: true,
+                  stored: true,
+                },
+              },
+              takesEffect: 'now',
+            },
+          }
+        : undefined,
+    );
+    await waitFor(() => hasText('Single instance only'));
+    expect(hasText('config.yml')).toBe(true);
+    await click(await waitFor(() => control('180 days')));
+    await click(await waitFor(() => control('Save')));
+    const patch = await waitFor(
+      () => calls.mock.calls.find(([call]) => call.method === 'PATCH')?.[0],
+    );
+    expect(patch.json).toEqual({ revision: 'r1', retentionDays: 180 });
+    await waitFor(() =>
+      toasts().find((toast) => toast.title === 'Retention saved.'),
+    );
+  });
+
+  it('shows the retention read-only to a reader without manage', async () => {
+    const { calls } = await renderPage('/?tab=config', false);
+    await waitFor(() =>
+      hasText('You need the Manage permission to change it.'),
+    );
+    expect(control('Save')).toBeUndefined();
+    expect(calls.mock.calls.some(([call]) => call.method !== 'GET')).toBe(
+      false,
+    );
+  });
+});

@@ -10,19 +10,16 @@ import {
 import {
   createJobExecutorService,
   type ManagedJobExecutorService,
-  type JobsConfig,
+  type ScheduleEvent,
   type ScheduleExecutor,
+  type ScheduleJob,
 } from '@nocobase/jobs';
 
-import { createScheduleDispatchJob } from '../../server/dispatch.js';
-import { ScheduleOccurrenceStore } from '../../server/occurrences.js';
 import {
-  defineSchedule,
-  type ScheduleDefinition,
-} from '../../server/schedules/define.js';
-import { ScheduleTargetRegistry } from '../../server/schedules/registry.js';
-import { SCHEDULER_SCOPE } from '../../server/providers/scheduler.js';
-import { ScheduleStore } from '../../server/store.js';
+  SchedulerGovernor,
+  type SchedulerGovernorOptions,
+} from '../../server/governor.js';
+import { DEFINITIONS, OCCURRENCES, ScheduleStore } from '../../server/store.js';
 import { schedulerMigrations } from './migrations.js';
 
 /**
@@ -36,88 +33,134 @@ export function createSchedulerDatabase(): Promise<TestDatabase> {
   });
 }
 
-export interface ScheduleServiceHarness {
-  readonly directory: string;
+/** A clock a test moves by hand. */
+export function manualClock(start = '2026-12-19T00:00:00.000Z') {
+  let current = new Date(start).getTime();
+  return {
+    now: () => new Date(current),
+    advance(ms: number) {
+      current += ms;
+    },
+  };
+}
+
+/** Lets a test fail the next queries a governor sends, as a database that drops its connections would. */
+export function flakyDatabase(database: DatabaseManager) {
+  let failures = 0;
+  const proxy = new Proxy(database, {
+    get(target, property, receiver) {
+      if ((property === 'query' || property === 'transaction') && failures > 0)
+        return () => {
+          failures -= 1;
+          throw new Error('connection reset by peer');
+        };
+      const value: unknown = Reflect.get(target, property, receiver);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  return {
+    database: proxy,
+    failNext(count = 1) {
+      failures = count;
+    },
+  };
+}
+
+/**
+ * One application instance: a jobs service on the memory adapter with its own Scheduler governor. Several instances
+ * share a database to stand for a cluster.
+ */
+export interface SchedulerInstance {
   readonly service: ManagedJobExecutorService;
-  executor(): ScheduleExecutor;
+  readonly governor: SchedulerGovernor;
+  executor(scope?: string): ScheduleExecutor;
+  /** Resolves once the governor has recorded the next event of that name. */
+  recorded(name: ScheduleEvent['name']): Promise<ScheduleEvent>;
   dispose(): Promise<void>;
 }
 
-/** A schedule service on the memory adapter, persisting into a fresh temporary directory. */
-export async function createMemoryScheduleService(
-  config?: JobsConfig,
-): Promise<ScheduleServiceHarness> {
+export async function createSchedulerInstance(
+  database: () => DatabaseManager,
+  options: Partial<SchedulerGovernorOptions> = {},
+): Promise<SchedulerInstance> {
   const directory = await mkdtemp(
     path.join(os.tmpdir(), 'nocobase-scheduler-'),
   );
-  const service = createJobExecutorService(config, {
+  const service = createJobExecutorService(undefined, {
     appName: 'main',
     storagePath: directory,
   });
+  const governor = new SchedulerGovernor({
+    database,
+    appName: 'main',
+    findExecutor: (scope) => service.findScheduleExecutor(scope),
+    ...options,
+  });
+  const waiting = new Map<string, ((event: ScheduleEvent) => void)[]>();
+  service.attachScheduleGovernor({
+    onBeforeWrite: (descriptor) => governor.onBeforeWrite(descriptor),
+    onScopeReady: (scope, names) => governor.onScopeReady(scope, names),
+    onBeforeRun: (input) => governor.onBeforeRun(input),
+    async onEvent(event) {
+      try {
+        await governor.onEvent(event);
+      } finally {
+        const resolve = waiting.get(event.name)?.shift();
+        resolve?.(event);
+      }
+    },
+  });
   return {
-    directory,
     service,
-    executor: () => service.getScheduleExecutor(SCHEDULER_SCOPE),
+    governor,
+    executor: (scope = 'reports') => service.getScheduleExecutor(scope),
+    recorded: (name) =>
+      new Promise((resolve) => {
+        const list = waiting.get(name) ?? [];
+        list.push(resolve);
+        waiting.set(name, list);
+      }),
     dispose: async () => {
+      governor.stopHeartbeats();
       await service.shutdown();
       await rm(directory, { recursive: true, force: true });
     },
   };
 }
 
-export interface StoreHarness {
-  readonly store: ScheduleStore;
-  readonly targets: ScheduleTargetRegistry;
-  readonly occurrences: ScheduleOccurrenceStore;
-}
-
-export function createStore(
-  database: DatabaseManager,
-  executor: ScheduleExecutor,
-  appName: string = 'main',
-  now?: () => Date,
-): StoreHarness {
-  const targets = new ScheduleTargetRegistry();
-  const occurrences = new ScheduleOccurrenceStore(database);
-  const store = new ScheduleStore(
-    database,
-    appName,
-    executor,
-    (spec, limit) =>
-      createScheduleDispatchJob(spec, limit, { targets, occurrences }),
-    ...(now ? [now] : []),
-  );
-  return { store, targets, occurrences };
-}
-
-export function entry(definition: ScheduleDefinition) {
-  return { definition: defineSchedule(definition) };
-}
-
-export function baseDefinition(
-  overrides: Partial<ScheduleDefinition> = {},
-): ScheduleDefinition {
+/** A visible schedule that never fires on its own during a test, run with `triggerNow()`. */
+export function visibleJob(overrides: Partial<ScheduleJob> = {}): ScheduleJob {
   return {
-    key: 'daily',
-    title: 'Daily',
-    schedule: { cron: '0 0 * * *', timezone: 'UTC' },
-    target: { type: 'report', config: { reportKey: 'test' } },
+    name: 'nightly',
+    options: { cron: '0 0 1 1 *', tz: 'UTC' },
+    meta: {
+      visibility: 'business',
+      title: 'Nightly report',
+      pausable: true,
+      manualTrigger: true,
+    },
+    execute: async () => ({ rows: 3 }),
     ...overrides,
   };
 }
 
-export function rows(database: DatabaseManager, table: string): Promise<Row[]> {
-  return database.query().selectFrom(table).selectAll().execute();
+export function storeOf(database: () => DatabaseManager): ScheduleStore {
+  return new ScheduleStore(database, 'main');
 }
 
-export async function definitionRow(
-  database: DatabaseManager,
-  id: string,
-): Promise<Row | undefined> {
+export function definitions(database: DatabaseManager): Promise<Row[]> {
+  return database.query().selectFrom(DEFINITIONS).selectAll().execute();
+}
+
+export function occurrences(database: DatabaseManager): Promise<Row[]> {
   return database
     .query()
-    .selectFrom('schedule_definitions')
+    .selectFrom(OCCURRENCES)
     .selectAll()
-    .where('id', '=', id)
-    .executeTakeFirst();
+    .orderBy('createdAt')
+    .execute();
 }
+
+/** Lets the governor's queued writes and any timers due now run. */
+export const settle = (ms = 0) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
