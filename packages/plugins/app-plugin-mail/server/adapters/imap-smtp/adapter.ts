@@ -2178,7 +2178,20 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       const id = validNativeId(nativeSource, copy.emailId) ?? copy.rfcMessageId;
       if (id) candidates.add(id);
     }
-    const sources = await this.locations.findMessageSources([...candidates]);
+    // History pages can arrive without a LIST on this adapter. The store checks
+    // the account's persisted folder types when the type is unknown here.
+    const checkSubmissions = fetched.some(
+      (copy) =>
+        !copy.observed &&
+        !copy.message.draft &&
+        copy.rfcMessageId &&
+        (!this.folderTypes.has(copy.tuple.folder) ||
+          this.folderTypes.get(copy.tuple.folder) === 'sent'),
+    );
+    const sources = await this.locations.findMessageSources(
+      [...candidates],
+      checkSubmissions,
+    );
     const claimed = new Map<string, FetchedCopy>();
     const messages: NormalizedMailMessage[] = [];
     for (const copy of fetched) {
@@ -2220,11 +2233,8 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           identity = { id: nativeId, source: nativeSource };
       } else if (copy.rfcMessageId) {
         const id = copy.rfcMessageId;
-        if (
-          sources.has(id) &&
-          sources.get(id) !== undefined &&
-          sources.get(id) !== 'rfc-message-id'
-        ) {
+        const source = sources.get(id);
+        if (typeof source === 'string' && source !== 'rfc-message-id') {
           throw Object.assign(
             new Error(
               'The IMAP identity source conflicts with a stored message.',
@@ -2237,7 +2247,10 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           claimer
             ? await this.sameRawCopies(claimer, copy, signal)
             : !sources.has(id) ||
-              (sources.get(id) === 'rfc-message-id' &&
+              (typeof source === 'object' &&
+                source.folderTypes.get(copy.tuple.folder) === 'sent' &&
+                !copy.message.draft) ||
+              (source === 'rfc-message-id' &&
                 (await this.matchesStoredCopy(id, copy, signal)))
         ) {
           identity = { id, source: 'rfc-message-id' };

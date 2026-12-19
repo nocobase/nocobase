@@ -1,6 +1,6 @@
 import { acceptDraftWrite } from './draft-states.js';
 import { assertDraftEditable } from './scheduled-drafts.js';
-import { type QueryAdapter } from '@nocobase/db';
+import { type QueryAdapter, type Row, type SelectQuery } from '@nocobase/db';
 import { randomUUID } from 'node:crypto';
 import { MAIL_LOCAL_DRAFT_FOLDER_ID } from '../../shared/mail.js';
 import { type NormalizedMailMessage } from '../contracts/provider.js';
@@ -24,6 +24,56 @@ import {
   deleteMessageParticipants,
   replaceMessageParticipants,
 } from './message-participants.js';
+
+export function syncedMessages(
+  query: QueryAdapter,
+  accountId: string,
+): SelectQuery<MessageRow, Row> {
+  return query
+    .selectFrom<MessageRow>('mailMessages')
+    .where('accountId', '=', accountId)
+    .where('draft', '=', false)
+    .where('imapIdSource', 'is not', null);
+}
+
+export async function imapFolderTypes(
+  query: QueryAdapter,
+  accountId: string,
+): Promise<ReadonlyMap<string, FolderRow['type']>> {
+  const rows = await query
+    .selectFrom<FolderRow>('mailFolders')
+    .select(['providerFolderId', 'type'])
+    .where('accountId', '=', accountId)
+    .execute<Pick<FolderRow, 'providerFolderId' | 'type'>>();
+  return new Map(rows.map((row) => [row.providerFolderId, row.type]));
+}
+
+export function submittedMessages(
+  query: QueryAdapter,
+  accountId: string,
+  ids: string[],
+): Promise<Pick<MessageRow, 'id' | 'providerMessageId'>[]> {
+  return query
+    .selectFrom<MessageRow>('mailMessages')
+    .select(['id', 'providerMessageId'])
+    .where('accountId', '=', accountId)
+    .where('providerMessageId', 'in', ids)
+    .whereRef('providerMessageId', '=', 'internetMessageId')
+    .where('draft', '=', false)
+    .where('imapIdSource', 'is', null)
+    .where('scheduledSubmissionId', 'is', null)
+    .where((builder) =>
+      builder.not(
+        builder.exists(
+          builder
+            .selectFrom(IMAP_LOCATIONS)
+            .select('id')
+            .whereRef(`${IMAP_LOCATIONS}.messageId`, '=', 'mailMessages.id'),
+        ),
+      ),
+    )
+    .execute<Pick<MessageRow, 'id' | 'providerMessageId'>>();
+}
 
 export async function upsertMessages(
   query: QueryAdapter,
@@ -82,6 +132,27 @@ export async function upsertMessages(
   const existingByProviderId = new Map(
     existingRows.map((row) => [row.providerMessageId, row]),
   );
+  // IMAP can deliver the sent copy before SMTP acceptance is persisted.
+  // IMAP's own writes still need to refresh content and flags.
+  const submittedIds = replaceFolders
+    ? uniqueMessages
+        .filter(
+          (message) =>
+            !message.draft &&
+            message.providerMessageId === message.internetMessageId,
+        )
+        .map((message) => message.providerMessageId)
+    : [];
+  const synced = new Set(
+    submittedIds.length
+      ? (
+          await syncedMessages(query, accountId)
+            .select('internetMessageId')
+            .where('internetMessageId', 'in', submittedIds)
+            .execute<{ internetMessageId: string }>()
+        ).map((row) => row.internetMessageId)
+      : [],
+  );
   const rows: MessageRow[] = [];
   const draftIds = uniqueMessages
     .filter((message) => message.draft)
@@ -99,6 +170,7 @@ export async function upsertMessages(
     acceptedDrafts.map((row) => row.providerMessageId),
   );
   for (const message of uniqueMessages) {
+    if (synced.has(message.providerMessageId)) continue;
     // Graph can still return its pre-send draft briefly after accepting delivery.
     if (message.draft && acceptedIds.has(message.providerMessageId)) continue;
     if (
@@ -434,6 +506,32 @@ export async function upsertImapMessages(
   const protectedLocations = new Set(active.map((row) => row.id));
   const safe: ImapCopyEvidence[] = [];
   const mirrors = new Map<string, string>();
+  // Reuse the folder catalog needed to refresh the messages below.
+  const folders = copies.length
+    ? await imapFolderTypes(query, accountId)
+    : undefined;
+  const unboundSent = new Set(
+    copies.filter(
+      (copy) => !copy.observed && folders?.get(copy.folder) === 'sent',
+    ),
+  );
+  const sentIds = new Set(
+    [...unboundSent].map((copy) => copy.providerMessageId),
+  );
+  const internetIds = new Map<string, string>();
+  for (const message of messages) {
+    if (
+      sentIds.has(message.providerMessageId) &&
+      !message.draft &&
+      message.internetMessageId
+    )
+      internetIds.set(message.providerMessageId, message.internetMessageId);
+  }
+  const submitted = new Map<string, string>();
+  for (const ids of chunks([...new Set(internetIds.values())], 100)) {
+    for (const row of await submittedMessages(query, accountId, ids))
+      submitted.set(row.providerMessageId, row.id);
+  }
   for (const copy of copies) {
     validateImapCopyEvidence(copy);
     const row = await query
@@ -464,6 +562,25 @@ export async function upsertImapMessages(
     if (candidates.length > 1)
       throw new Error('The IMAP identity has conflicting owners.');
     const owner = candidates[0];
+    // Only an unbound copy without a different owner can claim a local submission.
+    const internetId = unboundSent.has(copy)
+      ? internetIds.get(copy.providerMessageId)
+      : undefined;
+    const localId = internetId && submitted.get(internetId);
+    if (!row && internetId && localId && (!owner || owner.id === localId)) {
+      await query
+        .updateTable<MessageRow>('mailMessages')
+        .set({
+          providerMessageId: copy.providerMessageId,
+          imapIdSource: copy.source,
+        })
+        .where('id', '=', localId)
+        .where('accountId', '=', accountId)
+        .execute();
+      submitted.delete(internetId);
+      safe.push(copy);
+      continue;
+    }
     if (owner && protectedIds.has(owner.id)) continue;
     // Reconcile locations without overwriting the protected message or its local metadata.
     if (owner && movingOwners.has(owner.id))
@@ -591,7 +708,14 @@ export async function upsertImapMessages(
       .execute();
     touched.add(messageId);
   }
-  await refreshImapMessages(query, accountId, [...touched], runId);
+  await refreshImapMessages(
+    query,
+    accountId,
+    [...touched],
+    runId,
+    undefined,
+    folders,
+  );
 }
 
 /** Apply verified status changes of stored copies. */
@@ -695,17 +819,10 @@ export async function refreshImapMessages(
   messageIds: readonly string[],
   runId?: string,
   updatedAt?: string,
+  knownFolders?: ReadonlyMap<string, FolderRow['type']>,
 ): Promise<void> {
   if (messageIds.length === 0) return;
-  const folders = new Set(
-    (
-      await query
-        .selectFrom<FolderRow>('mailFolders')
-        .select('providerFolderId')
-        .where('accountId', '=', accountId)
-        .execute<Pick<FolderRow, 'providerFolderId'>>()
-    ).map((row) => row.providerFolderId),
-  );
+  const folders = knownFolders ?? (await imapFolderTypes(query, accountId));
   for (const ids of chunks(messageIds, 100)) {
     const locations = await query
       .selectFrom<ImapLocationRow>(IMAP_LOCATIONS)

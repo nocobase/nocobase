@@ -30,6 +30,15 @@ export interface AttachmentLocator extends MessageLocator {
 export type ImapIdSource =
   'objectid' | 'x-gm-msgid' | 'rfc-message-id' | 'locator';
 
+// Local submissions reserve an RFC identity for copies in the account's Sent folders.
+export type ImapMessageSource =
+  | ImapIdSource
+  | {
+      readonly submitted: true;
+      readonly folderTypes: ReadonlyMap<string, string>;
+    }
+  | undefined;
+
 export type ImapLocationStatus = 'valid' | 'pending' | 'invalid';
 
 export interface ImapOperationSnapshot {
@@ -144,7 +153,8 @@ export interface ImapLocationPersistence {
   ): Promise<readonly ImapStoredLocation[]>;
   findMessageSources(
     providerMessageIds: readonly string[],
-  ): Promise<ReadonlyMap<string, ImapIdSource | undefined>>;
+    checkSubmissions?: boolean,
+  ): Promise<ReadonlyMap<string, ImapMessageSource>>;
   /** Valid copies of the message owning this provider ID (or remote draft ID). */
   listValidLocations(
     providerMessageId: string,
