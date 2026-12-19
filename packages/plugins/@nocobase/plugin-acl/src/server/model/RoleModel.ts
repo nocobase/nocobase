@@ -30,5 +30,7 @@ export class RoleModel extends Model {
     }
 
     role.snippets = new Set(this.get('snippets'));
+    // Apply plugin restrictions to this role before merging roles, without changing the stored switches.
+    acl.emit('role:snippets', role.snippets);
   }
 }

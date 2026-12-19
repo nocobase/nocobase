@@ -40,8 +40,10 @@ describe('plugin-ai v2 settings registration', () => {
       showTabs: true,
     });
     expect(addPageTabItem).toHaveBeenCalledTimes(4);
+    // Same-title pages are folded into the group by the permission table.
+    expect(addPageTabItem.mock.calls[0][0].title).not.toBe(addMenuItem.mock.calls[0][0].title);
     expect(addPageTabItem.mock.calls.map(([item]) => [item.menuKey, item.key, item.aclSnippet])).toEqual([
-      ['ai', 'employees', 'pm.ai.employees'],
+      ['ai', 'employees', 'pm.ai.ai-employees'],
       ['ai', 'llm-services', 'pm.ai.llm-services'],
       ['ai', 'mcp-settings', 'pm.ai.mcp-settings'],
       ['ai', 'settings', 'pm.ai.settings'],

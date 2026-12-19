@@ -35,9 +35,9 @@ export const PermissionsTab = ({ TabLayout, activeKey, currentUserRole }: Permis
   const { role, setRole } = React.useContext(RolesManagerContext);
   if (
     currentUserRole &&
-    ((!(currentUserRole.snippets ?? []).includes('pm.ai.employees') &&
+    ((!(currentUserRole.snippets ?? []).includes('pm.ai.ai-employees') &&
       !(currentUserRole.snippets ?? []).includes('pm.*')) ||
-      (currentUserRole.snippets ?? []).includes('!pm.ai.employees'))
+      (currentUserRole.snippets ?? []).includes('!pm.ai.ai-employees'))
   ) {
     return null;
   }

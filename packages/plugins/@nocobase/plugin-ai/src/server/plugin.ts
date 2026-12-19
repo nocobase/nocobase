@@ -284,6 +284,17 @@ export class PluginAIServer extends Plugin {
   }
 
   setPermissions() {
+    this.app.acl.on('role:snippets', (snippets: Set<string>) => {
+      if (!snippets.has('!pm.ai')) return;
+      // Include registered AI tabs supplied by optional plugins before merging roles.
+      for (const name of this.app.acl.snippetManager.snippets.keys()) {
+        if (name.startsWith('pm.ai.')) snippets.add('!' + name);
+      }
+      // These two page keys have no standalone action snippet.
+      snippets.add('!pm.ai.datasource');
+      snippets.add('!pm.ai.settings');
+    });
+
     this.app.acl.registerSnippet({
       name: `pm.${this.name}.llm-services`,
       actions: ['ai:*', 'llmServices:*'],
