@@ -69,19 +69,44 @@ export class PluginACLServer extends Plugin {
     });
   }
 
+  private removeRoleFromACLs(roleName: string) {
+    for (const source of this.app.dataSourceManager.dataSources.values()) {
+      source.acl.removeRole(roleName);
+    }
+  }
+
   async handleSyncMessage(message) {
     const { type } = message;
-    if (type === 'syncRole') {
+    if (type === 'syncRole' || type === 'removeRole') {
       const { roleName } = message;
+      if (type === 'removeRole') {
+        this.removeRoleFromACLs(roleName);
+      }
       const role = await this.app.db.getRepository('roles').findOne({
         filter: {
           name: roleName,
         },
       });
 
+      if (!role) {
+        return;
+      }
+
       await this.writeRoleToACL(role, {
         withOutResources: true,
       });
+
+      // The UID may have been reused in the same transaction or before another node received the deletion.
+      if (type === 'removeRole') {
+        const strategies = await this.db.getRepository('dataSourcesRoles').find({ filter: { roleName } });
+        for (const strategy of strategies) {
+          const source = this.app.dataSourceManager.get(strategy.get('dataSourceKey'));
+          if (source) {
+            await strategy.writeToAcl({ acl: source.acl });
+          }
+        }
+        return;
+      }
 
       await this.app.emitAsync('acl:writeResources', {
         roleName: role.get('name'),
@@ -286,9 +311,31 @@ export class PluginACLServer extends Plugin {
       );
     });
 
-    this.app.db.on('roles.afterDestroy', (model) => {
+    this.app.db.on('roles.beforeDestroy', async (model, { transaction }) => {
+      // Delete grants in bulk, including those for data sources that are not loaded.
+      const resources = this.db.getModel('dataSourcesRolesResources');
+      const rows = await resources.findAll({ attributes: ['id'], where: { roleName: model.get('name') }, transaction });
+      if (!rows.length) {
+        return;
+      }
+      const ids = rows.map((row) => row.get('id'));
+      await this.db
+        .getModel('dataSourcesRolesResourcesActions')
+        .destroy({ where: { rolesResourceId: ids }, transaction });
+      await resources.destroy({ where: { id: ids }, transaction });
+    });
+
+    this.app.db.on('roles.afterDestroy', (model, { transaction }) => {
       const roleName = model.get('name');
-      this.acl.removeRole(roleName);
+      const invalidate = async () => {
+        const message = { type: 'removeRole', roleName };
+        await Promise.all([this.handleSyncMessage(message), this.sendSyncMessage(message)]);
+      };
+      if (transaction) {
+        transaction.afterCommit(invalidate);
+      } else {
+        return invalidate();
+      }
     });
 
     this.app.db.on('rolesResources.afterSaveWithAssociations', async (model: RoleResourceModel, options) => {
