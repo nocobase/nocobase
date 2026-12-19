@@ -43,13 +43,63 @@ export interface MemberKey extends ApiKeyView {
   };
 }
 
+/** The rules the Key rules page changes. */
+export type KeyRuleField =
+  | 'allowSameAsMe'
+  | 'personalMaxDays'
+  | 'personalDefaultDays'
+  | 'idleDisableDays';
+
+/** How one rule can be changed on the page, as `GET /api/apiKeys/rules` answers it. */
+export interface KeyRuleSetting {
+  /** A default, `config.yml` (`config`), an environment variable, a value saved on the page (`store`) or the code. */
+  readonly source: 'default' | 'config' | 'environment' | 'store' | 'code';
+  readonly editable: boolean;
+  /** `storeDisabled`, `locked`, `shadowedByEnv` or `notWritable`. */
+  readonly readonlyReason?: string;
+  readonly env?: string;
+  /** A value saved on the page is in use. */
+  readonly stored: boolean;
+  /** That value hides one from `config.yml`. */
+  readonly overridden: boolean;
+  /** What restoring returns to; `null` for no limit or off. */
+  readonly restoreValue?: boolean | number | null;
+}
+
+/** The rules as they apply now; `null` days mean no limit or off. */
 export interface KeyRules {
   readonly allowSameAsMe: boolean;
   readonly personalMaxDays: number | null;
   readonly personalDefaultDays: number;
   readonly idleDisableDays: number | null;
-  readonly idleSince: string | null;
-  readonly saved: boolean;
+  readonly idleSince: null;
+  /** Absent when the application cannot change its configuration at runtime. */
+  readonly configuration?: {
+    readonly revision: string;
+    readonly storeEnabled: boolean;
+    readonly canConfigure: boolean;
+  };
+  readonly fields: Readonly<Record<KeyRuleField, KeyRuleSetting>>;
+}
+
+/** The body of `PATCH /api/apiKeys/rules`: the revision read, the rules that changed, or the rules to restore. */
+export interface KeyRulesUpdate {
+  readonly revision: string;
+  readonly allowSameAsMe?: boolean;
+  readonly personalMaxDays?: number | null;
+  readonly personalDefaultDays?: number;
+  readonly idleDisableDays?: number | null;
+  readonly restore?: true | readonly KeyRuleField[];
+}
+
+/** What saving changed: `now`, or `shadowed` while an environment variable keeps a value in use. */
+export interface KeyRulesChange {
+  readonly takesEffect: 'now' | 'restart' | 'restartAll' | 'shadowed';
+  readonly hint?: string;
+  readonly shadowed: readonly {
+    readonly path: string;
+    readonly variable?: string;
+  }[];
 }
 
 export interface CreateSystemKeyInput {
@@ -97,7 +147,9 @@ export interface ApiKeysAdminApi {
   }): Promise<{ data: MemberKey[]; total: number }>;
   revokeMemberKey(keyId: string): Promise<void>;
   rules(): Promise<KeyRules>;
-  saveRules(rules: Omit<KeyRules, 'idleSince' | 'saved'>): Promise<KeyRules>;
+  saveRules(
+    update: KeyRulesUpdate,
+  ): Promise<{ rules: KeyRules; change: KeyRulesChange }>;
 }
 
 export function createApiKeysAdminApi(api: ApiClient): ApiKeysAdminApi {
@@ -195,12 +247,12 @@ export function createApiKeysAdminApi(api: ApiClient): ApiKeysAdminApi {
     },
     rules: () =>
       data(api.request<{ data: KeyRules }>({ path: 'apiKeys/rules' })),
-    saveRules: (rules) =>
+    saveRules: (update) =>
       data(
-        api.request<{ data: KeyRules }>({
+        api.request<{ data: { rules: KeyRules; change: KeyRulesChange } }>({
           path: 'apiKeys/rules',
-          method: 'PUT',
-          json: rules,
+          method: 'PATCH',
+          json: update,
         }),
       ),
   };

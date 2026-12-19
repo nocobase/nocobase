@@ -10,6 +10,8 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { NavigationGuardProvider } from '@nocobase/app-client';
+
 import enUS from '../client/locales/en-US.js';
 import locales from '../client/locales/index.js';
 import { API_KEYS_NAMESPACE } from '../client/namespace.js';
@@ -56,6 +58,11 @@ vi.mock('../client/lib/admin-api.js', () => ({
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { KeyRulesForm } from '../client/hooks/use-key-rules.js';
+import type {
+  KeyRuleField,
+  KeyRuleSetting,
+  KeyRules,
+} from '../client/lib/admin-api.js';
 import { KeyRulesContent } from '../client/pages/key-rules-content.js';
 import { KeyScopeSummary } from '../client/components/key-parts.js';
 import { SegmentedChoices } from '../client/components/segmented-choices.js';
@@ -74,7 +81,9 @@ async function renderUi(
   });
   return render(
     <TestI18nProvider runtime={runtime} namespace={API_KEYS_NAMESPACE}>
-      <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={initialEntries}>
+        <NavigationGuardProvider>{ui}</NavigationGuardProvider>
+      </MemoryRouter>
     </TestI18nProvider>,
   );
 }
@@ -82,6 +91,58 @@ async function renderUi(
 function LocationProbe(): ReactElement {
   const { pathname } = useLocation();
   return <div data-testid='location'>{pathname}</div>;
+}
+
+const ruleSetting = (
+  setting: Partial<KeyRuleSetting> = {},
+): KeyRuleSetting => ({
+  source: 'default',
+  editable: true,
+  stored: false,
+  overridden: false,
+  ...setting,
+});
+
+/** A Key rules form as `useKeyRules` gives it, the rules at their defaults unless overridden. */
+function rulesForm({
+  fields = {},
+  configuration = { revision: '1', storeEnabled: true, canConfigure: true },
+  ...overrides
+}: Partial<Omit<KeyRulesForm, 'rules'>> & {
+  readonly fields?: Partial<Record<KeyRuleField, Partial<KeyRuleSetting>>>;
+  readonly configuration?: KeyRules['configuration'];
+} = {}): KeyRulesForm {
+  const draft = {
+    allowSameAsMe: true,
+    personalMaxDays: null,
+    personalDefaultDays: 90,
+    idleDisableDays: null,
+  };
+  return {
+    rules: {
+      ...draft,
+      idleSince: null,
+      configuration,
+      fields: {
+        allowSameAsMe: ruleSetting(fields.allowSameAsMe),
+        personalMaxDays: ruleSetting(fields.personalMaxDays),
+        personalDefaultDays: ruleSetting(fields.personalDefaultDays),
+        idleDisableDays: ruleSetting(fields.idleDisableDays),
+      },
+    },
+    draft,
+    dirty: false,
+    error: undefined,
+    mayManage: true,
+    editable: () => true,
+    reload: () => undefined,
+    reset: () => undefined,
+    save: async () => undefined,
+    restore: async () => undefined,
+    saving: false,
+    update: () => undefined,
+    ...overrides,
+  };
 }
 
 afterEach(() => {
@@ -320,22 +381,7 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
   });
 
   it('links Key rules to Roles and permissions only for whoever may open that page', async () => {
-    const form: KeyRulesForm = {
-      draft: {
-        allowSameAsMe: true,
-        personalMaxDays: null,
-        personalDefaultDays: 90,
-        idleDisableDays: null,
-      },
-      dirty: false,
-      error: undefined,
-      mayManage: true,
-      reload: () => undefined,
-      reset: () => undefined,
-      save: async () => undefined,
-      saving: false,
-      update: () => undefined,
-    };
+    const form = rulesForm();
     function Rules(): ReactElement {
       const { t } = useTranslation(API_KEYS_NAMESPACE);
       return <KeyRulesContent t={t} form={form} />;
@@ -354,6 +400,79 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(
       screen.getByRole('link', { name: enUS.rules.whoMay }),
     ).toHaveAttribute('href', '/settings/roles');
+  });
+
+  it('says where each rule comes from, why it is fixed, and offers to restore a value saved over config.yml', async () => {
+    const user = userEvent.setup();
+    const restore = vi.fn(async () => undefined);
+    const form = rulesForm({
+      restore,
+      editable: (field) =>
+        field === 'allowSameAsMe' || field === 'personalMaxDays',
+      fields: {
+        personalMaxDays: {
+          source: 'store',
+          editable: true,
+          stored: true,
+          overridden: true,
+          restoreValue: 90,
+        },
+        personalDefaultDays: {
+          source: 'config',
+          editable: false,
+          readonlyReason: 'locked',
+          stored: false,
+          overridden: false,
+        },
+        idleDisableDays: {
+          source: 'environment',
+          env: 'API_KEYS_IDLE_DISABLE_DAYS',
+          editable: false,
+          readonlyReason: 'shadowedByEnv',
+          stored: false,
+          overridden: false,
+        },
+      },
+    });
+    function Rules(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      return <KeyRulesContent t={t} form={form} />;
+    }
+    await renderUi(<Rules />);
+    expect(screen.getByText(enUS.rules.source.store)).toBeInTheDocument();
+    expect(screen.getByText(enUS.rules.reason.locked)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Change API_KEYS_IDLE_DISABLE_DAYS to change this rule.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('radiogroup', { name: enUS.rules.idle.title }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByText(enUS.rules.storeDisabled)).toBeNull();
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Restore the config.yml value (90 days)',
+      }),
+    );
+    expect(restore).toHaveBeenCalledWith('personalMaxDays');
+  });
+
+  it('shows every rule read-only when the application saves no settings at runtime', async () => {
+    const form = rulesForm({
+      editable: () => false,
+      configuration: { revision: '3', storeEnabled: false, canConfigure: true },
+    });
+    function Rules(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      return <KeyRulesContent t={t} form={form} />;
+    }
+    await renderUi(<Rules />);
+    expect(screen.getByText(enUS.rules.storeDisabled)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('supports hiding the Custom badge for system keys and relabeling Same as me for member review', async () => {
