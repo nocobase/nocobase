@@ -3,6 +3,7 @@ import {
   normalizeMenu,
   resolveMenuIcon,
   resolveMenuTitle,
+  routeKey,
   useMenuFolds,
   type AppClientRouteIcon,
   type MenuFolds,
@@ -519,10 +520,9 @@ function toSubmenuRouteItem(
       ).map(({ item }) => item);
       if (sectionChildren.length > 0) {
         const sectionRoute = syntheticRoute(child.id, resolveTitle(child));
-        overridesOut.set(
-          `${sectionRoute.packageName}:${sectionRoute.path}:${sectionRoute.id}`,
-          { label: resolveTitle(child) },
-        );
+        overridesOut.set(routeKey(sectionRoute), {
+          label: resolveTitle(child),
+        });
         children.push({
           route: sectionRoute,
           section: true,
@@ -534,7 +534,7 @@ function toSubmenuRouteItem(
   const icon = resolveIcon(node.icon);
   const label = resolveTitle(node);
   const route = node.route ?? syntheticRoute(node.id, label, undefined, icon);
-  overridesOut.set(`${route.packageName}:${route.path}:${route.id}`, {
+  overridesOut.set(routeKey(route), {
     label,
     ...(icon ? { icon } : {}),
   });

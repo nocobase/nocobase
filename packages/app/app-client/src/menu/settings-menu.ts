@@ -99,8 +99,9 @@ export function resolveSettingsMenu(
   const entries =
     typeof config === 'function' ? config({ categories, defaults }) : config;
 
-  // Pass 1: collect hidden and claimed leaf route keys so `remaining()` and `hide()` work regardless of order.
+  // Pass 1: collect hidden and claimed leaf route keys so `remaining()`, `hide()`, and explicit child placement work in any order.
   const claimed = new Set<string>();
+  const directClaimed = new Set<string>();
   const hidden = new Set<string>();
   const addMatchKeys = (target: Set<string>, match: LookupMatch): void => {
     if (match.kind === 'item') target.add(routeKey(match.item.route));
@@ -112,7 +113,11 @@ export function resolveSettingsMenu(
     for (const spec of specs) {
       if (spec.kind === 'item') {
         const match = lookup.resolve(spec.route);
-        if (match) addMatchKeys(claimed, match);
+        if (match) {
+          addMatchKeys(claimed, match);
+          if (match.kind === 'item')
+            directClaimed.add(routeKey(match.item.route));
+        }
       } else if (spec.kind === 'hide') {
         for (const ref of spec.routes) {
           const match = lookup.resolve(ref);
@@ -158,7 +163,11 @@ export function resolveSettingsMenu(
           if (node) out.push(node);
         } else {
           const children = match.category.children
-            .filter((child) => !isOptionalNavigationItem(child))
+            .filter(
+              (child) =>
+                !isOptionalNavigationItem(child) &&
+                !directClaimed.has(routeKey(child.route)),
+            )
             .map((child) => takeItem(child))
             .filter((node): node is MenuItemNode => node !== null);
           if (children.length === 0) continue;

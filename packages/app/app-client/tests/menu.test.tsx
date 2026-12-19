@@ -347,6 +347,45 @@ describe('@nocobase/app-client menu engine', () => {
       { item: 'orderApprovals' },
       { item: 'orders' },
     ]);
+
+    const { settingsCategories } = buildTestTree();
+    const categoryBeforeExplicit = resolveSettingsMenu(settingsCategories, [
+      item('account'),
+      group({
+        id: 'pinned',
+        title: 'Pinned',
+        children: [item('permissionManagement')],
+      }),
+    ]);
+    expect(summarize(categoryBeforeExplicit)).toEqual([
+      { item: 'settingsUsers' },
+      {
+        group: 'pinned',
+        title: 'Pinned',
+        children: [{ item: 'settingsRoles' }],
+      },
+    ]);
+
+    const promotedCategoryBeforeExplicit = resolveAppMenu(
+      appCatalog,
+      [
+        item('account'),
+        group({
+          id: 'pinned',
+          title: 'Pinned',
+          children: [item('@example/settings:permissionManagement')],
+        }),
+      ],
+      settingsCategories,
+    );
+    expect(summarize(promotedCategoryBeforeExplicit)).toEqual([
+      { item: 'settingsUsers' },
+      {
+        group: 'pinned',
+        title: 'Pinned',
+        children: [{ item: 'settingsRoles' }],
+      },
+    ]);
   });
 
   it('resolves locale-map titles and string icon registry lookups', () => {

@@ -263,7 +263,11 @@ export function resolveAppMenu(
           out.push(...materializeAppItem(match.item, spec, topLevel));
         } else {
           const children = match.category.children
-            .filter((child) => !isOptionalNavigationItem(child))
+            .filter(
+              (child) =>
+                !isOptionalNavigationItem(child) &&
+                !directClaimed.has(routeKey(child.route)),
+            )
             .map((child) => takeLeafOrParent(child))
             .filter((node): node is MenuItemNode => node !== null);
           if (children.length === 0) continue;
