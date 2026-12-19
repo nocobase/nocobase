@@ -6,7 +6,7 @@ import {
 } from '@nocobase/i18n/testing';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,7 +31,40 @@ const mocks = vi.hoisted(() => ({
     readonly details: Readonly<Record<string, unknown>> | null;
     readonly createdAt: string;
   }[],
+  requests: [] as { path: string; query?: Record<string, string> }[],
 }));
+
+// The signed-in person and the user directory the owner picker of a new system key reads.
+vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthentication: () => ({
+    session: {
+      user: { id: 'me', name: 'Ada Admin', email: 'ada@example.com' },
+    },
+  }),
+}));
+
+vi.mock('@nocobase/app-client', async (importOriginal) => {
+  const client = {
+    request: async (request: {
+      path: string;
+      query?: Record<string, string>;
+    }) => {
+      mocks.requests.push(request);
+      if (request.path === 'users/u7')
+        return {
+          data: { id: 'u7', name: 'Grace', email: 'grace@example.com' },
+        };
+      return {
+        data: [{ id: 'u1', name: 'Alan' }],
+        meta: { total: 41 },
+      };
+    },
+  };
+  return {
+    ...(await importOriginal<typeof import('@nocobase/app-client')>()),
+    useApiClient: () => client,
+  };
+});
 
 vi.mock('@nocobase/app-plugin-authorization/client', async () => {
   const { pageAccess } = await import('@nocobase/authorization/core/access');
@@ -62,6 +95,11 @@ import { SegmentedChoices } from '../client/components/segmented-choices.js';
 import { ApiKeysSettingsFrame } from '../client/components/settings-frame.js';
 import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.js';
 import { SystemKeyActivity } from '../client/pages/system-key-detail-content.js';
+import {
+  KeyOptionPicker,
+  type KeyOption,
+} from '../client/components/key-option-picker.js';
+import { useSystemKeyForm } from '../client/pages/use-system-key-form.js';
 
 async function renderUi(
   ui: ReactElement,
@@ -88,6 +126,7 @@ afterEach(() => {
   cleanup();
   mocks.canChecks.clear();
   mocks.events = [];
+  mocks.requests = [];
 });
 
 describe('@nocobase/app-plugin-api-keys client UI', () => {
@@ -534,5 +573,109 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show all changes' }));
     expect(screen.getByText('d: read')).toBeInTheDocument();
+  });
+
+  it('lists key options twenty at a time, loading more on request and starting again for a new search', async () => {
+    const user = userEvent.setup();
+    const keys: KeyOption[] = Array.from({ length: 45 }, (_, index) => ({
+      id: `k${index + 1}`,
+      title: `Key ${index + 1}`,
+    }));
+    const pages: [string, number][] = [];
+    const search = vi.fn(async (query: string, page: number) => {
+      pages.push([query, page]);
+      const matching = keys.filter((key) => key.title.endsWith(query));
+      return {
+        // The second page repeats the last key of the first, as when a key is added while paging.
+        items: matching.slice(Math.max(0, (page - 1) * 20 - 1), page * 20),
+        total: matching.length,
+      };
+    });
+    function Picker(): ReactElement {
+      const [value, setValue] = useState('');
+      return (
+        <KeyOptionPicker
+          value={value}
+          onChange={(id) => setValue(id ?? '')}
+          search={search}
+          label='System key'
+        />
+      );
+    }
+    await renderUi(<Picker />);
+    await user.click(
+      await screen.findByRole('button', { name: 'Load more (20 of 45)' }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Load more (40 of 45)' }),
+    );
+    expect(await screen.findByText('Key 45')).toBeVisible();
+    expect(screen.getAllByText('Key 20')).toHaveLength(1);
+    expect(
+      screen.queryByRole('button', { name: /Load more/ }),
+    ).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'System key' }), '5');
+    expect(await screen.findByText('Key 15')).toBeVisible();
+    expect(screen.queryByText('Key 20')).not.toBeInTheDocument();
+    expect(pages.at(-1)).toEqual(['5', 1]);
+    await user.click(screen.getByText('Key 15'));
+    expect(screen.getByText('Key 15')).toBeVisible();
+    expect(
+      screen.queryByRole('textbox', { name: 'System key' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('names the default owner of a new system key and pages the people to choose from', async () => {
+    const captured: { form?: ReturnType<typeof useSystemKeyForm> } = {};
+    function Owner(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      const model = useSystemKeyForm(t, {
+        grantable: {
+          unrestricted: true,
+          grants: [],
+          templates: [],
+          objectSources: [],
+          maxScopedKeyDays: null,
+          defaultExpiresInDays: 365,
+          mayCreate: true,
+          allowSameAsMe: true,
+        },
+        onCreated: () => undefined,
+      });
+      useEffect(() => {
+        captured.form = model;
+      });
+      return (
+        <KeyOptionPicker
+          value={model.ownerId ?? ''}
+          onChange={model.setOwnerId}
+          search={model.searchUsers}
+          resolve={model.resolveUser}
+          label='Owner'
+        />
+      );
+    }
+    await renderUi(<Owner />);
+    // The signed-in person is the default owner, named from the session rather than shown by id.
+    expect(await screen.findByText('Ada Admin')).toBeVisible();
+    expect(screen.getByText('ada@example.com')).toBeVisible();
+    expect(screen.queryByText('me')).not.toBeInTheDocument();
+    expect(mocks.requests).toEqual([]);
+
+    // Anyone else is named from the user directory.
+    expect(await captured.form!.resolveUser('u7')).toEqual({
+      id: 'u7',
+      title: 'Grace',
+      description: 'grace@example.com',
+    });
+    expect(await captured.form!.searchUsers('al', 2)).toEqual({
+      items: [{ id: 'u1', title: 'Alan' }],
+      total: 41,
+    });
+    expect(mocks.requests.at(-1)).toEqual({
+      path: 'users',
+      query: { q: 'al', page: '2', pageSize: '20' },
+    });
   });
 });

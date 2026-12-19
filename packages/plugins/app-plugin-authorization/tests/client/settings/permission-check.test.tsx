@@ -168,6 +168,8 @@ interface Fixture {
   batch?: (check: { resource: { id: string }; action: string }) => unknown;
   /** Which of a key's chosen records it reaches now. */
   records?: () => unknown;
+  /** The user directory's answer to one page request. */
+  users?: (query: Readonly<Record<string, unknown>>) => unknown;
 }
 
 function fixture(overrides: Partial<Fixture> = {}): Fixture {
@@ -191,6 +193,7 @@ function fetch(state: Fixture) {
       case 'authorization/inspector/options':
         return { data: state.catalog ?? catalog };
       case 'authorization/inspector/subjects/user':
+        if (state.users) return state.users(request.query ?? {});
         return {
           data: [
             { id: 'u1', title: 'Alice', description: 'alice@example.com' },
@@ -292,6 +295,66 @@ function page() {
 
 const count = (state: Fixture, path: string) =>
   state.requests.filter((item) => item === path).length;
+
+it('lists users twenty at a time and loads more on request', async () => {
+  const user = userEvent.setup();
+  const people = Array.from({ length: 45 }, (_, index) => ({
+    id: `u${index + 1}`,
+    title: `Person ${index + 1}`,
+  }));
+  const pages: Readonly<Record<string, unknown>>[] = [];
+  let failSecondPage = true;
+  const state = fixture({
+    users: (query) => {
+      pages.push(query);
+      const page = Number(query.page);
+      const size = Number(query.pageSize);
+      if (page === 2 && failSecondPage) {
+        failSecondPage = false;
+        return failure();
+      }
+      const matching = query.q
+        ? people.filter((person) => person.title.endsWith(String(query.q)))
+        : people;
+      return {
+        // The second page repeats the last person of the first, as when someone is added while paging.
+        data: matching.slice(Math.max(0, (page - 1) * size - 1), page * size),
+        meta: { total: matching.length },
+      };
+    },
+  });
+  await renderWithApp(page(), {
+    route: '/permission-check',
+    fetch: fetch(state),
+  });
+  const more = (shown: number, total: number) =>
+    enUS.settings.loadMore
+      .replace('{{shown}}', String(shown))
+      .replace('{{total}}', String(total));
+
+  await user.click(await screen.findByRole('button', { name: more(20, 45) }));
+  // A next page that fails keeps the people already listed and can be loaded again.
+  expect(await screen.findByText(enUS.settings.failed)).toBeVisible();
+  expect(screen.getByText('Person 20')).toBeVisible();
+  await user.click(screen.getByRole('button', { name: more(20, 45) }));
+  await user.click(await screen.findByRole('button', { name: more(40, 45) }));
+  expect(await screen.findByText('Person 45')).toBeVisible();
+  // Everyone is listed once, and nothing is left to load.
+  expect(screen.getAllByText('Person 20')).toHaveLength(1);
+  expect(
+    screen.queryByRole('button', { name: /Load more/ }),
+  ).not.toBeInTheDocument();
+  expect(pages.map((query) => query.pageSize)).toEqual(pages.map(() => '20'));
+
+  // A search starts again from the first page.
+  await user.type(screen.getByPlaceholderText(words.searchUser), '5');
+  expect(await screen.findByText('Person 15')).toBeVisible();
+  expect(screen.queryByText('Person 20')).not.toBeInTheDocument();
+  expect(pages.at(-1)).toMatchObject({ q: '5', page: '1' });
+  expect(
+    screen.queryByRole('button', { name: /Load more/ }),
+  ).not.toBeInTheDocument();
+});
 
 it('lays out what a member may do as the role editor does, reading each part once', async () => {
   const user = userEvent.setup();

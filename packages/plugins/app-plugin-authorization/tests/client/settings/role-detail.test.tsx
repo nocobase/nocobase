@@ -458,6 +458,74 @@ it('adds and removes members at once and keeps the last one', async () => {
   expect(assignments).toHaveLength(1);
 });
 
+it('loads more people to add twenty at a time, starting again for another member type', async () => {
+  const user = userEvent.setup();
+  const many = Array.from({ length: 25 }, (_, index) => ({
+    id: `p${index + 1}`,
+    title: `Person ${index + 1}`,
+  }));
+  const calls = api(role());
+  const answer = calls.getMockImplementation()!;
+  calls.mockImplementation((request) => {
+    if (request.path === 'authorization/permissionSets/options')
+      return {
+        data: {
+          ...options,
+          subjectTypes: [
+            ...options.subjectTypes,
+            {
+              type: 'department',
+              title: 'Departments',
+              selection: { type: 'collection' },
+            },
+          ],
+        },
+      };
+    if (request.path === 'authorization/permissionSets/subjects/department')
+      return {
+        data: [{ id: 'd1', title: 'Sales department' }],
+        meta: { total: 1 },
+      };
+    if (request.path === 'authorization/permissionSets/subjects/user') {
+      const page = Number(request.query?.page);
+      return {
+        data: many.slice((page - 1) * 20, page * 20),
+        meta: { total: many.length },
+      };
+    }
+    return answer(request);
+  });
+  await mount(calls);
+  await user.click(
+    await screen.findByRole('tab', { name: new RegExp(words.members.tab) }),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: words.members.add }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: words.members.addTitle,
+  });
+  const loadMore = await within(dialog).findByRole('button', {
+    name: 'Load more (20 of 25)',
+  });
+  expect(within(dialog).queryByText('Person 21')).toBeNull();
+  await user.click(loadMore);
+  expect(await within(dialog).findByText('Person 25')).toBeVisible();
+  expect(
+    within(dialog).queryByRole('button', { name: /Load more/ }),
+  ).toBeNull();
+
+  // Another member type lists its own first page, and coming back starts the people again from the first page.
+  await user.click(within(dialog).getByRole('button', { name: 'Departments' }));
+  expect(await within(dialog).findByText('Sales department')).toBeVisible();
+  expect(within(dialog).queryByText('Person 1')).toBeNull();
+  await user.click(within(dialog).getByRole('button', { name: 'User' }));
+  expect(
+    await within(dialog).findByRole('button', { name: 'Load more (20 of 25)' }),
+  ).toBeVisible();
+  expect(within(dialog).queryByText('Person 25')).toBeNull();
+});
+
 it('offers only the member types a role accepts and explains a refused type', async () => {
   const user = userEvent.setup();
   const assignments: PermissionSetAssignment[] = [];

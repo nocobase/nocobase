@@ -74,6 +74,11 @@ function: Roles and permission inspection
     "expected": "When the server refuses a department for the built-in Member role, for example from a page opened before the limit applied, the Add members dialog says the role cannot be given to that kind, in the interface language, instead of asking to check the input, and the department is not added."
   },
   {
+    "key": "roles.members-load-more",
+    "title": "An administrator adds a member beyond the first 20 people",
+    "expected": "With more than 20 users, Add members lists the first 20 with Load more (20 of N) at the bottom of the list; each click appends the next people until everyone is listed and the button disappears. Typing a search or switching between Users and Department lists the first page again."
+  },
+  {
     "key": "roles.delete",
     "title": "An administrator deletes a disposable custom role",
     "expected": "The removed role is no longer selectable for assignment.",
@@ -110,6 +115,16 @@ function: Roles and permission inspection
     "title": "An administrator checks what a system or personal API key may do",
     "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, marks people-only operations as unavailable, and checking one of them says only a person may do it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
     "permission": true
+  },
+  {
+    "key": "roles.check-user-load-more",
+    "title": "An administrator checks a user beyond the first 20",
+    "expected": "In Permission check, Members lists the first 20 users with Load more (20 of N) at the bottom of the list; loading more appends further users until everyone is listed, and picking one shows that user's permissions. With 20 users or fewer, no Load more appears."
+  },
+  {
+    "key": "roles.check-key-load-more",
+    "title": "An administrator checks a system or personal key beyond the first 20",
+    "expected": "With more than 20 system keys or personal keys, the System key and Personal key pickers in Permission check list 20 in a scrollable list with Load more (20 of N) at the bottom; loading more lists further keys, a search starts again from the first page, and picking one shows that key's permissions."
   },
   {
     "key": "roles.check-consistency",
