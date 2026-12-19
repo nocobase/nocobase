@@ -30,6 +30,7 @@ import {
   ScopedApiKeys,
   type ApiKeysConfig,
 } from '../scoped-keys.js';
+import { readConfiguredRules } from '../rules.js';
 import { registerApiKeySettings } from '../settings.js';
 import { apiKeyScopesToken, createApiKeyScopes } from '../scopes.js';
 import { IdleKeys, type IdleReminder } from '../idle.js';
@@ -73,6 +74,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
               ? resolver.resolve(authorizationToken)
               : undefined,
           config: () => this.app.config.get<ApiKeysConfig>('apiKeys'),
+          rules: () => readConfiguredRules(this.app.config),
         }),
     );
     container.singleton(

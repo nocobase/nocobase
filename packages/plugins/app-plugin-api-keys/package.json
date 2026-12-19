@@ -64,6 +64,10 @@
       "types": "./server/index.ts",
       "import": "./server/index.ts"
     },
+    "./config": {
+      "types": "./server/config.ts",
+      "import": "./server/config.ts"
+    },
     "./client": {
       "types": "./client/index.ts",
       "import": "./client/index.ts"
@@ -145,6 +149,10 @@
       "./server": {
         "types": "./dist/server/index.d.ts",
         "import": "./dist/server/index.js"
+      },
+      "./config": {
+        "types": "./dist/server/config.d.ts",
+        "import": "./dist/server/config.js"
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
@@ -237,6 +245,7 @@
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-config": "workspace:^",
     "@nocobase/app-plugin-notification": "workspace:^",
     "@nocobase/app-plugin-scheduler": "workspace:^",
     "@nocobase/app-server": "workspace:^",

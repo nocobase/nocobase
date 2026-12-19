@@ -94,7 +94,27 @@ export {
   type IdleReminder,
   type IdleSweepResult,
 } from './idle.js';
-export type { ApiKeyRules, ApiKeyRulesInput } from './rules.js';
+export {
+  readConfiguredRules,
+  resolveRules,
+  type ApiKeyRules,
+} from './rules.js';
+export {
+  readRulesView,
+  updateRules,
+  type ApiKeyRuleSetting,
+  type ApiKeyRuleSource,
+  type ApiKeyRulesChange,
+  type ApiKeyRulesConfiguration,
+  type ApiKeyRulesUpdate,
+  type ApiKeyRulesView,
+} from './rules-settings.js';
+export {
+  API_KEY_RULE_FIELDS,
+  defineApiKeysConfig,
+  validateApiKeysConfig,
+  type ApiKeyRuleField,
+} from './config.js';
 export {
   API_KEYS_ERROR_DOMAIN,
   toApiKeysApiError,

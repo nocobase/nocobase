@@ -16,6 +16,11 @@ import { requireSignInSession } from './key-sessions.js';
 import { type ScopedApiKeys, API_KEYS_SETTINGS } from './scoped-keys.js';
 import { toApiKeysApiError } from './route-support/errors.js';
 import { KeyPermissionsSchema } from './route-support/schemas.js';
+import type {
+  ApiKeyRuleSetting,
+  ApiKeyRulesChange,
+  ApiKeyRulesView,
+} from './rules-settings.js';
 import { z } from 'zod';
 import { type ServiceContainer } from '@nocobase/service-provider';
 
@@ -158,37 +163,145 @@ export const MemberKeySchema: z.ZodObject<
   })
   .meta({ ref: 'ApiKeysMemberKey' });
 
-export const RulesSchema: z.ZodObject<{
-  allowSameAsMe: z.ZodBoolean;
-  personalMaxDays: z.ZodNullable<z.ZodNumber>;
-  personalDefaultDays: z.ZodNumber;
-  idleDisableDays: z.ZodNullable<z.ZodNumber>;
-  idleSince: z.ZodNullable<z.ZodString>;
-  saved: z.ZodBoolean;
-}> = z
+const RULE_FIELDS = [
+  'allowSameAsMe',
+  'personalMaxDays',
+  'personalDefaultDays',
+  'idleDisableDays',
+] as const;
+
+const RuleSettingSchema: z.ZodType<ApiKeyRuleSetting> = z
+  .object({
+    source: z.enum(['default', 'config', 'environment', 'store', 'code']).meta({
+      description:
+        'Where the value comes from: a default, `config.yml`, an environment variable, this page or the code.',
+    }),
+    editable: z.boolean().meta({
+      description:
+        'Whether the caller can change it here and the change is the value in use.',
+    }),
+    readonlyReason: z.string().optional().meta({
+      description:
+        'Why the configuration keeps it, such as `storeDisabled`, `locked` or `shadowedByEnv`.',
+    }),
+    env: z
+      .string()
+      .optional()
+      .meta({ description: 'The environment variable that sets it.' }),
+    stored: z
+      .boolean()
+      .meta({ description: 'A value saved from the settings page is in use.' }),
+    overridden: z.boolean().meta({
+      description: 'The saved value hides one from `config.yml`.',
+    }),
+    restoreValue: z
+      .union([z.boolean(), z.number().int()])
+      .nullable()
+      .optional()
+      .meta({
+        description:
+          'For a saved value, what restoring returns to; `null` for no limit or off.',
+      }),
+  })
+  .meta({ ref: 'ApiKeysRuleSetting' });
+
+export const RulesSchema: z.ZodType<ApiKeyRulesView> = z
   .object({
     allowSameAsMe: z.boolean(),
-    personalMaxDays: z.number().int().nullable(),
+    personalMaxDays: z
+      .number()
+      .int()
+      .nullable()
+      .meta({ description: 'Days; `null` for no limit.' }),
     personalDefaultDays: z.number().int(),
-    idleDisableDays: z.number().int().nullable(),
-    idleSince: z.string().nullable(),
-    saved: z.boolean(),
+    idleDisableDays: z
+      .number()
+      .int()
+      .nullable()
+      .meta({ description: 'Days; `null` when idle disabling is off.' }),
+    idleSince: z.null().meta({
+      description:
+        'Always `null`: each key keeps the idle rule it took when issued or rotated.',
+    }),
+    configuration: z
+      .object({
+        revision: z.string(),
+        storeEnabled: z.boolean(),
+        canConfigure: z.boolean(),
+      })
+      .optional()
+      .meta({
+        description:
+          'How the rules can be saved; absent when the application cannot change its configuration at runtime.',
+      }),
+    fields: z.object({
+      allowSameAsMe: RuleSettingSchema,
+      personalMaxDays: RuleSettingSchema,
+      personalDefaultDays: RuleSettingSchema,
+      idleDisableDays: RuleSettingSchema,
+    }),
   })
   .meta({ ref: 'ApiKeysRules' });
 
 export const RulesInput: z.ZodObject<
   {
-    allowSameAsMe: z.ZodBoolean;
-    personalMaxDays: z.ZodNullable<z.ZodNumber>;
-    personalDefaultDays: z.ZodNumber;
-    idleDisableDays: z.ZodNullable<z.ZodNumber>;
+    revision: z.ZodString;
+    allowSameAsMe: z.ZodOptional<z.ZodBoolean>;
+    personalMaxDays: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    personalDefaultDays: z.ZodOptional<z.ZodNumber>;
+    idleDisableDays: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    restore: z.ZodOptional<
+      z.ZodUnion<
+        readonly [
+          z.ZodLiteral<true>,
+          z.ZodArray<z.ZodEnum<{ [K in (typeof RULE_FIELDS)[number]]: K }>>,
+        ]
+      >
+    >;
   },
   z.core.$strict
 > = z.strictObject({
-  allowSameAsMe: z.boolean(),
-  personalMaxDays: z.number().int().nullable(),
-  personalDefaultDays: z.number().int(),
-  idleDisableDays: z.number().int().nullable(),
+  revision: z
+    .string()
+    .meta({ description: '`configuration.revision` as it was read.' }),
+  allowSameAsMe: z.boolean().optional(),
+  personalMaxDays: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .meta({ description: 'Days; `null` for no limit.' }),
+  personalDefaultDays: z.number().int().optional(),
+  idleDisableDays: z
+    .number()
+    .int()
+    .nullable()
+    .optional()
+    .meta({ description: 'Days; `null` turns idle disabling off.' }),
+  restore: z
+    .union([z.literal(true), z.array(z.enum(RULE_FIELDS))])
+    .optional()
+    .meta({
+      description:
+        'Remove the values saved from the settings page for every rule (`true`) or the rules named, returning to `config.yml` or the defaults.',
+    }),
+});
+
+export const RulesSavedSchema: z.ZodType<{
+  rules: ApiKeyRulesView;
+  change: ApiKeyRulesChange;
+}> = z.object({
+  rules: RulesSchema,
+  change: z.object({
+    takesEffect: z.enum(['now', 'restart', 'restartAll', 'shadowed']).meta({
+      description:
+        '`now`, or `shadowed` while an environment variable keeps a value in use.',
+    }),
+    hint: z.string().optional(),
+    shadowed: z.array(
+      z.object({ path: z.string(), variable: z.string().optional() }),
+    ),
+  }),
 });
 
 export const IdentityParams: z.ZodObject<{ identityId: z.ZodString }> =
@@ -294,6 +407,18 @@ export function access(
   };
 }
 
+/** Whether the caller may change the key rules (`resource:apiKeys` `manage`); their identity is already resolved. */
+export async function canManageApiKeys(context: {
+  readonly var: object;
+}): Promise<boolean> {
+  const { authz } = context.var as {
+    readonly authz?: {
+      can(check: ReturnType<typeof actionAccess>): Promise<boolean>;
+    };
+  };
+  return (await authz?.can(actionAccess(API_KEYS_SETTINGS, 'manage'))) ?? false;
+}
+
 /** Returns the signed-in user who is managing a key. */
 export const userId = (context: Context<ApiKeysRouteEnv>): string =>
   context.get('auth')!.user.id;
@@ -341,6 +466,13 @@ export {
 } from './tokens.js';
 /** Configuration controlling the optional administration routes. */
 export { ApiKeyRequestError, type ApiKeysConfig } from './scoped-keys.js';
+/** Reading and saving the key rules in the application's configuration. */
+export {
+  readRulesView,
+  updateRules,
+  type ApiKeyRulesUpdate,
+  type ApiKeyRulesView,
+} from './rules-settings.js';
 /** Translated operation names for key audit events. */
 export { auditOperationName };
 

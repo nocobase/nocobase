@@ -15,7 +15,10 @@ import { createTestApp } from '@nocobase/app-testing/server';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { expect, it, vi } from 'vitest';
 
-import { renameConfigStoreEntry } from '../../server/index.js';
+import {
+  renameConfigStoreEntry,
+  seedConfigStoreEntries,
+} from '../../server/index.js';
 import qualitySeed from '../fixtures/quality-seed.json';
 import renamingPlugin from '../fixtures/renaming-plugin/plugin.js';
 import { defineTestRuntime, start } from '../helpers/app.js';
@@ -619,6 +622,79 @@ it('keeps a sealed entry where it is when a migration cannot seal it for its new
         .select(['path'])
         .execute(),
     ).resolves.toEqual([{ path: 'feature.oldKey' }]);
+  } finally {
+    await fixture.close();
+  }
+});
+
+it('seeds values a plugin migration moves into the store without replacing saved ones', async () => {
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    const store = fixture.application.container.resolve(configStoreToken);
+    const saved = await store.write(
+      [{ op: 'set', path: 'feature.label', value: 'saved label' }],
+      { expectedRevision: config.status!().revision },
+    );
+    const context = {
+      builder: fixture.connection.builder,
+      query: fixture.connection.query,
+      container: new ServiceContainer(),
+    };
+    const seed = (overwrite?: boolean) =>
+      seedConfigStoreEntries(
+        context,
+        [
+          { path: 'feature.label', value: 'seeded label' },
+          { path: 'feature.level', value: 'debug', updatedBy: 'user-1' },
+        ],
+        overwrite === undefined ? undefined : { overwrite },
+      );
+    const entries = () =>
+      fixture.connection.query
+        .selectFrom('configEntries')
+        .select(['path', 'value', 'updatedBy'])
+        .orderBy('path')
+        .execute();
+    const revision = async () =>
+      String(
+        (
+          await fixture.connection.query
+            .selectFrom('configMeta')
+            .select(['revision'])
+            .where('id', '=', 'store')
+            .executeTakeFirstOrThrow<{ revision: number }>()
+        ).revision,
+      );
+
+    await expect(seed()).resolves.toBe('seeded');
+    // The value saved first is kept, the missing one is written with its author, and the revision moves once.
+    await expect(entries()).resolves.toEqual([
+      { path: 'feature.label', value: 'saved label', updatedBy: null },
+      { path: 'feature.level', value: 'debug', updatedBy: 'user-1' },
+    ]);
+    await expect(revision()).resolves.toBe(String(Number(saved.revision) + 1));
+    await expect(seed()).resolves.toBe('skipped');
+    await expect(revision()).resolves.toBe(String(Number(saved.revision) + 1));
+
+    // A running instance picks the seeded live value up once it reloads the store.
+    await config.reload();
+    expect(config.get('feature.level')).toBe('debug');
+
+    await expect(seed(true)).resolves.toBe('seeded');
+    await expect(entries()).resolves.toEqual([
+      { path: 'feature.label', value: 'seeded label', updatedBy: null },
+      { path: 'feature.level', value: 'debug', updatedBy: 'user-1' },
+    ]);
+    await expect(
+      seedConfigStoreEntries(context, [
+        { path: 'feature.label', value: null as never },
+      ]),
+    ).rejects.toMatchObject({ code: 'CONFIG_PATH_INVALID' });
   } finally {
     await fixture.close();
   }
