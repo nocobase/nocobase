@@ -8,20 +8,21 @@
  */
 
 import { useFlowContext } from '@nocobase/flow-engine';
+import { useLatest } from 'ahooks';
 import { Checkbox, Typography, theme } from 'antd';
 import React, { useEffect, useMemo, useState } from 'react';
+import { enabledSystemSnippets } from '../../../common/settings-snippets';
 import { useT } from '../../locale';
 import type { PermissionTabProps } from '../../registries';
 import PluginPermissionsTable from './PluginPermissionsTable';
 import { mergeRoleSnippets, toRoleSnippetsPayload } from './utils';
-
-const systemSnippets = ['ui.*', 'pm', 'pm.*', 'app'];
 
 export default function SystemPermissionsTab(props: PermissionTabProps) {
   const ctx = useFlowContext();
   const t = useT();
   const { token } = theme.useToken();
   const role = props.activeRole;
+  const currentRole = useLatest(role?.name);
   const [savingKey, setSavingKey] = useState<string>();
   const [snippets, setSnippets] = useState<string[]>(role?.snippets ?? []);
 
@@ -43,7 +44,8 @@ export default function SystemPermissionsTab(props: PermissionTabProps) {
     return <Typography.Text type="secondary">{t('Select a role to configure permissions')}</Typography.Text>;
   }
 
-  const canConfigurePlugins = snippets.includes('pm.*');
+  const enabledSwitches = enabledSystemSnippets(snippets);
+  const canConfigurePlugins = enabledSwitches.includes('pm.*');
 
   return (
     <div
@@ -55,7 +57,7 @@ export default function SystemPermissionsTab(props: PermissionTabProps) {
       }}
     >
       <Typography.Text strong>{t('Configure permissions')}</Typography.Text>
-      <Checkbox.Group value={snippets.filter((snippet) => systemSnippets.includes(snippet))}>
+      <Checkbox.Group value={enabledSwitches}>
         <div
           style={{
             display: 'flex',
@@ -78,6 +80,7 @@ export default function SystemPermissionsTab(props: PermissionTabProps) {
                     filterByTk: role.name,
                     values: { snippet: item.key, enabled },
                   });
+                  if (role.name !== currentRole.current) return;
                   const nextSnippets = toRoleSnippetsPayload(response.data).data ?? [];
                   setSnippets(nextSnippets);
                   props.onRoleChange(mergeRoleSnippets(role, nextSnippets));
