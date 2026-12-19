@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import {
   AGENT_TOOLS,
+  FreeSpaceSchema,
   HEADERS,
   MAX_MODEL_ID_LENGTH,
   PROTOCOL_VERSION,
@@ -30,7 +31,7 @@ import {
   writeJsonAtomic,
   type RunnerPaths,
 } from './home.ts';
-import { DEFAULT_MIN_FREE_DISK, type FreeSpace } from './size.ts';
+import { DEFAULT_MIN_FREE_DISK, minFreeBytes, type FreeSpace } from './size.ts';
 
 export interface RunnerSettings {
   logRetentionDays?: number;
@@ -150,15 +151,31 @@ export function minFreeDisk(settings: RunnerSettings): FreeSpace | null {
     : settings.minFreeDisk;
 }
 
+/** Shared disks keep the strictest application reserve and any explicit local floor. */
+export function resolveMinFreeDisk(
+  settings: RunnerSettings,
+  remote: readonly (FreeSpace | null | undefined)[],
+  totalBytes: number,
+): FreeSpace | null {
+  const local = minFreeDisk(settings);
+  if (remote.length === 0) return local;
+  if (remote.length === 1) return remote[0] === undefined ? local : remote[0];
+  let strictest = settings.minFreeDisk ?? null;
+  for (const value of remote) {
+    const threshold = value === undefined ? local : value;
+    if (
+      threshold &&
+      (!strictest ||
+        minFreeBytes(threshold, totalBytes) >
+          minFreeBytes(strictest, totalBytes))
+    )
+      strictest = threshold;
+  }
+  return strictest;
+}
+
 function storedFreeSpace(value: unknown): FreeSpace | null | undefined {
-  if (value === null) return null;
-  if (typeof value !== 'object') return undefined;
-  const { bytes, percent } = value as { bytes?: unknown; percent?: unknown };
-  if (typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes > 0)
-    return { bytes };
-  if (typeof percent === 'number' && percent > 0 && percent < 100)
-    return { percent };
-  return undefined;
+  return value === null ? null : FreeSpaceSchema.safeParse(value).data;
 }
 
 export type RevocationReason = 'RUNNER_REVOKED' | 'RUNNER_KEY_INVALID';

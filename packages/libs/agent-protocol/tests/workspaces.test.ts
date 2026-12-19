@@ -102,6 +102,32 @@ describe('workspace reports', () => {
     ).toEqual({ remove: ['r1'], keep: [] });
   });
 
+  it('validates optional disk reserves without accepting ambiguous units', () => {
+    const answer = {
+      ok: true,
+      serverTime: new Date().toISOString(),
+      cancelRequested: [],
+      release: [],
+    };
+    for (const minFreeDisk of [undefined, null, { bytes: 1 }, { percent: 0.5 }])
+      expect(
+        HeartbeatResponseSchema.parse({ ...answer, minFreeDisk }).minFreeDisk,
+      ).toEqual(minFreeDisk);
+    for (const minFreeDisk of [
+      { bytes: 0 },
+      { bytes: -1 },
+      { bytes: 1.5 },
+      { bytes: 2 ** 53 },
+      { percent: 0 },
+      { percent: 100 },
+      { bytes: 1, percent: 5 },
+      {},
+    ])
+      expect(
+        HeartbeatResponseSchema.safeParse({ ...answer, minFreeDisk }).success,
+      ).toBe(false);
+  });
+
   it('is announced in a heartbeat answer, which still reads without it', () => {
     const answer = {
       ok: true,
