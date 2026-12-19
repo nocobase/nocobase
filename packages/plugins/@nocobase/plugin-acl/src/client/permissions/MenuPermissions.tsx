@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { createForm, Form, onFormValuesChange } from '@formily/core';
+import { createForm, onFormValuesChange } from '@formily/core';
 import { uid } from '@formily/shared';
 import {
   css,
@@ -17,7 +17,7 @@ import {
   useCompile,
   useRequest,
 } from '@nocobase/client';
-import { useMemoizedFn } from 'ahooks';
+import { useLatest, useMemoizedFn } from 'ahooks';
 import { Checkbox, message, Table, TableProps } from 'antd';
 import { uniq } from 'lodash';
 import React, { createContext, FC, useContext, useEffect, useMemo, useState } from 'react';
@@ -26,6 +26,7 @@ import { RolesManagerContext } from '../RolesManagerProvider';
 
 interface MenuItem {
   title: string;
+  hidden?: boolean;
   id: number;
   children?: MenuItem[] | null;
   parent?: MenuItem;
@@ -36,7 +37,8 @@ const toItems = (items: MenuItem[] | null | undefined, parent?: MenuItem): MenuI
     return [];
   }
 
-  return items.map((item) => {
+  const visible = items.filter((item) => !item.hidden);
+  return visible.map((item) => {
     const children = toItems(item.children, { ...item, parent });
     const hideChildren = children.length === 0;
 
@@ -91,7 +93,10 @@ const translateTitle = (menus: any[], t, compile) => {
   });
 };
 
-const DesktopRoutesContext = createContext<{ routeList: any[] }>({ routeList: [] });
+const DesktopRoutesContext = createContext<{ routeList: MenuItem[]; unavailable: boolean }>({
+  routeList: [],
+  unavailable: true,
+});
 
 const useDesktopRoutes = () => {
   return useContext(DesktopRoutesContext);
@@ -104,22 +109,14 @@ const DesktopRoutesProvider: FC<{
 }> = ({ children, refreshRef }) => {
   const api = useAPIClient();
   const resource = useMemo(() => api.resource('desktopRoutes'), [api]);
-  const { data, runAsync: refresh } = useRequest<{ data: any[] }>(
-    () =>
-      resource
-        .list({
-          tree: true,
-          sort: 'sort',
-          paginate: false,
-          filter: {
-            hidden: { $ne: true },
-            'uiLayouts.uid': DEFAULT_ADMIN_UI_LAYOUT_UID,
-          },
-        })
-        .then((res) => res.data),
-    {
-      manual: true,
-    },
+  const {
+    data,
+    run: refresh,
+    loading,
+    error,
+  } = useRequest<{ data: MenuItem[] }>(
+    () => resource.listRolePermissionTargets({ layout: DEFAULT_ADMIN_UI_LAYOUT_UID }).then((res) => res.data),
+    { manual: true },
   );
 
   if (refreshRef) {
@@ -128,7 +125,7 @@ const DesktopRoutesProvider: FC<{
 
   const routeList = useMemo(() => data?.data || [], [data]);
 
-  const value = useMemo(() => ({ routeList }), [routeList]);
+  const value = useMemo(() => ({ routeList, unavailable: loading || !!error }), [routeList, loading, error]);
 
   return <DesktopRoutesContext.Provider value={value}>{children}</DesktopRoutesContext.Provider>;
 };
@@ -148,14 +145,14 @@ export const DesktopAllRoutesProvider: React.FC<{ active: boolean }> = ({ childr
 export const MenuPermissions: React.FC<{
   active: boolean;
 }> = ({ active }) => {
-  const { routeList } = useDesktopRoutes();
+  const { routeList, unavailable } = useDesktopRoutes();
   const items = toItems(routeList);
   const { role, setRole } = useContext(RolesManagerContext);
   const api = useAPIClient();
   const { t } = useTranslation();
   const allIDList = getAllChildrenId(items);
   const [IDList, setIDList] = useState<number[]>([]);
-  const { loading, refresh } = useRequest(
+  const { loading, error, refresh } = useRequest(
     {
       resource: 'roles.desktopRoutes',
       resourceOf: role.name,
@@ -177,7 +174,9 @@ export const MenuPermissions: React.FC<{
     },
   );
   const resource = api.resource('roles.desktopRoutes', role.name);
-  const allChecked = allIDList.length === IDList.length;
+  const selected = new Set(IDList);
+  const allChecked = allIDList.length > 0 && allIDList.every((id) => selected.has(id));
+  const disabled = unavailable || loading || !!error || !allIDList.length;
   const { refresh: refreshDesktopRoutes } = useAllAccessDesktopRoutes();
 
   const handleChange = async (checked: boolean, menuItem: MenuItem) => {
@@ -235,24 +234,24 @@ export const MenuPermissions: React.FC<{
     message.success(t('Saved successfully'));
   };
 
-  const update = useMemoizedFn(async (form: Form) => {
+  const currentRole = useLatest(role);
+  const update = useMemoizedFn(async (name: string, allowNewMenu: boolean) => {
     await api.resource('roles').update({
-      filterByTk: role.name,
-      values: form.values,
+      filterByTk: name,
+      values: { allowNewMenu },
     });
-    setRole({ ...role, ...form.values });
+    if (currentRole.current?.name !== name) return;
+    setRole({ ...currentRole.current, allowNewMenu });
     message.success(t('Saved successfully'));
   });
   const form = useMemo(() => {
     return createForm({
-      values: role,
+      values: { allowNewMenu: role.allowNewMenu },
       effects() {
-        onFormValuesChange(async (form) => {
-          await update(form);
-        });
+        onFormValuesChange((form) => update(role.name, form.values.allowNewMenu));
       },
     });
-  }, [role, update]);
+  }, [role.name, role.allowNewMenu, update]);
 
   const compile = useCompile();
 
@@ -296,15 +295,13 @@ export const MenuPermissions: React.FC<{
                 <>
                   <Checkbox
                     checked={allChecked}
-                    onChange={async (value) => {
+                    disabled={disabled}
+                    onChange={async () => {
+                      // A full replacement would revoke routes assigned in other layouts.
                       if (allChecked) {
-                        await resource.set({
-                          values: [],
-                        });
+                        await resource.remove({ values: allIDList });
                       } else {
-                        await resource.set({
-                          values: allIDList,
-                        });
+                        await resource.add({ values: allIDList.filter((id) => !selected.has(id)) });
                       }
                       refresh();
                       refreshDesktopRoutes();
@@ -316,7 +313,9 @@ export const MenuPermissions: React.FC<{
               ),
               render: (_, schema) => {
                 const checked = IDList.includes(schema.id);
-                return <Checkbox checked={checked} onChange={() => handleChange(checked, schema)} />;
+                return (
+                  <Checkbox disabled={disabled} checked={checked} onChange={() => handleChange(checked, schema)} />
+                );
               },
             },
           ] as TableProps<MenuItem>['columns']
