@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { normalizeScheduleJob } from '../../../src/schedule/validation.js';
 import type {
@@ -11,6 +11,68 @@ function job(options: ScheduleJobOption, name = 'job-1'): ScheduleJob {
 }
 
 describe('normalizeScheduleJob', () => {
+  it.each([
+    ['title', ' '],
+    ['description', { ns: 'ns', key: ' ' }],
+    ['title', { key: 'title', ns: '' }],
+    ['pausable', 1],
+    ['manualTrigger', 'false'],
+    ['overlap', 'run'],
+    ['visibility', 'private'],
+  ] as const)('validates meta.%s at registration', (field, value) => {
+    expect(() =>
+      normalizeScheduleJob({
+        ...job({ every: 100 }),
+        meta: { [field]: value },
+      }),
+    ).toThrow('meta.' + field);
+  });
+  it.each([
+    ['retry', 'jobs.backends.<name>.attempts'],
+    ['retries', 'config.yml'],
+    ['enabled', 'management'],
+    ['timeout', 'AbortSignal'],
+    ['concurrency', 'jobs.backends.<name>.concurrency'],
+  ])('gives a fix for misplaced %s', (field, hint) => {
+    const base = job({ every: 100 });
+    expect(() => normalizeScheduleJob({ ...base, [field]: true })).toThrow(
+      hint,
+    );
+    expect(() =>
+      normalizeScheduleJob({
+        ...base,
+        options: { ...base.options, [field]: true },
+      }),
+    ).toThrow(hint);
+  });
+  it('warns only for visible missing titles and sub-minute cron or interval rules', () => {
+    const logger = {
+      warn: vi.fn(),
+      error: vi.fn(),
+      debug: vi.fn(),
+      info: vi.fn(),
+    };
+    const meta = { visibility: 'business' as const, title: 'Report' };
+    normalizeScheduleJob(job({ every: 2000 }), logger);
+    normalizeScheduleJob({ ...job({ every: 60000 }), meta }, logger);
+    normalizeScheduleJob({ ...job({ cron: '0 * * * * *' }), meta }, logger);
+    expect(logger.warn).not.toHaveBeenCalled();
+    normalizeScheduleJob(
+      { ...job({ every: 59999 }), meta: { visibility: 'system' } },
+      logger,
+    );
+    normalizeScheduleJob({ ...job({ cron: '*/10 * * * * *' }), meta }, logger);
+    expect(logger.warn).toHaveBeenCalledTimes(3);
+    expect(logger.warn).toHaveBeenCalledWith(
+      { jobName: 'job-1' },
+      expect.stringContaining('meta.title'),
+    );
+    expect(logger.warn).toHaveBeenCalledWith(
+      { jobName: 'job-1' },
+      expect.stringContaining('60 seconds'),
+    );
+  });
+
   it('accepts a cron rule with every optional field', () => {
     const startDate = new Date('2026-01-01T00:00:00Z');
     const endDate = new Date('2027-01-01T00:00:00Z');

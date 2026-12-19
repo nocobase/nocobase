@@ -95,6 +95,38 @@ const readState = async () =>
   };
 
 describe('InMemoryScheduler', () => {
+  it('skips a busy tick without spending the remaining execution limit', async () => {
+    vi.useFakeTimers();
+    const executor = create();
+    const events = record(executor);
+    const gate = Promise.withResolvers<void>();
+    const execute = vi.fn(() => gate.promise);
+    await executor.addJob(
+      everyJob(execute, { options: { every: 2000, limit: 2 } }),
+    );
+    await executor.setup();
+    await vi.advanceTimersByTimeAsync(2000);
+    gate.resolve();
+    await vi.advanceTimersByTimeAsync(2000);
+    await executor.shutdown();
+    expect(events.map((event) => event.name)).toEqual([
+      'ScheduleStart',
+      'ScheduleSkipped',
+      'ScheduleEnd',
+      'ScheduleStart',
+      'ScheduleEnd',
+    ]);
+    expect(events[1]).toMatchObject({
+      trigger: 'scheduled',
+      reason: 'overlap',
+    });
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect((await readState()).jobs['job-1']).toMatchObject({
+      fired: 2,
+      nextRunAt: null,
+    });
+  });
+
   it('names its state file by namespace and scope and writes it only on shutdown', async () => {
     const executor = create();
     await executor.addJob(everyJob(async () => undefined));

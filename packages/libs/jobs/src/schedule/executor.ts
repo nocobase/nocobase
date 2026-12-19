@@ -79,6 +79,8 @@ export interface ScheduleRun {
 export interface ScheduleRunner {
   /** Emits lifecycle events and runs the registered handler; rejects with {@link ScheduleHandlerNotRegisteredError} when there is none. */
   run(run: ScheduleRun): Promise<void>;
+  /** A local overlap can be discarded even when all execution slots are busy. */
+  willSkip?(jobName: string): boolean;
   hasHandler(jobName: string): boolean;
   /** Delivers an event to this executor's subscribers, in emission order. */
   emit(event: ScheduleEvent): void;
@@ -520,6 +522,10 @@ export class BackendScheduleExecutor implements ScheduleExecutor {
 
   private readonly runner: ScheduleRunner = {
     run: (run) => this.execute(run),
+    willSkip: (name) =>
+      this.activeJobs.has(name) &&
+      this.handlers.get(name)?.meta?.overlap !== 'allow' &&
+      !(this.visible(name) && this.governor?.onBeforeRun),
     hasHandler: (name) => this.handlers.has(name),
     emit: (event) => {
       logExecution(this.logger, this.scope, event);

@@ -3,7 +3,10 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
-import type { JobExecutorService } from '@nocobase/jobs';
+import type {
+  JobExecutorService,
+  ManagedJobExecutorService,
+} from '@nocobase/jobs';
 
 /**
  * The application's ordinary and recurring jobs service. Each consumer asks
@@ -11,3 +14,9 @@ import type { JobExecutorService } from '@nocobase/jobs';
  */
 export const jobExecutorServiceToken: ServiceToken<JobExecutorService> =
   createServiceToken<JobExecutorService>('@nocobase/jobs/service');
+
+/** For the schedule control plane. Consumers use jobExecutorServiceToken. */
+export const managedJobExecutorServiceToken: ServiceToken<ManagedJobExecutorService> =
+  createServiceToken<ManagedJobExecutorService>(
+    '@nocobase/jobs/managed-service',
+  );

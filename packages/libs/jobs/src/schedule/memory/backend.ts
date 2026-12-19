@@ -149,12 +149,11 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
   }): Promise<void> {
     if (!this.runner)
       throw new Error('Manual memory execution requires a consuming executor.');
-    this.queue.push({
+    this.submit({
       name: input.name,
       scheduledAt: Date.now(),
       manual: input,
     });
-    this.pump();
   }
 
   private removeRule(name: string): boolean {
@@ -208,7 +207,16 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
   private enqueue(name: string, scheduledAt: number): void {
     this.timers.delete(name);
     if (!this.runner) return;
-    this.queue.push({ name, scheduledAt });
+    this.submit({ name, scheduledAt });
+  }
+
+  private submit(firing: QueuedFiring): void {
+    // Do not turn a skipped firing into a delayed run at concurrency one.
+    if (this.runner?.willSkip?.(firing.name)) {
+      this.dispatch(firing);
+      return;
+    }
+    this.queue.push(firing);
     this.pump();
   }
 
@@ -218,19 +226,22 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
       this.running.size < this.config.concurrency &&
       this.queue.length > 0
     ) {
-      const firing = this.queue.shift()!;
-      const execution = this.start(firing).catch((error: unknown) => {
-        this.logger?.error(
-          { error, jobName: firing.name },
-          'A memory schedule firing failed unexpectedly',
-        );
-      });
-      const tracked = execution.finally(() => {
-        this.running.delete(tracked);
-        this.pump();
-      });
-      this.running.add(tracked);
+      this.dispatch(this.queue.shift()!);
     }
+  }
+
+  private dispatch(firing: QueuedFiring): void {
+    const execution = this.start(firing).catch((error: unknown) => {
+      this.logger?.error(
+        { error, jobName: firing.name },
+        'A memory schedule firing failed unexpectedly',
+      );
+    });
+    const tracked = execution.finally(() => {
+      this.running.delete(tracked);
+      this.pump();
+    });
+    this.running.add(tracked);
   }
 
   private async start(firing: QueuedFiring): Promise<void> {
@@ -238,7 +249,10 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
     const job = this.state.get(firing.name);
     // Replaced or removed since this firing was planned.
     if (!job || job.nextRunAt !== firing.scheduledAt || !this.runner) return;
-    const fired = job.fired + 1;
+    // A locally skipped tick advances the timer, but no handler starts.
+    const fired = this.runner.willSkip?.(firing.name)
+      ? job.fired
+      : job.fired + 1;
     const current: MemoryJobState = {
       ...job,
       fired,
