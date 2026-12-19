@@ -83,6 +83,36 @@ export default {
         },
       },
     },
+    '/roles:duplicate': {
+      post: {
+        tags: ['roles'],
+        summary: 'Duplicate a role with its permissions',
+        description:
+          'Copies permissions from the role identified by filterByTk, excluding button and custom request assignments. The new role has no members and is not the default role.',
+        parameters: [{ $ref: '#/components/parameters/RoleNameQuery' }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'title'],
+                properties: {
+                  name: { type: 'string', pattern: '^[A-Za-z0-9_][A-Za-z0-9_-]*$', description: 'New role UID' },
+                  title: { type: 'string', description: 'New role display name' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'The new role',
+            content: { 'application/json': { schema: { $ref: '#/components/schemas/Role' } } },
+          },
+        },
+      },
+    },
     '/roles:update': {
       post: {
         tags: ['roles'],

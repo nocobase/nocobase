@@ -21,6 +21,7 @@ import {
   guardRolesDataSourceResourcesUpdate,
   guardRolesDataSourcesCollectionsList,
 } from './actions/data-source-compat';
+import { duplicateRole } from './actions/duplicate-role';
 import { checkAction } from './actions/role-check';
 import { roleCollectionsResource } from './actions/role-collections';
 import { setDefaultRole } from './actions/user-setDefaultRole';
@@ -191,6 +192,7 @@ export class PluginACLServer extends Plugin {
     this.app.resourcer.registerActionHandler('roles:setSystemRoleMode', setSystemRoleMode);
     this.app.resourcer.registerActionHandler('roles:setSystemSnippet', setSystemSnippet);
     this.app.resourcer.registerActionHandler('roles:applyDataPermissions', applyDataPermissions);
+    this.app.resourcer.registerActionHandler('roles:duplicate', duplicateRole);
 
     this.app.resourcer.registerActionHandler('roles:check', checkAction);
     this.app.resourcer.registerPreActionHandler(

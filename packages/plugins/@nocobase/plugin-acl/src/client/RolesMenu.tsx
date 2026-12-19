@@ -16,22 +16,29 @@ import {
 } from '@nocobase/client';
 import { Menu, Empty, Dropdown, App, Tag, Row, Col, Spin } from 'antd';
 import { TagOutlined, MoreOutlined } from '@ant-design/icons';
-import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { DuplicateRoleModal } from '../shared/DuplicateRoleModal';
 import { useACLTranslation } from './locale';
 import { Schema } from '@formily/react';
-import { RolesManagerContext } from './RolesManagerProvider';
+import { type Role, RolesManagerContext } from './RolesManagerProvider';
 import { roleEditSchema } from './schemas/roles';
 import { useLoadMoreObserver } from './hooks/load-more-observer';
 
 export const RolesMenu: React.FC & {
-  Item: React.FC<{ item: any; onEdit: () => void }>;
+  Item: React.FC<{
+    item: Role;
+    onEdit: () => void;
+    onDuplicate: () => void;
+  }>;
 } = () => {
   const { t } = useACLTranslation();
-  const { data, mutate } = useResourceActionContext();
+  const { data, mutate, refreshAsync } = useResourceActionContext();
+  const { message } = App.useApp();
+  const [duplicateSource, setDuplicateSource] = useState<Role | null>(null);
   const [visible, setVisible] = useState(false);
   const [record, setRecord] = useState(null);
   const { role, setRole } = useContext(RolesManagerContext);
-  const [roles, setRoles] = useState([]);
+  const [roles, setRoles] = useState<Role[]>([]);
   const [loading, setLoading] = useState(false);
   const api = useAPIClient();
 
@@ -57,7 +64,7 @@ export const RolesMenu: React.FC & {
   const { lastItem, setLastItem } = useLoadMoreObserver({ loadMore });
 
   const handleSelect = ({ key }) => {
-    setRole(roles.find((item: any) => item.name === key));
+    setRole(roles.find((item) => item.name === key));
   };
 
   useEffect(() => {
@@ -72,7 +79,7 @@ export const RolesMenu: React.FC & {
       return;
     }
 
-    const ref = React.createRef<any>();
+    const ref = React.createRef<HTMLDivElement>();
     setLastItem(ref);
 
     if (data.meta?.page > 1) {
@@ -84,13 +91,14 @@ export const RolesMenu: React.FC & {
 
   const items = useMemo(
     () =>
-      roles.map((item: any, index: number) => ({
+      roles.map((item, index: number) => ({
         key: item.name,
         label:
           index === roles.length - 1 ? (
             <div ref={lastItem}>
               <RolesMenu.Item
                 item={item}
+                onDuplicate={() => setDuplicateSource(item)}
                 onEdit={() => {
                   setVisible(true);
                   setRecord(item);
@@ -100,6 +108,7 @@ export const RolesMenu: React.FC & {
           ) : (
             <RolesMenu.Item
               item={item}
+              onDuplicate={() => setDuplicateSource(item)}
               onEdit={() => {
                 setVisible(true);
                 setRecord(item);
@@ -122,6 +131,18 @@ export const RolesMenu: React.FC & {
       ) : (
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} />
       )}
+      {duplicateSource && (
+        <DuplicateRoleModal
+          t={t}
+          sourceTitle={Schema.compile(duplicateSource.title, { t })}
+          onClose={() => setDuplicateSource(null)}
+          onSubmit={async (values) => {
+            await api.resource('roles').duplicate({ filterByTk: duplicateSource.name, values });
+            message.success(t('Saved successfully'));
+            await refreshAsync();
+          }}
+        />
+      )}
       <ActionContextProvider value={{ visible, setVisible }}>
         <RecordProvider record={record} collectionName="departments">
           <SchemaComponent scope={{ t }} schema={roleEditSchema} />
@@ -131,7 +152,7 @@ export const RolesMenu: React.FC & {
   );
 };
 
-RolesMenu.Item = function DepartmentTreeItem({ item, onEdit }) {
+RolesMenu.Item = function DepartmentTreeItem({ item, onEdit, onDuplicate }) {
   const { t } = useACLTranslation();
   const { refreshAsync } = useResourceActionContext();
   const { modal, message } = App.useApp();
@@ -152,6 +173,9 @@ RolesMenu.Item = function DepartmentTreeItem({ item, onEdit }) {
     switch (key) {
       case 'edit':
         onEdit();
+        break;
+      case 'duplicate':
+        onDuplicate();
         break;
       case 'delete':
         deleteDepartment();
@@ -183,6 +207,10 @@ RolesMenu.Item = function DepartmentTreeItem({ item, onEdit }) {
               {
                 label: t('Edit'),
                 key: 'edit',
+              },
+              {
+                label: t('Duplicate'),
+                key: 'duplicate',
               },
               {
                 label: t('Delete'),

@@ -1,4 +1,7 @@
 {
+  "Duplicate role": "复制角色",
+  "Copy of {{title}}": "{{title}}（副本）",
+  "Invalid role name or UID": "角色名称或标识无效",
   "Invalid system permission": "无效的系统权限",
   "Role not found": "角色不存在",
   "Accessible": "可访问",
