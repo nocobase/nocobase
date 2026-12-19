@@ -1,3 +1,9 @@
+import {
+  firstSettingsMenuPage,
+  promotedSettingsRouteKeys,
+  resolveAppMenu,
+  resolveSettingsMenu,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, type ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router';
@@ -7,16 +13,8 @@ import { PageContainer } from '#components/page-container';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { useSidebar } from '#components/ui/sidebar';
 
-import {
-  appMenu,
-  promotedSettingsRouteKeys,
-  resolveAppMenu,
-} from '../../config/app-menu.js';
-import {
-  firstSettingsMenuPage,
-  resolveSettingsMenu,
-  systemSettingsMenu,
-} from '../../config/settings-menu.js';
+import { appMenu } from '../../config/app-menu.js';
+import { systemSettingsMenu } from '../../config/settings-menu.js';
 import { SettingsDirectory } from '../../layouts/components/settings-directory.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {

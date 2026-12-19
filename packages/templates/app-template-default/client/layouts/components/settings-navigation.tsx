@@ -1,4 +1,18 @@
-import type { AppClientRouteIcon } from '@nocobase/app-client';
+import {
+  buildDefaultSettingsMenu,
+  normalizeMenu,
+  resolveMenuIcon,
+  resolveMenuTitle,
+  useMenuFolds,
+  type AppClientRouteIcon,
+  type MenuFolds,
+  type MenuGroupNode,
+  type MenuIcon,
+  type MenuItemNode,
+  type MenuNode,
+  type MenuSubmenuNode,
+  type RouteNavigationItem,
+} from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight, Search, X } from 'lucide-react';
@@ -33,24 +47,11 @@ import {
 } from '#components/ui/sidebar';
 
 import {
-  normalizeMenu,
-  resolveMenuIcon,
-  resolveMenuTitle,
-  type MenuGroupNode,
-  type MenuIcon,
-  type MenuItemNode,
-  type MenuNode,
-  type MenuSubmenuNode,
-} from '../../config/menu-primitives.js';
-import { buildDefaultSettingsMenu } from '../../config/settings-menu.js';
-import type { RouteNavigationItem } from '../../routing/route-navigation.js';
-import {
   NavigationBadgesProvider,
   NavigationItem,
   NavigationSubItem,
   type NavigationBadges,
 } from './navigation-menu.js';
-import { useMenuFolds, type MenuFolds } from './settings-folds.js';
 
 export interface ComposedNavigationProps {
   /** Composed menu nodes (`resolveAppMenu` or `resolveSettingsMenu`). */

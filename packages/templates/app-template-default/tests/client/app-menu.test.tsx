@@ -34,7 +34,7 @@ import {
   submenu,
   type AppMenuConfig,
 } from '../../client/config/app-menu.js';
-import type { MenuNode } from '../../client/config/menu-primitives.js';
+import type { MenuNode } from '@nocobase/app-client';
 import {
   firstSettingsMenuPage,
   resolveSettingsMenu,
@@ -360,12 +360,12 @@ describe('appMenu composition primitives', () => {
       { item: 'orders', children: ['orderApprovals'] },
     ]);
     expect(firstAppMenuPage(nodes)?.name).toBe('home');
-    expect(
-      isPromotedSettingsPath(nodes, routes, '/settings/schedules', new Set()),
-    ).toBe(true);
-    expect(
-      isPromotedSettingsPath(nodes, routes, '/settings/users', new Set()),
-    ).toBe(false);
+    expect(isPromotedSettingsPath(nodes, routes, '/settings/schedules')).toBe(
+      true,
+    );
+    expect(isPromotedSettingsPath(nodes, routes, '/settings/users')).toBe(
+      false,
+    );
   });
 
   it('accepts static JSON MenuEntry arrays, flattens clickable parents, and trims denied entries cleanly', () => {
@@ -412,16 +412,11 @@ describe('appMenu composition primitives', () => {
       ],
       settings,
     );
+    expect(isPromotedSettingsPath(appNodes, routes, '/settings/roles')).toBe(
+      true,
+    );
     expect(
-      isPromotedSettingsPath(appNodes, routes, '/settings/roles', new Set()),
-    ).toBe(true);
-    expect(
-      isPromotedSettingsPath(
-        appNodes,
-        routes,
-        '/settings/permissions/check',
-        new Set(),
-      ),
+      isPromotedSettingsPath(appNodes, routes, '/settings/permissions/check'),
     ).toBe(true);
     expect(promotedSettingsRouteKeys(appNodes).size).toBeGreaterThanOrEqual(2);
 

@@ -21,8 +21,14 @@ import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 import {
   AppAsideOutlet,
   AppLayoutProviders,
+  collectMenuRouteItems,
+  isPromotedSettingsPath,
   PageBreadcrumbProvider,
   PersonalSettingsBackground,
+  resolveAppMenu,
+  resolveSettingsMenu,
+  useMenuFolds,
+  type AppMenuConfig,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { LayoutHeader } from './components/layout-header.js';
@@ -40,18 +46,10 @@ import {
   SettingsNavigation,
   SettingsSearch,
 } from './components/settings-navigation.js';
-import { useMenuFolds } from './components/settings-folds.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
-import {
-  appMenu as defaultAppMenu,
-  isPromotedSettingsPath,
-  resolveAppMenu,
-  type AppMenuConfig,
-} from '../config/app-menu.js';
-import { collectMenuRouteItems } from '../config/menu-primitives.js';
+import { appMenu as defaultAppMenu } from '../config/app-menu.js';
 import {
   personalSettingsMenu,
-  resolveSettingsMenu,
   systemSettingsMenu,
 } from '../config/settings-menu.js';
 import {
@@ -143,15 +141,8 @@ export function AppLayout({
       !inPersonalSettings &&
       hasSystemSettings &&
       isSettingsPath(pathname) &&
-      isPromotedSettingsPath(appMenuNodes, routes, pathname, denied),
-    [
-      inPersonalSettings,
-      hasSystemSettings,
-      pathname,
-      appMenuNodes,
-      routes,
-      denied,
-    ],
+      isPromotedSettingsPath(appMenuNodes, routes, pathname),
+    [inPersonalSettings, hasSystemSettings, pathname, appMenuNodes, routes],
   );
   const inSystemSettings =
     !inPersonalSettings &&

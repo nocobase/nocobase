@@ -20,6 +20,10 @@
       "types": "./src/plugins.ts",
       "import": "./src/plugins.ts"
     },
+    "./menu": {
+      "types": "./src/menu/index.ts",
+      "import": "./src/menu/index.ts"
+    },
     "./route-containers": {
       "types": "./src/route-containers.ts",
       "import": "./src/route-containers.ts"
@@ -46,6 +50,10 @@
       "./plugins": {
         "types": "./dist/plugins.d.ts",
         "import": "./dist/plugins.js"
+      },
+      "./menu": {
+        "types": "./dist/menu/index.d.ts",
+        "import": "./dist/menu/index.js"
       },
       "./route-containers": {
         "types": "./dist/route-containers.d.ts",

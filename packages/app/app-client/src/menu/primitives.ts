@@ -1,10 +1,8 @@
-import type { AppClientRouteIcon } from '@nocobase/app-client';
-import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-
-import {
-  routeKey,
-  type RouteNavigationItem,
-} from '../routing/route-navigation.js';
+import type {
+  AppClientRegisteredRoute,
+  AppClientRouteIcon,
+} from '../plugins.js';
+import { routeKey, type RouteNavigationItem } from './route-match.js';
 
 /**
  * A menu label: a translation key / plain string, or a locale map such as
@@ -57,7 +55,10 @@ export interface MenuDividerNode {
 }
 
 export type MenuNode =
-  MenuItemNode | MenuSubmenuNode | MenuGroupNode | MenuDividerNode;
+  | MenuItemNode
+  | MenuSubmenuNode
+  | MenuGroupNode
+  | MenuDividerNode;
 
 export interface MenuItemOptions {
   /** When referencing a category or route group, flatten its entries into the current level instead of keeping the wrapper. */
@@ -367,6 +368,6 @@ export function resolveMenuIcon(
   registry?: Readonly<Record<string, AppClientRouteIcon>>,
 ): AppClientRouteIcon | undefined {
   if (!icon) return undefined;
-  if (typeof icon === 'function') return icon;
-  return registry?.[icon];
+  if (typeof icon === 'string') return registry?.[icon];
+  return icon;
 }
