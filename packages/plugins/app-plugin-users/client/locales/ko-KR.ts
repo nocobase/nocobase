@@ -197,7 +197,7 @@ const koKR: LocaleResource<typeof enUS> = {
       '3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
     outcomeUnknown:
       '마지막 저장 결과를 알 수 없습니다. 입력 내용은 유지되었습니다. “다시 시도”를 눌러 같은 내용을 다시 보내거나, 사용자 목록에서 저장되었는지 확인하세요.',
-    users: '사용자 관리',
+    users: '사용자',
     usersDescription: '계정, 접근 권한 및 활성 세션을 관리합니다.',
   },
   invitations: {

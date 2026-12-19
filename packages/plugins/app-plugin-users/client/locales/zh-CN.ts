@@ -182,7 +182,7 @@ const zhCN: UsersResource = {
     usernameHint: '3～30 个字符，仅支持英文字母、数字、下划线和英文句点',
     outcomeUnknown:
       '上次提交结果未知，已保留您的输入。请点击“重试”按原内容重新提交，或到用户列表中确认是否已保存。',
-    users: '用户管理',
+    users: '用户',
     usersDescription: '管理用户账号、角色及登录会话。',
   },
   invitations: {
@@ -202,7 +202,7 @@ const zhCN: UsersResource = {
     expiresAt: '{{date}} 过期',
     invalidEmails: '以下邮箱地址无效：{{emails}}',
     invite: '邀请用户',
-    inviteHint: '每个邮箱都会收到创建账号的邀请，已有账号的邮箱会被跳过。',
+    inviteHint: '仅向未注册的邮箱发送账号邀请。',
     inviteTitle: '邀请用户',
     invitedBy: '邀请人：{{name}}',
     inviting: '正在邀请…',

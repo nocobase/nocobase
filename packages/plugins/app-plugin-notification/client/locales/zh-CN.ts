@@ -23,7 +23,7 @@ const zhCN: NotificationResource = {
     close: '关闭',
     providedBy: '由{{name}}提供',
     trigger: '什么时候发',
-    recipients: '发给谁',
+    recipients: '接收对象',
     businessRule: '发送条件',
     languagePolicy: '语言',
     combined:
@@ -136,7 +136,7 @@ const zhCN: NotificationResource = {
   },
   nav: {
     notifications: '通知',
-    notificationsDescription: '渠道、通知模板、运行配置和投递记录。',
+    notificationsDescription: '管理通知渠道、通知模板、发送记录和运行配置。',
     preferencesDescription: '选择每类通知的接收方式。',
   },
   authorization: {
@@ -433,7 +433,7 @@ const zhCN: NotificationResource = {
       emailDetail: '账号邮箱',
     },
     tableTitle: '通知接收偏好',
-    tableDescription: '每个开关单独保存，保存时不影响其他开关。',
+    tableDescription: '分别设置各类通知的接收渠道。',
     notification: '通知',
     required: '必收',
     requiredHint: '带锁的「必收」由该通知的接收策略规定，不能关闭。',

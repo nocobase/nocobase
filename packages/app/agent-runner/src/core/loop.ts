@@ -38,6 +38,7 @@ import { rm } from 'node:fs/promises';
 import type { AgentAdapter } from '../agent/adapters/types.ts';
 import { detectionEnv, providedNames } from '../agent/env.ts';
 import type { loadAdapters } from '../agent/adapters/registry.ts';
+import { minFreeBytes, type FreeSpace } from '../lib/size.ts';
 import {
   readConnection,
   writeConnection,
@@ -47,7 +48,7 @@ import {
   dropWorkspaceLimit,
   artifactPatterns,
   artifactTtlMs,
-  minFreeDisk,
+  resolveMinFreeDisk,
   modelListOverrides,
   readSettings,
   writeSettings,
@@ -92,6 +93,7 @@ import {
   readDisk,
   workspaceDisk,
   lowOnDisk,
+  type DiskSpace,
   type ReadDisk,
 } from './workspaces.ts';
 import { isDiskFull } from '../lib/disk-full.ts';
@@ -231,6 +233,7 @@ interface AppLink {
   capacity?: RunnerCapacity;
   capacitySource?: 'online' | 'legacyLocal';
   heartbeatHealthy?: boolean;
+  minFreeDisk?: FreeSpace | null | undefined;
   capacityReportedAt?: string;
   /** The owner's local policy for this application, as last read (every heartbeat and claim reads it again). */
   policy?: PolicyReport;
@@ -276,7 +279,12 @@ export class RunnerDaemon {
   /** Claims remain active through policy checks and worker startup, so pruning cannot overlap a received lease. */
   private claimsInFlight = 0;
   private claimsDrained: (() => void) | undefined;
+  private initialHeartbeats = false;
   private diskPaused = false;
+  private diskSample?: {
+    settings: RunnerSettings;
+    disk: DiskSpace | undefined;
+  };
 
   /** Working directories were removed since the store was last pruned. */
   private pruneDue = false;
@@ -411,6 +419,32 @@ export class RunnerDaemon {
     );
   }
 
+  private effectiveMinFreeDisk(
+    settings: RunnerSettings,
+    disk: DiskSpace,
+  ): FreeSpace | null {
+    return resolveMinFreeDisk(
+      settings,
+      this.claimable.map((link) => link.minFreeDisk),
+      disk.totalBytes,
+    );
+  }
+
+  // A connection can leave during a claim. Reuse the latest observation, including any intervening GC.
+  private updateDiskPaused(sample = this.diskSample): FreeSpace | null {
+    if (!sample) return null;
+    this.diskSample = sample;
+    const { settings, disk } = sample;
+    const threshold = disk && this.effectiveMinFreeDisk(settings, disk);
+    const paused = lowOnDisk(disk, threshold ?? null);
+    if (this.diskPaused !== paused) {
+      this.diskPaused = paused;
+      if (!paused) this.wake();
+      else if (!this.initialHeartbeats) void this.collectGarbage();
+    }
+    return threshold ?? null;
+  }
+
   /** Records whether `link`'s application can work with this runner, logging each change. */
   private setUpgradeRequired(
     link: AppLink,
@@ -419,6 +453,7 @@ export class RunnerDaemon {
   ): void {
     if (link.upgradeRequired === required) return;
     link.upgradeRequired = required;
+    this.updateDiskPaused();
     this.wake();
     this.options.log(
       required
@@ -475,6 +510,8 @@ export class RunnerDaemon {
       log(
         `recovered ${recovered.length} orphaned run(s): ${recovered.join(', ')}`,
       );
+    // Wait for all initial reserves before pressure cleanup can remove workspaces.
+    this.initialHeartbeats = true;
     for (const link of this.live) {
       await this.heartbeat(link);
       if (this.stopping.signal.aborted) return;
@@ -485,7 +522,7 @@ export class RunnerDaemon {
           link.connection.registration.heartbeatIntervalMs,
       );
     }
-    // After the first heartbeats, which say which applications accept workspace reports.
+    this.initialHeartbeats = false;
     void this.collectGarbage();
     this.gcTimer = setInterval(() => {
       if (Date.now() - this.lastCollect >= this.collectIntervalMs)
@@ -690,15 +727,15 @@ export class RunnerDaemon {
               .map((link) => link.key),
           ),
           log,
-          threshold: minFreeDisk(settings),
+          threshold: (disk) => this.effectiveMinFreeDisk(settings, disk),
           ...(this.options.readDisk ? { readDisk: this.options.readDisk } : {}),
           artifacts: {
             ttlMs: artifactTtlMs(settings),
             patterns: artifactPatterns(settings),
           },
         });
+        this.updateDiskPaused({ settings, disk: collected.disk });
         await gcRunTemps(paths, true);
-        this.diskPaused = collected.low;
         if (
           collected.removed.length > 0 ||
           collected.artifactsCleaned.length > 0
@@ -714,12 +751,12 @@ export class RunnerDaemon {
         const settings = await readSettings(paths).catch(
           () => this.options.settings,
         );
-        this.diskPaused = lowOnDisk(
-          await (this.options.readDisk ?? readDisk)(paths.workRoot).catch(
+        this.updateDiskPaused({
+          settings,
+          disk: await (this.options.readDisk ?? readDisk)(paths.workRoot).catch(
             () => undefined,
           ),
-          minFreeDisk(settings),
-        );
+        });
       }
       try {
         await this.pruneAfterCollection();
@@ -802,6 +839,7 @@ export class RunnerDaemon {
   ): Promise<void> {
     if (link.revoked) return;
     link.revoked = true;
+    if (this.live.length) this.updateDiskPaused();
     if (link.heartbeatTimer !== undefined) clearInterval(link.heartbeatTimer);
     this.options.log(`${link.key}: ${code}: ${message}`);
     const saving = markRevoked(
@@ -837,10 +875,10 @@ export class RunnerDaemon {
     await this.heartbeat(link);
   }
 
-  private async sendHeartbeat(link: AppLink): Promise<void> {
+  private async sendHeartbeat(link: AppLink, confirm = true): Promise<void> {
     if (this.stopping.signal.aborted || link.revoked) return;
     const { log } = this.options;
-    let capacityChanged = false;
+    let reportChanged = false;
     const held = [...this.supervisor.runs.values()].filter(
       (run) => run.appKey === link.key,
     );
@@ -851,16 +889,12 @@ export class RunnerDaemon {
       const sampledDisk = await (this.options.readDisk ?? readDisk)(
         this.options.paths.workRoot,
       );
-      const paused = lowOnDisk(sampledDisk, minFreeDisk(settings));
-      const newlyPaused = !this.diskPaused && paused;
-      if (this.diskPaused && !paused) this.slotFreed?.();
-      this.diskPaused = paused;
-      // Reclaim once when heartbeats discover pressure; persistent pressure uses the regular GC interval.
-      if (newlyPaused) void this.collectGarbage();
+      const threshold = this.updateDiskPaused({ settings, disk: sampledDisk });
+      const paused = this.diskPaused;
       const disk =
         sampledDisk === undefined
           ? null
-          : workspaceDisk(sampledDisk, minFreeDisk(settings));
+          : workspaceDisk(sampledDisk, threshold);
       const policy = await this.policyOf(link);
       const { variables, tools } = await this.environmentOf(link);
       const response = await link.client.post(
@@ -933,7 +967,7 @@ export class RunnerDaemon {
         response.capacity !== undefined || link.capacitySource === 'online'
           ? 'online'
           : 'legacyLocal';
-      capacityChanged =
+      const capacityChanged =
         JSON.stringify(link.capacity) !== JSON.stringify(capacity) ||
         link.capacitySource !== source;
       if (response.diagnostics && !link.diagnosticsUpload) {
@@ -957,14 +991,27 @@ export class RunnerDaemon {
             link.diagnosticsUpload = undefined;
           });
       }
-      if (!link.heartbeatHealthy) this.wake();
+      const connected = !link.heartbeatHealthy;
+      link.minFreeDisk = response.minFreeDisk;
       link.heartbeatHealthy = true;
       link.capacityReportedAt = new Date().toISOString();
       link.capacity = capacity;
       link.capacitySource = source;
-      if (capacityChanged) {
-        this.wake();
-      }
+      this.setUpgradeRequired(
+        link,
+        response.compatibility !== undefined,
+        response.compatibility?.message,
+      );
+      const effective = this.updateDiskPaused();
+      const reserve =
+        sampledDisk && effective
+          ? minFreeBytes(effective, sampledDisk.totalBytes)
+          : undefined;
+      reportChanged =
+        capacityChanged ||
+        paused !== this.diskPaused ||
+        disk?.minFreeBytes !== reserve;
+      if (connected || capacityChanged) this.wake();
       if (
         this.live.every((app) => app.capacitySource === 'online') &&
         (settings.slots !== undefined || settings.toolSlots !== undefined)
@@ -974,11 +1021,6 @@ export class RunnerDaemon {
         delete currentSettings.toolSlots;
         await writeSettings(currentSettings, this.options.paths);
       }
-      this.setUpgradeRequired(
-        link,
-        response.compatibility !== undefined,
-        response.compatibility?.message,
-      );
       if (response.enabledTools !== undefined) link.selectionConfirmed = true;
       if (
         response.enabledTools !== undefined &&
@@ -1025,6 +1067,7 @@ export class RunnerDaemon {
         void this.supervisor.release(jobRecordKey(jobId));
     } catch (error) {
       link.heartbeatHealthy = false;
+      this.updateDiskPaused();
       this.wake();
       if (error instanceof ApiError && REVOKED.has(error.reason)) {
         await this.revoke(link, error.reason, error.message);
@@ -1041,8 +1084,13 @@ export class RunnerDaemon {
     await this.saveCapacity().catch((error: unknown) =>
       log('Could not save capacity status: ' + String(error)),
     );
-    if (capacityChanged && !this.stopping.signal.aborted && !link.revoked)
-      await this.sendHeartbeat(link);
+    if (
+      confirm &&
+      reportChanged &&
+      !this.stopping.signal.aborted &&
+      !link.revoked
+    )
+      await this.sendHeartbeat(link, false);
   }
 
   /**
@@ -1188,7 +1236,7 @@ export class RunnerDaemon {
       this.stopping.signal.aborted
     )
       return 0;
-    if (lowOnDisk(disk, minFreeDisk(settings))) {
+    if (disk && lowOnDisk(disk, this.effectiveMinFreeDisk(settings, disk))) {
       await this.collectGarbage();
       return 0;
     }
