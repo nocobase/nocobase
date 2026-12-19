@@ -11,63 +11,46 @@ import { createMockServer, type MockServer } from '@nocobase/test';
 import type { BelongsToManyRepository } from '@nocobase/database';
 import { DEFAULT_ADMIN_UI_LAYOUT, DEFAULT_MOBILE_UI_LAYOUT } from '../../constants';
 
-describe('Route management permissions', () => {
+describe('Role route assignments', () => {
   let app: MockServer;
+
   afterEach(async () => {
     await app?.destroy();
   });
-  it('scopes route management to the selected desktop and mobile tabs', async () => {
+
+  it('loads both layouts and updates only the selected routes without requiring route management', async () => {
     app = await createMockServer({ registerActions: true, acl: true, plugins: ['nocobase'] });
-    const titles = ['Desktop only', 'Mobile only'];
-    for (const [index, layout] of [DEFAULT_ADMIN_UI_LAYOUT, DEFAULT_MOBILE_UI_LAYOUT].entries()) {
-      const route = await app.db
-        .getRepository('desktopRoutes')
-        .create({ values: { title: titles[index], type: 'flowPage', schemaUid: 'route-scope-' + index } });
-      await app.db
-        .getRepository<BelongsToManyRepository>('desktopRoutes.uiLayouts', route.get('id'))
-        .set({ tk: [layout.uid] });
-    }
-    for (const [index, exclusions] of [
-      [],
-      ['!pm.routes.mobile'],
-      ['!pm.routes.desktop'],
-      ['!pm.routes.desktop', '!pm.routes.mobile'],
-      ['!pm.routes'],
-    ].entries()) {
-      const name = 'layout_scope_' + index;
-      await app.db.getRepository('roles').create({ values: { name, snippets: ['pm.*', ...exclusions] } });
-      const user = await app.db.getRepository('users').create({ values: { roles: [name] } });
-      const client = await app.agent().login(user, name);
-      const response = await client.resource('desktopRoutes').list({ paginate: false });
-      // Role administration must keep its own candidate list even when route management is restricted.
-      for (const [position, layout] of [DEFAULT_ADMIN_UI_LAYOUT, DEFAULT_MOBILE_UI_LAYOUT].entries()) {
-        const targets = await client.resource('desktopRoutes').listRolePermissionTargets({ layout: layout.uid });
-        expect(targets.status).toBe(200);
-        expect(targets.body.data).toEqual(
-          expect.arrayContaining([expect.objectContaining({ title: titles[position], type: 'flowPage' })]),
-        );
-        expect(targets.body.data).not.toEqual(
-          expect.arrayContaining([expect.objectContaining({ title: titles[1 - position] })]),
-        );
-      }
-      if (index >= 3) {
-        expect(response.status).toBe(403);
-        continue;
-      }
-      expect(response.status).toBe(200);
-      expect(
-        response.body.data
-          .map((r: { title: string }) => r.title)
-          .filter((title: string) => titles.includes(title))
-          .sort(),
-      ).toEqual(index === 0 ? titles : [titles[index - 1]]);
-      if (index > 0) {
-        const other = index === 1 ? DEFAULT_MOBILE_UI_LAYOUT : DEFAULT_ADMIN_UI_LAYOUT;
-        const filtered = await client
-          .resource('desktopRoutes')
-          .list({ filter: { 'uiLayouts.uid': other.uid }, paginate: false });
-        expect(filtered.body.data).toEqual([]);
-      }
-    }
+    const roles = app.db.getRepository('roles');
+    const snippets = ['pm.*', '!pm.routes', '!pm.routes.mobile'];
+    await roles.create({ values: { name: 'assigner', snippets } });
+    await roles.create({ values: { name: 'target', allowNewMenu: false } });
+    const user = await app.db.getRepository('users').create({ values: { roles: ['assigner'] } });
+    const client = await app.agent().login(user, 'assigner');
+    expect((await client.resource('desktopRoutes').list()).status).toBe(403);
+
+    const createRoute = async (uid: string, type: string) => {
+      const route = await app.db.getRepository('desktopRoutes').create({
+        values: { title: uid, type, schemaUid: 'assign-' + uid },
+      });
+      const id = route.get('id');
+      await app.db.getRepository<BelongsToManyRepository>('desktopRoutes.uiLayouts', id).set({ tk: [uid] });
+      return { id, type };
+    };
+    const desktop = await createRoute(DEFAULT_ADMIN_UI_LAYOUT.uid, 'page');
+    const mobile = await createRoute(DEFAULT_MOBILE_UI_LAYOUT.uid, 'flowPage');
+    const targets = async (layout: string) => {
+      const result = await client.resource('desktopRoutes').listRolePermissionTargets({ layout });
+      expect(result.status).toBe(200);
+      return result.body.data;
+    };
+    expect(await targets(DEFAULT_ADMIN_UI_LAYOUT.uid)).toEqual([expect.objectContaining(desktop)]);
+    expect(await targets(DEFAULT_MOBILE_UI_LAYOUT.uid)).toEqual([expect.objectContaining(mobile)]);
+
+    const assigned = client.resource('roles.desktopRoutes', 'target');
+    expect((await assigned.add({ values: [mobile.id] })).status).toBe(200);
+    expect((await assigned.add({ values: [desktop.id] })).status).toBe(200);
+    expect((await assigned.remove({ values: [desktop.id] })).status).toBe(200);
+    expect((await assigned.list({ paginate: false })).body.data).toEqual([expect.objectContaining(mobile)]);
+    expect((await roles.findOne({ filterByTk: 'assigner' })).get('snippets')).toEqual([...snippets].sort());
   });
 });
