@@ -22,16 +22,16 @@
 
    ## Template components you must use
 
-   | Purpose        | Component                                                                                                                                         |
-   | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-   | Page           | `PageContainer` + `PageHeader`: title, one-sentence description, page actions                                                                     |
-   | List           | `DataTable` with `listState` (states through `ListFeedback`); on phones `renderCard`, with search, filters and sort on one row; no hand-made list |
-   | Row actions    | `RowActions`: every row action in one "⋮" menu at the end of the row, never text links or a row of buttons                                        |
-   | Status / enums | `StatusBadge` with a `tone` (`neutral`, `info`, `warning`, `success`); never `Badge` directly, never a solid primary fill                         |
-   | Create / edit  | `FeedbackForm` inside `RouteDialog` or `RouteDrawer`, given `values` and `savedValues`; `PendingButton` to submit                                 |
-   | Related record | `Combobox` searching the server: one labelled control per field, chips for several, the reason when nothing can be chosen                         |
-   | Files          | `FileUploadField` in forms; `FileList`, `FilePreviewField` on details; `AttachmentList` for files the system adds                                 |
-   | Other controls | Only `#components/ui/*` and the `DatePicker`; no native `<button>`, `<input>`, `<select>` or `<textarea>`                                         |
+   | Purpose        | Component                                                                                                                                                                                                   |
+   | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Page           | `PageContainer` + `PageHeader`: title, one-sentence description, page actions                                                                                                                               |
+   | List           | `DataTable` with `listState` (states through `ListFeedback`); on phones the same table scrolls sideways in its own frame, with search and filters on one row (filters fold into a sheet); no hand-made list |
+   | Row actions    | `RowActions`: every row action in one "⋮" menu at the end of the row, never text links or a row of buttons                                                                                                  |
+   | Status / enums | `StatusBadge` with a `tone` (`neutral`, `info`, `warning`, `success`); never `Badge` directly, never a solid primary fill                                                                                   |
+   | Create / edit  | `FeedbackForm` inside `RouteDialog` or `RouteDrawer`, given `values` and `savedValues`; `PendingButton` to submit                                                                                           |
+   | Related record | `Combobox` searching the server: one labelled control per field, chips for several, the reason when nothing can be chosen                                                                                   |
+   | Files          | `FileUploadField` in forms; `FileList`, `FilePreviewField` on details; `AttachmentList` for files the system adds                                                                                           |
+   | Other controls | Only `#components/ui/*` and the `DatePicker`; no native `<button>`, `<input>`, `<select>` or `<textarea>`                                                                                                   |
 
 3. **Neither has it**: compose the shadcn primitives in `client/components/ui/`, adding a missing primitive with the CLI ([`shadcn.md`](references/shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest)).
 4. **Never hand-write** a native control or bring in another UI library ([`styling.md`](references/styling.md#3-use-shadcn) has the details).
@@ -40,10 +40,10 @@ Copy the file for your page type, changing only the model and fields; never writ
 
 ## Lists: open `list.tsx`
 
-- `SORT_COLUMNS` and `useTableUrlState({ sortColumns: SORT_COLUMNS })` at the top of the page: header sort on desktop and the Sort menu on phones, kept in the URL.
+- `SORT_COLUMNS` and `useTableUrlState({ sortColumns: SORT_COLUMNS })` at the top of the page: header sort on every width, kept in the URL.
 - `DataTableColumnHeader` as the `header` of each sortable column (`name`, `dueDate`, `amount`).
-- `getColumnLabel` on `DataTable`: the names the phone Sort menu and column options show.
-- `renderCard` on `DataTable`: the phone card (name and status first, key fields as label–value, then `card.actions`).
+- No `renderCard`: phones keep the table, which scrolls sideways inside its own frame while the page itself does not. Pass `renderCard` only when the business explicitly needs a card list ([phone cards](references/table.md#3-phone-layout-and-optional-cards)).
+- `getColumnLabel`: the translated column names for `DataTableViewOptions`, or, with `renderCard`, for the phone Sort menu.
 - `search`, `filters`, `filtered` and `onClearFilters` on `DataTable`; never lay them out yourself.
 - The `actions` column: `RowActions`, every row action in its "⋮" menu.
 

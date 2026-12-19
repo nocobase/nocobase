@@ -1,7 +1,7 @@
 // Queue + detail split pattern: when people work through records one after another, reading and acting on each
 // without leaving the queue, such as tasks to start, unblock or complete.
 // Uses PageContainer + PageHeader (one primary: Create task), a narrow DataTable as the queue (URL search and status
-// filter, Clear filters, paging, phone cards) beside a Card with the selected record (StatusBadge, FieldList, LongText)
+// filter, Clear filters, paging; on a phone the table scrolls sideways in its own frame) beside a Card with the selected record (StatusBadge, FieldList, LongText)
 // and its actions (one primary next step, the others outline, each a PendingButton). The selection is `?task=` in the
 // URL, so a reload or a shared link reopens it; below `lg` the queue and the detail take turns on the screen.
 import {
@@ -239,31 +239,8 @@ export default function UiReferenceQueuePage(): ReactElement {
         </DataTableFilter>
       }
       filterCount={statusFilter ? 1 : 0}
-      getColumnLabel={(column) =>
-        t(
-          column.id === 'title'
-            ? 'uiReference.taskTitle'
-            : 'uiReference.status',
-        )
-      }
       filtered={filtered}
       onClearFilters={() => searchBox.clear((next) => next.delete('status'))}
-      renderCard={(row) => (
-        <div className='flex flex-col gap-2 rounded-lg border p-4'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <RecordLink
-              to={selectLink(row.original.id)}
-              className='min-w-0 break-words'
-            >
-              {row.original.title}
-            </RecordLink>
-            <TaskStatusBadge status={row.original.status} />
-          </div>
-          <p className='text-sm break-words text-muted-foreground'>
-            {row.original.projectName ?? '—'}
-          </p>
-        </div>
-      )}
     />
   );
   return (

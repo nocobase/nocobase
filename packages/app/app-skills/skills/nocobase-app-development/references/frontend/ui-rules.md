@@ -35,7 +35,7 @@ A failed Must fails the delivery. "Lint" and "checker" are checked by `pnpm lint
 | M1.2  | No page scrolls sideways at 375 and 390 px                                                                                                                                              | browser          | every page                                  |
 | N1    | Business pages use template and `#components/ui/*` controls, never native `button`, `input`, `select`, `textarea`, `dialog`, `summary` or a clickable `div`                             | checker          | every page                                  |
 | V1    | Validation messages follow the interface language and show under their field; never the browser's own message (no native `required` or `pattern` on inputs)                             | checker, browser | `form-dialog.tsx`                           |
-| M3.2  | Everything the desktop page does works on a phone by touch: search, filters, sort, paging, create, edit, row and status actions; nothing needs hover, double-click, right-click or drag | browser          | `list.tsx` (`renderCard`, phone Sort menu)  |
+| M3.2  | Everything the desktop page does works on a phone by touch: search, filters, sort, paging, create, edit, row and status actions; nothing needs hover, double-click, right-click or drag | browser          | `list.tsx` (header sort, Filters sheet)     |
 | M6.5  | A form can be filled and submitted on a phone: its submit button stays reachable and the keyboard covers neither the current field nor the footer                                       | browser          | `form-dialog.tsx` (`RouteDialog` footer)    |
 
 N1 also means: a component the UI Library already has is installed and used, not written again (checked in review; [the UI baseline](ui-baseline.md) gives the order).
@@ -79,7 +79,7 @@ A failed Should is reported as a suggestion, not a failure.
 - **L8** A count beside a menu entry is what waits on the viewer, never a total.
 - **T1.1** The search box's placeholder says which fields it searches.
 - **T1.8** Date, number and name columns can be sorted.
-- **T1.13** Phone lists show one card per record (`renderCard`), with search, filters and sort on one row.
+- **T1.13** Phone lists keep the `DataTable`, scrolling sideways inside its own frame, with search and filters on one row; pass `renderCard` only when the business explicitly needs a card layout.
 - **T2.5** A record's particulars can be edited in place.
 - **T3.3** Validate on submit, not while typing; after a failed submit, re-check as fields change.
 - **I5** Search runs as typing pauses (about 300 ms), without Enter.
