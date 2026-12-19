@@ -17,6 +17,20 @@ import { formatMapDisplayValue } from '../models/fieldModels/DisplayMapFieldMode
 import PluginMapClient from '../plugin';
 
 describe('PluginMapClient v2 registration', () => {
+  it('uses the Map menu permission for the default page after toggling access', async () => {
+    const app = new Application({ plugins: [PluginMapClient] });
+    await app.load();
+    const settings = app.pluginSettingsManager;
+
+    settings.setAclSnippets(['pm.*', '!pm.map.configuration']);
+    expect(settings.get('map')).toBeNull();
+    expect(settings.hasAuth('map.index')).toBe(false);
+
+    settings.setAclSnippets(['pm.*', '!pm.map.index']);
+    expect(settings.get('map')?.aclSnippet).toBe('pm.map.configuration');
+    expect(settings.get('map.index')?.aclSnippet).toBe('pm.map.configuration');
+  });
+
   it('registers map geometry field interfaces for data source manager', async () => {
     const app = new Application({
       plugins: [PluginMapClient],
