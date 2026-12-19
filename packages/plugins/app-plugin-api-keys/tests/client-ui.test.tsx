@@ -418,11 +418,12 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
           restoreValue: 90,
         },
         personalDefaultDays: {
-          source: 'config',
+          source: 'store',
           editable: false,
           readonlyReason: 'locked',
-          stored: false,
+          stored: true,
           overridden: false,
+          restoreValue: 90,
         },
         idleDisableDays: {
           source: 'environment',
@@ -439,7 +440,7 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       return <KeyRulesContent t={t} form={form} />;
     }
     await renderUi(<Rules />);
-    expect(screen.getByText(enUS.rules.source.store)).toBeInTheDocument();
+    expect(screen.getAllByText(enUS.rules.source.store)).toHaveLength(2);
     expect(screen.getByText(enUS.rules.reason.locked)).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -450,6 +451,8 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       screen.getByRole('radiogroup', { name: enUS.rules.idle.title }),
     ).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByText(enUS.rules.storeDisabled)).toBeNull();
+    // A value saved before the deployment locked the rule cannot be restored here.
+    expect(screen.getAllByRole('button', { name: /^Restore/ })).toHaveLength(1);
     await user.click(
       screen.getByRole('button', {
         name: 'Restore the config.yml value (90 days)',

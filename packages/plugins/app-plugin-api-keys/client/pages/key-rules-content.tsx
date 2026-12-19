@@ -266,7 +266,7 @@ function RuleOrigin({
       <Badge variant='outline'>{t(`rules.source.${setting.source}`)}</Badge>
       {setting.env ? <code>{setting.env}</code> : null}
       {reason ? <span>{reason}</span> : null}
-      {setting.stored && canRestore ? (
+      {setting.stored && setting.editable && canRestore ? (
         <Button
           type='button'
           variant='link'
