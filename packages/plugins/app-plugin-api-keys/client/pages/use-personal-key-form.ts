@@ -397,7 +397,18 @@ export function usePersonalKeyForm(
     setObjects({});
   };
   const changeGrants = (next: readonly KeyPermissionGrant[]) => {
-    clearGrantErrors();
+    // A row keeps its records error while it stays granted: its records are unchanged.
+    const still = new Set(next.map((grant) => grant.resource.id));
+    setFieldErrors((current) =>
+      Object.keys(current)
+        .filter(
+          (field) =>
+            field === 'permissions' ||
+            (field.startsWith('records:') &&
+              !still.has(field.slice('records:'.length))),
+        )
+        .reduce(withoutError, current),
+    );
     setTemplate('');
     setTouched(true);
     setGrants(next);

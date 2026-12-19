@@ -17,6 +17,8 @@ import { API_KEYS_NAMESPACE } from '../client/namespace.js';
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   createSystemKey: vi.fn(),
+  // The permission table shows its rows in the opposite order to the grants, as its grouping may.
+  reverseRows: false,
   canChecks: new Map<string, { can: boolean; isPending: boolean }>(),
   events: [] as {
     readonly id: string;
@@ -64,9 +66,14 @@ const grantable = vi.hoisted(() => ({
       title: 'Orders',
       actions: [{ action: 'view', title: 'View', humanOnly: null, risk: null }],
     },
+    {
+      resource: { type: 'resource', id: 'invoices' },
+      title: 'Invoices',
+      actions: [{ action: 'view', title: 'View', humanOnly: null, risk: null }],
+    },
   ],
   templates: [],
-  objectSources: ['orders'],
+  objectSources: ['orders', 'invoices'],
   maxScopedKeyDays: null,
   defaultExpiresInDays: 90,
   mayCreate: true,
@@ -93,27 +100,47 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
   };
 });
 
-// The authorization plugin's table: a way to clear every permission, and each granted row's extra, such as its records.
-vi.mock('../client/components/permission-table.js', () => ({
-  PermissionTable: (props: {
+// The authorization plugin's table: a way to clear every permission, to change a grant without touching the others,
+// and to hide the Orders row as another tab or a search would, then each shown row's extra, such as its records.
+vi.mock('../client/components/permission-table.js', async () => {
+  const { useState } = await import('react');
+  function PermissionTable(props: {
     readonly value: readonly { readonly resource: { readonly id: string } }[];
-    readonly onChange: (next: readonly never[]) => void;
+    readonly onChange: (
+      next: readonly { readonly resource: { readonly id: string } }[],
+    ) => void;
     readonly objectExtra?: (resource: { readonly id: string }) => ReactNode;
-  }) => (
-    <div>
-      <button type='button' onClick={() => props.onChange([])}>
-        Clear permissions
-      </button>
-      {props.value.map((grant) => (
-        <div key={grant.resource.id}>{props.objectExtra?.(grant.resource)}</div>
-      ))}
-    </div>
-  ),
-}));
+  }): ReactElement {
+    const [hideOrders, setHideOrders] = useState(false);
+    const rows = props.value.filter(
+      (grant) => !hideOrders || grant.resource.id !== 'orders',
+    );
+    return (
+      <div>
+        <button type='button' onClick={() => props.onChange([])}>
+          Clear permissions
+        </button>
+        <button type='button' onClick={() => props.onChange([...props.value])}>
+          Change another grant
+        </button>
+        <button type='button' onClick={() => setHideOrders(true)}>
+          Hide Orders
+        </button>
+        {(mocks.reverseRows ? [...rows].reverse() : rows).map((grant) => (
+          <div key={grant.resource.id}>
+            {props.objectExtra?.(grant.resource)}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return { PermissionTable };
+});
 
 // A record picker whose button limits the row to no records yet.
 vi.mock('../client/components/record-picker.js', () => ({
   RecordPicker: (props: {
+    readonly business?: string;
     readonly id?: string;
     readonly invalid?: boolean;
     readonly describedBy?: string;
@@ -126,7 +153,7 @@ vi.mock('../client/components/record-picker.js', () => ({
       aria-describedby={props.describedBy}
       onClick={() => props.onChange?.([])}
     >
-      Limit records
+      Limit {props.business} records
     </button>
   ),
   ScopeRecordPicker: () => null,
@@ -197,6 +224,8 @@ afterEach(() => {
   cleanup();
   mocks.create.mockReset();
   mocks.createSystemKey.mockReset();
+  mocks.reverseRows = false;
+  Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
   mocks.canChecks.clear();
   mocks.events = [];
 });
@@ -691,7 +720,9 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
         await screen.findByRole('textbox', { name: /Name/ }),
         'Reports',
       );
-      const picker = screen.getByRole('button', { name: 'Limit records' });
+      const picker = screen.getByRole('button', {
+        name: 'Limit orders records',
+      });
       await user.click(picker);
       await user.click(screen.getByRole('button', { name: 'Create key' }));
 
@@ -701,6 +732,61 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
         'Choose the records for Orders.',
       );
       expect(picker).toHaveFocus();
+
+      // Changing another grant keeps the row's error: its records are still unchosen.
+      await user.click(
+        screen.getByRole('button', { name: 'Change another grant' }),
+      );
+      expect(picker).toHaveAttribute('aria-invalid', 'true');
+      expect(describedError(picker)).toHaveTextContent(
+        'Choose the records for Orders.',
+      );
+    });
+
+    it('focuses the first records error in the order the table shows its rows', async () => {
+      const user = userEvent.setup();
+      mocks.reverseRows = true;
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit invoices records' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(
+        screen.getByRole('button', { name: 'Limit invoices records' }),
+      ).toHaveFocus();
+      expect(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      ).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    it('repeats a records error under the table when its row is not shown, and focuses the table', async () => {
+      const user = userEvent.setup();
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Limit orders records' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Hide Orders' }));
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      const permissions = screen.getByRole('group', { name: 'What it can do' });
+      expect(permissions).toHaveAttribute('data-invalid', 'true');
+      expect(describedError(permissions)).toHaveTextContent(
+        'Choose the records for Orders.',
+      );
+      expect(permissions).toHaveFocus();
     });
 
     it('does not check permissions for a Same as me key', async () => {
@@ -777,8 +863,17 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
 
     it("shows a server error under the field it names, and any other at the form's top", async () => {
       const user = userEvent.setup();
+      const scrolled: Element[] = [];
+      HTMLElement.prototype.scrollIntoView = function (this: Element) {
+        scrolled.push(this);
+      };
       mocks.createSystemKey.mockRejectedValueOnce(serverError('EMPTY_SCOPE'));
       await renderUi(<SystemKeyCreatePage />);
+      // On a phone the table is taller than the screen.
+      const table = await screen.findByRole('group', {
+        name: 'What it can do',
+      });
+      table.getBoundingClientRect = () => new DOMRect(0, 0, 390, 2000);
       await user.type(
         await screen.findByRole('textbox', { name: /Name/ }),
         'Sync',
@@ -794,6 +889,8 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
         ),
       );
       expect(permissions).toHaveFocus();
+      // The message below the tall table is brought into view, not the table's middle.
+      expect(scrolled.at(-1)).toBe(describedError(permissions));
 
       mocks.createSystemKey.mockRejectedValueOnce(
         serverError('SYSTEM_KEY_SCOPE'),

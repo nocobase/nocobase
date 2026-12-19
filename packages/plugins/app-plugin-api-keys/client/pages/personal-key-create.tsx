@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon, InfoIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -120,25 +120,50 @@ function CreateForm({
     clearGrants,
   } = usePersonalKeyForm(t, { grantable, onCreated });
 
-  // After a failed submission, focus the first error from the top of the page.
+  // After a failed submission, note the rows with a records error that the table does not show now, such as rows on
+  // another tab or filtered out by its search: their errors are repeated under the table, which then takes focus.
+  const [unseen, setUnseen] = useState<{ readonly rows: readonly string[] }>();
   useEffect(() => {
     if (!failures) return;
+    // oxlint-disable-next-line react-hooks/set-state-in-effect -- Which rows the table rendered is only known from the DOM.
+    setUnseen({
+      rows: Object.keys(fieldErrors)
+        .filter((field) => field.startsWith('records:'))
+        .map((field) => field.slice('records:'.length))
+        .filter((business) => !document.getElementById(recordsId(business))),
+    });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Checked once per failed submission, not on every edit.
+  }, [failures]);
+  const unseenErrors = (unseen?.rows ?? []).flatMap((business) => {
+    const message = fieldErrors[`records:${business}`];
+    return message ? [{ business, message }] : [];
+  });
+  const tableError =
+    Boolean(fieldErrors.permissions) || unseenErrors.length > 0;
+
+  // Then focus the first error from the top of the page: rows the table shows go in the order it shows them.
+  useEffect(() => {
+    if (!unseen) return;
     const fields: [string, string][] = [
       ['name', 'api-key-name'],
       ['scope', 'api-key-scope'],
       ['expiry', 'api-key-expiry'],
-      ['permissions', PERMISSIONS_ID],
     ];
+    const rows = [
+      ...(document
+        .getElementById(PERMISSIONS_ID)
+        ?.querySelectorAll<HTMLElement>(
+          '[id^="api-key-records-"][aria-invalid="true"]',
+        ) ?? []),
+    ].map((element) => element.id);
     focusFirst([
       ...(formError ? [FORM_ERROR_ID] : []),
       ...fields.filter(([field]) => fieldErrors[field]).map(([, id]) => id),
-      ...grants
-        .map((grant) => grant.resource.id)
-        .filter((business) => fieldErrors[`records:${business}`])
-        .map(recordsId),
+      ...(tableError ? [PERMISSIONS_ID] : []),
+      ...rows,
     ]);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- Focus moves once per failed submission, not on every edit.
-  }, [failures]);
+  }, [unseen]);
   const quick = {
     templates: grantable.templates.map((entry) => ({
       id: entry.id,
@@ -278,7 +303,7 @@ function CreateForm({
           <div className='grid min-w-0 gap-2'>
             <span
               id='api-key-permissions-label'
-              className={`text-sm font-medium ${fieldErrors.permissions ? 'text-destructive' : ''}`}
+              className={`text-sm font-medium ${tableError ? 'text-destructive' : ''}`}
             >
               {t('detail.what')}
             </span>
@@ -288,9 +313,9 @@ function CreateForm({
               tabIndex={-1}
               aria-labelledby='api-key-permissions-label'
               aria-describedby={
-                fieldErrors.permissions ? errorId(PERMISSIONS_ID) : undefined
+                tableError ? errorId(PERMISSIONS_ID) : undefined
               }
-              data-invalid={fieldErrors.permissions ? true : undefined}
+              data-invalid={tableError ? true : undefined}
               className='min-w-0 rounded-xl outline-none data-invalid:ring-1 data-invalid:ring-destructive focus-visible:ring-3 focus-visible:ring-ring/50 data-invalid:focus-visible:ring-destructive/40'
             >
               <PermissionTable
@@ -328,14 +353,19 @@ function CreateForm({
                 }}
               />
             </div>
-            {fieldErrors.permissions ? (
-              <p
+            {tableError ? (
+              <div
                 id={errorId(PERMISSIONS_ID)}
                 role='alert'
-                className='text-sm text-destructive'
+                className='grid gap-0.5 text-sm text-destructive'
               >
-                {fieldErrors.permissions}
-              </p>
+                {fieldErrors.permissions ? (
+                  <p>{fieldErrors.permissions}</p>
+                ) : null}
+                {unseenErrors.map(({ business, message }) => (
+                  <p key={business}>{message}</p>
+                ))}
+              </div>
             ) : null}
             <p className='text-xs text-muted-foreground'>
               {t('create.dataRules')}

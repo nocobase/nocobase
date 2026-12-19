@@ -51,7 +51,9 @@ export function withoutError(
 
 /**
  * Focuses the first element of `ids` that is on the page and scrolls it to the middle of the viewport, clear of the
- * page's top bar and the form's floating actions. A group, such as a radio group, hands focus to its tab stop.
+ * page's top bar and the form's floating actions. A group, such as a radio group, hands focus to its tab stop. An
+ * element taller than half the viewport, such as a permission table on a phone, centers its error message instead, so
+ * the message shows without scrolling while focus stays on the element.
  */
 export function focusFirst(ids: readonly string[]): void {
   for (const id of ids) {
@@ -67,7 +69,11 @@ export function focusFirst(ids: readonly string[]): void {
           .map((selector) => element.querySelector<HTMLElement>(selector))
           .find(Boolean) ?? element);
     target.focus({ preventScroll: true });
-    element.scrollIntoView?.({ block: 'center' });
+    const describedBy = element.getAttribute('aria-describedby');
+    const message = describedBy ? document.getElementById(describedBy) : null;
+    const tall =
+      element.getBoundingClientRect().height > window.innerHeight / 2;
+    (tall && message ? message : element).scrollIntoView?.({ block: 'center' });
     return;
   }
 }
