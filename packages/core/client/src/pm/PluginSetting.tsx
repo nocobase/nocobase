@@ -88,8 +88,9 @@ export const InternalAdminSettingsLayout = () => {
   const params = useParams();
   const { t } = useTranslation();
   const compile = useCompile();
+  const { snippets = [] } = useACLRoleContext();
+  const list = app.pluginSettingsManager.getList();
   const settings = useMemo(() => {
-    const list = app.pluginSettingsManager.getList();
     // compile title
     function traverse(settings: PluginSettingsPageType[]) {
       settings.forEach((item) => {
@@ -102,7 +103,7 @@ export const InternalAdminSettingsLayout = () => {
     }
     traverse(list);
     return list;
-  }, [app.pluginSettingsManager, compile]);
+  }, [list, compile]);
   const getFirstDeepChildPath = useCallback((settings: PluginSettingsPageType[]) => {
     if (!settings || !settings.length) {
       return '/admin';
@@ -142,7 +143,6 @@ export const InternalAdminSettingsLayout = () => {
   }, [settings]);
 
   const { setTitle: setDocumentTitle } = useDocumentTitle();
-  const { snippets = [] } = useACLRoleContext();
 
   const currentSetting = useMemo(
     () => matchRoute(settingsMapByPath, location.pathname),
@@ -267,7 +267,7 @@ export const InternalAdminSettingsLayout = () => {
 export const AdminSettingsLayout = (props) => {
   const flowEngine = useFlowEngine();
   const modelRef = useRef<AdminSettingsLayoutModel>(null);
-  const modelChildren = <InternalAdminSettingsLayout {...props} />;
+  const modelChildren = useMemo(() => <InternalAdminSettingsLayout {...props} />, [props]);
 
   if (!modelRef.current) {
     modelRef.current =

@@ -256,21 +256,60 @@ describe('PluginSettingsManager v2', () => {
     }).toThrow(/menuKey=demo\.group/);
   });
 
-  it('should keep menu visible when menu acl is denied but child page remains visible', () => {
+  it.each(['pm.backups', 'pm.backups.list'])('keeps settings visible without %s', (aclSnippet) => {
+    const manager = createMockClient().pluginSettingsManager;
+    manager.addMenuItem({ key: 'plugin-manager', title: 'Install', aclSnippet: 'pm' });
+    manager.addMenuItem({ key: 'backups', title: 'Backups', aclSnippet: 'pm.backups' });
+    manager.addPageTabItem({
+      menuKey: 'backups',
+      key: 'list',
+      title: 'List',
+      aclSnippet,
+      aclSnippetAliases: aclSnippet === 'pm.backups' ? [] : ['pm.backups'],
+    });
+    manager.addPageTabItem({
+      menuKey: 'backups',
+      key: 'settings',
+      title: 'Settings',
+      aclSnippet: 'pm.backups.settings',
+    });
+    manager.setAclSnippets(['pm.*', '!pm.backups']);
+    expect(manager.get('backups')?.children?.map((item) => item.key)).toEqual(['backups.settings']);
+    expect(manager.get('backups.list')).toBeNull();
+    expect(manager.hasAuth('backups.settings')).toBe(true);
+    manager.setAclSnippets(['pm.*', '!pm.backups', '!pm.backups.settings']);
+    expect(manager.get('backups')).toBeNull();
+    expect(manager.hasAuth('backups.settings')).toBe(false);
+    expect(manager.hasAuth('plugin-manager')).toBe(false);
+    manager.setAclSnippets(['pm', '!pm.*']);
+    expect(manager.hasAuth('plugin-manager')).toBe(true);
+    expect(manager.hasAuth('backups.settings')).toBe(false);
+  });
+
+  it('applies a custom menu denial to its pages, including direct and unfiltered lookups', () => {
     const app = createMockClient();
 
-    app.pluginSettingsManager.addMenuItem({ key: 'demo', title: 'Demo', aclSnippet: 'pm.demo.menu' });
+    app.pluginSettingsManager.addMenuItem({
+      key: 'demo',
+      title: 'Demo',
+      aclSnippet: 'pm.demo.menu',
+      aclSnippetAliases: ['pm.legacy'],
+    });
     app.pluginSettingsManager.addPageTabItem({ menuKey: 'demo', key: 'index', title: 'Overview' });
     app.pluginSettingsManager.setAclSnippets(['!pm.demo.menu']);
 
-    const menu = app.pluginSettingsManager.get('demo');
-
-    expect(menu).toMatchObject({
-      name: 'demo',
-      isAllow: true,
+    expect(app.pluginSettingsManager.get('demo')).toBeNull();
+    expect(app.pluginSettingsManager.get('demo.index')).toBeNull();
+    expect(app.pluginSettingsManager.getList()).toEqual([]);
+    expect(app.pluginSettingsManager.get('demo', false)).toMatchObject({
+      isAllow: false,
+      children: [{ name: 'demo.index', isAllow: false }],
     });
-    expect(menu?.children?.map((item) => item.name)).toEqual(['demo.index']);
-    expect(app.pluginSettingsManager.getList().map((item) => item.name)).toEqual(['demo']);
+
+    app.pluginSettingsManager.setAclSnippets(['pm.*', '!pm.legacy']);
+    expect(app.pluginSettingsManager.get('demo.index')).toBeNull();
+    app.pluginSettingsManager.setAclSnippets(['pm.*', '!pm']);
+    expect(app.pluginSettingsManager.get('demo.index')?.isAllow).toBe(true);
   });
 
   it('should allow updating same index page registration', () => {

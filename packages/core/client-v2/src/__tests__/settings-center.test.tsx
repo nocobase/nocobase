@@ -592,7 +592,7 @@ describe('settings center', () => {
     expect(await screen.findByText('Hyphenated channels tab content')).toBeInTheDocument();
   });
 
-  it('should keep menu visible when menu acl is denied but child page is visible', async () => {
+  it('hides the denied menu and prevents direct access to its index page', async () => {
     class MenuAclPlugin extends Plugin {
       async load() {
         this.pluginSettingsManager.addMenuItem({
@@ -620,8 +620,9 @@ describe('settings center', () => {
     await renderApp(app);
     await waitForGetRequests(app, ['/auth:check', 'roles:check']);
 
-    expect(await screen.findByText('Menu ACL child page')).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'Menu ACL Demo' })).toBeInTheDocument();
+    expect(await screen.findByText('Current settings page is unavailable')).toBeInTheDocument();
+    expect(screen.queryByText('Menu ACL child page')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Menu ACL Demo' })).not.toBeInTheDocument();
   });
 
   it('should allow the settings sidebar menu to scroll independently', async () => {

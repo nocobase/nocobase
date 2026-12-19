@@ -6,7 +6,8 @@
  * This project is dual-licensed under AGPL-3.0 and NocoBase Commercial License.
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
-import { mergeRole } from '@nocobase/acl';
+import { type ACLRole, mergeRole } from '@nocobase/acl';
+import { menuPages, settingName, sharedMenuTabs } from '../../common/settings-snippets';
 import { SystemRoleMode } from '../enum';
 
 const map2obj = (map: Map<string, string>) => {
@@ -16,6 +17,33 @@ const map2obj = (map: Map<string, string>) => {
   }
   return obj;
 };
+
+// The wildcard intersection in mergeRole doesn't see a second role that grants
+// just one settings page. Only its effective server grants may lift exclusions.
+function mergeSettingsGrants(snippets: string[], roles: ACLRole[]) {
+  if (roles.length < 2 || !snippets.includes('pm.*')) return snippets;
+  const granted = new Set<string>();
+  for (const role of roles) {
+    if (role.snippets.has('pm.*')) continue;
+    for (const name of role.effectiveSnippets().allowed) {
+      if (!name.startsWith('pm.') || !role.snippets.has(name)) continue;
+      granted.add(settingName(name));
+      // These pages share a server grant. Keep only the granting role's
+      // own page exclusions when lifting a menu-wide denial.
+      if (sharedMenuTabs[name] || name === 'pm.public-forms') {
+        for (const tab of menuPages[name]) {
+          if (!role.snippets.has('!' + tab)) granted.add(tab);
+        }
+      }
+    }
+  }
+  if (!granted.size) return snippets;
+  return snippets.filter((rule) => {
+    if (!rule.startsWith('!pm.')) return true;
+    const name = settingName(rule.slice(1));
+    return !granted.has(name) && !menuPages[name]?.some((tab) => granted.has(tab));
+  });
+}
 
 export async function checkAction(ctx, next) {
   const currentRoles = ctx.state.currentRoles;
@@ -72,6 +100,7 @@ export async function checkAction(ctx, next) {
 
   ctx.body = {
     ...role,
+    snippets: mergeSettingsGrants(role.snippets, roles),
     role: currentRole,
     roleMode,
     availableActions: [...availableActions.keys()],

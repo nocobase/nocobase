@@ -75,25 +75,16 @@ export const InternalAdminSettingsLayout = () => {
   const { t } = useTranslation();
   const { snippets = [] } = useACLRoleContext();
 
-  const allSettings = useMemo(
-    () => filterRenderableSettings(app.pluginSettingsManager.getList(false) as PluginSettingsPageType[]),
-    [app.pluginSettingsManager],
-  );
-  const visibleSettings = useMemo(
-    () =>
-      filterVisibleSettings(
-        filterRenderableSettings(app.pluginSettingsManager.getList(true) as PluginSettingsPageType[]),
-      ),
-    [app.pluginSettingsManager],
-  );
-  const pluginManagerSetting = useMemo(
-    () => visibleSettings.find((item) => item.name === PLUGIN_MANAGER_SETTING_NAME) || null,
-    [visibleSettings],
-  );
-  const normalSettings = useMemo(
-    () => sortTopLevelSettings(visibleSettings.filter((item) => item.name !== PLUGIN_MANAGER_SETTING_NAME)),
-    [visibleSettings],
-  );
+  const { allSettings, pluginManagerSetting, normalSettings } = useMemo(() => {
+    const visible = filterVisibleSettings(filterRenderableSettings(app.pluginSettingsManager.getList(true)));
+    return {
+      allSettings: filterRenderableSettings(app.pluginSettingsManager.getList(false)),
+      pluginManagerSetting: snippets.includes('pm')
+        ? visible.find((item) => item.name === PLUGIN_MANAGER_SETTING_NAME)
+        : undefined,
+      normalSettings: sortTopLevelSettings(visible.filter((item) => item.name !== PLUGIN_MANAGER_SETTING_NAME)),
+    };
+  }, [app.pluginSettingsManager, snippets]);
   const allVisibleSettings = useMemo(
     () => (pluginManagerSetting ? [pluginManagerSetting, ...normalSettings] : normalSettings),
     [normalSettings, pluginManagerSetting],
@@ -140,7 +131,7 @@ export const InternalAdminSettingsLayout = () => {
   const sidebarMenus = useMemo(() => {
     const items: any[] = [];
 
-    if (pluginManagerSetting && snippets.includes('pm')) {
+    if (pluginManagerSetting) {
       items.push({
         key: pluginManagerSetting.name,
         icon: pluginManagerSetting.icon || <ApiOutlined />,
@@ -158,7 +149,7 @@ export const InternalAdminSettingsLayout = () => {
     items.push(...normalMenuItems);
 
     return items;
-  }, [normalSettings, pluginManagerSetting, snippets, t]);
+  }, [normalSettings, pluginManagerSetting, t]);
 
   const shouldRedirectToDefault =
     location.pathname === ADMIN_SETTINGS_PATH ||

@@ -9,6 +9,7 @@
 
 import { Model } from '@nocobase/database';
 import { ACL } from '@nocobase/acl';
+import { resolveSettingsSnippets } from '../../common/settings-snippets';
 
 export class RoleModel extends Model {
   writeToAcl(options: { acl: ACL; withOutStrategy?: boolean }) {
@@ -29,6 +30,6 @@ export class RoleModel extends Model {
       });
     }
 
-    role.snippets = new Set(this.get('snippets'));
+    role.snippets = resolveSettingsSnippets(this.get('snippets') ?? []);
   }
 }

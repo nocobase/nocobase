@@ -156,6 +156,47 @@ describe('PluginSettingsManager', () => {
     });
   });
 
+  it('applies the registered parent permission to direct child lookups', () => {
+    app.pluginSettingsManager.add('group.page', { title: 'Page', aclSnippet: 'pm.other' });
+    expect(app.pluginSettingsManager.getList(false)).toHaveLength(1);
+    app.pluginSettingsManager.add('group', { title: 'Group', aclSnippet: 'pm.custom' });
+    app.pluginSettingsManager.setAclSnippets(['pm.*', '!pm.custom']);
+
+    expect(app.pluginSettingsManager.has('group.page')).toBe(false);
+    expect(app.pluginSettingsManager.get('group.page')).toBeNull();
+    expect(app.pluginSettingsManager.get('group.page', false)?.isAllow).toBe(false);
+
+    app.pluginSettingsManager.setAclSnippets(['pm.*', '!pm']);
+    expect(app.pluginSettingsManager.has('group.page')).toBe(true);
+  });
+
+  it.each(['pm.backups', 'pm.backups.list'])('keeps settings visible without %s', (aclSnippet) => {
+    const manager = app.pluginSettingsManager;
+    manager.add('plugin-manager', { ...test, aclSnippet: 'pm' });
+    manager.add('backups', { ...test, aclSnippet: 'pm.backups' });
+    manager.add('backups.list', {
+      ...test,
+      aclSnippet,
+      aclSnippetAliases: aclSnippet === 'pm.backups' ? [] : ['pm.backups'],
+    });
+    manager.add('backups.settings', { ...test, aclSnippet: 'pm.backups.settings' });
+    manager.add('forms', test);
+    manager.add('forms/:name', { ...test, isTopLevel: false });
+    manager.setAclSnippets(['pm.*', '!pm.forms']);
+    expect(manager.hasAuth('forms/:name')).toBe(false);
+    manager.setAclSnippets(['pm.*', '!pm.backups']);
+    expect(manager.get('backups')?.children?.map((item) => item.key)).toEqual(['backups.settings']);
+    expect(manager.get('backups.list')).toBeNull();
+    expect(manager.hasAuth('backups.settings')).toBe(true);
+    manager.setAclSnippets(['pm.*', '!pm.backups', '!pm.backups.settings']);
+    expect(manager.get('backups')).toBeNull();
+    expect(manager.hasAuth('backups.settings')).toBe(false);
+    expect(manager.hasAuth('plugin-manager')).toBe(false);
+    manager.setAclSnippets(['pm', '!pm.*']);
+    expect(manager.hasAuth('plugin-manager')).toBe(true);
+    expect(manager.hasAuth('backups.settings')).toBe(false);
+  });
+
   it('no acl', () => {
     app.pluginSettingsManager.setAclSnippets(['!pm.*']);
 
