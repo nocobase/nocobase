@@ -54,7 +54,7 @@ const pagesZhCN: MailPagesResource = {
     accounts: {
       title: '我的邮箱',
       description:
-        '连接邮箱即可收发邮件。邮件仅你本人可见；拥有团队邮箱查看权限的成员也可查看，但不能修改。',
+        '连接邮箱即可收发邮件。拥有团队邮箱查看权限的成员可以阅读你的邮件；拥有处理权限的成员还可以将其标记已读、星标或归档。',
       reauthorizationNotice:
         '{{addresses}} 的授权已失效，在你使用同一服务商重新连接之前，不会同步或发送邮件。',
       reauthorize: '重新连接',
