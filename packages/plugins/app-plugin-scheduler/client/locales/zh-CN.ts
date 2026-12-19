@@ -70,7 +70,7 @@ const zhCN: SchedulerResource = {
     noMatch: '没有符合筛选条件的任务。',
     neverRan: '尚未执行',
     readOnly: {
-      active: '只读 · 运行中',
+      active: '只读 · 已启用',
       paused: '只读 · 已停用',
       inactive: '已从代码移除',
     },

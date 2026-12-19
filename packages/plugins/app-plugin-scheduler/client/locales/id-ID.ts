@@ -70,7 +70,7 @@ const idID: SchedulerResource = {
     noMatch: 'Tidak ada tugas yang cocok dengan filter ini.',
     neverRan: 'Belum pernah berjalan',
     readOnly: {
-      active: 'Hanya baca · Berjalan',
+      active: 'Hanya baca · Aktif',
       paused: 'Hanya baca · Dijeda',
       inactive: 'Dihapus dari kode',
     },

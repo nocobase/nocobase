@@ -71,7 +71,7 @@ const viVN: SchedulerResource = {
     noMatch: 'Không có tác vụ nào khớp bộ lọc.',
     neverRan: 'Chưa từng chạy',
     readOnly: {
-      active: 'Chỉ đọc · Đang chạy',
+      active: 'Chỉ đọc · Đã bật',
       paused: 'Chỉ đọc · Đã tạm dừng',
       inactive: 'Đã gỡ khỏi mã',
     },

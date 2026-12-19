@@ -70,7 +70,7 @@ const enUS = {
     noMatch: 'No task matches these filters.',
     neverRan: 'Never ran',
     readOnly: {
-      active: 'Read-only · Running',
+      active: 'Read-only · Enabled',
       paused: 'Read-only · Paused',
       inactive: 'Removed from code',
     },

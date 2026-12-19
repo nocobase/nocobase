@@ -71,7 +71,7 @@ const koKR: SchedulerResource = {
     noMatch: '필터와 일치하는 작업이 없습니다.',
     neverRan: '실행된 적 없음',
     readOnly: {
-      active: '읽기 전용 · 실행 중',
+      active: '읽기 전용 · 사용 중',
       paused: '읽기 전용 · 일시 중지됨',
       inactive: '코드에서 제거됨',
     },

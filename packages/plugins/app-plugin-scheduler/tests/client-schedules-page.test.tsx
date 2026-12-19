@@ -196,7 +196,7 @@ describe('Schedules page', () => {
     await renderPage('/', true);
     await waitFor(() => hasText('Clean up history'));
     // Read-only tasks say so instead of offering controls.
-    expect(hasText('Read-only · Running')).toBe(true);
+    expect(hasText('Read-only · Enabled')).toBe(true);
     expect(control('Pause “Task a”')).toBeUndefined();
     expect(control('Run “Task a” now')).toBeUndefined();
     // The task whose code allows it offers a switch and Run now.

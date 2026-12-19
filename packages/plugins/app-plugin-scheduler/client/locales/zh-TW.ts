@@ -70,7 +70,7 @@ const zhTW: SchedulerResource = {
     noMatch: '沒有符合篩選條件的任務。',
     neverRan: '尚未執行',
     readOnly: {
-      active: '唯讀 · 執行中',
+      active: '唯讀 · 已啟用',
       paused: '唯讀 · 已停用',
       inactive: '已從程式碼移除',
     },
