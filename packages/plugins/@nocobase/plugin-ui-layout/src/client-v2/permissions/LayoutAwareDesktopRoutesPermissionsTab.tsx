@@ -237,16 +237,31 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
     () => filterRouteItems(displayRouteItems, routeKeyword, t),
     [displayRouteItems, routeKeyword, t],
   );
-  const visibleIds = useMemo(() => getEditableRouteIds(visibleRouteItems), [visibleRouteItems]);
   const itemById = useMemo(() => new Map(flatItems.map((item) => [item.id, item])), [flatItems]);
-  const visibleIdsWithDescendants = useMemo(
-    () => getRouteIdsWithAllDescendants(visibleRouteItems, itemById),
-    [itemById, visibleRouteItems],
-  );
-  const visibleSelectedCount = useMemo(() => {
-    const selectedIdSet = new Set(selectedIds);
-    return visibleIds.filter((id) => selectedIdSet.has(id)).length;
-  }, [selectedIds, visibleIds]);
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const headerIds = useMemo(() => {
+    const ids = getEditableRouteIds(visibleRouteItems);
+    if (!routeKeyword.trim()) {
+      return ids;
+    }
+
+    // Clearing search results must keep the selected ancestors of nonmatching routes.
+    const targets = new Set(ids);
+    for (const id of selectedIdSet) {
+      if (targets.has(id)) {
+        continue;
+      }
+      let parentId = itemById.get(id)?.parentId;
+      while (parentId !== undefined) {
+        if (selectedIdSet.has(parentId)) {
+          targets.delete(parentId);
+        }
+        parentId = itemById.get(parentId)?.parentId;
+      }
+    }
+    return [...targets];
+  }, [visibleRouteItems, routeKeyword, selectedIdSet, itemById]);
+  const headerSelectedCount = headerIds.filter((id) => selectedIdSet.has(id)).length;
   const emptyText = routeService.error
     ? t('Failed to load routes')
     : routeKeyword.trim()
@@ -335,13 +350,13 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
   });
 
   const setAll = useMemoizedFn(async () => {
-    const selectedIdSet = new Set(selectedIds);
-    const visibleIdSet = new Set(visibleIds);
-    const visibleIdWithDescendantsSet = new Set(visibleIdsWithDescendants);
-    const visibleAllSelected = !!visibleIds.length && visibleIds.every((id) => selectedIdSet.has(id));
-    const nextIds = visibleAllSelected
-      ? selectedIds.filter((id) => !visibleIdSet.has(id) && !visibleIdWithDescendantsSet.has(id))
-      : uniq([...selectedIds, ...visibleIdsWithDescendants]);
+    const targets = new Set(
+      routeKeyword.trim() ? headerIds : getRouteIdsWithAllDescendants(visibleRouteItems, itemById),
+    );
+    const nextIds =
+      headerSelectedCount === headerIds.length
+        ? selectedIds.filter((id) => !targets.has(id))
+        : uniq([...selectedIds, ...targets]);
     await applyPermissionChanges(nextIds);
   });
 
@@ -386,10 +401,10 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
         dataIndex: 'accessible',
         title: (
           <Checkbox
-            checked={!!visibleIds.length && visibleSelectedCount === visibleIds.length}
-            indeterminate={visibleSelectedCount > 0 && visibleSelectedCount < visibleIds.length}
+            checked={!!headerIds.length && headerSelectedCount === headerIds.length}
+            indeterminate={headerSelectedCount > 0 && headerSelectedCount < headerIds.length}
             disabled={
-              !visibleIds.length ||
+              !headerIds.length ||
               routeService.loading ||
               roleScopedRouteService.loading ||
               !!routeService.error ||
@@ -424,8 +439,8 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
       setAll,
       t,
       toggleItem,
-      visibleIds.length,
-      visibleSelectedCount,
+      headerIds.length,
+      headerSelectedCount,
       routeService.loading,
       routeService.error,
       roleScopedRouteService.loading,
