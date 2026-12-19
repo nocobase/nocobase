@@ -140,12 +140,6 @@ export interface ConfiguredProvider {
   readonly missing: readonly string[];
 }
 
-/** Token endpoint authentication methods that send no client secret. */
-const SECRETLESS_TOKEN_AUTH: ReadonlySet<string> = new Set([
-  'none',
-  'private_key_jwt',
-]);
-
 function filled(config: object, key: string): boolean {
   const value: unknown = Reflect.get(config, key);
   const present = (item: unknown): boolean =>
@@ -169,21 +163,32 @@ export function missingProviderSettings(
   const clientId = id === 'tiktok' ? 'clientKey' : 'clientId';
   if (!filled(config, clientId)) missing.push(clientId);
   const tokenAuth: unknown = Reflect.get(config, 'tokenEndpointAuth');
-  const tokenAuthMethod: unknown =
+  const method: unknown =
     tokenAuth && typeof tokenAuth === 'object'
       ? Reflect.get(tokenAuth, 'method')
-      : undefined;
-  if (
-    !filled(config, 'clientSecret') &&
-    !(
-      typeof tokenAuthMethod === 'string' &&
-      SECRETLESS_TOKEN_AUTH.has(tokenAuthMethod)
+      : Reflect.get(config, 'tokenEndpointAuthMethod');
+  const customToken =
+    type === 'oidc' && typeof Reflect.get(config, 'getToken') === 'function';
+  if (method === 'private_key_jwt') {
+    if (
+      !tokenAuth ||
+      typeof tokenAuth !== 'object' ||
+      typeof Reflect.get(tokenAuth, 'getClientAssertion') !== 'function'
     )
+      missing.push('tokenEndpointAuth.getClientAssertion');
+  } else if (
+    method !== 'none' &&
+    !customToken &&
+    !(
+      id === 'microsoft' &&
+      typeof Reflect.get(config, 'clientAssertion') === 'function'
+    ) &&
+    !filled(config, 'clientSecret')
   )
     missing.push('clientSecret');
   if (type === 'oidc' && !filled(config, 'discoveryUrl')) {
     if (!filled(config, 'authorizationUrl')) missing.push('discoveryUrl');
-    else if (!filled(config, 'tokenUrl') && !filled(config, 'getToken'))
+    else if (!filled(config, 'tokenUrl') && !customToken)
       missing.push('tokenUrl');
   }
   return missing;
@@ -200,18 +205,23 @@ export async function configuredProviders(
   const context =
     (await authentication.administrationContext()) as unknown as AuthContext;
   const providers = new Map<string, ConfiguredProvider>();
-  const generic = pluginOptions(context.options, 'generic-oauth')?.config;
-  if (Array.isArray(generic))
+  for (const plugin of context.options.plugins ?? []) {
+    if (plugin?.id !== 'generic-oauth') continue;
+    const generic: unknown = plugin.options?.config;
+    if (!Array.isArray(generic)) continue;
     for (const entry of generic) {
-      const id: unknown = Reflect.get(entry as object, 'providerId');
-      if (typeof id === 'string' && id)
+      if (!entry || typeof entry !== 'object') continue;
+      const id: unknown = Reflect.get(entry, 'providerId');
+      const name: unknown = Reflect.get(entry, 'name');
+      if (typeof id === 'string' && id.trim())
         providers.set(id, {
           id,
-          name: id,
+          name: typeof name === 'string' && name.trim() ? name.trim() : id,
           type: 'oidc',
           missing: missingProviderSettings(entry, 'oidc', id),
         });
     }
+  }
   for (const provider of context.socialProviders ?? [])
     if (!providers.has(provider.id))
       providers.set(provider.id, {

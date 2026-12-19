@@ -28,7 +28,7 @@ const authenticationListProviders: AppApiRouteContribution<AppPluginApplication>
         operationId: 'authenticationListProviders',
         summary: 'List the sign-in providers a person can link',
         description:
-          'Lists the single sign-on and social providers the application configures, by id and name only, so a signed-in person can link one to their account through Better Auth. A bounded configuration list, not paged.',
+          'Lists fully configured, visible single sign-on and social providers by id, name and type, so a signed-in person can link one to their account through Better Auth. A bounded configuration list, not paged.',
         tags: ['Authentication'],
         responses: {
           200: listResponse(

@@ -114,6 +114,11 @@ function: Authentication settings
     "expected": "How to enable on the single sign-on, social account, two-factor or passkey row shows that method's guide in place of the sign-in method list, matching the address and breadcrumb; going back shows the sign-in method list again."
   },
   {
+    "key": "authentication-settings.linkable-providers",
+    "title": "A member chooses an account to link on the Security page",
+    "expected": "The list includes fully configured providers from each single sign-on registration under their configured names and omits incomplete and internal providers."
+  },
+  {
     "key": "authentication-settings.provider-incomplete",
     "title": "An administrator checks a provider configured without its client secret",
     "expected": "With GitHub configured without clientSecret as the only social provider, the Social accounts row shows Incomplete instead of On and says github is missing clientSecret; once clientSecret is set and the application restarted, the row shows On without the warning."

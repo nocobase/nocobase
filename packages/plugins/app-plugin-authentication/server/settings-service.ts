@@ -103,13 +103,14 @@ export function createAuthenticationSettingsService(
         : settings;
     },
     async providers() {
-      // Id and name only: how a provider is linked is the client's concern.
       return (
         await configuredProviders(
           options.authentication(),
           options.methods.hiddenProviders(),
         )
-      ).map(({ id, name }) => ({ id, name }));
+      )
+        .filter((provider) => provider.missing.length === 0)
+        .map(({ id, name, type }) => ({ id, name, type }));
     },
   };
 }

@@ -1,6 +1,8 @@
+import { createSignInMethodRegistry } from '../../sign-in-methods.js';
 import { describe, expect, it } from 'vitest';
 
 import {
+  configuredProviders,
   createOriginResolver,
   missingProviderSettings,
   providersStatus,
@@ -148,7 +150,10 @@ describe('missingProviderSettings', () => {
           clientId: 'id',
           discoveryUrl:
             'https://sso.example.com/.well-known/openid-configuration',
-          tokenEndpointAuth: { method: 'private_key_jwt' },
+          tokenEndpointAuth: {
+            method: 'private_key_jwt',
+            getClientAssertion: async () => 'assertion',
+          },
         },
         'oidc',
         'acme',
@@ -205,4 +210,77 @@ describe('providersStatus', () => {
       'enabled',
     );
   });
+});
+
+it('collects every generic OAuth registration and ignores malformed entries', async () => {
+  const plugin = (providerId: string, name: unknown) => ({
+    id: 'generic-oauth',
+    options: {
+      config: [
+        null,
+        42,
+        {
+          providerId,
+          name,
+          clientId: 'id',
+          getToken: async () => ({}),
+          authorizationUrl: 'https://example.com',
+        },
+      ],
+    },
+  });
+  const auth = {
+    administrationContext: async () => ({
+      options: { plugins: [plugin('one', {}), plugin('two', 'Second')] },
+      socialProviders: [{ id: 'two' }],
+    }),
+  };
+  expect(await configuredProviders(auth as never)).toEqual([
+    { id: 'one', name: 'one', type: 'oidc', missing: [] },
+    { id: 'two', name: 'Second', type: 'oidc', missing: [] },
+  ]);
+});
+
+it('checks the credential required by the selected authentication method', () => {
+  expect(
+    missingProviderSettings(
+      { clientId: 'id', clientAssertion: async () => 'assertion' },
+      'social',
+      'microsoft',
+    ),
+  ).toEqual([]);
+  expect(
+    missingProviderSettings(
+      { clientId: 'id', tokenEndpointAuthMethod: 'none' },
+      'social',
+      'public',
+    ),
+  ).toEqual([]);
+  expect(
+    missingProviderSettings(
+      { clientId: 'id', tokenEndpointAuth: { method: 'private_key_jwt' } },
+      'social',
+      'signed',
+    ),
+  ).toEqual(['tokenEndpointAuth.getClientAssertion']);
+});
+
+it('reserves built-in methods and releases each provider hide only once', () => {
+  const registry = createSignInMethodRegistry();
+  for (const id of [
+    'password',
+    'device',
+    'sso',
+    'social',
+    'twoFactor',
+    'passkey',
+  ])
+    expect(() => registry.add({ id } as never)).toThrow('already registered');
+  const release = registry.hideProvider('internal');
+  const second = registry.hideProvider('internal');
+  release();
+  release();
+  expect(registry.hiddenProviders().has('internal')).toBe(true);
+  second();
+  expect(registry.hiddenProviders().size).toBe(0);
 });

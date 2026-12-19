@@ -1,4 +1,7 @@
 // @vitest-environment node
+import knex from 'knex';
+import type { DatabaseConnection } from '@nocobase/db';
+import { candidates } from '../../person-directory.js';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMigrator } from '@nocobase/db';
@@ -12,7 +15,7 @@ import { authenticationMigrations, createAuthFixture } from './support.js';
 describe('user administration', () => {
   const fixtures: Awaited<ReturnType<typeof createAuthFixture>>[] = [];
   const setup = async (
-    naming?: { readonly underscored: boolean },
+    naming?: { readonly underscored: boolean; readonly tablePrefix?: string },
     options: Parameters<typeof createAuthFixture>[0] = {},
     upgradeAfter?: string,
   ) => {
@@ -58,6 +61,168 @@ describe('user administration', () => {
     await Promise.all(fixtures.splice(0).map((fixture) => fixture.dispose()));
   });
 
+  it.each(['mssql', 'oracledb'])(
+    'binds literal searches and resolves the directory schema on %s',
+    async (client) => {
+      const db = knex({ client });
+      try {
+        const connection = {
+          client: async () => db,
+          dialect: client === 'mssql' ? 'mssql' : 'oracle',
+          collections: {
+            getPhysical: async () => ({
+              schema: 'tenant',
+              tableName: 'app_user',
+              columns: [{ columnName: 'deleted_at' }],
+            }),
+          },
+        } as unknown as DatabaseConnection;
+        const ids = Array.from({ length: 2500 }, (_, i) => String(i));
+        const { query } = await candidates(connection, {
+          search: '[!%_',
+          excludeUserIds: ids,
+        });
+        const { sql, bindings } = query.toSQL();
+        expect(sql).toContain('tenant');
+        expect(sql).toContain('app_user');
+        expect(bindings).toContain(
+          client === 'mssql' ? '%![!!!%!_%' : '%[!!!%!_%',
+        );
+        if (client === 'mssql') {
+          expect(sql).toContain('openjson(?)');
+          expect(bindings).toContain(JSON.stringify(ids));
+        }
+      } finally {
+        await db.destroy();
+      }
+    },
+  );
+  it('keeps service accounts outside person administration', async () => {
+    const { users } = await setup();
+    const robot = await users.createServiceAccount({ name: 'Robot' });
+    expect(await users.get(robot.id, undefined, 'person')).toBeUndefined();
+    for (const action of [
+      () => users.update(robot.id, { email: 'change@example.com' }),
+      () => users.disable(robot.id, 'person'),
+      () => users.enable(robot.id, 'person'),
+      () => users.revokeSessions(robot.id, 'person'),
+    ]) {
+      await expect(action()).rejects.toMatchObject({ code: 'USER_NOT_FOUND' });
+    }
+    expect(await users.get(robot.id)).toEqual(robot);
+  });
+
+  it('rolls back a failed credential creation even inside a caller transaction', async () => {
+    const { connection, users } = await setup(undefined, {
+      databaseHooks: {
+        account: {
+          create: {
+            before: async () => {
+              throw new Error('rejected account');
+            },
+          },
+        },
+      },
+    });
+    await connection.transaction(async (tx) => {
+      await expect(
+        users.withConnection(tx).create({
+          email: 'failed@example.com',
+          name: 'Failed',
+          password: 'strong-password',
+        }),
+      ).rejects.toThrow('rejected account');
+    });
+    expect((await users.list()).total).toBe(0);
+  });
+
+  it('preserves cached sessions and realtime connections on outer rollback', async () => {
+    const { users, connection, signUp, router, disconnectUser } = await setup();
+    const { cookie } = await signUp();
+    const { id } = (await users.list()).items[0]!;
+    await expect(
+      connection.transaction(async (tx) => {
+        const bound = users.withConnection(tx);
+        await bound.update(id, { name: 'Temporary' });
+        await bound.disable(id);
+        await bound.enable(id);
+        await bound.resetPassword(id, 'temporary-password');
+        await bound.revokeSessions(id);
+        throw new Error('cancel');
+      }),
+    ).rejects.toThrow('cancel');
+    expect(disconnectUser).not.toHaveBeenCalled();
+    const response = await router.request('/private', { headers: { cookie } });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      auth: { user: { name: 'Alice' } },
+    });
+  });
+
+  it.each(['', 'tenant_'])(
+    'adds and removes only the live person indexes with prefix %s',
+    async (tablePrefix) => {
+      const { database, connection } = await setup(
+        { underscored: true, tablePrefix },
+        {},
+        '202612180003_add_user_last_disabled_at',
+      );
+      const names = async () =>
+        (await connection.collections.getPhysical('user'))!.indexes.map(
+          (i) => i.name,
+        );
+      expect(await names()).toEqual(
+        expect.arrayContaining(
+          ['usr_live_created', 'usr_live_name'].map((name) =>
+            tablePrefix
+              ? expect.stringMatching(new RegExp('^' + name + '_[a-f0-9]{12}$'))
+              : name,
+          ),
+        ),
+      );
+      const migrator = createMigrator({
+        database,
+        sources: authenticationMigrations,
+      });
+      await migrator.rollback();
+      expect(
+        (await names()).filter((name) => name.startsWith('usr_live_')),
+      ).toEqual([]);
+      expect(
+        (await connection.collections.getPhysical('user'))!.columns.some(
+          (c) => c.columnName === 'last_disabled_at',
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it('filters large roles and literal brackets before paging', async () => {
+    const { connection, users } = await setupList();
+    const ids = Array.from({ length: 3000 }, (_, i) => 'other' + i);
+    expect(
+      await users.list({
+        userIds: [...ids, 'plain', 'plain', 'inactive'],
+        pageSize: 1,
+        page: 2,
+      }),
+    ).toMatchObject({ total: 2, items: [{ id: 'plain' }] });
+    await connection.query
+      .updateTable('user')
+      .set({ name: '[Alice]' })
+      .where('id', '=', 'plain')
+      .execute();
+    expect(
+      await users.listPeople({ search: '[', excludeUserIds: ids }),
+    ).toMatchObject({ total: 1, items: [{ id: 'plain' }] });
+    await connection.query
+      .updateTable('user')
+      .set({ email: 'Mixed@example.com' })
+      .where('id', '=', 'plain')
+      .execute();
+    await expect(
+      users.update('inactive', { email: 'mixed@example.com' }),
+    ).rejects.toMatchObject({ code: 'USER_EMAIL_CONFLICT' });
+  });
   it('reports stable conflicts for duplicate email and username', async () => {
     const { users, signUp } = await setup();
     await signUp();
