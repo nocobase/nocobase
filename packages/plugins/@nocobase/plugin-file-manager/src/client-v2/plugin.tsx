@@ -259,6 +259,7 @@ export class PluginFileManagerClientV2 extends Plugin<Record<string, never>, App
     this.pluginSettingsManager.addPageTabItem({
       menuKey: NAMESPACE,
       key: 'index',
+      aclSnippet: 'pm.file-manager.storages',
       title,
       componentLoader: () => import('./pages/FileStoragePage'),
     });
