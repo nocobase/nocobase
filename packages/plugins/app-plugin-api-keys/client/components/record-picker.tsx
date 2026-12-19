@@ -28,6 +28,9 @@ export function RecordPicker({
   readOnly = false,
   load: givenLoad,
   allowAll: givenAllowAll = true,
+  id,
+  invalid = false,
+  describedBy,
 }: {
   /** The business whose record source lists the records; not needed with `scope`. */
   readonly business?: string;
@@ -46,6 +49,11 @@ export function RecordPicker({
   ) => Promise<{ records: KeyScopeObject[]; hasMore: boolean }>;
   /** Offers "All records"; off where only chosen records may be given. */
   readonly allowAll?: boolean;
+  /** The id of the button that opens the picker. */
+  readonly id?: string;
+  /** Marks the picker as failing validation; `describedBy` names its error message. */
+  readonly invalid?: boolean;
+  readonly describedBy?: string;
 }): ReactElement {
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   const api = useApiKeysApi();
@@ -178,7 +186,12 @@ export function RecordPicker({
             setOpen(next);
           }}
         >
-          <PopoverTrigger className='inline-flex items-center gap-0.5 rounded-full border bg-background px-2 leading-5 hover:border-primary'>
+          <PopoverTrigger
+            id={id}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
+            className='inline-flex items-center gap-0.5 rounded-full border bg-background px-2 leading-5 outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20'
+          >
             {trigger}
             <ChevronDownIcon aria-hidden className='size-3' />
           </PopoverTrigger>

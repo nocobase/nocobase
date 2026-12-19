@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { CheckIcon, InfoIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
-import { type ReactElement } from 'react';
+import { useEffect, type ReactElement } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -17,6 +17,10 @@ import {
 } from '@nocobase/app-plugin-api-keys/client/key-components';
 import {
   KeyCreateActions,
+  KeyFormAlert,
+  errorId,
+  focusFirst,
+  invalidProps,
   PermissionTable,
   RecordPicker,
   SegmentedChoices,
@@ -32,6 +36,13 @@ import {
 } from '@nocobase/app-plugin-api-keys/client/page-parts/personal-key-create';
 
 const NEVER = 'never' as const;
+const FORM_ERROR_ID = 'api-key-form-error';
+const PERMISSIONS_ID = 'api-key-permissions';
+
+/** The id of the record picker of a business's row. */
+function recordsId(business: string): string {
+  return `api-key-records-${business}`;
+}
 
 export default function PersonalKeyCreatePage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-api-keys');
@@ -83,12 +94,14 @@ function CreateForm({
     setMode,
     grants,
     objects,
-    setObjects,
+    pickRecords,
     template,
     changeGrants,
     updateRisky,
     max,
-    error,
+    fieldErrors,
+    formError,
+    failures,
     submitting,
     scoped,
     choices,
@@ -106,6 +119,26 @@ function CreateForm({
     selectEverything,
     clearGrants,
   } = usePersonalKeyForm(t, { grantable, onCreated });
+
+  // After a failed submission, focus the first error from the top of the page.
+  useEffect(() => {
+    if (!failures) return;
+    const fields: [string, string][] = [
+      ['name', 'api-key-name'],
+      ['scope', 'api-key-scope'],
+      ['expiry', 'api-key-expiry'],
+      ['permissions', PERMISSIONS_ID],
+    ];
+    focusFirst([
+      ...(formError ? [FORM_ERROR_ID] : []),
+      ...fields.filter(([field]) => fieldErrors[field]).map(([, id]) => id),
+      ...grants
+        .map((grant) => grant.resource.id)
+        .filter((business) => fieldErrors[`records:${business}`])
+        .map(recordsId),
+    ]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Focus moves once per failed submission, not on every edit.
+  }, [failures]);
   const quick = {
     templates: grantable.templates.map((entry) => ({
       id: entry.id,
@@ -147,11 +180,21 @@ function CreateForm({
           void submit();
         }}
       >
-        <Field label={t('create.name')} htmlFor='api-key-name'>
+        {formError ? (
+          <KeyFormAlert id={FORM_ERROR_ID}>{formError}</KeyFormAlert>
+        ) : null}
+        <Field
+          label={t('create.name')}
+          htmlFor='api-key-name'
+          required
+          error={fieldErrors.name}
+        >
           <Input
             id='api-key-name'
             value={name}
             maxLength={100}
+            aria-required='true'
+            {...invalidProps('api-key-name', fieldErrors.name)}
             placeholder={t('create.namePlaceholder')}
             className='max-w-md'
             onChange={(event) => setName(event.target.value)}
@@ -168,11 +211,17 @@ function CreateForm({
             onChange={(event) => setDescription(event.target.value)}
           />
         </Field>
-        <Field label={t('create.scope')}>
+        <Field
+          label={t('create.scope')}
+          error={fieldErrors.scope}
+          errorFor='api-key-scope'
+        >
           <div className='grid max-w-2xl gap-2'>
             <div
+              id='api-key-scope'
               role='radiogroup'
               aria-label={t('create.scope')}
+              {...invalidProps('api-key-scope', fieldErrors.scope)}
               className='grid gap-2'
             >
               <Choice
@@ -195,9 +244,18 @@ function CreateForm({
             {grantable.allowSameAsMe ? null : <SameAsMeOffNotice />}
           </div>
         </Field>
-        <Field label={t('create.expiry')}>
+        <Field
+          label={t('create.expiry')}
+          error={fieldErrors.expiry}
+          errorFor='api-key-expiry'
+        >
           <div className='grid gap-1.5'>
             <SegmentedChoices
+              id='api-key-expiry'
+              invalid={Boolean(fieldErrors.expiry)}
+              describedBy={
+                fieldErrors.expiry ? errorId('api-key-expiry') : undefined
+              }
               label={t('create.expiry')}
               value={shownExpiry}
               choices={[...choices, NEVER]}
@@ -218,30 +276,67 @@ function CreateForm({
         </Field>
         {scoped ? (
           <div className='grid min-w-0 gap-2'>
-            <span className='text-sm font-medium'>{t('detail.what')}</span>
-            <PermissionTable
-              value={grants}
-              onChange={changeGrants}
-              onRisky={updateRisky}
-              ceiling={grantable}
-              quick={quick}
-              objectExtra={(resource) =>
-                sources.has(resource.id) && granted.has(resource.id) ? (
-                  <RecordPicker
-                    business={resource.id}
-                    value={objects[resource.id]}
-                    onChange={(next) =>
-                      setObjects((current) => {
-                        const { [resource.id]: _removed, ...rest } = current;
-                        return next === undefined
-                          ? rest
-                          : { ...rest, [resource.id]: next };
-                      })
-                    }
-                  />
-                ) : undefined
+            <span
+              id='api-key-permissions-label'
+              className={`text-sm font-medium ${fieldErrors.permissions ? 'text-destructive' : ''}`}
+            >
+              {t('detail.what')}
+            </span>
+            <div
+              id={PERMISSIONS_ID}
+              role='group'
+              tabIndex={-1}
+              aria-labelledby='api-key-permissions-label'
+              aria-describedby={
+                fieldErrors.permissions ? errorId(PERMISSIONS_ID) : undefined
               }
-            />
+              data-invalid={fieldErrors.permissions ? true : undefined}
+              className='min-w-0 rounded-xl outline-none data-invalid:ring-1 data-invalid:ring-destructive focus-visible:ring-3 focus-visible:ring-ring/50 data-invalid:focus-visible:ring-destructive/40'
+            >
+              <PermissionTable
+                value={grants}
+                onChange={changeGrants}
+                onRisky={updateRisky}
+                ceiling={grantable}
+                quick={quick}
+                objectExtra={(resource) => {
+                  if (!sources.has(resource.id) || !granted.has(resource.id))
+                    return undefined;
+                  const id = recordsId(resource.id);
+                  const recordsError = fieldErrors[`records:${resource.id}`];
+                  return (
+                    <span className='grid justify-items-start gap-1'>
+                      <RecordPicker
+                        id={id}
+                        business={resource.id}
+                        value={objects[resource.id]}
+                        invalid={Boolean(recordsError)}
+                        describedBy={recordsError ? errorId(id) : undefined}
+                        onChange={(next) => pickRecords(resource.id, next)}
+                      />
+                      {recordsError ? (
+                        <span
+                          id={errorId(id)}
+                          role='alert'
+                          className='text-sm text-destructive'
+                        >
+                          {recordsError}
+                        </span>
+                      ) : null}
+                    </span>
+                  );
+                }}
+              />
+            </div>
+            {fieldErrors.permissions ? (
+              <p
+                id={errorId(PERMISSIONS_ID)}
+                role='alert'
+                className='text-sm text-destructive'
+              >
+                {fieldErrors.permissions}
+              </p>
+            ) : null}
             <p className='text-xs text-muted-foreground'>
               {t('create.dataRules')}
             </p>
@@ -275,11 +370,6 @@ function CreateForm({
             </Alert>
           </div>
         )}
-        {error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error}
-          </p>
-        ) : null}
         <KeyCreateActions submitting={submitting} onCancel={onCancel} />
       </form>
     </>
