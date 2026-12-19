@@ -204,11 +204,13 @@ const ptBR: OrganizationClientResource = {
   changes: {
     after: 'Depois de salvar:',
     chooseDepartment: 'Escolha um departamento…',
+    noDepartmentMatches: 'Nenhum departamento corresponde',
     edit: 'Alterar departamentos',
     editFor: 'Alterar os departamentos de {{name}}',
     editTitle: 'Departamentos de {{name}}',
+    editAccount: 'Conta: {{account}}',
     editDescription:
-      '{{account}} · Um departamento por linha: escolha o departamento e um departamento principal; Remover exclui a linha.',
+      'Uma pessoa pode pertencer a vários departamentos, e um deles deve ser o principal. Remover um departamento não exclui a conta da pessoa.',
     departmentRow: 'Departamento {{index}}',
     head: 'Responsável',
     main: 'Departamento principal',

@@ -209,11 +209,13 @@ const deDE: OrganizationClientResource = {
   changes: {
     after: 'Nach dem Speichern:',
     chooseDepartment: 'Abteilung wählen…',
+    noDepartmentMatches: 'Keine passende Abteilung',
     edit: 'Abteilungen ändern',
     editFor: 'Abteilungen von {{name}} ändern',
     editTitle: 'Abteilungen von {{name}}',
+    editAccount: 'Konto: {{account}}',
     editDescription:
-      '{{account}} · Eine Abteilung pro Zeile: Abteilung und genau eine Hauptabteilung wählen; Entfernen löscht die Zeile.',
+      'Eine Person kann mehreren Abteilungen angehören, von denen eine ihre Hauptabteilung sein muss. Das Entfernen einer Abteilung löscht nicht das Konto der Person.',
     departmentRow: 'Abteilung {{index}}',
     head: 'Abteilungsleitung',
     main: 'Hauptabteilung',
