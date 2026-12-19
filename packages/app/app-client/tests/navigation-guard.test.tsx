@@ -943,7 +943,10 @@ describe('mobile overlay back stack', () => {
         const navigate = useNavigate();
         const hold = useOverlayEntryHold();
         const [sheet, setSheet] = useState<unknown>(null);
-        useLayoutEffect(() => (sheet === null ? undefined : hold(sheet)), [hold, sheet]);
+        useLayoutEffect(
+          () => (sheet === null ? undefined : hold(sheet)),
+          [hold, sheet],
+        );
         return (
           <>
             <output>
