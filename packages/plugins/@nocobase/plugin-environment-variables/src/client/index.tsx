@@ -20,6 +20,7 @@ export class PluginEnvironmentVariablesClient extends Plugin {
     this.app.pluginSettingsManager.add('environment', {
       title: this.t('Variables and secrets'),
       icon: 'TableOutlined',
+      aclSnippet: 'pm.environment-variables',
       Component: EnvironmentPage,
     });
     // Legacy v1 path: `$env` as a React-context global var, consumed by the v1
