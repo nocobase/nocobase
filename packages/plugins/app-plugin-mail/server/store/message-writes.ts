@@ -36,6 +36,18 @@ export function syncedMessages(
     .where('imapIdSource', 'is not', null);
 }
 
+export async function imapFolderTypes(
+  query: QueryAdapter,
+  accountId: string,
+): Promise<ReadonlyMap<string, FolderRow['type']>> {
+  const rows = await query
+    .selectFrom<FolderRow>('mailFolders')
+    .select(['providerFolderId', 'type'])
+    .where('accountId', '=', accountId)
+    .execute<Pick<FolderRow, 'providerFolderId' | 'type'>>();
+  return new Map(rows.map((row) => [row.providerFolderId, row.type]));
+}
+
 export function submittedMessages(
   query: QueryAdapter,
   accountId: string,
@@ -494,15 +506,22 @@ export async function upsertImapMessages(
   const protectedLocations = new Set(active.map((row) => row.id));
   const safe: ImapCopyEvidence[] = [];
   const mirrors = new Map<string, string>();
-  const unbound = new Set(
-    copies
-      .filter((copy) => !copy.observed)
-      .map((copy) => copy.providerMessageId),
+  // Reuse the folder catalog needed to refresh the messages below.
+  const folders = copies.length
+    ? await imapFolderTypes(query, accountId)
+    : undefined;
+  const unboundSent = new Set(
+    copies.filter(
+      (copy) => !copy.observed && folders?.get(copy.folder) === 'sent',
+    ),
+  );
+  const sentIds = new Set(
+    [...unboundSent].map((copy) => copy.providerMessageId),
   );
   const internetIds = new Map<string, string>();
   for (const message of messages) {
     if (
-      unbound.has(message.providerMessageId) &&
+      sentIds.has(message.providerMessageId) &&
       !message.draft &&
       message.internetMessageId
     )
@@ -544,7 +563,9 @@ export async function upsertImapMessages(
       throw new Error('The IMAP identity has conflicting owners.');
     const owner = candidates[0];
     // Only an unbound copy without a different owner can claim a local submission.
-    const internetId = internetIds.get(copy.providerMessageId);
+    const internetId = unboundSent.has(copy)
+      ? internetIds.get(copy.providerMessageId)
+      : undefined;
     const localId = internetId && submitted.get(internetId);
     if (!row && internetId && localId && (!owner || owner.id === localId)) {
       await query
@@ -687,7 +708,14 @@ export async function upsertImapMessages(
       .execute();
     touched.add(messageId);
   }
-  await refreshImapMessages(query, accountId, [...touched], runId);
+  await refreshImapMessages(
+    query,
+    accountId,
+    [...touched],
+    runId,
+    undefined,
+    folders,
+  );
 }
 
 /** Apply verified status changes of stored copies. */
@@ -791,17 +819,10 @@ export async function refreshImapMessages(
   messageIds: readonly string[],
   runId?: string,
   updatedAt?: string,
+  knownFolders?: ReadonlyMap<string, FolderRow['type']>,
 ): Promise<void> {
   if (messageIds.length === 0) return;
-  const folders = new Set(
-    (
-      await query
-        .selectFrom<FolderRow>('mailFolders')
-        .select('providerFolderId')
-        .where('accountId', '=', accountId)
-        .execute<Pick<FolderRow, 'providerFolderId'>>()
-    ).map((row) => row.providerFolderId),
-  );
+  const folders = knownFolders ?? (await imapFolderTypes(query, accountId));
   for (const ids of chunks(messageIds, 100)) {
     const locations = await query
       .selectFrom<ImapLocationRow>(IMAP_LOCATIONS)

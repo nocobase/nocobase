@@ -42,6 +42,7 @@ import {
   removeStaleMessageFolders,
   unlinkProviderFolders,
   upsertFolders,
+  imapFolderTypes,
   submittedMessages,
   upsertImapMessages,
   upsertMessages,
@@ -52,6 +53,7 @@ import { MailAccountsStore } from './accounts.js';
 import { closeDrafts } from './draft-states.js';
 import type {
   ImapIdSource,
+  ImapMessageSource,
   ImapMoveState,
   ImapLocationPersistence,
   ImapStoredLocation,
@@ -1714,14 +1716,13 @@ export function createImapLocationPersistence(
       }
       return resolve(database.query(), found);
     },
-    async findMessageSources(providerMessageIds) {
-      const sources = new Map<string, ImapIdSource | 'submitted' | undefined>();
+    async findMessageSources(providerMessageIds, checkSubmissions) {
+      const sources = new Map<string, ImapMessageSource>();
       for (const ids of chunks(providerMessageIds, 100)) {
         const rows = await database
           .query()
           .selectFrom<MessageRow>('mailMessages')
           .select([
-            'id',
             'providerMessageId',
             'providerDraftMessageId',
             'imapIdSource',
@@ -1742,18 +1743,21 @@ export function createImapLocationPersistence(
           )
           .map((row) => row.providerMessageId);
         const available = new Set(
-          pending.length
+          checkSubmissions && pending.length
             ? (
                 await submittedMessages(database.query(), accountId, pending)
-              ).map((row) => row.id)
+              ).map((row) => row.providerMessageId)
             : [],
         );
+        const folderTypes = available.size
+          ? await imapFolderTypes(database.query(), accountId)
+          : undefined;
         for (const row of rows) {
           if (ids.includes(row.providerMessageId))
             sources.set(
               row.providerMessageId,
-              available.has(row.id)
-                ? 'submitted'
+              folderTypes && available.has(row.providerMessageId)
+                ? { submitted: true, folderTypes }
                 : ((row.imapIdSource ?? undefined) as ImapIdSource | undefined),
             );
           if (

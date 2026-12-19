@@ -847,15 +847,19 @@ async function messages(): Promise<
 
 describe('IMAP message identity', () => {
   it.each([
-    ['client', '', undefined, 'rfc-message-id', false],
-    ['server', 'OBJECTID', 'M1', 'objectid', false],
-    ['client', 'X-GM-EXT-1', '456', 'x-gm-msgid', false],
-    ['server', '', undefined, 'rfc-message-id', true],
-    ['client', 'OBJECTID', 'M1', 'objectid', true],
-    ['server', 'X-GM-EXT-1', '456', 'x-gm-msgid', true],
+    ['client', '', undefined, 'rfc-message-id', 'send first'],
+    ['server', 'OBJECTID', 'M1', 'objectid', 'send first'],
+    ['client', 'X-GM-EXT-1', '456', 'x-gm-msgid', 'send first'],
+    ['client', '', undefined, 'rfc-message-id', 'self-cc'],
+    ['server', 'OBJECTID', 'M1', 'objectid', 'self-cc'],
+    ['server', '', undefined, 'rfc-message-id', 'sync first'],
+    ['client', 'OBJECTID', 'M1', 'objectid', 'sync first'],
+    ['server', 'X-GM-EXT-1', '456', 'x-gm-msgid', 'sync first'],
   ] as const)(
-    'keeps one %s Sent copy with %s (id %s, source %s, sync first %s)',
-    async (mode, capability, emailId, source, syncFirst) => {
+    'keeps one %s Sent copy with %s (id %s, source %s, %s)',
+    async (mode, capability, emailId, source, order) => {
+      const syncFirst = order === 'sync first';
+      const selfCc = order === 'self-cc';
       if (capability) server.capabilities.add(capability);
       server.sentCopyMode = mode;
       folder('INBOX');
@@ -874,7 +878,20 @@ describe('IMAP message identity', () => {
         },
       ]);
       let syncedId: string | undefined;
+      let deferredSent: Buffer | undefined;
       server.sentCopy = async (content) => {
+        if (selfCc) {
+          // The receiving server adds a header, so the two copies differ on the wire.
+          deliver('INBOX', {
+            raw: Buffer.concat([
+              Buffer.from('Received: by mx.example.com\r\n'),
+              content,
+            ]),
+            emailId: emailId && 'Inbox1',
+          });
+          deferredSent = content;
+          return;
+        }
         deliver('Sent', { raw: content, emailId, flags: ['\\Flagged'] });
         if (syncFirst) {
           await sync();
@@ -890,6 +907,7 @@ describe('IMAP message identity', () => {
         to: [{ address: 'alice@example.com' }],
         subject: 'Subject',
         text: 'Hello',
+        cc: selfCc ? [{ address: 'owner@example.com' }] : [],
         idempotencyKey: 'send',
         inReplyToMessageId: original?.id,
       });
@@ -919,10 +937,29 @@ describe('IMAP message identity', () => {
         task.leaseToken!,
         new Date().toISOString(),
       );
+      if (deferredSent) {
+        await sync();
+        const inbox = await service().listMessages(owner, {
+          folderIds: ['INBOX'],
+        });
+        expect(inbox.items).toHaveLength(1);
+        expect(inbox.items[0].id).not.toBe(saved.id);
+        expect(
+          await store.getMessage('owner', accountId, saved.id),
+        ).toMatchObject({
+          folderIds: ['Sent'],
+          note: 'keep',
+          todo: true,
+          labelIds: [label.id],
+        });
+        deliver('Sent', { raw: deferredSent, emailId });
+      }
       await sync();
-      expect(
-        (await messages()).filter((row) => row.id !== original?.id),
-      ).toMatchObject([
+      const rows = await messages();
+      const other = selfCc
+        ? rows.find((row) => row.folders.includes('INBOX'))
+        : original;
+      expect(rows.filter((row) => row.id !== other?.id)).toMatchObject([
         {
           id: saved.id,
           providerMessageId: emailId ?? saved.internetMessageId,
@@ -945,7 +982,7 @@ describe('IMAP message identity', () => {
         {},
       );
       expect(thread.items.map((item) => item.id).sort()).toEqual(
-        original ? [original.id, saved.id].sort() : [saved.id],
+        other ? [other.id, saved.id].sort() : [saved.id],
       );
     },
   );

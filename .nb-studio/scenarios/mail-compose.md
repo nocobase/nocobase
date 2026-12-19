@@ -33,7 +33,7 @@ function: Mail drafts and sending
   {
     "key": "mail-compose.sync-sent",
     "title": "A user reviews a sent message or reply after IMAP sync",
-    "expected": "Sent, the conversation, and Team mailboxes each show one copy. The sender still sees the note, labels, and to-do status added before sync.",
+    "expected": "Sent, the conversation, and Team mailboxes each show the sent message once. Its note, labels, and to-do status stay on the sent copy even if the sender copies themselves and the inbox syncs first.",
     "requires": ["mail"]
   },
   {
