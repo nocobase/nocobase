@@ -63,7 +63,7 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 
 `/client` 还导出：
 
-- 会话：`useAuthentication()` 返回 `{ client, session, isPending, refresh }`，`useAuthenticationClient()` 只返回 Better Auth 客户端。`refresh()` 读取会话失败（5xx、429 或网络错误）时会拒绝（reject）并保留当前会话，只有服务端明确答复无人登录时才清空会话。
+- 会话：`useAuthentication()` 返回 `{ client, session, isPending, refresh, signedOut, adoptSession, pendingSessionToken }`，`useAuthenticationClient()` 只返回 Better Auth 客户端。`refresh()` 读取会话失败（5xx、429 或网络错误）时会拒绝（reject）并保留当前会话，只有服务端明确答复无人登录时才清空会话。服务端确认退出登录后调用 `signedOut()`，即使随后读取会话失败也会立即清空本地身份；改密并退出其他设备后，`adoptSession(token)` 记下新会话并持续重读，直到读取成功，期间 `pendingSessionToken` 标识当前设备。
 - 守卫：`AuthenticationGuard`、`RequiredAuthentication`、`GuestAuthentication`。访客路由在登录成功后跳转到 `?redirect=` 指定的应用内路径，没有时跳转到 `/`。
 - 路由 ID：`AUTHENTICATION_SETTINGS_ROUTE_ID`、`AUTHENTICATION_SSO_GUIDE_ROUTE_ID`、`AUTHENTICATION_TWO_FACTOR_GUIDE_ROUTE_ID`、`AUTHENTICATION_PASSKEY_GUIDE_ROUTE_ID`、`ACCOUNT_SECURITY_ROUTE_ID`。
 - 认证动作：`usePasswordLogin`、`usePasswordRegistration`、`usePasswordResetRequest`、`usePasswordReset`，均返回 `{ submit, isPending, error }`，后三个还返回 `isSuccess`。`error` 为 `{ message, code }`：`code` 是服务端错误码，`message` 是插件按错误码给出的本地化文案，不会是服务端返回的英文消息。

@@ -378,10 +378,13 @@ function ChangePasswordDialog({
 export function DevicesPanel({
   client,
   currentToken,
+  syncing = false,
   sessions,
 }: {
   readonly client: AuthClient;
   readonly currentToken?: string;
+  /** This device's session was replaced and has not been read since; see `useAccountSecurity`. */
+  readonly syncing?: boolean;
   readonly sessions: ListQuery<DeviceSession>;
 }): ReactElement {
   const { t } = useAuthenticationTranslation();
@@ -390,8 +393,9 @@ export function DevicesPanel({
   const resolveError = useAuthenticationErrorResolver();
   const [busy, setBusy] = useState<string>();
   const [confirming, setConfirming] = useState(false);
-  // While the list is read again, or after that read failed, it may be out of date: nothing acts on it.
-  const settled = !sessions.loading && !sessions.failed;
+  // While the list is read again, or after that read failed, it may be out of date, and while this device's renewed
+  // session has not been read it may not be known which device is this one: nothing acts on it.
+  const settled = !syncing && !sessions.loading && !sessions.failed;
   const items = [...(sessions.items ?? [])].sort((a, b) =>
     a.token === currentToken
       ? -1
@@ -400,6 +404,8 @@ export function DevicesPanel({
         : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
   );
   const others = items.filter((item) => item.token !== currentToken).length;
+  // Signing out one device is offered only once this device is found in the list, so it can never be this one.
+  const knowsThisDevice = items.some((item) => item.token === currentToken);
   const run = async (
     key: string,
     action: () => Promise<unknown>,
@@ -526,7 +532,9 @@ export function DevicesPanel({
                       <Button
                         size='sm'
                         variant='outline'
-                        disabled={busy !== undefined || !settled}
+                        disabled={
+                          busy !== undefined || !settled || !knowsThisDevice
+                        }
                         onClick={() =>
                           void run(
                             item.id,

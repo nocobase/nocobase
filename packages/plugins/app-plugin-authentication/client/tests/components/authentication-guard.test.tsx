@@ -273,6 +273,118 @@ describe('AuthenticationGuard', () => {
     expect(await screen.findByText('Login')).toBeInTheDocument();
   });
 
+  it('reads a session issued by a password change until it can, then reconnects as it', async () => {
+    const reconnect = vi.fn();
+    services.has.mockReturnValue(true);
+    services.resolveIfCreated.mockReturnValue({ reconnect, active: true });
+    const replaced = {
+      user: { id: 'user' },
+      session: { id: 'old', token: 'old' },
+    };
+    const renewed = {
+      user: { id: 'user' },
+      session: { id: 'new', token: 'new' },
+    };
+    const getSession = vi.fn().mockResolvedValue({ data: replaced });
+    useService.mockReturnValue({ getSession });
+    const captured: {
+      value?: ReturnType<typeof useAuthentication>;
+    } = {};
+    function Capture() {
+      const value = useAuthentication();
+      useEffect(() => {
+        captured.value = value;
+      });
+      return <div>Ready</div>;
+    }
+    render(
+      <MemoryRouter>
+        <AuthenticationProvider>
+          <Capture />
+        </AuthenticationProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Ready');
+    await act(async () => undefined);
+    reconnect.mockClear();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      // The server is briefly unavailable: the replaced session stays, with the issued token pending.
+      getSession.mockResolvedValue({ data: null, error: { status: 503 } });
+      await act(async () => {
+        await expect(captured.value!.adoptSession('new')).rejects.toMatchObject(
+          { status: 503 },
+        );
+      });
+      expect(captured.value!.session).toEqual(replaced);
+      expect(captured.value!.pendingSessionToken).toBe('new');
+      await act(() => vi.advanceTimersByTimeAsync(1000));
+      expect(getSession).toHaveBeenCalledTimes(3);
+      expect(captured.value!.pendingSessionToken).toBe('new');
+
+      // The next read succeeds: the session is the renewed one and realtime follows it.
+      getSession.mockResolvedValue({ data: renewed });
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      expect(captured.value!.session).toEqual(renewed);
+      expect(captured.value!.pendingSessionToken).toBeUndefined();
+      expect(reconnect).toHaveBeenCalledTimes(1);
+      const reads = getSession.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(getSession).toHaveBeenCalledTimes(reads);
+    } finally {
+      vi.useRealTimers();
+      services.has.mockReturnValue(false);
+    }
+  });
+
+  it('leaves a protected page once a sign-out is confirmed, whatever a session read answers', async () => {
+    const signedIn = { user: { id: 'user' }, session: { id: 'session' } };
+    const getSession = vi.fn().mockResolvedValue({ data: signedIn });
+    useService.mockReturnValue({ getSession });
+    const captured: { value?: ReturnType<typeof useAuthentication> } = {};
+    function Capture() {
+      const value = useAuthentication();
+      useEffect(() => {
+        captured.value = value;
+      });
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={['/private']}>
+        <AuthenticationProvider>
+          <Capture />
+          <Routes>
+            <Route
+              path='/private'
+              element={<RequiredAuthentication>Private</RequiredAuthentication>}
+            />
+            <Route path='/login' element={<div>Login</div>} />
+          </Routes>
+        </AuthenticationProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByText('Private');
+    // A read started before the sign-out answers with the old session afterwards; it changes nothing.
+    let answer!: (value: unknown) => void;
+    getSession.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    let earlier!: Promise<void>;
+    act(() => {
+      earlier = captured.value!.refresh();
+    });
+    act(() => captured.value!.signedOut());
+    expect(await screen.findByText('Login')).toBeInTheDocument();
+    await act(async () => {
+      answer({ data: signedIn });
+      await earlier;
+    });
+    expect(captured.value!.session).toBeNull();
+    expect(screen.getByText('Login')).toBeInTheDocument();
+  });
+
   it('catches a session read that fails on mount', async () => {
     const unhandled = vi.fn();
     process.on('unhandledRejection', unhandled);

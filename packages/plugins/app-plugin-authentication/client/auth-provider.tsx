@@ -32,6 +32,23 @@ export interface AuthenticationContextValue {
   readonly preparation: 'preparing' | 'ready' | 'failed';
   /** Reconnects the realtime connection now instead of waiting for its next automatic attempt. */
   readonly retryPreparation: () => void;
+  /**
+   * The token of a session the server issued to this device that has not been read yet, such as the one a password
+   * change with `revokeOtherSessions` answers; `undefined` once a session read succeeds. While it is set, `session`
+   * still holds the replaced session.
+   */
+  readonly pendingSessionToken?: string;
+  /**
+   * Takes the session the server just issued to this device: it is kept as `pendingSessionToken` and read, again and
+   * again with a growing delay and whenever the browser comes back online, until a read succeeds. Resolves or rejects
+   * with the first read.
+   */
+  readonly adoptSession: (token: string) => Promise<void>;
+  /**
+   * Forgets the session after a sign-out the server confirmed: nobody is signed in from now on, and reads already
+   * running no longer change that. Call it instead of `refresh()`, which keeps the session when the read fails.
+   */
+  readonly signedOut: () => void;
 }
 
 const AuthenticationContext = createContext<
@@ -66,6 +83,7 @@ export function AuthenticationProvider({
   const [session, setSession] =
     useState<AuthenticationContextValue['session']>(null);
   const [isPending, setIsPending] = useState(true);
+  const [pendingSessionToken, setPendingSessionToken] = useState<string>();
   const refreshAttemptRef = useRef(0);
   // Reads the session again. Only an answer that says who is signed in, or that nobody is, replaces it: a 5xx, a 429 or
   // a request that never got an answer keeps the current session and rejects, so a caller can report it.
@@ -78,8 +96,14 @@ export function AuthenticationProvider({
       if (result.error) {
         if (!isSignedOutAnswer(result.error))
           throw new SessionReadError(result.error);
-        if (current) setSession(null);
-      } else if (current) setSession(result.data ?? null);
+        if (current) {
+          setSession(null);
+          setPendingSessionToken(undefined);
+        }
+      } else if (current) {
+        setSession(result.data ?? null);
+        setPendingSessionToken(undefined);
+      }
     } finally {
       if (attempt === refreshAttemptRef.current) setIsPending(false);
     }
@@ -93,6 +117,48 @@ export function AuthenticationProvider({
       refreshAttemptRef.current += 1;
     };
   }, [refresh]);
+  const signedOut = useCallback((): void => {
+    refreshAttemptRef.current += 1;
+    setSession(null);
+    setPendingSessionToken(undefined);
+    setIsPending(false);
+  }, []);
+  const adoptSession = useCallback(
+    (token: string): Promise<void> => {
+      setPendingSessionToken(token);
+      return refresh();
+    },
+    [refresh],
+  );
+  // A session issued but not read yet is read again until a read succeeds, which clears it, so the page and the
+  // realtime connection catch up once the server answers again.
+  useEffect(() => {
+    if (!pendingSessionToken) return;
+    let stopped = false;
+    let delay = 1000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = (): void => {
+      clearTimeout(timer);
+      timer = setTimeout(attempt, delay);
+      delay = Math.min(delay * 2, 30_000);
+    };
+    const attempt = (): void => {
+      refresh().catch(() => {
+        if (!stopped) later();
+      });
+    };
+    const online = (): void => {
+      clearTimeout(timer);
+      attempt();
+    };
+    later();
+    window.addEventListener('online', online);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      window.removeEventListener('online', online);
+    };
+  }, [pendingSessionToken, refresh]);
   const services = useClientApplication().services;
   const sessionKey = JSON.stringify([
     session?.user.id ?? null,
@@ -126,8 +192,20 @@ export function AuthenticationProvider({
       refresh,
       preparation: 'ready',
       retryPreparation: reconnect,
+      pendingSessionToken,
+      adoptSession,
+      signedOut,
     }),
-    [client, session, isPending, refresh, reconnect],
+    [
+      client,
+      session,
+      isPending,
+      refresh,
+      reconnect,
+      pendingSessionToken,
+      adoptSession,
+      signedOut,
+    ],
   );
   return (
     <AuthenticationContext.Provider value={value}>

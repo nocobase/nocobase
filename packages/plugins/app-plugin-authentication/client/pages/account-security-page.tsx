@@ -21,6 +21,7 @@ export default function AccountSecurityPage(): ReactElement {
     accounts,
     user,
     currentToken,
+    syncing,
     credential,
     passwordChanged,
   } = useAccountSecurity();
@@ -63,6 +64,7 @@ export default function AccountSecurityPage(): ReactElement {
       <DevicesPanel
         client={client}
         currentToken={currentToken}
+        syncing={syncing}
         sessions={sessions}
       />
       <LinkedAccountsPanel client={client} accounts={accounts} />

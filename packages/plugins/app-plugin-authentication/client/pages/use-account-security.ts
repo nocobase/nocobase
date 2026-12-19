@@ -127,13 +127,16 @@ interface AccountSecurityState {
       }
     | undefined;
   currentToken: string | undefined;
+  /** This device's session was replaced and has not been read since: which device is this one is not settled yet. */
+  syncing: boolean;
   credential: LinkedAccount | undefined;
   passwordChanged: (token: string | undefined) => void;
 }
 
 /** Loads account details, linked accounts and devices for the current session. */
 export function useAccountSecurity(): AccountSecurityState {
-  const { client, session, refresh } = useAuthentication();
+  const { client, session, refresh, pendingSessionToken, adoptSession } =
+    useAuthentication();
   // Another client or another person reads the lists again; a renewed session of the same person does not.
   const personId = session?.user.id ?? null;
   const sessions = useList<DeviceSession>(
@@ -165,25 +168,21 @@ export function useAccountSecurity(): AccountSecurityState {
         readonly name?: string;
       }
     | undefined;
-  // Changing the password with "Sign out of other devices" replaces this device's session. Until the session is read
-  // again, the token the change answered stands in for the one it replaced; once it has been read, it is the session's.
-  const [renewed, setRenewed] = useState<{
-    readonly from: string;
-    readonly to: string;
-  }>();
+  // Changing the password with "Sign out of other devices" replaces this device's session. Until the provider has read
+  // the new one, the token the change answered identifies this device; the provider keeps it, so it survives leaving
+  // and coming back to this page.
   const sessionToken = session?.session.token;
-  const currentToken =
-    renewed && renewed.from === sessionToken ? renewed.to : sessionToken;
+  const currentToken = pendingSessionToken ?? sessionToken;
   const credential = accounts.items?.find(
     (account) => account.providerId === 'credential',
   );
 
   const passwordChanged = (token: string | undefined) => {
-    if (token && sessionToken && token !== sessionToken)
-      setRenewed({ from: sessionToken, to: token });
     // Take the new session in place, so the realtime connection follows it and nothing on the page unmounts; then read
-    // the lists, which the new session answers. A failed read keeps the stand-in token.
-    void refresh()
+    // the lists, which the new session answers. A failed read leaves the provider reading it again until it succeeds.
+    const read =
+      token && token !== sessionToken ? adoptSession(token) : refresh();
+    void read
       .catch(() => undefined)
       .finally(() => {
         sessions.reload();
@@ -196,6 +195,7 @@ export function useAccountSecurity(): AccountSecurityState {
     accounts,
     user,
     currentToken,
+    syncing: pendingSessionToken !== undefined,
     credential,
     passwordChanged,
   };

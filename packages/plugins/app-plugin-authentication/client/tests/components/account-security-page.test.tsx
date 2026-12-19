@@ -102,6 +102,7 @@ vi.mock('../../pages/account-security-page-parts.js', () => ({
     accounts: {},
     user: { email: 'ada@example.com' },
     currentToken: undefined,
+    syncing: false,
     credential: undefined,
     passwordChanged: () => undefined,
   }),
@@ -442,10 +443,22 @@ describe('the devices section', () => {
     expect(screen.getByRole('status')).toHaveTextContent('2');
   });
 
-  it('takes the new session after a password change that signs out the other devices', async () => {
-    let session = {
-      user: { id: 'ada', email: 'ada@example.com' },
-      session: { id: 's1', token: 'current' },
+  /**
+   * Renders the page's password and devices sections over a stand-in for `AuthenticationProvider`: `adoptSession`
+   * keeps the renewed token as pending and reads the session through `read`, as the provider does.
+   */
+  function renderPasswordChange(read: () => 'ok' | 'fail') {
+    const state: {
+      session: {
+        user: { id: string; email: string };
+        session: { id: string; token: string };
+      };
+      pendingSessionToken?: string;
+    } = {
+      session: {
+        user: { id: 'ada', email: 'ada@example.com' },
+        session: { id: 's1', token: 'current' },
+      },
     };
     let listed: DeviceSession[] = sessions;
     const client = {
@@ -453,49 +466,81 @@ describe('the devices section', () => {
       listAccounts: vi.fn(() =>
         ok([{ id: 'a0', providerId: 'credential', accountId: 'ada' }]),
       ),
+      revokeSession: vi.fn(() => ok({ status: true })),
       changePassword: vi.fn(() => {
-        // The server replaces this device's session and signs out the other one.
+        // The server replaces this device's session and signs out the other browser; a command-line sign-in stays.
         listed = [
+          { id: 'cli', token: 'cli', updatedAt: '2026-12-02T00:00:00Z' },
           { id: '3', token: 'renewed', updatedAt: '2026-12-02T00:00:00Z' },
         ];
         return ok({ token: 'renewed' });
       }),
     };
+    const view: { rerender?: () => void } = {};
+    const sync = async (): Promise<void> => {
+      if (read() === 'fail') {
+        view.rerender?.();
+        throw new Error('503');
+      }
+      state.session = {
+        ...state.session,
+        session: { id: 's2', token: 'renewed' },
+      };
+      state.pendingSessionToken = undefined;
+      view.rerender?.();
+    };
+    const refresh = vi.fn(sync);
+    const adoptSession = vi.fn(async (token: string) => {
+      state.pendingSessionToken = token;
+      await sync();
+    });
     function Page() {
-      const state = useAccountSecurity();
+      const page = useAccountSecurity();
       return (
         <>
           <PasswordPanel
-            client={state.client}
-            hasPassword={Boolean(state.credential)}
+            client={page.client}
+            hasPassword={Boolean(page.credential)}
             otherDevices={1}
-            onChanged={state.passwordChanged}
+            onChanged={page.passwordChanged}
           />
           <DevicesPanel
-            client={state.client}
-            currentToken={state.currentToken}
-            sessions={state.sessions}
+            client={page.client}
+            currentToken={page.currentToken}
+            syncing={page.syncing}
+            sessions={page.sessions}
           />
         </>
       );
     }
-    const view: { rerender?: () => void } = {};
-    const refresh = vi.fn(async () => {
-      session = {
-        ...session,
-        session: { id: 's2', token: 'renewed' },
-      };
-      view.rerender?.();
-    });
-    function Host() {
+    function Host({ page = true }: { readonly page?: boolean }) {
       return (
-        <authentication.context.Provider value={{ client, session, refresh }}>
-          <Page />
+        <authentication.context.Provider
+          value={{
+            client,
+            session: state.session,
+            pendingSessionToken: state.pendingSessionToken,
+            refresh,
+            adoptSession,
+          }}
+        >
+          {page ? <Page /> : null}
         </authentication.context.Provider>
       );
     }
     const tree = render(<Host />);
     view.rerender = () => tree.rerender(<Host />);
+    return {
+      client,
+      adoptSession,
+      refresh,
+      sync: () => act(sync),
+      leave: () => tree.rerender(<Host page={false} />),
+      comeBack: () => tree.rerender(<Host />),
+    };
+  }
+
+  async function changePassword(): Promise<void> {
     await screen.findByText('2 devices');
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
     fireEvent.change(screen.getByLabelText('Current password'), {
@@ -506,12 +551,51 @@ describe('the devices section', () => {
         target: { value: 'new-secret-123' },
       });
     fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
-    await screen.findByText(/^1 devices?$/u);
-    expect(refresh).toHaveBeenCalledTimes(1);
-    expect(client.listSessions).toHaveBeenCalledTimes(2);
-    // This device is the renewed session: marked current, with nothing to sign out.
-    expect(screen.getByText('This device')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  }
+
+  /** The listed devices, in the order the page shows them. */
+  const rows = () => screen.getAllByTestId('device-session');
+
+  it('takes the new session after a password change that signs out the other devices', async () => {
+    const page = renderPasswordChange(() => 'ok');
+    await changePassword();
+    await waitFor(() =>
+      expect(page.client.listSessions).toHaveBeenCalledTimes(2),
+    );
+    await screen.findByText('This device');
+    expect(page.adoptSession).toHaveBeenCalledWith('renewed');
+    // This device is the renewed session, listed first and marked current; the command-line sign-in can be signed out.
+    expect(rows()[0]).toHaveTextContent('This device');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
+  });
+
+  it('still knows this device when the new session cannot be read yet, also after leaving and coming back', async () => {
+    let answer: 'ok' | 'fail' = 'fail';
+    const page = renderPasswordChange(() => answer);
+    await changePassword();
+    await waitFor(() =>
+      expect(page.client.listSessions).toHaveBeenCalledTimes(2),
+    );
+    await screen.findByText('This device');
+    // The session read failed: the renewed token stands for this device, and signing out a single device waits for
+    // the session to be read, so it can never be this one.
+    expect(rows()[0]).toHaveTextContent('This device');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+
+    page.leave();
+    page.comeBack();
+    await waitFor(() =>
+      expect(page.client.listSessions).toHaveBeenCalledTimes(3),
+    );
+    await screen.findByText('This device');
+    expect(rows()[0]).toHaveTextContent('This device');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+
+    // Once the provider reads the new session, the page acts on the list again.
+    answer = 'ok';
+    await page.sync();
+    expect(rows()[0]).toHaveTextContent('This device');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
   });
 
   it('asks before signing out of the other devices', async () => {

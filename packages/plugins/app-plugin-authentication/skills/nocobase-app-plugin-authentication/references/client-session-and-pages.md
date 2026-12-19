@@ -20,6 +20,8 @@ export function Greeting(): ReactElement | null {
   `refresh()`. Render nothing or a placeholder while pending; do not treat
   pending as anonymous.
 - `refresh()` re-reads the session from the server. Call it after any action that changes the session outside the provided hooks. Only an answer that says who is signed in, or that nobody is (no session, or a `401`), replaces the session. When the read fails with a 5xx, a 429 or a network error, `refresh()` rejects and keeps the current session, so a brief outage signs nobody out; catch the rejection and report it, for example through `useAuthenticationErrorResolver()`. The headless actions already do: a sign-in whose session cannot be read afterwards reports an error rather than counting as signed in.
+- `signedOut()` forgets the session after a sign-out the server confirmed: nobody is signed in from then on, and a session read already running no longer changes that. Use it instead of `refresh()` after signing out.
+- `adoptSession(token)` takes a session the server just issued to this device, such as the token `client.changePassword({ revokeOtherSessions: true })` answers. Until the session is read, `pendingSessionToken` holds that token and `session` the replaced one; the provider keeps reading it, with a growing delay and when the browser comes back online, until a read succeeds. Identify this device by `pendingSessionToken ?? session.session.token`.
 - `client` is the Better Auth client. Every Better Auth client plugin
   configured in `client/config/auth.ts` is available on it.
 
@@ -30,12 +32,12 @@ error.
 
 ## Signing out
 
-There is no sign-out hook. Call the client and refresh:
+There is no sign-out hook. Call the client, and once the server confirms it, `signedOut()`:
 
 ```ts
-const { client, refresh } = useAuthentication();
-await client.signOut();
-await refresh(); // rejects, keeping the session it had, if the server cannot answer
+const { client, signedOut } = useAuthentication();
+const result = await client.signOut();
+if (!result.error) signedOut(); // signed out here even if reading the session again would fail
 ```
 
 The application shell's user menu already does this. Reuse it rather than

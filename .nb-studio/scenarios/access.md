@@ -19,8 +19,14 @@ function: Sign-in and account recovery
   {
     "key": "access.sign-out",
     "title": "A signed-in user signs out",
-    "expected": "The sign-in page opens and the previous session can no longer open a protected page.",
+    "expected": "The sign-in page opens and the previous session can no longer open a protected page, also when the server is briefly unavailable right after the sign-out.",
     "permission": true
+  },
+  {
+    "key": "access.sign-in-server-unavailable",
+    "title": "A user signs in while the server is briefly unavailable",
+    "expected": "The sign-in form says something went wrong and the user stays on the sign-in page; once the server answers again, signing in lands on the home page.",
+    "permission": false
   },
   {
     "key": "access.register",

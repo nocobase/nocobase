@@ -124,6 +124,7 @@ vi.mock('@nocobase/app-plugin-authentication/client', async () => {
         if (published !== undefined) act(() => mocks.session.set(published));
         return Promise.resolve();
       },
+      signedOut: () => act(() => mocks.session.set(null)),
     }),
   };
 });

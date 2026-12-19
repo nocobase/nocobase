@@ -24,7 +24,7 @@ function: Personal settings
   {
     "key": "personal-settings.change-password",
     "title": "A signed-in user changes their password",
-    "expected": "The new password works on the next sign-in and the previous password is rejected. With Sign out of other devices checked, the other devices are signed out while this one stays signed in and still shows as This device on Account & security, also after leaving and coming back; when no other device is signed in, the option is not offered.",
+    "expected": "The new password works on the next sign-in and the previous password is rejected. With Sign out of other devices checked, the other devices are signed out while this one stays signed in and still shows as This device on Account & security, also after leaving and coming back, even when the server is briefly unavailable right after the change; when no other device is signed in, the option is not offered.",
     "permission": true
   },
   {
