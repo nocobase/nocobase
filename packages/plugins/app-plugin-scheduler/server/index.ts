@@ -1,5 +1,11 @@
 export { default } from './plugin.js';
 export {
+  schedulerReadinessToken,
+  type SchedulerReadiness,
+  type SchedulerBackendReadiness,
+  type SchedulerBackendStatus,
+} from './readiness.js';
+export {
   defineSchedulerConfig,
   type SchedulerConfig,
   type SchedulerSettings,

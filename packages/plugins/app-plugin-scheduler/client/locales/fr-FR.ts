@@ -249,6 +249,7 @@ const frFR: SchedulerResource = {
       title: 'Backend de planification (@nocobase/jobs)',
       reachable: 'Backend partagé · joignable',
       unreachable: 'Backend partagé · injoignable',
+      unverified: 'Backend partagé · non vérifié',
       single: 'Une seule instance',
       configuration: 'Configuration de Jobs',
       builtIn: 'memory (valeur intégrée par défaut)',

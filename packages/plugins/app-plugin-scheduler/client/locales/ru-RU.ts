@@ -254,6 +254,7 @@ const ruRU: SchedulerResource = {
       title: 'Бэкенд планирования (@nocobase/jobs)',
       reachable: 'Общий бэкенд · доступен',
       unreachable: 'Общий бэкенд · недоступен',
+      unverified: 'Общий бэкенд · не проверен',
       single: 'Только один экземпляр',
       configuration: 'Конфигурация Jobs',
       builtIn: 'memory (встроенное значение по умолчанию)',

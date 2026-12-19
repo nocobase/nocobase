@@ -240,6 +240,7 @@ const koKR: SchedulerResource = {
       title: '스케줄링 백엔드(@nocobase/jobs)',
       reachable: '공유 백엔드 · 연결됨',
       unreachable: '공유 백엔드 · 연결 불가',
+      unverified: '공유 백엔드 · 확인되지 않음',
       single: '단일 인스턴스 전용',
       configuration: 'Jobs 구성',
       builtIn: 'memory(기본 제공 기본값)',

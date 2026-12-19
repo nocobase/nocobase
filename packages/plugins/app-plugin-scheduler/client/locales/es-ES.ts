@@ -249,6 +249,7 @@ const esES: SchedulerResource = {
       title: 'Backend de programación (@nocobase/jobs)',
       reachable: 'Backend compartido · accesible',
       unreachable: 'Backend compartido · no accesible',
+      unverified: 'Backend compartido · sin verificar',
       single: 'Solo una instancia',
       configuration: 'Configuración de Jobs',
       builtIn: 'memory (valor integrado por defecto)',

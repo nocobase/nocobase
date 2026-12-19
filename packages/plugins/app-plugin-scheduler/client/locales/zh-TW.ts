@@ -233,6 +233,7 @@ const zhTW: SchedulerResource = {
       title: '底層排程後端（@nocobase/jobs）',
       reachable: '共用後端 · 可連線',
       unreachable: '共用後端 · 無法連線',
+      unverified: '共用後端 · 未驗證',
       single: '單機模式 · 僅限單一執行個體',
       configuration: 'Jobs 設定',
       builtIn: 'memory（內建預設）',

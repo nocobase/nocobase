@@ -327,6 +327,10 @@ const jobs = z
     queueStatus: z.enum(['reachable', 'unreachable']).meta({
       description: 'Whether this instance read its job queues just now.',
     }),
+    backendStatus: z.enum(['reachable', 'unreachable', 'unverified']).meta({
+      description:
+        "Whether the backend the Scheduler's schedules run on answered just now: unverified when this instance had nothing on it to ask.",
+    }),
     queues: z.array(
       z.object({
         scope: z.string(),

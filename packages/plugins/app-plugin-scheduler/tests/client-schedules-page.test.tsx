@@ -103,6 +103,7 @@ function meta(canManage: boolean): ScheduleListMeta {
       concurrency: 1,
       attempts: 1,
       queueStatus: 'reachable',
+      backendStatus: 'reachable',
       queues: [],
       settings,
     },
@@ -391,6 +392,7 @@ describe('Schedules page', () => {
                 selectedBy: 'jobs.default',
                 multiInstance: true,
                 queueStatus: 'unreachable',
+                backendStatus: 'unreachable',
               },
             },
           }
@@ -400,6 +402,29 @@ describe('Schedules page', () => {
     expect(
       hasText('This instance could not read the job queues just now'),
     ).toBe(true);
+  });
+
+  it('says a shared backend is not verified when nothing in this instance could ask it', async () => {
+    await renderPage('/?tab=config', true, (call) =>
+      call.path === 'scheduler/schedules'
+        ? {
+            data: [readOnly, open, system],
+            meta: {
+              ...meta(true),
+              jobs: {
+                ...meta(true).jobs,
+                adapter: 'redis',
+                configuration: 'shared',
+                selectedBy: 'jobs.default',
+                multiInstance: true,
+                backendStatus: 'unverified',
+              },
+            },
+          }
+        : undefined,
+    );
+    await waitFor(() => hasText('Shared backend · not verified'));
+    expect(hasText('Shared backend · reachable')).toBe(false);
   });
 
   it('shows the retention read-only to a reader without manage', async () => {

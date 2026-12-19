@@ -185,8 +185,27 @@ export interface SchedulerJobsView {
    * this says it answers. Neither checks that every instance runs the same configuration.
    */
   readonly queueStatus: 'reachable' | 'unreachable';
+  /** Whether the backend the Scheduler's schedules run on answered just now; see {@link SchedulerBackendReadiness}. */
+  readonly backendStatus: SchedulerBackendStatus;
   readonly queues: readonly SchedulerQueueView[];
   readonly settings: SchedulerSettingsView;
+}
+
+/**
+ * `reachable` when the backend answered a request just now, `unreachable` when it failed or did not answer in time,
+ * `unverified` when this instance has nothing on that backend to ask (an empty queue list is no answer).
+ */
+export type SchedulerBackendStatus = 'reachable' | 'unreachable' | 'unverified';
+
+/** The readiness of the Scheduler's jobs backend in this instance, as a cluster check reads it. */
+export interface SchedulerBackendReadiness {
+  readonly status: SchedulerBackendStatus;
+  /** What answered: the Scheduler's own schedule rules, a job queue on the same configuration, or nothing. */
+  readonly evidence: 'schedule-backend' | 'job-queue' | 'none';
+  readonly configuration: string | null;
+  readonly adapter: string;
+  readonly multiInstance: boolean;
+  readonly checkedAt: string;
 }
 
 export interface ScheduleCounts {

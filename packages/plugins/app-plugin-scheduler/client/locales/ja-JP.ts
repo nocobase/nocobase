@@ -239,6 +239,7 @@ const jaJP: SchedulerResource = {
       title: 'スケジューリングバックエンド（@nocobase/jobs）',
       reachable: '共有バックエンド · 接続可能',
       unreachable: '共有バックエンド · 接続不可',
+      unverified: '共有バックエンド · 未確認',
       single: '単一インスタンスのみ',
       configuration: 'Jobs 設定',
       builtIn: 'memory（組み込みの既定値）',

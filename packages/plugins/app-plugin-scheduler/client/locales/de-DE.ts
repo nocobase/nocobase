@@ -248,6 +248,7 @@ const deDE: SchedulerResource = {
       title: 'Planungs-Backend (@nocobase/jobs)',
       reachable: 'Gemeinsames Backend · erreichbar',
       unreachable: 'Gemeinsames Backend · nicht erreichbar',
+      unverified: 'Gemeinsames Backend · nicht geprüft',
       single: 'Nur eine Instanz',
       configuration: 'Jobs-Konfiguration',
       builtIn: 'memory (integrierter Standard)',

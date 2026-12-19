@@ -67,9 +67,13 @@ function BackendCard({
           <StatusBadge tone='warning' dot>
             {t('config.backend.single')}
           </StatusBadge>
-        ) : jobs.queueStatus === 'reachable' ? (
+        ) : jobs.backendStatus === 'reachable' ? (
           <StatusBadge tone='success' dot>
             {t('config.backend.reachable')}
+          </StatusBadge>
+        ) : jobs.backendStatus === 'unverified' ? (
+          <StatusBadge tone='muted' dot>
+            {t('config.backend.unverified')}
           </StatusBadge>
         ) : (
           <StatusBadge tone='danger' dot>

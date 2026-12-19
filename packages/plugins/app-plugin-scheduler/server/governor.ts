@@ -160,15 +160,23 @@ function referenceOf(value: unknown): ScheduleReference | undefined {
 }
 
 function earlyReportsOf(value: unknown): EarlyReports['reports'] {
-  let parsed = value;
+  let parsed: unknown = value;
   if (typeof parsed === 'string')
     try {
-      parsed = JSON.parse(parsed);
+      parsed = JSON.parse(parsed) as unknown;
     } catch {
       return [];
     }
-  const reports = (parsed as Partial<EarlyReports> | null)?.reports;
-  return Array.isArray(reports) ? reports : [];
+  const reports: unknown = (parsed as { reports?: unknown } | null)?.reports;
+  if (!Array.isArray(reports)) return [];
+  return reports.flatMap((item: unknown) => {
+    const report = item as { reference?: unknown; completion?: unknown };
+    const reference = referenceOf(report?.reference);
+    const completion = report?.completion as ScheduleCompletion | undefined;
+    return reference && typeof completion?.status === 'string'
+      ? [{ reference, completion }]
+      : [];
+  });
 }
 
 const updated = (result: { updatedCount?: number }) =>
@@ -1397,10 +1405,7 @@ export class SchedulerGovernor implements ScheduleGovernor {
       .where('id', '=', occurrenceId)
       .executeTakeFirst<OccurrenceRow>();
     const report = earlyReportsOf(row?.targetReceipt).find((item) =>
-      sameReference(
-        referenceOf(item.reference) ?? { type: '', id: '' },
-        reference,
-      ),
+      sameReference(item.reference, reference),
     );
     if (report)
       await this.closeWaiting(

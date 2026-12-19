@@ -242,6 +242,7 @@ const viVN: SchedulerResource = {
       title: 'Backend lập lịch (@nocobase/jobs)',
       reachable: 'Backend dùng chung · truy cập được',
       unreachable: 'Backend dùng chung · không truy cập được',
+      unverified: 'Backend dùng chung · chưa xác minh',
       single: 'Chỉ một phiên bản',
       configuration: 'Cấu hình Jobs',
       builtIn: 'memory (mặc định tích hợp)',

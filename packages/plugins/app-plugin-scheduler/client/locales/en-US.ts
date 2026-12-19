@@ -242,6 +242,7 @@ const enUS = {
       title: 'Scheduling backend (@nocobase/jobs)',
       reachable: 'Shared backend · reachable',
       unreachable: 'Shared backend · not reachable',
+      unverified: 'Shared backend · not verified',
       single: 'Single instance only',
       configuration: 'Jobs configuration',
       builtIn: 'memory (built-in default)',

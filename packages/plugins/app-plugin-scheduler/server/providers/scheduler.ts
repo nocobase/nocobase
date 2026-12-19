@@ -21,6 +21,7 @@ import {
   schedulerServiceToken,
 } from '../legacy-compat.js';
 import { createPruneJob } from '../prune.js';
+import { schedulerReadinessToken } from '../readiness.js';
 import {
   SchedulerAdministration,
   schedulerAdministrationToken,
@@ -88,6 +89,7 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
           governor,
           jobs: () => this.jobs(),
           logger,
+          scope: SCHEDULER_SCOPE,
           config: this.app.config,
           describeJobs: () =>
             describeSchedulerJobs({
@@ -98,6 +100,10 @@ export class SchedulerProvider extends ServiceProvider<AppPluginApplication> {
             }),
         }),
     );
+    container.singleton(schedulerReadinessToken, () => ({
+      probe: () =>
+        container.resolve(schedulerAdministrationToken).probeBackend(),
+    }));
     // Created only when something resolves it: an application that never calls the former service pays nothing.
     container.singleton(schedulerServiceToken, () => {
       this.legacy ??= new LegacySchedulerService({

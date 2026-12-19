@@ -71,7 +71,7 @@ function: Schedules
   {
     "key": "schedules.backend-status",
     "title": "An administrator checks the jobs backend",
-    "expected": "The Configuration tab shows the jobs backend, its adapter and its queues; a single-instance backend is marked as such, and a shared backend whose queues cannot be read right now is marked not reachable instead of ready."
+    "expected": "The Configuration tab shows the jobs backend, its adapter and its queues; a single-instance backend is marked as such, a shared backend that answered is marked reachable, one that failed to answer is marked not reachable, and one this instance had nothing to ask is marked not verified instead of ready."
   },
   {
     "key": "schedules.instance-lost",

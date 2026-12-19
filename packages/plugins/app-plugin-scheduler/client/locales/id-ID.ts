@@ -240,6 +240,7 @@ const idID: SchedulerResource = {
       title: 'Backend penjadwalan (@nocobase/jobs)',
       reachable: 'Backend bersama · dapat dijangkau',
       unreachable: 'Backend bersama · tidak dapat dijangkau',
+      unverified: 'Backend bersama · belum diverifikasi',
       single: 'Hanya satu instans',
       configuration: 'Konfigurasi Jobs',
       builtIn: 'memory (bawaan)',

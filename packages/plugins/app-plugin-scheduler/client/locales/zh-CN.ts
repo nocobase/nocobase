@@ -233,6 +233,7 @@ const zhCN: SchedulerResource = {
       title: '底层调度后端（@nocobase/jobs）',
       reachable: '共享后端 · 可连接',
       unreachable: '共享后端 · 无法连接',
+      unverified: '共享后端 · 未验证',
       single: '单机模式 · 仅限单实例',
       configuration: 'Jobs 配置',
       builtIn: 'memory（内置默认）',

@@ -247,6 +247,7 @@ const ptBR: SchedulerResource = {
       title: 'Backend de agendamento (@nocobase/jobs)',
       reachable: 'Backend compartilhado · acessível',
       unreachable: 'Backend compartilhado · inacessível',
+      unverified: 'Backend compartilhado · não verificado',
       single: 'Somente uma instância',
       configuration: 'Configuração do Jobs',
       builtIn: 'memory (padrão embutido)',

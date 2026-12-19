@@ -21,6 +21,7 @@ import {
   type SchedulerConfigUpdate,
   type ScheduleView,
   type ScheduleVisibility,
+  type SchedulerBackendReadiness,
   type SchedulerJobsView,
 } from '../shared/types.js';
 import { readSettingsView, updateSchedulerSettings } from './config.js';
@@ -69,6 +70,23 @@ export interface SchedulerAdministrationOptions {
   readonly describeJobs: () => SchedulerJobsDescription;
   readonly now?: () => Date;
   readonly logger?: JobsLogger;
+  /** The Scheduler's own scope, whose executor {@link SchedulerAdministration.probeBackend} asks. */
+  readonly scope?: string;
+}
+
+/** How long the jobs backend has to answer a readiness check before it counts as unreachable. */
+export const BACKEND_PROBE_TIMEOUT_MS = 3_000;
+
+function withinProbeTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error('The jobs backend did not answer in time.')),
+      BACKEND_PROBE_TIMEOUT_MS,
+    );
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
 /** What the Scheduler's HTTP routes read and change. Internal to this package; reached through its token. */
@@ -202,41 +220,82 @@ export class SchedulerAdministration {
       : undefined;
     if (enabled && !descriptor) throw this.unavailable();
     const previous = Boolean(Number(row.enabled));
-    // The switch is saved first, because writing the rule asks the governor, which reads it. When the backend then
-    // refuses, the switch goes back, so the page never shows a state the backend does not have.
-    await this.store.setEnabled(row.id, enabled);
+    // The switch is saved first, because writing the rule asks the governor, which reads it. What happens when a
+    // later step fails depends on how far the change got, so that the page never shows a state the backend does not
+    // have: a rule the backend refused is withdrawn and the switch goes back; a rule the backend took stays, with the
+    // switch on, even when its planned firing could not be noted (the page plans it from the rule meanwhile). A paused
+    // schedule whose rule could not be removed does not fire either: the governor refuses its scheduled firings.
     try {
-      if (descriptor) {
-        const receipt = await executor.addJob(descriptor.job);
-        if (receipt.scheduledAt)
-          await this.store.setNextRun(row.id, receipt.scheduledAt);
-      } else {
-        await executor.removeJob(String(row.jobName));
-      }
+      await this.store.setEnabled(row.id, enabled);
     } catch (cause) {
-      await this.store
-        .setEnabled(row.id, previous)
-        .catch((restoreError) =>
-          this.options.logger?.error(
-            { error: restoreError, scheduleId: row.id },
-            'Could not restore the switch of a schedule the backend refused to change',
-          ),
-        );
-      this.options.logger?.error(
-        { error: cause, scheduleId: row.id, enabled },
-        'The jobs backend refused to switch a schedule',
-      );
-      throw error(
-        'UNAVAILABLE',
-        SCHEDULER_ERROR_REASONS.unavailable,
-        'The jobs backend could not be changed; the schedule keeps its previous state.',
-      );
+      throw this.switchFailed(cause, row.id, enabled);
+    }
+    if (descriptor) {
+      let receipt: Awaited<ReturnType<ScheduleExecutor['addJob']>>;
+      try {
+        receipt = await executor.addJob(descriptor.job);
+      } catch (cause) {
+        // The backend may have stored the rule before it failed: withdraw it, then put the switch back.
+        await executor
+          .removeJob(String(row.jobName))
+          .catch((removeError: unknown) =>
+            this.options.logger?.error(
+              { error: removeError, scheduleId: row.id },
+              'Could not withdraw the rule of a schedule the backend refused to switch on; the governor keeps it from firing',
+            ),
+          );
+        await this.restoreSwitch(row.id, previous);
+        throw this.switchFailed(cause, row.id, enabled);
+      }
+      if (receipt.scheduledAt)
+        await this.store
+          .setNextRun(row.id, receipt.scheduledAt)
+          .catch((planError: unknown) =>
+            this.options.logger?.warn(
+              { error: planError, scheduleId: row.id },
+              'Switched a schedule on but could not note its next firing; its next start notes it',
+            ),
+          );
+    } else {
+      try {
+        await executor.removeJob(String(row.jobName));
+      } catch (cause) {
+        await this.restoreSwitch(row.id, previous);
+        throw this.switchFailed(cause, row.id, enabled);
+      }
     }
     const [view] = await this.views(
       [await this.store.requireDefinition(id)],
       translate,
     );
     return view;
+  }
+
+  private async restoreSwitch(id: string, previous: boolean): Promise<void> {
+    await this.store
+      .setEnabled(id, previous)
+      .catch((restoreError: unknown) =>
+        this.options.logger?.error(
+          { error: restoreError, scheduleId: id },
+          'Could not restore the switch of a schedule the backend refused to change',
+        ),
+      );
+  }
+
+  private switchFailed(
+    cause: unknown,
+    scheduleId: string,
+    enabled: boolean,
+  ): ApiError {
+    this.options.logger?.error(
+      { error: cause, scheduleId, enabled },
+      'The jobs backend refused to switch a schedule',
+    );
+    return error(
+      'UNAVAILABLE',
+      SCHEDULER_ERROR_REASONS.unavailable,
+      'The jobs backend could not be changed; the schedule keeps its previous state.',
+    );
   }
 
   /** Runs a schedule now, recorded as `manual` and without moving its planned firings. */
@@ -322,21 +381,10 @@ export class SchedulerAdministration {
 
   public async jobsView(canManage: boolean): Promise<SchedulerJobsView> {
     const description = this.options.describeJobs();
-    const jobs = this.options.jobs();
-    let queues: Awaited<
-      ReturnType<ManagedJobExecutorService['describeQueues']>
-    > = [];
-    let queueStatus: SchedulerJobsView['queueStatus'] = 'unreachable';
-    if (jobs)
-      try {
-        queues = await jobs.describeQueues();
-        queueStatus = 'reachable';
-      } catch (cause) {
-        this.options.logger?.warn(
-          { error: cause },
-          'Could not read the job queues',
-        );
-      }
+    const [queues, readiness] = await Promise.all([
+      this.readQueues(),
+      this.probeBackend(),
+    ]);
     return {
       configuration: description.configuration,
       selectedBy: description.selectedBy,
@@ -349,8 +397,9 @@ export class SchedulerAdministration {
       attempts: description.attempts,
       ...(description.namespace ? { namespace: description.namespace } : {}),
       ...(description.connection ? { connection: description.connection } : {}),
-      queueStatus,
-      queues: queues.map((queue) => ({
+      queueStatus: queues ? 'reachable' : 'unreachable',
+      backendStatus: readiness.status,
+      queues: (queues ?? []).map((queue) => ({
         scope: queue.scope,
         backend: queue.backend,
         ...(queue.counts
@@ -363,6 +412,72 @@ export class SchedulerAdministration {
       })),
       settings: readSettingsView(this.options.config, canManage),
     };
+  }
+
+  /**
+   * Asks the backend the Scheduler's schedules run on whether it answers. The Scheduler's own executor is asked for
+   * its rules first, which reaches the backend itself; without one in this instance, a job queue on the same
+   * configuration whose counts were just read stands for it. A failure or no answer within
+   * {@link BACKEND_PROBE_TIMEOUT_MS} is `unreachable`; nothing to ask, such as an empty queue list or only queues on
+   * other configurations, is `unverified`, never `reachable`.
+   */
+  public async probeBackend(): Promise<SchedulerBackendReadiness> {
+    const description = this.options.describeJobs();
+    const base = {
+      configuration: description.configuration,
+      adapter: description.adapter,
+      multiInstance: description.multiInstance,
+    };
+    const answer = (
+      status: SchedulerBackendReadiness['status'],
+      evidence: SchedulerBackendReadiness['evidence'],
+    ): SchedulerBackendReadiness => ({
+      status,
+      evidence,
+      ...base,
+      checkedAt: this.now().toISOString(),
+    });
+    const jobs = this.options.jobs();
+    if (!jobs) return answer('unreachable', 'none');
+    const executor = this.options.scope
+      ? jobs.findScheduleExecutor(this.options.scope)
+      : undefined;
+    if (executor) {
+      const answered = await withinProbeTimeout(executor.countJob()).then(
+        () => true,
+        (cause: unknown) => {
+          this.options.logger?.warn(
+            { error: cause },
+            'The jobs backend of the Scheduler did not answer',
+          );
+          return false;
+        },
+      );
+      return answer(answered ? 'reachable' : 'unreachable', 'schedule-backend');
+    }
+    const queues = await this.readQueues();
+    if (!queues) return answer('unreachable', 'job-queue');
+    const backend = description.configuration ?? 'memory';
+    return queues.some((queue) => queue.backend === backend && queue.counts)
+      ? answer('reachable', 'job-queue')
+      : answer('unverified', 'none');
+  }
+
+  /** The job queues of this instance, or `undefined` when they could not be read. */
+  private async readQueues(): Promise<
+    Awaited<ReturnType<ManagedJobExecutorService['describeQueues']>> | undefined
+  > {
+    const jobs = this.options.jobs();
+    if (!jobs) return undefined;
+    try {
+      return await withinProbeTimeout(jobs.describeQueues());
+    } catch (cause) {
+      this.options.logger?.warn(
+        { error: cause },
+        'Could not read the job queues',
+      );
+      return undefined;
+    }
   }
 
   private assertManual(row: DefinitionRow): void {

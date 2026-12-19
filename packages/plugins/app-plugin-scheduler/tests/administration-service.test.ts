@@ -4,12 +4,16 @@ import type {
   ManagedJobExecutorService,
   ScheduleExecutor,
 } from '@nocobase/jobs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defineSchedulerConfig } from '../server/config.js';
 import { LEASE_TTL_MS } from '../server/governor.js';
 import { SchedulerAdministration } from '../server/service.js';
-import { definitionIdOf, occurrenceIdOf } from '../server/store.js';
+import {
+  ScheduleStore,
+  definitionIdOf,
+  occurrenceIdOf,
+} from '../server/store.js';
 import {
   createSchedulerDatabase,
   createSchedulerInstance,
@@ -41,17 +45,22 @@ async function administration(
   instance: SchedulerInstance,
   now?: () => Date,
   jobs: ManagedJobExecutorService = instance.service,
+  backend: { configuration: string; adapter: string; scope?: string } = {
+    configuration: 'default',
+    adapter: 'memory',
+  },
 ): Promise<SchedulerAdministration> {
   return new SchedulerAdministration({
     store: storeOf(() => db.database, now),
     governor: instance.governor,
     jobs: () => jobs,
     config: await configuration(),
+    ...(backend.scope ? { scope: backend.scope } : {}),
     describeJobs: () => ({
-      configuration: 'default',
+      configuration: backend.configuration,
       selectedBy: 'default',
-      adapter: 'memory',
-      multiInstance: false,
+      adapter: backend.adapter,
+      multiInstance: backend.adapter !== 'memory',
       concurrency: 1,
       attempts: 1,
       sources: {
@@ -379,6 +388,45 @@ describe('SchedulerAdministration', () => {
     expect(await node.executor().getJob('nightly')).toBeUndefined();
   });
 
+  it('compensates a switch by the step that failed, so the page shows what the backend runs', async () => {
+    await register({});
+    const admin = await administration(node);
+    await admin.setEnabled(scheduleId, false, translate);
+    // Switching on: the backend takes the rule, then noting its next firing fails. The schedule stays on.
+    const plan = vi
+      .spyOn(ScheduleStore.prototype, 'setNextRun')
+      .mockRejectedValueOnce(new Error('connection reset'));
+    await expect(
+      admin.setEnabled(scheduleId, true, translate),
+    ).resolves.toMatchObject({ enabled: true, scheduleStatus: 'active' });
+    plan.mockRestore();
+    expect(Boolean(Number((await definitions(db.database))[0]!.enabled))).toBe(
+      true,
+    );
+    expect(await node.executor().getJob('nightly')).toBeDefined();
+
+    // Switching on again after a pause: the backend fails after storing the rule. The rule is withdrawn.
+    await admin.setEnabled(scheduleId, false, translate);
+    const executor = node.service.findScheduleExecutor('reports')!;
+    const storingThenFailing = await administration(
+      node,
+      undefined,
+      withExecutor(node, {
+        addJob: async (job: Parameters<typeof executor.addJob>[0]) => {
+          await executor.addJob(job);
+          throw new Error('backend timed out');
+        },
+      }),
+    );
+    await expect(
+      storingThenFailing.setEnabled(scheduleId, true, translate),
+    ).rejects.toMatchObject({ status: 'UNAVAILABLE' });
+    expect(Boolean(Number((await definitions(db.database))[0]!.enabled))).toBe(
+      false,
+    );
+    expect(await node.executor().getJob('nightly')).toBeUndefined();
+  });
+
   it('redacts history written before redaction existed as it reads it', async () => {
     await register({});
     const admin = await administration(node);
@@ -436,6 +484,64 @@ describe('SchedulerAdministration', () => {
     await expect(unreachable.jobsView(true)).resolves.toMatchObject({
       queueStatus: 'unreachable',
       queues: [],
+    });
+  });
+
+  it('calls the backend reachable only when something on it answered, and not verified otherwise', async () => {
+    await register({});
+    const redis = { configuration: 'shared', adapter: 'redis' };
+    const queues = (list: unknown[]) =>
+      new Proxy(node.service, {
+        get: (target, property, receiver) =>
+          property === 'describeQueues'
+            ? () => Promise.resolve(list)
+            : Reflect.get(target, property, receiver),
+      });
+    // No queue at all, or only queues on another configuration: nothing answered for the shared backend.
+    for (const list of [
+      [],
+      [{ scope: 'mail', backend: 'memory', counts: { waiting: 0 } }],
+    ]) {
+      const admin = await administration(node, undefined, queues(list), redis);
+      await expect(admin.probeBackend()).resolves.toMatchObject({
+        status: 'unverified',
+        evidence: 'none',
+      });
+      await expect(admin.jobsView(true)).resolves.toMatchObject({
+        queueStatus: 'reachable',
+        backendStatus: 'unverified',
+      });
+    }
+    const counted = await administration(
+      node,
+      undefined,
+      queues([{ scope: 'mail', backend: 'shared', counts: { waiting: 2 } }]),
+      redis,
+    );
+    await expect(counted.probeBackend()).resolves.toMatchObject({
+      status: 'reachable',
+      evidence: 'job-queue',
+    });
+    // The Scheduler's own executor asks the backend for its rules.
+    const asked = await administration(node, undefined, node.service, {
+      ...redis,
+      scope: 'reports',
+    });
+    await expect(asked.probeBackend()).resolves.toMatchObject({
+      status: 'reachable',
+      evidence: 'schedule-backend',
+      configuration: 'shared',
+    });
+    const failing = await administration(
+      node,
+      undefined,
+      withExecutor(node, {
+        countJob: () => Promise.reject(new Error('connect ECONNREFUSED')),
+      }),
+      { ...redis, scope: 'reports' },
+    );
+    await expect(failing.jobsView(true)).resolves.toMatchObject({
+      backendStatus: 'unreachable',
     });
   });
 
