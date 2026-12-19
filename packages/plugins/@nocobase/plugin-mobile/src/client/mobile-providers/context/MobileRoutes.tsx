@@ -90,17 +90,18 @@ function useTitle(activeTabBar: MobileRouteItem) {
       context.setTitle(activeTabBar.title);
       document.title = t(activeTabBar.title);
     }
-  }, [activeTabBar, context]);
+  }, [activeTabBar, context, t]);
 }
 
 export const MobileRoutesProvider: FC<{
   /**
    * list: return all route data, and only administrators can access;
+   * listRolePermissionTargets: return the visible tree for role assignment;
    * listAccessible: return the route data that the current user can access;
    *
    * @default 'listAccessible'
    */
-  action?: 'list' | 'listAccessible';
+  action?: 'list' | 'listAccessible' | 'listRolePermissionTargets';
   refreshRef?: any;
   manual?: boolean;
 }> = ({ children, refreshRef, manual, action = 'listAccessible' }) => {

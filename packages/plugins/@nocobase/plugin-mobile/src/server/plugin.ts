@@ -69,7 +69,12 @@ export class PluginMobileServer extends Plugin {
 
     this.app.acl.registerSnippet({
       name: `pm.mobile`,
-      actions: ['mobileRoutes:list', 'roles.mobileRoutes:*'],
+      actions: ['mobileRoutes:listRolePermissionTargets', 'roles.mobileRoutes:*'],
+    });
+
+    this.app.acl.registerSnippet({
+      name: 'pm.routes',
+      actions: ['mobileRoutes:list'],
     });
 
     this.app.acl.allow('mobileRoutes', 'listAccessible', 'loggedIn');
@@ -146,6 +151,26 @@ export class PluginMobileServer extends Plugin {
   }
 
   registerActionHandlers() {
+    // Older role editors could exclude the mobile tab while keeping desktop route management.
+    this.app.resourceManager.registerPreActionHandler('mobileRoutes:list', async (ctx, next) => {
+      const names = ctx.state.currentRoles ?? [];
+      if (names.includes('root')) return next();
+      const managers = this.app.acl.getRoles(names).filter((role) => role.snippetAllowed('mobileRoutes:list') === true);
+      if (managers.length && managers.every((role) => role.snippets.has('!pm.routes.mobile'))) ctx.throw(403);
+      await next();
+    });
+
+    this.app.resourceManager.registerActionHandler('mobileRoutes:listRolePermissionTargets', async (ctx, next) => {
+      ctx.body = await ctx.db.getRepository('mobileRoutes').find({
+        tree: true,
+        addIndex: false,
+        sort: 'sort',
+        fields: ['id', 'parentId', 'title'],
+        filter: { hidden: { $ne: true } },
+      });
+      await next();
+    });
+
     this.app.resourceManager.registerActionHandler('mobileRoutes:listAccessible', async (ctx, next) => {
       const mobileRoutesRepository = ctx.db.getRepository('mobileRoutes');
       const rolesRepository = ctx.db.getRepository('roles');
