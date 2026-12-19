@@ -32,6 +32,7 @@ const ptBR: SchedulerResource = {
     attention: {
       title_one: '{{count}} tarefa falhou na última execução:',
       title_other: '{{count}} tarefas falharam na última execução:',
+      title_many: '{{count}} tarefas falharam na última execução:',
       first: '{{title}} ({{reason}})',
       open: 'Ver detalhes e executar novamente',
     },
@@ -189,6 +190,7 @@ const ptBR: SchedulerResource = {
     noRuns: 'Nenhuma execução corresponde a estes filtros.',
     kept_one: 'O histórico é mantido por {{count}} dia',
     kept_other: 'O histórico é mantido por {{count}} dias',
+    kept_many: 'O histórico é mantido por {{count}} dias',
   },
   trigger: {
     scheduled: 'Agendada',
@@ -237,6 +239,8 @@ const ptBR: SchedulerResource = {
     executions_one: 'Entregue {{count}} vez.',
     executions_other:
       'Entregue {{count}} vezes: uma instância a assumiu ou tentou novamente.',
+    executions_many:
+      'Entregue {{count}} vezes: uma instância a assumiu ou tentou novamente.',
   },
   config: {
     backend: {
@@ -278,6 +282,7 @@ const ptBR: SchedulerResource = {
       label: 'Manter execuções por',
       days_one: '{{count}} dia',
       days_other: '{{count}} dias',
+      days_many: '{{count}} dias',
       custom: 'Dias',
       maxLabel: 'Máximo de execuções mantidas por tarefa',
       maxHint:
@@ -330,14 +335,19 @@ const ptBR: SchedulerResource = {
   every: {
     milliseconds_one: 'A cada milissegundo',
     milliseconds_other: 'A cada {{count}} milissegundos',
+    milliseconds_many: 'A cada {{count}} milissegundos',
     seconds_one: 'A cada segundo',
     seconds_other: 'A cada {{count}} segundos',
+    seconds_many: 'A cada {{count}} segundos',
     minutes_one: 'A cada minuto',
     minutes_other: 'A cada {{count}} minutos',
+    minutes_many: 'A cada {{count}} minutos',
     hours_one: 'A cada hora',
     hours_other: 'A cada {{count}} horas',
+    hours_many: 'A cada {{count}} horas',
     days_one: 'Todos os dias',
     days_other: 'A cada {{count}} dias',
+    days_many: 'A cada {{count}} dias',
   },
   cron: {
     everyMinute: 'A cada minuto',

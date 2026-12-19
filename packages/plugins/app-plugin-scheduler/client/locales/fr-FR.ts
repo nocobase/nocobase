@@ -33,6 +33,8 @@ const frFR: SchedulerResource = {
       title_one: '{{count}} tâche a échoué lors de sa dernière exécution :',
       title_other:
         '{{count}} tâches ont échoué lors de leur dernière exécution :',
+      title_many:
+        '{{count}} tâches ont échoué lors de leur dernière exécution :',
       first: '{{title}} ({{reason}})',
       open: 'Voir le détail et relancer',
     },
@@ -189,6 +191,7 @@ const frFR: SchedulerResource = {
     noRuns: 'Aucune exécution ne correspond à ces filtres.',
     kept_one: 'L’historique est conservé {{count}} jour',
     kept_other: 'L’historique est conservé {{count}} jours',
+    kept_many: 'L’historique est conservé {{count}} jours',
   },
   trigger: {
     scheduled: 'Planifiée',
@@ -238,6 +241,8 @@ const frFR: SchedulerResource = {
     executions_one: 'Livrée {{count}} fois.',
     executions_other:
       'Livrée {{count}} fois : une instance l’a reprise ou relancée.',
+    executions_many:
+      'Livrée {{count}} fois : une instance l’a reprise ou relancée.',
   },
   config: {
     backend: {
@@ -279,6 +284,7 @@ const frFR: SchedulerResource = {
       label: 'Conserver les exécutions',
       days_one: '{{count}} jour',
       days_other: '{{count}} jours',
+      days_many: '{{count}} jours',
       custom: 'Jours',
       maxLabel: 'Exécutions conservées au maximum par tâche',
       maxHint:
@@ -331,14 +337,19 @@ const frFR: SchedulerResource = {
   every: {
     milliseconds_one: 'Chaque milliseconde',
     milliseconds_other: 'Toutes les {{count}} millisecondes',
+    milliseconds_many: 'Toutes les {{count}} millisecondes',
     seconds_one: 'Toutes les secondes',
     seconds_other: 'Toutes les {{count}} secondes',
+    seconds_many: 'Toutes les {{count}} secondes',
     minutes_one: 'Toutes les minutes',
     minutes_other: 'Toutes les {{count}} minutes',
+    minutes_many: 'Toutes les {{count}} minutes',
     hours_one: 'Toutes les heures',
     hours_other: 'Toutes les {{count}} heures',
+    hours_many: 'Toutes les {{count}} heures',
     days_one: 'Tous les jours',
     days_other: 'Tous les {{count}} jours',
+    days_many: 'Tous les {{count}} jours',
   },
   cron: {
     everyMinute: 'Toutes les minutes',

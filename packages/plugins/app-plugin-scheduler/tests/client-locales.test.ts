@@ -56,15 +56,26 @@ describe('scheduler locales', () => {
     },
   );
 
-  it('gives Russian every plural form it needs', async () => {
-    const module = (await locales['ru-RU']!()) as { default: unknown };
-    const russian = leaves(module.default);
-    for (const path of english.keys())
-      if (path.endsWith('_other'))
-        for (const form of ['_one', '_few', '_many'])
-          expect(
-            russian.has(path.replace(/_other$/u, form)),
-            `ru-RU ${path} ${form}`,
-          ).toBe(true);
-  });
+  // i18next picks the form `Intl.PluralRules` names, including `many` for large round numbers in Spanish, French and
+  // Portuguese; a missing form falls back to the source language instead of `_other`.
+  it.each(Object.keys(locales))(
+    '%s has every plural form its language selects',
+    async (locale) => {
+      const module = (await locales[locale]!()) as { default: unknown };
+      const translated = leaves(module.default);
+      const rules = new Intl.PluralRules(locale);
+      const forms = new Set(
+        [0, 1, 2, 3, 5, 11, 21, 101, 1.5, 1_000_000].map((count) =>
+          rules.select(count),
+        ),
+      );
+      for (const path of english.keys())
+        if (path.endsWith('_other'))
+          for (const form of forms)
+            expect(
+              translated.has(path.replace(/_other$/u, `_${form}`)),
+              `${locale} ${path} ${form}`,
+            ).toBe(true);
+    },
+  );
 });
