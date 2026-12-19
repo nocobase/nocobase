@@ -12,8 +12,8 @@ import { createAclSnippetAllow } from '@nocobase/client-v2';
 export function canAccessEmployeeList(role?: { name: string; snippets?: string[]; allowAll?: boolean } | null) {
   if (role?.allowAll || role?.name === 'root') return true;
   const snippets = role?.snippets ?? [];
-  if (snippets.includes('!pm.ai') || snippets.includes('!pm.ai.list')) return false;
-  // A partial pattern such as pm.ai.l* can match the new name even if roles:check omitted its exclusion.
+  if (snippets.includes('!pm.ai') || snippets.includes('!pm.ai.employees')) return false;
+  // roles:check can omit exclusions for partial grants, so require an explicit grant or the entire group.
   const allow = createAclSnippetAllow(snippets);
-  return (snippets.includes('pm.ai.list') || allow('pm.ai.*')) && allow('pm.ai.list');
+  return (snippets.includes('pm.ai.employees') || allow('pm.ai.*')) && allow('pm.ai.employees');
 }

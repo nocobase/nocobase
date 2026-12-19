@@ -40,10 +40,9 @@ describe('plugin-ai v2 settings registration', () => {
       showTabs: true,
     });
     expect(addPageTabItem).toHaveBeenCalledTimes(4);
-    // Same-title pages are folded into the group by the permission table.
-    expect(addPageTabItem.mock.calls[0][0].title).toBe('t:Employee list');
+    expect(addPageTabItem.mock.calls[0][0].title).toBe('t:AI employees');
     expect(addPageTabItem.mock.calls.map(([item]) => [item.menuKey, item.key, item.aclSnippet])).toEqual([
-      ['ai', 'employees', 'pm.ai.list'],
+      ['ai', 'employees', 'pm.ai.employees'],
       ['ai', 'llm-services', 'pm.ai.llm-services'],
       ['ai', 'mcp-settings', 'pm.ai.mcp-settings'],
       ['ai', 'settings', 'pm.ai.settings'],
@@ -70,9 +69,9 @@ describe('plugin-ai v2 settings registration', () => {
 
     expect(get).toHaveBeenCalledWith(expect.any(Function));
     const resolveTab = addPermissionsTab.mock.calls[0][0];
-    const activeRole = { snippets: ['pm.*', '!pm.ai.list'] };
+    const activeRole = { snippets: ['pm.*', '!pm.ai.employees'] };
     const tabFor = (snippets: string[]) => resolveTab({ activeRole, currentUserRole: { snippets } });
-    expect(tabFor(['pm.ai.list'])).toEqual({
+    expect(tabFor(['pm.ai.employees'])).toEqual({
       key: 'ai-employees',
       label: 't:AI employees',
       sort: 30,
@@ -80,9 +79,10 @@ describe('plugin-ai v2 settings registration', () => {
     });
     expect(tabFor(['pm.*'])).toBeTruthy();
     expect(tabFor(['pm.ai.*'])).toBeTruthy();
-    expect(tabFor(['pm.ai.l*'])).toBeNull();
-    expect(tabFor(['!pm.ai.list', 'pm.*'])).toBeNull();
-    expect(tabFor(['pm.*', '!pm.ai.list'])).toBeNull();
+    expect(tabFor(['pm.*', '!pm.ai.l*'])).toBeTruthy();
+    expect(tabFor(['pm.ai.e*'])).toBeNull();
+    expect(tabFor(['!pm.ai.employees', 'pm.*'])).toBeNull();
+    expect(tabFor(['pm.*', '!pm.ai.employees'])).toBeNull();
     expect(tabFor(['pm.*', '!pm.ai'])).toBeNull();
     expect(tabFor(['pm.acl.roles'])).toBeNull();
     expect(resolveTab({ activeRole, currentUserRole: { name: 'root' } })).toBeTruthy();

@@ -9,7 +9,6 @@
 
 import { mergeRole } from '@nocobase/acl';
 import { createMockServer } from '@nocobase/test';
-import Migration from '../migrations/20261219174300-ai-settings-permission';
 
 describe('ai settings permission migration', () => {
   it('preserves unrelated rules and strategies and applies each change only once', async () => {
@@ -21,20 +20,24 @@ describe('ai settings permission migration', () => {
       const dataRoles = app.db.getRepository('dataSourcesRoles');
       const other = ['!ui.*', '!pm', '!pm.vendor.index'];
       const cases: [string, string[], string[], boolean][] = [
-        ['denied', ['pm.*', '!pm.ai.employees'], ['pm.*', '!pm.ai.list'], false],
-        ['both', ['pm.*', '!pm.ai.employees', '!pm.ai.ai-employees'], ['pm.*', '!pm.ai.list'], false],
-        ['explicit', ['pm.*', '!pm.ai.ai-employees'], ['pm.*', '!pm.ai.list'], false],
-        ['disabled', ['!pm.*', '!pm.ai.ai-employees'], ['!pm.*', '!pm.ai.list'], false],
-        ['already_denied', ['pm.*', '!pm.ai.list', '!pm.ai.employees'], ['pm.*', '!pm.ai.list'], false],
-        ['menu_only', ['pm.ai.employees'], ['pm.ai.employees'], false],
-        ['granted', ['pm.ai.ai-employees'], ['pm.ai.list'], true],
-        ['conflict', ['pm.ai.ai-employees', '!pm.ai.employees'], ['pm.ai.list', '!pm.ai.list'], false],
+        ['denied', ['pm.*', '!pm.ai.employees'], ['pm.*', '!pm.ai.employees'], false],
+        ['both', ['pm.*', '!pm.ai.employees', '!pm.ai.ai-employees'], ['pm.*', '!pm.ai.employees'], false],
+        ['explicit', ['pm.*', '!pm.ai.ai-employees'], ['pm.*', '!pm.ai.employees'], false],
+        ['disabled', ['!pm.*', '!pm.ai.ai-employees'], ['!pm.*', '!pm.ai.employees'], false],
+        ['disabled_menu', ['!pm.*', '!pm.ai.employees'], ['!pm.*', '!pm.ai.employees'], false],
+        ['menu_only', ['pm.ai.employees'], [], false],
+        ['granted', ['pm.ai.ai-employees'], ['pm.ai.employees'], true],
+        ['both_grants', ['pm.ai.employees', 'pm.ai.ai-employees'], ['pm.ai.employees'], true],
+        ['conflict', ['pm.ai.ai-employees', '!pm.ai.employees'], ['!pm.ai.employees'], false],
+        ['old_deny', ['pm.ai.employees', '!pm.ai.ai-employees'], ['!pm.ai.employees'], false],
         ['other_tab', ['pm.*', '!pm.ai.llm-services'], ['pm.*', '!pm.ai.llm-services'], true],
         ['ai_group', ['pm.ai.*'], ['pm.ai.*'], true],
-        ['custom_grant', ['pm.ai.ai-*'], ['pm.ai.ai-*', 'pm.ai.list'], true],
-        ['custom_deny', ['pm.*', '!pm.ai.ai-*'], ['pm.*', '!pm.ai.ai-*', '!pm.ai.list'], false],
-        ['disabled_deny', ['!pm.*', '!pm.ai.ai-*'], ['!pm.*', '!pm.ai.ai-*', '!pm.ai.list'], false],
-        ['models_only', ['pm.ai.l*'], ['pm.ai.l*', '!pm.ai.list'], false],
+        ['custom_grant', ['pm.ai.ai-*'], ['pm.ai.ai-*', 'pm.ai.employees'], true],
+        ['custom_deny', ['pm.*', '!pm.ai.ai-*'], ['pm.*', '!pm.ai.ai-*', '!pm.ai.employees'], false],
+        ['disabled_deny', ['!pm.*', '!pm.ai.ai-*'], ['!pm.*', '!pm.ai.ai-*', '!pm.ai.employees'], false],
+        ['models_only', ['pm.ai.l*'], ['pm.ai.l*'], false],
+        ['exclude_models', ['pm.*', '!pm.ai.l*'], ['pm.*', '!pm.ai.l*'], true],
+        ['other_prefix', ['pm.ai.e*'], ['pm.ai.e*', '!pm.ai.employees'], false],
         ['parent', ['pm.*', '!pm.ai'], ['pm.*', '!pm.ai'], false],
         ['enabled', ['pm.*'], ['pm.*'], true],
       ];
@@ -44,16 +47,12 @@ describe('ai settings permission migration', () => {
       const filter = { roleName: cases[0][0], dataSourceKey: 'main' };
       const strategy = { actions: ['view:own'] };
       await dataRoles.update({ filter, values: { strategy } });
-      const context = {
-        app,
-        db: app.db,
-        sequelize: app.db.sequelize,
-        queryInterface: app.db.sequelize.getQueryInterface(),
-      };
-      const migration = new Migration(context);
-
+      const { afterLoad } = await app.pm.get('acl').loadMigrations();
+      const migrations = afterLoad.filter((item) => item.name.startsWith('20261219174300-ai-settings-permission'));
+      expect(migrations).toHaveLength(1);
+      const migrator = app.db.createMigrator({ migrations });
       for (let pass = 0; pass < 2; pass++) {
-        await migration.up();
+        expect(await migrator.up()).toHaveLength(pass === 0 ? 1 : 0);
         for (const [name, , expected, allowed] of cases) {
           const role = await roles.findOne({ filterByTk: name });
           expect([...(role.get('snippets') as string[])].sort(), name).toEqual([...other, ...expected].sort());
@@ -69,8 +68,8 @@ describe('ai settings permission migration', () => {
       expect(app.acl.can({ role: 'parent', resource: 'aiExtension', action: 'list' })).toBeNull();
       expect(app.acl.can({ role: 'denied', resource: 'aiExtension', action: 'list' })).toBeTruthy();
       const combined = (otherRole: string) => mergeRole(app.acl.getRoles(['parent', otherRole])).snippets;
-      expect(combined('denied')).toContain('!pm.ai.list');
-      expect(combined('enabled')).not.toContain('!pm.ai.list');
+      expect(combined('denied')).toContain('!pm.ai.employees');
+      expect(combined('enabled')).not.toContain('!pm.ai.employees');
       expect(app.acl.can({ role: 'granted', resource: 'roles.aiEmployees', action: 'list' })).toBeTruthy();
       expect(app.acl.can({ role: 'denied', resource: 'roles.aiEmployees', action: 'list' })).toBeNull();
       expect(app.acl.can({ role: 'denied', resource: 'llmServices', action: 'create' })).toBeTruthy();

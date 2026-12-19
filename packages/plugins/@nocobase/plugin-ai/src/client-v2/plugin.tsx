@@ -79,8 +79,8 @@ export const registerPluginAISettingsPages = (
     menuKey: 'ai',
     key: 'employees',
     icon: 'TeamOutlined',
-    title: t('Employee list'),
-    aclSnippet: 'pm.ai.list',
+    title: t('AI employees'),
+    aclSnippet: 'pm.ai.employees',
     componentLoader: () => import('./pages/EmployeesPage'),
     sort: 10,
   });
