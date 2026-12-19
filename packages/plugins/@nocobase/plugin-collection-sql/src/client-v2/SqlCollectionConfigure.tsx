@@ -69,6 +69,20 @@ type FieldInterfaceManager = {
 };
 
 const relationTypes = new Set(['hasOne', 'hasMany', 'belongsToMany', 'belongsTo']);
+// The SQL editor only sets type and uiSchema. Other interfaces may require a source, options or plugin configuration.
+const sqlValueInterfaces = new Set([
+  'input',
+  'textarea',
+  'integer',
+  'number',
+  'percent',
+  'checkbox',
+  'date',
+  'datetime',
+  'datetimeNoTz',
+  'time',
+  'json',
+]);
 const internalPreviewName = '__sqlPreview';
 
 function normalizeListResponse(response: unknown) {
@@ -182,7 +196,13 @@ function getFieldInterfaceOptions(manager: {
   const interfaces = manager?.getFieldInterfaces?.() || [];
   const grouped = new Map<
     string,
-    Array<{ availableTypes?: string[]; defaultType?: string; label: React.ReactNode; value: string }>
+    Array<{
+      availableTypes?: string[];
+      defaultType?: string;
+      label: React.ReactNode;
+      value: string;
+      canCorrectType: boolean;
+    }>
   >();
 
   interfaces
@@ -190,11 +210,19 @@ function getFieldInterfaceOptions(manager: {
     .forEach((fieldInterface) => {
       const group = String(fieldInterface.group || 'other');
       const items = grouped.get(group) || [];
+      const defaultType = (fieldInterface.default as { type?: string } | undefined)?.type;
       items.push({
         value: String(fieldInterface.name),
         label: (fieldInterface.title as React.ReactNode) || String(fieldInterface.name),
         availableTypes: fieldInterface.availableTypes as string[] | undefined,
-        defaultType: (fieldInterface.default as { type?: string } | undefined)?.type,
+        defaultType,
+        canCorrectType:
+          sqlValueInterfaces.has(String(fieldInterface.name)) &&
+          !fieldInterface.hidden &&
+          !fieldInterface.isAssociation &&
+          !!defaultType &&
+          defaultType !== 'virtual' &&
+          !relationTypes.has(defaultType),
       });
       grouped.set(group, items);
     });
@@ -259,7 +287,7 @@ function getSqlFieldInterfaceOptions(groups: ReturnType<typeof getFieldInterface
       label: group.label,
       options: group.options.filter((option) => {
         if (!fieldType) {
-          return true;
+          return option.canCorrectType;
         }
         return option.availableTypes?.includes(fieldType) || option.defaultType === fieldType;
       }),
@@ -296,6 +324,7 @@ export function buildSqlFieldsFromPreview(options: {
   currentFields?: SqlFieldRecord[];
   manager?: FieldInterfaceManager;
   preview?: SqlPreviewResult;
+  sqlChanged?: boolean;
 }) {
   const { currentFields = [], manager, preview } = options;
   const nextFields = new Map<string, SqlFieldRecord>();
@@ -320,6 +349,14 @@ export function buildSqlFieldsFromPreview(options: {
       });
     });
   } else {
+    // An empty result can omit computed columns from the metadata. Keep their saved settings for the same SQL.
+    if (!options.sqlChanged && !preview?.error && preview?.data?.length === 0) {
+      currentFields.forEach((field) => {
+        if (field?.name) {
+          nextFields.set(field.name, field);
+        }
+      });
+    }
     Object.entries(previewFields).forEach(([column, field]) => {
       nextFields.set(column, {
         name: column,
@@ -412,6 +449,7 @@ export function SqlStatementConfigureItem(props: CollectionTemplateConfigureItem
   const sql = Form.useWatch('sql', props.form);
   const manager = ctx.dataSourceManager.collectionFieldInterfaceManager as FieldInterfaceManager;
   const autoPreviewRunRef = useRef(false);
+  const previewedSqlRef = useRef(initialSql);
   const confirmedSqlRef = useRef<string | undefined>(initialSql);
   const editingRef = useRef(!initialSql);
   const markEditing = useCallback(() => {
@@ -446,7 +484,7 @@ export function SqlStatementConfigureItem(props: CollectionTemplateConfigureItem
     },
   );
   const applyPreviewResult = useCallback(
-    (data?: SqlPreviewResult) => {
+    (data: SqlPreviewResult, statement: string) => {
       const previewResult = normalizeSqlPreviewResult(data);
       const currentSources = props.form.getFieldValue('sources') || [];
       const currentFields = props.form.getFieldValue('fields') || [];
@@ -454,7 +492,9 @@ export function SqlStatementConfigureItem(props: CollectionTemplateConfigureItem
         currentFields: Array.isArray(currentFields) ? currentFields : [],
         manager,
         preview: previewResult,
+        sqlChanged: statement !== previewedSqlRef.current,
       });
+      previewedSqlRef.current = statement;
       props.form.setFieldValue(
         'sources',
         Array.from(
@@ -490,7 +530,7 @@ export function SqlStatementConfigureItem(props: CollectionTemplateConfigureItem
       }
       try {
         const data = await request.runAsync(currentSql);
-        applyPreviewResult(data);
+        applyPreviewResult(data, currentSql);
         if (options.confirm) {
           markConfirmed(currentSql);
         }
@@ -590,7 +630,7 @@ export function SqlFieldsConfigureItem(props: CollectionTemplateConfigureItemPro
     | undefined;
   const preview = useMemo(() => normalizeSqlPreviewResult(rawPreview), [rawPreview]);
   const watchedSources = Form.useWatch('sources', props.form);
-  const watchedFields = Form.useWatch('fields', props.form);
+  const watchedFields = Form.useWatch('fields', { form: props.form, preserve: true });
   const sources = useMemo(() => (Array.isArray(watchedSources) ? watchedSources : []), [watchedSources]);
   const fields = useMemo(() => (Array.isArray(watchedFields) ? watchedFields : []), [watchedFields]);
   const fieldOptions = useMemo(() => getFieldInterfaceOptions(manager), [manager]);
@@ -715,12 +755,22 @@ export function SqlFieldsConfigureItem(props: CollectionTemplateConfigureItemPro
           return <Tag>{compileLegacyTemplate(fieldInterface?.title || value, t)}</Tag>;
         }
 
+        // A type inferred from a sample value is only a default, even after the field has been saved.
+        const previewField = preview.fields?.[record.name];
+        const isInferred =
+          !!rawPreview &&
+          !previewField?.source &&
+          !previewField?.type &&
+          !previewField?.interface &&
+          (!preview.data?.length || Object.prototype.hasOwnProperty.call(preview.data[0], record.name));
+        const options = getSqlFieldInterfaceOptions(fieldOptions, isInferred ? undefined : record.type);
+
         return (
           <Select
             allowClear
             popupMatchSelectWidth={false}
             style={{ width: '100%' }}
-            options={getSqlFieldInterfaceOptions(fieldOptions, record.type).map((group) => ({
+            options={options.map((group) => ({
               label: compileLegacyTemplate(group.label, t),
               options: group.options.map((option) => ({
                 value: option.value,
@@ -728,6 +778,9 @@ export function SqlFieldsConfigureItem(props: CollectionTemplateConfigureItemPro
               })),
             }))}
             value={value || 'input'}
+            labelRender={({ label }) =>
+              label ?? compileLegacyTemplate(manager?.getFieldInterface?.(value)?.title || value, t)
+            }
             onChange={(nextInterface) => {
               const fieldInterface = manager?.getFieldInterface?.(nextInterface);
               updateField(index, {
