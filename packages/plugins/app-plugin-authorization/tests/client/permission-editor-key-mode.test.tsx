@@ -1061,6 +1061,74 @@ describe('the role permission editor', () => {
     expect(within(shown).getByRole('checkbox', { name: /View/ })).toBeChecked();
   });
 
+  it.each([
+    {
+      hiddenBy: 'the search only',
+      search: 'zzz',
+      target: 'resource:orders',
+      keptSearch: '',
+      keptFilter: 'Enabled',
+    },
+    {
+      hiddenBy: 'the filter only',
+      search: 'Users',
+      target: 'resource:users',
+      keptSearch: 'Users',
+      keptFilter: 'All',
+    },
+    {
+      hiddenBy: 'both the search and the filter',
+      search: 'zzz',
+      target: 'resource:users',
+      keptSearch: '',
+      keptFilter: 'All',
+    },
+  ])(
+    'clears only what hides the object a host asks for, when hidden by $hiddenBy',
+    async ({ search, target, keptSearch, keptFilter }) => {
+      const user = userEvent.setup();
+      // Orders is enabled and passes Enabled; Users is not.
+      const initial = { menus: [], grants: { 'orders/view': {} } };
+      const objects = [orders, users];
+      const view = render(
+        <Editor tab='objects' objects={objects} initial={initial} />,
+      );
+      const filters = screen.getByRole('group', { name: 'All' });
+      await user.click(
+        within(filters).getByRole('button', { name: 'Enabled' }),
+      );
+      await user.type(
+        screen.getByRole('textbox', { name: 'Search this tab' }),
+        search,
+      );
+      const label = target === 'resource:orders' ? 'Orders' : 'Users';
+      expect(screen.queryByRole('region', { name: label })).toBeNull();
+
+      view.rerender(
+        <Editor
+          tab='objects'
+          objects={objects}
+          initial={initial}
+          revealObjects={{ ids: [target] }}
+        />,
+      );
+      expect(screen.getByRole('region', { name: label })).toBeVisible();
+      expect(
+        screen.getByRole('textbox', { name: 'Search this tab' }),
+      ).toHaveValue(keptSearch);
+      expect(
+        within(filters).getByRole('button', { name: keptFilter }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      // What is set stays: Orders is still enabled wherever the kept search shows it.
+      const ordersRow = screen.queryByRole('region', { name: 'Orders' });
+      if (ordersRow)
+        expect(
+          within(ordersRow).getByRole('checkbox', { name: /View/ }),
+        ).toBeChecked();
+      else expect(keptSearch).toBe('Users');
+    },
+  );
+
   it('offers each View a page misses, naming its object', async () => {
     const user = userEvent.setup();
     render(

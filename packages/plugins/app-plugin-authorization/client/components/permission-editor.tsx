@@ -1663,10 +1663,24 @@ export function PermissionEditor({
       .size > 1;
   const groupOf = (object: PermissionObject): string =>
     grouped ? (object.group ?? words.otherGroup) : '';
-  /** Shows an object in Business operations, clearing what would hide it and unfolding its group, before the focus moves to it. */
+  const objectRisky = (object: PermissionObject): boolean =>
+    object.actions.some((action) => action.risk);
+  const objectWarned = (object: PermissionObject): boolean =>
+    gaps.some((gap) => gap.object.id === object.id) ||
+    warnings.some((warning) => warning.object.id === object.id) ||
+    warnedObject(object.id);
+  /** Whether an object passes the filter pill of Business operations. */
+  const passesFilter = (object: PermissionObject): boolean =>
+    (filter !== 'enabled' || objectStatus(object, value.grants).enabled > 0) &&
+    (filter !== 'risky' || objectRisky(object)) &&
+    (filter !== 'warnings' || objectWarned(object));
+  /**
+   * Shows an object in Business operations, before the focus moves to it: clears the search only when it hides the
+   * object, resets the filter only when the object does not pass it, and unfolds its group.
+   */
   const reveal = (object: PermissionObject): void => {
-    setQuery('');
-    setFilter('all');
+    if (!filterObjects([object], query).length) setQuery('');
+    if (!passesFilter(object)) setFilter('all');
     setToast(undefined);
     setPending(undefined);
     setCollapsedGroups((current) => {
@@ -2776,19 +2790,7 @@ export function PermissionEditor({
     </div>
   );
 
-  const objectRisky = (object: PermissionObject): boolean =>
-    object.actions.some((action) => action.risk);
-  const objectWarned = (object: PermissionObject): boolean =>
-    gaps.some((gap) => gap.object.id === object.id) ||
-    warnings.some((warning) => warning.object.id === object.id) ||
-    warnedObject(object.id);
-  const shownObjects = filterObjects(objects, query).filter(
-    (object) =>
-      (filter !== 'enabled' ||
-        objectStatus(object, value.grants).enabled > 0) &&
-      (filter !== 'risky' || objectRisky(object)) &&
-      (filter !== 'warnings' || objectWarned(object)),
-  );
+  const shownObjects = filterObjects(objects, query).filter(passesFilter);
   const groups = [...new Set(shownObjects.map(groupOf))].sort(
     (left, right) =>
       Number(left === words.otherGroup) - Number(right === words.otherGroup),
