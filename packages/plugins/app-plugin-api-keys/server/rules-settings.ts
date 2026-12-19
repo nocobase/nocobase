@@ -237,10 +237,11 @@ export async function updateRules(
   const legacy = legacyMaxDays(config);
   const extra: NamedEntryChangePlan['changes'][number][] = [];
   // While the former name sets the longest lifetime, `personalMaxDays` itself is at its default of 0, so "no limit" has
-  // to be saved as a value and the former name's value is reached by removing the one saved.
+  // to be saved as a value and the former name's value is reached by removing the one saved. Only the exact value
+  // compares equal: anything else, a negative number included, is saved and checked like any other value.
   if (personalMaxDays !== undefined && legacy !== undefined) {
     const path = pathOf('personalMaxDays');
-    if (ruleDays(personalMaxDays) === legacy) {
+    if (personalMaxDays === (legacy ?? 0)) {
       if (config.isStored(path)) extra.push({ op: 'unset', path });
       personalMaxDays = undefined;
     } else if (

@@ -11,8 +11,17 @@ import { validateApiKeysConfig, type ApiKeysConfig } from '../server/config.js';
 import { resolveRules } from '../server/rules.js';
 import { readRulesView, updateRules } from '../server/rules-settings.js';
 
-/** Validates `value` as if every field it gives came from config.yml, and returns what was reported. */
-function validate(value: ApiKeysConfig, stored: readonly string[] = []) {
+/**
+ * Validates `value` as if every field it gives came from config.yml, except those in `stored`, and returns what was
+ * reported. `deployed` is what config.yml sets under the stored values, by default the fields not stored.
+ */
+function validate(
+  value: ApiKeysConfig,
+  stored: readonly string[] = [],
+  deployed: ApiKeysConfig = Object.fromEntries(
+    Object.entries(value).filter(([path]) => !stored.includes(path)),
+  ),
+) {
   const issues: string[] = [];
   const context: ConfigValidationContext = {
     error: (path, message) => issues.push(`error ${path}: ${message}`),
@@ -21,6 +30,7 @@ function validate(value: ApiKeysConfig, stored: readonly string[] = []) {
       value[path as keyof ApiKeysConfig] !== undefined &&
       !stored.includes(path),
     isStored: (path) => stored.includes(path),
+    deployed: (path) => deployed[path as keyof ApiKeysConfig],
   };
   validateApiKeysConfig(value, context);
   return issues;
@@ -79,6 +89,24 @@ describe('apiKeys configuration', () => {
         ['personalMaxDays', 'personalDefaultDays'],
       ).map((issue) => issue.split(':')[0]),
     ).toEqual(['warning maxScopedKeyDays', 'error personalDefaultDays']);
+  });
+
+  it('still refuses two names in config.yml that disagree under a stored value', () => {
+    expect(
+      validate(
+        { maxScopedKeyDays: 90, personalMaxDays: 0 },
+        ['personalMaxDays'],
+        { maxScopedKeyDays: 90, personalMaxDays: 30 },
+      ).map((issue) => issue.split(':')[0]),
+    ).toEqual(['error maxScopedKeyDays']);
+    // Names that agree in config.yml stay a warning whatever the store saves over them.
+    expect(
+      validate(
+        { maxScopedKeyDays: 90, personalMaxDays: 0 },
+        ['personalMaxDays'],
+        { maxScopedKeyDays: 90, personalMaxDays: 90 },
+      ).map((issue) => issue.split(':')[0]),
+    ).toEqual(['warning maxScopedKeyDays']);
   });
 
   it('lets an unset default expiry follow a shorter longest-allowed', () => {

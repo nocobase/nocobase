@@ -123,27 +123,34 @@ export function validateApiKeysConfig(
     );
     return false;
   };
-  const maxValid = maxDays('personalMaxDays');
+  maxDays('personalMaxDays');
   let max = ruleDays(value.personalMaxDays);
   if (value.maxScopedKeyDays !== undefined && maxDays('maxScopedKeyDays')) {
     const legacy = ruleDays(value.maxScopedKeyDays);
-    // The former name can only come from config.yml, so a value saved to the store wins over it in the usual order,
-    // as a value an earlier version saved from the settings page did; only two names in config.yml (or one there and
-    // one in the environment) can disagree.
-    if (context.isStored?.('personalMaxDays') === true)
+    // The two names are compared as the deployment sets them (config.yml and the environment), before a value saved
+    // to the store applies over both: a saved value may replace the former name, but cannot hide that config.yml
+    // disagrees with itself. A host without layers counts a stored value as not the deployment's.
+    const deployedMax = context.deployed
+      ? context.deployed('personalMaxDays')
+      : context.isStored?.('personalMaxDays') !== true &&
+          context.isUserProvided('personalMaxDays')
+        ? value.personalMaxDays
+        : undefined;
+    if (deployedMax === undefined) {
+      // A value saved to the store wins over the former name; without one, the former name sets the limit.
+      if (!explicit('personalMaxDays')) max = legacy;
       context.warning(
         'maxScopedKeyDays',
         'is a former name: rename it to apiKeys.personalMaxDays.',
         { fix: 'Rename apiKeys.maxScopedKeyDays to apiKeys.personalMaxDays.' },
       );
-    else if (!explicit('personalMaxDays')) {
-      max = legacy;
-      context.warning(
-        'maxScopedKeyDays',
-        'is a former name: rename it to apiKeys.personalMaxDays.',
-        { fix: 'Rename apiKeys.maxScopedKeyDays to apiKeys.personalMaxDays.' },
-      );
-    } else if (maxValid && legacy !== max)
+    } else if (
+      (deployedMax === null ||
+        (isWholeNumber(deployedMax) &&
+          deployedMax >= 0 &&
+          deployedMax <= MAX_RULE_DAYS)) &&
+      ruleDays(deployedMax) !== legacy
+    )
       context.error(
         'maxScopedKeyDays',
         'is a former name of apiKeys.personalMaxDays and disagrees with it: remove it.',

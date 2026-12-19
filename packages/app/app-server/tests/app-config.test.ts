@@ -1725,6 +1725,36 @@ describe('runtime configuration', () => {
     }
   });
 
+  it('gives validators the deployment value under a stored one', async () => {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(file, 'feature:\n  count: 3\n');
+    const seen: unknown[] = [];
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1, limit: 5 },
+            writable: true,
+            validate: (value: { count: number }, context) => {
+              seen.push([
+                value.count,
+                context.deployed?.('count'),
+                context.deployed?.('limit'),
+              ]);
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    await config.attachStore(memoryStore({ initial: { 'feature.count': 7 } }));
+    // The stored 7 wins, while the deployment's own 3 stays visible and a code default is not the deployment's.
+    expect(config.get('feature.count')).toBe(7);
+    expect(seen.at(-1)).toEqual([7, 3, undefined]);
+  });
+
   it('lets a field that declares several scalar types change type in the store, and only that field', async () => {
     const { config, store, deployment } = await fixture();
     for (const legacy of [true, false]) {

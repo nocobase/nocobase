@@ -209,6 +209,39 @@ describe('with the former name in config.yml', () => {
   });
 });
 
+describe('with no limit under the former name in config.yml', () => {
+  const test = createAppTest({
+    createServer: createStandaloneServer,
+    scope: 'test',
+    config: { ...base, apiKeys: { maxScopedKeyDays: 0 } },
+  });
+
+  test('an invalid lifetime is refused and leaves the saved one and the revision as they were', async ({
+    testApp,
+  }) => {
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    expect((await save(admin, { personalMaxDays: 30 })).status).toBe(200);
+    const before = await read(admin);
+    expect(before.personalMaxDays).toBe(30);
+    // -1 is no lifetime at all, not the former name's "no limit".
+    const refused = await save(admin, { personalMaxDays: -1 });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error.reason).toBe('CONFIG_INVALID');
+    expect(await read(admin)).toMatchObject({
+      personalMaxDays: 30,
+      configuration: { revision: before.configuration.revision },
+      fields: { personalMaxDays: { source: 'store', restoreValue: null } },
+    });
+    // Restoring returns to the former name's "no limit".
+    const restored = await save(admin, { restore: ['personalMaxDays'] });
+    expect(restored.status).toBe(200);
+    expect((await restored.json()).data.rules).toMatchObject({
+      personalMaxDays: null,
+      fields: { personalMaxDays: { source: 'config', stored: false } },
+    });
+  });
+});
+
 describe('without a configuration store', () => {
   // The application saves no settings at runtime, and the environment lifts config.yml's limit.
   const test = createAppTest({

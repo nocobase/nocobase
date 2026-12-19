@@ -1178,6 +1178,7 @@ export class AppConfig {
       this.sections,
       explicitValues,
       store.raw(),
+      mergedConfig(new Config(), sources.deployed, sources.env).raw(),
     );
     // Validator messages are developer-authored and may quote values. Never echo a secret in diagnostics.
     const secrets = new Map<string, SecretMatch>();

@@ -80,6 +80,7 @@ export async function validateConfigSections(
   sections: ReadonlyMap<string, AppConfigRules>,
   explicitValues: ConfigMap = overrides,
   stored: ConfigMap = {},
+  deployed: ConfigMap = overrides,
 ): Promise<ConfigIssue[]> {
   const issues: ConfigIssue[] = [];
   for (const [section, rules] of sections) {
@@ -100,6 +101,7 @@ export async function validateConfigSections(
       issues,
       current,
       stored,
+      deployed,
     );
     for (const validator of rules.validators) {
       try {
@@ -124,7 +126,14 @@ export async function validateConfigSections(
       const { scoped } = match;
       const full = section + '.' + entryPath;
       const local: ConfigVariantValidationContext = {
-        ...createValidationContext(full, overrides, issues, current, stored),
+        ...createValidationContext(
+          full,
+          overrides,
+          issues,
+          current,
+          stored,
+          deployed,
+        ),
         section,
         entryPath,
         name: entryPath.split('.').at(-1)!,
@@ -222,6 +231,7 @@ function createValidationContext(
   issues: ConfigIssue[],
   current: ConfigMap,
   stored: ConfigMap,
+  deployed: ConfigMap,
 ): ConfigValidationContext {
   const push = (
     level: ConfigIssue['level'],
@@ -247,6 +257,8 @@ function createValidationContext(
     isUserProvided: (path) =>
       readPath(overrides, [...splitPath(section), ...splitPath(path)]) !==
       undefined,
+    deployed: (path) =>
+      readPath(deployed, [...splitPath(section), ...splitPath(path)]),
   };
 }
 
