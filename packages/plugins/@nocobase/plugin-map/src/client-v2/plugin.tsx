@@ -31,6 +31,7 @@ export class PluginMapClient extends Plugin {
     this.pluginSettingsManager.addPageTabItem({
       menuKey: 'map',
       key: 'index',
+      aclSnippet: 'pm.map.configuration',
       title: this.t('Map manager'),
       componentLoader: () => import('./pages/Configuration'),
     });
