@@ -120,20 +120,49 @@ function CreateForm({
     clearGrants,
   } = usePersonalKeyForm(t, { grantable, onCreated });
 
-  // After a failed submission, note the rows with a records error that the table does not show now, such as rows on
-  // another tab or filtered out by its search: their errors are repeated under the table, which then takes focus.
+  // After a failed submission, the focus goes to the first error from the top of the page. Rows with a records error
+  // go in the order the table shows them; while the table shows none of them, such as when they are on another tab,
+  // filtered out or in a folded group, it first shows the first one, keeping the grants. A row it still cannot show
+  // has its error repeated under the table.
+  const [reveal, setReveal] = useState<{
+    readonly resources: readonly {
+      readonly type: string;
+      readonly id: string;
+    }[];
+  }>();
   const [unseen, setUnseen] = useState<{ readonly rows: readonly string[] }>();
+  const recordsErrors = (): readonly string[] =>
+    Object.keys(fieldErrors)
+      .filter((field) => field.startsWith('records:'))
+      .map((field) => field.slice('records:'.length));
+  const hiddenRows = (): readonly string[] =>
+    recordsErrors().filter(
+      (business) => !document.getElementById(recordsId(business)),
+    );
   useEffect(() => {
     if (!failures) return;
-    // oxlint-disable-next-line react-hooks/set-state-in-effect -- Which rows the table rendered is only known from the DOM.
-    setUnseen({
-      rows: Object.keys(fieldErrors)
-        .filter((field) => field.startsWith('records:'))
-        .map((field) => field.slice('records:'.length))
-        .filter((business) => !document.getElementById(recordsId(business))),
-    });
+    const errored = recordsErrors();
+    const hidden = hiddenRows();
+    if (errored.length && hidden.length === errored.length) {
+      // oxlint-disable-next-line react-hooks/set-state-in-effect -- Which rows the table rendered is only known from the DOM.
+      setReveal({
+        resources: hidden.map(
+          (business) =>
+            grants.find((grant) => grant.resource.id === business)
+              ?.resource ?? { type: 'resource', id: business },
+        ),
+      });
+      return;
+    }
+    setUnseen({ rows: hidden });
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- Checked once per failed submission, not on every edit.
   }, [failures]);
+  useEffect(() => {
+    if (!reveal) return;
+    // oxlint-disable-next-line react-hooks/set-state-in-effect -- Which rows the table shows now is only known from the DOM.
+    setUnseen({ rows: hiddenRows() });
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- Checked once the table has shown the rows asked for.
+  }, [reveal]);
   const unseenErrors = (unseen?.rows ?? []).flatMap((business) => {
     const message = fieldErrors[`records:${business}`];
     return message ? [{ business, message }] : [];
@@ -141,7 +170,6 @@ function CreateForm({
   const tableError =
     Boolean(fieldErrors.permissions) || unseenErrors.length > 0;
 
-  // Then focus the first error from the top of the page: rows the table shows go in the order it shows them.
   useEffect(() => {
     if (!unseen) return;
     const fields: [string, string][] = [
@@ -159,8 +187,9 @@ function CreateForm({
     focusFirst([
       ...(formError ? [FORM_ERROR_ID] : []),
       ...fields.filter(([field]) => fieldErrors[field]).map(([, id]) => id),
-      ...(tableError ? [PERMISSIONS_ID] : []),
+      ...(fieldErrors.permissions ? [PERMISSIONS_ID] : []),
       ...rows,
+      ...(unseen.rows.length ? [PERMISSIONS_ID] : []),
     ]);
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- Focus moves once per failed submission, not on every edit.
   }, [unseen]);
@@ -324,6 +353,7 @@ function CreateForm({
                 onRisky={updateRisky}
                 ceiling={grantable}
                 quick={quick}
+                reveal={reveal}
                 objectExtra={(resource) => {
                   if (!sources.has(resource.id) || !granted.has(resource.id))
                     return undefined;

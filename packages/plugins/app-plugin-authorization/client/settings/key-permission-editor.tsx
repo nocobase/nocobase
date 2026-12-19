@@ -148,6 +148,19 @@ export interface KeyPermissionEditorProps {
     readonly id: string;
   }) => ReactNode;
   /**
+   * Shows the first of these resources' rows, in the table's order, each time a new request is passed: opens Business
+   * operations, clears the search and filter and unfolds its group, keeping the key's grants. The host moves the
+   * focus, such as to its `objectExtra` control in that row.
+   */
+  readonly reveal?:
+    | {
+        readonly resources: readonly {
+          readonly type: string;
+          readonly id: string;
+        }[];
+      }
+    | undefined;
+  /**
    * Told once the table is built, and again when it changes, which of the actions it offers are high risk: a host's
    * quick settings leave those out, so turning one on always goes through the table's warning.
    */
@@ -245,6 +258,7 @@ function KeyPermissionTable({
   header,
   quick,
   objectExtra,
+  reveal,
   onRisky,
   catalogPath = 'authorization/permissionSets/grantableOptions',
   systemKey = false,
@@ -534,6 +548,22 @@ function KeyPermissionTable({
     [limited, objectExtra, workspace, withRecords],
   );
 
+  // The rows a host asked to show, as the table's object ids; a new request only when the host makes one.
+  const revealObjects = useMemo(() => {
+    if (!reveal || !limited || !workspace) return undefined;
+    const wanted = new Set(reveal.resources.map(resourceKey));
+    return {
+      ids: limited.objects
+        .filter((object) =>
+          object.actions.some((action) => {
+            const binding = workspace.bindings.get(action.id);
+            return binding ? wanted.has(resourceKey(binding.resource)) : false;
+          }),
+        )
+        .map((object) => object.id),
+    };
+  }, [reveal, limited, workspace]);
+
   const risky = useMemo(() => {
     if (!limited || !workspace) return [];
     return [
@@ -693,6 +723,7 @@ function KeyPermissionTable({
         defaultTab={
           !objects.length && limited.settings.length ? 'settings' : 'objects'
         }
+        revealObjects={revealObjects}
         header={
           header || quickBar ? (
             <div className='grid min-w-0 gap-2'>

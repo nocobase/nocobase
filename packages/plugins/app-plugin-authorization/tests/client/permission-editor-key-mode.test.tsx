@@ -485,6 +485,7 @@ describe('the role permission editor', () => {
     readonly menuDefaults?: Readonly<Record<string, readonly string[]>>;
     readonly tab?: 'menus' | 'objects' | 'settings';
     readonly objects?: readonly PermissionObject[];
+    readonly revealObjects?: { readonly ids: readonly string[] };
   }) {
     const [value, setValue] = useState(props.initial);
     return (
@@ -496,6 +497,7 @@ describe('the role permission editor', () => {
         value={value}
         onChange={setValue}
         defaultTab={props.tab ?? (props.settings ? 'settings' : 'objects')}
+        revealObjects={props.revealObjects}
       />
     );
   }
@@ -1016,6 +1018,47 @@ describe('the role permission editor', () => {
     await user.click(screen.getByRole('tab', { name: 'Page access' }));
     await user.click(screen.getByRole('button', { name: /Adjust operations/ }));
     expect(screen.getByRole('region', { name: 'Orders' })).toBeVisible();
+  });
+
+  it('shows the first object a host asks for, in the order the table lists them, keeping what is set', async () => {
+    const user = userEvent.setup();
+    const initial = {
+      menus: [],
+      grants: { 'orders/view': {}, 'users/view': {} },
+    };
+    const objects = [
+      { ...orders, group: 'Sales' },
+      { ...users, group: 'Accounts' },
+    ];
+    const view = render(
+      <Editor tab='objects' objects={objects} initial={initial} />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Show or hide Sales' }),
+    );
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search this tab' }),
+      'zzz',
+    );
+    await user.click(screen.getByRole('tab', { name: 'Page access' }));
+    view.rerender(
+      <Editor
+        tab='objects'
+        objects={objects}
+        initial={initial}
+        revealObjects={{ ids: ['resource:users', 'resource:orders'] }}
+      />,
+    );
+    expect(
+      screen.getByRole('tab', { name: /Business operations/ }),
+    ).toHaveAttribute('aria-selected', 'true');
+    expect(
+      screen.getByRole('textbox', { name: 'Search this tab' }),
+    ).toHaveValue('');
+    const shown = screen.getByRole('region', { name: 'Orders' });
+    expect(shown).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Users' })).toBeVisible();
+    expect(within(shown).getByRole('checkbox', { name: /View/ })).toBeChecked();
   });
 
   it('offers each View a page misses, naming its object', async () => {
