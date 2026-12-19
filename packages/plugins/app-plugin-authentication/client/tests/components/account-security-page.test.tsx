@@ -479,13 +479,13 @@ describe('the devices section', () => {
         </>
       );
     }
-    let rerender!: () => void;
+    const view: { rerender?: () => void } = {};
     const refresh = vi.fn(async () => {
       session = {
         ...session,
         session: { id: 's2', token: 'renewed' },
       };
-      rerender();
+      view.rerender?.();
     });
     function Host() {
       return (
@@ -495,7 +495,7 @@ describe('the devices section', () => {
       );
     }
     const tree = render(<Host />);
-    rerender = () => tree.rerender(<Host />);
+    view.rerender = () => tree.rerender(<Host />);
     await screen.findByText('2 devices');
     fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
     fireEvent.change(screen.getByLabelText('Current password'), {
