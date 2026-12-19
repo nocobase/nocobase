@@ -29,6 +29,7 @@ export interface PluginSettingsMenuItemOptions {
    */
   sort?: number;
   aclSnippet?: string;
+  aclSnippetAliases?: readonly string[];
   isPinned?: boolean;
   hidden?: boolean;
   showTabs?: boolean;
@@ -43,6 +44,7 @@ export interface PluginSettingsPageItemOptions {
   componentLoader?: RouteType['componentLoader'];
   sort?: number;
   aclSnippet?: string;
+  aclSnippetAliases?: readonly string[];
   link?: string;
   hidden?: boolean;
   [index: string]: any;
@@ -64,6 +66,7 @@ export interface PluginSettingsPageType {
   readonly isTopLevel: boolean;
   readonly topLevelName: string;
   readonly aclSnippet: string | null;
+  readonly aclSnippetAliases?: readonly string[];
   readonly isPinned?: boolean;
   readonly hidden?: boolean;
   readonly showTabs?: boolean;
@@ -268,19 +271,38 @@ export class PluginSettingsManager<TApp extends BaseApplication<any> = BaseAppli
    * @param {string} name settings 名称
    * @returns {boolean} 是否允许访问
    */
-  hasAuth(name: string) {
+  hasAuth(name: string): boolean {
+    if (this.getAclSnippet(name) === 'pm') return this.aclSnippets.includes('pm') && !this.aclSnippets.includes('!pm');
     const allBlockedSnippet = this.getAclSnippet('*');
 
     if (allBlockedSnippet && this.aclSnippets.includes(`!${allBlockedSnippet}`)) {
       return false;
     }
 
-    const aclSnippet = this.getAclSnippet(name);
-    if (!aclSnippet) {
-      return true;
+    const page = this.pages[name];
+    if (page && !this.hasAuth(page.menuKey)) {
+      return false;
     }
 
-    return this.aclSnippets.includes(`!${aclSnippet}`) === false;
+    if (!page && this.menus[name]) {
+      const pages = this.getPageNamesByMenu(name);
+      // A menu sharing its key with a tab represents a group, not a gate on the other tabs.
+      const snippet = this.getAclSnippet(name);
+      const shared = pages.filter(
+        (key) =>
+          this.getAclSnippet(key) === snippet ||
+          (this.pages[key].aclSnippet === `${snippet}.list` && this.pages[key].aclSnippetAliases?.includes(snippet)),
+      );
+      if (shared.length && shared.length < pages.length) {
+        return pages.some((key) => !this.pages[key].hidden && this.isSnippetAllowed(key));
+      }
+    }
+    return this.isSnippetAllowed(name);
+  }
+
+  private isSnippetAllowed(name: string) {
+    const aliases = (this.pages[name] ?? this.menus[name])?.aclSnippetAliases ?? [];
+    return [this.getAclSnippet(name), ...aliases].every((key) => !this.aclSnippets.includes(`!${key}`));
   }
 
   /**
@@ -431,14 +453,13 @@ export class PluginSettingsManager<TApp extends BaseApplication<any> = BaseAppli
       includeHidden: boolean;
     },
   ) {
-    const menuIsAllow = this.hasAuth(menu.name);
+    const isAllow = this.hasAuth(menu.name);
 
     const children = this.sortPageNames(this.getPageNamesByMenu(menu.key))
       .map((pageName) => this.buildPageSnapshot(this.pages[pageName], options))
       .filter(Boolean) as PluginSettingsPageType[];
-    const isAllow = menuIsAllow || children.some((child) => child.isAllow);
 
-    if (options.filterAuth && children.length === 0) {
+    if (options.filterAuth && (!isAllow || children.length === 0)) {
       return null;
     }
 

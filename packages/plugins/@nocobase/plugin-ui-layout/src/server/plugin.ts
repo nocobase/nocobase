@@ -10,7 +10,7 @@
 import { Plugin } from '@nocobase/server';
 import type { ResourcerContext } from '@nocobase/resourcer';
 import type { Model } from '@nocobase/database';
-import { DEFAULT_ADMIN_UI_LAYOUT, NAMESPACE } from '../constants';
+import { DEFAULT_ADMIN_UI_LAYOUT, NAMESPACE, UI_LAYOUT_TYPE_DESKTOP, UI_LAYOUT_TYPE_MOBILE } from '../constants';
 import { ensureDefaultUiLayout } from './ensureDefaultUiLayout';
 
 const EMPTY_DESKTOP_ROUTE_FILTER = {
@@ -443,6 +443,22 @@ function getCurrentRoles(ctx: ResourcerContext) {
   return currentRoles.filter((role): role is string => typeof role === 'string');
 }
 
+// Older roles can exclude one route tab. Restrict the management list by type so custom layouts of the allowed type remain available.
+async function limitRouteSettingsList(ctx: ResourcerContext, next: () => Promise<void>) {
+  const names = getCurrentRoles(ctx);
+  if (names.includes('root')) return next();
+  const roles = ctx.app.acl.getRoles(names).filter((role) => role.snippetAllowed('desktopRoutes:list') === true);
+  if (!roles.length) return next();
+  const desktop = roles.some((role) => !role.snippets.has('!pm.routes.desktop'));
+  const mobile = roles.some((role) => !role.snippets.has('!pm.routes.mobile'));
+  if (!desktop && !mobile) ctx.throw(403);
+  if (desktop !== mobile) {
+    const layoutType = desktop ? UI_LAYOUT_TYPE_DESKTOP : UI_LAYOUT_TYPE_MOBILE;
+    ctx.action.mergeParams({ filter: { 'uiLayouts.layoutType': layoutType } });
+  }
+  return next();
+}
+
 async function getLayoutAccessibleRouteIds(ctx: ResourcerContext, layoutUid: string) {
   const currentRoles = getCurrentRoles(ctx);
   if (currentRoles.includes('root')) {
@@ -790,6 +806,7 @@ export class PluginUiLayoutServer extends Plugin {
     this.app.resourceManager.registerPreActionHandler('desktopRoutes:updateOrCreate', addDesktopRouteWriteLayout, {
       tag: DESKTOP_ROUTE_WRITE_LAYOUT_HANDLER_TAG,
     });
+    this.app.resourceManager.registerPreActionHandler('desktopRoutes:list', limitRouteSettingsList);
     this.app.resourceManager.registerPreActionHandler('desktopRoutes:listAccessible', addDesktopRouteLayoutFilter);
     this.app.resourceManager.registerPreActionHandler('desktopRoutes:getAccessible', addDesktopRouteGetLayoutFilter);
   }

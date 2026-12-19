@@ -33,6 +33,7 @@ export interface PluginSettingOptions {
    */
   sort?: number;
   aclSnippet?: string;
+  aclSnippetAliases?: readonly string[];
   link?: string;
   isTopLevel?: boolean;
   isPinned?: boolean;
@@ -51,6 +52,7 @@ export interface PluginSettingsPageType {
   isAllow?: boolean;
   topLevelName?: string;
   aclSnippet: string;
+  aclSnippetAliases?: readonly string[];
   children?: PluginSettingsPageType[];
   [index: string]: any;
 }
@@ -195,9 +197,31 @@ export class PluginSettingsManager {
    * @param {string} name settings 名称
    * @returns {boolean} 是否允许
    */
-  hasAuth(name: string) {
-    if (this.aclSnippets.includes(`!${this.getAclSnippet('*')}`)) return false;
-    return this.aclSnippets.includes(`!${this.getAclSnippet(name)}`) === false;
+  hasAuth(name: string): boolean {
+    if (this.getAclSnippet(name) === 'pm') return this.aclSnippets.includes('pm') && !this.aclSnippets.includes('!pm');
+    if (!name || this.aclSnippets.includes(`!${this.getAclSnippet('*')}`)) return false;
+    const separator = name.lastIndexOf('.');
+    const parent = separator > 0 ? name.slice(0, separator) : name.split('/')[0];
+    if (parent !== name && this.settings[parent] && !this.hasAuth(parent)) return false;
+
+    const children: PluginSettingOptions[] = Object.values(this.settings[name]?.children ?? {});
+    const snippet = this.getAclSnippet(name);
+    const shared = children.filter(
+      (child) =>
+        this.getAclSnippet(child.name) === snippet ||
+        (child.aclSnippet === `${snippet}.list` && child.aclSnippetAliases?.includes(snippet)),
+    );
+    if (shared.length && shared.length < children.length) {
+      return children.some((child) => !child.hidden && this.isSnippetAllowed(child.name));
+    }
+    return this.isSnippetAllowed(name);
+  }
+
+  private isSnippetAllowed(name: string) {
+    const snippet = this.getAclSnippet(name);
+    if (!snippet) return true;
+    const aliases = this.settings[name]?.aclSnippetAliases ?? [];
+    return [snippet, ...aliases].every((key) => !this.aclSnippets.includes(`!${key}`));
   }
 
   /**
@@ -239,6 +263,13 @@ export class PluginSettingsManager {
       .filter(Boolean)
       .sort((a, b) => (a?.sort || 0) - (b?.sort || 0));
     const { title, icon, aclSnippet, ...others } = pluginSetting;
+    if (
+      filterAuth &&
+      pluginSetting.children &&
+      Object.keys(pluginSetting.children).length &&
+      !children.some((child) => !child?.hidden)
+    )
+      return null;
     return {
       isTopLevel: name === pluginSetting.topLevelName,
       ...others,
