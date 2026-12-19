@@ -1,3 +1,4 @@
+import { APP_NS } from '@nocobase/i18n';
 import type { Application } from '@nocobase/app-server/application';
 import {
   authenticationToken,
@@ -48,12 +49,20 @@ export default class SubmissionProvider extends ServiceProvider<Application> {
     await this.cleanup.addJob({
       name: 'prune',
       options: { every: 60 * 60 * 1000 },
+      meta: {
+        visibility: 'system',
+        overlap: 'skip',
+        title: { key: 'scheduler.prune.title', ns: APP_NS },
+        description: { key: 'scheduler.prune.description', ns: APP_NS },
+      },
       payload: {},
       execute: async () => {
         await pruneMutationReceipts(database.connection());
       },
     });
-    await this.cleanup.setup();
+  }
+  override async start(): Promise<void> {
+    await this.cleanup?.setup();
   }
   override async shutdown(): Promise<void> {
     await this.cleanup?.shutdown();

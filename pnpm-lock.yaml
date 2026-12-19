@@ -3887,9 +3887,6 @@ importers:
       '@nocobase/app-plugin-notification':
         specifier: workspace:^
         version: link:../app-plugin-notification
-      '@nocobase/app-plugin-scheduler':
-        specifier: workspace:^
-        version: link:../app-plugin-scheduler
       '@nocobase/app-server':
         specifier: workspace:^
         version: link:../../app/app-server
@@ -3905,6 +3902,9 @@ importers:
       '@nocobase/i18n':
         specifier: workspace:^
         version: link:../../libs/i18n
+      '@nocobase/jobs':
+        specifier: workspace:^
+        version: link:../../libs/jobs
       '@nocobase/service-provider':
         specifier: workspace:^
         version: link:../../libs/service-provider

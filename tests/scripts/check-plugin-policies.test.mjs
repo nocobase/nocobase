@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { policyErrors } from '../../scripts/check-plugin-policies.mjs';
+import {
+  importsSchedulerTokens,
+  policyErrors,
+} from '../../scripts/check-plugin-policies.mjs';
 
 const name = '@nocobase/app-plugin-knowledge';
 function check(policy, sections, registered = []) {
@@ -87,4 +90,22 @@ test('requires nonblank English and Chinese titles and descriptions', () => {
     'nocobase.description.en-US must be a non-empty string',
     'nocobase.description.zh-CN must be a non-empty string',
   ]);
+});
+
+test('built-in plugins must not import the deprecated scheduler token', () => {
+  const target = '@nocobase/app-plugin-scheduler/server/tokens';
+  for (const source of [
+    `import { schedulerServiceToken } from '${target}'`,
+    `export * from '${target}'`,
+    `await import('${target}')`,
+    `require('${target}')`,
+  ])
+    assert.equal(importsSchedulerTokens(source), true);
+  assert.equal(importsSchedulerTokens(`// import '${target}'`), false);
+  assert.equal(
+    importsSchedulerTokens(
+      "import {jobExecutorServiceToken} from '@nocobase/app-server/jobs'",
+    ),
+    false,
+  );
 });

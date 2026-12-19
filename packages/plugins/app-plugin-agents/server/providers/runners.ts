@@ -144,18 +144,45 @@ export class RunnersProvider extends ServiceProvider<AppPluginApplication> {
       });
       await executor.addJob({
         name: COLLECT_SCHEDULE,
+        meta: {
+          visibility: 'system',
+          overlap: 'skip',
+          title: { key: 'scheduler.skills.title', ns: ACCESS_NAMESPACE },
+          description: {
+            key: 'scheduler.skills.description',
+            ns: ACCESS_NAMESPACE,
+          },
+        },
         options: { every: SKILL_BLOBS_COLLECT_MS },
         payload: {},
         execute: collect,
       });
       await executor.addJob({
         name: 'RunDataPurge',
+        meta: {
+          visibility: 'system',
+          overlap: 'skip',
+          title: { key: 'scheduler.runs.title', ns: ACCESS_NAMESPACE },
+          description: {
+            key: 'scheduler.runs.description',
+            ns: ACCESS_NAMESPACE,
+          },
+        },
         options: { every: RUN_DATA_PURGE_INTERVAL_MS },
         payload: {},
         execute: purge,
       });
       await executor.addJob({
         name: 'ArchivedConversationPurge',
+        meta: {
+          visibility: 'system',
+          overlap: 'skip',
+          title: { key: 'scheduler.archived.title', ns: ACCESS_NAMESPACE },
+          description: {
+            key: 'scheduler.archived.description',
+            ns: ACCESS_NAMESPACE,
+          },
+        },
         options: { every: ARCHIVED_CONVERSATION_PURGE_INTERVAL_MS },
         payload: {},
         execute: purgeArchived,

@@ -203,6 +203,12 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
   ): ScheduleJob<Record<string, never>> {
     return {
       name: DEMO_DATA_RESET_JOB,
+      meta: {
+        visibility: 'system',
+        overlap: 'skip',
+        title: { key: 'scheduler.reset.title', ns: JOBS_SCOPE },
+        description: { key: 'scheduler.reset.description', ns: JOBS_SCOPE },
+      },
       options: {
         cron: '* * * * *',
         tz: schedule.timezone,

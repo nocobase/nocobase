@@ -3,6 +3,21 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'スキルファイルの整理',
+      description: '猶予期間を過ぎた未参照のスキルファイルを削除します。',
+    },
+    runs: {
+      title: '実行データの整理',
+      description:
+        '終了したエージェント実行の期限切れの処理データを削除します。',
+    },
+    archived: {
+      title: 'アーカイブ済み会話の削除',
+      description: '保存期間を過ぎたアーカイブ済みの会話を削除します。',
+    },
+  },
   access: {
     section: 'エージェントチーム',
     businessSection: 'エージェントチーム',

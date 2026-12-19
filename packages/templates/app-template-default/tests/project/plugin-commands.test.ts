@@ -7,6 +7,14 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import cliPlugins from '../../cli/plugins.js';
+
+it('omits the deprecated scheduler sync command', () => {
+  expect(cliPlugins.plugins.map((plugin) => plugin.packageName)).not.toContain(
+    '@nocobase/app-plugin-scheduler',
+  );
+});
+
 const appRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 interface AppPackageJson {

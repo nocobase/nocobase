@@ -1,4 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readdirSync, readFileSync } from 'node:fs';
+import ts from 'typescript6';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCliPluginsEditor } from '../packages/app/app-cli/src/lib/cli-plugins.ts';
@@ -11,6 +12,19 @@ const expectedSection = new Map([
   ['do-not-preinstall', null],
   ['deprecated', null],
 ]);
+
+const scheduler = '@nocobase/app-plugin-scheduler';
+
+export function importsSchedulerTokens(source) {
+  return (
+    source.includes(scheduler) &&
+    ts
+      .preProcessFile(source, true, true)
+      .importedFiles.some(
+        ({ fileName }) => fileName === scheduler + '/server/tokens',
+      )
+  );
+}
 
 export function policyErrors(plugin, template, registrations) {
   const errors = [];
@@ -43,7 +57,10 @@ export function policyErrors(plugin, template, registrations) {
   const enabled = policy === 'preinstall-and-enable';
   let hasEntry = false;
   for (const [side, packages] of Object.entries(registrations)) {
-    const providesEntry = Object.hasOwn(plugin.exports ?? {}, './' + side);
+    // The deprecated sync command remains exported only for older applications.
+    const providesEntry =
+      !(side === 'cli' && plugin.name === scheduler) &&
+      Object.hasOwn(plugin.exports ?? {}, './' + side);
     hasEntry ||= providesEntry;
     const required = enabled && providesEntry;
     if (packages.has(plugin.name) !== required)
@@ -82,6 +99,23 @@ if (process.argv[1] === import.meta.filename) {
     const manifest = join('plugins', entry.name, 'package.json');
     const path = join(root, manifest);
     if (!existsSync(path)) continue;
+    const cwd = join(root, 'plugins', entry.name);
+    for (const file of globSync('**/*.{ts,tsx,js,jsx,mts,cts,mjs,cjs}', {
+      cwd,
+      exclude: [
+        '**/node_modules/**',
+        '**/dist/**',
+        '**/coverage/**',
+        '.agents/**',
+      ],
+    })) {
+      if (importsSchedulerTokens(readFileSync(join(cwd, file), 'utf8'))) {
+        console.error(
+          `packages/plugins/${entry.name}/${file}: register schedules through @nocobase/app-server/jobs instead of Scheduler tokens`,
+        );
+        process.exitCode = 1;
+      }
+    }
     for (const error of policyErrors(
       JSON.parse(readFileSync(path, 'utf8')),
       template,

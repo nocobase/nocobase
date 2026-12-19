@@ -3,6 +3,23 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const esES: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Limpiar archivos de habilidades',
+      description:
+        'Eliminar archivos sin referencias tras el período de gracia.',
+    },
+    runs: {
+      title: 'Limpiar datos de ejecución',
+      description:
+        'Eliminar datos de proceso caducados de ejecuciones de agentes finalizadas.',
+    },
+    archived: {
+      title: 'Eliminar conversaciones archivadas',
+      description:
+        'Eliminar conversaciones archivadas al vencer el plazo de conservación.',
+    },
+  },
   access: {
     section: 'Equipo de agentes',
     businessSection: 'Equipo de agentes',

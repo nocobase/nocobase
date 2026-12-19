@@ -1,5 +1,11 @@
 import type { DemoModeResource } from './en-US.js';
 const resource: DemoModeResource = {
+  scheduler: {
+    reset: {
+      title: '重設示範資料',
+      description: '檢查是否到了每日重設時間，按時還原示範資料。',
+    },
+  },
   authorization: {
     title: '示範資料',
     read: '檢視',
