@@ -81,6 +81,7 @@ export class PluginUiLayoutClientV2 extends Plugin<Record<string, never>, Applic
       key: 'index',
       title: this.t('Desktop routes') as unknown as string,
       aclSnippet: 'pm.routes',
+      aclSnippetAliases: ['pm.routes.desktop'],
       componentLoader: () => import('./pages/RoutesPage'),
     });
 
@@ -89,6 +90,7 @@ export class PluginUiLayoutClientV2 extends Plugin<Record<string, never>, Applic
       key: 'mobile',
       title: this.t('Mobile routes') as unknown as string,
       aclSnippet: 'pm.routes',
+      aclSnippetAliases: ['pm.routes.mobile'],
       componentLoader: async () => {
         const module = await import('./pages/RoutesPage');
         return { default: module.MobileRoutesPage };

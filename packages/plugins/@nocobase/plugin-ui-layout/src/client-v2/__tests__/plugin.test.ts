@@ -89,6 +89,7 @@ describe('PluginUiLayoutClientV2', () => {
       key: 'index',
       title: 'Desktop routes',
       aclSnippet: 'pm.routes',
+      aclSnippetAliases: ['pm.routes.desktop'],
       componentLoader: expect.any(Function),
     });
     expect(app.pluginSettingsManager.addPageTabItem).toHaveBeenCalledWith({
@@ -96,6 +97,7 @@ describe('PluginUiLayoutClientV2', () => {
       key: 'mobile',
       title: 'Mobile routes',
       aclSnippet: 'pm.routes',
+      aclSnippetAliases: ['pm.routes.mobile'],
       componentLoader: expect.any(Function),
     });
     expect(app.pluginSettingsManager.addPageTabItem).not.toHaveBeenCalledWith(
@@ -135,6 +137,9 @@ describe('PluginUiLayoutClientV2', () => {
       Component: expect.any(Function),
     });
     expect(mobileSetting?.children?.[0]).not.toHaveProperty('link');
+    settingsApp.pluginSettingsManager.setAclSnippets(['pm.*', '!pm.routes.desktop']);
+    expect(settingsApp.pluginSettingsManager.get('routes.index')).toBeNull();
+    expect(settingsApp.pluginSettingsManager.get('routes.mobile')).not.toBeNull();
     settingsApp.pluginSettingsManager.setAclSnippets(['pm.*', '!pm.routes']);
     expect(settingsApp.pluginSettingsManager.get('ui-layout')).toBeNull();
     expect(settingsApp.pluginSettingsManager.get('ui-layout.index')).toBeNull();
