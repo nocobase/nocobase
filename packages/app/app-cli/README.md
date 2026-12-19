@@ -137,7 +137,7 @@ A command name nested with `:`, such as `export:csv`, sits in a nested topic, `a
 
 `plugin register` places enabled plugins in `dependencies`. With `--disabled` it installs the plugin in `devDependencies` and synchronizes Skills. Registering again moves an old `devDependencies` declaration into `dependencies`; without `--version` an ordinary application keeps the declared range. `--no-install` fixes the manifest without running the package manager, leaving the lockfile to the caller. The CLI parses and edits the client, server and CLI composition roots and formats them with the application's Prettier when available. Registration works without an application TypeScript installation.
 
-The first registration of a plugin marked `nocobase.pluginPolicy: "deprecated"` requires `--allow-deprecated`, including with `--disabled`. The CLI checks the installed manifest before editing the registration lists or copying Skills. The package manager may already have added the dependency. Existing registrations can be repeated or updated without the flag.
+The first registration of a plugin marked `nocobase.pluginPolicy: "deprecated"` requires `--allow-deprecated`, including with `--disabled`. The CLI checks the installed manifest before editing the registration lists or copying Skills. On rejection the CLI restores the application manifest and lockfile so a later Skills sync skips the rejected dependency. A plugin already in `devDependencies` stays preinstalled and still requires the flag to enable it. Existing registrations can be repeated or updated without the flag.
 
 `plugin update` upgrades one plugin, given by full name or short name, or every registered plugin when no name is given, and then synchronizes its Skills.
 

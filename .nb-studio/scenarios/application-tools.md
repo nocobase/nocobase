@@ -52,7 +52,7 @@ function: Application setup and operations
   {
     "key": "application-tools.reject-deprecated-plugin",
     "title": "An operator avoids registering a retired plugin by mistake",
-    "expected": "First registration stops with a replacement suggestion and the override flag. Legacy approval and task center both point to @nocobase/app-plugin-approvals."
+    "expected": "First registration and retries leave dependency declarations unchanged and suggest a replacement and the override flag. A later Skills sync adds no Skills from the rejected installation. Legacy approval and task center both point to @nocobase/app-plugin-approvals."
   },
   {
     "key": "application-tools.allow-deprecated-plugin",

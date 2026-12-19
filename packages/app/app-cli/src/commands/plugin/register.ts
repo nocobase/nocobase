@@ -7,6 +7,7 @@ import type { CommandSuccessStatus } from '@nocobase/cli-envelope';
 
 import { CommandError } from '../../command/errors.ts';
 import { AppCommand } from '../../context.ts';
+import { snapshotDependencyFiles } from '../../lib/package-manager.ts';
 import {
   addDependencyCommand,
   appPackageManager,
@@ -327,6 +328,8 @@ export default class PluginRegister extends AppCommand {
         !(wasDependency && hasNoRuntimeEntries(manifest)) &&
         !(await resolveRegisteredPluginNames(appRoot)).includes(packageName)
       ) {
+        // Skills sync and CLI discovery also scan unregistered dependencies.
+        await installed.restore?.();
         const replacement =
           packageName === '@nocobase/app-plugin-approval' ||
           packageName === '@nocobase/app-plugin-task-center'
@@ -359,7 +362,8 @@ export default class PluginRegister extends AppCommand {
       pluginDirectory: installed.directory,
     });
 
-    if (!plan.changed && !flags.disabled) {
+    // The package manager may have just enabled a Skills-only plugin by adding the dependency.
+    if (!plan.changed && !flags.disabled && wasDependency) {
       this.setStatus('success-noop');
       this.log(`${packageName} is already registered.`);
       return {
@@ -505,7 +509,11 @@ export default class PluginRegister extends AppCommand {
     development: boolean;
     version?: string;
   }): Promise<
-    | { directory: string; commands: PluginCommandInvocation[] }
+    | {
+        directory: string;
+        commands: PluginCommandInvocation[];
+        restore?: () => Promise<void>;
+      }
     | PluginRegisterInstallRequiredResult
   > {
     const existing = await installedPluginDirectory(appRoot, packageName);
@@ -552,6 +560,7 @@ export default class PluginRegister extends AppCommand {
       };
     }
 
+    const restore = await snapshotDependencyFiles(appRoot, packageManager);
     this.log(`${packageManager} ${args.join(' ')}`);
     // Under --json the package manager's own output would corrupt the one document on stdout, so it is collected
     // instead of shown; a failure then surfaces as the error the run fails with.
@@ -575,7 +584,7 @@ export default class PluginRegister extends AppCommand {
         `${packageManager} reported success but ${packageName} is not in node_modules.`,
       );
     }
-    return { directory, commands: [] };
+    return { directory, commands: [], restore };
   }
 
   private describe(
