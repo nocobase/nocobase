@@ -277,7 +277,7 @@ export const MobileAllRoutesProvider: React.FC<{ active: boolean }> = ({ childre
   }, [active]);
 
   return (
-    <MobileRoutesProvider action="list" refreshRef={refreshRef} manual>
+    <MobileRoutesProvider action="listRolePermissionTargets" refreshRef={refreshRef} manual>
       {children}
     </MobileRoutesProvider>
   );
