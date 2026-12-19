@@ -2,6 +2,80 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-19.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-19.1)
+
+### 🎉 新特性
+
+- **[Agent]** 新增 MCP 访问（MCP Server）：Claude Code、Cursor 等外部 AI 客户端可凭 API 密钥按调用者的权限使用应用的业务接口，并可在设置中启用、限制为只读和选择开放的模块。 ([#12186](https://github.com/nocobase/nocobase/pull/12186))
+- **[认证]** 在系统设置 › 身份认证中直接修改注册、密码、找回密码、会话和登录频率限制设置，无需重启即可生效；找回密码、邮箱验证和用户邀请立即使用在系统设置 › 通知中添加的发件服务，邮箱验证不再需要写代码。 ([#12234](https://github.com/nocobase/nocobase/pull/12234))
+- **[通知]** 在系统设置 › 通知中直接添加、修改和删除通知渠道并修改运行配置，页面样式和交互与邮箱一致；渠道改动、投递重试、频率限制和浏览器推送密钥保存后无需重启即可生效；新建邮件渠道会同时创建应用发件服务，密码重置和用户邀请也能使用。 ([#12235](https://github.com/nocobase/nocobase/pull/12235))
+- **[配置]** 外观设置中的品牌水印现在可以上传图片或填写路径、链接替换，留空则不显示水印，并与 Logo 和浏览器标签图标统一排布。 ([#12255](https://github.com/nocobase/nocobase/pull/12255))
+- **[用户]** 选人器按当前场景提供可用条件，并提示哪些已保存的条件缺少所需数据。 ([#12285](https://github.com/nocobase/nocobase/pull/12285))
+
+### 🚀 优化
+
+- **[客户端]** 手机端可用系统返回逐层关闭弹窗，也可拖动关闭导航和筛选抽屉。 ([#12209](https://github.com/nocobase/nocobase/pull/12209))
+- **[备份]** 在装有原生 tar 和并行 gzip（`pigz`）的系统上，创建和解压大型备份更快；还原时需要额外一份备份大小的临时空间。 ([#12215](https://github.com/nocobase/nocobase/pull/12215))
+- **[权限]**
+  - 权限检查的底层调试视图将不受限角色或整表授权覆盖的操作显示为全部记录和字段，不再标为“conditional”；系统密钥的专属权限集不再显示为密钥持有者的角色。 ([#12219](https://github.com/nocobase/nocobase/pull/12219))
+  - 权限编辑器在滚动时始终显示操作未生效的原因，分组标题与模块层级更清晰，半选框显示横杠、不可操作的勾选框显示为灰色，并优化了系统管理员和 API 密钥的说明文案。 ([#12237](https://github.com/nocobase/nocobase/pull/12237))
+  - 共享规则和限制规则的「共享给」「适用于」显示必填星号，并与「业务对象」统一为红色星号。 ([#12270](https://github.com/nocobase/nocobase/pull/12270))
+- **[API 密钥]**
+  - 系统设置「API 密钥」新增「系统密钥 / 成员密钥审查 / 密钥规则」顶部标签页与「个人密钥」入口，个人设置更名为「个人 API 密钥」，「与我相同」关闭时给出开启指引，名称单元格整格可点击，变更记录支持权限差异优先折叠并展示创建、编辑、轮换与闲置停用明细。 ([#12223](https://github.com/nocobase/nocobase/pull/12223))
+  - API 密钥的有效期和密钥规则中的时长改为与外观设置一致的浅灰分段选择，受规则限制的选项显示删除线，并支持方向键切换。 ([#12266](https://github.com/nocobase/nocobase/pull/12266))
+- **[邮箱]** 邮箱页面的按钮、弹窗、标签页和表格与系统其他页面保持一致，并支持在页面上直接编辑邮箱运行配置。 ([#12225](https://github.com/nocobase/nocobase/pull/12225))
+- **[配置]**
+  - 界面与外观的默认色彩模式和主题改用与偏好设置相同的图示卡片，保存后右下角提示并自动刷新页面生效；自定义侧栏页脚改为专业版和企业版功能。 ([#12227](https://github.com/nocobase/nocobase/pull/12227))
+  - 系统设置中的“界面与外观”页面更名为“外观”；在该页面可直接上传 Logo 和浏览器标签页图标，查看每张图片能否正常加载，并在浅色或深色、侧边栏展开或收起状态下预览页面。 ([#12241](https://github.com/nocobase/nocobase/pull/12241))
+- **[HTTP API]** `nocobase openapi check` 会报告 CLI 命令与同 tag 其他命令分开归组的路由，并给出应添加的 `cliRoute({ command })`；知识库索引设置的命令归入 `kb`。 ([#12230](https://github.com/nocobase/nocobase/pull/12230))
+- **[部署]**
+  - 读取大型发布包的元数据更快，应用主进程占用的内存更少。 ([#12238](https://github.com/nocobase/nocobase/pull/12238))
+  - 读取发布包时不再启动第二个 Node.js 进程：已安装 pigz 时使用 pigz 解压，内存占用减少约 100 MiB，并在不保留完整文件列表的情况下校验每个条目。 ([#12239](https://github.com/nocobase/nocobase/pull/12239))
+  - 未安装 pigz 时，扫描大型发布包的速度更快。 ([#12252](https://github.com/nocobase/nocobase/pull/12252))
+- **[Agent]** 可在业务操作中为角色和受限 API 密钥单独授予“使用 MCP”权限，与查看和管理 MCP 配置的权限分开。 ([#12240](https://github.com/nocobase/nocobase/pull/12240))
+- **[应用模板]** 系统设置默认打开用户管理，菜单按账号、AI 与消息、数据与文件、应用与系统顺序排列，并将 MCP 收入 AI 子菜单。 ([#12254](https://github.com/nocobase/nocobase/pull/12254))
+- **[界面]**
+  - 邮箱、插件、数据库、文件存储设置页和「我的邮箱」中的刷新统一为操作区末尾带提示的图标按钮，刷新时图标旋转并忽略重复点击。 ([#12256](https://github.com/nocobase/nocobase/pull/12256))
+  - 系统设置与个人设置中的说明和提示更简洁清晰，并提供前往偏好设置、系统设置地址、角色与权限及运行记录的独立入口。 ([#12267](https://github.com/nocobase/nocobase/pull/12267))
+  - 系统设置中的筛选栏（API 密钥成员审查、定时任务、插件）统一为搜索框在前、灰色分段筛选和「重置」按钮；邮箱账号页在没有可选状态时隐藏状态栏。 ([#12268](https://github.com/nocobase/nocobase/pull/12268))
+- **[通知]**
+  - 通知和邮箱设置页的失败提示可以点关闭或查看失败记录来收起，直到再次出现新的失败才会重新显示。 ([#12259](https://github.com/nocobase/nocobase/pull/12259))
+  - 通知设置页的刷新改为页头操作最右侧的图标按钮，悬停显示"刷新"提示，刷新时图标旋转并忽略重复点击。 ([#12263](https://github.com/nocobase/nocobase/pull/12263))
+- **[Agent 运行器]**
+  - 已连接的应用可通过 Runner 心跳获取主机 CPU 使用率、内存、交换空间、平均负载和运行时长。 ([#12265](https://github.com/nocobase/nocobase/pull/12265))
+  - Agent Runner 现在会按心跳下发的磁盘剩余空间阈值清理工作目录和领取任务。 ([#12299](https://github.com/nocobase/nocobase/pull/12299))
+- **[Skills]** 应用开发指引和界面示例在手机上默认保留表格并在表格内横向滚动，手机卡片改为按需选用。 ([#12274](https://github.com/nocobase/nocobase/pull/12274))
+- **[用户]** 将系统设置中的「用户管理」统一精简为「用户」（繁体中文为「使用者」、日文为「ユーザー」、韩文为「사용자」），与其他系统设置菜单保持一致。 ([#12297](https://github.com/nocobase/nocobase/pull/12297))
+
+### 🐛 修复
+
+- **[用户]**
+  - 接受邀请页为“姓名”“密码”标注必填，切换语言后错误提示随之切换；禁用操作被拒（如最后一位超级管理员）后无法在同一弹窗内重复提交；“撤销会话”确认框说明该账号会在所有浏览器和设备上退出登录。 ([#12214](https://github.com/nocobase/nocobase/pull/12214))
+  - 保护超级管理员和服务账号，并将角色分配与邀请限制在操作者的授权范围内。 ([#12262](https://github.com/nocobase/nocobase/pull/12262))
+  - 修复邀请时遗漏邮箱冲突、大角色成员筛选不完整及多标签页保存偏好时发生冲突的问题。 ([#12271](https://github.com/nocobase/nocobase/pull/12271))
+  - 修复接受邀请后登录卡住、语言闪烁、偏好请求死循环、用户操作与表单重试卡死、单选角色为空、邀请数量限制、用户范围选择器问题以及多处翻译错误。 ([#12275](https://github.com/nocobase/nocobase/pull/12275))
+  - 用户表单、邀请用户弹窗、知识库变更建议和实时示例新建任务表单的必填字段改为红色星号，并向读屏软件标明必填。 ([#12277](https://github.com/nocobase/nocobase/pull/12277))
+- **[权限]**
+  - 权限编辑器在模块或分组可开启的操作全部开启后显示为全选，再次点击可整组取消，用户管理的每个高危操作分别说明各自的风险。 ([#12216](https://github.com/nocobase/nocobase/pull/12216))
+  - 为内置「成员」角色添加成员时只提供用户并说明原因；成员类型被拒绝时会提示具体原因，不再显示通用错误。 ([#12242](https://github.com/nocobase/nocobase/pull/12242))
+  - 数据规则不再提供依赖缺失字段的范围，每次保存共享规则时都必须指定至少一个接收人。 ([#12243](https://github.com/nocobase/nocobase/pull/12243))
+- **[认证]**
+  - 身份认证设置中，单点登录或社交登录的提供方缺少客户端密钥等必填配置时不再显示为已开启，而是显示“待补全”并列出缺少的配置项。 ([#12220](https://github.com/nocobase/nocobase/pull/12220))
+  - 加固登录安全：禁用和已删除的账号在所有入口都会被拒绝，限流按真实客户端地址计算，登录和账号安全变更都会记入审计，生产环境不再创建默认的 admin123 管理员。 ([#12269](https://github.com/nocobase/nocobase/pull/12269))
+  - 修复了用户管理中的账号筛选和会话变更问题，并在账号绑定时隐藏配置不完整的登录提供商。 ([#12295](https://github.com/nocobase/nocobase/pull/12295))
+  - 修改密码并退出其他设备后，当前设备保持登录并正确标记为“当前设备”；服务器短暂出错不再把你登出；设备列表需要重新登录时会直接提示，而不再显示反复失败的重试按钮。 ([#12296](https://github.com/nocobase/nocobase/pull/12296))
+- **[Agent]** 支持移动端 Agent 对话面板右滑关闭、历史会话分层返回以及全屏打开后的正常逐级回退。 ([#12249](https://github.com/nocobase/nocobase/pull/12249))
+- **[应用模板]**
+  - 在手机上唤起软键盘时，顶部应用栏和页面标题栏始终留在屏幕上，Agent 面板也会贴合键盘上方的可见区域。 ([#12250](https://github.com/nocobase/nocobase/pull/12250))
+  - 手机端打开系统设置时显示可搜索的设置目录，任意设置页的返回箭头都会回到该目录，系统设置和个人设置目录都可一步返回离开前的页面。 ([#12251](https://github.com/nocobase/nocobase/pull/12251))
+- **[配置]** 「界面与外观」页中「系统设置入口」和「个人设置打开方式」的选项文字改为垂直居中。 ([#12257](https://github.com/nocobase/nocobase/pull/12257))
+- **[邮箱]**
+  - 防护恶意邮件 HTML、跨站绑定邮箱、明文保存凭据、未加密或指向内网的 IMAP/SMTP 连接，以及越权访问他人草稿与私有邮件数据。 ([#12261](https://github.com/nocobase/nocobase/pull/12261))
+  - 修复并发操作时邮件发送中断、附件缺失和邮箱同步失败的问题。 ([#12272](https://github.com/nocobase/nocobase/pull/12272))
+  - 修复团队邮箱内联图片裂图、选择初始同步日期时崩溃，以及转发或重新加载未下载正文的邮件的问题；邮箱设置可查看服务商配置键，多个 Gmail 推送地址逐条标注服务商，配置冲突后保留表单并补齐字段校验。 ([#12276](https://github.com/nocobase/nocobase/pull/12276))
+- **[通知]** 修复通知设置页刷新或更新加载状态时，表格行与已打开的行操作菜单被卸载重置的问题。 ([#12280](https://github.com/nocobase/nocobase/pull/12280))
+- **[Agent 运行器]** 单应用执行机偶发提前唤醒后会立即重新领取任务，Mac 执行机上报的可用内存也更准确。 ([#12293](https://github.com/nocobase/nocobase/pull/12293))
+
 ## [nocobase-v3-beta/2026-12-17.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-17.2)
 
 ### 🎉 新特性

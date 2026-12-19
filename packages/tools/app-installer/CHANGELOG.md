@@ -1,5 +1,19 @@
 # @nocobase/app-installer
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- dda452b: Document that a production installation needs its own initial administrator password: the authentication plugin's seed refuses to run without `users.initialAdmin` or with the example's `admin123` when `NODE_ENV=production`, so pass one with `--set-from-env users.initialAdmin.password=<VARIABLE>`.
+- 3c72762: Read release archives in one pass inside the calling process, inflating with pigz when it is installed and with Node's zlib otherwise, so no second Node.js process is started, and skip the full entry list when only selected files are needed.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [29323f4]
+- Updated dependencies [1fce6dc]
+- Updated dependencies [3c72762]
+- Updated dependencies [cf23bfe]
+  - @nocobase/tar@3.0.0-beta.1
+  - @nocobase/cli-envelope@3.0.0-beta.1
+
 ## 3.0.0-beta.0
 
 ## 0.1.0-beta.13
