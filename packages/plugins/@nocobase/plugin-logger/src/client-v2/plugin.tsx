@@ -18,11 +18,13 @@ export class PluginLoggerClientV2 extends Plugin<Record<string, never>, Applicat
       key: NAMESPACE,
       title: this.t('Logger'),
       icon: 'FileTextOutlined',
+      aclSnippet: 'pm.logger.logger',
     });
 
     this.pluginSettingsManager.addPageTabItem({
       menuKey: NAMESPACE,
       key: 'index',
+      aclSnippet: 'pm.logger.logger',
       title: this.t('Logger'),
       componentLoader: () => import('./pages/LogsDownloader'),
     });
