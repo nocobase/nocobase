@@ -8,7 +8,7 @@
  */
 
 import React from 'react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { FlowContext, FlowContextProvider, FlowEngine, FlowEngineProvider } from '@nocobase/flow-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IframeBlockModel } from '../models/IframeBlockModel';
@@ -264,6 +264,37 @@ describe('IframeBlockModel', () => {
       title: 'Allow',
       type: 'string',
     });
+  });
+
+  it('hides the environment group and still inserts record variables in the HTML editor', async () => {
+    const schema = getIframeSettingsFlow().steps.editIframe.uiSchema({ t: (key) => key });
+    const { 'x-component': HtmlEditor } = schema.html as {
+      'x-component': React.ComponentType<{ onChange: (value: string) => void }>;
+    };
+    const { ctx } = createFlowContext();
+    const onChange = vi.fn();
+    ctx.defineProperty('$env', {
+      meta: {
+        title: 'Variables and secrets',
+        type: 'object',
+        properties: async () => ({ COLOR: { title: 'Color', type: 'default' } }),
+      },
+    });
+    ctx.defineProperty('record', {
+      meta: {
+        title: 'Current record',
+        type: 'object',
+        properties: { title: { title: 'Record title', type: 'string' } },
+      },
+    });
+
+    renderWithEngineAndContext(<HtmlEditor onChange={onChange} />, ctx);
+    fireEvent.click(await screen.findByRole('button', { name: 'x' }));
+    const record = await screen.findByText('Current record');
+    expect(screen.queryByText('Variables and secrets')).not.toBeInTheDocument();
+    fireEvent.click(record);
+    fireEvent.click(await screen.findByText('Record title'));
+    expect(onChange).toHaveBeenCalledWith('{{ ctx.record.title }}');
   });
 
   it('renders allow help content from the settings schema', async () => {
