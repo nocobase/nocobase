@@ -184,9 +184,7 @@
     "lucide-react": "catalog:"
   },
   "dependencies": {
-    "@better-auth/core": "1.7.21",
-    "@nocobase/snowflake": "workspace:^",
-    "@sinclair/typebox": "catalog:",
+    "@better-auth/core": "catalog:",
     "better-auth": "catalog:",
     "hono": "catalog:",
     "knex": "catalog:",
@@ -213,9 +211,9 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-router": "catalog:",
-    "shadcn": "^4.13.1",
+    "shadcn": "catalog:",
     "tailwindcss": "catalog:",
-    "tw-animate-css": "^1.2.5",
+    "tw-animate-css": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
