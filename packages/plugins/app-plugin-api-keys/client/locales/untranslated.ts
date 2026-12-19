@@ -4,14 +4,20 @@ import type enUS from './en-US.js';
 
 type Resource = { readonly [key: string]: string | Resource };
 
+/** Messages translated so far, in the shape of the English ones; any left out stay English. */
+export type PartialResource = {
+  readonly [key: string]: string | PartialResource;
+};
+
 /**
- * The English copy for a language these pages are not translated into yet, with every plural in that language's own
- * forms beside the English ones: `_one` keeps the singular, every other form the plural, so a count never falls back to
- * another language.
+ * The English copy for a language these pages are not translated into yet, with the messages already translated laid
+ * over it, and every plural in that language's own forms beside the English ones: `_one` keeps the singular, every
+ * other form the plural, so a count never falls back to another language.
  */
 export function untranslated(
   source: typeof enUS,
   locale: string,
+  translated: PartialResource = {},
 ): LocaleResource<typeof enUS> {
   const categories = new Intl.PluralRules(locale).resolvedOptions()
     .pluralCategories;
@@ -42,5 +48,18 @@ export function untranslated(
     }
     return result;
   };
-  return convert(source) as unknown as LocaleResource<typeof enUS>;
+  const merge = (node: Resource, over: PartialResource): Resource => {
+    const result: Record<string, string | Resource> = { ...node };
+    for (const [key, value] of Object.entries(over)) {
+      const current = node[key];
+      result[key] =
+        typeof value === 'string' || typeof current !== 'object'
+          ? value
+          : merge(current, value);
+    }
+    return result;
+  };
+  return merge(convert(source), translated) as unknown as LocaleResource<
+    typeof enUS
+  >;
 }

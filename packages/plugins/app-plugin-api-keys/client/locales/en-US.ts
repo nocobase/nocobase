@@ -258,6 +258,8 @@ const messages = {
     errors: {
       conflict:
         'Someone else changed the settings first. The latest rules are loaded; check them and save again.',
+      conflictPending:
+        'Someone else changed the settings first, and this server has not loaded their change yet. Your changes are kept; save again in a moment.',
       readOnly: 'This application cannot save the rules while it runs.',
       locked: 'The deployment locks a rule you changed.',
       invalid: 'A rule is out of range. Check the values and save again.',

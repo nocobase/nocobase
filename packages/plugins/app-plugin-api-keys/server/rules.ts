@@ -58,15 +58,23 @@ export function resolveRules(
   };
 }
 
+/** Whether a rule was set rather than left at its default, by where its value comes from. */
+export function ruleIsSet(
+  config: Pick<AppConfigAccessor, 'get' | 'provenance'>,
+  section: ApiKeysConfig | undefined = config.get<ApiKeysConfig>('apiKeys'),
+): (field: ApiKeyRuleField) => boolean {
+  return (field) => {
+    const origin = config.provenance?.(`apiKeys.${field}`);
+    return origin
+      ? origin.source !== 'defaults'
+      : section?.[field] !== undefined && section[field] !== null;
+  };
+}
+
 /** The rules from an application's configuration, telling a rule left at its default by where its value comes from. */
 export function readConfiguredRules(
   config: Pick<AppConfigAccessor, 'get' | 'provenance'>,
 ): ApiKeyRules {
   const section = config.get<ApiKeysConfig>('apiKeys');
-  return resolveRules(section, (field) => {
-    const origin = config.provenance?.(`apiKeys.${field}`);
-    return origin
-      ? origin.source !== 'defaults'
-      : section?.[field] !== undefined && section[field] !== null;
-  });
+  return resolveRules(section, ruleIsSet(config, section));
 }

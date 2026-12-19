@@ -252,6 +252,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     shadowed: '已保存，但环境变量仍决定当前生效的值：{{names}}。',
     errors: {
       conflict: '其他人已先修改了设置。已加载最新规则，请检查后重新保存。',
+      conflictPending:
+        '其他人已先修改了设置，但当前服务尚未读取到。你的修改已保留，请稍后再次保存。',
       readOnly: '此应用运行时无法保存规则。',
       locked: '你修改的规则已被部署锁定。',
       invalid: '有规则超出允许范围，请检查后重新保存。',

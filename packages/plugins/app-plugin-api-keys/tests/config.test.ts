@@ -1,9 +1,15 @@
 // @vitest-environment node
-import type { ConfigValidationContext } from '@nocobase/app-server/config';
-import { describe, expect, it } from 'vitest';
+import {
+  AppConfigRevisionConflictError,
+  type AppConfigAccessor,
+  type AppConfigItem,
+  type ConfigValidationContext,
+} from '@nocobase/app-server/config';
+import { describe, expect, it, vi } from 'vitest';
 
 import { validateApiKeysConfig, type ApiKeysConfig } from '../server/config.js';
 import { resolveRules } from '../server/rules.js';
+import { readRulesView, updateRules } from '../server/rules-settings.js';
 
 /** Validates `value` as if every field it gives came from config.yml, and returns what was reported. */
 function validate(value: ApiKeysConfig, stored: readonly string[] = []) {
@@ -60,6 +66,21 @@ describe('apiKeys configuration', () => {
     );
   });
 
+  it('lets a stored longest lifetime win over the former name in config.yml', () => {
+    // An earlier version saved "no limit" from the page over `maxScopedKeyDays: 90`; the upgrade stores it as 0.
+    expect(
+      validate({ maxScopedKeyDays: 90, personalMaxDays: 0 }, [
+        'personalMaxDays',
+      ]).map((issue) => issue.split(':')[0]),
+    ).toEqual(['warning maxScopedKeyDays']);
+    expect(
+      validate(
+        { maxScopedKeyDays: 90, personalMaxDays: 30, personalDefaultDays: 60 },
+        ['personalMaxDays', 'personalDefaultDays'],
+      ).map((issue) => issue.split(':')[0]),
+    ).toEqual(['warning maxScopedKeyDays', 'error personalDefaultDays']);
+  });
+
   it('lets an unset default expiry follow a shorter longest-allowed', () => {
     // The default 90 days comes from the code, not from the deployment or the page.
     const issues: string[] = [];
@@ -107,5 +128,126 @@ describe('apiKeys configuration', () => {
     expect(
       resolveRules(value, (field) => value[field] !== undefined),
     ).toMatchObject(rules);
+  });
+});
+
+/** A configuration reading `section`, where `stored` paths come from the store over `base` (config.yml when given). */
+function fakeConfig(
+  section: ApiKeysConfig,
+  {
+    deployment = [],
+    stored = {},
+  }: {
+    deployment?: readonly string[];
+    stored?: Partial<Record<keyof ApiKeysConfig, unknown>>;
+  },
+) {
+  const defaults: Record<string, unknown> = {
+    allowSameAsMe: false,
+    personalMaxDays: 0,
+    personalDefaultDays: 90,
+    idleDisableDays: 0,
+  };
+  const sourceOf = (field: string) =>
+    field in stored
+      ? 'store'
+      : deployment.includes(field)
+        ? 'deployment'
+        : 'defaults';
+  const items = Object.keys(defaults).map(
+    (field) =>
+      ({
+        path: `apiKeys.${field}`,
+        value: section[field as keyof ApiKeysConfig],
+        source: sourceOf(field),
+        stored: field in stored,
+        editable: true,
+        baseValue: deployment.includes(field)
+          ? section[field as keyof ApiKeysConfig]
+          : defaults[field],
+        baseSource: deployment.includes(field)
+          ? { source: 'deployment', sourceName: 'config.yml' }
+          : { source: 'defaults' },
+      }) as unknown as AppConfigItem,
+  );
+  const merged = { ...defaults, ...section, ...stored };
+  return {
+    get: (path: string) =>
+      path === 'apiKeys'
+        ? merged
+        : merged[path.replace('apiKeys.', '') as keyof typeof merged],
+    provenance: (path: string) => {
+      const field = path.replace('apiKeys.', '');
+      return field in merged
+        ? { source: sourceOf(field), sourceName: 'config.yml' }
+        : undefined;
+    },
+    items: () => items,
+    update: vi.fn(),
+    reload: vi.fn(async () => ({ changedNamespaces: [] })),
+    revisions: () => ({ store: '1', deployment: 'd', env: 'e' }),
+    status: () => ({ store: { name: 'database', shared: true } }),
+    isStored: (path: string) => path.replace('apiKeys.', '') in stored,
+    layers: () => ({ defaults: { apiKeys: defaults }, overrides: {} }),
+  } as unknown as AppConfigAccessor & {
+    update: ReturnType<typeof vi.fn>;
+    reload: ReturnType<typeof vi.fn>;
+  };
+}
+
+describe('key rules settings', () => {
+  it('shows the former name in config.yml as the source and what restoring returns to', () => {
+    // config.yml has `maxScopedKeyDays: 90`; an earlier version saved "no limit" over it.
+    const saved = readRulesView(
+      fakeConfig(
+        { maxScopedKeyDays: 90 },
+        { deployment: ['maxScopedKeyDays'], stored: { personalMaxDays: 0 } },
+      ),
+      true,
+    );
+    expect(saved.personalMaxDays).toBeNull();
+    expect(saved.fields.personalMaxDays).toMatchObject({
+      source: 'store',
+      overridden: true,
+      restoreValue: 90,
+    });
+    const restored = readRulesView(
+      fakeConfig(
+        { maxScopedKeyDays: 90 },
+        { deployment: ['maxScopedKeyDays'] },
+      ),
+      true,
+    );
+    expect(restored.personalMaxDays).toBe(90);
+    expect(restored.fields.personalMaxDays).toMatchObject({
+      source: 'config',
+      stored: false,
+    });
+  });
+
+  it('restores a default expiry to what the longest lifetime allows', () => {
+    const view = readRulesView(
+      fakeConfig(
+        {},
+        { stored: { personalMaxDays: 30, personalDefaultDays: 7 } },
+      ),
+      true,
+    );
+    expect(view.personalDefaultDays).toBe(7);
+    expect(view.fields.personalDefaultDays).toMatchObject({
+      source: 'store',
+      overridden: false,
+      restoreValue: 30,
+    });
+  });
+
+  it('reads the store again when another process saved first', async () => {
+    const config = fakeConfig({}, {});
+    const conflict = new AppConfigRevisionConflictError('2');
+    config.update.mockRejectedValue(conflict);
+    await expect(
+      updateRules(config, { revision: '1', allowSameAsMe: true }, 'admin'),
+    ).rejects.toBe(conflict);
+    expect(config.reload).toHaveBeenCalledTimes(1);
   });
 });

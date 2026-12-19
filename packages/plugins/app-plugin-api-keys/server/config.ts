@@ -127,7 +127,16 @@ export function validateApiKeysConfig(
   let max = ruleDays(value.personalMaxDays);
   if (value.maxScopedKeyDays !== undefined && maxDays('maxScopedKeyDays')) {
     const legacy = ruleDays(value.maxScopedKeyDays);
-    if (!explicit('personalMaxDays')) {
+    // The former name can only come from config.yml, so a value saved to the store wins over it in the usual order,
+    // as a value an earlier version saved from the settings page did; only two names in config.yml (or one there and
+    // one in the environment) can disagree.
+    if (context.isStored?.('personalMaxDays') === true)
+      context.warning(
+        'maxScopedKeyDays',
+        'is a former name: rename it to apiKeys.personalMaxDays.',
+        { fix: 'Rename apiKeys.maxScopedKeyDays to apiKeys.personalMaxDays.' },
+      );
+    else if (!explicit('personalMaxDays')) {
       max = legacy;
       context.warning(
         'maxScopedKeyDays',

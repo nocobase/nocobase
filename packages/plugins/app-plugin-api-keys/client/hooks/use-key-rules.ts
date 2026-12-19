@@ -139,14 +139,37 @@ export function useKeyRules(
       });
     else toaster.show({ type: 'success', title });
   };
-  const showFailure = (cause: unknown) => {
+  const showFailure = async (cause: unknown) => {
     const reason = cause instanceof ApiClientError ? cause.reason : undefined;
+    if (reason === 'CONFIG_REVISION_CONFLICT') {
+      await loadAfterConflict();
+      return;
+    }
     toaster.show({
       type: 'error',
       title: t(`rules.errors.${REFUSALS[reason ?? ''] ?? 'failed'}`),
     });
-    // Somebody else saved first: load theirs, so saving again goes over the rules as they are now.
-    if (reason === 'CONFIG_REVISION_CONFLICT') reload();
+  };
+  /**
+   * Somebody else saved first: load theirs, so saving again goes over the rules as they are now. Until this server has
+   * read their change it still answers the revision that was refused; the draft then stays, as saving it again would
+   * only be refused again.
+   */
+  const loadAfterConflict = async () => {
+    const refused = rules?.configuration?.revision;
+    let latest: KeyRules | undefined;
+    try {
+      latest = await admin.rules();
+    } catch {
+      latest = undefined;
+    }
+    if (!latest || latest.configuration?.revision === refused) {
+      toaster.show({ type: 'error', title: t('rules.errors.conflictPending') });
+      return;
+    }
+    setRules(latest);
+    setDraft(draftOf(latest));
+    toaster.show({ type: 'error', title: t('rules.errors.conflict') });
   };
   const send = async (update: Omit<KeyRulesUpdate, 'revision'>) =>
     admin.saveRules({
@@ -168,7 +191,7 @@ export function useKeyRules(
       setDraft(draftOf(saved.rules));
       showSaved(saved.change, t('rules.saved'));
     } catch (cause) {
-      showFailure(cause);
+      await showFailure(cause);
     } finally {
       setSaving(false);
     }
@@ -187,7 +210,7 @@ export function useKeyRules(
       }));
       showSaved(saved.change, t('rules.restored'));
     } catch (cause) {
-      showFailure(cause);
+      await showFailure(cause);
     } finally {
       setSaving(false);
     }

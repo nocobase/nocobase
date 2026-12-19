@@ -6,6 +6,7 @@
  * `config.yml` can be overridden with "no limit" and restored again.
  */
 import {
+  AppConfigRevisionConflictError,
   commitNamedEntryChanges,
   planLeafPatch,
   type AppConfigAccessor,
@@ -18,8 +19,14 @@ import {
   API_KEY_RULE_FIELDS,
   ruleDays,
   type ApiKeyRuleField,
+  type ApiKeysConfig,
 } from './config.js';
-import { readConfiguredRules, type ApiKeyRules } from './rules.js';
+import {
+  readConfiguredRules,
+  resolveRules,
+  ruleIsSet,
+  type ApiKeyRules,
+} from './rules.js';
 
 /** Where a rule's value comes from: a default, `config.yml`, an environment variable, this page or the code. */
 export type ApiKeyRuleSource =
@@ -97,12 +104,14 @@ const SOURCES: Readonly<Record<AppConfigItem['source'], ApiKeyRuleSource>> = {
 
 const pathOf = (field: ApiKeyRuleField) => `apiKeys.${field}`;
 
-/** A rule's configuration value in the page's terms. */
-function shown(
-  field: ApiKeyRuleField,
-  value: unknown,
-): boolean | number | null {
-  return field === 'allowSameAsMe' ? value === true : ruleDays(value);
+/** The longest lifetime `maxScopedKeyDays`, its former name, sets in config.yml, in the page's terms; `undefined` without it. */
+function legacyMaxDays(
+  config: Pick<AppConfigAccessor, 'get' | 'provenance'>,
+): number | null | undefined {
+  return config.provenance?.('apiKeys.maxScopedKeyDays')?.source ===
+    'deployment'
+    ? ruleDays(config.get('apiKeys.maxScopedKeyDays'))
+    : undefined;
 }
 
 type ReadableConfig = Pick<
@@ -131,6 +140,15 @@ export function readRulesView(
   const items = new Map(
     (config.items?.() ?? []).map((item) => [item.path, item]),
   );
+  const section = config.get<ApiKeysConfig>('apiKeys') ?? {};
+  const isSet = ruleIsSet(config, section);
+  // While `personalMaxDays` is left at its default, the former name in config.yml sets it.
+  const fromConfigYml = legacyMaxDays(config) !== undefined;
+  /** What a rule becomes once the value saved here is removed, with the rules that follow it, in the page's terms. */
+  const restored = (field: ApiKeyRuleField, item: AppConfigItem) =>
+    resolveRules({ ...section, [field]: item.baseValue }, (other) =>
+      other === field ? item.baseSource?.source === 'deployment' : isSet(other),
+    )[field];
   const fields = Object.fromEntries(
     API_KEY_RULE_FIELDS.map((field): [ApiKeyRuleField, ApiKeyRuleSetting] => {
       const item = items.get(pathOf(field));
@@ -147,10 +165,14 @@ export function readRulesView(
         ];
       const editable =
         canConfigure && configuration?.storeEnabled === true && item.editable;
+      const fromLegacy = field === 'personalMaxDays' && fromConfigYml;
       return [
         field,
         {
-          source: SOURCES[item.source],
+          source:
+            item.source === 'defaults' && fromLegacy
+              ? 'config'
+              : SOURCES[item.source],
           editable,
           ...(item.editable || !item.readonlyReason
             ? {}
@@ -159,10 +181,10 @@ export function readRulesView(
             ? { env: item.variable }
             : {}),
           stored: item.stored,
-          overridden: item.stored && item.baseSource?.source === 'deployment',
-          ...(item.stored
-            ? { restoreValue: shown(field, item.baseValue) }
-            : {}),
+          overridden:
+            item.stored &&
+            (item.baseSource?.source === 'deployment' || fromLegacy),
+          ...(item.stored ? { restoreValue: restored(field, item) } : {}),
         },
       ];
     }),
@@ -207,19 +229,49 @@ export async function updateRules(
       })),
     });
   // The configuration says 0 for "no limit" and "off", so a null here can override a limit from config.yml.
-  const plan = planLeafPatch(config, 'apiKeys', {
-    allowSameAsMe: input.allowSameAsMe,
-    personalMaxDays: input.personalMaxDays === null ? 0 : input.personalMaxDays,
-    personalDefaultDays: input.personalDefaultDays,
-    idleDisableDays: input.idleDisableDays === null ? 0 : input.idleDisableDays,
-  });
+  let personalMaxDays =
+    input.personalMaxDays === null ? 0 : input.personalMaxDays;
   const unset: NamedEntryChangePlan['changes'][number][] = restored
     .filter((field) => config.isStored!(pathOf(field)))
     .map((field) => ({ op: 'unset', path: pathOf(field) }));
-  const { takesEffect, hint, shadowed } = await commitNamedEntryChanges(
-    config,
-    { changes: [...plan.changes, ...unset], shadowed: plan.shadowed },
-    { expectedRevision: revision, actor },
-  );
+  const legacy = legacyMaxDays(config);
+  const extra: NamedEntryChangePlan['changes'][number][] = [];
+  // While the former name sets the longest lifetime, `personalMaxDays` itself is at its default of 0, so "no limit" has
+  // to be saved as a value and the former name's value is reached by removing the one saved.
+  if (personalMaxDays !== undefined && legacy !== undefined) {
+    const path = pathOf('personalMaxDays');
+    if (ruleDays(personalMaxDays) === legacy) {
+      if (config.isStored(path)) extra.push({ op: 'unset', path });
+      personalMaxDays = undefined;
+    } else if (
+      personalMaxDays === 0 &&
+      config.provenance?.(path)?.source !== 'env'
+    ) {
+      extra.push({ op: 'set', path, value: 0 });
+      personalMaxDays = undefined;
+    }
+  }
+  const plan = planLeafPatch(config, 'apiKeys', {
+    allowSameAsMe: input.allowSameAsMe,
+    personalMaxDays,
+    personalDefaultDays: input.personalDefaultDays,
+    idleDisableDays: input.idleDisableDays === null ? 0 : input.idleDisableDays,
+  });
+  unset.push(...extra);
+  let committed: Awaited<ReturnType<typeof commitNamedEntryChanges>>;
+  try {
+    committed = await commitNamedEntryChanges(
+      config,
+      { changes: [...plan.changes, ...unset], shadowed: plan.shadowed },
+      { expectedRevision: revision, actor },
+    );
+  } catch (error) {
+    // Another process saved first, and this one may not have read it yet: read the store now, so the page loads the
+    // rules and the revision it is told to save over instead of the ones it already had.
+    if (error instanceof AppConfigRevisionConflictError)
+      await config.reload().catch(() => undefined);
+    throw error;
+  }
+  const { takesEffect, hint, shadowed } = committed;
   return { takesEffect, ...(hint ? { hint } : {}), shadowed };
 }

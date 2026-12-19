@@ -17,6 +17,9 @@ import locales from '../client/locales/index.js';
 import { API_KEYS_NAMESPACE } from '../client/namespace.js';
 
 const mocks = vi.hoisted(() => ({
+  rules: vi.fn(),
+  saveRules: vi.fn(),
+  toasts: [] as { readonly type: string; readonly title: string }[],
   canChecks: new Map<string, { can: boolean; isPending: boolean }>(),
   events: [] as {
     readonly id: string;
@@ -49,15 +52,35 @@ vi.mock('@nocobase/app-plugin-authorization/client', async () => {
   };
 });
 
-vi.mock('../client/lib/admin-api.js', () => ({
-  useApiKeysAdminApi: () => ({
-    events: async () => mocks.events,
-  }),
+const adminApi = vi.hoisted(() => ({
+  events: async () => mocks.events,
+  rules: (...args: unknown[]) => mocks.rules(...args),
+  saveRules: (...args: unknown[]) => mocks.saveRules(...args),
 }));
+vi.mock('../client/lib/admin-api.js', () => ({
+  useApiKeysAdminApi: () => adminApi,
+}));
+
+vi.mock('@nocobase/app-client', async (importOriginal) => {
+  const toaster = {
+    show: (toast: { type: string; title: string }) => {
+      mocks.toasts.push({ type: toast.type, title: toast.title });
+    },
+  };
+  return {
+    ...(await importOriginal<typeof import('@nocobase/app-client')>()),
+    useToaster: () => toaster,
+  };
+});
 
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { KeyRulesForm } from '../client/hooks/use-key-rules.js';
+import { ApiClientError } from '@nocobase/app-client';
+import {
+  useKeyRules,
+  type KeyRulesForm,
+} from '../client/hooks/use-key-rules.js';
+import jaJP from '../client/locales/ja-JP.js';
 import type {
   KeyRuleField,
   KeyRuleSetting,
@@ -149,6 +172,9 @@ afterEach(() => {
   cleanup();
   mocks.canChecks.clear();
   mocks.events = [];
+  mocks.rules.mockReset();
+  mocks.saveRules.mockReset();
+  mocks.toasts = [];
 });
 
 describe('@nocobase/app-plugin-api-keys client UI', () => {
@@ -459,6 +485,91 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       }),
     );
     expect(restore).toHaveBeenCalledWith('personalMaxDays');
+  });
+
+  it('keeps the draft until this server has read the change another process saved first', async () => {
+    const user = userEvent.setup();
+    mocks.canChecks.set(JSON.stringify(actionAccess('apiKeys', 'manage')), {
+      can: true,
+      isPending: false,
+    });
+    const rulesAt = (revision: string, idleDisableDays: number | null) => ({
+      ...rulesForm().rules!,
+      idleDisableDays,
+      configuration: { revision, storeEnabled: true, canConfigure: true },
+    });
+    mocks.rules
+      .mockResolvedValueOnce(rulesAt('1', null))
+      // The first read after the conflict still answers the refused revision.
+      .mockResolvedValueOnce(rulesAt('1', null))
+      .mockResolvedValueOnce(rulesAt('2', 90));
+    mocks.saveRules.mockRejectedValue(
+      new ApiClientError('conflict', {
+        status: 409,
+        reason: 'CONFIG_REVISION_CONFLICT',
+        method: 'PATCH',
+        url: '/apiKeys/rules',
+      }),
+    );
+    function Rules(): ReactElement {
+      const { t } = useTranslation(API_KEYS_NAMESPACE);
+      const form = useKeyRules(t);
+      return (
+        <div>
+          <output>{String(form.draft?.idleDisableDays)}</output>
+          <button onClick={() => form.update({ idleDisableDays: 30 })}>
+            change
+          </button>
+          <button onClick={() => void form.save()}>save</button>
+        </div>
+      );
+    }
+    await renderUi(<Rules />);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('null'),
+    );
+    await user.click(screen.getByRole('button', { name: 'change' }));
+    await user.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(mocks.toasts.at(-1)?.title).toBe(
+        enUS.rules.errors.conflictPending,
+      ),
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('30');
+    expect(mocks.saveRules).toHaveBeenLastCalledWith(
+      expect.objectContaining({ revision: '1', idleDisableDays: 30 }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'save' }));
+    await waitFor(() =>
+      expect(mocks.toasts.at(-1)?.title).toBe(enUS.rules.errors.conflict),
+    );
+    // Theirs is loaded now, with the revision to save over.
+    expect(screen.getByRole('status')).toHaveTextContent('90');
+  });
+
+  it('translates how the key rules are configured into every language', async () => {
+    const pick = (rules: typeof enUS.rules) => [
+      rules.source.store,
+      rules.reason.locked,
+      rules.restoreConfig,
+      rules.errors.conflict,
+      rules.errors.conflictPending,
+      rules.leave.title,
+    ];
+    const english = pick(enUS.rules);
+    for (const [locale, load] of Object.entries(locales)) {
+      if (locale === 'en-US') continue;
+      const { rules } = (await load()).default as typeof enUS;
+      pick(rules).forEach((message, index) =>
+        expect(message, `${locale}: ${english[index]}`).not.toBe(
+          english[index],
+        ),
+      );
+    }
+    expect(jaJP.rules.source.environment).toBe('環境変数');
+    // Pages not translated yet still read in English.
+    expect(jaJP.rules.newKeysOnly).toBe(enUS.rules.newKeysOnly);
   });
 
   it('shows every rule read-only when the application saves no settings at runtime', async () => {

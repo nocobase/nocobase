@@ -6,7 +6,7 @@ import {
   type TestSession,
 } from '@nocobase/app-plugin-authentication/testing';
 import { createAppTest } from '@nocobase/app-testing/server';
-import { expect } from 'vitest';
+import { describe, expect } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
 
@@ -14,26 +14,6 @@ const base = {
   app: { publicOrigin: 'http://localhost' },
   auth: { secret: 'test-auth-secret-at-least-32-characters' },
 };
-// config.yml limits keys to 90 days and disables idle keys after 60; the default expiry is locked.
-const test = createAppTest({
-  createServer: createStandaloneServer,
-  config: {
-    ...base,
-    apiKeys: { personalMaxDays: 90, idleDisableDays: 60 },
-    config: { locked: ['apiKeys.personalDefaultDays'] },
-  },
-});
-// The application saves no settings at runtime, and the environment lifts config.yml's limit.
-const readOnlyTest = createAppTest({
-  createServer: createStandaloneServer,
-  config: {
-    ...base,
-    apiKeys: { personalMaxDays: 90 },
-    config: { store: { type: 'none' } },
-  },
-  server: { env: { API_KEYS_PERSONAL_MAX_DAYS: '0' } },
-});
-
 const json = (body: unknown, method: string) => ({
   method,
   headers: {
@@ -52,6 +32,16 @@ const save = async (session: TestSession, values: Record<string, unknown>) => {
     json({ revision: configuration.revision, ...values }, 'PATCH'),
   );
 };
+
+// config.yml limits keys to 90 days and disables idle keys after 60; the default expiry is locked.
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    ...base,
+    apiKeys: { personalMaxDays: 90, idleDisableDays: 60 },
+    config: { locked: ['apiKeys.personalDefaultDays'] },
+  },
+});
 
 test('the page overrides config.yml with no limit and off, restores it, and new keys follow at once', async ({
   app,
@@ -156,22 +146,85 @@ test('the store checks ranges, revisions and locks', async ({ testApp }) => {
   expect((await locked.json()).error.reason).toBe('CONFIG_PATH_NOT_WRITABLE');
 
   const stale = await read(admin);
-  expect(stale.allowSameAsMe).toBe(true);
-  expect((await save(admin, { allowSameAsMe: false })).status).toBe(200);
+  expect(
+    (await save(admin, { allowSameAsMe: !stale.allowSameAsMe })).status,
+  ).toBe(200);
   const conflict = await admin.fetch(
     '/apiKeys/rules',
     json(
-      { revision: stale.configuration.revision, allowSameAsMe: true },
+      {
+        revision: stale.configuration.revision,
+        allowSameAsMe: stale.allowSameAsMe,
+      },
       'PATCH',
     ),
   );
   expect(conflict.status).toBe(409);
   expect((await conflict.json()).error.reason).toBe('CONFIG_REVISION_CONFLICT');
+  // Leave the rule as config.yml has it for the other cases.
+  expect((await save(admin, { restore: ['allowSameAsMe'] })).status).toBe(200);
 });
 
-readOnlyTest(
-  'without a store every rule is read-only and the environment wins',
-  async ({ testApp }) => {
+describe('with the former name in config.yml', () => {
+  // config.yml from an earlier version; that version let the page save "no limit" over it.
+  const test = createAppTest({
+    createServer: createStandaloneServer,
+    // Its own application: one with a file scope cannot start inside a describe block.
+    scope: 'test',
+    config: { ...base, apiKeys: { maxScopedKeyDays: 90 } },
+  });
+
+  test('a saved value wins over the former name and restores to it', async ({
+    testApp,
+  }) => {
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    expect(await read(admin)).toMatchObject({
+      personalMaxDays: 90,
+      fields: { personalMaxDays: { source: 'config', stored: false } },
+    });
+    const lifted = await save(admin, { personalMaxDays: null });
+    expect(lifted.status).toBe(200);
+    expect((await lifted.json()).data.rules).toMatchObject({
+      personalMaxDays: null,
+      fields: {
+        personalMaxDays: { overridden: true, restoreValue: 90 },
+      },
+    });
+    // A default expiry restores to what the longest lifetime then allows, not to 90 days.
+    const shorter = await save(admin, {
+      personalMaxDays: 30,
+      personalDefaultDays: 7,
+    });
+    expect(shorter.status).toBe(200);
+    expect(
+      (await shorter.json()).data.rules.fields.personalDefaultDays,
+    ).toMatchObject({ restoreValue: 30 });
+    const restored = await save(admin, { restore: true });
+    expect(restored.status).toBe(200);
+    expect((await restored.json()).data.rules).toMatchObject({
+      personalMaxDays: 90,
+      personalDefaultDays: 90,
+      fields: { personalMaxDays: { source: 'config', stored: false } },
+    });
+  });
+});
+
+describe('without a configuration store', () => {
+  // The application saves no settings at runtime, and the environment lifts config.yml's limit.
+  const test = createAppTest({
+    createServer: createStandaloneServer,
+    scope: 'test',
+    config: {
+      ...base,
+      apiKeys: { personalMaxDays: 90 },
+      config: { store: { type: 'none' } },
+    },
+    server: { env: { API_KEYS_PERSONAL_MAX_DAYS: '0' } },
+  });
+
+  test('without a store every rule is read-only and the environment wins', async ({
+    testApp,
+  }) => {
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
     const rules = await read(admin);
     expect(rules).toMatchObject({
@@ -189,5 +242,5 @@ readOnlyTest(
     const refused = await save(admin, { allowSameAsMe: true });
     expect(refused.status).toBe(400);
     expect((await refused.json()).error.reason).toBe('CONFIG_STORE_DISABLED');
-  },
-);
+  });
+});
