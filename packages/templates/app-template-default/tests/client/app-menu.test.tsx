@@ -27,6 +27,7 @@ import {
   buildDefaultAppMenu,
   divider,
   firstAppMenuPage,
+  firstSettingsMenuPage,
   group,
   hide,
   isPromotedSettingsPath,
@@ -34,14 +35,11 @@ import {
   promotedSettingsRouteKeys,
   remaining,
   resolveAppMenu,
+  resolveSettingsMenu,
   submenu,
   type AppMenuConfig,
-} from '../../client/config/app-menu.js';
-import type { MenuNode } from '@nocobase/app-client';
-import {
-  firstSettingsMenuPage,
-  resolveSettingsMenu,
-} from '../../client/config/settings-menu.js';
+  type MenuNode,
+} from '@nocobase/app-client';
 import { AppLayout } from '../../client/layouts/app-layout.js';
 import {
   createAppSidebarPreferenceStore,

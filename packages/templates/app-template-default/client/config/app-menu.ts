@@ -1,38 +1,5 @@
 import type { AppMenuConfig } from '@nocobase/app-client';
 
-export {
-  buildDefaultAppMenu,
-  divider,
-  firstAppMenuPage,
-  group,
-  hide,
-  isPromotedSettingsPath,
-  item,
-  promotedSettingsItems,
-  promotedSettingsRouteKeys,
-  remaining,
-  resolveAppMenu,
-  submenu,
-  type AppMenuBuildContext,
-  type AppMenuBuilder,
-  type AppMenuConfig,
-  type AppMenuDividerNode,
-  type AppMenuDividerSpec,
-  type AppMenuEntry,
-  type AppMenuGroupNode,
-  type AppMenuGroupSpec,
-  type AppMenuHideSpec,
-  type AppMenuItemNode,
-  type AppMenuItemOptions,
-  type AppMenuItemSpec,
-  type AppMenuNode,
-  type AppMenuRemainingSpec,
-  type AppMenuSubmenuNode,
-  type AppMenuSubmenuSpec,
-  type MenuIcon,
-  type MenuTitle,
-} from '@nocobase/app-client';
-
 /**
  * Custom layout for the main application sidebar menu. Leave `undefined` to use the default navigation built from
  * registered application routes (omitting routes marked `navigation.visibility: 'optional'`).
@@ -44,7 +11,16 @@ export {
  *
  * Example:
  * ```ts
- * export const appMenu: AppMenuBuilder = () => [
+ * import {
+ *   divider,
+ *   group,
+ *   hide,
+ *   item,
+ *   remaining,
+ *   type AppMenuConfig,
+ * } from '@nocobase/app-client';
+ *
+ * export const appMenu: AppMenuConfig = [
  *   item('home'),
  *   group({
  *     id: 'workspace',
