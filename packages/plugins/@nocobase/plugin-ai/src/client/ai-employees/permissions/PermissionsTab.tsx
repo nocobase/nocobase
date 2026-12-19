@@ -10,6 +10,7 @@
 import React from 'react';
 import { useT } from '../../locale';
 import { RolesManagerContext } from '@nocobase/plugin-acl/client';
+import { canAccessEmployeeList } from '../../../client-v2/employee-list-permission';
 import V2PermissionsTab from '../../../client-v2/pages/permissions/PermissionsTab';
 
 type PermissionsTabProps = {
@@ -33,12 +34,7 @@ type PermissionsTabProps = {
 export const PermissionsTab = ({ TabLayout, activeKey, currentUserRole }: PermissionsTabProps) => {
   const t = useT();
   const { role, setRole } = React.useContext(RolesManagerContext);
-  if (
-    currentUserRole &&
-    ((!(currentUserRole.snippets ?? []).includes('pm.ai.ai-employees') &&
-      !(currentUserRole.snippets ?? []).includes('pm.*')) ||
-      (currentUserRole.snippets ?? []).includes('!pm.ai.ai-employees'))
-  ) {
+  if (!canAccessEmployeeList(currentUserRole)) {
     return null;
   }
 

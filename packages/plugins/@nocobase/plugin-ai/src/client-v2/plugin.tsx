@@ -8,7 +8,8 @@
  */
 
 import { Application, Plugin } from '@nocobase/client-v2';
-import PluginACLClientV2 from '@nocobase/plugin-acl/client-v2';
+import PluginACLClientV2, { type PermissionTabOptionResolver } from '@nocobase/plugin-acl/client-v2';
+import { canAccessEmployeeList } from './employee-list-permission';
 import { ChatBoxLayout } from './ai-employees/chatbox/components';
 import { registerPluginAIClientV2BuiltinTools } from './ai-employees/tools';
 import { FlowModelsContext } from './ai-employees/context/flow-models';
@@ -40,7 +41,7 @@ type PluginSettingsManagerLike = {
 
 type ACLPluginLike = {
   settingsUI: {
-    addPermissionsTab: (options: Record<string, unknown>) => void;
+    addPermissionsTab: (options: PermissionTabOptionResolver) => void;
   };
 };
 
@@ -50,12 +51,15 @@ type PluginManagerLike = {
 
 export const registerPluginAIPermissionsTab = (pluginManager: PluginManagerLike, t: (key: string) => string) => {
   const aclPlugin = pluginManager.get(PluginACLClientV2);
-  aclPlugin?.settingsUI.addPermissionsTab({
+  const tab = {
     key: 'ai-employees',
     label: t('AI employees'),
     sort: 30,
     componentLoader: () => import('./pages/permissions/PermissionsTab'),
-  });
+  };
+  aclPlugin?.settingsUI.addPermissionsTab(({ currentUserRole }) =>
+    canAccessEmployeeList(currentUserRole) ? tab : null,
+  );
 };
 
 export const registerPluginAISettingsPages = (
@@ -75,8 +79,8 @@ export const registerPluginAISettingsPages = (
     menuKey: 'ai',
     key: 'employees',
     icon: 'TeamOutlined',
-    title: t('Employee management'),
-    aclSnippet: 'pm.ai.ai-employees',
+    title: t('Employee list'),
+    aclSnippet: 'pm.ai.list',
     componentLoader: () => import('./pages/EmployeesPage'),
     sort: 10,
   });

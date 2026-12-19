@@ -304,7 +304,7 @@ export class PluginAIServer extends Plugin {
       actions: ['aiMcpClients:*'],
     });
     this.app.acl.registerSnippet({
-      name: `pm.${this.name}.ai-employees`,
+      name: `pm.${this.name}.list`,
       actions: ['aiEmployees:*', 'aiTools:*', 'aiSkills:*', 'roles.aiEmployees:*', 'aiContextDatasources:*'],
     });
     this.app.acl.registerSnippet({

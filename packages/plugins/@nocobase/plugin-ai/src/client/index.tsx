@@ -101,8 +101,8 @@ export class PluginAIClient extends Plugin {
     });
     this.app.pluginSettingsManager.add('ai.employees', {
       icon: 'TeamOutlined',
-      title: tval('Employee management', { ns: namespace }),
-      aclSnippet: 'pm.ai.ai-employees',
+      title: tval('Employee list', { ns: namespace }),
+      aclSnippet: 'pm.ai.list',
       Component: Employees,
     });
     this.app.pluginSettingsManager.add('ai.llm-services', {
