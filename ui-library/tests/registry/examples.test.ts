@@ -117,7 +117,10 @@ describe('example items', () => {
               ),
               `${file.path} imports ${specifier}`,
             ).toBe(true);
-          } else if (specifier.startsWith('#components/ui/')) {
+          } else if (
+            specifier.startsWith('#components/ui/') &&
+            !installedBy.has(specifier)
+          ) {
             expect(registryDependencies).toContain(
               specifier.slice('#components/ui/'.length),
             );

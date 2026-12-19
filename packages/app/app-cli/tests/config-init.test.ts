@@ -256,6 +256,7 @@ describe('runConfigInit', () => {
         );
         expect(notices[0]).toContain('commercial license');
         expect(notices[0]).toContain('private package registry');
+        expect(notices[0]).toContain('https://pkg-v3.nocobase.com/');
         expect(notices[0]).not.toContain('nocobase3-pro');
       }
       const { rootDir } = await createApplication({ drivers: ['sqlite'] });
@@ -823,7 +824,7 @@ describe('config init --json', () => {
         if (!installed)
           expect(output.json().error).toMatchObject({
             code: 'DRIVER_MISSING',
-            message: expect.stringContaining('private package registry'),
+            message: expect.stringContaining('https://pkg-v3.nocobase.com/'),
           });
       }
     },

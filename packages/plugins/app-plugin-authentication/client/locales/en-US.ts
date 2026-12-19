@@ -1,57 +1,16 @@
 import auditLabels from '../../locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
+import errorMessages from '../actions/error-messages.js';
 
-/**
- * Messages for the errors the authentication actions report (`actions/errors.ts`), keyed by the server's error code:
- * Better Auth's own codes, its username plugin's, and the ones this plugin's server adds.
- */
 const messages = {
-  errors: {
-    generic: 'Something went wrong. Please try again.',
-    network: 'Could not reach the server. Check your connection and try again.',
-    rateLimited: 'Too many attempts. Please wait a moment and try again.',
-    INVALID_EMAIL_OR_PASSWORD: 'Incorrect email or password.',
-    INVALID_USERNAME_OR_PASSWORD: 'Incorrect username or password.',
-    INVALID_PASSWORD: 'Incorrect password.',
-    INVALID_EMAIL: 'Enter a valid email address.',
-    INVALID_USERNAME:
-      'Usernames may contain only letters, digits, underscores and dots.',
-    USERNAME_TOO_SHORT: 'This username is too short.',
-    USERNAME_TOO_LONG: 'This username is too long.',
-    USERNAME_IS_ALREADY_TAKEN: 'This username is already taken.',
-    USER_ALREADY_EXISTS: 'An account with this email already exists.',
-    USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL:
-      'An account with this email already exists. Use another email.',
-    PASSWORD_TOO_SHORT: 'This password is too short.',
-    RESET_PASSWORD_DISABLED:
-      'Self-service password reset is not enabled. Contact an administrator to reset your password.',
-    PASSWORD_TOO_LONG: 'This password is too long.',
-    EMAIL_NOT_VERIFIED: 'Verify your email address before signing in.',
-    INVALID_TOKEN: 'This link is invalid or has expired.',
-    TOKEN_EXPIRED: 'This link has expired.',
-    ACCOUNT_DISABLED: 'This account is disabled. Contact your administrator.',
-    SERVICE_ACCOUNT_NO_LOGIN:
-      'A service account cannot sign in; it acts only through API keys.',
-    invalidOriginWithAddress:
-      'This origin is not trusted. Set app.publicOrigin in config.yml to {{origin}}, restart the application, and try again.',
-    INVALID_ORIGIN:
-      'This origin is not trusted. Check app.publicOrigin in config.yml, restart the application, and try again.',
-    FAILED_TO_UNLINK_LAST_ACCOUNT:
-      'You cannot unlink your only way to sign in.',
-    INVALID_CSRF_ORIGIN:
-      'This request came from another site and was refused. Reload the page and try again.',
-  },
   settings: {
     title: 'Authentication',
     navigationDescription:
       'How people sign in, register, recover passwords and stay signed in.',
     description:
-      'Who can sign in and how, whether people can register, how passwords are recovered and how long sign-ins last. These settings live in the application configuration and take effect on deployment; this page shows the effective values, where each comes from and what needs attention. Each section explains how to change it.',
+      'How people sign in, register, recover passwords and stay signed in.',
     loadFailed: 'Could not load the authentication settings.',
     retry: 'Retry',
-    howToChange: 'How to change',
-    howToChangeNote:
-      'Redeploy or restart the application after the change. This page saves nothing.',
     yes: 'Yes',
     no: 'No',
     source: {
@@ -59,9 +18,10 @@ const messages = {
       file: 'config.yml',
       code: 'Code',
       default: 'Default',
+      store: 'Saved here',
     },
     columns: {
-      value: 'Current value',
+      actions: 'Actions',
       source: 'Source',
       method: 'Method',
       config: 'Configuration',
@@ -94,14 +54,21 @@ const messages = {
         'Registering with an email that already has an account gives the person no guidance. Turn on sign-in after registration, email verification or an existing-user notice.',
       view: 'View',
     },
-    status: { enabled: 'On', notConfigured: 'Not configured' },
+    status: {
+      enabled: 'On',
+      incomplete: 'Incomplete',
+      notConfigured: 'Not configured',
+    },
     methods: {
       details: 'Details',
       howToEnable: 'How to enable',
+      addProvider: 'Add a provider',
+      missingSettings: '{{provider}} is missing {{settings}}',
+      migration: 'Database migration',
       noteRedeploy:
-        'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration. This page saves nothing.',
+        'Turning on a sign-in method means changing code or configuration and redeploying; methods that need new tables (two-factor authentication, passkeys) also need a database migration.',
       noteUsers:
-        'Disable a user, reset their password or sign them out everywhere from their details in Users.',
+        'Disable a user, reset their password or revoke their sessions from the actions menu of their row in Users.',
       password: {
         title: 'Password',
         descriptionEmail: 'Email and a password',
@@ -142,44 +109,37 @@ const messages = {
       providers: 'Sign in with {{names}}',
       noProviders: 'Third-party sign-in buttons',
       noButton: 'configured, no button on the sign-in page',
+      notRendered: 'enabled, but your sign-in page doesn’t show it',
       hidden: 'not shown',
     },
     registration: {
       title: 'Self-registration',
       selfSignUp: 'People can register themselves',
-      selfSignUpHint: 'The sign-in page shows “No account? Register”.',
       allowed: 'Allowed',
       notAllowed: 'Not allowed',
       autoSignIn: 'Signed in right after registering',
       requireEmailVerification: 'Email verification',
-      requireEmailVerificationHint: 'Needs a mail sender when turned on.',
       required: 'Required',
       notRequired: 'Not required',
       invite: 'Invitations',
       inviteAction: 'Invite in Users',
-      inviteDescription:
-        'With self-registration off, new members join through an invitation link sent from Users.',
-      noteDisable:
-        'Turning registration off hides the entry and makes the server refuse registrations; it can be turned on again later.',
-      noteFeedback:
-        'Without sign-in after registration or email verification, registering an email that already has an account tells the person nothing; this is flagged above.',
+      inviteLabel: 'Invitation links',
+      inviteValue: 'Sent from Users',
+      inviteEmail: 'Invitation emails',
     },
     password: {
       title: 'Password rules',
-      length: 'Length',
-      lengthValue: '{{min}}–{{max}} characters',
       username: 'Username',
       usernameValue:
         '{{min}}–{{max}} letters, digits, underscores or dots, case-insensitive',
+      minLength: 'Minimum length',
+      maxLength: 'Maximum length',
+      characters: 'characters',
     },
     reset: {
       title: 'Forgot password (recovery by email)',
       off: 'Off',
-      custom:
-        'The application sends reset emails with its own sendResetPassword callback, which takes precedence over the checks below.',
-      enabled: 'Password recovery is turned on',
-      notSet: 'not set',
-      sender: 'Mail sender',
+      enabled: 'Recover by email',
       senderMailer: 'Uses the mailer {{name}}',
       senderInline: 'Uses auth.email ({{provider}})',
       sender_legacyChannel: 'Uses a legacy notification channel',
@@ -187,38 +147,28 @@ const messages = {
       sender_none: 'No mail sender is configured',
       publicOrigin: 'Public address of the application',
       publicOriginMissing: 'not set, so reset links cannot be built',
-      availableNote:
-        'The sign-in page shows “Forgot password”, and people reset their password from the emailed link.',
-      unavailableNote:
-        'Only when all three are met does the sign-in page show “Forgot password”. Until then, people who forget their password must ask an administrator to reset it from Users.',
-      noteRateLimit:
-        'Reset emails are rate-limited by email address and IP address; the page gives the same answer whether or not the email exists.',
-      noteSessions:
-        'When an administrator resets a password or a person changes theirs, that person is signed out on their other devices.',
+      customLabel: 'Reset emails',
+      mailer: 'Mailer',
+      mailerDefault: 'Default mailer ({{name}})',
+      mailerDefaultNone: 'Default mailer',
+      addMailChannel: 'Add an email channel in Notifications',
     },
     session: {
       title: 'Sessions',
       expiresIn: 'Stay signed in for',
-      expiresInHint: 'Extended automatically while in use.',
-      updateAge: 'Extended',
+      updateAge: 'Refresh interval',
       updateAgeValue: 'At most once every {{duration}}',
       storage: 'Stored in',
-      storageHint:
-        'An administrator can sign a person out everywhere from their details in Users.',
       storage_database: 'Database',
       storage_cache: 'Cache only',
       cookieCache: 'Cookie cache',
-      cookieCacheHint:
-        'When on, a signed-out device stays signed in until its cached session expires.',
       cookie: 'Cookie',
       httpsOnly: 'HTTPS only',
       httpAndHttps: 'HTTP and HTTPS',
     },
     security: {
-      title: 'Security',
+      title: 'Keys and cookies',
       signingKeys: 'Signing keys',
-      signingKeysHint:
-        'Rotate them in the application’s secrets; removing an old version signs everyone out.',
       keys_authSecret: 'A single auth.secret, without versions',
       keys_authSecrets_one:
         'Set in auth.secrets · current v{{version}}, {{count}} older version kept',
@@ -232,19 +182,67 @@ const messages = {
       encrypted: 'Stored encrypted',
       notEncrypted: 'Stored unencrypted',
       rateLimit: 'Sign-in rate limit',
-      rateLimitOn: 'On · at most {{max}} requests per {{window}}',
-      rateLimitOff: 'Off',
-      keysNote:
-        'Signing keys are managed in the application’s secrets and never shown here. Redeploy or restart after a change.',
+      rateLimitEnabled: 'Limit requests',
+      rateLimitWindow: 'Time window',
+      rateLimitMax: 'Requests per window',
+      requests: 'requests',
     },
     blocked: {
       title: 'Accounts that cannot sign in',
       disabled: 'Disabled users',
-      disabledDescription:
-        'Signing in says the account is disabled; their signed-in devices are signed out and their realtime connections closed.',
       service: 'Service accounts',
-      serviceDescription:
-        'The identities behind system API keys; they only call the API with keys and cannot sign in with a password or single sign-on.',
+      none: 'None',
+      count_one: '{{count}} account',
+      count_other: '{{count}} accounts',
+    },
+    off: 'Off',
+    form: {
+      unsaved: 'Unsaved changes',
+      discard: 'Discard changes',
+      save: 'Save',
+      saved: 'Settings saved',
+      savedNow: 'New sign-ins and requests use them now.',
+      shadowed:
+        'Not in use yet: the environment variable {{name}} still sets it.',
+      overridden: 'Not in use yet: the deployment still sets it.',
+      discardTitle: 'Discard unsaved changes?',
+      discardDescription:
+        'Your changes have not been saved. If you continue, they are lost.',
+      keepEditing: 'Keep editing',
+      readOnlyFrom: 'Can’t be changed here · set by',
+      unit: 'Unit',
+      units: {
+        seconds: 'seconds',
+        minutes: 'minutes',
+        hours: 'hours',
+        days: 'days',
+      },
+      viewOnly:
+        'You can view these settings but not change them: that needs the Configure permission of Authentication.',
+      storeDisabled:
+        'These settings can’t be saved here because the application keeps no configuration store. Change them in config.yml and restart.',
+      noStore:
+        'These settings can’t be changed while the application runs. Change them in config.yml and restart.',
+      errors: {
+        range: 'Enter a whole number from {{min}} to {{max}}.',
+        durationRange: 'Enter a length of time from {{min}} to {{max}}.',
+        minAboveMax:
+          'The minimum length can’t be greater than the maximum length.',
+        updateAgeAboveExpiry:
+          'Can’t be longer than how long people stay signed in.',
+        noVerificationSender:
+          'No mailer can send verification emails yet. Add an email channel first.',
+        noResetSender:
+          'No mailer can send reset emails yet. Add an email channel first.',
+        invalid: 'This value was not accepted.',
+        conflict:
+          'Someone else changed these settings first. Their values are loaded and your changes are kept; check them and save again.',
+        readOnly: 'These settings can’t be saved here.',
+        locked:
+          'A setting you changed is fixed by the deployment and can’t be changed here.',
+        forbidden: 'You don’t have permission to change these settings.',
+        failed: 'Could not save the settings. Try again.',
+      },
     },
   },
   guide: {
@@ -317,6 +315,19 @@ const messages = {
     testsProvider:
       'Add a sign-in flow test and run lint, typecheck, test and build. No database migration is needed.',
     configIntro: 'Configuration to start from:',
+    config: {
+      noImplicitLinking: 'never link a sign-in to an existing user by email',
+      chooseOne: 'Use one of the two.',
+      discovery:
+        'A. The provider publishes OIDC discovery: Better Auth takes the account id from the sub claim; set no accountSubject.',
+      plainOauth:
+        "B. Plain OAuth 2.0: Better Auth reads the account id from the user info's id field.",
+      accountSubject:
+        'Only when the provider names its stable account id differently, such as user_id:',
+      profileOnly: 'Profile data only: the account id never comes from here.',
+      noClientPlugin:
+        'The browser needs no client plugin: sign-in and linking go through signIn.social and linkSocial.',
+    },
     doneProvider:
       'When you are done, tell me which files you changed and which environment variables the deployment must set.',
     twoFactor: {
@@ -355,6 +366,7 @@ const messages = {
     description:
       'Create an application with the identity provider, then give the prompt below to your development agent (Claude Code, Codex and the like, in the application’s repository). The client secret stays in the deployment’s environment variables and is never entered here. This page saves nothing.',
     provider: 'Identity provider',
+    presets: { feishu: 'Feishu', dingtalk: 'DingTalk', wecom: 'WeCom' },
     other: 'Other',
     id: 'Identifier',
     idLocked:
@@ -392,6 +404,7 @@ const messages = {
     cancel: 'Cancel',
     save: 'Save',
     failed: 'Something went wrong. Please try again.',
+    loadFailed: 'Could not load your sign-in accounts.',
     signIn: {
       title: 'Sign-in details',
       username: 'Username',
@@ -418,6 +431,12 @@ const messages = {
       count_other: '{{count}} devices',
       signOutOthers: 'Sign out of all other devices',
       signedOutOthers: 'Signed out of all other devices',
+      signOutOthersTitle: 'Sign out of all other devices?',
+      signOutOthersDescription_one:
+        'The {{count}} other device will need to sign in again. This device stays signed in.',
+      signOutOthersDescription_other:
+        'The {{count}} other devices will need to sign in again. This device stays signed in.',
+      loadFailed: 'Could not load your devices.',
       commandLine: '{{client}} · command line',
       unknown: 'Unknown device',
       noAddress: 'Address unknown',
@@ -435,12 +454,19 @@ const messages = {
       link: 'Link',
       unlink: 'Unlink',
       unlinked: 'Account unlinked',
+      unlinkTitle: 'Unlink {{name}}?',
+      unlinkDescription:
+        'You can no longer sign in with {{name}} until you link it again.',
+      loadFailed: 'Could not load your linked accounts.',
       lastMethod: 'You cannot unlink your only way to sign in.',
     },
   },
 };
 
-const enUS: typeof messages & typeof auditLabels = {
+const enUS: { readonly errors: typeof errorMessages } & typeof messages &
+  typeof auditLabels = {
+  // The messages for the errors the authentication actions report live in `actions/error-messages.ts`.
+  errors: errorMessages,
   ...messages,
   ...auditLabels,
 };

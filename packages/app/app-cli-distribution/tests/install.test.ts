@@ -20,6 +20,64 @@ import { publicInstallScript } from '../src/public-install.js';
 const exec = promisify(execFile);
 
 it.each([
+  { script: publicInstallScript, distBase: undefined },
+  { script: publicInstallScript, distBase: '/api/tools/dist' },
+  { script: installScript, distBase: undefined },
+  { script: installScript, distBase: '/api/tools/dist' },
+])(
+  'resolves and prints the download under the configured base in dry-run',
+  async ({ script, distBase }) => {
+    const root = await mkdtemp(path.join(os.tmpdir(), 'cli-install-dry-run-'));
+    const requests: string[] = [];
+    const base = distBase ?? '/api/agents/dist';
+    const archive = `${base}/products/acme/versions/1.0.0/files/acme.tar.gz`;
+    const server = createServer((req, res) => {
+      requests.push(req.url!);
+      res.end(
+        `version=1.0.0\nurl=${archive}\nsha256=${'0'.repeat(64)}\nuniversal=true\n`,
+      );
+    });
+    try {
+      await new Promise<void>((resolve) =>
+        server.listen(0, '127.0.0.1', resolve),
+      );
+      const { port } = server.address() as { port: number };
+      const app = `http://127.0.0.1:${port}/nested/main`;
+      const file = path.join(root, 'install.sh');
+      await writeFile(
+        file,
+        script({
+          cli: 'acme',
+          server: app,
+          ...(distBase === undefined ? {} : { distBase }),
+        }),
+      );
+      const { stdout } = await exec(
+        'sh',
+        [
+          file,
+          '--dry-run',
+          '--prefix',
+          path.join(root, 'installed'),
+          '--bin-dir',
+          path.join(root, 'bin'),
+          ...(script === installScript ? ['--token', 'test-token'] : []),
+        ],
+        { env: { ...process.env, NOCOBASE_CLI_TARGET: 'linux-x64' } },
+      );
+      expect(requests).toEqual([
+        `/nested/main${base}/products/acme/targets/linux-x64?format=env&accept=npm`,
+      ]);
+      expect(stdout).toContain(`${app}${archive}`);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
+
+it.each([
   { public: true, redirect: false },
   { public: false, redirect: false },
   { public: false, redirect: true },

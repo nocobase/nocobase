@@ -1,8 +1,22 @@
-import { readMaxFileSizeMb, type AppDriveConfig } from '@nocobase/drive';
-import type {
-  AppConfig,
-  AppConfigAccessor,
-  ConfigValidator,
+import {
+  driveDiskConfigAliases,
+  driveDiskEntryFields,
+  DriveDiskConfigError,
+  parseDriveDiskConfig,
+  storedUploadLocation,
+  validateStoredUploadLocation,
+  DEFAULT_FILE_UPLOAD_LIMIT,
+  readMaxFileSizeMb,
+  type AppDriveConfig,
+} from '@nocobase/drive';
+import {
+  defineAppConfig,
+  type AppConfigDefinition,
+  type AppConfigFactory,
+  type AppConfig,
+  type AppConfigAccessor,
+  type AppPaths,
+  type ConfigValidator,
 } from '../config/index.js';
 export type { AppDriveConfig, DriveUploadLimit } from '@nocobase/drive';
 
@@ -19,21 +33,155 @@ export const validateDriveConfig: ConfigValidator<AppDriveConfig> = (
   }
 };
 
+const variants = {
+  'disks.*': {
+    by: 'driver',
+    fields: driveDiskEntryFields,
+    aliases: driveDiskConfigAliases,
+  },
+};
+
+/** Opt into runtime disk management. Application-owned disks may extend the built-in protection. */
+export function defineDriveConfig(
+  defaults: AppConfigDefinition<AppDriveConfig>['defaults'],
+  options: { readonly protected?: readonly string[] } = {},
+): AppConfigFactory<AppDriveConfig> {
+  const protectedDisks = [...new Set(['local', ...(options.protected ?? [])])];
+  const fields = new Set(Object.values(driveDiskEntryFields).flat());
+  return defineAppConfig<AppDriveConfig>({
+    defaults,
+    variants,
+    dynamicEntries: {
+      'disks.*': {
+        keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$',
+        protected: protectedDisks,
+      },
+    },
+    writable: [
+      'default',
+      'disks.*.driver',
+      ...Array.from(fields, (field) => 'disks.*.' + field),
+    ],
+    readonly: protectedDisks.map((name) => 'disks.' + name + '.**'),
+    apply: 'restart',
+    secret: [
+      'disks.*.credentials.accessKeyId',
+      'disks.*.credentials.secretAccessKey',
+      'disks.*.credentials.accessKeySecret',
+    ],
+    fields: {
+      default: { type: 'string', references: 'drive.disks' },
+      'disks.*.visibility': {
+        required: true,
+        enum: ['private', 'public'],
+        default: 'private',
+      },
+      'disks.*.location': { required: true },
+      'disks.*.region': { required: true },
+      'disks.*.bucket': { required: true },
+      'disks.*.maxFileSizeMb': {
+        type: 'number',
+        advanced: true,
+        default: DEFAULT_FILE_UPLOAD_LIMIT.maxFileSizeMb,
+      },
+      'disks.*.internal': { type: 'boolean', advanced: true },
+      'disks.*.forcePathStyle': { type: 'boolean', advanced: true },
+      'disks.*.supportsACL': { type: 'boolean', advanced: true },
+      'disks.*.timeout': { type: 'number', advanced: true },
+      'disks.*.encryption': { advanced: true },
+      'disks.*.credentials.provider': {
+        secret: false,
+        enum: ['aliyun-ecs-ram-role'],
+      },
+      'disks.*.credentials.roleName': { secret: false, advanced: true },
+    },
+  });
+}
+
+function validateStoredDisks(
+  storageDir: string,
+): ConfigValidator<AppDriveConfig> {
+  return async (value, context) => {
+    if (
+      context.isStored?.('default') &&
+      (typeof value.default !== 'string' ||
+        !Object.hasOwn(value.disks ?? {}, value.default))
+    ) {
+      context.error('default', 'Select a configured drive disk.');
+    }
+    for (const [name, entry] of Object.entries(value.disks ?? {})) {
+      const path = 'disks.' + name;
+      if (!context.isStored?.(path)) continue;
+      try {
+        const disk = parseDriveDiskConfig(entry);
+        if (disk.driver === 'fs')
+          await validateStoredUploadLocation(storageDir, disk.location);
+      } catch (error) {
+        if (!(error instanceof DriveDiskConfigError)) throw error;
+        context.error(
+          error.field ? path + '.' + error.field : path,
+          error.message,
+        );
+      }
+    }
+  };
+}
+
 /** Register Drive's built-in rules before application configuration is validated. */
-export function registerDriveConfig(config: AppConfig): void {
+export function registerDriveConfig(
+  config: AppConfig,
+  storageDir = 'storage',
+): void {
   config.defineSections(
-    new Map([['drive', { validators: [validateDriveConfig], public: [] }]]),
+    new Map([
+      [
+        'drive',
+        {
+          validators: [validateDriveConfig, validateStoredDisks(storageDir)],
+          public: [],
+          secret: [
+            'disks.*.**.accessKey',
+            'disks.*.**.accessKeyId',
+            'disks.*.**.accessKeySecret',
+            'disks.*.**.secretKey',
+            'disks.*.**.secretAccessKey',
+            'disks.*.**.sessionToken',
+          ],
+          variants,
+        },
+      ],
+    ]),
   );
 }
 
 /** The Drive presented to the application and its maintenance commands. */
 export function resolveAppDriveConfig(
   config: AppConfigAccessor,
+  paths?: Pick<AppPaths, 'storageDir'>,
 ): AppDriveConfig | undefined {
-  const drive = config.get<AppDriveConfig>('drive');
-  if (!drive) return undefined;
+  const configured = config.get<AppDriveConfig>('drive');
+  if (!configured) return undefined;
+  const drive = { ...configured, disks: { ...configured.disks } };
+  if (paths) {
+    for (const [name, disk] of Object.entries(drive.disks)) {
+      if (
+        typeof disk !== 'function' &&
+        disk.driver === 'fs' &&
+        config.isStored?.('drive.disks.' + name)
+      )
+        drive.disks[name] = {
+          ...disk,
+          location: storedUploadLocation(paths.storageDir, disk.location),
+        };
+    }
+  }
   const s3 = drive.disks.s3;
-  if (typeof s3 === 'function' || s3?.driver !== 's3' || s3.bucket)
+  // An `s3` disk whose bucket is empty or only spaces is a placeholder no driver can use.
+  if (
+    typeof s3 === 'function' ||
+    s3?.driver !== 's3' ||
+    (typeof s3.bucket === 'string' && s3.bucket.trim())
+  )
     return drive;
   const { s3: _s3, ...disks } = drive.disks;
   return { ...drive, disks };

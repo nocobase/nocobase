@@ -5,6 +5,7 @@ const idID: AuditLocaleResource = {
     operations: {
       inviteUsers: 'Undang pengguna melalui email',
       resendInvitation: 'Kirim ulang undangan',
+      revokeInvitation: 'Cabut undangan',
       createUser: 'Buat pengguna',
       updateUser: 'Edit pengguna',
       deleteUser: 'Hapus pengguna',

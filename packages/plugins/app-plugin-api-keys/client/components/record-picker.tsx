@@ -1,3 +1,4 @@
+import type { KeyScopeRecordsProps } from '@nocobase/app-plugin-authorization/client/settings';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronDownIcon } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
@@ -14,18 +15,27 @@ import { useApiKeysApi } from '../lib/api.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
 
 /**
- * The records a key is limited to for one business: all of them (`undefined`), or the ones picked. Read-only, it only
- * says which.
+ * The one record picker of a key, for both ways a key is limited to records: the records of a business (`business`),
+ * all of them (`undefined`) or the ones picked, and the records a system key's data scope is set to (`scope`), only
+ * ever the ones picked, from those the person giving the key can see through that action; the server checks every one
+ * again when the key is saved. Read-only, it only says which.
  */
 export function RecordPicker({
-  business,
+  business: givenBusiness,
+  scope,
   value,
   onChange,
   readOnly = false,
-  load,
-  allowAll = true,
+  load: givenLoad,
+  allowAll: givenAllowAll = true,
 }: {
-  readonly business: string;
+  /** The business whose record source lists the records; not needed with `scope`. */
+  readonly business?: string;
+  /** A system key's data scope set to "Selected records": the records come from the scope's own listing. */
+  readonly scope?: Omit<
+    KeyScopeRecordsProps,
+    'value' | 'onChange' | 'readOnly'
+  >;
   readonly value: readonly string[] | undefined;
   readonly onChange?: (next: readonly string[] | undefined) => void;
   readonly readOnly?: boolean;
@@ -39,6 +49,26 @@ export function RecordPicker({
 }): ReactElement {
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   const api = useApiKeysApi();
+  const scopeResource = scope?.resource.id;
+  const scopeAction = scope?.action;
+  const scopeSlot = scope?.scope;
+  const scopeLoad = useCallback(
+    (search: string | undefined, page: number) =>
+      api.scopeRecords({
+        resource: scopeResource ?? '',
+        action: scopeAction ?? '',
+        scope: scopeSlot ?? '',
+        page,
+        ...(search ? { search } : {}),
+      }),
+    [api, scopeResource, scopeAction, scopeSlot],
+  );
+  const load = givenLoad ?? (scope ? scopeLoad : undefined);
+  // A data scope is only ever limited to chosen records.
+  const allowAll = scope ? false : givenAllowAll;
+  const business =
+    givenBusiness ??
+    (scope ? `${scope.resource.id}.${scope.action}.${scope.scope}` : '');
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   // The pages loaded for one search: a page is added only once it arrives, so none is skipped or added twice. Opened
@@ -223,5 +253,17 @@ export function RecordPicker({
         </Popover>
       )}
     </span>
+  );
+}
+
+/** `RecordPicker` for a system key's data scope, in the shape the permission table's `scopeRecords` passes. */
+export function ScopeRecordPicker(props: KeyScopeRecordsProps): ReactElement {
+  return (
+    <RecordPicker
+      scope={props}
+      value={props.value}
+      readOnly={props.readOnly}
+      onChange={(next) => props.onChange(next ?? [])}
+    />
   );
 }

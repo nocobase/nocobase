@@ -3,6 +3,27 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const esES: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Borrar filtros',
+    loading: 'Cargando',
+    refreshFailed: 'Error al actualizar; se muestran los datos anteriores',
+    retry: 'Reintentar',
+    retrying: 'Reintentando…',
+    signIn: 'Iniciar sesión',
+    empty: 'Aún no hay datos',
+    noResults: 'Sin resultados',
+    forbidden: 'Acceso denegado',
+    unauthenticated: 'La sesión ha caducado',
+    failed: 'No se pudo cargar la lista',
+  },
+  pendingFeedback: {
+    longWait: 'Está tardando más de lo habitual. Puedes seguir esperando.',
+    working: 'Procesando…',
+  },
+  status: {
+    loading: 'Cargando',
+    refreshing: 'Actualizando',
+  },
   storage: {
     title: 'Almacenamiento de archivos',
     navDescription:
@@ -10,9 +31,18 @@ const esES: LocaleResource<typeof enUS> = {
     description:
       'Consulta la configuración del almacenamiento y las funciones que usan cada disco.',
     checkAction: 'Comprobar almacenamiento',
-    loading: 'Cargando el almacenamiento de archivos…',
-    loadFailed: 'No se pudo cargar el almacenamiento de archivos.',
-    retry: 'Reintentar',
+    refresh: 'Actualizar',
+    refreshErrors: {
+      failed: 'No se pudo actualizar. Se muestran los últimos datos cargados.',
+      forbidden:
+        'Ya no tienes permiso para ver el almacenamiento de archivos. Se muestran los últimos datos cargados.',
+      unauthenticated:
+        'Tu sesión ha caducado. Vuelve a iniciar sesión para actualizar. Se muestran los últimos datos cargados.',
+    },
+    justNow: 'hace un momento',
+    back: 'Volver al almacenamiento de archivos',
+    emptyDisks:
+      'No hay ningún disco configurado. Añade uno en `drive.disks` de `config.yml` y vuelve a desplegar.',
     tabs: { disks: 'Almacenamiento', usages: 'Funciones' },
     hints: {
       title_one: '{{count}} aviso',
@@ -36,9 +66,9 @@ const esES: LocaleResource<typeof enUS> = {
       setting: 'Ajuste',
       value: 'Valor actual',
       source: 'Origen',
+      actions: 'Acciones',
     },
     default: 'Predeterminado',
-    details: 'Detalles',
     usageCount_one: '{{count}} función',
     usageCount_many: '{{count}} funciones',
     usageCount_other: '{{count}} funciones',
@@ -52,6 +82,8 @@ const esES: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (en el directorio de la aplicación)',
       outsideApp: 'Fuera del directorio de la aplicación',
       bucketMissing: 'bucket sin definir',
+      endpoint: 'endpoint {{host}}',
+      domain: 'dominio {{host}}',
       unknown: 'Definido en el código',
     },
     visibility: {
@@ -66,7 +98,6 @@ const esES: LocaleResource<typeof enUS> = {
       public: 'URL pública',
       signed: 'URL firmada que caduca',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: 'Lectura y escritura correctas',
       failed: 'Comprobación fallida',
@@ -105,10 +136,40 @@ const esES: LocaleResource<typeof enUS> = {
     howToChange: 'Cómo cambiarlo',
     howToChangeNote:
       'También se admiten Alibaba Cloud OSS (`oss`) y controladores personalizados. Vuelva a desplegar tras el cambio y aumente el límite del cuerpo de la solicitud del proxy inverso al menos hasta el tamaño máximo de archivo.',
+    snippet: {
+      copy: 'Copiar',
+      copied: 'Copiado',
+      copyFailed: 'No se pudo copiar',
+      default:
+        'las nuevas subidas se guardan aquí; los archivos existentes no se mueven',
+      location: 'un directorio, relativo al directorio de la aplicación',
+      endpoint: 'solo para un servicio compatible con S3',
+      ossRegion: 'siempre con la forma oss-<region>',
+      ossDomain: 'dominio HTTPS personalizado, opcional',
+      custom: 'el controlador de este disco se define en el código',
+      maxFileSize: 'tamaño máximo de un archivo, en MB',
+      s3Credentials:
+        'omítelo para usar la cadena predeterminada del SDK de AWS, como un rol de IAM',
+      ossCredentials:
+        'o provider: aliyun-ecs-ram-role en lugar de las claves, nunca ambos',
+    },
     check: {
       title: 'Comprobación',
       run: 'Comprobar',
       rerun: 'Comprobar de nuevo',
+      all: 'Comprobar todos los discos',
+      allRunning: 'Comprobando discos…',
+      runDisk: 'Comprobar {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Se han comprobado todos los discos. Correctos: {{ok}}. Con fallos o sin ejecutar: {{failed}}.',
+      leftBehind:
+        'El archivo temporal {{key}} sigue en el disco. Elimínalo manualmente.',
+      stepStatus: {
+        passed: 'Correcto',
+        failed: 'Fallido',
+        skipped: 'Omitido',
+      },
       running: 'Comprobando…',
       failed: 'No se pudo ejecutar la comprobación.',
       never:
@@ -151,7 +212,9 @@ const esES: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Predeterminado ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplicación',
-    filesValue: '{{files}} archivos · {{size}}',
+    filesValue_one: '{{files}} archivo · {{size}}',
+    filesValue_many: '{{files}} archivos · {{size}}',
+    filesValue_other: '{{files}} archivos · {{size}}',
     filesUnavailable: 'No se pudo contar',
     empty: {
       title: 'Ninguna función guarda archivos todavía',
@@ -174,7 +237,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   'files.ooxmlLoadFailed': 'No se puede procesar este archivo Office Open XML.',
   'files.ooxmlLoadTimedOut':
-    'La ​​vista previa no terminó de cargarse en {{minutes}} minutos.',
+    'La vista previa no terminó de cargarse en {{minutes}} minutos.',
   'files.previewRequestFailed':
     'La solicitud de vista previa falló ({{status}}).',
   uploadFailed: 'Falló la carga del archivo.',
@@ -182,11 +245,12 @@ const esES: LocaleResource<typeof enUS> = {
   fileTooLarge: 'El archivo excede el tamaño máximo.',
   fileTypeNotAllowed: 'El tipo de archivo no está permitido.',
   removalFailed: 'Falló la eliminación del archivo.',
-  urlNotAllowed: 'El archivo URL no está permitido.',
+  urlNotAllowed: 'La URL del archivo no está permitida.',
   downloadFailed: 'Falló la descarga del archivo.',
-  invalidUrl: 'Falta el archivo URL o no está permitido.',
+  invalidUrl: 'Falta la URL del archivo o no está permitida.',
   pdfPreviewFailed: 'No se puede cargar la vista previa del PDF.',
-  pdfPreviewMarkup: 'El archivo URL devolvió HTML o XML en lugar de un PDF.',
+  pdfPreviewMarkup:
+    'La URL del archivo devolvió HTML o XML en lugar de un PDF.',
   previewFailed: 'No se puede cargar la vista previa del archivo.',
   'files.empty': 'Sin archivos.',
   'files.preview': 'Vista previa',
@@ -209,7 +273,7 @@ const esES: LocaleResource<typeof enUS> = {
     'Esta imagen no se pudo mostrar. Puede que esté dañado o tenga un formato no compatible.',
   'files.officeFailed': 'Office Online no pudo cargar este archivo.',
   'files.officeUrl':
-    'Office Online requiere un archivo absoluto accesible desde Internet URL.',
+    'Office Online requiere una URL de archivo absoluta accesible desde Internet.',
   'files.cancelFile': 'Cancelar {{filename}}',
   'files.status.uploading': 'Subiendo',
   'files.status.pending': 'Pendiente',

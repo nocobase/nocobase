@@ -33,7 +33,9 @@ import {
 } from '../../../client/panel/message-item.js';
 import {
   DefaultPanelHeader,
+  DefaultPanelHistoryHeader,
   type PanelHeaderProps,
+  type PanelHistoryHeaderProps,
 } from '../../../client/panel/panel-header.js';
 import {
   DefaultConfirmationCard,
@@ -125,6 +127,40 @@ describe('ChatPanel width', () => {
 });
 
 describe('replaceable components', () => {
+  it('replaces the conversation list’s header, whose own opens the full-page list and closes the panel', async () => {
+    undos.push(
+      agentsUi.components.replace<PanelHistoryHeaderProps>(
+        'PanelHistoryHeader',
+        ({ Default, ...props }) => {
+          expect(Default).toBe(DefaultPanelHistoryHeader);
+          return (
+            <div data-testid='custom-history-header'>
+              <Default {...props} />
+            </div>
+          );
+        },
+      ),
+    );
+    renderPanel('release-plan');
+    const panel = await screen.findByTestId('chat-panel');
+    fireEvent.click(await within(panel).findByTestId('chat-history-button'));
+    const custom = await within(panel).findByTestId('custom-history-header');
+    expect(
+      within(custom)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      'Back to conversation',
+      'New conversation',
+      'Open full screen',
+      'Close',
+    ]);
+    fireEvent.click(
+      within(custom).getByRole('button', { name: 'Open full screen' }),
+    );
+    await waitFor(() => expect(panel).not.toBeVisible());
+  });
+
   it('renders replacements of the header, the composer and the messages with their props and the plugin’s own', async () => {
     const header: PanelHeaderProps[] = [];
     const composer: ComposerProps[] = [];
@@ -166,16 +202,20 @@ describe('replaceable components', () => {
     renderPanel('release-plan');
     const panel = await screen.findByTestId('chat-panel');
     const customHeader = await within(panel).findByTestId('custom-header');
-    // Replacements can opt into a header slot; the default keeps choices in the composer.
-    expect(within(customHeader).queryByTestId('chat-header-choice')).toBeNull();
-    expect(typeof header.at(-1)?.choiceSlot).toBe('function');
+    // The header has no choices: they show once, in the composer's toolbar.
+    expect(header.at(-1)).toEqual({});
+    expect(within(customHeader).queryByTestId('chat-model-picker')).toBeNull();
     const customComposer = within(panel).getByTestId('custom-composer');
+    expect(
+      await within(customComposer).findByTestId('chat-model-picker'),
+    ).toBeVisible();
+    expect(within(panel).getAllByTestId('chat-model-picker')).toHaveLength(1);
     expect(
       within(customComposer).getByTestId('chat-composer'),
     ).toBeInTheDocument();
     expect(composer.at(-1)).toMatchObject({
       conversationId: 'release-plan',
-      agentId: 'online',
+      agentId: 'chat-fast',
       running: false,
     });
     expect(typeof composer.at(-1)?.onSend).toBe('function');
@@ -364,6 +404,69 @@ describe('slots', () => {
     await waitFor(() => expect(box.value).toBe('Summarize this week'));
     fireEvent.click(insert);
     await waitFor(() => expect(box.value).toBe('Summarize this week\nQuote'));
+  });
+
+  it('shows a scope’s own empty state in place of the introduction, also when the introduction is hidden', async () => {
+    const scopedProps: AgentSlotProps['emptyState'][] = [];
+    undos.push(
+      agentsUi.slots.emptyState.add({
+        key: 'general',
+        component: () => <p>General tip</p>,
+      }),
+      agentsUi.slots.emptyState.add({
+        key: 'approvals',
+        scope: 'approvals',
+        component: (props) => {
+          scopedProps.push(props);
+          return (
+            <button
+              type='button'
+              onClick={() => props.insertText('Draft a leave approval')}
+            >
+              Example
+            </button>
+          );
+        },
+      }),
+    );
+    function OpenScoped({ scope }: { readonly scope: string }): null {
+      const { openScopedChat } = useChatPanel();
+      useEffect(() => {
+        void openScopedChat({ scope, subject: 'a1', hideEmptyIntro: true });
+      }, [openScopedChat, scope]);
+      return null;
+    }
+    const view = render(
+      <Shell>
+        <OpenScoped scope='approvals' />
+        <ChatPanel />
+      </Shell>,
+    );
+    const example = await screen.findByRole('button', { name: 'Example' });
+    expect(screen.queryByText('General tip')).toBeNull();
+    expect(scopedProps.at(-1)).toMatchObject({
+      scope: 'approvals',
+      subject: 'a1',
+    });
+    expect(scopedProps.at(-1)?.conversationId).toBeTruthy();
+    fireEvent.click(example);
+    const box = screen.getByLabelText<HTMLTextAreaElement>(
+      'Message to the agent',
+    );
+    await waitFor(() => expect(box.value).toBe('Draft a leave approval'));
+    view.unmount();
+    resetChatDemo();
+
+    // Another scope has none of its own: the introduction stays hidden, as asked.
+    render(
+      <Shell>
+        <OpenScoped scope='orders' />
+        <ChatPanel />
+      </Shell>,
+    );
+    await screen.findByLabelText('Message to the agent');
+    expect(screen.queryByRole('button', { name: 'Example' })).toBeNull();
+    expect(screen.queryByText('General tip')).toBeNull();
   });
 
   it('adds message actions to a conversation’s messages', async () => {

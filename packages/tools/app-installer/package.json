@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-installer",
-  "version": "0.1.0-beta.11",
+  "version": "3.0.0-beta.1",
   "description": "Install, upgrade and roll back a NocoBase 3 application on a server from a deployment archive.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -30,8 +30,8 @@
   },
   "dependencies": {
     "@nocobase/cli-envelope": "workspace:^",
+    "@nocobase/tar": "workspace:^",
     "@oclif/core": "catalog:",
-    "tar": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
@@ -43,6 +43,7 @@
     "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "publint": "catalog:",
+    "tar": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   },

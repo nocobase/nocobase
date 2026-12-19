@@ -1,5 +1,10 @@
 export * from './auth-client.js';
-export { authenticationClientToken } from './tokens.js';
+export {
+  authenticationClientToken,
+  authenticationPermissionCheckToken,
+  type AuthenticationPermissionCheck,
+  type AuthenticationPermissionRequirement,
+} from './tokens.js';
 export * from './types.js';
 export * from './actions/index.js';
 export { useSignUpAvailable } from './sign-up.js';
@@ -29,3 +34,9 @@ export {
   GuestAuthentication,
   RequiredAuthentication,
 } from './auth-provider.js';
+
+/** Loads the authentication settings and provider directory for application-owned pages. */
+export {
+  useAuthenticationSettings,
+  useAuthenticationProviders,
+} from './settings/data.js';

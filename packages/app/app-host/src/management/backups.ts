@@ -1,6 +1,6 @@
 /**
  * Backups of an App's databases and files on a managed Host, taken and restored by the App's own `backup` commands
- * (`create`, `verify`, `inspect`, `restore`) wherever the App runs: in-process Apps through a child process of the
+ * (`capabilities`, `create`, `verify`, `inspect`, `restore`) wherever the App runs: in-process Apps through a child process of the
  * Host, external services through their backend (`ServiceBackend.commandRunner`). The App's release does the work, so
  * the archive matches its schema and the Host never reads its databases itself.
  *
@@ -9,10 +9,11 @@
  * `<appVolumesDir>/<appId>/backups/<backupId>.json`. A control plane never reads either directly: it keeps the
  * `HostBackup` it is answered, restores by ID and deletes by ID.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { yamlParser } from '@nocobase/config/parsers/yaml';
 import type { AppRuntimeRegistry } from '../app-registry.ts';
 import type { AppDefinition } from '../app-types.ts';
 import {
@@ -26,6 +27,7 @@ import { assertOperationId } from './operation-log.ts';
 import { HostManagementError, type OperationCheckpoint } from './scopes.ts';
 import type {
   HostBackup,
+  HostBackupOptions,
   HostDeploymentSpec,
   HostRestoreResult,
   HostStatus,
@@ -67,7 +69,7 @@ export class HostBackups {
   create(
     appId: string,
     backupId: string,
-    options: { readonly offline?: boolean } = {},
+    options: Pick<HostBackupOptions, 'offline' | 'filesOnly'> = {},
   ): Promise<HostBackup> {
     assertAppId(appId);
     assertOperationId(backupId);
@@ -78,66 +80,88 @@ export class HostBackups {
           `App "${appId}" is not deployed on this Host`,
           'APP_NOT_FOUND',
         );
-      // The configuration the App runs with now: one published since it was deployed must not be overwritten.
-      const runner = await this.runnerFor(
-        await this.options.reconciler.commandDefinition(spec, {
-          config: 'current',
-        }),
-      );
-      const name = archiveName(backupId);
-      const archive = `${runner.backupsDir}/${name}`;
-      // A repeat after an interrupted run starts over: the archive left behind is not known to be verified.
-      await rm(this.recordPath(appId, backupId), { force: true });
-      await runner.removeBackupFile(name);
+      // The configuration the App runs with now, as a copy with its revision: one published since it was deployed
+      // is backed up as is, and one published while the backup runs changes neither.
+      const prepared = await this.options.reconciler.backupDefinition(spec);
       try {
-        const created = (await runCommand(runner, [
-          'backup',
-          'create',
-          '--output',
-          archive,
-          ...(options.offline ? ['--offline'] : []),
-          '--json',
-        ])) as { size?: unknown; sha256?: unknown };
-        if (
-          typeof created?.sha256 !== 'string' ||
-          typeof created.size !== 'number'
-        )
-          throw new HostManagementError(
-            'backup create did not report the archive it wrote',
-            'BACKUP_FAILED',
-          );
-        await runCommand(runner, [
-          'backup',
-          'verify',
-          archive,
-          '--sha256',
-          created.sha256,
-          '--json',
-        ]);
-        const manifest = (await runCommand(runner, [
-          'backup',
-          'inspect',
-          archive,
-          '--json',
-        ])) as Record<string, unknown>;
-        const backup: HostBackup = {
-          backupId,
-          appId,
-          createdAt: new Date(this.now()).toISOString(),
-          size: created.size,
-          sha256: created.sha256,
-          complete: isComplete(manifest),
-          manifest,
-          version: spec.artifact?.version ?? null,
-          artifact: releaseOf(runner, spec),
-        };
-        await this.writeRecord({ ...backup, location: runner.location });
-        return backup;
-      } catch (error) {
-        await runner.removeBackupFile(name).catch(() => undefined);
-        throw error;
+        return await this.createWith(appId, backupId, spec, prepared, options);
+      } finally {
+        await prepared.dispose();
       }
     });
+  }
+
+  private async createWith(
+    appId: string,
+    backupId: string,
+    spec: HostDeploymentSpec,
+    prepared: {
+      readonly definition: AppDefinition;
+      readonly configRevision?: string;
+      readonly configSha256?: string;
+    },
+    options: Pick<HostBackupOptions, 'offline' | 'filesOnly'>,
+  ): Promise<HostBackup> {
+    const { configRevision, configSha256 } = prepared;
+    const runner = await checkedBackupRunner(this.options, prepared.definition);
+    const name = archiveName(backupId);
+    const archive = `${runner.backupsDir}/${name}`;
+    // A repeat after an interrupted run starts over: the archive left behind is not known to be verified.
+    await rm(this.recordPath(appId, backupId), { force: true });
+    await runner.removeBackupFile(name);
+    try {
+      const created = (await runCommand(runner, [
+        'backup',
+        'create',
+        '--output',
+        archive,
+        ...(options.offline ? ['--offline'] : []),
+        ...(options.filesOnly ? ['--files-only'] : []),
+        '--json',
+      ])) as { size?: unknown; sha256?: unknown };
+      if (
+        typeof created?.sha256 !== 'string' ||
+        typeof created.size !== 'number'
+      )
+        throw new HostManagementError(
+          'backup create did not report the archive it wrote',
+          'BACKUP_FAILED',
+        );
+      await runCommand(runner, [
+        'backup',
+        'verify',
+        archive,
+        '--sha256',
+        created.sha256,
+        ...(options.filesOnly ? ['--files-only'] : []),
+        '--json',
+      ]);
+      const manifest = (await runCommand(runner, [
+        'backup',
+        'inspect',
+        archive,
+        '--json',
+      ])) as Record<string, unknown>;
+      const backup: HostBackup = {
+        backupId,
+        appId,
+        createdAt: new Date(this.now()).toISOString(),
+        size: created.size,
+        sha256: created.sha256,
+        ...(options.filesOnly ? { filesOnly: true } : {}),
+        complete: isComplete(manifest, options.filesOnly),
+        manifest,
+        version: spec.artifact?.version ?? null,
+        artifact: releaseOf(runner, spec),
+        ...(configRevision !== undefined ? { configRevision } : {}),
+        ...(configSha256 !== undefined ? { configSha256 } : {}),
+      };
+      await this.writeRecord({ ...backup, location: runner.location });
+      return backup;
+    } catch (error) {
+      await runner.removeBackupFile(name).catch(() => undefined);
+      throw error;
+    }
   }
 
   /**
@@ -154,7 +178,10 @@ export class HostBackups {
     options: {
       readonly backupId: string;
       readonly sha256?: string;
+      readonly filesOnly?: boolean;
       readonly deployment: HostDeploymentSpec;
+      /** The restore operation's ID, which names the copy of its configuration a retry deploys. */
+      readonly operationId?: string;
       readonly checkpoint?: OperationCheckpoint;
       /** Deploys the App once its data is restored. */
       readonly deploy: (spec: HostDeploymentSpec) => Promise<HostStatus>;
@@ -166,25 +193,154 @@ export class HostBackups {
       throw new Error(
         `The deployment to restore must be one of App "${appId}"`,
       );
+    if (options.operationId !== undefined)
+      assertOperationId(options.operationId);
     return this.locked(appId, async () => {
       const previous = options.checkpoint?.previous;
-      const restore =
-        previous?.name === RESTORED
-          ? ((previous.result as { restore?: Record<string, unknown> } | null)
-              ?.restore ?? {})
-          : await this.restoreData(appId, options);
-      const status = await options.deploy(options.deployment);
-      const deployed = status.deployments.find(
-        (deployment) => deployment.appId === appId,
-      );
-      if (!deployed || deployed.observedState === 'failed')
-        throw new HostManagementError(
-          `The backup was restored, but App "${appId}" did not start: ${deployed?.error ?? 'the Host did not report it'}`,
-          'RESTORE_START_FAILED',
-          { restore, deployment: deployed ?? null },
+      const copy = options.operationId
+        ? this.restoreConfigPath(appId, options.operationId)
+        : undefined;
+      try {
+        let deployment: HostDeploymentSpec;
+        let restore: Record<string, unknown>;
+        if (previous?.name === RESTORED) {
+          // A retry only deploys the App, with the configuration the first run checked and restored the data with.
+          const result = previous.result as {
+            restore?: Record<string, unknown>;
+            config?: { sha256: string; revision: string };
+          } | null;
+          restore = result?.restore ?? {};
+          if (result?.config)
+            deployment = await this.checkedDeployment(
+              options.deployment,
+              result.config,
+              copy,
+            );
+          else if (
+            options.deployment.config &&
+            options.deployment.config.content === undefined
+          )
+            // A checkpoint written before the configuration was recorded (or without a copy): the file the deployment
+            // names may no longer hold what the data was restored with, and nothing tells, so the App is not started.
+            throw new HostManagementError(
+              `The configuration this restore was checked with was not recorded; the App is not started with the file the deployment names`,
+              'RESTORE_CONFIG_MISSING',
+            );
+          else deployment = options.deployment;
+        } else {
+          // The configuration is read once and checked against the backup, then carried inline and kept as a copy:
+          // the check, the restore command, the App started afterwards and a retry all use these same bytes, also
+          // when the deployment names a file that changes meanwhile or the backup is deleted.
+          const backup = await this.read(appId, options.backupId);
+          const pinned = await this.pinnedDeployment(
+            backup,
+            options.deployment,
+          );
+          deployment = pinned.deployment;
+          restore = await this.restoreData(appId, {
+            ...options,
+            deployment,
+            ...(copy ? { copy } : {}),
+            ...(pinned.mismatch ? { mismatch: pinned.mismatch } : {}),
+          });
+        }
+        const status = await options.deploy(deployment);
+        const deployed = status.deployments.find(
+          (deployment) => deployment.appId === appId,
         );
-      return { restore, status };
+        if (!deployed || deployed.observedState === 'failed')
+          throw new HostManagementError(
+            `The backup was restored, but App "${appId}" did not start: ${deployed?.error ?? 'the Host did not report it'}`,
+            'RESTORE_START_FAILED',
+            { restore, deployment: deployed ?? null },
+          );
+        return { restore, status };
+      } finally {
+        // Kept only when the Host stops meanwhile, for the retry of the operation it leaves interrupted.
+        if (copy) await rm(copy, { force: true });
+      }
     });
+  }
+
+  /** Where a restore keeps the configuration it checked, for a retry: `<volumes>/<app>/restores/<operation>.yml`. */
+  private restoreConfigPath(appId: string, operationId: string): string {
+    return path.join(
+      this.options.volumesDir,
+      appId,
+      'restores',
+      `${operationId}.yml`,
+    );
+  }
+
+  /**
+   * The deployment a retry deploys: the configuration the first run checked, from its copy, which must still hold
+   * what was checked. Refused before the App starts when the copy is missing or holds something else.
+   */
+  private async checkedDeployment(
+    deployment: HostDeploymentSpec,
+    checked: { readonly sha256: string; readonly revision: string },
+    copy: string | undefined,
+  ): Promise<HostDeploymentSpec> {
+    const content = copy
+      ? await readFile(copy, 'utf8').catch(() => null)
+      : null;
+    if (content === null)
+      throw new HostManagementError(
+        `The configuration this restore was checked with is no longer on this Host; the App is not started with another`,
+        'RESTORE_CONFIG_MISSING',
+        { revision: checked.revision },
+      );
+    if (configDigest(content) !== checked.sha256)
+      throw new HostManagementError(
+        `The configuration this restore was checked with has changed on this Host; the App is not started with it`,
+        'BACKUP_CONFIG_MISMATCH',
+        { revision: checked.revision },
+      );
+    return {
+      ...deployment,
+      config: { provider: 'file', content, revision: checked.revision },
+    };
+  }
+
+  /**
+   * The deployment a restore runs with: its configuration, inline or in the file it names, read once and carried inline
+   * from then on, with `mismatch` when the backup records other configuration (`configSha256`; another revision of the
+   * same is accepted).
+   */
+  private async pinnedDeployment(
+    backup: HostBackup | null,
+    deployment: HostDeploymentSpec,
+  ): Promise<{
+    readonly deployment: HostDeploymentSpec;
+    readonly mismatch?: HostManagementError;
+  }> {
+    const revision = deployment.config
+      ? (deployment.config.revision ?? deployment.id)
+      : undefined;
+    const content =
+      revision === undefined
+        ? undefined
+        : await this.options.reconciler.deploymentConfigContent(deployment);
+    if (content === undefined || revision === undefined)
+      return backup?.configSha256 === undefined
+        ? { deployment }
+        : { deployment, mismatch: configMismatch(backup, revision) };
+    if (backup?.configSha256 === undefined)
+      return {
+        deployment: {
+          ...deployment,
+          config: { provider: 'file', content, revision },
+        },
+      };
+    return {
+      deployment: {
+        ...deployment,
+        config: { provider: 'file', content, revision },
+      },
+      ...(configDigest(content) !== backup.configSha256
+        ? { mismatch: configMismatch(backup, revision) }
+        : {}),
+    };
   }
 
   private async restoreData(
@@ -192,8 +348,13 @@ export class HostBackups {
     options: {
       readonly backupId: string;
       readonly sha256?: string;
+      readonly filesOnly?: boolean;
       readonly deployment: HostDeploymentSpec;
       readonly checkpoint?: OperationCheckpoint;
+      /** The deployment carries other configuration than the backup's: refused once the other checks passed. */
+      readonly mismatch?: HostManagementError;
+      /** Where to keep the checked configuration for a retry. */
+      readonly copy?: string;
     },
   ): Promise<Record<string, unknown>> {
     const backup = await this.read(appId, options.backupId);
@@ -201,6 +362,13 @@ export class HostBackups {
       throw new HostManagementError(
         `App "${appId}" has no backup "${options.backupId}" on this Host`,
         'BACKUP_NOT_FOUND',
+      );
+    // A files-only archive has no databases to restore. A complete one may restore only its files, leaving the
+    // databases the App uses as they are, such as an external database that kept running after the backup.
+    if (backup.filesOnly && !options.filesOnly)
+      throw new HostManagementError(
+        `Backup "${backup.backupId}" was created without databases; restore it with filesOnly`,
+        'BACKUP_INCOMPLETE',
       );
     if (!backup.complete)
       throw new HostManagementError(
@@ -215,7 +383,10 @@ export class HostBackups {
     );
     const sha256 = options.sha256 ?? backup.sha256;
     try {
-      const runner = await this.runnerFor(preflight.definition);
+      const runner = await checkedBackupRunner(
+        this.options,
+        preflight.definition,
+      );
       const target = releaseOf(runner, options.deployment);
       if (backup.artifact !== null && target !== backup.artifact)
         throw new HostManagementError(
@@ -230,24 +401,51 @@ export class HostBackups {
         `${runner.backupsDir}/${archiveName(backup.backupId)}`,
         '--sha256',
         sha256,
+        // Verified as it was created: a complete archive is checked against the App's databases too.
+        ...(backup.filesOnly ? ['--files-only'] : []),
         '--json',
       ]);
     } finally {
       await preflight.dispose();
     }
+    const deploymentRevision = options.deployment.config
+      ? (options.deployment.config.revision ?? options.deployment.id)
+      : undefined;
+    // Refused while the App still runs.
+    if (options.mismatch) throw options.mismatch;
+    const content = options.deployment.config?.content;
+    const checked =
+      content !== undefined
+        ? {
+            sha256: configDigest(content),
+            revision:
+              options.deployment.config!.revision ?? options.deployment.id,
+          }
+        : undefined;
+    if (checked && options.copy) await writePrivate(options.copy, content!);
     await this.options.reconciler.stopForRestore(appId);
-    const runner = await this.runnerFor(
-      await this.options.reconciler.commandDefinition(options.deployment),
+    // The command, and the deployment after it, run with the file written here: checked again, as it is what counts.
+    const prepared = await this.options.reconciler.restoreDefinition(
+      options.deployment,
     );
+    if (prepared.configSha256 !== (checked?.sha256 ?? prepared.configSha256))
+      throw configMismatch(backup, deploymentRevision);
+    const runner = await runnerFor(this.options, prepared.definition);
     const restore = (await runCommand(runner, [
       'backup',
       'restore',
       `${runner.backupsDir}/${archiveName(backup.backupId)}`,
       '--sha256',
       sha256,
+      ...(options.filesOnly ? ['--files-only'] : []),
       '--json',
     ])) as Record<string, unknown>;
-    await options.checkpoint?.save(RESTORED, { restore });
+    // The checkpoint names the configuration the data was restored with (its digest, never its content), which a
+    // retry deploys from the copy.
+    await options.checkpoint?.save(RESTORED, {
+      restore,
+      ...(checked && options.copy ? { config: checked } : {}),
+    });
     return restore;
   }
 
@@ -314,23 +512,6 @@ export class HostBackups {
 
   // ---------------------------------------------------------------------------------------------------------------
 
-  private async runnerFor(
-    definition: AppDefinition,
-  ): Promise<AppCommandRunner> {
-    if (definition.backend === 'in-process')
-      return new InProcessCommandRunner(
-        definition,
-        this.backupsDir(definition.id),
-      );
-    const backend = this.options.registry.backendOf(definition);
-    if (!backend || !isServiceBackend(backend) || !backend.commandRunner)
-      throw new HostManagementError(
-        `The "${definition.backend}" backend of App "${definition.id}" cannot back Apps up`,
-        'BACKUP_UNSUPPORTED',
-      );
-    return await backend.commandRunner(definition);
-  }
-
   private backupsDir(appId: string): string {
     return path.join(this.options.volumesDir, appId, 'backups');
   }
@@ -366,11 +547,135 @@ export class HostBackups {
   }
 }
 
+type RunnerOptions = Pick<HostBackupsOptions, 'registry' | 'volumesDir'>;
+
+async function runnerFor(
+  { registry, volumesDir }: RunnerOptions,
+  definition: AppDefinition,
+): Promise<AppCommandRunner> {
+  if (definition.backend === 'in-process')
+    return new InProcessCommandRunner(
+      definition,
+      path.join(volumesDir, definition.id, 'backups'),
+    );
+  const backend = registry.backendOf(definition);
+  if (!backend || !isServiceBackend(backend) || !backend.commandRunner)
+    throw new HostManagementError(
+      `The "${definition.backend}" backend of App "${definition.id}" cannot back Apps up`,
+      'BACKUP_UNSUPPORTED',
+    );
+  return await backend.commandRunner(definition);
+}
+
+// The deployment can supply the database in its environment or its configuration file.
+// A published configuration or the release chosen for a restore can differ from the running App.
+type SchemaDialect = 'postgres' | 'kingbase';
+
+export async function schemaDialects(
+  definition: AppDefinition,
+  content?: string,
+): Promise<Set<SchemaDialect>> {
+  const required = new Set<SchemaDialect>();
+  const add = (dialect?: string) => {
+    if (dialect === 'postgres' || dialect === 'kingbase') required.add(dialect);
+  };
+  add(definition.env?.DB_DIALECT);
+  if (!definition.configPath && content === undefined) return required;
+  try {
+    const bytes =
+      content === undefined
+        ? await readFile(definition.configPath!)
+        : Buffer.from(content);
+    if (!bytes.toString('utf8').trim()) return required;
+    const { database } = yamlParser().parse(bytes) as {
+      database?: { connections?: Record<string, { dialect?: string }> };
+    };
+    for (const connection of Object.values(database?.connections ?? {}))
+      add(connection?.dialect);
+    return required;
+  } catch (error) {
+    // A deployment may name an optional file that has not been created yet.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return required;
+    // A parser error can quote the configuration, including secrets.
+    throw new HostManagementError(
+      'Cannot read the application configuration to determine the database type.',
+      'BACKUP_CONFIG_INVALID',
+    );
+  }
+}
+
+async function checkedBackupRunner(
+  options: RunnerOptions,
+  definition: AppDefinition,
+): Promise<AppCommandRunner> {
+  const dialects = await schemaDialects(definition);
+  return dialects.size
+    ? schemaBackupRunner(options, definition, dialects)
+    : runnerFor(options, definition);
+}
+
+/** Always ask the release that will perform the operation. Never forward its output on failure. */
+export async function schemaBackupRunner(
+  options: RunnerOptions,
+  definition: AppDefinition,
+  dialects: ReadonlySet<SchemaDialect>,
+): Promise<AppCommandRunner> {
+  // Backend and image preparation failures have their own diagnostics.
+  const runner = await runnerFor(options, definition);
+  let missing: SchemaDialect | undefined = dialects.has('kingbase')
+    ? 'kingbase'
+    : 'postgres';
+  try {
+    const { exitCode, stdout } = await runner.run([
+      'backup',
+      'capabilities',
+      '--json',
+    ]);
+    // A partial answer or a stray JSON log line must not authorize a destructive operation.
+    const answer = JSON.parse(stdout) as {
+      schemaVersion?: unknown;
+      ok?: unknown;
+      status?: unknown;
+      command?: unknown;
+      result?: Partial<
+        Record<
+          SchemaDialect,
+          { schemaBackup?: unknown; schemaRestore?: unknown }
+        >
+      >;
+    };
+    if (
+      exitCode === 0 &&
+      answer?.schemaVersion === 1 &&
+      answer.ok === true &&
+      answer.status === 'success' &&
+      answer.command === 'backup capabilities'
+    ) {
+      missing = [...dialects].find((dialect) => {
+        const support = answer.result?.[dialect];
+        return support?.schemaBackup !== true || support.schemaRestore !== true;
+      });
+      if (!missing) return runner;
+    }
+  } catch {
+    // Older releases may lack the command or the CLI itself.
+  }
+  const kingbase = missing === 'kingbase';
+  throw new HostManagementError(
+    `This application release could not confirm ${kingbase ? 'KingbaseES' : 'PostgreSQL'} schema-scoped backup and restore support. Update @nocobase/app-cli, @nocobase/app-server and @nocobase/backup and rebuild the release.`,
+    kingbase
+      ? 'KINGBASE_SCHEMA_BACKUP_REQUIRED'
+      : 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+  );
+}
+
 /**
- * Whether an archive restores everything by itself: every database exported (`dump`), every disk's files in it, and
- * nothing the command listed as a limitation (an external recovery point, a remote disk's versioning).
+ * A files-only archive may refer to remote disks, but it must still cover every local disk.
  */
-export function isComplete(manifest: Record<string, unknown>): boolean {
+export function isComplete(
+  manifest: Record<string, unknown>,
+  filesOnly: boolean = false,
+): boolean {
   const connections = manifest.connections;
   const disks = manifest.disks;
   const limitations = manifest.limitations;
@@ -380,9 +685,18 @@ export function isComplete(manifest: Record<string, unknown>): boolean {
     Array.isArray(limitations) &&
     limitations.length === 0 &&
     connections.every(
-      (connection) => (connection as { mode?: unknown })?.mode === 'dump',
+      (connection) =>
+        (connection as { mode?: unknown })?.mode ===
+        (filesOnly ? 'excluded' : 'dump'),
     ) &&
-    disks.every((disk) => (disk as { mode?: unknown })?.mode === 'files')
+    disks.every((disk: { mode?: unknown; driver?: unknown } | null) => {
+      return (
+        disk?.mode === 'files' ||
+        (filesOnly &&
+          disk?.mode === 'reference' &&
+          (disk.driver === 's3' || disk.driver === 'oss'))
+      );
+    })
   );
 }
 
@@ -478,4 +792,32 @@ function archiveName(backupId: string): string {
 function assertAppId(appId: string): void {
   if (typeof appId !== 'string' || !APP_ID.test(appId))
     throw new Error('Invalid app ID');
+}
+
+/** The backup's databases were read with the configuration it records; restored with other, they would not match. */
+function configMismatch(
+  backup: HostBackup,
+  deployment: string | undefined,
+): HostManagementError {
+  return new HostManagementError(
+    `Backup "${backup.backupId}" was taken with configuration revision ${backup.configRevision ?? '?'}; restore it with the deployment of that configuration`,
+    'BACKUP_CONFIG_MISMATCH',
+    { backup: backup.configRevision ?? null, deployment: deployment ?? null },
+  );
+}
+
+function configDigest(content: string): string {
+  return createHash('sha256').update(content).digest('hex');
+}
+
+/** Writes a file only its owner reads, whole: beside the target first, then renamed over it. */
+async function writePrivate(target: string, content: string): Promise<void> {
+  await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+  const temporary = `${target}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, content, { mode: 0o600 });
+    await rename(temporary, target);
+  } finally {
+    await rm(temporary, { force: true });
+  }
 }

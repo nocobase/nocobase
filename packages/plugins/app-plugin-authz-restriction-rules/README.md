@@ -2,16 +2,26 @@
 
 Adds restriction rules: for the subjects a rule lists, the records an action reaches are intersected with the rule's selection. The selection describes the records still allowed, not the records to hide. Several matching restrictions all apply; none can grant an action or widen a range.
 
+## Ejectable pages and endpoints
+
+The `authz-restriction-rules` plugin owns `settingsRestrictionRules` at `/settings/restriction-rules` under Roles and permissions. Its page guard is `pageAccess('settings.restrictionRules')`. Eject the page or its API endpoints from this plugin.
+
+Run `pnpm nocobase plugin eject authz-restriction-rules --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authz-restriction-rules authorizationListRestrictionRules
+```
+
 ## Terminology
 
-| Term             | Meaning                                                                                                                      |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Restriction rule | `RestrictionRule { key, resource, actions, title?, subjects, reason? }`, stored by this plugin.                              |
-| Rule action      | `RuleAction { action, scopeKey?, selection }`: one action of the rule and the records still allowed.                         |
-| Record selection | `all`, `records` with ids, or `recordAccess` with a key and params. Every kind is accepted.                                  |
-| Data scope       | A named slot on a composite action; `scopeKey` names it when the rule targets a composite.                                   |
-| Subject          | Who the rule applies to, `{ type, id }`.                                                                                     |
-| Settings item    | `settings:authorization.restriction-rules`, whose `read`, `create`, `update` and `delete` actions gate this plugin's routes. |
+| Term              | Meaning                                                                                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Restriction rule  | `RestrictionRule { key, resource, actions, title?, subjects, reason? }`, stored by this plugin.                                                                                                                                            |
+| Rule action       | `RuleAction { action, scopeKey?, selection }`: one action of the rule and the records still allowed.                                                                                                                                       |
+| Record selection  | `all`, `records` with ids, or `recordAccess` with a key and params. Every kind is accepted.                                                                                                                                                |
+| Data scope        | `scopeKey` names the slot on a unified resource action or a legacy composite action.                                                                                                                                                       |
+| Subject           | Who the rule applies to, `{ type, id }`.                                                                                                                                                                                                   |
+| Settings resource | `authorization.restrictionRules` on the `settings` surface. All four actions on `authorization.restrictionRules` (`view`, `create`, `edit` and `delete`) require a signed-in person. API keys cannot manage rules. All four are high risk. |
 
 ## Layers
 
@@ -20,7 +30,7 @@ Adds restriction rules: for the subjects a rule lists, the records an action rea
  ────────────────────────      ────────────────────────────────────────────────────         ────────────────────────────
  restriction rules ──────────▶ `restrict` constraint for the rule's subjects ─┐             context.authorize(...)
                                 grants, default access, sharing ──────────────┴▶ type       authz.database.policyFor(...)
- display: its settings item is placed in the authorization subsection through authz.ui; its client adds a tab to Data rules
+ display: settingsRestrictionRules in Roles and permissions, guarded by settings.restrictionRules
 ```
 
 ## Entry points
@@ -34,7 +44,7 @@ Adds restriction rules: for the subjects a rule lists, the records an action rea
 
 ## Install
 
-Register the default exports of `./client` and `./server` beside the main authorization plugin and run the application's migrations. The client plugin adds the Restriction rules tab to the Data rules of the authorization plugin's Roles and permissions page, shown to those who may read `authorization.restriction-rules`; its rules are created, edited and deleted there in a side sheet. Then add the factory to the application's authorization configuration:
+Register the default exports of `./client` and `./server` alongside the authorization plugin and run the application's migrations. The client adds the Restriction rules tab under Data rules. Add the factory to the application's authorization configuration.
 
 ```ts
 import { restrictionRules } from '@nocobase/app-plugin-authz-restriction-rules/server';
@@ -42,7 +52,7 @@ import { restrictionRules } from '@nocobase/app-plugin-authz-restriction-rules/s
 export default { plugins: [restrictionRules()] };
 ```
 
-`restrictionRules({ store? })` wraps `restrictionRulesPlugin` from `@nocobase/authorization/restriction-rules` with the bundled database store; a replacement store implements `RestrictionRuleStore<DatabaseConnection>`. During setup it registers the settings item `authorization.restriction-rules`, placed in the `authorization` subsection with `authz.ui.place`, with actions `read`, `create`, `update` and `delete`, and registers its HTTP handler with `authz.routes.add('/restrictionRules', createRouteHandler(router))`, so its routes are served at `/api/authorization/restrictionRules` and documented in the application's API document automatically. Without the factory in the configuration the plugin adds no API and no route.
+`restrictionRules({ store? })` wraps `restrictionRulesPlugin` from `@nocobase/authorization/restriction-rules` with the bundled database store; a replacement store implements `RestrictionRuleStore<DatabaseConnection>`. The factory registers `authorization.restrictionRules` in the `authorization` subsection. The server mounts the endpoints at `/api/authorization/restrictionRules` when the factory is configured.
 
 ## Service API
 
@@ -85,7 +95,7 @@ await rules.create({
 | `delete(key)`, `get(key)`, `list()` | Remove and read rules.                                          |
 | `withTransaction(transaction)`      | An API bound to a caller-owned transaction.                     |
 
-A rule on a composite names the data scope in `scopeKey` and narrows that composite action's branch only. A rule on a `database.collection` omits `scopeKey` and narrows every branch that reaches the collection. The service is a trusted provisioning API: a custom HTTP caller must check the settings item itself and validate the rule with `validateDataScopeRule`, as this plugin's handler does.
+A rule on a unified resource (`{ type: 'resource', id }`) or a legacy composite names its data scope in `scopeKey` and narrows that action's branch only. A rule on a `database.collection` omits `scopeKey` and narrows every branch that reaches the collection. The service is a trusted provisioning API. Custom HTTP routes must apply `requireRuleAccess` from `@nocobase/app-plugin-authorization/server/route-kit` before parsing input and validate the rule with `validateDataScopeRule` followed by `await validateRuleFields(authz, rule)`, as this plugin's handler does.
 
 ## Check access
 
@@ -99,22 +109,22 @@ An unrestricted identity skips every rule.
 
 ## HTTP API
 
-Paths are under `/api/authorization` and require a signed-in user. Every route checks `{ resource: { type: 'settings', id: 'authorization.restriction-rules' }, action }` before it validates the request. A rule key may not be `options`, `subjects` or `records`, the fixed segments beside `/restrictionRules/:key`, and a rule may not list a subject twice; both are refused as `INVALID_INPUT` naming the field (`key`, or the repeated `subjects.<index>`). Responses wrap results in `{ data }`, and the rule list adds `meta: { total }`; the records list pages by `page` (default 1) and `pageSize` (default 20, at most 100); creation answers `201` and deletion `204` with no body. A `PATCH` changes only the fields it names; `title: null` or `reason: null` clears that field. Failures use the standard error body with domain `authorization`, except `INVALID_INPUT`, whose domain is `app`; branch on `error.reason`. Errors answer `403 PERMISSION_DENIED` (`AUTHORIZATION_DENIED`), `400 INVALID_ARGUMENT` for a body that does not match the schema (`INVALID_INPUT`) or a rule the registered model does not accept (`INVALID_AUTHORIZATION_INPUT`, whose `fieldViolations` name the offending field, such as `resource.id` or `actions.0.scopeKey`), `404 NOT_FOUND` (`RULE_NOT_FOUND`) for an unknown key, `404 COLLECTION_NOT_FOUND` for a `records/:collection` name the database holds no Collection for, `409 ALREADY_EXISTS` (`RULE_ALREADY_EXISTS`, with `metadata.key`) when a create or rename asks for a key another rule already uses, and `404 UNKNOWN_SUBJECT_TYPE` for a subject type without a directory.
+Paths are under `/api/authorization`. Each endpoint checks its action on `authorization.restrictionRules` before input validation. A rule key may not be `options`, `subjects` or `records`, the fixed segments beside `/restrictionRules/:key`, and a rule may not list a subject twice; both are refused as `INVALID_INPUT` naming the field (`key`, or the repeated `subjects.<index>`). Responses wrap results in `{ data }`, and the rule list adds `meta: { total }`; the records list pages by `page` (default 1) and `pageSize` (default 20, at most 100); creation answers `201` and deletion `204` with no body. A `PATCH` changes only the fields it names; `title: null` or `reason: null` clears that field. Failures use the standard error body with domain `authorization`, except `INVALID_INPUT`, whose domain is `app`; branch on `error.reason`. Errors answer `403 PERMISSION_DENIED` (`AUTHORIZATION_DENIED`), `400 INVALID_ARGUMENT` for a body that does not match the schema (`INVALID_INPUT`) or a rule the registered model does not accept (`INVALID_AUTHORIZATION_INPUT`, whose `fieldViolations` name the offending field, such as `resource.id` or `actions.0.scopeKey`), `404 NOT_FOUND` (`RULE_NOT_FOUND`) for an unknown key, `404 COLLECTION_NOT_FOUND` for a `records/:collection` name the database holds no Collection for, `409 ALREADY_EXISTS` (`RULE_ALREADY_EXISTS`, with `metadata.key`) when a create or rename asks for a key another rule already uses, and `404 UNKNOWN_SUBJECT_TYPE` for a subject type without a directory.
 
 Every route is described, with its parameters, request and response schemas and error statuses, in the application's API document at `/api/swagger/docs` (JSON at `/api/swagger`, served to a signed-in user or a valid API key), under the `Authorization` tag.
 
 | Method and path                                 | Required action | Request                        | Response `data`                                                         |
 | ----------------------------------------------- | --------------- | ------------------------------ | ----------------------------------------------------------------------- |
-| `GET /restrictionRules`                         | `read`          |                                | `RestrictionRule[]`, with `meta: { total }`                             |
+| `GET /restrictionRules`                         | `view`          |                                | `RestrictionRule[]`, with `meta: { total }`                             |
 | `POST /restrictionRules`                        | `create`        | a complete `RestrictionRule`   | the rule                                                                |
-| `PATCH /restrictionRules/:key`                  | `update`        | the fields that change         | the rule                                                                |
+| `PATCH /restrictionRules/:key`                  | `edit`          | the fields that change         | the rule                                                                |
 | `DELETE /restrictionRules/:key`                 | `delete`        |                                | none                                                                    |
-| `GET /restrictionRules/options`                 | `read`          |                                | `AuthorizationOptions`                                                  |
-| `GET /restrictionRules/subjects/:type`          | `read`          | query `q?`, `page`, `pageSize` | `SubjectOption[]`, with `meta: { page, pageSize, total }`               |
-| `POST /restrictionRules/subjects/:type/resolve` | `read`          | `{ ids: string[] }`            | `SubjectOption[]`                                                       |
-| `GET /restrictionRules/records/:collection`     | `read`          | query `page`, `pageSize`       | `[{ id, label, description? }]`, with `meta: { page, pageSize, total }` |
+| `GET /restrictionRules/options`                 | `view`          |                                | `AuthorizationOptions`                                                  |
+| `GET /restrictionRules/subjects/:type`          | `view`          | query `q?`, `page`, `pageSize` | `SubjectOption[]`, with `meta: { page, pageSize, total }`               |
+| `POST /restrictionRules/subjects/:type/resolve` | `view`          | `{ ids: string[] }`            | `SubjectOption[]`                                                       |
+| `GET /restrictionRules/records/:collection`     | `view`          | query `page`, `pageSize`       | `[{ id, label, description? }]`, with `meta: { page, pageSize, total }` |
 
-The plugin contributes no page. An application that edits these rules builds its page on the routes above and declares it among its own routes with `authz: { resource: { type: 'settings', id: 'authorization.restriction-rules' }, action: 'read' }`.
+Opening the page with `pageAccess('settings.restrictionRules')` does not grant access to its data. The list, options and record picker require `view`. Listing and resolving subjects also require `view`. Writes require `create`, `edit` or `delete` respectively.
 
 ## `@nocobase/app-plugin-authz-restriction-rules/server`
 

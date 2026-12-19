@@ -1,6 +1,6 @@
 import type { ProviderSendResult } from '@nocobase/app-plugin-notification';
 
-import { sanitizeProviderErrorMessage } from '../error.js';
+import { readProviderJson } from '../http.js';
 
 export async function evaluateJsonResult(
   response: Response,
@@ -10,7 +10,7 @@ export async function evaluateJsonResult(
     readonly success: (code: unknown) => boolean;
   },
 ): Promise<ProviderSendResult> {
-  const body: unknown = await response.json();
+  const body = await readProviderJson(response);
   const code = firstNestedValue(body, fields.code);
   if (fields.success(code)) return { status: 'accepted' };
   const message = firstNestedValue(body, fields.message);
@@ -23,19 +23,23 @@ export async function evaluateJsonResult(
       (category === 'provider' && isTransientProviderError(code, messageText))
         ? 'same_provider'
         : 'never',
+    // The provider's own message is only read to classify the failure. It can quote the webhook URL, a signature or
+    // any other value the provider received, so a fixed text by category is returned and the code says the rest.
     error: {
       code: scalarString(code),
       category,
-      message:
-        typeof message === 'string'
-          ? sanitizeProviderErrorMessage(
-              message,
-              'IM Provider rejected the message.',
-            )
-          : 'IM Provider rejected the message.',
+      message: CATEGORY_MESSAGES[category],
     },
   };
 }
+
+const CATEGORY_MESSAGES: Readonly<
+  Record<'authentication' | 'provider' | 'rate_limit', string>
+> = {
+  authentication: 'IM Provider authentication failed.',
+  provider: 'IM Provider rejected the message.',
+  rate_limit: 'IM Provider rate-limited the message.',
+};
 
 function firstNestedValue(
   value: unknown,
@@ -67,9 +71,12 @@ function providerCategory(
   if (
     normalized === '429' ||
     normalized === '45009' ||
+    // DingTalk: the robot sent too many messages, "send too fast".
+    normalized === '130101' ||
     includesAny(detail, [
       'rate limit',
       'too many',
+      'too fast',
       'frequency',
       'frequent',
       '限流',

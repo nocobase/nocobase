@@ -1,5 +1,5 @@
 ---
-function: 个人 API 密钥
+function: Personal and system API keys
 ---
 
 ```json
@@ -12,14 +12,26 @@ function: 个人 API 密钥
   },
   {
     "key": "api-keys.create",
-    "title": "用户以所选权限新建个人密钥",
-    "expected": "签发的密钥可以读取其权限范围内的资源。手机宽度（390px）下，个人 API 密钥标题旁的新建入口只显示加号，读屏名称为「新建密钥」；桌面宽度显示加号和文字。",
+    "title": "A member creates a personal API key",
+    "expected": "A member with personal key creation permission can issue a key for their own allowed operations without access to System settings. New personal key shows an accessible plus icon on phones and includes its label on desktop.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.directory-grant",
+    "title": "A key creator chooses whether to share the user directory",
+    "expected": "On personal and system keys, View users is labeled Sensitive and starts unchecked. A creator with directory access can select it manually. Neither Everything I can do nor Read only selects it. The nine account management actions are not offered and appear in the folded list of hidden people-only permissions. A creator without directory access cannot grant it.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.directory-read",
+    "title": "An integration looks up users and their roles with a personal or system key",
+    "expected": "Only an explicitly authorized key can read the directory, profiles, options, and user scope previews for the caller. The directory includes role memberships and no sign-in secrets. Account changes and scope previews for another person are denied.",
     "permission": true
   },
   {
     "key": "api-keys.scoped-access",
     "title": "A user calls the API with a limited key",
-    "expected": "Requests within scope return the permitted data while requests outside scope are denied.",
+    "expected": "The key returns only permitted records and denies out-of-scope requests with either the default or a configured API key header. Selecting a record in one table does not change access to records with the same ID in other tables.",
     "permission": true
   },
   {
@@ -37,7 +49,7 @@ function: 个人 API 密钥
   {
     "key": "api-keys.personal-own-only",
     "title": "A member manages only their own personal API keys",
-    "expected": "Personal settings › API keys lists only the member's own keys; opening or revoking another member's key by its id answers not found and leaves that key working. A member whose roles do not include Personal API keys · Create is offered no create button and a direct request is refused with API_KEY_CREATION_FORBIDDEN, while listing and revoking their existing keys still work.",
+    "expected": "Personal settings › Personal API keys lists only the member's own keys; opening or revoking another member's key by its id answers not found and leaves that key working. A member whose roles do not include Personal API keys · Create is offered no create button and a direct request is refused with API_KEY_CREATION_FORBIDDEN, while listing and revoking their existing keys still work.",
     "permission": true
   },
   {
@@ -48,9 +60,104 @@ function: 个人 API 密钥
   },
   {
     "key": "api-keys.system-keys-admin",
-    "title": "只有 API 密钥管理者能查看和管理系统密钥",
-    "expected": "持有「API 密钥 · 查看」的身份能看到「系统设置 › API 密钥」及其中的密钥和规则，但没有创建、轮换或吊销操作；持有「API 密钥 · 管理」的身份还能创建、轮换和吊销：手机宽度（390px）下标题同一行显示只有加号的创建按钮，读屏名称为「新建系统密钥」，旁边保留「更多操作」按钮，桌面宽度显示加号和「新建系统密钥」文字，点击进入新建系统密钥页面。两者都没有的成员看不到该页面。任何 API 密钥（即使属于管理员）尝试创建、轮换或吊销密钥时都会被拒绝。",
+    "title": "An administrator manages system API keys",
+    "expected": "With page access and Read, an administrator sees System keys, Review member keys and Key rules tabs. Manage adds creation, rotation, revocation and rule edits. New system key opens the creation page alongside the Personal keys button. Personal key creation alone grants no system page. No API key can administer keys or open the permission selectors.",
     "permission": true
+  },
+  {
+    "key": "api-keys.system-key-owner",
+    "title": "An administrator chooses the owner of a new system key",
+    "expected": "New system key shows the signed-in administrator as the owner by name and email, never a user ID. Change lists 20 people in a scrollable list with Load more (20 of N) at the bottom when there are more; the chosen person's name and email then show as the owner."
+  },
+  {
+    "key": "api-keys.system-key-quick",
+    "title": "An administrator sets a system key to read only",
+    "expected": "On the system key's Permissions section, Read only leaves only View for every listed object, settings module and extension tab, except sensitive ones such as View users, and Clear removes every permission, including ones no tab shows. After Save, the reopened key shows the same checked actions in every tab, its effective permissions list nothing else, and Change history lists the change."
+  },
+  {
+    "key": "api-keys.system-key-users-summary",
+    "title": "An administrator lets a system key view users",
+    "expected": "In the system key's System settings, selecting View users, the only operation Users offers a key, shows Users and Accounts & permissions as fully checked rather than partly, and no warning about assigning roles appears."
+  },
+  {
+    "key": "api-keys.same-as-me-boundary",
+    "title": "A member checks what a Same as me key inherits",
+    "expected": "Choosing Same as me states that the key follows the member's role actions under all four layers of data rules, never includes page access or people-only actions, and cannot read the user directory without a Custom key that selects View users. The created key reads the plugin list but is refused the user directory, and its detail repeats this boundary.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.page-exclusion",
+    "title": "An administrator limits a key to business actions",
+    "expected": "The key editor shows Business operations, System settings as a module beside its allowed actions, and any extension tabs that apply to keys. It offers no page access, shows people-only actions as grey boxes that cannot be checked, and a note below the table reads \"API keys cannot hold page access, so page permissions are hidden.\" A request that explicitly grants page access is rejected, including for a page the administrator can open.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.naming-entry",
+    "title": "An administrator moves from API keys settings to their own personal keys",
+    "expected": "System settings shows API keys with top tabs for System keys, Review member keys and Key rules, a description covering system keys, member review, key rules and personal keys, and a Personal keys ↗ button beside New system key. Role permissions keep the module name API keys. The Personal keys button opens Personal settings with Personal API keys selected in the menu and as the page title, and New personal key as its create button."
+  },
+  {
+    "key": "api-keys.same-as-me-off-guidance",
+    "title": "A member learns why Same as me cannot be chosen",
+    "expected": "With the key rule off, the New personal key page disables Same as me. Someone with page access, read and manage permissions for API keys reads the path System settings → API keys → Key rules with the rule's name and a Go to Key rules link that opens the rules tab; anyone without all three permissions is told to contact their administrator.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.list-open-key",
+    "title": "An administrator opens a system key with a short name",
+    "expected": "Clicking anywhere in the name cell of a key named 111, including the empty space beside the name, opens that key's detail page; the link can also be opened in a new tab or reached with the keyboard."
+  },
+  {
+    "key": "api-keys.change-history",
+    "title": "An administrator reviews a system key's change history",
+    "expected": "Change history lists each change with its time, actor and action on one line, including lifecycle details (expiry and initial permissions on create, edited fields, rotated prefix and idle-disable reason) plus permission delta counts, record scope and selected-record limits. A permission change or initial grant list with more than three lines starts folded with added, removed and changed entries sorted first plus a count, and Show all changes unfolds only that entry."
+  },
+  {
+    "key": "api-keys.member-review",
+    "title": "An administrator reviews members' personal keys",
+    "expected": "Review member keys explains that it shows permission summaries and last use, that only managers revoke and that secrets and permissions stay hidden or fixed. The search comes first, then All, Inherits member permissions and Unused for 90 days as gray segments. Filtering by Inherits member permissions lists only keys that follow their member, each labeled Inherits member permissions; Reset clears the search and returns to All.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.system-key-expiry",
+    "title": "An administrator chooses how long a new system key lasts",
+    "expected": "New system key shows Expires in as light gray segmented choices of 30, 90, 180 and 365 days and Never, with 365 days chosen. Clicking an option or pressing the arrow keys changes the choice, and the created key appears in System keys with the matching days left."
+  },
+  {
+    "key": "api-keys.personal-key-expiry",
+    "title": "A member picks an expiry the key rules allow",
+    "expected": "With a longest lifetime set in Key rules, New personal key offers only durations up to it with the rule's default chosen, and Never is struck through and cannot be chosen by click or arrow keys for Custom permissions. After choosing Never under Same as me and switching back to Custom, the chosen duration is the one Tab reaches and arrow keys change."
+  },
+  {
+    "key": "api-keys.key-rules-durations",
+    "title": "An administrator limits personal key lifetimes in Key rules",
+    "expected": "Lowering Longest personal key lifetime removes longer options from Default lifetime of a new personal key and lowers its choice when needed, and Tab still reaches the chosen default so arrow keys can change it. After Save and a reload the three duration rows keep their values. Someone who may read but not manage the rules sees the rows with a dashed outline and their current values, cannot change them by click or keyboard, and has no Save button.",
+    "permission": true
+  },
+  {
+    "key": "api-keys.key-rules-config-override",
+    "title": "An administrator lifts a config.yml key limit on Key rules and restores it",
+    "expected": "With config.yml limiting personal keys to 90 days and disabling idle keys after 60, Key rules shows both rows from config.yml. After choosing No limit and Off and saving, both rows show Saved here, a new key with permissions may never expire, and each row offers Restore the config.yml value. Restoring brings back 90 days and 60 days from config.yml at once, and a new key longer than 90 days is refused again."
+  },
+  {
+    "key": "api-keys.key-rules-deployment-locks",
+    "title": "An administrator sees which key rules the deployment fixes",
+    "expected": "A rule set by an API_KEYS_* environment variable names that variable and cannot be changed; a rule listed in config.locked says it is locked by the deployment and cannot be changed. With config.store.type none, the page explains that rules are changed in config.yml or the environment, every row is read-only and Save stays disabled."
+  },
+  {
+    "key": "api-keys.key-rules-conflict",
+    "title": "Two administrators save Key rules at the same time",
+    "expected": "When another administrator saved first, saving says the settings changed and loads the latest rules; saving again applies the change. Leaving the page with unsaved changes asks whether to discard them."
+  },
+  {
+    "key": "api-keys.key-rules-upgrade",
+    "title": "Key rules saved before an upgrade keep applying",
+    "expected": "After upgrading an application whose administrator had saved Key rules, the page shows the same values as Saved here, No limit and Off included, and new keys follow them. A value already saved in the configuration store before the upgrade is kept."
+  },
+  {
+    "key": "api-keys.key-rules-cli",
+    "title": "An operator inspects and changes key rules from the command line",
+    "expected": "pnpm nocobase config list shows the four apiKeys rules with their sources, config get explains where a rule comes from, config set apiKeys.idleDisableDays=60 --target store changes what Key rules shows after a reload, and config check warns about the former apiKeys.maxScopedKeyDays name."
   }
 ]
 ```

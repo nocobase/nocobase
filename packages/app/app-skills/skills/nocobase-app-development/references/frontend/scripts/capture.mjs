@@ -1,26 +1,9 @@
 #!/usr/bin/env node
 /* global console, document, process, setTimeout, URL, window */
-// Acceptance screenshot tool: opens pages, performs actions and takes screenshots according to a configuration, and records console errors, page exceptions and failed requests.
-//
-// 1) Save the sign-in session (the user signs in themselves in the browser window that opens; the script never touches the password):
-//    node .agents/skills/nocobase-app-development/references/frontend/scripts/capture.mjs login --base http://127.0.0.1:13000/main/ [--timeout 10]
-// 2) Take screenshots from a configuration (--only a,b runs only the named shots):
-//    node .agents/skills/nocobase-app-development/references/frontend/scripts/capture.mjs shoot --spec storage/ui-workflow/<feature>/capture.json [--only list,dark]
-//
-// Top-level configuration fields: base, out, locale, viewport, colorScheme, theme, hide (elements hidden in screenshots;
-// none by default), shots. Each shot: name, path, setup (steps run before the page opens), steps,
-// waitUntil, viewport, isMobile, hasTouch, colorScheme, theme, locale, fullPage, settle (milliseconds to wait before the screenshot),
-// screenshot (false skips the final screenshot). colorScheme and theme are saved as the application's own appearance
-// choices, so they win over client.app.defaultColorScheme and client.app.defaultTheme in config.yml.
-// Steps: click, fill ([selector, value]), type ([selector, text] or { selector, text, delay }: types one key at a time
-// into the focused field), ime ({ selector?, compose: ['z', 'zh', 'zhong'], commit: '中' }: Chinese IME composition),
-// press, waitFor, wait, goto (a path within the application), offline (true/false), block (make matching requests fail
-// at the network level), fulfill ({ url, status, json }: answer matching requests with that status and body), unblock
-// (removes a block, fulfill or delay), delay ({ url, ms }: delay responses to matching requests), screenshot (file name of
-// a mid-flow screenshot).
-//
-// The sign-in session is saved to storage/ui-workflow/auth.json by default (storage/ is gitignored). Do not commit or share it; delete it when the task ends.
-// Run from the application root: the script loads @playwright/test from the application's node_modules. If Playwright's bundled browser is not installed, it uses the local Chrome instead.
+// Acceptance screenshot tool: opens pages, performs actions and takes screenshots according to a configuration, and records
+// console errors, page exceptions and failed requests. capture.md beside this file documents the commands, configuration and steps:
+//   node .agents/skills/nocobase-app-development/references/frontend/scripts/capture.mjs login --base <Local URL> [--timeout 10] [--state <file>]
+//   node .agents/skills/nocobase-app-development/references/frontend/scripts/capture.mjs shoot --spec <capture.json> [--only a,b] [--state <file>]
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
@@ -153,9 +136,7 @@ async function runStep(page, context, step, state) {
   } else if ('offline' in step) await context.setOffline(Boolean(step.offline));
   // Make matching requests fail (to simulate an unavailable endpoint), for example "**/api/customers*".
   else if (step.block) await page.route(step.block, (route) => route.abort());
-  // Answer matching requests with a status and JSON body, for the states a network failure cannot show: 403 (no
-  // permission, no "Retry"), 404 (record deleted), 409 (a business error reason) and 500. The body should be the
-  // standard error body, { error: { code, status, reason, domain, message } }, since that is what ApiClientError reads.
+  // Answer matching requests with a status and JSON body, for the states a network failure cannot show (capture.md).
   else if (step.fulfill) {
     const { url, status = 500, json = {} } = step.fulfill;
     await page.route(url, (route) =>
@@ -313,7 +294,7 @@ async function shoot(options) {
         await runStep(page, context, step, state);
       if (shot.screenshot !== false) {
         await page.waitForTimeout(shot.settle ?? 500);
-        // A page that scrolls sideways fails the phone layout (mobile.md, M1.2); record its widths for the report.
+        // A page that scrolls sideways fails the phone layout (ui-rules.md, M1.2); record its widths for the report.
         const overflow = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,
           viewportWidth: window.innerWidth,

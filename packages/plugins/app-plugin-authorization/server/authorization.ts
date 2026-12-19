@@ -21,7 +21,7 @@ import {
   pagesPlugin,
   type PagesAuthorizationApi,
 } from './pages-authorization.js';
-import { installAuthorizationAdministration } from './routes/administration.js';
+import { installAuthorizationAdministration } from './route-administration.js';
 import { settingsPlugin, type SettingsAuthorizationApi } from './settings.js';
 import { uiPlugin, type UiAuthorizationApi } from './ui.js';
 import { DatabaseConnectionHandle } from './stores/connection.js';

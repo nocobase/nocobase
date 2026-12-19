@@ -36,7 +36,7 @@ import {
 } from '@nocobase/app-plugin-notification-in-app/client/inbox';
 ```
 
-Prefer the hooks over calling the API helpers from components: `useInboxItems(pageSize)` pages by `nextPageToken`, `useInboxActions()` marks, deletes and reads all optimistically and refetches once settled, and `useInboxRefresh(extraTopics)` mounts the realtime, reconnection and focus invalidation once for the page. Extend `inboxKeys.all` invalidation for data the application attaches to messages by passing its own realtime topics to `useInboxRefresh` rather than subscribing separately.
+Prefer the hooks over calling the API helpers from components: `useInboxItems(pageSize)` pages by `nextPageToken`, `useInboxActions()` marks, deletes and reads all optimistically and refetches once settled, and `useInboxRefresh(extraTopics)` mounts the realtime and reconnection refresh once for the page. Extend `inboxKeys.all` invalidation for data the application attaches to messages by passing its own realtime topics to `useInboxRefresh` rather than subscribing separately.
 
 Register `@nocobase/app-plugin-notification-in-app/client` in the application Client composition root. It registers the route `inbox` (`/inbox`, signed in, `authz: 'skip'`) and the header action `inbox` with its badge (`useInboxBadge`: pending count in the `attention` tone, else unread). Do not copy an inbox page into the application. Customize in this order: plugin options (`headerButton: false`, `inboxPath`), the extension lists `inboxRenderersToken` (entry renderers by notification `kind`) and `inboxSourcesToken` (pending sources: `notices`, `waiting`, `pending`, `refreshTopics`), registered from the application's client service provider `boot()`, and only then `routeComponentOverrides` on the route id `@nocobase/app-plugin-notification-in-app:inbox` (`INBOX_ROUTE_ID`) or `headerActionOverrides` on `inbox`. The list accepts `category`, and `unreadCount?byCategory=true` answers `categories: [{ category, count }]`.
 
@@ -52,7 +52,7 @@ The running application documents every inbox route under the `NotificationInApp
 
 For a custom host, register the exported `IN_APP_NOTIFICATION_NAMESPACE` and `inAppNotificationServerLocales` with its `I18nRuntime`, initialize the runtime, then mount its request i18n middleware before the inbox router. Notification-owned failures return a stable `error.code/message/ns/key/params` envelope; branch on `code`, display `message`, and use `ns`, `key`, and `params` only when the Client needs to retranslate it. Authentication middleware retains its owning plugin's error contract.
 
-The WebSocket topic is user-scoped by the Server. An `inbox.changed` event does not carry authoritative inbox contents; it tells the UI to refetch HTTP state. The UI also refetches when the realtime connection opens so events missed during disconnection are recovered. Window focus is a fallback invalidation.
+The WebSocket topic is user-scoped by the Server. An `inbox.changed` event does not carry authoritative inbox contents. When it carries `unreadCount`, the UI sets the unread count from it without a request and refetches only the lists and per-category counts, which costs nothing while none is open; otherwise it refetches every inbox query. The UI also refetches when the realtime connection reopens so events missed during disconnection are recovered. Window focus refetches nothing; only while realtime is unavailable does a page becoming visible refetch stale queries.
 
 When an application configures `api.baseURL` or `api.realtimeURL`, both transports must use those injected client settings. Never derive the HTTP endpoint from `window.location`, a Portal base, or the WebSocket URL.
 
@@ -66,9 +66,9 @@ The plugin owns the inbox page, its route, the header button, authentication enf
 2. Confirm mutations send no CSRF token and return the changed item/count.
 3. Confirm the application client points HTTP and realtime transports at the intended backend.
 4. Confirm the realtime connection subscribes to the public topic.
-5. Confirm a valid invalidation refetches the `inboxKeys.all` queries (the header badge hook mounts `useInboxRefresh`).
+5. Confirm an event carrying `unreadCount` updates the badge without `GET unreadCount`, and an event without it refetches the `inboxKeys.all` queries (the header badge hook mounts `useInboxRefresh`).
 6. Confirm reopening the realtime connection refetches even when no event was received.
-7. Confirm cleanup removes the topic, connection-open, and window-focus listeners.
+7. Confirm cleanup removes the topic, connection, `online` and `visibilitychange` listeners.
 
 Do not diagnose a missing UI update by manually changing the inbox table or publishing synthetic production events. Reproduce with an isolated test notification or inspect the durable route and subscription logs.
 

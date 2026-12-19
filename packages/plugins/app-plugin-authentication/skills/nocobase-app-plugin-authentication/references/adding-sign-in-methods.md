@@ -11,6 +11,7 @@ whatever schema, UI, and tests that method needs.
 | A platform Better Auth supports natively (GitHub, Google, ...) | `socialProviders` in `server/config/auth.ts`                                                                   |
 | Any standard OAuth 2.0 or OIDC server                          | Better Auth's `genericOAuth` plugin                                                                            |
 | Magic link, email OTP, passkey, two-factor, ...                | The matching official Better Auth plugin                                                                       |
+| An LDAP directory or Microsoft Active Directory                | The NocoBase LDAP plugin (`nocobase-app-plugin-auth-ldap`)                                                     |
 | CLI or device login through the browser                        | `deviceAuthorization()` with `bearer()` ([Better Auth plugins](better-auth-plugins.md#device-login-for-a-cli)) |
 | Long-lived credentials for scripts and integrations            | The NocoBase API Keys plugin (`nocobase-app-plugin-api-keys`)                                                  |
 | A signed-in user calling an ordinary business API              | Not authentication: a route with `auth.required()`                                                             |
@@ -59,50 +60,45 @@ if (!clientId || !clientSecret) {
 }
 ```
 
-Map environment variables in `env` of the section's `defineAppConfig`, relative
-to the section, and check them with `pnpm nocobase config env`. Secrets never enter
-`client/` or a Vite environment variable.
+Map environment variables in `env` of the section's `defineAuthConfig` (from `@nocobase/app-plugin-authentication/server`), relative to the section, and check them with `pnpm nocobase config env`. Secrets never enter `client/` or a Vite environment variable.
 
 ### 2. Register the provider or plugin
 
 ```ts
-import type { AuthConfig } from '@nocobase/app-plugin-authentication/server';
+import type { AppConfigFactory } from '@nocobase/app-server/config';
 import {
-  defineAppConfig,
-  type AppConfigFactory,
-} from '@nocobase/app-server/config';
-import { genericOAuth } from 'better-auth/plugins';
-import { username } from 'better-auth/plugins';
+  defineAuthConfig,
+  type AuthConfig,
+} from '@nocobase/app-plugin-authentication/server';
+import { genericOAuth, username } from 'better-auth/plugins';
 
-const auth: AppConfigFactory<AuthConfig> = defineAppConfig(() => ({
-  plugins: [
-    username({ displayUsername: false }),
-    genericOAuth({
-      config: [
-        { providerId: 'acme', clientId, clientSecret, discoveryUrl: '...' },
-      ],
-    }),
-  ],
-  socialProviders: {
-    github: {
-      clientId: process.env.GITHUB_CLIENT_ID!,
-      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
+  defaults: {
+    plugins: [
+      username({ displayUsername: false }),
+      genericOAuth({
+        config: [
+          { providerId: 'acme', clientId, clientSecret, discoveryUrl: '...' },
+        ],
+      }),
+    ],
+    socialProviders: {
+      github: {
+        clientId: process.env.GITHUB_CLIENT_ID!,
+        clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+      },
     },
+    emailAndPassword: { enabled: true, autoSignIn: true },
+    session: { storeSessionInDatabase: true },
   },
-  emailAndPassword: { enabled: true, autoSignIn: true },
-  session: { storeSessionInDatabase: true },
-}));
+});
 
 export default auth;
 ```
 
-Keep the existing `username` plugin in the array; the plugin prepends it only
-when absent. Every endpoint the provider or plugin adds is served under
-`/api/auth/*` at once; do not write a Hono route for it.
+Keep the existing `username` plugin and the template's other plugins (`apiKey()`, `deviceAuthorization()`, `bearer()`) in the array; the plugin prepends `username` only when absent. A provider that is configured without a required setting, such as a client id or secret that came from an unset environment variable, or a `genericOAuth()` entry without `discoveryUrl` or `authorizationUrl`, is reported on System settings › Authentication as incomplete, named with the settings it lacks (`incompleteProviders` in `GET /api/authentication/settings`); fail fast as in step 1 so it never starts that way. Keep `defineAuthConfig` rather than a plain `defineAppConfig`: it adds the plugin's validation, environment mappings and the public fields the sign-in pages read, and `defaults` may also be a function of the runtime. Every endpoint the provider or plugin adds is served under `/api/auth/*` at once; do not write a Hono route for it.
 
-Add the client counterpart to `client/config/auth.ts` when the plugin has one
-(for example `genericOAuthClient()`), so the browser client gains its typed
-methods.
+Add a client counterpart to `client/config/auth.ts` only when the plugin has one, so the browser client gains its typed methods. `socialProviders` and `genericOAuth()` have none: in Better Auth 1.7.21 `genericOAuth()` registers each provider as a social provider served by the core `/sign-in/social` and `/callback/:id` endpoints, so the browser starts it with `client.signIn.social({ provider })` and needs no client plugin.
 
 ### 3. Schema
 
@@ -112,7 +108,7 @@ Every other Better Auth plugin has to be checked before it is enabled, because c
 
 ### 4. Client entry
 
-Social and generic OAuth start from the client:
+Social and generic OAuth providers start from the client the same way, through `client.signIn.social` with the provider id:
 
 Import `resolveAppUrl` from `@nocobase/app-client` for these application callback URLs so they follow the runtime mount path. `resolveAssetUrl` from the same package is for static files shipped in the client build, such as provider logos; it may point at a CDN and must not be used for sign-in endpoints or callbacks.
 
@@ -122,8 +118,9 @@ await client.signIn.social({
   provider: 'github',
   callbackURL: resolveAppUrl('/'),
 });
-await client.signIn.oauth2({
-  providerId: 'acme',
+// A genericOAuth() provider, by its providerId.
+await client.signIn.social({
+  provider: 'acme',
   callbackURL: resolveAppUrl('/'),
 });
 ```

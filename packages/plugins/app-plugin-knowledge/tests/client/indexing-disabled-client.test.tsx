@@ -34,7 +34,7 @@ async function render(indexing: boolean) {
               unrestricted: false,
               permissions: [
                 {
-                  resource: { type: 'settings', id: 'kb.indexing' },
+                  resource: { type: 'resource', id: 'kb.indexing' },
                   actions: ['read'],
                 },
               ],

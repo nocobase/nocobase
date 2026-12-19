@@ -3,14 +3,45 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: '필터 지우기',
+    loading: '로딩 중',
+    refreshFailed: '새로 고침 실패, 이전 데이터를 표시합니다',
+    retry: '다시 시도',
+    retrying: '다시 시도 중…',
+    signIn: '로그인',
+    empty: '아직 데이터가 없습니다',
+    noResults: '결과 없음',
+    forbidden: '접근 거부됨',
+    unauthenticated: '세션이 만료되었습니다',
+    failed: '목록을 불러올 수 없습니다',
+  },
+  pendingFeedback: {
+    longWait: '평소보다 오래 걸리고 있습니다. 계속 기다리셔도 됩니다.',
+    working: '처리 중…',
+  },
+  status: {
+    loading: '로딩 중',
+    refreshing: '새로 고치는 중',
+  },
   storage: {
     title: '파일 저장소',
     navDescription: '업로드된 파일이 저장되는 위치와 파일을 저장하는 기능',
     description: '저장소 설정과 각 디스크를 사용하는 기능을 확인하세요.',
     checkAction: '저장소 확인',
-    loading: '파일 저장소를 불러오는 중…',
-    loadFailed: '파일 저장소를 불러올 수 없습니다.',
-    retry: '다시 시도',
+    refresh: '새로 고침',
+    refreshErrors: {
+      failed:
+        '새로 고침에 실패했습니다. 마지막으로 불러온 데이터를 표시합니다.',
+      forbidden:
+        '파일 스토리지를 볼 권한이 더 이상 없습니다. 마지막으로 불러온 데이터를 표시합니다.',
+      unauthenticated:
+        '세션이 만료되었습니다. 다시 로그인한 뒤 새로 고치세요. 마지막으로 불러온 데이터를 표시합니다.',
+    },
+    justNow: '방금',
+    back: '파일 스토리지로 돌아가기',
+    emptyDisks:
+      '구성된 디스크가 없습니다. `drive.disks`(`config.yml` 내)에 디스크를 추가하고 다시 배포하세요.',
     tabs: { disks: '저장소', usages: '사용 기능' },
     hints: {
       title_one: '알림 {{count}}개',
@@ -33,9 +64,9 @@ const koKR: LocaleResource<typeof enUS> = {
       setting: '설정',
       value: '현재 값',
       source: '출처',
+      actions: '작업',
     },
     default: '기본',
-    details: '상세',
     usageCount_one: '기능 {{count}}개',
     usageCount_other: '기능 {{count}}개',
     drivers: {
@@ -48,6 +79,8 @@ const koKR: LocaleResource<typeof enUS> = {
       inApp: '{{path}}(애플리케이션 디렉터리 내)',
       outsideApp: '애플리케이션 디렉터리 밖',
       bucketMissing: 'bucket 미설정',
+      endpoint: '엔드포인트 {{host}}',
+      domain: '도메인 {{host}}',
       unknown: '코드에서 설정',
     },
     visibility: {
@@ -62,7 +95,6 @@ const koKR: LocaleResource<typeof enUS> = {
       public: '공개 URL',
       signed: '만료되는 서명된 URL',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: '읽기/쓰기 정상',
       failed: '확인 실패',
@@ -95,10 +127,39 @@ const koKR: LocaleResource<typeof enUS> = {
     howToChange: '변경 방법',
     howToChangeNote:
       'Alibaba Cloud OSS(`oss`)와 사용자 정의 드라이버도 지원됩니다. 변경 후 다시 배포하고, 리버스 프록시의 요청 본문 제한을 최대 파일 크기 이상으로 늘리세요.',
+    snippet: {
+      copy: '복사',
+      copied: '복사됨',
+      copyFailed: '복사하지 못했습니다',
+      default: '새 업로드가 저장되는 곳이며, 기존 파일은 옮겨지지 않습니다',
+      location: '애플리케이션 디렉터리 기준의 상대 디렉터리',
+      endpoint: 'S3 호환 서비스에만 사용',
+      ossRegion: '항상 oss-<region> 형식',
+      ossDomain: '선택 사항인 사용자 지정 HTTPS 도메인',
+      custom: '이 디스크의 드라이버는 코드에서 정의됩니다',
+      maxFileSize: '파일 하나의 최대 크기(MB)',
+      s3Credentials:
+        '생략하면 IAM 역할 등 AWS SDK의 기본 자격 증명 체인을 사용합니다',
+      ossCredentials:
+        '키 대신 provider: aliyun-ecs-ram-role을 사용할 수 있으며, 둘을 함께 쓸 수 없습니다',
+    },
     check: {
       title: '확인',
       run: '확인',
       rerun: '다시 확인',
+      all: '모든 디스크 점검',
+      allRunning: '디스크 점검 중…',
+      runDisk: '{{disk}} 점검',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        '모든 디스크를 점검했습니다. 정상: {{ok}}, 실패 또는 실행 안 됨: {{failed}}.',
+      leftBehind:
+        '임시 파일 {{key}}이(가) 디스크에 남아 있습니다. 직접 삭제하세요.',
+      stepStatus: {
+        passed: '통과',
+        failed: '실패',
+        skipped: '건너뜀',
+      },
       running: '확인 중…',
       failed: '확인을 실행할 수 없습니다.',
       never: '이 인스턴스가 시작된 후 이 디스크는 아직 확인되지 않았습니다.',
@@ -140,7 +201,8 @@ const koKR: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → 기본({{disk}})',
     plugin: '{{plugin}} 플러그인',
     application: '애플리케이션',
-    filesValue: '파일 {{files}}개 · {{size}}',
+    filesValue_one: '파일 {{files}}개 · {{size}}',
+    filesValue_other: '파일 {{files}}개 · {{size}}',
     filesUnavailable: '집계할 수 없음',
     empty: {
       title: '아직 파일을 저장하는 기능이 없습니다',

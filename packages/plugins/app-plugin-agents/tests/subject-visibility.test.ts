@@ -71,17 +71,18 @@ it('hides an unreadable subject from every run endpoint, list, options, reports 
     ['POST', '/retry'],
   ] as const) {
     expect(
-      (await h.request(method, `/agents/runs/${id}${suffix}`)).status,
+      (await h.request(method, `/me/agents/runs/${id}${suffix}`)).status,
     ).toBe(401);
     expect(
-      (await h.request(method, `/agents/runs/${id}${suffix}`, caller)).status,
+      (await h.request(method, `/me/agents/runs/${id}${suffix}`, caller))
+        .status,
     ).toBe(404);
   }
   expect(
     (
       await h.request(
         'GET',
-        '/agents/runs?subjectKind=hidden&subjectId=secret',
+        '/me/agents/runs?subjectKind=hidden&subjectId=secret',
         caller,
       )
     ).body.data,
@@ -90,7 +91,7 @@ it('hides an unreadable subject from every run endpoint, list, options, reports 
     (
       await h.request(
         'GET',
-        '/agents/runAgents?subjectKind=hidden&subjectId=secret',
+        '/me/agents/runAgents?subjectKind=hidden&subjectId=secret',
         caller,
       )
     ).body.data,
@@ -127,7 +128,7 @@ it('hides an unreadable subject from every run endpoint, list, options, reports 
   expect(await realtime('reader')).toBe(false);
   expect(await realtime('bob')).toBe(true);
   expect(
-    (await h.request('GET', `/agents/runs/${id}`, { user: 'bob' })).status,
+    (await h.request('GET', `/me/agents/runs/${id}`, { user: 'bob' })).status,
   ).toBe(200);
 });
 it('filters before pagination and prepares each subject policy once per page', async () => {
@@ -161,7 +162,7 @@ it('filters before pagination and prepares each subject policy once per page', a
     hook.mockClear();
     const page = await h.request(
       'GET',
-      '/agents/runs?pageSize=2' + (token ? `&pageToken=${token}` : ''),
+      '/settings/agents/runs?pageSize=2' + (token ? `&pageToken=${token}` : ''),
       { user: 'reader', can: ['agents.agents/read'] },
     );
     expect(page.status).toBe(200);
@@ -233,7 +234,7 @@ it('matches equivalent datetimeTz values in run visibility and usage reports', a
       },
     });
   }
-  const ordinary = await h.request('GET', '/agents/runs', {
+  const ordinary = await h.request('GET', '/settings/agents/runs', {
     user: 'reader',
     can: ['agents.agents/read'],
   });
@@ -290,6 +291,7 @@ it('denies real subscriptions and revokes delivery after subject visibility chan
     for: () => ({ can: async () => true }),
   } as never);
   const provider = new AgentsProvider({
+    config: { get: () => undefined },
     container,
     consoleLogStream: 'stderr',
   } as unknown as AppPluginApplication);
@@ -383,7 +385,7 @@ it('keeps list and statistics visibility reads constant as the dataset grows', a
   };
   await add(0);
   const list = () =>
-    h.request('GET', '/agents/runs?pageSize=20', {
+    h.request('GET', '/settings/agents/runs?pageSize=20', {
       user: 'reader',
       can: ['agents.agents/read'],
     });
@@ -526,23 +528,28 @@ it('keeps private sessions participant-only even for unrestricted readers and pa
     user: 'reader',
     can: ['agents.agents/read', 'agents.agents/manage'],
   };
-  const page = await h.request('GET', '/agents/runs?pageSize=1', reader);
+  const page = await h.request(
+    'GET',
+    '/settings/agents/runs?pageSize=1',
+    reader,
+  );
   expect(page.body.data.map((run: { id: string }) => run.id)).toEqual([
     publicRun,
   ]);
   expect(page.body.meta.nextPageToken).toBeUndefined();
   expect(
-    (await h.request('GET', `/agents/runs/${privateRun}`, reader)).status,
+    (await h.request('GET', `/settings/agents/runs/${privateRun}`, reader))
+      .status,
   ).toBe(404);
   expect(
-    (await h.request('GET', `/agents/runs/${privateRun}`, { user: 'bob' }))
+    (await h.request('GET', `/me/agents/runs/${privateRun}`, { user: 'bob' }))
       .status,
   ).toBe(200);
   expect(
     (
       await h.request(
         'GET',
-        '/agents/runAgents?subjectKind=private&subjectId=private-2',
+        '/me/agents/runAgents?subjectKind=private&subjectId=private-2',
         reader,
       )
     ).body.data,

@@ -1,5 +1,23 @@
 # @nocobase/create-plugin
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [cf23bfe]
+  - @nocobase/cli-envelope@3.0.0-beta.1
+  - @nocobase/dev-config@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.31
+
+### Patch Changes
+
+- 6a82c68: Check local plugin and portal pages during application and plugin lint, and flag hand-written record lists, status badges and forms with links to the matching examples.
+- 9fcbd08: Use separate browser page grants and server action policies in plugin examples and scaffolding. Mark legacy permission registration APIs as deprecated.
+
 ## 0.1.0-beta.30
 
 ### Patch Changes

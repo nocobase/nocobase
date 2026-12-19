@@ -34,7 +34,6 @@
 "@nocobase/app-plugin-users": patch
 "@nocobase/app-server": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 ---
 
 Update authentication, editor, and validation dependencies to patched releases.

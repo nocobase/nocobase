@@ -1,6 +1,6 @@
 # Client integration
 
-Set `workspaceRoutes: false` to omit the Mail and Team mail business pages.
+Set `workspaceRoutes: false` to omit the Mail and Team mailboxes business pages.
 
 See the [public API inventory](public-api.md) for the exact package entries, exported Client methods, component props and Server extension contracts.
 
@@ -10,9 +10,9 @@ Register the Mail Client plugin before rendering its UI. Use `MailWorkspacePage`
 
 Use the application's client services and permission context. `useMailClient()` resolves the application-owned client in React; `app.services.resolve(mailClientToken)` does so elsewhere. Use the Mail translation namespace for application-owned copy that reuses Mail translation keys. Follow the target application's routing and theme conventions for new pages.
 
-The plugin registers four pages: `mail` (`/mail`, the workspace, with the unread count in the navigation), `mailTeam` (`/mail/team`, Team mail), `mailAccounts` (`/me/mail`, Personal settings › Integrations › Mail accounts) and `mailSettings` (`/settings/mail`, System settings › Communications › Mailbox connections). Their `authz` use the constants in `MAIL_ACCESS`, the same the API checks. An application moves or hides the two navigation entries with `mail({ routes: { mail: { order, parent }, mailTeam: false } })`, and replaces a page as a whole by its route name with `routeComponentOverrides`. Do not register application pages that duplicate them.
+The plugin registers four pages: `mail` (`/mail`, the workspace, with the unread count in the navigation), `mailTeam` (`/mail/team`, Team mailboxes), `mailAccounts` (`/me/mail`, Personal settings › Integrations › My mailboxes) and `mailSettings` (`/settings/mail`, System settings › Communications › Mailboxes). `mail`, `mailTeam` and `mailSettings` use `MAIL_PAGES` for navigation and `MAIL_ACCESS` for action checks. `mailAccounts` declares `authz: MAIL_ACCESS.workspace`: only people granted `mail.workspace/use` see My mailboxes, and every `/api/me/mail` route it calls checks the same action, with a sign-in session for writes. Without that grant a user cannot connect accounts or manage signatures, templates and labels. An application moves or hides the two navigation entries with `mail({ routes: { mail: { order, parent }, mailTeam: false } })`, and replaces a page as a whole by its route name with `routeComponentOverrides`. Do not register application pages that duplicate them.
 
-`mail.oauthReturnUrl` defaults to `/me/mail`, the plugin's Mail accounts page, which reads the `mailAuthorization` result and reloads the accounts. Configure it only when the application replaces or leaves out that page; see [OAuth callback and return page](configuration-and-accounts.md#oauth-callback-and-return-page).
+`mail.oauthReturnUrl` defaults to `/me/mail`, the plugin's My mailboxes page, which reads the `mailAuthorization` result and reloads the accounts. Configure it only when the application replaces or leaves out that page; see [OAuth callback and return page](configuration-and-accounts.md#oauth-callback-and-return-page).
 
 ### Extension points
 
@@ -40,7 +40,7 @@ mail.composer.onComplete.add((result, rejected, error, details) =>
 
 ### Composing your own page
 
-`MailWorkspacePage` and `MailAccountsPage` remain exported for an application that composes its own pages, for example through `routeComponentOverrides`. Require authentication and declare `authz: MAIL_ACCESS.workspace` on such a page.
+`MailWorkspacePage` and `MailAccountsPage` remain exported for an application that composes its own pages, for example through `routeComponentOverrides`. Require authentication and declare `authz: MAIL_ACCESS.workspace` on such a page. Both are lazy components (`React.lazy`) that load their page code on first render: use them as a route component, which the application router already suspends, or wrap them in a React `Suspense` boundary when rendering them inside another component.
 
 ```tsx
 <MailWorkspacePage
@@ -49,7 +49,7 @@ mail.composer.onComplete.add((result, rejected, error, details) =>
 />
 ```
 
-Import `resolveAppUrl` from `@nocobase/app-client` for application-owned links. `accountsHref` excludes the deployment prefix. With no usable accounts the workspace displays Connect mail account; with accounts it retains Mail accounts in the header. If the property is omitted, neither link is invented. `headerActions` appends React content after the built-in controls, alongside the registered `workspaceActions`.
+Import `resolveAppUrl` from `@nocobase/app-client` for application-owned links. `accountsHref` excludes the deployment prefix. With no usable accounts the workspace displays Connect mail account; with accounts it retains My mailboxes in the header. If the property is omitted, neither link is invented. `headerActions` appends React content after the built-in controls, alongside the registered `workspaceActions`.
 
 ## Business records and templates
 
@@ -89,7 +89,7 @@ List totals and paging apply the filter before pagination; opening a conversatio
 
 ## Build a custom mail page
 
-Use `useMailClient()` for typed data access and own page state in the application. `listMessages()` accepts `MAIL_VIRTUAL_FOLDER_IDS` for built-in cross-account folders; `getMessage()` or `listConversationMessages()` loads detail; mutation methods such as `updateMessage()`, `moveMessage()` and `sendMessage()` perform the corresponding server operation. A custom page can combine these calls with `MailMessageList`, `MailConversationView`, `MailboxSidebar` and `MailComposer`, or render its own UI. The application owns filtering, loading/error state, cursor handling, selected-message state and refreshing after the user-scoped realtime invalidation event.
+Use `useMailClient()` for typed data access and own page state in the application. `listMessages()` and `listConversations()` accept `MAIL_VIRTUAL_FOLDER_IDS` for built-in cross-account folders; `listConversations()` answers the rows `MailMessageList` shows, one per conversation with every matching message, paged and counted by row; `getMessage()` or `listConversationMessages()` loads detail; mutation methods such as `updateMessage()`, `moveMessage()` and `sendMessage()` perform the corresponding server operation. A custom page can combine these calls with `MailMessageList`, `MailConversationView`, `MailboxSidebar` and `MailComposer`, or render its own UI. The application owns filtering, loading/error state, cursor handling, selected-message state and refreshing after the user-scoped realtime invalidation event.
 
 ```tsx
 import { useCallback } from 'react';
@@ -108,8 +108,8 @@ function useInboxLoader(accountId?: string) {
       folderId: MAIL_VIRTUAL_FOLDER_IDS.inbox,
       pageSize: 50,
     };
-    const page = await mail.listMessages(query);
-    const first = page.items[0];
+    const page = await mail.listConversations(query);
+    const first = page.items[0]?.message;
     const selected: MailMessage | undefined = first
       ? await mail.getMessage(first.accountId, first.id)
       : undefined;
@@ -231,7 +231,7 @@ Completion callbacks may return `void` or `Promise<void>`. Legacy callbacks that
 
 All-user detail and attachment APIs live under `/api/mail/management/accounts/:accountId/messages/:messageId`, with `/attachments/:attachmentId` for downloads. They require management permission. Opening management detail is read-only and does not mark mail read; draft rows use draft status and skip read-state actions. Moving to folders belongs to the personal workspace. Keep personal and all-user client paths explicit instead of retrying permission failures against a broader API.
 
-The Mail center pages by cursor, 50 messages per page: `listMessages()` and `listConversationMessages()` take `pageSize` and `pageToken`, and return `{ items, total, nextCursor }`, where `nextCursor` is the opaque token to send back as the next `pageToken` and is absent on the last page. Management and log tables page by number with page-size choices 20, 50 and 100: `listManagedMessages()`, `listSyncRunsPage()` and `listSubmissionsPage()` take `{ page, pageSize }` (page from 1, `pageSize` at most 100) and return `{ items, total }`. Reset pagination and selection after filter or page-size changes. Keyword search is `q`; exact From/To/Cc filtering is the independent optional `participant`.
+The Mail center pages by cursor, 50 conversations per page: `listConversations()`, `listMessages()` and `listConversationMessages()` take `pageSize` and `pageToken`, and return `{ items, total, nextCursor }`, where `nextCursor` is the opaque token to send back as the next `pageToken` and is absent on the last page. Management and log tables page by number with page-size choices 20, 50 and 100: `listManagedMessages()`, `listSyncRunsPage()` and `listSubmissionsPage()` take `{ page, pageSize }` (page from 1, `pageSize` at most 100) and return `{ items, total }`. Reset pagination and selection after filter or page-size changes. Keyword search is `q`; exact From/To/Cc filtering is the independent optional `participant`.
 
 Grouped bulk history counts complete batches, not recipients: call `listSubmissionsPage({ bulkOnly: true, groupByBatch: true, page, pageSize })`. Keep expandable recipient results inside their batch. Retry/cancel eligibility is defined in the sending reference.
 

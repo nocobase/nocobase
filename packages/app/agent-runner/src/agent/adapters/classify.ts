@@ -61,17 +61,41 @@ const STARTUP_FAILURES: Readonly<Record<string, FailureReason>> = {
 
 const CONTEXT_TERMINAL_REASONS = new Set(['prompt_too_long', 'blocking_limit']);
 
-/**
- * The run's model (`RunPayload.tool.model`) is unknown to the tool or not available to the account it is signed in
- * with. Checked before the other rules: providers word it as a 404 or a permission error.
- */
-export const MODEL_UNAVAILABLE_RULE: readonly [RegExp, FailureReason] = [
-  /model_not_found|unknown model|invalid model|issue with the selected model|\bmodel\b[^.\n]{0,120}?\b(?:not found|does not exist|may not exist|is not available|not supported|is not supported|unavailable|not accessible|do(?:es)? not have access|not have access)/i,
-  'modelUnavailable',
+const TRANSIENT_PROVIDER_ERROR =
+  /\b(?:ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed|network error|overloaded|internal server error|bad gateway|gateway timeout|service unavailable|temporarily unavailable)\b|\b(?:HTTP(?:\/\d(?:\.\d)?)?(?: error)?|status(?: code)?)[ \t]*(?:[:=][ \t]*)?5\d\d\b|^[ \t]*(?:50[234]\b|5\d\d[ \t]*:)/im;
+
+const MODEL_UNAVAILABLE_PATTERNS = [
+  /\b(?:model_not_found|unknown model|invalid model)\b/i,
+  /\bmodel(?:[ \t]+(?:\\?(["'`])[^\n]{1,120}?\\?\1|\([\w./:@-]+\)|(?!(?:service|upstream|gateway|endpoint)\b)[\w./:@-]+))?[ \t]+(?:(?:is )?not (?:found|supported|accessible)|(?:does|may) not exist|do(?:es)? not have access)\b/i,
+  /\bselected model\b[^;\n]{0,120}\.\s+it may not exist\b/i,
+  /\b(?:do(?:es)? not|don['’]t|doesn['’]t) have access to (?:(?:the (?:selected )?|this )model\b|(["'`])[\w./:@-]+\1|[\w.]+[-/][\w./:-]+\b)/i,
 ];
 
+// A 5xx or transport failure is retryable even when its description mentions a missing model.
+// A model-specific refusal can be reported as 403 or 404.
+export function classifyProviderAvailability(
+  message: string,
+  status?: number | null,
+): 'toolNetwork' | 'modelUnavailable' | undefined {
+  if (
+    (status != null && status >= 500 && status < 600) ||
+    TRANSIENT_PROVIDER_ERROR.test(message)
+  ) {
+    return 'toolNetwork';
+  }
+  if (MODEL_UNAVAILABLE_PATTERNS.some((pattern) => pattern.test(message))) {
+    return 'modelUnavailable';
+  }
+}
+
+// Providers can return the same 429 for a spent allowance and for a temporary throttle.
+export function usageExhausted(message: string): boolean {
+  return /\busage[ _-]limit[ _-](?:reached|exceeded|exhausted)\b|\b(?:hit|reached|exceeded) (?:your |the )?(?:free )?usage limit\b|\bsubscribe\b[^\n]{0,120}\bto keep going\b/i.test(
+    message,
+  );
+}
+
 const TEXT_RULES: readonly (readonly [RegExp, FailureReason])[] = [
-  MODEL_UNAVAILABLE_RULE,
   [
     /prompt is too long|context (window|length)|too many tokens/i,
     'contextOverflow',
@@ -81,10 +105,9 @@ const TEXT_RULES: readonly (readonly [RegExp, FailureReason])[] = [
     'toolAuth',
   ],
   [/credit balance|billing|usage limit|quota|out of credits/i, 'toolQuota'],
-  [/rate.?limit|\bstatus(?: code)? 429\b|too many requests/i, 'toolRateLimit'],
   [
-    /ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed|network error|overloaded|\bstatus(?: code)? 5\d\d\b|internal server error|bad gateway|service unavailable/i,
-    'toolNetwork',
+    /rate.?limit|\b(?:status(?: code)?|HTTP) 429\b|^429\b|too many requests/i,
+    'toolRateLimit',
   ],
   [
     /executable|native cli binary|failed to launch|ENOENT|EACCES|process exited|exited with code|killed by signal|spawn/i,
@@ -143,22 +166,29 @@ export function classifyClaudeFailure(
     return { reason: 'contextOverflow', message };
   }
 
-  if (signal.assistantError && signal.assistantError in ASSISTANT_ERRORS) {
-    const reason = ASSISTANT_ERRORS[signal.assistantError];
-    if (reason !== 'unknown') return { reason, message };
-  }
-
-  // A model the account cannot use is often answered 403 or 404: name it before the status does.
-  if (MODEL_UNAVAILABLE_RULE[0].test(message))
-    return { reason: 'modelUnavailable', message };
+  if (usageExhausted(message)) return { reason: 'toolQuota', message };
 
   const status = signal.apiErrorStatus;
+  const availability = classifyProviderAvailability(message, status);
+  if (availability === 'toolNetwork') return { reason: availability, message };
+
+  if (signal.assistantError && signal.assistantError in ASSISTANT_ERRORS) {
+    const reason = ASSISTANT_ERRORS[signal.assistantError];
+    if (reason !== 'unknown') {
+      return {
+        reason: reason === 'toolAuth' ? (availability ?? reason) : reason,
+        message,
+      };
+    }
+  }
+
+  if (availability) return { reason: availability, message };
+
   if (typeof status === 'number') {
     if (status === 401 || status === 403)
       return { reason: 'toolAuth', message };
     if (status === 429) return { reason: 'toolRateLimit', message };
     if (status === 413) return { reason: 'contextOverflow', message };
-    if (status >= 500) return { reason: 'toolNetwork', message };
   }
 
   if (signal.resultSubtype === 'error_max_budget_usd')
@@ -168,4 +198,52 @@ export function classifyClaudeFailure(
     if (pattern.test(message)) return { reason, message };
   }
   return { reason: 'unknown', message };
+}
+
+/** ACP request failures can carry the HTTP status as the JSON-RPC code or hide it in the detail. */
+export function classifyAcpFailure(
+  message: string,
+  status?: number,
+): FailureReason | undefined {
+  if (
+    usageExhausted(message) ||
+    /\b(?:quota_exhausted|insufficient_quota)\b/i.test(message)
+  )
+    return 'toolQuota';
+  const availability = classifyProviderAvailability(message, status);
+  if (availability) return availability;
+  if (
+    /\bconnection (?:closed|lost|reset|aborted)|\bdisconnected\b|\bbroken pipe\b/i.test(
+      message,
+    )
+  )
+    return 'toolNetwork';
+  if (
+    status === 401 ||
+    /\b401\b|not logged in|invalid api key|authentication (?:failed|required)|sign[ -]in required|unauthori[sz]ed|unauthenticated|expired (?:access )?token/i.test(
+      message,
+    )
+  )
+    return 'toolAuth';
+  if (
+    /\b(?:rate[ _-]?limit(?:ed|ing)?|(?:requests|tokens) per (?:minute|second)|RPM|TPM)\b/i.test(
+      message,
+    )
+  )
+    return 'toolRateLimit';
+  if (
+    /quota(?: has been| is)?[ _-](?:reached|exceeded|exhausted|depleted)|(?:exceeded|exhausted|reached) (?:your |the )?(?:[\w-]+ ){0,4}quota|no (?:remaining )?quota|out of (?:quota|credits)|credit balance|usage[ _-]limit|\b(?:requests|tokens) per day\b/i.test(
+      message,
+    )
+  )
+    return 'toolQuota';
+  if (status === 403 || /\b403\b/.test(message)) return 'toolAuth';
+  // Google also uses RESOURCE_EXHAUSTED for temporary throttling and model capacity shortages.
+  if (
+    status === 429 ||
+    /\b429\b|too many requests|resource(?: has been| is)?[ _-]?exhausted|no capacity available/i.test(
+      message,
+    )
+  )
+    return 'toolRateLimit';
 }

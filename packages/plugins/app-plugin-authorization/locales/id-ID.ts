@@ -20,6 +20,16 @@ const idID: LocaleResource<typeof enUS> = {
     other: 'Lainnya',
   },
   options: {
+    roles: {
+      title: 'Peran & izin',
+      view: 'Lihat',
+      create: 'Buat',
+      edit: 'Edit',
+      delete: 'Hapus',
+      assign: 'Tetapkan anggota',
+      humanOnly:
+        'Mengubah peran mengubah apa yang boleh dilakukan anggotanya; hanya orang yang masuk yang boleh melakukannya.',
+    },
     defaultAndSharing: 'Gunakan cakupan data default',
     actions: {
       assign: 'Kelola tugas',

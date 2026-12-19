@@ -1,14 +1,20 @@
 import { foldMailQuotedContent } from './mail-quoted-content.js';
 import type { MailMessage } from '../mail-client.js';
 import { rewriteMailInlineImages } from './mail-inline-images.js';
+import {
+  attributeNames,
+  elementChildren,
+  htmlTagName,
+  isSafeMailImageSource,
+  parseInertHtml,
+  removeAttribute,
+  removeElement,
+  sanitizeMailCss,
+  unwrapElement,
+} from './mail-html-safety.js';
 
 const ALLOWED_TAGS = new Set(
   'HTML HEAD BODY TITLE STYLE A ABBR ADDRESS ARTICLE ASIDE B BDI BDO BLOCKQUOTE BR CAPTION CENTER CITE CODE COL COLGROUP DD DEL DETAILS DFN DIV DL DT EM FIGCAPTION FIGURE FONT FOOTER H1 H2 H3 H4 H5 H6 HEADER HR I IMG INS KBD LI MAIN MARK NAV OL P PRE Q S SAMP SECTION SMALL SPAN STRIKE STRONG SUB SUMMARY SUP TABLE TBODY TD TFOOT TH THEAD TIME TR TT U UL VAR WBR'.split(
-    ' ',
-  ),
-);
-const REMOVED_TAGS = new Set(
-  'SCRIPT NOSCRIPT IFRAME FRAME FRAMESET OBJECT EMBED APPLET SVG MATH LINK META BASE TEMPLATE INPUT BUTTON SELECT TEXTAREA'.split(
     ' ',
   ),
 );
@@ -25,9 +31,10 @@ export function createMailMessageDocument(
   scope: 'personal' | 'management' = 'personal',
   quoteLabel?: string,
 ): string {
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
+  sanitizeElement(document.documentElement, true);
+  // Only now, so the App's attachment URLs come from this message's own CIDs and never from the markup.
   rewriteMailInlineImages(document, message, scope);
-  sanitizeElement(document.documentElement);
   if (quoteLabel) foldMailQuotedContent(document, quoteLabel);
 
   const policy = document.createElement('meta');
@@ -47,30 +54,26 @@ export function createMailMessageDocument(
 
 /** Preserves mail formatting for delivery; render only inside a sandboxed frame. */
 export function sanitizeForwardMailHtml(html: string): string {
-  const document = new DOMParser().parseFromString(html, 'text/html');
+  const document = parseInertHtml(html);
   sanitizeElement(document.documentElement, true);
   return `<!doctype html>\n${document.documentElement.outerHTML}`;
 }
 
 function sanitizeElement(element: Element, allowContentId = false): void {
-  for (const attribute of [...element.attributes]) {
-    const name = attribute.name.toLowerCase();
+  const tagName = htmlTagName(element);
+  for (const attribute of attributeNames(element)) {
+    const name = attribute.toLowerCase();
+    const value = element.getAttribute(attribute) ?? '';
     const link =
-      element.tagName === 'A' &&
+      tagName === 'A' &&
       name === 'href' &&
-      /^(?:https?:|mailto:|tel:|#)/iu.test(attribute.value.trim());
+      /^(?:https?:|mailto:|tel:|#)/iu.test(value.trim());
     const image =
-      ((element.tagName === 'IMG' && name === 'src') ||
-        name === 'background') &&
-      (/^(?:https?:|\/(?!\/)|data:image\/(?:gif|jpe?g|png|webp);base64,)/iu.test(
-        attribute.value.trim(),
-      ) ||
-        (allowContentId && /^cid:/iu.test(attribute.value.trim())));
+      ((tagName === 'IMG' && name === 'src') || name === 'background') &&
+      isSafeMailImageSource(value, allowContentId && tagName === 'IMG');
     const citation =
-      element.tagName === 'BLOCKQUOTE' &&
-      name === 'type' &&
-      attribute.value === 'cite';
-    const imageText = element.tagName === 'IMG' && name === 'alt';
+      tagName === 'BLOCKQUOTE' && name === 'type' && value === 'cite';
+    const imageText = tagName === 'IMG' && name === 'alt';
     if (
       !FORMATTING_ATTRIBUTES.has(name) &&
       !link &&
@@ -78,19 +81,25 @@ function sanitizeElement(element: Element, allowContentId = false): void {
       !imageText &&
       !citation
     )
-      element.removeAttribute(attribute.name);
+      removeAttribute(element, attribute);
+    else if (name === 'style') {
+      element.setAttribute(attribute, sanitizeMailCss(value));
+    }
   }
-  if (element.tagName === 'A' && element.hasAttribute('href')) {
+  if (tagName === 'STYLE') {
+    element.textContent = sanitizeMailCss(element.textContent ?? '');
+  }
+  if (tagName === 'A' && element.hasAttribute('href')) {
     element.setAttribute('target', '_blank');
     element.setAttribute('rel', 'noopener noreferrer');
   }
-  for (const child of [...element.children]) {
-    if (REMOVED_TAGS.has(child.tagName)) {
-      child.remove();
+  for (const child of elementChildren(element)) {
+    const childTagName = htmlTagName(child);
+    if (!childTagName) {
+      removeElement(child);
       continue;
     }
     sanitizeElement(child, allowContentId);
-    if (!ALLOWED_TAGS.has(child.tagName))
-      child.replaceWith(...child.childNodes);
+    if (!ALLOWED_TAGS.has(childTagName)) unwrapElement(child);
   }
 }

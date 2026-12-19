@@ -296,9 +296,13 @@ describe("a runner's working directories", () => {
     expect(before.variables).toEqual(['PI_KEY']);
     expect(before.workspaceUsage?.count).toBe(1);
     expect((await heartbeat(['OTHER_KEY'])).status).toBe(200);
-    const shown = await h.request('GET', `/agents/runners/${runner.runnerId}`, {
-      user: 'owner',
-    });
+    const shown = await h.request(
+      'GET',
+      `/me/agents/runners/${runner.runnerId}`,
+      {
+        user: 'owner',
+      },
+    );
     expect(shown.body.data.variables).toEqual(['OTHER_KEY']);
     const summary = {
       totalBytes: 0,
@@ -312,7 +316,7 @@ describe("a runner's working directories", () => {
     });
     const directories = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}/workspaces`,
+      `/me/agents/runners/${runner.runnerId}/workspaces`,
       { user: 'owner' },
     );
     const { workspaces: originalRows, ...totals } = before.workspaceUsage!;
@@ -335,7 +339,7 @@ describe("a runner's working directories", () => {
     });
     const shown = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}/workspaces`,
+      `/me/agents/runners/${runner.runnerId}/workspaces`,
       {
         user: 'owner',
       },
@@ -396,7 +400,7 @@ describe("a runner's working directories", () => {
     try {
       const shown = await h.request(
         'GET',
-        `/agents/runners/${runner.runnerId}/workspaces`,
+        `/settings/agents/runners/${runner.runnerId}/workspaces`,
         { user: 'viewer', can: ['agents.runners/read'] },
       );
       expect(shown.status).toBe(200);
@@ -424,7 +428,7 @@ describe("a runner's working directories", () => {
     expect(response.body.data).toEqual({ remove: [], keep: [] });
     const shown = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}/workspaces`,
+      `/me/agents/runners/${runner.runnerId}/workspaces`,
       {
         user: 'owner',
       },

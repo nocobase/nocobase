@@ -136,8 +136,14 @@ export function createRealtimeRefresh(
     });
     request();
   };
-  const wake = (): void => {
+  // Becoming visible only releases changes deferred while hidden; the realtime client probes the socket itself.
+  const wakeVisible = (): void => {
     if (!visible()) return;
+    if (blocked && retryable(snapshot.error)) retry();
+    else schedule();
+  };
+  // Events may have been lost while offline, so coming back online reads once.
+  const wakeOnline = (): void => {
     if (blocked && retryable(snapshot.error)) retry();
     else request();
   };
@@ -146,8 +152,9 @@ export function createRealtimeRefresh(
       ? setInterval(request, options.refreshIntervalMs)
       : undefined;
   if (typeof document !== 'undefined')
-    document.addEventListener('visibilitychange', wake);
-  if (typeof window !== 'undefined') window.addEventListener('online', wake);
+    document.addEventListener('visibilitychange', wakeVisible);
+  if (typeof window !== 'undefined')
+    window.addEventListener('online', wakeOnline);
   return {
     get snapshot() {
       return snapshot;
@@ -161,9 +168,9 @@ export function createRealtimeRefresh(
       clearInterval(calibration);
       controller.abort();
       if (typeof document !== 'undefined')
-        document.removeEventListener('visibilitychange', wake);
+        document.removeEventListener('visibilitychange', wakeVisible);
       if (typeof window !== 'undefined')
-        window.removeEventListener('online', wake);
+        window.removeEventListener('online', wakeOnline);
       update({ status: 'closed' });
     },
   };

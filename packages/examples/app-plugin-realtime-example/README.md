@@ -4,7 +4,7 @@ Three connected business workflows demonstrate where realtime updates help: coll
 
 ## Open the examples
 
-The examples application registers both the Server and Client exports. Start it with `pnpm --filter @nocobase/app-template-examples dev`, open the application entry URL printed as `Local:`, sign in, and select **Realtime examples** in the sidebar (`/realtime-example`, beneath any application base path). English and Chinese are supported.
+An application registers the Server export in its `server/plugins.ts` and the Client export in its `client/plugins.ts`. Start it with `pnpm dev`, open the application entry URL printed as `Local:`, sign in, and select **Realtime examples** in the sidebar (`/realtime-example`, beneath any application base path). English and Chinese are supported.
 
 The default route opens **Tasks**. The **Inbox**, **Exports**, and **Capability lab** views have their own URLs under `/realtime-example`, so links, refresh and browser history retain the selected view.
 
@@ -59,7 +59,7 @@ Each authenticated account owns a personal counter, a refresh counter and a rand
 
 All capability lab state is local to one process, expires after one hour without activity, and resets on restart. At most 1,000 accounts have active demo state. An expired room offers **Reload demonstration**; a full demo offers a retry. The capability lab does not modify business records. The business export scenario separately installs the `realtimeExampleExports` migration and modifies real task and notification data through their owning plugins. Realtime events are transient invalidations with HTTP snapshot recovery; task records, inbox messages and export files are persisted separately. Redis and cross-process delivery are outside this example's current scope.
 
-Every page requires authentication and intentionally skips page permission resources. Business APIs independently enforce task participation or current-account ownership; the capability lab is scoped to the current account. The `/realtimeExample/*` API contribution owns its authentication middleware. The legacy `/realtime` page and `clock:now` topic are explicitly public.
+The module requires sign-in and `pageAccess('realtimeExample')`. Nested pages inherit that grant. Business APIs independently enforce task participation or current-account ownership; the capability lab is scoped to the current account. The `/realtimeExample/*` API contribution owns its authentication middleware. The legacy `/realtime` page and `clock:now` topic are explicitly public.
 
 ## Read the business implementation
 

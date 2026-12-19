@@ -1,5 +1,9 @@
 import { type DatabaseManager } from '@nocobase/db';
-import { type MailAuthorizationTransaction } from '../contracts/persistence.js';
+import {
+  type MailAuthorizationBinding,
+  type MailAuthorizationTransaction,
+} from '../contracts/persistence.js';
+import { mailOAuthBrowserBindingMatches } from '../oauth-browser-binding.js';
 import { type AuthorizationStateRow } from './rows.js';
 import { syncFolderIdsField } from './mappers.js';
 import { jsonOrNull, parseJson } from './serialization.js';
@@ -20,9 +24,10 @@ export class MailAuthorizationStore {
         providerName: transaction.provider.name,
         redirectUri: transaction.redirectUri,
         verifierCredentialReference: transaction.verifierCredentialReference,
-        scopes: JSON.stringify(transaction.scopes),
+        scopes: transaction.scopes,
         initialSyncReceivedAfter: transaction.initialSyncReceivedAfter ?? null,
         syncFolderIds: jsonOrNull(transaction.syncFolderIds ?? undefined),
+        browserBindingHash: transaction.browserBindingHash ?? null,
         expiresAt: transaction.expiresAt,
         createdAt: new Date().toISOString(),
       })
@@ -32,6 +37,7 @@ export class MailAuthorizationStore {
   public async consumeAuthorizationTransaction(
     stateHash: string,
     now: string,
+    binding: MailAuthorizationBinding,
   ): Promise<MailAuthorizationTransaction | undefined> {
     return this.database.transaction(async (connection) => {
       const row = await connection.query
@@ -42,6 +48,16 @@ export class MailAuthorizationStore {
         .where('expiresAt', '>', now)
         .executeTakeFirst<AuthorizationStateRow>();
       if (!row) return undefined;
+      // A request from another browser, or signed in as another user, must not use up the state.
+      if (
+        !mailOAuthBrowserBindingMatches(
+          binding.browserBinding,
+          row.browserBindingHash,
+        ) ||
+        (binding.sessionUserId !== undefined &&
+          binding.sessionUserId !== row.userId)
+      )
+        return undefined;
       const updated = await connection.query
         .updateTable<AuthorizationStateRow>('mailAuthorizationStates')
         .set({ consumedAt: now })
@@ -64,6 +80,7 @@ export class MailAuthorizationStore {
             ),
             initialSyncReceivedAfter: row.initialSyncReceivedAfter,
             ...syncFolderIdsField(row.syncFolderIds),
+            browserBindingHash: row.browserBindingHash ?? null,
             expiresAt: row.expiresAt,
           }
         : undefined;

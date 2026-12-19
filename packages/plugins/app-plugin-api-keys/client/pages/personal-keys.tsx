@@ -1,27 +1,13 @@
-/**
- * Personal settings › API keys: the signed-in person's keys, what each can do, how long it lasts and when it was last
- * used, with rotate and revoke. New key shows only to a person whose role lets them create keys; the create and detail
- * pages open over this list through its outlet.
- */
-import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
-
+import { type ReactElement } from 'react';
+import { Link, Outlet } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import type { ApiKeyView, CreatedApiKey } from '../../shared/scopes.js';
 import {
   ConfirmDialog,
   ErrorAlert,
@@ -29,67 +15,35 @@ import {
   KeyScopeSummary,
   LastUsed,
   RotatedKeyDialog,
-} from '../components/key-parts.js';
-import { useApiKeysApi, type OwnKeysMeta } from '../lib/api.js';
-import { IDLE_REMINDER_DAYS, formatDate, idleDays } from '../lib/format.js';
-import { API_KEYS_NAMESPACE } from '../namespace.js';
+  formatDate,
+} from '@nocobase/app-plugin-api-keys/client/key-components';
 
+import {
+  usePersonalKeys,
+  KeyListCell,
+  type PersonalKeysOutletContext,
+} from '@nocobase/app-plugin-api-keys/client/page-parts/personal-keys';
+export type { PersonalKeysOutletContext } from '@nocobase/app-plugin-api-keys/client/page-parts/personal-keys';
 /** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
 const PHONE_PLUS =
   'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
-
-/** What the list's outlet gives the create and detail pages: a way to refresh the list after a change. */
-export interface PersonalKeysOutletContext {
-  readonly reload: () => void;
-}
-
 export default function PersonalKeysPage(): ReactElement {
-  const { t, i18n } = useTranslation(API_KEYS_NAMESPACE);
-  const api = useApiKeysApi();
-  const toaster = useToaster();
-  const location = useLocation();
-  const [state, setState] = useState<{
-    keys?: ApiKeyView[];
-    meta?: OwnKeysMeta;
-    error?: unknown;
-  }>({});
-  const [revision, setRevision] = useState(0);
-  const reload = useCallback(() => setRevision((value) => value + 1), []);
-  const [revoking, setRevoking] = useState<ApiKeyView>();
-  const [rotating, setRotating] = useState<ApiKeyView>();
-  const [rotated, setRotated] = useState<CreatedApiKey>();
-
-  useEffect(() => {
-    let active = true;
-    api.list().then(
-      (result) => {
-        if (active) setState({ keys: result.data, meta: result.meta });
-      },
-      (error: unknown) => {
-        if (active) setState((current) => ({ ...current, error }));
-      },
-    );
-    return () => {
-      active = false;
-    };
-    // The list reads again when a child page closes, so a key made or revoked there shows.
-  }, [api, revision, location.pathname]);
-
-  const keys = state.keys;
-  const mayCreate = state.meta?.mayCreate ?? false;
-  const reminders: string[] = [];
-  for (const key of keys ?? []) {
-    if (key.permissions === null)
-      reminders.push(t('personal.reminderSameAsMe', { name: key.name ?? '' }));
-    else if (idleDays(key) >= IDLE_REMINDER_DAYS)
-      reminders.push(
-        t('personal.reminderIdle', {
-          name: key.name ?? '',
-          days: idleDays(key),
-        }),
-      );
-  }
-
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-api-keys');
+  const {
+    state,
+    keys,
+    mayCreate,
+    reminders,
+    reload,
+    revoking,
+    setRevoking,
+    rotating,
+    setRotating,
+    rotated,
+    setRotated,
+    revokeKey,
+    rotateKey,
+  } = usePersonalKeys(t);
   return (
     <PageContainer>
       <PageHeader
@@ -166,24 +120,28 @@ export default function PersonalKeysPage(): ReactElement {
                     className='grid min-w-0 gap-2 border-t px-4 py-3 text-sm md:grid-cols-[minmax(10rem,1.3fr)_minmax(12rem,1.6fr)_8rem_8rem_10rem] md:items-center md:gap-3'
                   >
                     <div role='cell' className='min-w-0'>
+                      {/* The whole cell opens the key, so a short name is as easy to hit as a long one. */}
                       <Link
                         to={encodeURIComponent(key.id)}
-                        className='font-medium break-words hover:underline'
+                        data-slot='api-key-open'
+                        className='group -mx-2 -my-1.5 flex min-h-9 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring'
                       >
-                        {key.name}
+                        <span className='font-medium break-words group-hover:underline'>
+                          {key.name}
+                        </span>
+                        <span className='text-xs text-muted-foreground'>
+                          <code className='font-mono'>{key.start ?? '—'}…</code>
+                          {' · '}
+                          {t('common.createdOn', {
+                            date: formatDate(key.createdAt, i18n.language),
+                          })}
+                        </span>
                       </Link>
-                      <div className='text-xs text-muted-foreground'>
-                        <code className='font-mono'>{key.start ?? '—'}…</code>
-                        {' · '}
-                        {t('common.createdOn', {
-                          date: formatDate(key.createdAt, i18n.language),
-                        })}
-                      </div>
                     </div>
                     <div role='cell' className='min-w-0'>
                       <KeyScopeSummary permissions={key.permissions ?? null} />
                     </div>
-                    <Cell label={t('personal.columns.expiry')}>
+                    <KeyListCell label={t('personal.columns.expiry')}>
                       {key.enabled ? (
                         <KeyExpiry expiresAt={key.expiresAt} />
                       ) : (
@@ -191,10 +149,10 @@ export default function PersonalKeysPage(): ReactElement {
                           {t('common.disabled')}
                         </Badge>
                       )}
-                    </Cell>
-                    <Cell label={t('personal.columns.lastUsed')}>
+                    </KeyListCell>
+                    <KeyListCell label={t('personal.columns.lastUsed')}>
                       <LastUsed value={key.lastUsedAt} />
-                    </Cell>
+                    </KeyListCell>
                     <div
                       role='cell'
                       className='flex flex-wrap gap-2 md:justify-end'
@@ -244,17 +202,7 @@ export default function PersonalKeysPage(): ReactElement {
         action={t('personal.revoke')}
         destructive
         onCancel={() => setRevoking(undefined)}
-        onConfirm={async () => {
-          if (!revoking) return;
-          try {
-            await api.revoke(revoking.id);
-            toaster.show({ type: 'success', title: t('personal.revoked') });
-            setRevoking(undefined);
-            reload();
-          } catch {
-            toaster.show({ type: 'error', title: t('personal.revokeFailed') });
-          }
-        }}
+        onConfirm={revokeKey}
       />
       <ConfirmDialog
         open={rotating !== undefined}
@@ -262,16 +210,7 @@ export default function PersonalKeysPage(): ReactElement {
         description={t('personal.rotateDescription')}
         action={t('personal.rotate')}
         onCancel={() => setRotating(undefined)}
-        onConfirm={async () => {
-          if (!rotating) return;
-          try {
-            setRotated(await api.rotate(rotating.id));
-            setRotating(undefined);
-            reload();
-          } catch {
-            toaster.show({ type: 'error', title: t('personal.rotateFailed') });
-          }
-        }}
+        onConfirm={rotateKey}
       />
       <RotatedKeyDialog
         created={rotated}
@@ -279,23 +218,5 @@ export default function PersonalKeysPage(): ReactElement {
       />
       <Outlet context={{ reload } satisfies PersonalKeysOutletContext} />
     </PageContainer>
-  );
-}
-
-/** A cell that names its column on a phone, where the header row is hidden. */
-function Cell({
-  label,
-  children,
-}: {
-  readonly label: string;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <div role='cell' className='flex min-w-0 items-center gap-2'>
-      <span className='w-20 shrink-0 text-xs text-muted-foreground md:hidden'>
-        {label}
-      </span>
-      {children}
-    </div>
   );
 }

@@ -23,6 +23,30 @@ export type {
   ResolvedMemoryJobsConfig,
 } from './config.js';
 export { createJobExecutorService } from './create.js';
+export type {
+  CreateWorker,
+  ModuleWorkerOptions,
+  NativeJobWorkerOptions,
+  NativeScheduleWorkerOptions,
+  WorkerEntry,
+  WorkerModuleExport,
+  WorkerModuleHost,
+  WorkerModuleResult,
+  WorkerOptionsInput,
+  WorkerRpc,
+} from './create-worker.js';
+// The same copy the adapter uses, so its RPC configuration is recognized.
+export { createWorkerRpc } from '@nocobase/worker-thread';
+export {
+  WorkerJob,
+  type JobWorkerTaskInput,
+  type RemoteApi,
+  type ScheduleWorkerTaskInput,
+  type WorkerContext,
+  type WorkerJobClass,
+  type WorkerScheduleJob,
+  type WorkerTaskInput,
+} from './worker.js';
 export {
   JobsBackendNotRegisteredError,
   type JobsImplementation,
@@ -30,6 +54,7 @@ export {
 export { BackendJobExecutor } from './job/executor.js';
 export {
   jobQueueName,
+  type JobQueueCounts,
   type JobBackend,
   type JobSubmission,
   type JobRun,
@@ -55,6 +80,13 @@ export {
   ScheduleReceiptCode,
   type JobScheduler,
   type ScheduleErrorReason,
+  type ScheduleJobMeta,
+  type ScheduleVisibility,
+  type ScheduleOverlapPolicy,
+  type ScheduleTriggerKind,
+  type ScheduleTriggerOptions,
+  type ScheduleTriggerReceipt,
+  type LocalizedLabel,
   type ScheduleEvent,
   type ScheduleEventName,
   type ScheduleExecutionContext,
@@ -67,6 +99,8 @@ export {
   type Subscriber,
 } from './schedule/types.js';
 export type {
+  ScheduleGovernor,
+  RegisteredScheduleDescriptor,
   JobExecutorService,
   JobsBackendDescription,
   JobsBackendSharing,

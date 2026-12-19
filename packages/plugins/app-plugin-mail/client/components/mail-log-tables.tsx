@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import type {
-  MailManagedSubmissionView,
   MailPublicError,
   MailSubmissionLogView,
   MailSyncRunView,
@@ -11,9 +10,13 @@ import { mailErrorDescription } from '../lib/mail-error-description.js';
 import { formatMailDateTime } from '../lib/mail-format.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { submissionTone, syncRunTone } from '../lib/mail-log-tone.js';
+import { MailDataList, type MailDataListColumn } from './mail-data-list.js';
 import { MailPagination } from './mail-pagination.js';
 import { MailStatusBadge } from './mail-status-badge.js';
 import { Button } from './ui/button.js';
+
+/** A column that takes the width the others leave and cuts its text, so a long address never widens the table. */
+const FLEXIBLE_COLUMN = 'w-1/4 max-w-0';
 
 /** Why a run or a submission failed, in words, with its code. */
 export function MailErrorReason({
@@ -25,60 +28,12 @@ export function MailErrorReason({
   if (!error) return null;
   const description = mailErrorDescription(error);
   return (
-    <span className='text-xs text-muted-foreground'>
+    <span className='text-xs text-muted-foreground wrap-anywhere'>
       {description
         ? t(description.key, { defaultValue: description.defaultValue })
         : null}{' '}
       <code className='rounded bg-muted px-1'>{error.code}</code>
     </span>
-  );
-}
-
-function LogTable({
-  headers,
-  children,
-  empty,
-  loading,
-}: {
-  readonly headers: readonly {
-    readonly key: string;
-    readonly label: ReactNode;
-  }[];
-  readonly children: ReactNode;
-  readonly empty: boolean;
-  readonly loading: boolean;
-}): ReactElement {
-  const { t } = useTranslation(MAIL_PLUGIN_NS);
-  return (
-    <div className='overflow-x-auto'>
-      <table className='w-full min-w-[720px] text-left text-sm'>
-        <thead className='border-b bg-muted/30 text-xs text-muted-foreground'>
-          <tr>
-            {headers.map((header) => (
-              <th className='px-4 py-3 font-medium' key={header.key}>
-                {header.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className='divide-y'>
-          {empty ? (
-            <tr>
-              <td
-                className='px-4 py-10 text-center text-muted-foreground'
-                colSpan={headers.length}
-              >
-                {loading
-                  ? t('pages.loading', { defaultValue: 'Loading…' })
-                  : t('pages.empty', { defaultValue: 'Nothing to show.' })}
-              </td>
-            </tr>
-          ) : (
-            children
-          )}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -88,7 +43,8 @@ export interface MailLogActions<T> {
   readonly onCancel?: (item: T) => void;
 }
 
-function LogActions({
+/** Retry and cancel for one run or submission; nothing when neither applies. */
+export function MailLogRowActions({
   busy,
   canRetry,
   canCancel,
@@ -100,21 +56,38 @@ function LogActions({
   readonly canCancel: boolean;
   readonly onRetry: () => void;
   readonly onCancel: () => void;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  if (!canRetry && !canCancel) return null;
   return (
-    <div className='flex justify-end gap-2'>
+    <span className='flex justify-end gap-2'>
       {canRetry ? (
-        <Button disabled={busy} onClick={onRetry} variant='outline'>
+        <Button disabled={busy} onClick={onRetry} size='sm' variant='outline'>
           {t('pages.logs.retry', { defaultValue: 'Retry' })}
         </Button>
       ) : null}
       {canCancel ? (
-        <Button disabled={busy} onClick={onCancel} variant='outline'>
+        <Button disabled={busy} onClick={onCancel} size='sm' variant='outline'>
           {t('pages.logs.cancel', { defaultValue: 'Cancel' })}
         </Button>
       ) : null}
-    </div>
+    </span>
+  );
+}
+
+/** An account's address: cut to its column in a table, wrapped on a phone's card. */
+function AccountAddress({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <span
+      className='block text-muted-foreground wrap-anywhere md:truncate'
+      title={typeof children === 'string' ? children : undefined}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -131,91 +104,119 @@ export function MailSyncRunsTable({
   readonly actions?: MailLogActions<MailSyncRunView>;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const columns: readonly MailDataListColumn<MailSyncRunView>[] = [
+    {
+      key: 'started',
+      header: t('pages.logs.started', { defaultValue: 'Started' }),
+      className: 'whitespace-nowrap',
+      cell: (run) => (
+        <span className='text-muted-foreground'>
+          {formatMailDateTime(run.createdAt)}
+        </span>
+      ),
+    },
+    {
+      key: 'account',
+      header: t('pages.logs.account', { defaultValue: 'Account' }),
+      className: FLEXIBLE_COLUMN,
+      cell: (run) => (
+        <AccountAddress>{accountLabel(run.accountId)}</AccountAddress>
+      ),
+    },
+    {
+      key: 'mode',
+      header: t('pages.logs.mode', { defaultValue: 'Mode' }),
+      className: 'whitespace-nowrap',
+      cell: (run) => (
+        <span className='text-muted-foreground'>
+          {run.mode === 'initial'
+            ? t('pages.logs.initial', { defaultValue: 'First sync' })
+            : t('pages.logs.incremental', { defaultValue: 'Incremental' })}
+        </span>
+      ),
+    },
+    {
+      key: 'result',
+      header: t('pages.logs.result', { defaultValue: 'Result' }),
+      cell: (run) => (
+        <MailStatusBadge
+          label={t(`status.sync.${run.status}`, { defaultValue: run.status })}
+          tone={syncRunTone(run.status)}
+        />
+      ),
+    },
+    {
+      key: 'detail',
+      header: t('pages.logs.detail', { defaultValue: 'Detail' }),
+      cell: (run) =>
+        run.error ? (
+          <MailErrorReason error={run.error} />
+        ) : (
+          <span className='text-xs text-muted-foreground'>
+            {t('pages.logs.processed', {
+              count: run.processedMessages,
+              defaultValue: '{{count}} messages',
+            })}
+          </span>
+        ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      cell: (run) =>
+        actions ? (
+          <MailLogRowActions
+            busy={actions.busyId === run.id}
+            canCancel={
+              run.canManage !== false &&
+              Boolean(actions.onCancel) &&
+              (run.status === 'pending' || run.status === 'running')
+            }
+            canRetry={
+              run.canManage !== false &&
+              Boolean(actions.onRetry) &&
+              (run.status === 'failed' || run.status === 'cancelled')
+            }
+            onCancel={() => actions.onCancel?.(run)}
+            onRetry={() => actions.onRetry?.(run)}
+          />
+        ) : null,
+    },
+  ];
   return (
-    <LogTable
-      empty={runs.length === 0}
-      headers={[
-        {
-          key: 'started',
-          label: t('pages.logs.started', { defaultValue: 'Started' }),
-        },
-        {
-          key: 'account',
-          label: t('pages.logs.account', { defaultValue: 'Account' }),
-        },
-        { key: 'mode', label: t('pages.logs.mode', { defaultValue: 'Mode' }) },
-        {
-          key: 'result',
-          label: t('pages.logs.result', { defaultValue: 'Result' }),
-        },
-        {
-          key: 'detail',
-          label: t('pages.logs.detail', { defaultValue: 'Detail' }),
-        },
-        { key: 'actions', label: '' },
-      ]}
+    <MailDataList
+      className='rounded-none border-0'
+      columns={columns}
       loading={loading}
-    >
-      {runs.map((run) => (
-        <tr className='align-top' data-slot='mail-sync-run-row' key={run.id}>
-          <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
-            {formatMailDateTime(run.createdAt)}
-          </td>
-          <td className='px-4 py-3'>{accountLabel(run.accountId)}</td>
-          <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
-            {run.mode === 'initial'
-              ? t('pages.logs.initial', { defaultValue: 'First sync' })
-              : t('pages.logs.incremental', { defaultValue: 'Incremental' })}
-          </td>
-          <td className='px-4 py-3'>
-            <MailStatusBadge
-              label={t(`status.sync.${run.status}`, {
-                defaultValue: run.status,
-              })}
-              tone={syncRunTone(run.status)}
-            />
-          </td>
-          <td className='px-4 py-3'>
-            {run.error ? (
-              <MailErrorReason error={run.error} />
-            ) : (
-              <span className='text-xs text-muted-foreground'>
-                {t('pages.logs.processed', {
-                  count: run.processedMessages,
-                  defaultValue: '{{count}} messages',
-                })}
-              </span>
-            )}
-          </td>
-          <td className='px-4 py-3'>
-            {actions ? (
-              <LogActions
-                busy={actions.busyId === run.id}
-                canCancel={
-                  run.canManage !== false &&
-                  Boolean(actions.onCancel) &&
-                  (run.status === 'pending' || run.status === 'running')
-                }
-                canRetry={
-                  run.canManage !== false &&
-                  Boolean(actions.onRetry) &&
-                  (run.status === 'failed' || run.status === 'cancelled')
-                }
-                onCancel={() => actions.onCancel?.(run)}
-                onRetry={() => actions.onRetry?.(run)}
-              />
-            ) : null}
-          </td>
-        </tr>
-      ))}
-    </LogTable>
+      rowKey={(run) => run.id}
+      rows={runs}
+      slot='mail-sync-run-row'
+    />
   );
+}
+
+function recipients(submission: MailSubmissionLogView): string {
+  return (submission.recipients ?? [])
+    .map((recipient) => recipient.address)
+    .join(', ');
 }
 
 /** One entry of the caller's send history: a single send, or every recipient of one bulk send. */
 interface OwnSubmissionEntry {
   readonly key: string;
   readonly submissions: readonly MailSubmissionLogView[];
+}
+
+/** A bulk send as a whole, rather than a single send or one of its recipients. */
+function isBulk(row: OwnSubmissionRow): boolean {
+  return (
+    row.recipientOf === undefined && row.submissions[0].batchId !== undefined
+  );
+}
+
+/** A row of the list: an entry, or under an opened bulk send one of its recipients. */
+interface OwnSubmissionRow extends OwnSubmissionEntry {
+  readonly recipientOf?: string;
 }
 
 /** Groups the recipients of each bulk send, which the grouped history lists one after another, into one entry. */
@@ -267,245 +268,169 @@ export function MailOwnSubmissionsTable({
       if (!next.delete(key)) next.add(key);
       return next;
     });
-  const row = (
-    submission: MailSubmissionLogView,
-    nested = false,
-  ): ReactElement => (
-    <tr
-      className={nested ? 'align-top bg-muted/20' : 'align-top'}
-      data-slot='mail-submission-row'
-      key={submission.id}
-    >
-      <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
-        {nested
-          ? null
-          : formatMailDateTime(submission.scheduledAt ?? submission.createdAt)}
-      </td>
-      <td className='max-w-80 px-4 py-3'>
-        {nested ? null : (
-          <p className='truncate font-medium'>
-            {submission.subject ||
-              t('workspace.noSubject', { defaultValue: '(no subject)' })}
-          </p>
-        )}
-        <MailErrorReason error={submission.error} />
-      </td>
-      <td className='max-w-60 truncate px-4 py-3 text-muted-foreground'>
-        {(submission.recipients ?? [])
-          .map((recipient) => recipient.address)
-          .join(', ') || '—'}
-      </td>
-      <td className='px-4 py-3'>
-        <SubmissionStatus
-          status={submission.status}
-          scheduledAt={submission.scheduledAt}
-        />
-      </td>
-      <td className='px-4 py-3 text-muted-foreground'>
-        {nested ? null : accountLabel(submission.accountId)}
-      </td>
-      <td className='px-4 py-3'>
-        <LogActions
-          busy={actions.busyId === submission.id}
-          canCancel={submission.canCancel === true}
-          canRetry={submission.canRetry === true}
-          onCancel={() => actions.onCancel?.(submission)}
-          onRetry={() => actions.onRetry?.(submission)}
-        />
-      </td>
-    </tr>
+  const rows = ownSubmissionEntries(submissions).flatMap(
+    (entry): readonly OwnSubmissionRow[] =>
+      isBulk(entry) && expanded.has(entry.key)
+        ? [
+            entry,
+            ...entry.submissions.map((submission) => ({
+              key: submission.id,
+              submissions: [submission],
+              recipientOf: entry.key,
+            })),
+          ]
+        : [entry],
   );
-  return (
-    <LogTable
-      empty={submissions.length === 0}
-      headers={[
-        { key: 'time', label: t('pages.logs.time', { defaultValue: 'Time' }) },
-        {
-          key: 'subject',
-          label: t('pages.logs.subject', { defaultValue: 'Subject' }),
-        },
-        {
-          key: 'recipients',
-          label: t('pages.logs.recipients', { defaultValue: 'Recipients' }),
-        },
-        {
-          key: 'result',
-          label: t('pages.logs.result', { defaultValue: 'Result' }),
-        },
-        {
-          key: 'account',
-          label: t('pages.logs.account', { defaultValue: 'Account' }),
-        },
-        { key: 'actions', label: '' },
-      ]}
-      loading={loading}
-    >
-      {ownSubmissionEntries(submissions).flatMap((entry) => {
-        const [first] = entry.submissions;
-        if (first.batchId === undefined) return [row(first)];
-        const open = expanded.has(entry.key);
-        const statuses = new Map<string, MailSubmissionLogView>();
-        for (const submission of entry.submissions)
-          if (!statuses.has(submission.status))
-            statuses.set(submission.status, submission);
-        return [
-          <tr
-            className='align-top'
-            data-slot='mail-submission-batch'
-            key={entry.key}
-          >
-            <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
-              {formatMailDateTime(first.scheduledAt ?? first.createdAt)}
-            </td>
-            <td className='max-w-80 px-4 py-3'>
-              <p className='truncate font-medium'>
-                {first.subject ||
-                  t('workspace.noSubject', { defaultValue: '(no subject)' })}
-              </p>
+  // A recipient's row repeats neither the time, the subject nor the account of the bulk send above it.
+  const columns: readonly MailDataListColumn<OwnSubmissionRow>[] = [
+    {
+      key: 'time',
+      header: t('pages.logs.time', { defaultValue: 'Time' }),
+      className: 'whitespace-nowrap',
+      cell: ({ submissions: [first], recipientOf }) =>
+        recipientOf ? null : (
+          <span className='text-muted-foreground'>
+            {formatMailDateTime(first.scheduledAt ?? first.createdAt)}
+          </span>
+        ),
+    },
+    {
+      key: 'subject',
+      header: t('pages.logs.subject', { defaultValue: 'Subject' }),
+      className: FLEXIBLE_COLUMN,
+      cell: (row) => {
+        const [first] = row.submissions;
+        if (row.recipientOf) return null;
+        return (
+          <div className='min-w-0'>
+            <p className='truncate font-medium' title={first.subject}>
+              {first.subject ||
+                t('workspace.noSubject', { defaultValue: '(no subject)' })}
+            </p>
+            {isBulk(row) ? (
               <p className='text-xs text-muted-foreground'>
                 {t('pages.logs.bulk', { defaultValue: 'Bulk send' })}
               </p>
-            </td>
-            <td className='px-4 py-3 text-muted-foreground'>
-              {t('pages.logs.bulkCount', {
-                defaultValue: `${entry.submissions.length} (bulk)`,
-                count: entry.submissions.length,
-              })}
-            </td>
-            <td className='px-4 py-3'>
-              <div className='flex flex-wrap gap-1'>
-                {[...statuses].map(([status, submission]) => (
-                  <span className='flex items-center gap-1' key={status}>
-                    <SubmissionStatus
-                      status={submission.status}
-                      scheduledAt={submission.scheduledAt}
-                    />
-                    {statuses.size > 1 ? (
-                      <span className='text-xs tabular-nums text-muted-foreground'>
-                        {
-                          entry.submissions.filter(
-                            (item) => item.status === status,
-                          ).length
-                        }
-                      </span>
-                    ) : null}
-                  </span>
-                ))}
-              </div>
-            </td>
-            <td className='px-4 py-3 text-muted-foreground'>
-              {accountLabel(first.accountId)}
-            </td>
-            <td className='px-4 py-3'>
-              <div className='flex justify-end'>
-                <Button
-                  aria-expanded={open}
-                  onClick={() => toggle(entry.key)}
-                  variant='ghost'
-                >
-                  {open
-                    ? t('pages.logs.hideRecipients', {
-                        defaultValue: 'Hide recipients',
-                      })
-                    : t('pages.logs.showRecipients', {
-                        defaultValue: 'Show recipients',
-                      })}
-                </Button>
-              </div>
-            </td>
-          </tr>,
-          ...(open
-            ? entry.submissions.map((submission) => row(submission, true))
-            : []),
-        ];
-      })}
-    </LogTable>
+            ) : (
+              <MailErrorReason error={first.error} />
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: 'recipients',
+      header: t('pages.logs.recipients', { defaultValue: 'Recipients' }),
+      className: FLEXIBLE_COLUMN,
+      cell: (row) =>
+        isBulk(row) ? (
+          <span className='text-muted-foreground'>
+            {t('pages.logs.bulkCount', {
+              defaultValue: `${row.submissions.length} (bulk)`,
+              count: row.submissions.length,
+            })}
+          </span>
+        ) : (
+          <div className='min-w-0 text-muted-foreground'>
+            <p className='truncate' title={recipients(row.submissions[0])}>
+              {recipients(row.submissions[0]) || '—'}
+            </p>
+            {row.recipientOf ? (
+              <MailErrorReason error={row.submissions[0].error} />
+            ) : null}
+          </div>
+        ),
+    },
+    {
+      key: 'result',
+      header: t('pages.logs.result', { defaultValue: 'Result' }),
+      cell: (row) => <SubmissionResults submissions={row.submissions} />,
+    },
+    {
+      key: 'account',
+      header: t('pages.logs.account', { defaultValue: 'Account' }),
+      className: FLEXIBLE_COLUMN,
+      cell: ({ submissions: [first], recipientOf }) =>
+        recipientOf ? null : (
+          <AccountAddress>{accountLabel(first.accountId)}</AccountAddress>
+        ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      cell: (row) => {
+        const [first] = row.submissions;
+        if (!isBulk(row))
+          return (
+            <MailLogRowActions
+              busy={actions.busyId === first.id}
+              canCancel={first.canCancel === true && Boolean(actions.onCancel)}
+              canRetry={first.canRetry === true && Boolean(actions.onRetry)}
+              onCancel={() => actions.onCancel?.(first)}
+              onRetry={() => actions.onRetry?.(first)}
+            />
+          );
+        const open = expanded.has(row.key);
+        return (
+          <span className='flex justify-end'>
+            <Button
+              aria-expanded={open}
+              className='aria-expanded:bg-transparent'
+              onClick={() => toggle(row.key)}
+              size='sm'
+              variant='ghost'
+            >
+              {open
+                ? t('pages.logs.hideRecipients', {
+                    defaultValue: 'Hide recipients',
+                  })
+                : t('pages.logs.showRecipients', {
+                    defaultValue: 'Show recipients',
+                  })}
+            </Button>
+          </span>
+        );
+      },
+    },
+  ];
+  return (
+    <MailDataList
+      className='rounded-none border-0'
+      columns={columns}
+      loading={loading}
+      rowClassName={(row) => row.recipientOf !== undefined && 'bg-muted/20'}
+      rowKey={(row) => `${row.recipientOf ?? ''}:${row.key}`}
+      rows={rows}
+      slot='mail-submission-row'
+    />
   );
 }
 
-/** Every member's sends for the Mail settings page: no subject, no body, no addresses. */
-export function MailManagedSubmissionsTable({
+/** A send's result, or each result of a bulk send with how many recipients it has. */
+function SubmissionResults({
   submissions,
-  accountLabel,
-  loading,
-  actions,
 }: {
-  readonly submissions: readonly MailManagedSubmissionView[];
-  readonly accountLabel: (accountId: string) => ReactNode;
-  readonly loading: boolean;
-  readonly actions: MailLogActions<MailManagedSubmissionView>;
+  readonly submissions: readonly MailSubmissionLogView[];
 }): ReactElement {
-  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const statuses = new Map<string, MailSubmissionLogView[]>();
+  for (const submission of submissions) {
+    const same = statuses.get(submission.status);
+    if (same) same.push(submission);
+    else statuses.set(submission.status, [submission]);
+  }
   return (
-    <LogTable
-      empty={submissions.length === 0}
-      headers={[
-        { key: 'time', label: t('pages.logs.time', { defaultValue: 'Time' }) },
-        {
-          key: 'accountMember',
-          label: t('pages.logs.accountMember', {
-            defaultValue: 'Account · member',
-          }),
-        },
-        {
-          key: 'recipientCount',
-          label: t('pages.logs.recipientCount', { defaultValue: 'Recipients' }),
-        },
-        {
-          key: 'result',
-          label: t('pages.logs.result', { defaultValue: 'Result' }),
-        },
-        {
-          key: 'reason',
-          label: t('pages.logs.reason', { defaultValue: 'Reason' }),
-        },
-        { key: 'actions', label: '' },
-      ]}
-      loading={loading}
-    >
-      {submissions.map((submission) => (
-        <tr
-          className='align-top'
-          data-slot='mail-managed-submission-row'
-          key={submission.id}
-        >
-          <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
-            {formatMailDateTime(submission.scheduledAt ?? submission.createdAt)}
-          </td>
-          <td className='px-4 py-3'>{accountLabel(submission.accountId)}</td>
-          <td className='whitespace-nowrap px-4 py-3 text-muted-foreground'>
-            {submission.bulk
-              ? t('pages.logs.bulkCount', {
-                  count: submission.recipientCount,
-                  defaultValue: '{{count}} (bulk)',
-                })
-              : submission.recipientCount}
-          </td>
-          <td className='px-4 py-3'>
-            <SubmissionStatus
-              status={submission.status}
-              scheduledAt={submission.scheduledAt}
-            />
-          </td>
-          <td className='px-4 py-3'>
-            <MailErrorReason error={submission.error} />
-          </td>
-          <td className='px-4 py-3'>
-            <LogActions
-              busy={actions.busyId === submission.id}
-              canCancel={
-                submission.canCancel === true && Boolean(actions.onCancel)
-              }
-              canRetry={
-                submission.canRetry === true && Boolean(actions.onRetry)
-              }
-              onCancel={() => actions.onCancel?.(submission)}
-              onRetry={() => actions.onRetry?.(submission)}
-            />
-          </td>
-        </tr>
+    <span className='flex flex-wrap gap-x-2 gap-y-1'>
+      {[...statuses].map(([status, same]) => (
+        <span className='flex items-center gap-1' key={status}>
+          <SubmissionStatus scheduledAt={same[0].scheduledAt} status={status} />
+          {statuses.size > 1 ? (
+            <span className='text-xs tabular-nums text-muted-foreground'>
+              {same.length}
+            </span>
+          ) : null}
+        </span>
       ))}
-    </LogTable>
+    </span>
   );
 }
 

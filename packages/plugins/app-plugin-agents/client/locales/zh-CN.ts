@@ -8,12 +8,47 @@ import skillsZhCN from './skills.zh-CN.js';
 import servicesZhCN from './services.zh-CN.js';
 import runtimesZhCN from './runtimes.zh-CN.js';
 import runWaitZhCN from './runWait.zh-CN.js';
+import mcpZhCN from './mcp.zh-CN.js';
 import type { AgentsResource } from './en-US.js';
 
 const zhCN: AgentsResource = {
   openAgentSettings: panelZhCN.openAgentSettings,
-  myConversations: '我的会话',
-  fileUsage: '会话附件',
+  actionEditor: {
+    title: '操作权限',
+    scopeTitle: '权限范围',
+    hint: 'Agent 只能执行此范围内且当前唤醒用户也有权限的操作，数据范围始终以唤醒用户为准。',
+    scopes: {
+      callerBusiness: {
+        title: '跟随当前用户（仅业务操作）',
+        description:
+          '动态跟随当前对话用户的业务权限（不包含系统设置与仅限人工操作）；新增业务模块无需逐个修改 Agent。',
+      },
+      custom: {
+        title: '自定义范围',
+        description:
+          '手动勾选此 Agent 允许调用的操作上限，仍与当前用户权限取交集；如需运维排障，可在此单独勾选系统设置操作。',
+      },
+    },
+    templates: {
+      businessReadOnly: '只读业务操作',
+      opsReadOnly: '排障只读（系统设置）',
+    },
+    app: '业务操作',
+    portals: '多门户',
+    settings: '系统设置（运维）',
+    optIn: '系统设置默认不授权。预设会将本页选择替换为只读检查项。',
+    preset: '一键预设：排障只读 Agent',
+    clear: '清空本页',
+    all: '全部',
+    granted: '已授予',
+    risk: '风险',
+    search: '搜索操作',
+    default: '默认',
+    empty: '没有匹配的操作',
+    hidden: '已隐藏的仅限人工操作',
+  },
+  myConversations: '我的对话',
+  fileUsage: '对话附件',
   modelSuggestions: {
     design:
       '推理最强：方案设计、架构、疑难排查、重要改动的代码评审；也能做常规实现、跨包改动、写方案',
@@ -86,6 +121,8 @@ const zhCN: AgentsResource = {
     INVALID_INPUT: '部分内容无效。',
     SECRETS_KEY_MISSING:
       '无法保存或查看变量：服务器未配置密钥。请联系管理员在应用配置中设置 secrets.keys。',
+    AGENT_TEAM_DEFAULT:
+      '这个 Agent 是团队默认 Agent，请先在上方选择其他团队默认 Agent。',
   },
   command: {
     copy: '复制',
@@ -98,6 +135,8 @@ const zhCN: AgentsResource = {
     opencode: 'OpenCode',
     pi: 'Pi',
     antigravity: 'Antigravity CLI',
+    'command-code': 'Command Code',
+    trae: 'TRAE CLI',
     gemini: 'Gemini CLI',
     copilot: 'GitHub Copilot',
     cursor: 'Cursor',
@@ -117,9 +156,6 @@ const zhCN: AgentsResource = {
   agents: {
     unavailableNow: '当前不可用',
     title: 'Agent',
-    description:
-      '从运行环境上报的模型中添加 Agent。Lead Agent按「擅长什么」把任务的每一步派给它们。',
-    fromRunners: '来自运行环境的 Agent',
     display: {
       search: '搜索模型或服务商',
       select: '选择 {{name}}',
@@ -135,12 +171,7 @@ const zhCN: AgentsResource = {
     loadFailed: '无法加载 Agent',
     loadMore: '加载更多',
     emptyTitle: '还没有 Agent',
-    emptyDescription:
-      '连接一台登录了编码工具的运行环境，再从「可用模型」添加 Agent。',
     noneInFilter: '这里没有 Agent。',
-    howToAdd:
-      '想加一个 Agent：在某个运行环境上装好工具、登录可用的模型，运行环境上报后，从「可用模型」写好「擅长什么」即可添加并启用。只有个人运行环境能跑的 Agent，只有运行环境的主人自己发起的任务能用。',
-    goodAtMissing: '还没写',
     columns: {
       agent: 'Agent',
       goodAt: '擅长什么',
@@ -180,16 +211,11 @@ const zhCN: AgentsResource = {
       reportedBy_one: '由 {{count}} 个在线运行环境上报：{{names}}。',
       reportedBy_other: '由 {{count}} 个在线运行环境上报：{{names}}。',
       noRunnerNow: '现在没有在线的运行环境有它。',
-      goodAtHint:
-        'Lead Agent靠这段话决定派什么活给它。写清楚适合做什么、不适合做什么。',
-      goodAtRequired: '先写好擅长什么，再启用。',
-      effortHint: 'Lead Agent派活时不能调。',
+      effortHint: 'Agent 执行任务时使用的推理强度。',
       personalOnly:
-        '只有个人运行环境能跑：只有这些运行环境的主人自己发起的任务，Lead Agent才会派给它。',
+        '只有个人运行环境能跑：只接这些运行环境的主人自己发起的任务。',
     },
     edit: {
-      button: '编辑',
-      buttonFor: '编辑 {{name}}',
       title: '编辑 {{name}}',
       enabled: '启用',
       done: '{{name}} 已保存',
@@ -197,61 +223,24 @@ const zhCN: AgentsResource = {
     },
     available: {
       open: '添加 Agent',
-      title: '可用模型',
-      description:
-        '只检测、上报运行环境勾选的工具，未勾选的工具不会出现在这里。应用常用清单里的组合在上报时自动创建并启用；其余的可以从这里选中添加。',
-      recommended: '上报后自动启用',
-      added: '已添加',
-      add: '添加',
       status: {
         available: '可用',
         needsSetup: '需要设置',
         versionTooOld: '版本过低',
         failed: '检测失败',
       },
-      details: '工具详情',
-      setupCommand: '需要设置：在运行环境上运行 {{command}}。',
       setupUnknown: '这个工具需要设置，但我们不知道对应的命令。',
       upgradeAdvice:
         '在运行环境上将工具及其 ACP 适配器升级至最新版，然后刷新检测。',
-      minimumVersionUnknown:
-        '最低支持的工具发布版本未知，请查阅工具的兼容性文档。',
       noDetail: '工具没有提供更多信息。',
-      showMore: '展开',
-      showLess: '收起',
-      groupSearchPlaceholder: '搜索这个工具的模型',
-      group_one: '{{tool}} · {{count}} 个模型 · {{runners}}',
-      group_other: '{{tool}} · {{count}} 个模型 · {{runners}}',
       runners_one: '{{count}} 个运行环境',
       runners_other: '{{count}} 个运行环境',
-      noModels: '没有匹配的模型。',
-      selectedCount_one: '已选 {{count}} 个',
-      selectedCount_other: '已选 {{count}} 个',
-      addSelected: '添加 {{count}} 个',
-      confirmTitle_one: '添加 {{count}} 个 Agent',
-      confirmTitle_other: '添加 {{count}} 个 Agent',
-      confirmAction_one: '添加 {{count}} 个',
-      confirmAction_other: '添加 {{count}} 个',
-      goodAtNeeded: '擅长什么？',
-      addedCount_one: '已添加 {{count}} 个 Agent。',
-      addedCount_other: '已添加 {{count}} 个 Agent。',
-      addedPartial:
-        '已添加 {{succeeded}} 个，{{failed}} 个未能添加，原因见各自下方。',
-      addFailed: '{{failed}} 个未能添加，原因见各自下方，请重试。',
     },
-  },
-  agentTypes: {
-    label: 'Agent 类型',
-    question: '要创建哪种 Agent？',
-    online: '在线',
-    runner: 'Runner',
-    onlineHint: '在服务端通过模型服务秒级回答。不需要运行环境，不能改代码。',
-    runnerHint:
-      '在运行环境中驱动编码工具，在工作目录里干活：代码、文件、命令。',
-    immutable: 'Agent 的类型创建后不能更改；需要另一种时请另建一个 Agent。',
-    onServer: '在服务端运行',
-    filterAll: '全部类型',
-    noneOfType: '没有这种类型的 Agent。',
+    clearFilters: '清除筛选',
+    emptyDescription:
+      '从模型服务添加 Chat Agent，或从运行环境检测到的编码工具添加 Coding Agent。',
+    emptyReadOnly: '还没有添加 Agent，请联系管理员添加。',
+    noMatch: '没有符合搜索或筛选条件的 Agent。',
   },
   agentSkills: {
     title: '技能',
@@ -362,9 +351,50 @@ const zhCN: AgentsResource = {
   scopes: { workdir: '工作目录' },
   subjects: { conversation: '对话', consultation: '咨询' },
   usage: {
+    refreshFailed: '用量刷新失败，下方仍是上次成功加载的数据。',
+    legacyChat: {
+      title: '升级前的 Chat 对话',
+      description:
+        '这些记录产生于 Chat Agent 对话计入上方运行之前，只能按日期和模型查看，无法区分 Agent、使用人或对话。',
+      turns: '轮次',
+      origins: {
+        panel: '对话面板',
+        scope: '应用助手',
+        entry: '其他入口',
+      },
+    },
+    export: {
+      label: '导出',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: '时长（毫秒）',
+      reasoning: '推理',
+    },
+    kpi: {
+      label: '关键指标',
+      cost: '估算费用',
+      coverage: '{{total}} 次中 {{priced}} 次已定价',
+      runs: '运行与对话轮次',
+      duration: '工作时长 {{duration}}',
+      tokens: 'Token',
+      cacheHit: '缓存命中率 {{rate}}',
+      other: '其他模型用量',
+      calls: '调用 {{count}} 次',
+    },
+    agentDeleted: '已删除',
+    builtinChat: '未选择 Agent 的对话',
     otherUse: {
+      refreshFailed: '其他模型用量刷新失败，下方仍是上次成功加载的数据。',
+      sources: {
+        knowledgeIndexing: '知识库索引',
+        knowledgeSearch: '知识库搜索',
+        webSearch: '联网搜索',
+      },
+      unpricedNote: '部分模型还没有价格，费用显示为“—”。',
+      loadFailed: '无法加载其他模型用量',
       title: '其他模型用量',
-      description: 'Agent 运行之外的模型调用，例如为知识库建立索引和搜索。',
+      description:
+        '应用自身在 Agent 之外的模型调用，例如为知识库建立索引和搜索。',
       purpose: '用途',
       source: '调用方',
       model: '模型',
@@ -377,15 +407,16 @@ const zhCN: AgentsResource = {
       },
     },
     title: '用量',
-    description: 'Agent 运行消耗的 token，以及按当前模型价格估算的费用。',
+    description:
+      'Chat Agent 对话与 Coding Agent 运行的用量，以及按当前模型价格估算的费用。',
     loadFailed: '无法加载用量',
     groupBy: '汇总方式',
     groupByValue: '按 {{group}} 汇总',
-    empty: '这段时间没有运行。',
+    empty: '这段时间没有用量。',
     total: '合计',
     noGroup: '无',
     unknown: '未知',
-    onlineTool: '在线（模型服务）',
+    onlineTool: 'Chat Agent（模型服务）',
     setPrices: '设置价格',
     chart: {
       title: '每日趋势',
@@ -398,6 +429,9 @@ const zhCN: AgentsResource = {
     pricedNote:
       '费用覆盖 {{total}} 次运行中的 {{priced}} 次；这些模型还没有价格：{{models}}。',
     filters: {
+      reset: '重置筛选',
+      allTypes: '全部 Agent 类型',
+      agentType: 'Agent 类型',
       allGroups: '全部{{group}}',
       agent: 'Agent',
       allAgents: '全部 Agent',
@@ -420,7 +454,7 @@ const zhCN: AgentsResource = {
       subject: '对象',
       day: '日期',
       model: '模型',
-      tool: '编码工具',
+      tool: '来源',
       type: 'Agent 类型',
     },
     columns: {
@@ -575,6 +609,22 @@ const zhCN: AgentsResource = {
   ...skillsZhCN,
   ...runWaitZhCN,
   access: accessZhCN.access,
+  mcp: mcpZhCN.mcp,
+  format: {
+    accountWindow: '账户',
+    days: '{{count}}天',
+    hours: '{{count}}小时',
+    minutes: '{{count}}分钟',
+    seconds: '{{count}}秒',
+    hoursMinutes: '{{hours}}小时{{minutes}}分',
+    minutesSeconds: '{{minutes}}分{{seconds}}秒',
+  },
+  pagination: {
+    previous: '上一页',
+    next: '下一页',
+    page: '第 {{page}} / {{pages}} 页',
+    total: '共 {{count}} 项',
+  },
 };
 
 const withShell: AgentsResource & typeof shellZhCN = {
@@ -582,6 +632,7 @@ const withShell: AgentsResource & typeof shellZhCN = {
   agents: mergeLocale(zhCN.agents, shellZhCN.agents),
   usage: mergeLocale(zhCN.usage, shellZhCN.usage),
   me: shellZhCN.me,
+  cli: shellZhCN.cli,
 };
 
 export default withShell;

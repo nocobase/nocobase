@@ -19,6 +19,8 @@ export type {
   OnlineAgentScope,
   OnlineAgentScopeProvider,
   OnlineAgentOptions,
+  OnlineAgentConfigureOptions,
+  OnlineAgentScopeModelSnapshot,
   OnlineAgentConfig,
   OnlineAgentToolDefinition,
   OnlineAgentRealtimeOptions,

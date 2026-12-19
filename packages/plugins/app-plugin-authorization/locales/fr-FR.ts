@@ -21,6 +21,16 @@ const frFR: LocaleResource<typeof enUS> = {
     other: 'Autres',
   },
   options: {
+    roles: {
+      title: 'Rôles et autorisations',
+      view: 'Voir',
+      create: 'Créer',
+      edit: 'Modifier',
+      delete: 'Supprimer',
+      assign: 'Attribuer des membres',
+      humanOnly:
+        'Modifier un rôle change ce que ses membres peuvent faire ; seule une personne connectée peut le faire.',
+    },
     defaultAndSharing: 'Utiliser la portée des données par défaut',
     actions: {
       assign: 'Gérer les affectations',

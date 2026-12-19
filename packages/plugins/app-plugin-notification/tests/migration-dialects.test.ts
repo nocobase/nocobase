@@ -11,6 +11,7 @@ import namesMigration from '../database/migrations/202609200001_notification_cha
 import singleProviderMigration from '../database/migrations/202609200003_notification_single_provider.js';
 import kindsMigration from '../database/migrations/202611220005_notification_kinds_and_preferences.js';
 import skippedMigration from '../database/migrations/202611220006_notification_skipped_recipients.js';
+import queryIndexesMigration from '../database/migrations/202612120001_notification_query_indexes.js';
 
 interface DispatchRow extends Row {
   readonly id: string;
@@ -67,6 +68,7 @@ describe('notification migrations through the migration runner', () => {
         singleProviderMigration.name,
         kindsMigration.name,
         skippedMigration.name,
+        queryIndexesMigration.name,
       ],
       skipped: [baseMigration.name],
       warnings: [],
@@ -113,6 +115,7 @@ describe('notification migrations through the migration runner', () => {
     await expect(migrator.rollback()).resolves.toMatchObject({
       batch: 2,
       rolledBack: [
+        queryIndexesMigration.name,
         skippedMigration.name,
         kindsMigration.name,
         singleProviderMigration.name,

@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const idID: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Akun saya',
+    myDepartment: 'Departemen saya',
+    nonProtected: 'Akun tidak dilindungi (kecuali eksekutif)',
+  },
   actions: {
     close: 'Tutup',
   },
@@ -63,6 +68,60 @@ const idID: LocaleResource<typeof enUS> = {
     refreshing: 'Menyegarkan',
   },
   management: {
+    outcomeRetryRefused:
+      'Percobaan ulang penyimpanan terakhir ditolak karena alasan di bawah, jadi masih belum diketahui apakah penyimpanan sebelumnya berhasil. Periksa daftar Pengguna terlebih dahulu. Jika tidak ada, pilih “Tidak tersimpan, lanjutkan” untuk mengubah formulir dan menyimpannya lagi.',
+    assignRoleRequired:
+      'Membuat pengguna juga menetapkan perannya, dan Anda tidak punya izin untuk menetapkan peran. Minta izin tersebut kepada administrator.',
+    createdAt: 'Dibuat',
+    delete: 'Hapus',
+    deleteHint:
+      'Akun akan dihapus dan tidak bisa masuk lagi. Tindakan ini tidak dapat dibatalkan.',
+    deleteTitle: 'Hapus pengguna "{{name}}"?',
+    edit: 'Ubah',
+    hidePassword: 'Sembunyikan kata sandi',
+    moreRoles: '+{{count}}',
+    newPassword: 'Kata sandi baru',
+    noRoleDefaultAccess:
+      'Tidak ada peran yang dipilih. Pengguna ini tetap memiliki akses yang dimiliki setiap pengguna yang masuk.',
+    passwordHint: 'Gunakan {{min}} hingga {{max}} karakter.',
+    refresh: 'Muat ulang',
+    resetPassword: 'Atur ulang kata sandi',
+    resetPasswordRetry:
+      'Percobaan terakhir belum selesai. Konfirmasi untuk mengirim kata sandi yang sama lagi.',
+    resetPasswordHint:
+      'Tetapkan kata sandi baru dan bagikan kepada pengguna ini dengan aman. Kata sandi saat ini tidak akan berlaku lagi.',
+    resetPasswordTitle: 'Atur ulang kata sandi "{{name}}"?',
+    showPassword: 'Tampilkan kata sandi',
+    errors: {
+      roleScopeRequired: 'Pilih peran untuk setiap cakupan peran yang wajib.',
+      invalidRoleScopeValue:
+        'Salah satu peran yang dipilih tidak dapat diberikan di sini. Muat ulang halaman lalu pilih lagi.',
+      roleScopeNotFound:
+        'Sebuah cakupan peran sudah tidak ada. Muat ulang halaman lalu coba lagi.',
+      deletionNotConfigured:
+        'Aplikasi ini tidak mendukung penghapusan pengguna. Nonaktifkan akun sebagai gantinya.',
+      emailConflict: 'Email ini sudah digunakan akun lain.',
+      invalidInvitation:
+        'Satu atau beberapa alamat tidak dapat diundang. Periksa lalu coba lagi.',
+      invitationClosed:
+        'Undangan ini sudah diterima atau dicabut. Muat ulang daftar.',
+      invitationLinkForbidden:
+        'Hanya pengirim undangan yang dapat memperoleh tautannya. Kirim ulang lewat email sebagai gantinya.',
+      lastAssignment:
+        'Ini akun terakhir yang memegang peran yang harus selalu dimiliki seseorang. Tetapkan peran itu ke akun lain terlebih dahulu.',
+      precondition: 'Tindakan ini tidak diizinkan dalam status akun saat ini.',
+      protectedRole:
+        'Peran ini dilindungi dan tidak dapat ditetapkan atau dihapus di sini.',
+      selfDelete: 'Anda tidak dapat menghapus akun Anda sendiri.',
+      serviceAccountPassword:
+        'Akun layanan tidak memiliki kata sandi; akun ini hanya masuk dengan kunci API.',
+      invalidUsername:
+        'Nama pengguna ini tidak memenuhi aturan: 3–30 karakter, hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
+      usernameCharacters:
+        'Nama pengguna hanya boleh berisi huruf Latin, angka, garis bawah (_), dan titik (.), tanpa spasi, tanda hubung, atau karakter lain.',
+      usernameLength: 'Nama pengguna harus terdiri dari 3 hingga 30 karakter.',
+      usernameConflict: 'Nama pengguna ini sudah digunakan akun lain.',
+    },
     actions: 'Tindakan',
     actionsFor: 'Tindakan untuk {{name}}',
     all: 'Semua status',
@@ -70,7 +129,6 @@ const idID: LocaleResource<typeof enUS> = {
     assignedRoles: 'Peran yang ditetapkan',
     backToSource: 'Kembali ke halaman sebelumnya',
     cancel: 'Batal',
-    clear: 'Hapus filter',
     confirm: 'Konfirmasi',
     conflict:
       'Permintaan bertentangan dengan data saat ini. Tinjau catatan terbaru sebelum mencoba lagi.',
@@ -108,7 +166,8 @@ const idID: LocaleResource<typeof enUS> = {
     passwordPolicy: 'Kata sandi tidak memenuhi kebijakan kata sandi saat ini.',
     required: 'Isi bidang ini',
     retry: 'Coba lagi',
-    revokeHint: 'Pengguna ini perlu masuk lagi.',
+    revokeHint:
+      'Akun ini akan keluar dari semua browser dan perangkat. Pengguna harus masuk lagi untuk melanjutkan.',
     revokeRoleHint:
       'Akses yang diberikan oleh peran yang tercantum akan dicabut.',
     revokeRoleTitle: 'Cabut peran dari "{{name}}"?',
@@ -128,18 +187,78 @@ const idID: LocaleResource<typeof enUS> = {
     total_one: '{{count}} pengguna',
     total_other: '{{count}} pengguna',
     userActionSaved: {
+      resetPassword: 'Kata sandi "{{name}}" telah diatur ulang',
+      delete: 'Pengguna "{{name}}" telah dihapus',
       disable: 'Pengguna "{{name}}" dinonaktifkan',
       enable: 'Pengguna "{{name}}" diaktifkan',
       revokeSessions: 'Sesi aktif "{{name}}" dicabut',
     },
     userSearch: 'Cari nama, nama pengguna, atau email',
+    outcomeUnresolved:
+      'Hasil penyimpanan sebelumnya dari formulir ini tidak diketahui, dan isian sebelumnya sudah tidak ada. Periksa dulu daftar pengguna apakah sudah tersimpan. Jika tidak ada, pilih “Tidak tersimpan, lanjutkan” untuk mengisi formulir lagi.',
+    outcomeNotSaved: 'Tidak tersimpan, lanjutkan',
     username: 'Nama pengguna',
+    usernameHint:
+      '3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
+    outcomeUnknown:
+      'Hasil penyimpanan terakhir tidak diketahui; masukan Anda tetap disimpan di formulir. Coba lagi untuk mengirim isi yang sama, atau periksa daftar pengguna untuk melihat apakah sudah tersimpan.',
     users: 'Pengguna',
     usersDescription: 'Kelola akun, akses, dan sesi aktif.',
   },
+  invitations: {
+    tooManyEmails: 'Undang paling banyak {{max}} alamat sekaligus.',
+    assignRoleRequired:
+      'Akun baru wajib memiliki peran, sedangkan Anda tidak memiliki izin untuk menetapkan peran. Minta izin tersebut kepada administrator.',
+    actionFailed: 'Undangan tidak dapat diperbarui',
+    actionsFor: 'Tindakan untuk undangan ke {{email}}',
+    copyLink: 'Salin tautan',
+    copyManually:
+      'Tidak dapat menyalin otomatis. Tautan sudah dipilih; salin sendiri.',
+    done: 'Selesai',
+    emails: 'Alamat email',
+    emailsPlaceholder: 'Satu per baris, atau pisahkan dengan koma',
+    emailsRequired: 'Masukkan setidaknya satu alamat email.',
+    expired: 'Kedaluwarsa',
+    expiredAt: 'Kedaluwarsa pada {{date}}',
+    expiresAt: 'Kedaluwarsa {{date}}',
+    invalidEmails: 'Alamat email tidak valid: {{emails}}',
+    invite: 'Undang pengguna',
+    inviteHint:
+      'Setiap alamat menerima undangan untuk membuat akun. Alamat yang sudah memiliki akun dilewati.',
+    inviteTitle: 'Undang pengguna',
+    invitedBy: 'Diundang oleh {{name}}',
+    inviting: 'Mengundang…',
+    loadingRoles: 'Memuat peran yang dapat diberikan undangan…',
+    linkCopied: 'Tautan disalin',
+    linkFor: 'Tautan undangan untuk {{email}}',
+    linkHint:
+      'Tautan baru ini menggantikan tautan sebelumnya, yang tidak berlaku lagi.',
+    linkTitle: 'Tautan undangan untuk {{email}}',
+    newLink: 'Salin tautan baru',
+    notSent:
+      'Email undangan ke {{email}} tidak dapat dikirim. Coba lagi nanti.',
+    outcome: {
+      emailSent: 'Email undangan terkirim.',
+      existingUser: 'Sudah memiliki akun; tidak ada undangan yang dibuat.',
+      linkOnly:
+        'Tidak ada email yang dikirim. Salin tautan dan bagikan kepada orang ini.',
+    },
+    pending: 'Menunggu',
+    resend: 'Kirim ulang email',
+    resent: 'Undangan dikirim ulang ke {{email}}',
+    results: 'Hasil undangan',
+    resultsHint: 'Hasil untuk setiap alamat:',
+    revoke: 'Cabut',
+    revokeHint:
+      'Tautannya tidak akan berlaku lagi. Anda dapat mengundang alamat ini lagi nanti.',
+    revokeTitle: 'Cabut undangan ke {{email}}?',
+    revoked: 'Undangan ke {{email}} dicabut',
+    send: 'Kirim undangan',
+    title: 'Undangan ({{count}})',
+  },
   humanOnly: {
     manageAccounts:
-      'Hanya manusia yang dapat mengelola akun: kunci API tidak boleh.',
+      'Hanya pengguna yang masuk yang dapat mengubah akun. Kunci API memerlukan izin eksplisit untuk membaca direktori pengguna.',
   },
   page: {
     roles: 'Peran',
@@ -170,6 +289,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: 'Beberapa orang yang dipilih tidak dapat dimuat.',
     types: {
       users: 'Pengguna tertentu',
       role: 'Pengguna dengan peran',
@@ -179,11 +299,9 @@ const idID: LocaleResource<typeof enUS> = {
     empty:
       'Belum ada ketentuan. Tambahkan satu untuk memilih siapa yang disertakan.',
     addCondition: 'Tambah ketentuan',
-    or: 'atau',
     anyCondition:
       'Siapa pun yang memenuhi salah satu kondisi akan disertakan; yang memenuhi beberapa kondisi dihitung sekali.',
-    moveUp: 'Pindahkan {{label}} ke atas',
-    moveDown: 'Pindahkan {{label}} ke bawah',
+    reorder: 'Ubah urutan {{label}}',
     remove: 'Hapus {{label}}',
     unknownType:
       'Jenis ketentuan “{{type}}” tidak tersedia di aplikasi ini. Hapus atau pasang plugin yang menyediakannya.',
@@ -217,6 +335,7 @@ const idID: LocaleResource<typeof enUS> = {
     resetCondition: 'Atur ulang ketentuan',
     errors: {
       incomplete: 'Lengkapi atau hapus ketentuan ini.',
+      unavailable: 'Kondisi ini tidak tersedia di sini.',
       typeNotFound: 'Jenis ketentuan ini tidak tersedia di server.',
       subjectRequired:
         'Kondisi ini bergantung pada siapa yang memulai pekerjaan, dan tidak ada orang untuk pratinjaunya.',
@@ -227,6 +346,9 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong: 'Kata sandi paling banyak {{max}} karakter.',
+    signInFailed: 'Akun Anda telah dibuat, tetapi gagal masuk.',
+    summarySeparator: ', ',
     title: 'Terima undangannya',
     language: 'Bahasa',
     description: '{{inviter}} mengundang Anda.',
@@ -235,10 +357,14 @@ const idID: LocaleResource<typeof enUS> = {
     email: 'Email',
     name: 'Nama',
     username: 'Nama pengguna (opsional)',
-    usernameHint: 'Anda dapat menggunakan nama pengguna ini untuk masuk.',
+    outcomeUnknown:
+      'Kami tidak dapat memastikan apakah akun Anda sudah dibuat. Masukan Anda tetap disimpan. Coba lagi untuk mengirim data yang sama; ini tidak akan pernah membuat akun kedua.',
+    usernameHint:
+      'Anda dapat menggunakan nama pengguna ini untuk masuk. 3–30 karakter: hanya huruf Latin, angka, garis bawah (_), dan titik (.).',
     password: 'Kata sandi',
     nameRequired: 'Masukkan nama Anda.',
-    passwordTooShort: 'Kata sandi memerlukan setidaknya karakter {{min}}.',
+    passwordTooShort:
+      'Kata sandi harus terdiri dari setidaknya {{min}} karakter.',
     submit: 'Buat akun dan bergabung',
     join: 'Terima undangan',
     submitting: 'Bergabung…',
@@ -250,6 +376,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Alamat ini sudah memiliki akun. Masuklah untuk melanjutkan.',
     alreadyHaveAccount: 'Sudah punya akun? Masuk',
     goToLogin: 'Pergi untuk masuk',
+    signOutAndSignIn: 'Keluar lalu pergi untuk masuk',
+    accountCreated: 'Akun Anda telah dibuat. Masuk untuk melanjutkan.',
     errors: {
       notFound: 'Tautan undangan ini tidak valid.',
       expired: 'Undangan ini telah kedaluwarsa. Minta yang baru.',

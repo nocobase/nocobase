@@ -24,6 +24,31 @@ const esES: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'CLI de la aplicación',
+        description:
+          'Instalar y usar la CLI de la aplicación desde agentes de programación externos.',
+        actions: {
+          use: {
+            title: 'Usar en agentes externos',
+            description:
+              'Descargar la CLI de la aplicación e iniciar sesión desde agentes de programación externos.',
+            all: 'Usar la CLI de la aplicación',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'Clientes MCP',
+        description: 'Conecta clientes de IA externos con una clave de API.',
+        actions: {
+          use: {
+            title: 'Usar MCP',
+            description:
+              'Conectar clientes de IA externos a la aplicación a través de su servidor MCP, limitado a lo que puede hacer quien llama.',
+            all: 'Usar MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -32,7 +57,12 @@ const esES: LocaleResource<typeof enUS> = {
         prices: 'Precios de los modelos',
         services: 'Servicios modelo',
         skills: 'Habilidades',
+        mcp: 'Servidor MCP',
       },
+    },
+    mcpSettings: {
+      read: 'Ver configuración',
+      manage: 'Administrar configuración',
     },
     actions: {
       read: 'Ver',
@@ -41,6 +71,10 @@ const esES: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Gestionar los servicios de modelos escribe claves de proveedores; solo una persona puede hacerlo.',
+      cliUse:
+        'Instalar la CLI de la aplicación requiere una persona con sesión iniciada; las claves API no pueden emitir tokens de descarga.',
+      mcpManage:
+        'Cambiar lo que expone el servidor MCP requiere una persona con sesión iniciada; las claves de API no pueden hacerlo.',
     },
     keyScopes: {
       agents: {

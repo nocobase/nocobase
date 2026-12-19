@@ -3,6 +3,28 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Filter zurücksetzen',
+    loading: 'Wird geladen',
+    refreshFailed:
+      'Aktualisierung fehlgeschlagen; frühere Daten werden angezeigt',
+    retry: 'Erneut versuchen',
+    retrying: 'Erneuter Versuch…',
+    signIn: 'Anmelden',
+    empty: 'Noch keine Daten',
+    noResults: 'Keine Ergebnisse',
+    forbidden: 'Zugriff verweigert',
+    unauthenticated: 'Sitzung abgelaufen',
+    failed: 'Liste konnte nicht geladen werden',
+  },
+  pendingFeedback: {
+    longWait: 'Das dauert länger als üblich. Sie können weiter warten.',
+    working: 'Wird bearbeitet…',
+  },
+  status: {
+    loading: 'Wird geladen',
+    refreshing: 'Wird aktualisiert',
+  },
   storage: {
     title: 'Dateispeicher',
     navDescription:
@@ -10,9 +32,19 @@ const deDE: LocaleResource<typeof enUS> = {
     description:
       'Speichereinstellungen und die Funktionen ansehen, die den jeweiligen Speicher nutzen.',
     checkAction: 'Speicher prüfen',
-    loading: 'Dateispeicher wird geladen…',
-    loadFailed: 'Der Dateispeicher konnte nicht geladen werden.',
-    retry: 'Erneut versuchen',
+    refresh: 'Aktualisieren',
+    refreshErrors: {
+      failed:
+        'Aktualisierung fehlgeschlagen. Die zuletzt geladenen Daten werden angezeigt.',
+      forbidden:
+        'Sie haben keine Berechtigung mehr, den Dateispeicher anzusehen. Die zuletzt geladenen Daten werden angezeigt.',
+      unauthenticated:
+        'Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an, um zu aktualisieren. Die zuletzt geladenen Daten werden angezeigt.',
+    },
+    justNow: 'gerade eben',
+    back: 'Zurück zum Dateispeicher',
+    emptyDisks:
+      'Es ist kein Datenträger konfiguriert. Fügen Sie unter `drive.disks` in `config.yml` einen hinzu und deployen Sie erneut.',
     tabs: { disks: 'Speicher', usages: 'Funktionen' },
     hints: {
       title_one: '{{count}} Hinweis',
@@ -35,9 +67,9 @@ const deDE: LocaleResource<typeof enUS> = {
       setting: 'Einstellung',
       value: 'Aktueller Wert',
       source: 'Quelle',
+      actions: 'Aktionen',
     },
     default: 'Standard',
-    details: 'Details',
     usageCount_one: '{{count}} Funktion',
     usageCount_other: '{{count}} Funktionen',
     drivers: {
@@ -50,6 +82,8 @@ const deDE: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (im Anwendungsverzeichnis)',
       outsideApp: 'Außerhalb des Anwendungsverzeichnisses',
       bucketMissing: 'bucket nicht festgelegt',
+      endpoint: 'Endpunkt {{host}}',
+      domain: 'Domain {{host}}',
       unknown: 'Im Code festgelegt',
     },
     visibility: {
@@ -64,7 +98,6 @@ const deDE: LocaleResource<typeof enUS> = {
       public: 'Öffentliche URL',
       signed: 'Signierte URL mit Ablaufzeit',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: 'Lesen und Schreiben OK',
       failed: 'Prüfung fehlgeschlagen',
@@ -99,10 +132,40 @@ const deDE: LocaleResource<typeof enUS> = {
     howToChange: 'So ändern Sie es',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) und benutzerdefinierte Treiber werden ebenfalls unterstützt. Deployen Sie nach der Änderung erneut und erhöhen Sie das Limit für den Anfragekörper des Reverse-Proxys mindestens auf die max. Dateigröße.',
+    snippet: {
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      copyFailed: 'Kopieren nicht möglich',
+      default:
+        'neue Uploads landen hier; vorhandene Dateien werden nicht verschoben',
+      location: 'ein Verzeichnis, relativ zum Anwendungsverzeichnis',
+      endpoint: 'nur für einen S3-kompatiblen Dienst',
+      ossRegion: 'immer in der Form oss-<region>',
+      ossDomain: 'optionale eigene HTTPS-Domain',
+      custom: 'der Treiber dieses Datenträgers ist im Code definiert',
+      maxFileSize: 'maximale Größe einer Datei, in MB',
+      s3Credentials:
+        'weglassen, um die Standardkette des AWS SDK zu nutzen, etwa eine IAM-Rolle',
+      ossCredentials:
+        'oder provider: aliyun-ecs-ram-role statt der Schlüssel, nie beides',
+    },
     check: {
       title: 'Prüfung',
       run: 'Prüfen',
       rerun: 'Erneut prüfen',
+      all: 'Alle Datenträger prüfen',
+      allRunning: 'Datenträger werden geprüft…',
+      runDisk: '{{disk}} prüfen',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Alle Datenträger geprüft. OK: {{ok}}. Fehlgeschlagen oder nicht ausgeführt: {{failed}}.',
+      leftBehind:
+        'Die temporäre Datei {{key}} liegt noch auf dem Datenträger. Löschen Sie sie manuell.',
+      stepStatus: {
+        passed: 'Bestanden',
+        failed: 'Fehlgeschlagen',
+        skipped: 'Übersprungen',
+      },
       running: 'Wird geprüft…',
       failed: 'Die Prüfung konnte nicht ausgeführt werden.',
       never:
@@ -145,7 +208,8 @@ const deDE: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Standard ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Anwendung',
-    filesValue: '{{files}} Dateien · {{size}}',
+    filesValue_one: '{{files}} Datei · {{size}}',
+    filesValue_other: '{{files}} Dateien · {{size}}',
     filesUnavailable: 'Konnte nicht gezählt werden',
     empty: {
       title: 'Noch keine Funktion speichert Dateien',
@@ -178,13 +242,14 @@ const deDE: LocaleResource<typeof enUS> = {
   fileTooLarge: 'Datei überschreitet die maximale Größe.',
   fileTypeNotAllowed: 'Dateityp ist nicht zulässig.',
   removalFailed: 'Das Entfernen der Datei ist fehlgeschlagen.',
-  urlNotAllowed: 'Datei URL ist nicht zulässig.',
+  urlNotAllowed: 'Datei-URL ist nicht zulässig.',
   downloadFailed: 'Datei-Download fehlgeschlagen.',
-  invalidUrl: 'Datei URL fehlt oder ist nicht zulässig.',
+  invalidUrl: 'Datei-URL fehlt oder ist nicht zulässig.',
   pdfPreviewFailed: 'Die PDF-Vorschau kann nicht geladen werden.',
-  pdfPreviewMarkup: 'Die Datei URL gab HTML oder XML statt einer PDF zurück.',
+  pdfPreviewMarkup:
+    'Die Datei-URL lieferte HTML oder XML statt einer PDF-Datei.',
   previewFailed: 'Die Dateivorschau konnte nicht geladen werden.',
-  'files.empty': 'Keine Akten.',
+  'files.empty': 'Keine Dateien.',
   'files.preview': 'Vorschau',
   'files.download': 'Herunterladen',
   'files.remove': 'Entfernen',
@@ -205,8 +270,8 @@ const deDE: LocaleResource<typeof enUS> = {
     'Dieses Bild konnte nicht angezeigt werden. Möglicherweise ist es beschädigt oder liegt in einem nicht unterstützten Format vor.',
   'files.officeFailed': 'Office Online konnte diese Datei nicht laden.',
   'files.officeUrl':
-    'Office Online erfordert eine über das Internet zugängliche absolute Datei URL.',
-  'files.cancelFile': 'Abbrechen {{filename}}',
+    'Office Online erfordert eine über das Internet erreichbare absolute Datei-URL.',
+  'files.cancelFile': '{{filename}} abbrechen',
   'files.status.uploading': 'Hochladen',
   'files.status.pending': 'Ausstehend',
   'files.status.error': 'Fehlgeschlagen',

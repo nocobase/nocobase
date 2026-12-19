@@ -447,6 +447,18 @@ tar -xzf "$ARCHIVE" -C "$DEPLOY_DIR"
 # own storage rather than opening the database `pnpm start` used.
 cp "$APP_DIR/config.yml" "$DEPLOY_DIR/config.yml"
 mkdir -p "$DEPLOY_DIR/storage"
+# That configuration still carries config.example.yml's administrator password, which `pnpm start` never used because
+# dev had already created the administrator. The deployed copy starts on an empty database in production, where the
+# example password is refused, so the deployment sets a password of its own, as the deployment guide and the installer
+# do: generated here and passed through the environment, never on the command line.
+if ! (cd "$DEPLOY_DIR/dist" &&
+  SMOKE_INITIAL_ADMIN_PASSWORD="$(node -e 'console.log(require("node:crypto").randomBytes(18).toString("base64url"))')" \
+    APP_CONFIG_FILE="$DEPLOY_DIR/config.yml" \
+    pnpm nocobase config set --from-env users.initialAdmin.password=SMOKE_INITIAL_ADMIN_PASSWORD > "$WORKDIR/deploy-config-set.log" 2>&1); then
+  cat "$WORKDIR/deploy-config-set.log"
+  echo "::error::pnpm nocobase config set could not give the deployed archive an initial administrator password"
+  exit 1
+fi
 # The deployment guide checks the configuration from inside dist before starting, with the build's own CLI. This is the
 # only place dist/cli is run at all, so a CLI that builds but does not run in a deployment fails here.
 if ! (cd "$DEPLOY_DIR/dist" && APP_CONFIG_FILE="$DEPLOY_DIR/config.yml" pnpm nocobase config check --json > "$WORKDIR/deploy-config-check.json"); then

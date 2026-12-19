@@ -6,8 +6,8 @@ function: Demo access
 [
   {
     "key": "demo-mode.settings",
-    "title": "An administrator changes demo access settings",
-    "expected": "The settings page shows the saved demo policy and enabled identities.",
+    "title": "An operator reviews Demo Mode settings",
+    "expected": "In Demo Mode an authorized viewer sees the saved policy and enabled identities. An API key can read its permitted settings but cannot change the configuration or reset data. Outside Demo Mode the entry is absent.",
     "permission": true
   },
   {

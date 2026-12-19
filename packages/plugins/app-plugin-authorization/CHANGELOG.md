@@ -1,5 +1,214 @@
 # @nocobase/app-plugin-authorization
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- 870b3c5: Mark the "Shared with" and "Applies to" fields of sharing and restriction rules as required with a red asterisk, announce them to assistive technology as a required group, and show the "Business object" asterisk in the same red.
+- 6afc09a: Permission check's low-level debug view now shows operations an unrestricted role or a whole-table grant reaches as every record and field instead of `conditional`, and a system key's own permission set is shown under its own heading instead of among the roles of the key's holder.
+- 7ba8ff4: Fix the permission editor's checkboxes for a module or group: they show as fully checked once every operation they can turn on is on, including modules with only sensitive or high-risk operations, and a second click turns the group off again; high-risk operations still need their own confirmation. The risk warnings of Users now belong to Assign roles and Delete, so viewing users no longer shows the role-assignment warning and deleting users explains its own risk.
+- 5846d2e: Make the permission editor easier to read: a message about an operation that stayed off stays visible at the top of the list while scrolling, group bars read as section labels above their modules, partly selected boxes show a dash, locked boxes are grey, and the System administrator and API key notes are clearer.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- a1191ca: Add members on a role now offers only the member types the role accepts. The built-in Member role, which can only be given to users, no longer offers departments and says that only users can be added. When the server refuses a member type, the dialog says the role cannot be given to that type instead of asking to check the input.
+- eb81b81: Shorten and clarify the descriptions, hints and labels across System settings and Personal settings. Interface and appearance and Preferences now say what they set under their titles; the appearance defaults link to Preferences, the hidden System settings entry shows the application's own settings address, the key rules link to Roles and permissions only for people who may open it, and the Schedules note on Running links to the Runs tab.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- 3cb65d3: Hide and reject record scopes that require missing table fields and require at least one recipient when creating or updating a sharing rule.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [ebf826a]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.51
+
+### Minor Changes
+
+- e7729f6: Pass the request language to account removal hooks, export `idsScope` for record scopes that match a set of IDs, and document using the Organization plugin instead of a separate department table.
+
+### Patch Changes
+
+- e7729f6: Support membership filters in repository queries and access policies so large identifier sets can be matched without a separate equality check for every identifier.
+- Updated dependencies [5b4ae76]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/audit@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/db@1.0.0-beta.35
+
+## 1.0.0-beta.50
+
+### Patch Changes
+
+- 584aa2c: Align Business operations in `PermissionEditor` with the same four-column responsive grid and two-column wide-action spanning used by System settings.
+
+## 1.0.0-beta.49
+
+### Minor Changes
+
+- e55d1ca: Enforce Agent action permissions and human-only exclusions on `OnlineAgent` (Chat Agent) credentials, add `actionScope` (`caller_business` | `custom`) with a database migration and API support, add actions-only mode (`showScopes`), inline human-only person icon tooltips, and shared helper loaders to `@nocobase/app-plugin-authorization`, and upgrade Agent editing to a full two-tab child page (`Basic settings` and `Action permissions`) with a sticky save bar reusing the shared permission editor UI.
+
+## 1.0.0-beta.48
+
+### Patch Changes
+
+- 85624f7: Show high-risk permission descriptions in the confirmation dialog and beside selected actions in the role editor.
+- Updated dependencies [5339f7b]
+- Updated dependencies [e63ec2e]
+- Updated dependencies [6961ba4]
+- Updated dependencies [55ceadd]
+- Updated dependencies [0eecfbe]
+  - @nocobase/app-client@4.0.0-beta.21
+  - @nocobase/app-plugin-authentication@2.0.0-beta.33
+  - @nocobase/app-server@5.0.0-beta.20
+
+## 1.0.0-beta.47
+
+### Minor Changes
+
+- b8bc80f: System and personal API key permissions now use the role editor's shell. System settings shows each module beside the actions it allows, without a page column, and page access and people-only actions are no longer listed as locked choices: they are left out and named in a folded note under the table. The quick settings bar (Read only, Clear and, for personal keys, templates and Everything I can do) is part of the key permission editor, so system keys offer it too; Read only and Clear set the whole key, extension tabs included, and drop grants no tab shows. Extension tabs such as Multi-portal set only the resources of the surfaces they declare, as in the role editor. The system key detail switches between Permissions and Activity with a segmented control, the two record pickers are one component, and Same as me states that it never includes page access or people-only actions and that reading the user directory needs a Custom key. In the role editor, a role administrator who is not a system administrator now sees the data rules in effect on each business object, and the wide default access warning, for the rule kinds they may view.
+- 87aa522: Rebuild Permission check around the role editor. All permissions now shows what a member or API key may do in the role editor's own read-only tabs — Page access, Business operations, System settings and each extension tab such as Multi-portal — filled from the server's decisions, with the roles each row comes from; an API key has no Page access tab and people-only operations show as unavailable. An operation within a data scope lists, under the scope's registered title, its role scope, default access, sharing rules and restriction rules, while raw table conditions move to a folded low-level debug view. A Pages and operations summary flags pages that open empty and operations no page opens. Check one now also checks pages, groups its picker by the editor's tabs and says why a refusal happened. A new Configuration health tab, backed by `GET /api/authorization/inspector/health`, lists stored grants that no longer apply, resources no tab lists and pages named only by their path. Fixed: changing the subject, object or mode no longer reads everything again or keeps an old error, a rule list that fails to load shows an error with Retry instead of "No rule applies", every error on the page offers Retry, and an API key is no longer described as a user.
+- 78ef556: Simplify the role and API key permission editors. Tabs, modules, groups and the save bar no longer show counts. Page access, Business operations and System settings share one collapsible group header, a segmented filter and a light notice with Undo. Page access groups pages into Menu pages and Other pages, keeps public pages checked and locked, and links each page to its operations. Business operations lists View beside the other operations of each module, with its data scope right after it, and groups modules only when the application names more than one group. System settings shows a module, an Enter page switch and its actions in an aligned grid ordered from View to high-risk ones. Permission IDs show under their titles, and every list switches between columns and a stacked layout by its own width.
+- 5e0c017: Rebuild the role editor around page access and action access. A role now has a Permissions draft and a Members section that applies at once, New role opens that draft instead of creating an empty role, and the system administrator shows every permission on, read-only, extension tabs included; its permissions are split into Page access, Business operations and System settings, followed by extension tabs, each showing its icon and title with an unsaved marker, and offering filters, search and an optional view of permission IDs. Business operations and System settings are listed from what the server registers instead of an application selection: View is turned on with a page and turned off with what needs it, both with Undo; settings actions warn when their page is closed unless they work without it; capabilities without a settings page are listed last; data rules in effect are shown under each table; and grants that name removed actions can be cleaned up. Role administration becomes the `authorization.roles` resource opened by `pageAccess('settings.roles')`, is for people only and refuses API keys, keeps write-only grants such as assigning members working, and existing role grants are migrated, including roles only named like system keys. Extension tabs can declare an icon and owned surfaces, which decide the unified resources they read and save, receive lapsed grants and whether the role is unrestricted, report their high-risk actions for the review before saving, and reuse the editor's table. System settings lists one row per settings page, so Data rules no longer asks to open Roles, and opening a page turns on what its resources declare for it. Members are listed without loading every role, removals are confirmed, role operations confirm themselves, the role list keeps its search, loading, retry and empty states on phones, and the role dialog marks required fields and shows a taken key beside it. The application selection, `navigation.relatedSettings` and the template's leftover role editor copy are deprecated or removed.
+- ff23220: Allow routes to accept alternative permissions, reserve page access for people, and share page and action checks between client and server. Apply an API key's selected record IDs only to their own collection. Keep database server sources out of browser type checks that use the shared authorization helpers.
+
+### Patch Changes
+
+- 718e9b2: A plugin that configures a single sign-on or social provider for its own use can now hide it with `signInMethodsToken`'s `hideProvider(providerId)`: the Authentication settings page and `GET /api/authentication/providers` leave it out, so it is not shown as a configured provider, does not turn the single sign-on row on and is not offered for linking in Account and security. The plugin adds its own row with `add()` to show its status.
+
+  The Authentication settings page keeps Add a provider on the single sign-on and social rows once they are on, links to User management only for those who may read users and points to the row actions there, copies each configuration example with one click, translates its comments and notes every value an environment variable sets, and shows a spinner on Retry while the settings are read again. The single sign-on, two-factor and passkey guides lead their breadcrumb through Authentication, and stay available when the Authentication page is replaced or ejected; the single sign-on guide names social sign-in in its title and breadcrumb when it guides one, starts over when the address switches between the two, and translates the Feishu, DingTalk and WeCom presets and the comments of its configuration example. A method's database migration is shown as a translated note beside its code (`configNote` in `GET /api/authentication/settings`). The menu uses its own icon, the pages use the shared page container and header (`SettingsPage` stays exported for ejected pages), and every language now translates the whole plugin.
+
+  Account and security only offers Change password once it knows the person has a password, empties the Change password dialog when it is cancelled, ignores a password change answered after the dialog was closed and sends no second change until the first is answered, shows a spinner, an error and a retry while devices, linked accounts or providers load or fail instead of listing every provider as not linked, and stops acting on a list whose refresh failed until it is read again, re-enables Link when linking returns no address, asks before unlinking an account and before signing out of all other devices, and explains `SESSION_NOT_FRESH`, `ACCOUNT_NOT_FOUND` and `APP_ACCESS_DENIED`. The authorization plugin binds the new `authenticationPermissionCheckToken`, through which these pages check permissions.
+
+- 9fcbd08: Update the application, upgrade and plugin Skills to explain separate page and action grants, scoped repository access and verification of migrated permissions.
+- 9432400: Allow personal and system API keys to read the user directory with an explicit sensitive permission. Keep account changes restricted to signed-in people and exclude directory access from quick selections and the read-only template.
+- c86221c: New role opens a dialog again, like renaming, duplicating and deleting a role, and opens the new role once it is created; the `/settings/roles/create` address now opens that dialog over the role list. A role's Members are a tab beside its permission tabs instead of a separate switch above them, and are listed in a plain table, as compact cards on phones, with a lighter Check permissions link and Remove button and a note that member changes apply at once without touching unsaved permission changes. The role form's creation fields are deprecated and stay in its model, and a role form page ejected earlier opens the New role dialog from that address too and keeps its texts.
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- 9fcbd08: Use separate browser page grants and server action policies in plugin examples and scaffolding. Mark legacy permission registration APIs as deprecated.
+- b8f2103: Add user record scopes for self, department and non-protected accounts. Offer directory-dependent scopes only when relevant account attributes are populated. Document the page and action permissions of each rule plugin. Require a signed-in person for rule management, including previously ejected API routes. Support unified resource references in data rules and migrate rule administration permissions and user record scopes with rollback support.
+
+  If you ejected any of the five Data rules pages from `@nocobase/app-plugin-authorization`, migrate the overrides in `client/overrides/` to the corresponding rule plugin (`@nocobase/app-plugin-authz-default-access`, `@nocobase/app-plugin-authz-sharing-rules` or `@nocobase/app-plugin-authz-restriction-rules`).
+
+- b0bb42e: Separate the Users page from account actions, enforce record scopes on directory queries and account changes (including previously ejected write routes), and require a sign-in session for personal preferences.
+- Updated dependencies [ead00ec]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/audit@0.1.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+
+## 1.0.0-beta.46
+
+### Patch Changes
+
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/audit@0.1.0-beta.2
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.19
+
+## 1.0.0-beta.45
+
+### Minor Changes
+
+- 0709d4e: Publish editable source for API key, authentication and authorization settings pages and API endpoints, so applications can eject and customize them while keeping their existing routes and access policies.
+
+### Patch Changes
+
+- Updated dependencies [0709d4e]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
 ## 1.0.0-beta.44
 
 ### Patch Changes

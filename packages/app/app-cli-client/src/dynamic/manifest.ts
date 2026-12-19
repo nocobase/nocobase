@@ -131,6 +131,8 @@ export const CliCommandSchema: z.ZodType<CliCommand> = z
     examples: z.array(z.string()).optional(),
     identities: z.array(Identity),
     action: z.string().optional(),
+    requiresAll: z.array(z.string()).optional(),
+    requiresAny: z.array(z.string()).optional(),
   })
   .superRefine((command, ctx) => {
     try {
@@ -243,14 +245,7 @@ export async function loadManifest(
   }
   if (!response.ok) {
     const error = readErrorBody(body);
-    if (error)
-      throw new AppApiError(
-        response.status,
-        error.reason,
-        error.message,
-        error.metadata,
-        error.status,
-      );
+    if (error) throw AppApiError.fromResponse(response.status, error);
     throw new AppApiError(
       response.status,
       `HTTP_${response.status}`,

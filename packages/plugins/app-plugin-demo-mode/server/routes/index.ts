@@ -1,55 +1,37 @@
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-import {
-  apiErrorHandler,
-  apiErrorResponse,
-  dataResponse,
-  defineApiRoutes,
-  describeRoute,
-  type AppRouteContribution,
-} from '@nocobase/app-server/router';
-import { Hono } from 'hono';
-import { z } from 'zod';
+import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
-import { demoModeServiceToken } from '../tokens.js';
-import { accountRoutes } from './accounts.js';
-import { configurationRoutes } from './configuration.js';
-import { dataRoutes } from './data.js';
-import { modelRoutes } from './models.js';
+import demoModeStatus from './status/get.js';
+import demoModeListAccounts from './accounts/list.js';
+import demoModeSignInDefaultAccount from './accounts/sign-in-default.js';
+import demoModeSignInAccount from './accounts/sign-in.js';
+import demoModeGetConfiguration from './configuration/get.js';
+import demoModeListCollections from './configuration/list-collections.js';
+import demoModeConfigurecollections from './configuration/configure-collections.js';
+import demoModeConfiguremocks from './configuration/configure-mocks.js';
+import demoModeConfigurechat from './configuration/configure-chat.js';
+import demoModeGetData from './data/get.js';
+import demoModeImportData from './data/import.js';
+import demoModeClearData from './data/clear.js';
+import demoModeResetData from './data/reset.js';
+import demoModeListModels from './models/list.js';
+import demoModeCreateChatCompletion from './models/create-chat-completion.js';
 
-const DemoModeStatusSchema = z.object({
-  enabled: z.boolean(),
-});
-
-const routes: readonly AppRouteContribution<AppPluginApplication>[] = [
-  defineApiRoutes(({ container }) => {
-    const router = new Hono();
-    router.onError(apiErrorHandler);
-    router.get(
-      '/demoMode/status',
-      describeRoute({
-        tags: ['Demo mode'],
-        summary: 'Read whether the application is a demo',
-        operationId: 'demoModeStatus',
-        // The sign-in page shows the demo notice before anyone signs in; this flag is public.
-        security: [],
-        description:
-          'Whether Demo Mode is enabled. Needs no session or API key.',
-        responses: {
-          200: dataResponse(DemoModeStatusSchema),
-          500: apiErrorResponse(500),
-        },
-      }),
-      (context) =>
-        context.json({
-          data: { enabled: container.resolve(demoModeServiceToken).enabled },
-        }),
-    );
-    return router;
-  }),
-  accountRoutes,
-  configurationRoutes,
-  dataRoutes,
-  modelRoutes,
+const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
+  demoModeStatus,
+  demoModeListAccounts,
+  demoModeSignInDefaultAccount,
+  demoModeSignInAccount,
+  demoModeGetConfiguration,
+  demoModeListCollections,
+  demoModeConfigurecollections,
+  demoModeConfiguremocks,
+  demoModeConfigurechat,
+  demoModeGetData,
+  demoModeImportData,
+  demoModeClearData,
+  demoModeResetData,
+  demoModeListModels,
+  demoModeCreateChatCompletion,
 ];
-
 export default routes;

@@ -9,12 +9,33 @@ import {
   useState,
 } from 'react';
 
-import { NOTIFICATION_SETTINGS_RESOURCE } from '../../shared/access.js';
-import { requestFailure } from '../text.js';
+import { notificationAccess } from '../../shared/access.js';
+import { requestFailure, type RequestFailure } from '../text.js';
 import {
   notificationSettingsApi,
   type NotificationSettingsApi,
 } from './api.js';
+
+/** The channels and what the page needs to show them, as `GET /notifications/channels` answers. */
+export type ChannelsData = Awaited<
+  ReturnType<NotificationSettingsApi['channels']>
+>;
+
+/** Whether channels can be added on the page: the viewer may, the configuration lets them, and a type is addable. */
+export function canAddChannel(data: ChannelsData | undefined): boolean {
+  const configuration = data?.meta.configuration;
+  return Boolean(
+    configuration?.canConfigure &&
+    configuration.storeEnabled &&
+    configuration.channelsWritable &&
+    data?.meta.channelTypes?.some((type) => type.addable),
+  );
+}
+
+/** Whether the page offers the guide to `config.yml` instead: nothing can be saved here at all. */
+export function offersChannelGuide(data: ChannelsData | undefined): boolean {
+  return Boolean(data) && !data?.meta.configuration?.storeEnabled;
+}
 
 export function useSettingsApi(): NotificationSettingsApi {
   const api = useApiClient();
@@ -23,26 +44,29 @@ export function useSettingsApi(): NotificationSettingsApi {
 
 /** Whether the viewer may send tests and retry deliveries. */
 export function useCanManageNotifications(): boolean {
-  return useCan({ resource: NOTIFICATION_SETTINGS_RESOURCE, action: 'manage' })
-    .can;
+  return useCan(notificationAccess('manage')).can;
 }
 
 export type Loaded<T> =
   | { readonly state: 'loading' }
   | {
       readonly state: 'error';
-      readonly error: 'forbidden' | 'notFound' | 'failed';
+      readonly error: RequestFailure;
     }
   | { readonly state: 'ready'; readonly data: T };
 
-/** Loads `load()` once per `key`, with a way to load it again. */
+/**
+ * Loads `load()` once per `key`, with a way to load it again. While it loads again for the same `key`, the last result
+ * stays, so a reload does not blank what is shown; the third value tells whether the latest load is still running.
+ */
 export function useLoaded<T>(
   load: () => Promise<T>,
   key: string,
-): readonly [Loaded<T>, () => void] {
+): readonly [Loaded<T>, () => void, boolean] {
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
     readonly key: string;
+    readonly base: string;
     readonly value: Loaded<T>;
   }>();
   const reload = useCallback(() => setRevision((value) => value + 1), []);
@@ -56,12 +80,18 @@ export function useLoaded<T>(
     let current = true;
     loadRef.current().then(
       (data) => {
-        if (current) setResult({ key: id, value: { state: 'ready', data } });
+        if (current)
+          setResult({
+            key: id,
+            base: id.slice(0, id.lastIndexOf('#')),
+            value: { state: 'ready', data },
+          });
       },
       (cause: unknown) => {
         if (current)
           setResult({
             key: id,
+            base: id.slice(0, id.lastIndexOf('#')),
             value: { state: 'error', error: requestFailure(cause) },
           });
       },
@@ -71,7 +101,22 @@ export function useLoaded<T>(
     };
   }, [id]);
   return [
-    result?.key === id ? result.value : { state: 'loading' },
+    result?.key === id ||
+    (result?.base === key && result.value.state === 'ready')
+      ? result.value
+      : { state: 'loading' },
     reload,
+    result?.key !== id,
   ] as const;
+}
+
+/** Tells `onLoadingChange` whether `loading`, and that nothing loads any more once the component unmounts. */
+export function useReportLoading(
+  onLoadingChange: ((loading: boolean) => void) | undefined,
+  loading: boolean,
+): void {
+  useEffect(() => {
+    onLoadingChange?.(loading);
+  }, [onLoadingChange, loading]);
+  useEffect(() => () => onLoadingChange?.(false), [onLoadingChange]);
 }

@@ -193,7 +193,7 @@ describe('skill metadata and the application skill policy', () => {
     const plain = await h.services.skills.create('alice', {
       content: skillMd('a-rule', 'Rules.'),
     });
-    const path = '/agents/skillAttachments/global/default';
+    const path = '/settings/agents/skillAttachments/global/default';
     const refused = await h.request('PUT', path, {
       user: 'alice',
       can: ADMIN,
@@ -262,7 +262,7 @@ describe('skill metadata and the application skill policy', () => {
     ]);
     const response = await h.request(
       'PUT',
-      '/agents/skillAttachments/global/default',
+      '/settings/agents/skillAttachments/global/default',
       { user: 'alice', can: ADMIN, body: { skillIds: [one!.id, two!.id] } },
     );
     expect(response.status).toBe(200);

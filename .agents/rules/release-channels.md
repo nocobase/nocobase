@@ -6,15 +6,15 @@ Read this before changing `v3-release.yml`, `v3-pro-release.yml`, `v3-github-rel
 
 There is one release workflow, V3 Release (`v3-release.yml`), and one for Pro alone, V3 Release Pro (`v3-pro-release.yml`). Neither takes a channel input: `scripts/release-channel.mjs` reads `.changeset/pre.json` on the release base. Mode `pre` is the beta channel. No `pre.json`, or mode `exit` (written by `changeset pre exit`; the next `changeset version` releases every package still at a prerelease version as its final version and deletes `pre.json` and `.changeset/pre/`), is the stable channel. Pro's own `.changeset/pre.json` is read by the same rule, and a release whose open-source and Pro channels differ stops with an `::error` before it publishes anything. Pro's branch (`develop` until it is renamed `main`) is the `PRO_BRANCH` env of each of the two workflows.
 
-|                         | Beta                                                              | Stable                                                                                               |
-| ----------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Versions                | `X.Y.Z-beta.N`                                                    | `X.Y.Z`                                                                                              |
-| npm dist-tags           | `beta` and `latest`                                               | `latest`, plus `beta` during the transition                                                          |
-| Aggregate tag           | `nocobase-v3-beta/<batch>`                                        | `nocobase-v3/<batch>`                                                                                |
-| Internal release branch | `release-beta/<batch>`                                            | `release/<batch>`                                                                                    |
-| Pro tag and dist-tags   | `release-beta/<batch>`; `beta` and `latest`                       | `release/<batch>`; `latest`, plus `beta` during the transition                                       |
-| GitHub Release          | prerelease, `--latest=false`, titled `NocoBase v3 Beta · <batch>` | takes the repository's Latest marker (`--latest`), titled `NocoBase v3 · <batch>`; Pro's takes Pro's |
-| Root changelog section  | pull requests since the previous beta                             | pull requests since the previous stable release; the first one starts after the last beta            |
+|                         | Beta                                                           | Stable                                                                                                 |
+| ----------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Versions                | `X.Y.Z-beta.N`                                                 | `X.Y.Z`                                                                                                |
+| npm dist-tags           | `beta` and `latest`                                            | `latest`, plus `beta` during the transition                                                            |
+| Aggregate tag           | `nocobase-v3-beta/<batch>`                                     | `nocobase-v3/<batch>`                                                                                  |
+| Internal release branch | `release-beta/<batch>`                                         | `release/<batch>`                                                                                      |
+| Pro tag and dist-tags   | `release-beta/<batch>`; `beta` and `latest`                    | `release/<batch>`; `latest`, plus `beta` during the transition                                         |
+| GitHub Release          | prerelease, `--latest=false`, titled `NocoBase Core · <batch>` | takes the repository's Latest marker (`--latest`), titled `NocoBase Core · <batch>`; Pro's takes Pro's |
+| Root changelog section  | pull requests since the previous beta                          | pull requests since the previous stable release; the first one starts after the last beta              |
 
 ## Package Changelogs of the First Stable Release
 

@@ -21,6 +21,17 @@ export function readThemePreference(key: string): string | null {
   }
 }
 
+// The browser's own toolbar color on phones: the brand blue in light mode, the page background in dark mode
+// (`--background`, oklch(0.13 0 0)), so the toolbar never stays bright over a dark page.
+const THEME_COLORS = { light: '#002ad1', dark: '#070707' } as const;
+
+/** Points `<meta name="theme-color">` at the mode actually shown. */
+export function applyThemeColor(resolved: 'light' | 'dark'): void {
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute('content', THEME_COLORS[resolved]);
+}
+
 export function initializeTheme(
   base: string,
   presets: readonly string[],
@@ -47,6 +58,7 @@ export function initializeTheme(
   document.documentElement.classList.add(resolved);
   document.documentElement.dataset.theme = preset;
   document.documentElement.style.colorScheme = resolved;
+  applyThemeColor(resolved === 'dark' ? 'dark' : 'light');
   // next-themes reads storage itself; normalize invalid modes before it mounts.
   if (savedMode && !['light', 'dark', 'system'].includes(savedMode)) {
     try {

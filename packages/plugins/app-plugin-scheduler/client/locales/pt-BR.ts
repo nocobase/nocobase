@@ -14,6 +14,7 @@ const ptBR: SchedulerResource = {
       'Tarefas que os plugins e a aplicação definem no código e que são executadas conforme uma programação. Veja quando são executadas e como cada execução terminou, e pause ou retome cada uma. As regras ficam no código; esta página não pode criá-las nem alterá-las.',
     loadFailed: 'Não foi possível carregar as tarefas agendadas.',
     retry: 'Tentar novamente',
+    reset: 'Redefinir',
     close: 'Fechar',
     copy: 'Copiar',
     copied: 'Copiado',
@@ -66,10 +67,11 @@ const ptBR: SchedulerResource = {
     notes: {
       running:
         '“Ativa” significa apenas que a tarefa está ativada e seu destino existe; o resultado de cada execução indica se o trabalho foi bem-sucedido. Os totais contam todos os disparos, incluindo falhas e ignorados.',
+      showRuns: 'Ver execuções',
       pause:
         'Pausar afeta apenas as execuções seguintes. Atualizações de código e novas implantações mantêm a chave como está.',
       removed:
-        '“Removidas do código”: após `scheduler sync --finalize`, as tarefas que não estão mais no código são marcadas assim; o histórico é mantido e elas não podem ser retomadas.',
+        'As tarefas removidas do código mantêm o histórico de execuções e não podem ser reativadas.',
       internal:
         'Trabalhos internos em segundo plano, como novas tentativas de notificações, sincronização de e-mail, indexação de conhecimento e limpeza de execuções de agentes, não aparecem aqui; seus plugins os gerenciam.',
     },
@@ -133,6 +135,7 @@ const ptBR: SchedulerResource = {
   },
   runs: {
     allTasks: 'Todas as tarefas agendadas',
+    noTaskMatches: 'Nenhuma tarefa agendada corresponde',
     groups: {
       all: 'Todas',
       failed: 'Com falha · tempo esgotado',

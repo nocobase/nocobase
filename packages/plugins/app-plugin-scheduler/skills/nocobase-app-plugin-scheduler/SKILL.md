@@ -44,3 +44,9 @@ Every schedule points at a registered target; `registerTarget()` is the target e
 5. Report the schedule key, execution model, timezone, validation evidence, and unverified runtime boundaries. Use `--finalize` in production only when the complete manifest is visible.
 
 Schedules are defined in code. There is no management API for creating or editing Cron definitions, but the UI and API support enabling and disabling tasks. Do not modify `schedule_definitions`, `schedule_occurrences`, or the schedule backend's rules (BullMQ job schedulers, or the memory adapter's state file) directly, and do not add jobs under Scheduler's `@nocobase/app-plugin-scheduler` scope.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject scheduler --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject scheduler schedules schedulerListAllOccurrences`. The application loads its copy in place of the original.
+
+Pages: `schedules`.

@@ -4,11 +4,20 @@ import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   templates: {
+    add: 'Adicionar modelo de notificação',
+    addTitle: 'Adicionar um modelo de notificação',
+    addHint:
+      'Modelos de notificação são adicionados no código, pelo plugin dono do evento de negócio. Entregue este prompt a um agente de desenvolvimento para adicionar um.',
+    agentPrompt:
+      'Adicione um modelo de notificação a esta aplicação NocoBase. Leia primeiro a Skill {{skill}}, principalmente {{reference}}.\n\nNo service provider de servidor do plugin dono do evento de negócio, resolva {{registry}} de {{module}} em {{boot}} e chame {{register}} com: um id estável como {{id}}; contributor (o nome do pacote) e contributorLabel; category, name, trigger, recipients e businessRule; locales e languagePolicy; variables com suas descrições; políticas de canal como {{policies}}; um {{content}} puro; e um sample sintético. Guarde o callback de liberação que {{register}} retorna e chame-o em {{shutdown}}.\n\nEscreva todo texto voltado a administradores como {{text}}, com o texto em inglês como defaultValue, e adicione as chaves aos arquivos de idioma do cliente do plugin para cada idioma que ele inclui.\n\nEnvie a partir do código de negócio por {{service}}: {{notify}}, derivando idempotencyKey do evento de negócio para que um evento repetido envie só uma vez.\n\nAdicione um teste ao lado dos testes de servidor existentes do plugin que registre o modelo e notifique com ele, rode lint, typecheck e test do plugin e então liste os arquivos alterados e onde o modelo aparece: Configurações do sistema › Notificações › Modelos de notificação.',
+    messageTitle: 'Título',
+    messageBody: 'Corpo',
+    save: 'Salvar',
+    invalidTemplate: 'Modelo inválido ou variável desconhecida.',
+    templateChanged: 'O modelo mudou. Recarregue antes de salvar.',
     title: 'Modelos de notificação',
-    coverage:
-      'Notificações que o sistema envia automaticamente e como elas são. Notificações enviadas por fluxos de trabalho ou código personalizado podem não aparecer aqui. Esta página é somente para leitura.',
     filters: 'Filtrar modelos',
-    search: 'Pesquisar modelos',
+    search: 'Pesquisar modelos de notificação',
     category: 'Categoria',
     channel: 'Canal',
     all: 'Todos',
@@ -23,8 +32,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Uma única mensagem contém todos os idiomas ({{languages}}). Todos os destinatários recebem o mesmo conteúdo.',
     singleLocale: 'Enviado somente em {{language}}.',
     status: 'Canais de envio',
-    statusHelp:
-      'Mostra se cada canal está configurado. Não testa a conexão nem confirma que as mensagens são entregues.',
     configured: 'Configurado',
     unconfigured: 'Não configurado',
     enabled: 'Ativado',
@@ -33,15 +40,11 @@ const ptBR: LocaleResource<typeof enUS> = {
     variablesHelp:
       'Marcadores substituídos por valores reais quando a notificação é enviada.',
     language: 'Idioma',
-    synthetic:
-      'Usa dados de exemplo fictícios. A pré-visualização nunca envia notificações.',
-    definition: 'Modelo com variáveis',
+    synthetic: 'Usa dados fictícios e nunca envia.',
     preview: 'Pré-visualização',
-    html: 'Versão HTML (exibida como código)',
     technical: 'Detalhes técnicos',
-    templateId: 'ID do modelo',
+    templateId: 'ID do modelo de notificação',
     package: 'Pacote',
-    channelNames: 'Nomes dos canais',
     channelTypes: {
       inApp: 'Mensagem no aplicativo',
       email: 'E-mail',
@@ -53,6 +56,36 @@ const ptBR: LocaleResource<typeof enUS> = {
     retry: 'Tentar novamente',
     empty: 'Ainda não há modelos de notificação.',
     noResults: 'Nenhum modelo corresponde a estes filtros.',
+    allCategories: 'Todas as categorias',
+    allChannels: 'Todos os canais',
+    builtIn: 'Usando o texto integrado',
+    customized: 'Usando texto personalizado',
+    discard: 'Descartar alterações',
+    discardOnClose: 'Ao fechar, as alterações no texto serão perdidas.',
+    discardOnChannel:
+      'Ao trocar de canal, as alterações não salvas serão perdidas.',
+    discardOnLanguage:
+      'Ao trocar de idioma, as alterações não salvas serão perdidas.',
+    discardTitle: 'Descartar alterações não salvas?',
+    editForbidden: 'É preciso permissão de gestão para alterar este texto.',
+    insertVariable: 'Inserir variável',
+    keepEditing: 'Continuar editando',
+    kind: 'Modelo de notificação',
+    noChannel: 'Sem canal',
+    notEditable:
+      'O texto deste modelo vem do código do plugin e não pode ser alterado aqui.',
+    reload: 'Recarregar',
+    restore: 'Restaurar texto integrado',
+    restoreDescription:
+      'O título e o corpo personalizados em {{language}} são removidos e o texto integrado volta a valer.',
+    restoreTitle: 'Restaurar o texto integrado?',
+    restored: 'Texto integrado restaurado.',
+    saveFailed: 'Não foi possível salvar o texto.',
+    saved: 'Texto salvo.',
+    text: 'Texto',
+    unknownVariables:
+      'Variáveis desconhecidas {{variables}}. Corrija antes de salvar.',
+    unsaved: 'Alterações não salvas',
   },
   logs: {
     deliveryOperations: 'Operações de entrega',
@@ -115,7 +148,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   nav: {
     notifications: 'Notificações',
     notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
+      'Canais, modelos de notificação, configurações de execução e registro de entregas.',
     preferencesDescription: 'Choose how you receive each kind of notification.',
   },
   authorization: {
@@ -123,89 +156,220 @@ const ptBR: LocaleResource<typeof enUS> = {
     title: 'Notificações',
     read: 'Visualizar',
     manage: 'Gerenciar',
+    configure: 'Configurar',
   },
   settings: {
     title: 'Notificações',
-    description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
     tabs: {
       channels: 'Channels',
-      kinds: 'Notification kinds',
+      kinds: 'Modelos de notificação',
       deliveries: 'Delivery log',
+      runtime: 'Configurações de execução',
     },
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: 'Sua sessão expirou. Entre novamente para continuar.',
+      network:
+        'Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
+    refresh: 'Atualizar',
+    form: {
+      discardTitle: 'Descartar as alterações não salvas?',
+      discardDescription:
+        'Suas alterações não foram salvas. Se continuar, elas serão perdidas.',
+      keepEditing: 'Continuar editando',
+      discard: 'Descartar alterações',
+      save: 'Salvar',
+      unsaved: 'Alterações não salvas',
+      choose: 'Escolher…',
+      useDefault: 'Padrão',
+      keepSecret: 'Inalterado',
+      notSet: 'Não definido',
+      generate: 'Gerar',
+      advanced: 'Avançado',
+      setByEnvironment: 'Definido pela variável de ambiente {{name}}',
+      source: {
+        config: 'Definido em config.yml',
+        store: 'Salvo nesta página',
+        default: 'Valor padrão',
+        code: 'Definido pelo código do aplicativo',
+      },
+      channelSource: {
+        environment:
+          'Seu serviço de envio é definido por variáveis de ambiente.',
+        config: 'Este canal é definido em config.yml.',
+        store: 'Este canal foi adicionado nesta página.',
+        code: 'Este canal é definido pelo código do aplicativo.',
+      },
+      errors: {
+        required: 'Obrigatório.',
+        range: 'Informe um valor de {{min}} a {{max}}.',
+        whole: 'Informe um número inteiro.',
+        rateLimit:
+          'Informe ao menos 1 solicitação e uma janela de 1 a 86400 segundos, em números inteiros.',
+        name: 'Comece com uma letra e use apenas letras, dígitos, - ou _; nenhum outro canal pode ter esse nome.',
+        invalid: 'Verifique este valor.',
+        userNeedsPassword: 'Informe também a senha ao informar o usuário.',
+        passwordNeedsUser: 'Informe também o usuário ao informar a senha.',
+      },
+    },
+    change: {
+      restart: 'Entra em vigor após reiniciar o aplicativo.',
+      shadowed:
+        'Ainda não em uso: a variável de ambiente {{name}} continua definindo.',
+      overridden: 'Ainda não em uso: a implantação continua definindo.',
+    },
+    runtime: {
+      requests: 'solicitações',
+      requestsPer: 'vezes a cada',
+      window: 'janela',
+      seconds: 'segundos',
+      saved: 'Configurações de execução salvas',
+      saveFailed: 'Não foi possível salvar as configurações.',
+      readonly: {
+        unavailable:
+          'A configuração deste aplicativo não pode ser alterada aqui.',
+        storeDisabled:
+          'Salvar configurações aqui está desativado para este aplicativo. Altere-as no config.yml e reinicie.',
+        permission: 'Você pode ver estas configurações, mas não alterá-las.',
+      },
+      generated:
+        'Uma nova chave foi preenchida. Depois de salvar, cada navegador precisa ativar o push novamente.',
+      locked: 'Bloqueado pela implantação.',
+    },
   },
   channels: {
-    configuration: 'Configuration',
-    builtin: 'Built in · no setup required',
-    guideTitle: 'Add or change a channel',
-    promptTitle: 'Development agent prompt',
-    copyPrompt: 'Copy prompt',
+    guideTitle: 'Como adicionar ou alterar um canal',
+    promptTitle: 'Prompt para um agente de desenvolvimento',
     copied: 'Prompt copied.',
-    manualCopy: 'Select the prompt and copy it manually.',
+    manualCopy:
+      'Não foi possível copiar. Selecione o texto e copie manualmente.',
     agentPrompt:
-      'Configure {{type}} in this NocoBase application. Check the installed notification plugins and use the application configuration mechanism for {{fields}}. Map secrets explicitly from the deployment environment. Keep credentials out of version control. Explain which files and environment variables change, how to restart, and who will receive the channel test.',
+      'Configure o canal de notificação "{{type}}" nesta aplicação NocoBase. Primeiro confirme que o plugin que o fornece está registrado e então defina {{fields}} pela configuração da aplicação. Mapeie os segredos explicitamente do ambiente de implantação e mantenha credenciais fora do repositório. Depois liste os arquivos alterados e as variáveis de ambiente necessárias, e explique como reiniciar, como testar e quem recebe a mensagem de teste.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: 'Failed deliveries in the last 24 hours: {{count}}.',
+    failureSummary_one: '{{count}} envio falhou nas últimas 24 horas.',
+    failureSummary_many: '{{count}} envios falharam nas últimas 24 horas.',
+    failureSummary_other: '{{count}} envios falharam nas últimas 24 horas.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',
       'dingtalk-webhook': 'DingTalk group',
       'web-push': 'Browser push',
       sms: 'SMS',
-      retry: 'Retry policy',
+      retry: 'Novas tentativas',
     },
     title: 'Channels',
     failing:
       'Failed deliveries on {{channel}} in the last 24 hours: {{count}}.',
-    showFailures: 'Show failures',
+    showFailures: 'Ver envios com falha',
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
+      name: 'Nome',
+      type: 'Tipo',
       contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      last24h: 'Entregas, últimas 24 horas',
+      status: 'Status',
+      actions: 'Ações',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
     failedCount: '{{count}} failed',
     acceptedCount: '{{count}} accepted',
     test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: 'No automatic retry after failure',
-      retryValue: 'Up to {{count}} attempts, {{seconds}} s apart',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
     howTo: 'Channel configuration guide',
     howToHint:
-      'Add a channel under notification.channels in config.yml and restart the application. A channel type comes from an installed plugin; secrets belong in environment variables.',
+      'Adicione um canal em notification.channels no config.yml e reinicie a aplicação. Só aparecem os tipos de canal dos plugins instalados; mantenha segredos em variáveis de ambiente.',
     testTitle: 'Test {{channel}}',
     testToYou:
       'Sends a test notification to you only, on your own account or devices. It appears in the delivery log.',
     testToGroup:
       'Sends one test message to the group or address this channel is set up with. It appears in the delivery log.',
     testSend: 'Send test',
-    testSent: 'Test request {{id}}',
+    testSent:
+      'Teste aceito · registro {{id}}. As contagens das últimas 24 horas foram atualizadas.',
     testFailed: 'The test could not be sent.',
+    attention: 'Requer atenção',
+    builtinBadge: 'Integrado',
+    config: {
+      enabled: 'Ativado',
+      howToChange: 'Como alterar',
+      name: 'Nome do canal',
+      set: 'Definido',
+      type: 'Tipo',
+      unset: 'Não definido',
+    },
+    copy: 'Copiar',
+    emptyHint:
+      'Canais de e-mail, robô de grupo, SMS e push do navegador aparecem aqui depois de adicionados.',
+    emptyTitle: 'Ainda não há canais',
+    pendingCount: 'Aguardando ou repetindo {{count}}',
+    showDeliveries: 'Ver registro de envios',
+    testDisabled: 'O canal está desativado.',
+    testSending: 'Enviando…',
+    testToEmail:
+      'Envia um e-mail de teste apenas para o endereço da sua conta. Ele aparece no registro de envios.',
+    testToInbox:
+      'Envia uma mensagem de teste para a sua própria caixa de entrada no app. Ela aparece no registro de envios.',
+    testToPhone:
+      'Envia um SMS de teste apenas para o seu número verificado. Ele aparece no registro de envios.',
+    testUnsupported: 'Este tipo de canal não pode enviar um teste.',
+    yamlCopied: 'Exemplo de configuração copiado.',
+    yamlTitle: 'Exemplo de config.yml',
+    add: 'Adicionar canal',
+    search: 'Pesquisar canais',
+    allTypes: 'Todos os tipos',
+    allStatuses: 'Todos os status',
+    health: {
+      normal: 'Normal',
+      attention: 'Requer atenção',
+      disabled: 'Desativado',
+    },
+    total: '{{count}} no total',
+    noMatches: 'Nenhum canal corresponde a estes filtros.',
+    actionsFor: 'Ações de {{name}}',
+    edit: 'Editar',
+    view: 'Ver',
+    delete: 'Excluir',
+    deleted: '{{name}} excluído',
+    deleteFailed: 'Não foi possível excluir o canal.',
+    deleteTitle: 'Excluir {{name}}?',
+    restore: 'Restaurar os valores do config.yml',
+    restoreTitle: 'Restaurar {{name}} para os valores do config.yml?',
+    restoreDescription:
+      'O que foi salvo nesta página é removido e os valores do config.yml passam a valer na hora.',
+    restored: '{{name}} restaurado para os valores do config.yml',
+    restoreFailed: 'Não foi possível restaurar os valores.',
+    deleteBlocked:
+      '"{{entry}}" ainda é usado por {{users}}. Mude-os para outro serviço de envio antes de excluir este canal.',
+    deleteDescription:
+      'As notificações deixam de sair por ele imediatamente. O registro de entregas permanece.',
+    form: {
+      usedBy: 'Também usado por: {{users}}',
+      addTitle: 'Adicionar canal',
+      editTitle: 'Editar canal',
+      viewTitle: 'Detalhes do canal',
+      saved: '{{name}} salvo',
+      saveFailed: 'Não foi possível salvar o canal.',
+      readonly: {
+        builtin: 'A caixa de entrada integrada não precisa de configuração.',
+        config: 'Este canal é definido no config.yml, então é alterado lá.',
+        code: 'Este canal é definido pelo código do aplicativo.',
+        permission: 'Você pode ver este canal, mas não alterá-lo.',
+        storeDisabled:
+          'Salvar configurações aqui está desativado para este aplicativo. Altere este canal no config.yml e reinicie.',
+        locked:
+          'A implantação bloqueia este canal, então ele não pode ser alterado aqui.',
+      },
+    },
   },
   kinds: {
     policies: {
-      required: 'Always',
+      sender: 'Selecionado pelo remetente',
+      required: 'Sempre',
       on: 'On by default',
       off: 'Off by default',
     },
@@ -215,6 +379,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     sentLast7Days: 'Sent {{count}} in 7 days',
     policyTitle: 'Channel policy',
     personCanChange: 'each person can change it',
+    adjustableShort: 'Cada pessoa pode alterar',
+    notAdjustableShort: 'Não pode ser alterado',
+    senderSelects:
+      'O remetente escolhe os canais e envia direto aos configurados',
   },
   channelTypes: {
     'in-app': 'In-app messages',
@@ -235,7 +403,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       accepted: 'Accepted',
     },
     channel: 'Channel',
-    kind: 'Notification kind',
+    kind: 'Modelo de notificação',
     time: 'Time',
     ranges: {
       '24h': 'Last 24 hours',
@@ -243,17 +411,16 @@ const ptBR: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Recipient or source ID',
+    search: 'Destinatário, ID da notificação ou da origem (exato)',
     columns: {
       time: 'Time',
       notification: 'Notification',
       channel: 'Channel',
       recipient: 'Recipient',
       result: 'Result',
-      attempts: 'Attempts',
+      attempts: 'Tentativas',
     },
     directSend: 'Direct send',
-    loadMore: 'Load more',
     empty: 'No deliveries match these filters.',
     details: 'Delivery details',
     source: 'Source',
@@ -273,18 +440,65 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Sends this delivery again on {{channel}}. The reason is kept in the retry audit.',
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
+    allChannels: 'Todos os canais',
+    allKinds: 'Todos os modelos de notificação',
+    clearFilters: 'Limpar filtros',
+    clearSearch: 'Limpar busca',
+    copied: 'Copiado.',
+    copy: 'Copiar {{value}}',
+    deliveryId: 'ID do envio',
+    notificationId: 'ID da notificação',
+    emptyHint: 'Os envios aparecem aqui quando notificações são enviadas.',
+    emptyTitle: 'Ainda não há envios',
+    noResults: 'Nenhum envio corresponde a estes filtros.',
+    reasonPlaceholder: 'Por exemplo: senha SMTP atualizada',
+    recipientLabel: 'para',
+    retried: 'O envio foi enviado novamente.',
+    total: '{{count}} no total',
   },
   preferences: {
     title: 'Notificações',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'Como você recebe notificações',
+      inApp: 'Ativado',
+      inAppDetail: 'Sino da barra superior e caixa de entrada',
+      noEmail: 'Sem endereço de e-mail',
+      emailDetail: 'E-mail da conta',
+    },
+    tableTitle: 'Preferências de notificação',
+    tableDescription: 'Cada chave é salva separadamente, sem afetar as outras.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Os canais bloqueados como “Sempre enviado” são definidos pela política da notificação e não podem ser desativados.',
+    notSent: 'Não enviado por este canal',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Aparecem aqui as notificações dos plugins instalados cujo canal você pode escolher. Notificações cujo canal é escolhido pelo remetente, como convites, não são listadas.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Sua sessão expirou. Entre novamente para ver suas configurações de notificação.',
+      forbidden:
+        'Você não tem permissão para ver suas configurações de notificação.',
+      notFound:
+        'Este aplicativo não oferece configurações pessoais de notificação.',
+      network:
+        'Não foi possível acessar o servidor. Verifique sua conexão e tente novamente.',
+      failed:
+        'Não foi possível carregar suas configurações de notificação. Tente novamente.',
+    },
+  },
+  dataTable: {
+    firstPage: 'Primeira página',
+    lastPage: 'Última página',
+    nextPage: 'Próxima página',
+    previousPage: 'Página anterior',
+    pageOf: 'Página {{page}} de {{pageCount}}',
+    rowsPerPage: 'Linhas por página',
+    selectedCount: '{{selected}} de {{total}} linha(s) selecionada(s).',
   },
 };
 

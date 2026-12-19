@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { extract } from 'tar';
+import { extractArchive } from '@nocobase/tar';
 import { EXIT_INVALID, InstallerError, isInstallerError } from './errors.ts';
 import {
   RELEASE_APP_DIR,
@@ -126,14 +126,7 @@ export async function unpackRelease(
   try {
     await mkdir(stagedApp, { recursive: true });
     try {
-      // The library `pnpm build --tar` packs with, so a deployment needs no `tar` of its own. Synchronous for the same
-      // reason the packing is: on a tree this size the promise form can leave the event loop with nothing pending.
-      extract({
-        file: options.archive,
-        cwd: stagedApp,
-        strict: true,
-        sync: true,
-      });
+      await extractArchive(options.archive, stagedApp);
     } catch (error) {
       throw stepFailure(
         'UNPACK_FAILED',

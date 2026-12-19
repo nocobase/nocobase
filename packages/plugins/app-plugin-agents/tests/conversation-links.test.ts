@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { startMockOpenAI } from './mock-openai.js';
 import type { Knex } from 'knex';
 import { claim, createHarness, type Harness } from './harness.js';
 
@@ -73,6 +74,120 @@ describe('conversation links', () => {
     ).toBe(404);
     expect((await h.request('GET', '/agents/conversations')).status).toBe(401);
   });
+
+  it.each(['online', 'runner'])(
+    'links only visible opt-in records without holding up the first %s message',
+    async (mode) => {
+      h = await createHarness();
+      const upstream = mode === 'online' ? await startMockOpenAI() : null;
+      const pending = Promise.withResolvers<void>();
+      try {
+        let agentId = 'online';
+        if (upstream) {
+          await h.services.models.services.create({
+            title: 'Local',
+            provider: 'openai-compatible',
+            baseUrl: upstream.url,
+            models: [{ value: 'chat' }],
+          });
+        } else {
+          await h.registerRunner();
+          agentId = await h.createAgent({ source: 'runner' });
+        }
+        const resolve = vi.fn(
+          async (_conn, userId: string, ids: readonly string[]) =>
+            new Map(
+              ids
+                .filter((id) => userId === ALICE && id !== 'private')
+                .map((id) => [
+                  id,
+                  { title: id, key: null, status: null, url: '/devices/' + id },
+                ]),
+            ),
+        );
+        const title = { 'en-US': 'Devices', 'zh-CN': '设备' };
+        domain().links.registerKind({
+          key: 'devices',
+          title,
+          autoLinkFromContext: true,
+          resolve,
+        });
+        domain().links.registerKind({ key: 'manual', resolve });
+        domain().links.registerKind({
+          key: 'unchecked',
+          autoLinkFromContext: true,
+        });
+        const failed = vi.fn(async () => {
+          await pending.promise;
+          throw new Error('Unavailable');
+        });
+        domain().links.registerKind({
+          key: 'failed',
+          autoLinkFromContext: true,
+          resolve: failed,
+        });
+        const created = await h.request('POST', '/agents/conversations', {
+          user: ALICE,
+          body: { agentId },
+        });
+        expect(created.status).toBe(201);
+        const id = created.body.data.id;
+        const send = (messageId: string, target: string) =>
+          h.app.request('/agents/conversations/' + id + '/messages', {
+            method: 'POST',
+            headers: {
+              'x-test-user': ALICE,
+              'content-type': 'application/json',
+            },
+            body: JSON.stringify({
+              message: {
+                id: messageId,
+                role: 'user',
+                parts: [{ type: 'text', text: 'Inspect' }],
+              },
+              context: {
+                route: '/devices',
+                items: [
+                  { kind: 'failed', id: 'bad' },
+                  { kind: 'manual', id: 'manual' },
+                  { kind: 'unchecked', id: 'any' },
+                  { kind: 'devices', id: target },
+                  { kind: 'devices', id: target },
+                  { kind: 'devices', id: 'private' },
+                ],
+              },
+            }),
+          });
+        const sent = await send('first', 'public');
+        expect(sent.status).toBe(200);
+        pending.resolve();
+        await vi.waitFor(async () =>
+          expect(await domain().links.list(ALICE, id)).toMatchObject([
+            { kind: 'devices', targetId: 'public', title, origin: 'user' },
+          ]),
+        );
+        expect(resolve.mock.calls[0]!.slice(1)).toEqual([
+          ALICE,
+          ['public', 'private'],
+        ]);
+        if (upstream) {
+          expect(await sent.text()).toContain('Hello.');
+          expect(await (await send('later', 'later')).text()).toContain(
+            'Hello.',
+          );
+          expect(await domain().links.list(ALICE, id)).toHaveLength(1);
+        } else {
+          expect((await domain().get(ALICE, id)).run).toBeTruthy();
+          await sent.body?.cancel();
+        }
+        expect(failed).toHaveBeenCalledOnce();
+      } finally {
+        pending.resolve();
+        await h.services.onlineAgent.shutdown();
+        await upstream?.close();
+      }
+    },
+  );
 
   /** Issues `ST-1` and `ST-2`; Bob may not see `ST-2`. */
   async function fixture() {

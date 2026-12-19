@@ -9,8 +9,10 @@ export {
   type AuthorizationTabTarget,
   type AuthorizationPageTab,
   type AuthorizationRoleTabProps,
+  type AuthorizationRoleTabSummary,
   type AuthorizationRuleTabProps,
   type AuthorizationSettingsOptions,
+  tabOwnsSurface,
 } from './extensions.js';
 export {
   defaultPermissionPageCatalog,
@@ -48,7 +50,9 @@ export const loadRestrictionRules = (): Promise<
 export type {
   KeyPermissionCeiling,
   KeyPermissionCeilingAction,
+  KeyHiddenObject,
   KeyPermissionEditorProps,
+  KeyQuickSettings,
   KeyScopeRecordsProps,
 } from './key-permission-editor.js';
 
@@ -56,3 +60,21 @@ export type {
 export const loadKeyPermissionEditor = (): Promise<
   typeof import('./key-permission-editor.js')
 > => import('./key-permission-editor.js');
+
+/** Quick bar and hidden-permissions summary shared by credential and agent permission editors. */
+export const loadKeyPermissionParts = (): Promise<
+  typeof import('./key-permission-parts.js')
+> => import('./key-permission-parts.js');
+
+/** Localized labels hook for `PermissionEditor`, loaded lazily by host plugins. */
+export const loadPermissionEditorLabels = (): Promise<
+  typeof import('./permission-editor-labels.js')
+> => import('./permission-editor-labels.js');
+
+/**
+ * The role editor's table, people-only tag and lapsed-grant chip, for extension tabs such as Multi-portal and
+ * Multi-app, so they look like Business operations.
+ */
+export const loadPermissionTable = (): Promise<
+  typeof import('./permission-table.js')
+> => import('./permission-table.js');

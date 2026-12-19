@@ -5,9 +5,14 @@ import {
   notificationPreferenceSectionsToken,
 } from '@nocobase/app-plugin-notification/client';
 import { ServiceProvider } from '@nocobase/service-provider';
-import { MonitorSmartphoneIcon } from 'lucide-react';
+import { BellIcon } from 'lucide-react';
 
-import { PushPreferences } from './components/preferences.js';
+import { listenForNavigation } from './browser.js';
+import {
+  PushColumnNote,
+  PushMethodStatus,
+  PushPreferences,
+} from './components/preferences.js';
 
 const NAMESPACE = '@nocobase/app-plugin-notification-web-push';
 
@@ -22,6 +27,9 @@ export class WebPushClientServiceProvider extends ServiceProvider<ClientApplicat
 
   public override boot(): Promise<void> {
     const { container } = this.app;
+    // A notification clicked while the page is open navigates it even before the person visits the push settings.
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator)
+      listenForNavigation(navigator.serviceWorker);
     if (container.has(notificationPreferenceSectionsToken))
       container.resolve(notificationPreferenceSectionsToken).register({
         key: 'web-push.devices',
@@ -36,7 +44,9 @@ export class WebPushClientServiceProvider extends ServiceProvider<ClientApplicat
           key: 'channelType.title',
           defaultValue: 'Browser push',
         },
-        icon: MonitorSmartphoneIcon,
+        icon: BellIcon,
+        PreferenceStatus: PushMethodStatus,
+        PreferenceNote: PushColumnNote,
         testHint: {
           ns: NAMESPACE,
           key: 'channelType.testHint',

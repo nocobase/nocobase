@@ -160,3 +160,38 @@ it('admits only the documented DeepSeek endpoint aliases', () => {
       ),
     ).toEqual({ webSearch: false });
 });
+
+it('admits Ollama chat search only at the exact Cloud API base URL', () => {
+  const provider = 'ollama';
+  const model = 'deepseek-v4.1-flash';
+  for (const baseUrl of ['https://ollama.com/api', 'https://ollama.com/api/']) {
+    expect(resolveModelCapabilities({ provider, baseUrl }, model)).toEqual({
+      webSearch: true,
+    });
+    expect(
+      resolveModelCapabilities({ provider, baseUrl }, model, 'embedding'),
+    ).toEqual({ webSearch: false });
+  }
+  for (const baseUrl of [
+    null,
+    'http://127.0.0.1:11434/api',
+    'http://ollama.com/api',
+    'https://proxy.example/api',
+    'https://ollama.com.evil.example/api',
+    'https://ollama.com:8443/api',
+    'https://ollama.com:443/api',
+    'https://user:password@ollama.com/api',
+    'https://@ollama.com/api',
+    'https://ollama.com/api?',
+    'https://ollama.com/api?key=value',
+    'https://ollama.com/api#',
+    'https://ollama.com/api#fragment',
+    'https://ollama.com/v1',
+    'https://ollama.com/extra/../api',
+    'not a URL',
+  ]) {
+    expect(resolveModelCapabilities({ provider, baseUrl }, model)).toEqual({
+      webSearch: false,
+    });
+  }
+});

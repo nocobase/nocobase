@@ -4,7 +4,7 @@ import plugin from '../client/index.js';
 import { schedulerSettingsRoutes } from '../client/routes.js';
 
 describe('client routes', () => {
-  it('registers Schedules as a System settings page in the automation category behind the read permission', () => {
+  it('registers Schedules as a System settings page in the automation category behind the page permission', () => {
     expect(plugin()).toMatchObject({
       packageName: '@nocobase/app-plugin-scheduler',
       routes: [schedulerSettingsRoutes],
@@ -17,8 +17,8 @@ describe('client routes', () => {
           path: '/automation/schedules',
           parent: 'automation',
           authz: {
-            resource: { type: 'settings', id: 'scheduler.schedules' },
-            action: 'read',
+            resource: { type: 'page', id: 'settings.schedules' },
+            action: 'access',
           },
         },
       ],

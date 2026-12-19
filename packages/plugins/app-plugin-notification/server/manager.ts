@@ -3,8 +3,6 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { randomUUID } from 'node:crypto';
 import { legacyChannelConfig } from './channel-type-adapter.js';
 
-import { Hono } from 'hono';
-
 import {
   ChannelManager,
   DEFAULT_MAX_ATTEMPTS,
@@ -17,14 +15,25 @@ import {
   validateNotificationIdempotencyKey,
 } from './idempotency.js';
 import { notificationUserLocalesToken } from './tokens.js';
-import type { NotificationContent } from './channel-type.js';
+import type {
+  ChannelConfigSummaryItem,
+  ChannelIssue,
+  NotificationContent,
+  ChannelSettingsEntry,
+  NotificationSettingField,
+  NotificationSettingsGroup,
+} from './channel-type.js';
 import type {
   NotificationPreferenceChange,
   NotificationPreferencesView,
 } from '../shared/preferences.js';
 import { NotificationLogs } from './logs.js';
+import { resolveNotificationTargetUrl } from './target-url.js';
 import type { NotificationKindRuntime } from './templates.js';
-import type { NotificationTemplateContent } from '../shared/templates.js';
+import type {
+  NotificationTemplateContent,
+  NotificationTemplateText,
+} from '../shared/templates.js';
 import {
   DatabaseNotificationPreferenceStore,
   type NotificationPreferenceStore,
@@ -34,7 +43,7 @@ import {
   createNotificationRegistry,
   type NotificationRegistry,
 } from './registry.js';
-import { createNotificationRouter } from './router.js';
+import { NOTIFICATION_NAMESPACE } from './types.js';
 import {
   createDatabaseNotificationStore,
   summarizeNotificationDeliveries,
@@ -47,6 +56,8 @@ import {
 import type {
   NotificationDeliveryStatusSnapshot,
   NotificationI18nText,
+  NotificationChannelConfigInput,
+  NotificationConfigInput,
   NotificationManagerOptions,
   NotificationNotifyInput,
   NotificationNotifyResult,
@@ -70,9 +81,14 @@ export interface NotificationChannelView {
   readonly typeLabel?: string | NotificationI18nText;
   readonly contributor?: string;
   readonly enabled: boolean;
-  readonly summary: readonly {
-    readonly label: string | NotificationI18nText;
-    readonly value: string;
+  readonly summary: readonly ChannelConfigSummaryItem[];
+  /** What an administrator should fix in the channel's configuration; empty when nothing is known to be wrong. */
+  readonly issues: readonly {
+    readonly message: string | NotificationI18nText;
+    /** The test is off until it is fixed. */
+    readonly blocksTest: boolean;
+    /** The place on the settings page that fixes it, where `{{link}}` appears in the message. */
+    readonly link?: ChannelIssue['link'];
   }[];
   /** Whether a test send can reach it: the type composes a message, and reaches users or a fixed group. */
   readonly testable: boolean;
@@ -84,7 +100,23 @@ export interface NotificationChannelView {
     readonly failed: number;
     readonly pending: number;
     readonly unknown: number;
+    /** When the latest of the failed ones failed, as an ISO time; absent without failures. */
+    readonly lastFailedAt?: string;
   };
+}
+
+/** A channel type an installed plugin provides, as the settings page's channel guide lists it. */
+export interface NotificationChannelTypeView {
+  readonly type: string;
+  /** The message family: `in-app`, `email`, `web-push`, `im`, `sms`. */
+  readonly channelType: string;
+  readonly typeLabel?: string | NotificationI18nText;
+  /** What the settings page edits for a channel of the type; absent when the type declares none. */
+  readonly fields?: readonly NotificationSettingField[];
+  /** Where the fields are saved, when they belong to an entry of another section. Server side only. */
+  readonly settingsEntry?: ChannelSettingsEntry;
+  /** Not offered for a new channel. */
+  readonly legacy?: boolean;
 }
 
 export interface NotificationDeliverySettingsView {
@@ -198,7 +230,6 @@ export class NotificationManager<
     ]: import('./types.js').NotificationChannelSchema;
   },
 > {
-  readonly router: Hono;
   readonly logs: NotificationLogs;
   readonly store: NotificationStore;
   readonly registry: NotificationRegistry;
@@ -209,6 +240,8 @@ export class NotificationManager<
   private readonly deliveryJob: DeliveryJobClass;
   private readonly reconcileJob: NotificationReconcileJob;
   private readonly runtimePromises = new Map<string, Promise<void>>();
+  /** The configuration each running channel was built from, to rebuild one whose configuration changed. */
+  private readonly runtimeConfigs = new Map<string, string>();
   private readonly retryTimers = new Map<
     string,
     ReturnType<typeof setTimeout>
@@ -221,8 +254,15 @@ export class NotificationManager<
   private startPromise?: Promise<void>;
   private closePromise?: Promise<void>;
   private readonly requests = new Set<Promise<unknown>>();
+  /** Deliveries this instance queued and no worker has started yet, with when they were queued. */
+  private readonly queued = new Map<string, number>();
 
   constructor(private readonly options: NotificationManagerOptions<TChannels>) {
+    for (const key of ['reconcileBatchSize', 'reconcileIntervalMs'] as const) {
+      const value = options[key];
+      if (value !== undefined && (!Number.isInteger(value) || value < 1))
+        throw new Error(`Notification ${key} must be a positive integer.`);
+    }
     this.container = options.container ?? new ServiceContainer();
     this.registry = options.registry ?? createNotificationRegistry();
     this.store =
@@ -231,20 +271,21 @@ export class NotificationManager<
     this.preferences =
       options.preferences ??
       new DatabaseNotificationPreferenceStore(options.database);
-    this.router = createNotificationRouter({ logs: this.logs });
     this.channelManager = new ChannelManager({
       logger: options.logger,
       store: this.store,
       leaseMs: options.leaseMs,
       providerTimeoutMs: options.providerTimeoutMs,
-      retry: options.config.retry,
+      retry: () => this.currentConfig().retry,
       resolveRuntime: async (type): Promise<void> => this.ensureRuntime(type),
       onDeliveryChanged: (delivery): void => {
         this.scheduleStatusChanged(delivery.notificationId);
         this.scheduleRetry(delivery);
       },
     });
-    this.deliveryJob = createDeliveryJob(this.channelManager);
+    this.deliveryJob = createDeliveryJob(this.channelManager, (deliveryId) => {
+      this.queued.delete(deliveryId);
+    });
     this.reconcileJob = new NotificationReconcileJob({
       intervalMs: options.reconcileIntervalMs ?? 30_000,
       logger: options.logger,
@@ -252,14 +293,14 @@ export class NotificationManager<
     });
   }
 
+  /**
+   * Registers the delivery job and starts reconciliation, unless no channel is configured at all. It runs with every
+   * channel disabled: deliveries an earlier run left waiting then end as failed with the channel unavailable, instead
+   * of waiting forever.
+   */
   async activate(): Promise<void> {
-    this.registry.validate(this.options.config);
-    if (
-      !Object.values(this.options.config.channels).some(
-        (config) => config.enabled !== false,
-      )
-    )
-      return;
+    this.registry.validate(this.currentConfig());
+    if (Object.keys(this.currentConfig().channels).length === 0) return;
     this.activation ??= this.activateInternal().catch((error: unknown) => {
       this.activation = undefined;
       throw error;
@@ -289,8 +330,8 @@ export class NotificationManager<
   }
 
   private async startInternal(): Promise<void> {
-    this.registry.validate(this.options.config);
-    const enabledConfigs = Object.entries(this.options.config.channels).filter(
+    this.registry.validate(this.currentConfig());
+    const enabledConfigs = Object.entries(this.currentConfig().channels).filter(
       ([, config]) => config.enabled !== false,
     );
     this.options.logger.debug(
@@ -300,7 +341,7 @@ export class NotificationManager<
       },
       'Starting Notification Manager.',
     );
-    if (enabledConfigs.length === 0) {
+    if (Object.keys(this.currentConfig().channels).length === 0) {
       this.started = true;
       this.options.logger.info(
         {
@@ -332,6 +373,7 @@ export class NotificationManager<
       this.started = false;
       await this.channelManager.close();
       this.runtimePromises.clear();
+      this.runtimeConfigs.clear();
       this.activated = false;
       // The executor stays set up: a later start() activates again on it.
       this.activation = undefined;
@@ -644,6 +686,27 @@ export class NotificationManager<
       )
     )
       throw new Error('Notification to must list application user ids.');
+    const { channelTypes } = input;
+    if (kind.channelSelection === 'sender' && channelTypes === undefined)
+      throw new Error('A sender-managed notification requires channelTypes.');
+    if (kind.channelSelection === 'recipient' && channelTypes !== undefined)
+      throw new Error(
+        'Only a sender-managed notification accepts channelTypes.',
+      );
+    if (
+      channelTypes !== undefined &&
+      (!Array.isArray(channelTypes) ||
+        Array.from<unknown>(channelTypes).some(
+          (type) => !kind.policies.some((policy) => policy.type === type),
+        ))
+    )
+      throw new Error(
+        'Notification channelTypes must list channel types declared by the kind.',
+      );
+    const policies =
+      channelTypes === undefined
+        ? kind.policies
+        : kind.policies.filter(({ type }) => channelTypes.includes(type));
     const idempotencyKey =
       input.idempotencyKey ?? `notify:${kindId}:${randomUUID()}`;
     validateNotificationIdempotencyKey(idempotencyKey);
@@ -653,6 +716,7 @@ export class NotificationManager<
     const requestFingerprint = notifyRequestFingerprint({
       kind: kindId,
       to: userIds,
+      channelTypes,
       data: input.data,
       target: input.target,
       source,
@@ -675,7 +739,7 @@ export class NotificationManager<
       if (existing) return outcome(existing);
     }
     const skipped: NotificationNotifyResult['skipped'][number][] = [];
-    if (!userIds.length) {
+    if (!userIds.length || !policies.length) {
       if (input.idempotencyKey === undefined) return { kind: kindId, skipped };
       return outcome(
         await this.sendExpanded({
@@ -688,7 +752,7 @@ export class NotificationManager<
         }),
       );
     }
-    const adjustable = kind.policies.filter(({ adjustable }) => adjustable);
+    const adjustable = policies.filter(({ adjustable }) => adjustable);
     const choices = new Map<string, boolean>();
     if (adjustable.length)
       for (const record of await this.preferences.listForKind(kindId, userIds))
@@ -696,7 +760,10 @@ export class NotificationManager<
           `${record.userId}\u0000${record.channelType}`,
           record.enabled,
         );
-    const content: Omit<NotificationContent, 'title' | 'body' | 'html'> = {
+    const content: Omit<
+      NotificationContent,
+      keyof NotificationTemplateContent
+    > = {
       kind: kindId,
       category: kind.view.categoryKey,
       ...(input.target === undefined ? {} : { target: input.target }),
@@ -704,21 +771,28 @@ export class NotificationManager<
       key: idempotencyKey,
     };
     const localeOf = await this.recipientLocales(kind, userIds);
+    const targetUrl = resolveNotificationTargetUrl(input.target, this.options);
     const renderings = new Map<string, Promise<NotificationTemplateContent>>();
-    const render = (locale: string): Promise<NotificationTemplateContent> => {
-      let rendering = renderings.get(locale);
+    const render = (
+      channelType: string,
+      locale: string,
+    ): Promise<NotificationTemplateContent> => {
+      const key = JSON.stringify([channelType, locale]);
+      let rendering = renderings.get(key);
       if (!rendering) {
-        rendering = kind.render(locale, input.data ?? {});
-        renderings.set(locale, rendering);
+        rendering = kind.render(locale, input.data ?? {}, {
+          channelType,
+          targetUrl,
+        });
+        renderings.set(key, rendering);
       }
       return rendering;
     };
     const recipients: ExpandedRecipient[] = [];
     let unavailableRequiredType: string | undefined;
-    let hasRequiredDelivery = false;
-    for (const { type, policy } of kind.policies) {
+    for (const { type, policy } of policies) {
       const receivers = userIds.filter((userId) => {
-        if (policy === 'required') return true;
+        if (policy === 'sender' || policy === 'required') return true;
         const chosen = choices.get(`${userId}\u0000${type}`);
         const receives = chosen ?? policy === 'on';
         if (!receives)
@@ -749,16 +823,15 @@ export class NotificationManager<
       }
       for (const [locale, addressed] of byLocale) {
         const composed = channel.audience.compose(
-          { ...content, ...(await render(locale)) },
+          { ...content, ...(await render(type, locale)) },
           addressed,
         );
         const expanded = await this.expandMessage(channel.name, composed);
-        if (policy === 'required' && expanded.recipients.length)
-          hasRequiredDelivery = true;
         recipients.push(...expanded.recipients);
       }
     }
-    if (unavailableRequiredType !== undefined && !hasRequiredDelivery)
+    // Every required channel type must be reachable: one that is not fails the send, even when another one is.
+    if (unavailableRequiredType !== undefined)
       throw new NotificationTransportUnavailableError(
         `Required notification channel type "${unavailableRequiredType}" is unavailable.`,
       );
@@ -818,7 +891,9 @@ export class NotificationManager<
       }
     | undefined
   > {
-    for (const [name, config] of Object.entries(this.options.config.channels)) {
+    for (const [name, config] of Object.entries(
+      this.currentConfig().channels,
+    )) {
       if (config.enabled === false) continue;
       if (this.registry.describe(config)?.messageType !== type) continue;
       try {
@@ -852,7 +927,9 @@ export class NotificationManager<
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const counts = (await this.store.countDeliveriesByChannel?.(since)) ?? [];
     const views: NotificationChannelView[] = [];
-    for (const [name, config] of Object.entries(this.options.config.channels)) {
+    for (const [name, config] of Object.entries(
+      this.currentConfig().channels,
+    )) {
       const described =
         config.enabled === false &&
         Reflect.get(config, 'type') === undefined &&
@@ -861,17 +938,41 @@ export class NotificationManager<
           : this.registry.describe(config);
       const enabled = config.enabled !== false;
       let audience: ReturnType<ChannelManager['audience']>;
+      const issues: ChannelIssue[] = [];
+      if (enabled && !described)
+        issues.push({
+          message: issueText('channelIssues.unknownType'),
+          blocksTest: true,
+        });
       if (enabled && described)
         try {
           await this.ensureRuntime(name);
           audience = this.channelManager.audience(name);
-        } catch {
+          issues.push(...this.channelManager.diagnose(name));
+        } catch (error) {
           audience = undefined;
+          this.options.logger.warn(
+            {
+              event: 'notification.channel.start_failed',
+              err: error,
+              channel: name,
+            },
+            'A notification channel could not start; the settings page reports it.',
+          );
+          issues.push({
+            message: issueText('channelIssues.startFailed'),
+            blocksTest: true,
+          });
         }
       const count = (statuses: readonly string[]): number =>
         counts
           .filter((item) => item.key === name && statuses.includes(item.status))
           .reduce((total, item) => total + item.count, 0);
+      // A failed delivery changes no more until it is retried, so its last change is when it failed.
+      const lastFailedAt =
+        count(['failed']) > 0
+          ? await this.store.latestDeliveryChange?.(name, 'failed', since)
+          : undefined;
       views.push({
         name,
         type: described?.type ?? 'unknown',
@@ -884,7 +985,14 @@ export class NotificationManager<
           : {}),
         enabled,
         summary: described?.summary ?? [],
-        testable: audience?.compose !== undefined,
+        issues: issues.map((issue) => ({
+          message: issue.message,
+          blocksTest: issue.blocksTest === true,
+          ...(issue.link ? { link: issue.link } : {}),
+        })),
+        testable:
+          audience?.compose !== undefined &&
+          !issues.some((issue) => issue.blocksTest),
         reachesUsers:
           audience?.compose !== undefined &&
           audience.resolveUsers !== undefined,
@@ -893,15 +1001,38 @@ export class NotificationManager<
           failed: count(['failed']),
           pending: count(['pending', 'preparing', 'submitting', 'retrying']),
           unknown: count(['unknown']),
+          ...(lastFailedAt ? { lastFailedAt } : {}),
         },
       });
     }
     return views;
   }
 
+  /** The channel types the installed plugins provide, which `notification.channels` may use. */
+  channelTypes(): readonly NotificationChannelTypeView[] {
+    return this.registry.listChannelTypes().map((item) => ({
+      type: item.type,
+      channelType: item.messageType,
+      ...(item.label === undefined ? {} : { typeLabel: item.label }),
+      ...(item.fields ? { fields: item.fields } : {}),
+      ...(item.settingsEntry ? { settingsEntry: item.settingsEntry } : {}),
+      ...(item.legacy ? { legacy: true } : {}),
+    }));
+  }
+
+  /** The configuration as it is now: the live one when the host reads it on use, else the one the manager started with. */
+  private currentConfig(): NotificationConfigInput {
+    return this.options.currentConfig?.() ?? this.options.config;
+  }
+
+  /** The application-wide settings the installed channel types use, for the settings page's Runtime settings. */
+  settingsGroups(): readonly NotificationSettingsGroup[] {
+    return this.registry.listSettings();
+  }
+
   /** Retry and job settings deliveries use, with their defaults filled in. */
   deliverySettings(): NotificationDeliverySettingsView {
-    const retry = this.options.config.retry;
+    const retry = this.currentConfig().retry;
     return {
       retry: {
         maxAttempts: retry?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
@@ -928,7 +1059,7 @@ export class NotificationManager<
     },
   ): Promise<NotificationSendResult> {
     return this.trackRequest(async () => {
-      const config = this.options.config.channels[name];
+      const config = this.currentConfig().channels[name];
       if (!config || config.enabled === false)
         throw new NotificationChannelTestError(
           'NOTIFICATION_CHANNEL_NOT_FOUND',
@@ -979,7 +1110,7 @@ export class NotificationManager<
   async preferencesFor(userId: string): Promise<NotificationPreferencesView> {
     await this.activate();
     const reachable: string[] = [];
-    for (const config of Object.values(this.options.config.channels)) {
+    for (const config of Object.values(this.currentConfig().channels)) {
       if (config.enabled === false) continue;
       const type = this.registry.describe(config)?.messageType;
       if (!type || reachable.includes(type)) continue;
@@ -991,19 +1122,27 @@ export class NotificationManager<
         record.enabled,
       ]),
     );
+    const categories = new Map<string, NotificationTemplateText>();
     const kinds = (this.options.kinds?.list() ?? []).flatMap((view) => {
-      const channels = (view.policies ?? [])
-        .filter(({ type }) => reachable.includes(type))
-        .map(({ type, policy, adjustable }) => ({
-          type,
-          policy,
-          adjustable,
-          enabled:
-            policy === 'required' ||
-            (adjustable
-              ? (choices.get(`${view.id}\u0000${type}`) ?? policy === 'on')
-              : policy === 'on'),
-        }));
+      const policies = view.policies?.filter(({ type }) =>
+        reachable.includes(type),
+      );
+      if (!policies?.length) return [];
+      if (!categories.has(view.categoryKey))
+        categories.set(view.categoryKey, view.category);
+      const channels = policies.flatMap(({ type, policy, adjustable }) => {
+        if (policy === 'sender') return [];
+        return [
+          {
+            type,
+            policy,
+            adjustable,
+            enabled:
+              policy === 'required' ||
+              (choices.get(`${view.id}\u0000${type}`) ?? policy === 'on'),
+          },
+        ];
+      });
       return channels.length
         ? [
             {
@@ -1018,7 +1157,14 @@ export class NotificationManager<
           ]
         : [];
     });
-    return { channelTypes: reachable, kinds };
+    return {
+      channelTypes: reachable,
+      kinds,
+      categories: Array.from(categories, ([categoryKey, category]) => ({
+        categoryKey,
+        category,
+      })),
+    };
   }
 
   /** Records `userId`'s choices. Every change must name a kind's adjustable channel type, or nothing is saved. */
@@ -1030,7 +1176,7 @@ export class NotificationManager<
       const policy = this.options.kinds
         ?.kind(change.kind)
         ?.policies.find(({ type }) => type === change.channelType);
-      if (!policy)
+      if (!policy || policy.policy === 'sender')
         throw new NotificationPreferenceError(
           'NOTIFICATION_PREFERENCE_UNKNOWN',
           index,
@@ -1043,7 +1189,14 @@ export class NotificationManager<
           `Notification kind "${change.kind}" cannot be turned off or on for "${change.channelType}".`,
         );
     });
-    await this.preferences.save(userId, changes);
+    // A repeated kind and channel type keeps its last choice: the store writes each pair once.
+    const unique = new Map(
+      changes.map((change) => [
+        `${change.kind}\u0000${change.channelType}`,
+        change,
+      ]),
+    );
+    await this.preferences.save(userId, [...unique.values()]);
     return this.preferencesFor(userId);
   }
 
@@ -1110,6 +1263,7 @@ export class NotificationManager<
         'A retry reason is required.',
       );
     }
+    await this.activate();
     const delivery = await this.store.getDelivery(input.deliveryId);
     if (!delivery) {
       throw new NotificationDeliveryRetryError(
@@ -1119,7 +1273,8 @@ export class NotificationManager<
     }
     await this.ensureRuntime(delivery.channelName);
     if (this.channelManager.type(delivery.channelName) !== delivery.channelType)
-      throw new Error(
+      throw new NotificationDeliveryRetryError(
+        delivery.id,
         `Notification Channel "${delivery.channelName}" type has changed.`,
       );
     if (delivery.status !== 'failed') {
@@ -1145,6 +1300,7 @@ export class NotificationManager<
       type: 'terminal_failure',
       reason,
       requestedAt: await this.store.now(),
+      ...(input.requestedBy ? { requestedBy: input.requestedBy } : {}),
     };
     const retried = await this.store.retryDelivery(delivery.id, resolution);
     if (!retried) {
@@ -1176,12 +1332,14 @@ export class NotificationManager<
     this.activated = false;
     this.activation = undefined;
     this.clearRetryTimers();
+    this.queued.clear();
     await this.reconcileJob.stop();
     // Running Deliveries finish before the Channels they send through close.
     if (activation) await this.options.executor.shutdown();
     await Promise.allSettled([...this.runtimePromises.values()]);
     await this.channelManager.close();
     this.runtimePromises.clear();
+    this.runtimeConfigs.clear();
     this.started = false;
     this.statusSubscriptions.clear();
     if (wasActive) {
@@ -1194,8 +1352,10 @@ export class NotificationManager<
 
   private async dispatch(deliveryId: string): Promise<void> {
     try {
+      this.queued.set(deliveryId, Date.now());
       await this.options.executor.addJob(new this.deliveryJob({ deliveryId }));
     } catch (error) {
+      this.queued.delete(deliveryId);
       this.options.logger.warn(
         {
           event: 'notification.delivery.enqueue_failed',
@@ -1226,9 +1386,22 @@ export class NotificationManager<
       () => {
         this.retryTimers.delete(delivery.id);
         if (delay > MAX_RETRY_TIMER_MS) {
-          void this.store.getDelivery(delivery.id).then((current) => {
-            if (current) this.scheduleRetry(current);
-          });
+          void this.store.getDelivery(delivery.id).then(
+            (current) => {
+              if (current) this.scheduleRetry(current);
+            },
+            (error: unknown) => {
+              // Reconciliation still finds the delivery once it is due.
+              this.options.logger.warn(
+                {
+                  event: 'notification.delivery.retry_schedule_failed',
+                  err: error,
+                  deliveryId: delivery.id,
+                },
+                'Failed to reschedule a notification Delivery retry.',
+              );
+            },
+          );
           return;
         }
         void this.dispatch(delivery.id);
@@ -1244,25 +1417,39 @@ export class NotificationManager<
     this.retryTimers.clear();
   }
 
+  /**
+   * Recovers deliveries whose worker stopped, in batches of `reconcileBatchSize`, and queues the ready ones this
+   * instance has not queued recently. A delivery still waiting in the queue is not queued again on every pass, which
+   * would grow a backlog by one job per pass; one queued longer ago than ten passes is, in case its job was lost.
+   */
   private async reconcile(): Promise<void> {
+    const batchSize = this.options.reconcileBatchSize ?? 100;
     const now = await this.store.now();
-    const recovered = await this.store.recoverExpired(now);
-    for (const delivery of recovered)
-      this.scheduleStatusChanged(delivery.notificationId);
-    const deliveries = await this.store.listReady(
-      now,
-      this.options.reconcileBatchSize ?? 100,
+    let recoveredCount = 0;
+    for (;;) {
+      const recovered = await this.store.recoverExpired(now, batchSize);
+      for (const delivery of recovered)
+        this.scheduleStatusChanged(delivery.notificationId);
+      recoveredCount += recovered.length;
+      if (recovered.length < batchSize) break;
+    }
+    const requeueBefore =
+      Date.now() - 10 * (this.options.reconcileIntervalMs ?? 30_000);
+    for (const [deliveryId, queuedAt] of this.queued)
+      if (queuedAt <= requeueBefore) this.queued.delete(deliveryId);
+    const deliveries = (await this.store.listReady(now, batchSize)).filter(
+      (delivery) => !this.queued.has(delivery.id),
     );
     await Promise.all(
       deliveries.map(async (delivery): Promise<void> =>
         this.dispatch(delivery.id),
       ),
     );
-    if (recovered.length > 0 || deliveries.length > 0) {
+    if (recoveredCount > 0 || deliveries.length > 0) {
       this.options.logger.info(
         {
           event: 'notification.reconciled',
-          recoveredDeliveryCount: recovered.length,
+          recoveredDeliveryCount: recoveredCount,
           pendingDeliveryCount: deliveries.length,
         },
         'Notification deliveries reconciled.',
@@ -1416,60 +1603,90 @@ export class NotificationManager<
     return this.nextStatusSequence;
   }
 
-  private ensureRuntime(type: string): Promise<void> {
-    const config = this.options.config.channels[type];
+  /**
+   * Starts channel `name` from the configuration as it is now. A channel whose configuration changed since it started
+   * is rebuilt, and one that was removed or disabled is retired: sends already running on the old instance finish
+   * there before it closes, and new deliveries use the current one or find the channel unavailable.
+   */
+  private ensureRuntime(name: string): Promise<void> {
+    this.retireStaleRuntimes();
+    const config = this.currentConfig().channels[name];
     if (!config || config.enabled === false)
       return Promise.reject(
         new NotificationTransportUnavailableError(
-          `Notification Channel "${type}" is not enabled.`,
+          `Notification Channel "${name}" is not enabled.`,
         ),
       );
-    if (this.channelManager.has(type)) {
-      if (
-        this.channelManager.providerIdentities(type)[0]?.type !==
-        resolveChannelType(config)
-      )
-        return Promise.reject(
-          new NotificationTransportUnavailableError(
-            `Notification Channel "${type}" Provider has changed; restart the runtime.`,
-          ),
-        );
-      return Promise.resolve();
-    }
-    const existing = this.runtimePromises.get(type);
+    if (this.channelManager.has(name)) return Promise.resolve();
+    const fingerprint = configFingerprint(config);
+    const key = `${name}\u0000${fingerprint}`;
+    const existing = this.runtimePromises.get(key);
     if (existing) return existing;
-    const operation = this.createRuntime(type).catch((error: unknown) => {
-      throw error instanceof NotificationTransportUnavailableError
-        ? error
-        : // Keep the original message: a failed delivery records it as the reason the Channel was unavailable.
-          new NotificationTransportUnavailableError(
-            error instanceof Error ? error.message : String(error),
-            { cause: error },
-          );
-    });
-    this.runtimePromises.set(type, operation);
-    operation.catch(() => {
-      if (this.runtimePromises.get(type) === operation) {
-        this.runtimePromises.delete(type);
-      }
-    });
+    const operation = this.createRuntime(name, config, fingerprint).catch(
+      (error: unknown) => {
+        throw error instanceof NotificationTransportUnavailableError
+          ? error
+          : // Keep the original message: a failed delivery records it as the reason the Channel was unavailable.
+            new NotificationTransportUnavailableError(
+              error instanceof Error ? error.message : String(error),
+              { cause: error },
+            );
+      },
+    );
+    this.runtimePromises.set(key, operation);
+    const settle = (): void => {
+      if (this.runtimePromises.get(key) === operation)
+        this.runtimePromises.delete(key);
+    };
+    operation.then(settle, settle);
     return operation;
   }
 
-  private async createRuntime(name: string): Promise<void> {
-    const config = this.options.config.channels[name];
-    if (!config || config.enabled === false)
-      throw new NotificationTransportUnavailableError(
-        `Notification Channel "${name}" is not enabled.`,
-      );
+  /** Retires every running channel the configuration removed, disabled or changed since it started. */
+  private retireStaleRuntimes(): void {
+    const channels = this.currentConfig().channels;
+    for (const [name, fingerprint] of this.runtimeConfigs) {
+      const config = channels[name];
+      if (
+        config &&
+        config.enabled !== false &&
+        configFingerprint(config) === fingerprint
+      )
+        continue;
+      this.runtimeConfigs.delete(name);
+      void this.channelManager.retire(name);
+    }
+  }
+
+  private async createRuntime(
+    name: string,
+    config: NotificationChannelConfigInput,
+    fingerprint: string,
+  ): Promise<void> {
+    const register = (runtime: Parameters<ChannelManager['register']>[1]) => {
+      // The configuration changed again while this one started: it is already out of date.
+      if (
+        configFingerprint(this.currentConfig().channels[name]) !== fingerprint
+      )
+        throw new NotificationTransportUnavailableError(
+          `Notification Channel "${name}" changed while it started.`,
+        );
+      this.channelManager.register(name, runtime);
+      this.runtimeConfigs.set(name, fingerprint);
+    };
     const type = resolveChannelType(config);
     const registered = this.registry.channelType(type);
     if (registered) {
       const runtime = await registered.create(
-        { channelName: name, container: this.container },
+        {
+          channelName: name,
+          container: this.container,
+          publicOrigin: this.options.publicOrigin,
+          publicBasePath: this.options.publicBasePath,
+        },
         config,
       );
-      this.channelManager.register(name, runtime);
+      register(runtime);
       return;
     }
     const legacyConfig = legacyChannelConfig(config);
@@ -1495,7 +1712,7 @@ export class NotificationManager<
         'Notification Provider runtime type must match its definition.',
       );
     }
-    this.channelManager.register(name, {
+    register({
       channel,
       provider: {
         type: provider.type,
@@ -1505,6 +1722,21 @@ export class NotificationManager<
       },
     });
   }
+}
+
+/** A channel configuration as a stable string, to tell whether it changed; `undefined` for none. */
+function configFingerprint(config: object | undefined): string {
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value !== null && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map((key) => [key, sorted(Reflect.get(value, key))]),
+          )
+        : value;
+  return JSON.stringify(sorted(config ?? null));
 }
 
 /** What the delivery log searches a delivery by: the recipient's user id, address or device, else the channel. */
@@ -1560,4 +1792,16 @@ export function createNotificationManager<
   options: NotificationManagerOptions<TChannels>,
 ): NotificationManager<TChannels> {
   return new NotificationManager(options);
+}
+
+const CHANNEL_ISSUES = {
+  'channelIssues.unknownType':
+    'No installed plugin provides this channel type. Install the plugin that provides it, or correct the type in config.yml.',
+  'channelIssues.startFailed':
+    'The channel could not start with its configuration. Check its settings in config.yml and the server log.',
+} as const;
+
+/** A channel problem in this plugin's server locales, for the settings page to show in the reader's language. */
+function issueText(key: keyof typeof CHANNEL_ISSUES): NotificationI18nText {
+  return { ns: NOTIFICATION_NAMESPACE, key, defaultValue: CHANNEL_ISSUES[key] };
 }

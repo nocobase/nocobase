@@ -157,6 +157,7 @@ function userAdministration(): UserAdministrationService {
   const account = (id: string): AdministratedUser => ({
     id,
     name: id,
+    kind: 'person',
     email: `${id}@example.com`,
     emailVerified: true,
     disabledAt: null,

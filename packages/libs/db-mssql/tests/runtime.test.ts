@@ -1,6 +1,10 @@
+import { baseConnectionConfigFields } from '@nocobase/db';
 import knex from 'knex';
-import { describe, expect, it, vi } from 'vitest';
-import mssql from '../src/index.js';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import mssql, {
+  connectionConfigFields,
+  type MssqlConnectionConfig,
+} from '../src/index.js';
 
 function createRuntime() {
   const client = knex({ client: 'mssql' });
@@ -61,6 +65,37 @@ describe('mssql runtime strategy', () => {
     });
     expect(predicate?.toQuery()).toContain('where');
     expect(predicate?.toQuery()).toContain('active');
+  });
+
+  it('uses one binding per membership set alongside other predicates and pagination', () => {
+    const { client, runtime } = createRuntime();
+    const query = client('records')
+      .where('status', 'open')
+      .orderBy('id')
+      .limit(20)
+      .offset(20);
+    const values = Array.from({ length: 2100 }, (_, i) => `id-${i}`);
+    const before = query.toSQL().bindings.length;
+    for (const name of ['ownerId', 'departmentId']) {
+      runtime.repository!.compileFilterCondition!({
+        query,
+        client,
+        collection: { name: 'records' },
+        name,
+        boolean: 'and',
+        field: { name, type: 'string' },
+        node: {
+          kind: 'condition',
+          path: [name],
+          operator: '$in',
+          value: values,
+        },
+      });
+    }
+    const { sql, bindings } = query.toSQL();
+    expect(sql).not.toContain('id-2099');
+    expect(bindings).toHaveLength(before + 2);
+    expect(bindings).toContain(JSON.stringify(values));
   });
 
   it('owns SQL Server value codecs, numeric precision and temporal range checks', () => {
@@ -130,4 +165,11 @@ describe('mssql runtime strategy', () => {
       }),
     ).toEqual(['mssql', 'db.example.test', 1433, undefined, 'app', 'dbo']);
   });
+});
+
+it('lists every typed Mssql connection field', () => {
+  type DeclaredField =
+    | (typeof connectionConfigFields)[number]
+    | (typeof baseConnectionConfigFields)[number];
+  expectTypeOf<DeclaredField>().toEqualTypeOf<keyof MssqlConnectionConfig>();
 });

@@ -8,7 +8,6 @@
 '@nocobase/app-plugin-notification-in-app': patch
 '@nocobase/app-plugin-users': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Complete English and Chinese translations for authentication, route feedback, authorization, shared controls, File and Notification Registry components, and development examples. Use concise semantic keys consistently for the new translations. Resolve AI Registry copy from the active language and localize development navigation and section headings. Translate MCP configuration guidance, tool drawer labels, and transport descriptions.

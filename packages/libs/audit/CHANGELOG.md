@@ -1,5 +1,103 @@
 # @nocobase/audit
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [94a6905]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/secrets@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- 5b4ae76: Keep business identifiers named `key` visible in audit snapshots and mask access and signing keys by default.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+
+## 0.1.0-beta.3
+
+### Minor Changes
+
+- ead00ec: Harden request and configuration auditing. Configuration updates and restarts are now recorded through the same redaction rules as requests, with an `operationNameI18n` under `audit.operations.config`, and only while audit has an active destination; with audit disabled or without destinations they keep their default application log entry. Routes served through a forwarded router, such as a portal's, record the roles their own context authorized instead of an empty list, and with `autoDetect` a route hidden from the API document by a function is audited when that function returns `false`.
+
+  Redaction no longer hides business fields such as `statusCode`, `countryCode`, `orderCode`, `postalCode`, `statement` or a business `state`, and now hides `privateKey`, `passphrase`, `pin`, `cvv`, `cvc`, `ssn` and `jwt`; the request log keeps hiding an OAuth callback's `code` and `state` query parameters. Custom `redact.fields` and `redact.paths` ignore case. String values are masked in fixed formats only: a value containing `Bearer` or `Basic` followed by any non-space text, or a JSON Web Token, is replaced whole, and each URL loses its user information, query, fragment and webhook token. An oversized snapshot is now marked `{ "$auditTruncated": true }`, with `size` when known, instead of `{ "truncated": true }`.
+
+  Several `describeAudit()` declarations on one route combine, with settings a later one provides winning, settings it leaves out kept and `redact` rules adding up, and a dynamic declaration that throws is reported without turning auditing off. With body capture on, a failed response keeps only the `code`, `status`, `reason` and `domain` of a valid standard error body, still subject to the redaction rules and size limit, and a request rejected before its body was read no longer waits a second for it. Failed writes and dropped events are reported per destination at most once a minute with their count, the remainder at the end of the minute or at shutdown, and only a machine-shaped error code (otherwise `UNKNOWN`), and the file driver's streams belong to one application, so another application in the same process no longer shares their size limit or retention.
+
+  The default template's `config.example.yml` now states that only one application instance may write to an audit file path.
+
+### Patch Changes
+
+- 585f28e: Load audit operation translations in the application's default language at startup, including when the runtime configuration store supplies the language.
+- Updated dependencies [ead00ec]
+- Updated dependencies [585f28e]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [585f28e]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9dc1490]
+  - @nocobase/secrets@0.1.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.19
+
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- a74b558: The runtime configuration store stays off by default (`config.store.type: none`); set `config.store.type: database` or `APP_CONFIG_STORE=database` to turn it on.
+
+  The configuration plugin serves `GET` and `PATCH /api/config`, `GET /api/config/status` and `POST /api/config/restart`, guarded by the new «Application configuration · View / Change» permission (`settings:config.application`, `read` / `update`) and closed to the built-in Agent. Each item reports the redacted value the running instance uses (with the value after a restart as `pendingValue`), source, default without the store (`baseValue`, `baseSource`), a stored value a higher layer hides, a `status` (`default`, `customized`, `pendingRestart`, `lockedByEnv`, `readonly`) and the store operations the caller may perform. Writes return `takesEffect` (`now`, `restart`, `restartAll`, `shadowed`) with a `hint`; `changed` says whether the store changed and `changedPaths` lists the paths; a value an environment variable shadows is saved and reported with the variable instead of being refused, writing the current value changes nothing, and writing the default keeps the entry with a `CONFIG_STORE_EQUALS_BASE` warning. Audit records of `config.update` and `config.restart` carry paths, operations, revisions and the restart scope, never values.
+
+  Instances share changes through a configuration notifier (`configNotifierRegistryToken`, `configNotifierToken`; the built-in `inProcess` adapter reaches one process, and a plugin registers one that reaches every instance) and poll the store revision every `config.sync.pollIntervalMs` (`APP_CONFIG_SYNC_POLL_MS`, 30 seconds by default). Each instance records its revision, pending restarts and errors in the `configNodes` table under `config.node.id` (`APP_CONFIG_NODE_ID`). `restartOrchestratorToken` lets a Host or cluster plugin restart instances. `app.config.items()` and `app.config.revisions()` describe the configuration for these entry points.
+
+  The CLI writes the store without a running server with `config set|unset --target store`, reads node status from the database with `config status`, explains a value layer by layer with `config get --explain`, lists values by state with `config list --status`, and moves stored values between environments with `config store export|import|clear`, keeping sensitive values, connection-string credentials, copies of secrets and keys below a sensitive name sealed. The plugin's permission labels are translated into every supported language. `config get --json` reports sources as the API does: a deployment source is `deployment` with its `sourceName` instead of `file`, and each item lists its store `actions`. Every committed `app.config.update()` call, not only the API, announces the change to other instances and records the node's status.
+
+- f54df1b: Write declared configuration values at runtime with revision checks and a database or YAML store. The runtime configuration store is off by default (`config.store.type: none`); set `config.store.type` or `APP_CONFIG_STORE` to `database` or `file` to turn it on. The Default template registers the store plugin and creates its tables either way. Configuration layers now include the deployment source list, file, store and environment in addition to defaults and legacy overrides. Reload reports only namespaces with live changes. Restart settings remain at their running values until startup loads the desired configuration. Switch the default concurrency backend for new lookups and change the application log level live. Existing acquired locks retain their backend, and a Host log level policy takes precedence. Values replaced for one process through `AppConfig.overrideRuntimeValues()` before startup stay above every layer, including the store, report `runtime` as their source and mark store writes they cover as shadowed. Startup checks only bootstrap settings before the store is read and everything else after it, configuration subscribers cannot reload or update from their callback, validation messages never include sensitive values, including numbers, and the YAML store reports a lock left by an exited process. Configuration snapshots show only published settings below a secret-looking name, such as `auth.emailAndPassword.enabled`, and mask such a group whole when it publishes nothing, so keys that are themselves credentials never appear, and a refused reload no longer becomes the base for later default merges.
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/service-provider@0.1.0-beta.3
+
 ## 0.1.0-beta.1
 
 ### Minor Changes

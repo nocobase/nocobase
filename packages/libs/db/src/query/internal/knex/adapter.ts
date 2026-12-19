@@ -1406,6 +1406,7 @@ type ExpressionNode =
   | { type: 'exists'; query: KnexSubqueryBuilder }
   | { type: 'ref'; reference: ReferenceExpression }
   | { type: 'val'; value: unknown }
+  | { type: 'escapedLike'; lhs: OperandNode; pattern: ExpressionNode }
   | { type: 'lower'; expression: ExpressionNode }
   | {
       type: 'aggregate';
@@ -1572,6 +1573,12 @@ function createExpressionBuilder(
 
 function createFunctionModule(): FunctionModule {
   return {
+    escapedLike: (column, pattern) =>
+      createExpression({
+        type: 'escapedLike',
+        lhs: referenceOperandNode(column),
+        pattern: getExpressionNode(pattern),
+      }),
     lower: (column) =>
       createExpression({
         type: 'lower',
@@ -1852,6 +1859,20 @@ function applyExpressionNode(
   bool: 'and' | 'or' = 'and',
 ): void {
   switch (expression.type) {
+    case 'escapedLike': {
+      const lhs = compileOperand(context, expression.lhs);
+      callBooleanMethod(
+        query,
+        bool,
+        context.clause === 'having' ? 'havingRaw' : 'whereRaw',
+        "? like ? escape '!'",
+        [
+          typeof lhs === 'string' ? context.client.ref(lhs) : lhs,
+          expressionNodeToRaw(context, expression.pattern),
+        ],
+      );
+      break;
+    }
     case 'binary':
       applyBinaryExpression(query, expression, context, bool);
       break;
@@ -2230,6 +2251,17 @@ function callValueComparison(
   op: ComparisonOperator,
   value: unknown,
 ): void {
+  if (
+    (op === 'in' || op === 'not in') &&
+    Array.isArray(value) &&
+    value.some(isExpression)
+  ) {
+    value = value.map((item) =>
+      isExpression(item)
+        ? expressionNodeToRaw(context, getExpressionNode(item))
+        : item,
+    );
+  }
   switch (op) {
     case 'in':
       callBooleanMethod(
@@ -2404,6 +2436,7 @@ function applyJoinExpressionNode(
       break;
     case 'ref':
     case 'val':
+    case 'escapedLike':
     case 'lower':
     case 'aggregate':
     case 'subquery':

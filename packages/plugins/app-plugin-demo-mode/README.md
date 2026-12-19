@@ -154,7 +154,7 @@ container.resolve(demoDataToken).register({
 
 The local simulated model endpoint is derived automatically from the application address. Use the demo settings UI to enable or disable the dataset model adapter and online chat. Disabling the simulated adapter rejects calls; it never falls back to a real model.
 
-The routes require `settings:demoMode.data` (`read` for status, `manage` for changes): `GET /api/demoMode/data` and `POST /api/demoMode/data/import|clear|reset`. Import/reset accept `{ language }` and return progress through status: `operation` names what is under way (`import`, `clear` or `reset`) and `importing.percent` runs once across both phases of a reset. Every mutation requires enabled demo mode, including CLI calls and the daily reset. Authorized lifecycle work bypasses the write guard without exempting concurrent ordinary requests. The plugin's administration page drives them; `useDemoData()` remains for an application that builds its own.
+The routes require `resource:demoMode.data` (`read` for status, `manage` for changes): `GET /api/demoMode/data` and `POST /api/demoMode/data/import|clear|reset`. Import/reset accept `{ language }` and return progress through status: `operation` names what is under way (`import`, `clear` or `reset`) and `importing.percent` runs once across both phases of a reset. Every mutation requires enabled demo mode, including CLI calls and the daily reset. Authorized lifecycle work bypasses the write guard without exempting concurrent ordinary requests. The plugin's administration page drives them; `useDemoData()` remains for an application that builds its own.
 
 ## Share a sample-data generator
 
@@ -275,7 +275,7 @@ The command waits for completion. `--dry-run` previews only the operation and ar
 
 ## Demo configuration
 
-When Demo Mode is enabled, the administration page displays the deployment-owned schedule. `GET /api/demoMode/configuration` and `PUT /api/demoMode/configuration/collections|mocks|chat` remain available (`settings:demoMode.configuration`: `read` / `configure`); collections, mocks and chat have no settings UI. Every save carries `expectedRevision` and is refused with `DEMO_CONFIGURATION_CONFLICT` when another administrator saved first. Explicit saved overrides, including disabled chat or adapters, remain effective; defaults apply when no override exists.
+When Demo Mode is enabled, the administration page displays the deployment-owned schedule. `GET /api/demoMode/configuration` and `PUT /api/demoMode/configuration/collections|mocks|chat` remain available (`demoMode.configuration/read` for reads and human-only `demoMode.configuration/manage` for updates); collections, mocks and chat have no settings UI. Every save carries `expectedRevision` and is refused with `DEMO_CONFIGURATION_CONFLICT` when another administrator saved first. Explicit saved overrides, including disabled chat or adapters, remain effective; defaults apply when no override exists.
 
 - **Simulations.** `registerMock` registers model/tool/Runner adapters, enabled by default unless `defaultEnabled: false` or a saved override disables them. `registerAgent({ id, title, defaultEnabled, execute })` supplies an environment-wide Agent proxy with the same default: demo mode always uses the application’s replacement when the proxy is called, while `NOCOBASE_DEMO_MODE=false` uses the normal Agent. Registration alone does not execute or intercept anything. Disabled adapters fail closed; unmarked or visitor-created business records never fall through to a real Agent in demo mode.
 - **Daily reset.** The application's jobs service triggers one reset per day independently of HTTP traffic. Register `defineDemoModeConfig()` and configure `NOCOBASE_DEMO_RESET_HOUR`, `NOCOBASE_DEMO_RESET_MINUTE`, `NOCOBASE_DEMO_RESET_TIMEZONE` and `NOCOBASE_DEMO_RESET_LANGUAGE`; their defaults are `3`, `0`, `UTC` and `en-US`. Choose a language supported by the registered dataset. The schedule is always enabled in Demo Mode and never follows the last manually generated language or the dataset's time zone. Restart after changing the environment. Previously saved schedules, including disabled schedules, are ignored; schedule writes through the configuration API/service are no longer supported. The host composes `JobExecutorServiceProvider`, as generated applications do. Demo Mode replaces its `daily-reset` cron rule in the `@nocobase/app-plugin-demo-mode` jobs scope at startup with the resolved deployment values. A durable claim permits one reset per local day, including across processes and repeated DST minutes. Resets run as the administrator who generated the data last, so nothing resets before the first generation. The server supplies `nextRun` for the read-only management view; normal request policy checks do not calculate previews. Failed resets appear in data status and the `demo-mode` log. A firing missed during downtime is skipped; a failed claimed run is not retried automatically that day.
@@ -293,7 +293,7 @@ pnpm --filter @nocobase/app-plugin-demo-mode build
 
 ## Runtime configuration
 
-The administration page is built on `/api/demoMode/configuration`, with independent `demoMode.configuration` read/configure permissions. Configure writable collections through deployment configuration or the configuration API and register mock adapters through `demoConfigurationToken`; the writable collection list starts empty. Configuration uses optimistic revisions, daily reset supports IANA timezones, and disabled mocks fail closed. The published [integration Skill](skills/nocobase-app-plugin-demo-mode/SKILL.md) documents collection exceptions, scheduling and application-owned adapters.
+The administration page is built on `/api/demoMode/configuration`, with independent `demoMode.configuration` read/manage permissions. Configure writable collections through deployment configuration or the configuration API and register mock adapters through `demoConfigurationToken`; the writable collection list starts empty. Configuration uses optimistic revisions, daily reset supports IANA timezones, and disabled mocks fail closed. The published [integration Skill](skills/nocobase-app-plugin-demo-mode/SKILL.md) documents collection exceptions, scheduling and application-owned adapters.
 
 ### Collection exceptions
 
@@ -332,3 +332,11 @@ Agents is an optional peer, resolved when demo mode is enabled or an existing de
 Start with the Skill's [prerequisites](skills/nocobase-app-plugin-demo-mode/SKILL.md#required-host-capabilities) and [executable non-AI example](skills/nocobase-app-plugin-demo-mode/references/minimal-example.md). It supplies application-owned schema, business services, dataset, provider, permissions, protected API and page composition. Daily reset uses plugin defaults on the application's jobs service; add AI only when requested.
 
 Daily reset attempts use bounded retries. After an uncertain interruption they wait for manual recovery, and take over an operation that has not moved for an hour. See the [reset policy](skills/nocobase-app-plugin-demo-mode/references/policies.md) for retry and manual recovery behavior.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject demo-mode --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject demo-mode demo-sign-in demoModeStatus`. The application loads its copy in place of the original.
+
+Pages: `demo-sign-in`.
+
+The status and quick sign-in endpoints allow anonymous visitors. The model endpoints use their configured bearer key.

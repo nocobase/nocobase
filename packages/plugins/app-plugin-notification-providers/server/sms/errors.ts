@@ -11,9 +11,11 @@ export const SMS_ERROR_CODES = [
   'SMS_INVALID_PHONE',
   'SMS_AUTH_FAILED',
   'SMS_REGION_NOT_ALLOWED',
+  'SMS_ENDPOINT_INVALID',
   'SMS_INSUFFICIENT_BALANCE',
   'SMS_RATE_LIMITED',
   'SMS_PROVIDER_UNAVAILABLE',
+  'SMS_ABORTED',
   'SMS_REJECTED',
 ] as const;
 export type SmsErrorCode = (typeof SMS_ERROR_CODES)[number];
@@ -67,6 +69,12 @@ const descriptions: Readonly<Record<SmsErrorCode, SmsErrorDescription>> = {
     message:
       'The provider does not allow sending SMS to this country or region. Change the allowed countries or regions in the provider console.',
   },
+  SMS_ENDPOINT_INVALID: {
+    category: 'configuration',
+    outcome: 'permanent',
+    message:
+      'The provider endpoint redirected the request instead of answering it. Check the endpoint setting.',
+  },
   SMS_INSUFFICIENT_BALANCE: {
     category: 'provider',
     outcome: 'permanent',
@@ -84,6 +92,12 @@ const descriptions: Readonly<Record<SmsErrorCode, SmsErrorDescription>> = {
     outcome: 'unknown',
     message:
       'The provider is unavailable or did not answer. The message may or may not have been sent.',
+  },
+  SMS_ABORTED: {
+    category: 'timeout',
+    outcome: 'unknown',
+    message:
+      'The SMS request was aborted before the provider answered. The message may or may not have been sent.',
   },
   SMS_REJECTED: {
     category: 'provider',
@@ -159,6 +173,7 @@ export function safeIdentifier(value: string | undefined): string | undefined {
  * over this.
  */
 export function smsErrorCodeForStatus(status: number): SmsErrorCode {
+  if (status >= 300 && status < 400) return 'SMS_ENDPOINT_INVALID';
   if (status === 429) return 'SMS_RATE_LIMITED';
   if (status === 401 || status === 403) return 'SMS_AUTH_FAILED';
   if (status >= 500 || status === 408) return 'SMS_PROVIDER_UNAVAILABLE';
@@ -190,14 +205,14 @@ export function smsFailureResult(
   signal: AbortSignal,
 ): ProviderSendResult {
   if (error instanceof SmsProviderError) return smsErrorResult(error);
+  if (signal.aborted)
+    return smsErrorResult(new SmsProviderError('SMS_ABORTED'));
   return {
     status: 'submission_unknown',
     error: {
-      code: signal.aborted ? 'SMS_ABORTED' : 'SMS_UNEXPECTED_ERROR',
-      category: signal.aborted ? 'timeout' : 'unknown',
-      message: signal.aborted
-        ? 'The SMS request was aborted before the provider answered.'
-        : 'The SMS could not be submitted because of an unexpected error.',
+      code: 'SMS_UNEXPECTED_ERROR',
+      category: 'unknown',
+      message: 'The SMS could not be submitted because of an unexpected error.',
     },
   };
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createApp } from '../../server/app.js';
 import authConfig from '../../server/config/auth.js';
 
@@ -89,11 +90,23 @@ import {
   type ResolvedAppServerPlugins,
 } from '@nocobase/app-server/plugins';
 import authenticationServerPlugin from '@nocobase/app-plugin-authentication/server';
-import authorizationServerPlugin from '@nocobase/app-plugin-authorization/server';
+import authorizationServerPlugin, {
+  authorizationToken,
+} from '@nocobase/app-plugin-authorization/server';
+import {
+  requireAuthorization,
+  requireSettings,
+  settingsGuard,
+} from '@nocobase/app-plugin-authorization/server/route-kit';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import { DEFAULT_ACCESS_SETTINGS } from '@nocobase/app-plugin-authz-default-access/server/route-kit';
+import { SHARING_RULES_SETTINGS } from '@nocobase/app-plugin-authz-sharing-rules/server/route-kit';
+import { RESTRICTION_RULES_SETTINGS } from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
 
 import { createServer as createEmbeddedServer } from '../../server/embedded.ts';
 import { createStandaloneRuntimeScope } from '@nocobase/app-server/node';
 import appRuntime from '../../server/runtime.ts';
+import { runtimeWithoutPlugins } from '../helpers/reduced-runtime.js';
 import serverPlugins from '../../server/plugins.ts';
 import {
   createStandaloneServer,
@@ -116,6 +129,8 @@ type TestApp = Application<AppConfig> & CloseableResource;
 
 type TestStandaloneServerOptions = StandaloneServerOptions & {
   readonly clientDir?: string;
+  /** Configuration merged into the runtime test configuration file. */
+  readonly config?: Record<string, unknown>;
 };
 
 interface RegisteredTestDisposer {
@@ -139,6 +154,56 @@ function requestApp(
   const request =
     input instanceof Request ? input : new Request(input, requestInit);
   return app.fetch(request);
+}
+
+const ruleSettings = [
+  DEFAULT_ACCESS_SETTINGS,
+  SHARING_RULES_SETTINGS,
+  RESTRICTION_RULES_SETTINGS,
+];
+
+// Ejected routes import the installed plugin's current constants but still use settings guards.
+async function checkEjectedRuleAccess(
+  container: ServiceContainer,
+  headers: { cookie: string } | { 'x-api-key': string },
+) {
+  const isKey = 'x-api-key' in headers;
+  for (const id of ruleSettings) {
+    for (const [method, action] of [
+      ['GET', 'read'],
+      ['POST', 'create'],
+      ['PATCH', 'update'],
+      ['DELETE', 'delete'],
+    ]) {
+      const router = new Hono()
+        .onError((error, ctx) => {
+          // An unknown settings ID can also return 403. Check the actual denial reason.
+          if (!(error instanceof AuthorizationDeniedError)) throw error;
+          return ctx.json(
+            error.decision.reasons.map(({ code }) => code),
+            error.status,
+          );
+        })
+        .on(
+          method,
+          '/',
+          requireAuthorization(container),
+          settingsGuard(id, action),
+          async (ctx) => {
+            await requireSettings(ctx.var.authz, id, action);
+            return ctx.body(null, 204);
+          },
+        );
+      const response = await router.request('/', {
+        method,
+        headers: { origin: 'http://localhost', ...headers },
+      });
+      // The editor has View and Edit only. Keys cannot use any of the four actions.
+      const allowed = !isKey && (method === 'GET' || method === 'PATCH');
+      expect(response.status).toBe(allowed ? 204 : 403);
+      if (isKey) expect(await response.json()).toContain('KEY_HUMAN_ONLY');
+    }
+  }
 }
 
 afterEach(async () => {
@@ -331,9 +396,7 @@ describe('app server', () => {
       basePath: '/embedded-app-template-default',
     });
     const resolvedRuntime = await resolveAppRuntime(
-      {
-        ...appRuntime,
-        plugins: defineServerPlugins<AppConfig>([]),
+      runtimeWithoutPlugins({
         routes: [
           defineApiRoutes(() =>
             new Hono().get('/test-runtime', (c) => c.json({ ok: true })),
@@ -343,7 +406,7 @@ describe('app server', () => {
           ...appRuntime.serviceProviders,
           TestRuntimeApplicationProvider,
         ],
-      },
+      }),
       scope,
     );
     const application = createApp({
@@ -684,6 +747,41 @@ describe('app server', () => {
     }
   });
 
+  it('starts and serves its pages when the default disk is an S3 disk without a bucket', async () => {
+    const clientDir = mkdtempSync(
+      path.join(tmpdir(), 'nocobase-default-no-bucket-client-'),
+    );
+    tempDirs.push(clientDir);
+    writeFileSync(path.join(clientDir, 'index.html'), '<main>No bucket</main>');
+    // Every plugin that reads Drive while booting must leave it to first use, so an administrator can still sign in
+    // and open the file storage page to see why uploads fail.
+    const app = trackCloseable(
+      await createInstalledStandaloneServer({
+        viteDevUrl: false,
+        clientDir,
+        config: {
+          drive: {
+            default: 's3',
+            disks: {
+              s3: {
+                driver: 's3',
+                bucket: '',
+                region: 'us-east-1',
+                visibility: 'private',
+              },
+            },
+          },
+        },
+      }),
+    );
+    const response = await requestApp(
+      app,
+      `http://localhost${app.application.publicBasePath}/settings/file-storage`,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('No bucket');
+  });
+
   it('serves Users and API Keys with the application authentication and permissions', async () => {
     const app = trackCloseable(
       await createInstalledStandaloneServer({ viteDevUrl: false }),
@@ -692,20 +790,23 @@ describe('app server', () => {
     const anonymous = await requestApp(app, `${baseUrl}/api/users`);
     expect(anonymous.status).toBe(401);
 
-    const signIn = await requestApp(
-      app,
-      `${baseUrl}/api/auth/sign-in/username`,
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ username: 'nocobase', password: 'admin123' }),
-      },
-    );
-    expect(signIn.status).toBe(200);
-    const cookie = signIn.headers
-      .getSetCookie()
-      .map((header) => header.split(';')[0])
-      .join('; ');
+    const signIn = async (username: string, password: string) => {
+      const response = await requestApp(
+        app,
+        baseUrl + '/api/auth/sign-in/username',
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        },
+      );
+      expect(response.status).toBe(200);
+      return response.headers
+        .getSetCookie()
+        .map((header) => header.split(';')[0])
+        .join('; ');
+    };
+    const cookie = await signIn('nocobase', 'admin123');
     const users = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { cookie },
     });
@@ -727,11 +828,241 @@ describe('app server', () => {
       { headers: { 'x-api-key': key.key } },
     );
     expect(authenticated.status).toBe(200);
-    // Managing accounts is a person's only: the session lists users, no key does.
+    const { container } = app.application;
+    const checkRuleAccess = async (secret: string) => {
+      await checkEjectedRuleAccess(container, { 'x-api-key': secret });
+      for (const kind of [
+        'defaultAccess',
+        'sharingRules',
+        'restrictionRules',
+      ]) {
+        for (const [method, suffix] of [
+          ['GET', ''],
+          ['POST', ''],
+          ['PATCH', '/test'],
+          ['DELETE', '/test'],
+          ['GET', '/options'],
+          ['GET', '/records/user'],
+          ['GET', '/subjects/user'],
+          ['POST', '/subjects/user/resolve'],
+        ]) {
+          const url = baseUrl + '/api/authorization/' + kind + suffix;
+          const response = await requestApp(app, url, {
+            method,
+            headers: { 'x-api-key': secret },
+          });
+          const removed =
+            kind === 'defaultAccess' && suffix.startsWith('/subjects');
+          expect(response.status).toBe(removed ? 404 : 403);
+        }
+      }
+    };
+    await checkRuleAccess(key.key);
+    // Following the administrator grants neither key management nor other session-only operations.
+    for (const [method, path] of [
+      ['GET', 'authentication/settings'],
+      ['GET', 'apiKeys/grantable'],
+      ['POST', 'webPush/subscriptions'],
+      ['PATCH', 'webPush/subscriptions/missing'],
+      ['POST', 'webPush/subscriptions/missing/test'],
+      ['DELETE', 'webPush/subscriptions/missing'],
+    ]) {
+      const denied = await requestApp(app, baseUrl + '/api/' + path, {
+        method,
+        headers: { 'x-api-key': key.key },
+      });
+      expect({ path, status: denied.status }).toEqual({ path, status: 403 });
+    }
+    // A key that follows its administrator has no explicit directory grant.
     const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { 'x-api-key': key.key },
     });
     expect(keyUsers.status).toBe(403);
+
+    const {
+      data: [admin],
+    } = (await users.json()) as { data: { id: string }[] };
+    const peer = await requestApp(app, `${baseUrl}/api/users`, {
+      method: 'POST',
+      headers: {
+        cookie,
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+      },
+      body: JSON.stringify({
+        name: 'Directory peer',
+        username: 'directorypeer',
+        password: 'Directory-test-123!',
+        email: 'peer@example.test',
+      }),
+    });
+    expect(peer.status).toBe(201);
+    const peerId = ((await peer.json()) as { data: { id: string } }).data.id;
+    const sets = container.resolve(authorizationToken).permissionSets;
+    await sets.create({
+      key: 'rule-editor',
+      grants: ruleSettings.map((id) => ({
+        resource: { type: 'resource', id },
+        actions: [{ action: 'view' }, { action: 'edit' }],
+      })),
+    });
+    await sets.assign({
+      subject: { type: 'user', id: peerId },
+      permissionSet: 'rule-editor',
+    });
+    await checkEjectedRuleAccess(container, {
+      cookie: await signIn('directorypeer', 'Directory-test-123!'),
+    });
+
+    const requestKey = async (path: string, grants: unknown[]) => {
+      const response = await requestApp(app, `${baseUrl}/api/${path}`, {
+        method: 'POST',
+        headers: {
+          cookie,
+          origin: 'http://localhost',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: `directory-${path}`,
+          expiresInDays: 7,
+          permissions: { grants },
+        }),
+      });
+      return response;
+    };
+    const issue = async (path: string, grants: unknown[]) => {
+      const response = await requestKey(path, grants);
+      expect(response.status).toBe(201);
+      return ((await response.json()) as { data: { secret: string } }).data
+        .secret;
+    };
+    const withoutRead = await issue('systemApiKeys', []);
+    expect(
+      (
+        await requestApp(app, `${baseUrl}/api/users`, {
+          headers: { 'x-api-key': withoutRead },
+        })
+      ).status,
+    ).toBe(403);
+    for (const path of ['systemApiKeys', 'apiKeys']) {
+      const directory = { type: 'resource', id: 'users' };
+      expect(
+        (
+          await requestKey(path, [
+            { resource: directory, actions: [{ action: 'resetPassword' }] },
+          ])
+        ).status,
+      ).toBe(400);
+      const selected = await issue(path, [
+        {
+          resource: directory,
+          actions: [
+            {
+              action: 'view',
+              policy: {
+                type: 'composite',
+                scopes: { user: { type: 'records', ids: [admin.id] } },
+              },
+            },
+          ],
+        },
+      ]);
+      await checkRuleAccess(selected);
+      const limited = await requestApp(app, baseUrl + '/api/users', {
+        headers: { 'x-api-key': selected },
+      });
+      expect(await limited.json()).toMatchObject({
+        data: [{ id: admin.id }],
+        meta: { total: 1 },
+      });
+      const legacy = await issue(path, [
+        { resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] },
+      ]);
+      expect(
+        (
+          await requestApp(app, baseUrl + '/api/users', {
+            headers: { 'x-api-key': legacy },
+          })
+        ).status,
+      ).toBe(200);
+      const secret = await issue(path, [
+        {
+          resource: { type: 'resource', id: 'users' },
+          actions: [{ action: 'view' }],
+        },
+      ]);
+      const call = async (suffix: string, method = 'GET', body?: unknown) =>
+        requestApp(app, `${baseUrl}/api/users${suffix}`, {
+          method,
+          headers: { 'x-api-key': secret, 'content-type': 'application/json' },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      const list = await call('');
+      expect(list.status).toBe(200);
+      const { data } = (await list.json()) as {
+        data: Record<string, unknown>[];
+      };
+      const account = data.find((item) => item.id === admin.id)!;
+      expect(account).toMatchObject({
+        id: admin.id,
+        roleScopes: expect.any(Object),
+      });
+      expect(Object.keys(account).sort()).toEqual([
+        'createdAt',
+        'disabledAt',
+        'email',
+        'emailVerified',
+        'id',
+        'name',
+        'roleScopes',
+        'updatedAt',
+        'username',
+      ]);
+      const profile = await call(`/${admin.id}`);
+      expect(profile.status).toBe(200);
+      expect(await profile.json()).toEqual({ data: account });
+      for (const suffix of ['/options', '/scopes/types', '/scopes/candidates'])
+        expect((await call(suffix)).status).toBe(200);
+      const conditions = [{ type: 'users', params: { userIds: [admin.id] } }];
+      const resolved = await call('/scopes/resolve', 'POST', { conditions });
+      expect(resolved.status).toBe(200);
+      expect(await resolved.json()).toMatchObject({
+        data: { userIds: [admin.id] },
+      });
+      expect(
+        (
+          await call('/scopes/resolve', 'POST', {
+            conditions,
+            subjectId: peerId,
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await call('/scopes/resolve', 'POST', {
+            conditions,
+            subjectId: randomUUID(),
+          })
+        ).status,
+      ).toBe(404);
+      for (const [method, suffix] of [
+        ['POST', ''],
+        ['POST', '/invitations'],
+        ['PATCH', '/' + admin.id],
+        ['DELETE', '/' + admin.id],
+        ['PUT', '/' + admin.id + '/roleScopes/app'],
+        ...['disable', 'enable', 'resetPassword', 'revokeSessions'].map(
+          (action) => ['POST', '/' + admin.id + '/' + action],
+        ),
+        ['GET', '/me/preferences'],
+        ['PATCH', '/me/preferences'],
+        ['PUT', '/me/preferences/theme'],
+        ['DELETE', '/me/preferences/theme'],
+      ]) {
+        expect((await call(suffix, method)).status).toBe(403);
+      }
+    }
     const revoked = await requestApp(
       app,
       `${baseUrl}/api/auth/api-key/delete`,
@@ -1399,7 +1730,11 @@ async function createIsolatedStandaloneServer(
     env: {
       DB_MIGRATIONS_AUTO_RUN: 'true',
       ...options.env,
-      APP_CONFIG_FILE: await writeRuntimeTestConfig(databaseDir, options.env),
+      APP_CONFIG_FILE: await writeRuntimeTestConfig(
+        databaseDir,
+        options.env,
+        options.config,
+      ),
     },
     paths: {
       rootDir: sourceRoot,
@@ -1545,6 +1880,7 @@ function createMockQuery(
 async function writeRuntimeTestConfig(
   directory: string,
   env: Readonly<Record<string, string | undefined>> = {},
+  extra: Record<string, unknown> = {},
 ): Promise<string> {
   const config = await createTestAppConfig({
     connections: ['main'],
@@ -1577,6 +1913,7 @@ async function writeRuntimeTestConfig(
           main: { seeds: { autoRun: env.DB_SEEDS_AUTO_RUN === 'true' } },
         },
       },
+      ...extra,
     },
   });
   testConfigs.push(config);

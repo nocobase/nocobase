@@ -1,5 +1,86 @@
 # @nocobase/app-testing
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-cli@3.0.0-beta.1
+  - @nocobase/db-mssql@3.0.0-beta.1
+  - @nocobase/db-mysql@3.0.0-beta.1
+  - @nocobase/db-oracle@3.0.0-beta.1
+  - @nocobase/db-postgres@3.0.0-beta.1
+  - @nocobase/db-sqlite@3.0.0-beta.1
+  - @nocobase/db-testing@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.13
+
+### Patch Changes
+
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [0caea49]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/app-cli@1.0.0-beta.48
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/db-sqlite@0.1.0-beta.7
+  - @nocobase/db-postgres@0.1.0-beta.8
+  - @nocobase/db-mysql@0.1.0-beta.9
+  - @nocobase/db-mssql@0.1.0-beta.10
+  - @nocobase/db-oracle@0.1.0-beta.7
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.19
+
+## 0.1.0-beta.12
+
+### Minor Changes
+
+- c48fc3c: An application can take over a page or an API route it does not own. `nocobase plugin eject <package> <unit...>` copies a plugin's page or endpoint into `client/overrides/<package>/` or `server/overrides/<package>/`, at the path it has in the plugin, and generates the registrations in `client/overrides/index.ts` and `server/overrides/index.ts`; `--list`, `--status`, `--merged`, `--check`, `--sync` and `--remove` list, compare, record, verify, regenerate and undo. A route that cannot be ejected is overridden by a module written by hand under `server/overrides/_app/`.
+
+  The server runtime definition accepts `apiRouteOverrides`: each route takes the place of the plugin or framework route with the same method and path, in place, or takes a single path under a catch-all route such as `/auth/*`. Start fails when an override matches nothing and when an endpoint is overridden twice, and `Application#overriddenApiRoutes` lists what was taken over. A client route component override keeps the route's presentation with `presentation: 'inherit'`.
+
+  User management is the first plugin written this way: every endpoint is one route file built from `@nocobase/app-plugin-users/server/route-kit`, the Users list and the user form are thin pages built from exported hooks and components, the client is published as TypeScript source with declarations, and the package ships its server source. On a phone the Users list now keeps its table rather than showing a card per user. An anonymous request to a path under `/api/users/` that no route answers is now `404` instead of `401`.
+
+  The Default template wires both registration modules into its runtime and tests that every overridden route requires sign-in and that the directories match their registrations, with `requestOverriddenApiRoutesAnonymously()` and the `application` option of `renderWithApp()` from `@nocobase/app-testing`. The application, upgrade, plugin development and Users Skills describe the workflow.
+
+### Patch Changes
+
+- f4e2488: Add a test helper that mounts each ejectable API route by itself and checks its anonymous access policy.
+- Updated dependencies [ba83269]
+- Updated dependencies [f4e2488]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-cli@1.0.0-beta.47
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
 ## 0.1.0-beta.11
 
 ### Patch Changes

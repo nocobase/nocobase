@@ -1,4 +1,5 @@
 import type { Config } from '@oclif/core';
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import {
   chmod,
@@ -15,7 +16,7 @@ import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { runCommand as runPackageManager } from '../src/lib/run-command.ts';
-import { loadTestConfig, runCommand } from './helpers.ts';
+import { loadTestConfig, packageRoot, runCommand } from './helpers.ts';
 
 const created: string[] = [];
 const require = createRequire(import.meta.url);
@@ -41,10 +42,14 @@ async function createAppWithInstalledPlugin({
   client = true,
   server = true,
   skills = true,
+  pluginName = 'audit-log',
+  pluginPolicy,
 }: {
   client?: boolean;
   server?: boolean;
   skills?: boolean;
+  pluginName?: string;
+  pluginPolicy?: string;
 } = {}): Promise<string> {
   const appRoot = await mkdtemp(
     path.join(os.tmpdir(), 'nb3-register-command-'),
@@ -68,19 +73,20 @@ async function createAppWithInstalledPlugin({
     appRoot,
     'node_modules',
     '@nocobase',
-    'app-plugin-audit-log',
+    `app-plugin-${pluginName}`,
   );
   await mkdir(pluginRoot, { recursive: true });
   await writeFile(
     path.join(pluginRoot, 'package.json'),
     `${JSON.stringify(
       {
-        name: '@nocobase/app-plugin-audit-log',
+        name: `@nocobase/app-plugin-${pluginName}`,
         version: '1.0.0',
         exports: {
           ...(client ? { './client': './client/index.js' } : {}),
           ...(server ? { './server': './server/index.js' } : {}),
         },
+        ...(pluginPolicy === undefined ? {} : { nocobase: { pluginPolicy } }),
       },
       null,
       2,
@@ -162,15 +168,23 @@ describe('app plugin register command', () => {
       appRoot,
       '--no-install',
     ]);
-    const unregistered = await runCommand(config, 'plugin:remove', [
-      'audit-log',
-      '--dir',
-      appRoot,
-      '--no-install',
-      '--dry-run',
-      '--json',
-    ]);
-    const unregisterResponse = JSON.parse(unregistered.stdout) as {
+    // Run outside the application without Vitest's module loader, as a workspace caller does.
+    const unregistered = execFileSync(
+      process.execPath,
+      [
+        path.join(packageRoot, 'bin/run.js'),
+        'plugin',
+        'remove',
+        'audit-log',
+        '--dir',
+        appRoot,
+        '--no-install',
+        '--dry-run',
+        '--json',
+      ],
+      { cwd: packageRoot, encoding: 'utf8' },
+    );
+    const unregisterResponse = JSON.parse(unregistered) as {
       result: { skillRemovals: string[]; plan: { removedFrom: string[] } };
     };
     expect(unregisterResponse).toMatchObject({
@@ -489,6 +503,133 @@ describe('app plugin register command', () => {
     expect(server.indexOf('app-plugin-audit-log')).toBeLessThan(
       server.indexOf('app-plugin-knowledge'),
     );
+  });
+
+  it('refuses to enable a plugin whose required plugins are not registered, unless the command names them', async () => {
+    const appRoot = await createAppWithInstalledPlugin();
+    const knowledge = path.join(
+      appRoot,
+      'node_modules',
+      '@nocobase',
+      'app-plugin-knowledge',
+    );
+    await mkdir(knowledge, { recursive: true });
+    await writeFile(
+      path.join(knowledge, 'package.json'),
+      JSON.stringify({
+        name: '@nocobase/app-plugin-knowledge',
+        version: '1.0.0',
+        exports: { './server': './server/index.js' },
+        peerDependencies: {
+          '@nocobase/app-plugin-audit-log': '*',
+          '@nocobase/app-plugin-agents': '*',
+        },
+        peerDependenciesMeta: {
+          '@nocobase/app-plugin-agents': { optional: true },
+        },
+      }),
+    );
+    const previousExitCode = process.exitCode;
+    let refused: string;
+    try {
+      ({ stdout: refused } = await runCommand(config, 'plugin:register', [
+        'knowledge',
+        '--dir',
+        appRoot,
+        '--no-install',
+        '--no-skills',
+        '--json',
+      ]));
+    } finally {
+      process.exitCode = previousExitCode;
+    }
+    expect(JSON.parse(refused)).toMatchObject({
+      ok: false,
+      error: {
+        code: 'PLUGIN_REQUIREMENT_MISSING',
+        message: expect.stringContaining(
+          'requires @nocobase/app-plugin-audit-log, which is not registered; nothing was registered.',
+        ),
+      },
+    });
+    expect(
+      JSON.parse(await readFile(path.join(appRoot, 'package.json'), 'utf8'))
+        .dependencies ?? {},
+    ).not.toHaveProperty('@nocobase/app-plugin-knowledge');
+
+    // The optional peer is never required; the required one may follow in the same command.
+    const { stdout } = await runCommand(config, 'plugin:register', [
+      'knowledge',
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+      '--no-skills',
+      '--json',
+    ]);
+    expect(JSON.parse(stdout)).toMatchObject({ ok: true, status: 'success' });
+  });
+
+  it('requires the plugins a plugin depends on, and counts a declared Skills-only plugin as enabled', async () => {
+    const appRoot = await createAppWithInstalledPlugin();
+    const install = async (name: string, manifest: Record<string, unknown>) => {
+      const directory = path.join(appRoot, 'node_modules', '@nocobase', name);
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        path.join(directory, 'package.json'),
+        JSON.stringify({
+          name: `@nocobase/${name}`,
+          version: '1.0.0',
+          ...manifest,
+        }),
+      );
+    };
+    await install('app-plugin-reports', {
+      exports: { './server': './server/index.js' },
+      dependencies: { '@nocobase/app-plugin-audit-log': '^1.0.0' },
+      peerDependencies: { '@nocobase/app-plugin-print': '*' },
+    });
+    // Ships only Skills: no entry to register, enabled by being declared.
+    await install('app-plugin-print', { exports: { './client': null } });
+    const run = async (...names: string[]) => {
+      const previousExitCode = process.exitCode;
+      try {
+        const { stdout } = await runCommand(config, 'plugin:register', [
+          ...names,
+          '--dir',
+          appRoot,
+          '--no-install',
+          '--no-skills',
+          '--json',
+        ]);
+        return JSON.parse(stdout) as {
+          ok: boolean;
+          error?: { code: string; message: string };
+        };
+      } finally {
+        process.exitCode = previousExitCode;
+      }
+    };
+
+    const refused = await run('reports');
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_REQUIREMENT_MISSING' },
+    });
+    expect(refused.error?.message).toContain(
+      'requires @nocobase/app-plugin-audit-log, @nocobase/app-plugin-print, which are not registered',
+    );
+
+    const manifestPath = path.join(appRoot, 'package.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    await writeFile(
+      manifestPath,
+      JSON.stringify({
+        ...manifest,
+        dependencies: { '@nocobase/app-plugin-print': '^1.0.0' },
+      }),
+    );
+    expect(await run('audit-log', 'reports')).toMatchObject({ ok: true });
   });
 
   it('keeps what it registered when a later plugin fails, and checks every name before writing', async () => {
@@ -1023,6 +1164,17 @@ describe('app plugin register command', () => {
       ),
     ).resolves.toEqual(before);
 
+    // Like unregister, remove refuses while the application's own code still imports the plugin.
+    const consumer = path.join(appRoot, 'client', 'consumer.ts');
+    await writeFile(
+      consumer,
+      `export * from '@nocobase/app-plugin-audit-log/client';`,
+    );
+    await expect(runCommand(config, 'plugin:remove', args)).rejects.toThrow(
+      'client/consumer.ts',
+    );
+    await rm(consumer);
+
     await runCommand(config, 'plugin:remove', args);
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as {
       dependencies?: Record<string, string>;
@@ -1426,5 +1578,205 @@ describe('app plugin register command', () => {
         '  copy nocobase-app-plugin-audit-log (@nocobase/app-plugin-audit-log)',
       ].join('\n'),
     );
+  });
+
+  it.each(['approval', 'task-center'])(
+    'refuses first registration of deprecated %s and recommends approvals',
+    async (pluginName) => {
+      const appRoot = await createAppWithInstalledPlugin({
+        pluginName,
+        pluginPolicy: 'deprecated',
+        skills: false,
+      });
+      const packageName = `@nocobase/app-plugin-${pluginName}`;
+      const manifest = path.join(appRoot, 'package.json');
+      // Installation alone does not count as a runtime registration.
+      const original = JSON.stringify({
+        dependencies: { [packageName]: '^1.0.0' },
+      });
+      await writeFile(manifest, original);
+      const args = [packageName, '--dir', appRoot, '--no-install', '--json'];
+      const previousExitCode = process.exitCode;
+      try {
+        const refused = await runCommand(config, 'plugin:register', args);
+        expect(JSON.parse(refused.stdout)).toMatchObject({
+          ok: false,
+          error: {
+            code: 'PLUGIN_DEPRECATED',
+            suggestions: [
+              {
+                message: expect.stringContaining(
+                  '@nocobase/app-plugin-approvals',
+                ),
+              },
+              { message: expect.stringContaining('--allow-deprecated') },
+            ],
+          },
+        });
+      } finally {
+        process.exitCode = previousExitCode;
+      }
+      expect(await readFile(manifest, 'utf8')).toBe(original);
+      expect(existsSync(path.join(appRoot, 'server/plugins.ts'))).toBe(false);
+      const allowed = await runCommand(config, 'plugin:register', [
+        ...args,
+        '--allow-deprecated',
+      ]);
+      expect(JSON.parse(allowed.stdout)).toMatchObject({ status: 'success' });
+      const repeated = await runCommand(config, 'plugin:register', args);
+      expect(JSON.parse(repeated.stdout)).toMatchObject({
+        status: 'success-noop',
+      });
+    },
+  );
+
+  it.each([
+    { name: 'approval', disabled: false, preinstalled: false },
+    { name: 'approval', disabled: true, preinstalled: false },
+    { name: 'task-center', disabled: false, preinstalled: false },
+    { name: 'task-center', disabled: false, preinstalled: true },
+  ])(
+    'restores dependencies after rejecting $name (disabled=$disabled, preinstalled=$preinstalled)',
+    async ({ name, disabled, preinstalled }) => {
+      const appRoot = await mkdtemp(
+        path.join(os.tmpdir(), 'nb3-register-install-'),
+      );
+      created.push(appRoot);
+      const packageName = `@nocobase/app-plugin-${name}`;
+      const skill = `nocobase-app-plugin-${name}`;
+      const vendor = path.join(appRoot, 'vendor', name);
+      const range = `file:vendor/${name}`;
+      await mkdir(path.join(vendor, 'skills', skill), { recursive: true });
+      await writeFile(
+        path.join(vendor, 'skills', skill, 'SKILL.md'),
+        '# Legacy',
+      );
+      await writeFile(
+        path.join(vendor, 'package.json'),
+        JSON.stringify({
+          name: packageName,
+          version: '1.0.0',
+          exports: name === 'approval' ? { './server': './server.js' } : {},
+          nocobase: { pluginPolicy: 'deprecated' },
+        }),
+      );
+      const manifest = path.join(appRoot, 'package.json');
+      const lockfile = path.join(appRoot, 'pnpm-lock.yaml');
+      await writeFile(
+        manifest,
+        JSON.stringify({ name: 'demo-app', private: true }),
+      );
+      if (preinstalled) {
+        await runPackageManager(
+          'pnpm',
+          ['add', '--save-dev', `${packageName}@${range}`],
+          { cwd: appRoot },
+        );
+      }
+      const original = await readFile(manifest, 'utf8');
+      const lock = preinstalled ? await readFile(lockfile, 'utf8') : undefined;
+      const args = [packageName, '--dir', appRoot, '--version', range];
+      if (disabled) args.push('--disabled');
+      const expectRefusal = async () => {
+        await expect(
+          runCommand(config, 'plugin:register', args),
+        ).rejects.toMatchObject({
+          errorCode: 'PLUGIN_DEPRECATED',
+        });
+        expect(await readFile(manifest, 'utf8')).toBe(original);
+        if (lock === undefined) expect(existsSync(lockfile)).toBe(false);
+        else expect(await readFile(lockfile, 'utf8')).toBe(lock);
+      };
+      await expectRefusal();
+      if (name === 'task-center') await expectRefusal();
+      const syncedSkill = path.join(
+        appRoot,
+        '.agents',
+        'skills',
+        skill,
+        'SKILL.md',
+      );
+      await runCommand(config, 'skills:sync', ['--dir', appRoot]);
+      expect(existsSync(syncedSkill)).toBe(preinstalled);
+      if (name === 'task-center' && !preinstalled) {
+        const allowed = await runCommand(config, 'plugin:register', [
+          ...args,
+          '--allow-deprecated',
+          '--json',
+        ]);
+        expect(JSON.parse(allowed.stdout)).toMatchObject({ status: 'success' });
+        expect(existsSync(syncedSkill)).toBe(true);
+        const repeated = await runCommand(config, 'plugin:register', [
+          name,
+          '--dir',
+          appRoot,
+          '--no-install',
+          '--json',
+        ]);
+        expect(JSON.parse(repeated.stdout)).toMatchObject({
+          status: 'success-noop',
+        });
+      }
+    },
+    30_000,
+  );
+
+  it('warns when registering or inspecting a deprecated plugin', async () => {
+    const appRoot = await createAppWithInstalledPlugin({
+      pluginPolicy: 'deprecated',
+    });
+    const expectedWarning =
+      '@nocobase/app-plugin-audit-log is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.';
+
+    const dryRun = await runCommand(config, 'plugin:register', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+      '--allow-deprecated',
+      '--dry-run',
+      '--json',
+    ]);
+    expect(JSON.parse(dryRun.stdout)).toMatchObject({
+      ok: true,
+      command: 'plugin register',
+      status: 'success-noop',
+      warnings: [expectedWarning],
+    });
+
+    const registered = await runCommand(config, 'plugin:register', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+      '--allow-deprecated',
+      '--json',
+    ]);
+    expect(JSON.parse(registered.stdout)).toMatchObject({
+      ok: true,
+      command: 'plugin register',
+      status: 'success',
+      warnings: [expectedWarning],
+    });
+
+    const inspected = await runCommand(config, 'plugin:inspect', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--json',
+    ]);
+    expect(JSON.parse(inspected.stdout)).toMatchObject({
+      ok: true,
+      command: 'plugin inspect',
+      status: 'success',
+      result: {
+        consistent: true,
+        plugin: {
+          packageName: '@nocobase/app-plugin-audit-log',
+          pluginPolicy: 'deprecated',
+        },
+      },
+      warnings: [expectedWarning],
+    });
   });
 });

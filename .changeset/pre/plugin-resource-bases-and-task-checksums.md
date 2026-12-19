@@ -19,7 +19,6 @@
 '@nocobase/app-plugin-users': patch
 '@nocobase/app-server': major
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/create-plugin': patch
 '@nocobase/db': minor
 '@nocobase/dev-config': minor

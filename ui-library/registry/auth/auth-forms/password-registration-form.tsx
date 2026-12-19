@@ -130,6 +130,7 @@ export function PasswordRegistrationForm({
             id={ids.name}
             name='name'
             onChange={set('name')}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             value={values.name}
             {...invalidProps(ids.name, fieldErrors?.name)}
@@ -145,6 +146,7 @@ export function PasswordRegistrationForm({
             id={ids.username}
             name='username'
             onChange={set('username')}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             value={values.username}
             {...invalidProps(ids.username, fieldErrors?.username)}
@@ -160,6 +162,7 @@ export function PasswordRegistrationForm({
             id={ids.email}
             name='email'
             onChange={set('email')}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             type='email'
             value={values.email}
@@ -176,6 +179,7 @@ export function PasswordRegistrationForm({
             id={ids.password}
             name='password'
             onChange={set('password')}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             type='password'
             value={values.password}
@@ -192,6 +196,7 @@ export function PasswordRegistrationForm({
             id={ids.confirmation}
             name='confirmation'
             onChange={set('confirmation')}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             type='password'
             value={values.confirmation}

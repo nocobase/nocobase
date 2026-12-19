@@ -165,6 +165,15 @@ it('offers database rules without unsupported create actions and never confuses 
     ['update', undefined],
     ['delete', undefined],
   ]);
+  const options = {
+    ...catalog,
+    collections: [
+      { ...catalog.collections[0]!, recordAccess: ['customFilter'] },
+    ],
+  };
+  expect(
+    ruleScopes(collection, options).map(({ recordAccess }) => recordAccess),
+  ).toEqual([['customFilter'], ['customFilter'], ['customFilter']]);
   expect(new Set(scopes.map((scope) => scope.id)).size).toBe(scopes.length);
 });
 

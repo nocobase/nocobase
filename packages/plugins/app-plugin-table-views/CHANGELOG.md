@@ -1,0 +1,176 @@
+# @nocobase/app-plugin-table-views
+
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [a1191ca]
+- Updated dependencies [eb81b81]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/repository-input@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- Updated dependencies [b8bc80f]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [9432400]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [87aa522]
+- Updated dependencies [78ef556]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [c86221c]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.47
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+  - @nocobase/repository-input@0.1.0-beta.4
+
+## 0.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.46
+
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- f4e2488: Publish source and support ejecting pages and API routes from the database explorer, demo mode, file, foundation, i18n, notification, in-app notification, web push, scheduler, table views and verification plugins. The eject command also accepts hyphenated client route names.
+- Updated dependencies [0709d4e]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+- e90ca5b: Keep newer table settings visible when an earlier automatic save finishes.
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+  - @nocobase/app-server@5.0.0-beta.16
+  - @nocobase/app-plugin-authentication@2.0.0-beta.29
+
+## 0.1.0-beta.0
+
+### Minor Changes
+
+- 1928595: Add `@nocobase/app-plugin-table-views`, personal table settings for server-paged lists. Each person can arrange a registered table's columns (order, visibility, display names, widths, frozen leading columns), sort, default conditions, row height and rows per page, and export the rows it shows as CSV; someone with the publish permission can make an arrangement everyone's default. The plugin stores at most one record per person and table and one everyone default per table, enforced by a unique index on every supported database, and two first saves at once become one record. `registerTableViewPermissions` lists "Use table settings" and "Set everyone's table default" in the permission workspace of an application without operations of its own, and `operationTableViewAccess` guards a table with permission checks. Applications that ran the earlier saved-views version of this plugin keep each person's settings in effect and each table's newest everyone default; the `202612030001_table_views_one_per_person` migration deletes shared views and every other saved view. The plugin does nothing until an application registers it.
+
+### Patch Changes
+
+- 1928595: Preinstall `@nocobase/app-plugin-table-views` (personal table settings) in the Default and Examples templates without registering it, so new and upgraded applications look and behave exactly as before: no `tableViews` table, no route, no permission and no request until `pnpm nocobase plugin register table-views`. The plugin's Skill arrives with it and says which lists to offer table settings for and how to turn them on. In Examples, the procurement list shows personal table settings, export and the Business › Table settings permissions once the plugin is registered, and its plain list until then. The `nocobase-app-development` Skill points list pages to the plugin, and the `nocobase-app-upgrade` Skill keeps the plugin unregistered during an upgrade and merges the `DataTable` extension props only when a table turns the settings on. The Default and Examples DataTable tests now compare the table without the extension props with its markup from before them.
+- @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+
+## 0.0.1
+
+### Patch Changes
+
+- Add the initial plugin scaffold.

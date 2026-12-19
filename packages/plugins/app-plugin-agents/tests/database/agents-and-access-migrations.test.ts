@@ -1,3 +1,4 @@
+import { stringArray } from '../../server/kernel/values.js';
 import path from 'node:path';
 
 import { describeMigration } from '@nocobase/app-testing/server';
@@ -531,5 +532,249 @@ describeMigration('202611210001_ag_settings_grants', {
         .where('key', '=', '202611210001_ag_settings_grants')
         .execute(),
     ).toEqual([]);
+  },
+});
+
+describeMigration('202612130003_agent_access', {
+  sources: [
+    {
+      packageName: '@nocobase/app-plugin-authorization',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../../app-plugin-authorization/database/migrations',
+      ),
+    },
+    {
+      packageName: '@nocobase/app-plugin-agents',
+      directory: path.resolve(import.meta.dirname, '../../database/migrations'),
+    },
+  ],
+  before: async ({ connection }) => {
+    for (const [key, grants] of Object.entries(SETS))
+      await connection.query
+        .insertInto('authorizationPermissionSets')
+        .values({
+          id: key,
+          key,
+          title: null,
+          grants: JSON.stringify(grants),
+          revision: 'before',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+
+    await connection.repository('agAgents').createOne({
+      values: {
+        id: 'assistant',
+        name: 'Assistant',
+        type: 'runner',
+        source: 'runner',
+        ownerUserId: 'owner',
+        actions: [
+          'agents.agents/edit.related',
+          'agents.services/manage',
+          'agents.skills/manage',
+          'other/read',
+        ],
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    });
+  },
+  up: async ({ connection }) => {
+    const sets = await grantsOf(connection);
+    expect(
+      actions(sets['agent-manager'].grants, 'resource', 'agents.agents'),
+    ).toEqual(['manage', 'read']);
+    expect(
+      actions(sets['agent-manager'].grants, 'page', 'settings.agents'),
+    ).toEqual(['access']);
+    expect(
+      actions(sets['usage-reader'].grants, 'page', 'settings.usage'),
+    ).toEqual([]);
+    expect(
+      stringArray(
+        (
+          await connection
+            .repository('agAgents')
+            .findOne({ filter: { id: 'assistant' } })
+        )?.actions,
+      ),
+    ).toEqual([
+      'agents.workspace/edit.related',
+      'agents.skills/manage',
+      'other/read',
+    ]);
+  },
+  down: async ({ connection }) => {
+    expect((await grantsOf(connection))['agent-manager'].grants).toEqual(
+      SETS['agent-manager'],
+    );
+    expect(
+      stringArray(
+        (
+          await connection
+            .repository('agAgents')
+            .findOne({ filter: { id: 'assistant' } })
+        )?.actions,
+      ),
+    ).toEqual([
+      'agents.agents/edit.related',
+      'agents.services/manage',
+      'agents.skills/manage',
+      'other/read',
+    ]);
+  },
+});
+
+describeMigration('202612150001_ag_agent_action_scope', {
+  sources: [
+    {
+      packageName: '@nocobase/app-plugin-agents',
+      directory: path.resolve(import.meta.dirname, '../../database/migrations'),
+    },
+  ],
+  before: async ({ connection }) => {
+    await connection.repository('agAgents').createOne({
+      values: {
+        id: 'legacy-agent',
+        name: 'Legacy',
+        type: 'runner',
+        source: 'runner',
+        ownerUserId: 'owner',
+        actions: ['crm.deals/view'],
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    });
+  },
+  up: async ({ connection }) => {
+    const legacy = await connection
+      .repository('agAgents')
+      .findOne({ filter: { id: 'legacy-agent' } });
+    expect(legacy).toBeTruthy();
+    expect(legacy?.actionScope ?? null).toBeNull();
+    await connection.repository('agAgents').updateMany({
+      filter: { id: 'legacy-agent' },
+      values: { actionScope: 'caller_business' },
+    });
+    const updated = await connection
+      .repository('agAgents')
+      .findOne({ filter: { id: 'legacy-agent' } });
+    expect(updated?.actionScope).toBe('caller_business');
+    await connection.repository('agAgents').updateMany({
+      filter: { id: 'legacy-agent' },
+      values: { actionScope: null },
+    });
+  },
+  down: async ({ connection }) => {
+    const legacy = await connection
+      .repository('agAgents')
+      .findOne({ filter: { id: 'legacy-agent' } });
+    expect(legacy).toBeTruthy();
+    expect(
+      Object.hasOwn(legacy as Record<string, unknown>, 'actionScope'),
+    ).toBe(false);
+  },
+});
+
+const resource = (id: string, ...names: string[]): Grant => ({
+  resource: { type: 'resource', id },
+  actions: names.map((action) => ({ action })),
+});
+const oldUse = resource('agents.mcp', 'use');
+const use = resource('agents.mcpClient', 'use');
+const read = resource('agents.mcp', 'read');
+const configure = resource('agents.mcp', 'read', 'manage');
+const oldRoles = {
+  client: [oldUse],
+  viewer: [read],
+  manager: [page('settings.mcp'), configure],
+  combined: [resource('agents.mcp', 'read', 'use', 'manage')],
+  'system-key-service': [oldUse],
+};
+const oldKeys = {
+  personal: [resource('agents.mcp', 'read', 'use')],
+  system: [oldUse],
+  reader: [read],
+};
+async function keyGrants(connection: DatabaseConnection) {
+  const rows = await connection.query
+    .selectFrom('apikey')
+    .select(['id', 'permissions'])
+    .execute();
+  return Object.fromEntries(
+    rows.map(({ id, permissions }) => [id, JSON.parse(String(permissions))]),
+  );
+}
+
+describeMigration('202612170001_ag_mcp_client_access', {
+  sources: [
+    ...sources,
+    ...['authorization', 'api-keys'].map((plugin) => ({
+      packageName: '@nocobase/app-plugin-' + plugin,
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../../app-plugin-' + plugin + '/database/migrations',
+      ),
+    })),
+  ],
+  before: async ({ connection }) => {
+    const { query } = connection;
+    const dates = { createdAt: NOW, updatedAt: NOW };
+    for (const [key, grants] of Object.entries(oldRoles))
+      await query
+        .insertInto('authorizationPermissionSets')
+        .values({
+          ...dates,
+          id: key,
+          key,
+          grants: JSON.stringify(grants),
+          revision: 'before',
+        })
+        .execute();
+    for (const [id, grants] of Object.entries(oldKeys))
+      await query
+        .insertInto('apikey')
+        .values({
+          ...dates,
+          id,
+          key: 'unused-' + id,
+          referenceId: id === 'system' ? 'service' : 'user',
+          permissions: JSON.stringify({ $v: '2', grants }),
+        })
+        .execute();
+    await query
+      .insertInto('apiKeySystemKeys')
+      .values({ ...dates, identityId: 'service', keyId: 'system' })
+      .execute();
+  },
+  up: async ({ connection }) => {
+    const roles = await grantsOf(connection);
+    expect(roles.client.grants).toEqual([use]);
+    expect(roles.combined.grants).toEqual([configure, use]);
+    expect(roles.viewer).toEqual({
+      grants: oldRoles.viewer,
+      revision: 'before',
+    });
+    expect(roles.manager).toEqual({
+      grants: oldRoles.manager,
+      revision: 'before',
+    });
+    expect(roles['system-key-service'].grants).toEqual([use]);
+    expect(await keyGrants(connection)).toEqual({
+      personal: { $v: '2', grants: [read, use] },
+      system: { $v: '2', grants: [use] },
+      reader: { $v: '2', grants: [read] },
+    });
+  },
+  down: async ({ connection }) => {
+    const roles = await grantsOf(connection);
+    for (const [key, grants] of Object.entries(oldRoles))
+      expect(roles[key].grants).toEqual(grants);
+    const keys = await keyGrants(connection);
+    for (const [id, grants] of Object.entries(oldKeys))
+      expect(keys[id]).toEqual({ $v: '2', grants });
   },
 });

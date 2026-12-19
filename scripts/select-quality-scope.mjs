@@ -38,34 +38,37 @@ export const fullDirectories = [
 // that exemption no longer exists.
 export const pathDependencies = [
   {
-    // The private example ships inside app-skills and is read by its standalone Skill verifier.
-    path: 'packages/app/app-skills/skills/nocobase-app-plugin-development/assets/testing-example/',
-    consumers: ['@nocobase/app-skills'],
-  },
-  {
-    // File's integration test builds a receiving application; the template depends on File.
+    // File's integration test builds a receiving application and app-skills's testing-example verifier borrows the template's dependencies and DataTable; the template depends on both.
     path: 'packages/templates/app-template-default/',
-    consumers: ['@nocobase/app-plugin-file'],
+    consumers: ['@nocobase/app-plugin-file', '@nocobase/app-skills'],
   },
   {
     // File's Skill integration test installs the maintained UI Library source.
     path: 'ui-library/registry/file/',
     consumers: ['@nocobase/app-plugin-file'],
   },
-  // The installed-client regression reads each template's actual Vitest configuration and setup. Both templates
-  // depend on app-testing, so it cannot declare them without a cycle.
-  ...['app-template-default', 'app-template-examples'].flatMap((template) =>
-    ['vitest.config.ts', 'tests/setup/client-config.ts'].map((file) => ({
-      path: `packages/templates/${template}/${file}`,
-      consumers: ['@nocobase/app-testing'],
-    })),
-  ),
+  // The table settings plugin's DataTable contract test renders the default template's DataTable and translations; the
+  // plugin cannot declare a template, which installs plugins, without a cycle.
+  ...[
+    'client/components/data-table/',
+    'client/locales/en-US.ts',
+    'client/locales/zh-CN.ts',
+    'client/locales/system/',
+  ].map((file) => ({
+    path: `packages/templates/app-template-default/${file}`,
+    consumers: ['@nocobase/app-plugin-table-views'],
+  })),
+  // The installed-client regression reads the default template's actual Vitest configuration and setup. The template
+  // depends on app-testing, so it cannot declare the template without a cycle.
+  ...['vitest.config.ts', 'tests/setup/client-config.ts'].map((file) => ({
+    path: `packages/templates/app-template-default/${file}`,
+    consumers: ['@nocobase/app-testing'],
+  })),
 ];
 
 // Packages whose change needs the generated-application smoke tests, which install every packed workspace package.
 export const createAppPackages = [
   '@nocobase/app-template-default',
-  '@nocobase/app-template-examples',
   '@nocobase/create-app',
 ];
 

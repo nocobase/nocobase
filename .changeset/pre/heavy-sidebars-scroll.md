@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Keep the sidebar at viewport height

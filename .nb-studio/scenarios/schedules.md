@@ -19,8 +19,18 @@ function: Schedules
   {
     "key": "schedules.read-vs-manage",
     "title": "Schedules open read-only for viewers and switchable for managers",
-    "expected": "An identity holding Schedules · View sees System settings › Automation › Schedules with a read-only notice and no controls to switch a schedule on or off, and a switch sent directly is refused. Schedules · Manage adds those controls. A member without either does not see Schedules.",
+    "expected": "With page access and Read, a member sees schedules without switches. Manage allows changing the schedule. A read-only API key can list schedules without page access and cannot change them.",
     "permission": true
+  },
+  {
+    "key": "schedules.filter-tasks",
+    "title": "An administrator finds a schedule by state or name",
+    "expected": "The Tasks tab puts the name or key search first, then All, Running and the other states that have schedules as gray segments with their counts. Choosing a state or typing narrows the list and shows Reset, which returns to All with an empty search."
+  },
+  {
+    "key": "schedules.filter-runs",
+    "title": "An administrator narrows the runs to one schedule, period and result",
+    "expected": "The Runs tab shows a searchable schedule field, a time range select (Last 30 days by default) and the result as gray segments, side by side from the left. Typing in the schedule field narrows its list; any change shows Reset, which returns to All schedules, Last 30 days and All results."
   }
 ]
 ```

@@ -9,6 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MailClient } from '../../client/mail-client.js';
@@ -30,7 +31,16 @@ import {
 import { MailWorkspaceComposer } from '../../client/components/mail-workspace-composer.js';
 import { MailComposer } from '../../client/components/mail-composer.js';
 import { useMailComposer } from '../../client/hooks/use-mail-composer.js';
-import { readPendingDeliveries } from '../../client/lib/mail-pending-delivery.js';
+import {
+  readPendingDeliveries,
+  withoutSubmittedDrafts,
+  writePendingDelivery,
+} from '../../client/lib/mail-pending-delivery.js';
+import {
+  defaultScheduleTime,
+  isPastDay,
+  isPastSchedule,
+} from '../../client/lib/mail-schedule.js';
 import locales from '../../client/locales/index.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 
@@ -212,7 +222,53 @@ beforeEach(async () => {
   await runtime.init('en-US');
 });
 
+const permission = vi.hoisted(() => ({ can: true }));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => permission,
+}));
+
 describe('Mail composer completion through the actual hook', () => {
+  it('keeps drafts available without allowing delivery when send is withheld', async () => {
+    permission.can = false;
+    try {
+      const { result } = await mountComposer(props());
+      expect(result.current.composerCanDraft).toBe(true);
+      expect(result.current.composerCanSend).toBe(false);
+      act(() => result.current.sendComposer());
+      expect(mail.sendMessage).not.toHaveBeenCalled();
+    } finally {
+      permission.can = true;
+    }
+  });
+  it('keeps the template applied last when an earlier one finishes uploading its images later', async () => {
+    const image = deferred<MailOutboundAttachmentView>();
+    mail.uploadAttachment.mockReturnValue(image.promise);
+    const { result } = await mountComposer(props());
+    act(() =>
+      result.current.applyTemplate({
+        subject: 'Launch',
+        text: 'Launch day',
+        html: '<p>Launch day</p><img src="data:image/png;base64,iVBORw0KGgo=">',
+      }),
+    );
+    await waitFor(() => expect(mail.uploadAttachment).toHaveBeenCalled());
+    act(() =>
+      result.current.applyTemplate({
+        subject: 'Plain',
+        text: 'Plain body',
+        html: '<p>Plain body</p>',
+      }),
+    );
+    await waitFor(() => expect(result.current.composer?.subject).toBe('Plain'));
+    await act(async () => image.resolve({ ...upload, id: 'banner' }));
+
+    expect(result.current.composer).toMatchObject({
+      subject: 'Plain',
+      html: '<p>Plain body</p>',
+    });
+    // The replaced template's image does not stay behind as an ordinary attachment.
+    expect(result.current.composeAttachments).toEqual([]);
+  });
   it('retains the existing separate-send deduplication before its recipient limit', async () => {
     const initial = request();
     const view = await mountComposer(
@@ -541,6 +597,134 @@ describe('Mail composer completion through the actual hook', () => {
     expect(mail.sendMessage.mock.calls[0]![0].scheduledAt).toBe(scheduledAt);
   });
 
+  it('shows a saved send time in its fields and refuses to send at one that has passed', async () => {
+    const user = userEvent.setup();
+    const composerProps = props({
+      request: {
+        ...request(),
+        value: { ...request().value, scheduledAt: '2020-03-04T10:30' },
+      },
+    });
+    render(<MailComposer {...composerProps} />, { wrapper: Wrapper });
+    expect(screen.getByLabelText('Time')).toHaveValue('10:30');
+    expect(
+      screen.getByRole('button', { name: 'Send time March 4th, 2020' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a send time in the future.',
+    );
+    const send = screen.getByRole('button', { name: 'Schedule send' });
+    await waitFor(() => expect(send).toBeEnabled());
+    await user.click(send);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Choose a send time in the future.',
+    );
+    expect(mail.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('offers the next half hour with today as the send day, within the day', () => {
+    const day = (hour: number, minute: number): Date =>
+      new Date(2026, 4, 6, hour, minute);
+    expect(defaultScheduleTime(day(0, 0), day(14, 10))).toBe('14:30');
+    expect(defaultScheduleTime(day(0, 0), day(14, 30))).toBe('15:00');
+    expect(defaultScheduleTime(day(0, 0), day(23, 40))).toBe('23:59');
+    expect(defaultScheduleTime(new Date(2026, 4, 7), day(14, 10))).toBe(
+      '09:00',
+    );
+    // Once 23:59 has come, the day has no time left to offer.
+    expect(isPastDay(day(0, 0), day(23, 58))).toBe(false);
+    expect(isPastDay(day(0, 0), day(23, 59))).toBe(true);
+  });
+
+  it.each([
+    ['', false],
+    ['2099-01-01T09:00', false],
+    ['2020-01-01T09:00', true],
+    ['not a time', true],
+  ])('treats the send time %j as passed: %s', (value, passed) => {
+    expect(isPastSchedule(value)).toBe(passed);
+  });
+
+  it('keeps the composer open and editable when its send time cannot be read', async () => {
+    const onComplete = vi.fn<MailComposerProps['onComplete']>();
+    const view = await mountComposer(props({ onComplete }));
+    act(() =>
+      view.result.current.setComposer((current) =>
+        current ? { ...current, scheduledAt: 'not a time' } : current,
+      ),
+    );
+    act(() => view.result.current.sendComposer());
+    expect(view.result.current.error).toBe('Choose a send time in the future.');
+    expect(view.result.current.sending).toBe(false);
+    expect(mail.sendMessage).not.toHaveBeenCalled();
+    expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('sends without the pending record a full browser storage refuses, after removing expired records', async () => {
+    const week = 7 * 24 * 60 * 60 * 1_000;
+    const write = (key: string, savedAt: number) =>
+      writePendingDelivery(
+        {
+          accountId: 'account-1',
+          mode: 'normal',
+          input: { ...request().value, idempotencyKey: key } as never,
+        },
+        savedAt,
+      );
+    write('old', Date.now() - week - 1);
+    write('recent', Date.now() - 1_000);
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new DOMException('Full', 'QuotaExceededError');
+      });
+    const onComplete = vi.fn<MailComposerProps['onComplete']>();
+    try {
+      const view = await mountComposer(props({ onComplete }));
+      act(() => view.result.current.sendComposer());
+      await waitFor(() => expect(onComplete).toHaveBeenCalledTimes(1));
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(onComplete.mock.calls[0]![0]).toBe('accepted');
+    expect(mail.sendMessage).toHaveBeenCalledTimes(1);
+    expect(
+      readPendingDeliveries(['account-1']).map(
+        (item) => item.input.idempotencyKey,
+      ),
+    ).toEqual(['recent']);
+  });
+
+  it('shows a draft again once the record of its delivery has expired, without sending anything', () => {
+    const week = 7 * 24 * 60 * 60 * 1_000;
+    writePendingDelivery(
+      {
+        accountId: 'account-1',
+        mode: 'normal',
+        input: {
+          ...request().value,
+          idempotencyKey: 'expired',
+          draftMessageId: 'draft-1',
+        } as never,
+      },
+      Date.now() - week - 24 * 60 * 60 * 1_000,
+    );
+    const draft = {
+      id: 'draft-1',
+      accountId: 'account-1',
+      draft: true,
+      providerMessageId: 'provider-draft-1',
+    };
+    // Opening Drafts reads the records: the expired one neither hides the draft nor stays in storage.
+    expect(withoutSubmittedDrafts([draft])).toEqual([draft]);
+    expect(readPendingDeliveries(['account-1'])).toEqual([]);
+    expect(
+      Object.keys(window.localStorage).filter((key) =>
+        key.includes('pending-delivery'),
+      ),
+    ).toEqual([]);
+  });
+
   it.each(['accepted', 'failed', 'unknown', 'partial'] as const)(
     'preserves %s response records and the legacy outcome/error arguments',
     async (outcome) => {
@@ -729,6 +913,32 @@ describe('Mail composer completion through the actual hook', () => {
     expect(onCompletionError).not.toHaveBeenCalled();
     expect(mail.sendMessage).toHaveBeenCalledTimes(1);
     expect(readPendingDeliveries(['account-1'])).toEqual([]);
+  });
+
+  it('shows a save that finished during a refused send as saved', async () => {
+    const saving = deferred<MailMessage>();
+    mail.saveDraft.mockReturnValue(saving.promise);
+    const sending = deferred<MailSubmissionView>();
+    mail.sendMessage.mockReturnValue(sending.promise);
+    const view = await mountComposer(props());
+    act(() => view.result.current.saveComposer());
+    expect(view.result.current.draftSaveStatus).toBe('saving');
+    act(() => view.result.current.sendComposer());
+    await act(async () => saving.resolve(draft()));
+    await act(async () =>
+      sending.reject(
+        new ApiClientError('Request refused', {
+          status: 400,
+          reason: 'INVALID_INPUT',
+          domain: 'mail',
+          method: 'POST',
+          path: '/api/mail/send',
+        }),
+      ),
+    );
+    await waitFor(() => expect(view.result.current.sending).toBe(false));
+    expect(view.result.current.composer).toBeDefined();
+    expect(view.result.current.draftSaveStatus).toBe('saved');
   });
 
   it('reports an explicit saved draft separately, without treating it as a submitted send', async () => {
@@ -1118,19 +1328,17 @@ describe('workspace composer account and identity switching', () => {
     const sender = await screen.findByRole('combobox', {
       name: 'From address',
     });
-    await waitFor(() =>
-      expect(
-        screen.getByRole('option', { name: 'alias-account-2@example.com' }),
-      ).toBeInTheDocument(),
-    );
-    fireEvent.change(sender, {
-      target: { value: JSON.stringify(['account-1', 'account-1-alias']) },
-    });
+    // Chooses a sender in the From address list, once both accounts' addresses are offered.
+    const chooseSender = async (address: string) => {
+      const user = userEvent.setup();
+      await waitFor(() => expect(sender).toBeEnabled());
+      await user.click(sender);
+      await user.click(await screen.findByRole('option', { name: address }));
+    };
+    await chooseSender('alias-account-1@example.com');
     fireEvent.click(screen.getByRole('button', { name: 'Send', exact: true }));
     await waitFor(() => expect(mail.sendMessage).toHaveBeenCalledTimes(1));
-    fireEvent.change(sender, {
-      target: { value: JSON.stringify(['account-2', 'account-2-alias']) },
-    });
+    await chooseSender('alias-account-2@example.com');
     await waitFor(() => expect(screen.getByLabelText('To')).toHaveValue(''));
     fireEvent.change(screen.getByLabelText('To'), {
       target: { value: 'second@example.com' },

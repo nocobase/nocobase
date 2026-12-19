@@ -9,7 +9,7 @@ import {
 } from '@nocobase/app-client/plugins';
 import { Mail, UsersRound } from 'lucide-react';
 
-import { MAIL_ACCESS } from '../shared/access.js';
+import { MAIL_ACCESS, MAIL_PAGES } from '../shared/access.js';
 import { useMailNavigationBadge } from './hooks/use-mail-navigation-badge.js';
 
 /** Where a business page sits in the application's navigation; `false` leaves it out of the menu. */
@@ -21,16 +21,16 @@ export interface MailNavigationOptions {
 }
 
 export interface MailRouteOptions {
-  /** The Mail page, `/mail`. */
+  /** The Mailboxes page, `/mail`. */
   readonly mail?: false | MailNavigationOptions;
-  /** The Team mail page, `/mail/team`. */
+  /** The Team mailboxes page, `/mail/team`. */
   readonly mailTeam?: false | MailNavigationOptions;
 }
 
 /**
  * The plugin's four pages. `mail` and `mailTeam` are business pages whose navigation entries an application may move or
- * leave out (the pages and their permissions remain). Mail accounts appears under Integrations in personal settings,
- * and Mail under Messages in system settings. Each is replaceable by name with `routeComponentOverrides`.
+ * leave out (the pages and their permissions remain). My mailboxes appears under Integrations in personal
+ * settings, and Mailboxes under Messages in system settings. Each is replaceable by name with `routeComponentOverrides`.
  */
 export function mailRoutes(
   options: MailRouteOptions = {},
@@ -44,7 +44,9 @@ export function mailRoutes(
           name: 'mail',
           path: '/mail',
           auth: 'required',
-          authz: MAIL_ACCESS.workspace,
+          // The three-pane workspace fills the whole column, and its own height.
+          layout: 'fullWidth',
+          authz: MAIL_PAGES.workspace,
           ...navigationOf(options.mail, {
             title: 'navigation.mail',
             icon: Mail,
@@ -58,7 +60,7 @@ export function mailRoutes(
           name: 'mailTeam',
           path: '/mail/team',
           auth: 'required',
-          authz: MAIL_ACCESS.teamView,
+          authz: MAIL_PAGES.team,
           ...navigationOf(options.mailTeam, {
             title: 'navigation.mailTeam',
             icon: UsersRound,
@@ -74,6 +76,8 @@ export function mailRoutes(
         parent: PERSONAL_SETTINGS_CATEGORIES.integrations,
         name: 'mailAccounts',
         path: '/mail',
+        // Only people who may use Mail see the entry; the rest have nothing to connect an account for.
+        authz: MAIL_ACCESS.workspace,
         navigation: {
           title: 'navigation.mailAccounts',
           icon: Mail,
@@ -89,11 +93,12 @@ export function mailRoutes(
         parent: SYSTEM_SETTINGS_CATEGORIES.messages,
         name: 'mailSettings',
         path: '/mail',
-        authz: MAIL_ACCESS.settingsRead,
+        authz: MAIL_PAGES.settings,
         navigation: {
           title: 'navigation.mailSettings',
           icon: Mail,
           description: 'navigation.mailSettingsDescription',
+          order: 200,
         },
         breadcrumb: { title: 'navigation.mailSettings' },
         componentLoader: () => import('./pages/mail-settings-page.js'),

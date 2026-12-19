@@ -28,7 +28,7 @@ export function SkillMountToggle({
   readonly title: string;
   readonly description: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const id = useId();
   const notify = useNotify();
   const cache = useQueryClient();

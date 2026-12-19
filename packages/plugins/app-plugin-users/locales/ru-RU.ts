@@ -5,6 +5,7 @@ const ruRU: AuditLocaleResource = {
     operations: {
       inviteUsers: 'Пригласить пользователей по электронной почте',
       resendInvitation: 'Повторно отправить приглашение',
+      revokeInvitation: 'Отозвать приглашение',
       createUser: 'Создать пользователя',
       updateUser: 'Изменить пользователя',
       deleteUser: 'Удалить пользователя',

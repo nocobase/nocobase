@@ -1,5 +1,272 @@
 # @nocobase/app-plugin-notification
 
+## 3.0.0-beta.1
+
+### Minor Changes
+
+- 02ed71b: Let people dismiss the failed deliveries banner of the notification settings page with its close button or by opening the failed deliveries; it stays hidden on every tab and visit until a delivery fails again. The channel list reports when the latest failure of the last 24 hours happened (`last24h.lastFailedAt`), and the banner counts one failed delivery in the singular.
+- 94a6905: Configure notification channels and runtime settings on System settings › Notifications, with the look and behaviour of Mail.
+
+  - Channels are a table with search, type and status filters and pagination. Each row shows the channel's name, type, status (Normal or Needs attention) and deliveries in the last 24 hours, and offers Test, Edit and Delete. A channel's problems and how to fix them appear in its edit dialog.
+  - Channels can be added, changed, turned off and deleted on the page, and the change applies at once, without a restart: the next delivery starts a new channel or rebuilds a changed one, sends already running finish on the instance they started with, and a turned-off or deleted channel takes no new deliveries. The values are saved to `notification.channels` through the application configuration, with a revision: when someone else saved first, the page says so and loads the latest values. Each channel type declares its own fields, and secrets are masked and left unchanged when empty.
+  - A new Runtime settings tab edits retries, rate limits and browser push (`push.privateKey`, which can be generated, and `push.contact`) in one form with a save bar that appears once something changed. Only changed values are sent, and leaving with unsaved changes asks first. It also shows the job queue backend deliveries run on, which the deployment chooses through `notification.jobs` and `jobs.default`. Retries, rate limits and the browser push key and contact apply as soon as they are saved, without a restart: browsers subscribed with an earlier key are no longer pushed to and subscribe again when they next open the application.
+  - A new email channel is backed by an application mailer: the type list offers one Email type, whose form chooses SMTP or Resend and fills in its settings, and saving creates the mailer under `mailers` with the channel's name and the channel in one update. The first mailer becomes `mailers.default`, and the edit dialog can make another one the default. Password reset, user invitations and other channels can send through the same mailer: the dialog says what else uses it, and deleting the channel is refused, on the page and by the API, while anything does; otherwise the channel and its mailer are deleted together. Mailers defined in `config.yml` or the environment that no channel uses are listed too; saving one adds its channel. Channels and mailers from `config.yml` can be changed on the page like any other: the values saved here override `config.yml`, fields an environment variable sets stay read only and name the variable, and instead of Delete they offer Restore config.yml values, which removes what was saved here in one update. Existing SMTP and Resend channels with inline settings keep working and can still be edited, but are no longer offered for new channels.
+  - When the configuration store is disabled, a value is set by an environment variable or the user may not configure notifications, values are read-only and the page says where they come from; the guide to changing `config.yml` remains for that case.
+  - The Notification templates tab has an Add notification template button. Templates are added in code by the plugin that owns the business event, so it opens a dialog with a prompt for a development agent, in the interface language, ready to copy.
+  - A channel problem that a setting elsewhere on the page fixes links to it: the browser push contact and key warnings link to Runtime settings › Browser push, which opens that tab and focuses the field.
+  - A Feishu group bot's secret is labelled after Feishu's own "signature verification" option in Chinese, so it matches what Feishu shows; DingTalk keeps its "signing" label.
+  - Tabs no longer show counts, "Notification types" is called "Notification templates" in the interface, and the delivery log's status filter is a segmented control. The API and the `kind` field are unchanged.
+  - The page no longer hints at `SECRETS_KEYS`, and an unready key store no longer marks the browser push channel as needing attention.
+  - New routes: `POST /api/notifications/channels`, `PATCH` and `DELETE /api/notifications/channels/{name}`, `GET` and `PATCH /api/notifications/runtimeSettings`.
+  - `@nocobase/app-server`: a stored notification channel can be deleted even though the configuration derives a `provider` alias for it.
+
+### Patch Changes
+
+- 5879c10: System settings › Notifications opens the dialog adding a channel at a given type from a link, such as `?add=email` from Authentication when no mailer sends its emails. An email channel's mail server sign-in needs both a user name and a password, or neither, and the dialog says which one is missing before saving. When the server refuses the configuration, its reasons show under the fields they name, and any other reason is listed in the dialog's alert instead of only saying that saving failed. An email channel's dialog names required email verification among what uses its mailer, and the channel cannot be deleted while it does. A stored email channel whose mailer password equals the mailer's name, such as `test`, is no longer shown as read only, defined by code and without its settings: the channel's mailer and the default mailer are read as the names they are, not as hidden secrets.
+- 42944f8: Show Refresh on the Notifications settings page as one outline icon button with a "Refresh" tooltip that ends the header actions, spins while the channels, notification templates and the open tab reload, and ignores repeated presses until they finish.
+- 0530f63: Keep notification channel and delivery log table columns stable across re-renders so rows and open row menus are not unmounted when the settings page refreshes or updates loading state.
+- ebf826a: Close plugin dialogs, sheets and confirmations with the mobile Back gesture, show the backdrop of confirmations opened inside another dialog, enlarge their close buttons on phones, and let the Agents conversation details be swiped closed.
+- 6bd3106: Reorder the System settings categories and built-in pages so `/settings` opens User management first, with no dividers and `systemSettingsMenu` left `undefined` by default so custom categories follow `navigation.order`. The built-in categories are now ordered `account`, `ai`, `messages`, `automation`, `data`, `application`, `system`; the built-in plugins give their settings pages explicit orders; File storage and the Database Explorer move to Data and files; and MCP access moves into the AI submenu between Skills and Usage. Every settings URL, route id and page grant is unchanged; `MCP_SETTINGS_CATEGORY` from `@nocobase/app-plugin-agents/client/routes` is deprecated and now names the AI category.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [870b3c5]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [6afc09a]
+- Updated dependencies [7ba8ff4]
+- Updated dependencies [5846d2e]
+- Updated dependencies [ebf826a]
+- Updated dependencies [a1191ca]
+- Updated dependencies [eb81b81]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+- Updated dependencies [3cb65d3]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/app-plugin-authorization@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/audit@3.0.0-beta.1
+  - @nocobase/authorization@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/jobs@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 2.0.0-beta.22
+
+### Patch Changes
+
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- 05117b1: Insert variables by their display names from separate grouped menus for the notification title and body.
+- Updated dependencies [5b4ae76]
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+- Updated dependencies [7a3c815]
+  - @nocobase/audit@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/app-client@4.0.0-beta.23
+  - @nocobase/app-plugin-authorization@1.0.0-beta.51
+  - @nocobase/app-plugin-authentication@2.0.0-beta.35
+  - @nocobase/db@1.0.0-beta.35
+
+## 2.0.0-beta.21
+
+### Minor Changes
+
+- a8b2720: Customize notification templates by channel and language. Notification templates receive a validated public URL and decide whether to include it in email. The task example links to the task in email and keeps the inbox and Web Push summaries concise. The Channels tab explains how to enable links when the public origin is missing or invalid.
+
+### Patch Changes
+
+- Updated dependencies [584aa2c]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.50
+
+## 2.0.0-beta.20
+
+### Patch Changes
+
+- 6961ba4: Runtime configuration is now a capability plugins build on. `app.config.toApiError()` and `app.config.requestRestart()` join `app.config.update()`, so a plugin changes its own settings from its own routes.
+
+  BREAKING: `PATCH /api/config` and `POST /api/config/restart` are removed, with the `config update` and `config restart` commands of an application's own CLI. Use `nocobase config set --target store`, or an application route that calls `app.config.update()`. `GET /api/config` and `GET /api/config/status` stay. The Application configuration page at `/settings/config` is read-only and no menu or settings page links to it.
+
+  The runtime configuration store is on by default (`config.store.type: database`) when `@nocobase/app-plugin-config` is registered and the application has a default database connection. Set `config.store.type: none` or `APP_CONFIG_STORE=none` to keep it off. With the store on, `nocobase config set` and `config unset` without `--target` change the store for every setting it can hold; add `--target file` where a script prepares `config.yml`. The installer keeps writing `--set` values to `config.yml`.
+
+  `FileStorageConfigLink` and `NotificationConfigLink` are removed from the page kits of the file and notification plugins; an ejected copy of their settings pages drops the import and the element.
+
+- Updated dependencies [5339f7b]
+- Updated dependencies [e63ec2e]
+- Updated dependencies [6961ba4]
+- Updated dependencies [85624f7]
+- Updated dependencies [55ceadd]
+- Updated dependencies [0eecfbe]
+  - @nocobase/app-client@4.0.0-beta.21
+  - @nocobase/app-plugin-authentication@2.0.0-beta.33
+  - @nocobase/app-server@5.0.0-beta.20
+  - @nocobase/app-plugin-authorization@1.0.0-beta.48
+
+## 2.0.0-beta.19
+
+### Patch Changes
+
+- 36ce613: Accept declared dotted variables such as `{{document.title}}` in a notification kind's application default text, so the Save button is no longer disabled when a draft uses them.
+
+## 2.0.0-beta.18
+
+### Minor Changes
+
+- aa32ebb: Harden the notification engine. The delivery log masks email and phone recipients (`ch***@example.com`, `+86138****8000`) while search still matches the full value, and delivery and attempt errors no longer keep any of the provider's own message: a code is kept only when it is an identifier of at most 64 letters, digits, `_`, `.`, `:` or `-` (`DELIVERY_FAILED` otherwise), a category only from the known list (`unknown` otherwise), and the message is a fixed text for that category, such as `Authentication failed` or `Provider unavailable`. Testing a channel, retrying a delivery, previewing a kind and saving preferences are limited per user (10, 10, 60 and 60 a minute by default, configurable with `notification.rateLimits`) and answer 429 `RATE_LIMITED` with `Retry-After`. Retry audits record who asked (`requestedBy`), and saving a kind's text is audited with the signed-in user, the kind, the language and the revision, never its title or body, even with `audit.captureBody` on, and passes that user to `applicationTemplate.save()`. Errors stored before this release are shown the same way.
+
+  A delivery claimed by another worker is never read back as this one's and is never submitted twice from the database's side; a worker that loses its lease does not start sending, and a send in progress gets an aborted signal. Reconciliation no longer queues waiting deliveries again on every pass and recovers expired leases in batches; with every channel disabled, deliveries left waiting end as failed. An application without a `notification` section, or with a disabled channel that names no type, starts normally. A channel that cannot start answers 400 to a test and 409 to a retry instead of 500, a malformed `pageToken` answers 400, a kind whose content expects numbers or dates previews, and a send fails when any of its required channel types is unavailable. `send()` idempotency now tells sends apart by kind and by dates, and plain JSON, `$` keys included, keeps the fingerprint earlier releases stored.
+
+  The notification log reads a page's deliveries, attempts and retry audits without a query per log or delivery, and a new migration adds indexes for the delivery log's filters, the lease scan and preference lookups.
+
+  `createNotificationRouter()` now requires `authenticate` and `authorize` middleware, the manager no longer exposes an unauthenticated `router`, and a custom `NotificationStore` implements `listDeliveriesOf()`, `listAttemptsOf()` and `listRetryAuditsOf()`.
+
+- 31f20e4: Rebuild System settings › Notifications. Channels are read only: each shows its type name, whether it reaches users, the problems its configuration has (such as a DingTalk robot without a signing secret, or SMS without a source of phone numbers, which also turns its test off) and opens its settings, with secrets only as set or not set, and a `config.yml` guide for the channel types the installed plugins provide. Notification kinds show one column per message family, and a kind's editable text gets a live preview, a confirmation before unsaved text is lost, a way back to the built-in text and a saved message. The delivery log pages by number with a total, names the users of in-app deliveries, and refreshes its counts after a test or a retry. Channel types may now report problems with `diagnose()` and mark settings `status: 'set' | 'unset'` in `summarize()`; `GET /api/notifications/deliveries` accepts `page` beside `pageToken`, and the kind preview accepts an unsaved `draft`.
+
+### Patch Changes
+
+- a2cc867: Plugins can register application configuration forms with `defineConfigFormsProvider` or `registerConfigForms` from `@nocobase/app-client/config`. Agents, Knowledge, File, Mail and Notification now remove their forms when the client shuts down.
+- 957e1b5: Give the Interface and appearance, Mailboxes, File storage and Notification channels sections of System settings › Application configuration panels of their own: a live preview of the application shell above grouped branding, color, layout and footer controls; the OAuth redirect URL to copy above the mail Providers; setting a default disk and testing a running disk from its row; and the built-in notification channels apart from the others. Mail, file storage and notification settings pages link to their section for people who may open it, and the AI agents and knowledge base sections get translated titles. Named entry cards accept extra row actions through `renderActions`, and a variant registration can give its rows an `icon`.
+- 585f28e: Report missing configuration sections required by registered server plugins and their providers during configuration checks.
+- 0be93bb: Manage named mailers, notification channels and mail providers through the runtime configuration API and CLI. Credentials are sealed per field and resetting an entry restores its deployment values.
+- 8325ee5: Personal settings › Notifications is rebuilt. It uses the standard page frame and opens with how the person is reached: the inbox, their account email and, with Web Push installed, how many of their devices have push on. A failed load shows only the reason and a retry, with separate messages for an expired session, a refused request and a lost connection. The preference table shows only the channel types a notification kind actually uses, so a configured channel nothing sends on no longer adds an empty column. Rows are grouped by category key, and column headings show the channel type's icon and name with the account email under Email. Each switch saves on its own with its own spinner and never locks the others. A failed save puts the switch back and says so in a toast, and reloading drops earlier choices. The note about required channels appears only when there is one. Without anything to choose, the card explains which notifications appear there. On a phone, each notification becomes a card with one labeled switch per channel.
+
+  The browser push devices section sits in a matching card with the registered and enabled counts. When this browser has not subscribed, an inline form names the device, submits with Enter, clears after success, and suggests a name such as `Chrome · macOS` from the user agent instead of the deprecated `navigator.platform`. Each device shows its type icon, this-device and enabled or paused badges and when it subscribed, with Send test, a pause switch and Remove; each row loads on its own, and Cancel in the removal dialog always works. A server without push, a browser without Web Push, iOS outside the Home Screen app and blocked notifications each get an alert that says what to do, with Check again for blocked notifications, and other devices stay listed.
+
+  A channel type display can now supply `PreferenceStatus` and `PreferenceNote` for the personal page, and `NotificationMethodStatus` and `useNotificationChannelTypePresentation` are exported from the client. `useNotificationPreferences()` now returns the cells being saved as a set and no longer returns `error`, and `LoadState` takes an optional `scope`.
+
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- Updated dependencies [b8bc80f]
+- Updated dependencies [ead00ec]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [9432400]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [87aa522]
+- Updated dependencies [78ef556]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [c86221c]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9fcbd08]
+- Updated dependencies [b8f2103]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.47
+  - @nocobase/audit@0.1.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/authorization@1.0.0-beta.20
+
+## 2.0.0-beta.17
+
+### Patch Changes
+
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/logging@0.1.0-beta.9
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.46
+
+## 2.0.0-beta.16
+
+### Patch Changes
+
+- f4e2488: Publish source and support ejecting pages and API routes from the database explorer, demo mode, file, foundation, i18n, notification, in-app notification, web push, scheduler, table views and verification plugins. The eject command also accepts hyphenated client route names.
+- Updated dependencies [0709d4e]
+- Updated dependencies [79dccfb]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/jobs@1.0.0-beta.9
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
+## 2.0.0-beta.15
+
+### Minor Changes
+
+- dd350ad: Allow contributors to provide editable, localized application templates in notification settings. Administrators can preview, update or restore each default title and body.
+- f9cda9a: Support sender-managed notification kinds with explicit channel selection per event.
+
+### Patch Changes
+
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+  - @nocobase/app-server@5.0.0-beta.16
+  - @nocobase/app-plugin-authentication@2.0.0-beta.29
+
 ## 2.0.0-beta.14
 
 ### Patch Changes

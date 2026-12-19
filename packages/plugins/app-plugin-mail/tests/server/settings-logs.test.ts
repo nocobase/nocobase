@@ -12,11 +12,11 @@ import { createAppPaths } from '@nocobase/app-server/config';
 import type { DatabaseManager } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_MAIL_CONFIG } from '../../server/config.js';
 import { createMailProviderRegistry } from '../../server/registry.js';
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import { createMailRuntime } from '../../server/runtime.js';
 import { DefaultMailService } from '../../server/service.js';
 import { createDatabaseMailStore } from '../../server/store.js';
@@ -71,7 +71,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       adapters: { resolve: () => Promise.reject(new Error('Not used.')) },
       outbox: { kick() {} },
       registry,
-      listProviderConfigs: () => [{ type: 'fixture', name: 'company' }],
+      listProviderConfigs: () => [
+        { type: 'fixture', name: 'company' },
+        { type: 'fixture', name: 'legacy', enabled: false },
+      ],
     } as unknown as ConstructorParameters<typeof DefaultMailService>[0]);
     for (const [user, id] of Object.entries(accounts))
       await store.saveAccount({
@@ -201,6 +204,31 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
         (run) => run.accountId === accounts.bob && run.status === 'failed',
       ),
     ).toBe(true);
+    // The page says when the latest matching run last changed, so the settings banner knows a newer failure.
+    expect(bobFailed.latestUpdatedAt).toBe(at(12));
+    await database
+      .connection()
+      .query.updateTable('mailSyncRuns')
+      .set({ updatedAt: at(20) })
+      .where('id', '=', ids[5]!)
+      .execute();
+    const latest = await service.listManagedSyncRunsPage(
+      context,
+      undefined,
+      1,
+      {
+        statuses: ['failed'],
+      },
+    );
+    expect(latest.latestUpdatedAt).toBe(at(20));
+    await insertSubmission(accounts.alice, 'failed', at(2));
+    expect(
+      (
+        await service.listManagedSubmissionsPage(context, undefined, 1, {
+          statuses: ['failed'],
+        })
+      ).latestUpdatedAt,
+    ).toBe(at(2));
 
     const window = await service.listManagedSyncRunsPage(
       context,
@@ -329,7 +357,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
     // An owner-only call by someone else still cannot find it.
     await expect(
       service.retrySyncRun({ actorId: 'admin' }, run),
-    ).rejects.toMatchObject({ reason: 'MAIL_ACCOUNT_NOT_FOUND' });
+    ).rejects.toMatchObject({ reason: 'MAIL_SYNC_RUN_NOT_FOUND' });
     // A member whose authorization lapsed cannot be synchronized for them.
     const lapsed = await insertRun(accounts.bob, 'failed', at(3));
     await expect(
@@ -409,6 +437,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       logRetentionDays: 90,
     } as unknown as Parameters<typeof createMailRuntime>[0]);
     try {
+      vi.spyOn(store, 'deleteFinishedSyncRunsBefore').mockRejectedValueOnce(
+        new Error('busy'),
+      );
+      await expect(runtime.deleteExpiredLogs(now)).rejects.toThrow('busy');
       expect(await runtime.deleteExpiredLogs(now)).toBe(6);
       // Throttled: a second sweep within the hour deletes nothing even if there were more.
       await insertRun(accounts.alice, 'completed', new Date(old).toISOString());
@@ -450,7 +482,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
     } as Auth);
     container.instance(authorizationToken, {
       middleware: () => async (context, next) => {
-        context.set('authz', { can: async () => true });
+        context.set('authz', {
+          can: async () => true,
+          require: async () => {},
+        });
         await next();
       },
     } as unknown as AppAuthorization);
@@ -460,6 +495,19 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
       pushWebhookSecret: WEBHOOK_SECRET,
       providers: {
         company: { type: 'fixture', clientId: 'id', clientSecret: SECRET },
+        // Disabled, yet listed with its configuration so the settings page can explain it.
+        legacy: {
+          type: 'fixture',
+          enabled: false,
+          imap: {
+            host: 'imap.example.test',
+            port: 993,
+            secure: true,
+            rejectUnauthorized: false,
+          },
+          password: SECRET,
+          unknownNested: { token: SECRET },
+        },
       },
     };
     const contribution = await mailApiRoutes.createRouter({
@@ -471,21 +519,24 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
             ? mailConfig
             : { name: 'test', publicOrigin: 'https://mail.example.com' },
         // config.yml sets the retention period to its default value: still configured, not the default.
-        layers: () => ({
-          defaults: { mail: DEFAULT_MAIL_CONFIG },
-          overrides: {
-            mail: {
-              pushWebhookUrl: mailConfig.pushWebhookUrl,
-              pushWebhookSecret: WEBHOOK_SECRET,
-              logRetentionDays: 90,
-              providers: mailConfig.providers,
-            },
-          },
-        }),
+        items: () =>
+          ['pushWebhookUrl', 'pushWebhookSecret', 'logRetentionDays'].map(
+            (key) => ({ path: `mail.${key}`, source: 'deployment' }),
+          ),
       },
       paths: createAppPaths({ rootDir: '/missing' }),
       router: new Hono(),
       container,
+    });
+    // A revoked account is counted on its own, not as needing reauthorization.
+    await store.saveAccount({
+      id: randomUUID(),
+      userId: 'carol',
+      address: 'carol@example.test',
+      status: 'revoked',
+      provider: { type: 'fixture', name: 'company' },
+      credentialReference: 'unused',
+      scopes: [],
     });
     const router = new Hono();
     router.route('/api', contribution);
@@ -558,11 +609,27 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           name: 'company',
           type: 'fixture',
           source: 'config',
-          accountCount: 2,
+          accountCount: 3,
           attentionCount: 1,
+          enabled: true,
+          settings: { clientId: 'id', secrets: { clientSecret: true } },
+        },
+        {
+          name: 'legacy',
+          enabled: false,
+          accountCount: 0,
+          settings: {
+            imap: {
+              host: 'imap.example.test',
+              port: 993,
+              secure: true,
+              rejectUnauthorized: false,
+            },
+            secrets: { password: true },
+          },
         },
       ],
-      accounts: { total: 2, reauthorizationRequired: 1 },
+      accounts: { total: 3, reauthorizationRequired: 1 },
       runtime: {
         oauthCallbackUrl: {
           value: 'https://mail.example.com/main/mail/oauth/callback',
@@ -574,6 +641,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           source: 'config',
         },
         pushWebhookSecretConfigured: { value: true, source: 'config' },
+        gmailPushTokenVerified: { value: false, source: 'default' },
         logRetentionDays: { value: 90, source: 'config' },
         syncBatchSize: { value: 100, source: 'default' },
         credentialVault: { value: 'builtin', source: 'default' },
@@ -587,6 +655,7 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           userId: 'bob',
           status: 'reauthorizationRequired',
         }),
+        expect.objectContaining({ userId: 'carol', status: 'revoked' }),
       ],
     });
     expect(JSON.parse(bodies[3]!)).toMatchObject({

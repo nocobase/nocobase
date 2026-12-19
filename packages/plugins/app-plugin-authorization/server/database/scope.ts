@@ -60,13 +60,8 @@ export function allScopes(scopes: readonly DatabaseScope[]): DatabaseScope {
   return items.length === 1 ? items[0] : group('and', items);
 }
 
-/**
- * Membership expands to one `$eq` per identifier because `FilterOperator` has
- * no `$in` — `$includes` is a substring test. A negated list would expand the
- * same way, as an `and` of `$ne`. Both collapse once db grows the operator.
- */
 export function idsScope(field: string, ids: readonly string[]): DatabaseScope {
-  return anyScope(ids.map((id) => condition(field, '$eq', id)));
+  return ids.length ? condition(field, '$in', [...new Set(ids)]) : false;
 }
 
 /** Attach a scope to its Collection. `true` and `false` are decided by the caller. */
@@ -91,6 +86,7 @@ const operators: ReadonlySet<string> = new Set<FilterOperator>([
   '$notIncludes',
   '$startsWith',
   '$endsWith',
+  '$in',
   '$eq',
   '$ne',
   '$gt',
@@ -147,6 +143,18 @@ function assertScopeNode(value: unknown, fields: ReadonlySet<string>): void {
   const field: unknown = path[0];
   if (typeof field !== 'string' || !fields.has(field)) {
     throw new Error(`Unknown Record Access scope field: ${String(field)}`);
+  }
+  if (value.operator === '$in') {
+    if (
+      !Array.isArray(value.value) ||
+      Array.from(value.value).some(
+        (item: unknown) =>
+          typeof item !== 'string' && !Number.isSafeInteger(item),
+      )
+    )
+      throw new Error(
+        'Record Access $in requires an array of strings or safe integers',
+      );
   }
   if (typeof value.operator !== 'string' || !operators.has(value.operator)) {
     throw new Error(

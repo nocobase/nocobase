@@ -554,23 +554,19 @@ it('attributes native audit events without retaining credentials or duplicating 
     outcome: 'success',
     targets: [{ collection: 'apikey', key: key.id }],
   });
+  // The configuration service records a change of the rules itself, without values; the route records nothing.
+  const recorded = events.length;
   const rules = await request(
-    'PUT',
+    'PATCH',
     '/api/apiKeys/rules',
-    {
-      allowSameAsMe: true,
-      personalMaxDays: 180,
-      personalDefaultDays: 90,
-      idleDisableDays: null,
-    },
+    { revision: '0', allowSameAsMe: false },
     { cookie },
   );
-  if (rules.status !== 200) throw new Error(await rules.text());
-  expect(events.at(-1)).toMatchObject({
-    action: 'apiKeysSaveRules',
-    actor,
-    targets: [{ collection: 'apiKeyRules', key: 'default' }],
+  expect(rules.status).toBe(400);
+  expect(await rules.json()).toMatchObject({
+    error: { reason: 'API_KEY_RULES_READ_ONLY' },
   });
+  expect(events).toHaveLength(recorded);
 
   const system = await request(
     'POST',
@@ -646,7 +642,7 @@ it('attributes native audit events without retaining credentials or duplicating 
       key: 'audit.operations.createApiKey',
     },
     actor,
-    targets: [{ collection: 'apikey', key: undefined }],
+    targets: [{ collection: 'apikey', key: nativeKey.id }],
   });
   const nativeDelete = await request(
     'POST',
@@ -663,7 +659,7 @@ it('attributes native audit events without retaining credentials or duplicating 
       key: 'audit.operations.revokeApiKey',
     },
     actor,
-    targets: [{ collection: 'apikey', key: undefined }],
+    targets: [{ collection: 'apikey', key: nativeKey.id }],
   });
   const signOut = await request('POST', '/api/auth/sign-out', {}, { cookie });
   if (signOut.status !== 200) throw new Error(await signOut.text());

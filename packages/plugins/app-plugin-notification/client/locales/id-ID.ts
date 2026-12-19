@@ -4,11 +4,20 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   templates: {
-    title: 'Templat notifikasi',
-    coverage:
-      'Notifikasi yang dikirim sistem secara otomatis, beserta tampilannya. Notifikasi yang dikirim oleh alur kerja atau kode kustom mungkin tidak tercantum. Halaman ini hanya untuk dilihat.',
+    add: 'Tambah templat notifikasi',
+    addTitle: 'Tambah templat notifikasi',
+    addHint:
+      'Templat notifikasi ditambahkan di kode, oleh plugin pemilik peristiwa bisnisnya. Berikan prompt ini kepada agen pengembang untuk menambahkannya.',
+    agentPrompt:
+      'Tambahkan templat notifikasi ke aplikasi NocoBase ini. Baca dulu Skill {{skill}}, terutama {{reference}}.\n\nDi service provider server milik plugin pemilik peristiwa bisnis, ambil {{registry}} dari {{module}} di {{boot}} lalu panggil {{register}} dengan: id tetap seperti {{id}}; contributor (nama paket) dan contributorLabel; category, name, trigger, recipients, dan businessRule; locales dan languagePolicy; variables beserta deskripsinya; kebijakan kanal seperti {{policies}}; {{content}} murni; dan sample sintetis. Simpan callback pelepas yang dikembalikan {{register}} dan panggil di {{shutdown}}.\n\nTulis setiap teks untuk administrator sebagai {{text}} dengan teks bahasa Inggris sebagai defaultValue, lalu tambahkan kuncinya ke berkas bahasa klien plugin untuk setiap bahasa yang disertakan.\n\nKirim dari kode bisnis melalui {{service}}: {{notify}}, dengan idempotencyKey yang diturunkan dari peristiwa bisnis agar peristiwa berulang hanya terkirim sekali.\n\nTambahkan tes di samping tes server plugin yang ada untuk mendaftarkan templat dan mengirim notifikasi dengannya, jalankan lint, typecheck, dan test plugin, lalu sebutkan berkas yang diubah dan tempat templat muncul: Pengaturan sistem › Notifikasi › Templat notifikasi.',
+    messageTitle: 'Judul',
+    messageBody: 'Isi',
+    save: 'Simpan',
+    invalidTemplate: 'Templat tidak valid atau variabel tidak dikenal.',
+    templateChanged: 'Templat telah berubah. Muat ulang.',
+    title: 'Template notifikasi',
     filters: 'Filter templat',
-    search: 'Cari templat',
+    search: 'Cari template notifikasi',
     category: 'Kategori',
     channel: 'Saluran',
     all: 'Semua',
@@ -23,8 +32,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Satu pesan berisi semua bahasa ({{languages}}). Setiap penerima mendapat isi yang sama.',
     singleLocale: 'Hanya dikirim dalam {{language}}.',
     status: 'Saluran pengiriman',
-    statusHelp:
-      'Menunjukkan apakah setiap saluran sudah diatur. Ini tidak menguji koneksi atau memastikan pesan terkirim.',
     configured: 'Sudah diatur',
     unconfigured: 'Belum diatur',
     enabled: 'Aktif',
@@ -33,15 +40,11 @@ const idID: LocaleResource<typeof enUS> = {
     variablesHelp:
       'Penanda yang diganti dengan nilai sebenarnya saat notifikasi dikirim.',
     language: 'Bahasa',
-    synthetic:
-      'Menggunakan data contoh fiktif. Pratinjau tidak pernah mengirim notifikasi.',
-    definition: 'Templat dengan variabel',
+    synthetic: 'Memakai data contoh fiktif dan tidak pernah mengirim.',
     preview: 'Pratinjau',
-    html: 'Versi HTML (ditampilkan sebagai kode)',
     technical: 'Detail teknis',
-    templateId: 'ID templat',
+    templateId: 'ID template notifikasi',
     package: 'Paket',
-    channelNames: 'Nama saluran',
     channelTypes: {
       inApp: 'Pesan dalam aplikasi',
       email: 'Email',
@@ -53,6 +56,36 @@ const idID: LocaleResource<typeof enUS> = {
     retry: 'Coba lagi',
     empty: 'Belum ada templat notifikasi.',
     noResults: 'Tidak ada templat yang cocok dengan filter ini.',
+    allCategories: 'Semua kategori',
+    allChannels: 'Semua kanal',
+    builtIn: 'Memakai teks bawaan',
+    customized: 'Memakai teks kustom',
+    discard: 'Buang perubahan',
+    discardOnClose: 'Perubahan teks akan hilang jika ditutup.',
+    discardOnChannel:
+      'Perubahan yang belum disimpan akan hilang jika Anda beralih kanal.',
+    discardOnLanguage:
+      'Perubahan yang belum disimpan akan hilang saat berganti bahasa.',
+    discardTitle: 'Buang perubahan yang belum disimpan?',
+    editForbidden: 'Perlu izin kelola untuk mengubah teks ini.',
+    insertVariable: 'Sisipkan variabel',
+    keepEditing: 'Lanjut mengedit',
+    kind: 'Template notifikasi',
+    noChannel: 'Tanpa kanal',
+    notEditable:
+      'Teks template ini berasal dari kode plugin dan tidak bisa diubah di sini.',
+    reload: 'Muat ulang',
+    restore: 'Pulihkan teks bawaan',
+    restoreDescription:
+      'Judul dan isi kustom dalam {{language}} dihapus dan teks bawaan dipakai lagi.',
+    restoreTitle: 'Pulihkan teks bawaan?',
+    restored: 'Teks bawaan dipulihkan.',
+    saveFailed: 'Teks tidak dapat disimpan.',
+    saved: 'Teks disimpan.',
+    text: 'Teks',
+    unknownVariables:
+      'Variabel tidak dikenal {{variables}}. Perbaiki sebelum menyimpan.',
+    unsaved: 'Ada perubahan belum disimpan',
   },
   logs: {
     deliveryOperations: 'Operasi pengiriman',
@@ -113,7 +146,7 @@ const idID: LocaleResource<typeof enUS> = {
   nav: {
     notifications: 'Notifikasi',
     notificationsDescription:
-      'Channels, notification kinds and the delivery log.',
+      'Kanal, template notifikasi, pengaturan runtime, dan log pengiriman.',
     preferencesDescription: 'Choose how you receive each kind of notification.',
   },
   authorization: {
@@ -121,89 +154,218 @@ const idID: LocaleResource<typeof enUS> = {
     title: 'Notifikasi',
     read: 'Lihat',
     manage: 'Kelola',
+    configure: 'Konfigurasi',
   },
   settings: {
     title: 'Notifikasi',
-    description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
     tabs: {
       channels: 'Channels',
-      kinds: 'Notification kinds',
+      kinds: 'Template notifikasi',
       deliveries: 'Delivery log',
+      runtime: 'Pengaturan runtime',
     },
     loading: 'Loading…',
     retryLoad: 'Retry',
     errors: {
+      unauthorized: 'Sesi Anda telah berakhir. Masuk lagi untuk melanjutkan.',
+      network:
+        'Tidak dapat menghubungi server. Periksa koneksi Anda lalu coba lagi.',
       forbidden: 'You do not have permission to view notification settings.',
       notFound: 'This item no longer exists.',
       failed: 'Could not load. Check your connection and retry.',
     },
+    refresh: 'Muat ulang',
+    form: {
+      discardTitle: 'Buang perubahan yang belum disimpan?',
+      discardDescription:
+        'Perubahan Anda belum disimpan. Jika dilanjutkan, perubahan akan hilang.',
+      keepEditing: 'Lanjutkan mengedit',
+      discard: 'Buang perubahan',
+      save: 'Simpan',
+      unsaved: 'Ada perubahan yang belum disimpan',
+      choose: 'Pilih…',
+      useDefault: 'Bawaan',
+      keepSecret: 'Tidak diubah',
+      notSet: 'Belum diatur',
+      generate: 'Buat',
+      advanced: 'Lanjutan',
+      setByEnvironment: 'Diatur oleh variabel lingkungan {{name}}',
+      source: {
+        config: 'Diatur di config.yml',
+        store: 'Disimpan di halaman ini',
+        default: 'Nilai bawaan',
+        code: 'Diatur oleh kode aplikasi',
+      },
+      channelSource: {
+        environment: 'Layanan pengirimnya diatur oleh variabel lingkungan.',
+        config: 'Kanal ini didefinisikan di config.yml.',
+        store: 'Kanal ini ditambahkan di halaman ini.',
+        code: 'Kanal ini didefinisikan oleh kode aplikasi.',
+      },
+      errors: {
+        required: 'Wajib diisi.',
+        range: 'Masukkan nilai dari {{min}} sampai {{max}}.',
+        whole: 'Masukkan bilangan bulat.',
+        rateLimit:
+          'Masukkan minimal 1 permintaan dan jendela 1 sampai 86400 detik, berupa bilangan bulat.',
+        name: 'Awali dengan huruf dan gunakan hanya huruf, angka, - atau _; tidak boleh sama dengan kanal lain.',
+        invalid: 'Periksa nilai ini.',
+        userNeedsPassword: 'Isi juga kata sandi jika mengisi nama pengguna.',
+        passwordNeedsUser: 'Isi juga nama pengguna jika mengisi kata sandi.',
+      },
+    },
+    change: {
+      restart: 'Berlaku setelah aplikasi dimulai ulang.',
+      shadowed:
+        'Belum digunakan: variabel lingkungan {{name}} masih mengaturnya.',
+      overridden: 'Belum digunakan: deployment masih mengaturnya.',
+    },
+    runtime: {
+      requests: 'permintaan',
+      requestsPer: 'kali per',
+      window: 'jendela',
+      seconds: 'detik',
+      saved: 'Pengaturan runtime disimpan',
+      saveFailed: 'Pengaturan tidak dapat disimpan.',
+      readonly: {
+        unavailable: 'Konfigurasi aplikasi ini tidak bisa diubah di sini.',
+        storeDisabled:
+          'Menyimpan pengaturan di sini dimatikan untuk aplikasi ini. Ubah di config.yml lalu mulai ulang.',
+        permission:
+          'Anda dapat melihat pengaturan ini, tetapi tidak dapat mengubahnya.',
+      },
+      generated:
+        'Kunci baru sudah diisi. Setelah disimpan, setiap browser harus menyalakan push lagi.',
+      locked: 'Dikunci oleh deployment.',
+    },
   },
   channels: {
-    configuration: 'Configuration',
-    builtin: 'Built in · no setup required',
-    guideTitle: 'Add or change a channel',
-    promptTitle: 'Development agent prompt',
-    copyPrompt: 'Copy prompt',
+    guideTitle: 'Cara menambah atau mengubah kanal',
+    promptTitle: 'Prompt untuk agen pengembangan',
     copied: 'Prompt copied.',
-    manualCopy: 'Select the prompt and copy it manually.',
+    manualCopy: 'Gagal menyalin. Pilih teks lalu salin secara manual.',
     agentPrompt:
-      'Configure {{type}} in this NocoBase application. Check the installed notification plugins and use the application configuration mechanism for {{fields}}. Map secrets explicitly from the deployment environment. Keep credentials out of version control. Explain which files and environment variables change, how to restart, and who will receive the channel test.',
+      'Konfigurasikan kanal notifikasi "{{type}}" di aplikasi NocoBase ini. Pastikan dulu plugin penyedianya terdaftar, lalu atur {{fields}} melalui konfigurasi aplikasi. Petakan rahasia secara eksplisit dari lingkungan deployment dan simpan kredensial di luar repositori. Setelah itu sebutkan file yang diubah dan variabel lingkungan yang dibutuhkan, serta jelaskan cara memulai ulang, cara menguji, dan siapa penerima pesan uji.',
     retryPrompt:
       'Review notification.retry in config.yml. Set maxAttempts (including the initial attempt) and intervalMs to the requested values. Explain the resulting number of retries and how to apply the configuration.',
-    failureSummary: 'Failed deliveries in the last 24 hours: {{count}}.',
+    failureSummary_one: '{{count}} pengiriman gagal dalam 24 jam terakhir.',
+    failureSummary_other: '{{count}} pengiriman gagal dalam 24 jam terakhir.',
     guideTypes: {
       email: 'Email',
       'feishu-webhook': 'Feishu group',
       'dingtalk-webhook': 'DingTalk group',
       'web-push': 'Browser push',
       sms: 'SMS',
-      retry: 'Retry policy',
+      retry: 'Percobaan ulang',
     },
     title: 'Channels',
     failing:
       'Failed deliveries on {{channel}} in the last 24 hours: {{count}}.',
-    showFailures: 'Show failures',
+    showFailures: 'Lihat pengiriman gagal',
     empty:
       'No channels are configured. Add one under notification.channels in config.yml.',
     columns: {
-      name: 'Channel',
-      type: 'Type and configuration',
+      name: 'Nama',
+      type: 'Jenis',
       contributor: 'Provided by',
-      last24h: 'Last 24 hours',
+      last24h: 'Pengiriman 24 jam terakhir',
+      status: 'Status',
+      actions: 'Tindakan',
     },
-    reachesUsers: 'Reaches users',
-    groupOnly: 'Group or address only',
-    disabled: 'Disabled',
     failedCount: '{{count}} failed',
     acceptedCount: '{{count}} accepted',
     test: 'Test',
-    fromConfig: 'From config.yml',
-    fromDefault: 'Default',
-    delivery: {
-      title: 'Delivery',
-      retry: 'Retries',
-      noRetry: 'No automatic retry after failure',
-      retryValue: 'Up to {{count}} attempts, {{seconds}} s apart',
-      retryHint: 'Set with notification.retry in config.yml.',
-      jobs: 'Jobs',
-      jobsHint: 'Deliveries run as background jobs on this configuration.',
-    },
     howTo: 'Channel configuration guide',
     howToHint:
-      'Add a channel under notification.channels in config.yml and restart the application. A channel type comes from an installed plugin; secrets belong in environment variables.',
+      'Tambahkan kanal di notification.channels pada config.yml lalu mulai ulang aplikasi. Hanya jenis kanal dari plugin terpasang yang ditampilkan; simpan rahasia di variabel lingkungan.',
     testTitle: 'Test {{channel}}',
     testToYou:
       'Sends a test notification to you only, on your own account or devices. It appears in the delivery log.',
     testToGroup:
       'Sends one test message to the group or address this channel is set up with. It appears in the delivery log.',
     testSend: 'Send test',
-    testSent: 'Test request {{id}}',
+    testSent:
+      'Uji diterima · catatan {{id}}. Hitungan 24 jam terakhir diperbarui.',
     testFailed: 'The test could not be sent.',
+    attention: 'Perlu perhatian',
+    builtinBadge: 'Bawaan',
+    config: {
+      enabled: 'Aktif',
+      howToChange: 'Cara mengubah',
+      name: 'Nama kanal',
+      set: 'Sudah diatur',
+      type: 'Jenis',
+      unset: 'Belum diatur',
+    },
+    copy: 'Salin',
+    emptyHint:
+      'Kanal email, bot grup, SMS, dan push browser muncul di sini setelah ditambahkan.',
+    emptyTitle: 'Belum ada kanal',
+    pendingCount: 'Menunggu/mencoba ulang {{count}}',
+    showDeliveries: 'Lihat log pengiriman',
+    testDisabled: 'Kanal dinonaktifkan.',
+    testSending: 'Mengirim…',
+    testToEmail:
+      'Mengirim satu email uji hanya ke alamat email akun Anda. Email muncul di log pengiriman.',
+    testToInbox:
+      'Mengirim satu pesan uji ke kotak masuk aplikasi Anda sendiri. Pesan muncul di log pengiriman.',
+    testToPhone:
+      'Mengirim satu SMS uji hanya ke nomor terverifikasi Anda. SMS muncul di log pengiriman.',
+    testUnsupported: 'Jenis kanal ini tidak dapat mengirim uji.',
+    yamlCopied: 'Contoh konfigurasi disalin.',
+    yamlTitle: 'Contoh config.yml',
+    add: 'Tambah kanal',
+    search: 'Cari kanal',
+    allTypes: 'Semua jenis',
+    allStatuses: 'Semua status',
+    health: {
+      normal: 'Normal',
+      attention: 'Perlu perhatian',
+      disabled: 'Nonaktif',
+    },
+    total: 'Total {{count}}',
+    noMatches: 'Tidak ada kanal yang cocok dengan filter ini.',
+    actionsFor: 'Tindakan untuk {{name}}',
+    edit: 'Edit',
+    view: 'Lihat',
+    delete: 'Hapus',
+    deleted: '{{name}} dihapus',
+    deleteFailed: 'Kanal tidak dapat dihapus.',
+    deleteTitle: 'Hapus {{name}}?',
+    restore: 'Pulihkan nilai config.yml',
+    restoreTitle: 'Pulihkan {{name}} ke nilai config.yml?',
+    restoreDescription:
+      'Yang disimpan di halaman ini dihapus dan nilai config.yml langsung berlaku.',
+    restored: '{{name}} dipulihkan ke nilai config.yml',
+    restoreFailed: 'Nilai tidak dapat dipulihkan.',
+    deleteBlocked:
+      '"{{entry}}" masih dipakai oleh {{users}}. Alihkan ke layanan pengirim lain sebelum menghapus kanal ini.',
+    deleteDescription:
+      'Notifikasi langsung berhenti dikirim lewat kanal ini. Log pengirimannya tetap ada.',
+    form: {
+      usedBy: 'Juga dipakai oleh: {{users}}',
+      addTitle: 'Tambah kanal',
+      editTitle: 'Edit kanal',
+      viewTitle: 'Detail kanal',
+      saved: '{{name}} disimpan',
+      saveFailed: 'Kanal tidak dapat disimpan.',
+      readonly: {
+        builtin: 'Kotak masuk bawaan tidak perlu disiapkan.',
+        config: 'Kanal ini didefinisikan di config.yml, jadi diubah di sana.',
+        code: 'Kanal ini didefinisikan oleh kode aplikasi.',
+        permission:
+          'Anda dapat melihat kanal ini, tetapi tidak dapat mengubahnya.',
+        storeDisabled:
+          'Menyimpan pengaturan di sini dimatikan untuk aplikasi ini. Ubah kanal ini di config.yml lalu mulai ulang.',
+        locked:
+          'Deployment mengunci kanal ini, jadi tidak bisa diubah di sini.',
+      },
+    },
   },
   kinds: {
     policies: {
-      required: 'Always',
+      sender: 'Dipilih oleh pengirim',
+      required: 'Selalu',
       on: 'On by default',
       off: 'Off by default',
     },
@@ -213,6 +375,10 @@ const idID: LocaleResource<typeof enUS> = {
     sentLast7Days: 'Sent {{count}} in 7 days',
     policyTitle: 'Channel policy',
     personCanChange: 'each person can change it',
+    adjustableShort: 'Dapat diubah pengguna',
+    notAdjustableShort: 'Tidak dapat diubah',
+    senderSelects:
+      'Pengirim memilih kanal dan mengirim langsung ke kanal terkonfigurasi',
   },
   channelTypes: {
     'in-app': 'In-app messages',
@@ -233,7 +399,7 @@ const idID: LocaleResource<typeof enUS> = {
       accepted: 'Accepted',
     },
     channel: 'Channel',
-    kind: 'Notification kind',
+    kind: 'Template notifikasi',
     time: 'Time',
     ranges: {
       '24h': 'Last 24 hours',
@@ -241,17 +407,16 @@ const idID: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Recipient or source ID',
+    search: 'Penerima, ID notifikasi atau sumber (persis)',
     columns: {
       time: 'Time',
       notification: 'Notification',
       channel: 'Channel',
       recipient: 'Recipient',
       result: 'Result',
-      attempts: 'Attempts',
+      attempts: 'Percobaan',
     },
     directSend: 'Direct send',
-    loadMore: 'Load more',
     empty: 'No deliveries match these filters.',
     details: 'Delivery details',
     source: 'Source',
@@ -271,18 +436,63 @@ const idID: LocaleResource<typeof enUS> = {
       'Sends this delivery again on {{channel}}. The reason is kept in the retry audit.',
     reason: 'Reason',
     retryFailed: 'The delivery could not be retried.',
+    allChannels: 'Semua kanal',
+    allKinds: 'Semua template notifikasi',
+    clearFilters: 'Hapus filter',
+    clearSearch: 'Hapus pencarian',
+    copied: 'Disalin.',
+    copy: 'Salin {{value}}',
+    deliveryId: 'ID pengiriman',
+    notificationId: 'ID notifikasi',
+    emptyHint: 'Pengiriman muncul di sini setelah notifikasi dikirim.',
+    emptyTitle: 'Belum ada pengiriman',
+    noResults: 'Tidak ada pengiriman yang cocok dengan filter.',
+    reasonPlaceholder: 'Contoh: kata sandi SMTP diperbarui',
+    recipientLabel: 'ke',
+    retried: 'Pengiriman diajukan ulang.',
+    total: 'Total {{count}}',
   },
   preferences: {
     title: 'Notifikasi',
     description:
       'Choose where you receive each kind of notification. Changes are saved automatically.',
+    methods: {
+      title: 'Cara Anda menerima notifikasi',
+      inApp: 'Aktif',
+      inAppDetail: 'Lonceng di bilah atas dan halaman kotak masuk',
+      noEmail: 'Belum ada alamat email',
+      emailDetail: 'Email akun',
+    },
+    tableTitle: 'Preferensi notifikasi',
+    tableDescription:
+      'Setiap sakelar disimpan sendiri tanpa memengaruhi yang lain.',
     notification: 'Notification',
     required: 'Always sent',
-    requiredHint: 'Required channels are set by the notification policy.',
-    emailHint: 'Email goes to your account email address.',
-    pushHint: 'Browser push reaches the devices you turned it on for below.',
+    requiredHint:
+      'Saluran terkunci “Selalu dikirim” ditetapkan oleh kebijakan notifikasi dan tidak dapat dimatikan.',
+    notSent: 'Tidak dikirim melalui saluran ini',
     empty: 'There are no notifications you can choose for yet.',
+    emptyHint:
+      'Notifikasi dari plugin terpasang yang salurannya dapat Anda pilih akan muncul di sini. Notifikasi yang salurannya dipilih pengirim, seperti undangan anggota, tidak tercantum.',
     saveFailed: 'Your choice could not be saved.',
+    errors: {
+      unauthorized:
+        'Sesi Anda telah berakhir. Masuk lagi untuk melihat pengaturan notifikasi.',
+      forbidden: 'Anda tidak diizinkan melihat pengaturan notifikasi Anda.',
+      notFound: 'Aplikasi ini tidak menyediakan pengaturan notifikasi pribadi.',
+      network:
+        'Tidak dapat menghubungi server. Periksa koneksi Anda lalu coba lagi.',
+      failed: 'Tidak dapat memuat pengaturan notifikasi. Coba lagi.',
+    },
+  },
+  dataTable: {
+    firstPage: 'Halaman pertama',
+    lastPage: 'Halaman terakhir',
+    nextPage: 'Halaman berikutnya',
+    previousPage: 'Halaman sebelumnya',
+    pageOf: 'Halaman {{page}} dari {{pageCount}}',
+    rowsPerPage: 'Baris per halaman',
+    selectedCount: '{{selected}} dari {{total}} baris dipilih.',
   },
 };
 

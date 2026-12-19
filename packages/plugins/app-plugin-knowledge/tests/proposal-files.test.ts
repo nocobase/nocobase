@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createKnowledgeTicketRoutes } from '../server/routes/api.js';
+import { createKnowledgeTicketRoutes } from '../server/standalone-routes.js';
 import { filesRepo } from '../server/services/store.js';
 import {
   ADMIN,

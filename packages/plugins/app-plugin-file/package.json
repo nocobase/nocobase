@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-file",
   "displayName": "File App Plugin",
   "description": "File repositories, uploads, stable content URLs for NocoBase applications.",
-  "version": "1.0.0-beta.37",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "sideEffects": false,
@@ -24,6 +24,15 @@
     "description": {
       "en-US": "Uploads and where files are stored",
       "zh-CN": "上传文件和存储位置"
+    },
+    "ejectable": {
+      "client": {
+        "fileStorage": "client/pages/file-storage/index.tsx"
+      },
+      "server": {
+        "fileGetStorage": "server/routes/storage/get.ts",
+        "fileCheckDisk": "server/routes/storage/check-disk.ts"
+      }
     }
   },
   "exports": {
@@ -35,13 +44,26 @@
     "./client": {
       "types": "./client/index.ts",
       "import": "./client/index.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "docs",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -53,9 +75,23 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
       }
+    },
+    "imports": {
+      "#components/*": "./client/components/*.js"
     }
+  },
+  "imports": {
+    "#components/*": "./client/components/*.js"
   },
   "scripts": {
     "build": "node ./scripts/clean-dist.mjs && tsc -p tsconfig.json",
@@ -93,7 +129,8 @@
     "remark-gfm": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "typescript6": "catalog:"
+    "typescript6": "catalog:",
+    "@nocobase/audit": "workspace:*"
   },
   "dependencies": {
     "@nocobase/drive": "workspace:^",
@@ -101,13 +138,18 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/authorization": "workspace:^",
+    "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-router": "catalog:"

@@ -23,7 +23,7 @@ const workflow = (name) =>
 // and main, with the Pro registry token; tests/scripts/pro-release-workflow-policy.test.mjs covers them.
 const ossJobs = (source) =>
   source.replace(
-    /\n  (?:pro-check|pro-candidate|pro-release):\n[\s\S]*?(?=\n  [a-z][\w-]*:\n|$)/gu,
+    /\n {2}(?:pro-check|pro-candidate|pro-release):\n[\s\S]*?(?=\n {2}[a-z][\w-]*:\n|$)/gu,
     '\n',
   );
 
@@ -209,37 +209,26 @@ test('only v3 stable GitHub Releases take the shared Latest marker', () => {
 });
 
 test('site deployment uses the existing publish triggers without a migration gate', () => {
-  for (const name of ['docs', 'ui-library']) {
-    const source = workflow(name);
-    assert.doesNotMatch(source, /V3_ASSET_DEPLOY_ENABLED/u);
-    assert.match(
-      source,
-      /github\.event_name == 'push' && github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)/u,
-    );
-    assert.match(
-      source,
-      /github\.event_name == 'workflow_dispatch' && inputs\.publish/u,
-    );
-    assert.deepEqual(triggerBranches(source, 'pull_request'), [
-      'v3',
-      'v3-develop',
-      'v3-main',
-      '*/v3-*',
-    ]);
-    assert.deepEqual(triggerBranches(source, 'push'), ['v3', 'v3-develop']);
-    assert.match(source, /publish:[\s\S]*?default: false/u);
-  }
-  const docs = workflow('docs');
-  for (const name of ['OSS_BUCKET', 'OSS_REGION', 'CDN_DOMAIN']) {
-    assert.ok(docs.includes(`secrets.V3_DOCS_ALI_${name}`));
-    assert.ok(!docs.includes(`secrets.DOCS_ALI_${name}`));
-  }
-  for (const name of ['docs', 'ui-library']) {
-    for (const key of ['ID', 'SECRET']) {
-      assert.ok(
-        workflow(name).includes(`secrets.DOCS_ALI_OSS_ACCESS_KEY_${key}`),
-      );
-    }
+  const source = workflow('ui-library');
+  assert.doesNotMatch(source, /V3_ASSET_DEPLOY_ENABLED/u);
+  assert.match(
+    source,
+    /github\.event_name == 'push' && github\.ref == format\('refs\/heads\/\{0\}', github\.event\.repository\.default_branch\)/u,
+  );
+  assert.match(
+    source,
+    /github\.event_name == 'workflow_dispatch' && inputs\.publish/u,
+  );
+  assert.deepEqual(triggerBranches(source, 'pull_request'), [
+    'v3',
+    'v3-develop',
+    'v3-main',
+    '*/v3-*',
+  ]);
+  assert.deepEqual(triggerBranches(source, 'push'), ['v3', 'v3-develop']);
+  assert.match(source, /publish:[\s\S]*?default: false/u);
+  for (const key of ['ID', 'SECRET']) {
+    assert.ok(source.includes(`secrets.DOCS_ALI_OSS_ACCESS_KEY_${key}`));
   }
 });
 
@@ -340,28 +329,20 @@ process.stdout.write(require('node:child_process').execFileSync('jq', ['-r', jq]
   const all = {
     Test: passed,
     'Create-app smoke (default)': passed,
-    'Create-app smoke (examples)': passed,
   };
   assert.deepEqual(run(all), {
     passed: 'true',
-    smoke_matrix: [
-      { template: 'default', project: 'none' },
-      { template: 'examples', project: 'none' },
-    ],
+    smoke_matrix: [{ template: 'default', project: 'none' }],
   });
   const full = {
     passed: 'false',
-    smoke_matrix: [
-      { template: 'default', project: 'all' },
-      { template: 'examples', project: 'node' },
-      { template: 'examples', project: 'client' },
-    ],
+    smoke_matrix: [{ template: 'default', project: 'all' }],
   };
   for (const runs of [
     // Quality has not run, or not on this commit.
     {},
     // One check failed, or is still running.
-    { ...all, 'Create-app smoke (examples)': [['nocobase', 'failure', 'x']] },
+    { ...all, 'Create-app smoke (default)': [['nocobase', 'failure', 'x']] },
     { ...all, Test: [['nocobase', null, '2026-11-12T17:20:00Z']] },
     // A check run of the same name from another app does not count.
     { ...all, Test: [['github-actions', 'success', 'x']] },
@@ -537,17 +518,17 @@ test('the release derives its channel from pre.json and points beta at stable re
   );
 });
 
-test('GitHub Release titles identify Beta releases, and a stable release takes Latest', () => {
+test('GitHub Release titles name NocoBase Core, a beta is a prerelease, and a stable release takes Latest', () => {
   const source = workflow('github-release');
   const script = source
     .match(/ {10}case "\$TAG" in([\s\S]*?) {10}esac/u)[0]
     .replace(/^ {10}/gm, '');
   const expected = {
-    'nocobase-v3': 'NocoBase v3 · 2026-10-28.2\n--latest\n',
+    'nocobase-v3': 'NocoBase Core · 2026-10-28.2\n--latest\n',
     'nocobase-v3-beta':
-      'NocoBase v3 Beta · 2026-10-28.2\n--prerelease --latest=false\n',
+      'NocoBase Core · 2026-10-28.2\n--prerelease --latest=false\n',
     'release-beta':
-      'NocoBase v3 Beta · 2026-10-28.2\n--prerelease --latest=false\n',
+      'NocoBase Core · 2026-10-28.2\n--prerelease --latest=false\n',
     release: '2026-10-28.2\n--latest=false\n',
   };
   for (const [prefix, output] of Object.entries(expected)) {

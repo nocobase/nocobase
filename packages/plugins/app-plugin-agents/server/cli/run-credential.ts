@@ -15,8 +15,11 @@ import { findAgent } from '../core/agents/index.js';
 import type { CallerIdentity } from '../core/callers/index.js';
 import type { RunTokenIdentity } from '../core/runs/index.js';
 import { toApiError } from '../kernel/http.js';
-import { SECURITY_SCHEMES } from '../routes/openapi.js';
-import { ONLINE_AGENT_CREDENTIAL } from './online-credential.js';
+import { SECURITY_SCHEMES } from '../route-support/openapi.js';
+import {
+  ONLINE_AGENT_CREDENTIAL,
+  type OnlineAgentCredentialData,
+} from './online-credential.js';
 
 /** The `type` of a run's credential. */
 export const RUN_CREDENTIAL = 'run';
@@ -74,11 +77,15 @@ export function runIdentityOf(
 export function callerIdentityOf(
   auth: AuthSession | undefined,
 ): CallerIdentity | undefined {
-  if (auth?.credential?.type === ONLINE_AGENT_CREDENTIAL)
+  if (auth?.credential?.type === ONLINE_AGENT_CREDENTIAL) {
+    const data = auth.credential.data as OnlineAgentCredentialData | undefined;
     return {
       kind: 'user',
+      onlineAgent: true,
       userId: auth.user.id,
       displayName: auth.user.name || auth.user.email,
+      ...(data?.agent ? { agent: data.agent } : {}),
     };
+  }
   return runIdentityOf(auth);
 }

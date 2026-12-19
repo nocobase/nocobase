@@ -11,6 +11,7 @@ import {
 } from '@nocobase/i18n/server';
 import type { Context, ErrorHandler } from 'hono';
 
+import { NotificationTemplateChannelError } from './templates.js';
 import enUS from './locales/en-US.js';
 import { NOTIFICATION_NAMESPACE } from './types.js';
 
@@ -56,7 +57,20 @@ export function notificationApiError(
   });
 }
 
-export const notificationErrorHandler: ErrorHandler = apiErrorHandler;
+export const notificationErrorHandler: ErrorHandler = (error, context) =>
+  apiErrorHandler(
+    error instanceof NotificationTemplateChannelError
+      ? notificationApiError(context, {
+          status: 'INVALID_ARGUMENT',
+          reason: 'INVALID_TEMPLATE_CHANNEL',
+          key: 'errors.preferenceUnknown',
+          fieldViolations: [
+            { field: 'channelType', description: error.message },
+          ],
+        })
+      : error,
+    context,
+  );
 
 function localize(
   context: Context,
@@ -103,6 +117,15 @@ function englishMessage(
   });
 }
 
+/** The text of `key` with the request's language, for an error's `localizedMessage`; `undefined` without one. */
+export function localizedNotificationText(
+  context: Context,
+  key: string,
+  params?: Readonly<Record<string, unknown>>,
+): { readonly locale: string; readonly message: string } | undefined {
+  return localize(context, key, params);
+}
+
 /** The text of `key` in the request's language when the i18n middleware resolved one, else in English. */
 export function notificationText(
   context: Context,
@@ -110,4 +133,27 @@ export function notificationText(
   params?: Readonly<Record<string, unknown>>,
 ): string {
   return localize(context, key, params)?.message ?? englishMessage(key, params);
+}
+
+/**
+ * Text a channel type or a plugin supplied, in the request's language: a plain string as written, a translation key
+ * from its own namespace's server locales, else its default text. Lets the settings page show text from packages that
+ * have no client locales, such as channel type names and configuration labels.
+ */
+export function resolveRequestText(
+  context: Context,
+  value:
+    | string
+    | {
+        readonly ns: string;
+        readonly key: string;
+        readonly defaultValue: string;
+      },
+): string {
+  if (typeof value === 'string') return value;
+  const translator = context.get(TRANSLATOR_CONTEXT_KEY) as
+    Translator | undefined;
+  return translator
+    ? translator(value.key, { ns: value.ns, defaultValue: value.defaultValue })
+    : value.defaultValue;
 }

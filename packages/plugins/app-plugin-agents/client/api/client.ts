@@ -22,6 +22,7 @@ import type {
   AvailableModelsPage,
   ModelAvailabilityStatus,
   RunnerAgentCreateInput,
+  ChatAgentCreateInput,
   UserRef,
 } from '../../shared/agents.js';
 import type { AgentTool } from '@nocobase/agent-protocol';
@@ -36,6 +37,7 @@ import type {
   ModelKind,
   ModelRef,
   ModelProviderOption,
+  ModelServiceSaved,
   ModelServiceView,
   ProviderModels,
   UpdateModelServiceRequest,
@@ -111,9 +113,28 @@ export class AgentsApi {
   /** Runners: the runners' API, which the runner pickers use. */
   private readonly runnersApi: RunnersApi;
 
-  public constructor(api: ApiClient) {
+  public constructor(
+    api: ApiClient,
+    private readonly surface: 'settings' | 'me' = 'settings',
+  ) {
     this.api = api;
-    this.runnersApi = new RunnersApi(api);
+    this.runnersApi = new RunnersApi(api, surface);
+  }
+
+  private endpoint(path: string): string {
+    if (path.startsWith('settings/')) return path;
+    if (path === 'models' || !path) return 'settings/' + pathOf(path);
+    if (/^(?:usage|agentNames|runAgents|runs|workspaces)(?:\/|$)/u.test(path))
+      return this.surface + '/' + pathOf(path);
+    if (/^(?:variables|skillAttachments)\//u.test(path))
+      return (
+        (/^(?:variables\/agent|skillAttachments\/global)\//u.test(path)
+          ? 'settings'
+          : 'me') +
+        '/' +
+        pathOf(path)
+      );
+    return pathOf(path);
   }
 
   // Agents
@@ -150,14 +171,14 @@ export class AgentsApi {
 
   public createService(
     input: CreateModelServiceRequest,
-  ): Promise<ModelServiceView> {
+  ): Promise<ModelServiceSaved> {
     return this.send('services', 'POST', input);
   }
 
   public updateService(
     name: string,
     input: UpdateModelServiceRequest,
-  ): Promise<ModelServiceView> {
+  ): Promise<ModelServiceSaved> {
     return this.send(`services/${id(name)}`, 'PATCH', input);
   }
 
@@ -239,8 +260,18 @@ export class AgentsApi {
     return this.send('runnerAgents', 'POST', input);
   }
 
+  /** Adds a Chat Agent for each listed chat model of a model service. */
+  public createChatAgents(input: ChatAgentCreateInput): Promise<Agent[]> {
+    return this.send<Agent[]>('chatAgents', 'POST', input);
+  }
+
+  /** Removes a Chat Agent; its conversations stay readable. */
+  public deleteAgent(agentId: string): Promise<void> {
+    return this.send(id(agentId), 'DELETE');
+  }
+
   public agent(agentId: string): Promise<AgentView> {
-    return this.get(id(agentId));
+    return this.get('settings/agents/' + id(agentId));
   }
 
   /** Every agent's name, removed ones and the application's own included, for the runs that name them. */
@@ -584,7 +615,7 @@ export class AgentsApi {
 
   private async blob(path: string, query?: Query): Promise<Blob> {
     const stream = await this.api.stream({
-      path: pathOf(path),
+      path: this.endpoint(path),
       ...(query ? { query } : {}),
     });
     return new Response(stream).blob();
@@ -603,7 +634,7 @@ export class AgentsApi {
         )
       : undefined;
     return this.api.request<T>({
-      path: pathOf(path),
+      path: this.endpoint(path),
       ...(clean && Object.keys(clean).length > 0 ? { query: clean } : {}),
     });
   }
@@ -614,7 +645,7 @@ export class AgentsApi {
     json?: unknown,
   ): Promise<T> {
     const answer = await this.api.request<{ readonly data: T } | undefined>({
-      path: pathOf(path),
+      path: this.endpoint(path),
       method,
       ...(json === undefined ? {} : { json }),
     });

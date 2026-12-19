@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-database-explorer",
   "displayName": "Database Explorer",
   "description": "Read-only browsing of an application's database connections, collections, and fields.",
-  "version": "1.0.0-beta.22",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -15,8 +15,16 @@
       "zh-CN": "数据库"
     },
     "description": {
-      "en-US": "Browse data tables and their records",
-      "zh-CN": "查看数据表和数据"
+      "en-US": "Browse database connections, table structures, indexes and constraints read-only",
+      "zh-CN": "只读浏览数据库连接、表结构、索引与约束"
+    },
+    "ejectable": {
+      "server": {
+        "databaseExplorerListConnections": "server/routes/connections/list.ts",
+        "databaseExplorerListCollections": "server/routes/collections/list.ts",
+        "databaseExplorerGetCollection": "server/routes/collections/get.ts",
+        "databaseExplorerGetPhysicalSchema": "server/routes/collections/get-physical-schema.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -37,12 +45,20 @@
       "types": "./client/database-explorer-client.ts",
       "import": "./client/database-explorer-client.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -53,17 +69,21 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/database-explorer-client": {
         "types": "./dist/client/database-explorer-client.d.ts",
-        "import": "./dist/client/database-explorer-client.js"
+        "import": "./client/database-explorer-client.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
     }
   },
   "scripts": {
@@ -82,11 +102,13 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/authorization": "workspace:^",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
-    "@nocobase/db": "workspace:^"
+    "@nocobase/db": "workspace:^",
+    "@nocobase/service-provider": "workspace:^"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",

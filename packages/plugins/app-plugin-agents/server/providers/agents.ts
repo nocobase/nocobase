@@ -1,17 +1,29 @@
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { OnlineAgentRecoveryConfig } from '../online/agent/types.js';
+import type { McpConfig } from '../mcp/config.js';
 import { mayAccessRun, subjectVisibleForRun } from '../core/runs/access.js';
 /**
  * Binds the plugin's services, and at boot connects them to the platform: realtime announcements of runs and
  * conversations. The runners' side (their announcements, the sweeper and the wake-ups of
  * work sent back with a back-off) is `runners.ts`.
  */
-import { HEADERS, type RunApp } from '@nocobase/agent-protocol';
+import {
+  EXACT_VERSION_PATTERN,
+  HEADERS,
+  RUNNER_PRODUCT,
+  type RunApp,
+} from '@nocobase/agent-protocol';
 import {
   archivedRetentionDays,
   runRetentionDays,
 } from '../core/runs/run-data-purge.js';
 import { retryBaseDelayMs } from '../core/runs/policy.js';
-import { serverFileRepositoryManagerToken } from '@nocobase/app-plugin-file/server';
+import {
+  DEFAULT_FILE_UPLOAD_LIMIT,
+  serverFileRepositoryManagerToken,
+} from '@nocobase/app-plugin-file/server';
+import { resolveConfigStoreType } from '@nocobase/app-server/config';
 import { driveManagerToken } from '@nocobase/app-server/drive';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -31,7 +43,12 @@ import {
 } from '../../shared/conversations.js';
 import { runTopic, type RunChanged } from '../../shared/realtime.js';
 
-import { createAgents, type Agents } from '../composition.js';
+import {
+  createAgents,
+  type Agents,
+  type AppCliBrandInfo,
+} from '../composition.js';
+import { findAgent } from '../core/agents/index.js';
 import { createChatFileStorage } from '../core/conversations/index.js';
 import { directoryDisk } from '../core/skills/index.js';
 import { createAgentsSecretsStores } from '../secrets-stores.js';
@@ -39,9 +56,13 @@ import type { DistConfig } from '../distribution/index.js';
 import { resolveAgentCli, type AgentCli } from '../core/runs/index.js';
 import { runCredentialResolver } from '../cli/run-credential.js';
 import { bindCliSurface, type CliSurface } from '../cli/surface.js';
-import { agentsSecurityFragment } from '../routes/openapi.js';
+import { agentsSecurityFragment } from '../route-support/openapi.js';
 import { agentsToken } from '../tokens.js';
-import { installBusinessActionFallbacks } from './business-actions.js';
+import { createMcpService, mcpServiceToken } from '../mcp/index.js';
+import {
+  installBusinessActionFallbacks,
+  runActionPolicy,
+} from './business-actions.js';
 import type { CallerIdentity } from '../core/callers/index.js';
 import type { CommandSurface } from '../online/sandbox/types.js';
 import {
@@ -70,6 +91,11 @@ export interface AgentsConfig {
   readonly conversations?: { readonly archivedRetentionDays?: number };
   /** How often the runners sweep runs (`sweepIntervalMs`): every 30 seconds by default. */
   readonly runners?: { readonly sweepIntervalMs?: number };
+  /**
+   * The MCP Server external AI clients call (`/api/mcp`): off by default; System settings › AI › MCP Server changes it
+   * while the application runs.
+   */
+  readonly mcp?: McpConfig;
   /**
    * The CLI agents talk to the application with, and where runners get it: `name` (the application's id from `app` when
    * left out), and `package`, the tarball this application serves (`{ kind: 'served' }`, from `dist` below) by default,
@@ -150,7 +176,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     })();
   }
 
-  public override register(): void {
+  private validateSettings(): void {
     // Read untyped configuration too: YAML and JavaScript callers can still carry an active legacy store.
     const vectors: unknown =
       this.app.config.get<AgentsConfig>('agents')?.vectors;
@@ -174,22 +200,87 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     retryBaseDelayMs(
       this.app.config.get<AgentsConfig>('agents')?.runs?.retryBaseDelayMs,
     );
+  }
+
+  public override register(): void {
+    if (resolveConfigStoreType(this.app.config) === 'none')
+      this.validateSettings();
     this.app.container.singleton(
       onlineAgentCredentialsToken,
-      () => new OnlineAgentCredentials(),
+      (resolver) =>
+        new OnlineAgentCredentials(undefined, (id) =>
+          resolver.has(databaseManagerToken)
+            ? findAgent(resolver.resolve(databaseManagerToken).connection(), id)
+            : Promise.resolve(null),
+        ),
+    );
+    this.app.container.singleton(mcpServiceToken, (resolver) =>
+      createMcpService({
+        config: () => this.app.config.get<AgentsConfig>('agents')?.mcp,
+        document: () => resolver.resolve(apiDocsToken).getDocument(),
+        commandsOf: (document) =>
+          resolver.resolve(cliToken).commandsOf(document),
+        offeredTo: (document, caller) =>
+          resolver.resolve(cliToken).manifestFor(document, caller).commands,
+        callerOf: async (identity) => this.surface?.callerOf(identity),
+        humanOnly: (action) => {
+          if (!resolver.has(authorizationToken)) return false;
+          const separator = action.lastIndexOf('/');
+          if (separator < 1) return false;
+          // Normalizes old aliases and reads the action of the resource type, not only the resource's own.
+          return (
+            resolver
+              .resolve(authorizationToken)
+              .humanOnly(
+                { type: 'resource', id: action.slice(0, separator) },
+                action.slice(separator + 1),
+              ) !== undefined
+          );
+        },
+        dispatch: (request) => Promise.resolve(this.app.router.fetch(request)),
+        basePath: this.app.publicBasePath,
+      }),
     );
     this.app.container.singleton(agentsToken, (resolver) => {
       const config = this.app.config.get<AgentsConfig>('agents');
+      const cliBrand = this.resolveCliBrand(config);
+      const resolvedCli = config?.cli
+        ? {
+            ...(cliBrand.bin ? { name: cliBrand.bin } : {}),
+            ...config.cli,
+          }
+        : cliBrand.bin
+          ? { name: cliBrand.bin, package: { kind: 'served' as const } }
+          : undefined;
       return createAgents({
         modelServices: config?.modelServices,
         limitForDisk: resolver.has(driveManagerToken)
-          ? (disk) => resolver.resolve(driveManagerToken).getUploadLimit(disk)
+          ? (disk) => {
+              // Drive fails to create while its default disk is unusable, such as an S3 disk without a bucket. The
+              // application still starts with the default limit so the file storage page can say why.
+              let drive;
+              try {
+                drive = resolver.resolve(driveManagerToken);
+              } catch {
+                return DEFAULT_FILE_UPLOAD_LIMIT;
+              }
+              return drive.getUploadLimit(disk);
+            }
           : undefined,
         resolver,
         sandbox: {
           bin: () => {
-            const config = this.app.config.get<AgentsConfig>('agents');
-            return resolveAgentCli(config?.cli, this.runApp(config)).name;
+            const current = this.app.config.get<AgentsConfig>('agents');
+            const brand = this.resolveCliBrand(current);
+            const cliConfig = current?.cli
+              ? {
+                  ...(brand.bin ? { name: brand.bin } : {}),
+                  ...current.cli,
+                }
+              : brand.bin
+                ? { name: brand.bin, package: { kind: 'served' as const } }
+                : undefined;
+            return resolveAgentCli(cliConfig, this.runApp(current)).name;
           },
           cli: () => ({
             auth: resolver.resolve(authenticationToken),
@@ -205,16 +296,12 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         database: resolver.resolve(databaseManagerToken),
         idGenerator: resolver.resolve(idGeneratorToken),
         app: this.runApp(config),
-        dist: {
-          ...config?.dist,
-          dir: config?.dist?.dir
-            ? this.app.paths.root(config.dist.dir)
-            : this.app.paths.storage('runners/dist'),
-        },
+        dist: this.resolveDistConfig(config),
         ...(resolver.has(secretsServiceToken)
           ? { secrets: resolver.resolve(secretsServiceToken) }
           : {}),
-        ...(config?.cli ? { cli: config.cli } : {}),
+        ...(resolvedCli ? { cli: resolvedCli } : {}),
+        cliBrand,
         uiRecovery: config?.uiRecovery,
         fileInputs: config?.fileInputs,
         manifestUrl: `${this.app.publicBasePath}/api/cli/manifest`,
@@ -259,6 +346,141 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     return { id, name: id };
   }
 
+  /**
+   * Resolves distribution directories and default npm runner pin:
+   * - An explicit `agents.dist.dir` stays single-directory for full backwards compatibility.
+   * - Otherwise `storage/runners/dist` wins and falls back to build-time `runners` / `dist/runners`.
+   * - When `agents.dist.npm['nocobase-runner']` is omitted, pins the installed `@nocobase/agent-runner` version if
+   *   resolvable (a tarball in any dist directory always takes precedence over npm).
+   */
+  private resolveDistConfig(config: AgentsConfig | undefined): DistConfig {
+    const dir = config?.dist?.dir
+      ? this.app.paths.root(config.dist.dir)
+      : this.app.paths.storage('runners/dist');
+    const fallbackDirs = config?.dist?.dir
+      ? undefined
+      : [
+          ...new Set([
+            this.app.paths.root('runners'),
+            this.app.paths.root('dist/runners'),
+          ]),
+        ];
+    const defaultRunnerNpm =
+      config?.dist?.npm?.[RUNNER_PRODUCT] === undefined
+        ? this.installedRunnerNpm()
+        : undefined;
+    const npm = defaultRunnerNpm
+      ? { [RUNNER_PRODUCT]: defaultRunnerNpm, ...config?.dist?.npm }
+      : config?.dist?.npm;
+    return {
+      ...config?.dist,
+      dir,
+      ...(fallbackDirs ? { fallbackDirs } : {}),
+      ...(npm ? { npm } : {}),
+    };
+  }
+
+  private installedRunnerNpm():
+    { readonly package: string; readonly version: string } | undefined {
+    let current = path.resolve(this.app.paths.root());
+    for (;;) {
+      const candidate = path.join(
+        current,
+        'node_modules',
+        '@nocobase',
+        'agent-runner',
+        'package.json',
+      );
+      if (existsSync(candidate)) {
+        try {
+          const pkg = JSON.parse(readFileSync(candidate, 'utf8')) as {
+            version?: unknown;
+          };
+          if (
+            typeof pkg.version === 'string' &&
+            EXACT_VERSION_PATTERN.test(pkg.version)
+          )
+            return { package: '@nocobase/agent-runner', version: pkg.version };
+        } catch {
+          // Ignore unreadable manifest and fall through to build metadata.
+        }
+        break;
+      }
+      const parent = path.dirname(current);
+      if (parent === current) break;
+      current = parent;
+    }
+    for (const candidate of [
+      this.app.paths.root('runners/runner-npm.json'),
+      this.app.paths.root('dist/runners/runner-npm.json'),
+    ]) {
+      if (!existsSync(candidate)) continue;
+      try {
+        const meta = JSON.parse(readFileSync(candidate, 'utf8')) as {
+          package?: unknown;
+          version?: unknown;
+        };
+        if (
+          typeof meta.package === 'string' &&
+          meta.package.trim() !== '' &&
+          typeof meta.version === 'string' &&
+          EXACT_VERSION_PATTERN.test(meta.version)
+        )
+          return { package: meta.package.trim(), version: meta.version };
+      } catch {
+        // Ignore unreadable metadata and keep checking.
+      }
+    }
+    return undefined;
+  }
+
+  /** Reads `package.json -> nocobase.cli` (present in both source checkouts and built `dist/package.json`). */
+  private resolveCliBrand(
+    config: AgentsConfig | undefined,
+  ): Partial<AppCliBrandInfo> {
+    const manifestPath = this.app.paths.root('package.json');
+    let manifest: {
+      displayName?: unknown;
+      nocobase?: {
+        cli?: {
+          bin?: unknown;
+          displayName?: unknown;
+          envPrefix?: unknown;
+          skills?: unknown;
+        };
+      };
+    } = {};
+    if (existsSync(manifestPath)) {
+      try {
+        manifest = JSON.parse(
+          readFileSync(manifestPath, 'utf8'),
+        ) as typeof manifest;
+      } catch {
+        // Unreadable manifest falls back to runtime defaults.
+      }
+    }
+    const cli = manifest.nocobase?.cli;
+    const bin =
+      (typeof cli?.bin === 'string' && cli.bin.trim()) || config?.cli?.name;
+    const displayName =
+      (typeof cli?.displayName === 'string' && cli.displayName.trim()) ||
+      (typeof manifest.displayName === 'string' &&
+        manifest.displayName.trim()) ||
+      config?.app?.name ||
+      bin;
+    const envPrefix =
+      typeof cli?.envPrefix === 'string' && cli.envPrefix.trim()
+        ? cli.envPrefix.trim()
+        : undefined;
+    const hasSkills = Array.isArray(cli?.skills) && cli.skills.length > 0;
+    return {
+      ...(bin ? { bin } : {}),
+      ...(displayName ? { displayName } : {}),
+      ...(envPrefix ? { envPrefix } : {}),
+      hasSkills,
+    };
+  }
+
   /** Where the plugin keeps sealed values, for `nocobase secrets status` and `secrets rotate`. */
   private registerSecretsStores(): void {
     const { container } = this.app;
@@ -271,6 +493,8 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   public override async boot(): Promise<void> {
+    if (resolveConfigStoreType(this.app.config) !== 'none')
+      this.validateSettings();
     // Listed on the file storage settings page, with the disk its files go to and how many it holds.
     if (this.app.container.has(serverFileRepositoryManagerToken))
       this.app.container
@@ -342,8 +566,12 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
         container.resolve(onlineAgentCredentialsToken).resolve,
       ),
     );
-    if (!container.has(cliToken) || !container.has(authorizationToken)) return;
+    if (!container.has(authorizationToken)) return;
     const authorization = container.resolve(authorizationToken);
+    this.releases.push(
+      auth.addCredentialRoutePolicy(runActionPolicy(authorization, services)),
+    );
+    if (!container.has(cliToken)) return;
     const surface = bindCliSurface({
       cli: container.resolve(cliToken),
       auth: () => container.resolve(authenticationToken),
@@ -403,7 +631,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
                 ...(await authorization.subjects.resolveFor(identity)),
               ];
               return authorization.for({ principal: identity, subjects }).can({
-                resource: { type: 'settings', id: 'agents.agents' },
+                resource: { type: 'resource', id: 'agents.agents' },
                 action: 'read',
               });
             },

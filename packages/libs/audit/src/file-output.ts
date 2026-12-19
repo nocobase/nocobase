@@ -16,6 +16,8 @@ import type { Writable } from 'node:stream';
 import { createStream } from 'rotating-file-stream';
 
 const dayMs = 86_400_000;
+// Size rotation can open many segments a day; scanning the directory once an hour is enough.
+const cleanupInterval = 3_600_000;
 const maxSegment = 999_999;
 
 type Report = (message: string) => void;
@@ -73,6 +75,7 @@ export class FileAuditOutput {
   private output?: OutputStream;
   private pending: Promise<unknown> = Promise.resolve();
   private cleanup?: Promise<void>;
+  private cleanedAt?: number;
 
   constructor(
     private readonly directory: string,
@@ -276,7 +279,16 @@ export class FileAuditOutput {
   }
 
   private scheduleCleanup(): void {
-    this.cleanup ??= this.pruneArchives()
+    const now = Date.now();
+    if (
+      this.cleanedAt !== undefined &&
+      now - this.cleanedAt < cleanupInterval &&
+      utcDate(new Date(this.cleanedAt)) === utcDate(new Date(now))
+    )
+      return;
+    if (this.cleanup) return;
+    this.cleanedAt = now;
+    this.cleanup = this.pruneArchives()
       .catch(() => this.report('Could not clean up audit files.'))
       .finally(() => {
         this.cleanup = undefined;

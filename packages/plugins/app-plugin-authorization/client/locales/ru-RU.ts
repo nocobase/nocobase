@@ -11,10 +11,11 @@ const ruRU: LocaleResource<typeof enUS> = {
   ...components,
   settings: {
     ...settings,
-    unsavedCount_few: settings.unsavedCount_other,
-    unsavedCount_many: settings.unsavedCount_other,
-    unsavedCountRisky_few: settings.unsavedCountRisky_other,
-    unsavedCountRisky_many: settings.unsavedCountRisky_other,
+    members: {
+      ...settings.members,
+      onlyTypes: 'Эту роль можно назначить только: {{types}}.',
+      typeNotAllowed: 'Эту роль нельзя назначить: {{type}}.',
+    },
     review: {
       ...settings.review,
       description_few: settings.review.description_other,
@@ -22,20 +23,15 @@ const ruRU: LocaleResource<typeof enUS> = {
       highRisk_few: settings.review.highRisk_other,
       highRisk_many: settings.review.highRisk_other,
     },
-    members: {
-      ...settings.members,
-      description_few: settings.members.description_other,
-      description_many: settings.members.description_other,
-    },
     permissionEditor: {
       ...settings.permissionEditor,
-      attention_few: settings.permissionEditor.attention_other,
-      attention_many: settings.permissionEditor.attention_other,
       confirmDisable_few: settings.permissionEditor.confirmDisable_other,
       confirmDisable_many: settings.permissionEditor.confirmDisable_other,
       noticeScopeReset_few: settings.permissionEditor.noticeScopeReset_other,
       noticeScopeReset_many: settings.permissionEditor.noticeScopeReset_other,
+      noticeStaysOff_few: settings.permissionEditor.noticeStaysOff_other,
       noticeTurnOnFirst_few: settings.permissionEditor.noticeTurnOnFirst_other,
+      noticeStaysOff_many: settings.permissionEditor.noticeStaysOff_other,
       noticeTurnOnFirst_many: settings.permissionEditor.noticeTurnOnFirst_other,
       noticeManagedRequirement_few:
         settings.permissionEditor.noticeManagedRequirement_other,
@@ -45,8 +41,6 @@ const ruRU: LocaleResource<typeof enUS> = {
         settings.permissionEditor.noticeManagedDependent_other,
       noticeManagedDependent_many:
         settings.permissionEditor.noticeManagedDependent_other,
-      tabChanges_few: settings.permissionEditor.tabChanges_other,
-      tabChanges_many: settings.permissionEditor.tabChanges_other,
     },
   },
   permissionSets: {
@@ -63,6 +57,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     other: 'Прочее',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Использовать область данных по умолчанию',
     actions: {
       assign: 'Управлять назначениями',

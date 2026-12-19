@@ -107,7 +107,7 @@ export interface DataTableProps<TData, TValue = unknown> {
   readonly getColumnLabel?: (column: Column<TData, unknown>) => ReactNode;
   /**
    * Rendered on the toolbar row after the search, filters and phone sort, and handed the table instance, for other
-   * list controls such as `DataTableViewOptions`, an export, or bulk actions while rows are selected.
+   * list controls such as a column picker, an export, or bulk actions while rows are selected.
    */
   readonly toolbar?: (table: TableInstance<TData>) => ReactNode;
   /** Shown in the table body when no row survives filtering. */

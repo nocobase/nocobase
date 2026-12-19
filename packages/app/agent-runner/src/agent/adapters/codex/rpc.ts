@@ -105,6 +105,12 @@ export class RpcError extends Error {
   }
 }
 
+export class RpcTimeoutError extends Error {
+  constructor(method: string, timeoutMs: number) {
+    super(`Codex app-server ${method} timed out after ${timeoutMs} ms`);
+  }
+}
+
 export interface RpcHandlers {
   notification(method: string, params: unknown): void;
   /** Answers a server request; a thrown error becomes an error response. */
@@ -117,6 +123,7 @@ export class RpcConnection {
     RequestId,
     {
       method: string;
+      timer?: NodeJS.Timeout;
       resolve: (value: unknown) => void;
       reject: (error: Error) => void;
     }
@@ -131,13 +138,19 @@ export class RpcConnection {
     proc.onLine((line) => this.receive(line));
   }
 
-  request<T>(method: string, params: unknown): Promise<T> {
+  request<T>(method: string, params: unknown, timeoutMs?: number): Promise<T> {
     if (this.closedError) return Promise.reject(this.closedError);
     const id = this.nextId;
     this.nextId += 1;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, {
         method,
+        timer:
+          timeoutMs === undefined
+            ? undefined
+            : setTimeout(() => {
+                this.close(new RpcTimeoutError(method, timeoutMs));
+              }, timeoutMs).unref(),
         resolve: resolve as (value: unknown) => void,
         reject,
       });
@@ -154,7 +167,10 @@ export class RpcConnection {
   close(error: Error): void {
     if (this.closedError) return;
     this.closedError = error;
-    for (const entry of this.pending.values()) entry.reject(error);
+    for (const entry of this.pending.values()) {
+      clearTimeout(entry.timer);
+      entry.reject(error);
+    }
     this.pending.clear();
   }
 
@@ -163,6 +179,7 @@ export class RpcConnection {
   }
 
   private receive(line: string): void {
+    if (this.closedError) return;
     const text = line.trim();
     if (!text) return;
     let message: RpcMessage;
@@ -180,6 +197,7 @@ export class RpcConnection {
       const entry = this.pending.get(message.id);
       if (!entry) return;
       this.pending.delete(message.id);
+      clearTimeout(entry.timer);
       if (message.error)
         entry.reject(new RpcError(entry.method, message.error));
       else entry.resolve(message.result);

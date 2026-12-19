@@ -10,6 +10,7 @@ const idID: SchedulerResource = {
       'Tugas yang didefinisikan plugin dan aplikasi dalam kode dan dijalankan sesuai jadwal. Lihat kapan tugas berjalan dan bagaimana setiap eksekusi berakhir, lalu jeda atau lanjutkan. Aturannya ada di kode; halaman ini tidak dapat membuat atau mengubahnya.',
     loadFailed: 'Tidak dapat memuat tugas terjadwal.',
     retry: 'Coba lagi',
+    reset: 'Atur ulang',
     close: 'Tutup',
     copy: 'Salin',
     copied: 'Disalin',
@@ -62,10 +63,11 @@ const idID: SchedulerResource = {
     notes: {
       running:
         '“Aktif” hanya berarti tugas diaktifkan dan targetnya ada; hasil setiap eksekusi menunjukkan apakah pekerjaannya berhasil. Total menghitung setiap pemicuan, termasuk yang gagal dan dilewati.',
+      showRuns: 'Lihat eksekusi',
       pause:
         'Penjedaan hanya memengaruhi eksekusi berikutnya. Pembaruan kode dan penerapan ulang membiarkan sakelar apa adanya.',
       removed:
-        '“Dihapus dari kode”: setelah `scheduler sync --finalize`, tugas yang tidak lagi ada di kode ditandai demikian; riwayatnya tetap ada dan tidak dapat dilanjutkan.',
+        'Tugas yang dihapus dari kode tetap menyimpan riwayat eksekusinya dan tidak dapat diaktifkan kembali.',
       internal:
         'Pekerjaan latar belakang internal, seperti percobaan ulang notifikasi, sinkronisasi email, pengindeksan pengetahuan, dan pembersihan eksekusi agen, tidak tercantum di sini; plugin masing-masing yang mengelolanya.',
     },
@@ -128,6 +130,7 @@ const idID: SchedulerResource = {
   },
   runs: {
     allTasks: 'Semua tugas terjadwal',
+    noTaskMatches: 'Tidak ada tugas terjadwal yang cocok',
     groups: {
       all: 'Semua',
       failed: 'Gagal · waktu habis',

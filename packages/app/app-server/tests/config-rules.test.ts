@@ -8,8 +8,16 @@ import {
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
+  defineConfigVariant,
+  scopedVariantOf,
+  envString,
+  isSecret,
+  matchApply,
+  readonlyReason,
+  variantOf,
   type AppConfigFactory,
 } from '../src/config/index.js';
+import { defineAppDatabaseConfig } from '../src/database/index.js';
 import type { AppRuntimeContext } from '../src/runtime/definition.js';
 import { injectSpaRuntimeHtml } from '../src/spa/index.js';
 
@@ -95,6 +103,322 @@ describe('defineAppConfig', () => {
       'currency',
       'trialDays',
     ]);
+  });
+});
+
+describe('configuration declarations', () => {
+  const variants = {
+    'items.*': {
+      by: 'driver',
+      fields: { file: ['filename'], remote: ['endpoint'] },
+      aliases: { file: { location: 'filename' } },
+    },
+  } as const;
+
+  it('defaults a new section to read-only and restart', async () => {
+    const config = await createConfig({
+      feature: defineAppConfig({ defaults: { enabled: false } }),
+    });
+    const rules = config.sectionRules().get('feature')!;
+    expect(rules).toMatchObject({
+      writable: [],
+      bootstrap: false,
+      liveMode: 'subscribe',
+      secret: [],
+      variants: {},
+    });
+    expect(matchApply(rules, 'enabled')).toBe('restart');
+  });
+
+  it('matches the most specific policy first, with declaration order breaking ties', async () => {
+    const config = await createConfig({
+      feature: defineAppConfig({
+        defaults: {},
+        apply: {
+          '*': 'restart-all',
+          '**': 'restart',
+          'items.**': 'restart-all',
+          'items.*.enabled': 'restart',
+          '*.main.enabled': 'restart-all',
+          'items.main.enabled': 'live',
+          'items.*': 'live',
+        },
+      }),
+    });
+    const rules = config.sectionRules().get('feature')!;
+    expect(matchApply(rules, 'items.main.enabled')).toBe('live');
+    expect(matchApply(rules, 'items.main')).toBe('live');
+    expect(matchApply(rules, 'items.next.enabled')).toBe('restart');
+    expect(matchApply(rules, 'items.next.flags.enabled')).toBe('restart-all');
+    expect(matchApply(rules, 'other.path')).toBe('restart');
+    expect(matchApply({ apply: [{ '*': 'live' }] }, 'another.deep.path')).toBe(
+      'live',
+    );
+    expect(
+      matchApply(
+        { apply: [{ 'items.*.enabled': 'live', '*.main.enabled': 'restart' }] },
+        'items.main.enabled',
+      ),
+    ).toBe('live');
+  });
+
+  it('merges rule registrations and keeps the strongest apply policy at each path', async () => {
+    const first = defineAppConfig({
+      defaults: { enabled: true, items: {} },
+      writable: ['enabled'],
+      readonly: ['items.private'],
+      apply: { 'items.*': 'restart-all', '*': 'live' },
+      liveMode: 'read-on-use',
+      secret: ['private.**'],
+      env: { FEATURE_TOKEN: envString('credentials.key', { secret: true }) },
+      variants,
+    });
+    const second = defineAppConfig({
+      defaults: {},
+      writable: true,
+      readonly: ['owner'],
+      apply: { '*': 'restart', enabled: 'live' },
+      variants: { 'items.*': { by: 'driver', fields: { memory: ['limit'] } } },
+      secret: ['token'],
+      bootstrap: true,
+    });
+    const config = await createConfig({ feature: first });
+    config.defineSections(new Map([['feature', second.rules!]]));
+    const rules = config.sectionRules().get('feature')!;
+    expect(rules).toMatchObject({
+      bootstrap: true,
+      writable: ['enabled', '**'],
+      readonly: ['items.private', 'owner'],
+      secret: ['private.**', 'credentials.key', 'token'],
+      liveMode: 'subscribe',
+      variants: {
+        'items.*': {
+          fields: {
+            file: ['filename'],
+            remote: ['endpoint'],
+            memory: ['limit'],
+          },
+        },
+      },
+    });
+    expect(matchApply(rules, 'enabled')).toBe('live');
+    expect(matchApply(rules, 'owner')).toBe('restart');
+    expect(matchApply(rules, 'items.main')).toBe('restart-all');
+    expect(isSecret(rules, 'private.inner.key')).toBe(true);
+    expect(isSecret(rules, 'credentials.key.child')).toBe(true);
+    expect(isSecret(rules, 'credentials.label')).toBe(false);
+  });
+
+  it('explains why a path is read-only', async () => {
+    const value = {
+      items: { main: { driver: 'file', filename: 'data', location: 'data' } },
+      enabled: false,
+      owner: 'admin',
+    };
+    const config = await createConfig({
+      feature: defineAppConfig({
+        defaults: value,
+        writable: true,
+        readonly: ['owner'],
+        variants,
+      }),
+    });
+    const rules = config.sectionRules().get('feature')!;
+    const context = { value, environmentPaths: ['items.main.filename'] };
+    expect(readonlyReason(rules, 'items.main.filename', context)).toBe(
+      'shadowedByEnv',
+    );
+    expect(
+      readonlyReason(rules, 'items.main.location', context),
+    ).toBeUndefined();
+    expect(readonlyReason(rules, 'items.main.driver', context)).toBe(
+      'variantKey',
+    );
+    expect(readonlyReason(rules, 'items.main', context)).toBe('unknownPath');
+    expect(readonlyReason(rules, 'absent', context)).toBe('unknownPath');
+    expect(readonlyReason(rules, 'owner', context)).toBe('notWritable');
+    expect(readonlyReason({ ...rules, writable: [] }, 'enabled', context)).toBe(
+      'notWritable',
+    );
+    expect(
+      readonlyReason({ ...rules, bootstrap: true }, 'enabled', context),
+    ).toBe('bootstrap');
+  });
+
+  it('normalizes and validates runtime replacements while keeping section rules on reload', async () => {
+    const config = await createConfig({
+      notification: defineAppConfig({
+        defaults: {
+          channels: {
+            main: { type: 'file', filename: 'source.log', endpoint: '' },
+          },
+        },
+        writable: ['channels.*.endpoint'],
+        apply: { 'channels.*.endpoint': 'restart-all' },
+        secret: ['channels.*.token'],
+        public: ['channels.main.type'],
+        variants: {
+          'channels.*': {
+            by: 'type',
+            fields: {
+              file: ['provider', 'filename'],
+              remote: ['provider', 'endpoint', 'token'],
+            },
+          },
+        },
+        validate(value, context) {
+          if (
+            value.channels.main.type === 'remote' &&
+            !value.channels.main.endpoint
+          ) {
+            context.error('channels.main.endpoint', 'is required.');
+          }
+        },
+      }),
+    });
+    config.overrideRuntimeValues({
+      'notification.channels.main': {
+        provider: 'remote',
+        filename: 'unused.log',
+      },
+    });
+    const endpoint = 'channels.main.endpoint';
+    const rules = config.sectionRules().get('notification')!;
+    expect(await config.validate()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          level: 'warning',
+          path: 'notification.channels.main.filename',
+          message: 'does not belong to type=remote.',
+        }),
+        expect.objectContaining({
+          level: 'error',
+          path: `notification.${endpoint}`,
+          message: 'is required.',
+        }),
+      ]),
+    );
+    await expect(config.reload()).rejects.toThrow('is required.');
+
+    config.overrideRuntimeValues({
+      'notification.channels.main': {
+        provider: 'remote',
+        endpoint: 'https://example.test',
+        token: 'private-value',
+      },
+    });
+    expect(await config.reload()).toEqual({ changedNamespaces: [] });
+    expect(await config.validate()).toEqual([]);
+    expect(config.publicValues()).toEqual({
+      notification: { channels: { main: { type: 'remote' } } },
+    });
+    expect(isSecret(rules, 'channels.main.token')).toBe(true);
+    expect(matchApply(rules, endpoint)).toBe('restart-all');
+    expect(
+      readonlyReason(rules, endpoint, { value: config.get('notification') }),
+    ).toBeUndefined();
+    expect(config.get('notification.channels.main.provider')).toBe('remote');
+    expect(config.layers().overrides).toEqual({});
+  });
+
+  it('rejects contradictory declarations even when the corresponding values are absent', async () => {
+    const config = await createConfig({
+      feature: defineAppConfig({
+        defaults: { enabled: true, values: ['example-private-value'] },
+        bootstrap: true,
+        writable: true,
+        public: ['credentials.key', 'values'],
+        secret: ['values.*'],
+        env: { FEATURE_TOKEN: envString('credentials.key', { secret: true }) },
+        variants,
+      }),
+    });
+    const second = defineAppConfig({
+      defaults: {},
+      variants: { 'items.*': { by: 'type', fields: { file: ['filename'] } } },
+    });
+    config.defineSections(new Map([['feature', second.rules!]]));
+    expect(config.publicValues()).toEqual({});
+    expect(await config.validate()).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        path: 'feature',
+        message: expect.stringContaining('both bootstrap and writable'),
+      }),
+      expect.objectContaining({
+        level: 'error',
+        path: 'feature.credentials.key',
+        message: expect.stringContaining('both public and secret'),
+      }),
+      expect.objectContaining({
+        level: 'error',
+        path: 'feature.values',
+        message: expect.stringContaining('both public and secret'),
+      }),
+      expect.objectContaining({
+        level: 'error',
+        path: 'feature.items.*',
+        message: expect.stringContaining('conflicting variant'),
+      }),
+    ]);
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    await expect(app.start()).rejects.toThrow(
+      /feature.*both bootstrap and writable/u,
+    );
+  });
+
+  it('reports content diagnostics and checks whether live sections have subscribers', async () => {
+    const config = await createConfig(
+      {
+        feature: defineAppConfig({
+          defaults: {
+            enabled: true,
+            options: { limit: 2 },
+            items: { main: { driver: 'file', filename: 'data' } },
+          },
+          writable: ['enabled', 'missing.**', 'options'],
+          apply: 'live',
+          variants,
+        }),
+        other: defineAppConfig({
+          defaults: { enabled: true },
+          apply: 'live',
+          liveMode: 'read-on-use',
+        }),
+      },
+      { feature: { items: { main: { endpoint: 'example-ignored-value' } } } },
+    );
+    expect(await config.validate()).toEqual([
+      expect.objectContaining({
+        level: 'warning',
+        path: 'feature.missing.**',
+        message: expect.stringContaining('matches no'),
+      }),
+      expect.objectContaining({
+        level: 'warning',
+        path: 'feature.options',
+        message: expect.stringContaining('matches configuration objects'),
+      }),
+      expect.objectContaining({
+        level: 'warning',
+        path: 'feature.items.main.endpoint',
+        message: 'does not belong to driver=file.',
+      }),
+    ]);
+    expect(config.subscriptionIssues()).toEqual([
+      expect.objectContaining({
+        level: 'warning',
+        path: 'feature',
+        message: expect.stringContaining('no subscriber'),
+      }),
+    ]);
+    const unsubscribe = config.subscribe('feature', () => undefined);
+    expect(config.subscriptionIssues()).toEqual([]);
+    unsubscribe();
+    expect(config.subscriptionIssues()).toHaveLength(1);
   });
 });
 
@@ -303,9 +627,73 @@ describe('public configuration', () => {
 });
 
 describe('database section rules', () => {
+  // Entries generated by Pro deployment's mainConnection, over the Default template's SQLite defaults.
+  it.each([
+    ['SQLite', { dialect: 'sqlite', database: 'database.sqlite' }],
+    [
+      'MySQL',
+      {
+        dialect: 'mysql',
+        host: 'database.example',
+        port: 3306,
+        database: 'app',
+        username: 'operator',
+        ssl: false,
+      },
+    ],
+  ])('accepts a connection generated for %s', async (_name, main) => {
+    const config = await createConfig(
+      {
+        database: defineAppDatabaseConfig(() => ({
+          default: 'main',
+          connections: {
+            main: {
+              dialect: 'sqlite',
+              filename: 'default.sqlite',
+              schemaManagement: 'managed',
+              debug: false,
+            },
+          },
+        })),
+      },
+      { database: { connections: { main } } },
+    );
+    expect(await config.validate()).toEqual([]);
+    expect(config.get('database.connections.main')).toMatchObject(main);
+  });
+
+  it('distinguishes SQLite field names and leaves undeclared dialects open', async () => {
+    const config = await createConfig({
+      database: defineAppDatabaseConfig(() => ({
+        connections: {
+          main: { dialect: 'sqlite', filename: '/example.sqlite' },
+        },
+      })),
+    });
+    const rules = config.sectionRules().get('database')!;
+    const classify = (dialect: string, field: string) =>
+      variantOf(
+        rules,
+        { connections: { main: { dialect } } },
+        `connections.main.${field}`,
+      );
+    expect(rules.bootstrap).toBe(true);
+    expect(classify('sqlite', 'filename')).toMatchObject({
+      status: 'field',
+      by: 'dialect',
+      value: 'sqlite',
+    });
+    expect(classify('sqlite', 'database')).toMatchObject({
+      status: 'alias',
+      canonicalField: 'filename',
+    });
+    expect(classify('mysql', 'host')?.status).toBe('field');
+    expect(classify('mysql', 'filename')?.status).toBe('residual');
+    expect(classify('custom-driver', 'customOption')?.status).toBe('unknown');
+    expect(classify('constructor', 'customOption')?.status).toBe('unknown');
+  });
+
   it('checks that the default connection is configured and every connection names a dialect', async () => {
-    const { defineAppDatabaseConfig } =
-      await import('../src/database/index.js');
     const config = await createConfig(
       {
         database: defineAppDatabaseConfig(() => ({
@@ -423,8 +811,6 @@ describe('section environment variables', () => {
 
 describe('database connection options', () => {
   it('asks the dialect driver whether it accepts the options, without connecting', async () => {
-    const { defineAppDatabaseConfig } =
-      await import('../src/database/index.js');
     const { default: sqlite } = await import('@nocobase/db-sqlite');
     const config = await createConfig({
       database: defineAppDatabaseConfig(() => ({
@@ -449,5 +835,362 @@ describe('database connection options', () => {
           'Database driverOptions cannot include filename. Use flattened connection parameters.',
       },
     ]);
+  });
+});
+
+it('describes merged variants without instances, credentials or fixed-path variants', async () => {
+  const config = await createConfig({
+    jobs: defineAppConfig({
+      defaults: {},
+      variants: {
+        'backends.*': { by: 'adapter', fields: { memory: ['concurrency'] } },
+        transport: { by: 'kind', fields: { local: [] } },
+      },
+      fields: { 'backends.*.concurrency': { type: 'number', default: 1 } },
+    }),
+  });
+  config.defineSections(
+    defaultAppConfigs({
+      jobs: defineAppConfig({
+        defaults: {},
+        variants: {
+          'backends.*': { by: 'adapter', fields: { redis: ['connection'] } },
+        },
+        fields: {
+          'backends.*.connection.port': { type: 'number', advanced: true },
+          'backends.*.connection.pin': {
+            required: true,
+            default: 'never-return',
+            enum: ['never-return'],
+          },
+        },
+        secret: ['backends.*.connection.pin', 'backends.*.connection.password'],
+        apply: 'restart-all',
+      }),
+    }).sections!,
+  );
+  expect(config.namedEntries()).toEqual([
+    {
+      path: 'jobs.backends',
+      section: 'jobs',
+      discriminator: 'adapter',
+      reserved: [],
+      protected: [],
+      writable: false,
+      readonlyReason: 'notWritable',
+      apply: 'restart-all',
+      variants: {
+        memory: {
+          hasSecret: false,
+          fields: [{ path: 'concurrency', type: 'number', default: 1 }],
+        },
+        redis: {
+          hasSecret: true,
+          fields: [
+            { path: 'connection.port', type: 'number', advanced: true },
+            {
+              path: 'connection.pin',
+              type: 'string',
+              secret: true,
+              required: true,
+            },
+            { path: 'connection.password', type: 'string', secret: true },
+          ],
+        },
+      },
+    },
+  ]);
+});
+
+describe('scoped configuration variants', () => {
+  const target = {
+    section: 'delivery',
+    group: 'providers.*',
+    variant: 'alpha',
+  };
+  const alpha = defineConfigVariant({
+    ...target,
+    fields: {
+      token: {
+        type: 'number',
+        secret: false,
+        writable: true,
+        enum: [1, 2],
+        default: 1,
+        examples: [2],
+        description: 'Public slot',
+      },
+      'server.pin': {
+        type: 'string',
+        secret: true,
+        writable: true,
+        required: true,
+        default: 'never-show',
+        examples: ['never-show'],
+      },
+    },
+    aliases: { code: 'server.pin' },
+    validate(entry, ctx) {
+      if (entry.token === 2) {
+        const pin = (entry.server as { pin: string }).pin;
+        ctx.warning('token', 'Invalid PIN' + pin, { fix: 'Remove PIN' + pin });
+      }
+    },
+  });
+  const beta = defineConfigVariant({
+    ...target,
+    variant: 'beta',
+    fields: {
+      token: { type: 'string', secret: true },
+      'server.pin': { type: 'number', secret: false },
+    },
+  });
+  const variants = {
+    'providers.*': { by: 'type', fields: { local: ['path'] } },
+  };
+  const dynamicEntries = { 'providers.*': { keyPattern: '^[a-z]+$' } };
+  const delivery = defineAppConfig({
+    defaults: {},
+    variants,
+    dynamicEntries,
+    writable: ['providers.*.type'],
+  });
+  it.each([
+    '',
+    '*',
+    'a.**',
+    'a..b',
+    'a.__proto__',
+    'prototype',
+    'constructor',
+    'server',
+  ])('rejects invalid and overlapping field %s', (key) => {
+    expect(() =>
+      defineConfigVariant({
+        ...target,
+        fields: { 'server.pin': {}, [key]: {} },
+      }),
+    ).toThrow();
+  });
+  it('checks both names of a scoped alias before and after its first write', async () => {
+    const config = await createConfig({ delivery });
+    config.registerConfigVariants([
+      alpha,
+      defineConfigVariant({
+        ...target,
+        variant: 'restricted',
+        fields: { pin: {} },
+        aliases: { code: 'pin' },
+      }),
+    ]);
+    const rules = config.sectionRules().get('delivery')!;
+    const path = 'providers.a.code';
+    for (const entry of [{ type: 'alpha' }, { type: 'alpha', code: 'saved' }]) {
+      const context = { value: { providers: { a: entry } } };
+      expect(readonlyReason(rules, path, context)).toBeUndefined();
+      for (const pattern of ['providers.*.server.pin', path])
+        expect(
+          readonlyReason({ ...rules, readonly: [pattern] }, path, context),
+        ).toBe('notWritable');
+    }
+    expect(
+      readonlyReason(rules, path, {
+        value: { providers: { a: { type: 'restricted' } } },
+      }),
+    ).toBe('notWritable');
+  });
+
+  it('keeps validation, policy and metadata local across subsequent section definitions', async () => {
+    const config = await createConfig(
+      { delivery },
+      {
+        delivery: {
+          providers: {
+            a: { type: 'alpha', token: 2, server: { pin: 'x7' } },
+            b: { type: 'beta', token: 'private', server: { pin: 9 } },
+          },
+        },
+      },
+    );
+    config.registerConfigVariants([alpha, beta]);
+    config.defineSections(defaultAppConfigs({ delivery }).sections!);
+    const rules = config.sectionRules().get('delivery')!;
+    expect(Object.isFrozen(alpha.writable)).toBe(true);
+    expect(rules.writable).toEqual(['providers.*.type']);
+    expect(rules.secret).toEqual([]);
+    expect(rules.fields).toBeUndefined();
+    expect(rules.variants['providers.*'].aliases?.alpha).toEqual({
+      code: 'server.pin',
+    });
+    expect(
+      scopedVariantOf(rules, 'providers.a.server.pin', config.get('delivery')),
+    ).toMatchObject({
+      entryPath: 'providers.a',
+      field: 'server.pin',
+      scoped: alpha,
+    });
+    expect(
+      config.requiresSealing('delivery.providers.new.server.pin', 'abc'),
+    ).toBe(true);
+    expect(
+      config.requiresSealing('delivery.providers.a.token', 2, { entries: {} }),
+    ).toBe(false);
+    expect(config.isSensitive('delivery.providers.b.token')).toBe(true);
+    expect(config.isSensitive('delivery.providers.b.server.pin')).toBe(false);
+    expect(config.publicPath('delivery.providers.a.server.pin.child')).toBe(
+      'delivery.providers.a.server.pin',
+    );
+    expect(config.desired()).toMatchObject({
+      delivery: {
+        providers: {
+          a: { token: 2, server: { pin: '[redacted]' } },
+          b: { token: '[redacted]', server: { pin: 9 } },
+        },
+      },
+    });
+    expect(await config.validate()).toEqual([
+      {
+        level: 'warning',
+        path: 'delivery.providers.a.token',
+        message: 'Invalid PIN[redacted]',
+        fix: 'Remove PIN[redacted]',
+      },
+    ]);
+    expect(config.items()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'delivery.providers.a.token',
+          secret: false,
+          type: 'number',
+          enum: [1, 2],
+          readonlyReason: 'storeDisabled',
+        }),
+        expect.objectContaining({
+          path: 'delivery.providers.b.token',
+          secret: true,
+          type: 'string',
+          readonlyReason: 'notWritable',
+        }),
+      ]),
+    );
+    const group = config.namedEntries()[0];
+    expect(group.variants.alpha.fields[0]).toMatchObject({
+      path: 'token',
+      secret: false,
+      writable: true,
+      enum: [1, 2],
+    });
+    expect(group.variants.beta.fields[0]).toMatchObject({
+      path: 'token',
+      secret: true,
+      writable: false,
+    });
+    const manifest = config.manifest().sections.delivery;
+    expect(manifest.namedEntries?.[0]).not.toHaveProperty('readonlyReason');
+    expect(manifest.namedEntries?.[0].variants.alpha.fields[0]).toMatchObject({
+      description: 'Public slot',
+      default: 1,
+      examples: [2],
+      enum: [1, 2],
+    });
+    expect(JSON.stringify(manifest)).not.toContain('never-show');
+  });
+  it('validates bootstrap entries without granting plugin writes or disclosing defaults', async () => {
+    const config = await createConfig(
+      {
+        delivery: defineAppConfig({
+          bootstrap: true,
+          variants,
+          defaults: {
+            providers: {
+              code: { type: 'alpha', server: { pin: 'default-pin' } },
+            },
+          },
+        }),
+      },
+      {
+        delivery: {
+          providers: {
+            a: { type: 'alpha', token: 8 },
+            b: { type: 'beta', token: 42 },
+          },
+        },
+      },
+    );
+    config.registerConfigVariants([alpha, beta]);
+    expect(config.canWriteToStore('delivery.providers.a.token')).toBe(false);
+    expect(config.isSensitive('delivery.providers.code.server.pin')).toBe(true);
+    expect(JSON.stringify(config.manifest())).not.toContain('default-pin');
+    expect(
+      config.manifest().sections.delivery.namedEntries?.[0].variants.alpha
+        .fields[0].writable,
+    ).toBe(false);
+    expect(await config.validate()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          path: 'delivery.providers.a.server.pin',
+          fix: 'pnpm nocobase config set --from-env delivery.providers.a.server.pin=ENV_NAME',
+        }),
+        expect.objectContaining({
+          path: 'delivery.providers.a.token',
+          message: 'must be an allowed value.',
+        }),
+        expect.objectContaining({
+          path: 'delivery.providers.b.token',
+          message: 'must have type string.',
+        }),
+      ]),
+    );
+  });
+  it('keeps plugin fields read-only when the host does not allow selector writes', async () => {
+    const config = await createConfig(
+      {
+        delivery: defineAppConfig({
+          defaults: {},
+          variants,
+          dynamicEntries,
+          writable: ['providers.*.token'],
+        }),
+      },
+      {
+        delivery: {
+          providers: { a: { type: 'alpha', token: 1, server: { pin: 'x7' } } },
+        },
+      },
+    );
+    config.registerConfigVariants([alpha]);
+    expect(config.canWriteToStore('delivery.providers.a.token')).toBe(false);
+    expect(
+      config.items().find((item) => item.path === 'delivery.providers.a.token'),
+    ).toMatchObject({ readonlyReason: 'notWritable' });
+    expect(config.namedEntries()[0].variants.alpha.fields[0].writable).toBe(
+      false,
+    );
+  });
+
+  it('skips absent sections and rejects unknown groups, discriminator overrides and conflicting declarations', async () => {
+    const config = await createConfig({ delivery });
+    config.registerConfigVariants([
+      defineConfigVariant({ ...target, section: 'missing', fields: {} }),
+    ]);
+    expect(await config.validate()).toEqual([]);
+    config.registerConfigVariants([
+      alpha,
+      defineConfigVariant({ ...target, fields: { other: {} } }),
+      defineConfigVariant({ ...target, group: 'other.*', fields: {} }),
+      defineConfigVariant({
+        ...target,
+        variant: 'illegal',
+        fields: { type: {} },
+      }),
+    ]);
+    expect((await config.validate()).map((issue) => issue.path)).toEqual([
+      'delivery.providers.*',
+      'delivery.other.*',
+    ]);
+    expect(config.namedEntries()[0].variants).not.toHaveProperty('illegal');
+    await expect(config.attachStore()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
   });
 });

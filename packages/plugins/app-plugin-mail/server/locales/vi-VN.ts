@@ -24,6 +24,8 @@ const viVN: LocaleResource<typeof enUS> = {
       'Đàm phán TLS {{protocol}} thất bại. Kiểm tra SSL/STARTTLS và cổng.',
     connectionConnectionFailed:
       'Kết nối {{protocol}} thất bại. Kiểm tra máy chủ và mạng.',
+    connectionHostNotAllowed:
+      'Không cho phép địa chỉ máy chủ {{protocol}} này. Hãy dùng địa chỉ máy chủ công khai của nhà cung cấp thư.',
     connectionConnectionLost: 'Kết nối {{protocol}} bị ngắt. Vui lòng thử lại.',
 
     imapMoveLocationChanged:
@@ -55,6 +57,19 @@ const viVN: LocaleResource<typeof enUS> = {
     syncRunNotFound: 'Không tìm thấy hoạt động đồng bộ hóa thư.',
     messageNotFound: 'Không tìm thấy thư.',
     authorizationStateRequired: 'Trạng thái ủy quyền thư là bắt buộc.',
+    settingsChanged:
+      'Cấu hình vừa được người khác thay đổi. Hãy tải lại rồi thử lại.',
+    settingsStoreDisabled:
+      'Ứng dụng này không có kho cấu hình nên chỉ có thể thay đổi cài đặt trong config.yml.',
+    settingsSecretKeys:
+      'Hãy đặt secrets.keys trong config.yml trước khi lưu khóa bí mật tại đây.',
+    settingsRejected:
+      'Cấu hình không chấp nhận các cài đặt này. Hãy kiểm tra giá trị rồi thử lại.',
+    providerNameTaken: 'Tên này đã được sử dụng.',
+    providerInUse: 'Vẫn còn tài khoản kết nối qua nhà cung cấp này.',
+    providerNotDeletable:
+      'Nhà cung cấp này thuộc cấu hình triển khai nên chỉ có thể tắt.',
+    providerNotFound: 'Nhà cung cấp này không còn tồn tại.',
   },
 };
 

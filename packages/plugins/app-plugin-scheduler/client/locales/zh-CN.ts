@@ -7,9 +7,10 @@ const zhCN: SchedulerResource = {
   page: {
     title: '定时任务',
     description:
-      '由插件和应用代码定义、按时间自动运行的任务。这里查看它们什么时候运行、每次运行的结果，并可以暂停或恢复。任务的规则写在代码里，页面上不能新建或修改。',
+      '查看任务计划与执行结果，暂停或恢复任务。新建任务和修改规则需通过代码完成。',
     loadFailed: '定时任务加载失败。',
     retry: '重试',
+    reset: '重置',
     close: '关闭',
     copy: '复制',
     copied: '已复制',
@@ -39,7 +40,7 @@ const zhCN: SchedulerResource = {
       attention: '需要处理',
       paused: '已暂停',
       removed: '已从代码移除',
-      search: '搜索名称或 key',
+      search: '搜索任务',
     },
     columns: {
       task: '任务',
@@ -58,10 +59,10 @@ const zhCN: SchedulerResource = {
     readOnly: '你可以查看定时任务，但不能暂停或恢复。',
     notes: {
       running:
-        '「运行中」只说明任务已启用、执行目标存在，不代表业务一定成功；以每次运行的结果为准。「累计运行」按次数统计，包括失败和跳过。',
+        '「运行中」表示任务已启用且执行目标可用。「累计」包含失败和跳过的次数。',
+      showRuns: '查看运行记录',
       pause: '暂停只影响以后的运行。代码更新、重新部署不会改变这里的启用设置。',
-      removed:
-        '「已从代码移除」：部署时执行 `scheduler sync --finalize` 后，代码里已经删除的任务会标成这样，保留历史记录，不能再启用。',
+      removed: '已从代码移除的任务保留运行记录，无法重新启用。',
       internal:
         '系统内部的后台作业（例如通知重发、邮件同步、知识库索引、Agent 运行清理）不在这里显示，它们由各自的插件管理。',
     },
@@ -120,6 +121,7 @@ const zhCN: SchedulerResource = {
   },
   runs: {
     allTasks: '全部任务',
+    noTaskMatches: '没有匹配的任务',
     groups: {
       all: '全部',
       failed: '失败 · 超时',

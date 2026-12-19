@@ -1,5 +1,22 @@
 # Sending Notifications
 
+To choose channels per event, register the kind with `channelSelection: 'sender'` and an allowlist such as `channels: ['in-app', 'email']`. Every call must pass `channelTypes`: for example, `notify(id, { to, channelTypes: ['email'] })` selects email, and `[]` selects no delivery. These kinds do not appear in personal preferences. For recipient-managed kinds (the default), declare a channel policy map and omit `channelTypes` so required channels and personal choices apply.
+
+Pass the original `target` to `notify()` for inbox and Web Push navigation. The platform resolves one optional `targetUrl` per notification and supplies it to `content({ locale, data, channelType, targetUrl })`. A route must omit the deployment prefix. Configure `app.publicOrigin` (or `APP_PUBLIC_ORIGIN`) with the public HTTP(S) origin so the platform can combine it with `app.publicBasePath` and the route. A complete HTTP(S) target URL works independently of the app origin.
+
+Email channels send exactly the rendered subject, plain text and HTML. For example, use `channelType === 'email' && targetUrl` to include an “Open task” link in the task summary, as in the Notification Example plugin. Escape links for the HTML context. Omit the link when the template does not call for one or the URL is unavailable. System settings › Notifications › Channels explains how to enable route links without blocking a test send.
+
+Use the same public helper outside delivery, for example to preview a `document.url` variable with a synthetic target. It returns `undefined` for unsafe paths, localhost, unsupported protocols and routes without a valid origin. Never infer the origin from request headers.
+
+```ts
+import { resolveNotificationTargetUrl } from '@nocobase/app-plugin-notification';
+
+const url = resolveNotificationTargetUrl(target, {
+  publicOrigin: app.config.get<string>('app.publicOrigin'),
+  publicBasePath: app.config.get<string>('app.publicBasePath'),
+});
+```
+
 Resolve `notificationServiceToken` from the shared application container. Select configured Channel names through `messages`; each value is the complete message for its Provider.
 
 ```ts

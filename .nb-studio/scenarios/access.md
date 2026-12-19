@@ -19,8 +19,14 @@ function: Sign-in and account recovery
   {
     "key": "access.sign-out",
     "title": "A signed-in user signs out",
-    "expected": "The sign-in page opens and the previous session can no longer open a protected page.",
+    "expected": "The sign-in page opens and the previous session can no longer open a protected page, also when the server is briefly unavailable right after the sign-out.",
     "permission": true
+  },
+  {
+    "key": "access.sign-in-server-unavailable",
+    "title": "A user signs in while the server is briefly unavailable",
+    "expected": "The sign-in form says something went wrong and the user stays on the sign-in page; once the server answers again, signing in lands on the home page.",
+    "permission": false
   },
   {
     "key": "access.register",
@@ -69,7 +75,19 @@ function: Sign-in and account recovery
   {
     "key": "access.denied-direct-url",
     "title": "A member opening a page they may not see by its URL is refused",
-    "expected": "Typing the URL of a settings page the member's roles do not grant (for example /settings/users or /settings/plugins) shows \"Access denied\" and \"You do not have permission to access <page>.\" without any of the page's data, and the API behind it answers 403 PERMISSION_DENIED. The same URL opens normally for an identity that holds the page's grant.",
+    "expected": "Typing the URL of a settings page the member's roles do not grant (for example /settings/users or /settings/plugins) shows \"Access denied\" and \"You do not have permission to access <page>.\", naming the page by its display name in the user's language rather than its internal route name, without any of the page's data, and the API behind it answers 403 PERMISSION_DENIED. The same URL opens normally for an identity that holds the page's grant.",
+    "permission": true
+  },
+  {
+    "key": "access.alternative-page-grants",
+    "title": "A member opens a page shared by several roles",
+    "expected": "The page opens with any one of its accepted grants. Without any of them, the menu entry disappears and a direct link shows Access denied.",
+    "permission": true
+  },
+  {
+    "key": "access.child-action",
+    "title": "A member opens a protected action from a page",
+    "expected": "The action form opens only when the member can open the parent page and perform the action. Otherwise a direct link shows Access denied.",
     "permission": true
   }
 ]

@@ -109,7 +109,7 @@ export class NativeRealtimeOnlineAgent
       throw invalid('Only Runner conversations can select a runtime.');
     if (input?.effort !== undefined)
       throw invalid(
-        'Online agents do not support conversation reasoning effort.',
+        'Chat Agents do not support conversation reasoning effort.',
         { reason: 'EFFORT_UNSUPPORTED' },
       );
     const seq = await this.host.start(

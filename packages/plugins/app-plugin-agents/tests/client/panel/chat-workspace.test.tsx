@@ -16,7 +16,7 @@ import {
   useChatWorkspace,
 } from '../../../client/panel/workspace-layout.js';
 import enUS from '../../../client/locales/en-US.js';
-import { resetChatDemo } from './fixtures/chat-client.js';
+import { patchConversation, resetChatDemo } from './fixtures/chat-client.js';
 
 vi.mock('../../../client/chat.js', () => import('./fixtures/chat-client.js'));
 vi.mock('@nocobase/app-client', async (original) => ({
@@ -157,7 +157,7 @@ describe('chat workspace layout by its own width', () => {
     expect(screen.getByTestId('session-list')).toBeVisible();
   });
 
-  it('shows the details beside the conversation when wide', async () => {
+  it('shows the details beside the conversation when wide, once asked for', async () => {
     width = 1300;
     render(
       <Shell>
@@ -166,6 +166,10 @@ describe('chat workspace layout by its own width', () => {
     );
     const root = await screen.findByTestId('chat-workspace');
     expect(root).toHaveAttribute('data-layout', 'wide');
+    // Closed by default, so the conversation keeps the width; the choice is the person's.
+    const toggle = await screen.findByRole('button', { name: 'Show details' });
+    expect(screen.queryByTestId('chat-conversation-details')).toBeNull();
+    fireEvent.click(toggle);
     expect(
       await screen.findByTestId('chat-conversation-details'),
     ).toHaveAttribute('data-placement', 'beside');
@@ -200,6 +204,108 @@ describe('chat workspace layout by its own width', () => {
       ),
     ).toEqual(pageButtons);
     expect(panelButtons.slice(-1)).toEqual(['Close']);
+  });
+
+  it('marks an unread reply with one dot after the title, keeping every title aligned', async () => {
+    width = 1300;
+    // The agent's finished turn waits for the owner as a new reply; another conversation's run failed.
+    patchConversation('flaky-test', (item) => ({
+      ...item,
+      needsYou: { reason: 'reply', seq: 1 },
+    }));
+    patchConversation('release-plan', (item) => ({
+      ...item,
+      needsYou: { reason: 'failed', seq: 1 },
+    }));
+    render(
+      <Shell>
+        <ChatWorkspace
+          conversationId='release-plan'
+          view='conversation'
+          onOpen={() => undefined}
+          onNew={() => undefined}
+          onBack={() => undefined}
+        />
+      </Shell>,
+    );
+    const list = await screen.findByTestId('session-list');
+    const unread = await vi.waitFor(() => {
+      const row = list.querySelector<HTMLElement>(
+        '[data-conversation="flaky-test"]',
+      );
+      expect(row).not.toBeNull();
+      return row!;
+    });
+    const dot = within(unread).getByTestId('session-unread');
+    // The title comes first, the dot after it, never before.
+    expect(dot.previousElementSibling).toHaveTextContent(
+      'Fix the flaky sign-in test',
+    );
+    expect(list).not.toHaveTextContent('New reply');
+    // The row's status still says the agent is at work.
+    expect(unread).toHaveTextContent('In progress');
+    // What else waits for the owner keeps its warning status.
+    const failed = list.querySelector<HTMLElement>(
+      '[data-conversation="release-plan"]',
+    )!;
+    expect(
+      within(failed).getByTestId('session-status-warning'),
+    ).toHaveTextContent('Failed');
+  });
+
+  it('searches on the server, switches to archived and back from its foot, and leaves a conversation deleted from its row', async () => {
+    width = 1300;
+    const onDeleted = vi.fn();
+    render(
+      <Shell>
+        <ChatWorkspace
+          conversationId='naming'
+          view='conversation'
+          onOpen={() => undefined}
+          onNew={() => undefined}
+          onBack={() => undefined}
+          onDeleted={onDeleted}
+        />
+      </Shell>,
+    );
+    const list = await screen.findByTestId('session-list');
+    // Messages match too: the search goes to the server once typing pauses.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    fireEvent.change(within(list).getByTestId('session-list-search'), {
+      target: { value: 'onboarding' },
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    vi.useRealTimers();
+    await vi.waitFor(() =>
+      expect(
+        within(list)
+          .getAllByTestId('session-row')
+          .map((row) => row.textContent),
+      ).toEqual(['Plan the onboarding release']),
+    );
+    expect(within(list).getAllByTestId('session-agent')[0]).toHaveTextContent(
+      /\S/u,
+    );
+    fireEvent.change(within(list).getByTestId('session-list-search'), {
+      target: { value: '' },
+    });
+    const archivedRow = (): HTMLElement | null =>
+      list.querySelector<HTMLElement>('[data-conversation="naming"]');
+    fireEvent.click(within(list).getByTestId('session-list-archived'));
+    await vi.waitFor(() => expect(archivedRow()).not.toBeNull());
+    expect(list).toHaveAttribute('data-archived');
+    // The foot switches back as well.
+    fireEvent.click(within(list).getByTestId('session-list-archived'));
+    await vi.waitFor(() => expect(archivedRow()).toBeNull());
+    expect(list).not.toHaveAttribute('data-archived');
+    fireEvent.click(within(list).getByTestId('session-list-archived'));
+    await vi.waitFor(() => expect(archivedRow()).not.toBeNull());
+    const row = archivedRow();
+    fireEvent.click(within(row!).getByTestId('session-actions'));
+    fireEvent.click(await screen.findByTestId('session-delete'));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
+    await vi.waitFor(() => expect(onDeleted).toHaveBeenCalledTimes(1));
   });
 });
 

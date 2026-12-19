@@ -49,7 +49,7 @@ import type {
   OnlineAgentSandboxProvider,
   OnlineAgentSandboxSkillCatalog,
 } from '../server/online/sandbox/types.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { apiRoutes } from './helpers/api-routes.js';
 import { agentsToken } from '../server/tokens.js';
 import { AgentsProvider } from '../server/providers/agents.js';
 import {
@@ -574,13 +574,18 @@ describe('Native Sandbox without application CLI wiring', () => {
       expect(
         (await b.exec('cat /tmp/only-a', { toolCallId: 'isolated' })).ok,
       ).toBe(false);
-      expect(
-        (
-          await a.exec('echo overwritten > /skills/query-record/SKILL.md', {
-            toolCallId: 'readonly',
-          })
-        ).ok,
-      ).toBe(false);
+      const readonly = await a.exec(
+        'echo overwritten > /skills/query-record/SKILL.md',
+        { toolCallId: 'readonly' },
+      );
+      expect(readonly).toMatchObject({ ok: false, exitCode: 1 });
+      expect(readonly.output).toMatch(/^exit code 1\n\[stderr\]\nEROFS/u);
+      const discarded = await a.exec(
+        'ls /missing 2>/dev/null || echo missing; echo hidden > /dev/null; echo kept >> /dev/null; cat /dev/null | wc -c',
+        { toolCallId: 'null-device' },
+      );
+      expect(discarded).toMatchObject({ ok: true, exitCode: 0 });
+      expect(discarded.output).toBe('exit code 0\nmissing\n0');
       expect((await a.readSkill('query-record')).output).toContain(
         'acme conversation get',
       );

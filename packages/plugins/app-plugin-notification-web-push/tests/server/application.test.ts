@@ -5,9 +5,10 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { createStandaloneServer } from '../fixtures/app/server/standalone.js';
 import { webPushServiceToken } from '../../server/tokens.js';
-import type { AfterSubscribe } from '../../server/service.js';
+import { appPath, type AfterSubscribe } from '../../server/service.js';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
-import { createDeviceRoutes } from '../../server/routes/devices.js';
+import { Hono } from 'hono';
+import deviceRoutes from '../../server/routes/index.js';
 import {
   findUndeclaredApiRoutes,
   findApiDocumentSchemaProblems,
@@ -16,20 +17,34 @@ import {
 
 const transport = vi.hoisted(() => ({
   requests: [] as string[],
+  /** The VAPID `Authorization` header of each request, by endpoint. */
+  authorization: new Map<string, string>(),
   outcome: new Map<string, number | Error>(),
 }));
 vi.mock('node:https', () => ({
+  Agent: class {
+    destroy() {}
+  },
   request: (
     url: URL,
-    _options: unknown,
+    options: { readonly headers?: Record<string, string> },
     callback: (response: object) => void,
   ) => {
     const req = new EventEmitter() as EventEmitter & { end: () => void };
     req.end = () => {
       transport.requests.push(url.href);
+      const authorization = options.headers?.Authorization;
+      if (authorization) transport.authorization.set(url.href, authorization);
       const outcome = transport.outcome.get(url.href) ?? 201;
       if (outcome instanceof Error) req.emit('error', outcome);
-      else callback({ statusCode: outcome, destroy() {} });
+      else
+        callback({
+          statusCode: outcome,
+          on() {
+            return this;
+          },
+          resume() {},
+        });
     };
     return req;
   },
@@ -37,7 +52,12 @@ vi.mock('node:https', () => ({
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
-    push: { privateKey: 'b'.repeat(64), contact: 'mailto:test@example.com' },
+    config: { store: { type: 'memory' } },
+    push: {
+      privateKey: 'b'.repeat(64),
+      contact: 'mailto:test@example.com',
+      maxDevices: 3,
+    },
   },
 });
 
@@ -166,6 +186,236 @@ test('rejects unknown JSON fields and returns current device state with strict H
   ).toBe(404);
 });
 
+test('limits each person to the configured number of browsers and saves one endpoint once under concurrency', async ({
+  testApp,
+}) => {
+  const browser = await account(testApp, 'limits');
+  const post = (body: object) =>
+    browser.fetch('/webPush/subscriptions', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  const same = subscription('limits-concurrent');
+  const saved = await Promise.all([post(same), post(same)]);
+  expect(saved.map((response) => response.status)).toEqual([200, 200]);
+  const [first, second] = await Promise.all(
+    saved.map(async (response) => (await response.json()).data.id),
+  );
+  expect(second).toBe(first);
+  for (const name of ['limits-second', 'limits-third'])
+    expect((await post(subscription(name))).status).toBe(200);
+  const refused = await post(subscription('limits-fourth'));
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({
+    error: { reason: 'PUSH_DEVICE_LIMIT_REACHED' },
+  });
+  // A browser already subscribed renews its subscription at the limit.
+  expect((await post(same)).status).toBe(200);
+  const listed = await browser.fetch('/webPush/subscriptions');
+  expect(listed.headers.get('cache-control')).toBe('no-store');
+  const { data } = (await listed.json()) as {
+    data: { id: string; createdAt: string }[];
+  };
+  expect(data).toHaveLength(3);
+  expect(data[0]!.id).toBe(first);
+  expect(data.map((device) => device.createdAt)).toEqual(
+    data.map((device) => device.createdAt).toSorted(),
+  );
+});
+
+test('renews a device in place for its own person only, keeping its ID, name and paused state', async ({
+  testApp,
+}) => {
+  const alice = await account(testApp, 'renew-alice');
+  const bob = await account(testApp, 'renew-bob');
+  const send = (
+    who: typeof alice,
+    method: string,
+    path: string,
+    body?: object,
+  ) =>
+    who.fetch(`/webPush${path}`, {
+      method,
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  const device = (
+    await (
+      await send(alice, 'POST', '/subscriptions', subscription('renew-old'))
+    ).json()
+  ).data;
+  for (const name of ['renew-2', 'renew-3'])
+    await send(alice, 'POST', '/subscriptions', subscription(name));
+  await send(alice, 'PATCH', `/subscriptions/${device.id}`, { enabled: false });
+  // Another account signed in on the same browser cannot take Alice's device.
+  const foreign = await send(bob, 'POST', '/subscriptions', {
+    ...subscription('renew-new'),
+    replaces: device.id,
+  });
+  expect(foreign.status).toBe(404);
+  expect(await foreign.json()).toMatchObject({
+    error: { reason: 'PUSH_MISSING' },
+  });
+  expect(
+    (await (await send(bob, 'GET', '/subscriptions')).json()).meta.total,
+  ).toBe(0);
+  // Alice, at her device limit, renews the paused device in place.
+  const renewed = await send(alice, 'POST', '/subscriptions', {
+    ...subscription('renew-new'),
+    name: 'Other name',
+    replaces: device.id,
+  });
+  expect(renewed.status).toBe(200);
+  expect((await renewed.json()).data).toMatchObject({
+    id: device.id,
+    name: device.name,
+    enabled: false,
+  });
+  const listed = (await (await send(alice, 'GET', '/subscriptions')).json())
+    .data as { id: string }[];
+  expect(listed).toHaveLength(3);
+  expect(listed[0]!.id).toBe(device.id);
+  // A removed device cannot be renewed.
+  await send(alice, 'DELETE', `/subscriptions/${device.id}`);
+  expect(
+    (
+      await send(alice, 'POST', '/subscriptions', {
+        ...subscription('renew-newer'),
+        replaces: device.id,
+      })
+    ).status,
+  ).toBe(404);
+});
+
+test('keeps a device renewed in place when its old endpoint reports gone afterwards', async ({
+  app,
+  testApp,
+}) => {
+  const alice = await account(testApp, 'late-gone');
+  const service = app.container.resolve(webPushServiceToken);
+  const save = (body: object) =>
+    alice.fetch('/webPush/subscriptions', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  const old = subscription('late-old');
+  const device = (await (await save(old)).json()).data;
+  const userId = (await service.subscriptions.enabled()).find(
+    (row) => row.id === device.id,
+  )!.userId;
+  transport.outcome.set(old.subscription.endpoint, 410);
+  // The browser renews the device while a push to its old endpoint is still on its way.
+  service.beforeSend('late-renewal', async () => {
+    expect(
+      (await save({ ...subscription('late-new'), replaces: device.id })).status,
+    ).toBe(200);
+    return {};
+  });
+  expect(
+    await service.deliver(
+      {
+        device: { id: device.id, userId },
+        message: {
+          title: 'Late',
+          body: '',
+          url: appPath(app.config.get<string>('app.publicBasePath') ?? '/'),
+          dedupeKey: 'late',
+          beforeSend: { name: 'late-renewal' },
+        },
+      },
+      new AbortController().signal,
+    ),
+  ).toMatchObject({ status: 'failed', error: { category: 'recipient' } });
+  expect(transport.requests).toContain(old.subscription.endpoint);
+  expect(await service.subscriptions.get(userId, device.id)).not.toBeNull();
+});
+
+test('signs with a saved VAPID key and contact at once, and renews a device subscribed with the old key', async ({
+  app,
+  testApp,
+}) => {
+  const alice = await account(testApp, 'key-change');
+  const service = app.container.resolve(webPushServiceToken);
+  const save = (body: object) =>
+    alice.fetch('/webPush/subscriptions', {
+      method: 'POST',
+      headers: {
+        origin: 'http://localhost',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  const publicKey = async () =>
+    (
+      (await (await alice.fetch('/webPush/key')).json()) as {
+        data: { publicKey: string };
+      }
+    ).data.publicKey;
+  const deliver = (deviceId: string, userId: string) =>
+    service.deliver(
+      {
+        device: { id: deviceId, userId },
+        message: {
+          title: 'Key change',
+          body: '',
+          url: appPath(app.config.get<string>('app.publicBasePath') ?? '/'),
+          dedupeKey: `key-change:${randomBytes(4).toString('hex')}`,
+        },
+      },
+      new AbortController().signal,
+    );
+  const old = subscription('key-change-old');
+  const device = (await (await save(old)).json()).data;
+  const userId = (await service.subscriptions.enabled()).find(
+    (row) => row.id === device.id,
+  )!.userId;
+  const before = await publicKey();
+
+  // Saved the way Settings › Notifications › Runtime settings saves them: through the configuration store.
+  const change = await app.config.update!(
+    [
+      { op: 'set', path: 'push.privateKey', value: 'c'.repeat(64) },
+      { op: 'set', path: 'push.contact', value: 'mailto:ops@example.org' },
+    ],
+    { expectedRevision: app.config.revisions!().store },
+  );
+  expect(change).toMatchObject({ takesEffect: 'now' });
+  const after = await publicKey();
+  expect(after).not.toBe(before);
+
+  // The old subscription is refused without asking the push service, and kept for its browser to renew.
+  await expect(deliver(device.id, userId)).resolves.toMatchObject({
+    status: 'failed',
+    disposition: 'never',
+    error: { category: 'recipient' },
+  });
+  expect(transport.requests).not.toContain(old.subscription.endpoint);
+  expect(await service.subscriptions.get(userId, device.id)).not.toBeNull();
+
+  const renewed = subscription('key-change-new');
+  expect((await save({ ...renewed, replaces: device.id })).status).toBe(200);
+  await expect(deliver(device.id, userId)).resolves.toMatchObject({
+    status: 'accepted',
+  });
+  const header = transport.authorization.get(renewed.subscription.endpoint)!;
+  expect(header).toContain(`k=${after}`);
+  const token = /t=([^,\s]+)/u.exec(header)![1]!;
+  expect(
+    JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()),
+  ).toMatchObject({ sub: 'mailto:ops@example.org' });
+});
+
 test('retains a saved device when subscription initialization fails and reuses its identity on retry', async ({
   app,
   testApp,
@@ -242,7 +492,9 @@ test('validates messages through the notification channel before queue submissio
 test('documents only actual responses with a shared device schema and list total', async ({
   app,
 }) => {
-  const router = await createDeviceRoutes().createRouter(app);
+  const router = new Hono();
+  for (const route of deviceRoutes)
+    router.route('/', await route.createRouter(app));
   expect(findUndeclaredApiRoutes(router)).toEqual([]);
   const doc = await generateApiDocument(router, {
     info: { title: 'Web Push', version: 'test' },
@@ -255,17 +507,17 @@ test('documents only actual responses with a shared device schema and list total
     [
       '/api/webPush/subscriptions',
       'post',
-      ['200', '400', '401', '403', '500', '503'],
+      ['200', '400', '401', '403', '404', '409', '500', '503'],
     ],
     [
       '/api/webPush/subscriptions/{id}',
       'patch',
-      ['200', '400', '401', '404', '500'],
+      ['200', '400', '401', '403', '404', '500'],
     ],
     [
       '/api/webPush/subscriptions/{id}/test',
       'post',
-      ['202', '400', '401', '404', '429', '500', '503'],
+      ['202', '400', '401', '403', '404', '429', '500', '503'],
     ],
   ] as const)
     expect(Object.keys(paths[path]![method]!.responses!)).toEqual(statuses);
@@ -276,7 +528,7 @@ test('documents only actual responses with a shared device schema and list total
   ]);
   expect(
     Object.keys(paths['/api/webPush/subscriptions/{id}']!.delete!.responses!),
-  ).toEqual(['204', '400', '401', '404', '500']);
+  ).toEqual(['204', '400', '401', '403', '404', '500']);
   expect(
     paths['/api/webPush/subscriptions/{id}/test']!.post!.responses!['400'],
   ).toMatchObject({
@@ -325,10 +577,12 @@ test('subscribes, manages and submits an encrypted test push in a standalone app
     ['PATCH', '/subscriptions/device'],
     ['DELETE', '/subscriptions/device'],
     ['POST', '/subscriptions/device/test'],
-  ])
-    expect((await testApp.request(`/webPush${path}`, { method })).status).toBe(
-      401,
-    );
+  ]) {
+    const refused = await testApp.request(`/webPush${path}`, { method });
+    expect(refused.status).toBe(401);
+    // Device answers are per person, refusals included, so no cache may keep them.
+    expect(refused.headers.get('cache-control')).toBe('no-store');
+  }
   const credentials = {
     email: 'browser@example.com',
     password: 'web-push-test-password',

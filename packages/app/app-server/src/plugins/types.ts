@@ -4,7 +4,10 @@ import type {
   ServiceProviderLifecycle,
 } from '@nocobase/service-provider';
 import type { Hono } from 'hono';
-import type { AppConfigAccessor } from '../config/index.js';
+import type {
+  AppConfigAccessor,
+  NormalizedConfigVariant,
+} from '../config/index.js';
 import type { LocalesContribution } from '@nocobase/i18n';
 
 import type { AppPaths } from '../config/index.js';
@@ -35,6 +38,8 @@ export interface AppPluginApplication<TConfig = object> {
 }
 
 export interface AppPluginProviderConstructor<TConfig = object> {
+  /** Static requirements, read without constructing the provider. */
+  readonly requiredConfigSections?: readonly string[];
   new (app: AppPluginApplication): ServiceProviderLifecycle;
   readonly __config?: TConfig;
 }
@@ -71,6 +76,8 @@ export interface AppServerPluginDefinition<TConfig = object> {
   readonly packageName: string;
   /** Absolute base directory for plugin-local contribution paths. */
   readonly baseDir: string;
+  readonly configVariants?: readonly NormalizedConfigVariant[];
+  readonly requiredConfigSections?: readonly string[];
   readonly serviceProviders?: readonly AppPluginProviderConstructor<TConfig>[];
   readonly routes?: readonly AppRouteContribution<AppPluginApplication>[];
   readonly database?: AppServerPluginDatabaseContribution;
@@ -83,6 +90,8 @@ export interface AppServerPlugin<TConfig = object> {
   readonly packageName: string;
   /** Absolute base directory for plugin-local contribution paths. */
   readonly baseDir: string;
+  readonly configVariants?: readonly NormalizedConfigVariant[];
+  readonly requiredConfigSections?: readonly string[];
   readonly serviceProviders: readonly AppPluginProviderConstructor<TConfig>[];
   readonly routes: readonly AppRouteContribution<AppPluginApplication>[];
   readonly database?: AppServerPluginDatabaseContribution;

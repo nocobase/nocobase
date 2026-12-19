@@ -2,6 +2,7 @@ import {
   jobExecutorServiceToken,
   type AppJobsConfig,
 } from '@nocobase/app-server/jobs';
+import { resolveConfigStoreType } from '@nocobase/app-server/config';
 import { i18nToken } from '@nocobase/app-server/i18n';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -27,6 +28,7 @@ import type {
 
 export interface NotificationProviderApplicationConfig {
   readonly app: {
+    readonly publicOrigin?: string;
     readonly publicBasePath: string;
   };
   readonly notification?: NotificationConfigInput;
@@ -51,14 +53,31 @@ export class NotificationProvider<
       );
     if (!this.app.container.has(loggingToken))
       throw new Error('Notification core requires the logging dependency.');
-    const jobsConfiguration = this.jobsConfiguration();
-    // Keep the startup snapshot; third-party channel configuration may contain functions.
-    const config = this.app.config.get<NotificationConfig>('notification')!;
+    // With a store, the startup snapshot is complete only after database boot.
+    let snapshot: NotificationConfig | undefined;
+    const configuration = () =>
+      (snapshot ??= this.app.config.get<NotificationConfig>('notification') ?? {
+        channels: {},
+      });
+    if (resolveConfigStoreType(this.app.config) === 'none')
+      this.jobsConfiguration(configuration());
     const registry = createNotificationRegistry();
     const kinds = new NotificationTemplateRegistry({
       // A kind lists the configured channels of its channel types, so the settings page shows where it goes.
       channelsOfTypes: (types) =>
-        Object.entries(config.channels).flatMap(([name, channel]) => {
+        Object.entries(
+          (
+            this.app.config.get<NotificationConfig>('notification') ??
+            configuration()
+          ).channels,
+        ).flatMap(([name, channel]) => {
+          // A disabled channel may leave out its type; it reaches nobody, so no kind lists it.
+          if (
+            channel.enabled === false &&
+            Reflect.get(channel, 'type') === undefined &&
+            Reflect.get(channel, 'provider') === undefined
+          )
+            return [];
           const described = registry.describe(channel);
           return described && types.includes(described.messageType)
             ? [
@@ -82,14 +101,19 @@ export class NotificationProvider<
         database: container.resolve(databaseManagerToken),
         executor: container
           .resolve(jobExecutorServiceToken)
-          .getJobExecutor(this.name, jobsConfiguration),
+          .getJobExecutor(this.name, this.jobsConfiguration(configuration())),
         logger: container
           .resolve(loggingToken)
           .getLogger('notification')
           .child({
             module: 'notification',
           }),
-        config,
+        config: configuration(),
+        // Channels, retries and rate limits apply live: the manager reads them again on each use.
+        currentConfig: () =>
+          this.app.config.get<NotificationConfig>('notification'),
+        publicOrigin: this.app.config.get<string>('app.publicOrigin'),
+        publicBasePath: this.app.config.get<string>('app.publicBasePath'),
         registry,
         kinds,
         ...(container.has(i18nToken)
@@ -124,8 +148,8 @@ export class NotificationProvider<
    * Deliveries on another backend without a word, so an unknown name refuses
    * to start instead.
    */
-  private jobsConfiguration(): string | undefined {
-    const name = this.app.config.get<NotificationConfig>('notification')?.jobs;
+  private jobsConfiguration(config: NotificationConfig): string | undefined {
+    const name = config.jobs;
     if (name === undefined) return undefined;
     const jobs = this.app.config.get<AppJobsConfig>('jobs');
     // `jobs.default` holds a key, not a configuration, so it is rejected too.

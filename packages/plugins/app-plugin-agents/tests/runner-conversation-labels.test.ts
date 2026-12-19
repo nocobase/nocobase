@@ -44,9 +44,13 @@ describe('runner conversation descriptions', () => {
           },
         });
     }
-    const url = `/agents/runners/${runnerId}`;
+    const url = `/settings/agents/runners/${runnerId}`;
     const read = (user: string, can: string[] = []) =>
-      h.request('GET', `${url}/runs`, { user, can });
+      h.request(
+        'GET',
+        `${can.length ? url : url.replace('/settings/', '/me/')}/runs`,
+        { user, can },
+      );
     expect((await h.request('GET', `${url}/runs`)).status).toBe(401);
     expect((await read('alice')).status).toBe(404);
     const readers = ['alice', 'bob', 'admin', 'owner'];
@@ -58,7 +62,11 @@ describe('runner conversation descriptions', () => {
             ? []
             : ['agents.runners/read'];
       const recent = await read(user, can);
-      const held = await h.request('GET', `${url}/work`, { user, can });
+      const held = await h.request(
+        'GET',
+        `${can.length ? url : url.replace('/settings/', '/me/')}/work`,
+        { user, can },
+      );
       for (const response of [recent, held]) {
         expect(response.status).toBe(200);
         const rows = response.body.data as {
@@ -235,19 +243,25 @@ describe('runner conversation descriptions', () => {
           updatedAt: new Date(),
         },
       });
-    const response = await h.app.request(`/agents/runners/${runnerId}/runs`, {
-      headers: { 'x-test-user': 'owner', 'accept-language': 'zh-CN' },
-    });
+    const response = await h.app.request(
+      `/me/agents/runners/${runnerId}/runs`,
+      {
+        headers: { 'x-test-user': 'owner', 'accept-language': 'zh-CN' },
+      },
+    );
     const body = await response.json();
     expect(body.data[0].subjectLabel).toBe('对话：发布计划');
     expect(body.data[0]).not.toHaveProperty('conversation');
-    const hidden = await h.app.request(`/agents/runners/${runnerId}/runs`, {
-      headers: {
-        'x-test-user': 'admin',
-        'x-test-can': 'agents.runners/read',
-        'accept-language': 'zh-CN',
+    const hidden = await h.app.request(
+      `/settings/agents/runners/${runnerId}/runs`,
+      {
+        headers: {
+          'x-test-user': 'admin',
+          'x-test-can': 'agents.runners/read',
+          'accept-language': 'zh-CN',
+        },
       },
-    });
+    );
     expect((await hidden.json()).data[0]).toMatchObject({
       subjectLabel: '他人对话',
       path: null,

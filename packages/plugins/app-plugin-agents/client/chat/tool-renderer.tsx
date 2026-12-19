@@ -8,9 +8,14 @@ import {
   type ReactNode,
 } from 'react';
 
+import { useTranslation } from '@nocobase/i18n/client';
 import type { ResolvedPageContext } from '../../shared/conversations.js';
 import type { AppUIMessage } from '../../shared/ui-message.js';
-import { useRegisteredToolRenderer } from '../ui-registry.js';
+import {
+  useRegisteredToolRenderer,
+  resolveToolLabel,
+  useRegisteredTools,
+} from '../ui-registry.js';
 
 /** The existing public SDK tool part, never the provider-private execution result. */
 export type AIToolPart = Extract<
@@ -78,6 +83,36 @@ export function useAIToolRenderer(
   const renderers = useContext(RendererContext);
   const registered = useRegisteredToolRenderer(toolName);
   return Object.hasOwn(renderers, toolName) ? renderers[toolName] : registered;
+}
+
+/** How the panel shows one tool: its own card (`renderer`), or how its calls read as process steps. */
+export interface AIToolLookup {
+  readonly renderer?: ComponentType<AIToolRendererProps>;
+  readonly label?: string;
+  readonly summary?: (input: unknown, output: unknown) => string | null;
+}
+
+/**
+ * Looks up many tools at once, for a message deciding which calls fold into its process: the renderer as
+ * `useAIToolRenderer` resolves it, and the `label` and `summary` registered with `agents.toolRenderers.add`.
+ */
+export function useAIToolLookup(): (toolName: string) => AIToolLookup {
+  const renderers = useContext(RendererContext);
+  const registered = useRegisteredTools();
+  // Subscribes to the language, so a translated or computed label follows a switch.
+  const { t } = useTranslation();
+  return (toolName) => {
+    const registration = registered(toolName);
+    const renderer = Object.hasOwn(renderers, toolName)
+      ? renderers[toolName]
+      : registration?.component;
+    const label = resolveToolLabel(registration?.label, t);
+    return {
+      ...(renderer ? { renderer } : {}),
+      ...(label ? { label } : {}),
+      ...(registration?.summary ? { summary: registration.summary } : {}),
+    };
+  };
 }
 
 /** Resolve durable server metadata only, never adjacency or model-supplied tool input. */

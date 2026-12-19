@@ -69,7 +69,7 @@ export function EntryDialog({
   /** The entry's path: created, or what `request.node` is renamed to. */
   readonly onSubmit: (path: string) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const renaming = request.kind === 'rename' ? request.node : null;
   const entryKind =
     request.kind === 'newFolder' || renaming?.kind === 'folder'
@@ -198,7 +198,7 @@ export function DeleteEntryDialog({
   readonly onClose: () => void;
   readonly onConfirm: (node: TreeNode) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <AlertDialog
       open={node !== null}

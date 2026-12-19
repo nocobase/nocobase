@@ -24,6 +24,10 @@ const config = {
 };
 
 class FakeImap extends EventEmitter {
+  public usable = true;
+  public expire() {
+    this.finishIdle?.(true);
+  }
   public capabilities = new Set(['IDLE']);
   public connect = vi.fn(async () => undefined);
   public mailboxOpen = vi.fn(async () => undefined);
@@ -70,6 +74,17 @@ afterEach(async () => {
 });
 
 describe('INBOX IDLE lifecycle', () => {
+  it('renews a healthy IDLE session without reconnecting or scheduling another sync', async () => {
+    vi.useFakeTimers();
+    const { listener, clients, schedule } = fixture();
+    listener.reconcile([account]);
+    await vi.advanceTimersByTimeAsync(25 * 60000);
+    clients[0].expire();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(clients).toHaveLength(1);
+    expect(clients[0].idle).toHaveBeenCalledTimes(2);
+    expect(schedule).toHaveBeenCalledTimes(1);
+  });
   it.each(['connect', 'idle'] as const)(
     'logs failed IDLE %s with endpoint details and redacts the vault credential',
     async (step) => {

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { classifyClaudeFailure } from '../../src/agent/adapters/classify.ts';
 import type { ClaudeFailureSignal } from '../../src/agent/adapters/classify.ts';
+import { classifyCodexFailure } from '../../src/agent/adapters/codex/classify.ts';
+import { classifyOpencodeFailure } from '../../src/agent/adapters/opencode/classify.ts';
+import { classifyPiFailure } from '../../src/agent/adapters/pi/protocol.ts';
 import type { FailureReason } from '../../src/agent/adapters/types.ts';
 
 const abortError = Object.assign(
@@ -108,5 +111,82 @@ describe('classifyClaudeFailure', () => {
       }).message,
     ).toBe('boom; stderr tail');
     expect(classifyClaudeFailure({}).message).toBe('Claude Code run failed');
+  });
+});
+
+describe.each([
+  ['Claude', (message: string) => classifyClaudeFailure({ error: message })],
+  ['Codex', (message: string) => classifyCodexFailure({ message })],
+  [
+    'OpenCode',
+    (message: string) => classifyOpencodeFailure({ error: message }),
+  ],
+  ['Pi', (message: string) => classifyPiFailure({ message })],
+] as const)('%s provider failure messages', (_tool, classify) => {
+  it.each([
+    ['HTTP 503: Model service temporarily unavailable', 'toolNetwork'],
+    ['503 model upstream service unavailable', 'toolNetwork'],
+    ['502 Bad Gateway: model upstream unavailable', 'toolNetwork'],
+    ['504: model upstream unavailable', 'toolNetwork'],
+    ['529: unknown model', 'toolNetwork'],
+    ['HTTP 500: model_not_found', 'toolNetwork'],
+    ['HTTP/2 507: invalid model', 'toolNetwork'],
+    ['model upstream temporarily unavailable', 'toolNetwork'],
+    ['model service unavailable', 'toolNetwork'],
+    ['model overloaded', 'toolNetwork'],
+    ['gateway timeout for an unknown model', 'toolNetwork'],
+    ['fetch failed for an invalid model: ECONNRESET', 'toolNetwork'],
+    ['ETIMEDOUT while checking the model', 'toolNetwork'],
+    ['model_not_found', 'modelUnavailable'],
+    ['unknown model', 'modelUnavailable'],
+    ['invalid model', 'modelUnavailable'],
+    ['model "Agent-Coding-Model" not found', 'modelUnavailable'],
+    ['Model "provider/model-v1.2" is not supported', 'modelUnavailable'],
+    ['You do not have access to this model', 'modelUnavailable'],
+    [
+      'Your account does not have access to claude-opus-4-6',
+      'modelUnavailable',
+    ],
+    ['The model is unavailable', 'unknown'],
+    ['Model service config not found', 'unknown'],
+    ['Your account does not have access to this organization', 'unknown'],
+  ] as const)('classifies %s as %s', (message, reason) => {
+    expect(classify(message)).toEqual({ reason, message });
+  });
+});
+
+describe('structured provider failure statuses', () => {
+  it('classifies a Claude 503 before a model-not-found code', () => {
+    expect(
+      classifyClaudeFailure({
+        apiErrorStatus: 503,
+        assistantError: 'model_not_found',
+      }).reason,
+    ).toBe('toolNetwork');
+  });
+
+  it('classifies an OpenCode 503 before model-not-found text', () => {
+    expect(
+      classifyOpencodeFailure({ status: 503, error: 'model_not_found' }).reason,
+    ).toBe('toolNetwork');
+  });
+
+  it('classifies an OpenCode 403 as model-specific when the account lacks model access', () => {
+    expect(
+      classifyOpencodeFailure({
+        errorType: 'provider.auth',
+        status: 403,
+        error: 'Your account does not have access to claude-opus-4-6',
+      }).reason,
+    ).toBe('modelUnavailable');
+  });
+
+  it('classifies a Codex 403 as model-specific when the account lacks model access', () => {
+    expect(
+      classifyCodexFailure({
+        codexErrorInfo: { httpConnectionFailed: { httpStatusCode: 403 } },
+        message: 'Your account does not have access to claude-opus-4-6',
+      }).reason,
+    ).toBe('modelUnavailable');
   });
 });

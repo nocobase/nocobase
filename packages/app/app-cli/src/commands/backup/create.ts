@@ -11,6 +11,7 @@ export default class BackupCreate extends AppCommand {
   static override flags: {
     output: Interfaces.OptionFlag<string>;
     offline: Interfaces.BooleanFlag<boolean>;
+    'files-only': Interfaces.BooleanFlag<boolean>;
     'include-connection': Interfaces.OptionFlag<string[] | undefined>;
     'exclude-connection': Interfaces.OptionFlag<string[] | undefined>;
     'include-disk': Interfaces.OptionFlag<string[] | undefined>;
@@ -23,6 +24,10 @@ export default class BackupCreate extends AppCommand {
     offline: Flags.boolean({
       description:
         'Require the application to be stopped before taking snapshots.',
+    }),
+    'files-only': Flags.boolean({
+      description: 'Back up Drive disks without accessing databases.',
+      exclusive: ['include-connection', 'exclude-connection'],
     }),
     'include-connection': Flags.string({
       multiple: true,
@@ -45,16 +50,22 @@ export default class BackupCreate extends AppCommand {
   public async run(): Promise<CreateBackupResult> {
     const { flags } = await this.parse(BackupCreate);
     const result = await runBackupCommand((signal) =>
-      this.withApp(async ({ app }) =>
-        createBackup(await resolveAppBackupTarget(app), {
-          output: flags.output,
-          online: !flags.offline,
-          signal,
-          includeConnections: flags['include-connection'],
-          excludeConnections: flags['exclude-connection'],
-          includeDisks: flags['include-disk'],
-          excludeDisks: flags['exclude-disk'],
-        }),
+      this.withApp(async ({ app, env }) =>
+        createBackup(
+          await resolveAppBackupTarget(app, {
+            filesOnly: flags['files-only'],
+            tenant: Boolean(env.NOCOBASE_TENANT_ID),
+          }),
+          {
+            output: flags.output,
+            online: !flags.offline,
+            signal,
+            includeConnections: flags['include-connection'],
+            excludeConnections: flags['exclude-connection'],
+            includeDisks: flags['include-disk'],
+            excludeDisks: flags['exclude-disk'],
+          },
+        ),
       ),
     );
     this.log(

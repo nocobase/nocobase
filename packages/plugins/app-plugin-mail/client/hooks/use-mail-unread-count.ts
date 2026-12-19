@@ -35,7 +35,7 @@ function initialState(): MailUnreadCountState {
  * Current-user unread count with instance-local refresh coordination.
  * Mount inside a session-owned scope that remounts when the signed-in user changes.
  */
-export function useMailUnreadCount(): MailUnreadCountState {
+export function useMailUnreadCount(enabled = true): MailUnreadCountState {
   const mail = useMailClient();
   const realtime = useService(realtimeClientToken);
   const [state, setState] = useState<OwnedUnreadCountState>(() => ({
@@ -51,6 +51,7 @@ export function useMailUnreadCount(): MailUnreadCountState {
   }
 
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     let pending = false;
     let inFlight = false;
@@ -126,11 +127,11 @@ export function useMailUnreadCount(): MailUnreadCountState {
       unsubscribeRealtime();
       window.removeEventListener(MAIL_UNREAD_COUNT_CHANGED_EVENT, schedule);
     };
-  }, [mail, realtime]);
+  }, [enabled, mail, realtime]);
 
   // A changed host service must not expose the previous application's count,
   // even in the render before effect cleanup and the new request start.
-  return state.mail === mail && state.realtime === realtime
+  return enabled && state.mail === mail && state.realtime === realtime
     ? state.result
     : initialState();
 }

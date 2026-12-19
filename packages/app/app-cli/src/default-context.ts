@@ -52,6 +52,7 @@ export function createDefaultCommandContext(
             ? {}
             : {
                 env: {
+                  ...runtimeOptions?.env,
                   APP_STORAGE_DIR: path.resolve(rootDir, options.storageDir),
                 },
               }),

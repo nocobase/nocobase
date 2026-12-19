@@ -11,16 +11,35 @@ import type {
   BackupReader,
   BackupTable,
   PostgresBackupConnection,
+  KingbaseBackupConnection,
   ServerInfo,
 } from './types.js';
+
+type PgConnection = PostgresBackupConnection | KingbaseBackupConnection;
+
+export function backupSchema(connection: PgConnection): string | undefined {
+  return connection.dialect === 'kingbase'
+    ? connection.schema?.trim() || 'public'
+    : connection.schema;
+}
+
+function portOf(connection: PgConnection) {
+  return connection.port ?? (connection.dialect === 'kingbase' ? 54321 : 5432);
+}
+
+function restoreTool(context: EngineContext, server: ServerInfo) {
+  return server.type === 'kingbase'
+    ? (context.tools.sysRestore ?? 'sys_restore')
+    : (context.tools.pgRestore ?? 'pg_restore');
+}
 
 const quote = (name: string) => quoteIdentifier(name, '"');
 
 async function withClient<T>(
-  connection: PostgresBackupConnection,
+  connection: PgConnection,
   use: (client: pg.Client) => Promise<T>,
 ): Promise<T> {
-  const { database, username, password, host, port, tls } = connection;
+  const { database, username, password, host, tls } = connection;
   const ssl = tls && {
     rejectUnauthorized: tls.mode === 'verify-full',
     ca: tls.caFile && (await readFile(tls.caFile, 'utf8')),
@@ -30,7 +49,7 @@ async function withClient<T>(
     user: username,
     password: password ?? '',
     host: host ?? 'localhost',
-    port: port ?? 5432,
+    port: portOf(connection),
     ssl: ssl ?? false,
     connectionTimeoutMillis: 10000,
   });
@@ -43,7 +62,7 @@ async function withClient<T>(
 }
 
 async function credentials(
-  connection: PostgresBackupConnection,
+  connection: PgConnection,
   context: EngineContext,
 ): Promise<NodeJS.ProcessEnv> {
   const {
@@ -51,14 +70,14 @@ async function credentials(
     username,
     password,
     host = 'localhost',
-    port = 5432,
+    port = portOf(connection),
     tls,
   } = connection;
   const escape = (field: string) => {
     if (/[\r\n\0]/.test(field))
       throw new BackupError(
         'BACKUP_INVALID_TARGET',
-        'A PostgreSQL connection value contains a line break or NUL.',
+        'A database connection value contains a line break or NUL.',
       );
     return field.replaceAll('\\', '\\\\').replaceAll(':', '\\:');
   };
@@ -68,6 +87,17 @@ async function credentials(
     ['*', '*', '*', '*', escape(password ?? '')].join(':') + '\n',
     { mode: 0o600 },
   );
+  if (connection.dialect === 'kingbase')
+    return {
+      ...connectionEnvironment(),
+      KINGBASE_HOST: host,
+      KINGBASE_PORT: String(port),
+      KINGBASE_DATABASE: database,
+      KINGBASE_USER: username,
+      KINGBASE_PASSFILE: file,
+      KINGBASE_SSLMODE: tls?.mode ?? 'disable',
+      KINGBASE_SSLROOTCERT: tls?.caFile,
+    };
   return {
     ...connectionEnvironment(),
     PGHOST: host,
@@ -80,21 +110,31 @@ async function credentials(
   };
 }
 
-async function serverInfo(client: pg.Client): Promise<ServerInfo> {
+async function serverInfo(
+  client: pg.Client,
+  type: PgConnection['dialect'],
+): Promise<ServerInfo> {
   const result = await client.query<{ version: string; charset: string }>(
     "SELECT current_setting('server_version') AS version, current_setting('server_encoding') AS charset",
   );
   const { version, charset } = result.rows[0];
   return {
-    type: 'postgres',
+    type,
     version,
     charset,
     majorVersion: serverMajor(version),
   };
 }
 
-function postgresReader(client: pg.Client): BackupReader {
-  const schema = (table: BackupTable) => table.schema ?? 'public';
+function postgresReader(client: pg.Client, scope?: string): BackupReader {
+  const schema = (table: BackupTable) => {
+    if (scope && table.schema !== undefined && table.schema !== scope)
+      throw new BackupError(
+        'BACKUP_INVALID_TARGET',
+        'The table is outside the backup schema.',
+      );
+    return table.schema ?? scope ?? 'public';
+  };
   return {
     async findTables(columns) {
       if (!columns.length) return [];
@@ -103,8 +143,9 @@ function postgresReader(client: pg.Client): BackupReader {
          FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name)
          WHERE t.table_type = 'BASE TABLE' AND c.table_schema NOT LIKE 'pg\\_%'
            AND c.table_schema <> 'information_schema' AND c.column_name = ANY($1::text[])
+           AND ($3::text IS NULL OR c.table_schema = $3)
          GROUP BY c.table_schema, c.table_name HAVING COUNT(*) = $2`,
-        [columns, new Set(columns).size],
+        [columns, new Set(columns).size, scope],
       );
       return rows;
     },
@@ -146,7 +187,61 @@ async function walPosition(client: pg.Client): Promise<string | undefined> {
   }
 }
 
-export const postgresEngine: DatabaseEngine<PostgresBackupConnection> = {
+// Preserve the pre-created schema, its owner and grants. Drop each kind together so local
+// foreign keys do not require CASCADE. A dependency from another schema aborts the transaction.
+async function clearSchema(connection: PgConnection, schema: string) {
+  return withClient(connection, async (client) => {
+    // KingbaseES installs extension views in public. sys_dump omits extension
+    // members, so leave them in place even when clearing the default schema.
+    const excludeExtensions =
+      connection.dialect === 'kingbase'
+        ? `AND NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_depend d
+      WHERE d.classid = 'pg_catalog.pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e'
+    )`
+        : '';
+    const { rows } = await client.query<{ kind: string; name: string }>(
+      `SELECT c.relkind AS kind, c.relname AS name
+       FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = $1 AND c.relkind IN ('r', 'p', 'S', 'v', 'm') ${excludeExtensions}`,
+      [schema],
+    );
+    // Dropping a partitioned parent can implicitly drop partitions even with RESTRICT.
+    if (rows.some((row) => row.kind === 'p')) {
+      const outside = await client.query(
+        `SELECT 1 FROM pg_catalog.pg_inherits i
+         JOIN pg_catalog.pg_class parent ON parent.oid = i.inhparent
+         JOIN pg_catalog.pg_class child ON child.oid = i.inhrelid
+         JOIN pg_catalog.pg_namespace n ON n.oid = parent.relnamespace
+         WHERE n.nspname = $1 AND child.relnamespace <> n.oid LIMIT 1`,
+        [schema],
+      );
+      if (outside.rows.length)
+        throw new BackupError(
+          'RESTORE_DATABASE_FAILED',
+          'A partition is outside the backup schema.',
+        );
+    }
+    const groups = [
+      ['MATERIALIZED VIEW', 'm'],
+      ['VIEW', 'v'],
+      ['TABLE', 'rp'],
+      ['SEQUENCE', 'S'],
+    ] as const;
+    return groups
+      .map(([type, kinds]) => {
+        const names = rows
+          .filter((row) => kinds.includes(row.kind))
+          .map((row) => quote(schema) + '.' + quote(row.name));
+        return names.length
+          ? 'DROP ' + type + ' IF EXISTS ' + names.join(', ') + ' RESTRICT;\n'
+          : '';
+      })
+      .join('');
+  });
+}
+
+export const postgresEngine: DatabaseEngine<PgConnection> = {
   async export(connection, file, context) {
     return withClient(connection, async (client) => {
       await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -155,60 +250,121 @@ export const postgresEngine: DatabaseEngine<PostgresBackupConnection> = {
       );
       const { snapshot, time } = rows[0];
       const lsn = await walPosition(client);
-      const server = await serverInfo(client);
+      const server = await serverInfo(client, connection.dialect);
+      if (connection.schema !== undefined) server.schema = connection.schema;
       await runClient(
-        context.tools.pgDump ?? 'pg_dump',
-        ['-Fc', '--no-password', '--snapshot=' + snapshot],
+        connection.dialect === 'kingbase'
+          ? (context.tools.sysDump ?? 'sys_dump')
+          : (context.tools.pgDump ?? 'pg_dump'),
+        [
+          '-Fc',
+          '--no-password',
+          '--snapshot=' + snapshot,
+          // pg_dump takes a pattern. Quote the entire identifier, including any wildcard characters.
+          ...(connection.schema === undefined
+            ? []
+            : ['--schema=' + quote(connection.schema)]),
+        ],
         {
           env: await credentials(connection, context),
           output: file,
           signal: context.signal,
           exportPermission:
-            /pg_dump: error: (?:query failed: ERROR:\s+)?(?:permission denied for (?:table|schema|sequence)|must be (?:owner|superuser))/i,
+            /(?:pg_dump|sys_dump): error: (?:query failed: ERROR:\s+)?(?:permission denied for (?:table|schema|sequence)|must be (?:owner|superuser))/i,
         },
       );
       return {
         server,
         snapshot: { time: time.toISOString(), lsn },
-        ...((await context.collect?.(postgresReader(client))) ?? emptySnapshot),
+        ...((await context.collect?.(
+          postgresReader(client, connection.schema),
+        )) ?? emptySnapshot),
       };
     });
   },
-  async verify(file, _server, context) {
-    await runClient(context.tools.pgRestore ?? 'pg_restore', ['--list', file], {
-      signal: context.signal,
-    });
+  async verify(file, server, context) {
+    // Without strict matching a mislabeled dump produces an empty restore script,
+    // which would still commit the statements clearing the target schema.
+    const scope = server.schema;
+    try {
+      await runClient(
+        restoreTool(context, server),
+        [
+          '--list',
+          ...(scope === undefined
+            ? []
+            : ['--strict-names', '--schema=' + scope]),
+          file,
+        ],
+        { signal: context.signal },
+      );
+    } catch (error) {
+      if (
+        scope === undefined ||
+        !(error instanceof BackupError) ||
+        error.code !== 'BACKUP_CLIENT_FAILED'
+      )
+        throw error;
+      throw new BackupError(
+        'BACKUP_DATABASE_INTEGRITY',
+        'Cannot verify the database dump. It must contain objects in the declared backup schema.',
+        error.details,
+      );
+    }
   },
   async probe(connection) {
-    return withClient(connection, serverInfo);
+    return withClient(connection, async (client) => ({
+      ...(await serverInfo(client, connection.dialect)),
+      schema: connection.schema,
+    }));
   },
   async restore(connection, file, server, context) {
+    const scope = connection.schema;
+    if (scope !== server.schema)
+      throw new BackupError(
+        'RESTORE_SERVER_MISMATCH',
+        'The backup schema differs from the target.',
+      );
     // pg_restore --clean only removes objects recorded in the archive. Clear the
     // dedicated application database's user schemas in the same psql transaction.
-    const schemas = await withClient(connection, async (client) => {
-      const { rows } = await client.query<{ name: string }>(
-        "SELECT nspname AS name FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'",
-      );
-      return rows.map(({ name }) => name);
-    });
+    const schemas =
+      scope !== undefined
+        ? []
+        : await withClient(connection, async (client) => {
+            const { rows } = await client.query<{ name: string }>(
+              "SELECT nspname AS name FROM pg_namespace WHERE nspname NOT LIKE 'pg\\_%' AND nspname <> 'information_schema'",
+            );
+            return rows.map(({ name }) => name);
+          });
     const env = await credentials(connection, context);
     const sql = join(context.directory, 'restore.sql');
     const script = join(context.directory, 'transaction.sql');
     await runClient(
-      context.tools.pgRestore ?? 'pg_restore',
-      ['--clean', '--if-exists', '--file=-', file],
+      restoreTool(context, server),
+      [
+        '--clean',
+        '--if-exists',
+        '--file=-',
+        // Unlike pg_dump, pg_restore takes the exact schema name. It excludes CREATE/DROP SCHEMA.
+        ...(scope !== undefined
+          ? ['--schema=' + scope, '--no-owner', '--no-privileges']
+          : []),
+        file,
+      ],
       {
         output: sql,
         signal: context.signal,
       },
     );
     const prefix =
-      schemas
-        .map((schema) => `DROP SCHEMA ${quote(schema)} CASCADE;\n`)
-        .join('') +
-      (server.majorVersion >= 15
-        ? 'CREATE SCHEMA public AUTHORIZATION pg_database_owner;\nGRANT USAGE ON SCHEMA public TO PUBLIC;\n'
-        : 'CREATE SCHEMA public;\nGRANT ALL ON SCHEMA public TO PUBLIC;\n');
+      scope !== undefined
+        ? await clearSchema(connection, scope)
+        : schemas
+            .map((schema) => `DROP SCHEMA ${quote(schema)} CASCADE;\n`)
+            .join('') +
+          (server.majorVersion >= 15
+            ? 'CREATE SCHEMA public AUTHORIZATION pg_database_owner;\nGRANT USAGE ON SCHEMA public TO PUBLIC;\n'
+            : 'CREATE SCHEMA public;\nGRANT ALL ON SCHEMA public TO PUBLIC;\n');
     await pipeline(
       (async function* () {
         yield prefix;
@@ -220,9 +376,11 @@ export const postgresEngine: DatabaseEngine<PostgresBackupConnection> = {
       },
     );
     await runClient(
-      context.tools.psql ?? 'psql',
+      connection.dialect === 'kingbase'
+        ? (context.tools.ksql ?? 'ksql')
+        : (context.tools.psql ?? 'psql'),
       [
-        '--no-psqlrc',
+        '-X',
         '--no-password',
         '--set=ON_ERROR_STOP=1',
         '--single-transaction',
@@ -236,16 +394,26 @@ export const postgresEngine: DatabaseEngine<PostgresBackupConnection> = {
     );
   },
   async read(connection, use) {
-    return withClient(connection, (client) => use(postgresReader(client)));
+    return withClient(connection, (client) =>
+      use(postgresReader(client, connection.schema)),
+    );
   },
 };
 
 export async function hasOtherPostgresSessions(
-  connection: PostgresBackupConnection,
+  connection: PgConnection,
 ): Promise<boolean> {
   return withClient(connection, async (client) => {
     const result = await client.query(
-      "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND backend_type = 'client backend' LIMIT 1",
+      // Idle connections to sibling schemas may remain open. The app storage lock still
+      // excludes the tenant's own runtime. Refuse active locks on its relations.
+      `SELECT 1 FROM pg_stat_activity a WHERE datname = current_database() AND pid <> pg_backend_pid()
+        AND backend_type = 'client backend' AND ($1::text IS NULL OR EXISTS (
+          SELECT 1 FROM pg_locks l JOIN pg_class c ON c.oid = l.relation
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE l.pid = a.pid AND n.nspname = $1
+        )) LIMIT 1`,
+      [backupSchema(connection)],
     );
     return result.rows.length > 0;
   });

@@ -1,0 +1,768 @@
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import enUS from '../../locales/en-US.js';
+import type { AuthClient } from '../../auth-client.js';
+import type {
+  DeviceSession,
+  LinkedAccount,
+  ListQuery,
+} from '../../pages/use-account-security.js';
+
+const providers = vi.hoisted(() => ({
+  current: {} as Record<string, unknown>,
+}));
+const toast = vi.hoisted(() => vi.fn(() => 'toast'));
+// What `useAuthentication()` answers on this page, from a context a test renders.
+const authentication = vi.hoisted(() => ({
+  context: undefined as unknown as import('react').Context<unknown>,
+}));
+
+/** The English resources with interpolation and `_other` plurals, as the plugin's `t` resolves them. */
+function translate(key: string, values: Record<string, unknown> = {}): string {
+  const lookup = (path: string): unknown =>
+    path
+      .split('.')
+      .reduce<unknown>(
+        (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+        enUS,
+      );
+  const found = lookup(key) ?? lookup(`${key}_other`);
+  const text = typeof found === 'string' ? found : key;
+  return text.replace(/\{\{(\w+)\}\}/gu, (_match, name: string) =>
+    String(values[name]),
+  );
+}
+
+vi.mock('@nocobase/i18n/client', () => ({
+  useTranslation: () => ({ t: translate }),
+  useLocale: () => ({ locale: 'en-US' }),
+}));
+vi.mock('@nocobase/app-client', async (importOriginal) => ({
+  // The dialogs this page opens register with the Back gesture; outside a router the hook does nothing.
+  useOverlayBackDismiss: (
+    await importOriginal<typeof import('@nocobase/app-client')>()
+  ).useOverlayBackDismiss,
+  useToaster: () => ({ show: toast }),
+  useClientApplication: () => ({
+    config: {
+      public: {
+        has: () => true,
+        get: () => true,
+      },
+    },
+  }),
+}));
+vi.mock('../../auth-provider.js', async () => {
+  const { useContext } = await import('react');
+  return { useAuthentication: () => useContext(authentication.context) };
+});
+vi.mock('../../settings/data.js', () => ({
+  useAuthenticationProviders: () => providers.current,
+}));
+
+const { PasswordPanel, DevicesPanel, LinkedAccountsPanel } =
+  await import('../../pages/account-security-page-content.js');
+const { useList, useAccountSecurity, unwrap } =
+  await import('../../pages/use-account-security.js');
+const { createContext } = await import('react');
+authentication.context = createContext<unknown>(undefined);
+// The shared page frame, marked so a test can tell it from a hand-written one with the same markup.
+vi.mock('../../components/page-container.js', async (importOriginal) => {
+  const { PageContainer } =
+    await importOriginal<typeof import('../../components/page-container.js')>();
+  return {
+    PageContainer: (props: Parameters<typeof PageContainer>[0]) => (
+      <PageContainer data-testid='shared-page-container' {...props} />
+    ),
+  };
+});
+vi.mock('../../components/page-header.js', async (importOriginal) => {
+  const { PageHeader } =
+    await importOriginal<typeof import('../../components/page-header.js')>();
+  return {
+    PageHeader: (props: Parameters<typeof PageHeader>[0]) => (
+      <div data-testid='shared-page-header'>
+        <PageHeader {...props} />
+      </div>
+    ),
+  };
+});
+// The page itself, with its panels left out: only its frame is under test here.
+vi.mock('../../pages/account-security-page-parts.js', () => ({
+  useAccountSecurity: () => ({
+    client: {},
+    sessions: {},
+    accounts: {},
+    user: { email: 'ada@example.com' },
+    currentToken: undefined,
+    syncing: false,
+    credential: undefined,
+    passwordChanged: () => undefined,
+  }),
+  PasswordPanel: () => null,
+  DevicesPanel: () => null,
+  LinkedAccountsPanel: () => null,
+}));
+const { default: AccountSecurityPage } =
+  await import('../../pages/account-security-page.js');
+
+/** Answers each read with the next result: an array, or `fail` for a rejected read. */
+function reads<TItem>(
+  ...results: readonly (readonly TItem[] | 'fail')[]
+): () => Promise<readonly TItem[]> {
+  let index = 0;
+  return () => {
+    const result = results[Math.min(index++, results.length - 1)];
+    return result === 'fail'
+      ? Promise.reject(new Error('503'))
+      : Promise.resolve(result!);
+  };
+}
+
+/** Confirms the open alert dialog with its button named `name`. */
+function confirm(name: string): void {
+  const dialog = screen.getByRole('alertdialog');
+  fireEvent.click(
+    Array.from(dialog.querySelectorAll('button')).find(
+      (button) => button.textContent === name,
+    )!,
+  );
+}
+
+function list<TItem>(overrides: Partial<ListQuery<TItem>>): ListQuery<TItem> {
+  return { failed: false, loading: false, reload: vi.fn(), ...overrides };
+}
+
+const ok = <TData,>(data: TData) => Promise.resolve({ data, error: null });
+
+describe('the frame of the Account and security page', () => {
+  it('has the shared page header and container of the other settings pages', () => {
+    render(<AccountSecurityPage />);
+    const [heading, ...others] = screen.getAllByRole('heading', { level: 1 });
+    expect(others).toEqual([]);
+    expect(heading).toHaveTextContent('Account & security');
+    const container = screen.getByTestId('shared-page-container');
+    expect(heading?.closest('[data-testid="shared-page-header"]')).toBe(
+      screen.getByTestId('shared-page-header'),
+    );
+    expect(container).toContainElement(
+      screen.getByTestId('shared-page-header'),
+    );
+    expect(container).toContainElement(screen.getByText('ada@example.com'));
+  });
+});
+
+describe('the password section', () => {
+  const client = {} as AuthClient;
+
+  it('offers to change the password only once the person is known to have one', () => {
+    const { rerender } = render(
+      <PasswordPanel
+        client={client}
+        hasPassword={undefined}
+        accounts={list<LinkedAccount>({ loading: true })}
+        onChanged={() => undefined}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Change password' }),
+    ).toBeNull();
+    rerender(
+      <PasswordPanel
+        client={client}
+        hasPassword={false}
+        onChanged={() => undefined}
+      />,
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Change password' }),
+    ).toBeNull();
+    expect(screen.getByText(enUS.account.password.none)).toBeInTheDocument();
+  });
+
+  it('ignores an answer that arrives after the dialog was cancelled', async () => {
+    let fail: (error: unknown) => void = () => undefined;
+    const changePassword = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          fail = reject;
+        }),
+    );
+    render(
+      <PasswordPanel
+        client={{ changePassword } as unknown as AuthClient}
+        hasPassword
+        onChanged={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.change(screen.getByLabelText('Current password'), {
+      target: { value: 'old-secret' },
+    });
+    for (const label of ['New password', 'Confirm new password'])
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: 'new-secret-123' },
+      });
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => {
+      fail({ error: { code: 'INVALID_PASSWORD' }, status: 400 });
+      await Promise.resolve();
+    });
+    // The closed dialog has no form to show the failure in, so it is a toast.
+    expect(toast).toHaveBeenCalledWith({
+      type: 'error',
+      title: enUS.errors.INVALID_PASSWORD,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: /Save/u })).toBeEnabled();
+  });
+
+  it('offers no signing out of other devices when there are none, and keeps this session', async () => {
+    const changePassword = vi.fn(() => ok({ token: null }));
+    const { rerender } = render(
+      <PasswordPanel
+        client={{ changePassword } as unknown as AuthClient}
+        hasPassword
+        otherDevices={0}
+        onChanged={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    // The dialog scrolls within a short screen instead of running off it.
+    expect(screen.getByRole('dialog')).toHaveClass(
+      'max-h-[calc(100dvh-2rem)]',
+      'overflow-y-auto',
+    );
+    fireEvent.change(screen.getByLabelText('Current password'), {
+      target: { value: 'old-secret' },
+    });
+    for (const label of ['New password', 'Confirm new password'])
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: 'new-secret-123' },
+      });
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    await act(() => Promise.resolve());
+    expect(changePassword).toHaveBeenCalledWith(
+      expect.objectContaining({ revokeOtherSessions: false }),
+    );
+    rerender(
+      <PasswordPanel
+        client={{ changePassword } as unknown as AuthClient}
+        hasPassword
+        otherDevices={2}
+        onChanged={() => undefined}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(screen.getByRole('checkbox')).toBeChecked();
+    expect(screen.getByText('Sign out of other devices (2)')).toBeVisible();
+  });
+
+  it('sends no second change while the first is still answered, even after the dialog is reopened', async () => {
+    const answers: ((value: unknown) => void)[] = [];
+    const changePassword = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+    const onChanged = vi.fn();
+    render(
+      <PasswordPanel
+        client={{ changePassword } as unknown as AuthClient}
+        hasPassword
+        onChanged={onChanged}
+      />,
+    );
+    const fillAndSave = (): void => {
+      fireEvent.change(screen.getByLabelText('Current password'), {
+        target: { value: 'old-secret' },
+      });
+      for (const label of ['New password', 'Confirm new password'])
+        fireEvent.change(screen.getByLabelText(label), {
+          target: { value: 'new-secret-123' },
+        });
+      fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    };
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fillAndSave();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    // The form starts empty, but Save waits for the first change.
+    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.getByRole('button', { name: /Save/u })).toBeDisabled();
+    fillAndSave();
+    expect(changePassword).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      answers[0]!({ data: { token: 'renewed' }, error: null });
+      await Promise.resolve();
+    });
+    // The first change still reports its new session, and Save works again.
+    expect(onChanged).toHaveBeenCalledWith('renewed');
+    expect(screen.getByRole('button', { name: /Save/u })).toBeEnabled();
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    expect(changePassword).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens empty again after the dialog is cancelled', () => {
+    render(
+      <PasswordPanel client={client} hasPassword onChanged={() => undefined} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.change(screen.getByLabelText('Current password'), {
+      target: { value: 'old-secret' },
+    });
+    fireEvent.change(screen.getByLabelText('New password'), {
+      target: { value: 'one' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirm new password'), {
+      target: { value: 'two' },
+    });
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The new passwords do not match.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    expect(screen.getByLabelText('Current password')).toHaveValue('');
+    expect(screen.getByLabelText('New password')).toHaveValue('');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('the devices section', () => {
+  const sessions: DeviceSession[] = [
+    { id: '1', token: 'current', updatedAt: '2026-12-01T00:00:00Z' },
+    { id: '2', token: 'other', updatedAt: '2026-12-01T00:00:00Z' },
+  ];
+
+  it('waits on Retry while a failed list is read again', () => {
+    render(
+      <DevicesPanel
+        client={{} as AuthClient}
+        currentToken='current'
+        sessions={list<DeviceSession>({ failed: true, loading: true })}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not load your devices.',
+    );
+    expect(screen.getByRole('button', { name: /Retry/u })).toBeDisabled();
+  });
+
+  it('stops acting on the old list when reading it again fails after signing out the others, until Retry reads it', async () => {
+    const revokeOtherSessions = vi.fn(() => ok({ status: true }));
+    const load = reads<DeviceSession>(sessions, 'fail', [sessions[0]!]);
+    function Devices() {
+      return (
+        <DevicesPanel
+          client={{ revokeOtherSessions } as unknown as AuthClient}
+          currentToken='current'
+          sessions={useList(load)}
+        />
+      );
+    }
+    render(<Devices />);
+    await screen.findByText('2 devices');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Sign out of all other devices' }),
+    );
+    await screen.findByRole('alertdialog');
+    confirm('Sign out of all other devices');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load your devices.',
+    );
+    // The other device is still listed from the old read, but cannot be acted on.
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Sign out of all other devices' }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/u }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull(),
+    );
+    expect(screen.getAllByTestId('device-session')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('asks to sign in again, without a Retry, when the server wants a recent sign-in to list the devices', async () => {
+    function Devices() {
+      return (
+        <DevicesPanel
+          client={{} as AuthClient}
+          currentToken='current'
+          sessions={useList(() =>
+            unwrap(
+              Promise.resolve({
+                data: null,
+                error: { code: 'SESSION_NOT_FRESH', status: 403 },
+              }),
+            ),
+          )}
+        />
+      );
+    }
+    render(<Devices />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      enUS.errors.SESSION_NOT_FRESH,
+    );
+    expect(screen.queryByRole('button', { name: /Retry/u })).toBeNull();
+  });
+
+  it('reads the list again for another person, without showing the previous one meanwhile', async () => {
+    const answers: Record<string, (items: DeviceSession[]) => void> = {};
+    const load = vi.fn(
+      (person: string) =>
+        new Promise<readonly DeviceSession[]>((resolve) => {
+          answers[person] = resolve;
+        }),
+    );
+    function Devices({ person }: { readonly person: string }) {
+      const query = useList(() => load(person), 'client', person);
+      return <output>{query.items?.map((item) => item.id).join(',')}</output>;
+    }
+    const { rerender } = render(<Devices person='ada' />);
+    await act(async () => answers.ada!([sessions[0]!]));
+    expect(screen.getByRole('status')).toHaveTextContent('1');
+    rerender(<Devices person='grace' />);
+    expect(load).toHaveBeenLastCalledWith('grace');
+    expect(screen.getByRole('status')).toHaveTextContent('');
+    await act(async () => answers.grace!([sessions[1]!]));
+    expect(screen.getByRole('status')).toHaveTextContent('2');
+  });
+
+  /**
+   * Renders the page's password and devices sections over a stand-in for `AuthenticationProvider`: `adoptSession`
+   * keeps the renewed token as pending and reads the session through `read`, as the provider does.
+   */
+  function renderPasswordChange(read: () => 'ok' | 'fail') {
+    const state: {
+      session: {
+        user: { id: string; email: string };
+        session: { id: string; token: string };
+      };
+      pendingSessionToken?: string;
+    } = {
+      session: {
+        user: { id: 'ada', email: 'ada@example.com' },
+        session: { id: 's1', token: 'current' },
+      },
+    };
+    let listed: DeviceSession[] = sessions;
+    const client = {
+      listSessions: vi.fn(() => ok(listed)),
+      listAccounts: vi.fn(() =>
+        ok([{ id: 'a0', providerId: 'credential', accountId: 'ada' }]),
+      ),
+      revokeSession: vi.fn(() => ok({ status: true })),
+      changePassword: vi.fn(() => {
+        // The server replaces this device's session and signs out the other browser; a command-line sign-in stays.
+        listed = [
+          { id: 'cli', token: 'cli', updatedAt: '2026-12-02T00:00:00Z' },
+          { id: '3', token: 'renewed', updatedAt: '2026-12-02T00:00:00Z' },
+        ];
+        return ok({ token: 'renewed' });
+      }),
+    };
+    const view: { rerender?: () => void } = {};
+    const sync = async (): Promise<void> => {
+      if (read() === 'fail') {
+        view.rerender?.();
+        throw new Error('503');
+      }
+      state.session = {
+        ...state.session,
+        session: { id: 's2', token: 'renewed' },
+      };
+      state.pendingSessionToken = undefined;
+      view.rerender?.();
+    };
+    const refresh = vi.fn(sync);
+    const adoptSession = vi.fn(async (token: string) => {
+      state.pendingSessionToken = token;
+      await sync();
+    });
+    function Page() {
+      const page = useAccountSecurity();
+      return (
+        <>
+          <PasswordPanel
+            client={page.client}
+            hasPassword={Boolean(page.credential)}
+            otherDevices={1}
+            onChanged={page.passwordChanged}
+          />
+          <DevicesPanel
+            client={page.client}
+            currentToken={page.currentToken}
+            syncing={page.syncing}
+            sessions={page.sessions}
+          />
+        </>
+      );
+    }
+    function Host({ page = true }: { readonly page?: boolean }) {
+      return (
+        <authentication.context.Provider
+          value={{
+            client,
+            session: state.session,
+            pendingSessionToken: state.pendingSessionToken,
+            refresh,
+            adoptSession,
+          }}
+        >
+          {page ? <Page /> : null}
+        </authentication.context.Provider>
+      );
+    }
+    const tree = render(<Host />);
+    view.rerender = () => tree.rerender(<Host />);
+    return {
+      client,
+      adoptSession,
+      refresh,
+      sync: () => act(sync),
+      leave: () => tree.rerender(<Host page={false} />),
+      comeBack: () => tree.rerender(<Host />),
+    };
+  }
+
+  async function changePassword(): Promise<void> {
+    await screen.findByText('2 devices');
+    fireEvent.click(screen.getByRole('button', { name: 'Change password' }));
+    fireEvent.change(screen.getByLabelText('Current password'), {
+      target: { value: 'old-secret' },
+    });
+    for (const label of ['New password', 'Confirm new password'])
+      fireEvent.change(screen.getByLabelText(label), {
+        target: { value: 'new-secret-123' },
+      });
+    fireEvent.submit(screen.getByLabelText('New password').closest('form')!);
+  }
+
+  /** The listed devices, in the order the page shows them. */
+  const rows = () => screen.getAllByTestId('device-session');
+
+  it('takes the new session after a password change that signs out the other devices', async () => {
+    const page = renderPasswordChange(() => 'ok');
+    await changePassword();
+    await waitFor(() =>
+      expect(page.client.listSessions).toHaveBeenCalledTimes(2),
+    );
+    await screen.findByText('This device');
+    expect(page.adoptSession).toHaveBeenCalledWith('renewed');
+    // This device is the renewed session, listed first and marked current; the command-line sign-in can be signed out.
+    expect(rows()[0]).toHaveTextContent('This device');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
+  });
+
+  it('still knows this device when the new session cannot be read yet, also after leaving and coming back', async () => {
+    let answer: 'ok' | 'fail' = 'fail';
+    const page = renderPasswordChange(() => answer);
+    await changePassword();
+    await waitFor(() =>
+      expect(page.client.listSessions).toHaveBeenCalledTimes(2),
+    );
+    await screen.findByText('This device');
+    // The session read failed: the renewed token stands for this device, and signing out a single device waits for
+    // the session to be read, so it can never be this one.
+    expect(rows()[0]).toHaveTextContent('This device');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+
+    page.leave();
+    page.comeBack();
+    await waitFor(() =>
+      expect(page.client.listSessions).toHaveBeenCalledTimes(3),
+    );
+    await screen.findByText('This device');
+    expect(rows()[0]).toHaveTextContent('This device');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeDisabled();
+
+    // Once the provider reads the new session, the page acts on the list again.
+    answer = 'ok';
+    await page.sync();
+    expect(rows()[0]).toHaveTextContent('This device');
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeEnabled();
+  });
+
+  it('asks before signing out of the other devices', async () => {
+    const revokeOtherSessions = vi.fn(() => ok({ status: true }));
+    render(
+      <DevicesPanel
+        client={{ revokeOtherSessions } as unknown as AuthClient}
+        currentToken='current'
+        sessions={list({ items: sessions })}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Sign out of all other devices' }),
+    );
+    expect(
+      await screen.findByText('Sign out of all other devices?'),
+    ).toBeInTheDocument();
+    expect(revokeOtherSessions).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(
+      Array.from(dialog.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Sign out of all other devices',
+      )!,
+    );
+    await act(() => Promise.resolve());
+    expect(revokeOtherSessions).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the linked accounts section', () => {
+  const github = { id: 'github', name: 'GitHub' };
+  const linked: LinkedAccount = {
+    id: 'a1',
+    providerId: 'github',
+    accountId: 'octocat',
+  };
+  const credential: LinkedAccount = {
+    id: 'a0',
+    providerId: 'credential',
+    accountId: 'u1',
+  };
+  const loaded = {
+    data: [github],
+    isPending: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  };
+
+  it('never shows a provider as not linked while the accounts load or after they fail', () => {
+    providers.current = loaded;
+    const { rerender } = render(
+      <LinkedAccountsPanel
+        client={{} as AuthClient}
+        accounts={list<LinkedAccount>({ loading: true })}
+      />,
+    );
+    expect(screen.queryByText('Not linked')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Link' })).toBeNull();
+    const reload = vi.fn();
+    rerender(
+      <LinkedAccountsPanel
+        client={{} as AuthClient}
+        accounts={list<LinkedAccount>({ failed: true, reload })}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not load your linked accounts.',
+    );
+    expect(screen.queryByText('Not linked')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/u }));
+    expect(reload).toHaveBeenCalled();
+  });
+
+  it('says so when the providers cannot be read, instead of hiding the section', () => {
+    const refetch = vi.fn();
+    providers.current = {
+      error: new Error('down'),
+      isPending: false,
+      isFetching: false,
+      refetch,
+    };
+    render(
+      <LinkedAccountsPanel
+        client={{} as AuthClient}
+        accounts={list({ items: [credential] })}
+      />,
+    );
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/u }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
+  it('lets the buttons be used again when linking returns no address', async () => {
+    providers.current = loaded;
+    const linkSocial = vi.fn(() => ok({}));
+    // A failed earlier link left its error on the page's address.
+    window.history.replaceState(
+      null,
+      '',
+      '/me/security?tab=1&error=account_already_linked_to_different_user',
+    );
+    render(
+      <LinkedAccountsPanel
+        client={{ linkSocial } as unknown as AuthClient}
+        accounts={list({ items: [credential] })}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+    await act(() => Promise.resolve());
+    // The page leaves for the provider itself, once, and comes back without the old error.
+    expect(linkSocial).toHaveBeenCalledWith({
+      provider: 'github',
+      callbackURL: `${window.location.origin}/me/security?tab=1`,
+      disableRedirect: true,
+    });
+    expect(screen.getByRole('button', { name: 'Link' })).toBeEnabled();
+  });
+
+  it('stops acting on the old list when reading it again fails after unlinking, until Retry reads it', async () => {
+    providers.current = loaded;
+    const unlinkAccount = vi.fn(() => ok({ status: true }));
+    const load = reads<LinkedAccount>([credential, linked], 'fail', [
+      credential,
+    ]);
+    function Linked() {
+      return (
+        <LinkedAccountsPanel
+          client={{ unlinkAccount } as unknown as AuthClient}
+          accounts={useList(load)}
+        />
+      );
+    }
+    render(<Linked />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }));
+    await screen.findByRole('alertdialog');
+    confirm('Unlink');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not load your linked accounts.',
+    );
+    expect(unlinkAccount).toHaveBeenCalledTimes(1);
+    // The unlinked account still shows from the old read, but cannot be unlinked again.
+    expect(screen.getByRole('button', { name: 'Unlink' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /Retry/u }));
+    expect(await screen.findByText('Not linked')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Link' })).toBeEnabled();
+  });
+
+  it('asks before unlinking an account', async () => {
+    providers.current = loaded;
+    const unlinkAccount = vi.fn(() => ok({ status: true }));
+    render(
+      <LinkedAccountsPanel
+        client={{ unlinkAccount } as unknown as AuthClient}
+        accounts={list({ items: [credential, linked] })}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink' }));
+    expect(await screen.findByText('Unlink GitHub?')).toBeInTheDocument();
+    expect(unlinkAccount).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(
+      Array.from(dialog.querySelectorAll('button')).find(
+        (button) => button.textContent === 'Unlink',
+      )!,
+    );
+    await act(() => Promise.resolve());
+    expect(unlinkAccount).toHaveBeenCalledWith({ accountId: 'a1' });
+  });
+});

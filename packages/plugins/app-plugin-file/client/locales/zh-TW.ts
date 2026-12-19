@@ -3,14 +3,43 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: '清除篩選',
+    loading: '載入中',
+    refreshFailed: '重新整理失敗，仍顯示舊資料',
+    retry: '重試',
+    retrying: '正在重試…',
+    signIn: '登入',
+    empty: '尚無資料',
+    noResults: '沒有結果',
+    forbidden: '無權存取',
+    unauthenticated: '工作階段已過期',
+    failed: '清單載入失敗',
+  },
+  pendingFeedback: {
+    longWait: '耗時比平常更長，您可以繼續等待。',
+    working: '正在處理…',
+  },
+  status: {
+    loading: '載入中',
+    refreshing: '正在重新整理',
+  },
   storage: {
     title: '檔案儲存',
     navDescription: '上傳的檔案存在哪裡，以及哪些功能在存檔案',
     description: '查看檔案儲存設定及使用這些儲存空間的功能。',
     checkAction: '檢查儲存',
-    loading: '正在載入檔案儲存…',
-    loadFailed: '無法載入檔案儲存。',
-    retry: '重試',
+    refresh: '重新整理',
+    refreshErrors: {
+      failed: '重新整理失敗，目前顯示上次載入的資料。',
+      forbidden: '你已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
+      unauthenticated:
+        '登入已過期，請重新登入後再重新整理。目前顯示上次載入的資料。',
+    },
+    justNow: '剛剛',
+    back: '返回檔案儲存',
+    emptyDisks:
+      '尚未設定任何磁碟。請在 `drive.disks`（位於 `config.yml`）下新增磁碟並重新部署。',
     tabs: { disks: '儲存', usages: '使用方' },
     hints: {
       title_one: '{{count}} 則提示',
@@ -33,9 +62,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       setting: '設定',
       value: '目前值',
       source: '來源',
+      actions: '操作',
     },
     default: '預設',
-    details: '詳情',
     usageCount_one: '{{count}} 個功能',
     usageCount_other: '{{count}} 個功能',
     drivers: {
@@ -48,6 +77,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       inApp: '{{path}}（在應用程式目錄內）',
       outsideApp: '在應用程式目錄外',
       bucketMissing: '未設定 bucket',
+      endpoint: '端點 {{host}}',
+      domain: '網域 {{host}}',
       unknown: '在程式碼中設定',
     },
     visibility: {
@@ -62,7 +93,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       public: '公開 URL',
       signed: '會過期的簽章 URL',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: '可讀寫',
       failed: '檢查失敗',
@@ -95,10 +125,36 @@ const zhTW: LocaleResource<typeof enUS> = {
     howToChange: '如何修改',
     howToChangeNote:
       '也支援阿里雲 OSS（`oss`）和自訂驅動。修改後需要重新部署，並把反向代理的請求本文上限調到不低於單檔上限。',
+    snippet: {
+      copy: '複製',
+      copied: '已複製',
+      copyFailed: '複製失敗',
+      default: '新上傳的檔案存到這裡，既有檔案不會移動',
+      location: '目錄，相對於應用程式目錄',
+      endpoint: '僅用於 S3 相容服務',
+      ossRegion: '固定為 oss-<region> 形式',
+      ossDomain: '選用的自訂 HTTPS 網域',
+      custom: '此磁碟的驅動程式在程式碼中定義',
+      maxFileSize: '單一檔案的大小上限，單位 MB',
+      s3Credentials: '省略時使用 AWS SDK 的預設憑證鏈，例如 IAM 角色',
+      ossCredentials:
+        '也可改用 provider: aliyun-ecs-ram-role，兩者不可同時使用',
+    },
     check: {
       title: '檢查',
       run: '檢查',
       rerun: '重新檢查',
+      all: '檢查全部磁碟',
+      allRunning: '正在檢查磁碟…',
+      runDisk: '檢查 {{disk}}',
+      announce: '{{disk}}：{{result}}',
+      announceAll: '全部磁碟已檢查。正常：{{ok}}；失敗或未能執行：{{failed}}。',
+      leftBehind: '暫存檔 {{key}} 仍留在磁碟上，請手動刪除。',
+      stepStatus: {
+        passed: '通過',
+        failed: '失敗',
+        skipped: '已略過',
+      },
       running: '正在檢查…',
       failed: '無法執行檢查。',
       never: '本執行個體啟動以來尚未檢查過這個磁碟。',
@@ -140,7 +196,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → 預設（{{disk}}）',
     plugin: '{{plugin}} 外掛',
     application: '應用程式',
-    filesValue: '{{files}} 個檔案 · {{size}}',
+    filesValue_one: '{{files}} 個檔案 · {{size}}',
+    filesValue_other: '{{files}} 個檔案 · {{size}}',
     filesUnavailable: '無法統計',
     empty: {
       title: '還沒有功能在存檔案',

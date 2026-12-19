@@ -14,6 +14,7 @@ const esES: SchedulerResource = {
       'Tareas que los plugins y la aplicación definen en código y que se ejecutan según un calendario. Consulta cuándo se ejecutan y cómo terminó cada ejecución, y pausa o reanuda cada una. Sus reglas están en el código; esta página no puede crearlas ni modificarlas.',
     loadFailed: 'No se pudieron cargar las tareas programadas.',
     retry: 'Reintentar',
+    reset: 'Restablecer',
     close: 'Cerrar',
     copy: 'Copiar',
     copied: 'Copiado',
@@ -66,10 +67,11 @@ const esES: SchedulerResource = {
     notes: {
       running:
         '«En marcha» solo significa que la tarea está activada y su destino existe; el resultado de cada ejecución indica si el trabajo tuvo éxito. Los totales cuentan cada activación, incluidos fallos y omisiones.',
+      showRuns: 'Ver ejecuciones',
       pause:
         'Pausar solo afecta a las ejecuciones posteriores. Las actualizaciones de código y los redespliegues mantienen el interruptor como está.',
       removed:
-        '«Eliminadas del código»: tras `scheduler sync --finalize`, las tareas que ya no están en el código se marcan así; su historial se conserva y no se pueden reanudar.',
+        'Las tareas eliminadas del código conservan su historial de ejecuciones y no se pueden reactivar.',
       internal:
         'Los trabajos internos en segundo plano, como los reintentos de notificaciones, la sincronización de correo, la indexación de conocimiento y la limpieza de ejecuciones de agentes, no aparecen aquí; los gestionan sus plugins.',
     },
@@ -132,6 +134,7 @@ const esES: SchedulerResource = {
   },
   runs: {
     allTasks: 'Todas las tareas programadas',
+    noTaskMatches: 'Ninguna tarea programada coincide',
     groups: {
       all: 'Todas',
       failed: 'Fallidas · tiempo agotado',

@@ -66,7 +66,7 @@ describe('IM webhook Providers', () => {
       error: {
         code: '19021',
         category: 'authentication',
-        message: 'sign match fail or timestamp is not within one hour',
+        message: 'IM Provider authentication failed.',
       },
     });
   });
@@ -116,7 +116,7 @@ describe('IM webhook Providers', () => {
       error: {
         code: '429',
         category: 'rate_limit',
-        message: 'rate limit',
+        message: 'IM Provider rate-limited the message.',
       },
     });
   });
@@ -125,11 +125,16 @@ describe('IM webhook Providers', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => {
-        throw Object.assign(new TypeError('fetch failed'), {
-          cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), {
-            code: 'ENOTFOUND',
-          }),
-        });
+        throw Object.assign(
+          new TypeError(
+            'fetch failed: POST https://open.feishu.cn/open-apis/bot/v2/hook/example-token',
+          ),
+          {
+            cause: Object.assign(new Error('getaddrinfo ENOTFOUND'), {
+              code: 'ENOTFOUND',
+            }),
+          },
+        );
       }),
     );
     const provider =
@@ -141,21 +146,29 @@ describe('IM webhook Providers', () => {
         }),
       );
 
-    await expect(provider.send(sendInput())).resolves.toEqual({
+    const result = await provider.send(sendInput());
+    // Only the error code and a fixed text: the underlying error can quote the webhook URL.
+    expect(result).toEqual({
       status: 'failed',
       disposition: 'same_provider',
       error: {
         code: 'ENOTFOUND',
         category: 'network',
-        message: 'fetch failed',
+        message: 'Provider network request failed.',
       },
     });
+    expect(JSON.stringify(result)).not.toMatch(/example-token|fetch failed/u);
   });
 
   it('classifies a malformed successful response as a Provider failure', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => new Response('not json', { status: 200 })),
+      vi.fn(
+        async () =>
+          new Response('{"access_token":"SECRET_TOKEN", not json', {
+            status: 200,
+          }),
+      ),
     );
     const provider =
       await createFeishuWebhookProviderDefinition().createProvider(
@@ -172,7 +185,7 @@ describe('IM webhook Providers', () => {
       error: {
         code: 'INVALID_PROVIDER_RESPONSE',
         category: 'provider',
-        message: expect.any(String),
+        message: 'Provider returned an invalid response.',
       },
     });
   });
@@ -240,6 +253,274 @@ describe('IM webhook Providers', () => {
     expect(JSON.stringify(result)).not.toContain('secret-value');
     expect(JSON.stringify(result)).not.toContain('alice@example.com');
   });
+});
+
+describe('IM webhook Markdown and limits', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const feishu = () =>
+    createFeishuWebhookProviderDefinition().createProvider(
+      providerContext(),
+      defineFeishuWebhookProviderConfig({
+        webhookUrl:
+          'https://open.feishu.cn/open-apis/bot/v2/hook/example-token',
+      }),
+    );
+  const dingtalk = () =>
+    createDingTalkWebhookProviderDefinition().createProvider(
+      providerContext(),
+      defineDingTalkWebhookProviderConfig({
+        webhookUrl:
+          'https://oapi.dingtalk.com/robot/send?access_token=example-token',
+      }),
+    );
+  const markdown = (): NotificationProviderSendInput<PreparedImMessage> => {
+    const input = sendInput();
+    return {
+      ...input,
+      message: {
+        ...input.message,
+        content: {
+          ...input.message.content,
+          text: '**Review** it',
+          format: 'markdown',
+        },
+      },
+    };
+  };
+
+  it('sends Feishu Markdown as a message card titled by the notification', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ code: 0 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect((await feishu()).send(markdown())).resolves.toEqual({
+      status: 'accepted',
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      msg_type: 'interactive',
+      card: {
+        header: { title: { tag: 'plain_text', content: 'Approval' } },
+        elements: [
+          {
+            tag: 'markdown',
+            content:
+              '**Review** it\n\n[https://example.com/approvals/1](https://example.com/approvals/1)',
+          },
+        ],
+      },
+    });
+  });
+
+  it('sends DingTalk Markdown with the title as its heading', async () => {
+    const fetchMock = vi.fn(async () => Response.json({ errcode: 0 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect((await dingtalk()).send(markdown())).resolves.toEqual({
+      status: 'accepted',
+    });
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      msgtype: 'markdown',
+      markdown: {
+        title: 'Approval',
+        text: '### Approval\n\n**Review** it\n\n[https://example.com/approvals/1](https://example.com/approvals/1)',
+      },
+    });
+  });
+
+  it('retries the DingTalk robot rate limit 130101', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ errcode: 130101, errmsg: 'send too fast' }),
+      ),
+    );
+    await expect((await dingtalk()).send(sendInput())).resolves.toEqual({
+      status: 'failed',
+      disposition: 'same_provider',
+      error: {
+        code: '130101',
+        category: 'rate_limit',
+        message: 'IM Provider rate-limited the message.',
+      },
+    });
+  });
+
+  it('treats a redirecting webhook as a configuration problem', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://example.com/' },
+          }),
+      ),
+    );
+    await expect((await feishu()).send(sendInput())).resolves.toMatchObject({
+      status: 'failed',
+      disposition: 'never',
+      error: { code: '302', category: 'configuration' },
+    });
+  });
+
+  it('reports an unknown submission when cancelled while reading a successful answer', async () => {
+    const cancel = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{"code":'));
+            cancel.signal.addEventListener('abort', () =>
+              controller.error(cancel.signal.reason),
+            );
+          },
+        });
+        setTimeout(() => cancel.abort(), 10);
+        return new Response(body);
+      }),
+    );
+    await expect(
+      (await feishu()).send({ ...sendInput(), signal: cancel.signal }),
+    ).resolves.toEqual({
+      status: 'submission_unknown',
+      error: {
+        code: 'HTTP_ABORTED',
+        category: 'timeout',
+        message: 'Provider network request failed.',
+      },
+    });
+  });
+
+  it('stops reading an answer longer than a provider API answer', async () => {
+    const chunk = new TextEncoder().encode(' '.repeat(16 * 1024));
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(chunk);
+      },
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(body)),
+    );
+    await expect((await feishu()).send(sendInput())).resolves.toEqual({
+      status: 'failed',
+      disposition: 'never',
+      error: {
+        code: 'INVALID_PROVIDER_RESPONSE',
+        category: 'provider',
+        message: 'Provider returned an invalid response.',
+      },
+    });
+    expect(pulled).toBeLessThan(10);
+  });
+
+  // Provider messages, including those earlier rounds of review found leaking through a pattern-based redactor. None
+  // of their text is kept: the result has a fixed text by category, the provider's code and the category.
+  const hostileMessages = [
+    'POST /open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
+    'POST //open.feishu.cn/open-apis/bot/v2/hook/0f6b9c7e-1d2a-4c3b-9e8f-123456789abc returned 400',
+    'POST https://oapi.dingtalk.com/robot/send?access_token=abc123&timestamp=1&sign=xyz returned 400',
+    '{"url":"https://hooks.example.com/services/T000/B000/XyZ123abcDEF456ghi"}',
+    'code=401 password=first second',
+    'code=401 password=first&second',
+    'request failed: Authorization: Bearer sk-live-abcdef123456',
+    'AccessKeyId=LTAI5tExample123 SecretId: AKIDexample456 signature=abc',
+    '{"password":"a\\"b c","code":"E1"}',
+    'code=19021 secret="unclosed value and more',
+    '{"url":"https://open.feishu.cn/x?a=1","Authorization":"Bearer SECRET_TOKEN"}',
+    '{"url":"https://open.feishu.cn/x?a=1","password":"first second"}',
+    'code=99991663 app_secret=first second',
+    "connect https://sender:one'two@smtp.example.test/submit failed",
+    "connect https://sender:one'two@127.0.0.1/submit failed",
+    'notify ops@example.test failed',
+  ];
+
+  const fixedRejection = (category: string) =>
+    category === 'authentication'
+      ? 'IM Provider authentication failed.'
+      : 'IM Provider rejected the message.';
+
+  it.each(hostileMessages)(
+    'keeps none of a Feishu rejection message: %s',
+    async (msg) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ code: 19021, msg })),
+      );
+      const result = await (await feishu()).send(sendInput());
+      expect(result).toMatchObject({
+        status: 'failed',
+        disposition: 'never',
+        error: { code: '19021' },
+      });
+      const error = (result as { error: { category: string; message: string } })
+        .error;
+      expect(['provider', 'authentication']).toContain(error.category);
+      expect(error.message).toBe(fixedRejection(error.category));
+      expect(JSON.stringify(result)).not.toMatch(
+        /hook|dingtalk|feishu|password|Bearer|first|SECRET|sender|example/u,
+      );
+    },
+  );
+
+  it.each(hostileMessages)(
+    'keeps none of a DingTalk rejection message: %s',
+    async (errmsg) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ errcode: 310000, errmsg })),
+      );
+      const result = await (await dingtalk()).send(sendInput());
+      expect(result).toMatchObject({
+        status: 'failed',
+        error: { code: '310000' },
+      });
+      const error = (result as { error: { category: string; message: string } })
+        .error;
+      expect(['provider', 'authentication']).toContain(error.category);
+      expect(error.message).toBe(fixedRejection(error.category));
+      expect(JSON.stringify(result)).not.toMatch(
+        /hook|dingtalk|feishu|password|Bearer|first|SECRET|sender|example/u,
+      );
+    },
+  );
+
+  it.each([
+    [
+      'sign match fail or timestamp is not within one hour',
+      'authentication',
+      'IM Provider authentication failed.',
+      'never',
+    ],
+    [
+      'send too fast',
+      'rate_limit',
+      'IM Provider rate-limited the message.',
+      'same_provider',
+    ],
+    [
+      'keywords not in content',
+      'provider',
+      'IM Provider rejected the message.',
+      'never',
+    ],
+  ] as const)(
+    'classifies a DingTalk rejection "%s" as %s with a fixed text',
+    async (errmsg, category, message, disposition) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ errcode: 310000, errmsg })),
+      );
+      expect(await (await dingtalk()).send(sendInput())).toEqual({
+        status: 'failed',
+        disposition,
+        error: { code: '310000', category, message },
+      });
+    },
+  );
 });
 
 function providerContext(): NotificationProviderContext {

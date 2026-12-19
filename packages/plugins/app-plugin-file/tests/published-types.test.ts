@@ -18,7 +18,7 @@ import metadata from '../package.json' with { type: 'json' };
 const require = createRequire(import.meta.url);
 const packageRoot = path.resolve(import.meta.dirname, '..');
 
-it('typechecks published Server declarations with only declared consumer dependencies', () => {
+it('keeps client declarations separate from the server and checks declared server dependencies', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'file-published-types-'));
   try {
     const publishedRoot = path.join(root, 'plugin');
@@ -57,6 +57,25 @@ it('typechecks published Server declarations with only declared consumer depende
       ],
       { cwd: packageRoot, stdio: 'inherit' },
     );
+    const pageKit = path.join(
+      publishedRoot,
+      metadata.publishConfig.exports['./client/page-kit'].types,
+    );
+    const browser = ts.createProgram([pageKit], {
+      module: ts.ModuleKind.NodeNext,
+      types: [],
+      noLib: true,
+    });
+    expect(browser.getSourceFile(pageKit)).toBeDefined();
+    expect(
+      browser
+        .getSourceFiles()
+        .map((file) => path.relative(publishedRoot, file.fileName))
+        .filter((file) =>
+          file.startsWith(path.join('dist', 'server') + path.sep),
+        ),
+    ).toEqual([]);
+
     // Keep the package outside the App tree so workspace and App-only dependencies cannot leak in.
     for (const name of Object.keys({
       ...metadata.dependencies,
@@ -126,6 +145,10 @@ export const routes: ReturnType<typeof defineFileRepositoryApiRoutes> =
       strict: true,
       skipLibCheck: false,
       noEmit: true,
+      // The linked dependencies are workspace packages whose `types` entries point at sources, which import siblings
+      // with `.ts` extensions as Node's type stripping requires. Published declarations of those packages never reach
+      // their sources, so accepting the extension here does not hide a problem a published consumer would meet.
+      allowImportingTsExtensions: true,
       types: ['node'],
       typeRoots: [path.join(appRoot, 'node_modules/@types')],
       jsx: ts.JsxEmit.ReactJSX,

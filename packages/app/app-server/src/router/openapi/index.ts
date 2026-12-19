@@ -20,6 +20,7 @@ export {
   type ApiErrorResponseCode,
 } from './components.js';
 export {
+  findApiRoutesMissingAgentAccess,
   findUndeclaredApiRoutes,
   generateApiDocument,
   inspectApiRoutes,
@@ -36,6 +37,7 @@ export {
 } from './document.js';
 export {
   declaredRouteActionOf,
+  declaredRouteActionsOf,
   declaredRouteOf,
   routeAcceptsScheme,
 } from './declared.js';
@@ -53,3 +55,8 @@ export {
   type ApiDocumentFragmentSource,
   type ApiDocumentTransform,
 } from './service.js';
+export {
+  findApiDocumentProblems,
+  type ApiDocumentProblem,
+  type FindApiDocumentProblemsOptions,
+} from './problems.js';

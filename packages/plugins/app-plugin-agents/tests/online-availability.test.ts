@@ -2,6 +2,7 @@
 import { afterEach, expect, it } from 'vitest';
 
 import { createAgents } from '../server/composition.js';
+import { chatAgentId } from '../server/core/agents/index.js';
 import { createHarness, type Harness } from './harness.js';
 import { startMockOpenAI, type MockOpenAI } from './mock-openai.js';
 
@@ -24,7 +25,11 @@ const missingModel = {
 it('hides unconfigured native chat, validates only submitted defaults and restores saved choices', async () => {
   h = await createHarness();
   const list = () => h.services.conversations.chatAgents(user);
+  const available = async () =>
+    (await h.request('GET', '/agents/chatAgents', { user })).body.meta
+      .chatAgentsAvailable;
   expect(await list()).toEqual([]);
+  expect(await available()).toBe(false);
   for (const path of ['/agents/chatPreferences', '/agents/chatSettings']) {
     const refused = await h.request('PATCH', path, {
       ...manager,
@@ -61,9 +66,20 @@ it('hides unconfigured native chat, validates only submitted defaults and restor
   });
   expect(await list()).toEqual([]);
   await services.update(service.name, { models: [{ value: 'chat' }] });
-  expect(await list()).toMatchObject([
-    { id: 'online', isSystemDefault: true, availability: { online: true } },
+  const chat = chatAgentId(service.name, 'chat');
+  // The Chat Agent itself, no stand-in `online` agent: with no team default set, it is the default.
+  expect(await list()).toEqual([
+    expect.objectContaining({
+      id: chat,
+      name: 'Local · chat',
+      mode: 'online',
+      chatModel: { modelService: service.name, model: 'chat' },
+      isSystemDefault: true,
+      isMyDefault: false,
+      availability: { online: true, reason: null, onlineRunners: 0 },
+    }),
   ]);
+  expect(await available()).toBe(true);
   for (const path of ['/agents/chatPreferences', '/agents/chatSettings']) {
     expect(
       (
@@ -79,10 +95,12 @@ it('hides unconfigured native chat, validates only submitted defaults and restor
   expect(await list()).toMatchObject([
     { id: runner, isSystemDefault: false, isMyDefault: false },
   ]);
+  // The service is off: Coding Agents only, and no Chat Agent conversation can start.
+  expect(await available()).toBe(false);
   for (const path of ['/agents/chatPreferences', '/agents/chatSettings']) {
     expect(
       (await h.request('GET', path, { user })).body.data.defaultAgentId,
-    ).toBe('online');
+    ).toBe(path.endsWith('chatSettings') ? null : 'online');
     expect(
       (await h.request('PATCH', path, { ...manager, body: {} })).status,
     ).toBe(200);
@@ -90,9 +108,10 @@ it('hides unconfigured native chat, validates only submitted defaults and restor
   await h.services.chat.updateSettings(user, { defaultAgentId: runner });
   expect(await list()).toMatchObject([{ id: runner, isSystemDefault: true }]);
   await services.update(service.name, { enabled: true });
+  // The person's default saved as `online` reads as the first Chat Agent.
   expect(await list()).toMatchObject([
-    { id: runner, isSystemDefault: true },
-    { id: 'online', isSystemDefault: false, isMyDefault: true },
+    { id: runner, mode: 'runner', isSystemDefault: true, isMyDefault: false },
+    { id: chat, mode: 'online', isSystemDefault: false, isMyDefault: true },
   ]);
 });
 
@@ -155,10 +174,14 @@ it('creates and answers with a configured model, and keeps its conversation read
   expect(await response.text()).toContain('Hello from the configured model.');
   expect(mock.requests).toHaveLength(1);
   await h.services.models.services.update('local', { enabled: false });
+  // Its Chat Agent, by name, while its service is off.
   expect(
     (await h.request('GET', `/agents/conversations/${id}`, { user })).body.data
-      .agent.id,
-  ).toBe('online');
+      .agent,
+  ).toMatchObject({
+    id: chatAgentId('local', 'mock-model'),
+    name: 'Local · mock-model',
+  });
   expect(
     (await h.request('GET', `/agents/conversations/${id}/messages`, { user }))
       .status,
@@ -171,12 +194,12 @@ it('creates and answers with a configured model, and keeps its conversation read
   await h.services.models.services.update('local', { enabled: true });
   expect(
     (await h.services.conversations.chatAgents(user)).some(
-      (agent) => agent.id === 'online',
+      (agent) => agent.mode === 'online',
     ),
   ).toBe(true);
 });
 
-it('filters online history before all usage aggregates and restores it when models are enabled', async () => {
+it('reports online history and other model use whether or not a chat model is configured', async () => {
   h = await createHarness();
   const agent = await h.createAgent();
   const conn = h.database.connection();
@@ -201,39 +224,30 @@ it('filters online history before all usage aggregates and restores it when mode
   await conn.repository('agModelUsage').createOne({
     values: {
       id: 'other-use',
-      purpose: 'text',
-      source: 'test',
+      purpose: 'embedding',
+      source: 'knowledge',
       modelService: 'local',
-      model: 'chat',
+      model: 'embed',
       inputTokens: 50,
+      day: h.clock.now().toISOString().slice(0, 10),
       createdAt: h.clock.now().toISOString(),
     },
   });
   const caller = { userId: user, allRuns: true };
   const read = (groupBy: 'type' | 'model') =>
     h.services.reporting.usage(caller, { groupBy, series: true });
-  const hidden = await read('type');
-  expect(hidden.rows.map((row) => row.key)).toEqual(['runner']);
-  expect(hidden.totals.inputTokens).toBe(100);
-  expect(
-    hidden.daily.reduce((total, point) => total + point.inputTokens, 0),
-  ).toBe(100);
-  expect((await read('model')).rows.map((row) => row.key)).toHaveLength(1);
-  expect((await h.services.reporting.modelUsage(caller, {})).rows).toEqual([]);
-  await h.services.models.services.create({
-    title: 'Local',
-    provider: 'openai-compatible',
-    baseUrl: 'http://127.0.0.1:1/v1',
-    apiKey: 'test',
-    models: [{ value: 'chat' }],
-  });
-  expect((await read('type')).rows.map((row) => row.key).sort()).toEqual([
-    'online',
-    'runner',
-  ]);
-  expect((await read('model')).totals.inputTokens).toBe(300);
-  expect((await h.services.reporting.modelUsage(caller, {})).rows).toHaveLength(
-    1,
+  // No model service at all, so no chat model: the history stays in every aggregate.
+  const all = await read('type');
+  expect(all.rows.map((row) => row.key).sort()).toEqual(['online', 'runner']);
+  expect(all.totals.inputTokens).toBe(300);
+  expect(all.daily.reduce((total, point) => total + point.inputTokens, 0)).toBe(
+    300,
+  );
+  expect((await read('model')).rows).toHaveLength(2);
+  const other = await h.services.reporting.modelUsage(caller, {});
+  expect(other.rows).toHaveLength(1);
+  expect(other.daily.reduce((total, day) => total + day.inputTokens, 0)).toBe(
+    50,
   );
 
   const disabled = createAgents({

@@ -1,5 +1,16 @@
 import type { ConfigMap } from '@nocobase/config';
 
+import { isDeepStrictEqual } from 'node:util';
+import type { ConfigVariantValidationContext } from './config-variants.js';
+import {
+  configValueAt,
+  isConfigMapping,
+  isSecret,
+  overlapsSecret,
+  scopedVariantOf,
+} from './config-rules.js';
+import { configEntries, declarationIssues } from './declaration-issues.js';
+
 import type {
   AppConfigRules,
   ConfigIssueOptions,
@@ -22,6 +33,7 @@ export interface ConfigIssue {
  * Recognised by `name` as well as by class, so a second copy of this package in the process is still recognised.
  */
 export class AppConfigInvalidError extends Error {
+  public readonly code = 'CONFIG_INVALID';
   public readonly issues: readonly ConfigIssue[];
 
   public constructor(issues: readonly ConfigIssue[]) {
@@ -64,17 +76,32 @@ export function formatConfigIssues(issues: readonly ConfigIssue[]): string {
 export async function validateConfigSections(
   current: ConfigMap,
   overrides: ConfigMap,
+  defaults: ConfigMap,
   sections: ReadonlyMap<string, AppConfigRules>,
+  explicitValues: ConfigMap = overrides,
+  stored: ConfigMap = {},
+  deployed: ConfigMap = overrides,
 ): Promise<ConfigIssue[]> {
   const issues: ConfigIssue[] = [];
   for (const [section, rules] of sections) {
     issues.push(...publicPathIssues(current, section, rules.public));
     const value = readPath(current, [section]);
+    issues.push(
+      ...declarationIssues(
+        section,
+        rules,
+        value,
+        readPath(defaults, [section]),
+        readPath(explicitValues, [section]),
+      ),
+    );
     const context = createValidationContext(
       section,
       overrides,
       issues,
       current,
+      stored,
+      deployed,
     );
     for (const validator of rules.validators) {
       try {
@@ -85,6 +112,78 @@ export async function validateConfigSections(
           path: section,
           message: `validation failed: ${error instanceof Error ? error.message : String(error)}`,
         });
+      }
+    }
+    if (!rules.scopedVariants) continue;
+    for (const [entryPath, entry] of configEntries(value)) {
+      if (
+        !isConfigMapping(entry) ||
+        !(context.isStored?.(entryPath) || context.isUserProvided(entryPath))
+      )
+        continue;
+      const match = scopedVariantOf(rules, entryPath, value);
+      if (!match?.scoped || match.field) continue;
+      const { scoped } = match;
+      const full = section + '.' + entryPath;
+      const local: ConfigVariantValidationContext = {
+        ...createValidationContext(
+          full,
+          overrides,
+          issues,
+          current,
+          stored,
+          deployed,
+        ),
+        section,
+        entryPath,
+        name: entryPath.split('.').at(-1)!,
+        variant: scoped.variant,
+      };
+      for (const [path, field] of Object.entries(scoped.fields)) {
+        const alias = Object.entries(scoped.aliases ?? {}).find(
+          ([, target]) => target === path,
+        );
+        const currentValue = configValueAt(entry, path);
+        const raw =
+          currentValue === undefined && alias
+            ? configValueAt(entry, alias[0])
+            : currentValue;
+        const missing = raw === undefined || raw === null;
+        const type = Array.isArray(raw) ? 'array' : typeof raw;
+        const problem =
+          field.required &&
+          (missing ||
+            (isConfigMapping(raw) && !Object.keys(raw).length) ||
+            (typeof raw === 'string' && !raw.trim()) ||
+            (Array.isArray(raw) && !raw.length))
+            ? 'is required.'
+            : missing
+              ? undefined
+              : field.type && field.type !== type
+                ? 'must have type ' + field.type + '.'
+                : field.enum &&
+                    !field.enum.some((option) => isDeepStrictEqual(option, raw))
+                  ? 'must be an allowed value.'
+                  : undefined;
+        if (problem)
+          local.error(path, problem, {
+            fix:
+              'pnpm nocobase config set ' +
+              (isSecret(rules, entryPath + '.' + path, value)
+                ? '--from-env ' + full + '.' + path + '=ENV_NAME'
+                : full + '.' + path + '=<value>'),
+          });
+      }
+      for (const validator of scoped.validators) {
+        try {
+          await validator(entry, local);
+        } catch (error) {
+          local.error(
+            '',
+            'validation failed: ' +
+              (error instanceof Error ? error.message : String(error)),
+          );
+        }
       }
     }
   }
@@ -102,7 +201,12 @@ export function collectPublicConfig(
   const output: Record<string, unknown> = {};
   for (const [section, rules] of sections) {
     for (const relative of rules.public) {
-      if (!relative || !isValidPublicPath(relative)) continue;
+      if (
+        !relative ||
+        !isValidPublicPath(relative) ||
+        overlapsSecret(rules, relative, readPath(current, [section]))
+      )
+        continue;
       const segments = [section, ...splitPath(relative)];
       const value = readPath(current, segments);
       if (value === undefined || !isPublishableLeaf(value)) continue;
@@ -126,6 +230,8 @@ function createValidationContext(
   overrides: ConfigMap,
   issues: ConfigIssue[],
   current: ConfigMap,
+  stored: ConfigMap,
+  deployed: ConfigMap,
 ): ConfigValidationContext {
   const push = (
     level: ConfigIssue['level'],
@@ -145,8 +251,14 @@ function createValidationContext(
     error: (path, message, options) => push('error', path, message, options),
     warning: (path, message, options) =>
       push('warning', path, message, options),
+    isStored: (path) =>
+      readPath(stored, [...splitPath(section), ...splitPath(path)]) !==
+      undefined,
     isUserProvided: (path) =>
-      readPath(overrides, [section, ...splitPath(path)]) !== undefined,
+      readPath(overrides, [...splitPath(section), ...splitPath(path)]) !==
+      undefined,
+    deployed: (path) =>
+      readPath(deployed, [...splitPath(section), ...splitPath(path)]),
   };
 }
 

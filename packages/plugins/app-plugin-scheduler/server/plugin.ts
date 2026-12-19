@@ -11,6 +11,7 @@ import locales from './locales/index.js';
 
 const schedulerPlugin: AppServerPlugin = defineServerPlugin({
   baseDir: path.resolve(import.meta.dirname, '..'),
+  requiredConfigSections: ['scheduler'],
   packageName: '@nocobase/app-plugin-scheduler',
   locales,
   serviceProviders,

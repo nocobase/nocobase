@@ -117,7 +117,7 @@ function unused() {
 `;
     for (const source of [
       `${header}export default defineCliPlugins([tools]);\n`,
-      // Both templates assign the call to a variable and export that.
+      // The template assigns the call to a variable and exports that.
       `${header}const cliPlugins: AppCliPlugins = defineCliPlugins([tools]);\nexport default cliPlugins;\n`,
       `${header}const cliPlugins = defineCliPlugins([tools]) satisfies AppCliPlugins;\nexport { cliPlugins as default };\n`,
       // A wrapped default export is traced to the same variable.

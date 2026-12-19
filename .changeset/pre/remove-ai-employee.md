@@ -16,7 +16,6 @@
 '@nocobase/app-plugin-knowledge': patch
 '@nocobase/app-plugin-users': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/create-plugin': patch
 '@nocobase/dev-config': patch
 ---

@@ -27,8 +27,14 @@
 # autoDetect defaults to false, so only explicitly declared operations are recorded.
 # The file driver rotates at UTC midnight and at the size limit. Retention is measured
 # from the archive's last write. This path writes files such as logs/audit.2026-11-26.000000.jsonl.
+# Only one application instance may write to a given directory and file prefix: give each
+# instance or process its own path.
 # Remove the comment markers to enable this example.
+# Set AUDIT_RETENTION_DAYS or use retentionDays below (integer, 7 to 3650).
+# File destinations inherit this at startup unless options.retentionDays overrides it.
+# To enforce a baseline, set config.locked: [audit.retentionDays] as shown below.
 # audit:
+#   retentionDays: 180
 #   enabled: true
 #   autoDetect: false
 #   transports:
@@ -37,7 +43,6 @@
 #       options:
 #         path: logs/audit.jsonl
 #         maxFileSizeMB: 50
-#         retentionDays: 180
 
 # Realtime defaults to inMemory when broker is omitted. An explicit broker requires adapter.
 # For local-only selection: realtime: { broker: { adapter: inMemory } }.
@@ -75,6 +80,39 @@ client:
     # Defaults apply only when no valid browser-local choice is saved.
     # defaultColorScheme: system # light | dark | system
     # defaultTheme: compact # ID from client/theme/theme-presets.ts
+    # The logo: one image for every place, or its variants. light and dark are the full logo of the expanded
+    # sidebar; mark and markDark the square mark of the collapsed sidebar and the sign-in pages. dark and mark fall
+    # back to light, markDark to mark, dark, then light. A path under public/ (/assets/...) or an https:// URL.
+    # The mark (else light) is also the image of links shared elsewhere; a path becomes a full URL there once the
+    # top-level app.publicOrigin is set.
+    # logo: /assets/custom-logo.svg
+    # logo:
+    #   light: /assets/logo.png
+    #   dark: /assets/logo-dark.png
+    #   mark: /assets/logo-mark.png
+    #   markDark: /assets/logo-mark-dark.png
+    # The browser tab's icon. It replaces index.html's <link rel="icon"> elements, recognized only in that ordinary
+    # spelling, or is added after <head> when there is none.
+    # favicon: /assets/favicon.svg
+    # watermark: /assets/watermark.svg # the image behind the content; '' for none, left out for the NocoBase geometry
+  # Where the System settings entry is: sidebar (bottom of the sidebar, the default), header (beside the account
+  # menu) or none (no entry; /settings still opens). enabled: false removes the /settings pages altogether.
+  systemSettings:
+    entry: sidebar
+    # enabled: true
+  layout:
+    # The sidebar's footer: default (two compact lines with brand, CE/Pro/EE edition badge and version, built-in
+    # default when omitted), compact (one line with brand and edition badge), false (none), or your own text.
+    # Your own text is a Professional and Enterprise feature; a Community application ignores it and keeps the default.
+    # Leave unset (or use the object form below) to change custom footer text at runtime with `config set`.
+    # sidebarFooter: default
+    # sidebarFooter:
+    #   title: Acme Cloud
+    #   subtitle: Internal platform v3.2
+    #   href: https://example.com # optional; makes the title a link
+    # The sidebar's container: sidebar (against the edge, the default), floating (a floating card) or inset (set into
+    # the sidebar's ground, with the page as a raised card beside it).
+    sidebarVariant: sidebar
 
 users:
   # The first administrator, created only when seeding an empty user table. Changing these values later does not
@@ -151,6 +189,16 @@ auth:
   session:
     storeSessionInDatabase: true
 
+# API key rules, also changed on System settings › API keys › Key rules, where a value saved there overrides this file
+# until it is restored. 0 means no limit for personalMaxDays and off for idleDisableDays. API_KEYS_ALLOW_SAME_AS_ME,
+# API_KEYS_PERSONAL_MAX_DAYS, API_KEYS_PERSONAL_DEFAULT_DAYS and API_KEYS_IDLE_DISABLE_DAYS set them from the
+# environment; to keep one fixed for the deployment, list it in config.locked, such as [apiKeys.personalMaxDays].
+# apiKeys:
+#   allowSameAsMe: false # whether a person may create a key that acts as them in full
+#   personalMaxDays: 90 # the longest a personal key with permissions may live, 1-365 days; 0 sets no limit
+#   personalDefaultDays: 30 # the expiry a new personal key starts with; 90 days, or personalMaxDays when shorter
+#   idleDisableDays: 60 # disable a key unused this many days, 8-365; 0 turns it off
+
 notification:
   # provider remains a compatibility alias for type; both must match when supplied.
   channels:
@@ -210,6 +258,26 @@ database:
     #     autoRun: false
     # An existing database another system owns sets schemaManagement: external and runs no tasks. Its titles,
     # descriptions and relations are read from database/<connection>/metadata/<name>.json unless metadataStore says otherwise.
+
+# File storage. The built-in local disk keeps files under storage/. Add an object storage disk here and point
+# default at it to store new files there; every disk is listed on the file storage settings page, where it can be
+# checked. Remove the comment markers to enable this example. Leave credentials out to use the AWS SDK's default
+# chain, such as an IAM role. For Alibaba Cloud OSS use driver: oss with region: oss-<region> and
+# credentials.accessKeyId / credentials.accessKeySecret.
+# drive:
+#   default: s3
+#   disks:
+#     s3:
+#       driver: s3
+#       bucket: my-bucket
+#       region: us-east-1
+#       # endpoint: https://s3.example.com # For an S3-compatible service; set forcePathStyle: true if it needs it.
+#       forcePathStyle: false
+#       visibility: private
+#       maxFileSizeMb: 20
+#       credentials:
+#         accessKeyId: replace-with-the-access-key-id
+#         secretAccessKey: replace-with-the-secret-access-key
 
 # Optional backup settings. Disk exclusions are relative to a named filesystem Drive disk.
 # backup:
@@ -280,9 +348,9 @@ snowflake:
 #       #   cert: replace-with-the-client-certificate-pem
 #       #   key: replace-with-the-client-private-key-pem
 
-# Mail is registered by default with its own pages: Mail and Team mail in the navigation,
-# Personal settings › Mail accounts and System settings › Mail. Configure mailbox provider
-# instances before connecting accounts. Finished sync and send logs are kept 90 days
+# Mail is registered by default with its own pages: Mailboxes and Team mailboxes in the navigation,
+# Personal settings › My mailboxes and System settings › Mailboxes. Administrators add mail providers in
+# System settings, and can change one written here there too. Finished sync and send logs are kept 90 days
 # (logRetentionDays, 0 keeps them).
 # See .agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md.
 mail:
@@ -305,3 +373,17 @@ logging:
     enabled: true
     # Set true for human-readable terminal output.
     pretty: false
+
+# The runtime configuration store is on by default (database): settings changed at runtime, by a plugin's settings page
+# or `config set --target store`, are saved on the default database connection. Set type to none, or APP_CONFIG_STORE=none,
+# to turn it off. Configure this section only as a deployment operator.
+# config:
+#   store:
+#     type: database # database (default), another registered store, or none.
+#   locked: [audit.retentionDays, apiKeys.personalMaxDays]
+#   notifier:
+#     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides
+#   sync:
+#     pollIntervalMs: 30000 # how often each instance checks the store; 0 turns it off (APP_CONFIG_SYNC_POLL_MS)
+#   node:
+#     id: web-1 # this instance's id in the node status; generated when unset (APP_CONFIG_NODE_ID)

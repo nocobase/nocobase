@@ -1,3 +1,4 @@
+import { testMailAuthorization } from '../helpers/api-routes.js';
 import { originalMime } from '../fixtures/original-message.js';
 import { originalMessageBytes } from '../../server/adapters/original-message.js';
 import {
@@ -23,7 +24,7 @@ import { Hono, type Context, type Next } from 'hono';
 type FixtureEnv = {
   Variables: {
     auth: { user: { id: string }; session: object };
-    authz: { can: (request: { resource: { id: string } }) => Promise<boolean> };
+    authz: ReturnType<typeof testMailAuthorization>;
   };
 };
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +36,7 @@ import { createMailProviderAdapterResolver } from '../../server/adapter-resolver
 import { DatabaseMailCredentialVault } from '../../server/credentials.js';
 import locales from '../../server/locales/index.js';
 import { createMailProviderRegistry } from '../../server/registry.js';
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import { createMailRuntime, type MailRuntime } from '../../server/runtime.js';
 import { DefaultMailService } from '../../server/service.js';
 import { createDatabaseMailStore } from '../../server/store.js';
@@ -212,12 +213,15 @@ describe('MailClient → HTTP routes → service → database and jobs', () => {
     } as unknown as Auth);
     container.instance(authorizationToken, {
       middleware: () => async (context: Context<FixtureEnv>, next: Next) => {
-        context.set('authz', {
-          can: async ({ resource }: { resource: { id: string } }) =>
-            (resource.id === 'mail.workspace' &&
-              context.req.header('x-test-no-workspace') !== 'true') ||
-            context.req.header('x-test-user') === 'admin',
-        });
+        context.set(
+          'authz',
+          testMailAuthorization(
+            async ({ resource }: { resource: { id: string } }) =>
+              (resource.id === 'mail.workspace' &&
+                context.req.header('x-test-no-workspace') !== 'true') ||
+              context.req.header('x-test-user') === 'admin',
+          ),
+        );
         await next();
       },
     } as unknown as AppAuthorization);
@@ -257,11 +261,14 @@ describe('MailClient → HTTP routes → service → database and jobs', () => {
     await database?.destroy();
   });
 
-  function client(userId: string): MailClient {
+  function client(userId: string, workspace = true): MailClient {
     return new MailClient(
       createApiClient({
         baseURL: 'https://mail.test/api',
-        headers: { 'x-test-user': userId },
+        headers: {
+          'x-test-user': userId,
+          'x-test-no-workspace': String(!workspace),
+        },
         fetch: async (input, init) => router.request(new Request(input, init)),
       }),
     );
@@ -543,6 +550,39 @@ describe('MailClient → HTTP routes → service → database and jobs', () => {
       expect(connected).not.toHaveProperty('credentialReference');
     },
   );
+
+  it('refuses a mailbox without the workspace grant and isolates a connected one from another user', async () => {
+    const connect = {
+      type: 'fixture',
+      name: 'fixture',
+      address: 'alice@example.com',
+      password: 'password',
+      initialSyncReceivedAfter: '2026-01-01T00:00:00.000Z',
+    };
+    const denied = client('alice', false);
+    for (const call of [
+      () => denied.connectAccount(connect),
+      () => denied.listAccounts(),
+      () => denied.listMessages({}),
+    ])
+      await expect(call()).rejects.toMatchObject({
+        status: 403,
+        reason: 'MAIL_ACCESS_DENIED',
+      });
+    const owner = client('alice');
+    const account = await owner.connectAccount(connect);
+    expect(await owner.listAccounts()).toMatchObject([{ id: account.id }]);
+    expect(await bob.listAccounts()).toEqual([]);
+    await expect(bob.listIdentities(account.id)).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(
+      bob.updateAccount({ accountId: account.id, status: 'suspended' }),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(await owner.listAccounts()).toMatchObject([
+      { id: account.id, status: 'active' },
+    ]);
+  });
 
   it('persists bulk logs, retries the original mail once, and cancels queued delivery', async () => {
     const account = await alice.connectAccount({

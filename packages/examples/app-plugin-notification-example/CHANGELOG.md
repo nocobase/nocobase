@@ -1,5 +1,124 @@
 # @nocobase/app-plugin-notification-example
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [5879c10]
+- Updated dependencies [02ed71b]
+- Updated dependencies [94a6905]
+- Updated dependencies [42944f8]
+- Updated dependencies [0530f63]
+- Updated dependencies [fbd0875]
+- Updated dependencies [ebf826a]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-plugin-notification@3.0.0-beta.1
+  - @nocobase/i18n@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.24
+
+### Patch Changes
+
+- a8b2720: Customize notification templates by channel and language. Notification templates receive a validated public URL and decide whether to include it in email. The task example links to the task in email and keeps the inbox and Web Push summaries concise. The Channels tab explains how to enable links when the public origin is missing or invalid.
+- Updated dependencies [a8b2720]
+  - @nocobase/app-plugin-notification@2.0.0-beta.21
+
+## 1.0.0-beta.23
+
+### Patch Changes
+
+- 9fcbd08: Use separate browser page grants and server action policies in plugin examples and scaffolding. Mark legacy permission registration APIs as deprecated.
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [aa32ebb]
+- Updated dependencies [31f20e4]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [8325ee5]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/app-plugin-notification@2.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.34
+
+## 1.0.0-beta.22
+
+### Patch Changes
+
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.19
+  - @nocobase/app-plugin-notification@2.0.0-beta.17
+
 ## 1.0.0-beta.21
 
 ### Patch Changes

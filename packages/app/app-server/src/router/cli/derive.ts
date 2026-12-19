@@ -62,17 +62,18 @@ const DEFAULT_IDENTITY_SCHEMES: Readonly<Record<string, CliIdentity>> = {
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete'] as const;
 
-const REPOSITORY_ACTIONS: ReadonlySet<string> = new Set<RepositoryApiAction>([
-  'findMany',
-  'findOne',
-  'count',
-  'aggregate',
-  'groupBy',
-  'exists',
-  'createOne',
-  'updateOne',
-  'deleteOne',
-]);
+export const REPOSITORY_ACTIONS: ReadonlySet<string> =
+  new Set<RepositoryApiAction>([
+    'findMany',
+    'findOne',
+    'count',
+    'aggregate',
+    'groupBy',
+    'exists',
+    'createOne',
+    'updateOne',
+    'deleteOne',
+  ]);
 
 /** `issueId` → `issue-id`, `AiEmployee` → `ai-employee`. */
 export function kebabCase(value: string): string {
@@ -601,6 +602,12 @@ function deriveOne(
       ? [...options.identities]
       : identitiesOf(document, operation, schemes),
     ...(options.action ? { action: options.action } : {}),
+    ...(options.requiresAll?.length
+      ? { requiresAll: options.requiresAll }
+      : {}),
+    ...(options.requiresAny?.length
+      ? { requiresAny: options.requiresAny }
+      : {}),
   };
   validateCliIdempotencyCommand(command);
   return {
@@ -707,8 +714,23 @@ function withheldReason(
   caller: Pick<CliCaller, 'kind' | 'actions'>,
 ): CliWithheldCommand['reason'] | undefined {
   if (!command.identities.includes(caller.kind)) return 'identity';
-  if (command.action && !(caller.actions?.has(command.action) ?? false))
-    return 'action';
+  return missingAction(command, caller) ? 'action' : undefined;
+}
+
+function missingAction(
+  command: CliCommand,
+  caller: Pick<CliCaller, 'actions'>,
+): string | undefined {
+  if (command.action && !caller.actions?.has(command.action))
+    return command.action;
+  for (const key of command.requiresAll ?? []) {
+    if (!caller.actions?.has(key)) return key;
+  }
+  if (
+    command.requiresAny?.length &&
+    !command.requiresAny.some((key) => caller.actions?.has(key))
+  )
+    return command.requiresAny.join(' or ');
   return undefined;
 }
 
@@ -732,14 +754,17 @@ export function cliManifestOf(
   for (const command of commands) {
     const reason = withheldReason(command, caller);
     if (reason === undefined) offered.push(command);
-    else
+    else {
+      const action =
+        reason === 'action' ? missingAction(command, caller) : command.action;
       withheld.push({
         id: command.id,
         summary: command.summary,
         reason,
         identities: command.identities,
-        ...(command.action ? { action: command.action } : {}),
+        ...(action ? { action } : {}),
       });
+    }
   }
   const etag = createHash('sha256')
     .update(JSON.stringify({ identity, commands: offered, withheld }))

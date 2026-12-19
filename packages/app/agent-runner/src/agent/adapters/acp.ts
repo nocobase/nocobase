@@ -1,6 +1,8 @@
 import { StreamOutput } from './stream-output.ts';
 /** Drives a catalog agent through the same ACP client used by personal sessions. */
 import { execFile } from 'node:child_process';
+import { z } from 'zod';
+import { isDeepStrictEqual } from 'node:util';
 import { AGENTS } from '@nocobase/acp-bridge/catalog';
 import {
   requireRecoverableSession,
@@ -15,11 +17,14 @@ import {
   errorMessage,
   isAuthRequired,
   ModelSelectionError,
+  RequestError,
   methods,
   resolveAgent,
   sessionModels,
 } from '@nocobase/acp-bridge/client';
 import type { SessionNotification } from '@nocobase/acp-bridge/client';
+import { antigravityQuota } from './quota.ts';
+import { classifyAcpFailure } from './classify.ts';
 import { programFingerprint } from './program-fingerprint.ts';
 import { withDetectionEnvironment } from './detection.ts';
 import { detectExec } from './detect-exec.ts';
@@ -33,9 +38,11 @@ import type {
   AdapterSession,
   AgentAdapter,
   ToolDetection,
+  Usage,
 } from './types.ts';
 import {
   AcpToolModelSchema,
+  MAX_EVENT_TOOL_LENGTH,
   MAX_TOOL_MODELS,
   MAX_STATUS_DETAIL_LENGTH,
   createRedactor,
@@ -45,6 +52,47 @@ import {
 } from '../../protocol/index.ts';
 
 const CLIENT = { name: 'nocobase-runner', version: '1' };
+
+type ToolUpdate = Extract<
+  SessionNotification['update'],
+  { sessionUpdate: 'tool_call' | 'tool_call_update' }
+>;
+
+type ToolCall = Pick<
+  ToolUpdate,
+  'title' | 'kind' | 'locations' | 'rawInput'
+> & {
+  finished: boolean;
+};
+
+function callInput({ rawInput, title, kind, locations }: ToolCall): unknown {
+  if (title == null && kind == null && locations == null) return rawInput;
+  const fields =
+    rawInput && typeof rawInput === 'object' && !Array.isArray(rawInput)
+      ? rawInput
+      : rawInput == null
+        ? {}
+        : { rawInput };
+  const display = {
+    ...(kind == null ? {} : { kind }),
+    ...(title == null ? {} : { title }),
+    ...(locations == null
+      ? {}
+      : { locations: locations.map(({ path, line }) => ({ path, line })) }),
+  };
+  // Keep display fields first for bounded previews and prefer them over similarly named raw arguments.
+  return { ...display, ...fields, ...display };
+}
+
+/** Some agents send the command as the title alone, which the event spool shortens. */
+function toolInput(
+  title: string | null | undefined,
+  rawInput: unknown,
+): unknown {
+  if (rawInput == null && title != null && title.length > MAX_EVENT_TOOL_LENGTH)
+    return { title };
+  return rawInput;
+}
 
 /** `message`, redacted and with its control characters stripped; empty becomes absent. */
 function sanitizeMessage(
@@ -234,6 +282,7 @@ async function inspect(
           ? await dshVersion(resolved.command, guardedEnv, signal)
           : undefined;
       let process: AgentProcess | undefined;
+      let safeVersion: string | undefined;
       try {
         process = await AgentProcess.start(resolved, {
           cwd,
@@ -248,6 +297,16 @@ async function inspect(
               Promise.resolve({ outcome: { outcome: 'cancelled' } }),
           },
         });
+        const version =
+          spec.id === 'dsh'
+            ? cliVersion
+            : process.initialize.agentInfo?.version;
+        safeVersion =
+          version &&
+          version.length <= 64 &&
+          createRedactor().text(version) === version
+            ? version
+            : undefined;
         const opened = await process.agent.request(methods.agent.session.new, {
           cwd,
           mcpServers: [],
@@ -273,16 +332,6 @@ async function inspect(
                   }),
                 ).values(),
               ];
-        const version =
-          spec.id === 'dsh'
-            ? cliVersion
-            : process.initialize.agentInfo?.version;
-        const safeVersion =
-          version &&
-          version.length <= 64 &&
-          createRedactor().text(version) === version
-            ? version
-            : undefined;
         // Amp v0.9.0 initializes and opens sessions without checking credentials. Its authenticate implementation
         // acknowledges a configured adapter key, but AUTH_REQUIRED says nothing about the native CLI's accounts.
         // See https://github.com/tao12345666333/amp-acp/blob/v0.9.0/src/server.ts#L218 and src/index.ts#L171.
@@ -336,7 +385,10 @@ async function inspect(
       } catch (error) {
         const classified = classifyHandshakeFailure(error);
         const detail = statusDetailOf(
-          spec.id === 'antigravity' && classified.status === 'needsLogin'
+          classified.status === 'needsLogin' &&
+            (spec.id === 'antigravity' ||
+              spec.id === 'command-code' ||
+              spec.id === 'trae')
             ? `Run ${spec.signIn} on the runtime as the account that runs the Runner, then detect again.`
             : error instanceof Error
               ? error.message
@@ -345,6 +397,9 @@ async function inspect(
         return {
           installed: true,
           path: resolved.command,
+          ...(classified.status === 'needsLogin' && safeVersion
+            ? { version: safeVersion }
+            : {}),
           authenticated: false,
           status: classified.status,
           ...(classified.reason ? { statusReason: classified.reason } : {}),
@@ -364,6 +419,81 @@ const MERGE_FLUSH_MS = 1000;
 /** How large the accumulated text of one merged event may grow before it flushes early. */
 const MERGE_FLUSH_BYTES = 4 * 1024;
 
+const tokens = z.number().int().nonnegative();
+const turnUsage = z.object({
+  turnUsage: z.object({
+    inputTokens: tokens,
+    outputTokens: tokens,
+    cachedReadTokens: tokens.nullish(),
+    cachedWriteTokens: tokens.nullish(),
+    thoughtTokens: tokens.nullish(),
+  }),
+});
+
+function addUsage(
+  total: Usage,
+  delta: z.infer<typeof turnUsage>['turnUsage'],
+): void {
+  total.inputTokens += delta.inputTokens;
+  // Antigravity already includes thoughts in output.
+  total.outputTokens += delta.outputTokens;
+  if (delta.cachedReadTokens != null)
+    total.cacheReadTokens =
+      (total.cacheReadTokens ?? 0) + delta.cachedReadTokens;
+  if (delta.cachedWriteTokens != null)
+    total.cacheWriteTokens =
+      (total.cacheWriteTokens ?? 0) + delta.cachedWriteTokens;
+  if (delta.thoughtTokens != null)
+    total.reasoningTokens = (total.reasoningTokens ?? 0) + delta.thoughtTokens;
+}
+
+// Use error fields only. RPC data can also contain the original prompt or unrelated provider metadata.
+const rpcDetail = z.object({
+  code: z.union([z.string(), z.number()]).optional(),
+  status: z.union([z.string(), z.number()]).optional(),
+  reason: z.string().optional(),
+  message: z.string().optional(),
+});
+function classifyRequest(error: unknown) {
+  const rpc = error instanceof RequestError ? error : undefined;
+  const data = rpc?.data;
+  const detail = rpcDetail.safeParse(
+    data && typeof data === 'object' && 'error' in data ? data.error : data,
+  );
+  const fields = detail.success ? detail.data : {};
+  const status =
+    typeof fields.status === 'number'
+      ? fields.status
+      : typeof fields.code === 'number'
+        ? fields.code
+        : rpc?.code;
+  return classifyAcpFailure(
+    [
+      errorMessage(error),
+      fields.message,
+      fields.status,
+      fields.reason,
+      fields.code,
+    ].join(' '),
+    status,
+  );
+}
+
+async function readAntigravityUsage(
+  command: string,
+  session: AdapterSession,
+): Promise<unknown> {
+  try {
+    const signal = AbortSignal.any([session.abort, AbortSignal.timeout(6000)]);
+    const result = await detectExec(session.env)(command, ['usage', '--json'], {
+      signal,
+    });
+    if (result.code === 0) return JSON.parse(result.stdout);
+  } catch {
+    // Optional telemetry must never change the prompt outcome.
+  }
+}
+
 function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
   const events = new EventQueue<AdapterEvent>();
   let process: AgentProcess | undefined;
@@ -372,11 +502,18 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
   let cancelled = false;
   let finished = false;
   let summary = '';
+  let command: string | undefined;
+  let defaultModel = '';
+  const usage: Usage[] = [];
+  const newUsage = (): Usage => ({
+    tool: spec.id as AgentTool,
+    ...(session.model ? { model: session.model } : {}),
+    inputTokens: 0,
+    outputTokens: 0,
+  });
+  let rejectPrompt: ((error: Error) => void) | undefined;
   const opening = new AbortController();
-  const toolCalls = new Map<
-    string,
-    { name: string; input: unknown; finished: boolean }
-  >();
+  const toolCalls = new Map<string, ToolCall>();
   const emit = (event: Omit<AdapterEvent, 'at'>): void => {
     if (replaying || finished) return;
     const content =
@@ -456,16 +593,62 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
     session.outputBlocks
       ? emitStreamChunk(type, text)
       : emitLegacyChunk(type, text);
+  const reportQuota = async (exhausted: boolean): Promise<void> => {
+    const quota =
+      spec.id === 'antigravity'
+        ? antigravityQuota(
+            command ? await readAntigravityUsage(command, session) : undefined,
+            session.model ?? '',
+            exhausted,
+            defaultModel,
+          )
+        : exhausted
+          ? {
+              windows: [
+                {
+                  scope: 'tool',
+                  target: '',
+                  window: 'account',
+                  exhausted: true,
+                  resetsAt: null,
+                },
+              ],
+            }
+          : undefined;
+    if (quota) emit({ type: 'status', content: 'quota', meta: { quota } });
+  };
   const update = ({ update }: SessionNotification): void => {
     if (replaying) return;
+    if (
+      rejectPrompt &&
+      update.sessionUpdate === 'notice' &&
+      update.severity === 'error'
+    ) {
+      const message = [update.title, update.description].join(' ');
+      if (classifyAcpFailure(message) === 'toolQuota')
+        rejectPrompt(new Error(message));
+    }
     if (
       (update.sessionUpdate === 'agent_message_chunk' ||
         update.sessionUpdate === 'agent_thought_chunk') &&
       update.content.type === 'text'
     ) {
       const text = update.content.text;
-      if (update.sessionUpdate === 'agent_message_chunk')
+      if (update.sessionUpdate === 'agent_message_chunk') {
         summary = (summary + text).slice(-64 * 1024);
+        // agy 1.5 can stream its terminal warning as assistant text and then return end_turn.
+        // Never apply generic quota wording to arbitrary model output.
+        if (
+          spec.id === 'antigravity' &&
+          rejectPrompt &&
+          /(?:^|\n)\s*⚠\uFE0F?\s*Individual quota reached\.\s*Please upgrade your subscription to increase your limits\.\s*Resets in \d+[dhms]/u.test(
+            summary.slice(-512),
+          )
+        ) {
+          rejectPrompt(new Error('Individual quota reached.'));
+          return;
+        }
+      }
       emitChunk(
         update.sessionUpdate === 'agent_message_chunk' ? 'text' : 'thinking',
         text,
@@ -476,22 +659,24 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
     ) {
       flushPendingChunk();
       const previous = toolCalls.get(update.toolCallId);
-      const call = {
-        name: update.title ?? previous?.name ?? 'Tool',
-        input: update.rawInput ?? previous?.input,
-        finished: previous?.finished ?? false,
+      if (previous?.finished) return;
+      const call: ToolCall = {
+        title: update.title ?? previous?.title,
+        kind: update.kind ?? previous?.kind,
+        locations: update.locations ?? previous?.locations,
+        rawInput: update.rawInput ?? previous?.rawInput,
+        finished: false,
       };
-      if (!previous)
+      const name = call.title ?? 'Tool';
+      // Updates may fill in display details after the call starts. Keep the same call id.
+      if (!previous || !isDeepStrictEqual(previous, call))
         emit({
           type: 'toolUse',
-          tool: call.name,
-          input: call.input,
+          tool: name,
+          input: callInput(call),
           meta: { toolUseId: update.toolCallId },
         });
-      if (
-        !call.finished &&
-        (update.status === 'completed' || update.status === 'failed')
-      ) {
+      if (update.status === 'completed' || update.status === 'failed') {
         call.finished = true;
         const output =
           update.rawOutput === undefined
@@ -501,7 +686,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
               : JSON.stringify(update.rawOutput);
         emit({
           type: 'toolResult',
-          tool: call.name,
+          tool: name,
           output,
           meta: {
             toolUseId: update.toolCallId,
@@ -528,6 +713,15 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
         content: update.sessionUpdate,
         meta: { update: capInput(update).input },
       });
+      if (
+        spec.id === 'antigravity' &&
+        rejectPrompt &&
+        update.sessionUpdate === 'usage_update'
+      ) {
+        const sample = turnUsage.safeParse(update._meta?.antigravity);
+        if (sample.success)
+          addUsage((usage[0] ??= newUsage()), sample.data.turnUsage);
+      }
       // How full the context window is, the same event every runner reports it as.
       if (
         update.sessionUpdate === 'usage_update' &&
@@ -574,6 +768,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       const resolved = await resolveAgent(spec, session.env);
       if (!resolved)
         throw new Error('The selected coding tool is not installed.');
+      command = resolved.command;
       process = await AgentProcess.start(resolved, {
         cwd: session.workDir,
         env: session.env,
@@ -606,7 +801,10 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
             emit({
               type: 'permission',
               tool: request.toolCall.title ?? 'Tool',
-              input: request.toolCall.rawInput,
+              input: toolInput(
+                request.toolCall.title,
+                request.toolCall.rawInput,
+              ),
               meta: { decision: decision === 'allow' ? 'allow' : 'deny' },
             });
             return {
@@ -651,9 +849,18 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       }
       await configureSession(process, sessionId, opened, spec, session.model);
       if (cancelled) return { exit: 'aborted', usage: [], sessionId };
-      const response = await process.agent.request(
-        methods.agent.session.prompt,
-        {
+      const selected = opened.configOptions?.find(
+        (option) => option.category === 'model',
+      );
+      if (selected?.type === 'select') defaultModel = selected.currentValue;
+      else if ('models' in opened)
+        defaultModel = opened.models?.currentModelId ?? '';
+      const failure = new Promise<never>((_, reject) => {
+        rejectPrompt = reject;
+      });
+      const response = await Promise.race([
+        failure,
+        process.agent.request(methods.agent.session.prompt, {
           sessionId,
           prompt: [
             { type: 'text', text: session.systemPrompt },
@@ -667,27 +874,13 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
               : []),
             { type: 'text', text: session.prompt },
           ],
-        },
-      );
-      const usage = response.usage
-        ? [
-            {
-              tool: spec.id as AgentTool,
-              ...(session.model ? { model: session.model } : {}),
-              inputTokens: response.usage.inputTokens,
-              outputTokens: response.usage.outputTokens,
-              ...(response.usage.cachedReadTokens == null
-                ? {}
-                : { cacheReadTokens: response.usage.cachedReadTokens }),
-              ...(response.usage.cachedWriteTokens == null
-                ? {}
-                : { cacheWriteTokens: response.usage.cachedWriteTokens }),
-              ...(response.usage.thoughtTokens == null
-                ? {}
-                : { reasoningTokens: response.usage.thoughtTokens }),
-            },
-          ]
-        : [];
+        }),
+      ]);
+      rejectPrompt = undefined;
+      if (response.usage) {
+        usage[0] = newUsage();
+        addUsage(usage[0], response.usage);
+      }
       if (session.outputBlocks) flushStreamChunk();
       else flushLegacyChunk();
       if (usage.length) emit({ type: 'usage', meta: { usage } });
@@ -706,27 +899,34 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
             message: `The agent stopped: ${response.stopReason}.`,
           },
         };
+      if (spec.id === 'antigravity') await reportQuota(false);
       return { exit: 'completed', usage, sessionId, summary };
     } catch (error) {
       const unavailable = sessionUnavailable(error);
       if (unavailable) return unavailable;
       if (session.outputBlocks && cancelled) flushStreamChunk();
+      const providerError =
+        error instanceof ModelSelectionError ? (error.cause ?? error) : error;
+      rejectPrompt = undefined;
+      const reason = isAuthRequired(error)
+        ? 'toolAuth'
+        : (classifyRequest(providerError) ??
+          (error instanceof ModelSelectionError
+            ? 'modelUnavailable'
+            : 'toolProcess'));
+      if (usage.length) emit({ type: 'usage', meta: { usage } });
+      if (!cancelled && reason === 'toolQuota') await reportQuota(true);
       return {
         exit: cancelled ? 'aborted' : 'error',
-        usage: [],
+        usage,
         ...(sessionId ? { sessionId } : {}),
         error: {
-          reason: isAuthRequired(error)
-            ? 'toolAuth'
-            : error instanceof ModelSelectionError
-              ? 'modelUnavailable'
-              : 'toolProcess',
-          message: isAuthRequired(error)
-            ? `${spec.name} requires login on the runner. Run ${spec.signIn} there, then detect again. (${runFailureMessage(error, 'no further detail from the tool.')})`
-            : error instanceof ModelSelectionError
-              ? error.message
+          reason,
+          message:
+            reason === 'toolAuth'
+              ? `${spec.name} requires login on the runner. Run ${spec.signIn} there, then detect again. (${runFailureMessage(error, 'no further detail from the tool.')})`
               : runFailureMessage(
-                  error,
+                  providerError,
                   'The ACP agent could not complete the request.',
                 ),
         },

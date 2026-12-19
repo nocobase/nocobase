@@ -1,0 +1,259 @@
+name: V3 Solution Image
+run-name: solution-image:${{ inputs.solution }} ${{ inputs.tag }}${{ inputs.dry_run && ' (dry run)' || '' }}
+
+# Publishes a release of a NocoBase Solution as a public Docker image for linux/amd64 and linux/arm64, the way V3 Studio
+# Release (v3-studio-release.yml) publishes Studio CE: to Docker Hub and to the Shanghai public registry, which mainland
+# China pulls from. The Solution is one of the public nocobase/<Solution> repositories below, and its image is named
+# after it in lower case:
+#
+#   nocobase/NocoCRM v1.0.0-beta.103  ->  docker.io/nocobase/nococrm:1.0.0-beta.103
+#                                         registry.cn-shanghai.aliyuncs.com/nocobase/nococrm:1.0.0-beta.103
+#
+# `latest` moves too when the tag is the Solution's newest release tag, so publishing an older release again leaves it
+# alone. Each Solution's release workflow starts it once its release tag is pushed (the same `image` job in each, with
+# the organization secret SOLUTION_IMAGE_TOKEN: a token with Actions: write on this repository); without that secret,
+# or to publish a release again, run it by hand from the default branch:
+#
+#   gh workflow run v3-solution-image.yml -R nocobase/nocobase -f solution=NocoCRM -f tag=v1.0.0-beta.103
+#
+# - The image is built from the tag's sources with the Solution's own Dockerfile (the application template's), which
+#   builds dist/ on the runner's platform for each target, so QEMU only runs the runtime stage's last RUN lines.
+# - Before anything is pushed, the linux/amd64 image is started against PostgreSQL 16 with a config.yml its own
+#   `config init` wrote, and has to answer /api/healthz and serve the tag's version: a release that does not start
+#   tags nothing. The Solution must therefore keep @nocobase/db-postgres in its `dependencies`.
+# - A version that is already on Docker Hub is not built again: the run only copies it to Shanghai, so a run whose copy
+#   failed is repeated with the same inputs. A version is never rebuilt under the same tag.
+# - The copy keeps every platform (`skopeo copy --all`), and the run then checks that the tag reads without
+#   credentials, as the Solution's installer pulls it. A repository the push created private fails that check: make it
+#   public in the Alibaba Cloud Container Registry console and run the workflow again.
+# - dry_run builds and tests the image but signs in to no registry and pushes nothing.
+#
+# Secrets: DOCKERHUB_USERNAME and DOCKERHUB_TOKEN, ALI_DOCKER_USERNAME and ALI_DOCKER_PASSWORD, the accounts V3 Studio
+# Release publishes Studio CE with.
+
+on:
+  workflow_dispatch:
+    inputs:
+      solution:
+        description: 'The Solution to publish: its repository under nocobase/'
+        type: choice
+        required: true
+        options:
+          - NocoCRM
+          - NocoITAM
+          - NocoSupport
+          - NocoReach
+      tag:
+        description: 'The Solution release tag to publish, v<version>'
+        type: string
+        required: true
+      dry_run:
+        description: 'Dry run: build and test the image without pushing it'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One run per Solution at a time: the existence check below is only valid while no other run can push its image.
+concurrency:
+  group: v3-solution-image-${{ inputs.solution }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Publish ${{ inputs.solution }} ${{ inputs.tag }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SOLUTION: ${{ inputs.solution }}
+      TAG: ${{ inputs.tag }}
+      DOCKERHUB: docker.io/nocobase
+      SHANGHAI: registry.cn-shanghai.aliyuncs.com/nocobase
+    steps:
+      - name: Check out the Solution's release
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/${{ inputs.solution }}
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            echo "::error::$TAG is not a release tag (v<major>.<minor>.<patch>, optionally -alpha.N, -beta.N or -rc.N)."
+            exit 1
+          fi
+          version="${TAG#v}"
+          if [ "$(node -p "require('./package.json').version")" != "$version" ]; then
+            echo "::error::package.json at $TAG is not version $version."
+            exit 1
+          fi
+          default=$(gh api "repos/nocobase/$SOLUTION" --jq .default_branch)
+          if ! git merge-base --is-ancestor HEAD "origin/$default"; then
+            echo "::error::$TAG is not on $SOLUTION's $default branch."
+            exit 1
+          fi
+          if [ ! -f Dockerfile ]; then
+            echo "::error::$SOLUTION has no Dockerfile at $TAG."
+            exit 1
+          fi
+          newest=$(git tag -l 'v*' | node -e '
+            const parse = (tag) => {
+              const m = /^v(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$/.exec(tag);
+              if (!m) return null;
+              const stage = { alpha: 0, beta: 1, rc: 2 }[m[4]] ?? 3;
+              return [+m[1], +m[2], +m[3], stage, +(m[5] ?? 0)];
+            };
+            const tags = require("fs").readFileSync(0, "utf8").split("\n").map((t) => [t, parse(t)]).filter(([, v]) => v);
+            tags.sort(([, a], [, b]) => a.reduce((d, x, i) => d || x - b[i], 0));
+            console.log(tags.at(-1)[0]);
+          ')
+          image="${SOLUTION,,}"
+          # Docker Hub's API tells a missing tag (404) from a failure, which must stop the run rather than rebuild.
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://hub.docker.com/v2/repositories/nocobase/$image/tags/$version")
+          case "$status" in
+            200) published=true ;;
+            404) published=false ;;
+            *) echo "::error::Docker Hub answered $status when checking nocobase/$image:$version."; exit 1 ;;
+          esac
+          {
+            echo "version=$version"
+            echo "image=$image"
+            echo "sha=$(git rev-parse HEAD)"
+            echo "latest=$([ "$newest" = "$TAG" ] && echo true || echo false)"
+            echo "published=$published"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### $SOLUTION $TAG"
+            echo
+            echo "- Commit: \`$(git rev-parse HEAD)\`"
+            echo "- Image: \`nocobase/$image:$version\`"
+            echo "- Moves \`latest\`: $([ "$newest" = "$TAG" ] && echo yes || echo "no, the newest release is $newest")"
+            [ "$published" = true ] && echo "- Already on Docker Hub: not built again, only copied to Shanghai"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare the builder
+        if: steps.release.outputs.published != 'true'
+        run: |
+          docker run --privileged --rm tonistiigi/binfmt:qemu-v9.2.2 --install arm64
+          docker buildx create --name solution --driver docker-container --use
+          docker buildx inspect --bootstrap
+
+      - name: Build the linux/amd64 image for the test
+        if: steps.release.outputs.published != 'true'
+        timeout-minutes: 45
+        run: docker buildx build --platform linux/amd64 --load --tag solution:test .
+
+      - name: Start it against PostgreSQL and wait for it to answer
+        if: steps.release.outputs.published != 'true'
+        timeout-minutes: 15
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          docker network create solution-test
+          docker run -d --name solution-test-db --network solution-test \
+            -e POSTGRES_DB=app -e POSTGRES_USER=app -e POSTGRES_PASSWORD=test postgres:16
+          until docker exec solution-test-db pg_isready -U app -d app >/dev/null 2>&1; do sleep 2; done
+          # The image writes its own config.yml, secrets key included, as the Solution's installer does.
+          mkdir -p "$RUNNER_TEMP/solution-config"
+          docker run --rm --network none --entrypoint sh solution:test -c \
+            'node dist/cli/index.js config init --dialect postgres --config /tmp/config.yml >/dev/null && cat /tmp/config.yml' \
+            > "$RUNNER_TEMP/solution-config/config.yml"
+          chmod 644 "$RUNNER_TEMP/solution-config/config.yml"
+          docker run -d --name solution-test-app --network solution-test -p 13080:13000 \
+            -v "$RUNNER_TEMP/solution-config:/app/config:ro" \
+            -e APP_CONFIG_FILE=/app/config/config.yml -e APP_BASE_PATH=/ -e APP_PUBLIC_ORIGIN=http://127.0.0.1:13080 \
+            -e DB_DIALECT=postgres -e DB_HOST=solution-test-db -e DB_PORT=5432 \
+            -e DB_DATABASE=app -e DB_USERNAME=app -e DB_PASSWORD=test \
+            -e INITIAL_ADMIN_USERNAME=admin -e INITIAL_ADMIN_EMAIL=admin@example.com \
+            -e INITIAL_ADMIN_PASSWORD="$(openssl rand -hex 12)" \
+            solution:test
+          for _ in $(seq 1 120); do
+            body=$(curl -fsS http://127.0.0.1:13080/api/healthz 2>/dev/null) && echo "$body" | jq -e '.ok == true' >/dev/null && break
+            if [ "$(docker inspect -f '{{.State.Running}}' solution-test-app)" != true ]; then
+              echo "::error::The application stopped before it answered /api/healthz."
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "$body" | jq -e '.ok == true'
+          if ! curl -fsS http://127.0.0.1:13080/ | grep -q "\"version\":\"$VERSION\""; then
+            echo "::error::The started application does not serve version $VERSION."
+            exit 1
+          fi
+
+      - name: Show the test application's logs
+        if: failure()
+        run: docker logs solution-test-app 2>&1 | tail -300 || true
+
+      - name: Remove the test application
+        if: always()
+        run: |
+          docker rm -f solution-test-app solution-test-db >/dev/null 2>&1 || true
+          docker network rm solution-test >/dev/null 2>&1 || true
+
+      - name: Sign in to Docker Hub
+        if: ${{ !inputs.dry_run && steps.release.outputs.published != 'true' }}
+        uses: docker/login-action@v3
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Publish to Docker Hub
+        if: ${{ !inputs.dry_run && steps.release.outputs.published != 'true' }}
+        timeout-minutes: 60
+        env:
+          IMAGE: ${{ steps.release.outputs.image }}
+          VERSION: ${{ steps.release.outputs.version }}
+          REVISION: ${{ steps.release.outputs.sha }}
+          LATEST: ${{ steps.release.outputs.latest }}
+        run: |
+          tags=(--tag "$DOCKERHUB/$IMAGE:$VERSION")
+          [ "$LATEST" = true ] && tags+=(--tag "$DOCKERHUB/$IMAGE:latest")
+          # Without attestation manifests, which the Shanghai registry rejects ("unknown manifest class").
+          docker buildx build --platform linux/amd64,linux/arm64 --push "${tags[@]}" \
+            --provenance=false --sbom=false \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$REVISION" \
+            --label "org.opencontainers.image.source=https://github.com/nocobase/$SOLUTION" .
+          echo "- Docker Hub: \`$DOCKERHUB/$IMAGE:$VERSION\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign in to the Shanghai public registry
+        if: ${{ !inputs.dry_run }}
+        uses: docker/login-action@v3
+        with:
+          registry: registry.cn-shanghai.aliyuncs.com
+          username: ${{ secrets.ALI_DOCKER_USERNAME }}
+          password: ${{ secrets.ALI_DOCKER_PASSWORD }}
+
+      - name: Copy to the Shanghai public registry
+        if: ${{ !inputs.dry_run }}
+        timeout-minutes: 60
+        env:
+          IMAGE: ${{ steps.release.outputs.image }}
+          VERSION: ${{ steps.release.outputs.version }}
+          LATEST: ${{ steps.release.outputs.latest }}
+        run: |
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y skopeo
+          fi
+          targets=("$VERSION")
+          [ "$LATEST" = true ] && targets+=(latest)
+          for target in "${targets[@]}"; do
+            skopeo copy --all --retry-times 3 "docker://$DOCKERHUB/$IMAGE:$VERSION" "docker://$SHANGHAI/$IMAGE:$target"
+          done
+          if ! platforms=$(skopeo inspect --raw --no-creds "docker://$SHANGHAI/$IMAGE:$VERSION" |
+            jq -r '[.manifests[]?.platform | select(.os != "unknown") | "\(.os)/\(.architecture)"] | join(", ")'); then
+            echo "::error::$SHANGHAI/$IMAGE:$VERSION cannot be read without credentials. Make the repository public in the Alibaba Cloud Container Registry console and run this workflow again."
+            exit 1
+          fi
+          echo "- Shanghai: \`$SHANGHAI/$IMAGE:$VERSION\` (${platforms:-a single platform})" >> "$GITHUB_STEP_SUMMARY"
+          [ "$LATEST" = true ] && echo "- \`latest\` moved to $VERSION on both registries" >> "$GITHUB_STEP_SUMMARY"
+          true

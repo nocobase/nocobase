@@ -72,9 +72,9 @@ export interface PermissionSetsApi<TTransaction = unknown> {
    */
   assertSubjectRemovable(subject: PermissionSetSubject): Promise<void>;
   /**
-   * Returns an API bound to the caller's transaction. The caller owns the
-   * transaction and publishes assignment changes after it commits, so the
-   * bound API notifies no subscriber.
+   * Returns an API bound to the caller's transaction. If the transaction
+   * offers afterCommit, the API publishes assignment changes on commit.
+   * Otherwise the caller is responsible for publishing them.
    */
   withTransaction(transaction: TTransaction): PermissionSetsApi<TTransaction>;
   /**
@@ -712,22 +712,17 @@ class PermissionSetService<
   }
 
   async notifyAssignmentsChanged(subject: PermissionSetSubject): Promise<void> {
+    // Capturing `this` would keep each savepoint's connection alive until the
+    // outer transaction commits. Only the subscribers and subject are needed.
+    const { subscribers } = this.shared;
+    const publish = async (): Promise<void> => {
+      for (const listener of subscribers) await listener(subject);
+    };
     if (this.transaction === undefined) {
-      await this.publishAssignmentsChanged(subject);
+      await publish();
       return;
     }
-    // Bound to a transaction, a change is only real once it commits. A
-    // @nocobase/db connection runs the publication after its commit and drops
-    // it on rollback; any other transaction leaves publishing to its owner.
-    afterCommitHook(this.transaction)?.(() =>
-      this.publishAssignmentsChanged(subject),
-    );
-  }
-
-  private async publishAssignmentsChanged(
-    subject: PermissionSetSubject,
-  ): Promise<void> {
-    for (const listener of this.shared.subscribers) await listener(subject);
+    afterCommitHook(this.transaction)?.(publish);
   }
 
   withTransaction(transaction: TTransaction): PermissionSetsApi<TTransaction> {

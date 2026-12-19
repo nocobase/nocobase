@@ -7,6 +7,8 @@ import {
 } from '../../../shared/models.js';
 import type { ModelConnection } from '../providers.js';
 
+export const OLLAMA_CLOUD_BASE_URL = 'https://ollama.com/api';
+
 /** Admission is code-owned, never a user-editable service setting or a model-name heuristic. */
 const definitions: Partial<
   Record<BuiltinModelProviderName, ProviderCapabilitiesDefinition>
@@ -29,6 +31,10 @@ const definitions: Partial<
     },
   },
   google: {
+    defaults: { webSearch: true },
+    models: {},
+  },
+  ollama: {
     defaults: { webSearch: true },
     models: {},
   },
@@ -56,6 +62,13 @@ export function mergeModelCapabilities(
 export function officialSearchEndpoint(
   connection: Pick<ModelConnection, 'provider' | 'baseUrl'>,
 ): boolean {
+  if (connection.provider === 'ollama') {
+    // Parsing would normalize away explicit default ports and some path variants.
+    return (
+      connection.baseUrl === OLLAMA_CLOUD_BASE_URL ||
+      connection.baseUrl === `${OLLAMA_CLOUD_BASE_URL}/`
+    );
+  }
   const official = providerOf(connection.provider)?.defaultBaseUrl;
   if (!official) return false;
   if (!connection.baseUrl) return true;

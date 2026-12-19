@@ -1597,13 +1597,26 @@ export class DefaultRepository<
   }
 }
 
+const INTEGER_OPERATORS: readonly FilterOperator[] = [
+  '$in',
+  '$eq',
+  '$ne',
+  '$gt',
+  '$gte',
+  '$lt',
+  '$lte',
+  '$empty',
+  '$notEmpty',
+];
+
 const OPERATORS_BY_TYPE: Readonly<Record<string, readonly FilterOperator[]>> = {
-  enum: ['$eq', '$ne', '$empty', '$notEmpty'],
+  enum: ['$in', '$eq', '$ne', '$empty', '$notEmpty'],
   char: [
     '$includes',
     '$notIncludes',
     '$startsWith',
     '$endsWith',
+    '$in',
     '$eq',
     '$ne',
     '$empty',
@@ -1615,6 +1628,7 @@ const OPERATORS_BY_TYPE: Readonly<Record<string, readonly FilterOperator[]>> = {
     '$notIncludes',
     '$startsWith',
     '$endsWith',
+    '$in',
     '$eq',
     '$ne',
     '$empty',
@@ -1625,6 +1639,7 @@ const OPERATORS_BY_TYPE: Readonly<Record<string, readonly FilterOperator[]>> = {
     '$notIncludes',
     '$startsWith',
     '$endsWith',
+    '$in',
     '$eq',
     '$ne',
     '$empty',
@@ -1640,18 +1655,9 @@ const OPERATORS_BY_TYPE: Readonly<Record<string, readonly FilterOperator[]>> = {
     '$empty',
     '$notEmpty',
   ],
-  increments: [
-    '$eq',
-    '$ne',
-    '$gt',
-    '$gte',
-    '$lt',
-    '$lte',
-    '$empty',
-    '$notEmpty',
-  ],
-  integer: ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$empty', '$notEmpty'],
-  bigInt: ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$empty', '$notEmpty'],
+  increments: INTEGER_OPERATORS,
+  integer: INTEGER_OPERATORS,
+  bigInt: INTEGER_OPERATORS,
   decimal: ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$empty', '$notEmpty'],
   float: ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$empty', '$notEmpty'],
   double: ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$empty', '$notEmpty'],
@@ -2074,6 +2080,31 @@ function validateFilterNode(
     );
   }
   let value = resolveFilterValue(node.value, context, [...path, 'value']);
+  if (node.operator === '$in') {
+    if (!Array.isArray(value)) {
+      invalid('INVALID_FILTER', '$in requires an array of non-null values.', {
+        field: field.name,
+        path: [...path, 'value'],
+      });
+    }
+    const members = new Set<string | number>();
+    for (const [index, member] of value.entries()) {
+      const itemPath = [...path, 'value', index];
+      if (typeof member !== 'string' && typeof member !== 'number') {
+        invalid('INVALID_FILTER', '$in requires non-null scalar members.', {
+          field: field.name,
+          path: itemPath,
+        });
+      }
+      if (field.type === 'enum')
+        normalizeEnumValue(field, member, 'INVALID_FILTER', itemPath);
+      if (field.type === 'char')
+        normalizeCharValue(field, member, 'INVALID_FILTER', itemPath);
+      validateResolvedConditionValue(field, '$eq', member, itemPath);
+      members.add(member);
+    }
+    return { ...node, value: [...members] };
+  }
   if (field.type === 'enum' && ['$eq', '$ne'].includes(node.operator))
     value = normalizeEnumValue(field, value, 'INVALID_FILTER', [
       ...path,
@@ -2113,7 +2144,10 @@ function validateFilterNode(
     return resolved;
   }
   validateConditionValue(field, node, path);
-  validateResolvedConditionValue(field, node.operator, value, path);
+  validateResolvedConditionValue(field, node.operator, value, [
+    ...path,
+    'value',
+  ]);
   return {
     ...node,
     value,
@@ -2137,7 +2171,7 @@ function validateResolvedConditionValue(
     ) {
       invalid('INVALID_FILTER', '$dateBetween requires two valid ISO values.', {
         field: field.name,
-        path: [...path, 'value'],
+        path,
       });
     }
     return;
@@ -2194,7 +2228,7 @@ function validateResolvedConditionValue(
     invalid(
       'INVALID_FILTER',
       `Filter value is invalid for Field "${field.name}" of type "${field.type}".`,
-      { field: field.name, path: [...path, 'value'] },
+      { field: field.name, path },
     );
   }
 }

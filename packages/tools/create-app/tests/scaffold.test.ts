@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   assertTargetIsUsable,
   assertValidAppName,
+  deriveCliBrand,
   normalizeGitignore,
   REQUIRED_PACKAGE_MANAGER,
   scaffoldFromTemplate,
@@ -106,6 +107,68 @@ describe('assertTargetIsUsable', () => {
 });
 
 describe('scaffoldFromTemplate', () => {
+  it('derives a unique valid CLI brand and rewrites the bundled CLI skill directory', async () => {
+    expect(deriveCliBrand('acme-crm')).toEqual({
+      bin: 'acme-crm',
+      displayName: 'acme-crm',
+      stateDir: '.acme-crm',
+      homeEnv: 'ACME_CRM_HOME',
+      envPrefix: 'ACME_CRM',
+      auth: { clientId: 'acme-crm' },
+    });
+    expect(deriveCliBrand('2026_acme.app').bin).toBe('app-2026-acme-app');
+    expect(deriveCliBrand('nocobase').bin).toBe('app-nocobase');
+    expect(deriveCliBrand('node').bin).toBe('app-node');
+    expect(deriveCliBrand('nocobase-runner').bin).toBe('app-nocobase-runner');
+
+    const templateDirectory = await createTemplate({
+      'ai/skills/nocobase-app-cli/SKILL.md':
+        '---\nname: nocobase-app-cli\n---\nRun `nocobase-app whoami` or set `NOCOBASE_APP_API_KEY`.\n',
+    });
+    const manifestPath = path.join(templateDirectory, 'package.json');
+    const templateManifest = JSON.parse(
+      await readFile(manifestPath, 'utf8'),
+    ) as Record<string, unknown>;
+    templateManifest.nocobase = {
+      cli: {
+        bin: 'nocobase-app',
+        displayName: 'NocoBase',
+        envPrefix: 'NOCOBASE_APP',
+        auth: { clientId: 'nocobase-cli' },
+        skills: ['ai/skills/nocobase-app-cli'],
+      },
+    };
+    await writeFile(manifestPath, JSON.stringify(templateManifest), 'utf8');
+
+    const parent = await createTempDirectory();
+    const targetDirectory = path.join(parent, 'acme-crm');
+    await scaffoldFromTemplate({
+      name: 'acme-crm',
+      targetDirectory,
+      templateDirectory,
+    });
+
+    const manifest = JSON.parse(
+      await readFile(path.join(targetDirectory, 'package.json'), 'utf8'),
+    ) as { nocobase: { cli: Record<string, unknown> } };
+    expect(manifest.nocobase.cli).toEqual({
+      bin: 'acme-crm',
+      displayName: 'acme-crm',
+      stateDir: '.acme-crm',
+      homeEnv: 'ACME_CRM_HOME',
+      envPrefix: 'ACME_CRM',
+      auth: { clientId: 'acme-crm' },
+      skills: ['ai/skills/acme-crm-cli'],
+    });
+    const skill = await readFile(
+      path.join(targetDirectory, 'ai/skills/acme-crm-cli/SKILL.md'),
+      'utf8',
+    );
+    expect(skill).toContain('name: acme-crm-cli');
+    expect(skill).toContain('`acme-crm whoami`');
+    expect(skill).toContain('`ACME_CRM_API_KEY`');
+  });
+
   it('renames the manifest and strips the template identity', async () => {
     const templateDirectory = await createTemplate();
     const parent = await createTempDirectory();
@@ -138,8 +201,8 @@ describe('scaffoldFromTemplate', () => {
 
   /**
    * A template upgrade diffs two releases of the template the application came from, so it has to know which one that
-   * was. `name` has become the application's own by then, and `templateKind` is `app` for both Default and Examples,
-   * which leaves nothing to resolve without this field.
+   * was. `name` has become the application's own by then, and `templateKind` is `app` for every edition's
+   * template, which leaves nothing to resolve without this field.
    */
   it('records the template package the app was generated from', async () => {
     const templateDirectory = await createTemplate();

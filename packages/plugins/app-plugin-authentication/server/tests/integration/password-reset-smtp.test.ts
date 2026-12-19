@@ -7,6 +7,7 @@ import * as mailer from '@nocobase/mailer';
 afterEach(() => vi.restoreAllMocks());
 import { createTestApp } from '@nocobase/app-testing/server';
 import { createStandaloneServer } from '../fixtures/reset-app/server/standalone.js';
+import type { AppConfig } from '@nocobase/app-server/config';
 import { authenticationToken } from '../../tokens.js';
 
 async function receiver(stall = false) {
@@ -179,10 +180,9 @@ it.each([
       );
       await vi.waitFor(() => expect(smtp.messages).toHaveLength(2));
       await expect(sends[1]).resolves.toMatchObject({ status: 'accepted' });
-      // Each submission opens its own connection and releases it when it ends.
-      expect(smtp.connections()).toBe(2);
+      // Both submissions reuse one pooled connection, released when the application closes its sender.
+      expect(smtp.connections()).toBe(1);
       expect(unselected.connections()).toBe(0);
-      await vi.waitFor(() => expect(smtp.sockets.size).toBe(0));
       const decoded = smtp.messages[1]!.replace(/=\r\n/gu, '').replace(
         /=([0-9A-F]{2})/gu,
         (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)),
@@ -243,3 +243,126 @@ it.each([
     }
   },
 );
+
+it('sends reset and verification emails through the first mailer added at runtime, without a restart', async () => {
+  const publicOrigin = 'https://public.example.test';
+  const json = (body: unknown) => ({
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: publicOrigin },
+    body: JSON.stringify(body),
+  });
+  const smtp = await receiver();
+  const decode = (message: string): string =>
+    message
+      .replace(/=\r\n/gu, '')
+      .replace(/=([0-9A-F]{2})/gu, (_match, hex: string) =>
+        String.fromCharCode(Number.parseInt(hex, 16)),
+      );
+  const app = await createTestApp({
+    createServer: createStandaloneServer,
+    // Settings saved on a page go to the configuration store; the fixture keeps one in memory.
+    config: { app: { publicOrigin }, config: { store: { type: 'memory' } } },
+  });
+  const config = app.application.config as AppConfig;
+  const update = (changes: Parameters<typeof config.update>[0]) =>
+    config.update(changes, { expectedRevision: config.revisions().store! });
+  const capabilities = async () =>
+    (
+      (await (await app.request('/authentication/capabilities')).json()) as {
+        data: { passwordResetAvailable: boolean };
+      }
+    ).data.passwordResetAvailable;
+  try {
+    // No mailer and no legacy channel: password reset has no sender, and email verification cannot be turned on.
+    expect(await capabilities()).toBe(false);
+    await expect(
+      update([
+        {
+          op: 'set',
+          path: 'auth.emailAndPassword.requireEmailVerification',
+          value: true,
+        },
+      ]),
+    ).rejects.toThrow(/needs a mail sender/u);
+    const signedUp = await app.request(
+      '/auth/sign-up/email',
+      json({
+        email: 'first@example.test',
+        username: 'first',
+        name: 'First',
+        password: 'original-password',
+      }),
+    );
+    expect(signedUp.status).toBe(200);
+
+    // The first mailer, as System settings › Notifications adds it, becomes the default.
+    await update([
+      {
+        op: 'set',
+        path: 'mailers.system',
+        value: {
+          provider: 'smtp',
+          host: '127.0.0.1',
+          port: smtp.port,
+          from: 'sender@example.test',
+        },
+      },
+      { op: 'set', path: 'mailers.default', value: 'system' },
+    ]);
+    expect(await capabilities()).toBe(true);
+    const reset = await app.request(
+      '/auth/request-password-reset',
+      json({
+        email: 'first@example.test',
+        redirectTo: `${publicOrigin}/main/reset-password`,
+      }),
+    );
+    expect(reset.status).toBe(200);
+    await vi.waitFor(() => expect(smtp.messages).toHaveLength(1));
+    expect(decode(smtp.messages[0]!)).toContain(
+      '/main/api/auth/reset-password/',
+    );
+
+    // Email verification sends through the same mailer once it is required.
+    await update([
+      {
+        op: 'set',
+        path: 'auth.emailAndPassword.requireEmailVerification',
+        value: true,
+      },
+    ]);
+    const second = await app.request(
+      '/auth/sign-up/email',
+      json({
+        email: 'second@example.test',
+        username: 'second',
+        name: 'Second',
+        password: 'original-password',
+      }),
+    );
+    expect(second.status).toBe(200);
+    await vi.waitFor(() => expect(smtp.messages).toHaveLength(2));
+    const decoded = decode(smtp.messages[1]!);
+    expect(decoded).toContain('Verify your main email address');
+    const token = decoded.match(
+      /\/main\/api\/auth\/verify-email\?token=([^&\s"]+)/u,
+    )?.[1];
+    expect(token).toBeTruthy();
+    const unverified = await app.request(
+      '/auth/sign-in/email',
+      json({ email: 'second@example.test', password: 'original-password' }),
+    );
+    expect(unverified.status).toBe(403);
+    expect(
+      (await app.request(`/auth/verify-email?token=${token}`)).status,
+    ).toBe(200);
+    const verified = await app.request(
+      '/auth/sign-in/email',
+      json({ email: 'second@example.test', password: 'original-password' }),
+    );
+    expect(verified.status).toBe(200);
+  } finally {
+    await app.close();
+    await smtp.close();
+  }
+});

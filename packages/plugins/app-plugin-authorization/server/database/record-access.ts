@@ -98,16 +98,31 @@ export const recordAccess: BuiltInRecordAccess = {
   customFilter: { key: 'customFilter', collections: ['*'] },
 };
 
+/** Owner and creator selections may name a different field than the preset. */
+export function databaseRecordAccessFields(
+  definition: DatabaseRecordAccessDefinition,
+  params?: unknown,
+): readonly string[] {
+  if (
+    definition.key === 'recordsIOwn' ||
+    definition.key === 'recordsICreated'
+  ) {
+    const override = (params as RecordOwnerParams | undefined)?.field;
+    if (override != null) return [override];
+  }
+  return definition.requiredFields === undefined
+    ? []
+    : definition.requiredFields;
+}
+
 export function databaseRecordAccessApplicable(
-  definition: RecordAccessDefinition,
+  required: readonly string[],
   fields: readonly string[],
 ): boolean {
-  const required: unknown = Reflect.get(definition, 'requiredFields');
   return (
-    required === undefined ||
-    (Array.isArray(required) &&
-      required.every(
-        (field: unknown) => typeof field === 'string' && fields.includes(field),
-      ))
+    Array.isArray(required) &&
+    required.every(
+      (field: unknown) => typeof field === 'string' && fields.includes(field),
+    )
   );
 }

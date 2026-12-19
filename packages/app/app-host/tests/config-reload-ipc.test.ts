@@ -107,6 +107,48 @@ it('routes configuration reload through IPC and propagates results and errors', 
   }
 });
 
+it('accepts configuration publishes and reloads before they finish, so a long one never times out', async () => {
+  const child = new EventEmitter() as ChildProcess;
+  Object.defineProperty(child, 'connected', { value: true });
+  child.send = ((message: unknown, callback: (error: Error | null) => void) => {
+    process.emit('message', message as never, undefined);
+    callback(null);
+    return true;
+  }) as ChildProcess['send'];
+  const originalSend = Object.getOwnPropertyDescriptor(process, 'send');
+  Object.defineProperty(process, 'send', {
+    configurable: true,
+    value: (message: unknown) => child.emit('message', message),
+  });
+  // Each call outlasts the client's deadline, as a queued publish or a container restart does.
+  const slow = <T>(value: T) =>
+    new Promise<T>((resolve) => setTimeout(() => resolve(value), 30));
+  const server = new IpcHostManagementServer(
+    {
+      publishAppConfig: () => slow({ ok: false, reason: 'APP_NOT_RUNNING' }),
+      reloadAppConfig: () => slow({ changedNamespaces: ['*'] }),
+    } as unknown as HostManagementService,
+    'test',
+  );
+  const client = new IpcHostManagementClient(child, {
+    session: 'test',
+    timeoutMs: 5,
+  });
+  try {
+    server.attach();
+    await expect(
+      client.publishAppConfig('customer', 'a: 1\n', { revision: '2' }),
+    ).resolves.toEqual({ ok: false, reason: 'APP_NOT_RUNNING' });
+    await expect(client.reloadAppConfig('customer')).resolves.toEqual({
+      changedNamespaces: ['*'],
+    });
+  } finally {
+    server.close();
+    if (originalSend) Object.defineProperty(process, 'send', originalSend);
+    else Reflect.deleteProperty(process, 'send');
+  }
+});
+
 it('delivers ordered log events before completion and detaches on host exit', async () => {
   const child = new EventEmitter() as ChildProcess;
   Object.defineProperty(child, 'connected', { value: true });

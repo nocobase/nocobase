@@ -45,6 +45,7 @@ export {
   useHasRoute,
   useHeaderActions,
   useService,
+  useUserMenuItems,
 } from './hooks.js';
 export {
   PageBreadcrumbProvider,
@@ -112,6 +113,17 @@ export {
 export { APP_CLIENT_NAMESPACE } from './namespace.js';
 export { default as appClientLocales } from './locales/index.js';
 export {
+  applyUserMenuItemOverrides,
+  defineUserMenuItemOverrides,
+  defineUserMenuItems,
+  resolveUserMenuItems,
+  type AppClientRegisteredUserMenuItem,
+  type AppClientUserMenuItemDefinition,
+  type AppClientUserMenuItemOverride,
+  type AppClientUserMenuItemProps,
+  type AppClientUserMenuItems,
+} from './user-menu-items.js';
+export {
   AppAsideOutlet,
   AppLayoutProviders,
   defineLayoutExtensions,
@@ -175,6 +187,7 @@ export type {
   AppClientRegisteredServiceProvider,
   AppClientRouteAuth,
   AppClientRouteAuthz,
+  AppClientRouteAuthzCheck,
   AppClientRouteComponentLoader,
   AppClientRouteComponentModule,
   AppClientRouteComponentOverrideDefinition,
@@ -198,9 +211,13 @@ export type {
   SystemSettingsCategory,
 } from './plugins.js';
 
+export { useOverlayBackDismiss } from './overlay-back-stack.js';
 export { NavigationGuardProvider } from './navigation-guard-provider.js';
 export {
+  isOverlayEntryChange,
   NavigationGuardContext,
+  overlayEntryDepth,
+  overlayEntryState,
   useNavigationGuard,
   type NavigationAttempt,
   type NavigationGuard,

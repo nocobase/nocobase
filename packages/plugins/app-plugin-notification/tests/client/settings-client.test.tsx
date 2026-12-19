@@ -4,35 +4,63 @@ import {
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import type { ReactElement } from 'react';
-import { describe, expect, it } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { useState, type ReactElement } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
+import zhCN from '../../client/locales/zh-CN.js';
 import { NotificationPreferencesPage } from '../../client/preferences/notification-preferences-page.js';
 import { createNotificationRoutes } from '../../client/routes.js';
 import { DeliveriesTab } from '../../client/settings/deliveries-tab.js';
 import { NotificationSettingsPage } from '../../client/settings/notification-settings-page.js';
+import { TemplateGuide } from '../../client/settings/template-guide.js';
 import type { NotificationPreferencesView } from '../../shared/preferences.js';
 
 const NS = '@nocobase/app-plugin-notification';
+
+// The failure banner remembers its dismissal per signed-in person.
+vi.mock(
+  import('@nocobase/app-plugin-authentication/client'),
+  async (original) => ({
+    ...(await original()),
+    useAuthentication: () =>
+      ({ session: { user: { id: 'admin' } } }) as ReturnType<
+        Awaited<ReturnType<typeof original>>['useAuthentication']
+      >,
+  }),
+);
 
 interface Call {
   readonly method: string;
   readonly path: string;
   readonly json?: unknown;
+  readonly query?: Readonly<Record<string, string | readonly string[]>>;
 }
 
 function render(
   element: ReactElement,
   answer: (call: Call) => unknown,
   calls: Call[],
+  route?: string,
 ) {
   return renderWithApp(element, {
+    ...(route ? { route } : {}),
     namespace: NS,
     namespaces: { [NS]: { 'en-US': () => Promise.resolve(enUS) } },
-    fetch: answerApi(({ method, path, json }) => {
-      calls.push({ method, path, ...(json === undefined ? {} : { json }) });
+    fetch: answerApi(({ method, path, json, query }) => {
+      calls.push({
+        method,
+        path,
+        ...(json === undefined ? {} : { json }),
+        ...(query && Object.keys(query).length ? { query } : {}),
+      });
       return answer({ method, path, json });
     }),
     services: (app) => {
@@ -45,7 +73,9 @@ function render(
 }
 
 const preferences = (emailEnabled: boolean): NotificationPreferencesView => ({
-  channelTypes: ['email', 'in-app'],
+  email: 'alice@example.com',
+  // SMS is configured, but no kind uses it.
+  channelTypes: ['email', 'sms', 'in-app'],
   kinds: [
     {
       id: 'approval.requested',
@@ -68,38 +98,71 @@ const preferences = (emailEnabled: boolean): NotificationPreferencesView => ({
         },
       ],
     },
+    {
+      id: 'approval.result',
+      contributor: '@example/approvals',
+      name: 'Approval result',
+      // A translated category groups with the plain-text one by its key.
+      category: { ns: NS, key: 'preferences.title', defaultValue: 'Approvals' },
+      categoryKey: 'approvals',
+      channels: [
+        { type: 'in-app', policy: 'on', adjustable: true, enabled: true },
+        { type: 'email', policy: 'on', adjustable: true, enabled: true },
+      ],
+    },
   ],
 });
 
 describe('personal notification preferences', () => {
-  it('locks a required channel and saves a changed one', async () => {
+  it('shows how the person is reached and one column per channel type a kind uses', async () => {
     const calls: Call[] = [];
     await render(
       <NotificationPreferencesPage />,
-      ({ method, path }) =>
-        path === 'notifications/preferences'
-          ? { data: preferences(method !== 'PUT') }
-          : new Response(null, { status: 404 }),
+      () => ({ data: preferences(true) }),
       calls,
     );
-    expect(await screen.findByText('Always sent')).toBeVisible();
+    const methods = await screen.findByRole('list', {
+      name: enUS.preferences.methods.title,
+    });
+    expect(within(methods).getByText('alice@example.com')).toBeVisible();
+    expect(within(methods).getByText('In-app messages')).toBeVisible();
     expect(
-      screen.queryByRole('switch', {
-        name: 'Approval requested · In-app messages',
-      }),
-    ).toBeNull();
-    expect(
-      screen.getByRole('columnheader', { name: 'In-app messages' }),
+      screen.getByRole('heading', { level: 1, name: 'Notifications' }),
     ).toBeVisible();
-    expect(screen.getByRole('rowheader', { name: 'Approvals' })).toBeVisible();
-    expect(screen.getByText(/account email address/u)).toBeVisible();
+    expect(
+      screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+    ).toEqual(['Notification', 'In-app messages', 'Emailalice@example.com']);
+    expect(
+      screen.getAllByRole('rowheader', { name: 'Approvals' }),
+    ).toHaveLength(1);
+    expect(screen.getByText('Always sent')).toBeVisible();
+    expect(screen.getByText(enUS.preferences.requiredHint)).toBeVisible();
+  });
 
-    const email = screen.getByRole('switch', {
+  it('saves each switch on its own and puts it back when saving fails', async () => {
+    const calls: Call[] = [];
+    const answers: ((response: Response) => void)[] = [];
+    const rendered = await render(
+      <NotificationPreferencesPage />,
+      ({ method }) =>
+        method === 'PUT'
+          ? new Promise<Response>((resolve) => answers.push(resolve))
+          : { data: preferences(true) },
+      calls,
+    );
+    const email = await screen.findByRole('switch', {
       name: 'Approval requested · Email',
     });
-    expect(email).toBeChecked();
+    const other = screen.getByRole('switch', {
+      name: 'Approval result · Email',
+    });
     fireEvent.click(email);
-    await waitFor(() => expect(email).not.toBeChecked());
+    await waitFor(() => expect(answers).toHaveLength(1));
+    expect(email).not.toBeChecked();
+    expect(email).toHaveAttribute('aria-busy', 'true');
+    expect(other).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(other);
+    await waitFor(() => expect(answers).toHaveLength(2));
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([
       {
         method: 'PUT',
@@ -114,7 +177,49 @@ describe('personal notification preferences', () => {
           ],
         },
       },
+      {
+        method: 'PUT',
+        path: 'notifications/preferences',
+        json: {
+          items: [
+            { kind: 'approval.result', channelType: 'email', enabled: false },
+          ],
+        },
+      },
     ]);
+    answers[0]!(new Response(null, { status: 500 }));
+    answers[1]!(Response.json({ data: preferences(true) }));
+    await waitFor(() => expect(email).toBeChecked());
+    expect(other).not.toBeChecked();
+    expect(rendered.toasts().map((toast) => toast.title)).toEqual([
+      enUS.preferences.saveFailed,
+    ]);
+  });
+
+  it('explains an empty list inside its card', async () => {
+    await render(
+      <NotificationPreferencesPage />,
+      () => ({ data: { channelTypes: ['in-app'], kinds: [] } }),
+      [],
+    );
+    expect(await screen.findByText(enUS.preferences.emptyHint)).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByText(enUS.preferences.requiredHint)).toBeNull();
+  });
+
+  it('tells an expired session from a lost connection and shows nothing else', async () => {
+    await render(
+      <NotificationPreferencesPage />,
+      () => new Response(null, { status: 401 }),
+      [],
+    );
+    expect(
+      await screen.findByText(enUS.preferences.errors.unauthorized),
+    ).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(
+      screen.queryByRole('list', { name: enUS.preferences.methods.title }),
+    ).toBeNull();
   });
 });
 
@@ -150,7 +255,7 @@ function renderDeliveries(actions: readonly string[], calls: Call[]) {
           data: {
             unrestricted: false,
             permissions: [
-              { resource: { type: 'settings', id: 'notification' }, actions },
+              { resource: { type: 'resource', id: 'notification' }, actions },
             ],
           },
         };
@@ -220,8 +325,90 @@ describe('delivery retry', () => {
   });
 });
 
+describe('delivery log pages', () => {
+  function Log({ onChanged }: { onChanged: () => void }): ReactElement {
+    const [filter, setFilter] = useState<Record<string, string | undefined>>({
+      pageSize: '10',
+    });
+    const [selected, setSelected] = useState<string | null>(null);
+    return (
+      <DeliveriesTab
+        filter={filter}
+        onFilterChange={setFilter}
+        selectedId={selected}
+        onSelect={setSelected}
+        onChanged={onChanged}
+        channels={[]}
+        kinds={[]}
+      />
+    );
+  }
+
+  const row = (id: string, status = 'accepted') => ({
+    ...failed,
+    delivery: { ...failed.delivery, id, status },
+  });
+
+  it('pages by number from the server and retries a failed delivery on the current page', async () => {
+    const calls: Call[] = [];
+    let changed = 0;
+    await render(
+      <Log onChanged={() => (changed += 1)} />,
+      ({ method, path }) => {
+        if (path === 'authorization/permissions')
+          return permissions(['read', 'manage']);
+        if (path === 'notifications/deliveries/p2-0/retry' && method === 'POST')
+          return {
+            data: { ...row('p2-0', 'pending'), attempts: [], retryAudits: [] },
+          };
+        if (path === 'notifications/deliveries/p2-0')
+          return {
+            data: { ...row('p2-0', 'failed'), attempts: [], retryAudits: [] },
+          };
+        if (path === 'notifications/deliveries') {
+          const number = calls.findLast((call) => call.path === path)?.query
+            ?.page;
+          return {
+            data: Array.from({ length: number === '2' ? 3 : 10 }, (_, index) =>
+              row(
+                `p${number ?? 1}-${index}`,
+                number === '2' && index === 0 ? 'failed' : 'accepted',
+              ),
+            ),
+            meta: { statusCounts: { accepted: 12, failed: 1 }, total: 13 },
+          };
+        }
+        return new Response(null, { status: 404 });
+      },
+      calls,
+    );
+    expect(await screen.findByText('Page 1 of 2')).toBeVisible();
+    expect(screen.getByText('13 in total')).toBeVisible();
+    expect(screen.getAllByRole('row')).toHaveLength(11);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to next page' }));
+    expect(await screen.findByText('Page 2 of 2')).toBeVisible();
+    // The second page replaces the first: no row of the first page stays.
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(4));
+    fireEvent.click(screen.getAllByRole('row')[1]!);
+    const drawer = await screen.findByRole('dialog');
+    fireEvent.change(
+      await within(drawer).findByRole('textbox', { name: 'Reason' }),
+      { target: { value: 'Mailbox fixed' } },
+    );
+    expect(within(drawer).getByText('13 / 500')).toBeVisible();
+    fireEvent.click(within(drawer).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(changed).toBe(1));
+    const pages = calls.filter(
+      (call) => call.path === 'notifications/deliveries',
+    );
+    expect(pages.at(-1)).toMatchObject({
+      query: { page: '2', pageSize: '10' },
+    });
+  });
+});
+
 describe('notification routes', () => {
-  it('registers the settings page behind the notification read grant and the personal page for every account', () => {
+  it('registers the settings page behind the notification page grant and the personal page for every account', () => {
     const [settings, personal] = createNotificationRoutes();
     expect(settings).toMatchObject({
       parent: 'systemSettings',
@@ -231,8 +418,8 @@ describe('notification routes', () => {
           name: 'notificationSettings',
           path: '/notifications',
           authz: {
-            resource: { type: 'settings', id: 'notification' },
-            action: 'read',
+            resource: { type: 'page', id: 'settings.notifications' },
+            action: 'access',
           },
         },
       ],
@@ -254,68 +441,1171 @@ describe('notification routes', () => {
   });
 });
 
-describe('notification settings page', () => {
-  it('lists the channels and hides the test send from a viewer', async () => {
-    const calls: Call[] = [];
-    await render(
-      <NotificationSettingsPage />,
-      ({ path }) => {
-        if (path === 'authorization/permissions')
-          return {
-            data: {
-              unrestricted: false,
-              permissions: [
-                {
-                  resource: { type: 'settings', id: 'notification' },
-                  actions: ['read'],
-                },
-              ],
+const permissions = (actions: readonly string[]) => ({
+  data: {
+    unrestricted: false,
+    permissions: [
+      { resource: { type: 'resource', id: 'notification' }, actions },
+    ],
+  },
+});
+
+const channel = (overrides: Record<string, unknown>) => ({
+  name: 'mail',
+  type: 'smtp',
+  channelType: 'email',
+  typeLabel: 'SMTP',
+  enabled: true,
+  summary: [],
+  issues: [],
+  testable: true,
+  reachesUsers: true,
+  last24h: { accepted: 4, failed: 0, pending: 0, unknown: 0 },
+  ...overrides,
+});
+
+const smtpFields = [
+  { key: 'host', label: 'SMTP host', input: 'text', required: true },
+  { key: 'auth.pass', label: 'Password', input: 'secret' },
+  { key: 'from', label: 'Sender', input: 'text', required: true },
+];
+
+function renderSettings(
+  actions: readonly string[],
+  channels: readonly unknown[],
+  calls: Call[],
+  {
+    configuration,
+    answer,
+    route,
+    emailAddable = false,
+    fields = smtpFields,
+  }: {
+    /** The fields the SMTP and Email types declare. */
+    readonly fields?: readonly object[];
+    /** Read on every load, so a test can change it between loads. */
+    readonly configuration?: () => object;
+    readonly answer?: (call: Call) => unknown;
+    /** Where the page opens, such as a link with `?add=email`. */
+    readonly route?: string;
+    /** Whether the Email type, backed by an application mailer, can be added too. */
+    readonly emailAddable?: boolean;
+  } = {},
+) {
+  return render(
+    <NotificationSettingsPage />,
+    (call) => {
+      const answered = answer?.(call);
+      if (answered !== undefined) return answered;
+      const { path } = call;
+      if (path === 'authorization/permissions') return permissions(actions);
+      if (path === 'notifications/channels')
+        return {
+          data: channels,
+          meta: {
+            total: channels.length,
+            delivery: {
+              retry: { maxAttempts: 3, intervalMs: 60000, configured: true },
             },
-          };
-        if (path === 'notifications/channels')
-          return {
-            data: [
+            ...(configuration ? { configuration: configuration() } : {}),
+            channelTypes: [
+              { type: 'in-app', channelType: 'in-app' },
               {
-                name: 'mail',
                 type: 'smtp',
                 channelType: 'email',
-                enabled: true,
-                summary: [{ label: 'Host', value: 'smtp.example.com' }],
-                testable: true,
-                reachesUsers: true,
-                last24h: { accepted: 4, failed: 0, pending: 0, unknown: 0 },
+                typeLabel: 'SMTP',
+                ...(configuration ? { fields, addable: true } : {}),
+              },
+              {
+                type: 'email',
+                channelType: 'email',
+                ...(configuration && emailAddable
+                  ? { fields, addable: true }
+                  : {}),
+              },
+              {
+                type: 'feishu-webhook',
+                channelType: 'im',
+                typeLabel: 'Feishu group bot',
               },
             ],
-            meta: {
-              total: 1,
-              delivery: {
-                retry: { maxAttempts: 3, intervalMs: 60000, configured: true },
-              },
-            },
-          };
-        return new Response(null, { status: 404 });
-      },
+          },
+        };
+      if (path === 'notifications/kinds') return { data: [] };
+      return new Response(null, { status: 404 });
+    },
+    calls,
+    route,
+  );
+}
+
+const rowOf = async (name: string) =>
+  (await screen.findByRole('button', { name })).closest('tr')!;
+const openMenu = async (name: string) => {
+  fireEvent.click(
+    await within(await rowOf(name)).findByRole('button', {
+      name: `Actions for ${name}`,
+      expanded: false,
+    }),
+  );
+  return screen.findByRole('menu');
+};
+
+describe('notification settings page', () => {
+  it('lists channels in a table and shows one read only, with its settings and secrets, to a viewer', async () => {
+    const calls: Call[] = [];
+    await renderSettings(
+      ['read'],
+      [
+        channel({
+          summary: [
+            { label: 'Server', value: 'smtp.example.com:465' },
+            { label: 'Password', value: '••••••', status: 'set' },
+            { label: 'Sender', value: 'not set', status: 'unset' },
+          ],
+        }),
+      ],
       calls,
     );
-    expect(await screen.findByText('smtp.example.com')).toBeVisible();
-    expect(screen.getByRole('tab', { name: 'Channels' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    const row = await rowOf('mail');
+    expect(
+      [...row.querySelectorAll('td')].map((cell) => cell.textContent),
+    ).toEqual(['mail', 'Email · SMTP', 'Normal', '4 accepted', '']);
+    // The tabs carry no counts.
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Channels',
+      'Notification templates',
+      'Delivery log',
+      'Runtime settings',
+    ]);
     await waitFor(() =>
       expect(
         calls.some((call) => call.path === 'authorization/permissions'),
       ).toBe(true),
     );
-    expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Add or change a channel' }),
-    );
-    const guide = await screen.findByRole('dialog');
-    fireEvent.click(within(guide).getByRole('tab', { name: 'Feishu group' }));
-    expect(within(guide).getByText(/webhookUrl/u)).toBeVisible();
+    // Without the configuration service nothing is added here; the guide to config.yml stays.
+    expect(screen.queryByRole('button', { name: 'Add channel' })).toBeNull();
+    const menu = await openMenu('mail');
     expect(
-      within(guide).getByRole('button', { name: 'Copy prompt' }),
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['View']);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'View' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Channel details',
+    });
+    expect(within(dialog).getByText('smtp.example.com:465')).toBeVisible();
+    expect(within(dialog).getByText('Set')).toBeVisible();
+    expect(within(dialog).getByText('Not set')).toBeVisible();
+    expect(dialog).not.toHaveTextContent('••••••');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'How to change' }),
+    );
+    const guide = await screen.findByRole('dialog', {
+      name: 'How to add or change a channel',
+    });
+    // Only the types the installed plugins provide, the built-in inbox and inline email services left out.
+    expect(
+      within(guide)
+        .getAllByRole('tab')
+        .map((tab) => tab.textContent),
+    ).toEqual(['Email', 'Feishu group', 'Retry policy']);
+    fireEvent.click(within(guide).getByRole('tab', { name: 'Feishu group' }));
+    expect(within(guide).getByText(/FEISHU_WEBHOOK_SECRET/u)).toBeVisible();
+    expect(within(guide).getAllByRole('button', { name: 'Copy' })).toHaveLength(
+      2,
+    );
+  });
+
+  it('marks a channel that needs attention, says what to fix in its dialog and turns off a test it cannot send', async () => {
+    const calls: Call[] = [];
+    await renderSettings(
+      ['read', 'manage'],
+      [
+        channel({
+          name: 'system-sms',
+          type: 'sms',
+          channelType: 'sms',
+          issues: [
+            { message: 'No source of phone numbers.', blocksTest: true },
+          ],
+        }),
+        channel({ name: 'old', enabled: false }),
+        channel({
+          name: 'ok',
+          last24h: { accepted: 1, failed: 2, pending: 0, unknown: 0 },
+        }),
+      ],
+      calls,
+    );
+    expect(await rowOf('system-sms')).toHaveTextContent('Needs attention');
+    // What to fix is in the channel's dialog, not in the table.
+    expect(screen.queryByText('No source of phone numbers.')).toBeNull();
+    expect(await rowOf('old')).toHaveTextContent('Disabled');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search channels' }), {
+      target: { value: 'SMS' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'ok' })).toBeNull(),
+    );
+    expect(screen.getByRole('button', { name: 'system-sms' })).toBeVisible();
+
+    // The failures of the last 24 hours lead the page; the tab has no count.
+    expect(
+      screen.getByText('2 deliveries failed in the last 24 hours.'),
     ).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Delivery log' })).toHaveTextContent(
+      /^Delivery log$/u,
+    );
+    const menu = await openMenu('system-sms');
+    expect(
+      within(menu).getByRole('menuitem', { name: 'Test' }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(within(menu).getByRole('menuitem', { name: 'View' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('No source of phone numbers.'),
+    ).toBeVisible();
+  });
+
+  it('keeps a dismissed failure banner hidden on every tab and visit until a delivery fails again', async () => {
+    localStorage.clear();
+    const failing = (failed: number, lastFailedAt: string) =>
+      channel({
+        last24h: { accepted: 1, failed, pending: 0, unknown: 0, lastFailedAt },
+      });
+    const channels = [failing(1, '2026-12-01T08:00:00.000Z')];
+    const answer = ({ path }: Call) =>
+      path === 'notifications/deliveries'
+        ? { data: [failed], meta: { total: 1 } }
+        : undefined;
+    const show = 'Show failed deliveries';
+    await renderSettings(['read'], channels, [], { answer });
+    expect(
+      await screen.findByText('1 delivery failed in the last 24 hours.'),
+    ).toBeVisible();
+
+    // Following the banner dismisses it: not on the log, nor back on the channels.
+    fireEvent.click(screen.getByRole('button', { name: show }));
+    expect(await screen.findByText('Mailbox unavailable')).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Failed' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Channels' }));
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: 'Channels' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      ),
+    );
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+
+    // Nor on the next visit.
+    cleanup();
+    await renderSettings(['read'], channels, [], { answer });
+    expect(await screen.findByRole('button', { name: 'mail' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+
+    // A newer failure brings it back with the count of the last 24 hours, and its close button dismisses it again.
+    channels[0] = failing(3, '2026-12-01T09:00:00.000Z');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(
+      await screen.findByText('3 deliveries failed in the last 24 hours.'),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: show })).toBeNull(),
+    );
+    cleanup();
+    await renderSettings(['read'], channels, [], { answer });
+    expect(await screen.findByRole('button', { name: 'mail' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: show })).toBeNull();
+  });
+
+  it("says what else uses an email channel's sender and refuses to delete it while they do", async () => {
+    const calls: Call[] = [];
+    const config = {
+      values: { enabled: true, host: 'smtp.example.com' },
+      secrets: {},
+      editable: true,
+      deletable: true,
+      readonlyFields: [],
+      environment: {},
+      source: 'store',
+      pendingRestart: false,
+      pendingRemoval: false,
+      entry: 'mail',
+      isDefault: true,
+    };
+    await renderSettings(
+      ['read', 'configure'],
+      [
+        channel({
+          type: 'email',
+          typeLabel: 'Email',
+          config: {
+            ...config,
+            usedBy: ['Password reset', 'User invitations'],
+          },
+        }),
+        channel({
+          name: 'spare',
+          type: 'email',
+          typeLabel: 'Email',
+          config: { ...config, entry: 'spare', isDefault: false, usedBy: [] },
+        }),
+      ],
+      calls,
+      {
+        configuration: () => ({
+          revision: '1',
+          storeEnabled: true,
+          canConfigure: true,
+          channelsWritable: true,
+        }),
+      },
+    );
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'Edit' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        'Also used by Password reset and User invitations.',
+      ),
+    ).toBeVisible();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // Deleting it would leave them without a sender: the dialog names them and offers no delete.
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'Delete' }),
+    );
+    const refused = await screen.findByRole('alertdialog');
+    expect(refused).toHaveTextContent(
+      '"mail" is still used by Password reset and User invitations.',
+    );
+    expect(
+      within(refused).getByRole('button', { name: 'Delete' }),
+    ).toBeDisabled();
+    fireEvent.click(within(refused).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+
+    // Nothing else uses this one: no such line, and it can be deleted.
+    fireEvent.click(
+      within(await openMenu('spare')).getByRole('menuitem', { name: 'Edit' }),
+    );
+    expect(
+      within(await screen.findByRole('dialog')).queryByText(/Also used by/u),
+    ).toBeNull();
+  });
+
+  it('offers restoring config.yml values instead of deleting a channel config.yml defines', async () => {
+    const calls: Call[] = [];
+    const config = {
+      values: { enabled: true, host: 'smtp.override.test' },
+      secrets: {},
+      editable: true,
+      deletable: false,
+      readonlyFields: ['from'],
+      environment: { from: 'MAILERS_DEPLOY_FROM' },
+      source: 'config',
+      pendingRestart: false,
+      pendingRemoval: false,
+      entry: 'deploy',
+      overridden: true,
+    };
+    await renderSettings(
+      ['read', 'configure'],
+      [channel({ name: 'deploy', type: 'email', config })],
+      calls,
+      {
+        configuration: () => ({
+          revision: '4',
+          storeEnabled: true,
+          canConfigure: true,
+          channelsWritable: true,
+        }),
+        answer: (call) =>
+          call.method === 'PATCH'
+            ? { data: { takesEffect: 'now', shadowed: [] } }
+            : undefined,
+      },
+    );
+    const menu = await openMenu('deploy');
+    expect(within(menu).queryByRole('menuitem', { name: 'Delete' })).toBeNull();
+    fireEvent.click(
+      within(menu).getByRole('menuitem', { name: 'Restore config.yml values' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', {
+        name: 'Restore config.yml values',
+      }),
+    );
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: 'PATCH',
+        path: 'notifications/channels/deploy',
+        json: { revision: '4', restore: true },
+      }),
+    );
+  });
+
+  it('links an issue to the runtime setting that fixes it and focuses that setting', async () => {
+    // jsdom lays nothing out, so it has no scrolling.
+    Element.prototype.scrollIntoView = vi.fn();
+    await renderSettings(
+      ['read', 'configure'],
+      [
+        channel({
+          name: 'webPush',
+          type: 'web-push',
+          channelType: 'web-push',
+          issues: [
+            {
+              message:
+                'The push contact still names example.com. Under {{link}}, set a mailto: address.',
+              blocksTest: false,
+              link: {
+                text: 'Runtime settings › Browser push',
+                tab: 'runtime',
+                field: 'push.contact',
+              },
+            },
+          ],
+        }),
+      ],
+      [],
+      {
+        answer: (call) =>
+          call.path === 'notifications/runtimeSettings'
+            ? {
+                data: {
+                  configuration: {
+                    revision: '1',
+                    storeEnabled: true,
+                    canConfigure: true,
+                    channelsWritable: true,
+                  },
+                  groups: [
+                    {
+                      key: 'push',
+                      title: 'Browser push',
+                      settings: [
+                        {
+                          key: 'push.contact',
+                          label: 'Contact',
+                          input: 'text',
+                          value: 'mailto:admin@example.com',
+                          source: 'default',
+                          editable: true,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              }
+            : undefined,
+      },
+    );
+    fireEvent.click(
+      within(await openMenu('webPush')).getByRole('menuitem', {
+        name: 'View',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'The push contact still names example.com. Under Runtime settings › Browser push, set a mailto: address.',
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'Runtime settings › Browser push',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      screen.getByRole('tab', { name: 'Runtime settings' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await waitFor(() => expect(screen.getByLabelText('Contact')).toHaveFocus());
+  });
+
+  it('refreshes from an icon button ending the header actions, ignoring presses until every read settles', async () => {
+    const calls: Call[] = [];
+    const pending: ((response: Response) => void)[] = [];
+    let channelReads = 0;
+    await renderSettings(
+      ['read', 'manage', 'configure'],
+      [channel({})],
+      calls,
+      {
+        configuration: () => ({
+          revision: '1',
+          storeEnabled: true,
+          canConfigure: true,
+          channelsWritable: true,
+        }),
+        answer: ({ method, path }) => {
+          if (method !== 'GET' || path !== 'notifications/channels')
+            return undefined;
+          channelReads += 1;
+          // Every read after the first waits until the test answers it.
+          return channelReads === 1
+            ? undefined
+            : new Promise<Response>((resolve) => pending.push(resolve));
+        },
+      },
+    );
+    await rowOf('mail');
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    // An icon only, named and tooltipped "Refresh", after the primary action.
+    expect(refresh).toHaveTextContent('');
+    const actions = [
+      ...refresh.parentElement!.querySelectorAll(':scope > button'),
+    ];
+    expect(actions.map((button) => button.textContent)).toEqual([
+      'Add channel',
+      '',
+    ]);
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    fireEvent.click(refresh);
+    await waitFor(() => expect(pending).toHaveLength(1));
+    expect(refresh).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(refresh);
+    expect(channelReads).toBe(2);
+    // A failed read ends the refresh and shows its error as before.
+    pending[0]!(new Response(null, { status: 500 }));
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    expect(await screen.findByText(enUS.settings.errors.failed)).toBeVisible();
+    fireEvent.click(refresh);
+    await waitFor(() => expect(pending).toHaveLength(2));
+    expect(refresh).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('keeps Refresh busy until the delivery log opened after another tab arrives', async () => {
+    const pending: ((response: Response) => void)[] = [];
+    let deliveryReads = 0;
+    await renderSettings(['read', 'manage'], [channel({})], [], {
+      answer: ({ method, path }) => {
+        if (method === 'GET' && path === 'notifications/runtimeSettings')
+          return new Response(null, { status: 404 });
+        if (method !== 'GET' || path !== 'notifications/deliveries')
+          return undefined;
+        deliveryReads += 1;
+        return new Promise<Response>((resolve) => pending.push(resolve));
+      },
+    });
+    await rowOf('mail');
+    fireEvent.click(screen.getByRole('tab', { name: 'Runtime settings' }));
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    // The runtime settings unmount after the log mounts; that must not clear the log's loading.
+    fireEvent.click(screen.getByRole('tab', { name: 'Delivery log' }));
+    await waitFor(() => expect(deliveryReads).toBe(1));
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'true'));
+    fireEvent.click(refresh);
+    expect(deliveryReads).toBe(1);
+    pending[0]!(new Response(null, { status: 500 }));
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    fireEvent.click(refresh);
+    await waitFor(() => expect(deliveryReads).toBe(2));
+  });
+
+  it('opens the guide to adding a notification template from the header of its tab', async () => {
+    await renderSettings(['read'], [channel({})], []);
+    expect(
+      screen.queryByRole('button', { name: 'Add notification template' }),
+    ).toBeNull();
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Notification templates' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Add notification template' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Add a notification template',
+    });
+    expect(dialog).toHaveTextContent(
+      'Notification templates are added in code',
+    );
+  });
+
+  it.each([
+    [
+      'en-US',
+      'Copy',
+      'Add a notification template to this NocoBase application.',
+    ],
+    ['zh-CN', '复制', '请在这个 NocoBase 应用中添加一个通知模板。'],
+  ])(
+    'copies the prompt for a development agent in %s, with the code named as it is',
+    async (locale, copyLabel, opening) => {
+      const writeText = vi.fn(async (_text: string) => {});
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText },
+      });
+      await renderWithApp(<TemplateGuide onClose={() => {}} />, {
+        namespace: NS,
+        locale,
+        namespaces: {
+          [NS]: {
+            'en-US': () => Promise.resolve(enUS),
+            'zh-CN': () => Promise.resolve(zhCN),
+          },
+        },
+      });
+      fireEvent.click(await screen.findByRole('button', { name: copyLabel }));
+      await waitFor(() => expect(writeText).toHaveBeenCalledOnce());
+      const copied = writeText.mock.calls[0]![0];
+      expect(copied.startsWith(opening)).toBe(true);
+      for (const name of [
+        'nocobase-app-plugin-notification',
+        'references/template-directory.md',
+        'notificationTemplateRegistryToken',
+        '@nocobase/app-plugin-notification/server',
+        'register()',
+        'content({ locale, data, channelType, targetUrl })',
+        'notificationServiceToken',
+        "notify('<id>', { to: userIds, data, idempotencyKey })",
+      ])
+        expect(copied).toContain(name);
+      expect(copied).not.toMatch(/\{\{/u);
+    },
+  );
+
+  describe('the mail server sign-in and refused values', () => {
+    const fields = [
+      { key: 'host', label: 'SMTP host', input: 'text', required: true },
+      { key: 'auth.user', label: 'Username', input: 'text' },
+      { key: 'auth.pass', label: 'Password', input: 'secret' },
+      { key: 'from', label: 'Sender', input: 'text', required: true },
+    ];
+    const configuration = () => ({
+      revision: '1',
+      storeEnabled: true,
+      canConfigure: true,
+      channelsWritable: true,
+    });
+    const refusal = (paths: readonly object[]) =>
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'CONFIG_INVALID',
+            message: 'The changed configuration does not pass its validation.',
+            metadata: { paths },
+          },
+        }),
+        { status: 400, headers: { 'content-type': 'application/json' } },
+      );
+    const fill = async (values: Readonly<Record<string, string>>) => {
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Add channel' }),
+      );
+      const add = await screen.findByRole('dialog', { name: 'Add channel' });
+      fireEvent.change(within(add).getByLabelText(/Channel name/u), {
+        target: { value: 'ops' },
+      });
+      for (const [label, value] of Object.entries(values))
+        fireEvent.change(within(add).getByLabelText(new RegExp(label, 'u')), {
+          target: { value },
+        });
+      fireEvent.click(within(add).getByRole('button', { name: 'Save' }));
+      return add;
+    };
+
+    it('asks for the password with a user name, and sends nothing', async () => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage', 'configure'], [], calls, {
+        configuration,
+        fields,
+      });
+      const add = await fill({
+        'SMTP host': '127.0.0.1',
+        Username: 'PiEgg',
+        Sender: 'ops@ops.test',
+      });
+      expect(
+        await within(add).findByText(
+          'Enter the password too when you enter a user name.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(add).getByLabelText(/Password/u)).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
+      expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+    });
+
+    it('shows a refused value under its field, and a reason no field holds in the alert', async () => {
+      const calls: Call[] = [];
+      await renderSettings(['read', 'manage', 'configure'], [], calls, {
+        configuration,
+        fields,
+        answer: (call) =>
+          call.method === 'POST' && call.path === 'notifications/channels'
+            ? refusal([
+                {
+                  path: 'mailers.ops.auth',
+                  reason: 'invalid',
+                  message: 'SMTP authentication is invalid.',
+                },
+                {
+                  path: 'mailers.default',
+                  reason: 'invalid',
+                  message: 'Referenced mailer is missing or disabled.',
+                },
+              ])
+            : undefined,
+      });
+      const add = await fill({
+        'SMTP host': '127.0.0.1',
+        Username: 'PiEgg',
+        Password: 'secret',
+        Sender: 'ops@ops.test',
+      });
+      // `auth` names both sign-in fields.
+      expect(
+        await within(add).findAllByText('SMTP authentication is invalid.'),
+      ).toHaveLength(2);
+      // The dialog's alert, beside the field errors, says why rather than only that saving failed.
+      const alert = within(add)
+        .getAllByRole('alert')
+        .find((item) => item.tagName === 'P')!;
+      expect(alert).toHaveTextContent(
+        'mailers.default: Referenced mailer is missing or disabled.',
+      );
+    });
+  });
+
+  it('opens the dialog adding a channel at the type a link names, and leaves the link once it closes', async () => {
+    const calls: Call[] = [];
+    await renderSettings(['read', 'manage', 'configure'], [], calls, {
+      configuration: () => ({
+        revision: '1',
+        storeEnabled: true,
+        canConfigure: true,
+        channelsWritable: true,
+      }),
+      emailAddable: true,
+      route: '/?add=email',
+    });
+    const add = await screen.findByRole('dialog', { name: 'Add channel' });
+    // SMTP is listed first; the link asks for Email.
+    expect(
+      within(add).getByRole('combobox', { name: 'Type' }),
+    ).toHaveTextContent(/^Email(?! · )/u);
+    fireEvent.click(within(add).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add channel' })).toBeNull(),
+    );
+  });
+
+  it('adds a channel and saves only the changed fields of another, loading the latest ones on a conflict', async () => {
+    const calls: Call[] = [];
+    let revision = '3';
+    const configuration = () => ({
+      revision,
+      storeEnabled: true,
+      canConfigure: true,
+      channelsWritable: true,
+    });
+    const answers: Call[] = [];
+    await renderSettings(
+      ['read', 'manage', 'configure'],
+      [
+        channel({
+          config: {
+            values: { host: 'smtp.example.com', from: 'ops@example.com' },
+            secrets: { 'auth.pass': true },
+            editable: true,
+            deletable: true,
+            readonlyFields: [],
+            environment: {},
+            source: 'store',
+            pendingRestart: false,
+            pendingRemoval: false,
+          },
+        }),
+      ],
+      calls,
+      {
+        configuration,
+        answer: (call) => {
+          if (
+            call.method === 'POST' &&
+            call.path === 'notifications/channels'
+          ) {
+            answers.push(call);
+            return { data: { takesEffect: 'restart', shadowed: [] } };
+          }
+          if (call.method === 'PATCH') {
+            answers.push(call);
+            if (answers.length === 2) {
+              revision = '5';
+              return new Response(
+                JSON.stringify({
+                  error: {
+                    code: 409,
+                    status: 'ABORTED',
+                    reason: 'CONFIG_REVISION_CONFLICT',
+                    message: 'The configuration store revision changed.',
+                    localizedMessage: {
+                      locale: 'en-US',
+                      message: 'The settings changed since you opened them.',
+                    },
+                  },
+                }),
+                {
+                  status: 409,
+                  headers: { 'content-type': 'application/json' },
+                },
+              );
+            }
+            return { data: { takesEffect: 'restart', shadowed: [] } };
+          }
+          return undefined;
+        },
+      },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Add channel' }));
+    const add = await screen.findByRole('dialog', { name: 'Add channel' });
+    fireEvent.change(within(add).getByLabelText(/Channel name/u), {
+      target: { value: 'ops' },
+    });
+    fireEvent.click(within(add).getByRole('button', { name: 'Save' }));
+    // Nothing is sent while a required field is empty.
+    expect(await within(add).findAllByText('Required.')).toHaveLength(2);
+    fireEvent.change(within(add).getByLabelText(/SMTP host/u), {
+      target: { value: 'smtp.ops.test' },
+    });
+    fireEvent.change(within(add).getByLabelText(/Password/u), {
+      target: { value: 'private' },
+    });
+    fireEvent.change(within(add).getByLabelText(/Sender/u), {
+      target: { value: 'ops@ops.test' },
+    });
+    fireEvent.click(within(add).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add channel' })).toBeNull(),
+    );
+    expect(answers[0].json).toEqual({
+      name: 'ops',
+      type: 'smtp',
+      values: {
+        host: 'smtp.ops.test',
+        'auth.pass': 'private',
+        from: 'ops@ops.test',
+      },
+    });
+
+    // Saving without a change closes the dialog without a request.
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'Edit' }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Edit channel' }),
+      ).getByRole('button', { name: 'Save' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Edit channel' })).toBeNull(),
+    );
+    expect(answers).toHaveLength(1);
+
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'Edit' }),
+    );
+    const edit = await screen.findByRole('dialog', { name: 'Edit channel' });
+    // A saved secret is never shown; left empty it is kept.
+    expect(within(edit).getByLabelText(/Password/u)).toHaveAttribute(
+      'placeholder',
+      'Unchanged',
+    );
+    fireEvent.change(within(edit).getByLabelText(/Sender/u), {
+      target: { value: 'team@example.com' },
+    });
+    const loads = () =>
+      calls.filter((call) => call.path === 'notifications/channels').length;
+    const before = loads();
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(edit).findByText(
+        'The settings changed since you opened them.',
+      ),
+    ).toBeVisible();
+    expect(answers[1].json).toEqual({
+      revision: '3',
+      values: { from: 'team@example.com' },
+    });
+    // The channels are loaded again, and saving goes over the latest revision with the change kept.
+    await waitFor(() => expect(loads()).toBe(before + 1));
+    expect(within(edit).getByLabelText(/Sender/u)).toHaveValue(
+      'team@example.com',
+    );
+    fireEvent.click(within(edit).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(answers).toHaveLength(3));
+    expect(answers[2].json).toEqual({
+      revision: '5',
+      values: { from: 'team@example.com' },
+    });
+  });
+
+  it('shows a channel and the runtime settings read only, saying where each value comes from', async () => {
+    const calls: Call[] = [];
+    await renderSettings(
+      ['read'],
+      [
+        channel({
+          issues: [{ message: 'No sender is verified.', blocksTest: false }],
+          config: {
+            values: { host: 'smtp.example.com', from: 'ops@example.com' },
+            secrets: { 'auth.pass': true },
+            editable: false,
+            deletable: false,
+            readonlyFields: [],
+            environment: { 'auth.pass': 'SMTP_PASSWORD' },
+            source: 'config',
+            pendingRestart: false,
+            pendingRemoval: false,
+          },
+        }),
+      ],
+      calls,
+      {
+        configuration: () => ({
+          revision: '1',
+          storeEnabled: false,
+          canConfigure: false,
+          channelsWritable: false,
+        }),
+        answer: (call) =>
+          call.path === 'notifications/runtimeSettings'
+            ? {
+                data: {
+                  configuration: {
+                    revision: '1',
+                    storeEnabled: false,
+                    canConfigure: false,
+                    channelsWritable: false,
+                  },
+                  groups: [
+                    {
+                      key: 'delivery',
+                      title: 'Delivery',
+                      settings: [
+                        {
+                          key: 'notification.retry.maxAttempts',
+                          label: 'Attempts per delivery',
+                          input: 'number',
+                          value: 3,
+                          source: 'default',
+                          editable: false,
+                        },
+                        {
+                          key: 'notification.retry.intervalMs',
+                          label: 'Time between attempts',
+                          input: 'number',
+                          scale: 1000,
+                          value: 10000,
+                          source: 'config',
+                          editable: false,
+                        },
+                      ],
+                    },
+                  ],
+                },
+              }
+            : undefined,
+      },
+    );
+    fireEvent.click(
+      within(await openMenu('mail')).getByRole('menuitem', { name: 'View' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Channel details',
+    });
+    // Focus goes to Close in the footer, so the form does not scroll its problems and read-only note out of view.
+    const close = dialog.querySelector<HTMLElement>(
+      '[data-slot="dialog-footer"] button:last-child',
+    )!;
+    expect(close).toHaveTextContent('Close');
+    await waitFor(() => expect(close).toHaveFocus());
+    expect(within(dialog).getByText('No sender is verified.')).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        'You can view this channel but not change it. This channel is defined in config.yml.',
+      ),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText('Set by the environment variable SMTP_PASSWORD'),
+    ).toBeVisible();
+    // A saved secret reads Set: there is nothing to keep unchanged here.
+    expect(within(dialog).getByLabelText(/Password/u)).toHaveAttribute(
+      'placeholder',
+      'Set',
+    );
+    // Nothing can be filled in, so no field is marked required.
+    expect(within(dialog).getByText('SMTP host').textContent).toBe('SMTP host');
+    expect(within(dialog).queryByText('*')).toBeNull();
+    fireEvent.click(close);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Runtime settings' }));
+    expect(
+      await screen.findByLabelText('Attempts per delivery'),
+    ).toBeDisabled();
+    expect(screen.getByText('Default value')).toBeVisible();
+    expect(screen.getByText('Set in config.yml')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('saves only the changed runtime settings from a bar that shows once something changed', async () => {
+    const calls: Call[] = [];
+    let saved: unknown;
+    await render(
+      <NotificationSettingsPage />,
+      (call) => {
+        if (call.path === 'authorization/permissions')
+          return permissions(['read', 'configure']);
+        if (call.path === 'notifications/channels')
+          return {
+            data: [],
+            meta: {
+              delivery: {
+                retry: { maxAttempts: 1, intervalMs: 5000, configured: false },
+              },
+            },
+          };
+        if (call.path === 'notifications/kinds') return { data: [] };
+        if (call.path === 'notifications/runtimeSettings') {
+          if (call.method === 'PATCH') {
+            saved = call.json;
+            return { data: { takesEffect: 'restart', shadowed: [] } };
+          }
+          return {
+            data: {
+              configuration: {
+                revision: '2',
+                storeEnabled: true,
+                canConfigure: true,
+                channelsWritable: true,
+              },
+              groups: [
+                {
+                  key: 'delivery',
+                  title: 'Delivery',
+                  settings: [
+                    {
+                      key: 'notification.retry.maxAttempts',
+                      label: 'Attempts per delivery',
+                      input: 'number',
+                      min: 1,
+                      max: 20,
+                      value: 1,
+                      source: 'default',
+                      editable: true,
+                    },
+                    {
+                      key: 'notification.retry.intervalMs',
+                      label: 'Time between attempts',
+                      input: 'number',
+                      min: 0,
+                      max: 86400,
+                      scale: 1000,
+                      unit: 'seconds',
+                      value: 5000,
+                      source: 'default',
+                      editable: true,
+                    },
+                    {
+                      key: 'notification.jobs',
+                      label: 'Job queue',
+                      input: 'readonly',
+                      value: null,
+                      source: 'default',
+                      editable: false,
+                    },
+                  ],
+                },
+                {
+                  key: 'push',
+                  title: 'Browser push',
+                  settings: [
+                    {
+                      key: 'push.privateKey',
+                      label: 'VAPID private key',
+                      input: 'secret',
+                      value: true,
+                      source: 'store',
+                      editable: true,
+                    },
+                    {
+                      key: 'push.contact',
+                      label: 'Contact',
+                      input: 'text',
+                      value: 'mailto:ops@example.org',
+                      source: 'environment',
+                      variable: 'WEB_PUSH_CONTACT',
+                      editable: false,
+                    },
+                  ],
+                },
+              ],
+            },
+          };
+        }
+        return new Response(null, { status: 404 });
+      },
+      calls,
+    );
+    fireEvent.click(
+      await screen.findByRole('tab', { name: 'Runtime settings' }),
+    );
+    const attempts = await screen.findByLabelText('Attempts per delivery');
+    expect(screen.getByLabelText('Time between attempts')).toHaveValue('5');
+    expect(screen.getByLabelText('Contact')).toBeDisabled();
+    expect(
+      screen.getByText('Set by the environment variable WEB_PUSH_CONTACT'),
+    ).toBeVisible();
+    // The deployment chooses the job queue: it reads Default until one is named, with nothing to pick.
+    const jobs = screen.getByText('Job queue').closest('div')!;
+    expect(jobs.querySelector('dd')).toHaveTextContent(/^Default$/u);
+    expect(within(jobs).queryByRole('combobox')).toBeNull();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    // Blanks in a secret keep the saved one: saving sends nothing.
+    fireEvent.change(screen.getByLabelText('VAPID private key'), {
+      target: { value: '   ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.queryByText('Unsaved changes')).toBeNull(),
+    );
+    expect(saved).toBeUndefined();
+    fireEvent.change(attempts, { target: { value: '30' } });
+    expect(screen.getByText('Unsaved changes')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(
+      await screen.findByText('Enter a value from 1 to 20.'),
+    ).toBeVisible();
+    fireEvent.change(attempts, { target: { value: '3' } });
+    fireEvent.change(screen.getByLabelText('Time between attempts'), {
+      target: { value: '30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(saved).toEqual({
+        revision: '2',
+        values: {
+          'notification.retry.maxAttempts': 3,
+          'notification.retry.intervalMs': 30_000,
+        },
+      }),
+    );
   });
 });

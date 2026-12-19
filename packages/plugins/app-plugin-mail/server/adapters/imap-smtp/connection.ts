@@ -1,5 +1,5 @@
 import { MailConnectionError } from '../../connection-diagnostics.js';
-import { ImapFlow } from 'imapflow';
+import { ImapFlow, type ImapFlowOptions } from 'imapflow';
 import nodemailer, { type Transporter } from 'nodemailer';
 
 import type {
@@ -12,6 +12,12 @@ import {
   SOCKET_TIMEOUT_MS,
   MAX_IMAP_BODY_BYTES,
 } from './constants.js';
+import {
+  allowedAddressLookup,
+  assertAllowedLiteralHost,
+  connectAllowedSocket,
+  type ImapSmtpConnectionPolicy,
+} from './destination.js';
 
 export function validateConfig(config: ImapSmtpMailProviderConfig): void {
   validateEndpoint(config.imap, 'IMAP');
@@ -67,28 +73,64 @@ export async function verifyConnections(
   }
 }
 
+/**
+ * Whether a `secure: false` endpoint must upgrade with STARTTLS. Only the deployment can let it continue in plaintext;
+ * otherwise an attacker who strips STARTTLS from the server's capabilities would receive the password in the clear.
+ */
+export function requiresStartTls(endpoint: ImapSmtpEndpointConfig): boolean {
+  return !endpoint.secure && endpoint.policy?.allowPlaintext !== true;
+}
+
+/**
+ * Refuses a disallowed IP address when connecting. A host name is resolved and checked by the socket's own lookup,
+ * which connects to exactly the addresses it checked.
+ */
+class AllowedHostImapFlow extends ImapFlow {
+  public constructor(
+    options: ImapFlowOptions,
+    private readonly endpointHost: string,
+    private readonly connectionPolicy: ImapSmtpConnectionPolicy | undefined,
+  ) {
+    super(options);
+  }
+
+  public override async connect(): Promise<void> {
+    assertAllowedLiteralHost(this.endpointHost, this.connectionPolicy);
+    return super.connect();
+  }
+}
+
 export function createImapClient(
   endpoint: ImapSmtpEndpointConfig,
   credential: ImapSmtpCredential,
   idle = false,
 ): ImapFlow {
-  const client = new ImapFlow({
-    host: endpoint.host,
-    port: endpoint.port,
-    secure: endpoint.secure,
-    auth: { user: credential.username, pass: credential.password },
-    logger: false,
-    // Reject oversized server literals before the IMAP parser allocates them.
-    maxLiteralSize: MAX_IMAP_BODY_BYTES + 1,
-    maxLineLength: 256 * 1024,
-    maxResponseSize: 2 * MAX_IMAP_BODY_BYTES,
-    connectionTimeout: CONNECTION_TIMEOUT_MS,
-    greetingTimeout: CONNECTION_TIMEOUT_MS,
-    // IDLE must stay quiet for 25 minutes without the normal one-minute NOOP.
-    socketTimeout: idle ? 26 * 60_000 : SOCKET_TIMEOUT_MS,
-    ...(idle ? { maxIdleTime: 25 * 60_000, disableAutoIdle: true } : {}),
-    tls: { rejectUnauthorized: endpoint.rejectUnauthorized ?? true },
-  });
+  const client = new AllowedHostImapFlow(
+    {
+      host: endpoint.host,
+      port: endpoint.port,
+      secure: endpoint.secure,
+      ...(requiresStartTls(endpoint) ? { doSTARTTLS: true } : {}),
+      auth: { user: credential.username, pass: credential.password },
+      logger: false,
+      // Reject oversized server literals before the IMAP parser allocates them.
+      maxLiteralSize: MAX_IMAP_BODY_BYTES + 1,
+      maxLineLength: 256 * 1024,
+      maxResponseSize: 2 * MAX_IMAP_BODY_BYTES,
+      connectionTimeout: CONNECTION_TIMEOUT_MS,
+      greetingTimeout: CONNECTION_TIMEOUT_MS,
+      // IDLE must stay quiet for 25 minutes without the normal one-minute NOOP.
+      socketTimeout: idle ? 26 * 60_000 : SOCKET_TIMEOUT_MS,
+      ...(idle ? { maxIdleTime: 25 * 60_000, disableAutoIdle: true } : {}),
+      tls: {
+        rejectUnauthorized: endpoint.rejectUnauthorized ?? true,
+        // The socket keeps the host name, so TLS presents and verifies it as the server name.
+        lookup: allowedAddressLookup(endpoint.policy),
+      },
+    },
+    endpoint.host,
+    endpoint.policy,
+  );
   // Protocol limit failures emit an error after connect. Closing rejects pending
   // commands; consuming the event prevents an unhandled EventEmitter exception.
   client.on('error', () => client.close());
@@ -103,6 +145,19 @@ export function createSmtpTransport(
     host: endpoint.host,
     port: endpoint.port,
     secure: endpoint.secure,
+    ...(requiresStartTls(endpoint) ? { requireTLS: true } : {}),
+    // Nodemailer resolves host names itself; this socket goes only to addresses the policy allows. The transport
+    // keeps the host name, which TLS presents and verifies as the server name.
+    getSocket(_options, callback) {
+      connectAllowedSocket(
+        endpoint,
+        endpoint.policy,
+        CONNECTION_TIMEOUT_MS,
+      ).then(
+        (connection) => callback(null, { connection }),
+        (error: Error) => callback(error),
+      );
+    },
     auth: { user: credential.username, pass: credential.password },
     connectionTimeout: CONNECTION_TIMEOUT_MS,
     greetingTimeout: CONNECTION_TIMEOUT_MS,

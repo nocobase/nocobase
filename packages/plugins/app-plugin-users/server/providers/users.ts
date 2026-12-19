@@ -1,16 +1,31 @@
+import type { ResourceAction } from '@nocobase/authorization/core';
+import {
+  USERS_ACTIONS,
+  USERS_PAGE,
+  legacyUserActions,
+  type UsersAction,
+} from '../../shared/access.js';
+import {
+  registerUserRecordAccess,
+  setPrimaryDepartment,
+} from '../record-access.js';
 import { InvitationWork } from '../invitations/lifecycle.js';
 import { registerInvitationTemplate } from '../invitations/template.js';
 import { registerNotificationUserLocales } from '../preferences/notification-locales.js';
 import { createApplicationUserRoleScope } from '../services/permission-set-scope.js';
 import { databaseManagerToken } from '@nocobase/db';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import {
-  authorizationToken,
-  grantBacked,
-} from '@nocobase/app-plugin-authorization';
-import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication';
+  type AdministratedUser,
+  userAdministrationServiceToken,
+} from '@nocobase/app-plugin-authentication';
 import type { DatabaseConnection } from '@nocobase/db';
-import type { AppIdentityConfig } from '@nocobase/app-server/config';
+import {
+  resolveConfigStoreType,
+  type AppIdentityConfig,
+} from '@nocobase/app-server/config';
 import { i18nToken } from '@nocobase/app-server/i18n';
+import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 import { createNotificationMailer } from '../invitations/notification-mailer.js';
@@ -18,30 +33,20 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
   type UsersConfig,
+  setPrimaryDepartmentToken,
+  userAccountEventsToken,
   userManagementServiceToken,
   userPreferencesServiceToken,
   userRoleScopeRegistryToken,
   userScopeServiceToken,
 } from '../tokens.js';
+import { createUserAccountEvents } from '../services/account-events.js';
 import { createUserScopeService } from '../user-scopes/service.js';
 import { createUserPreferencesService } from '../preferences/service.js';
 import {
   createUserManagementService,
   createUserRoleScopeRegistry,
 } from '../services/users.js';
-
-const USER_ACTIONS = new Set([
-  'read',
-  'invite',
-  'create',
-  'update',
-  'disable',
-  'delete',
-  'enable',
-  'assign-role',
-  'reset-password',
-  'revoke-sessions',
-]);
 
 /** The cap `UserAdministrationService.list` applies to a page. */
 const ACCOUNT_PAGE_SIZE = 100;
@@ -71,7 +76,29 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
   private invitationMailer?: ReturnType<typeof createNotificationMailer>;
 
   public override register(): void {
-    this.invitationMailer = createNotificationMailer(this.app);
+    // Stored mailer references are available only after database startup.
+    if (resolveConfigStoreType(this.app.config) === 'none')
+      this.invitationMailer = createNotificationMailer(this.app);
+    const accountEvents = createUserAccountEvents((error, event) => {
+      const container = this.app.container;
+      const message = 'User account event listener failed.';
+      const details = { err: error, ...event };
+      if (container.has(loggingToken)) {
+        container
+          .resolve(loggingToken)
+          .getLogger('users')
+          .error(details, message);
+      } else {
+        console.error(message, details);
+      }
+    });
+    this.app.container.singleton(
+      setPrimaryDepartmentToken,
+      () => setPrimaryDepartment,
+    );
+    this.app.container.singleton(userAccountEventsToken, () => ({
+      subscribe: (listener) => accountEvents.subscribe(listener),
+    }));
     this.app.container.singleton(userRoleScopeRegistryToken, () =>
       createUserRoleScopeRegistry(),
     );
@@ -96,7 +123,7 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
       const identity = this.app.config.get<AppIdentityConfig>('app');
       return createUserManagementService({
         database: resolver.resolve(databaseManagerToken),
-        mailer: this.invitationMailer,
+        mailer: (this.invitationMailer ??= createNotificationMailer(this.app)),
         invitationWork: this.invitationWork,
         site: {
           ...(identity?.publicOrigin
@@ -109,6 +136,7 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
         users: resolver.resolve(userAdministrationServiceToken),
         roleScopes: resolver.resolve(userRoleScopeRegistryToken),
         preferences: resolver.resolve(userPreferencesServiceToken),
+        publishUserAccountEvent: (event) => accountEvents.publish(event),
         ...(resolver.has(i18nToken)
           ? { i18n: resolver.resolve(i18nToken) }
           : {}),
@@ -162,67 +190,116 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
           selection: {
             type: 'collection',
             list: async (query, context) => {
-              await context.authz.require({
-                resource: { type: 'user', id: '*' },
-                action: 'read',
-              });
+              const policy = await context.authz.policy(USERS_ACTIONS.view);
               const users = this.app.container.resolve(
                 userAdministrationServiceToken,
               );
-              const result = await users.list({ ...query, status: 'enabled' });
+              const result = await users.list(
+                { ...query, status: 'enabled' },
+                policy,
+              );
               return {
                 items: result.items.map((user) => ({
                   id: user.id,
                   title: user.name,
-                  description: user.username ?? user.email,
+                  description: memberDescription(user),
                 })),
                 total: result.total,
               };
             },
             resolve: async (ids, context) => {
-              await context.authz.require({
-                resource: { type: 'user', id: '*' },
-                action: 'read',
-              });
+              const policy = await context.authz.policy(USERS_ACTIONS.view);
               const users = this.app.container.resolve(
                 userAdministrationServiceToken,
               );
-              const result = await users.list({ userIds: ids, pageSize: 100 });
-              return result.items.map((user) => ({
+              const items = [];
+              const unique = [...new Set(ids)];
+              for (let i = 0; i < unique.length; i += ACCOUNT_PAGE_SIZE) {
+                const result = await users.list(
+                  {
+                    userIds: unique.slice(i, i + ACCOUNT_PAGE_SIZE),
+                    pageSize: ACCOUNT_PAGE_SIZE,
+                  },
+                  policy,
+                );
+                items.push(...result.items);
+              }
+              return items.map((user) => ({
                 id: user.id,
                 title: user.name,
-                description: user.username ?? user.email,
+                description: memberDescription(user),
               }));
             },
           },
         },
       },
     );
-    const scopes = this.app.container.has(userRoleScopeRegistryToken)
-      ? this.app.container.resolve(userRoleScopeRegistryToken)
-      : undefined;
-    // A record type: the id is a user, and `delete` exists only while a role
-    // scope can clean a deleted user up.
-    // Managing accounts is a person's only: no API key, scoped or not, may take any of these actions.
-    const humanOnly = {
-      key: 'humanOnly.manageAccounts',
-      ns: '@nocobase/app-plugin-users',
+    const ns = '@nocobase/app-plugin-users';
+    const title = (key: string) => ({ key, ns });
+    const settings = (key: string) => ({
+      key: 'settings.' + key,
+      ns: '@nocobase/app-plugin-authorization',
+    });
+    const management = {
+      requires: ['view'],
+      humanOnly: title('humanOnly.manageAccounts'),
     };
-    authorization.resourceTypes.add({
-      type: 'user',
-      actions: [...USER_ACTIONS].map((name) => ({ name, humanOnly })),
-      authorize: grantBacked({
-        also: async (request) =>
-          request.action !== 'delete' ||
-          (scopes
-            ?.list()
-            .some(
-              (scope) =>
-                typeof scope.assertCanDelete === 'function' &&
-                typeof scope.onDelete === 'function',
-            ) ??
-            false),
-      }),
+    registerUserRecordAccess(authorization.recordAccess, () =>
+      this.app.container.has(databaseManagerToken)
+        ? this.app.container.resolve(databaseManagerToken).connection()
+        : undefined,
+    );
+    authorization.resources.define({
+      recordAccess: [
+        'allRecords',
+        'users.self',
+        'users.myDepartment',
+        'users.nonProtected',
+        'customFilter',
+      ],
+      id: USERS_ACTIONS.view.resource.id,
+      surface: 'settings',
+      title: title('management.users'),
+      // Better Auth owns the singular Collection, including service accounts.
+      collection: 'user',
+      usedOn: [USERS_PAGE.resource.id],
+      legacyAliases: [{ type: 'user', id: '*', actions: legacyUserActions }],
+      actions: {
+        view: { title: settings('readUsers'), risk: 'sensitive' },
+        invite: {
+          title: title('invitations.invite'),
+          on: 'create',
+          ...management,
+        },
+        create: { title: settings('createUsers'), ...management },
+        edit: { title: settings('updateUsers'), ...management },
+        delete: {
+          title: title('management.delete'),
+          ...management,
+          risk: 'high',
+        },
+        disable: {
+          title: title('management.disable'),
+          ...management,
+          risk: 'sensitive',
+        },
+        enable: { title: title('management.enable'), ...management },
+        assignRole: {
+          title: settings('assignRole'),
+          ...management,
+          risk: 'high',
+        },
+        resetPassword: {
+          title: title('management.resetPassword'),
+          ...management,
+          risk: 'sensitive',
+        },
+        revokeSessions: {
+          title: title('management.revokeSessions'),
+          ...management,
+          risk: 'sensitive',
+        },
+      } satisfies Record<UsersAction, ResourceAction>,
     });
     return Promise.resolve();
   }
@@ -293,4 +370,14 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
     }
     return enabled;
   }
+}
+
+/**
+ * What a role's member list shows under a user's name: the email people recognize, or the username of an account
+ * without one. Only people are listed; a service account, should one ever reach here, never shows its generated
+ * address.
+ */
+function memberDescription(user: AdministratedUser): string | undefined {
+  if (user.kind === 'service') return undefined;
+  return user.email || user.username;
 }

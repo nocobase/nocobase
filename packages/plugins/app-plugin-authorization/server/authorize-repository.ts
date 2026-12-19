@@ -1,4 +1,5 @@
 import {
+  AuthorizationDeniedError,
   dataScopeTarget,
   type AuthorizationEnv,
   type CompositeResourceActions,
@@ -17,7 +18,9 @@ export interface AuthorizeRepositoryOptions<
   A extends CompositeResourceActions,
 > {
   readonly repository: string;
-  readonly resource: CompositeResourceReference<A>;
+  readonly resource:
+    | CompositeResourceReference<A>
+    | import('@nocobase/authorization/core').ResourceReference;
   readonly actions: Partial<
     Record<RepositoryApiAction, NoInfer<keyof A & string>>
   >;
@@ -36,6 +39,7 @@ const operations: Readonly<Record<RepositoryApiAction, string>> = {
 };
 
 export interface RepositoryAuthorizationHost {
+  readonly resources: import('@nocobase/authorization/core').ResourceRegistry;
   readonly compositeResources: CompositeResourceApi;
   middleware(): MiddlewareHandler<AuthorizationEnv>;
 }
@@ -52,22 +56,29 @@ export function createCompositeRepositoryAuthorization<
     );
 
   const repository = options.repository;
-  const resource = options.resource.name;
+  const unified = 'id' in options.resource;
+  const resource =
+    'id' in options.resource ? options.resource.id : options.resource.name;
   const bindings = new Map<string, { action: string; collection: string }>();
 
   for (const [method, action] of Object.entries(options.actions)) {
     if (!Object.hasOwn(operations, method) || typeof action !== 'string')
       throw new TypeError('Invalid Repository action binding');
 
-    const definition = authz.compositeResources.getAction(resource, action);
+    const definition = (
+      unified ? authz.resources : authz.compositeResources
+    ).getAction(resource, action);
     const scopes = definition?.dataScopes ?? [];
     const target =
-      definition && scopes.length === 1
-        ? dataScopeTarget(definition, scopes[0].key)
-        : undefined;
+      unified && authz.resources.get(resource)?.collection
+        ? definition?.grants[0]?.resource
+        : definition && scopes.length === 1
+          ? dataScopeTarget(definition, scopes[0].key)
+          : undefined;
     const collection =
       target?.type === 'database.collection' ? target.id : undefined;
     if (
+      (unified && !authz.resources.get(resource)?.collection) ||
       !definition ||
       !collection ||
       definition.grants.some(
@@ -99,6 +110,26 @@ export function createCompositeRepositoryAuthorization<
     if (!binding) return denied(context, `${repository}/${method}`);
 
     const authorize = async (): Promise<void> => {
+      if (unified) {
+        try {
+          const policy = await context.var.authz.policy({
+            resource: { type: 'resource', id: resource },
+            action: binding.action,
+          });
+          addRepositoryRequestConstraint(context, {
+            repository,
+            action: method as RepositoryApiAction,
+            collection: binding.collection,
+            policy,
+          });
+        } catch (error) {
+          if (!(error instanceof AuthorizationDeniedError)) throw error;
+          context.res = denied(context, repository + '/' + method);
+          return;
+        }
+        await next();
+        return;
+      }
       const decision = await context.var.authz.authorize({
         resource: { type: 'composite', id: resource },
         action: binding.action,

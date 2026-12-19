@@ -82,7 +82,7 @@
         "iframeHeight": 520
       },
       "dependencies": [
-        "@nocobase/app-plugin-agents@^0.1.0-beta.0",
+        "@nocobase/app-plugin-agents@^2.0.0-beta.25",
         "cn@^0.4.0",
         "lucide-react@^0.487.0",
         "@nocobase/app-plugin-file@^1.0.0-beta.30"
@@ -114,7 +114,7 @@
         "iframeHeight": 480
       },
       "dependencies": [
-        "@nocobase/app-plugin-agents@^0.1.0-beta.0",
+        "@nocobase/app-plugin-agents@^2.0.0-beta.25",
         "cn@^0.4.0",
         "lucide-react@^0.487.0"
       ],
@@ -139,10 +139,10 @@
         "iframeHeight": 760
       },
       "dependencies": [
-        "@nocobase/app-client@^4.0.0-beta.2",
+        "@nocobase/app-client@^4.0.0-beta.23",
         "@ai-sdk/react@4.0.131",
         "ai@7.0.128",
-        "@nocobase/app-plugin-agents@^2.0.0-beta.4",
+        "@nocobase/app-plugin-agents@^2.0.0-beta.25",
         "@nocobase/app-plugin-authorization@^1.0.0-beta.38",
         "@nocobase/i18n@^1.0.0-beta.4",
         "@nocobase/markdown-mermaid@^0.1.0-beta.2",
@@ -175,7 +175,10 @@
         "@nocobase/agent-picker",
         "@nocobase/attachment-list",
         "alert-dialog",
-        "separator"
+        "separator",
+        "popover",
+        "switch",
+        "@nocobase/drawer"
       ],
       "docs": "Generated from the agents plugin's panel (ui-library/scripts/sync-agent-chat.mjs); the plugin already renders this panel, so install the copy only to replace it entirely, with agents({ headerAction: false, panel: false }): the plugin keeps providing ChatProvider (from @nocobase/app-plugin-agents/client/chat) around the signed-in layout, so do not add another; optionally add ChatExtensionsContext for cards among the messages. Render ChatPanel as a sibling of <main> inside a `relative flex` row, ChatHeaderButton in the header and ChatFloatingButton anywhere; add the plugin's chatLinkRoutes(base) for links that open the panel; spread locales/ into client/locales/.",
       "files": [
@@ -190,19 +193,29 @@
           "target": "client/extensions/nocobase-agent-chat/panel-header.tsx"
         },
         {
-          "path": "agent-chat/chat-mode.ts",
-          "type": "registry:lib",
-          "target": "client/extensions/nocobase-agent-chat/chat-mode.ts"
-        },
-        {
           "path": "agent-chat/conversation-view.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/conversation-view.tsx"
         },
         {
-          "path": "agent-chat/reasoning-part.tsx",
+          "path": "agent-chat/process-steps.ts",
           "type": "registry:component",
-          "target": "client/extensions/nocobase-agent-chat/reasoning-part.tsx"
+          "target": "client/extensions/nocobase-agent-chat/process-steps.ts"
+        },
+        {
+          "path": "agent-chat/process-group.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/process-group.tsx"
+        },
+        {
+          "path": "agent-chat/clamped.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/clamped.tsx"
+        },
+        {
+          "path": "agent-chat/run-failure-card.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/run-failure-card.tsx"
         },
         {
           "path": "agent-chat/message-item.tsx",
@@ -320,6 +333,11 @@
           "target": "client/extensions/nocobase-agent-chat/panel-frame.tsx"
         },
         {
+          "path": "agent-chat/panel-navigation.ts",
+          "type": "registry:lib",
+          "target": "client/extensions/nocobase-agent-chat/panel-navigation.ts"
+        },
+        {
           "path": "agent-chat/panel-body.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/panel-body.tsx"
@@ -328,6 +346,11 @@
           "path": "agent-chat/conversation-metadata.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/conversation-metadata.tsx"
+        },
+        {
+          "path": "agent-chat/composer-options.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/composer-options.tsx"
         },
         {
           "path": "agent-chat/delete-conversation.tsx",
@@ -348,11 +371,6 @@
           "path": "agent-chat/share-conversation.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/share-conversation.tsx"
-        },
-        {
-          "path": "agent-chat/header-slot.tsx",
-          "type": "registry:lib",
-          "target": "client/extensions/nocobase-agent-chat/header-slot.tsx"
         },
         {
           "path": "agent-chat/history-groups.ts",
@@ -378,10 +396,12 @@
       },
       "dependencies": [
         "@base-ui/react@^1.7.0",
+        "@nocobase/app-client@^4.0.0-beta.23",
         "@tanstack/react-query@^5.90.21"
       ],
       "registryDependencies": [
         "@nocobase/agent-chat",
+        "@nocobase/drawer",
         "button",
         "input",
         "skeleton",

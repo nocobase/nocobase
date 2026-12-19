@@ -26,6 +26,19 @@ export function mailEditorLabels(
     resizeImage: t('workspace.resizeImage'),
     uploadImage: t('workspace.uploadImage'),
     image: t('workspace.editor.image', { defaultValue: 'Insert image' }),
+    linkAddress: t('workspace.editor.linkAddress', {
+      defaultValue: 'Link address',
+    }),
+    imageAddress: t('workspace.editor.imageAddress', {
+      defaultValue: 'Image address',
+    }),
+    insert: t('workspace.editor.insert', { defaultValue: 'Insert' }),
+    removeLink: t('workspace.editor.removeLink', {
+      defaultValue: 'Remove link',
+    }),
+    invalidAddress: t('workspace.editor.invalidAddress', {
+      defaultValue: 'Enter an address starting with https://.',
+    }),
     normal: t('workspace.editor.normal', { defaultValue: 'Normal' }),
     heading1: t('workspace.editor.heading1', { defaultValue: 'Heading 1' }),
     heading2: t('workspace.editor.heading2', { defaultValue: 'Heading 2' }),

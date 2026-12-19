@@ -1,6 +1,7 @@
 import { ServiceContainer } from '@nocobase/service-provider';
-import { createDriveManager, type AppDriveConfig } from '@nocobase/drive';
+import { createDriveManager } from '@nocobase/drive';
 import { driveManagerToken } from '../src/drive/token.js';
+import { resolveAppDriveConfig } from '../src/drive/config.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -199,6 +200,30 @@ describe('disk upload limits published with the page', () => {
   });
 });
 
+describe('a page served while Drive cannot be created', () => {
+  it.each(['', '   '])(
+    'still loads, without upload limits, when the default disk is an S3 disk with bucket %j',
+    async (bucket) => {
+      const config = await createSpaAppConfig();
+      config.mergeDefaults({
+        drive: {
+          default: 's3',
+          disks: {
+            local: { driver: 'fs', location: '/private/location' },
+            s3: { driver: 's3', bucket, region: 'us-east-1' },
+          },
+        },
+      });
+      expect(Object.keys(resolveAppDriveConfig(config)!.disks)).toEqual([
+        'local',
+      ]);
+      const html = await fetchSpaIndex(config);
+      expect(html).toContain('<main></main>');
+      expect(html).not.toContain('uploadLimits');
+    },
+  );
+});
+
 async function fetchSpaIndex(
   config: AppConfig,
   appPackage?: Record<string, unknown>,
@@ -214,9 +239,11 @@ async function fetchSpaIndex(
     );
   }
 
+  // Created on first use from the resolved configuration, as the Drive provider does.
   const container = new ServiceContainer();
-  const drive = config.get<AppDriveConfig>('drive');
-  if (drive) container.instance(driveManagerToken, createDriveManager(drive));
+  container.singleton(driveManagerToken, () =>
+    createDriveManager(resolveAppDriveConfig(config)!),
+  );
   const router = new Hono();
   router.route(
     '/',

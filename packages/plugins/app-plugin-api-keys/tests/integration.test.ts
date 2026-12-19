@@ -164,4 +164,55 @@ describe('API keys', () => {
       await expect(auth.getSession(headers)).resolves.not.toBeNull();
     }
   });
+
+  it.each(['disabledAt', 'deletedAt'] as const)(
+    'refuses the keys of an account whose %s is set on Better Auth’s own endpoints',
+    async (field) => {
+      const owner = { ...OWNER, email: `${field.toLowerCase()}@example.com` };
+      const signUp = await call('/sign-up/email', { body: owner });
+      const ownerCookie = signUp.headers
+        .getSetCookie()
+        .map((header) => header.split(';')[0])
+        .join('; ');
+      const { user } = (await signUp.json()) as { user: { id: string } };
+      const created = await call('/api-key/create', {
+        headers: { cookie: ownerCookie },
+        body: { name: field },
+      });
+      const { key } = (await created.json()) as { key: string };
+      const headers = { 'x-api-key': key };
+      expect(
+        (await call('/update-user', { headers, body: { name: 'Before' } }))
+          .status,
+      ).toBe(200);
+
+      await database
+        .connection()
+        .query.updateTable('user')
+        .set({ [field]: new Date() })
+        .where('id', '=', user.id)
+        .execute();
+
+      for (const [path, body] of [
+        ['/update-user', { name: 'After' }],
+        [
+          '/change-password',
+          { currentPassword: owner.password, newPassword: 'another-password' },
+        ],
+      ] as const) {
+        const response = await call(path, { headers, body });
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({
+          code: 'ACCOUNT_DISABLED',
+        });
+      }
+      const session = await auth.handler(
+        new Request(`${BASE_URL}/get-session`, { headers }),
+      );
+      expect(session.status).toBe(401);
+      await expect(
+        auth.getSession(new Headers(headers)),
+      ).rejects.toBeInstanceOf(APIError);
+    },
+  );
 });

@@ -155,6 +155,41 @@ describe('application locale requests', () => {
     expect(other.result.current.switching).toBe(false);
   });
 
+  it('shares a switch under way with every control and keeps the language when the server cannot be told', async () => {
+    let release!: (response: Response) => void;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(
+        () =>
+          new Promise<Response>((done) => {
+            release = done;
+          }),
+      ),
+    );
+    const app = await createApplication('/shared/api');
+    const page = renderHook(() => useAppLocale(), {
+      wrapper: wrapperFor(app),
+    });
+    const menu = renderHook(() => useAppLocale(), {
+      wrapper: wrapperFor(app),
+    });
+    let switching!: Promise<unknown>;
+    act(() => {
+      switching = page.result.current.setLocale('zh-CN');
+    });
+    const failed = switching.catch((error: unknown) => error);
+    await waitFor(() => expect(menu.result.current.switching).toBe(true));
+    await act(async () => {
+      release(Response.json({ error: 'unavailable' }, { status: 503 }));
+      await failed;
+    });
+    expect(await failed).toBeInstanceOf(Error);
+    expect(page.result.current.locale).toBe('en-US');
+    expect(readStoredLocale()).not.toBe('zh-CN');
+    expect(page.result.current.switching).toBe(false);
+    expect(menu.result.current.switching).toBe(false);
+  });
+
   it('keeps locale switches scoped to each application and its configured API', async () => {
     const response = {
       locale: 'zh-CN',

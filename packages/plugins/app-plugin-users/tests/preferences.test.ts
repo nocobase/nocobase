@@ -25,7 +25,7 @@ import {
   MAX_USER_PREFERENCE_BYTES,
   type UserPreferencesService,
 } from '../server/preferences/service.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { createPluginRouter } from './helpers/plugin-router.js';
 import {
   userManagementServiceToken,
   userPreferencesServiceToken,
@@ -96,6 +96,21 @@ describe('user preferences', () => {
       migrations: [authenticationMigrations, usersMigrations],
     });
     database = testDatabase.database;
+    const now = new Date();
+    await database
+      .connection()
+      .query.insertInto('user')
+      .values(
+        ['ann', 'bob'].map((id) => ({
+          id,
+          name: id,
+          email: id + '@example.test',
+          emailVerified: true,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      )
+      .execute();
     service = createUserPreferencesService({ database });
   });
 
@@ -103,6 +118,29 @@ describe('user preferences', () => {
     await testDatabase.destroy();
   });
 
+  it('serializes concurrent first writes and checks the combined quota under the same lock', async () => {
+    await Promise.all(
+      Array.from({ length: 6 }, (_, i) => service.set('ann', 'mode', i)),
+    );
+    expect(Object.keys(await service.list('ann'))).toEqual(['mode']);
+    const values = Object.fromEntries(
+      Array.from({ length: 198 }, (_, i) => ['value' + i, i]),
+    );
+    await service.setMany('ann', values);
+    const writes = await Promise.allSettled([
+      service.set('ann', 'a', 1),
+      service.setMany('ann', { b: 2 }),
+    ]);
+    expect(
+      writes.filter((result) => result.status === 'rejected'),
+    ).toMatchObject([{ reason: { code: 'TOO_MANY_PREFERENCES' } }]);
+    expect(Object.keys(await service.list('ann'))).toHaveLength(200);
+    await expect(
+      service.setMany('ann', { ...values, a: 1, b: 2, c: 3 }),
+    ).rejects.toMatchObject({ code: 'TOO_MANY_PREFERENCES' });
+    await service.setMany('ann', { value1: 42, value2: 43 });
+    expect(await service.list('ann')).toMatchObject({ value1: 42, value2: 43 });
+  });
   it('reads a preference through the caller transaction without acquiring a second connection', async () => {
     await database.transaction(async (connection) => {
       const now = new Date();
@@ -236,12 +274,13 @@ describe('user preferences', () => {
       },
     } as Auth);
     container.instance(authorizationToken, {
+      guard: () => async (_context, next) => next(),
       middleware: () => async (_context: unknown, next: () => Promise<void>) =>
         next(),
     } as never);
     container.instance(userManagementServiceToken, {} as never);
     container.instance(userPreferencesServiceToken, service);
-    const router = await apiRoutes.createRouter({
+    const router = await createPluginRouter({
       appName: 'test',
       publicBasePath: '',
       config: {} as AppPluginApplication['config'],
@@ -274,6 +313,17 @@ describe('user preferences', () => {
         'theme.mode': 'dark',
       },
     });
+    expect(
+      (
+        await send(
+          'PATCH',
+          '',
+          Object.fromEntries(
+            Array.from({ length: 201 }, (_, i) => ['key' + i, i]),
+          ),
+        )
+      ).status,
+    ).toBe(400);
     expect((await send('PUT', '/Bad', { value: 1 })).status).toBe(400);
     expect((await send('PUT', '/theme.mode', {})).status).toBe(400);
 

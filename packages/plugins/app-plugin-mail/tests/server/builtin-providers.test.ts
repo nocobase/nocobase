@@ -3,6 +3,8 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
+import { MailBuiltinsProvider } from '../../server/providers/mail-builtins.js';
+import { ImapConnectionPool } from '../../server/adapters/imap-smtp/connection-pool.js';
 import plugin from '../../server/plugin.js';
 import {
   mailProviderRegistryToken,
@@ -12,6 +14,29 @@ import { gmailMailProviderDefinition } from '../../server/adapters/gmail/definit
 import { microsoftMailProviderDefinition } from '../../server/adapters/microsoft/definition.js';
 
 describe('Mail built-in providers', () => {
+  it('drains the runtime before closing pooled IMAP sessions', async () => {
+    const container = new ServiceContainer();
+    const events: string[] = [];
+    container.instance(mailRuntimeToken, {
+      close: async () => {
+        await Promise.resolve();
+        events.push('drained');
+      },
+    } as unknown as import('../../server/contracts/service.js').MailRuntimeService);
+    const close = vi
+      .spyOn(ImapConnectionPool.prototype, 'closeAll')
+      .mockImplementation(async () => {
+        events.push('pool');
+      });
+    try {
+      await new MailBuiltinsProvider({
+        container,
+      } as import('@nocobase/app-server/plugins').AppPluginApplication).shutdown();
+      expect(events).toEqual(['drained', 'pool']);
+    } finally {
+      close.mockRestore();
+    }
+  });
   it('registers all built-ins through the Mail plugin without configuration or external connections', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch');
     const container = new ServiceContainer();

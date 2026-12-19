@@ -9,17 +9,25 @@ import { Dialog as SheetPrimitive } from '@base-ui/react/dialog';
 import { XIcon } from 'lucide-react';
 import type { ComponentProps, ReactElement, RefObject } from 'react';
 import { cn } from 'cn';
+import { CHAT_MOBILE_QUERY } from '@nocobase/app-plugin-agents/client/chat';
 import { Button } from '#components/ui/button';
+import { Drawer, DrawerContent } from '#components/ui/drawer';
 import { useChatTranslation } from './chat-i18n.js';
+import { useMediaQuery } from './use-media-query.js';
 
 export function PaneSheet({
   modal = 'trap-focus',
   ...props
-}: SheetPrimitive.Root.Props): ReactElement {
+}: Pick<SheetPrimitive.Root.Props, 'open' | 'modal' | 'children'> & {
+  onOpenChange?: (open: boolean) => void;
+}): ReactElement {
+  // On a phone the details follow the finger: a swipe to the right closes them, and the system back gesture does too.
+  if (useMediaQuery(CHAT_MOBILE_QUERY))
+    return <Drawer swipeDirection='right' {...props} />;
   return <SheetPrimitive.Root data-slot='sheet' modal={modal} {...props} />;
 }
 
-export interface PaneSheetContentProps extends SheetPrimitive.Popup.Props {
+export interface PaneSheetContentProps extends ComponentProps<'div'> {
   /** The `relative` element the sheet opens within. */
   readonly container: HTMLElement | RefObject<HTMLElement | null> | null;
   readonly showCloseButton?: boolean;
@@ -33,6 +41,18 @@ export function PaneSheetContent({
   ...props
 }: PaneSheetContentProps): ReactElement {
   const { t } = useChatTranslation();
+  if (useMediaQuery(CHAT_MOBILE_QUERY))
+    return (
+      <DrawerContent
+        container={container}
+        side='right'
+        className={className}
+        showCloseButton={showCloseButton}
+        {...props}
+      >
+        {children}
+      </DrawerContent>
+    );
   return (
     <SheetPrimitive.Portal data-slot='sheet-portal' container={container}>
       {/* The popup starts translated past the pane's right edge. Without this clip that overhang made an

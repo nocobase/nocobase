@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-cli",
-  "version": "1.0.0-beta.45",
+  "version": "3.0.0-beta.1",
   "description": "The NocoBase application command line: runtime commands, plugin management, and the dev and build tooling.",
   "type": "module",
   "license": "Apache-2.0",
@@ -92,8 +92,10 @@
     "@clack/prompts": "catalog:",
     "@nocobase/backup": "workspace:^",
     "@nocobase/cli-envelope": "workspace:^",
+    "@nocobase/config": "workspace:^",
     "@nocobase/logging": "workspace:^",
     "@nocobase/secrets": "workspace:^",
+    "@nocobase/tar": "workspace:^",
     "@oclif/core": "catalog:",
     "cross-spawn": "catalog:",
     "execa": "^10.0.1",
@@ -104,7 +106,6 @@
     "@nocobase/db": "workspace:^",
     "@nocobase/dev-config": "workspace:^",
     "prettier": "catalog:",
-    "tar": "catalog:",
     "tsc-alias": "^1.9.2",
     "tsx": "catalog:",
     "typescript": "^6.0.3 || ^7.0.0",
@@ -115,9 +116,6 @@
       "optional": true
     },
     "prettier": {
-      "optional": true
-    },
-    "tar": {
       "optional": true
     },
     "tsc-alias": {

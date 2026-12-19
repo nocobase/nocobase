@@ -1,6 +1,7 @@
 {
   "extends": "@nocobase/dev-config/tsconfig/server.json",
   "compilerOptions": {
+    "rootDirs": ["client", "node_modules/@nocobase/app-template-default/client"],
     "jsx": "react-jsx",
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node", "@testing-library/jest-dom"]

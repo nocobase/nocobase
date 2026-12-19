@@ -3,6 +3,11 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const messages = {
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'My account',
+    myDepartment: 'My department',
+    nonProtected: 'Non-protected accounts (excluding executives)',
+  },
   actions: {
     close: 'Close',
   },
@@ -59,6 +64,61 @@ const messages = {
     refreshing: 'Refreshing',
   },
   management: {
+    outcomeRetryRefused:
+      'Retrying the last save was refused for the reason below, so whether the earlier save went through is still unknown. Check the Users list for it. If it is not there, choose Not saved to edit the form and save again.',
+    assignRoleRequired:
+      'Creating a user also sets their roles, and you do not have permission to assign roles. Ask an administrator for that permission.',
+    createdAt: 'Created',
+    delete: 'Delete',
+    deleteHint:
+      'The account is removed and can no longer sign in. This cannot be undone.',
+    deleteTitle: 'Delete user "{{name}}"?',
+    edit: 'Edit',
+    hidePassword: 'Hide password',
+    moreRoles: '+{{count}}',
+    newPassword: 'New password',
+    noRoleDefaultAccess:
+      'No roles selected. This user still gets the access every signed-in user has.',
+    passwordHint: 'Use {{min}} to {{max}} characters.',
+    refresh: 'Refresh',
+    resetPassword: 'Reset password',
+    resetPasswordRetry:
+      'The last attempt did not finish. Confirm to send the same password again.',
+    resetPasswordHint:
+      'Set a new password and share it with this user securely. Their current password stops working.',
+    resetPasswordTitle: 'Reset the password of "{{name}}"?',
+    showPassword: 'Show password',
+    errors: {
+      roleScopeRequired: 'Choose a role for each required role scope.',
+      invalidRoleScopeValue:
+        'One of the selected roles cannot be given here. Refresh the page and choose again.',
+      roleScopeNotFound:
+        'A role scope no longer exists. Refresh the page and try again.',
+      deletionNotConfigured:
+        'This application does not support deleting users. Disable the account instead.',
+      emailConflict: 'This email is already used by another account.',
+      invalidInvitation:
+        'One or more addresses cannot be invited. Check them and try again.',
+      invitationClosed:
+        'This invitation was already accepted or revoked. Refresh the list.',
+      invitationLinkForbidden:
+        'Only the person who sent this invitation can get its link. Resend it by email instead.',
+      lastAssignment:
+        'This is the last account holding a role that must always have someone. Give that role to another account first.',
+      precondition:
+        'This action is not allowed for the account in its current state.',
+      protectedRole:
+        'This role is protected and cannot be assigned or removed here.',
+      selfDelete: 'You cannot delete your own account.',
+      serviceAccountPassword:
+        'A service account has no password; it signs in only with API keys.',
+      invalidUsername:
+        'This username does not meet the rules: 3–30 characters, using only English letters, digits, underscores (_) and periods (.).',
+      usernameCharacters:
+        'A username can contain only English letters, digits, underscores (_) and periods (.), with no spaces, hyphens or other characters.',
+      usernameLength: 'A username must be 3 to 30 characters long.',
+      usernameConflict: 'This username is already used by another account.',
+    },
     actions: 'Actions',
     actionsFor: 'Actions for {{name}}',
     all: 'All statuses',
@@ -66,7 +126,6 @@ const messages = {
     assignedRoles: 'Assigned roles',
     backToSource: 'Return to previous page',
     cancel: 'Cancel',
-    clear: 'Clear filters',
     confirm: 'Confirm',
     conflict:
       'The request conflicts with current data. Review the latest record before trying again.',
@@ -104,7 +163,8 @@ const messages = {
     passwordPolicy: 'Password does not meet the current password policy.',
     required: 'Enter a value for this field',
     retry: 'Retry',
-    revokeHint: 'This user will need to sign in again.',
+    revokeHint:
+      'This account will be signed out on every browser and device. The user must sign in again to continue.',
     revokeRoleHint: 'Access granted by the listed roles will be removed.',
     revokeRoleTitle: 'Revoke roles from "{{name}}"?',
     revokeSessions: 'Revoke sessions',
@@ -123,18 +183,77 @@ const messages = {
     total_one: '{{count}} user',
     total_other: '{{count}} users',
     userActionSaved: {
+      resetPassword: 'Reset the password of "{{name}}"',
+      delete: 'Deleted user "{{name}}"',
       disable: 'Disabled user "{{name}}"',
       enable: 'Enabled user "{{name}}"',
       revokeSessions: 'Revoked active sessions for "{{name}}"',
     },
     userSearch: 'Search names, usernames or emails',
+    outcomeUnresolved:
+      'An earlier save from this form has an unknown result, and what was entered is no longer here. Check the Users list for it first. If it is not there, choose Not saved to fill in the form again.',
+    outcomeNotSaved: 'Not saved, continue',
     username: 'Username',
+    usernameHint:
+      '3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
+    outcomeUnknown:
+      'The result of the last save is unknown, and your input has been kept. Retry to send the same content again, or check the Users list to see whether it was saved.',
     users: 'Users',
     usersDescription: 'Manage accounts, access and active sessions.',
   },
+  invitations: {
+    tooManyEmails: 'Invite at most {{max}} addresses at once.',
+    assignRoleRequired:
+      'New accounts must get a role, and you do not have permission to assign roles. Ask an administrator for that permission.',
+    actionFailed: 'The invitation could not be updated',
+    actionsFor: 'Actions for the invitation to {{email}}',
+    copyLink: 'Copy link',
+    copyManually:
+      'Could not copy automatically. The link is selected; copy it yourself.',
+    done: 'Done',
+    emails: 'Email addresses',
+    emailsPlaceholder: 'One per line, or separated by commas',
+    emailsRequired: 'Enter at least one email address.',
+    expired: 'Expired',
+    expiredAt: 'Expired {{date}}',
+    expiresAt: 'Expires {{date}}',
+    invalidEmails: 'Not valid email addresses: {{emails}}',
+    invite: 'Invite users',
+    inviteHint:
+      'Each address gets an invitation to create an account. Addresses that already have an account are skipped.',
+    inviteTitle: 'Invite users',
+    invitedBy: 'Invited by {{name}}',
+    inviting: 'Inviting…',
+    loadingRoles: 'Loading the roles an invitation can give…',
+    linkCopied: 'Link copied',
+    linkFor: 'Invitation link for {{email}}',
+    linkHint: 'This new link replaces the previous one, which no longer works.',
+    linkTitle: 'Invitation link for {{email}}',
+    newLink: 'Copy new link',
+    notSent:
+      'The invitation email to {{email}} could not be sent. Try again later.',
+    outcome: {
+      emailSent: 'Invitation email sent.',
+      existingUser: 'Already has an account; no invitation was created.',
+      linkOnly:
+        'No email was sent. Copy the link and share it with this person.',
+    },
+    pending: 'Pending',
+    resend: 'Resend email',
+    resent: 'Sent the invitation to {{email}} again',
+    results: 'Invitation results',
+    resultsHint: 'What happened to each address:',
+    revoke: 'Revoke',
+    revokeHint:
+      'Its link stops working. You can invite this address again later.',
+    revokeTitle: 'Revoke the invitation to {{email}}?',
+    revoked: 'Revoked the invitation to {{email}}',
+    send: 'Send invitations',
+    title: 'Invitations ({{count}})',
+  },
   humanOnly: {
     manageAccounts:
-      "Managing accounts is a person's only: no API key may do it.",
+      'Only signed-in people can change accounts. API keys can read the directory only with explicit permission.',
   },
   page: {
     roles: 'Roles',
@@ -165,6 +284,7 @@ const messages = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: 'Some selected people could not be loaded.',
     types: {
       users: 'Specific users',
       role: 'Users with a role',
@@ -173,11 +293,9 @@ const messages = {
     conditionLabel: 'Condition {{position}}: {{title}}',
     empty: 'No conditions yet. Add one to choose who is included.',
     addCondition: 'Add condition',
-    or: 'or',
     anyCondition:
       'Anyone who matches any condition is included; people who match several are counted once.',
-    moveUp: 'Move {{label}} up',
-    moveDown: 'Move {{label}} down',
+    reorder: 'Reorder {{label}}',
     remove: 'Remove {{label}}',
     unknownType:
       'The condition type “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',
@@ -211,6 +329,7 @@ const messages = {
     resetCondition: 'Reset condition',
     errors: {
       incomplete: 'Complete this condition or remove it.',
+      unavailable: 'This condition is unavailable here.',
       typeNotFound: 'This condition type is not available on the server.',
       subjectRequired:
         'This condition depends on who starts the work, and there is no such person to preview it for.',
@@ -221,6 +340,9 @@ const messages = {
     },
   },
   accept: {
+    passwordTooLong: 'The password can have at most {{max}} characters.',
+    signInFailed: 'Your account was created, but signing in failed.',
+    summarySeparator: ', ',
     title: 'Accept the invitation',
     language: 'Language',
     description: '{{inviter}} invited you.',
@@ -229,7 +351,10 @@ const messages = {
     email: 'Email',
     name: 'Name',
     username: 'Username (optional)',
-    usernameHint: 'You can use this username to sign in.',
+    outcomeUnknown:
+      'We could not confirm whether your account was created. Your input has been kept. Retry to send the same details again; this never creates a second account.',
+    usernameHint:
+      'You can use this username to sign in. 3–30 characters: English letters, digits, underscores (_) and periods (.) only.',
     password: 'Password',
     nameRequired: 'Enter your name.',
     passwordTooShort: 'The password needs at least {{min}} characters.',
@@ -244,6 +369,8 @@ const messages = {
       'This address already has an account. Sign in with it to continue.',
     alreadyHaveAccount: 'Already have an account? Sign in',
     goToLogin: 'Go to sign in',
+    signOutAndSignIn: 'Sign out and go to sign in',
+    accountCreated: 'Your account has been created. Sign in to continue.',
     errors: {
       notFound: 'This invitation link is not valid.',
       expired: 'This invitation has expired. Ask for a new one.',

@@ -1,5 +1,6 @@
 import {
   Bold,
+  Check,
   Eraser,
   FileText,
   ImagePlus,
@@ -12,19 +13,24 @@ import {
   Redo2,
   Underline,
   Undo2,
+  Unlink,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import type { ReactElement } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import {
   editorImageHtml,
   serializeEditorImages,
 } from '../lib/mail-editor-images.js';
 import { htmlToPlainText, sanitizeMailHtml } from '../lib/mail-template.js';
+import { parseInertHtml } from '../lib/mail-html-safety.js';
 import { setMailEditorHeading } from '../lib/mail-editor-headings.js';
 import { MailImageResizer } from './mail-image-resizer.js';
+import { cn } from '../lib/utils.js';
 import { Button } from './ui/button.js';
-import { NativeSelect } from './ui/native-select.js';
+import { Input } from './ui/input.js';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
+import { MailSelect } from './mail-select.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,6 +70,12 @@ export interface MailRichTextEditorLabels {
   readonly fontSizeSmall?: string;
   readonly fontSizeNormal?: string;
   readonly fontSizeLarge?: string;
+  /** The address fields of the link and image popovers, their confirm button and the link's removal. */
+  readonly linkAddress?: string;
+  readonly imageAddress?: string;
+  readonly insert?: string;
+  readonly removeLink?: string;
+  readonly invalidAddress?: string;
 }
 
 export interface MailRichTextEditorInsertOption {
@@ -86,10 +98,16 @@ export interface MailRichTextEditorInsertActions {
 
 export interface MailRichTextEditorProps {
   readonly imageSources?: Readonly<Record<string, string>>;
+  /**
+   * Uploads a local image and answers where the editor shows it. A `cid` marks an image sent as an attachment, such
+   * as the composer's; without one the image stays in the body at `src`, such as a signature's or a template's.
+   */
   readonly onUploadImage?: (
     file: File,
-  ) => Promise<{ cid: string; src: string }>;
+  ) => Promise<{ readonly cid?: string; readonly src: string }>;
   readonly ariaLabel: string;
+  /** The id of a visible label naming the editor, which takes the place of `ariaLabel`. */
+  readonly labelledBy?: string;
   readonly disabled?: boolean;
   readonly insertActions?: MailRichTextEditorInsertActions;
   readonly labels: MailRichTextEditorLabels;
@@ -109,10 +127,27 @@ const COMMANDS = [
   ['removeFormat', Eraser, 'clearFormatting'],
 ] as const;
 
+/** A list in the editor's toolbar: as high and as plain as its buttons. */
+const TOOLBAR_SELECT =
+  'w-auto border-0 bg-transparent px-2 hover:bg-muted dark:bg-transparent';
+
 const FONT_SIZES = [10, 12, 14, 16, 18, 24, 32, 48] as const;
+
+/** The commands whose state follows the selection, shown as pressed toolbar buttons. */
+const STATEFUL_COMMANDS: ReadonlySet<string> = new Set([
+  'bold',
+  'italic',
+  'underline',
+  'insertUnorderedList',
+  'insertOrderedList',
+]);
+
+const SAFE_LINK = /^(?:https?:\/\/|mailto:|tel:)\S+$/iu;
+const SAFE_IMAGE = /^https?:\/\/\S+$/iu;
 
 export function MailRichTextEditor({
   ariaLabel,
+  labelledBy,
   imageSources,
   onUploadImage,
   disabled = false,
@@ -127,6 +162,29 @@ export function MailRichTextEditor({
   const selectionRef = useRef<Range | undefined>(undefined);
   const pendingFontSizeRef = useRef('14');
   const [heading, setHeading] = useState('p');
+  const [fontSize, setFontSize] = useState('14');
+  // What the selection is in: the formatting commands in effect and the link it is inside, if any.
+  const [active, setActive] = useState<ReadonlySet<string>>(() => new Set());
+  const [activeLink, setActiveLink] = useState<HTMLAnchorElement>();
+  // The selection in the editor when a toolbar list opens, put back before what is chosen there applies to it.
+  const rememberSelection = (): void => {
+    const editor = editorRef.current;
+    const selection = window.getSelection();
+    if (!editor || !selection?.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (editor.contains(range.commonAncestorContainer))
+      selectionRef.current = range.cloneRange();
+  };
+  const restoreSelection = (): void => {
+    const editor = editorRef.current;
+    const range = selectionRef.current;
+    if (!editor || !range || !editor.contains(range.commonAncestorContainer))
+      return;
+    editor.focus();
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  };
 
   useEffect(() => {
     const syncHeading = (): void => {
@@ -141,20 +199,45 @@ export function MailRichTextEditor({
           ? block.tagName.toLowerCase()
           : 'p',
       );
+      syncActive();
     };
     document.addEventListener('selectionchange', syncHeading);
     return () => document.removeEventListener('selectionchange', syncHeading);
   }, []);
+
+  function syncActive(): void {
+    const editor = editorRef.current;
+    const node = window.getSelection()?.focusNode;
+    if (!editor || !node || !editor.contains(node)) return;
+    const next = new Set<string>();
+    for (const command of STATEFUL_COMMANDS) {
+      try {
+        if (document.queryCommandState?.(command)) next.add(command);
+      } catch {
+        // A browser without the command reports it as not in effect.
+      }
+    }
+    const element = node instanceof Element ? node : node.parentElement;
+    const link = element?.closest('a');
+    setActiveLink(link && editor.contains(link) ? link : undefined);
+    setActive((current) =>
+      current.size === next.size && [...next].every((item) => current.has(item))
+        ? current
+        : next,
+    );
+  }
 
   useEffect(() => {
     const editor = editorRef.current;
     if (!editor) return;
     const sanitized = editorImageHtml(value, imageSources ?? {});
     if (editor.innerHTML === sanitized) return;
+    // Compared as nodes, not as markup: a resized image lists its attributes in another order than the value parses to,
+    // and replacing the whole content for that would lose the selection, IME state and the image being resized.
+    const next = parseInertHtml(sanitized).body;
+    if (sameChildren(editor, next)) return;
     // Autosave can replace upload previews with draft attachment URLs. Update
     // only those attributes, preserving text nodes, selection and IME state.
-    const next = document.createElement('div');
-    next.innerHTML = sanitized;
     const candidate = editor.cloneNode(true) as HTMLElement;
     const images = [...next.querySelectorAll('img')];
     const updateSources = (container: HTMLElement): void => {
@@ -167,7 +250,7 @@ export function MailRichTextEditor({
       });
     };
     updateSources(candidate);
-    if (candidate.innerHTML === sanitized) {
+    if (sameChildren(candidate, next)) {
       updateSources(editor);
       return;
     }
@@ -190,6 +273,7 @@ export function MailRichTextEditor({
     editorRef.current?.focus();
     document.execCommand?.(command, false, value);
     emitValue();
+    syncActive();
   };
 
   const insertSoftBreak = (): void => {
@@ -198,7 +282,7 @@ export function MailRichTextEditor({
     emitValue();
   };
 
-  const setFontSize = (size: string): void => {
+  const applyFontSize = (size: string): void => {
     const editor = editorRef.current;
     if (!editor) return;
     pendingFontSizeRef.current = size;
@@ -213,14 +297,32 @@ export function MailRichTextEditor({
     emitValue();
   };
 
-  const insertLink = (): void => {
-    const url = window.prompt(labels.link ?? 'Insert link', 'https://');
-    if (url?.trim()) runCommand('createLink', url.trim());
+  // A link over the selected text, or the address itself where nothing is selected.
+  const insertLink = (url: string): void => {
+    restoreSelection();
+    const selection = window.getSelection();
+    if (activeLink) {
+      activeLink.setAttribute('href', url);
+      emitValue();
+    } else if (!selection?.rangeCount || selection.getRangeAt(0).collapsed) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.textContent = url;
+      runCommand('insertHTML', link.outerHTML);
+    } else runCommand('createLink', url);
   };
 
-  const insertImage = (): void => {
-    const url = window.prompt(labels.image ?? 'Insert image', 'https://');
-    if (url?.trim()) runCommand('insertImage', url.trim());
+  const removeLink = (): void => {
+    const link = activeLink;
+    if (!link) return;
+    link.replaceWith(...link.childNodes);
+    setActiveLink(undefined);
+    emitValue();
+  };
+
+  const insertImage = (url: string): void => {
+    restoreSelection();
+    runCommand('insertImage', url);
   };
 
   const uploadImage = async (file: File): Promise<void> => {
@@ -239,7 +341,7 @@ export function MailRichTextEditor({
       const node = document.createElement('img');
       node.src = image.src;
       node.alt = file.name;
-      node.setAttribute('data-mail-cid', image.cid);
+      if (image.cid) node.setAttribute('data-mail-cid', image.cid);
       const insertion = selection?.rangeCount
         ? selection.getRangeAt(0)
         : undefined;
@@ -251,93 +353,120 @@ export function MailRichTextEditor({
       } else editor.append(node);
       emitValue();
     } catch {
-      // The composer owns the upload error displayed to the user.
+      // The editor's owner tells the person why an upload failed.
     } finally {
       if (imageInputRef.current) imageInputRef.current.value = '';
     }
   };
 
   return (
-    <div className='overflow-hidden rounded-lg border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50'>
+    <div
+      className='overflow-hidden rounded-lg border border-input dark:bg-input/30'
+      data-slot='rich-text-editor'
+    >
       <div
         aria-label={labels.toolbar}
         className='flex flex-wrap items-center gap-1 border-b bg-muted/20 p-1'
         role='toolbar'
       >
-        <NativeSelect
+        {/* While a list is open the editor keeps the selection it applies to, as the buttons below do. */}
+        <MailSelect
           aria-label={labels.heading ?? 'Heading level'}
-          className='h-8 w-auto rounded-md border-0 bg-transparent px-1 pr-6 text-xs'
+          className={TOOLBAR_SELECT}
           value={heading}
           disabled={disabled}
-          onChange={(event) => {
+          onOpenChange={(open) => {
+            if (open) rememberSelection();
+          }}
+          onValueChange={(next) => {
             if (!editorRef.current) return;
-            setMailEditorHeading(editorRef.current, event.target.value);
-            setHeading(event.target.value);
+            restoreSelection();
+            setMailEditorHeading(editorRef.current, next);
+            setHeading(next);
             emitValue();
           }}
+          options={[
+            { value: 'p', label: labels.normal ?? 'Normal' },
+            { value: 'h1', label: labels.heading1 ?? 'Heading 1' },
+            { value: 'h2', label: labels.heading2 ?? 'Heading 2' },
+            { value: 'h3', label: labels.heading3 ?? 'Heading 3' },
+            { value: 'h4', label: labels.heading4 ?? 'Heading 4' },
+            { value: 'h5', label: labels.heading5 ?? 'Heading 5' },
+            { value: 'h6', label: labels.heading6 ?? 'Heading 6' },
+          ]}
           title={labels.heading ?? 'Heading level'}
-        >
-          <option value='p'>{labels.normal ?? 'Normal'}</option>
-          <option value='h1'>{labels.heading1 ?? 'Heading 1'}</option>
-          <option value='h2'>{labels.heading2 ?? 'Heading 2'}</option>
-          <option value='h3'>{labels.heading3 ?? 'Heading 3'}</option>
-          <option value='h4'>{labels.heading4 ?? 'Heading 4'}</option>
-          <option value='h5'>{labels.heading5 ?? 'Heading 5'}</option>
-          <option value='h6'>{labels.heading6 ?? 'Heading 6'}</option>
-        </NativeSelect>
-        <NativeSelect
+        />
+        <MailSelect
           aria-label={labels.fontSize ?? 'Font size'}
-          className='h-8 w-auto rounded-md border-0 bg-transparent px-1 pr-6 text-xs'
-          defaultValue='14'
+          className={TOOLBAR_SELECT}
+          value={fontSize}
           disabled={disabled}
-          onChange={(event) => setFontSize(event.target.value)}
+          onOpenChange={(open) => {
+            if (open) rememberSelection();
+          }}
+          onValueChange={(next) => {
+            restoreSelection();
+            setFontSize(next);
+            applyFontSize(next);
+          }}
+          options={FONT_SIZES.map((size) => ({
+            value: String(size),
+            label: String(size),
+          }))}
           title={labels.fontSize ?? 'Font size'}
-        >
-          {FONT_SIZES.map((size) => (
-            <option key={size} value={String(size)}>
-              {size}
-            </option>
-          ))}
-        </NativeSelect>
+        />
         {COMMANDS.map(([command, Icon, label]) => (
           <Button
             aria-label={labels[label]}
-            className='size-8 px-0'
+            aria-pressed={
+              STATEFUL_COMMANDS.has(command) ? active.has(command) : undefined
+            }
+            className={cn(
+              active.has(command) && 'bg-accent text-accent-foreground',
+            )}
             disabled={disabled}
             key={command}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => runCommand(command)}
+            size='icon'
             title={labels[label]}
             type='button'
             variant='ghost'
           >
-            <Icon aria-hidden='true' className='size-4' />
+            <Icon aria-hidden='true' />
           </Button>
         ))}
-        <Button
-          aria-label={labels.link ?? 'Insert link'}
-          className='size-8 px-0'
+        <MailEditorAddressPopover
+          active={activeLink !== undefined}
+          addressLabel={labels.linkAddress ?? 'Link address'}
+          cancelRemoveLabel={labels.removeLink ?? 'Remove link'}
           disabled={disabled}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={insertLink}
-          title={labels.link ?? 'Insert link'}
-          type='button'
-          variant='ghost'
-        >
-          <Link2 aria-hidden='true' className='size-4' />
-        </Button>
-        <Button
-          aria-label={labels.image ?? 'Insert image'}
-          className='size-8 px-0'
+          icon={<Link2 aria-hidden='true' />}
+          initialValue={activeLink?.getAttribute('href') ?? 'https://'}
+          insertLabel={labels.insert ?? 'Insert'}
+          invalidLabel={
+            labels.invalidAddress ?? 'Enter an address starting with https://.'
+          }
+          isValid={(url) => SAFE_LINK.test(url)}
+          label={labels.link ?? 'Insert link'}
+          onOpen={rememberSelection}
+          onRemove={activeLink ? removeLink : undefined}
+          onSubmit={insertLink}
+        />
+        <MailEditorAddressPopover
+          addressLabel={labels.imageAddress ?? 'Image address'}
           disabled={disabled}
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={insertImage}
-          title={labels.image ?? 'Insert image'}
-          type='button'
-          variant='ghost'
-        >
-          <ImagePlus aria-hidden='true' className='size-4' />
-        </Button>
+          icon={<ImagePlus aria-hidden='true' />}
+          initialValue='https://'
+          insertLabel={labels.insert ?? 'Insert'}
+          invalidLabel={
+            labels.invalidAddress ?? 'Enter an address starting with https://.'
+          }
+          isValid={(url) => SAFE_IMAGE.test(url)}
+          label={labels.image ?? 'Insert image'}
+          onOpen={rememberSelection}
+          onSubmit={insertImage}
+        />
         {onUploadImage ? (
           <>
             <input
@@ -357,7 +486,7 @@ export function MailRichTextEditor({
               title={labels.uploadImage ?? 'Upload image'}
               type='button'
               variant='ghost'
-              className='size-8 px-0'
+              size='icon'
               disabled={disabled}
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
@@ -368,23 +497,20 @@ export function MailRichTextEditor({
                 imageInputRef.current?.click();
               }}
             >
-              <Upload aria-hidden='true' className='size-4' />
+              <Upload aria-hidden='true' />
             </Button>
           </>
         ) : null}
-        {insertActions ? (
-          <span aria-hidden='true' className='mx-1 h-5 w-px bg-border' />
-        ) : null}
         {insertActions?.signature ? (
           <MailRichTextInsertMenu
-            icon={<PenLine aria-hidden='true' className='size-3.5' />}
+            icon={<PenLine aria-hidden='true' />}
             menu={insertActions.signature}
             disabled={disabled}
           />
         ) : null}
         {insertActions?.template ? (
           <MailRichTextInsertMenu
-            icon={<FileText aria-hidden='true' className='size-3.5' />}
+            icon={<FileText aria-hidden='true' />}
             menu={insertActions.template}
             disabled={disabled}
           />
@@ -392,9 +518,10 @@ export function MailRichTextEditor({
       </div>
       <div className='relative'>
         <div
-          aria-label={ariaLabel}
+          aria-label={labelledBy ? undefined : ariaLabel}
+          aria-labelledby={labelledBy}
           aria-multiline='true'
-          className='min-h-48 px-3 py-2 text-[14px] leading-6 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)] [&>div]:my-0 [&>div+div]:mt-2 [&>p]:my-0 [&>p+p]:mt-2 [&_img]:h-auto [&_img]:max-w-full [&>:first-child]:mt-0 [&>:last-child]:mb-0 [&_h1]:my-2 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:my-2 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:my-2 [&_h3]:text-xl [&_h3]:font-bold [&_h4]:my-2 [&_h4]:text-lg [&_h4]:font-bold [&_h5]:my-2 [&_h5]:text-base [&_h5]:font-bold [&_h6]:my-2 [&_h6]:text-sm [&_h6]:font-bold'
+          className='min-h-48 px-3 py-2 text-[14px] leading-6 outline-none empty:before:pointer-events-none empty:before:text-muted-foreground empty:before:content-[attr(data-placeholder)] [&>div]:my-0 [&>div+div]:mt-2 [&>p]:my-0 [&>p+p]:mt-2 [&_a]:text-primary [&_a]:underline [&_img]:h-auto [&_img]:max-w-full [&>:first-child]:mt-0 [&>:last-child]:mb-0 [&_h1]:my-2 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:my-2 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:my-2 [&_h3]:text-xl [&_h3]:font-bold [&_h4]:my-2 [&_h4]:text-lg [&_h4]:font-bold [&_h5]:my-2 [&_h5]:text-base [&_h5]:font-bold [&_h6]:my-2 [&_h6]:text-sm [&_h6]:font-bold'
           contentEditable={!disabled}
           data-placeholder={placeholder}
           onInput={disabled ? undefined : emitValue}
@@ -438,6 +565,139 @@ export function MailRichTextEditor({
   );
 }
 
+/** Whether two elements hold equal content, whatever order each element lists its attributes in. */
+function sameChildren(first: Element, second: Element): boolean {
+  const left = first.childNodes;
+  const right = second.childNodes;
+  if (left.length !== right.length) return false;
+  for (let index = 0; index < left.length; index += 1)
+    if (!left[index].isEqualNode(right[index])) return false;
+  return true;
+}
+
+/**
+ * A toolbar button opening a small form for an address, such as a link's or an image's: it opens with `initialValue`,
+ * accepts what `isValid` admits, and inserts on Enter or with its button. The editor's selection is remembered as it
+ * opens and put back before inserting.
+ */
+function MailEditorAddressPopover({
+  active = false,
+  addressLabel,
+  cancelRemoveLabel,
+  disabled,
+  icon,
+  initialValue,
+  insertLabel,
+  invalidLabel,
+  isValid,
+  label,
+  onOpen,
+  onRemove,
+  onSubmit,
+}: {
+  readonly active?: boolean;
+  readonly addressLabel: string;
+  readonly cancelRemoveLabel?: string;
+  readonly disabled: boolean;
+  readonly icon: ReactNode;
+  readonly initialValue: string;
+  readonly insertLabel: string;
+  readonly invalidLabel: string;
+  readonly isValid: (value: string) => boolean;
+  readonly label: string;
+  readonly onOpen: () => void;
+  readonly onRemove?: () => void;
+  readonly onSubmit: (value: string) => void;
+}): ReactElement {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(initialValue);
+  const [invalid, setInvalid] = useState(false);
+  const inputId = useId();
+  const errorId = useId();
+  return (
+    <Popover
+      onOpenChange={(next) => {
+        if (next) {
+          onOpen();
+          setValue(initialValue);
+          setInvalid(false);
+        }
+        setOpen(next);
+      }}
+      open={open}
+    >
+      <PopoverTrigger
+        aria-label={label}
+        aria-pressed={active || undefined}
+        className={cn(active && 'bg-accent text-accent-foreground')}
+        disabled={disabled}
+        onMouseDown={(event) => event.preventDefault()}
+        render={<Button size='icon' type='button' variant='ghost' />}
+        title={label}
+      >
+        {icon}
+      </PopoverTrigger>
+      <PopoverContent align='start' className='w-80'>
+        <form
+          className='grid gap-2'
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            const url = value.trim();
+            if (!isValid(url)) {
+              setInvalid(true);
+              return;
+            }
+            setOpen(false);
+            onSubmit(url);
+          }}
+        >
+          <label className='text-sm font-medium' htmlFor={inputId}>
+            {addressLabel}
+          </label>
+          <Input
+            aria-describedby={invalid ? errorId : undefined}
+            aria-invalid={invalid || undefined}
+            autoFocus
+            id={inputId}
+            inputMode='url'
+            onChange={(event) => {
+              setValue(event.target.value);
+              setInvalid(false);
+            }}
+            value={value}
+          />
+          {invalid ? (
+            <p className='text-xs text-destructive' id={errorId} role='alert'>
+              {invalidLabel}
+            </p>
+          ) : null}
+          <div className='flex items-center justify-end gap-2'>
+            {onRemove ? (
+              <Button
+                className='mr-auto'
+                onClick={() => {
+                  setOpen(false);
+                  onRemove();
+                }}
+                size='sm'
+                type='button'
+                variant='ghost'
+              >
+                <Unlink aria-hidden='true' />
+                {cancelRemoveLabel}
+              </Button>
+            ) : null}
+            <Button size='sm' type='submit'>
+              {insertLabel}
+            </Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function MailRichTextInsertMenu({
   disabled = false,
   icon,
@@ -455,8 +715,8 @@ function MailRichTextInsertMenu({
         render={
           <Button
             aria-label={menu.label}
-            className='h-8 px-2 text-xs'
             disabled={disabled}
+            size='icon'
             title={menu.label}
             type='button'
             variant='ghost'
@@ -464,9 +724,8 @@ function MailRichTextInsertMenu({
         }
       >
         {icon}
-        <span>{menu.label}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' className='max-w-72'>
+      <DropdownMenuContent align='start' className='w-auto min-w-40 max-w-72'>
         {menu.options.length === 0 ? (
           <DropdownMenuItem disabled>
             {menu.emptyLabel ?? menu.label}
@@ -477,13 +736,10 @@ function MailRichTextInsertMenu({
               key={option.id}
               onClick={() => menu.onSelect(option.id)}
             >
-              <span
-                aria-hidden='true'
-                className='flex size-4 shrink-0 items-center justify-center text-primary'
-              >
-                {menu.selectedId === option.id ? '✓' : null}
-              </span>
-              <span className='truncate'>{option.label}</span>
+              <span className='min-w-0 flex-1 truncate'>{option.label}</span>
+              {menu.selectedId === option.id ? (
+                <Check aria-hidden='true' className='text-primary' />
+              ) : null}
             </DropdownMenuItem>
           ))
         )}

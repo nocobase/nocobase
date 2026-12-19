@@ -1,0 +1,24 @@
+---
+function: Agent chat panel
+---
+
+```json
+[
+  {
+    "key": "agent-chat-panel.reload-keeps-state",
+    "title": "A user reloads the page with the chat panel open on a conversation",
+    "expected": "After the reload the panel is open again at the same size, on the same view and conversation; after signing out, or when another person signs in on the same browser tab, the panel starts closed and shows nothing of the previous person's conversations.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat-panel.list-full-screen",
+    "title": "A user opens the full conversation list from the panel's list",
+    "expected": "The panel's conversation list header shows New conversation, Open full screen and Close; Open full screen shows My conversations on its own page and closes the panel. In an application without the conversation list page the button is absent."
+  },
+  {
+    "key": "agent-chat-panel.unread-marker",
+    "title": "A user spots conversations with new replies in the lists",
+    "expected": "On My conversations and in the panel's list, a conversation with an unread reply shows one dot after its title and no separate New reply tag, every title starts at the same left edge, and the current and hovered rows are clearly distinct in the light and dark themes."
+  }
+]
+```

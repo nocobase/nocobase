@@ -78,7 +78,7 @@ export default function NewOrderDialog() {
 
 Call `useRouteOverlay()` from a component rendered inside the overlay, such as a footer button. The page component that returns `<RouteDialog>` sits outside the overlay's provider, and the hook throws there.
 
-`RouteChildPage` is not modal. It positions itself with `absolute inset-0`, so the element that contains it must be positioned; an application's content area is. The page it covers renders its `Outlet` last, at the end of its `PageContainer`: the layer makes what comes before it `inert`, and anything after it would stay reachable. Give the child page a `PageContainer` of its own, inside `RouteChildPage`; returned bare, a child route's `PageContainer` renders below the parent's content instead of covering it. A child page that can only render inside another one — the child page of a tab, reached through the tab's outlet — covers the enclosing child page whole, because a `RouteChildPage` is two elements: the outer one positions and never scrolls, the inner one scrolls. While it is mounted, the siblings it covers are `inert`, and inside another child page so is everything around it up to that page's scrolling element. It has no close button: the application shell's breadcrumb and mobile parent arrow return to the declared parent. The page declares list → record → edit with `usePageBreadcrumb`, including loading and failure states, and omits a duplicate page back slot. Without a shell header, supply a back slot using a registered, authorized application destination. Follow the application Skill's `frontend/references/navigation.md` for the complete integration contract.
+`RouteChildPage` is not modal. It positions itself with `absolute inset-0`, so the element that contains it must be positioned; an application's content area is. The page it covers renders its `Outlet` last, at the end of its `PageContainer`: the layer makes what comes before it `inert`, and anything after it would stay reachable. Give the child page a `PageContainer` of its own, inside `RouteChildPage`; returned bare, a child route's `PageContainer` renders below the parent's content instead of covering it. A child page that can only render inside another one — the child page of a tab, reached through the tab's outlet — covers the enclosing child page whole, because a `RouteChildPage` is two elements: the outer one positions and never scrolls, the inner one scrolls. While it is mounted, the siblings it covers are `inert`, and inside another child page so is everything around it up to that page's scrolling element. It has no close button: the application shell's breadcrumb and mobile parent arrow return to the declared parent. The page declares list → record → edit with `usePageBreadcrumb`, including loading and failure states, and omits a duplicate page back slot. Without a shell header, supply a back slot using a registered, authorized application destination. Follow the application Skill's `frontend/references/page.md` for the complete integration contract.
 
 ## Loading and PendingButton
 
@@ -94,7 +94,7 @@ These items require a runtime exporting `usePendingFeedback`. Release that runti
 
 ## Task progress
 
-Both application templates preinstall `task-progress` with its `taskProgress` translations. `TaskProgress` renders one long-running task record — an export, an import, a background job — from the server's own task state. Pass `processed` and `total`, or `percent`, only when the task really reports them: a known value shows a determinate bar with its count and percentage, an unknown one an indeterminate bar with no number, never a placeholder 0%. The status (waiting, in progress, completed, failed, canceled) is announced once per change; percentage updates are not announced. Set `continuesInBackground` when leaving the page does not stop the task. The caller supplies the failure reason or the result location through `message`, and real actions — download, run again, or a cancel the server supports — through `actions`. A request that reports no progress, such as an upload, keeps the indeterminate per-item wait of the file upload field instead.
+The Default application template preinstalls `task-progress` with its `taskProgress` translations. `TaskProgress` renders one long-running task record — an export, an import, a background job — from the server's own task state. Pass `processed` and `total`, or `percent`, only when the task really reports them: a known value shows a determinate bar with its count and percentage, an unknown one an indeterminate bar with no number, never a placeholder 0%. The status (waiting, in progress, completed, failed, canceled) is announced once per change; percentage updates are not announced. Set `continuesInBackground` when leaving the page does not stop the task. The caller supplies the failure reason or the result location through `message`, and real actions — download, run again, or a cancel the server supports — through `actions`. A request that reports no progress, such as an upload, keeps the indeterminate per-item wait of the file upload field instead.
 
 ## Translations
 
@@ -106,21 +106,37 @@ The overlays' close button names itself with `useTranslation()` from `@nocobase/
 
 The shared DataTable and its column header and pagination controls use these keys, including when composed by `role-list`:
 
-| Key                        | English                                    | Chinese                              |
-| -------------------------- | ------------------------------------------ | ------------------------------------ |
-| `dataTable.sortAscending`  | Asc                                        | 升序                                 |
-| `dataTable.sortDescending` | Desc                                       | 降序                                 |
-| `dataTable.hideColumn`     | Hide                                       | 隐藏                                 |
-| `dataTable.noResults`      | No results                                 | 无结果                               |
-| `dataTable.selectedCount`  | {{selected}} of {{total}} row(s) selected. | 已选择 {{selected}} / {{total}} 行。 |
-| `dataTable.rowsPerPage`    | Rows per page                              | 每页行数                             |
-| `dataTable.pageOf`         | Page {{page}} of {{pageCount}}             | 第 {{page}} 页，共 {{pageCount}} 页  |
-| `dataTable.firstPage`      | Go to first page                           | 第一页                               |
-| `dataTable.previousPage`   | Go to previous page                        | 上一页                               |
-| `dataTable.nextPage`       | Go to next page                            | 下一页                               |
-| `dataTable.lastPage`       | Go to last page                            | 最后一页                             |
-| `dataTable.view`           | View                                       | 视图                                 |
-| `dataTable.toggleColumns`  | Toggle columns                             | 切换列                               |
+| Key                         | English                                         | Chinese                              |
+| --------------------------- | ----------------------------------------------- | ------------------------------------ |
+| `dataTable.sortAscending`   | Asc                                             | 升序                                 |
+| `dataTable.sortDescending`  | Desc                                            | 降序                                 |
+| `dataTable.hideColumn`      | Hide                                            | 隐藏                                 |
+| `dataTable.noResults`       | No results                                      | 无结果                               |
+| `dataTable.selectedCount`   | {{selected}} of {{total}} row(s) selected.      | 已选择 {{selected}} / {{total}} 行。 |
+| `dataTable.rowsPerPage`     | Rows per page                                   | 每页行数                             |
+| `dataTable.pageOf`          | Page {{page}} of {{pageCount}}                  | 第 {{page}} 页，共 {{pageCount}} 页  |
+| `dataTable.firstPage`       | Go to first page                                | 第一页                               |
+| `dataTable.previousPage`    | Go to previous page                             | 上一页                               |
+| `dataTable.nextPage`        | Go to next page                                 | 下一页                               |
+| `dataTable.lastPage`        | Go to last page                                 | 最后一页                             |
+| `dataTable.view`            | View                                            | 视图                                 |
+| `dataTable.toggleColumns`   | Toggle columns                                  | 切换列                               |
+| `dataTable.filter`          | Filter                                          | 筛选                                 |
+| `dataTable.conditionField`  | Field                                           | 字段                                 |
+| `dataTable.conditionOp`     | Condition                                       | 条件                                 |
+| `dataTable.conditionValue`  | Value                                           | 值                                   |
+| `dataTable.addCondition`    | Add filter                                      | 添加筛选                             |
+| `dataTable.removeCondition` | Remove {{condition}}                            | 移除 {{condition}}                   |
+| `dataTable.ops.eq`          | is                                              | 等于                                 |
+| `dataTable.ops.ne`          | is not                                          | 不等于                               |
+| `dataTable.ops.contains`    | contains                                        | 包含                                 |
+| `dataTable.ops.gte`         | is at least                                     | 不小于                               |
+| `dataTable.ops.lte`         | is at most                                      | 不大于                               |
+| `dataTable.ops.empty`       | is empty                                        | 为空                                 |
+| `dataTable.ops.notEmpty`    | is not empty                                    | 不为空                               |
+| `dataTable.resizeColumn`    | Drag to resize; double-click to fit the content | 拖动调整列宽，双击适应内容           |
+
+`DataTable` also takes three optional extension points; a table that passes none of them renders and behaves exactly as before. `searchBox` renders `DataTableSearch` from its props in place of `search`. `conditions` (`DataTableConditions`) adds a Filter button and one removable tag per temporary condition, which the host keeps, for example in the URL, and sends to its list; the Filter keys and the `dataTable.ops.*` keys above are its wording. `views` (`DataTableViews`) is the table-settings contract a plugin such as `@nocobase/app-plugin-table-views` fills: the table lays its columns out from `views.draft` (order, visibility, display names, widths, frozen leading columns and row density), lets a header's right edge resize its column when `setColumnWidth` is given (the `dataTable.resizeColumn` key names that handle), places `renderToolbar`'s controls on the toolbar row, and on a phone shows each row as a card of the visible columns in the view's order under their display names, in place of `renderCard`. The table knows nothing of the settings' storage or permissions.
 
 `page-container`, `page-header` and `route-child-page` render no text of their own.
 
@@ -279,7 +295,7 @@ Pass the main business path as `edges` and auxiliary routes between displayed no
 
 `setup-readiness` installs `setup-readiness.tsx` and `setup-readiness-state.ts`. The host memoizes prerequisite descriptors and a batch inspection callback backed by authorized business reads, then passes `useSetupReadiness(checks, inspect, { enabled, refreshKey })` to `SetupReadiness`. Supply translated labels and contextual authorized actions. No inspection runs without active checks. Focus, explicit refresh and a changed host route key recheck; stale results are ignored. Initial all-ready is hidden; after explicit refresh, compact confirmation keeps the control in place. Only missing checks expose actions. Use typed unknown reasons (`unavailable`, `signIn`, `forbidden`, `invalid`) instead of raw errors; `setupInspectionFailure` maps transport failures. Empty or unsupported results are unknown, not ready. No polling, plugin scan, configuration writes or security enforcement is installed.
 
-Both templates also prepare `RequiredRoleSetup`, which uses the real Users options and enabled-member totals for explicitly declared business roles, gates reads and member-management links with their existing permissions, and retains a validated source return URL. Application-owned manager relationships use their own authorized aggregate through the same hook. Read [the business wiring and acceptance contract](../../../packages/app/app-skills/skills/nocobase-app-development/references/setup-readiness.md) before using these parts.
+The Default template also prepares `RequiredRoleSetup`, which uses the real Users options and enabled-member totals for explicitly declared business roles, gates reads and member-management links with their existing permissions, and retains a validated source return URL. Application-owned manager relationships use their own authorized aggregate through the same hook. Read [the business wiring and acceptance contract](../../../packages/app/app-skills/skills/nocobase-app-development/references/setup-readiness.md) before using these parts.
 
 ## Record Link
 
@@ -299,10 +315,16 @@ Default list states use a compact themed treatment with a neutral icon, a short 
 
 Add these keys to the application namespace. Device approval exports them with its block locales; installing the component itself does not merge application translations.
 
-| Key                    | English                                                                           | Chinese                                      |
-| ---------------------- | --------------------------------------------------------------------------------- | -------------------------------------------- |
-| `formFeedback.field`   | This value was rejected. Check it and try again.                                  | 此字段的值未通过校验，请检查并修改后重试。   |
-| `formFeedback.invalid` | Check the highlighted fields and try again.                                       | 请检查标记的字段后重试。                     |
-| `formFeedback.failed`  | Unable to save. Your input has been kept. Try again.                              | 保存失败，已保留您的输入，请重试。           |
-| `formFeedback.network` | Unable to connect. Check your connection and try again. Your input has been kept. | 无法连接，请检查网络后重试。已保留您的输入。 |
-| `formFeedback.denied`  | You cannot submit this form with your current access. Your input has been kept.   | 当前权限无法提交此表单。已保留您的输入。     |
+| Key                         | English                                                                           | Chinese                                      |
+| --------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------- |
+| `formFeedback.field`        | This value was rejected. Check it and try again.                                  | 此字段的值未通过校验，请检查并修改后重试。   |
+| `formFeedback.invalid`      | Check the highlighted fields and try again.                                       | 请检查标记的字段后重试。                     |
+| `formFeedback.failed`       | Unable to save. Your input has been kept. Try again.                              | 保存失败，已保留您的输入，请重试。           |
+| `formFeedback.network`      | Unable to connect. Check your connection and try again. Your input has been kept. | 无法连接，请检查网络后重试。已保留您的输入。 |
+| `formFeedback.denied`       | You cannot submit this form with your current access. Your input has been kept.   | 当前权限无法提交此表单。已保留您的输入。     |
+| `formFeedback.required`     | Fill in this field.                                                               | 请填写此字段。                               |
+| `formFeedback.invalidValue` | Check this value.                                                                 | 请检查此值。                                 |
+
+## Drawer
+
+Install `@nocobase/drawer` for a swipeable Base UI surface. Match `swipeDirection` to the closing direction (`left`, `right`, or `down` for the bottom handle). The host supplies `actions.close` (Close / 关闭). Set `backDismiss={false}` when navigation already owns the layer.

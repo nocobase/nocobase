@@ -17,6 +17,8 @@ Implement `ChannelInstance` in a class, and register the class once with `regist
 | `prepare(input)`                | Build one delivery's payload without external delivery side effects; honor `signal`.                                                            |
 | `send(input)`                   | Submit once and classify the outcome. Includes prepared `message`, `notificationId`, `deliveryId`, `attemptId`, `deadline` and `signal`.        |
 | `capabilities`                  | Optional instance metadata about transport idempotency.                                                                                         |
+| Static `summarize(config)`      | Optional safe `{ label, value, status? }` lines for the settings page. Mask every secret and give it `status: 'set' \| 'unset'`.                |
+| `diagnose()`                    | Optional configuration problems, `{ message, blocksTest? }`, shown beside the channel; `blocksTest` turns its test off. Cheap, no side effects. |
 | `close()`                       | Optional cleanup of resources owned by this instance. Never close services owned by the host container.                                         |
 
 The context has exactly these members:
@@ -235,7 +237,7 @@ Return `submission_unknown` when the request may have reached the Provider but c
 
 Declare Provider-side duplicate protection with `capabilities.idempotency`. This describes the external Provider contract only; it does not make an `unknown` Delivery directly retryable. Omitted capabilities are treated as `{ idempotency: { supported: false } }`. Set `{ supported: true }` only when repeated submissions with the same core-supplied `deliveryId` are idempotent; include `retentionMs` when the guarantee expires. The built-in database Provider is durable for the Delivery lifetime, Resend is bounded to its declared retention, and SMTP plus the built-in Webhook Providers omit capabilities because they do not claim idempotency.
 
-Use the core error categories: `authentication`, `channel`, `configuration`, `content`, `network`, `provider`, `rate_limit`, `recipient`, `storage`, `timeout`, or `unknown`. Error messages must be actionable and sanitized.
+Use the core error categories: `authentication`, `channel`, `configuration`, `content`, `network`, `provider`, `rate_limit`, `recipient`, `storage`, `timeout`, or `unknown`. Give each error a stable `code` of at most 64 letters, digits, `_`, `.`, `:` or `-`: the delivery log keeps only the code and the category, and shows a fixed message for the category instead of yours. Keep error messages free of credentials and addresses anyway.
 
 ## Security
 

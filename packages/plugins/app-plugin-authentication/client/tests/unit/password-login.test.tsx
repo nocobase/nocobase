@@ -64,4 +64,51 @@ describe('usePasswordLogin', () => {
     expect(result.current.isPending).toBe(false);
     expect(refresh).not.toHaveBeenCalled();
   });
+
+  it('sends one sign-in for a double submit and reports a session that could not be read', async () => {
+    const answer = Promise.withResolvers<unknown>();
+    email.mockReset().mockReturnValue(answer.promise);
+    refresh
+      .mockReset()
+      .mockRejectedValue(Object.assign(new Error('503'), { status: 503 }));
+    const { result } = renderHook(() => usePasswordLogin());
+    const input = { identifier: 'alice@example.com', password: 'password' };
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.submit(input);
+      void result.current.submit(input);
+    });
+    expect(email).toHaveBeenCalledOnce();
+    await act(async () => {
+      answer.resolve({});
+      await first;
+    });
+    // Signed in, but the session was not read: not taken as signed in.
+    expect(result.current.error).toEqual({
+      message: 'Something went wrong. Please try again.',
+    });
+    expect(result.current.isPending).toBe(false);
+  });
+
+  it('leaves an unmounted form alone when the answer arrives', async () => {
+    const answer = Promise.withResolvers<unknown>();
+    email.mockReset().mockReturnValue(answer.promise);
+    refresh.mockReset().mockResolvedValue(undefined);
+    const errors = vi.spyOn(console, 'error');
+    const { result, unmount } = renderHook(() => usePasswordLogin());
+    let pending!: Promise<void>;
+    act(() => {
+      pending = result.current.submit({
+        identifier: 'alice@example.com',
+        password: 'password',
+      });
+    });
+    unmount();
+    await act(async () => {
+      answer.resolve({});
+      await pending;
+    });
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
 });

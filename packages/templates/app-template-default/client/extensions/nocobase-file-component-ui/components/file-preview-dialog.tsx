@@ -79,12 +79,12 @@ function OpenFilePreviewDialog(
     labels?.download ??
     t('fileUi.files.download', { defaultValue: 'Download' });
   return (
-    <Dialog open onOpenChange={onOpenChange}>
+    <Dialog open backDismiss onOpenChange={onOpenChange}>
       <DialogContent
         className='flex max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] flex-col sm:max-w-4xl'
         showCloseButton
       >
-        <div className='flex items-center justify-between gap-3 pr-10'>
+        <div className='flex items-center justify-between gap-3 pr-10 max-sm:pr-12'>
           <div className='min-w-0'>
             <div className='flex min-w-0 items-center gap-2'>
               <DialogTitle className='truncate'>{file.filename}</DialogTitle>

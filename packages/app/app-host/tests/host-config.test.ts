@@ -26,6 +26,25 @@ afterEach(async () => {
 });
 
 describe('loadAppHostConfig', () => {
+  it('loads the capacity eviction switch from config and the environment', async () => {
+    const rootDir = await createTempDirectory();
+    await writeFile(
+      path.join(rootDir, 'config.yml'),
+      'host:\n  evictIdleOnCapacity: false\n',
+    );
+    expect(
+      (await loadAppHostConfig({ rootDir, environment: {} }))
+        .evictIdleOnCapacity,
+    ).toBe(false);
+    expect(
+      (
+        await loadAppHostConfig({
+          rootDir,
+          environment: { APP_EVICT_IDLE_ON_CAPACITY: 'true' },
+        })
+      ).evictIdleOnCapacity,
+    ).toBe(true);
+  });
   it.each([undefined, 600_000, 1, 2_147_483_647])(
     'loads the artifact worker deadline: %s',
     async (timeoutMs) => {

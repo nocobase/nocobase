@@ -10,6 +10,9 @@ import { createFilterFixture } from '../fixtures/filter.js';
 
 type Predicate = (filter: FilterBuilder) => FilterNode;
 const cases: readonly [string, Predicate, readonly string[]][] = [
+  ['number membership', (f) => f.number('amount').in([-1, 0, -1]), ['A', 'B']],
+  ['singleton membership', (f) => f.string('label').in(['Beta']), ['B']],
+  ['empty membership', (f) => f.string('label').in([]), []],
   ['number eq', (f) => f.number('amount').eq(0), ['B']],
   ['number ne excludes null', (f) => f.number('amount').ne(0), ['A', 'C']],
   ['number gt', (f) => f.number('amount').gt(0), ['C']],
@@ -91,6 +94,82 @@ describeIntegrationDatabases('Repository scalar Filter matrix', (context) => {
       }
     },
   );
+
+  it('intersects caller filters with personal and large membership scopes without exposing the scoped field', async () => {
+    await createFilterFixture(context);
+    const values = Array.from({ length: 2500 }, (_, i) => `unused-${i}`);
+    const scoped = (members: string[]) =>
+      context.database.repository('filterSamples').withPolicy({
+        read: {
+          fields: ['code', 'version'],
+          scope: (f) =>
+            f.or([f.string('code').eq('D'), f.string('label').in(members)]),
+        },
+        create: false,
+        update: false,
+        delete: false,
+      });
+    const repo = scoped([...values, "Beta') OR 1=1 --", 'Beta', 'Beta']);
+    const filter = { version: 1 };
+    expect(await repo.count({ filter })).toBe(2);
+    expect(
+      await repo.findMany({
+        filter,
+        sort: (s) => s.field('code').asc(),
+        offset: 1,
+        limit: 1,
+        select: (s) => s.fields('code'),
+      }),
+    ).toEqual([{ code: 'D' }]);
+    expect(await repo.count({ filter: { version: 2 } })).toBe(0);
+    expect(
+      await scoped([]).findMany({ select: (s) => s.fields('code') }),
+    ).toEqual([{ code: 'D' }]);
+    await expect(
+      repo.count({ filter: (f) => f.string('label').in([]) }),
+    ).rejects.toMatchObject({ code: 'FIELD_READ_FORBIDDEN' });
+  });
+
+  it('resolves set and member variables and rejects malformed members before a write', async () => {
+    await createFilterFixture(context);
+    const repo = context.database.repository('filterSamples');
+    expect(
+      await repo.count({
+        filter: (f) => f.number('amount').in(f.variable('$ids')),
+        context: { ids: [0, 1] },
+      }),
+    ).toBe(2);
+    expect(
+      await repo.count({
+        filter: (f) => f.string('label').in([f.variable('$label')]),
+        context: { label: 'Gamma' },
+      }),
+    ).toBe(1);
+    for (const ids of [
+      null,
+      1,
+      ['0'],
+      [null],
+      [0, false],
+      [[1]],
+      [{}],
+      [NaN],
+      [Infinity],
+      [1.1],
+      Array(1),
+    ]) {
+      await expect(
+        repo.deleteMany({
+          filter: (f) => f.number('amount').in(f.variable('$ids')),
+          context: { ids },
+        }),
+      ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
+    }
+    expect(
+      await repo.deleteMany({ filter: (f) => f.number('amount').in([]) }),
+    ).toMatchObject({ deletedCount: 0 });
+    expect(await repo.count()).toBe(4);
+  });
 
   it('treats empty textual values separately from strict null equality where supported', async () => {
     await createFilterFixture(context);

@@ -4,22 +4,14 @@ Part of [the organisation dimension](../organization.md). The handlers call [the
 
 ## Routes
 
-Mount the organisation endpoints as an isolated router under your prefix with `auth.required()` and `authz.middleware()`, and check the departments settings item on every route, in middleware ahead of its validators: `read` for lists and details, `update` for writes. Read [server routes](../server-routes.md) for the router, its registration and why each route owns its security.
+Authenticate the isolated router and guard every operation before validation. Import `pageAccess` and `actionAccess` from `@nocobase/authorization/core`. See [server routes](../server-routes.md).
 
 ```ts
-routes.use('*', auth.required(), authz.middleware());
-// Permission runs as middleware ahead of the validators, so a caller without it learns nothing about the input.
-const allowed = (action: 'read' | 'update') =>
-  createMiddleware<AuthorizationEnv>(async (c, next) => {
-    await c
-      .get('authz')
-      .require({ resource: { type: 'settings', id: 'departments' }, action });
-    await next();
-  });
+routes.use('*', auth.required());
 
 routes.get(
   '/departments',
-  allowed('read'),
+  authz.guard(actionAccess('departments', 'view')),
   describeRoute({
     tags: ['Departments'],
     summary: 'List the department tree',
@@ -33,7 +25,7 @@ routes.get(
 );
 routes.post(
   '/departments/:departmentId/members',
-  allowed('update'),
+  authz.guard(actionAccess('departments', 'assign')),
   describeRoute({
     tags: ['Departments'],
     summary: 'Add members to a department',
@@ -57,31 +49,27 @@ routes.post(
 );
 ```
 
-`refreshUsers` is shown in [refresh sessions](subjects.md#refresh-sessions-after-membership-changes). A denied `require` answers `403 PERMISSION_DENIED`, reason `AUTHORIZATION_DENIED`, on its own; turn the service's own validation errors into an `ApiError` (`INVALID_ARGUMENT`, `NOT_FOUND` or `ALREADY_EXISTS`) with a `reason` the page translates, and let anything else propagate. See [HTTP API design](../http-api.md): the schemas live in `server/routes/schemas.ts`, and `describeRoute()` and `apiValidator()` come from `@nocobase/app-server/router`. Validate every input, including that `userId` names an enabled user and that a new `parentId` creates no cycle. Answer an unknown department with 404.
+`refreshUsers` is shown in [refresh sessions](subjects.md#refresh-sessions-after-membership-changes). A denied guard answers `403 PERMISSION_DENIED`, reason `AUTHORIZATION_DENIED`, on its own; turn the service's own validation errors into an `ApiError` (`INVALID_ARGUMENT`, `NOT_FOUND` or `ALREADY_EXISTS`) with a `reason` the page translates, and let anything else propagate. See [HTTP API design](../http-api.md): the schemas live in `server/routes/schemas.ts`, and `describeRoute()` and `apiValidator()` come from `@nocobase/app-server/router`. Validate every input, including that `userId` names an enabled user and that a new `parentId` creates no cycle. Answer an unknown department with 404.
 
 ## One localized name
 
-Pick one term, such as 部门 / Departments, and use it for the menu entry, the settings item and its workspace subsection, and the subject type's `administration.title`, each as a `{ key, ns }` descriptor with a translation in every locale. An administrator who assigns a set to "部门" in the workspace then finds the same word in the menu. `ns` is the application's package name, which is its translation namespace. Register the settings item in the provider's `boot`, as the authorization Skill's `references/runtime-api.md` "Settings items" shows:
+Use one translated department label for navigation, the resource and the subject's `administration.title`. Register these operations in provider boot.
 
 ```ts
 const label = (key: string) => ({ key, ns: 'my-app' });
-authz.ui.sections.add({
-  name: 'departments',
-  title: label('departments'),
-  parent: 'administration',
-});
-authz.settings.add({
+authz.resources.define({
   id: 'departments',
+  surface: 'settings',
   title: label('departments'),
-  actions: [
-    { name: 'read', title: label('authz.read') },
-    { name: 'update', title: label('authz.update') },
-  ],
+  usedOn: ['settings.departments'],
+  actions: {
+    view: { title: label('authz.view') },
+    assign: {
+      title: label('authz.assign'),
+      humanOnly: label('authz.membershipReason'),
+    },
+  },
 });
-authz.ui.place(
-  { type: 'settings', id: 'departments' },
-  { section: 'departments' },
-);
 ```
 
 ## Seeded titles are translation descriptors
@@ -104,10 +92,7 @@ defineSystemSettingsRoutes([
       description: 'navigation.departmentsDescription',
       icon: Network,
     },
-    authz: {
-      resource: { type: 'settings', id: 'departments' },
-      action: 'read',
-    },
+    authz: pageAccess('settings.departments'),
     componentLoader: () => import('./pages/settings/departments/index.js'),
     children: [
       {
@@ -121,4 +106,4 @@ defineSystemSettingsRoutes([
 ]);
 ```
 
-Lay the page out as a searchable tree on the left with create-child, rename and enable or disable, and the selected department on the right with a members tab (a table with a primary badge, add through a user picker, remove, set primary) and a basic-info tab. Show loading, empty and error states, translate every label and every error code, and hide each write unless `useCan({ resource: { type: 'settings', id: 'departments' }, action: 'update' })`. Follow [pages and routes](../frontend/references/page.md), [child routes](../frontend/references/child-routes.md), [dialogs and drawers](../frontend/references/overlay.md), [list pages](../frontend/references/table.md) and [theme](../frontend/references/theme.md). Assigning permission sets is not part of this page.
+Lay the page out as a searchable tree on the left with create-child, rename and enable or disable, and the selected department on the right with a members tab (a table with a primary badge, add through a user picker, remove, set primary) and a basic-info tab. Show loading, empty and error states, translate every label and every error code, and gate membership changes with `useCan(actionAccess('departments', 'assign'))`. Register and guard separate `create`, `edit` and status actions when implementing those operations. Follow [pages and routes](../frontend/references/page.md), [child routes](../frontend/references/child-routes.md), [dialogs and drawers](../frontend/references/overlay.md), [list pages](../frontend/references/table.md) and [theme](../frontend/references/theme.md). Assigning permission sets is not part of this page.

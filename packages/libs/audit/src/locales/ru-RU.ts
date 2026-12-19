@@ -6,6 +6,10 @@ const ruRU: AuditLocaleResource = {
       createOne: 'Создать запись',
       updateOne: 'Обновить запись',
       deleteOne: 'Удалить запись',
+      config: {
+        update: 'Обновить конфигурацию',
+        restart: 'Перезапустить для применения конфигурации',
+      },
     },
   },
 };

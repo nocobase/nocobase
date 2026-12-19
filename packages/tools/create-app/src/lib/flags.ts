@@ -8,7 +8,7 @@ import {
 } from './template.ts';
 
 /**
- * `pnpm create @nocobase/app crm --template=examples` passes every argument after the package name through verbatim, so
+ * `pnpm create @nocobase/app crm --template=pro` passes every argument after the package name through verbatim, so
  * this parses the same argv shape a direct `npx @nocobase/create-app` invocation would produce.
  */
 export const CREATE_ARGS = {
@@ -106,7 +106,7 @@ export function formatHelp(binary: string): string {
     `  $ ${binary} crm`,
     `  $ ${binary} crm --no-install`,
     `  $ ${binary} crm --json`,
-    `  $ ${binary} crm --template=examples`,
+    `  $ ${binary} crm --template=pro`,
     `  $ ${binary} crm --template-tag=beta`,
     '',
     'NOTES',

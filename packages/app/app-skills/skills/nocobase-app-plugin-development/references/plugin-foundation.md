@@ -18,7 +18,7 @@ Choose a lowercase kebab-case short name or a full scoped package name such as `
 | Shared in-process behavior               | Plugin Service contract and original ServiceToken         |
 | Browser-to-server calls                  | Public API Route                                          |
 | Business pages                           | Plugin `client/routes.ts`                                 |
-| Administration                           | Plugin settings items and APIs; App-owned pages           |
+| Administration                           | Settings pages and separate guarded APIs           |
 | Reusable runtime UI                      | Plugin `client/components/` and deliberate public exports |
 | Shared React context                     | Client React Provider                                     |
 | Client service or startup initialization | Client ServiceProvider                                    |

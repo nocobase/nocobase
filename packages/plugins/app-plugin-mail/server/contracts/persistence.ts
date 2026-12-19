@@ -26,6 +26,7 @@ import type {
   MailSyncRunStatus,
   MailTemplate,
 } from '../../shared/mail.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 import type {
   MailProviderFolderRemoval,
   MailProviderPushSubscription,
@@ -44,7 +45,17 @@ export interface MailAuthorizationTransaction {
   readonly initialSyncReceivedAfter?: string | null;
   /** The folder selection to give the connected account; absent synchronizes every folder. */
   readonly syncFolderIds?: readonly string[];
+  /** SHA-256 hash of the browser binding token; states created before the binding existed have none and never complete. */
+  readonly browserBindingHash?: string | null;
   readonly expiresAt: string;
+}
+
+/** What the callback request must prove before an authorization state is consumed. */
+export interface MailAuthorizationBinding {
+  /** The browser binding token the callback request presented. */
+  readonly browserBinding: string;
+  /** The user signed in on the callback request, if any. */
+  readonly sessionUserId?: string;
 }
 
 export interface MailSyncBatch {
@@ -87,7 +98,7 @@ export interface MailSyncStepCommit {
   readonly createNextTask: boolean;
 }
 
-export type MailOutboxStatus = 'pending' | 'publishing' | 'published';
+export type MailOutboxStatus = 'pending' | 'publishing' | 'published' | 'dead';
 
 export interface MailSyncMailboxTaskPayload {
   readonly version: 1;
@@ -97,6 +108,8 @@ export interface MailSyncMailboxTaskPayload {
 }
 
 export interface MailScheduledSendTaskPayload {
+  readonly retry?: number;
+  readonly eventId?: string;
   readonly version: 1;
   readonly submissionId: string;
 }
@@ -190,9 +203,14 @@ export interface MailStore {
   createAuthorizationTransaction(
     transaction: MailAuthorizationTransaction,
   ): Promise<void>;
+  /**
+   * Consumes an unexpired state only when the binding matches: the browser binding token hashes to the stored hash
+   * (compared in constant time) and any session user is the user who started it. A mismatch leaves the state as it is.
+   */
   consumeAuthorizationTransaction(
     stateHash: string,
     now: string,
+    binding: MailAuthorizationBinding,
   ): Promise<MailAuthorizationTransaction | undefined>;
   deleteExpiredAuthorizationTransactions?(now: string): Promise<number>;
   getAccount(accountId: string): Promise<MailAccount | undefined>;
@@ -326,7 +344,11 @@ export interface MailStore {
     limit: number,
     after?: Pick<MailOutboundAttachment, 'expiresAt' | 'id'>,
   ): Promise<readonly MailOutboundAttachment[]>;
-  deleteOutboundAttachment(attachmentId: string): Promise<boolean>;
+  deleteOutboundAttachment(
+    attachmentId: string,
+    now: string,
+    remove: () => Promise<void>,
+  ): Promise<boolean>;
   listTemplates(ownerId: string): Promise<readonly MailTemplate[]>;
   saveTemplate(template: MailTemplate): Promise<MailTemplate>;
   deleteTemplate(ownerId: string, templateId: string): Promise<boolean>;
@@ -337,6 +359,11 @@ export interface MailStore {
   listAllMessages(
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>>;
+  /** The caller's list rows, one per conversation or message outside one, paged and counted by row. */
+  listConversations(
+    userId: string,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>>;
   getMessage(
     userId: string,
     accountId: string,
@@ -487,6 +514,10 @@ export interface MailStore {
     submissionId: string,
   ): Promise<MailScheduledSubmission | undefined>;
   clearScheduledSubmission(submissionId: string): Promise<void>;
+  retryScheduledSubmission(
+    payload: MailScheduledSendTaskPayload,
+    availableAt: string,
+  ): Promise<void>;
   failScheduledSubmission(
     submissionId: string,
     error: MailProviderError,
@@ -495,6 +526,11 @@ export interface MailStore {
     submissionId: string,
     leaseToken: string,
     leaseExpiresAt: string,
+  ): Promise<boolean>;
+  renewSubmissionLease(
+    id: string,
+    token: string,
+    expires: string,
   ): Promise<boolean>;
   recoverExpiredSubmissions(now: string): Promise<number>;
   finishSubmission(

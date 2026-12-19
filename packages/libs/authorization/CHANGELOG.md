@@ -1,5 +1,41 @@
 # @nocobase/authorization
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [85b372e]
+- Updated dependencies [cf23bfe]
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/repository-input@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.21
+
+### Patch Changes
+
+- 1f2e5ee: Reduce memory use when creating many users with default permission sets in a single transaction.
+
+## 1.0.0-beta.20
+
+### Minor Changes
+
+- ff23220: Allow routes to accept alternative permissions, reserve page access for people, and share page and action checks between client and server. Apply an API key's selected record IDs only to their own collection. Keep database server sources out of browser type checks that use the shared authorization helpers.
+
+### Patch Changes
+
+- 9fcbd08: Use separate browser page grants and server action policies in plugin examples and scaffolding. Mark legacy permission registration APIs as deprecated.
+- b8f2103: Add user record scopes for self, department and non-protected accounts. Offer directory-dependent scopes only when relevant account attributes are populated. Document the page and action permissions of each rule plugin. Require a signed-in person for rule management, including previously ejected API routes. Support unified resource references in data rules and migrate rule administration permissions and user record scopes with rollback support.
+
+  If you ejected any of the five Data rules pages from `@nocobase/app-plugin-authorization`, migrate the overrides in `client/overrides/` to the corresponding rule plugin (`@nocobase/app-plugin-authz-default-access`, `@nocobase/app-plugin-authz-sharing-rules` or `@nocobase/app-plugin-authz-restriction-rules`).
+
+- Updated dependencies [bfc4951]
+- Updated dependencies [ff23220]
+  - @nocobase/db@1.0.0-beta.34
+  - @nocobase/repository-input@0.1.0-beta.4
+
 ## 1.0.0-beta.19
 
 ### Patch Changes

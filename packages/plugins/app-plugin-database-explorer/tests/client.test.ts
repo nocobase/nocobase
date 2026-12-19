@@ -3,16 +3,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { DatabaseExplorerClient } from '../client/database-explorer-client.js';
 import { DATABASE_EXPLORER_ACCESS } from '../client/access.js';
 import plugin from '../client/plugin.js';
-import { DATABASE_EXPLORER_PAGE } from '../server/routes/index.js';
+import { DATABASE_EXPLORER_PAGE } from '../server/index.js';
 
 describe('@nocobase/app-plugin-database-explorer Client', () => {
   it('contributes no pages', () => {
     expect(plugin().routes).toEqual([]);
   });
 
-  it('names the resource the server checks', () => {
-    // An application's page and the API are governed by one grant; the two halves of that contract can only stay
-    // aligned if they name the same resource.
+  it('names the settings page', () => {
     expect(DATABASE_EXPLORER_ACCESS.resource).toEqual({
       type: 'page',
       id: DATABASE_EXPLORER_PAGE,
@@ -80,6 +78,21 @@ describe('DatabaseExplorerClient', () => {
     ]);
   });
 
+  it('asks for a refresh and passes a cancel signal only when given', async () => {
+    const { client, request } = fakeApi();
+    const { signal } = new AbortController();
+
+    await client.collections('main', { refresh: true }, { signal });
+    await client.collection('main', 'orders', { refresh: true, signal });
+    await client.physicalCollection('main', 'orders', { signal });
+
+    expect(request.mock.calls.map(([options]) => options)).toEqual([
+      expect.objectContaining({ query: { refresh: 'true' }, signal }),
+      expect.objectContaining({ query: { refresh: 'true' }, signal }),
+      expect.objectContaining({ query: {}, signal }),
+    ]);
+  });
+
   it('follows the page token so a search sees every collection', async () => {
     const { client, request } = fakeApi();
     request
@@ -98,9 +111,9 @@ describe('DatabaseExplorerClient', () => {
       truncated: false,
     });
     expect(request.mock.calls.map(([options]) => options.query)).toEqual([
-      { pageSize: 100 },
-      { pageSize: 100, pageToken: 'c1' },
-      { pageSize: 100, pageToken: 'c2' },
+      { pageSize: 500 },
+      { pageSize: 500, pageToken: 'c1' },
+      { pageSize: 500, pageToken: 'c2' },
     ]);
   });
 

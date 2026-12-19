@@ -1,17 +1,35 @@
-# Optional authorization capabilities
+# Record access and optional rules
 
-Permission sets, page authorization, composite declarations, workspace placement and database policy enforcement belong to the main authorization plugin. Default access, sharing rules and restriction rules are separate optional plugins.
+Start with action grants and per-role selections. Built-in record access includes `allRecords`, `recordsIOwn` (`ownerId`), `recordsICreated` (`createdById`) and `customFilter`. Inspect the actual fields. Declare reusable strategies in provider boot with `defineRecordAccess` from `@nocobase/authorization/core` and `condition` from `@nocobase/app-plugin-authorization/server`.
 
-| Requirement                                                       | Installed Skill                               |
-| ----------------------------------------------------------------- | --------------------------------------------- |
-| A common record baseline for holders of an action                 | `nocobase-app-plugin-authz-default-access`    |
-| Additional records for selected collaborators who hold the action | `nocobase-app-plugin-authz-sharing-rules`     |
-| Narrow granted records for selected subjects                      | `nocobase-app-plugin-authz-restriction-rules` |
+```ts
+authz.recordAccess.define(
+  defineRecordAccess('sales.myDepartment', (access) =>
+    access
+      .title(label('scopes.myDepartment'))
+      .personal()
+      .collections('orders')
+      .resolver(async ({ principal }) => {
+        if (principal.type !== 'user') return false;
+        const ids = await departmentsFor(principal.id);
+        return ids.length ? condition('departmentId', '$in', ids) : false;
+      }),
+  ),
+);
+```
 
-Before designing with one of these capabilities, locate and read its Skill in the current App's `.agents/skills/`. If the corresponding Skill cannot be found, treat the capability as unsupported in this App and tell the user it requires separate development. Do not assume a rule plugin is present, invent an API, write its tables, or silently add a dependency/config factory. Continue independent work on supported capabilities; do not silently omit a required access boundary.
+For a rule that also grants personally owned records, use `anyScope([condition('ownerId', '$eq', principal.id), condition('departmentId', '$in', ids)])` from the same server entry point. An empty set grants only personally owned rows in this union. A NULL department never matches the set. Keep the entire array in one condition so the driver can bind it efficiently.
 
-Finding the Skill is the development entry point, not proof of runtime activation. Follow that Skill to verify the package, client/server registrations, authorization configuration and migrations. A present but unconfigured plugin must be integrated according to its instructions before use.
+Resolve memberships from trusted data and test the empty set. Mark person-dependent resolvers `.personal()`. A personless system key gains no rows from personal positive selections. Restrictions still apply. Add the key to the resource's `recordAccess` list when it has one.
 
-Each owning Skill contains its installation, builders, service APIs, management routes, seed persistence and verification. Seeded business rules remain editable in the backend. The main Skill does not define optional-plugin storage contracts.
+## Discover optional plugins
 
-When configured, defaults and sharing add positive record scopes; restrictions narrow them. None grants a missing business action, page or field capability. Use the owning Skill for precise scope and relation boundaries.
+| Need                                          | Installed Skill                               |
+| --------------------------------------------- | --------------------------------------------- |
+| A narrow baseline for holders of an action    | `nocobase-app-plugin-authz-default-access`    |
+| Additional records for selected collaborators | `nocobase-app-plugin-authz-sharing-rules`     |
+| A mandatory limit on permitted records        | `nocobase-app-plugin-authz-restriction-rules` |
+
+Read the corresponding App-local Skill and verify the package, registration, configuration and migrations before using its builders or management pages. Report missing capabilities. Never silently substitute a broader grant. Each rule targets the resource, action and applicable slot. Use the unified `{ type: 'resource', id }` reference and the same selections as [the permission sets](code-and-seeds.md).
+
+Defaults, role selections and sharing add rows. A broad default cannot be narrowed by selecting a smaller role scope. Restrictions intersect the result. No rule creates a missing action. Exercise the [Users example](business-module.md#user-management-on-the-settings-surface) with a non-root actor.

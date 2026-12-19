@@ -9,7 +9,14 @@ const idID: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
-  settings,
+  settings: {
+    ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: 'Peran ini hanya dapat diberikan kepada: {{types}}.',
+      typeNotAllowed: 'Peran ini tidak dapat diberikan kepada: {{type}}.',
+    },
+  },
   permissionSets: {
     builtIn: {
       root: 'Administrator sistem',
@@ -24,6 +31,7 @@ const idID: LocaleResource<typeof enUS> = {
     other: 'Lainnya',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Gunakan cakupan data default',
     actions: {
       assign: 'Kelola tugas',

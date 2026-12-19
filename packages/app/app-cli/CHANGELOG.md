@@ -1,5 +1,269 @@
 # @nocobase/app-cli
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [29323f4]
+- Updated dependencies [94a6905]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [8b26c0e]
+- Updated dependencies [1fce6dc]
+- Updated dependencies [3c72762]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/tar@3.0.0-beta.1
+  - @nocobase/backup@3.0.0-beta.1
+  - @nocobase/cli-envelope@3.0.0-beta.1
+  - @nocobase/config@3.0.0-beta.1
+  - @nocobase/dev-config@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+  - @nocobase/secrets@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.55
+
+### Patch Changes
+
+- ed9e0cb: Back up and restore only the configured KingbaseES schema, defaulting to public. Install matching sys_dump, sys_restore and ksql clients on the runtime node. The backup capabilities JSON now includes result.kingbase. Rebuild older applications with the updated CLI, server and backup library before deploying, backing up or restoring them on a new Host.
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- 3965d60: CLI plugins can add commands to another plugin's topic with `extendsTopic`. The CLI reports mismatched manifest and entry declarations and skips extensions with a warning when their target plugin is missing, keeping help and other commands available. Client plugins can use `parent` to add children to layout routes that declare both `componentLoader` and `children`.
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+  - @nocobase/backup@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/tar@0.1.0-beta.0
+
+## 1.0.0-beta.54
+
+### Minor Changes
+
+- eb4004e: Allow server plugins to declare configuration variants with isolated validation, redaction and storage policies. Add named entry helpers for settings routes and expose variant fields and write targets in configuration manifest and explain output.
+
+### Patch Changes
+
+- 56e12f7: Check secrets against the proposed provider type in `config set` so the CLI warns about shell history and catches environment variable names before saving. Document how to replace an entire entry when switching types in settings routes.
+- 4c6ce56: Show the NocoBase Pro registry URL in `config init` and `config check` when the KingbaseES, Dameng, or OceanBase driver is missing.
+- 998cdd5: Mark `@nocobase/app-plugin-approval` and `@nocobase/app-plugin-task-center` as deprecated in the application development Skill (existing applications can continue using them, while new applications are no longer guided to probe or install them). Emit deprecation warnings from `nocobase plugin register` and `nocobase plugin inspect` when a plugin declares `nocobase.pluginPolicy: "deprecated"`, and include optional `plugin.pluginPolicy` in `plugin inspect --json` output.
+- 1e23ad0: **Breaking change** — Remove the centralized `/settings/config` page, its client options, `GET /api/config`, `GET /api/config/status`, the remote `config items` and `config nodes` commands, and `configFormRegistryToken`. Plugins now own their settings pages, permissions and APIs. Use Interface and appearance for branding, layout and the default language, and Mailboxes for mail providers and runtime settings. Inspect configuration and node status locally with `nocobase config list`, `get` and `status`.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [fca1cdf]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+  - @nocobase/db@1.0.0-beta.35
+
+## 1.0.0-beta.53
+
+### Patch Changes
+
+- 2a91b6b: Check the installed backup library with `backup capabilities --json` before activating, backing up or restoring PostgreSQL applications. Rebuild older releases with the updated CLI, server and backup library. Reject mismatched tenant schemas before checking keys or changing data.
+
+  Keep the previous configuration when a dormant application fails the check. Docker reports image preparation errors separately and leaves active backups running during the check.
+
+- Updated dependencies [2a91b6b]
+  - @nocobase/backup@0.1.0-beta.3
+
+## 1.0.0-beta.52
+
+### Minor Changes
+
+- 9190175: Back up and restore local application files without connecting to an external database, keeping remote disks as references.
+
+### Patch Changes
+
+- e9d3901: Build and package the current workspace server code and linked plugins when deploying a local Default application.
+- Updated dependencies [6dfdd78]
+- Updated dependencies [9190175]
+  - @nocobase/app-server@5.0.0-beta.21
+
+## 1.0.0-beta.51
+
+### Patch Changes
+
+- 6961ba4: Runtime configuration is now a capability plugins build on. `app.config.toApiError()` and `app.config.requestRestart()` join `app.config.update()`, so a plugin changes its own settings from its own routes.
+
+  BREAKING: `PATCH /api/config` and `POST /api/config/restart` are removed, with the `config update` and `config restart` commands of an application's own CLI. Use `nocobase config set --target store`, or an application route that calls `app.config.update()`. `GET /api/config` and `GET /api/config/status` stay. The Application configuration page at `/settings/config` is read-only and no menu or settings page links to it.
+
+  The runtime configuration store is on by default (`config.store.type: database`) when `@nocobase/app-plugin-config` is registered and the application has a default database connection. Set `config.store.type: none` or `APP_CONFIG_STORE=none` to keep it off. With the store on, `nocobase config set` and `config unset` without `--target` change the store for every setting it can hold; add `--target file` where a script prepares `config.yml`. The installer keeps writing `--set` values to `config.yml`.
+
+  `FileStorageConfigLink` and `NotificationConfigLink` are removed from the page kits of the file and notification plugins; an ejected copy of their settings pages drops the import and the element.
+
+- f42755f: Keep the TypeScript standard library in production builds so plugins using the `typescript6` alias can resolve built-in globals during runtime type checks.
+- 55ceadd: Limit hosted tenant PostgreSQL backups and restores to the tenant's configured schema and reject restores to a different schema.
+- Updated dependencies [e63ec2e]
+- Updated dependencies [6961ba4]
+- Updated dependencies [55ceadd]
+  - @nocobase/app-server@5.0.0-beta.20
+  - @nocobase/backup@0.1.0-beta.2
+
+## 1.0.0-beta.50
+
+### Patch Changes
+
+- 8f206ff: Stop the development server on initial backend startup failure or a port conflict, prevent requests from reaching another application, and keep watching for fixes after a failed reload.
+
+## 1.0.0-beta.49
+
+### Minor Changes
+
+- 120b31c: Remove the built-in `file` configuration store (`config.store.type: file`, `config.store.path`, `config.store.shared`, `appFileConfigStore`, `CONFIG_STORE_FILE_UNDER_HOST`, and the `@nocobase/config/file-store` subpath export) and introduce `configStoreRegistryToken` with `ConfigStoreProvider` in `@nocobase/app-server` so plugins can register runtime configuration store backends selected by `config.store.type`, mirroring `configNotifierRegistryToken`.
+
+  `ConfigStore` in `@nocobase/config` now supports optional `supportsSecrets?: boolean` (replacing hardcoded `store.name === 'file'` secret checks) and optional `shutdown?(): Promise<void>`, which `ConfigStoreProvider` invokes when the application shuts down. Store registrations in `configStoreRegistryToken` accept `{ requiresDatabase?, createNodeStatusReader? }`, binding `configNodeStatusReaderToken` only for the active store so multiple store plugins can coexist without colliding. Selecting an unregistered non-`none` `config.store.type` explicitly falls back to disabled writes with a `CONFIG_STORE_DISABLED` warning listing registered stores.
+
+  `@nocobase/app-plugin-config` now registers the `database` store through `configStoreRegistryToken`, and its HTTP routes (`GET /api/config/status`, `POST /api/config/restart`, conflict handling) and `@nocobase/app-cli` (`config check`, `config status`, `config set|unset --target store`) resolve any registered store and optional node-status reader from the registry instead of hardcoding package names or store names. Updated the Default template's `config.example.yml` and the plugin development skill's configuration reference accordingly.
+
+  Deployments that previously configured `config.store.type: file` (or `APP_CONFIG_STORE=file`) now fall back to disabled runtime writes (`none`) with a `CONFIG_STORE_DISABLED` warning, and values stored in the standalone YAML store file are no longer loaded; move those values into `config.yml`, environment variables, or a registered configuration store such as `config.store.type: database`.
+
+### Patch Changes
+
+- 9fcbd08: Run `nocobase authorization check` to find inconsistent page, action and record access declarations before starting an application.
+- eecdac1: Show configuration write targets and revisions in one CLI lookup, discover settings by section, and report validation details and store-specific repair guidance.
+
+  Configuration discovery keeps `editable` consistent across the CLI and API and exposes `storeWritable` in the CLI. The Default template uses `APP_LOG_LEVEL` for the log level override.
+
+- 585f28e: Report missing configuration sections required by registered server plugins and their providers during configuration checks.
+- 0be93bb: Manage named mailers, notification channels and mail providers through the runtime configuration API and CLI. Credentials are sealed per field and resetting an entry restores its deployment values.
+- 4af2f32: The Plugins settings page no longer copies several commands at once: repairing, updating and, set apart, disabling an enabled plugin each have their own command block and copy button, so pasting an update or repair command can never disable the plugin. A copy that finishes after its dialog closed is no longer reported as copied in the next one, and the result is announced to screen readers. The disable command is withheld, with the reason, while enabled plugins still require the plugin (all of them, through other plugins too, in the order to disable them), while the application's own code imports it, or while its `package.json` declaration is missing; the enable command leaves optional plugins out and lists them apart. Commands start with the application's package manager.
+
+  A plugin's requirements now include the plugins it lists in `dependencies`, not only its non-optional peers, and an optional peer is never reported as a missing requirement. `classifyPluginRegistration` treats a plugin registered in some of its client, server and CLI composition roots but not all as `PARTIALLY_REGISTERED`, including a missing CLI registration, and returns the entries left out in `unregisteredEntries`; the page and `plugin inspect` say which part is missing.
+
+  `GET /api/foundation/plugins` answers with `Cache-Control: private, no-store`, rejects an empty or overlong `client` name, returns each plugin's `edition`, `pluginPolicy`, `unregisteredEntries` and `referencedBy` and the application's `packageManager`, and passes on documentation links only with `http:` or `https:` addresses. A failed manifest read is reported to that request and no longer cached as a missing plugin, a source checkout is read again on every request so a plugin registered under `pnpm dev` shows after a refresh, installed plugins are looked up no further than the application's workspace root, and the application's `package.json` beside the server directory is preferred over one at the archive root. `PluginSchema` and `PluginsMetaSchema` are exported as `ZodObject`s so an ejected route can extend them.
+
+  The page uses the standard page header with a Refresh button, keeps the loaded list with a notice when a refresh fails, tells an expired session and a missing permission apart from a failure, keeps the Needs attention filter selectable after nothing needs attention, offers Clear filters on an empty result, keeps the filter and search in the address, and follows the current list and language in an open dialog. It shows the edition a commercial plugin needs and marks a deprecated one, tells a preinstalled development dependency apart from a plugin that is only declared, stacks plugins below 1024px instead of squeezing their titles, uses theme status colors, translates the dialog's close button, and is available in Korean and Russian, for 12 languages.
+
+  `plugin register` refuses to enable a plugin while a non-optional plugin peer is neither registered nor named in the same command (`PLUGIN_REQUIREMENT_MISSING`). `plugin remove` refuses, like `plugin unregister`, while a registered plugin requires the plugin or the application's own code imports it. `plugin update` accepts a plugin the application only declares, such as a Skills-only plugin. `pnpm build` records each development plugin's `edition`, `pluginPolicy` and plugin dependencies for the deployed Plugins page.
+
+  `@nocobase/app-server/plugins/source-entries` now holds the composition-root editor `plugin register` and `plugin unregister` use (`listPluginSourceEntries`, `addPluginSourceEntry` and `removePluginSourceEntry`), and `findPluginSourceReferences` from `@nocobase/app-server/plugins` removes a plugin's registrations in memory with that same edit and counts every runtime import left in the application's code, including a default import the registration array does not use, so in a source checkout the page withholds the disable command exactly when `plugin unregister` and `plugin remove` refuse; parse results are cached per file while its text is unchanged. A deployed Plugins page offers the disable command directly: it is run in the source project, where the command line checks it. `plugin register` also requires the plugins a plugin lists in `dependencies`, and counts a declared Skills-only plugin as enabled. A deployment's record of a development plugin no longer counts an entry its `exports` exclude with `null`. A partly registered plugin names each part left out — its pages, its data and API, or its commands — and a failed workspace lookup is retried on the next request.
+
+- bfc4951: Route configuration edits automatically, report shadowed writes, and support validated JSON batches. Scripts that relied on the implicit file target for writable settings should pass `--target file`.
+- 585f28e: Enable validated scalar overrides for client settings, locale, logging, API limits, authentication, agents and mail. Refresh client settings on the next page request and restrict concurrency writes to the default backend selector.
+- 9dc1490: Show automatic sign-in and model token limits with their actual values, editor types and pending restart paths. Allow administrators to read explicitly declared non-secret scalars without publishing them to anonymous users.
+- 5e0140d: Resolve workspace TypeScript imports when running plugin commands from outside an application.
+- Updated dependencies [ead00ec]
+- Updated dependencies [585f28e]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [585f28e]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9dc1490]
+  - @nocobase/secrets@0.1.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/config@0.1.0-beta.6
+  - @nocobase/db@1.0.0-beta.34
+
+## 1.0.0-beta.48
+
+### Minor Changes
+
+- 6ae54eb: Declare which configuration paths are writable, how changes apply, which paths are secret, and which fields each driver accepts. Export those declarations and path types in a value-free build manifest, and report fields that do not belong to the selected variant.
+- a74b558: The runtime configuration store stays off by default (`config.store.type: none`); set `config.store.type: database` or `APP_CONFIG_STORE=database` to turn it on.
+
+  The configuration plugin serves `GET` and `PATCH /api/config`, `GET /api/config/status` and `POST /api/config/restart`, guarded by the new «Application configuration · View / Change» permission (`settings:config.application`, `read` / `update`) and closed to the built-in Agent. Each item reports the redacted value the running instance uses (with the value after a restart as `pendingValue`), source, default without the store (`baseValue`, `baseSource`), a stored value a higher layer hides, a `status` (`default`, `customized`, `pendingRestart`, `lockedByEnv`, `readonly`) and the store operations the caller may perform. Writes return `takesEffect` (`now`, `restart`, `restartAll`, `shadowed`) with a `hint`; `changed` says whether the store changed and `changedPaths` lists the paths; a value an environment variable shadows is saved and reported with the variable instead of being refused, writing the current value changes nothing, and writing the default keeps the entry with a `CONFIG_STORE_EQUALS_BASE` warning. Audit records of `config.update` and `config.restart` carry paths, operations, revisions and the restart scope, never values.
+
+  Instances share changes through a configuration notifier (`configNotifierRegistryToken`, `configNotifierToken`; the built-in `inProcess` adapter reaches one process, and a plugin registers one that reaches every instance) and poll the store revision every `config.sync.pollIntervalMs` (`APP_CONFIG_SYNC_POLL_MS`, 30 seconds by default). Each instance records its revision, pending restarts and errors in the `configNodes` table under `config.node.id` (`APP_CONFIG_NODE_ID`). `restartOrchestratorToken` lets a Host or cluster plugin restart instances. `app.config.items()` and `app.config.revisions()` describe the configuration for these entry points.
+
+  The CLI writes the store without a running server with `config set|unset --target store`, reads node status from the database with `config status`, explains a value layer by layer with `config get --explain`, lists values by state with `config list --status`, and moves stored values between environments with `config store export|import|clear`, keeping sensitive values, connection-string credentials, copies of secrets and keys below a sensitive name sealed. The plugin's permission labels are translated into every supported language. `config get --json` reports sources as the API does: a deployment source is `deployment` with its `sourceName` instead of `file`, and each item lists its store `actions`. Every committed `app.config.update()` call, not only the API, announces the change to other instances and records the node's status.
+
+- f54df1b: Write declared configuration values at runtime with revision checks and a database or YAML store. The runtime configuration store is off by default (`config.store.type: none`); set `config.store.type` or `APP_CONFIG_STORE` to `database` or `file` to turn it on. The Default template registers the store plugin and creates its tables either way. Configuration layers now include the deployment source list, file, store and environment in addition to defaults and legacy overrides. Reload reports only namespaces with live changes. Restart settings remain at their running values until startup loads the desired configuration. Switch the default concurrency backend for new lookups and change the application log level live. Existing acquired locks retain their backend, and a Host log level policy takes precedence. Values replaced for one process through `AppConfig.overrideRuntimeValues()` before startup stay above every layer, including the store, report `runtime` as their source and mark store writes they cover as shadowed. Startup checks only bootstrap settings before the store is read and everything else after it, configuration subscribers cannot reload or update from their callback, validation messages never include sensitive values, including numbers, and the YAML store reports a lock left by an exited process. Configuration snapshots show only published settings below a secret-looking name, such as `auth.emailAndPassword.enabled`, and mask such a group whole when it publishes nothing, so keys that are themselves credentials never appear, and a refused reload no longer becomes the base for later default merges.
+- 14b10c0: Check and export an application's OpenAPI document from the CLI using temporary SQLite databases and local queue, job and realtime backends. The Default template's check now validates application routes with the same rules used in the source repository.
+
+  When updating an existing Default application, syncing `nocobase openapi check` into `pnpm check` can surface issues in existing routes. If `tags` is missing, add the plugin name in PascalCase to the `tags` array in `describeRoute()`. Add a short `summary` and a stable `operationId` in `describeRoute()` where either is missing. Give each operation its own ID if two routes reuse one. For a business GET available to Agents, declare `runToken` in the route's security, accept scoped credentials, and map the CLI action to the route's permission. For a GET that stays closed to Agents, add a reason in `x-agent-read-opt-out` on that endpoint. Rerun `pnpm check` after the fixes.
+
+### Patch Changes
+
+- ab409f6: Harden runtime configuration writes: keys below a secret-looking mapping are named by their public parent in diffs, status, update results, audit records, provenance and validation issues, whose messages also mask such keys; a connection string with a credential is sealed in the database store, refused by the YAML store and redacted in every output, including libpq key-value strings with quotes or semicolons in values, semicolon strings with unparsable tokens and JDBC URLs. Node status no longer comes back after an instance stops, uses time-zone-aware timestamps and never counts a node that refused the latest revision as applied. The configuration routes answer for the YAML store, no store and no database with a clear error or the right revision, and a restart is audited with its outcome. On the command line, `config store clear` also removes entries the store cannot open and entries the configuration ignores and checks `--if-revision` and `--path` when nothing matches; store commands and `config status` work while the configuration is invalid so it can be repaired; `config get` and `config list` conceal copies of secrets an environment variable overrides and show published leaves below secret-looking names; `config list` reports warnings and the values an instance starting now runs with; `config unset` reports a stored value that still decides the path; and `config store export` reports entries it could not open and replaces an existing file atomically with owner-only permissions.
+- 4462812: A sealed configuration store value that the configured secrets keys cannot open, or plain text stored at a secret path, no longer stops the application: the path falls back to the value below the store, startup logs `CONFIG_STORE_UNSEALABLE` with only the path and reason, `config check` lists the path with a fix, and setting or unsetting the path replaces the entry without opening it. `@nocobase/app-plugin-config/server` exports `renameConfigStoreEntry()` and `removeConfigStoreEntry()` for plugin migrations that rename or remove a writable field, migrations can resolve the secrets service, and the plugin development Skill requires such a migration in the same change.
+- 0caea49: Mask sensitive URL query parameters and key-value connection string properties in `config get`, and redact exact copies of known secret values. Allow `config set` to create children beneath null YAML values while preserving comments.
+
+  `config get --json` now returns `status: "success"` where it previously returned `"success-noop"`. For configuration commands, dry runs and writes that leave the file unchanged still return `"success-noop"`.
+
+- 6ce66a2: Give OpenAPI checks actionable business permission guidance, quiet temporary application logs unless requested, and explain how to match the exported session cookie name to a running application.
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [0caea49]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/config@0.1.0-beta.5
+  - @nocobase/logging@0.1.0-beta.9
+
+## 1.0.0-beta.47
+
+### Minor Changes
+
+- ba83269: Add a comment-preserving YAML editor at `@nocobase/config/yaml-editor` and expose `ConfigChange` from `@nocobase/config`.
+
+  Add `config get` to inspect effective values with redacted secrets and `config unset` to remove YAML keys. Both write commands now support `--dry-run` and `--if-revision`. Under `--json`, the shared envelope is unchanged and configuration commands report their structured fields under `result.data`. For compatibility, `config set` also retains `result.configFile` and `result.changed`. Its data adds `revision`, `created`, `unchanged`, `unknownToDefaults`, `shadowed` and `unconfirmed`. The new unset data carries `configFile`, `revision`, `removed`, `missing`, `fallback`, `shadowed` and `unconfirmed`. Both writes add `planned` on a dry run. Get returns `revision`, `items` and `missing`. A dry run or a command that changes no file reports `success-noop`.
+
+  `config get` redacts URLs with passwords, including those inside lists. A write blocked by an existing lock reports `CONFIG_FILE_LOCKED` with `error.details.lockPath`.
+
+  Document configuration inspection, previews, revision checks and fallbacks in the application development and deployment Skills.
+
+- c48fc3c: An application can take over a page or an API route it does not own. `nocobase plugin eject <package> <unit...>` copies a plugin's page or endpoint into `client/overrides/<package>/` or `server/overrides/<package>/`, at the path it has in the plugin, and generates the registrations in `client/overrides/index.ts` and `server/overrides/index.ts`; `--list`, `--status`, `--merged`, `--check`, `--sync` and `--remove` list, compare, record, verify, regenerate and undo. A route that cannot be ejected is overridden by a module written by hand under `server/overrides/_app/`.
+
+  The server runtime definition accepts `apiRouteOverrides`: each route takes the place of the plugin or framework route with the same method and path, in place, or takes a single path under a catch-all route such as `/auth/*`. Start fails when an override matches nothing and when an endpoint is overridden twice, and `Application#overriddenApiRoutes` lists what was taken over. A client route component override keeps the route's presentation with `presentation: 'inherit'`.
+
+  User management is the first plugin written this way: every endpoint is one route file built from `@nocobase/app-plugin-users/server/route-kit`, the Users list and the user form are thin pages built from exported hooks and components, the client is published as TypeScript source with declarations, and the package ships its server source. On a phone the Users list now keeps its table rather than showing a card per user. An anonymous request to a path under `/api/users/` that no route answers is now `404` instead of `401`.
+
+  The Default template wires both registration modules into its runtime and tests that every overridden route requires sign-in and that the directories match their registrations, with `requestOverriddenApiRoutesAnonymously()` and the `application` option of `renderWithApp()` from `@nocobase/app-testing`. The application, upgrade, plugin development and Users Skills describe the workflow.
+
+### Patch Changes
+
+- f4e2488: Publish source and support ejecting pages and API routes from the database explorer, demo mode, file, foundation, i18n, notification, in-app notification, web push, scheduler, table views and verification plugins. The eject command also accepts hyphenated client route names.
+- Updated dependencies [ba83269]
+- Updated dependencies [c48fc3c]
+  - @nocobase/config@0.1.0-beta.4
+  - @nocobase/app-server@5.0.0-beta.17
+
+## 1.0.0-beta.46
+
+### Minor Changes
+
+- 049ce37: Support configurable CLI distribution paths and package installed Node.js CLI products with `nocobase cli build --package`.
+
+### Patch Changes
+
+- a5b0f1d: Fix a Windows development startup timeout when Vite inherits the dev worker's input pipe.
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+  - @nocobase/app-server@5.0.0-beta.16
+
 ## 1.0.0-beta.45
 
 ### Patch Changes

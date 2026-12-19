@@ -20,8 +20,12 @@ database/main/migrations/      Schema changes
 database/main/seeds/           Required initial data
 database/main/collections/     Generated Collection artifacts; regenerate, never edit
 cli/commands/             Commands this application owns
+client/overrides/         Pages taken over from plugins; index.ts is generated
+server/overrides/         API routes taken over from plugins or the framework; index.ts is generated
 tests/                    Tests; never beside the source
 ```
+
+`client/overrides/` and `server/overrides/` hold the application's versions of pages and API routes it does not own: see [plugin overrides](plugin-overrides.md).
 
 A page with children or page-local helpers uses a folder with `index.tsx`; child folders mirror route paths. Keep page-local components and data in that folder, reserving `client/components/` for application-wide components. See [child routes](frontend/references/child-routes.md) for examples.
 

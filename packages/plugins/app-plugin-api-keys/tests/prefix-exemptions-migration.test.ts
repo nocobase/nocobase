@@ -142,6 +142,7 @@ describe('listing the roles already named in the prefix reserved for system keys
 
     // Only the list's own migration rolls back: the system keys stay registered.
     expect((await apiKeys.rollback()).rolledBack).toEqual([
+      '202612190001_api_keys_rules_config_store',
       '202611220004_api_keys_prefix_exemptions',
     ]);
     await apiKeys.latest();
@@ -242,6 +243,7 @@ describe('listing the roles already named in the prefix reserved for system keys
     await apiKeys.latest();
     expect(await listed(created)).toEqual(['system-key-sales']);
     expect((await apiKeys.rollback()).rolledBack).toEqual([
+      '202612190001_api_keys_rules_config_store',
       '202611220004_api_keys_prefix_exemptions',
     ]);
     await apiKeys.latest();

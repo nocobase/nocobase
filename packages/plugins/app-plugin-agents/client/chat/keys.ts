@@ -15,8 +15,12 @@ export const chatKeys: {
   readonly configuration: (
     id: string,
   ) => readonly ['agents', 'chat', 'configuration', string];
+  readonly runners: (
+    id: string,
+  ) => readonly ['agents', 'chat', 'runners', string];
   readonly agents: readonly ['agents', 'chat', 'agents'];
   readonly models: readonly ['agents', 'chat', 'models'];
+  readonly chatAgentModels: readonly ['agents', 'chat', 'models', 'chatAgents'];
   readonly preferences: readonly ['agents', 'chat', 'preferences'];
   readonly settings: readonly ['agents', 'chat', 'settings'];
   readonly presets: readonly ['agents', 'chat', 'presets'];
@@ -26,8 +30,10 @@ export const chatKeys: {
   list: (query) => ['agents', 'chat', 'conversations', query],
   conversation: (id) => ['agents', 'chat', 'conversation', id],
   configuration: (id) => ['agents', 'chat', 'configuration', id],
+  runners: (id) => ['agents', 'chat', 'runners', id],
   agents: agentsKeys.chatAgents,
   models: ['agents', 'chat', 'models'],
+  chatAgentModels: ['agents', 'chat', 'models', 'chatAgents'],
   preferences: ['agents', 'chat', 'preferences'],
   settings: ['agents', 'chat', 'settings'],
   presets: ['agents', 'chat', 'presets'],

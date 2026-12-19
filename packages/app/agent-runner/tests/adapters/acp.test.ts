@@ -1,3 +1,4 @@
+import * as detection from '../../src/agent/adapters/detect-exec.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import {
   chmod,
@@ -11,6 +12,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { acpSpec, createAcpAdapter } from '../../src/agent/adapters/acp.ts';
+import { EventSpool } from '../../src/core/events.ts';
+import { ApiClient } from '../../src/lib/http.ts';
 import { loadAdapters } from '../../src/agent/adapters/registry.ts';
 import type {
   AdapterEvent,
@@ -19,6 +22,9 @@ import type {
 import {
   AGENT_TOOLS,
   DEFAULT_AGENT_TOOLS,
+  EventsRequestSchema,
+  MAX_EVENT_TOOL_LENGTH,
+  type RunEvent,
   NATIVE_AGENT_TOOLS,
 } from '../../src/protocol/index.ts';
 
@@ -140,7 +146,7 @@ it('resolves native adapters first, deduplicates catalog identities and refuses 
   expect(loadAdapters({}, [], {}, [])).toEqual(new Map());
 });
 
-it('orders the tool list without adding Antigravity to any default selection', () => {
+it('orders the tool list and defaults new runners to Codex and Claude', () => {
   expect(AGENT_TOOLS).toEqual([
     'claude',
     'codex',
@@ -161,56 +167,123 @@ it('orders the tool list without adding Antigravity to any default selection', (
     'cline',
     'amp',
     'vibe',
+    'command-code',
     'gemini',
+    'trae',
   ]);
   expect(DEFAULT_AGENT_TOOLS).toEqual(['codex', 'claude']);
   expect(NATIVE_AGENT_TOOLS).toEqual(['claude', 'codex', 'opencode', 'pi']);
 });
 
-it('distinguishes a missing Antigravity CLI from an installed one that needs login', async () => {
-  const spec = acpSpec('antigravity')!;
-  const f = await fixture('auth');
-  const env = { ...f.env, PATH: '' };
-  await expect(createAcpAdapter(spec, env).detect()).resolves.toEqual({
-    installed: false,
-    authenticated: false,
-    status: 'notInstalled',
-  });
-  const bin = path.join(f.root, '.local', 'bin');
-  await mkdir(bin, { recursive: true });
-  const executable = path.join(bin, 'agy');
-  const acpFixture = path.resolve(
-    import.meta.dirname,
-    '../fixtures/acp-agent.mjs',
-  );
-  await writeFile(
-    executable,
-    `#!${process.execPath}
-if (process.argv[2] !== 'acp') process.exit(1);
+it.each([
+  ['antigravity', 'agy', ['acp'], 'agy acp --login'],
+  ['command-code', 'command-code', ['acp'], 'command-code login'],
+  ['trae', 'traecli', ['acp', 'serve'], 'traecli login'],
+] as const)(
+  'detects missing, signed-out and ready %s installations',
+  async (tool, command, args, signIn) => {
+    const spec = acpSpec(tool)!;
+    const f = await fixture('auth');
+    const bin = path.join(f.root, '.local', 'bin');
+    const env = { ...f.env, PATH: tool === 'command-code' ? bin : '' };
+    const adapter = createAcpAdapter(spec, env);
+    await expect(adapter.detect()).resolves.toEqual({
+      installed: false,
+      authenticated: false,
+      status: 'notInstalled',
+    });
+    await mkdir(bin, { recursive: true });
+    const acpFixture = path.resolve(
+      import.meta.dirname,
+      '../fixtures/acp-agent.mjs',
+    );
+    await writeFile(
+      path.join(bin, command),
+      `#!${process.execPath}
+if (JSON.stringify(process.argv.slice(2)) !== ${JSON.stringify(JSON.stringify(args))}) process.exit(1);
 void import(${JSON.stringify(acpFixture)});
 `,
-    { mode: 0o755 },
-  );
-  const adapter = createAcpAdapter(spec, env);
-  await expect(adapter.detect()).resolves.toMatchObject({
-    installed: true,
-    authenticated: false,
-    status: 'needsLogin',
-    statusReason: 'notLoggedIn',
-    statusDetail:
-      'Run agy acp --login on the runtime as the account that runs the Runner, then detect again.',
-  });
-  env.ACP_FIXTURE_VARIANT = '';
-  await expect(adapter.detect()).resolves.toMatchObject({
-    installed: true,
-    authenticated: true,
-    status: 'ready',
-    models: [
-      { id: 'one', name: 'Model One' },
-      { id: 'two', name: 'Model Two' },
-    ],
-  });
-});
+      { mode: 0o755 },
+    );
+    await expect(adapter.detect()).resolves.toMatchObject({
+      installed: true,
+      authenticated: false,
+      version: '1.2.3',
+      status: 'needsLogin',
+      statusReason: 'notLoggedIn',
+      statusDetail: `Run ${signIn} on the runtime as the account that runs the Runner, then detect again.`,
+    });
+    env.ACP_FIXTURE_VARIANT = 'permission';
+    env.ACP_FIXTURE_MODES =
+      tool === 'command-code' ? 'default,bypass' : 'default,bypass_permissions';
+    await expect(adapter.detect()).resolves.toMatchObject({
+      installed: true,
+      authenticated: true,
+      version: '1.2.3',
+      status: 'ready',
+      models: [
+        { id: 'one', name: 'Model One' },
+        { id: 'two', name: 'Model Two' },
+      ],
+    });
+    const messages = await f.messages();
+    const methods = messages.map(({ method }) => method);
+    expect(methods).not.toContain('session/prompt');
+    expect(methods).not.toContain('session/set_mode');
+    expect(methods).not.toContain('session/set_config_option');
+    expect(messages).toContainEqual(
+      expect.objectContaining({
+        id: 'permission-1',
+        result: { outcome: { outcome: 'cancelled' } },
+      }),
+    );
+  },
+);
+
+it.each([
+  ['default,bypass_permissions', 'bypass_permissions'],
+  ['default,auto', null],
+] as const)(
+  'sets the advertised full-access mode before prompting TRAE (%s)',
+  async (modes, selectedMode) => {
+    const f = await fixture('legacy', {}, { ACP_FIXTURE_MODES: modes });
+    const adapter = createAcpAdapter(
+      {
+        ...acpSpec('trae')!,
+        launchers: [
+          {
+            command: path.basename(process.execPath),
+            dirs: [path.dirname(process.execPath)],
+            args: [
+              path.resolve(import.meta.dirname, '../fixtures/acp-agent.mjs'),
+            ],
+          },
+        ],
+      },
+      f.env,
+    );
+    const result = await adapter.start(f.session).result;
+    expect(result).toMatchObject({ exit: 'completed' });
+    const requests = (await f.messages()).filter(({ method }) =>
+      [
+        'session/set_mode',
+        'session/set_config_option',
+        'session/prompt',
+      ].includes(method),
+    );
+    expect(requests).toMatchObject(
+      selectedMode
+        ? [
+            {
+              method: 'session/set_mode',
+              params: { sessionId: 'fixture-session', modeId: selectedMode },
+            },
+            { method: 'session/prompt' },
+          ]
+        : [{ method: 'session/prompt' }],
+    );
+  },
+);
 
 it.each(['', 'legacy', 'unsupported', 'auth', 'initializeAuth', 'permission'])(
   'detects %s without a prompt and distinguishes authentication from authMethods',
@@ -707,7 +780,15 @@ it('starts dsh with the full-access permission environment', async () => {
 it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
   'runs %s in the task directory, applies the model and suppresses load replay',
   async (variant) => {
-    const f = await fixture(variant);
+    const commandCode = acpSpec('command-code')!;
+    const f =
+      variant === '' || variant === 'resume'
+        ? await fixture(
+            variant,
+            { id: commandCode.id, modes: commandCode.modes, allowAll: false },
+            { ACP_FIXTURE_AGENT_NAME: commandCode.name },
+          )
+        : await fixture(variant);
     const handle = f.adapter.start({
       ...f.session,
       resumeSessionId: 'fixture-session',
@@ -726,9 +807,17 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
     const transcript = JSON.stringify(events);
     expect(transcript).toContain('Task instructions');
     expect(transcript).toContain('Task input');
-    expect(transcript).toContain(`cwd=${f.root}`);
+    expect(transcript).toContain(
+      `cwd=${f.root} model=${variant === 'unsupported' ? 'one' : 'two'}`,
+    );
     expect(transcript).not.toContain('REPLAY MUST NOT APPEAR');
-    expect(events.filter((event) => event.type === 'toolUse')).toHaveLength(1);
+    expect(events.filter((event) => event.type === 'toolUse')).toMatchObject([
+      {
+        tool: 'Read',
+        input: { kind: 'read', title: 'Read', path: 'test' },
+        meta: { toolUseId: 'tool-1' },
+      },
+    ]);
     expect(events.filter((event) => event.type === 'toolResult')).toHaveLength(
       1,
     );
@@ -742,9 +831,59 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
   },
 );
 
-it.each(['misapply', 'network', 'auth', 'promptAuth'])(
+it('reports late ACP tool details using the original call id', async () => {
+  const f = await fixture('late-tool-details');
+  const handle = f.adapter.start(f.session);
+  const steps: AdapterEvent[] = [];
+  for await (const event of handle.events) {
+    if (event.type === 'toolUse' || event.type === 'toolResult')
+      steps.push(event);
+  }
+  expect(await handle.result).toMatchObject({ exit: 'completed' });
+  const meta = { toolUseId: 'tool-1' };
+  const details = {
+    kind: 'read',
+    locations: [{ path: '/work/example.txt', line: 2 }],
+    offset: 2,
+  };
+  expect(steps).toMatchObject([
+    {
+      type: 'toolUse',
+      tool: 'Opening file',
+      input: { title: 'Opening file', offset: 2 },
+      meta,
+    },
+    {
+      type: 'toolUse',
+      tool: 'Opening file',
+      input: { ...details, title: 'Opening file' },
+      meta,
+    },
+    {
+      type: 'toolUse',
+      tool: 'Read example.txt',
+      input: { ...details, title: 'Read example.txt' },
+      meta,
+    },
+    {
+      type: 'toolResult',
+      tool: 'Read example.txt',
+      output: 'read result',
+      meta: { ...meta, isError: false },
+    },
+  ]);
+});
+
+it.each([
+  ['misapply', 'modelUnavailable'],
+  ['network', 'toolProcess'],
+  ['modelSwitchRejected', 'modelUnavailable'],
+  ['modelServiceOutage', 'toolNetwork'],
+  ['auth', 'toolAuth'],
+  ['promptAuth', 'toolAuth'],
+])(
   'stops %s without a silent model or session fallback',
-  async (variant) => {
+  async (variant, reason) => {
     const f = await fixture(variant);
     const handle = f.adapter.start({
       ...f.session,
@@ -753,14 +892,7 @@ it.each(['misapply', 'network', 'auth', 'promptAuth'])(
     });
     expect(await handle.result).toMatchObject({
       exit: 'error',
-      error: {
-        reason:
-          variant === 'misapply'
-            ? 'modelUnavailable'
-            : variant.includes('Auth') || variant === 'auth'
-              ? 'toolAuth'
-              : 'toolProcess',
-      },
+      error: { reason },
     });
     const methods = (await f.messages()).map((message) => message.method);
     if (variant !== 'promptAuth')
@@ -793,6 +925,51 @@ it('keeps the tool’s own words alongside the fixed sign-in instruction when a 
   expect(result.error?.message).toContain('then detect again');
   expect(result.error?.message).toContain('Fixture error');
 });
+
+it.each(['raw-command', 'title-only'])(
+  'reports a long ACP command with %s input and continues streaming',
+  async (variant) => {
+    const command = `echo '${'界💡'.repeat(100)}'`;
+    const f = await fixture(variant, {}, { ACP_FIXTURE_LONG_COMMAND: command });
+    const received: RunEvent[] = [];
+    const client = new ApiClient({
+      server: 'http://fixture.test',
+      headers: {},
+      fetch: async (_url, request) => {
+        const parsed = EventsRequestSchema.safeParse(
+          JSON.parse(String(request?.body)),
+        );
+        if (!parsed.success)
+          return Response.json({ error: 'Invalid events' }, { status: 400 });
+        received.push(...parsed.data.events);
+        return Response.json({ data: {} });
+      },
+    });
+    const spool = EventSpool.open({
+      runsDir: f.root,
+      runId: 'long-command',
+      client,
+      firstSeq: 1,
+    });
+    const handle = f.adapter.start(f.session);
+    for await (const event of handle.events) {
+      spool.push(event);
+      if (event.type === 'toolUse') await spool.flush();
+    }
+    expect(await handle.result).toMatchObject({ exit: 'completed' });
+    expect(await spool.drain(1_000)).toBe(true);
+    const use = received.find((event) => event.type === 'toolUse');
+    const result = received.find((event) => event.type === 'toolResult');
+    expect(use?.tool?.length).toBeLessThanOrEqual(MAX_EVENT_TOOL_LENGTH);
+    expect(result?.tool).toBe(use?.tool);
+    expect(use?.input).toEqual({
+      kind: 'execute',
+      title: command,
+      ...(variant === 'raw-command' ? { command } : {}),
+    });
+    expect(received.at(-1)?.content).toBe('continued after the command');
+  },
+);
 
 it('merges a turn’s small consecutive text chunks into about one event instead of one per chunk', async () => {
   const f = await fixture('chunky');
@@ -949,5 +1126,245 @@ it.each(['max_tokens', 'refusal', 'cancelled', 'crash'])(
     expect(ends[0].content).toBe(
       variant === 'crash' ? undefined : 'Partial safe answer.',
     );
+  },
+);
+
+it.each([
+  [429, 'Quota exceeded', 'toolQuota'],
+  [-32603, 'Your quota has been exhausted', 'toolQuota'],
+  [429, 'Usage limit reached', 'toolQuota'],
+  [-32603, 'insufficient credit balance', 'toolQuota'],
+  [429, 'Rate limit exceeded. Try again later.', 'toolRateLimit'],
+  [429, 'Service error', 'toolRateLimit'],
+  [-32603, 'RESOURCE_EXHAUSTED', 'toolRateLimit'],
+  [-32603, 'Resource has been exhausted', 'toolRateLimit'],
+  [-32603, 'No capacity available for model gemini-4-neon', 'toolRateLimit'],
+  [429, 'RESOURCE_EXHAUSTED: Requests per day exceeded', 'toolQuota'],
+  [
+    429,
+    'RESOURCE_EXHAUSTED: requests per minute quota exceeded',
+    'toolRateLimit',
+  ],
+  [503, 'upstream unavailable', 'toolNetwork'],
+  [-32603, 'Connection closed', 'toolNetwork'],
+  [401, 'Sign in', 'toolAuth'],
+  [403, 'model not found', 'modelUnavailable'],
+])('classifies ACP request errors (%s %s)', async (code, message, reason) => {
+  const f = await fixture(
+    '',
+    {},
+    { ACP_FIXTURE_ERROR: JSON.stringify({ code, message }) },
+  );
+  const handle = f.adapter.start(f.session);
+  expect(await handle.result).toMatchObject({
+    exit: 'error',
+    error: { reason },
+  });
+  const events: AdapterEvent[] = [];
+  for await (const event of handle.events) events.push(event);
+  expect(events.some((event) => event.meta?.quota)).toBe(
+    reason === 'toolQuota',
+  );
+});
+
+it.each([
+  ['gemini', undefined, 'toolRateLimit'],
+  ['antigravity', undefined, 'toolRateLimit'],
+  ['gemini', 'No capacity available for model gemini-4-neon', 'toolRateLimit'],
+  [
+    'antigravity',
+    'No capacity available for model gemini-4-neon',
+    'toolRateLimit',
+  ],
+  ['gemini', 'Quota exhausted', 'toolQuota'],
+  ['antigravity', 'Quota exhausted', 'toolQuota'],
+])(
+  'classifies structured %s service errors (%s) without reading the prompt',
+  async (id, message, reason) => {
+    const f = await fixture(
+      '',
+      { id },
+      {
+        ACP_FIXTURE_TURNS: '[]',
+        ACP_FIXTURE_ERROR: JSON.stringify({
+          code: -32603,
+          message: 'Service error',
+          data: {
+            error: { code: 429, status: 'RESOURCE_EXHAUSTED', message },
+            prompt: 'HTTP 503 or quota exhausted',
+          },
+        }),
+      },
+    );
+    const execute = vi.fn<detection.DetectExecFn>(async () => ({
+      code: 0,
+      stdout: JSON.stringify({
+        command: {
+          data: {
+            groups: [
+              {
+                name: 'Gemini Models',
+                buckets: [{ window: '5h', remaining_fraction: 0.5 }],
+              },
+            ],
+          },
+        },
+      }),
+    }));
+    using probe = vi.spyOn(detection, 'detectExec').mockReturnValue(execute);
+    const handle = f.adapter.start({ ...f.session, model: 'gemini-4-neon' });
+    const events: AdapterEvent[] = [];
+    for await (const event of handle.events) events.push(event);
+    expect((await handle.result).error?.reason).toBe(reason);
+    const quota = events.find((event) => event.meta?.quota)?.meta?.quota;
+    if (reason === 'toolRateLimit') {
+      expect(probe).not.toHaveBeenCalled();
+      expect(quota).toBeUndefined();
+    } else {
+      expect(quota).toMatchObject({
+        windows: [
+          ...(id === 'antigravity'
+            ? [{ window: 'five_hour', usedPercent: 50, exhausted: false }]
+            : []),
+          { window: 'account', exhausted: true },
+        ],
+      });
+    }
+  },
+);
+
+const steps = JSON.stringify([
+  {
+    inputTokens: 9187,
+    outputTokens: 21,
+    cachedReadTokens: 0,
+    cachedWriteTokens: 0,
+    thoughtTokens: 19,
+    totalTokens: 9208,
+  },
+  { inputTokens: 'bad', outputTokens: 10 },
+  {
+    inputTokens: 10,
+    outputTokens: 4,
+    cachedReadTokens: 3,
+    cachedWriteTokens: 1,
+    thoughtTokens: 2,
+    totalTokens: 14,
+  },
+]);
+it.each([
+  ['quota', 'error', 'ok'],
+  ['usageWarning', 'error', 'ok'],
+  ['notice', 'error', 'ok'],
+  ['explanation', 'completed', 'ok'],
+  ['quota', 'error', 'timeout'],
+  ['quota', 'error', 'invalid'],
+  ['usage', 'completed', 'timeout'],
+  ['usage', 'completed', 'ok'],
+  ['hang', 'aborted', 'skip'],
+  ['crash', 'error', 'skip'],
+])(
+  'retains Antigravity usage on %s with %s result and %s quota query',
+  async (variant, exit, query) => {
+    const f = await fixture(
+      variant,
+      { id: 'antigravity' },
+      { ACP_FIXTURE_TURNS: steps },
+    );
+    const execute = vi.fn<detection.DetectExecFn>(async () => {
+      if (query === 'timeout')
+        throw new DOMException('Timed out', 'TimeoutError');
+      return {
+        code: 0,
+        stdout:
+          query === 'invalid'
+            ? '{'
+            : JSON.stringify({
+                command: {
+                  data: {
+                    groups: [
+                      {
+                        name: 'Gemini Models',
+                        buckets: [
+                          {
+                            window: '5h',
+                            remaining_fraction: exit === 'completed' ? 0.5 : 0,
+                            reset_time: '2030-12-21T06:18:27Z',
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              }),
+      };
+    });
+    using probe = vi.spyOn(detection, 'detectExec').mockReturnValue(execute);
+    const control = new AbortController();
+    const handle = f.adapter.start({
+      ...f.session,
+      model: 'gemini-4-neon',
+      abort: control.signal,
+    });
+    const events: AdapterEvent[] = [];
+    for await (const event of handle.events) {
+      events.push(event);
+      if (
+        variant === 'hang' &&
+        event.content === 'context' &&
+        events.filter((e) => e.content === 'context').length === 3
+      )
+        control.abort();
+    }
+    const usage = [
+      {
+        tool: 'antigravity',
+        model: 'gemini-4-neon',
+        ...(variant === 'usage'
+          ? { inputTokens: 5, outputTokens: 3 }
+          : {
+              inputTokens: 9197,
+              outputTokens: 25,
+              cacheReadTokens: 3,
+              cacheWriteTokens: 1,
+              reasoningTokens: 21,
+            }),
+      },
+    ];
+    const result = await handle.result;
+    expect(result.exit).toBe(exit);
+    expect(result.usage).toEqual(usage);
+    expect(
+      events.filter((e) => e.type === 'usage').map((e) => e.meta?.usage),
+    ).toEqual([usage]);
+    expect(execute).toHaveBeenCalledTimes(query === 'skip' ? 0 : 1);
+    if (query === 'skip') return;
+    expect(probe).toHaveBeenCalledWith(f.env);
+    expect(execute.mock.calls[0][1]).toEqual(['usage', '--json']);
+    expect(execute.mock.calls[0][2]?.signal).toBeDefined();
+    if (exit === 'error') expect(result.error?.reason).toBe('toolQuota');
+    const reports = events
+      .filter((e) => e.content === 'quota')
+      .map((e) => e.meta?.quota);
+    if (query !== 'ok' && exit === 'completed') expect(reports).toEqual([]);
+    else
+      expect(reports).toEqual([
+        {
+          windows: [
+            {
+              scope: 'provider',
+              target: 'gemini',
+              exhausted: exit === 'error',
+              ...(query === 'ok'
+                ? {
+                    window: 'five_hour',
+                    usedPercent: exit === 'error' ? 100 : 50,
+                    resetsAt: '2030-12-21T06:18:27.000Z',
+                  }
+                : { window: 'account', resetsAt: null }),
+            },
+          ],
+        },
+      ]);
   },
 );

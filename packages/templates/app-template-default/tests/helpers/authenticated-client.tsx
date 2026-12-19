@@ -6,6 +6,7 @@ import { afterAll, beforeAll, onTestFinished, vi } from 'vitest';
 import { act, waitFor } from '@testing-library/react';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
 import { renderWithApp } from '@nocobase/app-testing/client';
+import type { AppClientPlugin } from '@nocobase/app-client/plugins';
 import authorization from '@nocobase/app-plugin-authorization/client/plugin';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { PermissionGrant } from '@nocobase/authorization/core';
@@ -35,6 +36,8 @@ export async function renderAuthenticatedClient(
     locale?: string;
     /** `false` leaves out the three rule plugins the application registers, as an application without them. */
     rulePlugins?: boolean;
+    /** Additional client plugins registered for a test. */
+    extraPlugins?: readonly AppClientPlugin[];
     prepare?: (server: TestApp, session: TestSession) => Promise<void>;
     namespaces?: NonNullable<Parameters<typeof renderWithApp>[1]>['namespaces'];
     beforeRequest?: (request: Request) => void | Promise<void>;
@@ -179,12 +182,18 @@ async function renderClient(
       ...(options.rulePlugins === false
         ? []
         : [defaultAccess(), sharingRules(), restrictionRules()]),
+      ...(options.extraPlugins ?? []),
     ],
     namespace: packageMetadata.name,
     namespaces: {
       '@nocobase/app-plugin-users': users().locales!,
       ...options.namespaces,
-      [packageMetadata.name]: {
+    },
+    // The application's namespace, as in the running application: what `APP_NS` names and every other namespace,
+    // including a plugin page this application ejected, falls back to.
+    application: {
+      namespace: packageMetadata.name,
+      resources: {
         'en-US': async () => ({ default: enUS }),
         'zh-CN': async () => ({ default: zhCN }),
       },

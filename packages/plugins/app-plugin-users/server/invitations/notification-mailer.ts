@@ -2,6 +2,7 @@
 import { loggingToken } from '@nocobase/app-server/logging';
 import {
   resolveMailSenderFactory,
+  type MailSender,
   type MailersConfig,
 } from '@nocobase/app-server/mailers';
 import { MailExecutions } from '@nocobase/mailer';
@@ -29,48 +30,116 @@ function asError(value: unknown): Error {
       });
 }
 
+/** The invitation sender as one selection made: its key, and the sender or legacy channel it chose, if any. */
+interface InvitationSelection {
+  readonly key: string;
+  readonly sender?: MailSender;
+  readonly channel?: string;
+}
+
+/**
+ * The invitation mailer. Which mailer or legacy channel sends is chosen again from the configuration at each
+ * invitation, so the first mailer added on a settings page, or a changed default, is used without a restart; an
+ * invitation already being sent finishes on the sender it started with, which then closes.
+ */
 export function createNotificationMailer(
   app: AppPluginApplication,
 ): InvitationMailer & { close(): Promise<void> } {
-  const config = app.config.get<UsersConfig>('users')?.invitations;
   const factory = resolveMailSenderFactory(
     app.container,
     app.config.get<MailersConfig>('mailers') ?? {},
   );
-  const explicit = config?.mailer;
-  const selected = selectInvitationEmailChannel(config, factory.defaultMailer);
-  const direct = selected.kind === 'mailer';
-  // The invitation adapter owns this sender; it allocates no transport until the first invitation.
-  const sender = direct
-    ? factory.create(
-        explicit,
-        explicit === undefined ? 'mailers.default' : 'users.invitations.mailer',
-      )
-    : undefined;
-  const name = selected.name;
-  const channel = app.config.get<{
-    channels?: Readonly<Record<string, { enabled?: boolean }>>;
-  }>('notification')?.channels?.[name];
-  if (!direct && (!channel || channel.enabled === false)) {
-    return { ...unconfiguredMailer, close: () => Promise.resolve() };
-  }
   const logger = app.container.has(loggingToken)
     ? app.container.resolve(loggingToken).getLogger('users')
     : undefined;
-  if (explicit !== undefined && config?.emailChannel !== undefined)
-    logger?.warn(
-      {},
-      'users.invitations.emailChannel is unused; users.invitations.mailer takes precedence. Migrate legacy selections to mailers.',
+  const warned = new Set<string>();
+  const warnOnce = (message: string): void => {
+    if (warned.has(message)) return;
+    warned.add(message);
+    logger?.warn({}, message);
+  };
+  let current: InvitationSelection | undefined;
+  const running = new Map<MailSender, Set<Promise<unknown>>>();
+  const retired = new Set<Promise<void>>();
+  const retire = (sender: MailSender): void => {
+    const done = Promise.allSettled([...(running.get(sender) ?? [])])
+      .then(() => {
+        running.delete(sender);
+        return sender.close();
+      })
+      .catch(() => undefined);
+    retired.add(done);
+    void done.then(() => retired.delete(done));
+  };
+  /** Selects again when the configuration changed what invitations use. */
+  const select = (initial: boolean): InvitationSelection => {
+    const config = app.config.get<UsersConfig>('users')?.invitations;
+    const explicit = config?.mailer;
+    const selected = selectInvitationEmailChannel(
+      config,
+      factory.defaultMailer,
     );
-  else if (!direct)
-    logger?.warn(
-      {},
-      'Legacy invitation email channels remain supported. Migrate users.invitations.emailChannel to mailers.',
+    const direct = selected.kind === 'mailer';
+    const channel = direct
+      ? undefined
+      : app.config.get<{
+          channels?: Readonly<Record<string, { enabled?: boolean }>>;
+        }>('notification')?.channels?.[selected.name];
+    const key = JSON.stringify(
+      direct
+        ? {
+            mailer: explicit ?? null,
+            ready: factory.provider(explicit) !== undefined,
+          }
+        : {
+            channel: selected.name,
+            enabled: channel?.enabled !== false && !!channel,
+          },
     );
+    if (current?.key === key) return current;
+    let next: InvitationSelection;
+    if (direct) {
+      let sender: MailSender | undefined;
+      try {
+        // It allocates no transport until the first invitation.
+        sender = factory.create(
+          explicit,
+          explicit === undefined
+            ? 'mailers.default'
+            : 'users.invitations.mailer',
+        );
+      } catch (error) {
+        if (initial) throw error;
+      }
+      next = { key, ...(sender ? { sender } : {}) };
+    } else {
+      next = {
+        key,
+        ...(channel && channel.enabled !== false
+          ? { channel: selected.name }
+          : {}),
+      };
+    }
+    if (explicit !== undefined && config?.emailChannel !== undefined)
+      warnOnce(
+        'users.invitations.emailChannel is unused; users.invitations.mailer takes precedence. Migrate legacy selections to mailers.',
+      );
+    else if (next.channel)
+      warnOnce(
+        'Legacy invitation email channels remain supported. Migrate users.invitations.emailChannel to mailers.',
+      );
+    const previous = current?.sender;
+    current = next;
+    if (previous) retire(previous);
+    return next;
+  };
+  select(true);
   const executions = new MailExecutions(5, 30_000);
   let closing: Promise<void> | undefined;
   return {
     async send(email) {
+      const { sender, channel: name } = select(false);
+      if (!sender && !name) return unconfiguredMailer.send(email);
       const execution = executions.submit(async (signal) => {
         if (sender) {
           const result = await sender.send(email, { signal });
@@ -87,7 +156,7 @@ export function createNotificationMailer(
           throw new Error('The invitation email channel is unavailable.');
         const results = await app.container
           .resolve(notificationServiceToken)
-          .sendTransient({ channel: name, message: { ...email } })
+          .sendTransient({ channel: name!, message: { ...email } })
           .catch(() => {
             throw new Error('The invitation email could not be submitted.');
           });
@@ -99,6 +168,20 @@ export function createNotificationMailer(
       });
       if (!execution)
         throw new Error('Invitation email submission capacity unavailable.');
+      if (sender) {
+        // A sender replaced meanwhile closes only after this invitation, even one still waiting for a slot.
+        let active = running.get(sender);
+        if (!active) {
+          active = new Set();
+          running.set(sender, active);
+        }
+        const set = active;
+        set.add(execution.completion);
+        const cleanup = (): void => {
+          set.delete(execution.completion);
+        };
+        void execution.completion.then(cleanup, cleanup);
+      }
       await execution.completion;
     },
     close() {
@@ -115,7 +198,10 @@ export function createNotificationMailer(
       failures.push(error);
     }
     const results = await Promise.allSettled([
-      startShutdownOperation(() => sender?.close()),
+      startShutdownOperation(() => current?.sender?.close()),
+      startShutdownOperation(async () => {
+        await Promise.allSettled([...retired]);
+      }),
       startShutdownOperation(() => executions.wait()),
     ]);
     for (const result of results)

@@ -1,28 +1,38 @@
-import { useCallback, useState } from 'react';
+import { useCallback, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+
+/** An application-owned settings tab with a stable key distinct from the built-in keys. */
+export interface MailSettingsTab<TKey extends string> {
+  readonly key: TKey;
+  readonly label: string;
+  readonly content: ReactNode;
+}
 
 /**
- * The tab the page shows, kept in the address's `tab` parameter so a reload or a shared link opens the same tab, such
- * as the personal Mail accounts page returning from an OAuth Provider.
+ * The tab the page shows, kept in the address's `tab` parameter through the router so a reload or a shared link opens
+ * the same tab, such as the personal My mailboxes page returning from an OAuth Provider. Changing tabs replaces the
+ * history entry instead of adding one, and keeps every other parameter.
  */
 export function useMailPageTab<TKey extends string>(
   keys: readonly TKey[],
   fallback: TKey,
 ): readonly [TKey, (key: TKey) => void] {
-  const [tab, setTab] = useState<TKey>(() => {
-    if (typeof window === 'undefined') return fallback;
-    const value = new URLSearchParams(window.location.search).get('tab');
-    return keys.find((key) => key === value) ?? fallback;
-  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const value = searchParams.get('tab');
+  const tab = keys.find((key) => key === value) ?? fallback;
   const select = useCallback(
     (key: TKey) => {
-      setTab(key);
-      if (typeof window === 'undefined') return;
-      const url = new URL(window.location.href);
-      if (key === fallback) url.searchParams.delete('tab');
-      else url.searchParams.set('tab', key);
-      window.history.replaceState(window.history.state, '', url);
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (key === fallback) next.delete('tab');
+          else next.set('tab', key);
+          return next;
+        },
+        { replace: true },
+      );
     },
-    [fallback],
+    [fallback, setSearchParams],
   );
   return [tab, select];
 }

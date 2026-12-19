@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
-import type { CheckResult, DiskDescription } from './storage.js';
-import type { FileUsageDescription } from './usages.js';
+import type { CheckResult, FileStorageView } from '../shared/storage.js';
 
 // Schemas of the file storage routes in the API document at `/api/swagger/docs`. The responses are annotated with the
 // types the handlers build, so the document cannot drift from what is sent.
@@ -49,14 +48,14 @@ export const CheckResultSchema: z.ZodType<CheckResult> = z
   .object({
     disk: z.string(),
     ok: z.boolean().meta({ description: 'Whether every step passed.' }),
-    checkedAt: z.string().meta({ description: 'ISO 8601 time of the check.' }),
+    checkedAt: z.iso
+      .datetime()
+      .meta({ description: 'ISO 8601 time of the check.' }),
     steps: z.array(checkStepSchema),
   })
   .meta({ ref: 'FileStorageCheckResult' });
 
-const diskSchema: z.ZodType<
-  DiskDescription & { readonly lastCheck: CheckResult | null }
-> = z.object({
+const diskSchema: z.ZodType<FileStorageView['disks'][number]> = z.object({
   name: z.string(),
   driver: z.enum(['fs', 's3', 'oss', 'custom']),
   location: z
@@ -65,14 +64,17 @@ const diskSchema: z.ZodType<
       outsideApp: z.boolean(),
       bucket: z.string().nullable(),
       region: z.string().nullable(),
-      endpointHost: z.string().nullable(),
+      endpointHost: z.string().nullable().meta({
+        description:
+          'The host of an S3 custom endpoint or an OSS custom domain, without user information.',
+      }),
     })
     .meta({
       description:
         'A summary of where files are stored. A local directory is relative to the application directory; one outside it is only flagged. No credentials and no absolute path are ever included.',
     }),
   visibility: z.enum(['public', 'private']).nullable(),
-  maxFileSizeMb: z.number().int(),
+  maxFileSizeMb: z.number().int().positive(),
   urls: z.enum(['application', 'public', 'signed']).meta({
     description:
       'How files are downloaded: served by the application, at a public URL, or at a signed URL.',
@@ -96,6 +98,10 @@ const diskSchema: z.ZodType<
     location: source,
     visibility: source,
     maxFileSizeMb: source,
+    urls: source.meta({
+      description:
+        'Where the settings deciding `urls` come from: the visibility and, for a local disk, its public URL.',
+    }),
   }),
   lastCheck: CheckResultSchema.nullable().meta({
     description:
@@ -103,11 +109,9 @@ const diskSchema: z.ZodType<
   }),
 });
 
-const usageSchema: z.ZodType<
-  FileUsageDescription & {
-    readonly stats: { readonly files: number; readonly bytes: number } | null;
-  }
-> = z.object({
+const count = z.number().int().nonnegative();
+
+const usageSchema: z.ZodType<FileStorageView['usages'][number]> = z.object({
   id: z.string(),
   title: text,
   plugin: z.string().nullable(),
@@ -122,32 +126,29 @@ const usageSchema: z.ZodType<
       "`authenticated`: through the plugin's own routes, which check permission. `public`: through a public content URL anyone holding it can open.",
   }),
   stats: z
-    .object({ files: z.number().int(), bytes: z.number() })
+    .object({
+      files: count,
+      bytes: count,
+      disks: z
+        .array(z.object({ disk: z.string(), files: count, bytes: count }))
+        .meta({
+          description:
+            "Every disk the Collection's records name, with their count and total size, including files left on a disk the feature no longer writes to.",
+        }),
+    })
     .nullable()
     .meta({
       description:
-        'How many records the file Collection holds and their total size in bytes; null when they could not be counted.',
+        "How many of the file Collection's records are on `disk` and their total size in bytes; null when they could not be counted.",
     }),
 });
-
-export interface FileStorageView {
-  readonly defaultDisk: string;
-  /** Whether the caller holds the grant to check a disk. */
-  readonly canCheck: boolean;
-  readonly disks: readonly (DiskDescription & {
-    readonly lastCheck: CheckResult | null;
-  })[];
-  readonly usages: readonly (FileUsageDescription & {
-    readonly stats: { readonly files: number; readonly bytes: number } | null;
-  })[];
-}
 
 export const FileStorageSchema: z.ZodType<FileStorageView> = z
   .object({
     defaultDisk: z.string(),
     canCheck: z.boolean().meta({
       description:
-        'Whether the caller may check a disk: holds `settings:file-storage/check`.',
+        'Whether the caller may check a disk: holds `resource:fileStorage/check`.',
     }),
     disks: z.array(diskSchema),
     usages: z.array(usageSchema),

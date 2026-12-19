@@ -42,7 +42,15 @@ import {
   type Attention,
 } from '../../lib/schedule-state.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
-import { Code, Notes, Rich, StateTag, StatusTag } from './parts.js';
+import {
+  Code,
+  Notes,
+  ResetButton,
+  Rich,
+  Segments,
+  StateTag,
+  StatusTag,
+} from './parts.js';
 import { ScheduleSwitch } from './schedule-switch.js';
 
 const FILTERS = ['all', 'running', 'attention', 'paused', 'removed'] as const;
@@ -54,6 +62,8 @@ export interface TasksTabProps {
   readonly canManage: boolean;
   readonly onOpen: (id: string) => void;
   readonly onChanged: (schedule: Schedule) => void;
+  /** Opens the Runs tab, from the note on what Running and the totals mean; without it the note has no link. */
+  readonly onShowRuns?: () => void;
 }
 
 export function TasksTab({
@@ -62,6 +72,7 @@ export function TasksTab({
   canManage,
   onOpen,
   onChanged,
+  onShowRuns,
 }: TasksTabProps): ReactElement {
   const { t } = useSchedulerTranslation();
   const [filter, setFilter] = useState<Filter>('all');
@@ -118,25 +129,8 @@ export function TasksTab({
         />
         <NextRun schedule={next} now={now} />
       </div>
-      <div className='flex flex-col gap-3 md:flex-row md:items-center md:justify-between'>
-        <div className='flex flex-wrap gap-2' role='group'>
-          {FILTERS.map((which) => {
-            const count = schedules.filter((item) =>
-              matches(item, which),
-            ).length;
-            if (which !== 'all' && count === 0) return null;
-            return (
-              <Chip
-                key={which}
-                active={filter === which}
-                onClick={() => setFilter(which)}
-              >
-                {t(`tasks.filters.${which}`)} {count}
-              </Chip>
-            );
-          })}
-        </div>
-        <div className='relative md:w-64'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <div className='relative w-full sm:w-64'>
           <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
           <Input
             value={search}
@@ -146,6 +140,29 @@ export function TasksTab({
             className='pl-8'
           />
         </div>
+        <Segments
+          label={t('tasks.columns.state')}
+          value={filter}
+          onChange={setFilter}
+          options={FILTERS.flatMap((which) => {
+            const count = schedules.filter((item) =>
+              matches(item, which),
+            ).length;
+            // An empty state is left out unless it is chosen, so it can still be switched off.
+            if (which !== 'all' && which !== filter && count === 0) return [];
+            return [
+              { value: which, label: t(`tasks.filters.${which}`), count },
+            ];
+          })}
+        />
+        {filter !== 'all' || query ? (
+          <ResetButton
+            onClick={() => {
+              setFilter('all');
+              setSearch('');
+            }}
+          />
+        ) : null}
       </div>
       {shown.length === 0 ? (
         <p className='rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'>
@@ -165,39 +182,26 @@ export function TasksTab({
       )}
       <Notes
         items={[
-          t('tasks.notes.running'),
+          onShowRuns
+            ? {
+                text: t('tasks.notes.running'),
+                action: (
+                  <button
+                    type='button'
+                    className='cursor-pointer font-medium text-primary underline-offset-4 hover:underline'
+                    onClick={onShowRuns}
+                  >
+                    {t('tasks.notes.showRuns')}
+                  </button>
+                ),
+              }
+            : t('tasks.notes.running'),
           t('tasks.notes.pause'),
           t('tasks.notes.removed'),
           t('tasks.notes.internal'),
         ]}
       />
     </div>
-  );
-}
-
-export function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  readonly active: boolean;
-  readonly onClick: () => void;
-  readonly children: React.ReactNode;
-}): ReactElement {
-  return (
-    <button
-      type='button'
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'h-7 rounded-full border px-3 text-xs transition-colors',
-        active
-          ? 'border-primary bg-primary/10 text-primary'
-          : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-      )}
-    >
-      {children}
-    </button>
   );
 }
 

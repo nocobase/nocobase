@@ -1,6 +1,7 @@
 import { FolderOpen } from 'lucide-react';
 import {
   defineAppRoutes,
+  pageAccess,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 const routes: readonly AppClientRouteContribution[] = [
@@ -16,10 +17,7 @@ const routes: readonly AppClientRouteContribution[] = [
           auth: 'required',
           navigation: { title: 'navAttachments' },
           breadcrumb: { title: 'navAttachments' },
-          authz: {
-            resource: { type: 'page', id: 'file-repository-attachments' },
-            action: 'access',
-          },
+          authz: pageAccess('file-repository-attachments'),
           componentLoader: () => import('./pages/attachments.js'),
         },
         {
@@ -28,10 +26,7 @@ const routes: readonly AppClientRouteContribution[] = [
           auth: 'required',
           navigation: { title: 'navProfiles' },
           breadcrumb: { title: 'navProfiles' },
-          authz: {
-            resource: { type: 'page', id: 'file-repository-profile-avatars' },
-            action: 'access',
-          },
+          authz: pageAccess('file-repository-profile-avatars'),
           componentLoader: () => import('./pages/profile-avatars.js'),
         },
         {
@@ -40,10 +35,7 @@ const routes: readonly AppClientRouteContribution[] = [
           auth: 'required',
           navigation: { title: 'navOrders' },
           breadcrumb: { title: 'navOrders' },
-          authz: {
-            resource: { type: 'page', id: 'file-repository-order-attachments' },
-            action: 'access',
-          },
+          authz: pageAccess('file-repository-order-attachments'),
           componentLoader: () => import('./pages/order-attachments.js'),
         },
       ],

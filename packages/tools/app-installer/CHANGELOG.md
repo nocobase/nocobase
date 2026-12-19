@@ -1,5 +1,41 @@
 # @nocobase/app-installer
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- dda452b: Document that a production installation needs its own initial administrator password: the authentication plugin's seed refuses to run without `users.initialAdmin` or with the example's `admin123` when `NODE_ENV=production`, so pass one with `--set-from-env users.initialAdmin.password=<VARIABLE>`.
+- 3c72762: Read release archives in one pass inside the calling process, inflating with pigz when it is installed and with Node's zlib otherwise, so no second Node.js process is started, and skip the full entry list when only selected files are needed.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [29323f4]
+- Updated dependencies [1fce6dc]
+- Updated dependencies [3c72762]
+- Updated dependencies [cf23bfe]
+  - @nocobase/tar@3.0.0-beta.1
+  - @nocobase/cli-envelope@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.13
+
+### Patch Changes
+
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- Updated dependencies [10b3e72]
+  - @nocobase/tar@0.1.0-beta.0
+
+## 0.1.0-beta.12
+
+### Patch Changes
+
+- 6961ba4: Runtime configuration is now a capability plugins build on. `app.config.toApiError()` and `app.config.requestRestart()` join `app.config.update()`, so a plugin changes its own settings from its own routes.
+
+  BREAKING: `PATCH /api/config` and `POST /api/config/restart` are removed, with the `config update` and `config restart` commands of an application's own CLI. Use `nocobase config set --target store`, or an application route that calls `app.config.update()`. `GET /api/config` and `GET /api/config/status` stay. The Application configuration page at `/settings/config` is read-only and no menu or settings page links to it.
+
+  The runtime configuration store is on by default (`config.store.type: database`) when `@nocobase/app-plugin-config` is registered and the application has a default database connection. Set `config.store.type: none` or `APP_CONFIG_STORE=none` to keep it off. With the store on, `nocobase config set` and `config unset` without `--target` change the store for every setting it can hold; add `--target file` where a script prepares `config.yml`. The installer keeps writing `--set` values to `config.yml`.
+
+  `FileStorageConfigLink` and `NotificationConfigLink` are removed from the page kits of the file and notification plugins; an ejected copy of their settings pages drops the import and the element.
+
 ## 0.1.0-beta.11
 
 ### Patch Changes

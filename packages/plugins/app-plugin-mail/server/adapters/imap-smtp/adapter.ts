@@ -137,6 +137,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     NormalizedMailFolder['type']
   >();
   private imapClient?: ImapFlow;
+  private downloadStream?: Readable;
   private readonly commandMetrics = new ImapCommandMetrics();
   private stopCommandObservation?: () => void;
   private readonly yieldReasons = new Set<'push' | 'uidnext' | 'budget'>();
@@ -444,9 +445,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
         const remaining = limit - messages.length;
         let selected: number[];
         if (legacyOffset !== undefined) {
-          const result = await (
-            await this.imap()
-          ).search({ all: true }, { uid: true });
+          const result = await this.searchUids(
+            await this.imap(),
+            { all: true },
+            input.signal,
+          );
           const uids = Array.isArray(result)
             ? [...result].sort((left, right) => right - left)
             : [];
@@ -454,9 +457,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           legacyOffset = undefined;
           upperUid = selected.at(-1) ? (selected.at(-1) as number) - 1 : 0;
           if (since && selected.length) {
-            const matching = await (
-              await this.imap()
-            ).search({ uid: selected.join(','), since }, { uid: true });
+            const matching = await this.searchUids(
+              await this.imap(),
+              { uid: selected.join(','), since },
+              input.signal,
+            );
             const matchingIds = new Set(
               Array.isArray(matching) ? matching : [],
             );
@@ -473,9 +478,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           if (since) {
             // Search the date scope once per page instead of probing sparse UID
             // ranges. The exact timestamp filter below remains authoritative.
-            const result = await (
-              await this.imap()
-            ).search({ since }, { uid: true });
+            const result = await this.searchUids(
+              await this.imap(),
+              { since },
+              input.signal,
+            );
             const candidates = Array.isArray(result)
               ? [...result]
                   .filter((uid) => uid <= maxUid)
@@ -490,9 +497,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
             }
           } else {
             const start = Math.max(1, maxUid - remaining + 1);
-            const result = await (
-              await this.imap()
-            ).search({ uid: rangeFor(start, maxUid) }, { uid: true });
+            const result = await this.searchUids(
+              await this.imap(),
+              { uid: rangeFor(start, maxUid) },
+              input.signal,
+            );
             selected = Array.isArray(result)
               ? [...result].sort((left, right) => right - left)
               : [];
@@ -636,9 +645,10 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           if (fetched.length === 0 && nextUid < current.uidNext) {
             // Some servers assign very large, sparse UIDs. Jump to the next
             // existing message instead of scheduling every empty UID range.
-            const remaining = await client.search(
+            const remaining = await this.searchUids(
+              client,
               { uid: rangeFor(nextUid, current.uidNext - 1) },
-              { uid: true },
+              input.signal,
             );
             const lowerBound = nextUid;
             nextUid = current.uidNext;
@@ -1058,12 +1068,19 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
           'provider',
           false,
         );
-      download.content.once('end', release);
-      download.content.once('error', () => {
-        this.closeImap();
+      const stream = download.content;
+      this.downloadStream = stream;
+      const finish = () => {
+        if (this.downloadStream === stream) {
+          this.downloadStream = undefined;
+          if (!stream.readableEnded && this.imapClient === client)
+            this.closeImap();
+        }
         release?.();
-      });
-      download.content.once('close', release);
+      };
+      stream.once('end', finish);
+      stream.once('error', finish);
+      stream.once('close', finish);
       streamed = true;
       if (signal) addAbortSignal(signal, download.content);
       return {
@@ -1706,6 +1723,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     this.stopCommandObservation?.();
     this.stopCommandObservation = undefined;
     this.smtpTransport.close();
+    // Web stream cancellation can close the adapter before Node emits close.
+    if (this.downloadStream && !this.downloadStream.readableEnded) {
+      this.downloadStream = undefined;
+      this.closeImap();
+    }
     const client = this.imapClient;
     this.imapClient = undefined;
     if (!client) return;
@@ -1739,6 +1761,55 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     }
   }
 
+  /** FETCH returns one response per UID, avoiding the single oversized SEARCH line. */
+  private async searchUids(
+    client: ImapFlow,
+    query: SearchObject,
+    signal?: AbortSignal,
+  ): Promise<number[]> {
+    const selected = client.mailbox;
+    try {
+      const uids = await client.search(query, { uid: true });
+      if (Array.isArray(uids)) return uids;
+      // ImapFlow reports a line overflow on the connection and resolves SEARCH with false.
+      throw Object.assign(new Error('IMAP SEARCH did not complete.'), {
+        code: 'IMAP_SEARCH_FAILED',
+        serverResponseCode: 'UNAVAILABLE',
+      });
+    } catch (error) {
+      throwIfAborted(signal);
+      if (
+        !selected ||
+        (client.usable !== false &&
+          (error as { code?: string })?.code !== 'LineTooLarge')
+      )
+        throw error;
+      this.closeImap();
+      const replacement = await this.imap();
+      const mailbox = await replacement.mailboxOpen(selected.path, {
+        readOnly: true,
+      });
+      if (String(mailbox.uidValidity) !== String(selected.uidValidity))
+        throw error;
+      if (!mailbox.exists) return [];
+      const result: number[] = [];
+      for await (const item of replacement.fetch(
+        query.uid || rangeFor(1, mailbox.uidNext - 1),
+        { uid: true, internalDate: !!query.since },
+        { uid: true },
+      )) {
+        throwIfAborted(signal);
+        if (
+          !query.since ||
+          !item.internalDate ||
+          new Date(item.internalDate).getTime() >=
+            new Date(query.since).getTime() - 86400000
+        )
+          result.push(item.uid);
+      }
+      return result;
+    }
+  }
   private closeImap(): void {
     this.stopCommandObservation?.();
     this.stopCommandObservation = undefined;
@@ -1985,9 +2056,6 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     shouldYield?: () => Promise<boolean>,
   ): Promise<FetchedCopy[]> {
     if (uids.length === 0) return [];
-    const observed = this.locations
-      ? await this.locations.listKnownLocations()
-      : [];
     const metadata: FetchMessageObject[] = [];
     const client = await this.imap();
     // Finish FETCH before issuing more IMAP commands: nested downloads deadlock.
@@ -1997,6 +2065,13 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       throwIfAborted(signal);
       metadata.push(message);
     }
+    const observed = new Map(
+      (
+        (await this.locations?.findLocations(
+          metadata.map(({ uid }) => ({ folder, uidValidity, uid })),
+        )) ?? []
+      ).map((location) => [location.uid, location]),
+    );
     const messages: FetchedCopy[] = [];
     if (shouldYield && Array.isArray(uids)) {
       const order = new Map(uids.map((uid, index) => [uid, index]));
@@ -2013,12 +2088,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       messages.push({
         message: normalized,
         tuple: { folder, uidValidity, uid: message.uid },
-        observed: observed.find(
-          (location) =>
-            location.folder === folder &&
-            location.uidValidity === uidValidity &&
-            location.uid === message.uid,
-        ),
+        observed: observed.get(message.uid),
         emailId: message.emailId,
         rfcMessageId: validRfcMessageId(normalized.internetMessageId),
         structure: message.bodyStructure,
@@ -2097,9 +2167,9 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
   ): Promise<NormalizedMailMessage[]> {
     if (!this.locations) return fetched.map((copy) => copy.message);
     const stored = new Map(
-      (
-        await this.locations.findLocations(fetched.map((copy) => copy.tuple))
-      ).map((location) => [tupleKey(location), location]),
+      fetched.flatMap((copy) =>
+        copy.observed ? [[tupleKey(copy.tuple), copy.observed] as const] : [],
+      ),
     );
     const nativeSource = this.nativeSource();
     const candidates = new Set<string>();
@@ -2417,7 +2487,7 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
     for (const mailbox of mailboxes) {
       if (await checkNewMail()) return interrupted();
       throwIfAborted(signal);
-      const client = await this.imap();
+      let client = await this.imap();
       const selected = await client.mailboxOpen(mailbox.path, {
         readOnly: true,
       });
@@ -2428,7 +2498,8 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       if (state.uidNext !== cursor.uidNext) return interrupted();
       let uids: number[] | false | undefined;
       try {
-        uids = await client.search({ all: true }, { uid: true });
+        uids = await this.searchUids(client, { all: true }, signal);
+        client = await this.imap();
       } catch (error) {
         this.closeImap();
         if (!isResponseLimitError(error)) throw error;
@@ -2651,9 +2722,11 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       const state = await this.selectedFolderState(selected);
       if (state.uidNext !== folders[mailbox.path]?.uidNext)
         return interrupted();
-      const rechecked = await (
-        await this.imap()
-      ).search({ all: true }, { uid: true });
+      const rechecked = await this.searchUids(
+        await this.imap(),
+        { all: true },
+        signal,
+      );
       if (!Array.isArray(rechecked))
         throw new Error('The final IMAP SEARCH was incomplete.');
       if (compressUids(rechecked) !== snapshot[mailbox.path]?.uids)
@@ -2688,28 +2761,30 @@ export class ImapSmtpAdapter implements MailProviderAdapter {
       if (uidNext !== undefined && uidNext !== snapshot[mailbox.path]?.uidNext)
         stable = false;
     }
+    const verified = new Set(
+      this.verificationCopies.map((copy) => tupleKey(copy.tuple)),
+    );
+    const replacementKey = (copy: ImapStoredLocation) =>
+      JSON.stringify([copy.messageId, copy.source, copy.providerMessageId]);
+    const replacements = new Set(
+      known
+        .filter(
+          (copy) =>
+            copy.status === 'valid' &&
+            snapshot[copy.folder]?.uidValidity === copy.uidValidity &&
+            present.get(copy.folder)?.has(copy.uid),
+        )
+        .map(replacementKey),
+    );
     for (const location of known) {
       throwIfAborted(signal);
-      if (
-        this.verificationCopies.some(
-          (copy) => tupleKey(copy.tuple) === tupleKey(location),
-        )
-      )
-        continue;
+      if (verified.has(tupleKey(location))) continue;
       const uids = present.get(location.folder);
       const generation = snapshot[location.folder]?.uidValidity;
       const replaced =
         generation !== location.uidValidity &&
         (location.source === 'objectid' || location.source === 'x-gm-msgid') &&
-        known.some(
-          (copy) =>
-            copy.messageId === location.messageId &&
-            copy.source === location.source &&
-            copy.providerMessageId === location.providerMessageId &&
-            copy.status === 'valid' &&
-            snapshot[copy.folder]?.uidValidity === copy.uidValidity &&
-            present.get(copy.folder)?.has(copy.uid),
-        );
+        replacements.has(replacementKey(location));
       if (
         stable &&
         location.status === 'valid' &&

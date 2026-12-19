@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-mail",
   "displayName": "Mail App Plugin",
   "description": "Provides mail sending and resumable mailbox synchronization architecture.",
-  "version": "1.0.0-beta.33",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -11,6 +11,20 @@
   "sideEffects": false,
   "main": "./dist/server/index.js",
   "types": "./dist/server/index.d.ts",
+  "imports": {
+    "#components/*": {
+      "development": "./client/components/*.js",
+      "default": "./client/components/*.js"
+    },
+    "#lib/*": {
+      "development": "./client/lib/*.js",
+      "default": "./client/lib/*.js"
+    },
+    "#hooks/*": {
+      "development": "./client/hooks/*.js",
+      "default": "./client/hooks/*.js"
+    }
+  },
   "exports": {
     ".": {
       "types": "./server/index.ts",
@@ -32,22 +46,51 @@
       "types": "./shared/realtime.ts",
       "import": "./shared/realtime.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/mail-workspace": {
+      "types": "./client/mail-workspace.ts",
+      "import": "./client/mail-workspace.ts"
+    },
+    "./client/mail-accounts": {
+      "types": "./client/features/mail-accounts.tsx",
+      "import": "./client/features/mail-accounts.tsx"
+    },
+    "./client/mail-team": {
+      "types": "./client/mail-team.ts",
+      "import": "./client/mail-team.ts"
+    },
+    "./client/mail-settings": {
+      "types": "./client/mail-settings.ts",
+      "import": "./client/mail-settings.ts"
+    },
+    "./client/mail-accounts-settings": {
+      "types": "./client/mail-accounts-settings.ts",
+      "import": "./client/mail-accounts-settings.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "skills",
-    "README.md"
+    "README.md",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "nocobase": {
     "pluginPolicy": "preinstall-and-enable",
     "title": {
-      "en-US": "Mail",
-      "zh-CN": "邮件"
+      "en-US": "Mailboxes",
+      "zh-CN": "邮箱"
     },
     "description": {
-      "en-US": "Team mail and personal mailboxes",
-      "zh-CN": "团队邮件和个人邮箱"
+      "en-US": "Team and personal mailboxes",
+      "zh-CN": "团队邮箱和个人邮箱"
     },
     "appConfig": {
       "namespace": "mail",
@@ -58,15 +101,110 @@
         "MAIL_OAUTH_RETURN_URL",
         "MAIL_AUTOMATIC_SYNC_INTERVAL_MS",
         "MAIL_SYNC_BATCH_SIZE",
+        "MAIL_PUSH_ENABLED",
         "MAIL_PUSH_WEBHOOK_URL",
         "MAIL_PUSH_WEBHOOK_SECRET",
+        "MAIL_GMAIL_PUSH_AUDIENCE",
+        "MAIL_GMAIL_PUSH_SERVICE_ACCOUNT",
         "MAIL_JOBS",
-        "MAIL_LOG_RETENTION_DAYS"
+        "MAIL_LOG_RETENTION_DAYS",
+        "MAIL_IMAP_SMTP_ALLOW_PLAINTEXT",
+        "MAIL_IMAP_SMTP_ALLOWED_PRIVATE_HOSTS"
       ]
+    },
+    "ejectable": {
+      "client": {
+        "mail": "client/pages/mail-page.tsx",
+        "mailTeam": "client/pages/mail-team-page.tsx",
+        "mailAccounts": "client/pages/mail-accounts-settings-page.tsx",
+        "mailSettings": "client/pages/mail-settings-page.tsx"
+      },
+      "server": {
+        "mailListProviders": "server/routes/providers/list-providers.ts",
+        "mailListAccounts": "server/routes/accounts/list-accounts.ts",
+        "mailConnectAccount": "server/routes/accounts/connect-account.ts",
+        "mailUpdateAccount": "server/routes/accounts/update-account.ts",
+        "mailPreviewSyncFolders": "server/routes/accounts/preview-sync-folders.ts",
+        "mailDeleteAccount": "server/routes/accounts/delete-account.ts",
+        "mailCreateAuthorization": "server/routes/authorizations/create-authorization.ts",
+        "mailListIdentities": "server/routes/accounts/list-identities.ts",
+        "mailUpdateIdentity": "server/routes/accounts/update-identity.ts",
+        "mailListSignatures": "server/routes/accounts/list-signatures.ts",
+        "mailCreateSignature": "server/routes/accounts/create-signature.ts",
+        "mailUpdateSignature": "server/routes/accounts/update-signature.ts",
+        "mailDeleteSignature": "server/routes/accounts/delete-signature.ts",
+        "mailListFolders": "server/routes/accounts/list-folders.ts",
+        "mailSyncAccount": "server/routes/accounts/sync-account.ts",
+        "mailListTemplates": "server/routes/templates/list-templates.ts",
+        "mailCreateTemplate": "server/routes/templates/create-template.ts",
+        "mailUpdateTemplate": "server/routes/templates/update-template.ts",
+        "mailDeleteTemplate": "server/routes/templates/delete-template.ts",
+        "mailListLabels": "server/routes/labels/list-labels.ts",
+        "mailCreateLabel": "server/routes/labels/create-label.ts",
+        "mailUpdateLabel": "server/routes/labels/update-label.ts",
+        "mailDeleteLabel": "server/routes/labels/delete-label.ts",
+        "mailUploadAttachment": "server/routes/attachments/upload-attachment.ts",
+        "mailDownloadAttachment": "server/routes/attachments/download-attachment.ts",
+        "mailListMessages": "server/routes/messages/list-messages.ts",
+        "mailListConversations": "server/routes/messages/list-conversations.ts",
+        "mailCountUnreadMessages": "server/routes/messages/count-unread-messages.ts",
+        "mailSendMessage": "server/routes/messages/send-message.ts",
+        "mailSendBulkMessages": "server/routes/messages/send-bulk-messages.ts",
+        "mailSaveDraft": "server/routes/messages/save-draft.ts",
+        "mailListConversationMessages": "server/routes/accounts/list-conversation-messages.ts",
+        "mailGetMessage": "server/routes/accounts/get-message.ts",
+        "mailUpdateMessage": "server/routes/accounts/update-message.ts",
+        "mailDeleteMessage": "server/routes/accounts/delete-message.ts",
+        "mailDownloadOriginalMessage": "server/routes/accounts/download-original-message.ts",
+        "mailDownloadMessageAttachment": "server/routes/accounts/download-message-attachment.ts",
+        "mailModifyMessageLabels": "server/routes/accounts/modify-message-labels.ts",
+        "mailMoveMessage": "server/routes/accounts/move-message.ts",
+        "mailRetryMessageContent": "server/routes/accounts/retry-message-content.ts",
+        "mailResolveDraftConflict": "server/routes/accounts/resolve-draft-conflict.ts",
+        "mailListSyncRuns": "server/routes/syncRuns/list-sync-runs.ts",
+        "mailGetSyncRun": "server/routes/syncRuns/get-sync-run.ts",
+        "mailRetrySyncRun": "server/routes/syncRuns/retry-sync-run.ts",
+        "mailCancelSyncRun": "server/routes/syncRuns/cancel-sync-run.ts",
+        "mailListSubmissions": "server/routes/submissions/list-submissions.ts",
+        "mailRetrySubmission": "server/routes/submissions/retry-submission.ts",
+        "mailCancelSubmission": "server/routes/submissions/cancel-submission.ts",
+        "mailGetSettingsOverview": "server/routes/settings/get-settings-overview.ts",
+        "mailCreateSettingsProvider": "server/routes/settings/create-settings-provider.ts",
+        "mailUpdateSettingsProvider": "server/routes/settings/update-settings-provider.ts",
+        "mailDeleteSettingsProvider": "server/routes/settings/delete-settings-provider.ts",
+        "mailUpdateRuntimeSettings": "server/routes/settings/update-runtime-settings.ts",
+        "mailListAdminAccounts": "server/routes/settings/list-admin-accounts.ts",
+        "mailListAdminSyncRuns": "server/routes/settings/list-admin-sync-runs.ts",
+        "mailRetryAdminSyncRun": "server/routes/settings/retry-admin-sync-run.ts",
+        "mailCancelAdminSyncRun": "server/routes/settings/cancel-admin-sync-run.ts",
+        "mailListAdminSubmissions": "server/routes/settings/list-admin-submissions.ts",
+        "mailRetryAdminSubmission": "server/routes/settings/retry-admin-submission.ts",
+        "mailCancelAdminSubmission": "server/routes/settings/cancel-admin-submission.ts",
+        "mailListManagedAccounts": "server/routes/management/list-managed-accounts.ts",
+        "mailListManagedFolders": "server/routes/management/list-managed-folders.ts",
+        "mailListManagedMessages": "server/routes/management/list-managed-messages.ts",
+        "mailBatchApplyManagedMessages": "server/routes/management/batch-apply-managed-messages.ts",
+        "mailGetManagedMessage": "server/routes/management/get-managed-message.ts",
+        "mailDownloadManagedMessageAttachment": "server/routes/management/download-managed-message-attachment.ts"
+      }
     }
   },
   "publishConfig": {
     "access": "public",
+    "imports": {
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      }
+    },
     "exports": {
       ".": {
         "types": "./dist/server/index.d.ts",
@@ -78,17 +216,41 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/components": {
         "types": "./dist/client/components/public.d.ts",
-        "import": "./dist/client/components/public.js"
+        "import": "./client/components/public.ts"
       },
       "./realtime": {
         "types": "./dist/shared/realtime.d.ts",
         "import": "./dist/shared/realtime.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/mail-workspace": {
+        "types": "./dist/client/mail-workspace.d.ts",
+        "import": "./client/mail-workspace.ts"
+      },
+      "./client/mail-accounts": {
+        "types": "./dist/client/features/mail-accounts.d.ts",
+        "import": "./client/features/mail-accounts.tsx"
+      },
+      "./client/mail-team": {
+        "types": "./dist/client/mail-team.d.ts",
+        "import": "./client/mail-team.ts"
+      },
+      "./client/mail-settings": {
+        "types": "./dist/client/mail-settings.d.ts",
+        "import": "./client/mail-settings.ts"
+      },
+      "./client/mail-accounts-settings": {
+        "types": "./dist/client/mail-accounts-settings.d.ts",
+        "import": "./client/mail-accounts-settings.ts"
+      }
     }
   },
   "scripts": {
@@ -106,9 +268,12 @@
   "peerDependencies": {
     "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
+    "@nocobase/app-plugin-api-keys": "workspace:^",
+    "@nocobase/app-plugin-concurrency": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
     "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
@@ -116,14 +281,14 @@
     "@nocobase/service-provider": "workspace:^",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "date-fns": "^4.4.0",
+    "date-fns": "catalog:",
     "lucide-react": "catalog:",
     "react": "^19.0.0",
-    "react-day-picker": "^10.0.1",
-    "react-dom": "^19.0.0"
+    "react-day-picker": "catalog:",
+    "react-dom": "^19.0.0",
+    "react-router": "catalog:"
   },
   "dependencies": {
-    "@sinclair/typebox": "catalog:",
     "hono": "catalog:",
     "imapflow": "^2.2.9",
     "mailparser": "^3.9.24",

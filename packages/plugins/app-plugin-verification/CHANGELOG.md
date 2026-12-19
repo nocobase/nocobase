@@ -1,5 +1,155 @@
 # @nocobase/app-plugin-verification
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [c95f9f0]
+- Updated dependencies [e5e13c9]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [dda452b]
+- Updated dependencies [7643de5]
+- Updated dependencies [af5da5b]
+- Updated dependencies [5879c10]
+- Updated dependencies [91c033b]
+- Updated dependencies [85b372e]
+- Updated dependencies [85b372e]
+- Updated dependencies [94a6905]
+- Updated dependencies [85b372e]
+- Updated dependencies [ec289b2]
+- Updated dependencies [ebf826a]
+- Updated dependencies [5879c10]
+- Updated dependencies [02ed71b]
+- Updated dependencies [94a6905]
+- Updated dependencies [42944f8]
+- Updated dependencies [0530f63]
+- Updated dependencies [fbd0875]
+- Updated dependencies [ebf826a]
+- Updated dependencies [eb81b81]
+- Updated dependencies [343dc6b]
+- Updated dependencies [af5da5b]
+- Updated dependencies [3b3e2a0]
+- Updated dependencies [6bd3106]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/app-plugin-api-keys@3.0.0-beta.1
+  - @nocobase/app-plugin-authentication@3.0.0-beta.1
+  - @nocobase/db@3.0.0-beta.1
+  - @nocobase/app-client@4.0.0-beta.25
+  - @nocobase/app-plugin-notification@3.0.0-beta.1
+  - @nocobase/app-plugin-notification-providers@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.5
+
+### Patch Changes
+
+- 4be2807: Fix first-time installation of Verification on PostgreSQL. The released migration `202611250001_verification_create_tables` tried to create a second index with the same name as the primary key index on `user_phones.user_id`. This prevented any later migration from running, so this release corrects the original migration in place.
+
+  Existing SQLite installations can upgrade normally with the default checksum policy. The next `nocobase db apply` reports a checksum warning and skips the already applied migration. Existing phone bindings and the extra index remain in place.
+
+  To clear the warning, or **before restarting** if `onChecksumMismatch` is set to `error`, run `pnpm nocobase db repair --connection main --dry-run` with the updated application. Confirm that only the migration above changed, then run `pnpm nocobase db repair --connection main` and confirm the prompt. This updates the recorded checksum without rerunning the migration or changing data.
+
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- d39a6af: Separate settings page access from API operations, migrate saved grants, and restrict sensitive operations to signed-in people. Agent run tokens can read Knowledge documents and propose changes when authorized. They can no longer edit documents directly, manage permissions, or accept or reject proposals, even when acting for the initiator.
+
+  Stop all replicas before applying the authorization migration and restart them together.
+
+- cfb7f36: Stop preinstalling Verification in new applications: the Default template no longer lists `@nocobase/app-plugin-verification`, and the plugin now declares the `do-not-preinstall` policy. Applications that need one-time codes, verified phones or step-up confirmation install it on demand and synchronize Skills to read its guide; the application development Skill says so where it points to the Verification Skill.
+- Updated dependencies [8bc0034]
+- Updated dependencies [b8bc80f]
+- Updated dependencies [585f28e]
+- Updated dependencies [2dbf444]
+- Updated dependencies [718e9b2]
+- Updated dependencies [218da73]
+- Updated dependencies [52a582f]
+- Updated dependencies [6b96db6]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [a2cc867]
+- Updated dependencies [2f0b273]
+- Updated dependencies [957e1b5]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [9432400]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0d02342]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [aa32ebb]
+- Updated dependencies [31f20e4]
+- Updated dependencies [585f28e]
+- Updated dependencies [684ba17]
+- Updated dependencies [8325ee5]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [5e0c017]
+- Updated dependencies [585f28e]
+- Updated dependencies [d39a6af]
+- Updated dependencies [90fffb1]
+- Updated dependencies [ff23220]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [b0bb42e]
+- Updated dependencies [de55a43]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.36
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.32
+  - @nocobase/app-client@4.0.0-beta.20
+  - @nocobase/app-plugin-notification@2.0.0-beta.18
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.25
+  - @nocobase/db@1.0.0-beta.34
+
+## 0.1.0-beta.3
+
+### Patch Changes
+
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.33
+  - @nocobase/app-plugin-authentication@2.0.0-beta.31
+  - @nocobase/service-provider@0.1.0-beta.3
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.24
+  - @nocobase/app-client@4.0.0-beta.19
+  - @nocobase/app-plugin-notification@2.0.0-beta.17
+
+## 0.1.0-beta.2
+
+### Patch Changes
+
+- f4e2488: Publish source and support ejecting pages and API routes from the database explorer, demo mode, file, foundation, i18n, notification, in-app notification, web push, scheduler, table views and verification plugins. The eject command also accepts hyphenated client route names.
+- Updated dependencies [0709d4e]
+- Updated dependencies [f4e2488]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-notification@2.0.0-beta.16
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+
 ## 0.1.0-beta.1
 
 ### Patch Changes

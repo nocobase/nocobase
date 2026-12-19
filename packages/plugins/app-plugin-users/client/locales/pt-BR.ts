@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const ptBR: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: 'Minha conta',
+    myDepartment: 'Meu departamento',
+    nonProtected: 'Contas não protegidas (exceto executivos)',
+  },
   actions: {
     close: 'Fechar',
   },
@@ -64,6 +69,61 @@ const ptBR: LocaleResource<typeof enUS> = {
     refreshing: 'Atualizando',
   },
   management: {
+    outcomeRetryRefused:
+      'A nova tentativa do último salvamento foi recusada pelo motivo abaixo, então ainda não se sabe se o salvamento anterior foi concluído. Confira primeiro a lista de usuários. Se ele não estiver lá, escolha “Não foi salvo, continuar” para editar o formulário e salvar novamente.',
+    assignRoleRequired:
+      'Criar um usuário também define seus papéis, e você não tem permissão para atribuir papéis. Peça essa permissão a um administrador.',
+    createdAt: 'Criado em',
+    delete: 'Excluir',
+    deleteHint:
+      'A conta é removida e não poderá mais entrar. Esta ação não pode ser desfeita.',
+    deleteTitle: 'Excluir o usuário "{{name}}"?',
+    edit: 'Editar',
+    hidePassword: 'Ocultar senha',
+    moreRoles: '+{{count}}',
+    newPassword: 'Nova senha',
+    noRoleDefaultAccess:
+      'Nenhum papel selecionado. Este usuário mantém o acesso que todo usuário conectado tem.',
+    passwordHint: 'De {{min}} a {{max}} caracteres.',
+    refresh: 'Atualizar',
+    resetPassword: 'Redefinir senha',
+    resetPasswordRetry:
+      'A última tentativa não terminou. Confirme para enviar a mesma senha novamente.',
+    resetPasswordHint:
+      'Defina uma nova senha e compartilhe-a com o usuário de forma segura. A senha atual deixará de funcionar.',
+    resetPasswordTitle: 'Redefinir a senha de "{{name}}"?',
+    showPassword: 'Mostrar senha',
+    errors: {
+      roleScopeRequired:
+        'Escolha um papel para cada escopo de papéis obrigatório.',
+      invalidRoleScopeValue:
+        'Um dos papéis selecionados não pode ser atribuído aqui. Atualize a página e escolha novamente.',
+      roleScopeNotFound:
+        'Um escopo de papéis não existe mais. Atualize a página e tente novamente.',
+      deletionNotConfigured:
+        'Este aplicativo não permite excluir usuários. Desative a conta em vez disso.',
+      emailConflict: 'Este e-mail já é usado por outra conta.',
+      invalidInvitation:
+        'Um ou mais endereços não podem ser convidados. Verifique-os e tente novamente.',
+      invitationClosed:
+        'Este convite já foi aceito ou revogado. Atualize a lista.',
+      invitationLinkForbidden:
+        'Somente quem enviou o convite pode obter o link. Reenvie-o por e-mail em vez disso.',
+      lastAssignment:
+        'Esta é a última conta com um papel que sempre precisa de alguém. Atribua esse papel a outra conta primeiro.',
+      precondition: 'Esta ação não é permitida no estado atual da conta.',
+      protectedRole:
+        'Este papel é protegido e não pode ser atribuído ou removido aqui.',
+      selfDelete: 'Você não pode excluir a própria conta.',
+      serviceAccountPassword:
+        'Uma conta de serviço não tem senha; ela acessa apenas com chaves de API.',
+      invalidUsername:
+        'Este nome de usuário não atende às regras: 3–30 caracteres, apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
+      usernameCharacters:
+        'Um nome de usuário só pode conter letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.), sem espaços, hífens ou outros caracteres.',
+      usernameLength: 'Um nome de usuário deve ter de 3 a 30 caracteres.',
+      usernameConflict: 'Este nome de usuário já é usado por outra conta.',
+    },
     actions: 'Ações',
     actionsFor: 'Ações para {{name}}',
     all: 'Todos os status',
@@ -71,7 +131,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     assignedRoles: 'Papéis atribuídos',
     backToSource: 'Voltar à página anterior',
     cancel: 'Cancelar',
-    clear: 'Limpar filtros',
     confirm: 'Confirmar',
     conflict:
       'A solicitação entra em conflito com os dados atuais. Revise o registro mais recente antes de tentar novamente.',
@@ -109,14 +168,15 @@ const ptBR: LocaleResource<typeof enUS> = {
     passwordPolicy: 'A senha não atende à política de senhas atual.',
     required: 'Preencha este campo',
     retry: 'Tentar novamente',
-    revokeHint: 'Este usuário precisará entrar novamente.',
+    revokeHint:
+      'Esta conta será desconectada de todos os navegadores e dispositivos. O usuário precisará entrar novamente para continuar.',
     revokeRoleHint: 'O acesso concedido pelos papéis listados será removido.',
     revokeRoleTitle: 'Revogar papéis de "{{name}}"?',
     revokeSessions: 'Revogar sessões',
     revokeTitle: 'Revogar as sessões de "{{name}}"?',
     roleFilter: 'Filtrar por papel',
     roleFilterIncomplete:
-      'Escolha um escopo de papel e um papel, ou limpe os filtros.',
+      'Escolha um escopo de papéis e um papel, ou limpe os filtros.',
     save: 'Salvar',
     saved: '"{{name}}" salvo',
     saving: 'Salvando…',
@@ -128,19 +188,78 @@ const ptBR: LocaleResource<typeof enUS> = {
     total_one: '{{count}} usuário',
     total_other: '{{count}} usuários',
     userActionSaved: {
+      resetPassword: 'Senha de "{{name}}" redefinida',
+      delete: 'Usuário "{{name}}" excluído',
       disable: 'Usuário "{{name}}" desativado',
       enable: 'Usuário "{{name}}" ativado',
       revokeSessions: 'Sessões ativas de "{{name}}" revogadas',
     },
     userSearch: 'Buscar nomes, nomes de usuário ou e-mails',
+    outcomeUnresolved:
+      'O resultado de um salvamento anterior deste formulário é desconhecido e o que foi digitado não está mais aqui. Verifique primeiro na lista de usuários se foi salvo. Se não estiver, escolha “Não foi salvo, continuar” para preencher o formulário novamente.',
+    outcomeNotSaved: 'Não foi salvo, continuar',
     username: 'Nome de usuário',
+    usernameHint:
+      '3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
+    outcomeUnknown:
+      'O resultado do último salvamento é desconhecido; o que você digitou foi mantido. Tente novamente para enviar o mesmo conteúdo ou confira na lista de usuários se foi salvo.',
     users: 'Usuários',
     usersDescription: 'Gerencie contas, acessos e sessões ativas.',
     total_many: '{{count}} de usuários',
   },
+  invitations: {
+    tooManyEmails: 'Convide no máximo {{max}} endereços de uma vez.',
+    assignRoleRequired:
+      'Novas contas precisam de um papel, e você não tem permissão para atribuir papéis. Peça essa permissão a um administrador.',
+    actionFailed: 'Não foi possível atualizar o convite',
+    actionsFor: 'Ações do convite para {{email}}',
+    copyLink: 'Copiar link',
+    copyManually:
+      'Não foi possível copiar automaticamente. O link está selecionado; copie-o você mesmo.',
+    done: 'Concluir',
+    emails: 'Endereços de e-mail',
+    emailsPlaceholder: 'Um por linha ou separados por vírgulas',
+    emailsRequired: 'Informe pelo menos um endereço de e-mail.',
+    expired: 'Expirado',
+    expiredAt: 'Expirou em {{date}}',
+    expiresAt: 'Expira em {{date}}',
+    invalidEmails: 'Endereços de e-mail inválidos: {{emails}}',
+    invite: 'Convidar usuários',
+    inviteHint:
+      'Cada endereço recebe um convite para criar uma conta. Endereços que já têm conta são ignorados.',
+    inviteTitle: 'Convidar usuários',
+    invitedBy: 'Convidado por {{name}}',
+    inviting: 'Convidando…',
+    loadingRoles: 'Carregando os papéis que o convite pode atribuir…',
+    linkCopied: 'Link copiado',
+    linkFor: 'Link de convite para {{email}}',
+    linkHint: 'Este novo link substitui o anterior, que não funciona mais.',
+    linkTitle: 'Link de convite para {{email}}',
+    newLink: 'Copiar novo link',
+    notSent:
+      'Não foi possível enviar o e-mail de convite para {{email}}. Tente novamente mais tarde.',
+    outcome: {
+      emailSent: 'E-mail de convite enviado.',
+      existingUser: 'Já tem uma conta; nenhum convite foi criado.',
+      linkOnly:
+        'Nenhum e-mail foi enviado. Copie o link e compartilhe com essa pessoa.',
+    },
+    pending: 'Pendente',
+    resend: 'Reenviar e-mail',
+    resent: 'Convite reenviado para {{email}}',
+    results: 'Resultados do convite',
+    resultsHint: 'O resultado de cada endereço:',
+    revoke: 'Revogar',
+    revokeHint:
+      'O link deixará de funcionar. Você pode convidar este endereço novamente depois.',
+    revokeTitle: 'Revogar o convite para {{email}}?',
+    revoked: 'Convite para {{email}} revogado',
+    send: 'Enviar convites',
+    title: 'Convites ({{count}})',
+  },
   humanOnly: {
     manageAccounts:
-      'Somente uma pessoa gerencia contas: nenhuma chave de API pode fazer isso.',
+      'Somente pessoas conectadas podem alterar contas. As chaves de API só podem ler o diretório de usuários com permissão explícita.',
   },
   page: {
     roles: 'Papéis',
@@ -163,7 +282,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       variables: {
         app: 'Nome do aplicativo',
         inviter: 'Nome de quem enviou o convite',
-        items: 'Funções ou acessos concedidos pelo convite',
+        items: 'Papéis ou acessos concedidos pelo convite',
         date: 'Quando o convite expira, no idioma do e-mail e em UTC',
         url: 'Link para aceitar o convite; a pré-visualização usa um link fictício',
       },
@@ -171,20 +290,20 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed:
+      'Não foi possível carregar algumas das pessoas selecionadas.',
     types: {
       users: 'Usuários específicos',
-      role: 'Usuários com uma função',
+      role: 'Usuários com um papel',
     },
     conditions: 'Condições',
     conditionLabel: 'Condição {{position}}: {{title}}',
     empty:
       'Ainda não há condições. Adicione uma para escolher quem é incluído.',
     addCondition: 'Adicionar condição',
-    or: 'ou',
     anyCondition:
       'Quem atende a qualquer condição é incluído; quem atende a várias é contado uma vez.',
-    moveUp: 'Mover {{label}} para cima',
-    moveDown: 'Mover {{label}} para baixo',
+    reorder: 'Reordenar {{label}}',
     remove: 'Remover {{label}}',
     unknownType:
       'O tipo de condição “{{type}}” não está disponível neste aplicativo. Remova-a ou instale o plugin que o fornece.',
@@ -207,53 +326,62 @@ const ptBR: LocaleResource<typeof enUS> = {
     loadMore: 'Carregar mais ({{shown}} de {{total}})',
     noUsersFound: 'Nenhum usuário encontrado',
     loadUsersFailed: 'Não foi possível carregar os usuários.',
-    searchRoles: 'Pesquisar funções',
-    searchRolesFor: 'Pesquisar funções para {{label}}',
-    roleScopeFor: 'Tipo de função para {{label}}',
-    multipleRoles: 'Várias funções',
-    noRolesFound: 'Nenhuma função encontrada',
-    loadRolesFailed: 'Não foi possível carregar as funções.',
-    missingRole: 'Função excluída: {{role}}',
-    missingRoleScope: 'O tipo de função “{{scope}}” não existe mais.',
+    searchRoles: 'Pesquisar papéis',
+    searchRolesFor: 'Pesquisar papéis para {{label}}',
+    roleScopeFor: 'Tipo de papel para {{label}}',
+    multipleRoles: 'Vários papéis',
+    noRolesFound: 'Nenhum papel encontrado',
+    loadRolesFailed: 'Não foi possível carregar os papéis.',
+    missingRole: 'Papel excluído: {{role}}',
+    missingRoleScope: 'O tipo de papel “{{scope}}” não existe mais.',
     invalidCondition:
       'As configurações salvas desta condição são inválidas. Redefina-a ou remova-a.',
     resetCondition: 'Redefinir condição',
     errors: {
       incomplete: 'Complete esta condição ou remova-a.',
+      unavailable: 'Esta condição não está disponível aqui.',
       typeNotFound: 'Este tipo de condição não está disponível no servidor.',
       subjectRequired:
         'Esta condição depende de quem inicia o trabalho, e não há nenhuma pessoa para quem visualizá-la.',
       referenceNotFound:
-        'Algo a que esta condição se refere não existe mais, como uma função excluída. Atualize-a ou remova-a.',
+        'Algo a que esta condição se refere não existe mais, como um papel excluído. Atualize-a ou remova-a.',
       invalidParams: 'Esta condição está incompleta ou é inválida.',
       previewFailed:
         'Não foi possível visualizar os usuários. Tente novamente.',
     },
   },
   accept: {
-    title: 'Aceite o convite',
+    passwordTooLong: 'A senha pode ter no máximo {{max}} caracteres.',
+    signInFailed: 'Sua conta foi criada, mas não foi possível entrar.',
+    summarySeparator: ', ',
+    title: 'Aceitar o convite',
     language: 'Idioma',
     description: '{{inviter}} convidou você.',
-    summary: 'Você também participará: {{items}}',
+    summary: 'Você também ingressará em: {{items}}',
     loading: 'Carregando o convite…',
     email: 'E-mail',
     name: 'Nome',
     username: 'Nome de usuário (opcional)',
-    usernameHint: 'Você pode usar este nome de usuário para entrar.',
+    outcomeUnknown:
+      'Não foi possível confirmar se sua conta foi criada. O que você digitou foi mantido. Tente novamente para enviar os mesmos dados; isso nunca cria uma segunda conta.',
+    usernameHint:
+      'Você pode usar este nome de usuário para entrar. 3–30 caracteres: apenas letras do alfabeto inglês, dígitos, sublinhados (_) e pontos (.).',
     password: 'Senha',
     nameRequired: 'Digite seu nome.',
-    passwordTooShort: 'A senha precisa de pelo menos caracteres {{min}}.',
-    submit: 'Crie uma conta e participe',
+    passwordTooShort: 'A senha precisa ter pelo menos {{min}} caracteres.',
+    submit: 'Criar conta e ingressar',
     join: 'Aceitar convite',
-    submitting: 'Juntando-se…',
+    submitting: 'Ingressando…',
     signedIn:
       'Você está conectado como {{name}}. Saia para aceitar este convite com uma nova conta.',
     signOut: 'Sair',
     signOutFailed: 'Não foi possível sair.',
     existingAccount:
-      'Este endereço já possui uma conta. Faça login com ele para continuar.',
+      'Este endereço já possui uma conta. Entre com ela para continuar.',
     alreadyHaveAccount: 'Já tem uma conta? Entre',
-    goToLogin: 'Vá para fazer login',
+    goToLogin: 'Ir para a tela de entrada',
+    signOutAndSignIn: 'Sair e ir para a tela de entrada',
+    accountCreated: 'Sua conta foi criada. Entre para continuar.',
     errors: {
       notFound: 'Este link de convite não é válido.',
       expired: 'Este convite expirou. Peça um novo.',
@@ -263,7 +391,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       usernameConflict:
         'Este nome já é usado como nome de usuário ou e-mail. Escolha outro.',
       accountConflict: 'Uma conta com este endereço não pode ser criada.',
-      failed: 'Algo correu mal. Por favor, tente novamente.',
+      failed: 'Algo deu errado. Tente novamente.',
     },
   },
 };

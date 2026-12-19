@@ -1,3 +1,4 @@
+import MailComposer from 'nodemailer/lib/mail-composer/index.js';
 import type { MailAddress } from '../../../shared/mail.js';
 import type {
   MailProviderSendInput,
@@ -30,108 +31,39 @@ export function normalizedDraft(
 }
 
 export async function buildMime(input: MailProviderSendInput): Promise<string> {
-  const headers = [
-    `From: ${formatAddress(input.identity)}`,
-    `To: ${input.message.to.map(formatAddress).join(', ')}`,
-    ...(input.message.cc.length
-      ? [`Cc: ${input.message.cc.map(formatAddress).join(', ')}`]
-      : []),
-    ...(input.message.bcc.length
-      ? [`Bcc: ${input.message.bcc.map(formatAddress).join(', ')}`]
-      : []),
-    `Subject: ${encodeHeader(input.message.subject)}`,
-    ...(input.message.inReplyTo
-      ? [`In-Reply-To: ${cleanHeader(input.message.inReplyTo)}`]
-      : []),
-    ...(input.message.references.length
-      ? [`References: ${input.message.references.map(cleanHeader).join(' ')}`]
-      : []),
-    'MIME-Version: 1.0',
-  ];
-  const token = input.trackingId.replace(/[^a-zA-Z0-9]/g, '') || 'message';
-  const alternativeBoundary = `${token}-alternative`;
-  const alternativeBody = input.message.html
-    ? multipartAlternativeBody(
-        input.message.text,
-        input.message.html,
-        alternativeBoundary,
-      )
-    : undefined;
-  let body: string;
-  if (input.message.attachments.length > 0) {
-    const boundary = `nocobase-${token}-mixed`;
-    headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
-    const parts = [
-      alternativeBody
-        ? [
-            `Content-Type: multipart/alternative; boundary="${alternativeBoundary}"`,
-            '',
-            alternativeBody,
-          ].join('\r\n')
-        : textPart(input.message.text),
-    ];
-    for (const attachment of input.message.attachments) {
-      const bytes = await readAttachment(attachment.open(), attachment.size);
-      const fileName = encodeHeader(attachment.fileName);
-      parts.push(
-        [
-          `Content-Type: ${cleanHeader(attachment.contentType)}; name="${fileName}"`,
-          `Content-Disposition: ${attachment.inline ? 'inline' : 'attachment'}; filename="${fileName}"`,
-          ...(attachment.contentId
-            ? [`Content-ID: <${cleanHeader(attachment.contentId)}>`]
-            : []),
-          'Content-Transfer-Encoding: base64',
-          '',
-          wrapBase64(bytes.toString('base64')),
-        ].join('\r\n'),
-      );
-    }
-    body = [
-      ...parts.flatMap((part) => [`--${boundary}`, part]),
-      `--${boundary}--`,
-      '',
-    ].join('\r\n');
-  } else if (alternativeBody) {
-    headers.push(
-      `Content-Type: multipart/alternative; boundary="${alternativeBoundary}"`,
-    );
-    body = alternativeBody;
-  } else {
-    headers.push(
-      'Content-Type: text/plain; charset=UTF-8',
-      'Content-Transfer-Encoding: 8bit',
-    );
-    body = input.message.text;
+  const { message } = input;
+  const address = ({ name, address }: MailAddress) => ({
+    name: name ?? '',
+    address,
+  });
+  const attachments = [];
+  for (const attachment of message.attachments) {
+    attachments.push({
+      filename: cleanHeader(attachment.fileName),
+      contentType: cleanHeader(attachment.contentType),
+      contentDisposition: attachment.inline
+        ? ('inline' as const)
+        : ('attachment' as const),
+      cid: attachment.contentId,
+      content: await readAttachment(attachment.open(), attachment.size),
+    });
   }
-  return Buffer.from(`${headers.join('\r\n')}\r\n\r\n${body}`).toString(
-    'base64url',
-  );
-}
-
-function multipartAlternativeBody(
-  text: string,
-  html: string,
-  boundary: string,
-): string {
-  return [
-    `--${boundary}`,
-    textPart(text),
-    `--${boundary}`,
-    'Content-Type: text/html; charset=UTF-8',
-    'Content-Transfer-Encoding: 8bit',
-    '',
-    html,
-    `--${boundary}--`,
-  ].join('\r\n');
-}
-
-function textPart(text: string): string {
-  return [
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: 8bit',
-    '',
-    text,
-  ].join('\r\n');
+  const composer = new MailComposer({
+    from: address(input.identity),
+    to: message.to.map(address),
+    cc: message.cc.map(address),
+    bcc: message.bcc.map(address),
+    subject: message.subject,
+    inReplyTo: message.inReplyTo,
+    references: [...message.references],
+    text: message.text,
+    html: message.html,
+    attachments,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  }).compile();
+  composer.keepBcc = true;
+  return (await composer.build()).toString('base64url');
 }
 
 async function readAttachment(
@@ -144,10 +76,6 @@ async function readAttachment(
     throw new Error('Mail attachment size changed before submission.');
   }
   return bytes;
-}
-
-function wrapBase64(value: string): string {
-  return value.match(/.{1,76}/gu)?.join('\r\n') ?? '';
 }
 
 function formatAddress(value: MailAddress): string {

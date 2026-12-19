@@ -224,3 +224,11 @@ export interface UsagePolicy {
 
 export const usagePolicyToken: ServiceToken<UsagePolicy> =
   createServiceToken<UsagePolicy>('@nocobase/app-plugin-agents/usage-policy');
+
+export { mcpServiceToken } from './mcp/index.js';
+export type {
+  McpCall,
+  McpCatalog,
+  McpService,
+  McpSettings,
+} from './mcp/index.js';

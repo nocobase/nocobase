@@ -64,24 +64,23 @@ export {
   type ExtractResponse,
   type TextExtractor,
 } from './parsing/index.js';
+export { contentDisposition, contentHeaders } from './route-kit.js';
 export {
-  contentDisposition,
-  contentHeaders,
   createKnowledgeRoutes,
   createKnowledgeTicketRoutes,
-} from './routes/api.js';
+} from './standalone-routes.js';
 export {
   KNOWLEDGE_ERROR_DOMAIN,
   knowledgeApiError,
   knowledgeErrorHandler,
-} from './routes/errors.js';
+} from './route-errors.js';
 export {
   KnowledgeDocSchema,
   KnowledgeHitSchema,
   KnowledgeProposalSchema,
   KnowledgeSpaceDocsSchema,
   KnowledgeSpaceSummarySchema,
-} from './routes/schemas.js';
+} from './route-schemas.js';
 /** What the plugin registers with the authorization plugin at boot, for an application or a test assembling it by hand. */
 export {
   registerBusinesses,

@@ -12,14 +12,11 @@
 // server builds the image from the archive alone (`docker build --build-arg DIST=prebuilt .` in the extracted
 // directory), without the sources or a registry.
 //
-// Uses the `tar` package rather than the `tar` command. A build runs on macOS, Linux, and Windows, whose tars are
-// bsdtar, GNU tar, and a bundled bsdtar, and their `--exclude` patterns are anchored differently — a pattern that
-// excludes the right paths on one can silently exclude nothing on another. `filter` is a callback, so what it matches
-// does not depend on which tar the machine happens to have.
+// Collect entries in Node so exclusion rules do not depend on the platform's tar dialect.
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { create } from 'tar';
+import { createArchive } from '@nocobase/tar';
 
 import { formatMegabytes } from './server-deps.mjs';
 
@@ -73,38 +70,18 @@ if (missing.length > 0) {
 }
 
 fs.mkdirSync(storageDir, { recursive: true });
-// Keep the last usable archive until its replacement is complete. The temporary directory is on the same
-// filesystem so rename publishes the finished file without exposing a partially written gzip stream.
-const temporaryDirectory = fs.mkdtempSync(
-  path.join(storageDir, '.dist-archive-'),
-);
-const temporaryArchive = path.join(temporaryDirectory, 'dist.tar.gz');
-
-// `sync` rather than the promise this returns without it. On a tree this size that promise never settles: the
-// archive is written, the event loop drains with it still pending, and Node exits on the unsettled await — leaving a
-// plausible-looking file that `tar -tzf` cannot read to the end. A truncated archive that reports success is the
-// worst outcome available here, and the synchronous path costs about eight seconds.
-try {
-  create(
-    {
-      cwd: rootDir,
-      file: temporaryArchive,
-      filter: includeEntry,
-      gzip: true,
-      sync: true,
-      strict: true,
-    },
-    [
-      ...OPTIONAL_ENTRIES.filter((entry) =>
-        fs.existsSync(path.join(rootDir, entry)),
-      ),
-      ...ARCHIVE_ENTRIES,
-    ],
-  );
-  fs.renameSync(temporaryArchive, archivePath);
-} finally {
-  fs.rmSync(temporaryDirectory, { recursive: true, force: true });
-}
+await createArchive(archivePath, {
+  cwd: rootDir,
+  entries: [
+    ...OPTIONAL_ENTRIES.filter((entry) =>
+      fs.existsSync(path.join(rootDir, entry)),
+    ),
+    ...ARCHIVE_ENTRIES,
+  ],
+  filter: includeEntry,
+  gzip: true,
+  atomic: true,
+});
 
 console.log(
   `Packed ${path.relative(rootDir, archivePath)} (${formatMegabytes(fs.statSync(archivePath).size)}).`,

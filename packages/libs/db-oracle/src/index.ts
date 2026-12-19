@@ -10,7 +10,10 @@ import { preciseIntegerClient } from './precise-integers.js';
 import { OracleSchemaInspector } from './inspectors/oracle.js';
 
 import type { OracleConnectionConfig } from './config.js';
-export type { OracleConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type OracleConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const Oracledb: unknown = require('oracledb') as unknown;
@@ -160,6 +163,28 @@ export const oracleDriver: DatabaseDriverDefinition<
       enumGroupKey: ({ client, field }) =>
         client.raw('utl_raw.cast_to_raw(??)', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
+        if (node.operator === '$in') {
+          // Older Oracle versions allow at most 1,000 expressions per IN list.
+          const values = node.value as (string | number)[];
+          const wrap =
+            field?.type === 'char'
+              ? 'rtrim'
+              : field?.type === 'enum'
+                ? 'utl_raw.cast_to_raw'
+                : '';
+          const column = wrap ? `${wrap}(??)` : '??';
+          const operand = wrap ? `${wrap}(?)` : '?';
+          query[boolean === 'or' ? 'orWhere' : 'where'](function () {
+            for (let i = 0; i < values.length; i += 1000) {
+              const chunk = values.slice(i, i + 1000);
+              this.orWhereRaw(
+                `${column} in (${chunk.map(() => operand).join(', ')})`,
+                [name, ...chunk],
+              );
+            }
+          });
+          return { handled: true };
+        }
         if (
           (field?.type === 'text' || field?.type === 'string') &&
           node.operator === '$empty'

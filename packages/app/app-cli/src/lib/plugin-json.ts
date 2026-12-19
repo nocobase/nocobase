@@ -42,6 +42,11 @@ const PLUGIN_ERROR_RULES: readonly (readonly [
   suggestions: readonly string[],
 ])[] = [
   [
+    'not registered; nothing was registered',
+    'PLUGIN_REQUIREMENT_MISSING',
+    ['Register the plugins it requires in the same command, before it.'],
+  ],
+  [
     'is not installed',
     'PLUGIN_NOT_INSTALLED',
     ['Install dependencies and retry.'],

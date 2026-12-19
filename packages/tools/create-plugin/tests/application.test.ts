@@ -26,6 +26,7 @@ const versions = {
   '@nocobase/app-cli': '1.0.0-beta.2',
   '@nocobase/app-server': '1.0.0-beta.2',
   '@nocobase/app-client': '1.0.0-beta.2',
+  '@nocobase/app-skills': '0.1.0-beta.2',
   '@nocobase/app-testing': '0.1.0-beta.2',
   '@nocobase/dev-config': '0.1.0-beta.2',
   '@nocobase/service-provider': '0.1.0-beta.2',

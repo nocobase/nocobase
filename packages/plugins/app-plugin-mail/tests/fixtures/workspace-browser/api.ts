@@ -6,6 +6,7 @@ import type {
   MailMessage,
   MailProviderView,
 } from '../../../shared/mail.js';
+import { groupMailMessageListRows } from '../../../shared/message-rows.js';
 
 export interface FixtureRequest {
   readonly method: string;
@@ -154,12 +155,12 @@ export async function installMailApi(page: Page): Promise<{
       );
       return;
     }
-    if (endpoint === 'mail/providers')
+    if (endpoint === 'me/mail/providers')
       return json({ data: providers, meta: { total: providers.length } });
-    if (endpoint === 'mail/accounts')
+    if (endpoint === 'me/mail/accounts')
       return json({ data: accounts, meta: { total: accounts.length } });
     const accountResource =
-      /^mail\/accounts\/([^/]+)\/(folders|identities|signatures)$/.exec(
+      /^me\/mail\/accounts\/([^/]+)\/(folders|identities|signatures)$/.exec(
         endpoint,
       );
     if (accountResource) {
@@ -182,7 +183,7 @@ export async function installMailApi(page: Page): Promise<{
         meta: { total: 0 },
       });
     }
-    if (endpoint === 'mail/labels')
+    if (endpoint === 'me/mail/labels')
       return json({
         data: [
           {
@@ -195,15 +196,19 @@ export async function installMailApi(page: Page): Promise<{
         ],
         meta: { total: 1 },
       });
-    if (endpoint === 'mail/templates')
+    if (endpoint === 'me/mail/templates')
       return json({ data: [], meta: { total: 0 } });
-    if (endpoint === 'mail/messages') {
+    if (endpoint === 'mail/messages' || endpoint === 'mail/conversations') {
       const start = url.searchParams.get('pageToken') === 'page-2' ? 50 : 0;
       const accountId = url.searchParams.get('accountId') ?? 'alpha';
+      const messages = Array.from({ length: 50 }, (_, index) =>
+        detail(start + index, accountId),
+      );
       return json({
-        data: Array.from({ length: 50 }, (_, index) =>
-          detail(start + index, accountId),
-        ),
+        data:
+          endpoint === 'mail/conversations'
+            ? groupMailMessageListRows(messages)
+            : messages,
         meta: {
           total: 100,
           ...(start === 0 ? { nextPageToken: 'page-2' } : {}),
@@ -280,7 +285,7 @@ export async function installMailApi(page: Page): Promise<{
     }
     if (
       (endpoint === 'mail/syncRuns' ||
-        /^mail\/accounts\/[^/]+\/sync$/.test(endpoint)) &&
+        /^me\/mail\/accounts\/[^/]+\/sync$/.test(endpoint)) &&
       request.method() === 'POST'
     ) {
       return json({

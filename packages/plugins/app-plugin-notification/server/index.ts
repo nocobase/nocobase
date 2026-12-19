@@ -11,6 +11,7 @@ export * from './router.js';
 export * from './store.js';
 export * from './tokens.js';
 export * from './templates.js';
+export * from './target-url.js';
 export * from './types.js';
 
 export * from '../shared/target.js';
@@ -19,3 +20,5 @@ export type * from './channel-type.js';
 export * from './preferences.js';
 export * from '../shared/access.js';
 export type * from '../shared/preferences.js';
+
+export type { NotificationProviderApplicationConfig } from './providers/notification.js';

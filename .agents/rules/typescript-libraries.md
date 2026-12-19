@@ -4,7 +4,7 @@ Read this before changing the exported API of a library package that emits decla
 
 ## TypeScript Requirements for Library Development
 
-Library packages that emit `.d.ts` files (`declaration: true`) enable both `isolatedDeclarations: true` and `isolatedModules: true`. The two application templates keep declaration emission and `isolatedModules`, but set `isolatedDeclarations: false` in `tsconfig.server.json`: their full TypeScript build infers application configuration exports such as `export default defineAppDatabaseConfig(...)`. Do not apply this application exception to library packages. The library requirement currently covers:
+Library packages that emit `.d.ts` files (`declaration: true`) enable both `isolatedDeclarations: true` and `isolatedModules: true`. The application template keeps declaration emission and `isolatedModules`, but sets `isolatedDeclarations: false` in `tsconfig.server.json`: its full TypeScript build infers application configuration exports such as `export default defineAppDatabaseConfig(...)`. Do not apply this application exception to library packages. The library requirement currently covers:
 
 | Configuration                                              | Purpose                    |
 | ---------------------------------------------------------- | -------------------------- |
@@ -54,4 +54,4 @@ Run `pnpm typecheck` and `pnpm build` for the affected package.
 
 ## Other Notes
 
-- Client code in `app-template-default` and `app-template-examples` (`tsconfig.json` and `tsconfig.node.json`) uses `noEmit` and only requires `isolatedModules`; it is not subject to the `isolatedDeclarations` rules above.
+- Client code in `app-template-default` (`tsconfig.json` and `tsconfig.node.json`) uses `noEmit` and only requires `isolatedModules`; it is not subject to the `isolatedDeclarations` rules above.

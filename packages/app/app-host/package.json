@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-host",
-  "version": "0.1.0-beta.30",
+  "version": "3.0.0-beta.1",
   "description": "Standalone runtime host for NocoBase apps.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -57,7 +57,7 @@
     "@nocobase/config": "workspace:^",
     "@nocobase/drive": "workspace:^",
     "@nocobase/logging": "workspace:^",
-    "tar": "catalog:"
+    "@nocobase/tar": "workspace:^"
   },
   "scripts": {
     "build": "node ./scripts/clean-dist.mjs && tsc -p tsconfig.json",
@@ -83,6 +83,7 @@
     "oxlint-tsgolint": "catalog:",
     "koa": "^3.2.1",
     "prettier": "catalog:",
+    "tar": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -89,7 +89,8 @@ function safePath(context: Context): string {
 function callerOf(context: Context): string {
   if (context.req.header('x-nocobase-runner-key')) return 'runner';
   if (context.req.header('x-nocobase-run-token')) return 'agentRun';
-  if (context.req.header('x-nocobase-client') === 'cli') return 'cli';
+  const client = context.req.header('x-nocobase-client');
+  if (client === 'cli' || client === 'mcp') return client;
   if (context.req.header('x-api-key')) return 'apiKey';
   if (context.req.header('cookie')) return 'browser';
   return 'anonymous';

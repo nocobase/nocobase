@@ -1,0 +1,94 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { ArrowUpRightIcon } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { PageContainer } from '#components/page-container';
+import { PageHeader } from '#components/page-header';
+import { Button } from '#components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
+
+import { API_KEYS_NAMESPACE } from '../namespace.js';
+
+/** The top-level sections of System settings › API keys. */
+export type ApiKeysSettingsTab = 'system' | 'members' | 'rules';
+
+const TAB_ORDER: readonly ApiKeysSettingsTab[] = ['system', 'members', 'rules'];
+
+const TAB_LABEL: Readonly<Record<ApiKeysSettingsTab, string>> = {
+  system: 'system.tabs.system',
+  members: 'system.memberReview',
+  rules: 'system.keyRules',
+};
+
+function targetPath(
+  from: ApiKeysSettingsTab,
+  to: ApiKeysSettingsTab,
+): string | undefined {
+  if (from === to) return undefined;
+  if (from === 'system') return to;
+  return to === 'system' ? '..' : `../${to}`;
+}
+
+/**
+ * Shared frame for the three System settings › API keys tabs (System keys, Review member keys, Key rules): keeps one
+ * header, the Personal keys jump button and visible line tabs across their separate URLs.
+ */
+export function ApiKeysSettingsFrame({
+  tab,
+  actions,
+  children,
+  after,
+}: {
+  readonly tab: ApiKeysSettingsTab;
+  readonly actions?: ReactNode;
+  readonly children: ReactNode;
+  /** Rendered after the tabs inside `PageContainer`, such as the parent route's `<Outlet />`. */
+  readonly after?: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation(API_KEYS_NAMESPACE);
+  const navigate = useNavigate();
+  const heading = t('system.title');
+  return (
+    <PageContainer>
+      <PageHeader
+        title={heading}
+        description={t('system.description')}
+        actions={
+          <>
+            {actions}
+            <Button
+              variant='outline'
+              nativeButton={false}
+              render={<Link to='/me/api-keys' />}
+            >
+              {t('system.personalKeys')}
+              <ArrowUpRightIcon aria-hidden data-icon='inline-end' />
+            </Button>
+          </>
+        }
+      />
+      <Tabs
+        className='gap-6'
+        value={tab}
+        onValueChange={(next) => {
+          const path = targetPath(tab, next as ApiKeysSettingsTab);
+          if (path) void navigate(path, { relative: 'path' });
+        }}
+      >
+        <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+          <TabsList variant='line' aria-label={heading}>
+            {TAB_ORDER.map((value) => (
+              <TabsTrigger key={value} value={value}>
+                {t(TAB_LABEL[value])}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        <TabsContent value={tab} className='space-y-4'>
+          {children}
+        </TabsContent>
+      </Tabs>
+      {after}
+    </PageContainer>
+  );
+}

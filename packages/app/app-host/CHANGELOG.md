@@ -1,5 +1,137 @@
 # @nocobase/app-host
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- dda452b: Apps served in-process by the App host now see the address of the connection the host accepted. `getClientAddress()` reads it, so per-client rate limits and the authentication rate limits count each client separately instead of putting every request in one shared bucket.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [d1ce77c]
+- Updated dependencies [dda452b]
+- Updated dependencies [66f2678]
+- Updated dependencies [91c033b]
+- Updated dependencies [29323f4]
+- Updated dependencies [94a6905]
+- Updated dependencies [94a6905]
+- Updated dependencies [fbd0875]
+- Updated dependencies [1fce6dc]
+- Updated dependencies [3c72762]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-server@5.0.0-beta.24
+  - @nocobase/tar@3.0.0-beta.1
+  - @nocobase/app-websocket@3.0.0-beta.1
+  - @nocobase/config@3.0.0-beta.1
+  - @nocobase/drive@3.0.0-beta.1
+  - @nocobase/logging@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.36
+
+### Patch Changes
+
+- 3cdf9e2: Restore only the files of a complete backup with `filesOnly`, leaving the App's databases as they are, such as an external database that kept running after the backup was taken. The archive is still verified against those databases first; a files-only backup still cannot restore databases.
+- ed9e0cb: Back up and restore only the configured KingbaseES schema, defaulting to public. Install matching sys_dump, sys_restore and ksql clients on the runtime node. The backup capabilities JSON now includes result.kingbase. Rebuild older applications with the updated CLI, server and backup library before deploying, backing up or restoring them on a new Host.
+- 10b3e72: Speed up release packaging and installation with native tar and optional pigz, check archive entries before extraction, and include pigz in the default runtime image.
+- Updated dependencies [ed9e0cb]
+- Updated dependencies [10b3e72]
+  - @nocobase/app-server@5.0.0-beta.23
+  - @nocobase/tar@0.1.0-beta.0
+
+## 0.1.0-beta.35
+
+### Patch Changes
+
+- 4c6ce56: Omit internal management routes from the default 404 response when a visitor requests a stopped or unknown application.
+- Updated dependencies [88259c1]
+- Updated dependencies [56e12f7]
+- Updated dependencies [56e12f7]
+- Updated dependencies [1e23ad0]
+- Updated dependencies [e7729f6]
+- Updated dependencies [eb4004e]
+  - @nocobase/app-server@5.0.0-beta.22
+
+## 0.1.0-beta.34
+
+### Patch Changes
+
+- 2a91b6b: Check the installed backup library with `backup capabilities --json` before activating, backing up or restoring PostgreSQL applications. Rebuild older releases with the updated CLI, server and backup library. Reject mismatched tenant schemas before checking keys or changing data.
+
+  Keep the previous configuration when a dormant application fails the check. Docker reports image preparation errors separately and leaves active backups running during the check.
+
+## 0.1.0-beta.33
+
+### Minor Changes
+
+- 9190175: Back up and restore local application files without connecting to an external database, keeping remote disks as references.
+
+### Patch Changes
+
+- c11875f: Reduce deployment time and peak memory for large application archives by validating and extracting them with native tar and optional pigz.
+- Updated dependencies [6dfdd78]
+- Updated dependencies [9190175]
+  - @nocobase/app-server@5.0.0-beta.21
+
+## 0.1.0-beta.32
+
+### Patch Changes
+
+- 1ed6a72: Expose managed Host memory rotation decisions, process identity and inactive revision counts, and support targeted recovery without evicting running applications.
+- Updated dependencies [585f28e]
+- Updated dependencies [8bc0034]
+- Updated dependencies [1931318]
+- Updated dependencies [eecdac1]
+- Updated dependencies [4220c5e]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [585f28e]
+- Updated dependencies [120b31c]
+- Updated dependencies [723f1ba]
+- Updated dependencies [8433b9a]
+- Updated dependencies [18a8c01]
+- Updated dependencies [0be93bb]
+- Updated dependencies [1d0fb8d]
+- Updated dependencies [585f28e]
+- Updated dependencies [4af2f32]
+- Updated dependencies [bfc4951]
+- Updated dependencies [585f28e]
+- Updated dependencies [088dac0]
+- Updated dependencies [e3c0f34]
+- Updated dependencies [9dc1490]
+  - @nocobase/app-server@5.0.0-beta.19
+  - @nocobase/config@0.1.0-beta.6
+  - @nocobase/drive@0.1.0-beta.11
+
+## 0.1.0-beta.31
+
+### Minor Changes
+
+- 83ea715: Allow App Hosts to reject new starts when capacity is full while keeping idle applications running.
+
+  Managed Host status also reports whether one additional cold start fits and how much memory headroom remains.
+
+- 975ab9d: Publish a running App's configuration safely: `publishAppConfig(appId, content, { revision, mode })` has the App check the configuration first and refuses invalid content, older revisions or, in `live-only` mode, changes that need a restart, all without changing the file or the App. It then replaces the file in place with the last three versions kept as backups, puts the previous file back when the reload fails or the publish cannot be recorded, and answers a result with the applied, pending and overridden paths instead of the reload result (which stays as `changedNamespaces`). Issues and status errors carry paths with a fixed message, never the App's own text, which may quote values; an App whose preview does not classify changes is refused in `live-only` mode, and one that cannot preview at all is refused before anything is written. A publish without a revision keeps the App's revision. A deployment of the same revision, such as after a Host restart, keeps the published configuration, also when the App then fails to start, and a backup runs with a copy of the configuration and records its revision as `configRevision`; a restore with a deployment carrying other configuration, inline or in a named file, is refused with `BACKUP_CONFIG_MISMATCH` before the App stops, and the restore command, the App deployed after it and a retry from the restored checkpoint run with the configuration that was checked, read once and kept as a copy for the retry, rather than one published since or a named file changed meanwhile; a retry whose copy is missing or changed, or whose earlier checkpoint recorded no configuration for a deployment that names a file, does not start the App (`RESTORE_CONFIG_MISSING`, `BACKUP_CONFIG_MISMATCH`). `getAppConfigStatus(appId)` reports where an App's configuration stands without values, `restartApp(appId, { reason })` logs why, and an in-process App can ask its Host to restart it through `scope.restartOrchestrator`. `describeHost()` reports the `configPublish: 2`, `configStatus` and `appRestart` capabilities, and each backend reports `liveConfigReload` (Docker: false). The App configuration's `preview()` now also answers which paths would apply at once, wait for a restart or are overridden.
+
+### Patch Changes
+
+- 0e168e9: Keep the App's container and its published configuration when a restart, restore or deployment fails: a Docker container that comes back unhealthy is stopped and kept so the previous configuration can start it again, and a published configuration file and its backups survive a failed restore. Configuration publishes and reloads over the Host's IPC channel are acknowledged at once instead of timing out after 30 seconds, counted revisions are always newer than a deployment id used as a revision, a restart an App asks for runs once per runtime and never restarts the runtime that replaced it, and rollback logs no longer carry configuration error details.
+- f54df1b: Write declared configuration values at runtime with revision checks and a database or YAML store. The runtime configuration store is off by default (`config.store.type: none`); set `config.store.type` or `APP_CONFIG_STORE` to `database` or `file` to turn it on. The Default template registers the store plugin and creates its tables either way. Configuration layers now include the deployment source list, file, store and environment in addition to defaults and legacy overrides. Reload reports only namespaces with live changes. Restart settings remain at their running values until startup loads the desired configuration. Switch the default concurrency backend for new lookups and change the application log level live. Existing acquired locks retain their backend, and a Host log level policy takes precedence. Values replaced for one process through `AppConfig.overrideRuntimeValues()` before startup stay above every layer, including the store, report `runtime` as their source and mark store writes they cover as shadowed. Startup checks only bootstrap settings before the store is read and everything else after it, configuration subscribers cannot reload or update from their callback, validation messages never include sensitive values, including numbers, and the YAML store reports a lock left by an exited process. Configuration snapshots show only published settings below a secret-looking name, such as `auth.emailAndPassword.enabled`, and mask such a group whole when it publishes nothing, so keys that are themselves credentials never appear, and a refused reload no longer becomes the base for later default merges.
+- Updated dependencies [f919569]
+- Updated dependencies [6ae54eb]
+- Updated dependencies [a74b558]
+- Updated dependencies [ab409f6]
+- Updated dependencies [f5a9a0d]
+- Updated dependencies [4462812]
+- Updated dependencies [975ab9d]
+- Updated dependencies [f05b7c4]
+- Updated dependencies [0caea49]
+- Updated dependencies [f54df1b]
+- Updated dependencies [6ce66a2]
+- Updated dependencies [14b10c0]
+  - @nocobase/app-server@5.0.0-beta.18
+  - @nocobase/config@0.1.0-beta.5
+  - @nocobase/drive@0.1.0-beta.10
+  - @nocobase/logging@0.1.0-beta.9
+
 ## 0.1.0-beta.30
 
 ### Minor Changes

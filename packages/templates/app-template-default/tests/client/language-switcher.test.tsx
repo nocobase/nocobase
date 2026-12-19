@@ -199,13 +199,15 @@ describe('LanguageSwitcher', () => {
     fireEvent.click(await screen.findByRole('menuitemradio', { name: '中文' }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
-    expect(runtime.getLocale()).toBe('zh-CN');
-    expect(readStoredLocale()).toBe('zh-CN');
+    // The interface switches once the server has been told.
+    expect(runtime.getLocale()).toBe('en-US');
     await waitFor(() =>
       expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
     );
     if (!resolveRequest) throw new Error('Locale request did not start.');
     resolveRequest(createServerResponse(true));
+    await waitFor(() => expect(runtime.getLocale()).toBe('zh-CN'));
+    expect(readStoredLocale()).toBe('zh-CN');
 
     await waitFor(() =>
       expect(toaster.show).toHaveBeenCalledWith({
@@ -237,14 +239,15 @@ describe('LanguageSwitcher', () => {
     );
     fireEvent.click(await screen.findByRole('menuitemradio', { name: '中文' }));
 
-    await waitFor(() => expect(runtime.getLocale()).toBe('zh-CN'));
+    // The interface stays in its language, so the message reads in that language too.
     await waitFor(() =>
       expect(toaster.show).toHaveBeenCalledWith({
         type: 'error',
-        title: CHANGE_FAILED_NOTICE,
+        title: 'Unable to complete the language change. Please try again.',
       }),
     );
-    expect(readStoredLocale()).toBe('zh-CN');
+    expect(runtime.getLocale()).toBe('en-US');
+    expect(readStoredLocale()).not.toBe('zh-CN');
     expect(toaster.show).toHaveBeenCalledOnce();
     await user.keyboard('{Escape}{Escape}');
     await waitFor(() =>

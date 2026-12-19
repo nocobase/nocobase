@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import { PlusIcon, XIcon } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -13,20 +14,15 @@ import {
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
-import type {
-  AuthorizationOptionsResponse,
-  SubjectOption,
-} from '../authorization-client.js';
-import { useAuthorizationClient } from '../use-authorization-client.js';
+import type { AuthorizationOptionsResponse } from '../authorization-client.js';
 import type { DataRuleKind } from './data-rule-kinds.js';
 import {
   subjectKey,
   useText,
   type RuleSubject,
 } from './data-rule-subject-titles.js';
-import { SettingsError, SettingsLoading } from './shared.js';
-
-const PAGE_SIZE = 20;
+import { LoadMoreButton, SettingsError, SettingsLoading } from './shared.js';
+import { useSubjectPages } from './use-subject-pages.js';
 
 /** Who a sharing or restriction rule applies to: chips, with a dialog that searches each subject directory. */
 export function RuleSubjects({
@@ -47,7 +43,7 @@ export function RuleSubjects({
   readonly error?: string | undefined;
   readonly onChange: (value: readonly RuleSubject[]) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useText();
   const [adding, setAdding] = useState(false);
   const typeTitle = (type: string): string => {
@@ -55,12 +51,28 @@ export function RuleSubjects({
     return option ? text(option.title) : type;
   };
   const chosen = new Set(value.map(subjectKey));
+  // A group cannot carry aria-required, so the required hint and any error describe the group and its Add button.
+  const described = [
+    `${kind.key}-subjects-required`,
+    ...(error ? [`${kind.key}-subjects-error`] : []),
+  ].join(' ');
 
   return (
-    <div className='flex flex-col gap-1.5'>
+    <div
+      role='group'
+      aria-labelledby={`${kind.key}-subjects`}
+      aria-describedby={described}
+      className='flex flex-col gap-1.5'
+    >
       <Label id={`${kind.key}-subjects`}>
         {t(`settings.${kind.texts}.subjects`)}
+        <span aria-hidden='true' className='text-destructive'>
+          *
+        </span>
       </Label>
+      <span id={`${kind.key}-subjects-required`} className='sr-only'>
+        {t('settings.ruleSubjects.required')}
+      </span>
       <div
         role='list'
         aria-labelledby={`${kind.key}-subjects`}
@@ -105,6 +117,7 @@ export function RuleSubjects({
             size='sm'
             variant='ghost'
             className='h-6 px-2'
+            aria-describedby={described}
             onClick={() => setAdding(true)}
           >
             <PlusIcon />
@@ -112,7 +125,14 @@ export function RuleSubjects({
           </Button>
         )}
       </div>
-      {error && <p className='text-sm text-destructive'>{error}</p>}
+      {error && (
+        <p
+          id={`${kind.key}-subjects-error`}
+          className='text-sm text-destructive'
+        >
+          {error}
+        </p>
+      )}
       {adding && (
         <AddSubjects
           path={kind.path}
@@ -139,50 +159,20 @@ function AddSubjects({
   readonly onAdd: (subject: RuleSubject) => void;
   readonly onClose: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const text = useText();
-  const authz = useAuthorizationClient();
   const types = catalog.subjectTypes;
   const [type, setType] = useState(types[0]?.type ?? '');
   const [query, setQuery] = useState('');
-  const [result, setResult] = useState<{
-    readonly key: string;
-    readonly items: readonly SubjectOption[];
-  }>();
-  const [error, setError] = useState<unknown>();
   const option = types.find((item) => item.type === type);
   const fixed =
     option?.selection.type === 'fixed' ? option.selection : undefined;
-  const search = query.trim();
-  const key = `${type}\n${search}`;
-
-  useEffect(() => {
-    if (!type || fixed) return;
-    let active = true;
-    // Searching waits for a pause in typing, so each keystroke does not send a request.
-    const timer = setTimeout(() => {
-      authz
-        .listSubjects(path, type, {
-          ...(search ? { search } : {}),
-          page: 1,
-          pageSize: PAGE_SIZE,
-        })
-        .then(
-          (page) => {
-            if (!active) return;
-            setError(undefined);
-            setResult({ key, items: page.items });
-          },
-          (next: unknown) => {
-            if (active) setError(next);
-          },
-        );
-    }, 250);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [authz, fixed, key, path, search, type]);
+  const { key, result, error, loadingMore, loadMore, retry } = useSubjectPages({
+    path,
+    type,
+    search: query.trim(),
+    enabled: !fixed,
+  });
 
   const row = (subject: RuleSubject, title: string, description?: string) => {
     const added = chosen.has(subjectKey(subject));
@@ -266,7 +256,7 @@ function AddSubjects({
                 aria-label={t('settings.ruleSubjects.searchSubjects')}
                 onChange={(event) => setQuery(event.target.value)}
               />
-              <SettingsError error={error} />
+              <SettingsError error={error} retry={retry} />
               {!result || result.key !== key ? (
                 error ? null : (
                   <SettingsLoading />
@@ -286,6 +276,12 @@ function AddSubjects({
                         : text(item.description),
                     ),
                   )}
+                  <LoadMoreButton
+                    shown={result.items.length}
+                    total={result.total}
+                    loading={loadingMore}
+                    onClick={loadMore}
+                  />
                 </ul>
               )}
             </>

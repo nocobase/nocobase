@@ -3,7 +3,6 @@
 '@nocobase/mailer': minor
 '@nocobase/app-server': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-skills': patch
 '@nocobase/app-plugin-notification': patch
 '@nocobase/app-plugin-notification-web-push': patch

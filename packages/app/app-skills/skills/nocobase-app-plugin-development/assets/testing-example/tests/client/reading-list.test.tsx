@@ -41,7 +41,7 @@ it.each([
         );
         await pending.promise;
       });
-      expect(await screen.findByRole('listitem')).toHaveTextContent(
+      expect(await screen.findByRole('cell')).toHaveTextContent(
         'Read the migration guide',
       );
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -71,7 +71,7 @@ it('reports a denied response using the plugin translation', async () => {
     ),
   });
   expect(await screen.findByRole('alert')).toHaveTextContent(zhCN.failed);
-  expect(screen.queryByRole('list')).not.toBeInTheDocument();
+  expect(screen.queryByRole('table')).not.toBeInTheDocument();
 });
 
 it('renders an empty list explicitly', async () => {

@@ -156,7 +156,7 @@ pnpm dev
 | `packages/app/`       | 應用程式執行環境（`app-server`、`app-client`、`app-cli`、`app-skills`、`app-websocket`、`app-host`、`agent-runner`）                                                              |
 | `packages/plugins/`   | 產品功能外掛（驗證、授權、使用者、檔案、通知、郵件、排程、Agent、知識庫、發布管理等）                                                                                             |
 | `packages/libs/`      | 獨立基礎函式庫（`db` 與 5 種資料庫方言、`lifecycle`、`authorization`、`secrets`、`audit`、`queue`、`jobs`、`message-broker`、`realtime`、`drive`、`i18n`、`mailer`、`backup` 等） |
-| `packages/templates/` | `create-app` 建立專案使用的完整應用程式範本（`app-template-default`、`app-template-examples`）                                                                                    |
+| `packages/templates/` | `create-app` 建立專案使用的完整應用程式範本（`app-template-default`）                                                                                                             |
 | `packages/examples/`  | 用於示範各項 Core 基礎能力用法的參考範例外掛                                                                                                                                      |
 | `packages/tools/`     | 專案建立、測試、安裝部署與建置工具（`create-app`、`create-plugin`、`app-installer`、`app-testing`、`dev-config`）                                                                 |
 | `ui-library/`         | 基於 Tailwind CSS 與 Base UI / shadcn 的共用 React UI 元件庫                                                                                                                      |

@@ -22,6 +22,31 @@ const koKR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: '애플리케이션 CLI',
+        description:
+          '외부 코딩 에이전트에서 애플리케이션 CLI를 설치하고 사용합니다.',
+        actions: {
+          use: {
+            title: '외부 에이전트에서 사용',
+            description:
+              '애플리케이션 CLI를 다운로드하고 외부 코딩 에이전트에서 로그인합니다.',
+            all: '애플리케이션 CLI 사용',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'MCP 클라이언트',
+        description: 'API 키로 외부 AI 클라이언트를 연결합니다.',
+        actions: {
+          use: {
+            title: 'MCP 사용',
+            description:
+              'MCP 서버를 통해 외부 AI 클라이언트를 애플리케이션에 연결합니다. 호출자에게 허용된 범위로 제한됩니다.',
+            all: 'MCP 사용',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -30,8 +55,10 @@ const koKR: LocaleResource<typeof enUS> = {
         prices: '모델 가격',
         services: '모델 서비스',
         skills: '스킬',
+        mcp: 'MCP 서버',
       },
     },
+    mcpSettings: { read: '설정 보기', manage: '설정 관리' },
     actions: {
       read: '보기',
       manage: '관리',
@@ -39,6 +66,10 @@ const koKR: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         '모델 서비스 관리는 공급자 키를 기록합니다. 사람만 할 수 있습니다.',
+      cliUse:
+        '애플리케이션 CLI 설치는 로그인한 사용자 본인이 필요하며 API 키로는 다운로드 토큰을 발급할 수 없습니다.',
+      mcpManage:
+        'MCP 서버가 공개하는 범위를 바꾸려면 로그인한 사용자가 직접 해야 하며 API 키로는 할 수 없습니다.',
     },
     keyScopes: {
       agents: {

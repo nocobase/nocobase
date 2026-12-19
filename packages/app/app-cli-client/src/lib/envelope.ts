@@ -93,6 +93,9 @@ export function errorJsonOf(
     const details = {
       ...(error.status ? { httpStatus: error.status } : {}),
       ...(error.apiStatus ? { status: error.apiStatus } : {}),
+      ...(error.fieldViolations?.length
+        ? { fieldViolations: error.fieldViolations }
+        : {}),
       ...(error.metadata === undefined ? {} : { metadata: error.metadata }),
     };
     return {

@@ -197,7 +197,10 @@ describe('route presentations', () => {
     const user = await renderItems(
       [
         page('create', '/items/create', async () => ({ default: CreateForm }), {
-          authz: { resource: { type: 'user', id: '*' }, action: 'create' },
+          authz: [
+            { resource: { type: 'user', id: '*' }, action: 'create' },
+            'unrestricted',
+          ],
           presentation: { kind: 'dialog', title: 'settings.newUser' },
         }),
       ],
@@ -224,7 +227,10 @@ describe('route presentations', () => {
     const user = await renderItems(
       [
         page('create', '/items/create', load, {
-          authz: { resource: { type: 'user', id: '*' }, action: 'create' },
+          authz: [
+            { resource: { type: 'user', id: '*' }, action: 'create' },
+            { resource: { type: 'resource', id: 'users' }, action: 'create' },
+          ],
           presentation: { kind: 'dialog', title: 'settings.newUser' },
         }),
       ],
@@ -251,6 +257,37 @@ describe('route presentations', () => {
         .getByRole('main', { hidden: true })
         .querySelector('[data-slot="loading"]'),
     ).toBeNull();
+  });
+
+  it('names a denied page by its translated breadcrumb title, not its route name', async () => {
+    const load = vi.fn(async () => ({ default: CreateForm }));
+    const user = await renderItems(
+      [
+        page('internal-page-name', '/items/pages', load, {
+          authz: {
+            resource: { type: 'page', id: 'items.pages' },
+            action: 'access',
+          },
+          breadcrumb: { title: 'settings.newUser' },
+        }),
+      ],
+      answerApi(({ path }) =>
+        path === 'authorization/permissions'
+          ? { data: { unrestricted: false, permissions: [] } }
+          : null,
+      ),
+    );
+    await user.click(screen.getByRole('link', { name: 'Open child page' }));
+
+    expect(
+      await screen.findByText(
+        'You do not have permission to access New user.',
+        {},
+        LOAD,
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/internal-page-name/u)).toBeNull();
+    expect(load).not.toHaveBeenCalled();
   });
 
   it('retries a failed module inside its dialog without remounting the parent page', async () => {

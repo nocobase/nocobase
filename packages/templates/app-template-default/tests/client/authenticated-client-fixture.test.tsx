@@ -4,7 +4,7 @@ import { createAuthenticatedClientRenderer } from '../helpers/authenticated-clie
 const render = createAuthenticatedClientRenderer();
 const identities = new Set<string>();
 const permissionSets = new Set<string>();
-const resource = { type: 'settings', id: 'authorization.default-access' };
+const resource = { type: 'page', id: 'settings.defaultAccess' };
 
 it.each([
   { name: 'administrator', member: false, granted: false },
@@ -15,7 +15,7 @@ it.each([
   async ({ member, granted }) => {
     const view = await render(<span>Isolated client</span>, {
       member,
-      grants: granted ? [{ resource, actions: [{ action: 'read' }] }] : [],
+      grants: granted ? [{ resource, actions: [{ action: 'access' }] }] : [],
     });
     expect(identities.has(view.session.user.id)).toBe(false);
     expect(permissionSets.has(view.permissionSetKey)).toBe(false);
@@ -29,7 +29,7 @@ it.each([
     expect(data.unrestricted).toBe(!member);
     const permission = expect.objectContaining({
       resource,
-      actions: expect.arrayContaining(['read']),
+      actions: expect.arrayContaining(['access']),
     });
     if (granted) expect(data.permissions).toContainEqual(permission);
     else expect(data.permissions).not.toContainEqual(permission);

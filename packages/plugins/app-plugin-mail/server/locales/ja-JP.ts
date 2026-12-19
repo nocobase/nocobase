@@ -26,6 +26,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       '{{protocol}} TLS ネゴシエーションに失敗しました。SSL/STARTTLS 設定とポートを確認してください。',
     connectionConnectionFailed:
       '{{protocol}} 接続に失敗しました。サーバーとネットワーク設定を確認してください。',
+    connectionHostNotAllowed:
+      'この {{protocol}} サーバー アドレスは使用できません。メール プロバイダーの公開サーバー アドレスを使用してください。',
     connectionConnectionLost:
       '{{protocol}} 接続が切断されました。もう一度お試しください。',
 
@@ -59,6 +61,19 @@ const jaJP: LocaleResource<typeof enUS> = {
     syncRunNotFound: 'メール同期実行が見つかりませんでした。',
     messageNotFound: 'メールメッセージが見つかりませんでした。',
     authorizationStateRequired: 'メール認証状態が必要です。',
+    settingsChanged:
+      '設定が他の人によって変更されました。再読み込みしてからもう一度お試しください。',
+    settingsStoreDisabled:
+      'このアプリケーションには設定ストアがないため、設定は config.yml でのみ変更できます。',
+    settingsSecretKeys:
+      'ここでシークレットを保存する前に、config.yml で secrets.keys を設定してください。',
+    settingsRejected:
+      '設定が受け付けられませんでした。値を確認してもう一度お試しください。',
+    providerNameTaken: 'この名前はすでに使用されています。',
+    providerInUse: 'このプロバイダーで接続しているアカウントがあります。',
+    providerNotDeletable:
+      'このプロバイダーはデプロイ設定に含まれるため、無効化のみ可能で削除できません。',
+    providerNotFound: 'このプロバイダーはもう存在しません。',
   },
 };
 

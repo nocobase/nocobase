@@ -57,11 +57,21 @@ export function hasTypeEntrypoints(manifest) {
 // which search package-root resources first. Templates publish source instead of dist and are exempt.
 const RUNTIME_RESOLVED_SOURCE_DIRECTORIES = ['database', 'server'];
 
+// A plugin whose pages or API routes can be ejected (`nocobase.ejectable` in its manifest) publishes its `server` source
+// as well, for `nocobase plugin eject` to copy and for agents to read. The runtime no longer resolves anything under a
+// plugin's `server/` by path (the queue stopped discovering `server/jobs` when it moved to BullMQ), so that source
+// shadows nothing; `database` stays forbidden, because migrations and seeds are still resolved by path.
 export function findShadowedSourceDirectories(manifest) {
   const files = Array.isArray(manifest.files) ? manifest.files : [];
   if (!files.includes('dist')) return [];
-  return RUNTIME_RESOLVED_SOURCE_DIRECTORIES.filter((directoryName) =>
-    files.includes(directoryName),
+  const ejectable =
+    manifest.nocobase !== null &&
+    typeof manifest.nocobase === 'object' &&
+    manifest.nocobase.ejectable !== undefined;
+  return RUNTIME_RESOLVED_SOURCE_DIRECTORIES.filter(
+    (directoryName) =>
+      files.includes(directoryName) &&
+      !(ejectable && directoryName === 'server'),
   );
 }
 

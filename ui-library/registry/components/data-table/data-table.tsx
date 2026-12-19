@@ -21,6 +21,7 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
+  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
   useEffect,
@@ -31,9 +32,15 @@ import {
   useSyncExternalStore,
 } from 'react';
 
+import {
+  DataTableConditionFilter,
+  type DataTableConditions,
+} from './conditions.js';
 import { DataTableFilterSheet, DataTableInlineFilters } from './filters.js';
+import { DataTableSearch, type DataTableSearchProps } from './search.js';
 import { DataTablePagination } from './pagination.js';
 import { DataTableSortMenu } from './sort-menu.js';
+import { DataTableColumnHeader } from './column-header.js';
 import {
   Table,
   TableBody,
@@ -84,6 +91,13 @@ export interface DataTableProps<TData, TValue = unknown> {
    * (mobile.md M4.1).
    */
   readonly search?: ReactNode;
+  /** A search box the table renders itself, in place of `search`, for a host that supplies only its state. */
+  readonly searchBox?: DataTableSearchProps;
+  /**
+   * The table's own filter: a Filter button and one removable tag per applied condition, beside the search. The
+   * conditions apply for this visit only; the host keeps them and sends them to its list.
+   */
+  readonly conditions?: DataTableConditions;
   /**
    * The list's filters, each a `DataTableFilter` with its label. From the `md` breakpoint up they sit inline after
    * the search box; on a phone they collapse into one icon "Filters" button on the search row that opens a bottom
@@ -121,7 +135,8 @@ export interface DataTableProps<TData, TValue = unknown> {
   ) => string;
   readonly onRowClick?: (row: Row<TData>) => void;
   /**
-   * Renders one row as a compact card. When given, screens narrower than the
+   * Renders one row as a compact card. With `views` it is not used: the table's own card shows the view's visible
+   * columns in its order under its display names, so phones follow the view as the table does. When given, screens narrower than the
    * `md` breakpoint (768px) show the rows as a list of these cards instead of
    * table rows, keeping the same states, selection and pagination. Sorting has
    * no column headers there: pass `getColumnLabel` for the phone "Sort" menu. A
@@ -160,7 +175,60 @@ export interface DataTableProps<TData, TValue = unknown> {
    * list would ignore. Omit it to keep each column's own `enableSorting`.
    */
   readonly sortableColumns?: readonly string[];
+  /**
+   * The table-settings extension point, filled by a plugin such as `@nocobase/app-plugin-table-views` (spread its
+   * `tableProps`). Off by default: without it the table behaves as before and asks for nothing. With it, the
+   * extension's controls sit on the toolbar and its layout decides the columns' order, visibility, names and widths,
+   * the frozen leading columns and the row density.
+   */
+  readonly views?: DataTableViews;
 }
+
+/**
+ * What a table-settings extension gives the table. The table only lays itself out from it; the settings, their storage
+ * and their controls belong to the extension.
+ */
+export interface DataTableViews {
+  /** The layout in effect. Columns it does not list keep their own place. */
+  readonly draft: {
+    readonly columns: readonly {
+      readonly id: string;
+      readonly visible: boolean;
+      readonly label?: string;
+      /** A width in pixels; omitted lets the table size the column to its content. */
+      readonly width?: number;
+    }[];
+    readonly freezeFirst: boolean;
+    /** How many leading visible columns stay in place while the table scrolls sideways; wins over `freezeFirst`. */
+    readonly freezeCount?: number;
+    readonly density: 'compact' | 'standard' | 'comfortable';
+  };
+  /** Every column's own name, for a phone card. */
+  readonly columns: readonly { readonly id: string; readonly label: string }[];
+  /** The layout's display name of a column, when it renames it. */
+  readonly labelOf: (id: string) => string | undefined;
+  /** A column shown or hidden from its header menu. */
+  readonly setColumnVisibility: (
+    visibility: Readonly<Record<string, boolean>>,
+  ) => void;
+  /**
+   * A column's width dragged on its header's right edge, or undefined after a double click, which sizes it to its
+   * content again. Without it the columns cannot be resized.
+   */
+  readonly setColumnWidth?: (id: string, width: number | undefined) => void;
+  /**
+   * The extension's controls on the toolbar: `start` after the search and filter (such as a note of the default
+   * range), `end` at the row's end (such as Export and Table settings).
+   */
+  readonly renderToolbar: (options: { readonly phone: boolean }) => {
+    readonly start?: ReactNode;
+    readonly end?: ReactNode;
+  };
+}
+
+/** Narrowest and widest a dragged column may be, in pixels. */
+const MIN_WIDTH = 48;
+const MAX_WIDTH = 1200;
 
 export interface DataTableCardParts {
   /** The row's actions cell, or `null` when the table has no visible actions column. */
@@ -193,6 +261,54 @@ function limitSorting<TData, TValue>(
     return 'columns' in column && column.columns
       ? { ...limited, columns: limitSorting(column.columns, sortable) }
       : limited;
+  });
+}
+
+const DENSITY_CELL = {
+  compact: 'py-1',
+  standard: '',
+  comfortable: 'py-3',
+} as const;
+
+/** The view's column layout as TanStack state: order (columns the view does not list keep their place) and visibility. */
+function viewLayout<TData, TValue>(
+  columns: readonly ColumnDef<TData, TValue>[],
+  views: DataTableViews,
+): { order: string[]; visibility: VisibilityState } {
+  const ids = columns
+    .map((column) => columnId(column))
+    .filter((id): id is string => id !== undefined);
+  const listed = views.draft.columns
+    .map((column) => column.id)
+    .filter((id) => ids.includes(id));
+  const firstListed = ids.findIndex((id) => listed.includes(id));
+  const leading = firstListed < 0 ? [] : ids.slice(0, firstListed);
+  const rest = ids.filter(
+    (id) => !listed.includes(id) && !leading.includes(id),
+  );
+  return {
+    order: [...leading, ...listed, ...rest],
+    visibility: Object.fromEntries(
+      views.draft.columns.map((column) => [column.id, column.visible]),
+    ),
+  };
+}
+
+/** Columns whose header shows the view's display name instead of their own. */
+function relabel<TData, TValue>(
+  columns: readonly ColumnDef<TData, TValue>[],
+  labelOf: (id: string) => string | undefined,
+): ColumnDef<TData, TValue>[] {
+  return columns.map((column) => {
+    const id = columnId(column);
+    const label = id === undefined ? undefined : labelOf(id);
+    if (!label) return column;
+    return {
+      ...column,
+      header: ({ column: instance }) => (
+        <DataTableColumnHeader column={instance} title={label} />
+      ),
+    } as ColumnDef<TData, TValue>;
   });
 }
 
@@ -261,6 +377,8 @@ export function DataTable<TData, TValue = unknown>({
   filtered = false,
   emptyAction,
   search,
+  searchBox,
+  conditions,
   filters,
   filterCount = 0,
   summary,
@@ -269,20 +387,61 @@ export function DataTable<TData, TValue = unknown>({
   actionsColumnId = 'actions',
   selectionColumnId = 'select',
   sortableColumns,
+  views,
 }: DataTableProps<TData, TValue>): ReactElement {
   const { t } = useTranslation();
-  const phone = useIsPhone(renderCard !== undefined || filters !== undefined);
-  const cards = phone && renderCard;
+  const phone = useIsPhone(
+    renderCard !== undefined ||
+      filters !== undefined ||
+      views !== undefined ||
+      conditions !== undefined,
+  );
+  // With saved views a phone card is built from the view's columns, never from the host's free-form card.
+  const viewCard = useMemo(
+    () =>
+      views
+        ? (row: Row<TData>, card: DataTableCardParts) => (
+            <TableViewCard
+              row={row}
+              actions={card.actions}
+              skip={[actionsColumnId, selectionColumnId]}
+              labelOf={(column) =>
+                views.labelOf(column.id) ??
+                views.columns.find((spec) => spec.id === column.id)?.label ??
+                column.id
+              }
+            />
+          )
+        : undefined,
+    [views, actionsColumnId, selectionColumnId],
+  );
+  const cards = phone && (viewCard ?? renderCard);
   const tableData = useMemo(() => [...data], [data]);
   // Compare by content: hosts usually pass a new array literal on every render.
   const sortableKey = sortableColumns?.join('\u0000');
-  const tableColumns = useMemo(
-    () =>
+  // The view's display names by column id, compared by content.
+  const labelKey = views
+    ? JSON.stringify(
+        Object.fromEntries(
+          views.draft.columns
+            .filter((column) => column.label)
+            .map((column) => [column.id, column.label]),
+        ),
+      )
+    : undefined;
+  const tableColumns = useMemo(() => {
+    const limited =
       sortableKey === undefined
         ? columns
-        : limitSorting(columns, sortableKey ? sortableKey.split('\u0000') : []),
-    [columns, sortableKey],
-  );
+        : limitSorting(columns, sortableKey ? sortableKey.split('\u0000') : []);
+    const labels = labelKey
+      ? (JSON.parse(labelKey) as Record<string, string>)
+      : {};
+    return Object.keys(labels).length
+      ? relabel(limited, (id) => labels[id])
+      : limited;
+  }, [columns, sortableKey, labelKey]);
+  const layout = views ? viewLayout(columns, views) : undefined;
   const [sorting, setSorting] = useState<SortingState>([]);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
@@ -305,14 +464,24 @@ export function DataTable<TData, TValue = unknown>({
     state: {
       sorting: sortingState ?? sorting,
       columnFilters,
-      columnVisibility,
+      columnVisibility: layout?.visibility ?? columnVisibility,
+      ...(layout ? { columnOrder: layout.order } : {}),
       rowSelection,
       ...(paginationState ? { pagination: paginationState } : {}),
     },
     initialState: { pagination: { pageSize } },
     onSortingChange: onSortingChange ?? setSorting,
     onColumnFiltersChange: setColumnFilters,
-    onColumnVisibilityChange: setColumnVisibility,
+    onColumnVisibilityChange: views
+      ? (updater) => {
+          // A column hidden from its header menu is a change to the view.
+          views.setColumnVisibility(
+            typeof updater === 'function'
+              ? updater(layout?.visibility ?? {})
+              : updater,
+          );
+        }
+      : setColumnVisibility,
     onRowSelectionChange: setRowSelection,
     getCoreRowModel: getCoreRowModel(),
     ...(!manualSorting ? { getSortedRowModel: getSortedRowModel() } : {}),
@@ -323,8 +492,107 @@ export function DataTable<TData, TValue = unknown>({
   });
 
   const rows = table.getRowModel().rows;
+  const columnLabel =
+    getColumnLabel && views
+      ? (column: Column<TData, unknown>) =>
+          views.labelOf(column.id) ?? getColumnLabel(column)
+      : getColumnLabel;
   const phoneSort =
-    cards && getColumnLabel !== undefined ? getColumnLabel : undefined;
+    cards && columnLabel !== undefined ? columnLabel : undefined;
+  const freezeCount = views
+    ? Math.max(0, views.draft.freezeCount ?? (views.draft.freezeFirst ? 1 : 0))
+    : 0;
+  const frozenColumns = table
+    .getVisibleLeafColumns()
+    .slice(0, freezeCount)
+    .map((column) => column.id);
+  const frozenKey = frozenColumns.join('\u0000');
+  // The left offset of each frozen column: the widths of the frozen columns before it, measured from the header.
+  const headerRowRef = useRef<HTMLTableRowElement>(null);
+  const [frozenOffsets, setFrozenOffsets] = useState<Record<string, number>>(
+    {},
+  );
+  // Widths stored by the extension, and the one being dragged right now.
+  const [dragging, setDragging] = useState<{
+    readonly id: string;
+    readonly width: number;
+  }>();
+  const widthOf = (id: string): number | undefined =>
+    dragging?.id === id
+      ? dragging.width
+      : views?.draft.columns.find((column) => column.id === id)?.width;
+  const widthKey = views
+    ? JSON.stringify(views.draft.columns.map((column) => column.width ?? 0))
+    : '';
+  useEffect(() => {
+    const row = headerRowRef.current;
+    const ids = frozenKey ? frozenKey.split('\u0000') : [];
+    if (!row || !ids.length) {
+      setFrozenOffsets((old) => (Object.keys(old).length ? {} : old));
+      return;
+    }
+    const measure = () => {
+      const next: Record<string, number> = {};
+      let left = 0;
+      for (const id of ids) {
+        next[id] = left;
+        const cell = row.querySelector<HTMLElement>(
+          `th[data-column="${CSS.escape(id)}"]`,
+        );
+        left += cell?.offsetWidth ?? 0;
+      }
+      setFrozenOffsets((old) =>
+        JSON.stringify(old) === JSON.stringify(next) ? old : next,
+      );
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    for (const cell of row.querySelectorAll('th')) observer.observe(cell);
+    return () => observer.disconnect();
+  }, [frozenKey, widthKey, dragging, cards]);
+  const frozenStyle = (id: string) =>
+    frozenColumns.includes(id)
+      ? { position: 'sticky' as const, left: frozenOffsets[id] ?? 0 }
+      : undefined;
+  const sizeStyle = (id: string) => {
+    const width = widthOf(id);
+    return width === undefined
+      ? undefined
+      : { width, minWidth: width, maxWidth: width };
+  };
+  const frozen = 'z-10 bg-background';
+  const lastFrozen = frozenColumns.at(-1);
+  const startResize = (id: string, event: ReactPointerEvent<HTMLElement>) => {
+    const setWidth = views?.setColumnWidth;
+    const cell = event.currentTarget.closest('th');
+    if (!setWidth || !cell) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const startX = event.clientX;
+    const startWidth = cell.offsetWidth;
+    let width = startWidth;
+    const move = (next: PointerEvent) => {
+      width = Math.round(
+        Math.min(
+          MAX_WIDTH,
+          Math.max(MIN_WIDTH, startWidth + next.clientX - startX),
+        ),
+      );
+      setDragging({ id, width });
+    };
+    const end = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      setDragging(undefined);
+      if (width !== startWidth) setWidth(id, width);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+  };
+  const densityCell = views ? DENSITY_CELL[views.draft.density] : '';
   const selectionHeader = cards
     ? table
         .getHeaderGroups()
@@ -406,13 +674,19 @@ export function DataTable<TData, TValue = unknown>({
     return () => observer.disconnect();
   }, [showRows, showPagination, cards]);
   const reserving = state === 'loading' && reserved !== undefined;
+  const extension = views?.renderToolbar({ phone });
+  const searchNode =
+    search ?? (searchBox ? <DataTableSearch {...searchBox} /> : undefined);
 
   return (
     <div className={cn('flex flex-col gap-4', className)}>
       {toolbar ||
       hasStateActions ||
-      search !== undefined ||
+      searchNode !== undefined ||
       filters !== undefined ||
+      conditions !== undefined ||
+      extension?.start != null ||
+      extension?.end != null ||
       summary != null ||
       phoneSort ? (
         // One row on every width (mobile.md M4.1): the search box takes the remaining width, then the filters (or the
@@ -421,11 +695,15 @@ export function DataTable<TData, TValue = unknown>({
           data-slot='data-table-toolbar'
           className='flex flex-wrap items-center gap-2'
         >
-          {search !== undefined ? (
+          {searchNode !== undefined ? (
             <div className='flex min-w-0 flex-1 basis-40 md:max-w-sm'>
-              {search}
+              {searchNode}
             </div>
           ) : null}
+          {conditions ? (
+            <DataTableConditionFilter conditions={conditions} compact={phone} />
+          ) : null}
+          {extension?.start}
           {filters === undefined ? null : phone ? (
             <DataTableFilterSheet count={filterCount}>
               {filters}
@@ -448,6 +726,17 @@ export function DataTable<TData, TValue = unknown>({
             >
               {summary}
             </span>
+          ) : null}
+          {extension?.end != null ? (
+            <div
+              data-slot='data-table-extension-actions'
+              className={cn(
+                'flex shrink-0 items-center gap-2',
+                summary == null || phone ? 'ml-auto' : undefined,
+              )}
+            >
+              {extension.end}
+            </div>
           ) : null}
           <ListFeedbackActions
             state={state}
@@ -534,11 +823,27 @@ export function DataTable<TData, TValue = unknown>({
           <Table aria-busy={loading && showRows}>
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
+                <TableRow key={headerGroup.id} ref={headerRowRef}>
                   {headerGroup.headers.map((header) => (
                     <TableHead
                       key={header.id}
                       colSpan={header.colSpan}
+                      // Without views the header cell renders exactly as it did before the extension point.
+                      {...(views
+                        ? {
+                            'data-column': header.column.id,
+                            style: {
+                              ...sizeStyle(header.column.id),
+                              ...frozenStyle(header.column.id),
+                            },
+                            className: cn(
+                              views.setColumnWidth && 'relative',
+                              frozenColumns.includes(header.column.id) &&
+                                frozen,
+                              header.column.id === lastFrozen && 'border-r',
+                            ),
+                          }
+                        : {})}
                       aria-sort={
                         header.column.getCanSort()
                           ? header.column.getIsSorted() === 'asc'
@@ -555,6 +860,30 @@ export function DataTable<TData, TValue = unknown>({
                             header.column.columnDef.header,
                             header.getContext(),
                           )}
+                      {views?.setColumnWidth && !header.isPlaceholder ? (
+                        <div
+                          role='separator'
+                          aria-orientation='vertical'
+                          aria-label={t('dataTable.resizeColumn', {
+                            defaultValue:
+                              'Drag to resize; double-click to fit the content',
+                          })}
+                          data-slot='data-table-resize-handle'
+                          className={cn(
+                            'absolute top-0 right-0 z-20 h-full w-2 cursor-col-resize touch-none select-none after:absolute after:inset-y-2 after:right-0 after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary',
+                            dragging?.id === header.column.id &&
+                              'after:w-0.5 after:bg-primary',
+                          )}
+                          onPointerDown={(event) =>
+                            startResize(header.column.id, event)
+                          }
+                          onClick={(event) => event.stopPropagation()}
+                          onDoubleClick={(event) => {
+                            event.stopPropagation();
+                            views.setColumnWidth?.(header.column.id, undefined);
+                          }}
+                        />
+                      ) : null}
                     </TableHead>
                   ))}
                 </TableRow>
@@ -593,7 +922,29 @@ export function DataTable<TData, TValue = unknown>({
                       onClick={onRowClick ? () => onRowClick(row) : undefined}
                     >
                       {row.getVisibleCells().map((cell) => (
-                        <TableCell key={cell.id}>
+                        <TableCell
+                          key={cell.id}
+                          style={
+                            views
+                              ? {
+                                  ...sizeStyle(cell.column.id),
+                                  ...frozenStyle(cell.column.id),
+                                }
+                              : undefined
+                          }
+                          className={
+                            views
+                              ? cn(
+                                  densityCell,
+                                  widthOf(cell.column.id) !== undefined &&
+                                    'overflow-hidden text-ellipsis',
+                                  frozenColumns.includes(cell.column.id) &&
+                                    frozen,
+                                  cell.column.id === lastFrozen && 'border-r',
+                                )
+                              : undefined
+                          }
+                        >
                           {flexRender(
                             cell.column.columnDef.cell,
                             cell.getContext(),
@@ -669,5 +1020,57 @@ function DataTableCard<TData>({
       {content}
       {placed ? null : <div className='absolute top-2 right-2'>{actions}</div>}
     </li>
+  );
+}
+
+/**
+ * A phone card of a table with saved views: the first visible column as its title and the others as label and value
+ * pairs, in the view's order and under its display names; hidden columns are left out, as on desktop.
+ */
+function TableViewCard<TData>({
+  row,
+  actions,
+  skip,
+  labelOf,
+}: {
+  readonly row: Row<TData>;
+  readonly actions: ReactNode;
+  readonly skip: readonly (string | null)[];
+  readonly labelOf: (column: Column<TData, unknown>) => string;
+}): ReactElement {
+  const [title, ...rest] = row
+    .getVisibleCells()
+    .filter((cell) => !skip.includes(cell.column.id));
+  return (
+    <div
+      data-slot='table-view-card'
+      className='flex flex-col gap-2 rounded-lg border p-3 text-sm'
+    >
+      <div className='flex items-start justify-between gap-2'>
+        {title ? (
+          <div className='min-w-0'>
+            <div className='text-xs text-muted-foreground'>
+              {labelOf(title.column)}
+            </div>
+            <div className='font-medium break-words'>
+              {flexRender(title.column.columnDef.cell, title.getContext())}
+            </div>
+          </div>
+        ) : null}
+        {actions}
+      </div>
+      {rest.length ? (
+        <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1'>
+          {rest.map((cell) => (
+            <div key={cell.id} className='contents'>
+              <dt className='text-muted-foreground'>{labelOf(cell.column)}</dt>
+              <dd className='min-w-0 break-words'>
+                {flexRender(cell.column.columnDef.cell, cell.getContext())}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-testing",
-  "version": "0.1.0-beta.11",
+  "version": "3.0.0-beta.1",
   "description": "Test fixtures for NocoBase applications and plugins: an application on isolated test databases, its commands, and its pages rendered in a client application, on whichever dialect the environment selects.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -75,9 +75,9 @@
     "react": "catalog:",
     "react-router": "catalog:",
     "vitest": "catalog:",
-    "@nocobase/db-dameng": "^0.1.0-beta.4",
-    "@nocobase/db-kingbase": "^0.1.0-beta.4",
-    "@nocobase/db-oceanbase": "^0.1.0-beta.4"
+    "@nocobase/db-dameng": "^0.1.0-beta.4 || ^3.0.0-beta.0",
+    "@nocobase/db-kingbase": "^0.1.0-beta.4 || ^3.0.0-beta.0",
+    "@nocobase/db-oceanbase": "^0.1.0-beta.4 || ^3.0.0-beta.0"
   },
   "peerDependenciesMeta": {
     "@nocobase/app-cli": {

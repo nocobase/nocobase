@@ -1,6 +1,5 @@
 import {
-  AUTHENTICATION_SETTINGS_ID,
-  authenticationSettingsAccessToken,
+  authenticationAuthorizationToken,
   authenticationToken,
 } from '@nocobase/app-plugin-authentication';
 import { databaseManagerToken } from '@nocobase/db';
@@ -22,12 +21,8 @@ import {
   type AppAuthorization,
   type AuthorizationConfig,
 } from '../authorization.js';
-import {
-  documentAuthorizationRoutes,
-  requireSettings,
-} from '../extension/http.js';
-import type { MiddlewareHandler } from 'hono';
-import type { AuthorizationEnv } from '@nocobase/authorization/core';
+import { documentAuthorizationRoutes } from '../extension/http.js';
+
 import { authorizationToken } from '../tokens.js';
 import { reportAuthorizationUi } from '../ui.js';
 import { reportStoredGrants, storedGrantProblems } from '../stored-grants.js';
@@ -57,22 +52,9 @@ export class AuthorizationProvider<
     this.app.container.singleton(authorizationToken, (container) =>
       this.authorization(container),
     );
-    // The check in front of the authentication plugin's settings route, which cannot depend on this plugin.
     this.app.container.singleton(
-      authenticationSettingsAccessToken,
-      (container) => {
-        const identity = container.resolve(authorizationToken).middleware();
-        const check: MiddlewareHandler<AuthorizationEnv> = (context, next) =>
-          identity(context, async () => {
-            await requireSettings(
-              context.var.authz,
-              AUTHENTICATION_SETTINGS_ID,
-              'read',
-            );
-            await next();
-          });
-        return check;
-      },
+      authenticationAuthorizationToken,
+      (container) => container.resolve(authorizationToken),
     );
   }
 

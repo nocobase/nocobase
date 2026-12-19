@@ -3,14 +3,45 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Сбросить фильтры',
+    loading: 'Загрузка',
+    refreshFailed: 'Не удалось обновить; показаны прежние данные',
+    retry: 'Повторить',
+    retrying: 'Повторная попытка…',
+    signIn: 'Войти',
+    empty: 'Данных пока нет',
+    noResults: 'Нет результатов',
+    forbidden: 'Доступ запрещён',
+    unauthenticated: 'Сеанс истёк',
+    failed: 'Не удалось загрузить список',
+  },
+  pendingFeedback: {
+    longWait:
+      'Это занимает больше времени, чем обычно. Можно продолжать ждать.',
+    working: 'Выполняется…',
+  },
+  status: {
+    loading: 'Загрузка',
+    refreshing: 'Обновление',
+  },
   storage: {
     title: 'Хранилище файлов',
     navDescription: 'Где хранятся загруженные файлы и какие функции их хранят',
     description: 'Настройки хранилища и функции, использующие каждый диск.',
     checkAction: 'Проверить хранилище',
-    loading: 'Загрузка хранилища файлов…',
-    loadFailed: 'Не удалось загрузить хранилище файлов.',
-    retry: 'Повторить',
+    refresh: 'Обновить',
+    refreshErrors: {
+      failed: 'Не удалось обновить. Показаны последние загруженные данные.',
+      forbidden:
+        'У вас больше нет прав на просмотр хранилища файлов. Показаны последние загруженные данные.',
+      unauthenticated:
+        'Сеанс истёк. Войдите снова, чтобы обновить. Показаны последние загруженные данные.',
+    },
+    justNow: 'только что',
+    back: 'Назад к хранилищу файлов',
+    emptyDisks:
+      'Ни один диск не настроен. Добавьте диск в `drive.disks` файла `config.yml` и выполните развёртывание заново.',
     tabs: { disks: 'Хранилище', usages: 'Функции' },
     hints: {
       title_one: 'Уведомлений: {{count}}',
@@ -35,9 +66,9 @@ const ruRU: LocaleResource<typeof enUS> = {
       setting: 'Параметр',
       value: 'Текущее значение',
       source: 'Источник',
+      actions: 'Действия',
     },
     default: 'По умолчанию',
-    details: 'Подробнее',
     usageCount_one: 'Функций: {{count}}',
     usageCount_few: 'Функций: {{count}}',
     usageCount_many: 'Функций: {{count}}',
@@ -52,6 +83,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (в каталоге приложения)',
       outsideApp: 'Вне каталога приложения',
       bucketMissing: 'bucket не задан',
+      endpoint: 'endpoint {{host}}',
+      domain: 'домен {{host}}',
       unknown: 'Задано в коде',
     },
     visibility: {
@@ -66,7 +99,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       public: 'Публичный URL',
       signed: 'Подписанный URL с истекающим сроком',
     },
-    sizeMb: '{{size}} МБ',
     status: {
       ok: 'Чтение и запись в порядке',
       failed: 'Проверка не пройдена',
@@ -104,10 +136,40 @@ const ruRU: LocaleResource<typeof enUS> = {
     howToChange: 'Как изменить',
     howToChangeNote:
       'Также поддерживаются Alibaba Cloud OSS (`oss`) и пользовательские драйверы. После изменения выполните повторное развёртывание и увеличьте лимит тела запроса в обратном прокси как минимум до максимального размера файла.',
+    snippet: {
+      copy: 'Копировать',
+      copied: 'Скопировано',
+      copyFailed: 'Не удалось скопировать',
+      default:
+        'новые загрузки сохраняются здесь; существующие файлы не перемещаются',
+      location: 'каталог относительно каталога приложения',
+      endpoint: 'только для S3-совместимого сервиса',
+      ossRegion: 'всегда в виде oss-<region>',
+      ossDomain: 'необязательный собственный HTTPS-домен',
+      custom: 'драйвер этого диска задан в коде',
+      maxFileSize: 'максимальный размер одного файла, МБ',
+      s3Credentials:
+        'не указывайте, чтобы использовать стандартную цепочку AWS SDK, например роль IAM',
+      ossCredentials:
+        'или provider: aliyun-ecs-ram-role вместо ключей, но не одновременно',
+    },
     check: {
       title: 'Проверка',
       run: 'Проверить',
       rerun: 'Проверить снова',
+      all: 'Проверить все диски',
+      allRunning: 'Проверка дисков…',
+      runDisk: 'Проверить {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Все диски проверены. Успешно: {{ok}}. С ошибкой или не выполнено: {{failed}}.',
+      leftBehind:
+        'Временный файл {{key}} остался на диске. Удалите его вручную.',
+      stepStatus: {
+        passed: 'Успешно',
+        failed: 'Ошибка',
+        skipped: 'Пропущено',
+      },
       running: 'Проверка…',
       failed: 'Не удалось выполнить проверку.',
       never:
@@ -150,7 +212,10 @@ const ruRU: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → По умолчанию ({{disk}})',
     plugin: 'Плагин {{plugin}}',
     application: 'Приложение',
-    filesValue: 'Файлов: {{files}} · {{size}}',
+    filesValue_one: '{{files}} файл · {{size}}',
+    filesValue_few: '{{files}} файла · {{size}}',
+    filesValue_many: '{{files}} файлов · {{size}}',
+    filesValue_other: '{{files}} файла · {{size}}',
     filesUnavailable: 'Не удалось подсчитать',
     empty: {
       title: 'Пока ни одна функция не хранит файлы',

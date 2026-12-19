@@ -1,3 +1,5 @@
+import { quotaTargets } from './quota-targets.js';
+import { AgTag } from '../../components/ag-tag.js';
 import { QuotaLimitSetting } from './quota-limit-setting.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -34,8 +36,16 @@ export function QuotaCell({
   readonly now: number;
   readonly onClear: (mark: UnavailableModel) => void;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-agents');
   const { marks, usage, near } = quotaView(runner, tool, target, now);
+  const grouped =
+    tool === 'antigravity' && !target && quotaTargets(runner, tool).length > 0;
+  const limit = runner.quotaLimits?.[tool];
+  const paused =
+    tool === 'antigravity' &&
+    target &&
+    limit !== undefined &&
+    usage.some((sample) => (sample.usedPercent ?? 0) >= limit);
   const blocked = providerTool(tool)
     ? blockedProviders(runner, tool, now).length
     : 0;
@@ -84,14 +94,14 @@ export function QuotaCell({
                 time: compactDateTime(u.observedAt, i18n.language, now),
               })}
             >
-              {quotaWindowLabel(u.window)}{' '}
+              {quotaWindowLabel(u.window, t)}{' '}
               <span className='h-1 w-8 overflow-hidden rounded bg-muted'>
                 <span
                   className={
                     (u.usedPercent ?? 0) >= 100
                       ? 'block h-full bg-destructive'
                       : (u.usedPercent ?? 0) >= 90
-                        ? 'block h-full bg-amber-600'
+                        ? 'block h-full bg-chart-4'
                         : 'block h-full bg-primary'
                   }
                   style={{ width: `${u.usedPercent}%` }}
@@ -102,13 +112,24 @@ export function QuotaCell({
               })}
             </span>
           ))}
-          {near ? <QuotaLabel near /> : null}
+          {paused ? (
+            <AgTag
+              tone='amber'
+              dot
+              role='status'
+              title={t('runtimes.quota.ceilingPaused')}
+            >
+              {t('runtimes.quota.ceilingReached')}
+            </AgTag>
+          ) : near ? (
+            <QuotaLabel near />
+          ) : null}
         </div>
       ) : null}
       {marks.some((m) => m.resetsAt) ? (
         <p className='text-muted-foreground'>{t('runtimes.quota.automatic')}</p>
       ) : null}
-      {!usage.length && !marks.length ? (
+      {!grouped && !usage.length && !marks.length ? (
         !target && blocked > 0 ? (
           <span className='text-muted-foreground'>
             {t('runtimes.quota.providers', {
@@ -118,7 +139,7 @@ export function QuotaCell({
         ) : (
           <span className='text-muted-foreground'>
             {t(
-              !isNativeTool(tool)
+              !isNativeTool(tool) && tool !== 'antigravity'
                 ? 'runtimes.tool.notProvided'
                 : 'runtimes.quota.noUsage',
             )}
@@ -144,7 +165,7 @@ export function QuotaClearDialog({
   readonly onClear: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <AlertDialog
       open={name !== null}
@@ -153,7 +174,7 @@ export function QuotaClearDialog({
       }}
     >
       {/* Opened from the runtime sheet, so its backdrop must be forced to cover the sheet. */}
-      <AlertDialogContent nested>
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t('runtimes.quota.confirmTitle', { target: name ?? '' })}

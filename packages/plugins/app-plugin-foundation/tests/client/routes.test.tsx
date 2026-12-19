@@ -9,7 +9,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import plugin from '../../client/plugin.js';
-import { PLUGINS_ACCESS } from '../../shared/access.js';
+import { pageAccess } from '@nocobase/app-client/plugins';
 
 function flatten(
   routes: readonly AppClientRegisteredRoute[],
@@ -30,13 +30,13 @@ function pluginRoutes(): AppClientRegisteredRoute[] {
 }
 
 describe('plugins routes', () => {
-  it('registers the plugins page in System settings behind «Plugins · View»', () => {
+  it('registers the plugins page in System settings behind the plugins page grant', () => {
     const page = pluginRoutes().find(({ name }) => name === 'plugins');
     expect(page).toMatchObject({
       id: '@nocobase/app-plugin-foundation:plugins',
       path: '/settings/plugins',
       auth: 'required',
-      authz: PLUGINS_ACCESS,
+      authz: pageAccess('settings.plugins'),
       navigation: { title: 'nav.plugins' },
     });
   });
@@ -47,7 +47,7 @@ describe('plugins routes', () => {
     '/settings/capabilities/:entryId',
   ])('sends %s to the plugins page', async (path) => {
     const route = pluginRoutes().find((item) => item.path === path);
-    expect(route).toMatchObject({ authz: PLUGINS_ACCESS });
+    expect(route).toMatchObject({ authz: 'skip' });
     expect(route?.navigation).toBeUndefined();
     const { default: Redirect } = await route!.componentLoader!();
     function Location() {

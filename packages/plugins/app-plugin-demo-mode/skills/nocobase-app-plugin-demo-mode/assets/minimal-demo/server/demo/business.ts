@@ -9,6 +9,10 @@ export function createDemoBusiness(database: DatabaseManager): DemoBusiness {
     taskCollection: 'demotasks',
     visitorGrants: [
       {
+        resource: { type: 'resource', id: 'demoProjects' },
+        actions: [{ action: 'read' }],
+      },
+      {
         resource: { type: 'page', id: 'demoProjects' },
         actions: [{ action: 'access' }],
       },

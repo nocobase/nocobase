@@ -1,5 +1,6 @@
 import type { NativeUIChunk } from '../server/online/agent/types.js';
 import { afterEach, expect, it } from 'vitest';
+import { APICallError } from 'ai';
 import {
   fileInputFailureTitles,
   type FileInputFailureReason,
@@ -107,7 +108,12 @@ it('keeps Stop as cancellation rather than a preparation failure', async () => {
 it('does not classify a later Provider failure as file preparation or expose its message', async () => {
   fixture = await createDocumentFixture({
     stream: async () => {
-      throw new Error(secret);
+      throw new APICallError({
+        message: secret,
+        url: 'http://fixture',
+        requestBodyValues: { prompt: secret },
+        statusCode: 503,
+      });
     },
   });
   const file = await fixture.upload();
@@ -120,10 +126,15 @@ it('does not classify a later Provider failure as file preparation or expose its
     .at(-1)
     ?.parts.find((part) => part.type === 'data-notice');
   expect(notice).toMatchObject({
-    data: { type: 'failed', title: 'Interrupted' },
+    data: {
+      type: 'failed',
+      title: 'Interrupted',
+      params: {
+        modelFailureReason: 'unavailable',
+        hasModelFailureDetails: 'true',
+      },
+    },
   });
-  if (notice?.type === 'data-notice')
-    expect(notice.data.params).toBeUndefined();
   expect(JSON.stringify(history)).not.toContain(secret);
 });
 

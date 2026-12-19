@@ -7,6 +7,11 @@ import { isMailChannelConfig } from '@nocobase/mailer/config';
 import { validateSmsChannelConfig } from '../sms/config.js';
 import type { SmsChannelConfig } from '../sms/types.js';
 import {
+  validateDingTalkWebhookConfig,
+  validateFeishuWebhookConfig,
+  validateWebhookConfig,
+} from '../im/config.js';
+import {
   defineAppConfig,
   resolveChannelType,
   envString,
@@ -33,6 +38,13 @@ export const validateMailChannels: ConfigValidator<MailChannelsConfig> = (
       continue;
     try {
       const normalized = normalizeChannel(channel);
+      const stored = context.isStored?.('channels.' + name);
+      if (
+        stored &&
+        'enabled' in channel &&
+        typeof channel.enabled !== 'boolean'
+      )
+        throw new Error('Channel enabled must be a boolean.');
       if (Reflect.get(normalized, 'provider') === 'email') {
         validateEmailChannelReference(
           normalized as unknown as import('./reference-config.js').EmailChannelReferenceConfig,
@@ -49,10 +61,25 @@ export const validateMailChannels: ConfigValidator<MailChannelsConfig> = (
       }
       if ('mailer' in channel)
         throw new Error('Inline channels cannot include a mailer reference.');
-      if (Reflect.get(channel, 'enabled') === false) continue;
+      if (!stored && Reflect.get(channel, 'enabled') === false) continue;
       const provider: unknown = Reflect.get(normalized, 'provider');
       if (provider === 'sms') {
-        validateSmsChannelConfig(normalized as unknown as SmsChannelConfig);
+        const sms = normalized as unknown as SmsChannelConfig;
+        if (stored && sms.service !== 'aliyun' && sms.service !== 'tencent')
+          throw new Error('Select a supported SMS service.');
+        validateSmsChannelConfig(sms);
+        continue;
+      }
+      if (provider === 'wecom-webhook') {
+        validateWebhookConfig(normalized, ['qyapi.weixin.qq.com']);
+        continue;
+      }
+      if (provider === 'feishu-webhook') {
+        validateFeishuWebhookConfig(normalized);
+        continue;
+      }
+      if (provider === 'dingtalk-webhook') {
+        validateDingTalkWebhookConfig(normalized);
         continue;
       }
       if (
@@ -78,6 +105,37 @@ function normalizeChannel(channel: object): object {
   return { ...channel, provider: resolveChannelType({ type, provider }) };
 }
 
+/**
+ * `app.config.items()` and `nocobase config get` redact credentials for every channel. Store exports seal or omit them.
+ * A webhook URL is a credential, because its path or query carries the robot's token. `*.**` matches a
+ * channel name of one or more segments, since a name such as `ops.cn` is split at its dot.
+ */
+export const MAIL_CHANNEL_SECRET_PATHS: readonly string[] = [
+  'channels.*.**.webhookUrl',
+  'channels.*.**.secret',
+  'channels.*.**.auth.pass',
+  'channels.*.**.apiKey',
+  'channels.*.**.aliyun.accessKeyId',
+  'channels.*.**.aliyun.accessKeySecret',
+  'channels.*.**.tencent.secretId',
+  'channels.*.**.tencent.secretKey',
+];
+
+/** Delivery retries and per-person rate limits, which Settings › Notifications › Runtime settings edits. */
+export const MAIL_CHANNEL_RUNTIME_PATHS: readonly string[] = [
+  'retry.maxAttempts',
+  'retry.intervalMs',
+  ...[
+    'channelTest',
+    'deliveryRetry',
+    'kindPreview',
+    'preferencesUpdate',
+  ].flatMap((action) => [
+    `rateLimits.${action}.max`,
+    `rateLimits.${action}.windowMs`,
+  ]),
+];
+
 /** Declare the existing notification section without installing any notification plugin. */
 export function defineMailChannelsConfig<T extends MailChannelsConfig>(
   definition: AppConfigDefinition<T>,
@@ -90,6 +148,97 @@ export function defineMailChannelsConfig<T extends MailChannelsConfig>(
   return defineAppConfig<T>({
     ...definition,
     validate: [validateMailChannels, ...extra],
+    dynamicEntries: {
+      'channels.*': {
+        keyPattern: '^[A-Za-z][A-Za-z0-9_-]*$',
+        protected: ['inbox'],
+      },
+    },
+    variants: {
+      'channels.*': {
+        by: 'type',
+        fields: {
+          email: ['enabled', 'mailer'],
+          smtp: [
+            'enabled',
+            'host',
+            'port',
+            'secure',
+            'auth',
+            'from',
+            'replyTo',
+          ],
+          resend: ['enabled', 'apiKey', 'from', 'replyTo'],
+          sms: [
+            'enabled',
+            'service',
+            'signName',
+            'templates',
+            'aliyun',
+            'tencent',
+          ],
+          'feishu-webhook': ['enabled', 'webhookUrl', 'secret'],
+          'dingtalk-webhook': ['enabled', 'webhookUrl', 'secret'],
+          'wecom-webhook': ['enabled', 'webhookUrl', 'secret'],
+          'web-push': ['enabled'],
+        },
+        aliases: Object.fromEntries(
+          [
+            'email',
+            'smtp',
+            'resend',
+            'sms',
+            'feishu-webhook',
+            'dingtalk-webhook',
+            'wecom-webhook',
+            'web-push',
+          ].map((type) => [type, { provider: 'type' }]),
+        ),
+      },
+    },
+    writable: [
+      'type',
+      'enabled',
+      'mailer',
+      'host',
+      'port',
+      'secure',
+      'auth.user',
+      'auth.pass',
+      'from',
+      'replyTo',
+      'apiKey',
+      'webhookUrl',
+      'secret',
+      'service',
+      'signName',
+      'templates.*.templateId',
+      'templates.*.params.*',
+      'aliyun.accessKeyId',
+      'aliyun.accessKeySecret',
+      'aliyun.endpoint',
+      'aliyun.regionId',
+      'tencent.secretId',
+      'tencent.secretKey',
+      'tencent.sdkAppId',
+      'tencent.region',
+      'tencent.endpoint',
+    ]
+      .map((field) => 'channels.*.' + field)
+      .concat(
+        MAIL_CHANNEL_RUNTIME_PATHS,
+        definition.writable === true ? ['**'] : definition.writable || [],
+      ),
+    // Channels, retries and rate limits are read on every use: a changed channel is rebuilt for its next delivery.
+    apply: {
+      '*': 'restart',
+      'channels.**': 'live',
+      ...Object.fromEntries(
+        MAIL_CHANNEL_RUNTIME_PATHS.map((path) => [path, 'live' as const]),
+      ),
+    },
+    liveMode: 'read-on-use',
+    secret: [...MAIL_CHANNEL_SECRET_PATHS, ...(definition.secret ?? [])],
     env: {
       SMTP_PASSWORD: envString('channels.system-email.auth.pass', {
         secret: true,

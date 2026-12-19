@@ -22,6 +22,29 @@ const zhTW: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: '應用 CLI',
+        description: '透過目前應用 CLI 連線並使用外部 Coding Agent。',
+        actions: {
+          use: {
+            title: '在外部 Agent 中使用',
+            description: '下載目前應用 CLI 並在外部 Coding Agent 中登入使用。',
+            all: '使用應用 CLI',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'MCP 用戶端',
+        description: '使用 API 金鑰連接外部 AI 用戶端。',
+        actions: {
+          use: {
+            title: '使用 MCP',
+            description:
+              '透過 MCP 存取將外部 AI 用戶端接入目前應用，可用範圍不超過呼叫者本人的權限。',
+            all: '使用 MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -30,14 +53,19 @@ const zhTW: LocaleResource<typeof enUS> = {
         prices: '型號價格',
         services: '模特兒服務',
         skills: '技能',
+        mcp: 'MCP 存取',
       },
     },
+    mcpSettings: { read: '檢視設定', manage: '管理設定' },
     actions: {
       read: '檢視',
       manage: '管理',
     },
     humanOnly: {
       servicesManage: '管理模型服務會寫入服務商金鑰，只能由人操作。',
+      cliUse: '安裝應用 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
+      mcpManage:
+        '修改 MCP 存取的開放範圍需要登入使用者本人操作，API 金鑰無法執行。',
     },
     keyScopes: {
       agents: {

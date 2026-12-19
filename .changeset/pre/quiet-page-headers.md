@@ -1,7 +1,6 @@
 ---
 '@nocobase/app-skills': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-plugin-authorization-example': patch
 '@nocobase/app-plugin-mail-example': patch
 '@nocobase/app-plugin-notification-example': patch

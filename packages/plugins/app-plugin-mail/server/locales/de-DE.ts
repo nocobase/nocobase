@@ -26,6 +26,8 @@ const deDE: LocaleResource<typeof enUS> = {
       '{{protocol}}-TLS-Aushandlung fehlgeschlagen. Prüfen Sie SSL/STARTTLS und den Port.',
     connectionConnectionFailed:
       '{{protocol}}-Verbindung fehlgeschlagen. Prüfen Sie Server und Netzwerkeinstellungen.',
+    connectionHostNotAllowed:
+      'Die {{protocol}}-Serveradresse ist nicht zulässig. Verwenden Sie die öffentliche Serveradresse des Mailanbieters.',
     connectionConnectionLost:
       '{{protocol}}-Verbindung unterbrochen. Versuchen Sie es erneut.',
 
@@ -59,6 +61,19 @@ const deDE: LocaleResource<typeof enUS> = {
     syncRunNotFound: 'Der Mail-Synchronisierungslauf wurde nicht gefunden.',
     messageNotFound: 'E-Mail-Nachricht wurde nicht gefunden.',
     authorizationStateRequired: 'E-Mail-Autorisierungsstatus ist erforderlich.',
+    settingsChanged:
+      'Die Konfiguration wurde gerade von jemand anderem geändert. Laden Sie neu und versuchen Sie es erneut.',
+    settingsStoreDisabled:
+      'Diese Anwendung hat keinen Konfigurationsspeicher, daher können Einstellungen nur in config.yml geändert werden.',
+    settingsSecretKeys:
+      'Legen Sie secrets.keys in config.yml fest, bevor Sie hier ein Geheimnis speichern.',
+    settingsRejected:
+      'Die Konfiguration hat diese Einstellungen nicht angenommen. Prüfen Sie die Werte und versuchen Sie es erneut.',
+    providerNameTaken: 'Dieser Name wird bereits verwendet.',
+    providerInUse: 'Über diesen Anbieter sind noch Konten verbunden.',
+    providerNotDeletable:
+      'Dieser Anbieter gehört zur Bereitstellung und kann nur deaktiviert werden.',
+    providerNotFound: 'Dieser Anbieter existiert nicht mehr.',
   },
 };
 

@@ -20,6 +20,16 @@ const viVN: LocaleResource<typeof enUS> = {
     other: 'Khác',
   },
   options: {
+    roles: {
+      title: 'Vai trò & quyền',
+      view: 'Xem',
+      create: 'Tạo',
+      edit: 'Sửa',
+      delete: 'Xóa',
+      assign: 'Gán thành viên',
+      humanOnly:
+        'Thay đổi vai trò làm thay đổi những gì thành viên được làm, nên chỉ người đã đăng nhập mới được thực hiện.',
+    },
     defaultAndSharing: 'Sử dụng phạm vi dữ liệu mặc định',
     actions: {
       assign: 'Quản lý bài tập',

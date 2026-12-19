@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
-import { createKnowledgeRoutes } from '../server/routes/api.js';
+import { createKnowledgeRoutes } from '../server/standalone-routes.js';
 import { proposalsRepo } from '../server/services/store.js';
 import {
   ADMIN,

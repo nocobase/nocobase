@@ -6,14 +6,20 @@ import {
 } from '@nocobase/authorization/core';
 import { databaseHost } from './database/api.js';
 import { PAGE_SECTION } from './pages-authorization.js';
-import { databaseRecordAccessApplicable } from './database/record-access.js';
+import {
+  databaseRecordAccessApplicable,
+  databaseRecordAccessFields,
+} from './database/record-access.js';
 import type { AuthorizationExtensionHost } from './host.js';
+import type { AuthorizationUiPlacement } from './ui.js';
 import { optionText, type OptionText } from './i18n.js';
 
 export interface AuthorizationOptionsAction {
   readonly name: string;
   readonly title: OptionText;
   readonly description?: OptionText;
+  readonly agentDefault?: boolean;
+  readonly requires?: readonly string[];
   readonly risk?: ResourceActionRisk;
   /** Why only a person may take it: no credential, nor an agent acting for a person, holds it. */
   readonly humanOnly?: OptionText;
@@ -29,10 +35,13 @@ export interface AuthorizationOptionsDataScope {
   /** Record access keys a grant or rule may choose here. */
   readonly recordAccess: readonly string[];
   readonly defaultValue?: string;
+  readonly wideDefault?: boolean;
 }
 
 /** One grantable resource, listed on the right when its subsection is selected. */
 export interface AuthorizationOptionsResource {
+  readonly surface?: string;
+  readonly pageLinks?: import('@nocobase/authorization/core').ResourceDefinition['usedOn'];
   readonly type: string;
   readonly id: string;
   readonly title: OptionText;
@@ -104,11 +113,45 @@ export interface AuthorizationOptions {
     name: string;
     title: OptionText;
     fields: readonly string[];
+    /** Strategies applicable to this table in a data rule editor. */
+    recordAccess?: readonly string[];
   }[];
 }
 
 const title = (value: AuthorizationTitle | undefined, fallback: string) =>
   optionText(value, fallback);
+
+/**
+ * Where the catalogue lists one registered item: its placement, or the "Other" subsection of its surface or of its
+ * type's default section. Undefined when it is listed nowhere: an item of a type without a default section that no
+ * placement names.
+ */
+export function displayedPlacement(
+  host: Pick<AuthorizationExtensionHost, 'ui' | 'resources'>,
+  type: string,
+  id: string,
+): {
+  readonly placement: AuthorizationUiPlacement | undefined;
+  readonly section: string | undefined;
+} {
+  // A placement production startup only warned about falls back to "Other".
+  const found = host.ui.placementOf({ type, id });
+  const placement =
+    found && host.ui.sections.isSubsection(found.section) ? found : undefined;
+  const unified = type === 'resource' ? host.resources?.get(id) : undefined;
+  const defaultSection = host.ui.defaultSectionOf(type);
+  const section =
+    placement?.section ??
+    (unified
+      ? host.ui.sections.other(
+          unified.surface === 'settings' ? 'administration' : 'business',
+        )
+      : undefined) ??
+    (defaultSection === undefined
+      ? undefined
+      : host.ui.sections.other(defaultSection));
+  return { placement, section };
+}
 
 function actionOption(action: ResourceItemAction): AuthorizationOptionsAction {
   return {
@@ -127,11 +170,11 @@ function actionOption(action: ResourceItemAction): AuthorizationOptionsAction {
 /**
  * The workspace catalogue: sections, their subsections and each
  * subsection's resources, placed by `authz.ui`. `rules` narrows it to
- * composites with data scopes, which is all a rule plugin can target.
+ * unified resources and legacy composites with data scopes.
  */
 export async function authorizationOptions(
   host: AuthorizationExtensionHost,
-  options: { rules?: boolean } = {},
+  options: { rules?: boolean; roleEditor?: boolean } = {},
 ): Promise<AuthorizationOptions> {
   const database = databaseHost(host.database);
   const described = await Promise.all(
@@ -148,38 +191,86 @@ export async function authorizationOptions(
   );
   const collections = described.filter((item) => item !== undefined);
   const fields = new Map(collections.map((item) => [item.name, item.fields]));
+  // Role editors need the effect of defaults, never their keys, filters or selected records.
+  const defaults = options.roleEditor
+    ? await (
+        host as Partial<
+          import('@nocobase/authorization/default-access').DefaultAccessAuthorizationApi
+        >
+      ).defaultAccess?.list()
+    : undefined;
+  const wide = new Set(
+    defaults?.flatMap((rule) =>
+      rule.actions.flatMap((entry) =>
+        entry.selection.type === 'all' ||
+        (entry.selection.type === 'recordAccess' &&
+          entry.selection.key === 'allRecords')
+          ? [
+              JSON.stringify([
+                rule.resource.type,
+                rule.resource.id,
+                entry.action,
+                entry.scopeKey,
+              ]),
+            ]
+          : [],
+      ),
+    ),
+  );
+  const available = await host.recordAccess.listAvailable();
+  const recordAccessFor = (name: string) =>
+    available
+      .filter(
+        (definition) =>
+          (definition.collections.includes('*') ||
+            definition.collections.includes(name)) &&
+          databaseRecordAccessApplicable(
+            databaseRecordAccessFields(definition),
+            fields.get(name) ?? [],
+          ),
+      )
+      .map(({ key }) => key);
   const placed = new Map<
     string,
     { order: number; resource: AuthorizationOptionsResource }[]
   >();
   for (const type of host.resourceTypes.list()) {
-    const defaultSection = host.ui.defaultSectionOf(type.type);
-    if (options.rules && type.type !== 'composite') continue;
+    if (options.rules && type.type !== 'composite' && type.type !== 'resource')
+      continue;
     if (!type.items) continue;
     for (const item of type.items.list()) {
-      // A placement production startup only warned about falls back to "Other".
-      const found = host.ui.placementOf({ type: type.type, id: item.id });
-      const placement =
-        found && host.ui.sections.isSubsection(found.section)
-          ? found
-          : undefined;
-      // Unplaced items of a type without a default section are not displayed.
-      const section =
-        placement?.section ??
-        (defaultSection === undefined
-          ? undefined
-          : host.ui.sections.other(defaultSection));
+      const { placement, section } = displayedPlacement(
+        host,
+        type.type,
+        item.id,
+      );
       if (section === undefined) continue;
-      const composite =
-        type.type === 'composite'
+      const unified =
+        type.type === 'resource' ? host.resources?.get(item.id) : undefined;
+      const composite = unified
+        ? host.resources?.projection(item.id)
+        : type.type === 'composite'
           ? host.compositeResources
               .list()
               .find((entry) => entry.name === item.id)
           : undefined;
-      const dataScopes =
-        type.type === 'composite'
-          ? compositeDataScopes(host, item.id, fields)
-          : undefined;
+      const dataScopes = composite
+        ? compositeDataScopes(
+            composite,
+            fields,
+            recordAccessFor,
+            (action, slot, collection, operation) =>
+              wide.has(JSON.stringify([type.type, item.id, action, slot])) ||
+              wide.has(
+                JSON.stringify([
+                  'database.collection',
+                  collection,
+                  operation,
+                  undefined,
+                ]),
+              ),
+          )
+        : undefined;
       if (options.rules && !Object.keys(dataScopes ?? {}).length) continue;
       const group =
         placement?.group !== undefined && host.ui.groups.has(placement.group)
@@ -190,6 +281,9 @@ export async function authorizationOptions(
         {
           order: placement?.order ?? Number.POSITIVE_INFINITY,
           resource: {
+            ...(unified
+              ? { surface: unified.surface, pageLinks: unified.usedOn }
+              : {}),
             type: type.type,
             id: item.id,
             title: title(item.title, item.id),
@@ -204,6 +298,15 @@ export async function authorizationOptions(
               const defaultFor = composite?.actions.find(
                 (entry) => entry.name === action.name,
               )?.defaultFor;
+              if (unified) {
+                const { requires, agentDefault } = unified.actions[action.name];
+                return {
+                  ...actionOption(action),
+                  defaultFor,
+                  requires,
+                  agentDefault,
+                };
+              }
               return defaultFor?.length
                 ? { ...actionOption(action), defaultFor: [...defaultFor] }
                 : actionOption(action);
@@ -283,7 +386,7 @@ export async function authorizationOptions(
         },
       ];
     }),
-    recordAccess: host.recordAccess.list().map((definition) => ({
+    recordAccess: available.map((definition) => ({
       key: definition.key,
       title: title(definition.title, definition.key),
       ...(definition.description === undefined
@@ -291,7 +394,12 @@ export async function authorizationOptions(
         : { description: title(definition.description, '') }),
       collections: definition.collections,
     })),
-    collections,
+    collections: options.rules
+      ? collections.map((collection) => ({
+          ...collection,
+          recordAccess: recordAccessFor(collection.name),
+        }))
+      : collections,
   };
 }
 
@@ -320,13 +428,16 @@ function referencedGroups(
 }
 
 function compositeDataScopes(
-  host: AuthorizationExtensionHost,
-  id: string,
+  resource: import('@nocobase/authorization/core').CompositeResource,
   fields: ReadonlyMap<string, readonly string[]>,
+  recordAccessFor: (name: string) => readonly string[],
+  wide: (
+    action: string,
+    slot: string,
+    collection: string,
+    operation: string | undefined,
+  ) => boolean,
 ): Record<string, readonly AuthorizationOptionsDataScope[]> {
-  const resource = host.compositeResources
-    .list()
-    .find((entry) => entry.name === id);
   const result: Record<string, readonly AuthorizationOptionsDataScope[]> = {};
   for (const action of resource?.actions ?? []) {
     const scopes = (action.dataScopes ?? []).map((scope) => {
@@ -337,16 +448,19 @@ function compositeDataScopes(
         title: title(scope.title, scope.key),
         collection,
         fields: collectionFields,
-        recordAccess: host.recordAccess
-          .listFor(collection)
-          .filter((definition) =>
-            databaseRecordAccessApplicable(definition, collectionFields),
-          )
-          .filter(
-            (definition) =>
-              !scope.options || scope.options.includes(definition.key),
-          )
-          .map((definition) => definition.key),
+        ...(wide(
+          action.name,
+          scope.key,
+          collection,
+          action.grants
+            .flatMap((grant) => grant.actions)
+            .find((op) => op.scopeKey === scope.key)?.action,
+        )
+          ? { wideDefault: true }
+          : {}),
+        recordAccess: recordAccessFor(collection).filter(
+          (key) => !scope.options || scope.options.includes(key),
+        ),
         ...(scope.defaultValue === undefined
           ? {}
           : { defaultValue: scope.defaultValue }),
@@ -401,7 +515,13 @@ export function grantableAuthorizationOptions(
         const actions = held.get(key);
         const named = extra.get(key);
         const kept = resource.actions.filter(
-          (action) => actions?.has(action.name) || named?.has(action.name),
+          (action) =>
+            actions?.has(action.name) ||
+            named?.has(action.name) ||
+            (resource.type === 'resource' &&
+              resource.id === 'users' &&
+              actions?.has('view') &&
+              !!action.humanOnly),
         );
         if (!kept.length) return [];
         const dataScopes = resource.dataScopes

@@ -49,6 +49,7 @@ export function pagesPlugin(): PagesPlugin {
         actions: [
           {
             name: 'access',
+            humanOnly: 'Page access requires a person',
             title: {
               key: 'options.actions.access',
               ns: AUTHORIZATION_NAMESPACE,

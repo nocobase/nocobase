@@ -9,6 +9,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Routes, Route } from 'react-router';
 import { expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
 import {
   appNamespaces,
   appWords,
@@ -16,6 +17,7 @@ import {
 } from '../../helpers/settings-fixture.js';
 import { renderSettingsClient as renderWithApp } from '../../helpers/settings-client.js';
 import RolesPage from '../../../client/settings/roles.js';
+import RoleCreate from '../../../client/settings/role-create.js';
 import RoleForm from '../../../client/settings/role-form.js';
 import enUS from '../../../client/locales/en-US.js';
 
@@ -56,12 +58,19 @@ const options = {
           title: 'Authorization',
           resources: [
             {
-              type: 'settings',
-              id: 'authorization.permission-sets',
-              title: 'Permission sets',
+              type: 'resource',
+              id: 'authorization.roles',
+              surface: 'settings',
+              pageLinks: ['settings.roles'],
+              title: 'Roles',
               actions: [
-                { name: 'read', title: 'Read roles' },
-                { name: 'update', title: 'Change roles' },
+                { name: 'view', title: 'Read roles' },
+                {
+                  name: 'edit',
+                  title: 'Change roles',
+                  risk: 'high',
+                  requires: ['view'],
+                },
               ],
             },
           ],
@@ -93,7 +102,19 @@ function api(roles: PermissionSet[]) {
         return { data: { unrestricted: true, permissions: [] } };
       if (path === 'authorization/permissionSets/options')
         return { data: options };
+      if (path.endsWith('/assignments')) return { data: [] };
       if (path === 'authorization/permissionSets') {
+        if (method === 'POST' && roles.some((role) => role.key === json?.key))
+          return Response.json(
+            {
+              error: {
+                code: 409,
+                status: 'ALREADY_EXISTS',
+                message: 'The key is taken.',
+              },
+            },
+            { status: 409 },
+          );
         if (method === 'POST' && json?.key) {
           const role = {
             key: json.key,
@@ -119,11 +140,15 @@ function api(roles: PermissionSet[]) {
   );
 }
 
-function mount(route: string, calls: ReturnType<typeof api>) {
+function mount(
+  route: string,
+  calls: ReturnType<typeof api>,
+  create: ReactElement = <RoleCreate />,
+) {
   return renderWithApp(
     <Routes>
       <Route path='/settings/roles' element={<RolesPage />}>
-        <Route path='create' element={<RoleForm />} />
+        <Route path='create' element={create} />
         <Route path=':key/edit' element={<RoleForm />} />
       </Route>
     </Routes>,
@@ -170,19 +195,23 @@ it('lists the roles beside the editor, opens the first one and only offers a tit
   expect(within(list).getByText(words.protected)).toBeVisible();
   // The first role opens at once: the system administrator, which has nothing to set.
   expect(await screen.findByText(editor.unrestrictedDescription)).toBeVisible();
-  const membersTab = screen.getByRole('tab', {
-    name: words.members.tab,
-    selected: true,
-  });
-  const roleDetails = screen.getByRole('tabpanel', {
-    name: words.roles,
-    exact: true,
-  });
-  expect(within(roleDetails).getAllByRole('tab')).toEqual([membersTab]);
+  // The description already says the permissions are read-only, so the tabs do not repeat it.
+  expect(screen.queryByText(words.permissionReadOnlyHint)).toBeNull();
+  // Members is a tab beside the permission tabs; an unrestricted role shows its permission tabs read-only, with every
+  // page and action on.
   expect(
-    screen.getByRole('tabpanel', { name: words.members.tab }),
-  ).toBeVisible();
-  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    screen.getByRole('tab', { name: new RegExp(editor.menusTab) }),
+  ).toHaveAttribute('aria-selected', 'true');
+  const boxes = screen.getAllByRole('checkbox');
+  expect(boxes.length).toBeGreaterThan(0);
+  for (const box of boxes) {
+    expect(box).toBeChecked();
+    expect(box).toHaveAttribute('aria-disabled', 'true');
+  }
+  await user.click(
+    screen.getByRole('tab', { name: new RegExp(words.members.tab) }),
+  );
+  expect(await screen.findByText(words.members.immediate)).toBeVisible();
   expect(
     screen.queryByRole('button', { name: words.reviewAndSave, exact: true }),
   ).not.toBeInTheDocument();
@@ -219,8 +248,7 @@ it('saves menu access apart from the actions, explains escalation and asks befor
   const calls = api(roles);
   await mount('/settings/roles/team/edit', calls);
   const menusTab = await screen.findByRole('tab', {
-    name: editor.menusTab,
-    exact: true,
+    name: new RegExp(`^${editor.menusTab}`),
   });
   expect(menusTab).toHaveAttribute('aria-selected', 'true');
   const home = screen.getByRole('checkbox', {
@@ -235,17 +263,13 @@ it('saves menu access apart from the actions, explains escalation and asks befor
       name: new RegExp(editor.menusTab),
     }),
   ).toBeVisible();
-  expect(
-    screen.getByText(words.unsavedCount_one.replace('{{count}}', '1')),
-  ).toBeVisible();
+  expect(screen.getByText(words.unsaved)).toBeVisible();
 
   // System settings: changing roles needs reading them and is explained as an escalation.
   await user.click(
     screen.getByRole('tab', { name: new RegExp(editor.settingsTab) }),
   );
-  const permissionSets = screen.getByRole('region', {
-    name: words.permissionManagement,
-  });
+  const permissionSets = screen.getByRole('region', { name: words.roles });
   expect(permissionSets).toBeVisible();
   await user.click(screen.getByRole('checkbox', { name: 'Change roles' }));
   const confirm = await screen.findByRole('alertdialog');
@@ -270,8 +294,8 @@ it('saves menu access apart from the actions, explains escalation and asks befor
   );
   expect(roles[0]?.grants).toEqual([
     {
-      resource: { type: 'settings', id: 'authorization.permission-sets' },
-      actions: [{ action: 'read' }, { action: 'update' }],
+      resource: { type: 'resource', id: 'authorization.roles' },
+      actions: [{ action: 'view' }, { action: 'edit' }],
     },
     {
       resource: { type: 'page', id: 'start' },
@@ -355,6 +379,24 @@ it('announces a slow retry after the role list fails to load, from the retry but
   expect(screen.queryByText(enUS.listFeedback.failed)).not.toBeInTheDocument();
 });
 
+// An application that ejected the role form before the dialog returned routes the New role address to its copy.
+it.each([
+  ['the New role page', <RoleCreate key='create' />],
+  ['a role form ejected for the New role address', <RoleForm key='form' />],
+])('opens the New role dialog over the list from %s', async (_, create) => {
+  const user = userEvent.setup();
+  await mount(
+    '/settings/roles/create',
+    api([{ key: 'sales', title: 'Sales', grants: [] }]),
+    create,
+  );
+  // The list opens its first role behind the dialog.
+  const dialog = await screen.findByRole('dialog', { name: words.newRole });
+  await user.click(within(dialog).getByRole('button', { name: words.cancel }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(await screen.findByRole('heading', { name: 'Sales' })).toBeVisible();
+});
+
 it('creates, copies and deletes roles from the list while targeting the chosen row', async () => {
   const user = userEvent.setup();
   const grants = [
@@ -368,16 +410,27 @@ it('creates, copies and deletes roles from the list while targeting the chosen r
   const list = within(
     await screen.findByRole('complementary', { name: words.roles }),
   );
+  // New role opens a dialog like the other role actions; a taken key is told beside the key.
   await user.click(await list.findByRole('button', { name: words.newRole }));
   const create = within(
     await screen.findByRole('dialog', { name: words.newRole }),
   );
   await user.type(create.getByLabelText(/Role name/), 'Staff');
-  await user.type(create.getByLabelText(words.key), 'staff');
+  const key = create.getByLabelText(new RegExp(`^${words.key}`));
+  await user.type(key, 'sales');
   await user.click(
     create.getByRole('button', { name: words.createRoleAction }),
   );
+  expect(await create.findByRole('alert')).toHaveTextContent(words.keyConflict);
+  expect(key).toHaveAttribute('aria-invalid', 'true');
+  await user.clear(key);
+  await user.type(key, 'staff');
+  await user.click(
+    create.getByRole('button', { name: words.createRoleAction }),
+  );
+  // The new role opens at once, ready for its permissions.
   await screen.findByRole('heading', { name: 'Staff' });
+  expect(screen.queryByRole('dialog')).toBeNull();
   expect(roles.find((role) => role.key === 'staff')?.grants).toEqual([]);
   const nav = within(list.getByRole('navigation'));
   const actions = () =>

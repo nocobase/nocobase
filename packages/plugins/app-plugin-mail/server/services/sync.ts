@@ -9,12 +9,13 @@ import {
   type MailSyncRunView,
 } from '../../shared/mail.js';
 import { toSyncRunView } from '../views.js';
-import { requireActiveAccount, requireOwnedAccount } from './access.js';
+import { requireActiveAccount } from './access.js';
 import { type MailServiceDependencies } from './dependencies.js';
 import { mailSyncDateMonthsAgo } from '../../shared/mail-sync-date.js';
 import {
   mailAccountInactive,
   mailAccountNotFound,
+  mailAccountRemoving,
   mailFailedPrecondition,
   mailNotFound,
 } from './errors.js';
@@ -34,7 +35,7 @@ export class MailSyncService {
       | 'replaceSyncFolders',
       'outbox' | 'messageChangeNotifier' | 'logger'
     >,
-    syncBatchSize: number,
+    syncBatchSize: () => number,
   ) {
     this.scheduler = new MailSyncScheduler(dependencies.store, syncBatchSize);
   }
@@ -150,7 +151,7 @@ export class MailSyncService {
   }
 
   /**
-   * Retry any member's failed or cancelled run, for a caller with `settings:mail.admin/manage`. The new run is
+   * Retry any member's failed or cancelled run, for a caller with `mail.admin/manage`. The new run is
    * requested by the caller and synchronizes the member's account as their own retry would.
    */
   public async retryManagedSyncRun(
@@ -166,7 +167,7 @@ export class MailSyncService {
     });
   }
 
-  /** Cancel any member's active run, for a caller with `settings:mail.admin/manage`. */
+  /** Cancel any member's active run, for a caller with `mail.admin/manage`. */
   public async cancelManagedSyncRun(
     context: MailOperationContext,
     syncRunId: string,
@@ -227,12 +228,7 @@ export class MailSyncService {
 
   private async requireSyncRun(syncRunId: string): Promise<MailSyncRun> {
     const run = await this.dependencies.store.getSyncRun(syncRunId);
-    if (!run)
-      throw mailNotFound(
-        'MAIL_SYNC_RUN_NOT_FOUND',
-        'Mail sync run was not found.',
-        'syncRunId',
-      );
+    if (!run) throw syncRunNotFound();
     return run;
   }
 
@@ -240,10 +236,23 @@ export class MailSyncService {
     context: MailOperationContext,
     syncRunId: string,
   ): Promise<MailSyncRun> {
-    const run = await this.requireSyncRun(syncRunId);
-    await requireOwnedAccount(this.dependencies.store, context, run.accountId);
+    const run = await this.dependencies.store.getSyncRun(syncRunId);
+    const account = run
+      ? await this.dependencies.store.getAccount(run.accountId)
+      : undefined;
+    // Another member's run answers as a missing one, so its id tells nothing.
+    if (!run || account?.userId !== context.actorId) throw syncRunNotFound();
+    if (account.status === 'removing') throw mailAccountRemoving();
     return run;
   }
+}
+
+function syncRunNotFound(): Error {
+  return mailNotFound(
+    'MAIL_SYNC_RUN_NOT_FOUND',
+    'Mail sync run was not found.',
+    'syncRunId',
+  );
 }
 
 function validDateOrUndefined(value: string | undefined): string | undefined {

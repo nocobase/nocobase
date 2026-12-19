@@ -1,4 +1,11 @@
 // @vitest-environment node
+import {
+  inspectApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
+import metadata from '../package.json' with { type: 'json' };
+import apiKeysPlugin from '../server/plugin.js';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +35,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { apiKey } from '../server/api-keys.js';
 import { IdleKeys, type IdleReminder } from '../server/idle.js';
 import { MemberKeys } from '../server/member-keys.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { mountApiKeyRoutes } from './helpers/routes.js';
+import type { ApiKeysConfig } from '../server/config.js';
 import { ScopedApiKeys, connectOwnKeyPolicy } from '../server/scoped-keys.js';
 import { createApiKeyScopes } from '../server/scopes.js';
 import { registerApiKeySettings } from '../server/settings.js';
@@ -48,6 +56,18 @@ const BASE_URL = 'http://localhost/api/auth';
 const PASSWORD = 'password-at-least-8';
 const DAY = 86_400_000;
 
+const directory = { type: 'user', id: '*' };
+const accountActions = [
+  'invite',
+  'create',
+  'update',
+  'disable',
+  'delete',
+  'enable',
+  'assign-role',
+  'reset-password',
+  'revoke-sessions',
+];
 const orders = { type: 'settings', id: 'orders' } as const;
 const readOrders = {
   grants: [{ resource: orders, actions: [{ action: 'read' }] }],
@@ -60,8 +80,11 @@ describe('system keys', () => {
   let authz: AppAuthorization;
   let users: UserAdministrationService;
   let keys: ScopedApiKeys;
+  /** `apiKeys` as the application's configuration would give it; the rules change by replacing it. */
+  let keysConfig: ApiKeysConfig = {};
   let systemKeys: SystemApiKeys;
   let app: Hono;
+  let routeApp: AppPluginApplication;
   let adminId = '';
   let memberId = '';
   let adminCookie = '';
@@ -168,7 +191,14 @@ describe('system keys', () => {
       actions: [{ name: 'read' }, { name: 'update' }],
     });
     registerApiKeySettings(authz);
-    // A type without items whose one action is a person's only, as the users plugin registers accounts.
+    authz.resourceTypes.add({
+      type: 'user',
+      actions: [
+        { name: 'read', risk: 'sensitive' },
+        ...accountActions.map((name) => ({ name, humanOnly: 'People only' })),
+      ],
+    });
+    // A type without items and with an unmarked action must not get a wildcard grant.
     authz.resourceTypes.add({
       type: 'account',
       actions: [{ name: 'manage', humanOnly: 'People only' }, { name: 'read' }],
@@ -192,7 +222,7 @@ describe('system keys', () => {
       connection: () => database.connection(),
       scopes: createApiKeyScopes(),
       authorization: () => authz,
-      config: () => ({}),
+      config: () => keysConfig,
     });
     systemKeys = new SystemApiKeys({
       connection: () => database.connection(),
@@ -238,10 +268,14 @@ describe('system keys', () => {
         keyAdministrationRoutes?: boolean;
       } = {},
     ) =>
-      apiRoutes.createRouter({
+      mountApiKeyRoutes({
         ...host,
         config: { get: () => options },
       } as unknown as AppPluginApplication);
+    routeApp = {
+      ...host,
+      config: { get: () => undefined },
+    } as unknown as AppPluginApplication;
     const routes = new Hono<{
       Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
     }>();
@@ -278,12 +312,37 @@ describe('system keys', () => {
     await testDatabase.destroy();
   });
 
+  it('publishes one independently guarded endpoint for each ejectable operation', async () => {
+    expect(
+      await validateEjectableManifest(path.resolve(import.meta.dirname, '..')),
+    ).toEqual([]);
+    for (const [operationId, file] of Object.entries(
+      metadata.nocobase.ejectable.server,
+    )) {
+      const { default: contribution } = (await import('../' + file)) as {
+        default: AppApiRouteContribution<AppPluginApplication>;
+      };
+      expect(apiKeysPlugin.routes).toContain(contribution);
+      const router = await contribution.createRouter(routeApp);
+      const declarations = inspectApiRoutes(router, '');
+      expect(declarations).toEqual([expect.objectContaining({ operationId })]);
+      const { method, path } = declarations[0];
+      const response = await router.request(path.replace(/:[^/]+/g, 'test'), {
+        method,
+      });
+      expect({ operationId, status: response.status }).toEqual({
+        operationId,
+        status: 401,
+      });
+    }
+  });
+
   it('can omit member and rule administration independently of system and personal keys', async () => {
     for (const [method, path] of [
       ['GET', '/apiKeys/members'],
       ['DELETE', '/apiKeys/members/missing-key'],
       ['GET', '/apiKeys/rules'],
-      ['PUT', '/apiKeys/rules'],
+      ['PATCH', '/apiKeys/rules'],
     ]) {
       expect((await call('/no-admin' + path, adminCookie, method)).status).toBe(
         404,
@@ -322,10 +381,106 @@ describe('system keys', () => {
       expect(
         (await asKey(created.secret, '/settings/orders/read')).status,
       ).toBe(200);
+      for (const path of [
+        'grantable',
+        'scopeOptions',
+        'scopeObjects/orders',
+        'objects/orders',
+        'scopeRecords',
+      ]) {
+        const response = await asKey(
+          created.secret,
+          '/api/apiKeys/' + path + '?system=true',
+        );
+        expect({ path, status: response.status }).toEqual({
+          path,
+          status: 403,
+        });
+      }
     } finally {
       await call('/systemApiKeys/' + id, adminCookie, 'DELETE');
     }
   });
+
+  it('offers sensitive directory reads only when held and never in a template', async () => {
+    const grantable = async (cookie: string) => {
+      const response = await call('/apiKeys/grantable', cookie);
+      expect(response.status).toBe(200);
+      return (
+        (await response.json()) as {
+          data: Awaited<ReturnType<typeof keys.grantable>>;
+        }
+      ).data;
+    };
+    await authz.permissionSets.update('staff', {
+      key: 'staff',
+      grants: [authz.settings.grant('personalApiKeys', ['create'])],
+    });
+    try {
+      const member = await grantable(memberCookie);
+      expect(
+        member.grants.some(({ resource }) => resource.type === 'user'),
+      ).toBe(false);
+      const read = { resource: directory, actions: [{ action: 'read' }] };
+      const denied = await call('/apiKeys', memberCookie, 'POST', {
+        name: 'directory',
+        expiresInDays: 7,
+        permissions: { grants: [read] },
+      });
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({
+        error: { reason: 'KEY_SCOPE_EXCEEDS_YOURS' },
+      });
+
+      await authz.permissionSets.update('staff', {
+        key: 'staff',
+        grants: [read],
+      });
+      for (const cookie of [adminCookie, memberCookie]) {
+        const view = await grantable(cookie);
+        expect(view.unrestricted).toBe(cookie === adminCookie);
+        expect(
+          view.grants.find(({ resource }) => resource.type === 'user')?.actions,
+        ).toMatchObject([
+          { action: 'read', humanOnly: null, risk: 'sensitive' },
+          ...accountActions.map((action) => ({
+            action,
+            humanOnly: 'People only',
+          })),
+        ]);
+        const template = view.templates.find(({ id }) => id === 'read-only');
+        expect(
+          template?.permissions.grants.some(
+            ({ resource }) => resource.type === 'user',
+          ),
+        ).toBe(false);
+      }
+    } finally {
+      await authz.permissionSets.update('staff', {
+        key: 'staff',
+        grants: [authz.settings.grant('orders', ['read'])],
+      });
+    }
+  });
+
+  it.each(accountActions)(
+    'refuses user/%s on both personal and system keys',
+    async (action) => {
+      for (const path of ['/apiKeys', '/systemApiKeys']) {
+        const response = await call(path, adminCookie, 'POST', {
+          name: 'admin',
+          expiresInDays: 7,
+          permissions: {
+            grants: [{ resource: directory, actions: [{ action }] }],
+          },
+        });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+          error: { reason: 'KEY_ACTION_HUMAN_ONLY' },
+        });
+      }
+    },
+  );
 
   it('shows someone who holds everything the person-only actions of a type without items, and refuses them to a key', async () => {
     const admin = await keys.grantable(adminId);
@@ -495,7 +650,7 @@ describe('system keys', () => {
     ).toBe('gone');
   });
 
-  it('opens to settings:apiKeys read, and changes only with manage', async () => {
+  it('opens to apiKeys read, and changes only with manage', async () => {
     // Disabling the member above ended their session.
     memberCookie = await signIn('max@example.com');
     expect((await call('/systemApiKeys', memberCookie)).status).toBe(403);
@@ -756,7 +911,7 @@ describe('system keys', () => {
           grants: [
             ...holds.grants,
             {
-              resource: { type: 'settings', id: 'apiKeys' },
+              resource: { type: 'resource', id: 'apiKeys' },
               actions: [{ action: 'read' }],
             },
           ],
@@ -1139,15 +1294,12 @@ describe('system keys', () => {
       { name: 'laptop', expiresInDays: 7, permissions: readOrders },
       await keys.identityOf(memberId),
     );
-    await keys.setRules(
-      {
-        allowSameAsMe: true,
-        personalMaxDays: null,
-        personalDefaultDays: 90,
-        idleDisableDays: null,
-      },
-      adminId,
-    );
+    keysConfig = {
+      allowSameAsMe: true,
+      personalMaxDays: null,
+      personalDefaultDays: 90,
+      idleDisableDays: null,
+    };
     const full = await keys.create(
       memberId,
       { name: 'script', expiresInDays: 7, permissions: null },
@@ -1191,20 +1343,21 @@ describe('system keys', () => {
   });
 
   it('applies the rules to keys made or rotated afterwards', async () => {
-    const save = (input: Record<string, unknown>) =>
-      call('/apiKeys/rules', adminCookie, 'PUT', {
+    const save = (input: ApiKeysConfig) => {
+      keysConfig = {
         allowSameAsMe: false,
         personalMaxDays: null,
         personalDefaultDays: 30,
         idleDisableDays: null,
         ...input,
-      });
+      };
+    };
     const before = await keys.create(
       memberId,
       { name: 'long', expiresInDays: 365, permissions: readOrders },
       await keys.identityOf(memberId),
     );
-    expect((await save({ personalMaxDays: 30 })).status).toBe(200);
+    save({ personalMaxDays: 30 });
     const rejected = await call('/no-admin/apiKeys', adminCookie, 'POST', {
       name: 'too long',
       expiresInDays: 60,
@@ -1238,9 +1391,6 @@ describe('system keys', () => {
       new Date(rotated.key.expiresAt!).getTime() -
       new Date(rotated.key.createdAt).getTime();
     expect(Math.round(lifetime / DAY)).toBe(30);
-    expect(
-      (await save({ personalDefaultDays: 60, personalMaxDays: 30 })).status,
-    ).toBe(400);
   });
 
   it('disables idle keys by the rule each key took when issued or rotated, a week after reminding, and reminds of a system key expiring', async () => {
@@ -1254,24 +1404,22 @@ describe('system keys', () => {
         return Promise.resolve();
       },
     });
-    const rules = (idleDisableDays: number | null) =>
-      keys.setRules(
-        {
-          allowSameAsMe: false,
-          personalMaxDays: 30,
-          personalDefaultDays: 30,
-          idleDisableDays,
-        },
-        adminId,
-      );
-    await rules(null);
+    const rules = (idleDisableDays: number | null) => {
+      keysConfig = {
+        allowSameAsMe: false,
+        personalMaxDays: 30,
+        personalDefaultDays: 30,
+        idleDisableDays,
+      };
+    };
+    rules(null);
     // Made while the rule is off: the rule turned on later does not reach it.
     const older = await keys.create(
       memberId,
       { name: 'older', expiresInDays: 30, permissions: readOrders },
       await keys.identityOf(memberId),
     );
-    await rules(30);
+    rules(30);
     const fresh = await keys.create(
       memberId,
       { name: 'fresh', expiresInDays: 30, permissions: readOrders },
@@ -1292,7 +1440,7 @@ describe('system keys', () => {
     await idle.sweep(at(29));
     expect(await enabled(fresh.key.id)).toBe(true);
     // A change of the rule does not reach a key already made.
-    await rules(60);
+    rules(60);
     await idle.sweep(at(31));
     expect(await enabled(fresh.key.id)).toBe(false);
     expect(await enabled(older.key.id)).toBe(true);
@@ -1305,7 +1453,7 @@ describe('system keys', () => {
     await idle.sweep(new Date(rotatedAt + 53 * DAY));
     expect(about(older.key.id)).toHaveLength(1);
     // A system key's owner is told once that it expires within a week.
-    await rules(null);
+    rules(null);
     const expiring = await systemKeys.create(adminId, {
       name: 'expiring',
       ownerId: adminId,
@@ -1325,15 +1473,12 @@ describe('system keys', () => {
     ]);
   });
   it('applies idle disabling to a personal key issued from the native sign-in endpoint', async () => {
-    await keys.setRules(
-      {
-        allowSameAsMe: true,
-        personalMaxDays: null,
-        personalDefaultDays: 30,
-        idleDisableDays: 30,
-      },
-      adminId,
-    );
+    keysConfig = {
+      allowSameAsMe: true,
+      personalMaxDays: null,
+      personalDefaultDays: 30,
+      idleDisableDays: 30,
+    };
     const disconnect = await connectOwnKeyPolicy(auth, keys);
     try {
       const response = await auth.handler(

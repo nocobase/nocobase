@@ -1,6 +1,10 @@
+import { QUOTES, ORDERS } from '../../catalog.js';
 import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
 import { ApiError, apiErrorResponse } from '@nocobase/app-server/router';
-import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import {
+  actionAccess,
+  AuthorizationDeniedError,
+} from '@nocobase/authorization/core';
 import {
   RepositoryError,
   type DatabaseManager,
@@ -27,10 +31,26 @@ export function writableRepository(
       return undefined;
   }
 
-  return database
-    .repository(collection)
-    .withPolicy(policy)
-    .narrow({ read: write === true ? true : { scope: write.scope } });
+  // The update action can expose only writable fields, e.g. status on submit.
+  // narrow() cannot add projectId or amount for the server's transition checks.
+  // Read that state only within the update scope from ctx.policies(). Never return
+  // this projection to the caller. The write still binds the original action policy.
+  const stateFields =
+    collection === QUOTES
+      ? ['id', 'status', 'projectId', 'amount']
+      : collection === ORDERS
+        ? ['id', 'status']
+        : ['id'];
+  return database.repository(collection).withPolicy({
+    read: {
+      scope: write === true ? true : write.scope,
+      fields: stateFields,
+      relations: false,
+    },
+    update: false,
+    create: false,
+    delete: false,
+  });
 }
 
 export const AUTHORIZATION_EXAMPLE_DOMAIN = 'authorizationExample';
@@ -84,7 +104,7 @@ export function stateConflict(error: unknown): never {
   throw error;
 }
 
-/** The Repository Policies a granted sales action carries, keyed by Collection. */
+/** The Repository Policies a granted sales action carries, keyed by slot. */
 export type SalesPolicies = Readonly<Record<string, RepositoryPolicy>>;
 
 export interface SalesActionEnv {
@@ -92,7 +112,7 @@ export interface SalesActionEnv {
 }
 
 /**
- * Decide a sales composite action before anything about the request is looked at. Mounted ahead of `validator()`, so a
+ * Decide a sales action before anything about the request is looked at. Mounted ahead of `validator()`, so a
  * caller without the action gets 403 whatever its input holds and whether or not the record exists; the handler reads
  * the granted Policies from `c.var.salesPolicies`.
  */
@@ -101,13 +121,24 @@ export function authorizeSalesAction(
   action: string,
 ): MiddlewareHandler<SalesActionEnv> {
   return async (c, next) => {
-    const decision = await c.var.authz.authorize({
-      resource: { type: 'composite', id: resourceId },
-      action,
-    });
-    if (decision.effect === 'deny' || !decision.conditions?.database)
-      throw new AuthorizationDeniedError(decision);
-    c.set('salesPolicies', decision.conditions.database);
+    const policies = await c.var.authz.policies(
+      actionAccess(resourceId, action),
+    );
+    c.set('salesPolicies', policies);
     await next();
   };
+}
+
+/** Optional actions expose affordances only for rows in their own scope. */
+export async function optionalPolicies(
+  scope: AuthorizationEnv['Variables']['authz'],
+  id: string,
+  action: string,
+): Promise<SalesPolicies | undefined> {
+  try {
+    return await scope.policies(actionAccess(id, action));
+  } catch (error) {
+    if (error instanceof AuthorizationDeniedError) return undefined;
+    throw error;
+  }
 }

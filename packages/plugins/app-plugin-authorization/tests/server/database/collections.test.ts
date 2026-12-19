@@ -16,8 +16,61 @@ import {
   databaseTestPlugin,
 } from '../../helpers/authorization-fixture.js';
 import { MockPermissionSetStore } from '../../helpers/mock-permission-set-store.js';
+import { createAppAuthorization } from '../../../server/authorization.js';
+import { authorizationOptions } from '../../../server/options.js';
+import { validateRuleFields } from '../../../server/extension/rule-validation.js';
 
 const test = createDatabaseTest();
+
+test('offers and accepts only strategies supported by each table', async ({
+  connection,
+}) => {
+  const authz = createAppAuthorization({ connection });
+  for (const [name, fields] of [
+    ['neither', []],
+    ['owned', ['ownerId']],
+    ['created', ['createdById']],
+    ['both', ['createdById', 'ownerId']],
+  ] as const) {
+    await connection.builder.createCollection(name, (table) => {
+      table.increments('id').primary();
+      for (const field of fields) table.string(field);
+    });
+    authz.database.collections.add({ name, title: name });
+  }
+  const { collections } = await authorizationOptions(authz, { rules: true });
+  expect(collections).toHaveLength(4);
+  for (const { name, recordAccess } of collections) {
+    const check = (key: string, params?: unknown) =>
+      validateRuleFields(authz, {
+        resource: { type: 'database.collection', id: name },
+        actions: [
+          { action: 'read', selection: { type: 'recordAccess', key, params } },
+        ],
+      });
+    expect(recordAccess).toContain('allRecords');
+    for (const [key, supported] of [
+      ['recordsIOwn', ['owned', 'both']],
+      ['recordsICreated', ['created', 'both']],
+    ] as const) {
+      if (supported.some((table) => table === name)) {
+        expect(recordAccess).toContain(key);
+        await expect(check(key)).resolves.toBeUndefined();
+      } else {
+        expect(recordAccess).not.toContain(key);
+        await expect(check(key)).rejects.toMatchObject({
+          field: 'actions.0.selection.key',
+        });
+      }
+    }
+    await expect(
+      check('recordsIOwn', { field: 'id' }),
+    ).resolves.toBeUndefined();
+    await expect(
+      check('recordsICreated', { field: 'missing' }),
+    ).rejects.toMatchObject({ field: 'actions.0.selection.key' });
+  }
+});
 
 afterEach(() => vi.restoreAllMocks());
 

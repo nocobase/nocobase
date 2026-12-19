@@ -8,6 +8,9 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createArtifactStore,
+  createDistributionFileRoute,
+  createDistributionManifestRoute,
+  createDistributionResolveRoute,
   createDistributionRoutes,
   createDownloadTokenService,
   createInstallRoutes,
@@ -85,6 +88,65 @@ describe('independent host without Agents, a database or background jobs', () =>
       (await app.request(`${prefix}/downloadTokens`, { method: 'POST' }))
         .status,
     ).toBe(404);
+  });
+  it('serves each distribution endpoint independently on a custom path', async () => {
+    const { artifacts } = await fixture();
+    const options = { artifacts, products: ['acme'], fallback: session };
+    const manifest = createDistributionManifestRoute(options, '/installer');
+    const resolve = createDistributionResolveRoute(
+      options,
+      '/installer/:product/:target',
+    );
+    const files = createDistributionFileRoute(
+      options,
+      '/downloads/:product/:version/:file',
+    );
+    const manifestPath = '/installer';
+    const resolvePath = '/installer/acme/linux-x64';
+    const downloadPath = '/downloads/acme/1.0.0/cli.tar.gz';
+
+    for (const [router, url, sibling] of [
+      [manifest, manifestPath, resolvePath],
+      [resolve, resolvePath, downloadPath],
+      [files, downloadPath, manifestPath],
+    ] as const) {
+      const denied = await router.request(url);
+      expect(denied.status).toBe(401);
+      expect(await denied.json()).toMatchObject({
+        error: { reason: 'UNAUTHORIZED' },
+      });
+      expect((await router.request(sibling, { headers })).status).toBe(404);
+    }
+
+    expect(
+      await (await manifest.request(manifestPath, { headers })).json(),
+    ).toEqual({
+      data: {
+        channel: 'stable',
+        products: { acme: { version: '1.0.0', targets: ['linux-x64'] } },
+      },
+    });
+    expect(
+      (await resolve.request('/installer/other/linux-x64', { headers })).status,
+    ).toBe(404);
+    const resolution = await resolve.request(`${resolvePath}?format=env`, {
+      headers,
+    });
+    expect(resolution.status).toBe(200);
+    expect(resolution.headers.get('cache-control')).toBe('no-store');
+    expect(await resolution.text()).toContain('product=acme\n');
+
+    const download = await files.request(downloadPath, { headers });
+    expect(download.status).toBe(200);
+    expect(download.headers.get('cache-control')).toBe(
+      'private, max-age=31536000, immutable',
+    );
+    const bytes = Buffer.from(await download.arrayBuffer());
+    const expected = createHash('sha256')
+      .update(Buffer.alloc(8 * 1024 * 1024, 42))
+      .digest('hex');
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(expected);
+    expect(download.headers.get('x-checksum-sha256')).toBe(expected);
   });
   it('serves only allowed products through an explicit session fallback', async () => {
     const { artifacts } = await fixture();
@@ -301,6 +363,45 @@ describe('independent host without Agents, a database or background jobs', () =>
     expect(script).toContain('server="http://localhost/nested/main"');
     expect(script).toContain('Business access requires a separate login.');
   });
+  it.each([createInstallRoutes, createPublicInstallRoutes])(
+    'serves a custom distribution below the application mount',
+    async (createInstaller) => {
+      const { dir } = await fixture();
+      const distBase = '/api/tools/dist';
+      const mount = `/nested/main${distBase}`;
+      const app = new Hono()
+        .route(mount, createInstaller({ cli: () => 'acme', distBase }))
+        .route(
+          mount,
+          createDistributionRoutes({
+            artifacts: createArtifactStore({ dir }, distBase),
+            products: ['acme'],
+            fallback: session,
+          }),
+        );
+      const script = await (await app.request(`${mount}/installScript`)).text();
+      expect(script).toContain('server="http://localhost/nested/main"');
+      expect(script).toContain(`${distBase}/products/`);
+
+      const response = await app.request(
+        `${mount}/products/acme/targets/linux-x64`,
+        { headers },
+      );
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { url: string; sha256: string };
+      };
+      expect(data.url).toBe(
+        `${distBase}/products/acme/versions/1.0.0/files/cli.tar.gz`,
+      );
+      const download = await app.request(`/nested/main${data.url}`, {
+        headers,
+      });
+      expect(download.status).toBe(200);
+      expect(download.headers.get('x-checksum-sha256')).toBe(data.sha256);
+      await download.body?.cancel();
+    },
+  );
   it('keeps unsafe server addresses out of the shell script', () => {
     expect(
       installScript({ cli: 'acme', server: 'https://example.test/$(bad)' }),
@@ -308,5 +409,81 @@ describe('independent host without Agents, a database or background jobs', () =>
     expect(() => installScript({ cli: 'bad;command' })).toThrow(
       'Not a CLI command name',
     );
+  });
+
+  it('prefers the primary directory and falls back to secondary directories per product', async () => {
+    const primary = await mkdtemp(path.join(os.tmpdir(), 'cli-dist-primary-'));
+    const fallback = await mkdtemp(
+      path.join(os.tmpdir(), 'cli-dist-fallback-'),
+    );
+    roots.push(primary, fallback);
+
+    const writeProduct = async (
+      dir: string,
+      product: string,
+      version: string,
+      body: string,
+    ) => {
+      const content = Buffer.from(body);
+      await mkdir(path.join(dir, 'stable', product, version), {
+        recursive: true,
+      });
+      await writeFile(
+        path.join(dir, 'stable', product, version, 'cli.tar.gz'),
+        content,
+      );
+      await writeFile(
+        path.join(dir, 'stable', product, 'manifest.json'),
+        JSON.stringify({
+          schema: 1,
+          product,
+          versions: {
+            [version]: {
+              targets: {
+                universal: {
+                  file: `${version}/cli.tar.gz`,
+                  size: content.length,
+                  sha256: createHash('sha256').update(content).digest('hex'),
+                },
+              },
+            },
+          },
+        }),
+      );
+    };
+
+    await writeProduct(primary, 'acme', '2.0.0', 'primary-acme');
+    await writeProduct(fallback, 'acme', '1.0.0', 'fallback-acme');
+    await writeProduct(fallback, 'other', '1.2.0', 'fallback-other');
+
+    const store = createArtifactStore({
+      dir: primary,
+      fallbackDirs: [fallback],
+      npm: {
+        other: { package: '@example/other', version: '1.0.0' },
+        'nocobase-runner': {
+          package: '@nocobase/agent-runner',
+          version: '1.0.0',
+        },
+      },
+    });
+
+    const manifest = await store.manifest();
+    expect(manifest.products).toEqual({
+      acme: { version: '2.0.0', targets: ['universal'] },
+      other: { version: '1.2.0', targets: ['universal'] },
+    });
+
+    const acmeFile = await store.file('acme', '2.0.0', 'cli.tar.gz');
+    expect(acmeFile.path).toContain(primary);
+    const otherFile = await store.file('other', '1.2.0', 'cli.tar.gz');
+    expect(otherFile.path).toContain(fallback);
+
+    expect(await store.npmPackage('other')).toBeNull();
+    expect(await store.npmPackage('nocobase-runner')).toMatchObject({
+      kind: 'npm',
+      product: 'nocobase-runner',
+      version: '1.0.0',
+    });
   });
 });

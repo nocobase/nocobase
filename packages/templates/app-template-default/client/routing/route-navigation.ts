@@ -25,6 +25,8 @@ export interface RouteNavigationItem {
   readonly startGroup?: boolean;
   /** Route keys represented by a single sidebar entry whose content uses tabs. */
   readonly activeRouteKeys?: readonly string[];
+  /** Original `kind: 'module'` group route when `route` points to its first readable tab page. */
+  readonly moduleRoute?: AppClientRegisteredRoute;
   readonly section?: boolean;
   readonly route: AppClientRegisteredRoute;
   readonly children: readonly RouteNavigationItem[];

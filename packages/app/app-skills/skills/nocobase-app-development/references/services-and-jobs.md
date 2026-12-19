@@ -88,7 +88,7 @@ For required commercial Redis backends, follow [commercial package access](plugi
 
 Both executors come from the application's jobs service and run on the `jobs` configuration; queues run on the separate `queue` configuration. An application running more than one instance sets `jobs.default`, and `queue.default` if it uses queues, to a `redis` configuration. Install and register the commercial `@nocobase/app-plugin-jobs-redis` Server plugin on every instance before selecting Redis; define the named `jobs` configuration with `adapter: redis`. Queue Redis is a separate capability and is unchanged.
 
-Redis Queue support requires installation and explicit Server registration of `@nocobase/app-plugin-queue-redis/server`. The OSS templates declare Memory only. Add the plugin's typed Redis configuration to the existing `queue` section before selecting it; Jobs configuration is independent. Unselected legacy Redis entries do not prevent Memory startup, but selecting Redis without its implementation fails explicitly.
+Redis Queue support requires installation and explicit Server registration of `@nocobase/app-plugin-queue-redis/server`. The OSS template declares Memory only. Add the plugin's typed Redis configuration to the existing `queue` section before selecting it; Jobs configuration is independent. Unselected legacy Redis entries do not prevent Memory startup, but selecting Redis without its implementation fails explicitly.
 
 ## Ordinary one-off tasks
 
@@ -227,7 +227,7 @@ await app.container
 - **Retries and cancellation.** `attempts` and `backoff` (`fixed` or `exponential`) come from the configuration key, `manager(queue).configure()`, or publish options. `manager(queue).cancelJob(jobId)` fails a job running on this instance without a retry.
 - **Configuration.** `server/config/queue.ts` declares keys such as `memory` and `redis`; `queue.default` picks one, and a queue can name another as the second argument of `producer()`, `consumer()` and `manager()`. Without a default, queues run on the built-in memory configuration, which serves one process and writes pending jobs under `storage/queue` at shutdown. Set `queue.default: redis` before running more than one instance.
 
-Redis Queue support requires installation and explicit Server registration of `@nocobase/app-plugin-queue-redis/server`. The OSS templates declare Memory only. Add the plugin's typed Redis configuration to the existing `queue` section before selecting it; Jobs configuration is independent. Unselected legacy Redis entries do not prevent Memory startup, but selecting Redis without its implementation fails explicitly.
+Redis Queue support requires installation and explicit Server registration of `@nocobase/app-plugin-queue-redis/server`. The OSS template declares Memory only. Add the plugin's typed Redis configuration to the existing `queue` section before selecting it; Jobs configuration is independent. Unselected legacy Redis entries do not prevent Memory startup, but selecting Redis without its implementation fails explicitly.
 
 See the `@nocobase/queue` README for the full contract.
 
@@ -237,6 +237,7 @@ Background and maintenance work shares the database and its connection pool with
 
 - Maintenance usually should not pause the main flow. Prefer work that runs beside it over a step that holds requests or other jobs until it finishes.
 - Time-box long work or do it in batches: process a bounded number of rows per run or per transaction, and continue in the next run, rather than one long transaction or one query over a whole table.
+- Move CPU-heavy computation — parsing, rendering, hashing or aggregating large inputs — off the main thread with the jobs service's `createWorker`. Declare the work in its own module with `@nocobase/jobs/worker`: an ordinary job as a `WorkerJob` subclass with its own `static jobName`, a schedule as a `WorkerScheduleJob` object with `name`, `options` and `payload`. `await jobs.createWorker<typeof Declaration>(moduleUrl, { rpc })` reads the declaration without running it and returns a job class for `registerJob` and `addJob` or a schedule job for `ScheduleExecutor.addJob`; every execution then runs in a new worker thread, and the executor still queues, retries and recovers it, keeping an ordinary job stopped by shutdown for the next start. The module loads on the main thread and again in each worker, so keep its top level to declarations and import services with `import type` only. The worker reaches application services only through the host methods you pass as `rpc` (`createWorkerRpc` from `@nocobase/jobs`); `execute` calls them through its second parameter, and data crosses the thread boundary as structured clones. See the `@nocobase/jobs` README, which also covers native worker entries (`mode: 'native'`).
 - When per-item work queries the database, batch it or bound its concurrency, as [server routes](server-routes.md#lists-and-statistics-a-fixed-number-of-queries) describes for lists.
 - When the inputs have not changed, consider caching the result (`cachingToken` from `@nocobase/app-server/caching`) or skipping the run rather than recomputing it.
 - Leave headroom in timeouts and leases. While a worker is alive, give it enough time to finish, for example by renewing its lease; a missed heartbeat is usually a more reliable sign that a machine is gone than a tight timeout, which can declare a slow but healthy worker dead and run its work twice.
@@ -260,15 +261,25 @@ On the server, `defineAppConfig((runtime) => options)` declares defaults alone. 
 ```ts
 const billing: AppConfigFactory<BillingConfig> = defineAppConfig({
   defaults: { currency: 'USD', trialDays: 14 }, // or (runtime) => ({ ... })
+  fields: {
+    currency: { description: 'Billing currency', enum: ['USD', 'EUR'] },
+    trialDays: {
+      description: 'Length of the free trial in days',
+      examples: [7, 14],
+    },
+  },
   async validate(value, ctx) {
     if (value.trialDays < 0) ctx.error('trialDays', 'must not be negative.');
   },
   public: ['currency'],
+  writable: ['trialDays'],
+  apply: 'restart',
+  secret: ['credentials.**'],
 });
 ```
 
-- `validate` receives the section's final value — code defaults, then `config.yml`, then environment mappings — and reports with `ctx.error(path, message, { fix })` or `ctx.warning(path, message)`, paths relative to the section. It runs at startup, on reload and in `pnpm nocobase config check`; an error stops the start and refuses the reload. Treat the value as untrusted input. It may read local files but must not reach the network or write anything; database reachability stays with `config check`.
-- `public` lists leaf fields the browser may read. The browser reads them with `config.public.get('<section>.<field>')`, never `config.get`, which in development throws when asked for a published path. Anything not listed never reaches the browser, so secrets need no declaration; an object, function or instance cannot be listed. `config.public.get` only accepts paths declared in `PublicAppConfig`, so declare each section's public fields once on the client and a mistyped path or value type fails `pnpm typecheck`:
+- `validate` receives the section's final value — code defaults, then `config.yml`, store overrides and environment mappings — and reports with `ctx.error(path, message, { fix })` or `ctx.warning(path, message)`, paths relative to the section. It runs at startup, on reload and in `pnpm nocobase config check`. An error stops the start and refuses the reload. Treat the value as untrusted input. It may read local files but must not reach the network or write anything. Database reachability stays with `config check`.
+- `public` lists leaf fields the browser may read. The browser reads them with `config.public.get('<section>.<field>')`, never `config.get`, which in development throws when asked for a published path. Anything absent from the list stays in the server. An object, function or instance cannot be listed. `config.public.get` only accepts paths declared in `PublicAppConfig`, so declare each section's public fields once on the client and a mistyped path or value type fails `pnpm typecheck`:
 
   ```ts
   declare module '@nocobase/app-client' {
@@ -281,15 +292,39 @@ const billing: AppConfigFactory<BillingConfig> = defineAppConfig({
 - When a plugin owns a section, use the plugin's wrapper instead, such as `defineAuthConfig` from `@nocobase/app-plugin-authentication/server` for `auth`, so its rules apply; prefer a plugin hook such as `useSignUpAvailable()` over reading published paths yourself.
 - `pnpm nocobase config check --json` reports every rule violation with code `invalid` and lists what the browser receives under `public`, so a change can be verified without opening the application.
 
+Configuration sections default to read-only and require a restart. Use `writable: true` to declare all existing leaves writable, or list section-relative path patterns. Use `readonly` to exclude paths. A `*` matches one segment and a `**` matches zero or more. A section needed during startup can declare `bootstrap: true`, which cannot be combined with writable paths. By default, `pnpm nocobase config set` uses `--target auto` to route writable, unlocked paths to the enabled store and other paths to the deployment YAML. With the store off, it edits the YAML. Use `--target file` to edit the deployment baseline explicitly.
+
+For an authorized server-side change, use the store revision from the configuration snapshot you edited and the caller's ID as `actor` for auditing. With the store enabled, write full paths through the application:
+
+```ts
+if (!app.config.status || !app.config.update)
+  throw new Error('Configuration updates are unavailable.');
+const expectedRevision = app.config.status().revision;
+const changes = [{ op: 'set', path: 'billing.trialDays', value: 21 }] as const;
+const result = await app.config.update(changes, { expectedRevision, actor });
+```
+
+Check `result.takesEffect` and `result.hint` before reporting success. On `CONFIG_REVISION_CONFLICT`, reread the configuration and reconcile the edit. Use `{ op: 'unset', path: 'billing.trialDays' }` to remove the override.
+
+Set `apply` to `live`, `restart`, or `restart-all`, or map path patterns to those modes. The most specific pattern wins, ties use declaration order, and a bare `*` supplies the fallback. Multiple registrations keep the strictest matching mode. A live section defaults to `liveMode: 'subscribe'` and should register a listener during provider startup. Use `liveMode: 'read-on-use'` when consumers fetch the current value on every use. The startup log reports a live section that expected a listener and has none after providers are ready.
+
+Declare sensitive paths in `secret`, and mark sensitive environment mappings with `secret: true` to include their paths automatically. A secret path cannot also be public. For sections with driver-specific entries, give each entry pattern its discriminator field in `by`, the fields accepted by each variant in `fields`, and its existing alternate spellings in `aliases`. For example, the database wrapper declares SQLite's alternate spelling as `aliases: { sqlite: { database: 'filename' } }`. A discriminator is read-only at runtime. These declarations describe the accepted spellings without renaming values in the YAML file.
+
+Use top-level `fields` in `defineAppConfig` to document section-relative dotted paths with `description`, `enum` and `examples`. Enforce constraints in `validate`. Inspect `knownPaths` with `pnpm nocobase config manifest --section billing`. The manifest includes non-sensitive code defaults, paths from `config.example.yml`, field metadata and environment mappings. Keep secrets out of descriptions and examples.
+
+Use `pnpm nocobase config manifest --out dist/config-manifest.json` to write section rules, variant fields and aliases, and known paths with their types. `pnpm build` emits the same file alongside `dist/variables.json`.
+
+The runtime supplies the built-in variant rule for `caching.providers.*`. Application caching factories can keep their existing defaults and declare additional drivers with `variants` when needed.
+
 The runtime definition declares `createAppConfig` for the loader and `defaultConfigs` for the aggregated configuration factory. `resolveAppRuntime()` assembles `runtime.config`. The entry point then calls `createApp(runtime)`, which binds `runtime.app` and uses the same configuration object. Services start afterwards.
 
-Code configuration executes once per application. Callbacks can capture `runtime` and resolve services through `runtime.app` when invoked; do not resolve services while generating defaults. Code defaults are overridden by file configuration, then explicit environment mappings. Objects merge by field; arrays and callbacks are replaced. Reload reads environment configuration again and retains code defaults. Changing TS configuration requires a restart.
+Code configuration executes once per application. Callbacks can capture `runtime` and resolve services through `runtime.app` when invoked. Do not resolve services while generating defaults. Code defaults are overridden by file configuration, then store overrides and explicit environment mappings. Objects merge by field. Arrays and callbacks are replaced. Reload reads environment configuration again and retains code defaults. Changing TS configuration requires a restart.
 
 Store a value the server must read back later — a provider key, a credential, a token — sealed, never in plain text and never with a key of its own: resolve `secretsServiceToken` from `@nocobase/app-server/secrets` and call `seal(value, { purpose, aad })`, `open(sealed, { purpose, aad })` with a purpose naming the package and use (`@acme/app-plugin-crm/smtp-password`) and `aad` binding the value to its record (its id), so a ciphertext copied to another row does not open. Without `secrets.keys` the service is not `ready` and `seal` throws `SECRETS_NOT_CONFIGURED`; answer that as unavailable rather than storing the value unsealed. Register each table that holds sealed values with `registerStore(createSecretsTableStore({ name, table, columns: [{ column, purpose, aad }], connection }))` from the provider's `register()`, so `pnpm nocobase secrets status` reports it and `secrets rotate` reseals it after a key change. A library with its own encryption that takes a rotation list gets one from `keyring(purpose)`, current key first. A value only ever verified, such as an API key, is hashed instead.
 
 Edit `server/config/auth.ts` for authentication options, using `AuthConfig` from `@nocobase/app-plugin-authentication/server` and `username` from `better-auth/plugins`. Edit `client/config/auth.ts` for native client options, using `AuthConfig` from the `/client` entry and `usernameClient` from `better-auth/client/plugins`. Keep deployment secrets in YAML or environment variables. Better Auth instances are created once; reloading configuration does not recreate them.
 
-Authorization integration belongs to the installed `nocobase-app-plugin-authorization` Skill; see [application permission development](authorization.md). The main plugin supplies permission sets, pages, settings, composite resources, workspace placement and database authorization. App feature development registers its composites and preserves system permission configuration. For default access, sharing or restrictions, locate the corresponding `nocobase-app-plugin-authz-default-access`, `nocobase-app-plugin-authz-sharing-rules` or `nocobase-app-plugin-authz-restriction-rules` Skill and follow its integration instructions. If that Skill is absent, treat the capability as unsupported and explain that it needs separate development; do not assume its factories, endpoints or tables exist. `authorizationToken` is the only service token; permission sets are `authz.permissionSets` on the instance it resolves.
+Authorization integration belongs to the installed `nocobase-app-plugin-authorization` Skill; see [application permission development](authorization.md). Register App operations with `authz.resources.define`. A delegated job resolves verified subjects and uses `authz.for(identity)` to obtain and apply current action policies. For default access, sharing or restrictions, locate the corresponding `nocobase-app-plugin-authz-default-access`, `nocobase-app-plugin-authz-sharing-rules` or `nocobase-app-plugin-authz-restriction-rules` Skill and follow its integration instructions. If that Skill is absent, treat the capability as unsupported and explain that it needs separate development; do not assume its factories, endpoints or tables exist. `authorizationToken` is the only service token; permission sets are `authz.permissionSets` on the instance it resolves.
 
 Module defaults are assembled by `server/config/index.ts`; inspect its imports before assuming a section exists. Common sections include application, authentication, database, storage, localization, logging, queue, server, session, snowflake, and SPA settings, while a template or installed capability may add or omit sections. The client defaults are assembled independently under `client/config/`.
 

@@ -9,6 +9,9 @@ import {
 } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 const api = vi.hoisted(() => ({ request: vi.fn(async () => ({ data: {} })) }));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({ can: true }),
+}));
 vi.mock('@nocobase/app-client', () => ({
   apiClientToken: {},
   useService: () => api,

@@ -9,6 +9,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import {
   CONVERSATION_LINK_KIND_PATTERN,
   type ConversationLink,
+  type PageContextRef,
   type ConversationLinkOrigin,
   type ConversationLinkView,
 } from '../../../shared/conversations.js';
@@ -18,6 +19,7 @@ import type { Tx, TxRunner } from '../../kernel/tx.js';
 import {
   findConversation,
   linksRepo,
+  messagesRepo,
   lockConversation,
   type ConversationRecord,
   type LinkRecord,
@@ -42,6 +44,14 @@ interface ConversationLinksDeps {
 }
 
 export interface ConversationLinksInternal extends ConversationLinks {
+  /** Best effort after admission, never on the message transaction or the stream's critical path. */
+  linkFirstMessage(
+    this: void,
+    userId: string,
+    conversationId: string,
+    seq: number,
+    items: readonly PageContextRef[],
+  ): void;
   /** Resolve a page of already authorized conversations once per owner and kind. */
   summaries(
     conn: DatabaseConnection,
@@ -108,7 +118,9 @@ export function createConversationLinks(
     row: LinkRecord,
     found: ReadonlyMap<string, ConversationLinkView>,
   ): ConversationLink {
+    const title = kinds.get(row.kind)?.title;
     return {
+      ...(title ? { title } : {}),
       id: row.id,
       conversationId: row.conversationId,
       kind: row.kind,
@@ -167,7 +179,64 @@ export function createConversationLinks(
     return [...new Set(rows.map((row) => row.conversationId))];
   }
 
+  async function linkFirstMessage(
+    userId: string,
+    conversationId: string,
+    seq: number,
+    items: readonly PageContextRef[],
+  ) {
+    const groups = new Map<ConversationLinkKind, Set<string>>();
+    for (const item of items) {
+      const kind = kinds.get(item.kind);
+      if (!kind?.autoLinkFromContext || !kind.resolve) continue;
+      const ids = groups.get(kind) ?? new Set<string>();
+      ids.add(item.id);
+      groups.set(kind, ids);
+    }
+    if (!groups.size) return;
+    const conn = tx.read();
+    // A notice can precede the first user message. Use the committed order, even for concurrent submissions.
+    if (
+      seq > 1 &&
+      (await messagesRepo(conn).findOne({
+        filter: (f) =>
+          f.and([
+            f.string('conversationId').eq(conversationId),
+            f.string('role').eq('user'),
+            f.number('seq').lt(seq),
+          ]),
+        select: (s) => s.fields('id'),
+      }))
+    )
+      return;
+    await Promise.allSettled(
+      [...groups].map(async ([kind, ids]) => {
+        const visible = await kind.resolve!(conn, userId, [...ids]);
+        const targets = [...ids].filter((id) => visible.get(id));
+        if (!targets.length) return;
+        await tx.run(async (unit) => {
+          const record = await lockConversation(
+            unit.conn,
+            conversationId,
+            now(),
+          );
+          if (record?.userId !== userId || kinds.get(kind.key) !== kind) return;
+          for (const targetId of targets) {
+            const target = { kind: kind.key, targetId };
+            checkTarget(target);
+            await tie(unit, record, target, 'user', userId);
+          }
+        });
+      }),
+    );
+  }
+
   return {
+    linkFirstMessage(userId, conversationId, seq, items) {
+      void linkFirstMessage(userId, conversationId, seq, items).catch(() => {
+        // Linking never changes the outcome of an accepted send.
+      });
+    },
     registerKind(kind) {
       if (!CONVERSATION_LINK_KIND_PATTERN.test(kind.key))
         throw new Error(`Not a conversation link kind: ${kind.key}`);

@@ -104,6 +104,7 @@ export function PasswordResetForm({
             id={passwordId}
             name='password'
             onChange={(event) => setPassword(event.target.value)}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             type='password'
             value={password}
@@ -121,6 +122,7 @@ export function PasswordResetForm({
             id={confirmationId}
             name='confirmation'
             onChange={(event) => setConfirmation(event.target.value)}
+            // ui-component-exception: FeedbackForm sets noValidate and reports this constraint under the field in the interface language, so no browser message shows
             required
             type='password'
             value={confirmation}

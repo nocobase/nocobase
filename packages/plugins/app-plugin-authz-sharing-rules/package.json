@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-authz-sharing-rules",
   "displayName": "Authz Sharing Rules App Plugin",
   "description": "Sharing Rules authorization rules and administration UI.",
-  "version": "1.0.0-beta.24",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -17,6 +17,21 @@
     "description": {
       "en-US": "Share records with other members",
       "zh-CN": "把记录共享给其他成员"
+    },
+    "ejectable": {
+      "client": {
+        "settingsSharingRules": "client/data-rules.tsx"
+      },
+      "server": {
+        "authorizationListSharingRuleSubjects": "server/routes/sharing-rules/list-sharing-rule-subjects.ts",
+        "authorizationResolveSharingRuleSubjects": "server/routes/sharing-rules/resolve-sharing-rule-subjects.ts",
+        "authorizationListSharingRuleOptions": "server/routes/sharing-rules/list-sharing-rule-options.ts",
+        "authorizationListSharingRuleRecords": "server/routes/sharing-rules/list-sharing-rule-records.ts",
+        "authorizationListSharingRules": "server/routes/sharing-rules/list-sharing-rules.ts",
+        "authorizationCreateSharingRule": "server/routes/sharing-rules/create-sharing-rule.ts",
+        "authorizationUpdateSharingRule": "server/routes/sharing-rules/update-sharing-rule.ts",
+        "authorizationDeleteSharingRule": "server/routes/sharing-rules/delete-sharing-rule.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -33,12 +48,21 @@
       "types": "./client/plugin.ts",
       "import": "./client/plugin.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
+    "locales",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -49,13 +73,17 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
     }
   },
   "scripts": {
@@ -77,7 +105,9 @@
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
-    "@nocobase/service-provider": "workspace:^"
+    "@nocobase/service-provider": "workspace:^",
+    "react": "^19.0.0",
+    "lucide-react": "catalog:"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",
@@ -96,6 +126,7 @@
   },
   "dependencies": {
     "@nocobase/authorization": "workspace:^",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "hono": "catalog:"
   }
 }

@@ -2,7 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithApp } from '@nocobase/app-testing/client';
-import { expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, vi } from 'vitest';
 import knowledge from '../../client/plugin.js';
 import {
   createIndexingFormRegistry,
@@ -12,6 +12,15 @@ import {
 import { IndexingForm } from '../../client/indexing/form.js';
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
 import type { JsonObject } from '../../shared/indexing.js';
+
+beforeAll(async () => {
+  // Warm the built-in lazy form modules before any test waits on them so a cold
+  // Vite transform under CI load cannot race Testing Library's asyncUtilTimeout.
+  await Promise.all([
+    import('../../client/extension/pgvector/indexing-form.js'),
+    import('../../client/extension/sqlite-vec/indexing-form.js'),
+  ]);
+});
 
 function props(type = 'fixture-text'): IndexingFormProps {
   return {

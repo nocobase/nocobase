@@ -1,5 +1,5 @@
 import { useApiClient, type ApiClient } from '@nocobase/app-client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface PasswordResetCapability {
   readonly passwordResetAvailable: boolean;
@@ -41,7 +41,9 @@ async function requestCapability(
   if (refresh) state.cached = undefined;
   if (state.cached && state.cached.expiresAt > Date.now())
     return state.cached.value;
-  state.request ??= api
+  // A forced read never joins one started before it, whose answer may predate what changed.
+  if (state.request && !refresh) return state.request;
+  const request = api
     .request<{
       readonly data?: { readonly passwordResetAvailable?: unknown };
     }>({ path: 'authentication/capabilities' })
@@ -54,13 +56,16 @@ async function requestCapability(
       const value = {
         passwordResetAvailable: response.data.passwordResetAvailable,
       };
-      state.cached = { value, expiresAt: Date.now() + 60_000 };
+      // Only the latest read is cached: an earlier one answering last does not replace it.
+      if (state.request === request)
+        state.cached = { value, expiresAt: Date.now() + 60_000 };
       return value;
     })
     .finally(() => {
-      state.request = undefined;
+      if (state.request === request) state.request = undefined;
     });
-  return state.request;
+  state.request = request;
+  return request;
 }
 
 /** Reads and briefly caches the server's password-reset policy. */
@@ -79,14 +84,17 @@ export function usePasswordResetCapability(): PasswordResetCapabilityQuery {
     };
   });
 
+  // Each read's number: only the latest one's answer is shown, so a refetch is not replaced by a read before it.
+  const latest = useRef(0);
   useEffect(() => {
-    let active = true;
+    const read = ++latest.current;
     void requestCapability(api).then(
       (data) => {
-        if (active) setState({ data, isPending: false, isError: false });
+        if (read === latest.current)
+          setState({ data, isPending: false, isError: false });
       },
       () => {
-        if (active)
+        if (read === latest.current)
           setState((current) => ({
             ...current,
             isPending: false,
@@ -95,17 +103,25 @@ export function usePasswordResetCapability(): PasswordResetCapabilityQuery {
       },
     );
     return () => {
-      active = false;
+      // Unmounted or another host: nothing answers into this state any more.
+      if (read === latest.current) latest.current += 1;
     };
   }, [api]);
 
   const refetch = useCallback(async (): Promise<void> => {
+    const read = ++latest.current;
     setState((current) => ({ ...current, isPending: true, isError: false }));
     try {
       const data = await requestCapability(api, true);
-      setState({ data, isPending: false, isError: false });
+      if (read === latest.current)
+        setState({ data, isPending: false, isError: false });
     } catch {
-      setState((current) => ({ ...current, isPending: false, isError: true }));
+      if (read === latest.current)
+        setState((current) => ({
+          ...current,
+          isPending: false,
+          isError: true,
+        }));
     }
   }, [api]);
 

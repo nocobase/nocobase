@@ -308,6 +308,37 @@ export class BackupAwareFsDriver extends FSDriver {
     this.deletions = new DiskDeletions(root);
   }
 
+  // Reads refuse the backup bookkeeping (`.nocobase-backup` and its staging directories) as writes do, so a key from
+  // a stored record can never read the backup's lock databases or a half-written upload.
+  override async exists(key: string): Promise<boolean> {
+    if (!safeKey(key)) throw new Error('Invalid Drive read key.');
+    return super.exists(key);
+  }
+
+  override async get(key: string): Promise<string> {
+    if (!safeKey(key)) throw new Error('Invalid Drive read key.');
+    return super.get(key);
+  }
+
+  override async getBytes(key: string): Promise<Uint8Array> {
+    if (!safeKey(key)) throw new Error('Invalid Drive read key.');
+    return super.getBytes(key);
+  }
+
+  override async getStream(
+    ...args: Parameters<FSDriver['getStream']>
+  ): ReturnType<FSDriver['getStream']> {
+    if (!safeKey(args[0])) throw new Error('Invalid Drive read key.');
+    return super.getStream(...args);
+  }
+
+  override async getMetaData(
+    ...args: Parameters<FSDriver['getMetaData']>
+  ): ReturnType<FSDriver['getMetaData']> {
+    if (!safeKey(args[0])) throw new Error('Invalid Drive read key.');
+    return super.getMetaData(...args);
+  }
+
   override async put(...args: Parameters<FSDriver['put']>): Promise<void> {
     if (!safeKey(args[0])) throw new Error('Invalid Drive write key.');
     return this.deletions.publish(args[0], () => super.put(...args));

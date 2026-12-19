@@ -10,7 +10,7 @@
 // `JobEvent`s.
 //
 // With a `redactor`, every event is redacted as it is pushed, before it is written to the spool: its content, output,
-// input and meta, so no secret reaches the disk or the server.
+// tool title, input and meta, so no secret reaches the disk or the server.
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -19,6 +19,7 @@ import { safeName } from '../lib/home.ts';
 import { backoff, delay, ApiError, type ApiClient } from '../lib/http.ts';
 import {
   MAX_EVENT_CONTENT_BYTES,
+  MAX_EVENT_TOOL_LENGTH,
   MAX_EVENTS_PER_BATCH,
   RUNNER_ROUTES,
   routePath,
@@ -31,6 +32,7 @@ export interface SpooledEvent {
   readonly seq: number;
   readonly at: string;
   readonly type: string;
+  readonly tool?: string;
   readonly content?: string;
   readonly output?: string;
   readonly input?: unknown;
@@ -155,11 +157,20 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
     const event = this.redact(original);
     const content = truncate(event.content);
     const output = truncate(event.output);
-    const truncated = content.truncated || output.truncated;
+    const toolTruncated =
+      event.tool !== undefined && event.tool.length > MAX_EVENT_TOOL_LENGTH;
+    // The schema counts UTF-16 units. Leave room for the ellipsis and drop any split surrogate.
+    const tool = toolTruncated
+      ? event.tool
+          .slice(0, MAX_EVENT_TOOL_LENGTH - 1)
+          .replace(/[\uD800-\uDBFF]$/u, '') + '…'
+      : event.tool;
+    const truncated = content.truncated || output.truncated || toolTruncated;
     const numbered = {
       ...event,
       seq: this.nextSeq,
       at: event.at ?? new Date().toISOString(),
+      ...(tool === undefined ? {} : { tool }),
       ...(content.value === undefined ? {} : { content: content.value }),
       ...(output.value === undefined ? {} : { output: output.value }),
       ...(truncated ? { meta: { ...event.meta, truncated: true } } : {}),
@@ -179,6 +190,7 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
     if (redactor === undefined) return event;
     return {
       ...event,
+      ...(event.tool === undefined ? {} : { tool: redactor.text(event.tool) }),
       ...(event.content === undefined
         ? {}
         : { content: redactor.text(event.content) }),

@@ -2,19 +2,20 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { CONVERSATION_TITLE_MAX } from '../../shared/conversations.js';
 import {
   ArrowLeftIcon,
-  ExternalLinkIcon,
+  FullscreenIcon,
   HistoryIcon,
   SquarePenIcon,
-  ListIcon,
   MoreHorizontalIcon,
   PanelRightIcon,
   XIcon,
   PlusIcon,
   Maximize2Icon,
   Minimize2Icon,
+  PictureInPicture2Icon,
 } from 'lucide-react';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
+import { Skeleton } from '../components/ui/skeleton.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,11 +38,12 @@ export interface ConversationHeaderProps {
   readonly expanded?: boolean;
   /** Opens the conversation on the application's full-page view. */
   readonly onOpenPage?: (() => void) | undefined;
-  /**
-   * Receives the element the conversation's choices (agent, model, thinking level) render into: given, the controls
-   * share the first row with them and the title moves to a row of its own, as in the panel.
-   */
-  readonly choiceSlot?: ((element: HTMLElement | null) => void) | undefined;
+  /** Shows the full-page button disabled, with why: a message is being sent and cannot move yet. */
+  readonly openPageBlocked?: boolean;
+  /** From a full-page view: moves the conversation to the side panel. */
+  readonly onOpenInPanel?: (() => void) | undefined;
+  /** The conversation is loading: a placeholder stands in for its title. */
+  readonly loading?: boolean;
   readonly metadata?: ReactNode;
   readonly summary?: ReactNode;
   /** Low-frequency native commands such as archive and delete. */
@@ -64,7 +66,9 @@ export function ConversationHeader({
   onExpand,
   expanded = false,
   onOpenPage,
-  choiceSlot,
+  openPageBlocked = false,
+  onOpenInPanel,
+  loading = false,
   metadata,
   summary,
   menuItems,
@@ -81,13 +85,6 @@ export function ConversationHeader({
       data-testid='conversation-header'
     >
       <div className='flex min-w-0 items-center gap-1'>
-        {choiceSlot ? (
-          <div
-            ref={choiceSlot}
-            className='flex min-w-0 flex-1 items-center gap-1'
-            data-testid='chat-header-choice'
-          />
-        ) : null}
         {onBack && (
           <Button
             variant='ghost'
@@ -95,13 +92,14 @@ export function ConversationHeader({
             className={cn('shrink-0', backClassName)}
             data-testid='chat-history-button'
             aria-label={t('chat.backToList')}
-            title={choiceSlot ? t('chat.backToList') : undefined}
             onClick={onBack}
           >
-            {choiceSlot ? <ListIcon /> : <ArrowLeftIcon />}
+            <ArrowLeftIcon />
           </Button>
         )}
-        {choiceSlot ? null : (
+        {loading ? (
+          <TitlePlaceholder />
+        ) : (
           <ConversationHeading title={title} onRename={onRename} />
         )}
         {onNew && (
@@ -134,10 +132,25 @@ export function ConversationHeader({
             size='icon-sm'
             data-testid='chat-open-page'
             aria-label={t('chat.openPage')}
-            title={t('chat.openPage')}
+            title={t(
+              openPageBlocked ? 'chat.openPageSending' : 'chat.openPage',
+            )}
+            disabled={openPageBlocked}
             onClick={onOpenPage}
           >
-            <ExternalLinkIcon />
+            <FullscreenIcon />
+          </Button>
+        )}
+        {onOpenInPanel && (
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            data-testid='chat-page-dock'
+            aria-label={t('chat.openInPanel')}
+            title={t('chat.openInPanel')}
+            onClick={onOpenInPanel}
+          >
+            <PictureInPicture2Icon />
           </Button>
         )}
         {onToggleDetails && (
@@ -190,11 +203,6 @@ export function ConversationHeader({
           </Button>
         )}
       </div>
-      {choiceSlot ? (
-        <div className='flex min-w-0 items-center'>
-          <ConversationHeading title={title} onRename={onRename} />
-        </div>
-      ) : null}
       {metadata && (
         <div className='flex min-w-0 flex-nowrap items-center gap-1.5'>
           {metadata}
@@ -202,6 +210,20 @@ export function ConversationHeader({
       )}
       {summary}
     </header>
+  );
+}
+
+function TitlePlaceholder(): ReactElement {
+  const { t } = useChatTranslation();
+  return (
+    <div
+      role='status'
+      aria-label={t('chat.loading')}
+      className='min-w-0 flex-1 px-1'
+      data-testid='chat-title-loading'
+    >
+      <Skeleton className='h-5 w-40 max-w-full' />
+    </div>
   );
 }
 

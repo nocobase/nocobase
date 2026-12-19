@@ -3,6 +3,7 @@
 // against a stand-in `@nocobase/app-cli-client` linked from outside node_modules, so it is vendored and nothing is
 // fetched from a registry or nodejs.org.
 import { execFile, execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import {
   chmod,
@@ -327,4 +328,147 @@ describe('nocobase cli build --universal', () => {
       node: process.execPath,
     });
   }, 180_000);
+});
+
+describe('nocobase cli build --package', () => {
+  const cli = path.resolve(import.meta.dirname, '../bin/run.js');
+  const packageName = '@example/demo-tool';
+  const entry = 'vendor/run$local.cjs';
+
+  async function appWithPackage(
+    bin?: unknown,
+    linked = false,
+  ): Promise<string> {
+    const root = await tempDir();
+    const app = path.join(root, 'app');
+    const installed = path.join(app, 'node_modules', packageName);
+    const dependency = linked ? path.join(root, 'tool') : installed;
+    await mkdir(path.dirname(installed), { recursive: true });
+    await mkdir(path.dirname(path.join(dependency, entry)), {
+      recursive: true,
+    });
+    if (linked) {
+      await symlink(dependency, installed);
+      const helper = path.join(root, 'helper');
+      await mkdir(helper);
+      await writeFile(
+        path.join(helper, 'package.json'),
+        JSON.stringify({
+          name: 'fixture-helper',
+          version: '1.0.0',
+        }),
+      );
+      await writeFile(
+        path.join(helper, 'index.js'),
+        'module.exports = (argument) => argument;\n',
+      );
+      const modules = path.join(dependency, 'node_modules');
+      await mkdir(modules);
+      await symlink(helper, path.join(modules, 'fixture-helper'));
+    }
+    await writeFile(
+      path.join(app, 'package.json'),
+      JSON.stringify({
+        name: 'app',
+        nocobase: { templateKind: 'default' },
+        devDependencies: { [packageName]: '1.2.3' },
+      }),
+    );
+    await writeFile(
+      path.join(dependency, 'package.json'),
+      JSON.stringify({
+        name: packageName,
+        version: '1.2.3',
+        bin,
+        ...(linked ? { dependencies: { 'fixture-helper': '1.0.0' } } : {}),
+      }),
+    );
+    await writeFile(
+      path.join(dependency, entry),
+      linked
+        ? "#!/usr/bin/env node\nconsole.log(require('fixture-helper')(process.argv[2]));\n"
+        : '#!/usr/bin/env node\nconsole.log(process.argv[2]);\n',
+    );
+    return app;
+  }
+
+  function build(app: string, args: string[] = []) {
+    return execFileAsync(
+      process.execPath,
+      [
+        cli,
+        'cli',
+        'build',
+        '--package',
+        packageName,
+        '--universal',
+        '--json',
+        ...args,
+      ],
+      { cwd: app },
+    );
+  }
+
+  it.each([
+    { bin: { 'fixture-tool': entry }, product: 'fixture-tool', linked: true },
+    { bin: entry, product: 'demo-tool', linked: false },
+  ])(
+    'runs $product and records the archive checksum',
+    async ({ bin, product, linked }) => {
+      const app = await appWithPackage(bin, linked);
+      const { stdout } = await build(app);
+      const { result } = JSON.parse(stdout) as { result: { manifest: string } };
+      const { versions, ...metadata } = JSON.parse(
+        await readFile(result.manifest, 'utf8'),
+      );
+      expect(metadata).toEqual({ schema: 1, product, bin: product });
+      const target = versions['1.2.3'].targets.universal;
+      const archive = path.join(path.dirname(result.manifest), target.file);
+      const bytes = await readFile(archive);
+      expect(target).toEqual({
+        file: `1.2.3/${product}-v1.2.3-universal.tar.gz`,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+        size: bytes.length,
+      });
+      await execFileAsync('tar', ['-xzf', archive, '-C', app]);
+      const packaged = await execFileAsync(
+        path.join(app, product, 'bin', product),
+        ['hello'],
+        {
+          env: { ...process.env, NOCOBASE_NODE: process.execPath },
+        },
+      );
+      expect(packaged.stdout.trim()).toBe('hello');
+    },
+    60_000,
+  );
+
+  it.each([
+    { bin: undefined, message: 'package.json has no bin entry' },
+    { bin: { one: entry, two: entry }, message: 'exactly one bin entry' },
+    { bin: { one: 'missing.js' }, message: 'bin entry missing.js is missing' },
+  ])('reports $message', async ({ bin, message }) => {
+    const app = await appWithPackage(bin);
+    const error = await build(app).catch((error: unknown) => error);
+    expect(error).toMatchObject({ code: 1 });
+    expect(JSON.parse((error as { stdout: string }).stdout)).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CLI_PACKAGE_BIN_INVALID',
+        message: expect.stringContaining(message),
+      },
+    });
+  });
+
+  it('rejects selecting a package and the Runner together', async () => {
+    const app = await appWithPackage(entry);
+    const error = await build(app, ['--runner']).catch(
+      (error: unknown) => error,
+    );
+    expect(error).toMatchObject({ code: 2 });
+    expect(JSON.parse((error as { stdout: string }).stdout)).toMatchObject({
+      ok: false,
+      error: { code: 'INVALID_USAGE' },
+    });
+  });
 });

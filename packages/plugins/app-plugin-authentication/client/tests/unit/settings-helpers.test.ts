@@ -4,8 +4,15 @@ import {
   canUnlink,
   passwordSignInKnownOn,
 } from '../../pages/linked-accounts.js';
-import { providerEntries } from '../../pages/sign-in-entries.js';
-import { ssoCallbackUrl, ssoConfig } from '../../pages/sso-config.js';
+import {
+  providerEntries,
+  signInEntryName,
+} from '../../pages/sign-in-entries.js';
+import {
+  SSO_CONFIG_COMMENTS,
+  ssoCallbackUrl,
+  ssoConfig,
+} from '../../pages/sso-config.js';
 import type { AuthenticationSignInMethod } from '../../settings/data.js';
 
 describe('ssoConfig', () => {
@@ -32,6 +39,28 @@ describe('ssoConfig', () => {
     expect(
       ssoConfig({ type: 'sso', id: 'feishu', signUp: 'create' }),
     ).toContain('disableSignUp: false');
+  });
+});
+
+describe('the comments of the configuration', () => {
+  it('come in the reader’s language while the code stays as it is', () => {
+    const comments = Object.fromEntries(
+      Object.keys(SSO_CONFIG_COMMENTS).map((key) => [key, `«${key}»`]),
+    ) as unknown as typeof SSO_CONFIG_COMMENTS;
+    for (const type of ['sso', 'social', 'oauth'] as const) {
+      const config = ssoConfig(
+        { type, id: 'acme', signUp: 'create' },
+        comments,
+      );
+      expect(config).toContain(
+        '// server/config/auth.ts → defaults: «noImplicitLinking»',
+      );
+      expect(config).toContain(
+        'accountLinking: { disableImplicitLinking: true }',
+      );
+      for (const text of Object.values(SSO_CONFIG_COMMENTS))
+        expect(config).not.toContain(text);
+    }
   });
 });
 
@@ -109,14 +138,120 @@ describe('providerEntries', () => {
     { id: 'sso', status: 'notConfigured', providers: [] },
   ] as unknown as AuthenticationSignInMethod[];
 
+  it('keeps the button of a provider that lacks a setting, since the sign-in page still shows it', () => {
+    const incomplete = [
+      { id: 'social', status: 'incomplete', providers: ['github'] },
+    ] as unknown as AuthenticationSignInMethod[];
+    expect(providerEntries(incomplete, ['github']).shown).toEqual(['github']);
+  });
+
   it('shows a configured provider on the sign-in page only when the application declares its button', () => {
     expect(providerEntries(methods, [])).toEqual({
       shown: [],
       withoutButton: ['github'],
+      methods: [],
+      notRendered: [],
     });
     expect(providerEntries(methods, ['github'])).toEqual({
       shown: ['github'],
       withoutButton: [],
+      methods: [],
+      notRendered: [],
     });
+  });
+
+  it('counts an enabled method another plugin adds with a sign-in entry, and no built-in method', () => {
+    const added = (
+      id: string,
+      status: string,
+      signInEntry: boolean,
+    ): AuthenticationSignInMethod =>
+      ({
+        id,
+        status,
+        signInEntry,
+        providers: [],
+      }) as unknown as AuthenticationSignInMethod;
+    const platform = added('platform-sso', 'enabled', true);
+    expect(
+      providerEntries(
+        [
+          platform,
+          added('off', 'notConfigured', true),
+          added('api-key', 'enabled', false),
+          // Built in, described by the panel itself: the default sign-in page has no passkey button.
+          added('passkey', 'enabled', true),
+        ],
+        [],
+      ),
+    ).toEqual({
+      shown: [],
+      withoutButton: [],
+      methods: [platform],
+      notRendered: [],
+    });
+  });
+
+  it('shows only the methods the application declares its sign-in page renders, and marks the others', () => {
+    const added = (
+      id: string,
+      status: string,
+      signInEntry: boolean,
+    ): AuthenticationSignInMethod =>
+      ({
+        id,
+        status,
+        signInEntry,
+        providers: [],
+      }) as unknown as AuthenticationSignInMethod;
+    const ldap = added('ldap', 'enabled', true);
+    const platform = added('platform-sso', 'enabled', true);
+    const custom = added('custom', 'enabled', false);
+    const all = [
+      ldap,
+      platform,
+      custom,
+      added('off', 'notConfigured', true),
+      added('passkey', 'enabled', true),
+    ];
+    // Declared: a method without its own entry flag counts too, since the application says it renders it.
+    expect(providerEntries(all, [], ['ldap', 'custom', 'off'])).toEqual({
+      shown: [],
+      withoutButton: [],
+      methods: [ldap, custom],
+      notRendered: [platform],
+    });
+    // Declared as none: every enabled method with an entry is not shown.
+    expect(providerEntries(all, [], [])).toMatchObject({
+      methods: [],
+      notRendered: [ldap, platform],
+    });
+  });
+});
+
+describe('signInEntryName', () => {
+  const entry = {
+    label: 'Contoso AD',
+    labels: {
+      'zh-CN': 'Contoso 域账号',
+      'en-GB': 'Contoso directory',
+      'pt-BR': ' ',
+    },
+  };
+
+  it('prefers the locale, then the same language, then the single name, then English', () => {
+    expect(signInEntryName(entry, 'zh-CN')).toBe('Contoso 域账号');
+    expect(signInEntryName(entry, 'en-US')).toBe('Contoso directory');
+    // Not across Chinese scripts, and a blank name counts as absent.
+    expect(signInEntryName(entry, 'zh-TW')).toBe('Contoso AD');
+    expect(signInEntryName(entry, 'pt-BR')).toBe('Contoso AD');
+    expect(
+      signInEntryName({ labels: { 'en-US': 'Contoso AD' } }, 'ja-JP'),
+    ).toBe('Contoso AD');
+  });
+
+  it('leaves the method’s title to the caller when no name is configured', () => {
+    expect(signInEntryName(undefined, 'en-US')).toBeUndefined();
+    expect(signInEntryName({ label: '  ' }, 'en-US')).toBeUndefined();
   });
 });

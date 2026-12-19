@@ -61,7 +61,7 @@ export function requireSignInSession(): MiddlewareHandler<AuthEnv> {
           status: 'PERMISSION_DENIED',
           reason: 'API_KEY_SESSION_FORBIDDEN',
           domain: 'apiKeys',
-          message: 'API keys are managed only from a signed-in session.',
+          message: 'This operation requires a signed-in session.',
         }),
         context,
       );

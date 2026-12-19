@@ -13,12 +13,48 @@ export type PendingDelivery =
       readonly input: MailBulkComposeInput;
     };
 const PREFIX = 'nocobase:mail:pending-delivery:v1:';
-export function writePendingDelivery(delivery: PendingDelivery): void {
-  // Failure to preserve the outgoing request must happen before submission.
-  window.localStorage.setItem(
-    `${PREFIX}${delivery.accountId}:${delivery.input.idempotencyKey}`,
-    JSON.stringify(delivery),
-  );
+/** How long a delivery whose outcome stayed unknown keeps its draft out of the list; synchronization settles it by then. */
+const PENDING_DELIVERY_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
+
+/**
+ * Remembers a delivery about to be submitted, so its draft stays out of the list until it is known to be sent. Records
+ * older than a week are removed first. A browser that cannot store it, such as one whose storage is full, still sends.
+ */
+export function writePendingDelivery(
+  delivery: PendingDelivery,
+  now: number = Date.now(),
+): void {
+  try {
+    removeExpiredPendingDeliveries(now);
+    window.localStorage.setItem(
+      `${PREFIX}${delivery.accountId}:${delivery.input.idempotencyKey}`,
+      JSON.stringify({ ...delivery, savedAt: now }),
+    );
+  } catch {
+    /* Only hiding the submitted draft until the next synchronization depends on this record. */
+  }
+}
+
+/** Removes the records of deliveries submitted more than a week ago, and those that do not say when. */
+function removeExpiredPendingDeliveries(now: number): void {
+  const expired: string[] = [];
+  for (let index = 0; index < window.localStorage.length; index++) {
+    const key = window.localStorage.key(index);
+    if (!key?.startsWith(PREFIX)) continue;
+    let savedAt: unknown;
+    try {
+      savedAt = (
+        JSON.parse(window.localStorage.getItem(key) ?? 'null') as {
+          savedAt?: unknown;
+        } | null
+      )?.savedAt;
+    } catch {
+      /* An unreadable record has expired too. */
+    }
+    if (typeof savedAt !== 'number' || now - savedAt > PENDING_DELIVERY_TTL_MS)
+      expired.push(key);
+  }
+  for (const key of expired) window.localStorage.removeItem(key);
 }
 export function clearPendingDelivery(accountId: string, key: string): void {
   try {
@@ -27,11 +63,14 @@ export function clearPendingDelivery(accountId: string, key: string): void {
     /* A replay uses the same idempotency key. */
   }
 }
+/** The deliveries still pending for these accounts; expired records are removed first, so they never hide a draft. */
 export function readPendingDeliveries(
   accountIds: readonly string[],
+  now: number = Date.now(),
 ): readonly PendingDelivery[] {
   const items: PendingDelivery[] = [];
   try {
+    removeExpiredPendingDeliveries(now);
     for (let index = 0; index < window.localStorage.length; index++) {
       const key = window.localStorage.key(index);
       if (!key?.startsWith(PREFIX)) continue;
@@ -54,7 +93,8 @@ export function readPendingDeliveries(
           typeof value.input.idempotencyKey !== 'string'
         )
           continue;
-        items.push(value as PendingDelivery);
+        const { accountId, mode, input } = value as PendingDelivery;
+        items.push({ accountId, mode, input } as PendingDelivery);
       } catch {
         /* Ignore invalid browser records. */
       }

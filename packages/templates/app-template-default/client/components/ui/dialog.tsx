@@ -1,3 +1,4 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
@@ -6,8 +7,12 @@ import { cn } from 'cn';
 import { Button } from '#components/ui/button';
 import { XIcon } from 'lucide-react';
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot='dialog' {...props} />;
+function Dialog({
+  backDismiss,
+  ...props
+}: DialogPrimitive.Root.Props & { backDismiss?: boolean }) {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return <DialogPrimitive.Root data-slot='dialog' {...props} {...dismiss} />;
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {
@@ -67,7 +72,7 @@ function DialogContent({
             render={
               <Button
                 variant='ghost'
-                className='absolute top-2 right-2'
+                className='absolute top-2 end-2 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
                 size='icon-sm'
               />
             }

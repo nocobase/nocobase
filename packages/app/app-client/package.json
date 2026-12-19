@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-client",
-  "version": "4.0.0-beta.17",
+  "version": "4.0.0-beta.25",
   "description": "React runtime for NocoBase applications.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -11,6 +11,10 @@
     ".": {
       "types": "./src/index.ts",
       "import": "./src/index.ts"
+    },
+    "./config": {
+      "types": "./src/config.ts",
+      "import": "./src/config.ts"
     },
     "./plugins": {
       "types": "./src/plugins.ts",
@@ -34,6 +38,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./config": {
+        "types": "./dist/config.d.ts",
+        "import": "./dist/config.js"
       },
       "./plugins": {
         "types": "./dist/plugins.d.ts",
@@ -70,6 +78,7 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "peerDependencies": {
+    "@nocobase/authorization": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "@tanstack/react-query": "catalog:",
@@ -77,7 +86,8 @@
     "react-dom": "^19.0.0",
     "react-i18next": "^17.1.13",
     "react-router": "^7.0.0",
-    "@noble/hashes": "2.3.0"
+    "@noble/hashes": "2.3.0",
+    "lucide-react": "catalog:"
   },
   "dependencies": {
     "@nocobase/api-client": "workspace:^",
@@ -94,6 +104,7 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
+    "lucide-react": "catalog:",
     "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

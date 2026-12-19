@@ -477,8 +477,39 @@ export const ActiveRunSchema: z.ZodType<ActiveRun> = z.object({
   startedAt: z.string().optional(),
 });
 
+/** Host measurements available at this heartbeat, independent of the runner's slot capacity. */
+export interface HostResources {
+  /** Busy time since the preceding sample, absent until two samples are available. */
+  readonly cpuPercent?: number;
+  readonly cpuCores?: number;
+  /** One, five and fifteen minute load averages. */
+  readonly loadAvg?: readonly [number, number, number];
+  readonly memoryTotalBytes?: number;
+  readonly memoryAvailableBytes?: number;
+  readonly swapTotalBytes?: number;
+  readonly swapUsedBytes?: number;
+  readonly uptimeSeconds?: number;
+  readonly measuredAt?: string;
+}
+
+const bytes = z.number().int().nonnegative();
+const loadAverage = z.number().nonnegative();
+
+export const HostResourcesSchema: z.ZodType<HostResources> = z.object({
+  cpuPercent: z.number().min(0).max(100).optional(),
+  cpuCores: z.number().int().positive().optional(),
+  loadAvg: z.tuple([loadAverage, loadAverage, loadAverage]).optional(),
+  memoryTotalBytes: bytes.optional(),
+  memoryAvailableBytes: bytes.optional(),
+  swapTotalBytes: bytes.optional(),
+  swapUsedBytes: bytes.optional(),
+  uptimeSeconds: z.number().nonnegative().optional(),
+  measuredAt: z.iso.datetime({ offset: true }).optional(),
+});
+
 /** What a runner reports every `heartbeatIntervalMs`: what it offers now, and the runs and jobs it holds. */
 export interface HeartbeatRequest {
+  readonly hostResources?: HostResources;
   /** Disk sampled for this heartbeat; null when measurement failed. */
   readonly disk?: WorkspaceDisk | null;
   readonly version: string;
@@ -510,6 +541,7 @@ export interface HeartbeatRequest {
 }
 
 export const HeartbeatRequestSchema: z.ZodType<HeartbeatRequest> = z.object({
+  hostResources: HostResourcesSchema.optional(),
   disk: WorkspaceDiskSchema.nullable().optional(),
   version: z.string().max(64),
   product: z.string().regex(DIST_PRODUCT_PATTERN).optional(),
@@ -584,7 +616,17 @@ export const UpgradeRequiredSchema: z.ZodType<UpgradeRequired> = z.object({
   message: z.string(),
 });
 
+export type FreeSpace =
+  { readonly bytes: number } | { readonly percent: number };
+
+export const FreeSpaceSchema: z.ZodType<FreeSpace> = z.union([
+  z.strictObject({ bytes: z.number().int().positive() }),
+  z.strictObject({ percent: z.number().gt(0).lt(100) }),
+]);
+
 export interface HeartbeatResponse {
+  /** Omit to inherit local settings, or send null to disable this application's disk reserve. */
+  readonly minFreeDisk?: FreeSpace | null;
   readonly diagnostics?: DiagnosticsRequest;
   /** The application accepts gzip-compressed JSON for run and job event and terminal reports. */
   readonly gzipRequests?: boolean;
@@ -617,6 +659,7 @@ export interface HeartbeatResponse {
 }
 
 export const HeartbeatResponseSchema: z.ZodType<HeartbeatResponse> = z.object({
+  minFreeDisk: FreeSpaceSchema.nullable().optional(),
   diagnostics: DiagnosticsRequestSchema.optional(),
   gzipRequests: z.boolean().optional(),
   enabledTools: z.array(AgentToolSchema).optional(),

@@ -17,7 +17,9 @@ import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { DemoAccountSummary } from '../../shared/data.js';
-import { accountRoutes } from '../../server/routes/accounts.js';
+import listAccounts from '../../server/routes/accounts/list.js';
+import signInDefault from '../../server/routes/accounts/sign-in-default.js';
+import signInAccount from '../../server/routes/accounts/sign-in.js';
 import { demoDataToken, demoModeServiceToken } from '../../server/tokens.js';
 
 const require = createRequire(import.meta.url);
@@ -110,7 +112,8 @@ async function routes(): Promise<Hono> {
   api.on(['GET', 'POST'], '/auth/*', (context) =>
     auth.handler(context.req.raw),
   );
-  api.route('/', await accountRoutes.createRouter(app as never));
+  for (const route of [listAccounts, signInDefault, signInAccount])
+    api.route('/', await route.createRouter(app as never));
   return new Hono().route('/api', api);
 }
 

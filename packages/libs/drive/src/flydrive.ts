@@ -5,7 +5,7 @@ import { S3Driver } from 'flydrive/drivers/s3';
 import type { S3DriverOptions } from 'flydrive/drivers/s3/types';
 import type { DriverContract } from 'flydrive/types';
 
-import { createOssDriver } from './oss.js';
+import { createOssDriver, isOssDriver } from './oss.js';
 import type {
   AppDriveConfig,
   AppDriveDiskDefinition,
@@ -52,6 +52,15 @@ export function createDriveManager(
   });
 }
 
+/**
+ * Whether a driver's signed URLs carry the `contentDisposition` they are asked for (S3's `ResponseContentDisposition`,
+ * OSS's `response-content-disposition`), so the storage itself answers with that header. A local disk, a public URL
+ * or a custom driver gives no such guarantee.
+ */
+export function signedUrlsForceDisposition(driver: unknown): boolean {
+  return driver instanceof S3Driver || isOssDriver(driver);
+}
+
 export function assertDefaultDisk(config: AppDriveConfig): void {
   if (
     !Object.hasOwn(config.disks, config.default) ||
@@ -76,7 +85,14 @@ function createDriver(disk: AppDriveDiskDefinition): DriverContract {
     return createOssDriver(disk);
   }
 
-  return createS3Driver(disk);
+  if (disk.driver === 's3') {
+    return createS3Driver(disk);
+  }
+
+  // A disk without a known driver used to become an S3 disk silently; name the problem instead.
+  throw new Error(
+    `Drive disk driver "${String((disk as { driver?: unknown }).driver)}" is not supported; use "fs", "s3", "oss" or a factory function.`,
+  );
 }
 
 function createFsDriver(disk: FsDriveDiskConfig): DriverContract {
@@ -110,10 +126,11 @@ function createS3Driver(disk: S3DriveDiskConfig): DriverContract {
   return new S3Driver(options);
 }
 
+/** Without both keys the AWS SDK's default chain applies, such as an IAM role, its environment or its profile. */
 function createS3Credentials(
   disk: S3DriveDiskConfig,
 ): S3ClientConfig['credentials'] {
-  const { accessKeyId, secretAccessKey } = disk.credentials;
+  const { accessKeyId, secretAccessKey } = disk.credentials ?? {};
   if (!accessKeyId || !secretAccessKey) {
     return undefined;
   }

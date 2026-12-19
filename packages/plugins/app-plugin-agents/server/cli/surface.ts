@@ -22,7 +22,7 @@ import type {
   CallerIdentity,
   CallerKind,
 } from '../core/callers/index.js';
-import { SECURITY_SCHEMES } from '../routes/openapi.js';
+import { SECURITY_SCHEMES } from '../route-support/openapi.js';
 import { callerIdentityOf } from './run-credential.js';
 
 const IDENTITY_OF: Readonly<Record<CallerKind, CliIdentity>> = {

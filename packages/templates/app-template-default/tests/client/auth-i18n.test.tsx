@@ -2,6 +2,11 @@ import { I18nRuntime } from '@nocobase/i18n';
 import { I18nProvider } from '@nocobase/i18n/client';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
+import {
+  ClientApplicationContext,
+  createAppClientConfig,
+  type ClientApplication,
+} from '@nocobase/app-client';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import locales from '../../client/locales/index.js';
@@ -112,6 +117,27 @@ describe('authentication translations', () => {
     expect(screen.getByText('AI 原生应用平台')).toBeVisible();
     await act(() => value.changeLanguage('en-US'));
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  });
+  it('leaves the NocoBase brand panel out for an application with its own logo', async () => {
+    const value = await runtime();
+    const app = {
+      config: createAppClientConfig({
+        rawConfig: { app: { title: 'Acme', logo: '/assets/acme.svg' } },
+      }),
+    } as unknown as ClientApplication;
+    render(
+      <I18nProvider runtime={value}>
+        <ClientApplicationContext.Provider value={app}>
+          <MemoryRouter>
+            <LoginPage />
+          </MemoryRouter>
+        </ClientApplicationContext.Provider>
+      </I18nProvider>,
+    );
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    expect(screen.getByText('Acme')).toBeVisible();
+    expect(screen.queryByText('AI-native application platform')).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
   });
   it('retranslates an existing password mismatch', async () => {
     const value = await runtime();

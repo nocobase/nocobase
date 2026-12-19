@@ -1,12 +1,13 @@
 import * as React from 'react';
 import { Input as InputPrimitive } from '@base-ui/react/input';
+
 import { cn } from 'cn';
 
 function Input({
   className,
   type,
   ...props
-}: React.ComponentProps<'input'>): React.ReactElement {
+}: React.ComponentProps<'input'>): React.JSX.Element {
   return (
     <InputPrimitive
       type={type}

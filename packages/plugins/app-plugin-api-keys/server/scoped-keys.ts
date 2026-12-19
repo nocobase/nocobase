@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 /**
  * Keys with scopes: creating, listing, rotating and revoking a user's keys, and recognizing the key behind a request.
  * The caller authorizes who may manage whose keys; this service only ever acts on the user it is told.
@@ -43,36 +44,21 @@ import {
   type KeyTemplateView,
   type LocalizedText,
 } from '../shared/scopes.js';
-import { ownKeyPolicySlotOf, type ApiKeysPlugin } from './api-keys.js';
-import { MAX_KEY_NAME } from './constants.js';
-import { API_KEY_HEADER, isApiKeySession } from './key-sessions.js';
 import {
-  readRules,
-  writeRules,
-  type ApiKeyRules,
-  type ApiKeyRulesInput,
-} from './rules.js';
+  ownKeyPolicySlotOf,
+  requestApiKeyHeaders,
+  type ApiKeysPlugin,
+} from './api-keys.js';
+import { MAX_KEY_NAME } from './constants.js';
+import { isApiKeySession } from './key-sessions.js';
+import { resolveRules, type ApiKeyRules } from './rules.js';
+import type { ApiKeysConfig } from './config.js';
+
+export type { ApiKeysConfig } from './config.js';
 import { ApiKeyScopeError, type ApiKeyScopes } from './scopes.js';
 
 /** The expiry the editor proposes for a scoped key. */
 export const DEFAULT_SCOPED_KEY_DAYS = 90;
-
-/** `apiKeys` in the application's configuration. */
-export interface ApiKeysConfig {
-  /** Mount the member key and rule administration HTTP API. Defaults to true. */
-  readonly keyAdministrationRoutes?: boolean;
-  /** Mount the system key management HTTP API. Defaults to true. */
-  readonly systemApiKeyRoutes?: boolean;
-  /** The longest a scoped key may live, in days. Unset allows "never expires". */
-  readonly maxScopedKeyDays?: number | null;
-  /**
-   * Whether a person may create a key that is them in full ("same as me": `permissions: null`). Off unless set: such a
-   * key can do everything its owner can, account endpoints included. Keys that exist keep working either way.
-   */
-  readonly allowSameAsMe?: boolean | null;
-  /** The in-app channel reminders about idle keys go to; `inbox` unless set. */
-  readonly inboxChannel?: string;
-}
 
 /** The settings item whose `create` lets a person create keys of their own, when no application policy is set. */
 export const PERSONAL_API_KEYS_SETTINGS = 'personalApiKeys';
@@ -101,12 +87,17 @@ export class ApiKeyRequestError extends Error {
 }
 
 export interface ScopedApiKeysOptions {
-  readonly auth: Pick<Auth, 'pluginApi'>;
+  readonly auth: Pick<Auth, 'pluginApi'> & Partial<Pick<Auth, 'plugin'>>;
   readonly connection: () => DatabaseConnection;
   readonly scopes: ApiKeyScopes;
   /** The application's authorization, to say what a user holds and to build their identity; optional. */
   readonly authorization?: () => Authorization | undefined;
   readonly config?: () => ApiKeysConfig | undefined;
+  /**
+   * The rules as they apply now, such as `readConfiguredRules(app.config)`, which tells a rule left at its default from
+   * one that was set. Without it they are read from `config`.
+   */
+  readonly rules?: () => ApiKeyRules;
 }
 
 interface KeyRow {
@@ -167,6 +158,7 @@ const READ_ONLY_ACTIONS = new Set(['access', 'read', 'view']);
 
 /** What a user holds today, to bound what they may give a key. */
 interface Ceiling {
+  readonly denied?: ReadonlyMap<string, ReadonlySet<string>>;
   readonly unrestricted: boolean;
   readonly held: ReadonlyMap<string, ReadonlySet<string>>;
   /**
@@ -372,6 +364,7 @@ interface PolicyRepository {
       filter?: (f: {
         and(nodes: readonly unknown[]): unknown;
         or(nodes: readonly unknown[]): unknown;
+        date(field: string): { empty(): unknown };
         string(field: string): {
           eq(value: string): unknown;
           includes(value: string, options?: { mode?: 'insensitive' }): unknown;
@@ -400,9 +393,15 @@ function personless(scope: KeyScope): KeyScope {
 
 export class ScopedApiKeys {
   private readonly resolved = new WeakMap<Request, Promise<KeyScope | null>>();
+  private readonly keyHeaders: readonly string[] | undefined;
   private ownKeyPolicy: OwnKeyPolicy | null = null;
 
-  constructor(private readonly options: ScopedApiKeysOptions) {}
+  constructor(private readonly options: ScopedApiKeysOptions) {
+    const plugin = options.auth.plugin?.<ApiKeysPlugin>('api-key');
+    this.keyHeaders = plugin?.options?.configurations
+      ? requestApiKeyHeaders(plugin)
+      : undefined;
+  }
 
   /**
    * Sets who may create keys of their own (`/api/apiKeys` and Better Auth's `/api-key/create`). Returns what removes
@@ -417,30 +416,20 @@ export class ScopedApiKeys {
 
   /**
    * Whether `userId` may create keys of their own: the application's policy when it set one; otherwise whether their
-   * roles hold `settings:personalApiKeys/create`, when that permission is registered; otherwise true.
+   * roles hold `resource:personalApiKeys/create`, when that permission is registered; otherwise true.
    */
   async mayCreateOwn(userId: string): Promise<boolean> {
     if (this.ownKeyPolicy) return this.ownKeyPolicy(userId);
     const authz = this.options.authorization?.();
-    const resource = { type: 'settings', id: PERSONAL_API_KEYS_SETTINGS };
-    if (!authz?.resourceTypes.action(resource, 'create')) return true;
-    return authz
-      .for(await this.identityOf(userId))
-      .can({ resource, action: 'create' });
+    const check = actionAccess(PERSONAL_API_KEYS_SETTINGS, 'create');
+    if (!authz?.resourceTypes.action(check.resource, check.action)) return true;
+    return authz.for(await this.identityOf(userId)).can(check);
   }
 
-  /** The rules for keys now: those an administrator saved, or the application's configuration. */
+  /** The rules for keys now, from the application's configuration. */
   rules(): Promise<ApiKeyRules> {
-    return readRules(this.options.connection(), this.options.config?.());
-  }
-
-  /** Saves the rules for keys; they act on keys made or rotated afterwards. */
-  setRules(input: ApiKeyRulesInput, actorId: string): Promise<ApiKeyRules> {
-    return writeRules(
-      this.options.connection(),
-      this.options.config?.(),
-      input,
-      actorId,
+    return Promise.resolve(
+      this.options.rules?.() ?? resolveRules(this.options.config?.()),
     );
   }
 
@@ -645,7 +634,7 @@ export class ScopedApiKeys {
         'INVALID_SCOPE',
         'Permissions need the authorization plugin.',
       );
-    const shape = permissionsShape(input);
+    const shape = normalizeKeyPermissions(authz, permissionsShape(input));
     const ceiling = await this.ceiling(identity);
     const merged = new Map<
       string,
@@ -653,6 +642,11 @@ export class ScopedApiKeys {
     >();
     const resources = new Map<string, KeyResourceRef>();
     for (const grant of shape.grants) {
+      if (grant.resource.type === 'page')
+        throw new ApiKeyScopeError(
+          'KEY_ACTION_HUMAN_ONLY',
+          'Page access requires a person.',
+        );
       const key = resourceKey(grant.resource);
       resources.set(key, grant.resource);
       const actions =
@@ -676,8 +670,12 @@ export class ScopedApiKeys {
           );
         if (entry.policy) {
           const problem =
-            grant.resource.type === 'composite'
-              ? authz.compositeResources.validateGrant({
+            grant.resource.type === 'composite' ||
+            grant.resource.type === 'resource'
+              ? (grant.resource.type === 'resource'
+                  ? authz.resources
+                  : authz.compositeResources
+                ).validateGrant({
                   resource: grant.resource,
                   action: entry.action,
                   policy: entry.policy,
@@ -731,7 +729,24 @@ export class ScopedApiKeys {
           }
         // A data scope the key leaves out is pinned to what the maker holds now, so the key does not widen when
         // the maker's roles do later.
-        const pinned = heldPolicy(held);
+        // Explicit directory access historically included all people for an unrestricted
+        // issuer. A system key's hidden role needs that positive scope even though
+        // an unrestricted snapshot has no held scope entries.
+        const directory =
+          ceiling.unrestricted &&
+          !entry.policy &&
+          grant.resource.type === 'resource' &&
+          grant.resource.id === 'users' &&
+          entry.action === 'view' &&
+          authz.resources.get('users')?.collection;
+        const pinned =
+          heldPolicy(held) ??
+          (directory
+            ? {
+                type: 'composite',
+                scopes: { [directory]: ALL_RECORDS },
+              }
+            : undefined);
         const filled =
           pinned && isRecord(pinned.scopes)
             ? {
@@ -748,7 +763,11 @@ export class ScopedApiKeys {
               }
             : entry;
         if (filled !== entry) {
-          const problem = authz.compositeResources.validateGrant({
+          const problem = (
+            grant.resource.type === 'resource'
+              ? authz.resources
+              : authz.compositeResources
+          ).validateGrant({
             resource: grant.resource,
             action: entry.action,
             policy: filled.policy,
@@ -768,7 +787,7 @@ export class ScopedApiKeys {
       actions: [...actions.values()],
     }));
     const objects: Record<string, readonly string[]> = {};
-    for (const [business, ids] of Object.entries(shape.objects)) {
+    for (const [business, ids] of Object.entries(shape.objects ?? {})) {
       const source = this.objectSource(business);
       if (!source)
         throw new ApiKeyScopeError(
@@ -858,10 +877,10 @@ export class ScopedApiKeys {
   ): Promise<{ records: { id: string; title: string }[]; hasMore: boolean }> {
     const none = { records: [], hasMore: false };
     const authz = this.options.authorization?.();
-    const declared = authz?.compositeResources.getAction(
-      input.resource,
-      input.action,
-    );
+    const unified = authz?.resources.get(input.resource);
+    const declared = (
+      unified ? authz?.resources : authz?.compositeResources
+    )?.getAction(input.resource, input.action);
     if (!authz || !declared) return none;
     let target: { type: string; id: string };
     try {
@@ -875,14 +894,19 @@ export class ScopedApiKeys {
     try {
       // The repository policy the composite action composes for its collection, as a composite repository reads it.
       const decision = await authz.for(identity).authorize({
-        resource: { type: 'composite', id: input.resource },
+        resource: {
+          type: unified ? 'resource' : 'composite',
+          id: input.resource,
+        },
         action: input.action,
       });
       const policies: unknown = isRecord(decision.conditions)
-        ? decision.conditions.database
+        ? unified
+          ? decision.conditions.policies
+          : decision.conditions.database
         : undefined;
       const policy: unknown = isRecord(policies)
-        ? policies[target.id]
+        ? policies[unified ? input.scope : target.id]
         : undefined;
       if (decision.effect === 'deny' || !isRecord(policy)) return none;
       const repository = (
@@ -899,6 +923,10 @@ export class ScopedApiKeys {
           select: (select) => select.fields(...fields),
           filter: (f) =>
             f.and([
+              // A directory picker must not expose deleted or service accounts.
+              ...(unified?.id === 'users' && target.id === 'user'
+                ? [f.date('deletedAt').empty(), f.string('kind').eq('person')]
+                : []),
               ...(ids ? [f.or(ids.map((id) => f.string('id').eq(id)))] : []),
               ...(search
                 ? [
@@ -979,7 +1007,14 @@ export class ScopedApiKeys {
     const ceiling = await this.ceiling(who);
     const grants = this.catalog().flatMap((entry): GrantableResource[] => {
       const actions = entry.actions
-        .filter((action) => holds(ceiling, entry.resource, action.action))
+        .filter(
+          (action) =>
+            holds(ceiling, entry.resource, action.action) ||
+            (entry.resource.type === 'resource' &&
+              entry.resource.id === 'users' &&
+              action.humanOnly !== null &&
+              holds(ceiling, entry.resource, 'view')),
+        )
         .map((action): GrantableAction => {
           const scopes = ceiling.scopes.get(
             scopeActionKey(entry.resource, action.action),
@@ -1008,7 +1043,13 @@ export class ScopedApiKeys {
       const [type, id] = JSON.parse(key) as [string, string];
       if (!this.pickableType(type)) continue;
       const resource = { type, id };
-      const held = [...actions].flatMap((action): GrantableAction[] => {
+      // Show the locked account actions alongside directory access even for a read-only member.
+      const names = [...actions];
+      if (type === 'user' && id === '*' && actions.has('read'))
+        for (const declared of authz.resourceTypes.get(type).actions)
+          if (declared.humanOnly !== undefined && !actions.has(declared.name))
+            names.push(declared.name);
+      const held = names.flatMap((action): GrantableAction[] => {
         const declared = authz.resourceTypes.action(resource, action);
         return declared
           ? [
@@ -1024,28 +1065,26 @@ export class ScopedApiKeys {
       if (held.length > 0)
         grants.push({ resource, title: null, actions: held });
     }
-    // Someone who holds everything holds no grant to list a type without items by, such as accounts (`user:*`): its
-    // person-only actions are listed all the same, so the editor shows them greyed out rather than on offer.
+    // Unrestricted snapshots have no explicit grants. Preserve locks and risk labels without inventing page:* access.
     if (ceiling.unrestricted && authz)
       for (const type of authz.resourceTypes.list()) {
         if (type.items || !this.pickableType(type.type)) continue;
         const resource = { type: type.type, id: '*' };
         if (listed.has(resourceKey(resource))) continue;
-        const humanOnly = (type.actions ?? []).flatMap(
+        const actions = (type.actions ?? []).flatMap(
           (declared): GrantableAction[] =>
-            declared.humanOnly === undefined
+            declared.humanOnly === undefined && declared.risk === undefined
               ? []
               : [
                   {
                     action: declared.name,
                     title: declared.title ?? null,
-                    humanOnly: declared.humanOnly,
+                    humanOnly: declared.humanOnly ?? null,
                     risk: declared.risk ?? null,
                   },
                 ],
         );
-        if (humanOnly.length > 0)
-          grants.push({ resource, title: null, actions: humanOnly });
+        if (actions.length > 0) grants.push({ resource, title: null, actions });
       }
     return {
       unrestricted: ceiling.unrestricted,
@@ -1339,15 +1378,14 @@ export class ScopedApiKeys {
   ): Promise<KeyScope | null> {
     const scope = await this.resolve(session, request);
     if (scope) return scope;
-    return isApiKeySession(session, request.headers, [API_KEY_HEADER])
+    return isApiKeySession(session, request.headers, this.keyHeaders)
       ? this.options.scopes.unbounded(session.session.id)
       : null;
   }
 
   /**
    * What a request made with the key `keyId` would carry, for the permission inspector: its holder's identity with the
-   * key's scope (one that narrows no action for a key without permissions, which still takes no action a person's
-   * only). Undefined for no such key.
+   * key's scope, including the limits on keys without explicit permissions. Undefined for no such key.
    */
   async inspectKey(keyId: string): Promise<
     | {
@@ -1432,7 +1470,7 @@ export class ScopedApiKeys {
     request: Request,
   ): Promise<KeyScope | null> {
     // Better Auth's key session carries the key as its token and the key's id as its id; a cookie session never does.
-    if (!isApiKeySession(session, request.headers, [API_KEY_HEADER]))
+    if (!isApiKeySession(session, request.headers, this.keyHeaders))
       return null;
     const row = await this.options
       .connection()
@@ -1610,7 +1648,9 @@ export class ScopedApiKeys {
    */
   private pickableType(type: string): boolean {
     const types = this.options.authorization?.()?.resourceTypes;
-    return Boolean(types?.has(type) && !types.get(type).recordAccess);
+    return Boolean(
+      type !== 'page' && types?.has(type) && !types.get(type).recordAccess,
+    );
   }
 
   /** What `identity` holds today, by its own grants: never a credential's scope. */
@@ -1628,6 +1668,12 @@ export class ScopedApiKeys {
     for (const permission of snapshot.permissions)
       held.set(resourceKey(permission.resource), new Set(permission.actions));
     return {
+      denied: new Map(
+        snapshot.denied?.map((entry) => [
+          resourceKey(entry.resource),
+          new Set(entry.actions),
+        ]),
+      ),
       unrestricted: snapshot.unrestricted,
       held,
       scopes: snapshot.unrestricted
@@ -1654,13 +1700,19 @@ export class ScopedApiKeys {
       ...(identity.subjects ? { subjects: identity.subjects } : {}),
     });
     for (const set of held)
-      for (const grant of set.grants) {
-        if (grant.resource.type !== 'composite') continue;
+      for (const grant of normalizeKeyPermissions(authz, { grants: set.grants })
+        .grants) {
+        if (
+          grant.resource.type !== 'composite' &&
+          grant.resource.type !== 'resource'
+        )
+          continue;
         for (const { action, policy } of grant.actions) {
-          const declared = authz.compositeResources.getAction(
-            grant.resource.id,
-            action,
-          );
+          const declared = (
+            grant.resource.type === 'resource'
+              ? authz.resources
+              : authz.compositeResources
+          ).getAction(grant.resource.id, action);
           if (!declared?.dataScopes?.length) continue;
           const stored: unknown = policy?.scopes;
           const key = scopeActionKey(grant.resource, action);
@@ -1709,7 +1761,7 @@ export class ScopedApiKeys {
     const authz = this.options.authorization?.();
     if (!authz) return [];
     return authz.resourceTypes.list().flatMap((type) =>
-      (type.items?.list() ?? []).map((item) => ({
+      (type.type === 'page' ? [] : (type.items?.list() ?? [])).map((item) => ({
         resource: { type: type.type, id: item.id },
         title: item.title,
         actions: item.actions.map((action): GrantableAction => ({
@@ -1790,8 +1842,13 @@ export class ScopedApiKeys {
     const pick = new Set<string>();
     const grants: KeyPermissionGrant[] = [];
     if (template.grants === null) {
-      // Read-only: of every resource held, the actions that only read.
+      // Directory access is sensitive and must be selected explicitly.
       for (const entry of catalog) {
+        if (
+          entry.resource.type === 'user' ||
+          (entry.resource.type === 'resource' && entry.resource.id === 'users')
+        )
+          continue;
         const actions = entry.actions.filter(
           (action) =>
             READ_ONLY_ACTIONS.has(action.action.split('.')[0]) &&
@@ -1806,7 +1863,7 @@ export class ScopedApiKeys {
             ),
           });
       }
-      // And of resources of a type without items, such as users, the ones held.
+      // Include held actions on resources without items.
       const listed = new Set(
         catalog.map((entry) => resourceKey(entry.resource)),
       );
@@ -1814,7 +1871,7 @@ export class ScopedApiKeys {
       for (const [key, held] of ceiling.held) {
         if (listed.has(key)) continue;
         const [type, id] = JSON.parse(key) as [string, string];
-        if (!this.pickableType(type)) continue;
+        if (type === 'user' || !this.pickableType(type)) continue;
         const actions = [...held].filter(
           (action) =>
             READ_ONLY_ACTIONS.has(action.split('.')[0]) &&
@@ -2035,10 +2092,75 @@ function holds(
   resource: KeyResourceRef,
   action: string,
 ): boolean {
+  if (
+    resource.type === 'page' ||
+    ceiling.denied?.get(resourceKey(resource))?.has(action)
+  )
+    return false;
   return (
     ceiling.unrestricted ||
     (ceiling.held.get(resourceKey(resource))?.has(action) ?? false)
   );
+}
+
+/**
+ * Import old action names before validating the maker's ceiling. Keep object limits under the new name too.
+ * Conflicting limits can only narrow one another.
+ */
+export function normalizeKeyPermissions(
+  authz: Authorization,
+  input: KeyPermissions,
+): KeyPermissions {
+  const grants: KeyPermissionGrant[] = [];
+  const objects = new Map<string, readonly string[]>();
+  const targets = new Map<string, Set<string>>();
+  for (const grant of input.grants) {
+    const groups = new Map<string, KeyPermissionGrant>();
+    for (const entry of grant.actions) {
+      const { resource, action } = authz.resources.normalize({
+        resource: grant.resource,
+        action: entry.action,
+      });
+      const key = resourceKey(resource);
+      const prior = groups.get(key);
+      groups.set(key, {
+        resource,
+        actions: [
+          ...(prior?.actions ?? []),
+          {
+            ...entry,
+            action,
+            ...(entry.policy && resource.type === 'resource'
+              ? {
+                  policy: authz.resources.normalizePolicy(
+                    resource.id,
+                    action,
+                    entry.policy,
+                  ),
+                }
+              : {}),
+          },
+        ],
+      });
+      const ids = targets.get(grant.resource.id) ?? new Set<string>();
+      ids.add(resource.id);
+      targets.set(grant.resource.id, ids);
+    }
+    grants.push(...groups.values());
+  }
+  for (const [id, ids] of Object.entries(input.objects ?? {})) {
+    for (const target of targets.get(id) ?? [id]) {
+      const existing = objects.get(target);
+      objects.set(
+        target,
+        existing ? existing.filter((value) => ids.includes(value)) : ids,
+      );
+    }
+  }
+  return {
+    grants,
+    ...(objects.size ? { objects: Object.fromEntries(objects) } : {}),
+  };
 }
 
 /** The shape of format-`2` permissions, untrusted: throws `INVALID_SCOPE` or `EMPTY_SCOPE`. */

@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-users",
   "displayName": "User Management",
   "description": "Reusable user administration APIs and pages for NocoBase applications.",
-  "version": "2.0.0-beta.26",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -17,6 +17,40 @@
     "description": {
       "en-US": "Members, profiles and invitations",
       "zh-CN": "成员、资料和邀请"
+    },
+    "ejectable": {
+      "client": {
+        "settingsUsers": "client/pages/users/users.tsx",
+        "settingsUserCreate": "client/pages/users/user-form.tsx",
+        "settingsUserEdit": "client/pages/users/user-form.tsx",
+        "invite": "client/pages/accept-invitation-page.tsx"
+      },
+      "server": {
+        "usersListUserOptions": "server/routes/users/options.ts",
+        "usersListUsers": "server/routes/users/list.ts",
+        "usersCreateUser": "server/routes/users/create.ts",
+        "usersGetUser": "server/routes/users/get.ts",
+        "usersUpdateUser": "server/routes/users/update.ts",
+        "usersDeleteUser": "server/routes/users/delete.ts",
+        "usersDisableUser": "server/routes/users/disable.ts",
+        "usersEnableUser": "server/routes/users/enable.ts",
+        "usersReplaceUserRoleScope": "server/routes/users/replace-role-scope.ts",
+        "usersResetUserPassword": "server/routes/users/reset-password.ts",
+        "usersRevokeUserSessions": "server/routes/users/revoke-sessions.ts",
+        "usersListMyPreferences": "server/routes/preferences/list.ts",
+        "usersUpdateMyPreferences": "server/routes/preferences/update.ts",
+        "usersSetMyPreference": "server/routes/preferences/set.ts",
+        "usersRemoveMyPreference": "server/routes/preferences/remove.ts",
+        "usersLookupInvitation": "server/routes/invitations/lookup.ts",
+        "usersAcceptInvitation": "server/routes/invitations/accept.ts",
+        "usersListInvitations": "server/routes/invitations/list.ts",
+        "usersInviteUsers": "server/routes/invitations/invite.ts",
+        "usersResendInvitation": "server/routes/invitations/resend.ts",
+        "usersRevokeInvitation": "server/routes/invitations/revoke.ts",
+        "usersListScopeTypes": "server/routes/scopes/types.ts",
+        "usersListScopeCandidates": "server/routes/scopes/candidates.ts",
+        "usersResolveScope": "server/routes/scopes/resolve.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -32,6 +66,10 @@
     "./server/config": {
       "types": "./server/config.ts",
       "import": "./server/config.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
     },
     "./client": {
       "types": "./client/index.ts",
@@ -55,8 +93,20 @@
     },
     "./package.json": "./package.json"
   },
+  "imports": {
+    "#components/*": "./client/components/*.js",
+    "#hooks/*": "./client/hooks/*.js",
+    "#lib/*": "./client/lib/*.js",
+    "#components/data-table": "./client/components/data-table/index.js"
+  },
   "files": [
+    "client",
+    "server",
+    "shared",
+    "locales",
     "dist",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map",
     "README.md",
     "MEMBER-ROLES.md",
     "skills"
@@ -76,27 +126,37 @@
         "types": "./dist/server/config.d.ts",
         "import": "./dist/server/config.js"
       },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/routes": {
         "types": "./dist/client/routes.d.ts",
-        "import": "./dist/client/routes.js"
+        "import": "./client/routes.ts"
       },
       "./client/user-client": {
         "types": "./dist/client/user-client.d.ts",
-        "import": "./dist/client/user-client.js"
+        "import": "./client/user-client.ts"
       },
       "./client/preferences": {
         "types": "./dist/client/preferences.d.ts",
-        "import": "./dist/client/preferences.js"
+        "import": "./client/preferences.ts"
       },
       "./package.json": "./package.json"
+    },
+    "imports": {
+      "#components/*": "./client/components/*.js",
+      "#hooks/*": "./client/hooks/*.js",
+      "#lib/*": "./client/lib/*.js",
+      "#components/data-table": "./client/components/data-table/index.js"
     }
   },
   "scripts": {
@@ -118,6 +178,7 @@
   "peerDependencies": {
     "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
+    "@nocobase/app-plugin-api-keys": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-plugin-notification": "workspace:^",
@@ -136,6 +197,10 @@
     "react-router": "catalog:"
   },
   "devDependencies": {
+    "@nocobase/app-plugin-agents": "workspace:*",
+    "@nocobase/app-plugin-authz-default-access": "workspace:*",
+    "@nocobase/app-plugin-authz-restriction-rules": "workspace:*",
+    "@nocobase/app-plugin-authz-sharing-rules": "workspace:*",
     "@nocobase/app-plugin-notification-providers": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
@@ -144,9 +209,9 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "jsdom": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "jsdom": "catalog:",
     "prettier": "catalog:",
     "shadcn": "catalog:",
     "tailwindcss": "catalog:",

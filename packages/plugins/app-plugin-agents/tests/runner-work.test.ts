@@ -94,7 +94,7 @@ describe('agent runs on the runners', () => {
     expect(await claim(h, runner, 1)).toEqual([]);
     const listed = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}`,
+      `/me/agents/runners/${runner.runnerId}`,
       { user: 'owner' },
     );
     expect(listed.body.data).toMatchObject({ activeRuns: 0, activeJobs: 1 });

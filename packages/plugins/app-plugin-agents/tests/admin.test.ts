@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  adminRoutes,
+  agentsGuards,
+  domainRouter,
+  requireRunnerAdmin,
+  runnerAdminRoutes,
+} from '@nocobase/app-plugin-agents/server/route-kit';
+import { createAgentsTestApplication } from './helpers/api-routes.js';
 import { AGENT_LAYER_PREFIX } from '../server/core/brief/index.js';
 import { inputsRepo } from '../server/core/runs/run.store.js';
 import type { AgentsNotice } from '../server/tokens.js';
@@ -17,6 +25,68 @@ describe('admin API', () => {
     await h?.close();
   });
 
+  it('protects scopes in ejected routes that only required a signed-in person', async () => {
+    h = await createHarness();
+    const agentId = await h.createAgent();
+    const { container } = createAgentsTestApplication(h.services);
+    const { person } = agentsGuards(container);
+    const { scopeOf } = adminRoutes.adminRequestHelpers(h.services, container);
+    for (const [route, scope, id, resource] of [
+      ['variables', 'agent', agentId, 'agents.agents'],
+      ['skillAttachments', 'global', 'default', 'agents.skills'],
+    ] as const) {
+      const path = '/agents/' + route + '/:scopeKind/:scopeId';
+      const url = '/agents/' + route + '/' + scope + '/' + id;
+      const app = domainRouter()
+        .get(path, person, scopeOf(scope === 'agent', false), (c) =>
+          c.json(c.get('target')),
+        )
+        .put(path, person, scopeOf(scope === 'agent', true), (c) =>
+          c.json(c.get('target')),
+        );
+      for (const [grant, read, write] of [
+        ['', 404, 404],
+        [resource + '/read', 200, 403],
+        [resource + '/manage', 200, 200],
+      ] as const) {
+        const headers = { 'x-test-user': 'alice', 'x-test-can': grant };
+        expect((await app.request(url, { headers })).status).toBe(read);
+        const result = await app.request(url, { headers, method: 'PUT' });
+        expect(result.status).toBe(write);
+        if (result.ok)
+          expect(await result.json()).toEqual({
+            scope,
+            scopeId: id,
+            manage: true,
+          });
+      }
+    }
+  });
+
+  it('keeps runner visibility checks in ejected routes using the one-argument guard', async () => {
+    h = await createHarness();
+    const { runnerId } = await h.registerRunner({ ownerUserId: 'alice' });
+    const { container } = createAgentsTestApplication(h.services);
+    const { visibleRunner } = runnerAdminRoutes.runnerAdminRequestHelpers(
+      h.services,
+    );
+    const app = domainRouter().get(
+      '/agents/runners/:runnerId',
+      requireRunnerAdmin(container),
+      async (c) => c.json({ id: (await visibleRunner(c)).id }),
+    );
+    const path = '/agents/runners/' + runnerId;
+    expect((await app.request(path)).status).toBe(401);
+    for (const [user, grant, status] of [
+      ['alice', '', 200],
+      ['bob', '', 404],
+      ['bob', 'agents.runners/read', 200],
+    ] as const) {
+      const headers = { 'x-test-user': user, 'x-test-can': grant };
+      expect((await app.request(path, { headers })).status).toBe(status);
+    }
+  });
+
   it('lists only usable registration token metadata within the caller visibility, with pagination', async () => {
     h = await createHarness();
     const expired = await h.services.runners.createRegistrationToken(
@@ -27,21 +97,22 @@ describe('admin API', () => {
     const alice = await h.services.runners.createRegistrationToken('alice', {});
     const bob = await h.services.runners.createRegistrationToken('bob', {});
     await h.registerRunner({ ownerUserId: 'alice' });
-    const route = '/agents/runners/registrationTokens';
+    const route = '/me/agents/runners/registrationTokens';
+    const adminRoute = '/settings/agents/runners/registrationTokens';
     expect((await h.request('GET', route)).status).toBe(401);
-    const own = await h.request('GET', route, { user: 'alice' });
+    const own = await h.request('GET', route, { user: 'alice', can: ADMIN });
     expect(own.status).toBe(200);
     expect(own.body.data.map((token: { id: string }) => token.id)).toEqual([
       alice.id,
     ]);
     expect(own.body.meta.total).toBe(1);
-    const page = await h.request('GET', `${route}?pageSize=1`, {
+    const page = await h.request('GET', `${adminRoute}?pageSize=1`, {
       user: 'admin',
       can: ADMIN,
     });
     expect(page.body.data).toHaveLength(1);
     expect(page.body.meta.total).toBe(2);
-    const next = await h.request('GET', `${route}?pageSize=1&page=2`, {
+    const next = await h.request('GET', `${adminRoute}?pageSize=1&page=2`, {
       user: 'admin',
       can: ADMIN,
     });
@@ -89,7 +160,9 @@ describe('admin API', () => {
       },
     });
     expect(report.status).toBe(200);
-    const list = await h.request('GET', '/agents/runners', { user: 'alice' });
+    const list = await h.request('GET', '/me/agents/runners', {
+      user: 'alice',
+    });
     expect(list.status).toBe(200);
     expect(list.body.data[0].workspaceUsage).toMatchObject({
       count: 1,
@@ -99,13 +172,13 @@ describe('admin API', () => {
     expect(list.body.data[0].workspaceUsage).not.toHaveProperty('workspaces');
     const detail = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}/workspaces`,
+      `/me/agents/runners/${runner.runnerId}/workspaces`,
       { user: 'alice' },
     );
     expect(detail.body.data).toEqual([expect.objectContaining(directory)]);
     const redacted = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}/workspaces`,
+      `/settings/agents/runners/${runner.runnerId}/workspaces`,
       { user: 'bob', can: ['agents.runners/read'] },
     );
     expect(redacted.body.data).toEqual([]);
@@ -113,7 +186,7 @@ describe('admin API', () => {
       (
         await h.request(
           'GET',
-          `/agents/runners/${runner.runnerId}/workspaces`,
+          `/me/agents/runners/${runner.runnerId}/workspaces`,
           {
             user: 'charlie',
           },
@@ -122,22 +195,30 @@ describe('admin API', () => {
     ).toBe(404);
   });
 
-  it('lets anyone signed in read agents, and only a manager of agents change them', async () => {
+  it('limits chat to visible agents and protects management reads and writes', async () => {
     h = await createHarness();
     expect((await h.request('GET', '/agents')).status).toBe(401);
     const id = await h.createAgent({ source: 'runner', status: 'disabled' });
     const list = await h.request('GET', '/agents', { user: 'bob' });
     expect(list.status).toBe(200);
-    expect(list.body.data).toEqual([
-      expect.objectContaining({ id, status: 'disabled', canEdit: false }),
-    ]);
+    expect(list.body.data).toEqual([]);
+    expect(
+      (await h.request('GET', '/agents/' + id, { user: 'bob' })).status,
+    ).toBe(404);
+    expect(
+      (await h.request('GET', '/settings/agents', { user: 'bob' })).status,
+    ).toBe(403);
+    expect(
+      (await h.request('GET', '/settings/agents/' + id, { user: 'bob' }))
+        .status,
+    ).toBe(403);
     const reader = await h.request('PATCH', `/agents/${id}`, {
       user: 'bob',
       can: ['agents.agents/read'],
       body: { description: 'Reviews', enabled: true, expectedRevision: 1 },
     });
     expect(reader.status).toBe(403);
-    const managed = await h.request('GET', '/agents', {
+    const managed = await h.request('GET', '/settings/agents', {
       user: 'alice',
       can: ADMIN,
     });
@@ -145,14 +226,14 @@ describe('admin API', () => {
     // Anyone signed in may add a personal runner; a shared runner needs the runners item.
     const personal = await h.request(
       'POST',
-      '/agents/runners/registrationTokens',
+      '/me/agents/runners/registrationTokens',
       { user: 'bob', body: {} },
     );
     expect(personal.status).toBe(201);
     expect(personal.body.data.trust).toBe('ownerOnly');
     expect(
       (
-        await h.request('POST', '/agents/runners/registrationTokens', {
+        await h.request('POST', '/me/agents/runners/registrationTokens', {
           user: 'bob',
           body: { trust: 'team' },
         })
@@ -160,9 +241,57 @@ describe('admin API', () => {
     ).toBe(403);
   });
 
-  it('shows every agent the default business actions, and what one would do for a chosen person', async () => {
+  it('persists explicit operations grants and refuses human-only and unregistered actions', async () => {
     h = await createHarness();
     const id = await h.createAgent({ source: 'runner', status: 'enabled' });
+    h.services.actions.fallback(() => [
+      { key: 'logs/read', group: 'logs', surface: 'settings' },
+      {
+        key: 'logs/manage',
+        group: 'logs',
+        surface: 'settings',
+        grantable: false,
+      },
+    ]);
+    const patch = async (actions: string[]) =>
+      h.request('PATCH', '/agents/' + id, {
+        user: 'admin',
+        can: ADMIN,
+        body: {
+          actions,
+          expectedRevision: (await h.services.agents.get(id)).revision,
+        },
+      });
+    expect((await patch(['logs/read'])).body.data.actions).toEqual([
+      'logs/read',
+    ]);
+    for (const key of ['logs/manage', 'page/access'])
+      expect((await patch([key])).status).toBe(403);
+    expect((await h.services.agents.get(id)).actions).toEqual(['logs/read']);
+    expect((await patch([])).body.data.actions).toEqual([]);
+
+    const scopeRes = await h.request('PATCH', '/agents/' + id, {
+      user: 'admin',
+      can: ADMIN,
+      body: {
+        actionScope: 'caller_business',
+        expectedRevision: (await h.services.agents.get(id)).revision,
+      },
+    });
+    expect(scopeRes.status).toBe(200);
+    expect(scopeRes.body.data.actionScope).toBe('caller_business');
+    expect((await h.services.agents.get(id)).actionScope).toBe(
+      'caller_business',
+    );
+  });
+
+  it('shows every agent the default business actions, and what one would do for a chosen person', async () => {
+    h = await createHarness();
+    const id = await h.createAgent({
+      source: 'runner',
+      status: 'enabled',
+      actions: ['crm.deals/view'],
+    });
     h.services.actions.fallback(() => [
       { key: 'crm.deals/view', group: 'crm.deals', defaultOn: true },
       { key: 'crm.deals/export', group: 'crm.deals' },
@@ -172,12 +301,17 @@ describe('admin API', () => {
         Promise.resolve(
           new Set(
             identity.kind === 'run' && identity.userId === 'bob'
-              ? ['crm.deals/view']
+              ? identity.agent?.actionScope === 'caller_business'
+                ? ['crm.deals/view', 'crm.deals/export']
+                : ['crm.deals/view']
               : [],
           ),
         ),
     });
-    const agent = await h.request('GET', `/agents/${id}`, { user: 'alice' });
+    const agent = await h.request('GET', `/settings/agents/${id}`, {
+      user: 'alice',
+      can: ['agents.agents/read'],
+    });
     expect(agent.body.data.actions).toEqual(['crm.deals/view']);
     const reach = await h.request('GET', `/agents/${id}/reach?userId=bob`, {
       user: 'alice',
@@ -187,6 +321,28 @@ describe('admin API', () => {
     expect(reach.body.data).toEqual({
       userId: 'bob',
       actions: ['crm.deals/view'],
+    });
+    // Switching to caller_business passes the updated actionScope to the gate for reach preview.
+    await h.request('PATCH', `/agents/${id}`, {
+      user: 'alice',
+      can: ['agents.agents/manage'],
+      body: {
+        actionScope: 'caller_business',
+        expectedRevision: agent.body.data.revision,
+      },
+    });
+    const callerBusinessReach = await h.request(
+      'GET',
+      `/agents/${id}/reach?userId=bob`,
+      {
+        user: 'alice',
+        can: ['agents.agents/read'],
+      },
+    );
+    expect(callerBusinessReach.status).toBe(200);
+    expect(callerBusinessReach.body.data).toEqual({
+      userId: 'bob',
+      actions: ['crm.deals/view', 'crm.deals/export'],
     });
     expect(
       (
@@ -200,33 +356,57 @@ describe('admin API', () => {
       { key: 'app.orders/view', group: 'app.orders', defaultOn: true },
     ]);
     expect(
-      (await h.request('GET', `/agents/${id}`, { user: 'alice' })).body.data
-        .actions,
-    ).toEqual([]);
+      (
+        await h.request('GET', `/settings/agents/${id}`, {
+          user: 'alice',
+          can: ['agents.agents/read'],
+        })
+      ).body.data.actions,
+    ).toEqual(['crm.deals/view']);
     remove();
     // So it does with a gate of the application's own.
     h.services.gate.set({ allowed: () => Promise.resolve(new Set<string>()) });
     expect(
-      (await h.request('GET', `/agents/${id}`, { user: 'alice' })).body.data
-        .actions,
-    ).toEqual([]);
+      (
+        await h.request('GET', `/settings/agents/${id}`, {
+          user: 'alice',
+          can: ['agents.agents/read'],
+        })
+      ).body.data.actions,
+    ).toEqual(['crm.deals/view']);
   });
 
-  it('enables an agent once it says what it is good at, and changes its effort', async () => {
+  it('enables an agent with or without what it is good at, and changes its effort', async () => {
     h = await createHarness();
     const id = await h.createAgent({
       source: 'runner',
       status: 'disabled',
       modelEntries: [{ tool: 'codex', model: 'gpt-6-astra', effort: 'medium' }],
     });
-    const bare = await h.request('PATCH', `/agents/${id}`, {
+    // What it is good at is optional: an agent without it is enabled, and clearing it keeps it enabled.
+    const bareId = await h.createAgent({
+      source: 'runner',
+      status: 'disabled',
+      modelEntries: [
+        { tool: 'claude', model: 'claude-opus-5-5', effort: null },
+      ],
+    });
+    const bare = await h.request('PATCH', `/agents/${bareId}`, {
       user: 'alice',
       can: ADMIN,
       body: { enabled: true, expectedRevision: 1 },
     });
-    expect(bare.status).toBe(400);
-    expect(bare.body.error.metadata).toMatchObject({
-      reason: 'GOOD_AT_REQUIRED',
+    expect(bare.status).toBe(200);
+    expect(bare.body.data).toMatchObject({ status: 'enabled' });
+    const cleared = await h.request('PATCH', `/agents/${bareId}`, {
+      user: 'alice',
+      can: ADMIN,
+      body: { description: '', expectedRevision: 2 },
+    });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data).toMatchObject({
+      status: 'enabled',
+      description: null,
     });
     // Neither Codex nor Claude Code takes `minimal`.
     const effort = await h.request('PATCH', `/agents/${id}`, {
@@ -294,7 +474,10 @@ describe('admin API', () => {
     await h.enqueue(agentId);
     const runner = await h.registerRunner();
     await claim(h, runner);
-    const list = await h.request('GET', '/agents', { user: 'alice' });
+    const list = await h.request('GET', '/settings/agents', {
+      can: ['agents.agents/read'],
+      user: 'alice',
+    });
     expect(
       list.body.data.map(
         (agent: {
@@ -310,16 +493,17 @@ describe('admin API', () => {
     ]);
     // Every agent's name, the application's own included, for the runs that name them.
     await h.createAgent({ name: 'Manager' });
-    const names = await h.request('GET', '/agents/agentNames', {
+    const names = await h.request('GET', '/settings/agents/agentNames', {
       user: 'bob',
+      can: ['agents.prices/read'],
     });
     expect(
       names.body.data.map((agent: { name: string }) => agent.name),
     ).toEqual(['Coder', 'Elsewhere', 'Manager']);
-    // Runners are visible to whoever may read agents.
-    const runners = await h.request('GET', '/agents/runners', {
+    // Runners are visible to runtime readers.
+    const runners = await h.request('GET', '/settings/agents/runners', {
       user: 'alice',
-      can: ['agents.agents/read'],
+      can: ['agents.runners/read'],
     });
     expect(runners.body.data).toEqual([
       expect.objectContaining({
@@ -397,7 +581,7 @@ describe('admin API', () => {
     h = await createHarness();
     const token = await h.request(
       'POST',
-      '/agents/runners/registrationTokens',
+      '/settings/agents/runners/registrationTokens',
       {
         user: 'alice',
         can: ADMIN,
@@ -418,7 +602,7 @@ describe('admin API', () => {
     const logged = vi.spyOn(console, 'info').mockImplementation(() => {});
     const revoked = await h.request(
       'POST',
-      `/agents/runners/${runner.runnerId}/revoke`,
+      `/settings/agents/runners/${runner.runnerId}/revoke`,
       {
         user: 'alice',
         can: ADMIN,
@@ -461,7 +645,7 @@ describe('admin API', () => {
     h.services.events.on('notice', (event) => notices.push(event.notice));
     const revoked = await h.request(
       'POST',
-      `/agents/runners/${runner.runnerId}/revoke`,
+      `/me/agents/runners/${runner.runnerId}/revoke`,
       { user: 'bob' },
     );
     expect(revoked.body.data.status).toBe('revoked');
@@ -476,8 +660,8 @@ describe('admin API', () => {
       name: 'bob-laptop',
       slots: 1,
     });
-    const path = `/agents/runners/${runner.runnerId}`;
-    const listed = await h.request('GET', '/agents/runners', {
+    const path = `/settings/agents/runners/${runner.runnerId}`;
+    const listed = await h.request('GET', '/settings/agents/runners', {
       user: 'alice',
       can: ADMIN,
     });
@@ -508,7 +692,7 @@ describe('admin API', () => {
       slots: 1,
       trust: 'ownerOnly',
     });
-    const owner = await h.request('PATCH', path, {
+    const owner = await h.request('PATCH', path.replace('/settings/', '/me/'), {
       user: 'bob',
       body: { name: 'renamed', slots: 2 },
     });
@@ -526,8 +710,8 @@ describe('admin API', () => {
         Promise.resolve(new Set(ids.filter((id) => disabled.has(id)))),
     });
     const runner = await h.registerRunner({ ownerUserId: 'bob' });
-    const path = `/agents/runners/${runner.runnerId}`;
-    const listed = await h.request('GET', '/agents/runners', {
+    const path = `/settings/agents/runners/${runner.runnerId}`;
+    const listed = await h.request('GET', '/settings/agents/runners', {
       user: 'alice',
       can: ADMIN,
     });
@@ -564,7 +748,7 @@ describe('admin API', () => {
   it('lets a manager of runners change a runner without an owner', async () => {
     h = await createHarness();
     const runner = await h.registerRunner({ ownerUserId: null });
-    const path = `/agents/runners/${runner.runnerId}`;
+    const path = `/settings/agents/runners/${runner.runnerId}`;
     const reader = await h.request('PATCH', path, {
       user: 'carol',
       can: ['agents.runners/read'],
@@ -583,7 +767,7 @@ describe('admin API', () => {
   it('deletes a runner only once it is revoked', async () => {
     h = await createHarness();
     const runner = await h.registerRunner();
-    const path = `/agents/runners/${runner.runnerId}`;
+    const path = `/settings/agents/runners/${runner.runnerId}`;
     const early = await h.request('DELETE', path, {
       user: 'alice',
       can: ADMIN,
@@ -604,7 +788,7 @@ describe('admin API', () => {
         })
       ).status,
     ).toBe(403);
-    expect((await h.request('GET', path, { user: 'bob' })).status).toBe(404);
+    expect((await h.request('GET', path, { user: 'bob' })).status).toBe(403);
     await h.request('POST', `${path}/revoke`, { user: 'alice', can: ADMIN });
     const deleted = await h.request('DELETE', path, {
       user: 'alice',
@@ -627,7 +811,7 @@ describe('admin API', () => {
     });
     await claim(h, runner);
 
-    const list = await h.request('GET', '/agents/runners', {
+    const list = await h.request('GET', '/settings/agents/runners', {
       user: 'alice',
       can: ADMIN,
     });
@@ -638,7 +822,7 @@ describe('admin API', () => {
 
     const work = await h.request(
       'GET',
-      `/agents/runners/${runner.runnerId}/work`,
+      `/settings/agents/runners/${runner.runnerId}/work`,
       { user: 'alice', can: ADMIN },
     );
     expect(work.body.data).toEqual([
@@ -661,11 +845,11 @@ describe('admin API', () => {
       if (i % 2 === 0) await h.services.runs.cancel(id, 'bob');
     }
     await h.enqueue(agentId, 'private', { actorUserId: 'carol' });
-    const path = '/agents/runs?status=queued,cancelled,queued&pageSize=2';
+    const path = '/me/agents/runs?status=queued,cancelled,queued&pageSize=2';
     expect((await h.request('GET', path)).status).toBe(401);
     expect(
       (
-        await h.request('GET', '/agents/runs?status=queued,invalid', {
+        await h.request('GET', '/me/agents/runs?status=queued,invalid', {
           user: 'bob',
         })
       ).status,
@@ -683,7 +867,7 @@ describe('admin API', () => {
       token = page.body.meta.nextPageToken;
     } while (token);
     expect(seen).toEqual([...ids].reverse());
-    const single = await h.request('GET', '/agents/runs?status=cancelled', {
+    const single = await h.request('GET', '/me/agents/runs?status=cancelled', {
       user: 'bob',
     });
     expect(single.body.data).toHaveLength(3);
@@ -712,27 +896,41 @@ describe('admin API', () => {
       filter: { id: archived },
       values: { archivedAt: now },
     });
-    const path = '/agents/runAgents?subjectKind=sample&subjectId=1';
+    const path = '/me/agents/runAgents?subjectKind=sample&subjectId=1';
     const names = (body: { data: { name: string }[] }) =>
       body.data.map((agent) => agent.name);
 
     expect((await h.request('GET', path)).status).toBe(401);
     expect(
       (
-        await h.request('GET', '/agents/runAgents?subjectKind=sample', {
+        await h.request('GET', '/me/agents/runAgents?subjectKind=sample', {
           user: 'bob',
         })
       ).status,
     ).toBe(400);
-    const reader = await h.request('GET', path, {
+    const reader = await h.request('GET', path.replace('/me/', '/settings/'), {
       user: 'dave',
       can: ['agents.agents/read'],
     });
     expect(reader.status).toBe(200);
     expect(reader.body).toEqual({
       data: [
-        { id: removed, name: 'Alpha', nameText: null },
-        { id: archived, name: 'Beta', nameText: null },
+        {
+          id: removed,
+          name: 'Alpha',
+          nameText: null,
+          type: 'coding',
+          deleted: true,
+          hasPage: true,
+        },
+        {
+          id: archived,
+          name: 'Beta',
+          nameText: null,
+          type: 'coding',
+          deleted: false,
+          hasPage: true,
+        },
       ],
       meta: { total: 2 },
     });
@@ -754,7 +952,7 @@ describe('admin API', () => {
       values: { type: 'retired-trigger', text: 'Historical context' },
     });
 
-    const detail = await h.request('GET', `/agents/runs/${runId}`, {
+    const detail = await h.request('GET', `/me/agents/runs/${runId}`, {
       user: 'bob',
     });
     expect(detail.status).toBe(200);
@@ -769,47 +967,55 @@ describe('admin API', () => {
     const mine = await h.enqueue(agentId, '1', { actorUserId: 'bob' });
     const theirs = await h.enqueue(agentId, '2', { actorUserId: 'carol' });
 
-    const own = await h.request('GET', '/agents/runs', { user: 'bob' });
+    const own = await h.request('GET', '/me/agents/runs', { user: 'bob' });
     expect(own.body.data.map((run: { id: string }) => run.id)).toEqual([mine]);
     expect(
-      (await h.request('GET', `/agents/runs/${theirs}`, { user: 'bob' }))
+      (await h.request('GET', `/me/agents/runs/${theirs}`, { user: 'bob' }))
         .status,
     ).toBe(404);
     expect(
       (
-        await h.request('POST', `/agents/runs/${theirs}/cancel`, {
+        await h.request('POST', `/me/agents/runs/${theirs}/cancel`, {
           user: 'bob',
         })
       ).status,
     ).toBe(404);
 
-    const all = await h.request('GET', '/agents/runs?subjectKind=sample', {
-      user: 'dave',
-      can: ['agents.agents/read'],
-    });
+    const all = await h.request(
+      'GET',
+      '/settings/agents/runs?subjectKind=sample',
+      {
+        user: 'dave',
+        can: ['agents.agents/read'],
+      },
+    );
     expect(all.body.data).toHaveLength(2);
     expect(
       (
-        await h.request('POST', `/agents/runs/${theirs}/cancel`, {
+        await h.request('POST', `/settings/agents/runs/${theirs}/cancel`, {
           user: 'dave',
           can: ['agents.agents/read'],
         })
       ).status,
     ).toBe(403);
 
-    const detail = await h.request('GET', `/agents/runs/${mine}`, {
+    const detail = await h.request('GET', `/me/agents/runs/${mine}`, {
       user: 'bob',
     });
     expect(detail.body.data).toMatchObject({
       id: mine,
       inputs: [{ text: 'Please do it.' }],
     });
-    const cancelled = await h.request('POST', `/agents/runs/${mine}/cancel`, {
-      user: 'bob',
-    });
+    const cancelled = await h.request(
+      'POST',
+      `/me/agents/runs/${mine}/cancel`,
+      {
+        user: 'bob',
+      },
+    );
     expect(cancelled.body.data.status).toBe('cancelled');
 
-    const retried = await h.request('POST', `/agents/runs/${mine}/retry`, {
+    const retried = await h.request('POST', `/me/agents/runs/${mine}/retry`, {
       user: 'bob',
     });
     expect(retried.status).toBe(200);
@@ -823,7 +1029,7 @@ describe('admin API', () => {
       'comment',
       'retry',
     ]);
-    const twice = await h.request('POST', `/agents/runs/${mine}/retry`, {
+    const twice = await h.request('POST', `/me/agents/runs/${mine}/retry`, {
       user: 'bob',
     });
     expect(twice.status).toBe(400);
@@ -841,7 +1047,7 @@ describe('admin API', () => {
     await h.services.runs.cancel(retried.body.data.id, 'bob');
     const cliRetry = await h.request(
       'POST',
-      `/agents/runs/${retried.body.data.id}/retry`,
+      `/me/agents/runs/${retried.body.data.id}/retry`,
       { user: 'bob', headers: { 'x-nocobase-client': 'cli' } },
     );
     expect(cliRetry.status).toBe(200);
@@ -919,7 +1125,7 @@ describe('admin API', () => {
     });
     const page = await h.request(
       'GET',
-      `/agents/runs/${runId}/events?after=1&pageSize=1`,
+      `/me/agents/runs/${runId}/events?after=1&pageSize=1`,
       {
         user: 'bob',
       },
@@ -930,7 +1136,7 @@ describe('admin API', () => {
     expect(page.body.meta.lastSeq).toBe(2);
     const next = await h.request(
       'GET',
-      `/agents/runs/${runId}/events?pageToken=${page.body.meta.nextPageToken}`,
+      `/me/agents/runs/${runId}/events?pageToken=${page.body.meta.nextPageToken}`,
       { user: 'bob' },
     );
     expect(next.body.data).toEqual([
@@ -971,7 +1177,7 @@ describe('admin API', () => {
       },
     );
     expect(stored.status).toBe(200);
-    const base = `/agents/runs/${runId}/events`;
+    const base = `/me/agents/runs/${runId}/events`;
     const filtered = `${base}?type=text&type=input&type=text&pageSize=2`;
     const first = await h.request('GET', filtered, { user: 'bob' });
     expect(first.status).toBe(200);
@@ -1022,14 +1228,14 @@ describe('admin API', () => {
     ).toBe(404);
   });
 
-  it("lets a personal runner's owner share it with the team", async () => {
+  it('prevents personal requests from sharing a runner', async () => {
     h = await createHarness();
     const runner = await h.registerRunner({
       trust: 'ownerOnly',
       ownerUserId: 'bob',
     });
-    const path = `/agents/runners/${runner.runnerId}`;
-    const mine = await h.request('GET', '/agents/runners', {
+    const path = `/me/agents/runners/${runner.runnerId}`;
+    const mine = await h.request('GET', '/me/agents/runners', {
       user: 'bob',
     });
     expect(mine.body.data).toEqual([
@@ -1040,7 +1246,8 @@ describe('admin API', () => {
       }),
     ]);
     expect(
-      (await h.request('GET', '/agents/runners', { user: 'carol' })).body.data,
+      (await h.request('GET', '/me/agents/runners', { user: 'carol' })).body
+        .data,
     ).toEqual([]);
     expect(
       (
@@ -1050,19 +1257,19 @@ describe('admin API', () => {
           body: { trust: 'team' },
         })
       ).status,
-    ).toBe(403);
+    ).toBe(404);
     const shared = await h.request('PATCH', path, {
       user: 'bob',
       body: { trust: 'team' },
     });
-    expect(shared.body.data.trust).toBe('team');
+    expect(shared.status).toBe(403);
   });
 
   it('lets owners and shared runner managers choose tools without granting other settings', async () => {
     h = await createHarness();
     const token = await h.request(
       'POST',
-      '/agents/runners/registrationTokens',
+      '/me/agents/runners/registrationTokens',
       { user: 'bob', body: { enabledTools: ['codex'] } },
     );
     expect(token.status).toBe(201);
@@ -1070,14 +1277,18 @@ describe('admin API', () => {
       trust: 'ownerOnly',
       enabledTools: ['codex'],
     });
-    const none = await h.request('POST', '/agents/runners/registrationTokens', {
-      user: 'bob',
-      body: { enabledTools: [] },
-    });
+    const none = await h.request(
+      'POST',
+      '/me/agents/runners/registrationTokens',
+      {
+        user: 'bob',
+        body: { enabledTools: [] },
+      },
+    );
     expect(none.status).toBe(400);
     const unknown = await h.request(
       'POST',
-      '/agents/runners/registrationTokens',
+      '/me/agents/runners/registrationTokens',
       { user: 'bob', body: { enabledTools: ['unknown-tool'] } },
     );
     expect(unknown.status).toBe(400);
@@ -1090,28 +1301,28 @@ describe('admin API', () => {
     });
     const online = async () =>
       (
-        await h.request('GET', '/agents', {
+        await h.request('GET', '/settings/agents', {
           user: 'alice',
           can: ['agents.agents/read'],
         })
       ).body.data.find((agent: { id: string }) => agent.id === agentId).runners
         .team;
     expect(await online()).toBe(0);
-    const listed = await h.request('GET', '/agents/runners', {
+    const listed = await h.request('GET', '/me/agents/runners', {
       user: 'bob',
     });
     expect(listed.body.data).toEqual([
       expect.objectContaining({ id: runner.runnerId, enabledTools: ['codex'] }),
     ]);
 
-    const path = `/agents/runners/${runner.runnerId}`;
+    const path = `/settings/agents/runners/${runner.runnerId}`;
     const reader = await h.request('PATCH', path, {
       user: 'carol',
       can: ['agents.agents/read', 'agents.runners/read'],
       body: { enabledTools: null },
     });
     expect(reader.status).toBe(403);
-    const owner = await h.request('PATCH', path, {
+    const owner = await h.request('PATCH', path.replace('/settings/', '/me/'), {
       user: 'bob',
       body: { enabledTools: ['claude', 'codex'] },
     });
@@ -1138,11 +1349,15 @@ describe('admin API', () => {
     });
     expect(
       (
-        await h.request('PATCH', `/agents/runners/${personal.runnerId}`, {
-          user: 'carol',
-          can: ['agents.runners/manage'],
-          body: { enabledTools: ['gemini'] },
-        })
+        await h.request(
+          'PATCH',
+          `/settings/agents/runners/${personal.runnerId}`,
+          {
+            user: 'carol',
+            can: ['agents.runners/manage'],
+            body: { enabledTools: ['gemini'] },
+          },
+        )
       ).status,
     ).toBe(403);
   });
@@ -1152,7 +1367,7 @@ describe('admin API', () => {
     const agentId = await h.createAgent();
     const set = await h.request(
       'PUT',
-      `/agents/variables/agent/${agentId}/API_KEY`,
+      `/settings/agents/variables/agent/${agentId}/API_KEY`,
       { user: 'alice', can: ADMIN, body: { value: 'k-123' } },
     );
     expect(set.status).toBe(503);
@@ -1167,7 +1382,7 @@ describe('admin API', () => {
   it('keeps variables sealed and write-only, reveals them on request and audits it', async () => {
     h = await createHarness();
     const agentId = await h.createAgent();
-    const base = `/agents/variables/agent/${agentId}`;
+    const base = `/settings/agents/variables/agent/${agentId}`;
     const set = await h.request('PUT', `${base}/API_KEY`, {
       user: 'alice',
       can: ADMIN,
@@ -1241,7 +1456,7 @@ describe('admin API', () => {
     // A scope nobody registered is not one; a working directory's: nobody decides without the application.
     expect(
       (
-        await h.request('GET', '/agents/variables/team/t-1', {
+        await h.request('GET', '/me/agents/variables/team/t-1', {
           user: 'alice',
           can: ADMIN,
         })
@@ -1249,7 +1464,7 @@ describe('admin API', () => {
     ).toBe(404);
     expect(
       (
-        await h.request('GET', '/agents/variables/workdir/res-1', {
+        await h.request('GET', '/me/agents/variables/workdir/res-1', {
           user: 'alice',
           can: ADMIN,
         })
@@ -1263,7 +1478,7 @@ describe('admin API', () => {
     });
     expect(
       (
-        await h.request('PUT', '/agents/variables/team/t-1/DB_URL', {
+        await h.request('PUT', '/me/agents/variables/team/t-1/DB_URL', {
           user: 'member',
           body: { value: 'x' },
         })
@@ -1271,7 +1486,7 @@ describe('admin API', () => {
     ).toBe(403);
     expect(
       (
-        await h.request('PUT', '/agents/variables/team/t-1/DB_URL', {
+        await h.request('PUT', '/me/agents/variables/team/t-1/DB_URL', {
           user: 'lead',
           body: { value: 'x' },
         })

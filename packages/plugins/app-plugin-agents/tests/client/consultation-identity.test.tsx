@@ -99,8 +99,8 @@ it.each([false, true])(
         data: query.after ? [] : [original],
         meta: { lastSeq: 1 },
       }),
-      'agents/agentNames': () => [{ id: 'manager', name, nameText: null }],
-      'agents/runs/completed': () => ({ agentId: 'manager' }),
+      'me/agents/agentNames': () => [{ id: 'manager', name, nameText: null }],
+      'me/agents/runs/completed': () => ({ agentId: 'manager' }),
     });
     const { result } = renderHook(
       () => {
@@ -149,8 +149,8 @@ it.each([403, 404])(
   'distinguishes a refused run from a missing run (%s)',
   async (status) => {
     resetApi({
-      'agents/agentNames': () => [{ id: 'manager', name: 'Visible name' }],
-      'agents/runs/completed': () => {
+      'me/agents/agentNames': () => [{ id: 'manager', name: 'Visible name' }],
+      'me/agents/runs/completed': () => {
         throw new FakeApiError(status);
       },
     });
@@ -172,7 +172,7 @@ it.each([403, 404])(
 it('does not leak the snapshot on a directory refusal, including after previously resolving it', async () => {
   let refused = false;
   resetApi({
-    'agents/agentNames': () => {
+    'me/agents/agentNames': () => {
       if (refused) throw new FakeApiError(403);
       return [{ id: 'manager', name: 'Visible name' }];
     },
@@ -191,7 +191,7 @@ it('does not leak the snapshot on a directory refusal, including after previousl
 it('uses an explicitly marked snapshot only after a successful lookup finds no subject', async () => {
   let release: (value: unknown[]) => void = () => {};
   resetApi({
-    'agents/agentNames': () =>
+    'me/agents/agentNames': () =>
       new Promise<unknown[]>((resolve) => {
         release = resolve;
       }),

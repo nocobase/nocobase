@@ -65,6 +65,98 @@ it('resolves users to their account email and composes one email to them', async
   await email.close?.();
 });
 
+const route = { type: 'route', path: '/approvals/42?tab=items#total' } as const;
+const recipients = [{ address: 'alice@example.test' }];
+const publicOrigin = 'https://apps.example.test:8443';
+
+it('sends the rendered text and HTML unchanged on all email channels with a valid public origin', async () => {
+  const context = {
+    channelName: 'mail',
+    container: container(false).services,
+    publicOrigin: publicOrigin + '/',
+    publicBasePath: '/main',
+  };
+  const channels = [
+    new EmailChannel(context, { type: 'email' }),
+    new SmtpChannel(context, {
+      type: 'smtp',
+      host: 'mail.example.test',
+      port: 587,
+      from: 'a@example.test',
+    }),
+    new ResendChannel(context, {
+      type: 'resend',
+      apiKey: 'key',
+      from: 'a@example.test',
+    }),
+  ];
+  try {
+    for (const channel of channels) {
+      expect(channel.diagnose()).toEqual([]);
+      const message = channel.compose(
+        { ...content, target: route, html: '<p>Hi</p>' },
+        recipients,
+      );
+      expect(message.text).toBe(content.body);
+      expect(message.html).toBe('<p>Hi</p>');
+      const htmlOnly = channel.compose(
+        {
+          ...content,
+          body: '',
+          html: '<p>Details</p>',
+          target: { type: 'url', url: 'https://docs.example.test/task' },
+        },
+        recipients,
+      );
+      expect(htmlOnly.text).toBe('');
+      expect(htmlOnly.html).toBe('<p>Details</p>');
+    }
+  } finally {
+    await Promise.all(channels.map((channel) => channel.close()));
+  }
+});
+
+it.each([
+  undefined,
+  '',
+  'invalid',
+  'ftp://apps.example.test',
+  'http://localhost:13000',
+  'https://user:pass@apps.example.test',
+  publicOrigin + '/path',
+  publicOrigin + '?tenant=team',
+  publicOrigin + '#fragment',
+  'https://apps.example.test\\other',
+])(
+  'sends without a route link and keeps tests available for origin %s',
+  async (origin) => {
+    const email = new EmailChannel(
+      {
+        channelName: 'mail',
+        container: container(false).services,
+        publicOrigin: origin,
+      },
+      { type: 'email' },
+    );
+    try {
+      const message = email.compose({ ...content, target: route }, recipients);
+      expect(email.validateMessage(message).message.text).toBe(content.body);
+      expect(email.diagnose()).toEqual([
+        {
+          message: expect.objectContaining({
+            key: 'issues.emailOrigin',
+            defaultValue: expect.stringMatching(
+              /app\.publicOrigin.*APP_PUBLIC_ORIGIN/u,
+            ),
+          }),
+        },
+      ]);
+    } finally {
+      await email.close();
+    }
+  },
+);
+
 it('reaches nobody by email without the authentication plugin', async () => {
   const { services } = container(false);
   const email = new EmailChannel(
@@ -109,6 +201,42 @@ it('summarizes channel settings without any secret', () => {
   expect(EmailChannel.contributor).toBe(
     '@nocobase/app-plugin-notification-providers',
   );
+  expect(
+    DingTalkWebhookChannel.summarize({
+      type: 'dingtalk-webhook',
+      webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=tk',
+    } as never),
+  ).toContainEqual({
+    label: expect.objectContaining({ key: 'summary.signingSecret' }),
+    value: 'not set',
+    status: 'unset',
+  });
+  // Feishu calls its signing option signature verification, so its secret is labelled after it.
+  expect(
+    FeishuWebhookChannel.fields.find((field) => field.key === 'secret')?.label,
+  ).toMatchObject({ key: 'summary.signatureVerificationSecret' });
+  expect(
+    DingTalkWebhookChannel.fields.find((field) => field.key === 'secret')
+      ?.label,
+  ).toMatchObject({ key: 'summary.signingSecret' });
+});
+
+it('asks for the signing secret of a DingTalk robot without one', () => {
+  const dingtalk = (secret?: string) =>
+    new DingTalkWebhookChannel(
+      { channelName: 'ops', container: new ServiceContainer() },
+      {
+        type: 'dingtalk-webhook',
+        webhookUrl: 'https://oapi.dingtalk.com/robot/send?access_token=tk',
+        ...(secret ? { secret } : {}),
+      } as never,
+    );
+  expect(dingtalk().diagnose()).toEqual([
+    {
+      message: expect.objectContaining({ key: 'issues.dingtalkSecret' }),
+    },
+  ]);
+  expect(dingtalk('sign-secret').diagnose()).toEqual([]);
 });
 
 it('composes a group message with the title, the body and an external link', () => {

@@ -2,15 +2,23 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { defineServerPlugin } from '@nocobase/app-server/plugins';
+import { Application } from '@nocobase/app-server/application';
 import {
   AppConfig,
+  configStoreRegistryToken,
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
+  defineConfigVariant,
 } from '@nocobase/app-server/config';
-import { MissingDatabaseDriversError } from '@nocobase/app-server/database';
+import { ServiceProvider } from '@nocobase/service-provider';
+import {
+  defineAppDatabaseConfig,
+  MissingDatabaseDriversError,
+} from '@nocobase/app-server/database';
 import sqliteDriver from '@nocobase/db-sqlite';
 
 import AppConfigCheck from '../src/commands/config/check.ts';
@@ -112,6 +120,28 @@ async function createRuntime(setup: Setup): Promise<{
   return { rootDir, runtime, destroyed: () => destroyed };
 }
 
+it('reports a variant residual as a warning with no database connection', async () => {
+  const { rootDir, runtime } = await createRuntime({
+    file: 'database:\n  connections:\n    main:\n      dialect: mysql\n      filename: leftover.sqlite\n',
+    sections: {
+      database: defineAppDatabaseConfig(() => ({ connections: {} })),
+    },
+  });
+  const result = await runConfigCheck({
+    rootDir,
+    loadRuntime: async () => runtime,
+    connect: 'never',
+  });
+  expect(result.findings).toContainEqual(
+    expect.objectContaining({
+      level: 'warning',
+      key: 'database.connections.main.filename',
+      message:
+        'database.connections.main.filename does not belong to dialect=mysql.',
+    }),
+  );
+});
+
 const SECRETS = `secrets:\n  keys:\n    - version: 1\n      key: ${'a'.repeat(64)}\n`;
 
 async function check(
@@ -129,6 +159,66 @@ async function check(
 }
 
 describe('runConfigCheck', () => {
+  it('checks plugin and provider requirements once without creating services', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS,
+      sections: { configured: defineAppConfig({ defaults: {} }) },
+    });
+    class Provider extends ServiceProvider {
+      static readonly requiredConfigSections = [
+        'readingList',
+        'configured',
+        'books',
+      ];
+      readonly name = 'reader';
+      override register() {
+        throw new Error('unexpected registration');
+      }
+    }
+    const definition = defineServerPlugin({
+      baseDir: rootDir,
+      packageName: '@example/reader',
+      requiredConfigSections: ['readingList'],
+      serviceProviders: [Provider],
+    });
+    const createApp = vi.fn();
+    const result = await runConfigCheck({
+      rootDir,
+      createApp,
+      loadRuntime: async () => ({
+        ...runtime,
+        plugins: {
+          appPackageName: 'fixture',
+          plugins: [
+            {
+              definition,
+              metadata: {
+                packageName: definition.packageName,
+                rootDir,
+                baseDir: rootDir,
+                version: '1.0.0',
+                jobLocations: [],
+              },
+            },
+          ],
+        },
+      }),
+      connect: 'never',
+    });
+    expect(createApp).not.toHaveBeenCalled();
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      ['readingList', 'books'].map((section) =>
+        expect.objectContaining({
+          code: 'config-section-missing',
+          plugin: '@example/reader',
+          section,
+          fix: expect.stringContaining('server/config/index.ts'),
+        }),
+      ),
+    );
+  });
+
   it('reports what the sections declare and what the browser receives', async () => {
     const { result } = await check({
       file: `${SECRETS}billing:\n  trialDays: -1\n`,
@@ -193,6 +283,28 @@ describe('runConfigCheck', () => {
       }),
     ]);
   });
+
+  it.each(['kingbase', 'dameng', 'oceanbase'])(
+    'identifies the Pro registry for a missing %s dependency',
+    async (dialect) => {
+      const { result } = await check({
+        file:
+          SECRETS +
+          `database:\n  connections:\n    reports:\n      dialect: ${dialect}\n`,
+      });
+      expect(result.findings).toContainEqual(
+        expect.objectContaining({
+          code: 'driver-dependency',
+          dialect,
+          state: 'missing',
+          message: expect.stringContaining('https://pkg-v3.nocobase.com/'),
+          fix: expect.stringContaining(
+            `pnpm add --save-prod @nocobase/db-${dialect}`,
+          ),
+        }),
+      );
+    },
+  );
 
   it('distinguishes indirect, missing and uninstalled drivers and points a deployment to its sources', async () => {
     const { rootDir, runtime } = await createRuntime({
@@ -381,6 +493,11 @@ describe('runConfigCheck', () => {
             dialect: 'mysql',
             packageName: '@nocobase/db-mysql',
           },
+          {
+            connection: 'reports',
+            dialect: 'kingbase',
+            packageName: '@nocobase/db-kingbase',
+          },
         ]),
       );
 
@@ -389,12 +506,19 @@ describe('runConfigCheck', () => {
         expect.objectContaining({
           code: 'driver-missing',
           key: 'database.connections.main',
+          message: expect.not.stringContaining('https://pkg-v3.nocobase.com/'),
           fix: 'pnpm add @nocobase/db-postgres',
         }),
         expect.objectContaining({
           code: 'driver-missing',
           key: 'database.connections.analytics',
           fix: 'pnpm add @nocobase/db-mysql',
+        }),
+        expect.objectContaining({
+          code: 'driver-missing',
+          key: 'database.connections.reports',
+          message: expect.stringContaining('https://pkg-v3.nocobase.com/'),
+          fix: 'pnpm add @nocobase/db-kingbase',
         }),
       ]);
     });
@@ -507,6 +631,246 @@ describe('config check --json', () => {
     return { output, destroyed, rootDir };
   };
 
+  const memoryStoreProvider = (
+    name: string,
+    entries: Record<string, unknown>,
+    options?: { readonly requiresDatabase?: boolean },
+  ) =>
+    class TestStoreProvider extends ServiceProvider<Application<AppConfig>> {
+      public readonly name: string = `test/${name}-store`;
+      public override register(): void {
+        this.app.container.resolve(configStoreRegistryToken).register(
+          name,
+          () => ({
+            name,
+            shared: false,
+            read: () => Promise.resolve({ revision: '1', entries }),
+            write: () => Promise.reject(new Error('read-only')),
+          }),
+          options,
+        );
+      }
+    };
+
+  it('lists saved restart paths and orphaned store records without starting providers', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS + '\nconfig:\n  store:\n    type: memory\n',
+      sections: {
+        feature: defineAppConfig({
+          defaults: { enabled: false },
+          writable: true,
+        }),
+      },
+    });
+    const result = await runConfigCheck({
+      rootDir,
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.addServiceProvider(
+          memoryStoreProvider('memory', {
+            'feature.enabled': true,
+            'feature.removed': true,
+          }),
+        );
+        return app;
+      },
+    });
+    expect(result).toMatchObject({
+      pendingRestart: ['feature.enabled'],
+      pendingRestartAll: [],
+      findings: expect.arrayContaining([
+        expect.objectContaining({
+          code: 'CONFIG_STORE_ORPHAN',
+          key: 'feature.removed',
+        }),
+      ]),
+    });
+  });
+
+  it('lists stored values the secrets keys cannot open with the command that resolves them', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS + '\nconfig:\n  store:\n    type: database\n',
+      sections: {
+        feature: defineAppConfig({
+          defaults: {
+            token: null as string | null,
+            password: null as string | null,
+          },
+          writable: true,
+          secret: ['token', 'password'],
+        }),
+      },
+    });
+    // A sealing store that could not decrypt one entry, as the database store reports after a key change.
+    const store = {
+      name: 'database',
+      shared: true,
+      read: async () => ({
+        revision: '3',
+        entries: {},
+        unsealable: [
+          { path: 'feature.token', reason: 'keyMismatch' as const },
+          // Plain text a migration moved to the secret path.
+          { path: 'feature.password', reason: 'plaintext' as const },
+        ],
+      }),
+      write: () => Promise.reject(new Error('read-only')),
+    };
+    class UnsealableStoreProvider extends ServiceProvider<
+      Application<AppConfig>
+    > {
+      public readonly name: string = 'test/unsealable-store';
+      public override register(): void {
+        this.app.container
+          .resolve(configStoreRegistryToken)
+          .register('database', () => store);
+      }
+    }
+    const result = await runConfigCheck({
+      rootDir,
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.addServiceProvider(UnsealableStoreProvider);
+        return app;
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.findings).toContainEqual({
+      level: 'warning',
+      code: 'CONFIG_STORE_UNSEALABLE',
+      key: 'feature.token',
+      message: expect.stringContaining('unset it to restore the default'),
+      fix: 'pnpm nocobase config unset feature.token --target store',
+    });
+    expect(result.findings).toContainEqual({
+      level: 'warning',
+      code: 'CONFIG_STORE_UNSEALABLE',
+      key: 'feature.password',
+      message: expect.stringContaining('kept unencrypted'),
+      fix: 'pnpm nocobase config unset feature.password --target store',
+    });
+  });
+
+  it('validates with the stored values startup applies', async () => {
+    const check = async (entries: Record<string, unknown>) => {
+      const { rootDir, runtime } = await createRuntime({
+        file:
+          SECRETS +
+          '\nfeature:\n  level: loud\nconfig:\n  store:\n    type: memory\n',
+        sections: {
+          feature: defineAppConfig({
+            defaults: { level: 'info' },
+            writable: true,
+            validate: (value: { level: string }, context) => {
+              if (!['info', 'debug'].includes(value.level))
+                context.error('level', 'is not a supported level.');
+            },
+          }),
+        },
+      });
+      return runConfigCheck({
+        rootDir,
+        loadRuntime: async () => runtime,
+        createApp: ({ config, paths }) => {
+          const app = new Application({ config, paths });
+          app.addServiceProvider(memoryStoreProvider('memory', entries));
+          return app;
+        },
+      });
+    };
+    // A valid stored value replaces the invalid deployment value, so the application starts.
+    const corrected = await check({ 'feature.level': 'debug' });
+    expect(corrected.findings).not.toContainEqual(
+      expect.objectContaining({ key: 'feature.level' }),
+    );
+    expect(corrected.ok).toBe(true);
+    // Without the stored value the deployment value still stops startup.
+    const invalid = await check({});
+    expect(invalid.ok).toBe(false);
+    expect(invalid.findings).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        key: 'feature.level',
+        message: expect.stringContaining('is not a supported level.'),
+      }),
+    );
+    expect(invalid.findings).not.toContainEqual(
+      expect.objectContaining({ code: 'CONFIG_STORE_UNAVAILABLE' }),
+    );
+  });
+
+  it('warns with CONFIG_STORE_DISABLED and registered backends when config.store.type is unregistered', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS + '\nconfig:\n  store:\n    type: nacos\n',
+    });
+    const result = await runConfigCheck({
+      rootDir,
+      connect: 'never',
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.addServiceProvider(memoryStoreProvider('memory', {}));
+        return app;
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.findings).toContainEqual(
+      expect.objectContaining({
+        level: 'warning',
+        code: 'CONFIG_STORE_DISABLED',
+        key: 'config.store.type',
+        message: expect.stringContaining('(registered: memory)'),
+      }),
+    );
+  });
+
+  it('skips reading a non-database configuration store when connect is never', async () => {
+    const read = vi.fn(async () => ({
+      revision: '1',
+      entries: { 'feature.enabled': true },
+    }));
+    class ExternalStoreProvider extends ServiceProvider<
+      Application<AppConfig>
+    > {
+      public readonly name: string = 'test/external-store';
+      public override register(): void {
+        this.app.container.resolve(configStoreRegistryToken).register(
+          'nacos',
+          () => ({
+            name: 'nacos',
+            shared: true,
+            read,
+            write: () => Promise.reject(new Error('read-only')),
+          }),
+          { requiresDatabase: false },
+        );
+      }
+    }
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS + '\nconfig:\n  store:\n    type: nacos\n',
+      sections: {
+        feature: defineAppConfig({
+          defaults: { enabled: false },
+          writable: true,
+        }),
+      },
+    });
+    const result = await runConfigCheck({
+      rootDir,
+      connect: 'never',
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => {
+        const app = new Application({ config, paths });
+        app.addServiceProvider(ExternalStoreProvider);
+        return app;
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it('returns findings, connections and what the browser receives', async () => {
     const { output, destroyed, rootDir } = await run({
       file: `${SECRETS}databse:\n  x: 1\n`,
@@ -535,6 +899,42 @@ describe('config check --json', () => {
     expect(destroyed()).toBe(true);
   });
 
+  it('reports a plugin variant targeting an undeclared group as CONFIG_INVALID', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file: SECRETS,
+      sections: { delivery: defineAppConfig({ defaults: {} }) },
+    });
+    runtime.config.registerConfigVariants([
+      defineConfigVariant({
+        section: 'delivery',
+        group: 'providers.*',
+        variant: 'custom',
+        fields: {},
+      }),
+    ]);
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigCheck, {
+        rootDir,
+        loadRuntime: async () => runtime,
+      }),
+      ['--json', '--no-connect'],
+      rootDir,
+    );
+    expect(output.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_INVALID',
+        details: {
+          findings: expect.arrayContaining([
+            expect.objectContaining({
+              level: 'error',
+              key: 'delivery.providers.*',
+            }),
+          ]),
+        },
+      },
+    });
+  });
+
   it('fails with CONFIG_INVALID and keeps every finding in details', async () => {
     const { output, destroyed } = await run({
       file: `${SECRETS}auth:\n  secret: replace-with-a-unique-secret\ndatabse:\n  x: 1\n`,
@@ -548,6 +948,10 @@ describe('config check --json', () => {
       error: {
         code: 'CONFIG_INVALID',
         message: expect.stringContaining('1 error'),
+        suggestions: [
+          { message: expect.stringContaining('openssl rand -hex 32') },
+          { message: expect.stringContaining('Retry:') },
+        ],
         details: { mode: 'source', connections: [], public: {} },
       },
     });

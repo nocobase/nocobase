@@ -1,4 +1,6 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../../shared.js';
 import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { cn } from 'cn';
@@ -6,8 +8,12 @@ import { cn } from 'cn';
 import { Button } from '#components/ui/button';
 import { XIcon } from 'lucide-react';
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props): React.ReactElement {
-  return <DialogPrimitive.Root data-slot='dialog' {...props} />;
+function Dialog({
+  backDismiss,
+  ...props
+}: DialogPrimitive.Root.Props & { backDismiss?: boolean }): React.ReactElement {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return <DialogPrimitive.Root data-slot='dialog' {...props} {...dismiss} />;
 }
 
 function DialogTrigger({
@@ -52,7 +58,7 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
 }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   return (
     <DialogPortal>
       {/* Base UI leaves out the backdrop of a dialog opened inside another one; render it anyway, so the layer below
@@ -73,7 +79,7 @@ function DialogContent({
             render={
               <Button
                 variant='ghost'
-                className='absolute top-2 right-2'
+                className='absolute top-2 end-2 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
                 size='icon-sm'
               />
             }
@@ -108,7 +114,7 @@ function DialogFooter({
 }: React.ComponentProps<'div'> & {
   showCloseButton?: boolean;
 }): React.ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   return (
     <div
       data-slot='dialog-footer'

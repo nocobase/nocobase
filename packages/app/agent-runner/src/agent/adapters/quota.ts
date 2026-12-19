@@ -1,5 +1,9 @@
 /** Translate only structured quota evidence; never infer reset times from prose. */
-import type { QuotaReport, QuotaWindow } from '@nocobase/agent-protocol';
+import {
+  antigravityQuotaTarget,
+  type QuotaReport,
+  type QuotaWindow,
+} from '@nocobase/agent-protocol';
 const object = (value: unknown): Record<string, unknown> =>
   value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 const reset = (value: unknown): string | null =>
@@ -126,4 +130,67 @@ export function codexQuota(
   return windows.length
     ? { windows, ...(replacesUsage ? { replacesUsage: true } : {}) }
     : undefined;
+}
+
+/** Only the leased model's group can affect admission or determine when the interrupted run may resume. */
+export function antigravityQuota(
+  value: unknown,
+  model: string,
+  exhausted = false,
+  defaultModel = '',
+): QuotaReport | undefined {
+  const location = antigravityQuotaTarget(model);
+  const group = model ? location : antigravityQuotaTarget(defaultModel);
+  const windows = new Map<string, QuotaWindow>();
+  const groups = object(object(object(value).command).data).groups;
+  if (group.scope === 'provider' && Array.isArray(groups)) {
+    const name =
+      group.target === 'gemini' ? 'Gemini Models' : 'Claude and GPT models';
+    const buckets = object(
+      groups.find((item) => object(item).name === name),
+    ).buckets;
+    if (Array.isArray(buckets))
+      for (const item of buckets) {
+        const {
+          window,
+          remaining_fraction: left,
+          reset_time: time,
+        } = object(item);
+        const key =
+          window === '5h'
+            ? 'five_hour'
+            : window === 'weekly'
+              ? 'seven_day'
+              : undefined;
+        if (
+          !key ||
+          typeof left !== 'number' ||
+          !Number.isFinite(left) ||
+          left > 1
+        )
+          continue;
+        const resetsAt =
+          typeof time === 'string' &&
+          /^\d{4}-\d\d-\d\dT/.test(time) &&
+          Number.isFinite(Date.parse(time))
+            ? new Date(time).toISOString()
+            : null;
+        windows.set(key, {
+          ...location,
+          window: key,
+          usedPercent: (1 - Math.max(0, left)) * 100,
+          resetsAt,
+          exhausted: left <= 0,
+        });
+      }
+  }
+  if (exhausted && ![...windows.values()].some((w) => w.exhausted)) {
+    windows.set('account', {
+      ...location,
+      window: 'account',
+      resetsAt: null,
+      exhausted: true,
+    });
+  }
+  return windows.size ? { windows: [...windows.values()] } : undefined;
 }

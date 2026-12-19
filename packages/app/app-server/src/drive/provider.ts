@@ -12,10 +12,12 @@ import { driveManagerToken } from './token.js';
 export class DriveProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-server/drive';
 
+  private drive?: AppDriveConfig;
+
   public override register(): void {
-    const drive = this.getDriveConfig();
+    // Registration precedes store attachment. Capture the effective disks at boot or first use.
     this.app.container.singleton(driveManagerToken, () =>
-      createDriveManager(drive),
+      createDriveManager(this.getDriveConfig()),
     );
   }
 
@@ -24,6 +26,9 @@ export class DriveProvider extends ServiceProvider<AppPluginApplication> {
   }
 
   private getDriveConfig(): AppDriveConfig {
-    return resolveAppDriveConfig(this.app.config)!;
+    return (this.drive ??= resolveAppDriveConfig(
+      this.app.config,
+      this.app.paths,
+    )!);
   }
 }

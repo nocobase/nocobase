@@ -22,6 +22,31 @@ const jaJP: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'アプリ CLI',
+        description:
+          '外部のコーディングエージェントからアプリ CLI をインストールして使用します。',
+        actions: {
+          use: {
+            title: '外部エージェントで使用',
+            description:
+              'アプリ CLI をダウンロードし、外部のコーディングエージェントからサインインします。',
+            all: 'アプリ CLI を使用',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'MCP クライアント',
+        description: 'API キーで外部の AI クライアントを接続します。',
+        actions: {
+          use: {
+            title: 'MCP を使用',
+            description:
+              'MCP アクセスを通じて外部の AI クライアントをアプリケーションに接続します。呼び出し元に許可された範囲に限られます。',
+            all: 'MCP を使用',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -30,8 +55,10 @@ const jaJP: LocaleResource<typeof enUS> = {
         prices: 'モデルの価格',
         services: 'モデルサービス',
         skills: 'スキル',
+        mcp: 'MCP アクセス',
       },
     },
+    mcpSettings: { read: '設定を表示', manage: '設定を管理' },
     actions: {
       read: '表示',
       manage: '管理する',
@@ -39,6 +66,10 @@ const jaJP: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'モデルサービスの管理ではプロバイダーのキーを書き込みます。人のみが実行できます。',
+      cliUse:
+        'アプリ CLI のインストールにはサインインした本人が必要です。API キーではダウンロードトークンを発行できません。',
+      mcpManage:
+        'MCP アクセスの公開範囲の変更はサインインしたユーザー本人が行う必要があり、API キーでは行えません。',
     },
     keyScopes: {
       agents: {

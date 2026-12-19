@@ -7,6 +7,7 @@ import {
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 
+import packageMetadata from '../../package.json' with { type: 'json' };
 import {
   INVITE_ROUTE_ID,
   RoleSelection,
@@ -20,6 +21,8 @@ import users from '../../client/plugin.js';
 import { UsersClientServiceProvider } from '../../client/service-provider.js';
 import UserFormPage from '../../client/pages/users/user-form.js';
 import UsersPage from '../../client/pages/users/users.js';
+import EjectedUserForm from '../fixtures/ejected-phone/user-form.js';
+import EjectedUsersPage from '../fixtures/ejected-phone/users.js';
 
 const resolve = (
   registration: ReturnType<typeof users>,
@@ -81,7 +84,10 @@ describe('@nocobase/app-plugin-users Client routes', () => {
     expect(list).toMatchObject({
       path: '/settings/users',
       auth: 'required',
-      authz: { resource: { type: 'user', id: '*' }, action: 'read' },
+      authz: {
+        resource: { type: 'page', id: 'settings.users' },
+        action: 'access',
+      },
       navigation: {
         title: 'management.users',
         description: 'management.usersDescription',
@@ -90,7 +96,7 @@ describe('@nocobase/app-plugin-users Client routes', () => {
     });
     expect(byId(routes, USER_CREATE_ROUTE_ID)).toMatchObject({
       path: '/settings/users/create',
-      authz: { resource: { type: 'user', id: '*' }, action: 'create' },
+      authz: { resource: { type: 'resource', id: 'users' }, action: 'create' },
       presentation: { kind: 'dialog', title: 'management.newUser' },
     });
     expect(byId(routes, USER_EDIT_ROUTE_ID)).toMatchObject({
@@ -106,7 +112,9 @@ describe('@nocobase/app-plugin-users Client routes', () => {
   }, 15_000);
 
   it('exports the user form and API client for applications that replace a page', () => {
-    expect(UserForm).toBe(UserFormPage);
+    // Loaded on first render, so the entry does not import the page that imports it.
+    expect(UserForm).toMatchObject({ $$typeof: Symbol.for('react.lazy') });
+    expect(UserFormPage).toEqual(expect.any(Function));
     expect(RoleSelection).toEqual(expect.any(Function));
     expect(UsersClient).toEqual(expect.any(Function));
   });
@@ -126,24 +134,48 @@ describe('@nocobase/app-plugin-users Client routes', () => {
     expect(byId(routes, USER_EDIT_ROUTE_ID).presentation?.kind).toBe('drawer');
   }, 15_000);
 
-  it('replaces all three pages when each is overridden', async () => {
+  it('replaces all three pages with ejected copies, keeping the dialog and drawer', async () => {
+    // What `nocobase plugin eject` registers for the three pages: each copy inherits the presentation of its route.
     const routes = applyClientRouteComponentOverrides(
       resolve(users()),
-      defineClientRouteComponentOverrides([
-        { routeId: USERS_ROUTE_ID, componentLoader: replacement('MyUsers') },
-        {
-          routeId: USER_CREATE_ROUTE_ID,
-          componentLoader: replacement('MyCreate'),
-        },
-        { routeId: USER_EDIT_ROUTE_ID, componentLoader: replacement('MyEdit') },
-      ]),
+      defineClientRouteComponentOverrides(
+        [
+          [USERS_ROUTE_ID, EjectedUsersPage],
+          [USER_CREATE_ROUTE_ID, EjectedUserForm],
+          [USER_EDIT_ROUTE_ID, EjectedUserForm],
+        ].map(([routeId, page]) => ({
+          routeId: routeId as string,
+          componentLoader: () =>
+            Promise.resolve({ default: page as () => null }),
+          presentation: 'inherit' as const,
+        })),
+      ),
     );
-    expect((await component(routes, USERS_ROUTE_ID)).name).toBe('MyUsers');
-    expect((await component(routes, USER_CREATE_ROUTE_ID)).name).toBe(
-      'MyCreate',
-    );
-    expect((await component(routes, USER_EDIT_ROUTE_ID)).name).toBe('MyEdit');
+    expect(await component(routes, USERS_ROUTE_ID)).toBe(EjectedUsersPage);
+    expect(await component(routes, USER_CREATE_ROUTE_ID)).toBe(EjectedUserForm);
+    expect(await component(routes, USER_EDIT_ROUTE_ID)).toBe(EjectedUserForm);
+    expect(byId(routes, USERS_ROUTE_ID).presentation).toBeUndefined();
+    expect(byId(routes, USER_CREATE_ROUTE_ID).presentation).toEqual({
+      kind: 'dialog',
+      title: 'management.newUser',
+    });
+    expect(byId(routes, USER_EDIT_ROUTE_ID).presentation).toEqual({
+      kind: 'drawer',
+      title: 'management.editUser',
+    });
   });
+
+  // `nocobase plugin eject` registers a client unit's copy as the component of the route `<package>:<unit>`.
+  it.each(Object.entries(packageMetadata.nocobase.ejectable.client))(
+    'names by the ejectable unit %s the route whose page is %s',
+    async (unit, file) => {
+      const routes = resolve(users());
+      const page = (await import(`../../${file}`)) as { default: unknown };
+      expect(await component(routes, `${packageMetadata.name}:${unit}`)).toBe(
+        page.default,
+      );
+    },
+  );
 
   it('lets an application replace the invitation page without changing its identity', () => {
     const inviteComponentLoader = () =>

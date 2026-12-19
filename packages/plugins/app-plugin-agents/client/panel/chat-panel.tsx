@@ -1,11 +1,14 @@
-import { useContext, useState, type ReactElement } from 'react';
-import { HeaderChoiceSlotContext } from './header-slot.js';
+import { useContext, useMemo, useState, type ReactElement } from 'react';
 import {
   CapturingPageDraftContext,
   PageDraftStoreContext,
   useChatPanel,
 } from '../chat.js';
 import { ConversationPanelFrame } from './panel-frame.js';
+import {
+  PanelNavigationContext,
+  type PanelNavigationValue,
+} from './panel-navigation.js';
 import { ConversationPanelBody } from './panel-body.js';
 import { ConversationView } from './conversation-view.js';
 import { HistoryList } from './history-list.js';
@@ -24,34 +27,65 @@ export interface ChatPanelProps {
  */
 export function ChatPanel({ width }: ChatPanelProps = {}): ReactElement | null {
   const store = useContext(PageDraftStoreContext);
-  const [choiceSlot, setChoiceSlot] = useState<HTMLElement | null>(null);
   const panel = useChatPanel();
   const { t } = useChatTranslation();
+  const { selectConversation, focusComposer, setView } = panel;
+  const [stacked, setStacked] = useState(false);
+  const [wasOpen, setWasOpen] = useState(panel.open);
+  if (panel.open !== wasOpen) {
+    setWasOpen(panel.open);
+    if (panel.open) setStacked(false);
+  }
+  const navigation = useMemo<PanelNavigationValue>(
+    () => ({
+      stacked,
+      openFromHistory: (conversationId) => {
+        setStacked(true);
+        selectConversation(conversationId);
+      },
+      openNewFromHistory: () => {
+        setStacked(true);
+        selectConversation(null);
+        focusComposer();
+      },
+      returnToConversation: () => {
+        setStacked(false);
+        setView('chat');
+      },
+      returnToHistory: () => {
+        setView('history');
+      },
+      reset: () => {
+        setStacked(false);
+      },
+    }),
+    [stacked, selectConversation, focusComposer, setView],
+  );
   if (!panel.available) return null;
   return (
-    <ConversationPanelFrame
-      title={t('chat.title')}
-      {...(width === undefined ? {} : { width })}
-    >
-      <ConversationPanelBody
-        historyHeader={<PanelHistoryHeader />}
-        history={
-          <HistoryList
-            activeId={panel.conversationId}
-            onOpen={panel.selectConversation}
-            onOpenPage={panel.openPage}
-            header={null}
-          />
-        }
-        conversation={
-          <CapturingPageDraftContext.Provider value={store}>
-            <HeaderChoiceSlotContext.Provider value={choiceSlot}>
-              <PanelHeader choiceSlot={setChoiceSlot} />
+    <PanelNavigationContext.Provider value={navigation}>
+      <ConversationPanelFrame
+        title={t('chat.title')}
+        {...(width === undefined ? {} : { width })}
+      >
+        <ConversationPanelBody
+          historyHeader={<PanelHistoryHeader />}
+          history={
+            <HistoryList
+              activeId={panel.conversationId}
+              onOpen={navigation.openFromHistory}
+              onOpenPage={panel.openPage}
+              header={null}
+            />
+          }
+          conversation={
+            <CapturingPageDraftContext.Provider value={store}>
+              <PanelHeader />
               <ConversationView conversationId={panel.conversationId} />
-            </HeaderChoiceSlotContext.Provider>
-          </CapturingPageDraftContext.Provider>
-        }
-      />
-    </ConversationPanelFrame>
+            </CapturingPageDraftContext.Provider>
+          }
+        />
+      </ConversationPanelFrame>
+    </PanelNavigationContext.Provider>
   );
 }

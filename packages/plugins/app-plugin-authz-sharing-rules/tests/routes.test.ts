@@ -1,3 +1,11 @@
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  inspectApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
+import metadata from '../package.json' with { type: 'json' };
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AuthorizationDeniedError,
@@ -5,20 +13,26 @@ import {
   type AuthorizationContext,
 } from '@nocobase/authorization/core';
 import type { SharingRule } from '@nocobase/authorization/sharing-rules';
-import { createAppAuthorization } from '@nocobase/app-plugin-authorization/server';
 import {
-  createSettingsRouter,
-  documentAuthorizationRoutes,
-} from '@nocobase/app-plugin-authorization/server/extension';
+  authorizationToken,
+  createAppAuthorization,
+} from '@nocobase/app-plugin-authorization/server';
+import {
+  authenticationToken,
+  type Auth,
+} from '@nocobase/app-plugin-authentication';
+import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
+import { ServiceContainer } from '@nocobase/service-provider';
+import { Hono } from 'hono';
+import plugin from '../server/plugin.js';
 import {
   ApiDocsService,
   findUndeclaredApiRoutes,
-  type ApiDocsTarget,
 } from '@nocobase/app-server/router';
 import { sharingRules } from '../server/authorization.js';
 
 const PATH = '/sharingRules';
-const SETTINGS = { type: 'settings', id: 'authorization.sharing-rules' };
+const SETTINGS = { type: 'resource', id: 'authorization.sharingRules' };
 
 class MemoryStore {
   readonly rules = new Map<string, SharingRule>();
@@ -46,7 +60,7 @@ const rule: SharingRule = {
   subjects: [{ type: 'user', id: 'alice' }],
 };
 
-function fixture(permitted = true) {
+function fixture(permitted = true, anonymous = false) {
   const store = new MemoryStore();
   const authz = createAppAuthorization({
     config: { plugins: [sharingRules({ store })] },
@@ -56,38 +70,88 @@ function fixture(permitted = true) {
     if (!permitted)
       throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
   });
-  const call = async (path: string, init?: RequestInit): Promise<Response> => {
-    const response = await authz.routes.handle({
-      request: new Request(`http://app/api/authorization${path}`, init),
-      path,
-      authorization: { require } as unknown as AuthorizationContext,
-    });
-    if (!response) throw new Error(`No route answered ${path}`);
-    return response;
+  const container = new ServiceContainer();
+  container.instance(authenticationToken, {
+    required: () => async (context, next) => {
+      if (anonymous) return context.body(null, 401);
+      await next();
+    },
+  } as Pick<Auth, 'required'> as Auth);
+  authz.middleware = () => async (context, next) => {
+    context.set(
+      'authz',
+      context.req.header('x-api-key')
+        ? authz.for({
+            principal: { type: 'user', id: 'alice' },
+            keyScope: {
+              keyId: 'test',
+              permissions: null,
+              allows: () => true,
+              objects: () => 'all',
+            },
+          })
+        : ({ require } as unknown as AuthorizationContext),
+    );
+    await next();
   };
+  container.instance(authorizationToken, authz);
+  const api = new Hono();
+  const app = {
+    appName: 'main',
+    publicBasePath: '',
+    config: new AppConfig(),
+    paths: createAppPaths({ rootDir: import.meta.dirname }),
+    router: api,
+    container,
+  };
+  const ready = Promise.all(
+    plugin.routes.map((route) => route.createRouter(app)),
+  );
+  const mounted = ready.then((routers) => {
+    for (const router of routers) api.route('/', router);
+    return api;
+  });
+  const call = async (path: string, init?: RequestInit): Promise<Response> =>
+    (await mounted).request(`/authorization${path}`, init);
   const json = (method: string, body: unknown): RequestInit => ({
     method,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return { authz, store, require, call, json };
+  return { authz, store, require, call, json, mounted, app };
 }
 
-describe('sharing rules through the authorization dispatcher', () => {
-  it('registers its settings item and route', () => {
+describe('sharing rules settings routes', () => {
+  it('maps both generations of settings IDs to the same rule actions', () => {
     const { authz } = fixture();
-    expect(
-      authz.resourceTypes.get('settings').items?.get(SETTINGS.id),
-    ).toMatchObject({
-      actions: ['read', 'create', 'update', 'delete'].map((name) =>
-        expect.objectContaining({ name }),
+    for (const id of ['authorization.sharing-rules', SETTINGS.id]) {
+      for (const [action, expected] of [
+        ['read', 'view'],
+        ['update', 'edit'],
+        ['create', 'create'],
+        ['delete', 'delete'],
+      ]) {
+        expect(
+          authz.resources.normalize({
+            resource: { type: 'settings', id },
+            action,
+          }),
+        ).toEqual({ resource: SETTINGS, action: expected });
+      }
+    }
+  });
+
+  it('registers its settings item and service', () => {
+    const { authz } = fixture();
+    expect(authz.resources.projection(SETTINGS.id)).toMatchObject({
+      actions: ['view', 'create', 'edit', 'delete'].map((name) =>
+        expect.objectContaining({ name, humanOnly: expect.anything() }),
       ),
     });
     expect(authz.ui.placementOf(SETTINGS)).toEqual({
       section: 'authorization',
       order: 20,
     });
-    expect(authz.routes.list()).toContain(PATH);
     expect('sharingRules' in authz).toBe(true);
   });
 
@@ -97,7 +161,7 @@ describe('sharing rules through the authorization dispatcher', () => {
       expect((await call(path)).status).toBe(200);
       expect(require).toHaveBeenLastCalledWith({
         resource: SETTINGS,
-        action: 'read',
+        action: 'view',
       });
     }
     // `orders` is registered for authorization but no database holds it, so it has no records to page.
@@ -108,7 +172,7 @@ describe('sharing rules through the authorization dispatcher', () => {
     });
     expect(require).toHaveBeenLastCalledWith({
       resource: SETTINGS,
-      action: 'read',
+      action: 'view',
     });
     expect((await call(`${PATH}/subjects/user`)).status).toBe(404);
   });
@@ -140,7 +204,7 @@ describe('sharing rules through the authorization dispatcher', () => {
     ).toBe(200);
     expect(require).toHaveBeenLastCalledWith({
       resource: SETTINGS,
-      action: 'update',
+      action: 'edit',
     });
     expect((await call(`${PATH}/missing`, json('PATCH', updated))).status).toBe(
       404,
@@ -205,8 +269,12 @@ describe('sharing rules through the authorization dispatcher', () => {
     });
     // A partial update changes only the fields it names.
     expect(
-      (await call(`${PATH}/orders-rule`, json('PATCH', { reason: 'Audit' })))
-        .status,
+      (
+        await call(
+          `${PATH}/orders-rule`,
+          json('PATCH', { reason: 'Audit', subjects: rule.subjects }),
+        )
+      ).status,
     ).toBe(200);
     expect(await (await call(PATH)).json()).toMatchObject({
       data: [
@@ -243,7 +311,10 @@ describe('sharing rules through the authorization dispatcher', () => {
     expect((await call(PATH, json('POST', second))).status).toBe(201);
     for (const response of [
       await call(PATH, json('POST', rule)),
-      await call(`${PATH}/second-rule`, json('PATCH', { key: rule.key })),
+      await call(
+        `${PATH}/second-rule`,
+        json('PATCH', { key: rule.key, subjects: rule.subjects }),
+      ),
     ]) {
       expect(response.status).toBe(409);
       await expect(response.json()).resolves.toMatchObject({
@@ -261,8 +332,12 @@ describe('sharing rules through the authorization dispatcher', () => {
     ]);
     // Keeping its own key is not a conflict.
     expect(
-      (await call(`${PATH}/second-rule`, json('PATCH', { key: 'second-rule' })))
-        .status,
+      (
+        await call(
+          `${PATH}/second-rule`,
+          json('PATCH', { key: 'second-rule', subjects: rule.subjects }),
+        )
+      ).status,
     ).toBe(200);
   });
 
@@ -284,7 +359,10 @@ describe('sharing rules through the authorization dispatcher', () => {
     for (const key of ['options', 'subjects', 'records'])
       for (const response of [
         await call(PATH, json('POST', { ...rule, key })),
-        await call(`${PATH}/orders-rule`, json('PATCH', { key })),
+        await call(
+          `${PATH}/orders-rule`,
+          json('PATCH', { key, subjects: rule.subjects }),
+        ),
       ]) {
         expect(response.status).toBe(400);
         await expect(response.json()).resolves.toMatchObject({
@@ -326,6 +404,30 @@ describe('sharing rules through the authorization dispatcher', () => {
       error: { fieldViolations: [{ field: 'actions.0.scopeKey' }] },
     });
   });
+
+  it.each([undefined, []])(
+    'requires recipients on create and update with subjects %j',
+    async (subjects) => {
+      const { call, json, store } = fixture();
+      const invalid = await call(PATH, json('POST', { ...rule, subjects }));
+      expect(store.rules.size).toBe(0);
+      expect((await call(PATH, json('POST', rule))).status).toBe(201);
+      const update = await call(
+        `${PATH}/${rule.key}`,
+        json('PATCH', { reason: 'Changed', subjects }),
+      );
+      for (const response of [invalid, update]) {
+        expect(response.status).toBe(400);
+        await expect(response.json()).resolves.toMatchObject({
+          error: {
+            reason: 'INVALID_INPUT',
+            fieldViolations: [{ field: 'subjects' }],
+          },
+        });
+      }
+      expect(await store.get(rule.key)).toEqual(rule);
+    },
+  );
 
   it('refuses a subject listed twice and names the repeated entry', async () => {
     const { call, json, store } = fixture();
@@ -373,23 +475,55 @@ describe('sharing rules through the authorization dispatcher', () => {
     ).toBe(400);
   });
 
+  it('publishes one independently guarded endpoint for each ejectable operation', async () => {
+    expect(
+      await validateEjectableManifest(path.resolve(import.meta.dirname, '..')),
+    ).toEqual([]);
+    const { app } = fixture(true, true);
+    for (const [operationId, file] of Object.entries(
+      metadata.nocobase.ejectable.server,
+    )) {
+      const { default: contribution } = (await import('../' + file)) as {
+        default: AppApiRouteContribution<AppPluginApplication>;
+      };
+      expect(plugin.routes).toContain(contribution);
+      const router = await contribution.createRouter(app);
+      const declarations = inspectApiRoutes(router, '');
+      expect(declarations).toEqual([expect.objectContaining({ operationId })]);
+      const { method, path } = declarations[0];
+      const response = await router.request(path.replace(/:[^/]+/g, 'test'), {
+        method,
+      });
+      expect({ operationId, status: response.status }).toEqual({
+        operationId,
+        status: 401,
+      });
+    }
+  });
+
+  it('refuses an API key even with an unrestricted credential scope before validating input', async () => {
+    const { mounted } = fixture();
+    const api = await mounted;
+    const routes = inspectApiRoutes(api, '');
+    expect(routes).toHaveLength(8);
+    for (const { method, path } of routes) {
+      const response = await api.request(path.replace(/:[^/]+/g, 'test'), {
+        method,
+        headers: { 'x-api-key': 'test' },
+      });
+      expect(response.status).toBe(403);
+    }
+  });
   it('declares its routes for the API document', async () => {
-    const { authz } = fixture();
-    const warnings: string[] = [];
-    // The routes behind the `/api/authorization` dispatcher, registered as the authorization plugin does, below an empty
-    // `/api` router.
+    const { mounted } = fixture();
     const docs = new ApiDocsService();
-    documentAuthorizationRoutes(docs, authz.routes, (message) =>
-      warnings.push(message),
-    );
     docs.attach({
-      api: createSettingsRouter() as unknown as ApiDocsTarget['api'],
+      api: await mounted,
       describe: () => ({ info: { title: 'Test', version: '1.0.0' } }),
     });
     expect(findUndeclaredApiRoutes(docs)).toEqual([]);
 
     const document = await docs.getDocument();
-    expect(warnings).toEqual([]);
     const operations = Object.entries(document.paths ?? {})
       .filter(([path]) => path.startsWith('/api/authorization/sharingRules'))
       .flatMap(([, item]) =>

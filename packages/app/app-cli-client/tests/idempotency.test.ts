@@ -16,6 +16,7 @@ import { renderCommandHelp } from '../src/dynamic/output.ts';
 import { fillRequest } from '../src/request.ts';
 import { parseCommandLine } from '../src/parse/arguments.ts';
 import { failureEnvelope, successEnvelope } from '../src/lib/envelope.ts';
+import { asCliError } from '../src/lib/command.ts';
 import { send } from '../src/dynamic/execute.ts';
 import { TEST_CLI } from './helpers.ts';
 import type { Session } from '../src/dynamic/session.ts';
@@ -352,6 +353,52 @@ describe('dedicated operation keys', () => {
       expect(fetcher).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('prints invalid fields with retry guidance and keeps them separate in JSON', async () => {
+    const fieldViolations = [
+      { field: 'value', description: 'Expected a number' },
+    ];
+    const call = await parseRestCall(command, [
+      '--value',
+      'A',
+      '--operation-key',
+      explicit,
+    ]);
+    const error = await executeRest(session, command, call, {
+      fetch: async () =>
+        Response.json(
+          {
+            error: {
+              code: 400,
+              status: 'INVALID_ARGUMENT',
+              reason: 'INVALID_INPUT',
+              domain: 'records',
+              message: 'Invalid input',
+              fieldViolations,
+            },
+          },
+          { status: 400 },
+        ),
+      stderr: () => undefined,
+    }).catch((error: unknown) => error);
+    expect(asCliError(error).message).toContain('value: Expected a number');
+    const envelope = failureEnvelope('record create', error);
+    expect(envelope).toMatchObject({
+      error: {
+        code: 'INVALID_INPUT',
+        message: expect.stringContaining('Query its status'),
+        suggestions: [],
+        details: {
+          operationKey: explicit,
+          requestStatus: 'responded',
+          fieldViolations,
+        },
+      },
+    });
+    expect(envelope).not.toMatchObject({
+      error: { message: expect.stringContaining('value: Expected a number') },
+    });
+  });
 
   it('checks abort before submission and preserves a valid explicit key', async () => {
     const fetcher = vi.fn();

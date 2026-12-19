@@ -14,6 +14,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runLogPath, runnerPaths } from '../src/lib/home.ts';
+import { spoolPaths } from '../src/core/events.ts';
 import ConfigSet from '../src/commands/config/set.ts';
 import { localCommand } from './command-fixture.ts';
 import { readRecords } from '../src/core/supervisor.ts';
@@ -904,6 +905,42 @@ describe('runner end to end', () => {
       5_000,
       'credentials removal',
     );
+  });
+
+  it('stops a running tool and reports why the server rejected its events', async () => {
+    const run = server.enqueue({
+      prompt: {
+        system: '',
+        session: 'fresh',
+        turn: 'say reject this batch\nhang',
+      },
+    });
+    let rejected = false;
+    server.eventRejection = (events) => {
+      if (!events.some((event) => event.content === 'reject this batch'))
+        return undefined;
+      rejected = true;
+      return 'events.0.tool: Invalid tool title';
+    };
+    await daemon();
+    const id = run.payload.run.id;
+    const pid = await waitFor(() => server.workerPid(id), 15_000, 'worker pid');
+    await waitFor(() => rejected, 10_000, 'server to reject the batch');
+    await waitFor(() => run.status === 'failed', 5_000, 'failure report');
+    expect(run.fail).toMatchObject({
+      reason: 'unknown',
+      detail: expect.stringContaining(
+        'INVALID_INPUT: events.0.tool: Invalid tool title',
+      ),
+    });
+    await waitFor(
+      () => !groupAlive(pid),
+      5_000,
+      'the process group to disappear',
+    );
+    const files = spoolPaths(runnerPaths(home).runsDir, id);
+    expect(existsSync(files.spool)).toBe(false);
+    expect(existsSync(files.ack)).toBe(false);
   });
 
   it('recovers an orphaned run after the daemon is killed with SIGKILL', async () => {

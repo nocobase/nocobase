@@ -8,6 +8,7 @@ import {
 import type { NodeServerConfig } from '@nocobase/app-server/node';
 
 const server: AppConfigFactory<NodeServerConfig> = defineAppConfig({
+  bootstrap: true,
   defaults: { host: '127.0.0.1', port: 13000, startLog: true },
   env: {
     APP_SERVER_HOST: envString('host', {

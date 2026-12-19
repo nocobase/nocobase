@@ -9,7 +9,14 @@ const zhTW: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
-  settings,
+  settings: {
+    ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: '此角色只能新增{{types}}。',
+      typeNotAllowed: '此角色不能新增{{type}}。',
+    },
+  },
   permissionSets: {
     builtIn: {
       root: '系統管理員',
@@ -24,6 +31,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     other: '其他',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: '使用預設資料範圍',
     actions: {
       assign: '管理作業',

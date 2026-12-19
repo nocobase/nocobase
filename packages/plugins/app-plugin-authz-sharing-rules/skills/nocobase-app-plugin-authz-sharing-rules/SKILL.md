@@ -7,9 +7,19 @@ description: Design, implement and verify sharing rules for NocoBase 3 business 
 
 A sharing rule adds selected records, or a record access selection, for the subjects it lists, provided they already hold the action. Sharing does not grant the operation, fields, page access or related records, and it cannot select all records. Grants, default access and sharing combine first; restriction rules then narrow the result.
 
-Read the installed `nocobase-app-plugin-authorization` Skill first for composite resources, data scopes, fields, server policy enforcement and inherited subjects. The package README at `node_modules/@nocobase/app-plugin-authz-sharing-rules/README.md` is the complete reference for the service, the HTTP routes and the exports; this Skill covers how to use them.
+Read the installed `nocobase-app-plugin-authorization` Skill first for unified resources, legacy composites, data scopes, fields, server policy enforcement and inherited subjects. The package README at `node_modules/@nocobase/app-plugin-authz-sharing-rules/README.md` is the complete reference for the service, the HTTP routes and the exports; this Skill covers how to use them.
 
 For sharing between departments, read the application development Skill's `references/organization/permission-design.md` first. A rule whose recipient is a department shares specific records with it; a viewer-relative department scope such as 本部门及下属部门 is computed for the viewer and cannot select another department's records. The guide's optional sharing section covers this plugin, and its core section says what remains with permission sets alone.
+
+## Ejectable pages and endpoints
+
+The `authz-sharing-rules` plugin owns `settingsSharingRules` at `/settings/sharing-rules` under Roles and permissions. Its page guard is `pageAccess('settings.sharingRules')`. Eject the page or its API endpoints from this plugin.
+
+Run `pnpm nocobase plugin eject authz-sharing-rules --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authz-sharing-rules authorizationListSharingRules
+```
 
 ## Development workflow
 
@@ -40,7 +50,7 @@ const authorization: AppConfigFactory<AuthorizationConfig> = defineAppConfig(
 export default authorization;
 ```
 
-During setup the factory registers the settings item `authorization.sharing-rules` (group `authorization`, actions `read`, `create`, `update`, `delete`) and its routes under `/api/authorization/sharingRules`, which the running application documents at `/api/swagger/docs` under the `Authorization` tag. Without the factory in the configuration the plugin adds no API and no route.
+The factory registers `authorization.sharingRules` on the `settings` surface. All four actions on `authorization.sharingRules` (`view`, `create`, `edit` and `delete`) require a signed-in person. API keys cannot manage rules. The server exposes `/api/authorization/sharingRules` when the factory is configured. See the `Authorization` tag at `/api/swagger/docs`.
 
 ## Service API
 
@@ -72,9 +82,9 @@ await rules.create(
 );
 ```
 
-A rule is `{ key, resource, actions, title?, subjects, reason? }` and each action is `{ action, scopeKey?, selection }`, where `selection` is `selection.records(ids)` or `selection.recordAccess(key, params?)`; `all` is refused. `create`, `update(key, rule)`, `delete(key)`, `get(key)`, `list()` and `withTransaction(connection)` validate before writing. A rule on a composite names the data scope in `scopeKey` and affects only that composite action's branch; a rule on a `database.collection` omits `scopeKey` and applies across every branch that reaches the collection. Neither form shares related records implicitly or replaces field and relation capabilities, and unrestricted identities skip every rule.
+A rule is `{ key, resource, actions, title?, subjects, reason? }` and each action is `{ action, scopeKey?, selection }`, where `selection` is `selection.records(ids)` or `selection.recordAccess(key, params?)`; `all` is refused. `create`, `update(key, rule)`, `delete(key)`, `get(key)`, `list()` and `withTransaction(connection)` validate before writing. A rule on a unified resource (`{ type: 'resource', id }`) or a legacy composite names its data scope in `scopeKey` and affects only that action's branch; a rule on a `database.collection` omits `scopeKey` and applies across every branch that reaches the collection. Neither form shares related records implicitly or replaces field and relation capabilities, and unrestricted identities skip every rule.
 
-The service is a trusted provisioning API. A custom HTTP caller must check the settings item with `requireSettings(authorization, 'authorization.sharing-rules', action)` and validate the rule with `validateDataScopeRule`, both from `@nocobase/app-plugin-authorization/server/extension`, as this plugin's own handler does. Through HTTP, a rule key may not be `options`, `subjects` or `records` (`RuleKeyInput`) and `SubjectsInput`, which refuses a subject listed twice, and a create or rename to a key another rule already uses answers `409 RULE_ALREADY_EXISTS`; a handler of its own gets the same with `assertRuleKeyAvailable` and `rethrowRuleConflict`.
+The service is a trusted provisioning API. On custom HTTP routes apply `requireRuleAccess(container, 'authorization.sharingRules', action)` from `@nocobase/app-plugin-authorization/server/route-kit` before parsing input. Validate the target with `validateDataScopeRule(authz, rule)` and then `await validateRuleFields(authz, rule)` before saving. Import both from `@nocobase/app-plugin-authorization/server/extension`. `RuleKeyInput` reserves `options`, `subjects` and `records`. Both `POST` and `PATCH` require at least one recipient. Use `SubjectsInput.min(1)` to reject empty and duplicate recipients. Creating or renaming a rule with an existing key returns `409 RULE_ALREADY_EXISTS`. Custom handlers can use `assertRuleKeyAvailable` and `rethrowRuleConflict` for the same behavior.
 
 ## Installation seeds
 
@@ -91,6 +101,6 @@ Build the rule with `defineSharingRule` in a portable seed-data module and persi
 
 ## Administration and acceptance
 
-The plugin contributes no page; an application that edits these rules builds its page on the HTTP routes, which are listed in the package README and each checks `settings:authorization.sharing-rules` with `read`, `create`, `update` or `delete`. Reading options never grants write access.
+Opening the page with `pageAccess('settings.sharingRules')` does not grant access to its data. The list, options and record picker require `view`. Listing and resolving subjects also require `view`. Writes require `create`, `edit` or `delete` respectively.
 
 Run the owning feature's route and policy tests for allowed and denied records, multiple grants and rule removal. Verify changes with a new request and inspect the same operation with `POST /api/authorization/inspector/decide`; a client snapshot does not prove that a row operation is allowed. Report the rules and subjects changed and the observed allow and deny outcomes.

@@ -1,8 +1,10 @@
-import type { MailSender } from '@nocobase/app-server/mailers';
-import type { ServiceContainer } from '@nocobase/service-provider';
+import type { MailSender, MailSendOptions } from '@nocobase/app-server/mailers';
+import { notificationProviderText } from '../i18n.js';
 import type {
   ChannelCapabilities,
+  ChannelContext,
   ChannelInstance,
+  ChannelIssue,
   NotificationContent,
   ChannelPreparationInput,
   ChannelSendInput,
@@ -10,12 +12,43 @@ import type {
   ValidatedChannelMessage,
 } from '@nocobase/app-plugin-notification';
 import { composeEmail, resolveAccountAddresses } from './audience.js';
-import { prepareEmailMessage, validateEmailMessage } from './channel.js';
+import { notificationPublicOrigin } from '@nocobase/app-plugin-notification';
+import {
+  emailMailbox,
+  prepareEmailMessage,
+  validateEmailMessage,
+} from './channel.js';
 import type {
   EmailMessage,
   EmailRecipient,
   PreparedEmailMessage,
 } from './types.js';
+
+/**
+ * How long before the delivery's deadline a message still waiting for a free connection gives up. The notification
+ * engine records an unknown result at the deadline itself; giving up earlier lets a message that was never submitted
+ * come back as retryable instead.
+ */
+export const MAIL_START_MARGIN_MS = 1_000;
+
+/** The send options of one delivery attempt. */
+export function mailSendOptions(input: {
+  readonly deliveryId: string;
+  readonly signal: AbortSignal;
+  readonly deadline?: string;
+}): MailSendOptions {
+  const deadline = input.deadline ? Date.parse(input.deadline) : Number.NaN;
+  // With less time left than twice the margin, half of what is left keeps a free slot usable.
+  const margin = Math.min(
+    MAIL_START_MARGIN_MS,
+    Math.max(0, (deadline - Date.now()) / 2),
+  );
+  return {
+    idempotencyKey: input.deliveryId,
+    signal: input.signal,
+    ...(Number.isFinite(deadline) ? { startBy: deadline - margin } : {}),
+  };
+}
 
 /** Resend keeps a submission's idempotency key for 24 hours; SMTP has no server-side equivalent. */
 export const RESEND_CAPABILITIES: ChannelCapabilities = {
@@ -35,8 +68,7 @@ export class MailSenderChannel implements ChannelInstance<
   public constructor(
     private readonly sender: MailSender,
     capabilities: ChannelCapabilities | undefined,
-    /** Where `notify()` finds each user's account address. */
-    private readonly container?: ServiceContainer | undefined,
+    private readonly context: ChannelContext,
   ) {
     if (capabilities) this.capabilities = capabilities;
   }
@@ -44,15 +76,29 @@ export class MailSenderChannel implements ChannelInstance<
   resolveUsers(
     userIds: readonly string[],
   ): Promise<ReadonlyMap<string, readonly EmailRecipient[]>> {
-    return this.container
-      ? resolveAccountAddresses(this.container, userIds)
-      : Promise.resolve(new Map());
+    return resolveAccountAddresses(this.context.container, userIds);
   }
   compose(
     content: NotificationContent,
     recipients: readonly EmailRecipient[],
   ): EmailMessage {
     return composeEmail(content, recipients);
+  }
+  diagnose(): readonly ChannelIssue[] {
+    return notificationPublicOrigin(this.context.publicOrigin)
+      ? []
+      : [
+          {
+            message: notificationProviderText(
+              'issues.emailOrigin',
+              'Set app.publicOrigin or APP_PUBLIC_ORIGIN to include links to this app in emails.',
+            ),
+          },
+        ];
+  }
+  /** The bare mailbox, so the delivery log searches and masks it without the display name; sending keeps both. */
+  recipientKey(recipient: EmailRecipient): string {
+    return emailMailbox(recipient.address);
   }
   validateMessage(
     input: unknown,
@@ -64,14 +110,12 @@ export class MailSenderChannel implements ChannelInstance<
   ): Promise<PreparedEmailMessage> {
     return prepareEmailMessage(input);
   }
-  send({
-    message,
-    deliveryId,
-    signal,
-  }: ChannelSendInput<PreparedEmailMessage>): Promise<ProviderSendResult> {
+  send(
+    input: ChannelSendInput<PreparedEmailMessage>,
+  ): Promise<ProviderSendResult> {
     return this.sender.send(
-      { ...message.content, to: message.to },
-      { idempotencyKey: deliveryId, signal },
+      { ...input.message.content, to: input.message.to },
+      mailSendOptions(input),
     );
   }
   close(): Promise<void> {

@@ -5,6 +5,17 @@ function: Personal settings
 ```json
 [
   {
+    "key": "personal-settings.concurrent-preferences",
+    "title": "A user saves preferences from two tabs at once",
+    "expected": "Both saves complete and the account has one value per key after refresh, with at most 200 keys."
+  },
+  {
+    "key": "personal-settings.preferences",
+    "title": "A signed-in user saves a personal preference",
+    "expected": "The saved preference is restored for that account. Personal and system API keys cannot read, replace, or delete it.",
+    "permission": true
+  },
+  {
     "key": "personal-settings.profile",
     "title": "A user updates their profile",
     "expected": "The account menu and reopened profile show the saved display name.",
@@ -13,18 +24,64 @@ function: Personal settings
   {
     "key": "personal-settings.change-password",
     "title": "A signed-in user changes their password",
-    "expected": "The new password works on the next sign-in and the previous password is rejected.",
+    "expected": "The new password works on the next sign-in and the previous password is rejected. With Sign out of other devices checked, the other devices are signed out while this one stays signed in and still shows as This device on Account & security, also after leaving and coming back, even when the server is briefly unavailable right after the change; when no other device is signed in, the option is not offered.",
     "permission": true
+  },
+  {
+    "key": "personal-settings.devices-sign-in-again",
+    "title": "A user whose sign-in is too old opens their signed-in devices",
+    "expected": "Instead of the device list, Account & security says to sign out and sign in again, without a Retry button; after signing in again, the device list shows.",
+    "permission": false
   },
   {
     "key": "personal-settings.language",
     "title": "A user changes their display language",
-    "expected": "The selected language persists when the user reloads and signs in again."
+    "expected": "The interface switches to the selected language, another open tab follows it, and it persists when the user reloads and signs in again."
+  },
+  {
+    "key": "personal-settings.language-reload",
+    "title": "A signed-in user reloads the application in their chosen language",
+    "expected": "While the session loads, the page stays in the user's last language instead of briefly showing the default one, and choosing another language sends a single language update to the server."
+  },
+  {
+    "key": "personal-settings.language-search",
+    "title": "A user finds their language by searching the language list",
+    "expected": "Typing part of a language's own name, its name in the current language or its code narrows the list to the matching languages, each shown by its own name and its name in the current language."
+  },
+  {
+    "key": "personal-settings.language-failure",
+    "title": "A user's language change cannot be saved",
+    "expected": "The interface and the language picker stay in the previous language, and an error message in that language says the change was not completed."
   },
   {
     "key": "personal-settings.appearance",
     "title": "A user changes the appearance setting",
-    "expected": "The chosen theme is applied and remains selected after reload."
+    "expected": "The chosen color mode and theme preset apply at once, another open tab follows them, and they are still selected when the user signs in on another browser."
+  },
+  {
+    "key": "personal-settings.account-isolation",
+    "title": "Two people take turns signing in on the same browser",
+    "expected": "Each person sees their own language, color mode and theme preset after signing in, and a person who never chose them sees the application defaults instead of the previous person's choices."
+  },
+  {
+    "key": "personal-settings.appearance-save-failure",
+    "title": "A user's color mode changes cannot be saved while offline",
+    "expected": "After several color mode choices fail to save, the page shows the last saved color mode again, with an error message, and a reload shows the same color mode."
+  },
+  {
+    "key": "personal-settings.dialog",
+    "title": "A user changes preferences in the personal settings dialog while the sidebar is collapsed",
+    "expected": "The dialog shows the user's name and email above its menu, separated by a line; the menu shows its full labels without tooltips in the configured settings menu style, the change applies at once, and on a phone the dialog scrolls as one column with the close button in view."
+  },
+  {
+    "key": "personal-settings.phone-back",
+    "title": "A user goes back from a personal settings page on a phone",
+    "expected": "The list of personal settings pages appears instead of another settings page."
+  },
+  {
+    "key": "personal-settings.phone-leave",
+    "title": "A user leaves personal settings from its list on a phone",
+    "expected": "Back at the top of the list returns to the business page the user left, or to the home page when personal settings were opened directly."
   }
 ]
 ```

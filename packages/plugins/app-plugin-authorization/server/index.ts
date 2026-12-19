@@ -64,6 +64,7 @@ export {
 export {
   anyScope,
   condition,
+  idsScope,
   scopeAst,
   type DatabaseScope,
 } from './database/scope.js';
@@ -100,3 +101,7 @@ export {
   type InspectorApi,
   type InspectorIdentityResolver,
 } from './inspector-identities.js';
+export {
+  defineAuthorizationMigrationV1,
+  type AuthorizationMigrationV1,
+} from './migration-v1.js';

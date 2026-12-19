@@ -206,3 +206,55 @@ describeMigration('202611290001_ag_usage_report_fields', {
     expect(usageIds).toEqual(runIds);
   },
 });
+
+const modelCalls = Array.from({ length: 400 }, (_, index) => ({
+  id: `call-${String(index).padStart(3, '0')}`,
+  purpose: 'embedding',
+  source: 'knowledge.indexing',
+  modelService: 'fixture',
+  model: 'embed',
+  inputTokens: 10,
+  outputTokens: 0,
+  units: 1,
+  // Late on 1 October in a zone east of UTC is still 30 September in UTC.
+  createdAt:
+    index % 2 === 0 ? '2026-10-01T01:00:00.000+02:00' : '2026-10-01T12:00:00Z',
+}));
+
+describeMigration('202612110001_ag_model_usage_day', {
+  sources,
+  before: async ({ connection: { query } }) => {
+    for (let start = 0; start < modelCalls.length; start += 100)
+      await query
+        .insertInto('agModelUsage')
+        .values(modelCalls.slice(start, start + 100))
+        .execute();
+  },
+  up: async ({ connection: { query }, expectCollection }) => {
+    await expectCollection('agModelUsage').toHaveField('day', {
+      type: 'string',
+      nullable: true,
+    });
+    const days = await query
+      .selectFrom('agModelUsage')
+      .select(['id', 'day'])
+      .orderBy('id')
+      .execute();
+    expect(days).toEqual(
+      modelCalls.map(({ id }, index) => ({
+        id,
+        day: index % 2 === 0 ? '2026-09-30' : '2026-10-01',
+      })),
+    );
+  },
+  down: async ({ connection: { query }, expectCollection }) => {
+    await expectCollection('agModelUsage').not.toHaveField('day');
+    expect(
+      await query
+        .selectFrom('agModelUsage')
+        .select('id')
+        .orderBy('id')
+        .pluck('id'),
+    ).toEqual(modelCalls.map(({ id }) => id));
+  },
+});

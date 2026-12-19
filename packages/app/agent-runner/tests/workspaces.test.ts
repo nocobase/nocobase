@@ -1,3 +1,4 @@
+import { resolveMinFreeDisk } from '../src/lib/config.ts';
 import { deliverFixtureRepos as reportRepos } from './delivery-fixture.ts';
 // Collecting working directories: what is counted as unpushed, which directories the application's word and a low disk
 // remove, and which are never removed.
@@ -844,6 +845,41 @@ describe('what goes', () => {
 });
 
 describe('the disk', () => {
+  const settings = {
+    name: 'runner',
+    agentTools: 'runner',
+    autoUpdate: false,
+  } as const;
+  const local = { bytes: 8 * GB };
+  const percent = { percent: 10 };
+  const fallback = { bytes: 5 * GB };
+  it.each([
+    [undefined, [], fallback],
+    [null, [undefined], null],
+    [local, [undefined, undefined], local],
+    [local, [null], null],
+    [local, [{ bytes: 1 }], { bytes: 1 }],
+    [undefined, [null, undefined], fallback],
+    [undefined, [{ bytes: 1 }, undefined], fallback],
+    [undefined, [null, null], null],
+    [local, [null, null], local],
+    [local, [percent, { bytes: 9 * GB }], percent],
+    [local, [percent, { bytes: 11 * GB }], { bytes: 11 * GB }],
+    [local, [{ percent: 1 }, null], local],
+    [null, [undefined, percent], percent],
+  ] as const)(
+    'resolves local %j and applications %j',
+    (value, remote, expected) => {
+      expect(
+        resolveMinFreeDisk(
+          value === undefined ? settings : { ...settings, minFreeDisk: value },
+          remote,
+          100 * GB,
+        ),
+      ).toEqual(expected);
+    },
+  );
+
   it('is read from the file system, without measuring any directory', async () => {
     const root = tempDir('nocobase-runner-disk-');
     try {

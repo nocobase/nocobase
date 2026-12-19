@@ -1,8 +1,7 @@
-/**
- * What this plugin offers to be granted: one settings item, `foundation.plugins`, whose `read` action opens the
- * plugins page and its API. The server registers it with the authorization plugin; the client route checks the same
- * grant, so a role either sees the page and its data or neither.
- */
+import {
+  actionAccess,
+  type AccessCheck,
+} from '@nocobase/authorization/core/access';
 
 /** The plugin's package name, which is also the namespace of its translations. */
 export const FOUNDATION_PACKAGE = '@nocobase/app-plugin-foundation';
@@ -20,17 +19,7 @@ export function accessText(key: string): {
 
 export const PLUGINS_SETTINGS_ID = 'foundation.plugins';
 
-/** «Plugins · View»: opens the plugins page and reads `GET /api/foundation/plugins`. */
-export const PLUGINS_ACCESS: {
-  readonly resource: {
-    readonly type: 'settings';
-    readonly id: 'foundation.plugins';
-  };
-  readonly action: 'read';
-} = {
-  resource: { type: 'settings', id: PLUGINS_SETTINGS_ID },
-  action: 'read',
-};
-
-/** The permission workspace subsection (under administration) the settings item is listed in. */
-export const SYSTEM_SECTION = 'system';
+export const PLUGINS_ACCESS: AccessCheck<'resource'> = actionAccess(
+  PLUGINS_SETTINGS_ID,
+  'read',
+);

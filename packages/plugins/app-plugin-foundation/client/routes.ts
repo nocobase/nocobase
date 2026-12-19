@@ -1,33 +1,30 @@
 import {
+  pageAccess,
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
-  SYSTEM_SETTINGS_ROUTE_PATH,
   type AppClientRoutePageDefinition,
   type AppClientSystemSettingsRoutesContribution,
 } from '@nocobase/app-client/plugins';
 import { Blocks } from 'lucide-react';
-import { createElement } from 'react';
-import { Navigate, useLocation } from 'react-router';
-
-import { PLUGINS_ACCESS } from '../shared/access.js';
 
 /** Where the plugins page is mounted, below the System settings path. */
 export const PLUGINS_PATH = '/plugins';
 
 /**
  * System settings › System › Plugins. Its route id is `@nocobase/app-plugin-foundation:plugins`, so an application
- * replaces the whole page with `routeComponentOverrides: { plugins: MyPlugins }`.
+ * replaces the whole page with an entry in its `routeComponentOverrides` list,
+ * `{ routeId: '@nocobase/app-plugin-foundation:plugins', componentLoader: () => import('./pages/plugins.js') }`.
  */
 export const pluginsRoute: AppClientRoutePageDefinition = {
   name: 'plugins',
   path: PLUGINS_PATH,
   auth: 'required',
-  authz: PLUGINS_ACCESS,
+  authz: pageAccess('settings.plugins'),
   navigation: {
     title: 'nav.plugins',
     description: 'nav.pluginsDescription',
     icon: Blocks,
-    order: 10,
+    order: 100,
   },
   breadcrumb: { title: 'nav.plugins' },
   componentLoader: () => import('./pages/plugins-page.js'),
@@ -48,20 +45,8 @@ function legacyRedirect([
     name,
     path,
     auth: 'required',
-    authz: PLUGINS_ACCESS,
-    componentLoader: async () => ({
-      default: function LegacyPluginsRedirect() {
-        const { search, hash } = useLocation();
-        return createElement(Navigate, {
-          replace: true,
-          to: {
-            pathname: SYSTEM_SETTINGS_ROUTE_PATH + PLUGINS_PATH,
-            search,
-            hash,
-          },
-        });
-      },
-    }),
+    authz: 'skip',
+    componentLoader: () => import('./pages/legacy-plugins-redirect.js'),
   };
 }
 

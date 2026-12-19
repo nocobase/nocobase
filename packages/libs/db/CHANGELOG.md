@@ -1,5 +1,49 @@
 # @nocobase/db
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- 85b372e: Keep authentication filters scoped, match literal text across databases, and guard concurrent account updates.
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [cf23bfe]
+  - @nocobase/repository-input@3.0.0-beta.1
+  - @nocobase/service-provider@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.35
+
+### Minor Changes
+
+- e7729f6: Support membership filters in repository queries and access policies so large identifier sets can be matched without a separate equality check for every identifier.
+
+### Patch Changes
+
+- fca1cdf: Fix PostgreSQL table creation and alteration when a primary key or unique constraint shares its default index name with a belongsTo or explicit index.
+- Updated dependencies [e7729f6]
+  - @nocobase/repository-input@0.1.0-beta.5
+
+## 1.0.0-beta.34
+
+### Patch Changes
+
+- bfc4951: Route configuration edits automatically, report shadowed writes, and support validated JSON batches. Scripts that relied on the implicit file target for writable settings should pass `--target file`.
+- ff23220: Allow routes to accept alternative permissions, reserve page access for people, and share page and action checks between client and server. Apply an API key's selected record IDs only to their own collection. Keep database server sources out of browser type checks that use the shared authorization helpers.
+- Updated dependencies [ff23220]
+  - @nocobase/repository-input@0.1.0-beta.4
+
+## 1.0.0-beta.33
+
+### Minor Changes
+
+- 6ae54eb: Declare which configuration paths are writable, how changes apply, which paths are secret, and which fields each driver accepts. Export those declarations and path types in a value-free build manifest, and report fields that do not belong to the selected variant.
+
+### Patch Changes
+
+- Updated dependencies [f54df1b]
+  - @nocobase/service-provider@0.1.0-beta.3
+
 ## 1.0.0-beta.32
 
 ### Patch Changes

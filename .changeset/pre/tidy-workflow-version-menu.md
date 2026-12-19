@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-template-examples': patch
 '@nocobase/app-template-default': patch
 '@nocobase/app-skills': patch
 ---

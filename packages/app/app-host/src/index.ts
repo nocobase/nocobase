@@ -117,7 +117,10 @@ export interface AppHostOptions {
   trustedApps?: boolean;
   /** Where a managed Host records deployment outcomes (`getOperation`); in memory when omitted. */
   operations?: OperationLog;
+  /** Where a managed Host persists its capacity policy. */
+  controlDir?: string;
   maxActiveApps?: number;
+  evictIdleOnCapacity?: boolean;
   memoryBudget?: import('./app-registry.ts').AppMemoryBudget;
   artifactRead?: import('./artifact-read.ts').ArtifactReadOptions;
   artifactWorker?: import('./artifact-worker-options.js').ArtifactWorkerConfig;
@@ -189,6 +192,7 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
     resolveFactory: (definition) => moduleLoader.resolveFactory(definition),
     backends,
     maxActiveApps: options.maxActiveApps,
+    evictIdleOnCapacity: options.evictIdleOnCapacity,
     memoryBudget: options.memoryBudget,
     idleTtlMs: options.idleTtlMs,
     evictionIntervalMs: options.evictionIntervalMs,
@@ -201,13 +205,17 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
   };
   const rejectedWake = new RejectedWakeGuard();
   const manager = new HostManager({
-    closeRequests: () => server.closeAllConnections(),
+    closeRequests: () => {
+      server.closeAllConnections();
+      for (const socket of upgrades) socket.destroy();
+    },
     logger,
     mode,
     registry,
     deploymentCatalog,
     artifactResolver,
     operations: options.operations,
+    controlDir: options.controlDir,
   });
 
   const handleRequest = async (
@@ -309,6 +317,7 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
     }
   };
 
+  const upgrades = new Set<Duplex>();
   const server = createServer((req, res) => {
     const release = registry.enterRequest();
     if (!release) {
@@ -333,6 +342,13 @@ export function createAppHost(options: AppHostOptions = {}): AppHost {
       rejectWebSocketUpgrade(socket, 503, new Headers({ 'retry-after': '2' }));
       return;
     }
+    // Keep the handshake in the ordinary request count, even for callers that ignore open sockets.
+    const disconnected = registry.enterRequest(true);
+    upgrades.add(socket);
+    socket.once('close', () => {
+      upgrades.delete(socket);
+      disconnected?.();
+    });
     const upgradePromise = dispatchAppWebSocket(
       req,
       socket,
@@ -434,6 +450,7 @@ async function dispatchAppServer(
   const response = await runtime.dispatch(request, {
     method: req.method,
     path,
+    clientAddress: req.socket.remoteAddress,
   });
   rejectedWake.record(revision, req, response.status);
   return response;
@@ -548,6 +565,7 @@ export async function startAppHostFromEnv(
     appVolumesDir: config.appVolumesDir,
     artifact: config.artifact,
     maxActiveApps: config.maxActiveApps,
+    evictIdleOnCapacity: config.evictIdleOnCapacity,
     memoryBudget: config.memoryBudget,
     artifactRead: config.artifactRead,
     artifactWorker: config.artifactWorker,
@@ -558,6 +576,7 @@ export async function startAppHostFromEnv(
     logging: config.logging,
     trustedApps: config.trustedApps,
     operations,
+    controlDir: config.controlDir,
     ...(options.backends
       ? {
           backends: (services: AppHostBackendServices) =>
@@ -928,26 +947,7 @@ function parseAppPath(path: string): { candidates: string[] } | null {
 }
 
 function notFoundResponse(): Response {
-  return jsonResponse(
-    {
-      error: 'Not found',
-      routes: [
-        'GET /',
-        'GET /__health',
-        'GET /__apps',
-        'POST /__apps/rescan',
-        'POST /__apps/evict-idle',
-        'GET /__apps/:id',
-        'POST /__apps/:id/activate',
-        'POST /__apps/:id/deploy',
-        'POST /__apps/:id/evict',
-        'POST /__apps/:id/reload',
-        'DELETE /__apps/:id',
-        'GET /:app',
-      ],
-    },
-    { status: 404 },
-  );
+  return jsonResponse({ error: 'Not found' }, { status: 404 });
 }
 
 function methodNotAllowed(allow: string): Response {

@@ -67,6 +67,7 @@ export function SettingsModulePage({
 }: {
   /** Defaults to the module group's navigation title. */
   readonly title?: string;
+  /** Defaults to the module group's navigation description. */
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
   readonly children: ReactNode;
@@ -85,6 +86,12 @@ export function SettingsModulePage({
       })
     : undefined;
   const heading = title ?? moduleTitle;
+  const moduleDescription = module?.navigation?.description
+    ? t(module.navigation.description, {
+        ns: module.packageName,
+        defaultValue: module.navigation.description,
+      })
+    : undefined;
   // Until the shell's permission check answers, a tab the viewer may not open could still be listed.
   const showTabs = !loading && tabs.length > 1 && active !== undefined;
   // Each tab is a route, so switching remounts the page; keep keyboard focus on the selected tab.
@@ -112,7 +119,11 @@ export function SettingsModulePage({
     }
   }, [location.state, tabs]);
   const header = (
-    <PageHeader title={heading} description={description} actions={actions} />
+    <PageHeader
+      title={heading}
+      description={description ?? moduleDescription}
+      actions={actions}
+    />
   );
   // Keep the content under the same frame while permissions reload or the tab count changes.
   const value = active ? routeKey(active) : 'settings-content';

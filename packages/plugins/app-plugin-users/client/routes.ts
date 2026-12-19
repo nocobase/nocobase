@@ -1,3 +1,5 @@
+import { USERS_ACTIONS, USERS_PAGE } from '../shared/access.js';
+export { USERS_ACTIONS, USERS_PAGE };
 import {
   defineAppRoutes,
   defineSystemSettingsRoutes,
@@ -39,11 +41,10 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     name: 'settingsUsers',
     path: '/users',
     auth: 'required',
-    authz: { resource: { type: 'user', id: '*' }, action: 'read' },
+    authz: USERS_PAGE,
     navigation: {
-      // Leads Accounts and permissions, as it did as an application page: application routes register before plugin
-      // routes, so the default order would put it after the application's own pages in the category.
-      order: -100,
+      // Leads Accounts and permissions, and with it System settings: the settings home opens it first.
+      order: 100,
       title: 'management.users',
       description: 'management.usersDescription',
       icon: Users,
@@ -56,7 +57,7 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
       {
         name: 'settingsUserCreate',
         path: 'create',
-        authz: { resource: { type: 'user', id: '*' }, action: 'create' },
+        authz: USERS_ACTIONS.create,
         presentation: { kind: 'dialog', title: 'management.newUser' },
         componentLoader: () => import('./pages/users/user-form.js'),
       },

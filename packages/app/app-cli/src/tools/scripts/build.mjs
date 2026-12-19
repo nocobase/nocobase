@@ -39,6 +39,7 @@ Deployment metadata:
   dist/package.json -> nocobase.relocatable, nocobase.builtAt
   The client is not tied to a mount path, and when the build started (UTC).
   dist/variables.json
+  dist/config-manifest.json
   Every environment variable the application reads, as
   \`nocobase config variables\` describes them.
 `);
@@ -57,7 +58,8 @@ const {
 } = await import('./utils/cli-hooks.mjs');
 const { resolveBuildWorkspacePackages, buildNodeOptions } =
   await import('./utils/build-workspace.mjs');
-const { findWorkspaceRoot } = await import('./utils/workspace-packages.mjs');
+const { resolveBuildWorkspace } =
+  await import('./utils/workspace-packages.mjs');
 
 // Applies to compiler, bundler and hook subprocesses; callers can still choose their own heap limit.
 process.env.NODE_OPTIONS = buildNodeOptions(process.env.NODE_OPTIONS);
@@ -258,7 +260,12 @@ runHookStage(buildHooks, 'beforeBuild', run);
 // Select the application closure explicitly, then let pnpm order those packages. A workspace-wide build already
 // orders dependencies and sets the skip flag; nested application builds must not rebuild or clear shared output.
 if (process.env.NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD !== '1') {
-  const dependencies = resolveBuildWorkspacePackages(rootDir);
+  const workspace = resolveBuildWorkspace(rootDir);
+  const targets = resolveBuildWorkspacePackages(rootDir, workspace);
+  const dependencies = targets.filter(
+    (name) => !workspace.linkedNonMembers.has(name),
+  );
+  const env = { ...process.env, NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD: '1' };
   if (dependencies.length) {
     run(
       'Build workspace dependencies',
@@ -273,8 +280,20 @@ if (process.env.NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD !== '1') {
       ],
       {
         // The Default reference build runs from a staging directory outside the workspace package globs.
-        cwd: findWorkspaceRoot(rootDir) ?? rootDir,
-        env: { ...process.env, NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD: '1' },
+        cwd: workspace.root,
+        env,
+      },
+    );
+  }
+  // pnpm filters only select members. Build other linked plugins after their workspace dependencies.
+  for (const name of workspace.linkedNonMembers) {
+    run(
+      `Build linked package ${name}`,
+      'pnpm',
+      ['--if-present', 'run', 'build'],
+      {
+        cwd: workspace.packages.get(name),
+        env,
       },
     );
   }
@@ -342,6 +361,14 @@ run('Generate variables manifest', 'pnpm', [
   '--out',
   'dist/variables.json',
 ]);
+run('Generate configuration manifest', 'pnpm', [
+  'exec',
+  'nocobase',
+  'config',
+  'manifest',
+  '--out',
+  'dist/config-manifest.json',
+]);
 run('Generate server package', 'node', [
   fileURLToPath(
     new URL('./utils/build-server-dist-package.mjs', import.meta.url),
@@ -396,7 +423,7 @@ run('Verify server dependencies', 'node', [
 runHookStage(buildHooks, 'afterBuild', run);
 
 console.log(
-  '\nBuild complete: dist/client, dist/server, dist/cli, dist/variables.json, and dist/package.json',
+  '\nBuild complete: dist/client, dist/server, dist/cli, dist/variables.json, dist/config-manifest.json, and dist/package.json',
 );
 
 // Opt-in, because the archive is only wanted when the build is being shipped somewhere, and packing several hundred

@@ -1,6 +1,5 @@
 ---
 "@nocobase/app-plugin-agents": patch
-"@nocobase/app-template-examples": patch
 ---
 
 Save notices for native and Runner OnlineAgent conversations in the caller's transaction without waking an execution, including when input is supplied. Preserve active execution results and propagate persistence errors.

@@ -5,7 +5,14 @@ import {
 import { acceptDraftWrite, closeDrafts } from './draft-states.js';
 import { lockWritableAccount } from './account-guard.js';
 import { parseAttachmentLocator } from '../adapters/imap-smtp/locators.js';
-import { type DatabaseManager } from '@nocobase/db';
+import {
+  type DatabaseManager,
+  type Expression,
+  type ExpressionBuilder,
+  type Row,
+  type SelectQuery,
+  type SqlBool,
+} from '@nocobase/db';
 import {
   MAIL_LOCAL_DRAFT_FOLDER_ID,
   MAIL_VIRTUAL_FOLDER_IDS,
@@ -17,11 +24,20 @@ import {
   type MailMessageSummary,
   type MailPage,
 } from '../../shared/mail.js';
+import {
+  mailMessageListRow,
+  mailMessageListRowKey,
+  type MailMessageListRow,
+} from '../../shared/message-rows.js';
 import { parseMailParticipant } from '../../shared/participant.js';
 import { type MailStore } from '../contracts/persistence.js';
 import { type NormalizedMailMessage } from '../contracts/provider.js';
 import { mailInvalidArgument } from '../services/errors.js';
-import { encodeMessageCursor, parseMessageCursor } from './message-cursor.js';
+import {
+  encodeMessageCursor,
+  parseMessageCursor,
+  type MessageCursor,
+} from './message-cursor.js';
 import {
   conversationGroupKey,
   countMessageConversations,
@@ -44,6 +60,16 @@ const SYNTHETIC_FOLDER_TYPES: Readonly<Record<string, MailFolder['type']>> = {
   [MAIL_VIRTUAL_FOLDER_IDS.junk]: 'junk',
   [MAIL_VIRTUAL_FOLDER_IDS.archive]: 'archive',
 };
+
+/** A condition on `mailMessages` that a listed message meets. */
+type MessageFilter = (builder: ExpressionBuilder) => Expression<SqlBool>;
+
+interface MessageListing {
+  readonly accountIds: readonly string[];
+  readonly cursor?: MessageCursor;
+  readonly filters: readonly MessageFilter[];
+  readonly limit: number;
+}
 
 export class MailMessagesStore {
   public async saveMessageContent(
@@ -113,7 +139,7 @@ export class MailMessagesStore {
         .set({
           text: message.text ?? null,
           html: message.html ?? null,
-          attachments: JSON.stringify(message.attachments),
+          attachments: message.attachments,
           contentStatus: message.contentStatus ?? 'complete',
           contentError: message.contentError ?? null,
           size: message.size ?? null,
@@ -238,15 +264,136 @@ export class MailMessagesStore {
     userId: string,
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
-    const owned = (await this.accounts.listAccounts(userId)).filter(
-      (account) => !['suspended', 'removing'].includes(account.status),
+    return this.listMessagesForAccounts(
+      await this.listOwnedAccounts(userId, input),
+      input,
+      true,
     );
-    const requested = input.accountIds
-      ? owned.filter((account) => input.accountIds?.includes(account.id))
-      : owned;
-    return this.listMessagesForAccounts(requested, input, true);
   }
 
+  /**
+   * The caller's list rows, paged and counted by row: one per conversation with a matching message, and one per
+   * matching draft or message outside a conversation. A row stands where its newest matching message stands and holds
+   * every matching message of its conversation, wherever a page boundary falls.
+   */
+  public async listConversations(
+    userId: string,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>> {
+    const listing = this.prepareListing(
+      await this.listOwnedAccounts(userId, input),
+      input,
+      true,
+    );
+    if (!listing)
+      return { items: [], ...(input.withTotal ? { total: 0 } : {}) };
+    const { filters } = listing;
+    // A matching message heads its row unless a newer matching message of its conversation exists. This is
+    // `mailMessageListRowKey`'s rule: drafts and messages without a conversation head rows of their own.
+    const headsRow: MessageFilter = (builder) =>
+      builder.or([
+        builder('mailMessages.draft', '=', true),
+        builder('mailMessages.providerConversationId', 'is', null),
+        builder('mailMessages.providerConversationId', '=', ''),
+        builder.not(
+          builder.exists(
+            builder
+              .selectFrom('mailMessages as newer')
+              .select('newer.id')
+              .whereRef('newer.accountId', '=', 'mailMessages.accountId')
+              .whereRef(
+                'newer.providerConversationId',
+                '=',
+                'mailMessages.providerConversationId',
+              )
+              .where('newer.draft', '=', false)
+              .where((newer) =>
+                newer.or([
+                  newer('newer.sortAt', '>', newer.ref('mailMessages.sortAt')),
+                  newer.and([
+                    newer(
+                      'newer.sortAt',
+                      '=',
+                      newer.ref('mailMessages.sortAt'),
+                    ),
+                    newer('newer.id', '>', newer.ref('mailMessages.id')),
+                  ]),
+                ]),
+              )
+              .where(
+                'newer.id',
+                'in',
+                filters.reduce(
+                  (matching, filter) => matching.where(filter),
+                  builder.selectFrom('mailMessages').select('mailMessages.id'),
+                ),
+              ),
+          ),
+        ),
+      ]);
+    const page = await this.selectMessagePage(
+      { ...listing, filters: [...filters, headsRow] },
+      input,
+    );
+    const conversationHeads = page.rows.filter(
+      (row) => !row.draft && row.providerConversationId,
+    );
+    const members =
+      conversationHeads.length === 0
+        ? []
+        : await filters
+            .reduce(
+              (query, filter) => query.where(filter),
+              this.selectMessageSummaryRows(),
+            )
+            .where('mailMessages.draft', '=', false)
+            .where('mailMessages.accountId', 'in', [
+              ...new Set(conversationHeads.map((row) => row.accountId)),
+            ])
+            .where('mailMessages.providerConversationId', 'in', [
+              ...new Set(
+                conversationHeads.map((row) => row.providerConversationId!),
+              ),
+            ])
+            .orderBy('mailMessages.sortAt', 'desc')
+            .orderBy('mailMessages.id', 'desc')
+            .execute<MessageRow>();
+    const heads = new Set(page.rows.map((row) => row.id));
+    // The query matches accounts and conversations apart; keep only the pairs this page heads.
+    const pageConversations = new Set(
+      conversationHeads.map((row) =>
+        JSON.stringify([row.accountId, row.providerConversationId]),
+      ),
+    );
+    const messages = await this.loadMessageSummaries(listing.accountIds, [
+      ...page.rows,
+      ...members.filter(
+        (row) =>
+          !heads.has(row.id) &&
+          pageConversations.has(
+            JSON.stringify([row.accountId, row.providerConversationId]),
+          ),
+      ),
+    ]);
+    const byKey = new Map<string, MailMessageSummary[]>();
+    for (const message of messages) {
+      const key = mailMessageListRowKey(message);
+      const group = byKey.get(key);
+      if (group) group.push(message);
+      else byKey.set(key, [message]);
+    }
+    return {
+      ...(page.total === undefined ? {} : { total: page.total }),
+      // Each row's messages start with its head, followed by the older matching ones newest first.
+      items: messages.slice(0, page.rows.length).map((head) => {
+        const [, ...older] = byKey.get(mailMessageListRowKey(head)) ?? [head];
+        return mailMessageListRow([head, ...older]);
+      }),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /** Every member's messages for Team mail, without the drafts members have not sent. */
   public async listAllMessages(
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
@@ -254,39 +401,121 @@ export class MailMessagesStore {
     const requested = input.accountIds
       ? accounts.filter((account) => input.accountIds?.includes(account.id))
       : accounts;
-    return this.listMessagesForAccounts(requested, input);
+    return this.listMessagesForAccounts(requested, input, false, true);
+  }
+
+  private async listOwnedAccounts(
+    userId: string,
+    input: MailListMessagesInput,
+  ): Promise<readonly MailAccount[]> {
+    const owned = (await this.accounts.listAccounts(userId)).filter(
+      (account) => !['suspended', 'removing'].includes(account.status),
+    );
+    return input.accountIds
+      ? owned.filter((account) => input.accountIds?.includes(account.id))
+      : owned;
   }
 
   private async listMessagesForAccounts(
     requested: readonly MailAccount[],
     input: MailListMessagesInput,
     draftsOnlyInDraftFolders = false,
+    excludeDrafts = false,
   ): Promise<MailPage<MailMessageSummary>> {
-    if (
-      input.offset !== undefined &&
-      (!Number.isSafeInteger(input.offset) || input.offset < 0)
-    )
-      throw mailInvalidArgument(
-        'Mail message offset must be a nonnegative integer.',
-      );
-    if (input.offset !== undefined && input.cursor !== undefined)
-      throw mailInvalidArgument(
-        'Mail message offset and cursor cannot be combined.',
-      );
-    const participant =
-      input.participant === undefined
-        ? undefined
-        : parseMailParticipant(input.participant);
-    if (input.participant !== undefined && participant === undefined)
-      throw mailInvalidArgument(
-        'Mail participant must be a full email address or @domain.',
-        'participant',
-      );
-    if (requested.length === 0)
+    const listing = this.prepareListing(
+      requested,
+      input,
+      draftsOnlyInDraftFolders,
+      excludeDrafts,
+    );
+    if (!listing)
       return { items: [], ...(input.withTotal ? { total: 0 } : {}) };
-    const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
-    const cursor = parseMessageCursor(input.cursor);
-    let query = this.database
+    const page = await this.selectMessagePage(listing, input);
+    return {
+      ...(page.total === undefined ? {} : { total: page.total }),
+      items: await this.loadMessageSummaries(listing.accountIds, page.rows),
+      nextCursor: page.nextCursor,
+    };
+  }
+
+  /** One page of the matching messages, newest first, by cursor or offset, with their total when asked. */
+  private async selectMessagePage(
+    listing: MessageListing,
+    input: MailListMessagesInput,
+  ): Promise<{
+    readonly total?: number;
+    readonly rows: readonly MessageRow[];
+    readonly nextCursor?: string;
+  }> {
+    const { cursor, limit } = listing;
+    let query = listing.filters.reduce(
+      (current, filter) => current.where(filter),
+      this.selectMessageSummaryRows(),
+    );
+    const count = input.withTotal
+      ? await query
+          .clearSelect()
+          .select(({ fn }) => [
+            fn.count('mailMessages.id').distinct().as('count'),
+          ])
+          .executeTakeFirst<{ readonly count: number | string }>()
+      : undefined;
+    const total = input.withTotal ? Number(count?.count ?? 0) : undefined;
+    if (cursor) {
+      query = query.where((builder) =>
+        builder.eb.or([
+          builder.eb('mailMessages.sortAt', '<', cursor.sortAt),
+          builder.eb.and([
+            builder.eb('mailMessages.sortAt', '=', cursor.sortAt),
+            builder.eb('mailMessages.id', '<', cursor.id),
+          ]),
+        ]),
+      );
+    }
+    if (input.offset !== undefined) query = query.offset(input.offset);
+    const rows = await query
+      .orderBy('mailMessages.sortAt', 'desc')
+      .orderBy('mailMessages.id', 'desc')
+      .limit(limit + 1)
+      .execute<MessageRow>();
+    const items = rows.slice(0, limit);
+    const lastItem = items.at(-1);
+    return {
+      ...(total === undefined ? {} : { total }),
+      rows: items,
+      nextCursor:
+        rows.length > limit && lastItem
+          ? encodeMessageCursor(lastItem)
+          : undefined,
+    };
+  }
+
+  /** Summaries of the given rows in their order, each counting the messages of its conversation. */
+  private async loadMessageSummaries(
+    accountIds: readonly string[],
+    rows: readonly MessageRow[],
+  ): Promise<MailMessageSummary[]> {
+    const loaded = await loadMailMessageSummaries(this.database.query(), rows);
+    const conversationCounts = await countMessageConversations(
+      this.database.query(),
+      accountIds,
+      rows,
+    );
+    return loaded.map((message) => ({
+      ...message,
+      ...(message.conversationId
+        ? {
+            subjectCount:
+              conversationCounts.get(
+                conversationGroupKey(message.accountId, message.conversationId),
+              ) ?? 1,
+          }
+        : {}),
+    }));
+  }
+
+  private selectMessageSummaryRows(): SelectQuery<MessageRow, Row> {
+    return this.database
       .query()
       .selectFrom<MessageRow>('mailMessages')
       .select([
@@ -311,21 +540,79 @@ export class MailMessagesStore {
         'mailMessages.attachments',
         'mailMessages.note',
         'mailMessages.todo',
-      ])
-      .where(
-        'mailMessages.accountId',
-        'in',
-        requested.map((account) => account.id),
+      ]);
+  }
+
+  /** Checks the paging input and turns the filters into conditions on `mailMessages`; undefined lists nothing. */
+  private prepareListing(
+    requested: readonly MailAccount[],
+    input: MailListMessagesInput,
+    draftsOnlyInDraftFolders: boolean,
+    excludeDrafts = false,
+  ): MessageListing | undefined {
+    if (
+      input.offset !== undefined &&
+      (!Number.isSafeInteger(input.offset) || input.offset < 0)
+    )
+      throw mailInvalidArgument(
+        'Mail message offset must be a nonnegative integer.',
       );
+    if (input.offset !== undefined && input.cursor !== undefined)
+      throw mailInvalidArgument(
+        'Mail message offset and cursor cannot be combined.',
+      );
+    const participant =
+      input.participant === undefined
+        ? undefined
+        : parseMailParticipant(input.participant);
+    if (input.participant !== undefined && participant === undefined)
+      throw mailInvalidArgument(
+        'Mail participant must be a full email address or @domain.',
+        'participant',
+      );
+    if (requested.length === 0) return undefined;
+    const limit = Math.min(Math.max(input.limit ?? 50, 1), 200);
+    const cursor = parseMessageCursor(input.cursor);
+    const accountIds = requested.map((account) => account.id);
+    const filters: MessageFilter[] = [
+      (builder) =>
+        input.accountIds?.length
+          ? builder('mailMessages.accountId', 'in', accountIds)
+          : excludeDrafts
+            ? builder(
+                'mailMessages.accountId',
+                'in',
+                builder.selectFrom('mailAccounts').select('id'),
+              )
+            : builder(
+                'mailMessages.accountId',
+                'in',
+                builder
+                  .selectFrom('mailAccounts')
+                  .select('id')
+                  .where('userId', '=', requested[0].userId)
+                  .where('status', 'not in', ['suspended', 'removing']),
+              ),
+      ...(excludeDrafts
+        ? [
+            ((builder) =>
+              builder(
+                'mailMessages.draft',
+                '=',
+                false,
+              )) satisfies MessageFilter,
+          ]
+        : []),
+    ];
     const requestedFolderId =
       input.folderIds?.length === 1 ? input.folderIds[0] : undefined;
     const syntheticFolderType = requestedFolderId
       ? SYNTHETIC_FOLDER_TYPES[requestedFolderId]
       : undefined;
     if (requestedFolderId === MAIL_LOCAL_DRAFT_FOLDER_ID) {
-      query = query.where('mailMessages.draft', '=', true);
+      filters.push((builder) => builder('mailMessages.draft', '=', true));
     } else if (syntheticFolderType === 'drafts') {
-      query = query.where((builder) =>
+      filters.push((builder) =>
         builder.or([
           builder.exists(
             builder
@@ -375,7 +662,7 @@ export class MailMessagesStore {
         ]),
       );
     } else if (syntheticFolderType) {
-      query = query.where((builder) =>
+      filters.push((builder) =>
         builder.exists(
           builder
             .selectFrom('mailMessageFolders')
@@ -407,9 +694,9 @@ export class MailMessagesStore {
         ),
       );
       if (draftsOnlyInDraftFolders)
-        query = query.where('mailMessages.draft', '=', false);
+        filters.push((builder) => builder('mailMessages.draft', '=', false));
     } else if (input.folderIds?.length) {
-      query = query.where((builder) => {
+      filters.push((builder) => {
         let folders = builder
           .selectFrom('mailMessageFolders')
           .select('messageId')
@@ -481,10 +768,10 @@ export class MailMessagesStore {
         return builder.exists(folders);
       });
     } else if (draftsOnlyInDraftFolders) {
-      query = query.where('mailMessages.draft', '=', false);
+      filters.push((builder) => builder('mailMessages.draft', '=', false));
     }
     // Keep the editable local draft visible without also listing its synced copy.
-    query = query.where((builder) =>
+    filters.push((builder) =>
       builder.or([
         builder('mailMessages.draft', '=', false),
         builder.not(
@@ -505,7 +792,7 @@ export class MailMessagesStore {
       ]),
     );
     if (input.labelIds?.length) {
-      query = query.where((builder) =>
+      filters.push((builder) =>
         builder.exists(
           builder
             .selectFrom('mailMessageLabels')
@@ -516,17 +803,23 @@ export class MailMessagesStore {
       );
     }
     if (input.conversationId)
-      query = query.where(
-        'mailMessages.providerConversationId',
-        '=',
-        input.conversationId,
+      filters.push((builder) =>
+        builder(
+          'mailMessages.providerConversationId',
+          '=',
+          input.conversationId!,
+        ),
       );
     if (input.unread !== undefined)
-      query = query.where('mailMessages.read', '=', !input.unread);
+      filters.push((builder) =>
+        builder('mailMessages.read', '=', !input.unread),
+      );
     if (input.starred !== undefined)
-      query = query.where('mailMessages.starred', '=', input.starred);
+      filters.push((builder) =>
+        builder('mailMessages.starred', '=', input.starred),
+      );
     if (input.query)
-      query = query.where((builder) =>
+      filters.push((builder) =>
         builder.eb.or([
           builder.eb('mailMessages.subject', 'like', `%${input.query}%`),
           builder.eb('mailMessages.preview', 'like', `%${input.query}%`),
@@ -539,7 +832,7 @@ export class MailMessagesStore {
         ]),
       );
     if (participant)
-      query = query.where((builder) =>
+      filters.push((builder) =>
         builder.exists(
           builder
             .selectFrom('mailMessageParticipants')
@@ -561,60 +854,7 @@ export class MailMessagesStore {
             ),
         ),
       );
-    const count = input.withTotal
-      ? await query
-          .clearSelect()
-          .select(({ fn }) => [
-            fn.count('mailMessages.id').distinct().as('count'),
-          ])
-          .executeTakeFirst<{ readonly count: number | string }>()
-      : undefined;
-    const total = input.withTotal ? Number(count?.count ?? 0) : undefined;
-    if (cursor) {
-      query = query.where((builder) =>
-        builder.eb.or([
-          builder.eb('mailMessages.sortAt', '<', cursor.sortAt),
-          builder.eb.and([
-            builder.eb('mailMessages.sortAt', '=', cursor.sortAt),
-            builder.eb('mailMessages.id', '<', cursor.id),
-          ]),
-        ]),
-      );
-    }
-    if (input.offset !== undefined) query = query.offset(input.offset);
-    const rows = await query
-      .orderBy('mailMessages.sortAt', 'desc')
-      .orderBy('mailMessages.id', 'desc')
-      .limit(limit + 1)
-      .execute<MessageRow>();
-    const hasMore = rows.length > limit;
-    const items = rows.slice(0, limit);
-    const lastItem = items.at(-1);
-    const loaded = await loadMailMessageSummaries(this.database.query(), items);
-    const conversationCounts = await countMessageConversations(
-      this.database.query(),
-      requested.map((account) => account.id),
-      items,
-    );
-    return {
-      ...(total === undefined ? {} : { total }),
-      items: loaded.map((message) => ({
-        ...message,
-        ...(message.conversationId
-          ? {
-              subjectCount:
-                conversationCounts.get(
-                  conversationGroupKey(
-                    message.accountId,
-                    message.conversationId,
-                  ),
-                ) ?? 1,
-            }
-          : {}),
-      })),
-      nextCursor:
-        hasMore && lastItem ? encodeMessageCursor(lastItem) : undefined,
-    };
+    return { accountIds, cursor, filters, limit };
   }
 
   public async getMessage(
@@ -785,18 +1025,20 @@ export class MailMessagesStore {
   }
 
   public async countUnreadMessages(userId: string): Promise<number> {
-    const accounts = (await this.accounts.listAccounts(userId)).filter(
-      (account) => !['suspended', 'removing'].includes(account.status),
-    );
-    if (accounts.length === 0) return 0;
     const row = await this.database
       .query()
       .selectFrom<MessageRow>('mailMessages')
       .select((builder) => [builder.fn.countAll<number>().as('count')])
-      .where(
-        'accountId',
-        'in',
-        accounts.map((account) => account.id),
+      .where((builder) =>
+        builder(
+          'accountId',
+          'in',
+          builder
+            .selectFrom('mailAccounts')
+            .select('id')
+            .where('userId', '=', userId)
+            .where('status', 'not in', ['suspended', 'removing']),
+        ),
       )
       .where('read', '=', false)
       .executeTakeFirst<{ readonly count: number | string }>();

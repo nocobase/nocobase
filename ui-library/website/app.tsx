@@ -83,9 +83,11 @@ import { Separator } from './components/ui/separator';
 import { TooltipProvider } from './components/ui/tooltip';
 import { AgentChatDetailsDemo } from './demo/agents/agent-chat-details.js';
 import { AgentChatDemo } from './demo/agents/agent-chat';
+import { AgentChatProcessDemo } from './demo/agents/agent-chat-process';
 import { AgentComposerDemo } from './demo/agents/agent-composer';
 import { AgentPickerDemo } from './demo/agents/agent-picker';
 import { AgentQueueDemo } from './demo/agents/agent-queue';
+import { DrawerDemo } from './demo/components/drawer';
 import { DataTableDemo } from './demo/components/data-table';
 import { FlowDiagramDemo } from './demo/components/flow-diagram';
 import { WorkflowManagementDemo } from './demo/lifecycle/workflow-management';
@@ -207,6 +209,7 @@ const itemPreviews: Record<string, ItemPreview> = {
     path: '/demo/authorization/permission-editor',
     icon: ToggleRight,
   },
+  drawer: { path: '/demo/components/drawer', icon: PanelRight },
   'data-table': { path: '/demo/components/data-table', icon: Table2 },
   'flow-diagram': { path: '/demo/components/flow-diagram', icon: Layers },
   'workflow-management': {
@@ -348,6 +351,7 @@ function AppContent(): ReactElement {
   if (pathname.startsWith('/demo/components/route-overlays')) {
     return <RouteOverlaysDemo />;
   }
+  if (pathname.startsWith('/demo/components/drawer')) return <DrawerDemo />;
   if (pathname.startsWith('/demo/components/data-table'))
     return <DataTableDemo />;
   if (pathname.startsWith('/demo/components/flow-diagram'))
@@ -394,6 +398,8 @@ function AppContent(): ReactElement {
   }
   if (pathname.startsWith('/demo/agents/agent-chat-details'))
     return <AgentChatDetailsDemo />;
+  if (pathname.startsWith('/demo/agents/agent-chat-process'))
+    return <AgentChatProcessDemo />;
   if (pathname.startsWith('/demo/agents/agent-chat')) {
     return <AgentChatDemo />;
   }

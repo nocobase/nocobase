@@ -25,6 +25,31 @@ const idID: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'CLI Aplikasi',
+        description:
+          'Pasang dan gunakan CLI aplikasi dari agen pemrograman eksternal.',
+        actions: {
+          use: {
+            title: 'Gunakan di agen eksternal',
+            description:
+              'Unduh CLI aplikasi dan masuk dari agen pemrograman eksternal.',
+            all: 'Gunakan CLI aplikasi',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'Klien MCP',
+        description: 'Hubungkan klien AI eksternal dengan kunci API.',
+        actions: {
+          use: {
+            title: 'Gunakan MCP',
+            description:
+              'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
+            all: 'Gunakan MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -33,8 +58,10 @@ const idID: LocaleResource<typeof enUS> = {
         prices: 'Harga model',
         services: 'Layanan model',
         skills: 'Keterampilan',
+        mcp: 'Server MCP',
       },
     },
+    mcpSettings: { read: 'Lihat pengaturan', manage: 'Kelola pengaturan' },
     actions: {
       read: 'Lihat',
       manage: 'Kelola',
@@ -42,6 +69,10 @@ const idID: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Mengelola layanan model menulis kunci penyedia; hanya orang yang boleh melakukannya.',
+      cliUse:
+        'Memasang CLI aplikasi memerlukan pengguna yang masuk; kunci API tidak dapat membuat token unduhan.',
+      mcpManage:
+        'Mengubah apa yang dibuka Server MCP memerlukan orang yang masuk; kunci API tidak dapat melakukannya.',
     },
     keyScopes: {
       agents: {

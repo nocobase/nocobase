@@ -2,9 +2,10 @@ import { databasePlugin } from '../../../server/database/plugin.js';
 import { createInspectorApi } from '../../../server/inspector-identities.js';
 import { createAuthorization } from '../../helpers/authorization-fixture.js';
 import { permissionSetsPlugin } from '@nocobase/authorization';
-import type {
-  AuthorizationDecision,
-  AuthorizationPlugin,
+import {
+  ResourceItems,
+  type AuthorizationDecision,
+  type AuthorizationPlugin,
 } from '@nocobase/authorization/core';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
@@ -291,6 +292,12 @@ describe('the permission inspector endpoint', () => {
     });
     await authz.permissionSets.create({ key: 'audit', grants: grant('logs') });
     await authz.permissionSets.create({ key: 'hr', grants: grant('people') });
+    // A set its owner hides, such as a system key's own, says so: it is no role.
+    authz.permissionSets.protect({
+      owner: 'test',
+      keys: ['audit'],
+      hidden: true,
+    });
     for (const [permissionSet, subject] of [
       ['sales', { type: 'department', id: 'sales' }],
       ['sales', { type: 'user', id: 'alice' }],
@@ -320,7 +327,11 @@ describe('the permission inspector endpoint', () => {
     expect(
       [...data.sets].sort((left, right) => left.key.localeCompare(right.key)),
     ).toEqual([
-      { key: 'audit', sources: [{ type: 'department', id: 'east' }] },
+      {
+        key: 'audit',
+        hidden: true,
+        sources: [{ type: 'department', id: 'east' }],
+      },
       {
         key: 'sales',
         title: 'Sales',
@@ -424,6 +435,84 @@ function inspect(id: string = 'permitted'): RequestInit {
     }),
   };
 }
+
+describe('the configuration health endpoint', () => {
+  it('lists stored grants that no longer apply, to an unrestricted role only', async () => {
+    const forbidden = await mountedRouter(
+      await authorization({ unrestricted: false }),
+    );
+    expect(
+      (await forbidden.request('/api/authorization/inspector/health')).status,
+    ).toBe(403);
+    const authz = await authorization({ unrestricted: true });
+    authz.resources.define({
+      id: 'orders',
+      title: 'Orders',
+      actions: { view: { title: 'View' } },
+    });
+    // Saved while `archive` was declared; the routes refuse such a grant now, a seed or an old release did not.
+    await authz.permissionSets.create({
+      key: 'sales',
+      title: 'Sales',
+      grants: [
+        {
+          resource: { type: 'resource', id: 'orders' },
+          actions: [{ action: 'view' }, { action: 'archive' }],
+        },
+      ],
+    });
+    const response = await (
+      await mountedRouter(authz)
+    ).request('/api/authorization/inspector/health');
+    expect(response.status).toBe(200);
+    const { data } = (await response.json()) as {
+      data: {
+        storedGrants: readonly Record<string, unknown>[];
+        unplaced: readonly unknown[];
+      };
+    };
+    expect(data.storedGrants).toEqual([
+      {
+        permissionSet: 'sales',
+        title: 'Sales',
+        resource: { type: 'resource', id: 'orders' },
+        action: 'archive',
+        reason: expect.any(String),
+      },
+    ]);
+    expect(data.unplaced).toEqual([]);
+  });
+
+  it('lists registered items with actions that the catalogue shows nowhere', async () => {
+    const authz = await authorization({ unrestricted: true });
+    // A type without a default section: its items show only where a placement puts them.
+    const reports = new ResourceItems();
+    reports.add({ id: 'sales', title: 'Sales report', actions: ['export'] });
+    reports.add({ id: 'stock', title: 'Stock report', actions: ['export'] });
+    authz.resourceTypes.add({ type: 'custom.report', items: reports });
+    authz.ui.sections.add({
+      name: 'reports',
+      title: 'Reports',
+      parent: 'business',
+    });
+    authz.ui.place(
+      { type: 'custom.report', id: 'stock' },
+      { section: 'reports' },
+    );
+    // A type with a default section lists the unplaced ones under "Other".
+    const tools = new ResourceItems();
+    tools.add({ id: 'cleanup', title: 'Clean up', actions: ['run'] });
+    authz.resourceTypes.add({ type: 'custom.tool', items: tools });
+    authz.ui.defaultSection('custom.tool', 'business');
+    const response = await (
+      await mountedRouter(authz)
+    ).request('/api/authorization/inspector/health');
+    const { data } = (await response.json()) as {
+      data: { unplaced: readonly unknown[] };
+    };
+    expect(data.unplaced).toEqual([{ type: 'custom.report', id: 'sales' }]);
+  });
+});
 
 /**
  * The caller is 'admin', holding the root Permission Set, which confers unrestricted access, or an ordinary set that

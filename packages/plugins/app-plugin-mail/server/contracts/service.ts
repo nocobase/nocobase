@@ -30,6 +30,7 @@ import type {
   MailOperationContext,
   MailOutboundAttachmentView,
   MailPage,
+  MailListProvidersOptions,
   MailProviderView,
   MailResolveDraftConflictInput,
   MailSaveLabelInput,
@@ -52,6 +53,7 @@ import type {
   MailUpdateMessageLabelsInput,
   MailUploadAttachmentInput,
 } from '../../shared/mail.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 
 /**
  * Server facade for consuming Mail operations from another application plugin.
@@ -59,7 +61,9 @@ import type {
  * `MailProviderDefinition` rather than implementing this service.
  */
 export interface MailService {
-  listProviders(): Promise<readonly MailProviderView[]>;
+  listProviders(
+    options?: MailListProvidersOptions,
+  ): Promise<readonly MailProviderView[]>;
   startAuthorization(
     context: MailOperationContext,
     input: MailStartAuthorizationInput,
@@ -127,22 +131,22 @@ export interface MailService {
     filter?: MailManagedLogFilter,
     canManage?: boolean,
   ): Promise<MailPage<MailManagedSubmissionView>>;
-  /** Retry any member's failed or cancelled sync run; the caller must hold `settings:mail.admin/manage`. */
+  /** Retry any member's failed or cancelled sync run; the caller must hold `mail.admin/manage`. */
   retryManagedSyncRun(
     context: MailOperationContext,
     syncRunId: string,
   ): Promise<MailSyncRunView>;
-  /** Cancel any member's active sync run; the caller must hold `settings:mail.admin/manage`. */
+  /** Cancel any member's active sync run; the caller must hold `mail.admin/manage`. */
   cancelManagedSyncRun(
     context: MailOperationContext,
     syncRunId: string,
   ): Promise<MailSyncRunView>;
-  /** Retry any member's failed submission; the caller must hold `settings:mail.admin/manage`. */
+  /** Retry any member's failed submission; the caller must hold `mail.admin/manage`. */
   retryManagedSubmission(
     context: MailOperationContext,
     submissionId: string,
   ): Promise<MailManagedSubmissionView>;
-  /** Cancel any member's pending or failed submission; the caller must hold `settings:mail.admin/manage`. */
+  /** Cancel any member's pending or failed submission; the caller must hold `mail.admin/manage`. */
   cancelManagedSubmission(
     context: MailOperationContext,
     submissionId: string,
@@ -278,6 +282,11 @@ export interface MailService {
     context: MailOperationContext,
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>>;
+  /** The caller's list rows, one per conversation or message outside one, paged and counted by row. */
+  listConversations(
+    context: MailOperationContext,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>>;
   retryMessageContent(
     context: MailOperationContext,
     accountId: string,

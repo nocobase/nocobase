@@ -15,7 +15,7 @@ export function SecretInput({
   /** Whether a value is saved already. */
   readonly isSet: boolean;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return (
     <Input
       type='password'

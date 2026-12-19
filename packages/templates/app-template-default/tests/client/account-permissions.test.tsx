@@ -4,6 +4,7 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { DEFAULT_ADMIN_CREDENTIALS } from '@nocobase/app-plugin-authentication/testing';
 import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { useRolePermission } from '../../client/pages/settings/hooks.js';
 import { ClientRoute } from '../../client/routing/client-route.js';
 import { useRouteNavigation } from '../../client/routing/route-navigation.js';
 import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
@@ -81,7 +82,40 @@ function invalidate(view: Awaited<ReturnType<typeof setup>>) {
   act(() => view.app.container.resolve(authorizationClientToken).invalidate());
 }
 
+function RoleAction({ action }: { action: string }) {
+  return useRolePermission(action) ? <button>{action}</button> : null;
+}
+
 describe('account permission changes without a browser reload', () => {
+  it('keeps application-owned role controls in sync with permission set grants for a non-root user', async () => {
+    const actions = ['read', 'create', 'update', 'delete', 'assign'];
+    const roleGrants = (allowed: string[]) => [
+      {
+        resource: { type: 'settings', id: 'authorization.permission-sets' },
+        actions: allowed.map((action) => ({ action })),
+      },
+    ];
+    const view = await renderAuthenticatedClient(
+      <>
+        {actions.map((action) => (
+          <RoleAction key={action} action={action} />
+        ))}
+      </>,
+      { member: true, grants: roleGrants(actions) },
+    );
+    const visible = () =>
+      screen.queryAllByRole('button').map((button) => button.textContent);
+    await waitFor(() => expect(visible()).toEqual(actions));
+    await view.server.application.container
+      .resolve(authorizationToken)
+      .permissionSets.update('test-access', {
+        key: 'test-access',
+        grants: roleGrants(['read']),
+      });
+    invalidate(view);
+    await waitFor(() => expect(visible()).toEqual(['read']));
+  });
+
   it('updates menus and route guards when signing in as admin, member and admin again', async () => {
     const view = await setup({ grants: grants(false) });
     await expectMenu(false);

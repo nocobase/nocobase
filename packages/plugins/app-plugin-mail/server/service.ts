@@ -1,4 +1,5 @@
 import {
+  currentMailValue,
   DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES,
   resolveMailAutomaticSyncIntervalMinutes,
   resolveMailSyncBatchSize,
@@ -35,6 +36,7 @@ import {
   type MailOperationContext,
   type MailOutboundAttachmentView,
   type MailPage,
+  type MailListProvidersOptions,
   type MailProviderView,
   type MailResolveDraftConflictInput,
   type MailSaveLabelInput,
@@ -46,6 +48,7 @@ import {
   type MailSyncRunView,
   type MailUploadAttachmentInput,
 } from '../shared/mail.js';
+import type { MailMessageListRow } from '../shared/message-rows.js';
 import { type MailService } from './contracts/service.js';
 
 /** Stable application-facing facade for the internal mail services. */
@@ -61,12 +64,15 @@ export class DefaultMailService implements MailService {
   private readonly submissions: MailSubmissionsService;
   private readonly management: MailManagementService;
   public constructor(dependencies: DefaultMailServiceDependencies) {
-    const syncBatchSize = resolveMailSyncBatchSize(dependencies.syncBatchSize);
-    const defaultAutomaticSyncIntervalMinutes =
+    const syncBatchSize = () =>
+      resolveMailSyncBatchSize(currentMailValue(dependencies.syncBatchSize));
+    syncBatchSize();
+    const defaultAutomaticSyncIntervalMinutes = () =>
       resolveMailAutomaticSyncIntervalMinutes(
-        dependencies.defaultAutomaticSyncIntervalMinutes ??
+        currentMailValue(dependencies.defaultAutomaticSyncIntervalMinutes) ??
           DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES,
       );
+    defaultAutomaticSyncIntervalMinutes();
     const sendMail = new SendMailOperation({
       ...dependencies,
       outbox: dependencies.outbox,
@@ -87,8 +93,10 @@ export class DefaultMailService implements MailService {
     this.management = new MailManagementService(dependencies);
   }
 
-  public listProviders(): Promise<readonly MailProviderView[]> {
-    return this.providers.listProviders();
+  public listProviders(
+    options?: MailListProvidersOptions,
+  ): Promise<readonly MailProviderView[]> {
+    return this.providers.listProviders(options);
   }
 
   public async connectAccount(
@@ -489,6 +497,13 @@ export class DefaultMailService implements MailService {
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
     return this.messages.listMessages(context, input);
+  }
+
+  public listConversations(
+    context: MailOperationContext,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.messages.listConversations(context, input);
   }
 
   public retryMessageContent(

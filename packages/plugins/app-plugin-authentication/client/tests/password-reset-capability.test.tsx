@@ -116,4 +116,27 @@ describe('usePasswordResetCapability', () => {
     );
     expect(api.request).toHaveBeenCalledTimes(1);
   });
+
+  it('reads again on refetch instead of joining a read started before it', async () => {
+    const first = Promise.withResolvers<unknown>();
+    apiState.request
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce({ data: { passwordResetAvailable: false } });
+    const { usePasswordResetCapability } =
+      await import('../password-reset-capability.js');
+    const { result } = renderHook(() => usePasswordResetCapability());
+    await act(async () => result.current.refetch());
+    expect(apiState.request).toHaveBeenCalledTimes(2);
+    expect(result.current.data).toEqual({ passwordResetAvailable: false });
+    // The earlier read answering last neither replaces the result nor the cache.
+    await act(async () => {
+      first.resolve({ data: { passwordResetAvailable: true } });
+      await Promise.resolve();
+    });
+    expect(result.current.data).toEqual({ passwordResetAvailable: false });
+    const second = renderHook(() => usePasswordResetCapability());
+    expect(second.result.current.data).toEqual({
+      passwordResetAvailable: false,
+    });
+  });
 });

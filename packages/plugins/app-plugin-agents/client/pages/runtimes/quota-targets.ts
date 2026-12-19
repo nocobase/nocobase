@@ -18,5 +18,5 @@ export function quotaTargets(runner: RunnerSummary, tool: AgentTool): string[] {
         )
         .map((m) => m.model),
     ]),
-  ];
+  ].filter(Boolean);
 }

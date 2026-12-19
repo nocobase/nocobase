@@ -13,6 +13,7 @@ import { assertConfigurationPresent } from '../utils/config-presence.mjs';
 import { resolvePluginWatchIncludes } from './plugin-watches.mjs';
 import { resolveWorkspaceWatchIncludes } from './workspace-watches.mjs';
 import { createDevConnectionProxy } from './connection-proxy.mjs';
+import { monitorBackend } from './backend-monitor.mjs';
 import { resolveConfigWatch, watchConfigFiles } from './config-watch.mjs';
 import {
   DEPENDENCY_SETTLE_MS,
@@ -37,6 +38,10 @@ const rootDir = path.resolve(process.env.NOCOBASE_TOOL_ROOT || process.cwd());
 const viteDevPreferredPort = 5173;
 const isolated = process.env.NOCOBASE_DEV_ISOLATED === 'true';
 const isolatedChildren = new Set();
+const watchServer = fileURLToPath(
+  new URL('./watch-server.mjs', import.meta.url),
+);
+const backendWatch = new URL('./backend-watch.mjs', import.meta.url).href;
 const isolatedStartup = new AbortController();
 const isolatedViteEntry = fileURLToPath(
   new URL('./isolated-vite.mjs', import.meta.url),
@@ -110,7 +115,7 @@ const spawnDevProcess = (label, command, args, env, options = {}) => {
     env,
     stdio:
       options.stdio ??
-      (options.filterViteStartup ? ['inherit', 'pipe', 'pipe'] : 'inherit'),
+      (options.filterViteStartup ? ['ignore', 'pipe', 'pipe'] : 'inherit'),
   });
 
   if (options.filterViteStartup) {
@@ -185,8 +190,7 @@ if (isolated) process.on('disconnect', () => shutdown(1, true));
 
 progress('Loading application environment');
 const env = loadEnv();
-// Checked before anything is spawned: the server runs under a watcher that will not exit on a startup error, so a
-// missing configuration would otherwise surface as a Vite URL that serves a page with no API behind it.
+// Report missing configuration before starting Vite or the application server.
 assertConfigurationPresent(rootDir, env, 'dev');
 const strictStartup = env.NOCOBASE_STRICT_STARTUP === 'true';
 const watchEnv = await resolveWatchEnvironment(env);
@@ -339,8 +343,10 @@ if (!proxyTarget) {
         label: 'development backend',
         preferredPort: 14000,
       });
-  if (!strictStartup) {
+  const backend = strictStartup ? undefined : monitorBackend();
+  if (backend) {
     connectionProxy = await createDevConnectionProxy({
+      backend,
       host: appServerHost,
       port: appServerPort,
       targetPort: backendPort,
@@ -369,12 +375,12 @@ if (!proxyTarget) {
   progress('Starting application server');
   const serverChild = spawnDevProcess(
     'server',
-    isolated ? process.execPath : 'tsx',
+    isolated || !strictStartup ? process.execPath : 'tsx',
     [
       ...(isolated
         ? ['--import', 'tsx']
         : [
-            ...(strictStartup ? [] : ['watch']),
+            ...(strictStartup ? [] : [watchServer, 'watch']),
             '--tsconfig',
             'tsconfig.server.json',
           ]),
@@ -386,12 +392,20 @@ if (!proxyTarget) {
             '--exclude',
             `${path.parse(rootDir).root.replaceAll('\\', '/')}**/node_modules/**`,
             ...pluginWatchIncludes.flatMap((include) => ['--include', include]),
+            '--import',
+            backendWatch,
           ]),
       'server/standalone.ts',
     ],
     serverEnv,
-    { stdio: ['pipe', 'inherit', 'inherit'] },
+    {
+      stdio: strictStartup
+        ? ['pipe', 'inherit', 'inherit']
+        : ['pipe', 'inherit', 'inherit', 'ipc'],
+    },
   );
+  if (backend)
+    serverChild.on('message', (message) => backend.onMessage(message));
 
   if (!strictStartup && serverChild.stdin) {
     // Background runs may receive EOF; internal restart input must remain writable.

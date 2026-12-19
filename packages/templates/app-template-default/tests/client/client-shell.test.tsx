@@ -4,6 +4,7 @@ import {
 } from '../../client/layouts/use-sidebar-preference.js';
 import {
   apiClientToken,
+  realtimeClientToken,
   ClientApplicationContext,
   NavigationGuardProvider,
   type ClientApplication,
@@ -102,7 +103,9 @@ describe('application shell', () => {
     expect(
       screen.queryByRole('link', { name: 'Settings' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText('Build reliable business systems')).toBeVisible();
+    const footer = document.querySelector<HTMLElement>(
+      '[data-slot=sidebar-footer]',
+    )!;
     expect(screen.getByRole('link', { name: 'NocoBase' })).toHaveAttribute(
       'href',
       'https://www.nocobase.com',
@@ -110,9 +113,11 @@ describe('application shell', () => {
     expect(
       screen.getByText('NocoBase', { selector: 'a' }).parentElement,
     ).toHaveTextContent('AI + NocoBase');
-    expect(
-      screen.getByText('Based on the Enterprise template v1.2.3'),
-    ).toBeVisible();
+    expect(within(footer).getByText('EE')).toBeVisible();
+    expect(within(footer).getByText('v1.2.3')).toHaveAttribute(
+      'title',
+      'Based on the Enterprise template v1.2.3',
+    );
     // shadcn's edge rail, with a translated label in place of its built-in one.
     expect(
       screen.getByRole('button', { name: 'Expand or collapse navigation' }),
@@ -130,6 +135,33 @@ describe('application shell', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /inbox/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('mounts no System settings page when system settings are disabled', async () => {
+    const settingsPage = {
+      ...createRoute(
+        'settingsUsers',
+        '/settings/users',
+        'required',
+        () => <h2>Users settings</h2>,
+        'application',
+        'Users',
+      ),
+      surface: 'systemSettings' as const,
+    };
+    renderApplication('/settings/users', true, [settingsPage], {
+      config: { systemSettings: { enabled: false } },
+    });
+    // Not found, so the application leads home, with no settings entry on the way.
+    expect(
+      await screen.findByRole('heading', { name: 'App client is ready' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Users settings' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'System settings' }),
     ).not.toBeInTheDocument();
   });
 
@@ -215,9 +247,9 @@ describe('application shell', () => {
     expect(
       await screen.findByRole('button', { name: 'Expand navigation' }),
     ).toHaveAttribute('aria-pressed', 'true');
-    // The footer keeps only its shield; focusing it shows the slogan and version.
+    // The footer keeps only its shield; focusing it shows the brand with edition, slogan and version.
     const footerIcon = screen.getByRole('img', {
-      name: 'AI + NocoBase Build reliable business systems Based on the Enterprise template v1.2.3',
+      name: 'AI + NocoBase · EE Build reliable business systems Based on the Enterprise template v1.2.3',
     });
     act(() => footerIcon.focus());
     expect(
@@ -227,7 +259,7 @@ describe('application shell', () => {
     ).toBeVisible();
 
     expect(
-      screen.getByText('AI + NocoBase', {
+      screen.getByText('AI + NocoBase · EE', {
         selector: '[data-slot="tooltip-content"] span',
       }),
     ).toBeVisible();
@@ -272,9 +304,11 @@ describe('application shell', () => {
       name: 'Application navigation',
     });
     expect(drawer).toBeVisible();
-    expect(
-      within(drawer).getByText('Based on the Enterprise template v1.2.3'),
-    ).toBeVisible();
+    expect(within(drawer).getByText('EE')).toBeVisible();
+    expect(within(drawer).getByText('v1.2.3')).toHaveAttribute(
+      'title',
+      'Based on the Enterprise template v1.2.3',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
     await waitFor(() =>
       expect(
@@ -414,6 +448,8 @@ function renderApplication(
   routes: readonly AppClientRegisteredRoute[] = [],
   options: {
     readonly authorization?: Pick<AuthorizationClient, 'can'>;
+    /** The `client` section of config.yml. */
+    readonly config?: Record<string, unknown>;
   } = {},
 ): void {
   const clientRoutes = [
@@ -436,12 +472,18 @@ function renderApplication(
     [apiClientToken, apiClient],
     [authenticationClientToken, authClient],
     [authorizationClientToken, authorizationClient],
+    // An idle connection: these pages subscribe to nothing.
+    [
+      realtimeClientToken,
+      { state: 'idle', reconnect: vi.fn(), onStateChange: () => () => {} },
+    ],
   ]);
   const app = {
-    config: createAppClientConfig({ rawConfig: {} }),
+    config: createAppClientConfig({ rawConfig: options.config ?? {} }),
     runtime: { headerActions: [], routes: clientRoutes },
     services: {
       has: (token: unknown) => registered.has(token),
+      resolveIfCreated: (token: unknown) => registered.get(token),
       resolve: (token: unknown) => {
         if (registered.has(token)) return registered.get(token);
         throw new Error(`Unexpected service token: ${String(token)}`);

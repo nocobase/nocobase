@@ -4,7 +4,8 @@ import {
   createTestI18nRuntime,
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
-import { MemoryRouter } from 'react-router';
+import { agentsUi } from '../../../client/ui-registry.js';
+import { MemoryRouter, useLocation } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { ConversationHeader } from '../../../client/panel/conversation-header.js';
 import {
@@ -20,6 +21,7 @@ const state = vi.hoisted(() => ({
     {
       id: 'l',
       kind: 'work',
+      title: { 'zh-CN': '设备', 'en-US': 'Devices' },
       targetId: 'w',
       view: {
         key: 'W-1',
@@ -37,6 +39,11 @@ vi.mock('../../../client/panel/conversation-links.js', () => ({
     isPending: false,
     isError: false,
   }),
+}));
+vi.mock('../../../client/chat.js', async () => ({
+  ...(await import('../../../client/chat/associations.js')),
+  useAssociationKinds: (await import('../../../client/ui-registry.js'))
+    .useAssociationKinds,
 }));
 vi.mock('@nocobase/app-client', () => ({ resolveAppUrl: (x: string) => x }));
 const runtime = await createTestI18nRuntime({
@@ -116,6 +123,7 @@ it.each(['panel', 'page'] as const)(
 );
 it('renders generic links without application registrations and unlinks through their existing contract', () => {
   render(<ConversationAssociations conversationId='c' />, { wrapper });
+  expect(screen.getByRole('heading')).toHaveTextContent('Devices');
   // The title has the first line to itself; the key and the status share the second.
   expect(
     screen.getByRole('link', { name: 'W-1 Generic work' }),
@@ -165,4 +173,68 @@ it('keeps the default rows under a slot label without a renderer', () => {
   expect(
     screen.getByRole('link', { name: 'W-1 Generic work' }),
   ).toHaveTextContent('Generic workW-1Ready');
+});
+
+it('merges local labels with the registered icon and lets the local handler take over', () => {
+  const onOpen = vi.fn();
+  const global = vi.fn();
+  const unregister = agentsUi.associations.registerKind('work', {
+    label: () => 'Assets',
+    icon: <span>Icon</span>,
+    onOpen: global,
+  });
+  try {
+    const view = render(<ConversationAssociations conversationId='c' />, {
+      wrapper,
+    });
+    expect(screen.getByRole('heading')).toHaveTextContent('IconAssets');
+    view.rerender(
+      <ConversationAssociationsProvider
+        slots={{ work: { label: { key: 'Local', ns: '' }, onOpen } }}
+      >
+        <ConversationAssociations conversationId='c' />
+      </ConversationAssociationsProvider>,
+    );
+    expect(screen.getByRole('heading')).toHaveTextContent('IconLocal');
+    fireEvent.click(screen.getByRole('link'));
+    expect(onOpen).toHaveBeenCalledWith(state.links[0]);
+    expect(global).not.toHaveBeenCalled();
+  } finally {
+    unregister();
+  }
+});
+
+it('routes unclaimed links in the app and preserves modified and external clicks', () => {
+  function Location() {
+    return <output>{useLocation().pathname}</output>;
+  }
+  const open = vi.fn(() => false);
+  const content = (
+    <>
+      <ConversationAssociations conversationId='c' onOpen={open} />
+      <Location />
+    </>
+  );
+  const view = render(content, { wrapper });
+  const anchor = screen.getByRole('link');
+  for (const key of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey']) {
+    expect(fireEvent.click(anchor, { [key]: true })).toBe(true);
+  }
+  expect(open).not.toHaveBeenCalled();
+  expect(fireEvent.click(anchor)).toBe(false);
+  expect(screen.getByRole('status')).toHaveTextContent('/work/w');
+  view.unmount();
+  const old = state.links[0]!.view.url;
+  try {
+    state.links[0]!.view.url = '//example.org/path';
+    render(content, { wrapper });
+    expect(screen.getByRole('link')).toHaveAttribute(
+      'href',
+      '//example.org/path',
+    );
+    expect(fireEvent.click(screen.getByRole('link'))).toBe(true);
+    expect(open).toHaveBeenCalledOnce();
+  } finally {
+    state.links[0]!.view.url = old;
+  }
 });

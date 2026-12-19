@@ -4,7 +4,7 @@ import type {
   AuthorizationContext,
   AuthorizationEnv,
 } from '@nocobase/app-plugin-authorization';
-import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import { actionAccess } from '@nocobase/authorization/core';
 import type { DatabaseManager, RepositoryPolicy } from '@nocobase/db';
 import { buildFilter } from '@nocobase/repository-input';
 import {
@@ -29,7 +29,6 @@ import {
 const DOMAIN = 'templatePrintExample';
 
 const QUOTE_RESOURCE = 'example.sales.quotes';
-const QUOTE_PAGE = 'example.sales.quotes';
 const MAX_VISIBLE_QUOTES = 100;
 const MAX_VISIBLE_INVOICES = 100;
 const MAX_INVOICE_LINES = 50;
@@ -38,10 +37,10 @@ const DOCX_MIME =
 const PDF_MIME = 'application/pdf';
 /** Every route of this plugin is listed under one tag in the API document at `/api/swagger/docs`. */
 const tags = ['TemplatePrintExample'];
-/** Answered when a caller may not open the Sales Quotes page or view any quote, before its input is looked at. */
+/** Answered when a caller may not view any quote, before its input is looked at. */
 const quoteAccessDenied = apiErrorResponse(
   403,
-  'The caller may not open the Sales Quotes page (`page:example.sales.quotes` `access`) or view quotes (`AUTHORIZATION_DENIED`).',
+  'The caller may not view quotes (`AUTHORIZATION_DENIED`).',
 );
 /** Answered when the visible quotes, invoices or lines exceed what the example renders. */
 const outputLimit = apiErrorResponse(
@@ -203,7 +202,7 @@ export function createTemplatePrintRoutes(
 }
 
 /**
- * Decide access before anything about the request is looked at: the quotes page, then the quotes the caller may view.
+ * Decide access before anything about the request is looked at: the quotes the caller may view.
  * Mounted ahead of `validator()`, so a caller without access is answered 403 whatever its path and query hold.
  */
 function requireQuoteAccess(): MiddlewareHandler<TemplatePrintEnv> {
@@ -217,21 +216,8 @@ function requireQuoteAccess(): MiddlewareHandler<TemplatePrintEnv> {
 async function quoteViewPolicy(
   authorization: AuthorizationContext,
 ): Promise<RepositoryPolicy> {
-  await authorization.require({
-    resource: { type: 'page', id: QUOTE_PAGE },
-    action: 'access',
-  });
-  const decision = await authorization.authorize({
-    resource: { type: 'composite', id: QUOTE_RESOURCE },
-    action: 'view',
-  });
-  if (decision.effect === 'deny' || !decision.conditions?.database)
-    throw new AuthorizationDeniedError(decision);
-
-  const quotePolicy = decision.conditions.database[QUOTES] as
-    RepositoryPolicy | undefined;
-  if (!quotePolicy?.read) throw new AuthorizationDeniedError(decision);
-  return quotePolicy;
+  return (await authorization.policies(actionAccess(QUOTE_RESOURCE, 'view')))
+    .quotes;
 }
 
 async function visibleInvoices(

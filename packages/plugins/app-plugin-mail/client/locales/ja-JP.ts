@@ -7,6 +7,8 @@ import pagesJaJP from '../../shared/locales/pages.ja-JP.js';
 const jaJP: LocaleResource<typeof enUS> = {
   ...pagesJaJP,
   content: {
+    memberSyncPending:
+      '本文のダウンロードが完了していません。メンバーの次回の同期後に表示できます。',
     tooLarge:
       '本文が16 MiBの閲覧制限を超えています。元のメールボックスで開きます。添付ファイルは引き続きダウンロードできます。',
     deferred:
@@ -20,31 +22,55 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'ページネーション',
-    page: 'ページあたり {{page}} · {{pageSize}}',
-    total: '{{count}} レコード',
+    total_one: '全 {{count}} 件',
+    total_other: '全 {{count}} 件',
     pageSize: 'ページあたりの行数',
-    perPage: '{{count}}/ページ',
     selectPage: 'ページ {{page}}',
-    jumpTo: 'ページへ',
-    go: '行く',
+    pageOf: '{{page}} / {{pageCount}} ページ',
+    firstPage: '最初のページ',
+    lastPage: '最後のページ',
   },
   logs: {
     pagination: 'ログのページネーション',
     page: 'ページあたり {{page}} · {{pageSize}}',
   },
   nav: {
-    myAccounts: '私のメールボックス',
-    mail: 'メール',
-    unread: '{{count}} 未読メッセージ',
+    myAccounts: 'マイメールボックス',
+    mail: 'メールボックス',
+    unread_one: '未読メール {{count}} 件',
+    unread_other: '未読メール {{count}} 件',
     syncLogs: 'ログを同期する',
     sendLogs: 'ログを送信する',
-    devAccounts: 'メールアカウント',
-    devBulkSend: '一括送信',
+    devAccounts: 'マイメールボックス',
   },
   actions: {
     refresh: '更新',
   },
   workspace: {
+    pagination: '会話のページ',
+    pageNumber: 'ページ {{page}}',
+    pageRange: '{{start}}-{{end}}/{{total}}',
+    noResults: '0 件の結果',
+    accountOfMessage: 'アカウント',
+    clearSearch: '検索をクリア',
+    filter: 'フィルター',
+    loadingConversation: '会話を読み込み中…',
+    noMatchingAccounts: '一致するアカウントはありません',
+    removeParticipantFilter: '参加者フィルター {{value}} を解除',
+    selectMessageHint: '一覧から会話を選ぶか、フィルターで絞り込んでください。',
+    batch: {
+      actions: '選択したメールの操作',
+      addLabel: 'ラベルを追加',
+      clear: '選択を解除',
+      deleteConfirm_one: '選択した {{count}} 件の会話を削除しますか？',
+      deleteConfirm_other: '選択した {{count}} 件の会話を削除しますか？',
+      deleteDescription:
+        'メールはゴミ箱に移動します。すでにゴミ箱にあるメールは完全に削除されます。',
+      result: '成功 {{succeeded}} 件、失敗 {{failed}} 件。',
+      select: '{{subject}} を選択',
+      selectAll: 'このページをすべて選択',
+      selected: '{{count}} 件選択中',
+    },
     imapSourceRequired:
       'このメッセージを移動または削除する前に、移動元のフォルダーを開いてください。',
     imapTrashMissing:
@@ -75,18 +101,17 @@ const jaJP: LocaleResource<typeof enUS> = {
       '配信結果を確認し、既に受け付けた受信者を削除してから再送信してください。',
     deliveryReviewed: '配信を確認し、受信者を修正しました',
     resizeImage: '画像のサイズを変更する',
+    bodyUnavailable: 'メール本文を表示できませんでした。',
     quotedContent: '引用内容',
     removeQuote: '引用された内容を削除する',
     restoreQuote: '引用されたコンテンツを復元する',
     quotedMessage: '引用メッセージ',
     uploadImage: '画像をアップロードする',
     invalidImageType: 'PNG、JPEG、GIF、または WebP 画像を選択します。',
-    pagination: 'メッセージページ',
+    inlineImagesFailed:
+      '一部の画像を添付できなかったため、本文にそのまま埋め込まれています。一部のメールアプリでは表示されない場合があります。',
     previousPage: '前のページへ',
     nextPage: '次のページ',
-    pageNumber: 'ページ {{page}}',
-    pageRange: '{{start}}-{{end}}/{{total}}',
-    noResults: '0 件の結果',
     submissionUnknown:
       '送信結果が確認できませんでした。再度送信する前にプロバイダーにメールボックスを確認してください。',
     submissionPartial:
@@ -96,7 +121,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     keepEditing: '編集を続ける',
     closeDraftTitle: 'このメッセージを閉じますか?',
     discardChanges: '保存されていない変更を破棄します',
-    dismiss: '却下',
     accepted: 'メッセージは配信のためにキューに入れられました。',
     loadedCount: '{{count}}がロードされました',
     mailboxNavigation: 'メールボックスとフォルダー',
@@ -105,13 +129,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     retry: 'もう一度お試しください',
     noAccountsTitle: '最初のメールボックスを接続する',
     connectAccount: 'メールアカウントを接続する',
-    title: 'メール',
+    title: 'メールボックス',
     allAccounts: 'すべてのアカウント',
     allMail: 'すべてのメール',
     search: 'メール検索',
     participant: '参加者',
-    participantHint:
-      '完全な電子メール アドレスまたは @ドメイン。 From、To、Cc のみに一致します。',
+    participantPlaceholder: '送信者、受信者または @ドメイン',
     participantInvalid:
       '有効な完全な電子メール アドレスまたは @ドメインを入力してください。',
     unreadOnly: '未読',
@@ -139,15 +162,17 @@ const jaJP: LocaleResource<typeof enUS> = {
       forums: 'フォーラム',
     },
     noAccounts:
-      '同期されたメッセージを表示するには、[メール アカウント] ページからメール アカウントに接続します。',
+      '同期されたメッセージを表示するには、マイメールボックスでメールボックスを接続してください。',
     empty: 'このメールボックス ビューに一致するメッセージはありません。',
+    emptyFolder: 'このフォルダーにメールはありません。',
     selectMessage: 'メッセージを選択して読みます。',
-    conversation: 'この会話内の {{count}} メッセージ',
+    conversation_one: 'この会話のメール {{count}} 件',
+    conversation_other: 'この会話のメール {{count}} 件',
     subjectCount: 'この会話内の {{count}} メッセージ',
-    attachmentCount: '{{count}} アタッチメント',
+    attachmentCount_one: '添付ファイル {{count}} 件',
+    attachmentCount_other: '添付ファイル {{count}} 件',
     unknownSender: '不明な送信者',
     noSubject: '(主語なし)',
-    loadMore: 'もっと読み込む',
     loadEarlier: '以前のメッセージをロードする',
     loading: 'メールを読み込み中…',
     syncAll: 'すべてのメールボックスを同期します',
@@ -156,8 +181,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     archive: 'アーカイブ',
     delete: '削除',
     permanentlyDelete: '完全に削除',
-    permanentlyDeleteConfirm:
-      'このメッセージを完全に削除しますか?この操作は元に戻すことができません。',
+    permanentlyDeleteConfirm: 'このメッセージを完全に削除しますか?',
+    permanentlyDeleteDescription: 'この操作は元に戻すことができません。',
     download: 'ダウンロード',
     downloadOriginal: '元のメッセージをダウンロード',
     downloadOriginalFailed: '元のメッセージをダウンロードできませんでした。',
@@ -216,8 +241,15 @@ const jaJP: LocaleResource<typeof enUS> = {
       fontSizeSmall: '小',
       fontSizeNormal: 'ノーマル',
       fontSizeLarge: '大',
+      linkAddress: 'リンクのアドレス',
+      imageAddress: '画像のアドレス',
+      insert: '挿入',
+      removeLink: 'リンクを解除',
+      invalidAddress: 'https:// で始まるアドレスを入力してください。',
     },
-    scheduledAt: '後で送信 (オプション)',
+    scheduledAt: '送信日時',
+    scheduledTime: '時刻',
+    scheduledAtPast: '現在より後の送信日時を選択してください。',
     scheduleSendToggle: 'スケジュール送信',
     scheduledAtRequired: '送信時間を選択します。',
     cancel: 'キャンセル',
@@ -257,6 +289,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     more: 'その他のアクション',
     saveNote: 'メモを保存する',
     todo: 'やるべきこと',
+    hasAttachments: '添付ファイルあり',
+    hasNote: 'メモあり',
     markTodo: 'やるべきこととしてマークを付ける',
     cancelTodo: 'ToDoマークを削除する',
     completeTodo: '完了としてマークを付ける',
@@ -266,15 +300,13 @@ const jaJP: LocaleResource<typeof enUS> = {
     template: 'テンプレート',
     defaultSignature: 'デフォルトの署名',
     noSignature: '署名なし',
-    templateReplaceConfirm:
-      'これにより、既存の件名とメッセージ本文が置き換えられます。続く？',
+    templateReplaceConfirm: '既存の件名とメッセージ本文を置き換えますか?',
   },
   templates: {
     list: 'テンプレート',
     loading: 'テンプレートを読み込み中…',
     empty: 'テンプレートはまだありません。',
     emptyHint: 'コンポーザーで再利用するために作成します。',
-    formEyebrow: 'テンプレートのセットアップ',
     new: '新しいテンプレート',
     edit: 'テンプレートの編集',
     name: 'テンプレート名',
@@ -283,21 +315,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     deleteDescription:
       'これにより、テンプレートが完全に削除されます。この操作は元に戻すことができません。',
     deleting: '削除中…',
-    close: '閉じる',
-    deleteAction: '{{name}}を削除',
     add: 'テンプレートの追加',
     save: 'テンプレートの保存',
     cancel: 'キャンセル',
     saving: '保存中…',
     variablesHelp:
-      '{{record.customer.name}} などのプレースホルダーを使用します。このコンポーネントを埋め込むページは、対応するデータを提供する必要があります。一致しないプレースホルダーは変更されません。',
+      '作成元のレコードの情報（顧客名など）を差し込むには、その項目を二重の波かっこで囲んで入力します：{{record.customer.name}}。レコードにない情報は入力したまま残ります。',
   },
   labels: {
     list: 'ラベル',
     loading: 'ラベルを読み込み中…',
     empty: 'まだラベルがありません。',
     emptyHint: 'メッセージを視覚的に整理するために作成します。',
-    formEyebrow: 'ラベルの設定',
     new: '新ラベル',
     edit: 'ラベルを編集する',
     name: 'レーベル名',
@@ -314,11 +343,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     deleting: '削除中…',
     delete: 'ラベルの削除',
     editAction: '{{name}}を編集',
-    deleteAction: '{{name}}を削除',
     deleteTitle: 'ラベルを削除しますか?',
     deleteDescription:
       'これにより、ラベルが削除され、すべてのメッセージから削除されます。メッセージは削除されません。',
-    close: '閉じる',
     colors: {
       slate: 'スレート',
       red: 'レッド',
@@ -331,6 +358,33 @@ const jaJP: LocaleResource<typeof enUS> = {
       pink: 'ピンク',
     },
   },
+  personal: {
+    discardTitle: '保存されていない変更を破棄しますか？',
+    discardDescription: '変更はまだ保存されていません。続行すると失われます。',
+    keepEditing: '編集を続ける',
+    discard: '変更を破棄',
+    clearSearch: '検索をクリア',
+    searchSignatures: '署名を検索',
+    searchTemplates: 'テンプレートを検索',
+    searchLabels: 'ラベルを検索',
+    signatureSaved: '署名を保存しました',
+    templateSaved: 'テンプレートを保存しました',
+    labelSaved: 'ラベルを保存しました',
+    defaultSignature: '既定の署名にする',
+    defaultSignatureHint:
+      'このアカウントで新しいメールを作成するときに追加されます。既定の署名はアカウントごとに 1 つです。',
+    imageTooLarge: '512 KB 以下の画像を選択してください。',
+    imageUnsupported:
+      'PNG、JPEG、GIF、WebP のいずれかの画像を選択してください。',
+    goToMail: 'メールボックスへ',
+    goToMailSettings: 'メールボックス設定へ',
+    goToAccounts: 'アカウントへ',
+    signaturesNeedAccount:
+      '署名はメールアカウントに属します。先にアカウントを接続してください。',
+    actionsFor: '「{{name}}」の操作',
+    showPassword: 'パスワードを表示',
+    hidePassword: 'パスワードを隠す',
+  },
   settings: {
     eyebrow: 'コミュニケーション',
     loading: 'メール設定を読み込み中…',
@@ -339,9 +393,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     authorizationFailure:
       'メールアカウントに接続できませんでした。もう一度やり直してください。',
     initialSync: {
-      title: '初期同期日',
-      description:
-        '新しいアカウントの最初の同期開始日を選択します。各アカウントの保存日はアカウントリストに表示されます。',
       receivedAfter: '後に受信したインポートメッセージ',
       pickDate: '日付を選択してください',
     },
@@ -369,7 +420,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       sentHint:
         '「送信済み」が選択されていないため、会話に自分の返信が表示されないことがあります。メールの送信には影響しません。',
       removeTitle: '範囲外のローカルメールを削除しますか？',
-      removeDescription:
+      removeDescription_one:
+        'この変更により、ローカルメール {{count}} 件とそのローカルデータが削除されます。メールサーバー上のメールは削除されず、選択したフォルダーに残るメールは保持されます。',
+      removeDescription_other:
         'この変更により、ローカルメール {{count}} 件とそのローカルデータが削除されます。メールサーバー上のメールは削除されず、選択したフォルダーに残るメールは保持されます。',
       back: '戻る',
       confirm: 'ローカルメールを削除して同期',
@@ -383,7 +436,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       pending: 'フォルダーを選択して同期を開始',
     },
     providers: {
-      title: 'メールアカウントの追加',
+      title: 'メールボックスを接続',
       description:
         'アカウントの種類を選択し、認証するかメールボックスの認証情報を入力します。接続後に同期するフォルダーを選択すると、初回同期の開始日以降のメールが取り込まれます。初回同期はメール数やネットワーク状況により時間がかかる場合があります。進捗は同期ログで確認できます。',
       accountType: 'メールアカウントの種類',
@@ -410,7 +463,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       deactivate: '無効化',
       deactivateTitle: 'メールアカウントを無効にしますか?',
       deactivateDescription:
-        'このアカウントはメールの同期と送信を停止し、メール センターから非表示になります。同期されたメールは引き続きメール管理で利用できます。アカウントは後で再度アクティブ化できます。',
+        'このアカウントはメールの同期と送信を停止し、メールボックスに表示されなくなります。同期済みのメールは引き続きチームメールボックスで閲覧できます。アカウントは後で再度有効にできます。',
       deactivateCancel: 'キャンセル',
       deactivateConfirm: 'アカウントを無効化する',
       deactivating: '無効化中…',
@@ -421,8 +474,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       removeTitle: 'メールアカウントを削除しますか?',
       removeDescription:
         'このアプリに保存されている同期メール、フォルダー、署名、同期レコード、認証データが削除されます。プロバイダーからメールは削除されません。',
-      removeLocalDataNotice:
-        'このアプリケーションのローカルアカウントデータのみが削除されます。',
       removeCancel: 'キャンセル',
       removeConfirm: 'アカウントを削除する',
     },
@@ -432,7 +483,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       loading: '署名を読み込み中…',
       empty: 'まだ署名がありません。',
       emptyHint: '接続されているメールアカウント用に作成します。',
-      formEyebrow: '署名の設定',
       new: '新しい署名',
       edit: '署名の編集',
       cancel: 'キャンセル',
@@ -452,10 +502,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       deleteDescription:
         'これにより、署名が完全に削除されます。この操作は元に戻すことができません。',
       deleting: '削除中…',
-      close: '閉じる',
     },
     sendLogs: {
-      eyebrow: 'メール',
+      eyebrow: 'メールボックス',
       title: 'ログを送信する',
       description: '最近のメール配信の送信と結果を確認します。',
     },
@@ -467,21 +516,10 @@ const jaJP: LocaleResource<typeof enUS> = {
         '個別送信はCc、Bccには対応していません。個別に送信するにはクリアしてください。',
       bulkHelp:
         '[個別に送信] では、受信者ごとに独立したメッセージが作成されます (最大 100 件)。重複したアドレスは削除されます。',
-      compose: 'メールを作成',
-      bulk: '一括送信',
-      bulkSubmitted:
-        'バッチが送信されました。メールログで配信の進行状況を確認します。',
     },
-    eyebrow: '開発ツール',
-    title: 'メールプレイグラウンド',
-    description:
-      '接続されたアカウントに対して送信 API と同期 API を実行します。このルートは実稼働ビルドから除外されます。',
-    accountsTitle: 'メールアカウント',
     accountsDescription:
       'メール アカウントに接続して管理し、メッセージの同期をいつ開始するかを選択します。',
     connectedAccountsTitle: '接続されたアカウント',
-    connectedAccountsDescription:
-      'メールアカウントとその保存された初期同期日を管理します。',
     connectedAccountsEmptyDescription:
       '[アカウントの接続] を選択して、最初のメールボックスに接続します。',
     associateAccount: 'アカウントを接続する',
@@ -497,96 +535,14 @@ const jaJP: LocaleResource<typeof enUS> = {
     providerColumn: 'プロバイダー',
     statusColumn: '状態',
     initialSyncColumn: '初期同期開始日',
-    actionsColumn: '操作',
     signatureManagement: '署名',
     signatureManagementTitle: '署名管理',
     signatureManagementDescription:
       '接続されているアカウントごとに署名を管理します。',
-    syncLogsCategory: '実行履歴',
-    sendLogsCategory: '配信履歴',
-    management: {
-      pageSize: 'ページあたりのメッセージ数',
-      perPage: '{{count}}/ページ',
-      providerMessageId: 'プロバイダメッセージID',
-      loadMore: 'さらにメッセージを読み込む',
-    },
     bulkSend: {
-      previousLogs: '前のページへ',
-      nextLogs: '次のページ',
-      category: 'オペレーション',
-      description:
-        '受信者ごとに 1 つの独立した提出物を作成し、すべての結果を確認します。',
-      title: '一括送信',
-      sender: '差出人アドレス',
-      noSenders: '利用可能な送信者アドレスがありません',
-      recipients: '受信者',
-      clearRecipients: 'クリア',
-      recipientPlaceholder:
-        '1 行に 1 つのアドレス、またはカンマまたはセミコロンで区切る',
-      duplicatesRemoved: '重複が削除されました',
-      removeRecipient: '受信者を削除する',
-      body: 'メッセージ本文',
-      bodyPlaceholder: 'すべての受信者にメッセージを書きます。',
-      review: 'レビュー受信者',
-      signatureSelected: '署名: {{name}}',
-      accountRequired: 'アカウントと送信者アドレスを選択します。',
-      recipientRequired: '少なくとも 1 人の有効な受信者を追加します。',
-      invalidRecipient:
-        'まず無効な受信者アドレスを削除または修正してください。',
       tooManyRecipients: '一括送信は最大 100 人の受信者をサポートします。',
-      contentRequired: '最初に件名とメッセージ本文を追加します。',
-      templateConfirm:
-        'これにより、既存の件名とメッセージ本文が置き換えられます。続く？',
-      reviewTitle: 'レビュー一括送信',
-      attachments: 'アタッチメント',
-      sendNow: '今すぐ送信',
-      back: '編集に戻る',
-      confirm: '確認して送信',
-      sending: '送信中…',
-      resultsTitle: '納品実績',
-      recipient: '受信者',
     },
-    sendPageTitle: 'メールを送信する',
-    sendCategory: 'オペレーション',
-    sendPageDescription:
-      '接続されたアカウントとそのプライマリ アドレスに対して API を送信するメールを実行します。',
     account: 'アカウント',
-    send: {
-      title: 'メッセージを送信する',
-      description:
-        '各送信は新しい冪等キーを受け取り、メール送信操作を実行します。',
-      to: 'へ',
-      toPlaceholder: 'alice@example.com、bob@example.com',
-      from: '差出人アドレス',
-      noSenders: '利用可能な送信者アドレスがありません',
-      subject: '件名',
-      subjectPlaceholder: 'NocoBaseメールテスト',
-      body: 'プレーンテキスト本文',
-      bodyPlaceholder:
-        'このメッセージは、NocoBase メール開発ページから送信されました。',
-      sending: '送信中…',
-      submit: 'メッセージを送信する',
-      accepted: '提出',
-      templateConfirm:
-        'これにより、既存の件名とメッセージ本文が置き換えられます。続く？',
-    },
-    sync: {
-      title: 'メールボックスを同期する',
-      description:
-        '新しいアカウントには制限付きの初期同期を使用します。ベースライン カーソルが存在した後は、増分同期を使用します。',
-      mode: 'モード',
-      initial: 'イニシャル',
-      incremental: 'インクリメンタル',
-      receivedAfter: '後に受信したインポートメッセージ',
-      start: '同期を開始します',
-      run: 'シンクロラン',
-    },
-    messages: {
-      title: '同期されたメッセージ',
-      empty: 'ローカルメッセージは利用できません。まず同期を​​実行します。',
-      noSubject: '(主語なし)',
-      unknownSender: '不明な送信者',
-    },
   },
   capabilities: {
     receive: '受け取る',

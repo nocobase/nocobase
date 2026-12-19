@@ -1,5 +1,19 @@
 # @nocobase/dev-config
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+
+## 3.0.0-beta.0
+
+## 0.1.0-beta.30
+
+### Minor Changes
+
+- 0495b0b: Refuse partial clock fakes in test files. The new `nocobase/no-partial-clock-fake` rule, in both the Oxlint and the ESLint presets, reports `vi.spyOn(Date, 'now')`, assigning `Date.now`, and replacing the global `Date` by assignment, `vi.stubGlobal('Date', …)` or `Object.defineProperty()`. Code under test that reads the other clock keeps the real time, so such a test starts failing on its own once real time passes an expiry computed from the fake one. Fake the whole clock with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime()`, and call `vi.useRealTimers()` in `afterEach`.
+
 ## 0.1.0-beta.29
 
 ### Minor Changes

@@ -24,10 +24,14 @@ const pages = (
   ]);
 
 describe('what registering the plugin brings', () => {
-  it('mounts the five pages under System settings › AI, each behind reading its settings item', () => {
+  it('mounts six pages under System settings › AI, MCP access between Skills and Usage, each behind reading its settings item', () => {
     const routes = resolve(agents());
     const ai = routes.find((route) => route.name === 'systemSettings.ai');
     expect(ai).toBeDefined();
+    // MCP access has no category of its own any more: the AI submenu holds it.
+    expect(routes.some((route) => route.name === 'systemSettings.mcp')).toBe(
+      false,
+    );
     const mounted = pages(ai!.children ?? []).filter(
       (route) => route.navigation,
     );
@@ -39,17 +43,22 @@ describe('what registering the plugin brings', () => {
       ]),
     ).toEqual(
       [
-        ['/settings/agents', 'agents.title', 'agents.agents'],
-        ['/settings/models', 'models.title', 'agents.services'],
-        ['/settings/runtimes', 'runtimes.title', 'agents.runners'],
-        ['/settings/skills', 'skills.title', 'agents.skills'],
-        ['/settings/usage', 'usage.title', 'agents.prices'],
+        ['/settings/agents', 'agents.title', 'settings.agents'],
+        ['/settings/models', 'models.title', 'settings.models'],
+        ['/settings/runtimes', 'runtimes.title', 'settings.runtimes'],
+        ['/settings/skills', 'skills.title', 'settings.skills'],
+        ['/settings/mcp', 'mcp.menu', 'settings.mcp'],
+        ['/settings/usage', 'usage.title', 'settings.usage'],
       ].map(([path, title, id]) => [
         path,
         title,
-        { resource: { type: 'settings', id }, action: 'read' },
+        { resource: { type: 'page', id }, action: 'access' },
       ]),
     );
+    expect(
+      mounted.find((route) => route.path === '/settings/mcp')?.breadcrumb
+        ?.title,
+    ).toBe('mcp.title');
   });
 
   it('adds Personal settings › Preferences › Agent and the conversation page, for anyone signed in', () => {

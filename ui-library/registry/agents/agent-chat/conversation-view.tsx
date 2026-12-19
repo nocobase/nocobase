@@ -7,6 +7,7 @@ import { SnapshotView } from './snapshot-view.js';
  * with the one last used.
  */
 import {
+  AgentAvatar,
   CapturingPageDraftContext,
   RestoredPageDraftContext,
   ChatExtensionsContext,
@@ -16,35 +17,45 @@ import {
   chatFeedback,
   chatIsRunning,
   useChatScroll,
-  newConversationAgent,
+  useDefaultChatAgent,
+  ONLINE_AGENT_ID,
   timelineOrder,
   useAgentText,
-  useChatAgents,
   useChatModels,
   useConversationModel,
-  shownThinking,
-  useThinkingMemory,
   useChatPanel,
   useConversation,
   useConversationActions,
   useConversationMessages,
+  useConversationRunners,
+  usePreferredEffort,
+  thinkingLevelText,
   useChatStream,
   useChatController,
+  useRetryCarries,
+  useRetryRun,
   useSendMessage,
   useResendMessage,
+  useAgentSlot,
   type OnlineAgentResendOptions,
   type ChatTimelineItem,
+  AgentsOptionsContext,
 } from '@nocobase/app-plugin-agents/client/chat';
-import type { ConversationDetail } from '@nocobase/app-plugin-agents/shared/conversations';
 import type {
-  ModelRef,
-  ReasoningLevel,
+  ConversationDetail,
+  ConversationRunner,
+} from '@nocobase/app-plugin-agents/shared/conversations';
+import {
+  isReasoningLevel,
+  REASONING_LEVELS,
+  type ModelRef,
+  type ReasoningLevel,
 } from '@nocobase/app-plugin-agents/shared/models';
-import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
+import { GlobeIcon, PaperclipIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
+import { pageAccess } from '@nocobase/app-client/plugins';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { createPortal } from 'react-dom';
 import {
   useCallback,
   useContext,
@@ -73,13 +84,25 @@ import { cn } from 'cn';
 import { NewChatChoice, ConversationModelChoice } from './agent-choice.js';
 import { AgentNotice } from './agent-status.js';
 import { errorStatus, useChatTranslation } from './chat-i18n.js';
-import { useChatMode } from './chat-mode.js';
 import { LoadError } from './chat-ui.js';
 import { Composer } from './composer.js';
+import {
+  ComposerOptions,
+  PendingRunnerNotice,
+  type ComposerEffortChoice,
+  type ComposerRunnerChoice,
+} from './composer-options.js';
+import { ConversationMetadata } from './conversation-metadata.js';
 import { LiveSteps, TurnAnnouncer } from './live-steps.js';
 import { MessageItem, PendingItem } from './message-item.js';
 import { MessageActions, MessageEditor } from './message-actions.js';
-import { useHeaderChoiceSlot } from './header-slot.js';
+import {
+  ContinueAction,
+  RefreshHistoryAction,
+  ReplyStatusCard,
+  ResendAction,
+  type ReplyStatus,
+} from './run-failure-card.js';
 import { AgentSlotOutlet } from '@nocobase/app-plugin-agents/client/chat';
 
 const NO_ITEMS: readonly ChatTimelineItem[] = [];
@@ -132,7 +155,7 @@ export function ConversationView({
         <Empty className='min-h-48 border border-dashed'>
           <EmptyHeader>
             <EmptyMedia variant='icon'>
-              <BotMessageSquareIcon />
+              <ChatIcon />
             </EmptyMedia>
             <EmptyTitle>{t('chat.notFound')}</EmptyTitle>
             <EmptyDescription>{t('chat.notFoundDescription')}</EmptyDescription>
@@ -224,11 +247,19 @@ function ConversationBody({
   const panel = useChatPanel();
   const extensions = useContext(ChatExtensionsContext);
   const actions = useConversationActions();
-  const agents = useChatAgents(panel.open);
+  const {
+    agent,
+    agents,
+    ready: agentsReady,
+    chatAgentsAvailable,
+    remember,
+  } = useDefaultChatAgent(panel.newAgentId, panel.open);
   const nativeConversation =
-    conversation?.agent.id === 'online' && Boolean(conversation.execution);
+    conversation?.mode === 'online' && Boolean(conversation.execution);
+  // The chat panel offers Chat Agents: each model in this list is one, named as the agent.
   const catalog = useChatModels(
     panel.open && (!conversation || nativeConversation),
+    { chatAgents: true },
   );
   const {
     configuration,
@@ -248,7 +279,40 @@ function ConversationBody({
   const [chosenThinking, setChosenThinking] = useState<
     ReasoningLevel | undefined
   >(restored?.thinking);
-  const thinkingMemory = useThinkingMemory();
+  // A Coding Agent's effort chosen here: undefined keeps the conversation's (or a new one's preferred), null the
+  // Agent's default.
+  const [chosenEffort, setChosenEffort] = useState<string | null | undefined>(
+    restored?.effort,
+  );
+  // A new Coding Agent conversation's runtime; null is "Auto", by the person's preference. Kept while it is offline:
+  // the person chooses again rather than the conversation going elsewhere.
+  const [chosenRunner, setChosenRunner] = useState<ConversationRunner | null>(
+    restored?.runner ?? null,
+  );
+  // The runtime an existing Coding Agent conversation's next message switches to (`runnerId`). Cleared once the
+  // conversation runs there, so a refused message is sent again with it.
+  const [runnerSwitch, setRunnerSwitch] = useState<{
+    readonly runner: ConversationRunner;
+    /** The runtime the conversation was on when the switch was chosen: the switch holds only while it still is. */
+    readonly from: string | null;
+  } | null>(() =>
+    restored?.pendingRunner && restored.id === conversationId
+      ? {
+          runner: restored.pendingRunner,
+          from: conversation?.runner?.id ?? null,
+        }
+      : null,
+  );
+  const runnerConversation =
+    conversation?.mode === 'runner' && !conversation.snapshot
+      ? conversation
+      : null;
+  const conversationRunners = useConversationRunners(
+    runnerConversation && !runnerConversation.archivedAt
+      ? runnerConversation.id
+      : null,
+    panel.open,
+  );
   const modelChangeBlocked =
     changingModel ||
     (nativeConversation &&
@@ -261,7 +325,6 @@ function ConversationBody({
     stream?.status === 'submitted' || stream?.status === 'streaming';
   const running = chatIsRunning(conversation) || receiving;
   const chatController = useChatController();
-  const [saveError, setSaveError] = useState<unknown>(null);
   const messages = useConversationMessages(conversationId);
   const resend = useResendMessage(conversationId);
   const [editing, setEditing] = useState<{
@@ -327,16 +390,70 @@ function ConversationBody({
     conversationId ?? '',
     revision,
   );
-  const chatMode = useChatMode();
-  // The history mode sets the initial target; the draft picker offers both sources.
-  const offered = agents.data ? chatMode.agents : undefined;
-  const target = conversation
-    ? null
-    : (newConversationAgent(
-        offered,
-        panel.newAgentId,
-        panel.lastAgentId ?? null,
-      ) ?? (chatMode.mode === 'online' ? (offered?.[0] ?? null) : null));
+  const target = conversation ? null : agent;
+  // A new chat with a Chat Agent goes to the model it stands for.
+  const chatTarget = target?.mode === 'online';
+  // The Coding Agent a new conversation goes to, or an existing one's, as the catalog offers it (its efforts and,
+  // for a new conversation, its runtimes).
+  const codingAgent = runnerConversation
+    ? (agents.find((agent) => agent.id === runnerConversation.agent.id) ?? null)
+    : target && target.mode !== 'online'
+      ? target
+      : null;
+  const efforts = codingAgent?.efforts ?? [];
+  // The runtime the next message switches the conversation to: once the conversation runs elsewhere (the switch took
+  // effect), the switch is over.
+  const boundRunnerId = runnerConversation?.runner?.id ?? null;
+  const pendingRunner =
+    runnerSwitch && runnerSwitch.from === boundRunnerId
+      ? runnerSwitch.runner
+      : null;
+  const setPendingRunner = (runner: ConversationRunner | null) =>
+    setRunnerSwitch(runner ? { runner, from: boundRunnerId } : null);
+  const preferredEffort = usePreferredEffort(
+    panel.open && !conversation && codingAgent !== null,
+  );
+  // A level chosen here while the Agent still offers it; null is the Agent's default.
+  const chosenLevel =
+    chosenEffort !== undefined &&
+    (chosenEffort === null || efforts.includes(chosenEffort))
+      ? chosenEffort
+      : undefined;
+  // What the next message runs at as shown: the level chosen here, else the conversation's saved effort, else for a
+  // new conversation the person's preferred one; null is the Agent's default.
+  const effectiveEffort =
+    chosenLevel !== undefined
+      ? chosenLevel
+      : conversation
+        ? (conversation.effort ?? null)
+        : preferredEffort && efforts.includes(preferredEffort)
+          ? preferredEffort
+          : null;
+  // What the next message carries. The server reads an omitted effort as the Agent's default, so a Runner
+  // conversation's message always carries one, its saved effort while the catalog has not said what it offers. A
+  // new conversation carries only a chosen level: unchosen, it is created with the person's preferred effort and its
+  // first message carries that (`ChatSubmissions`).
+  const sentEffort = runnerConversation
+    ? chosenLevel !== undefined
+      ? chosenLevel
+      : (runnerConversation.effort ?? null)
+    : !conversation && codingAgent
+      ? chosenLevel
+      : undefined;
+  const newRunners = !conversation ? (codingAgent?.runners ?? []) : [];
+  // A runtime chosen for a new conversation that is no longer offered: the message waits for another choice.
+  const chosenRunnerGone =
+    !conversation &&
+    chosenRunner !== null &&
+    agentsReady &&
+    !newRunners.some((runner) => runner.id === chosenRunner.id);
+  // A pending switch to a runtime the conversation may no longer switch to.
+  const pendingRunnerGone =
+    pendingRunner !== null &&
+    conversationRunners.isSuccess &&
+    !conversationRunners.data.some((runner) => runner.id === pendingRunner.id);
+  const runnerGone = chosenRunnerGone || pendingRunnerGone;
+  const sentRunnerId = conversation ? pendingRunner?.id : chosenRunner?.id;
 
   useEffect(() => {
     if (!store) return;
@@ -345,11 +462,49 @@ function ConversationBody({
       model: chosenModel,
       thinking: chosenThinking,
       search: chosenSearch,
+      ...(chosenEffort !== undefined ? { effort: chosenEffort } : {}),
+      runner: chosenRunner,
+      pendingRunner,
     }));
-  }, [store, target, chosenModel, chosenThinking, chosenSearch]);
+  }, [
+    store,
+    target,
+    chosenModel,
+    chosenThinking,
+    chosenSearch,
+    chosenEffort,
+    chosenRunner,
+    pendingRunner,
+  ]);
 
-  // Leave default resolution on the server until a model is explicitly chosen.
-  const model = chosenModel;
+  // Without a choice, the first Chat Agent: the picker shows who a new chat goes to.
+  const firstChatModel: ModelRef | null = (() => {
+    const service = catalog.data?.find((item) =>
+      item.models.some((option) => option.kind === 'chat'),
+    );
+    const option = service?.models.find((item) => item.kind === 'chat');
+    return service && option
+      ? { modelService: service.name, model: option.value }
+      : null;
+  })();
+  const model =
+    chosenModel ?? (chatTarget ? target?.chatModel : null) ?? firstChatModel;
+  const chatAgentOf = (ref: ModelRef | null | undefined) =>
+    ref
+      ? catalog.data
+          ?.find((service) => service.name === ref.modelService)
+          ?.models.find((item) => item.value === ref.model)
+      : undefined;
+  // A chat-panel conversation answers only through a Chat Agent the caller may use (the server refuses otherwise,
+  // `CHAT_AGENT_UNAVAILABLE`); one an application's scope gave its models is not the panel's to judge.
+  const chatAgentGone = Boolean(
+    nativeConversation &&
+    conversation.source === 'panel' &&
+    configuration.isSuccess &&
+    !configuration.data?.model?.length &&
+    catalog.isSuccess &&
+    !chatAgentOf(configuration.data?.selectedModel),
+  );
   const hasChatModels = Boolean(
     catalog.data?.some((service) =>
       service.models.some((item) => item.kind === 'chat'),
@@ -369,24 +524,21 @@ function ConversationBody({
   const searchModel = nativeConversation
     ? configuration.data?.selectedModel
     : model;
-  const thinkingModel = searchModel ?? null;
   const searchSupported = Boolean(
     searchModel &&
     catalog.data
       ?.find((service) => service.name === searchModel.modelService)
       ?.models.find((item) => item.value === searchModel.model)?.capabilities
-      ?.webSearch,
+      ?.webSearch &&
+    chatAgentOf(searchModel)?.agent?.webSearch !== false,
   );
-  // The conversation's saved level wins; what is remembered per model only applies when switching to one.
-  const thinkingValue = nativeConversation
-    ? shownThinking(configuration.data?.thinking)
-    : chosenThinking;
   /**
    * A new conversation starts with the level remembered for its model; only without one does the Agent's own default
    * apply. A remembered value that is not a standard level reads as none.
    */
-  const newThinking = (selected: ModelRef): ReasoningLevel | undefined =>
-    thinkingMemory.remembered(selected) ?? undefined;
+  // A Chat Agent's thinking level is its own setting: a new chat leaves it to the agent.
+  const newThinking = (_selected: ModelRef): ReasoningLevel | undefined =>
+    undefined;
   const searchEnabled = nativeConversation
     ? configuration.data?.webSearch === true
     : chosenSearch && searchSupported;
@@ -399,22 +551,36 @@ function ConversationBody({
   const created = useCallback(
     (detail: ConversationDetail) => {
       onCreated(detail.id);
+      // The first message binds the new conversation to the runtime chosen for it; until it does, the choice is the
+      // conversation's pending switch, so a refused message is sent again with it.
+      if (chosenRunner) {
+        setRunnerSwitch({
+          runner: chosenRunner,
+          from: detail.runner?.id ?? null,
+        });
+        setChosenRunner(null);
+      }
       selectConversation(detail.id, undefined, { preserveComposer: true });
       resetSource();
     },
-    [onCreated, selectConversation, resetSource],
+    [onCreated, selectConversation, resetSource, chosenRunner],
   );
   const send = useSendMessage({
     conversationId,
-    agentId: conversation ? conversation.agent.id : (target?.id ?? null),
+    agentId: conversation
+      ? conversation.agent.id
+      : chatTarget
+        ? ONLINE_AGENT_ID
+        : (target?.id ?? null),
     source,
     editorRevision: panel.composerRevision,
     dispatch: messages.dispatch,
     onCreated: created,
-    ...(target?.id === 'online' && model ? { selectedModel: model } : {}),
-    webSearch:
-      target?.id === 'online' && searchSupported ? searchEnabled : undefined,
-    thinking: target?.id === 'online' && model ? chosenThinking : undefined,
+    ...(chatTarget && model ? { selectedModel: model } : {}),
+    webSearch: chatTarget && searchSupported ? searchEnabled : undefined,
+    thinking: chatTarget ? chosenThinking : undefined,
+    ...(sentEffort !== undefined ? { effort: sentEffort } : {}),
+    ...(sentRunnerId ? { runnerId: sentRunnerId } : {}),
   });
 
   // Viewed: tell the server the agent's latest replies were read.
@@ -427,25 +593,33 @@ function ConversationBody({
   const text = useAgentText();
   const names = useMemo(() => {
     const byId = new Map<string, string>();
-    for (const agent of agents.data ?? []) byId.set(agent.id, text.name(agent));
+    for (const agent of agents) byId.set(agent.id, text.name(agent));
     for (const agent of [conversation?.agent, conversation?.fallbackFrom]) {
       const name = agent ? text.name(agent) : null;
       if (agent && name) byId.set(agent.id, name);
     }
     return byId;
-  }, [agents.data, conversation?.agent, conversation?.fallbackFrom, text]);
+  }, [agents, conversation?.agent, conversation?.fallbackFrom, text]);
   const ownName = conversation ? text.name(conversation.agent) : null;
   const agentName = (agentId: string | undefined): string =>
     (agentId ? names.get(agentId) : undefined) ??
     ownName ??
     t('chat.agentGone');
   // A new conversation with no agent to go to yet (none chosen, no default) is not a deleted agent.
+  // A new chat with a Chat Agent: named as the agent, and what it is good at below.
+  const newChatAgent =
+    !conversation && chatTarget ? chatAgentOf(model) : undefined;
   const currentName =
     ownName ??
+    newChatAgent?.label ??
     (target ? text.name(target) : null) ??
     (conversation ? t('chat.agentGone') : t('chat.anyAgent'));
 
   const segments = chatMessageSegments(messages.items);
+  // The conversation's latest agent reply shows its answer whole; earlier ones fold a long answer.
+  const latestReply = segments
+    .filter((segment) => segment.message.role === 'assistant')
+    .at(-1)?.message.id;
   const segmented = new Set(segments.map((segment) => segment.message));
   const extraEntries: Entry[] = extensions.renderMessageExtra
     ? messages.items.flatMap((message): Entry[] => {
@@ -472,6 +646,142 @@ function ConversationBody({
         ];
       })
     : [];
+  // A failed run's card: whether its reply had begun, and, while nothing runs and nothing followed it, a retry that
+  // starts that run again with its own input (its message, files and page context), not the last message sent.
+  const failedRunOf = (
+    message: (typeof messages.items)[number],
+  ): { readonly runId: string; readonly reason: string | null } | undefined => {
+    for (const part of message.parts) {
+      if (part.type !== 'data-business' || part.data.kind !== 'runFailed')
+        continue;
+      const { runId, reason } = part.data.payload as {
+        runId?: unknown;
+        reason?: unknown;
+      };
+      if (typeof runId === 'string')
+        return { runId, reason: typeof reason === 'string' ? reason : null };
+    }
+    return undefined;
+  };
+  // Only a failure nothing followed yet: once its retry (or anything else) answered, retrying it again is refused.
+  const lastItem = messages.items.at(-1);
+  const latestFailedRun = lastItem ? failedRunOf(lastItem)?.runId : undefined;
+  // The person's message the failed turn answered: the first one sent to that run. Retry is offered only when the run's
+  // own inputs say a retry would give the agent that message again (with its files and page context); otherwise, and
+  // while that cannot be told, the card says to send it again.
+  const failedTurnMessage =
+    latestFailedRun === undefined
+      ? null
+      : (messages.items.find(
+          (item) =>
+            item.role === 'user' &&
+            item.metadata?.executionId === latestFailedRun,
+        )?.id ?? null);
+  const retryCarries = useRetryCarries(
+    latestFailedRun ?? null,
+    failedTurnMessage,
+  );
+  const canRetry =
+    conversationId !== null && !conversation?.archivedAt && !running;
+  const retryRun = useRetryRun();
+  const retryFailed = async (runId: string): Promise<void> => {
+    await retryRun(runId);
+    messages.fetchNewer();
+    if (conversationId) void chatController.resume(conversationId);
+  };
+  // The person's last message; "Resend" sends it again, as editing it and sending would.
+  const afterUser =
+    messages.items.filter((item) => item.role === 'user').at(-1)?.metadata
+      ?.seq ?? Infinity;
+  const resendLast = (): void => {
+    const lastUser = messages.items
+      .filter((message) => message.role === 'user')
+      .at(-1);
+    if (lastUser) void submitResend({ messageId: lastUser.id });
+  };
+  const refreshHistory = (): void => {
+    messages.fetchNewer();
+    if (conversationId) void chatController.resume(conversationId);
+  };
+  // What a reply that did not finish offers on the latest turn: refresh first when its result is not confirmed, and
+  // sending the person's message again where the conversation can.
+  const canResend =
+    nativeMessages && conversationId !== null && !conversation?.archivedAt;
+  // A turn paused at its step limit goes on with a new message that reuses the tool results it kept. Like any follow-up,
+  // it carries the last message's page references for the server to authorize again, not its stale page parameters.
+  const continueTurn = (): void => {
+    const context = messages.items
+      .filter((message) => message.role === 'user')
+      .at(-1)?.metadata?.context;
+    send({
+      content: t('chat.failure.continue'),
+      context: context
+        ? {
+            route: context.route,
+            items: context.items.map(({ kind, id }) => ({ kind, id })),
+          }
+        : undefined,
+    });
+  };
+  // Whether the composer takes a message now. "Continue" sends one too, so a conversation that can only be read (its
+  // Chat Agent gone, offline, or without an execution) offers it as disabled rather than one the server refuses.
+  const sendBlocked =
+    resend.isPending ||
+    modelChangeBlocked ||
+    (!conversation && chatTarget && !nativeReady) ||
+    running ||
+    Boolean(conversation && !conversation.availability.online) ||
+    chatController.submissions.blocked(
+      conversationId,
+      `registry:${source}:${conversationId ?? 'new'}`,
+    ) ||
+    Boolean(conversation && !conversation.execution) ||
+    chatAgentGone;
+  const statusActions = (status: ReplyStatus, allowResend = true): ReactNode =>
+    status === 'paused' ? (
+      canResend ? (
+        <ContinueAction
+          disabled={resendDisabled || sendBlocked}
+          onClick={continueTurn}
+        />
+      ) : null
+    ) : status === 'unknown' ? (
+      <>
+        <RefreshHistoryAction onClick={refreshHistory} />
+        {canResend && allowResend ? (
+          <ResendAction
+            variant='ghost'
+            disabled={resendDisabled}
+            onClick={resendLast}
+          />
+        ) : null}
+      </>
+    ) : canResend && allowResend ? (
+      <ResendAction disabled={resendDisabled} onClick={resendLast} />
+    ) : null;
+  // A turn whose result is not confirmed says so before anything else, even when its reply also saved a failed or
+  // cancelled outcome: the actions it started may have completed (`requiresEffectReview`), or the connection dropped
+  // before the result arrived. The same order as `chatFeedback`.
+  const unconfirmed: string | null =
+    !running && conversation?.execution?.requiresEffectReview
+      ? t('chat.failure.unconfirmed')
+      : stream?.error
+        ? t('chat.failure.disconnected')
+        : null;
+  // The latest turn's reply says itself how it ended (`execution-status`), or its Runner run's failure card does.
+  const turnCard =
+    latestFailedRun !== undefined ||
+    messages.items.some(
+      (item) =>
+        item.role === 'assistant' &&
+        (item.metadata?.seq ?? -Infinity) > afterUser &&
+        item.parts.some(
+          (part) =>
+            part.type === 'data-notice' &&
+            part.id === 'execution-status' &&
+            (part.data.type === 'failed' || part.data.type === 'cancelled'),
+        ),
+    );
   const entries: Entry[] = timelineOrder([
     ...extraEntries,
     ...segments.map((segment): Entry => ({
@@ -509,7 +819,12 @@ function ConversationBody({
             ) : null
           }
           actions={
-            segment.last && segment.message.role !== 'system' ? (
+            segment.last &&
+            segment.message.role !== 'system' &&
+            // A reply offers its actions once it is over and has text to copy.
+            (segment.message.role === 'user' ||
+              (appUIMessageText(segment.message).trim() !== '' &&
+                !(running && segment.message.id === latestReply))) ? (
               <MessageActions
                 text={appUIMessageText(segment.message)}
                 disabled={resendDisabled}
@@ -548,6 +863,35 @@ function ConversationBody({
             ) : null
           }
           segment={segment}
+          working={running}
+          history={
+            segment.message.role === 'assistant' &&
+            segment.message.id !== latestReply
+          }
+          failure={
+            segment.message.role === 'system'
+              ? (() => {
+                  const failed = failedRunOf(segment.message);
+                  if (failed === undefined) return undefined;
+                  return {
+                    ...(failed.runId === latestFailedRun &&
+                    canRetry &&
+                    retryCarries !== 'loading'
+                      ? retryCarries === 'carries'
+                        ? { onRetry: () => retryFailed(failed.runId) }
+                        : { sendAgain: true }
+                      : {}),
+                  };
+                })()
+              : undefined
+          }
+          {...(segment.message.role === 'assistant' &&
+          (segment.message.metadata?.seq ?? -Infinity) > afterUser
+            ? {
+                statusActions,
+                ...(unconfirmed === null ? {} : { unconfirmed }),
+              }
+            : {})}
           streaming={
             receiving && segment.message.id === messages.items.at(-1)?.id
           }
@@ -588,9 +932,6 @@ function ConversationBody({
     conversationId !== null &&
     chatController.isStopping(conversationId) &&
     running;
-  const afterUser =
-    messages.items.filter((item) => item.role === 'user').at(-1)?.metadata
-      ?.seq ?? Infinity;
   const feedback = chatFeedback({
     execution: conversation?.execution,
     lastSeq: messages.lastSeq,
@@ -620,24 +961,60 @@ function ConversationBody({
           )),
     ),
   });
+  // The current turn's reply already shows something (its stage, its process, its text).
+  const replyShowing = messages.items.some(
+    (item) =>
+      item.role === 'assistant' &&
+      (item.metadata?.seq ?? Infinity) >= afterUser &&
+      // Its stage line shows only while the reply is received.
+      item.parts.some((part) => part.type !== 'data-phase' || receiving),
+  );
   const busyFeedback =
     feedback === 'sending' ||
     feedback === 'waiting' ||
     feedback === 'thinking' ||
     feedback === 'stopping';
-  const feedbackNotice = feedback ? (
+  const feedbackNotice = busyFeedback ? (
     <div
       role='status'
       aria-live='polite'
       className='flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground'
       data-chat-feedback={feedback}
     >
-      {busyFeedback ? (
-        <Spinner aria-hidden='true' className='shrink-0' />
-      ) : null}
+      <Spinner aria-hidden='true' className='shrink-0' />
       {t(`chat.feedback.${feedback}`)}
     </div>
   ) : null;
+  // A turn that ended without a reply saying so itself (the connection dropped, its result is not confirmed, or it
+  // ended before anything was saved) gets the same card where its reply would be. A message still waiting to be
+  // accepted says where it stands on its own.
+  const endedStatus: ReplyStatus | null =
+    feedback === 'unknown' || feedback === 'effectReview'
+      ? 'unknown'
+      : feedback === 'failed' || feedback === 'cancelled'
+        ? feedback
+        : null;
+  const endedCard =
+    endedStatus && !turnCard && messages.pending.length === 0 ? (
+      <li className='flex min-w-0 flex-col gap-1.5' data-chat-ended={feedback}>
+        {/* Where the reply would be: under the agent's name, as its own reply's card would be. */}
+        <p className='flex min-w-0 items-center gap-1.5 text-xs'>
+          <AgentAvatar name={currentName} size='sm' />
+          <span className='min-w-0 truncate font-medium text-muted-foreground'>
+            {currentName}
+          </span>
+        </p>
+        <ReplyStatusCard
+          status={endedStatus}
+          description={
+            endedStatus === 'unknown'
+              ? (unconfirmed ?? t('chat.failure.unconfirmed'))
+              : t('chat.failure.check')
+          }
+          actions={statusActions(endedStatus)}
+        />
+      </li>
+    ) : null;
 
   const empty =
     entries.length === 0 &&
@@ -645,6 +1022,9 @@ function ConversationBody({
     !busyFeedback &&
     !running;
   const page = variant === 'page';
+  // In the panel and the workspace the message list spans the column, so its scrollbar runs along the column's edge;
+  // everything beside it keeps the column's side padding on its own.
+  const inset = page ? undefined : 'mx-4';
   // The composer's insert, for the empty state's slot.
   const insertRef = useRef<((text: string) => void) | null>(null);
   const registerInsert = useCallback((insert: (text: string) => void) => {
@@ -656,8 +1036,23 @@ function ConversationBody({
   const insertText = useCallback((text: string) => {
     insertRef.current?.(text);
   }, []);
-  // In the panel the agent, model and thinking choices sit in its header.
-  const headerSlot = useHeaderChoiceSlot();
+  // A conversation opened in a business scope shows that scope's own empty state, when one is registered.
+  const scoped =
+    conversationId !== null && panel.scoped?.conversationId === conversationId
+      ? panel.scoped
+      : null;
+  const emptyStateSlot = useAgentSlot('emptyState');
+  const emptyScope =
+    scoped && emptyStateSlot.some((entry) => entry.scope === scoped.scope)
+      ? scoped.scope
+      : undefined;
+  const emptyStateProps = {
+    agentId: target?.id ?? null,
+    conversationId,
+    scope: scoped?.scope ?? null,
+    subject: scoped?.subject ?? null,
+    insertText,
+  };
 
   // Files dropped anywhere on the conversation go to the composer, which uploads them.
   const addFilesRef = useRef<((files: readonly File[]) => void) | null>(null);
@@ -675,48 +1070,171 @@ function ConversationBody({
   const carriesFiles = (event: DragEvent<HTMLElement>): boolean =>
     addFilesRef.current !== null && event.dataTransfer.types.includes('Files');
 
-  const thinkingChoice = {
-    value: thinkingValue,
-    disabled:
-      running ||
-      resend.isPending ||
-      stopping ||
-      modelChangeBlocked ||
-      catalog.isFetching ||
-      !catalog.isSuccess ||
-      chatController.submissions.blocked(
-        conversationId,
-        `registry:${source}:${conversationId ?? 'new'}`,
-      ),
-    onChange: (level: ReasoningLevel) => {
-      // The mixed picker also lists Runner agents, but only Online models own thinking.
-      if (!thinkingModel || (!nativeConversation && target?.id !== 'online'))
-        return;
-      if (!nativeConversation) {
-        setChosenThinking(level);
-        thinkingMemory.remember(thinkingModel, level);
-        return;
-      }
-      // Remember the level only after the conversation has saved it.
-      selectModel.mutate(
-        { thinking: level },
-        { onSuccess: () => thinkingMemory.remember(thinkingModel, level) },
-      );
-    },
-  };
+  const registryBlocked = chatController.submissions.blocked(
+    conversationId,
+    `registry:${source}:${conversationId ?? 'new'}`,
+  );
+  // A message on its way, or not yet known to have arrived, owns the runtime and effort it went with. One the server
+  // refused does not: the person may undo or change them before sending it again.
+  const submissionInFlight = chatController.submissions.inFlight(
+    conversationId,
+    `registry:${source}:${conversationId ?? 'new'}`,
+  );
+  // What a Chat Agent's options wait for: the turn, a model change and the catalog.
+  const chatOptionsBlocked =
+    running ||
+    resend.isPending ||
+    stopping ||
+    modelChangeBlocked ||
+    catalog.isFetching ||
+    !catalog.isSuccess ||
+    registryBlocked;
+  const searchChoice =
+    (nativeConversation || chatTarget) && searchSupported
+      ? {
+          enabled: searchEnabled,
+          disabled: chatOptionsBlocked,
+          onToggle: () => {
+            if (nativeConversation)
+              selectModel.mutate({ webSearch: !searchEnabled });
+            else setChosenSearch(!searchEnabled);
+          },
+        }
+      : undefined;
+  const runnerOptionsBlocked =
+    running ||
+    stopping ||
+    resend.isPending ||
+    Boolean(conversation?.archivedAt) ||
+    submissionInFlight;
+  const effortText = (level: string) =>
+    t(`chat.options.efforts.${level}`, { defaultValue: level });
+  const effortChoice = ((): ComposerEffortChoice | undefined => {
+    if (nativeConversation || chatTarget) {
+      // A Chat Agent offers every thinking level; untouched, a new chat keeps the Agent's own.
+      const own =
+        chatAgentOf(
+          nativeConversation ? configuration.data?.selectedModel : model,
+        )?.agent?.effort ?? 'provider-default';
+      const agentDefault = isReasoningLevel(own) ? own : 'provider-default';
+      const value = nativeConversation
+        ? (configuration.data?.thinking ?? 'provider-default')
+        : (chosenThinking ?? agentDefault);
+      return {
+        options: REASONING_LEVELS.map((level) => ({
+          value: level,
+          label: thinkingLevelText(level, t),
+          ...(level === 'provider-default'
+            ? { hint: t('chat.options.providerDefault') }
+            : {}),
+        })),
+        value,
+        leadingDefault: true,
+        changed: value !== agentDefault,
+        disabled:
+          chatOptionsBlocked || (nativeConversation && !configuration.data),
+        onChange: (level) => {
+          if (!isReasoningLevel(level)) return;
+          if (nativeConversation) selectModel.mutate({ thinking: level });
+          else setChosenThinking(level);
+        },
+      };
+    }
+    if (!codingAgent || !efforts.length) return undefined;
+    // Only the levels the Agent's runtimes report; its default leads when it is not one of them.
+    const agentDefault = codingAgent.effort ?? null;
+    const defaultListed =
+      agentDefault !== null && efforts.includes(agentDefault);
+    return {
+      options: [
+        ...(defaultListed
+          ? []
+          : [{ value: '', label: t('chat.options.defaultEffort') }]),
+        ...efforts.map((level) => ({
+          value: level,
+          label: effortText(level),
+          ...(level === agentDefault
+            ? { hint: t('chat.options.agentDefault') }
+            : {}),
+        })),
+      ],
+      value: effectiveEffort ?? (defaultListed ? agentDefault : ''),
+      leadingDefault: !defaultListed,
+      changed: effectiveEffort !== null && effectiveEffort !== agentDefault,
+      disabled: runnerOptionsBlocked,
+      onChange: (level) =>
+        setChosenEffort(level === '' || level === agentDefault ? null : level),
+    };
+  })();
+  const runnerChoice = ((): ComposerRunnerChoice | undefined => {
+    if (runnerConversation) {
+      const runners = conversationRunners.data ?? [];
+      return {
+        runners,
+        value: runnerConversation.runner?.id ?? null,
+        auto: false,
+        current: runnerConversation.runner ?? null,
+        // While its message is on its way, the switch is that message's.
+        pending: submissionInFlight ? null : pendingRunner,
+        disabled: runnerOptionsBlocked || !conversationRunners.isSuccess,
+        onOpen: () => void conversationRunners.refetch(),
+        onChange: (id) =>
+          setPendingRunner(
+            id === null || id === runnerConversation.runner?.id
+              ? null
+              : (runners.find((runner) => runner.id === id) ?? null),
+          ),
+      };
+    }
+    if (conversation || !codingAgent) return undefined;
+    // A chosen runtime no longer offered stays listed, offline, until the person chooses again.
+    const runners = chosenRunnerGone
+      ? [...newRunners, { ...chosenRunner, status: 'offline' as const }]
+      : newRunners;
+    if (!runners.length) return undefined;
+    return {
+      runners,
+      value: chosenRunner?.id ?? null,
+      auto: true,
+      disabled: submissionInFlight,
+      onChange: (id) =>
+        setChosenRunner(
+          id === null
+            ? null
+            : (newRunners.find((runner) => runner.id === id) ?? null),
+        ),
+    };
+  })();
+  const runnerNotice =
+    runnerConversation && pendingRunner && !submissionInFlight ? (
+      <PendingRunnerNotice
+        runner={pendingRunner}
+        unavailable={pendingRunnerGone}
+        onUndo={() => setPendingRunner(null)}
+      />
+    ) : chosenRunnerGone && !submissionInFlight ? (
+      <PendingRunnerNotice
+        runner={chosenRunner}
+        unavailable
+        auto
+        onUndo={() => setChosenRunner(null)}
+      />
+    ) : null;
 
   const choice: ReactNode = conversation ? (
     nativeConversation ? (
       <ConversationModelChoice
         services={catalog.data ?? []}
         model={configuration.data?.selectedModel ?? null}
-        thinking={thinkingChoice}
+        thinking={undefined}
         allowedModels={configuration.data?.model}
         disabled={
           running ||
           resend.isPending ||
           stopping ||
           modelChangeBlocked ||
+          // A conversation whose Chat Agent is gone stays read-only: another model does not reopen it.
+          chatAgentGone ||
           catalog.isFetching ||
           !catalog.isSuccess ||
           chatController.submissions.blocked(
@@ -731,38 +1249,49 @@ function ConversationBody({
             current.model === selected.model
           )
             return;
-          // The level remembered for the new model comes along in the same change.
-          const thinking = thinkingMemory.remembered(selected) ?? undefined;
-          selectModel.mutate(
-            thinking === undefined
-              ? selected
-              : { selectedModel: selected, thinking },
-          );
+          // The agent switched to brings its own thinking level and web search, set by the server.
+          selectModel.mutate(selected);
         }}
       />
-    ) : null
+    ) : (
+      // A conversation without a model to choose names its agent here; its runtime has the options' own control.
+      <div className='flex min-w-0 items-center gap-1'>
+        <ConversationMetadata conversation={conversation} runner={false} />
+      </div>
+    )
   ) : (
     // Before the first message: who the conversation goes to.
     <NewChatChoice
-      agents={agents.data ?? []}
+      agents={agents}
+      chatAgentsAvailable={chatAgentsAvailable === true}
       agent={target}
       services={catalog.data ?? []}
       model={model}
-      thinking={thinkingChoice}
+      thinking={undefined}
       modelsDisabled={
         catalog.isFetching || !catalog.isSuccess || !hasChatModels
       }
       onModelChange={(selected) => {
         setChosenSearch(false);
         setChosenThinking(newThinking(selected));
+        setChosenEffort(undefined);
+        setChosenRunner(null);
         setChosenModel(selected);
-        selectConversation(null, 'online', {
-          preserveComposer: true,
-        });
+        // The Chat Agent of the model, so the next new chat starts with it too.
+        selectConversation(
+          null,
+          chatAgentOf(selected)?.agent?.id ?? ONLINE_AGENT_ID,
+          { preserveComposer: true },
+        );
       }}
       onAgentChange={(agentId) => {
         setChosenSearch(false);
         setChosenThinking(undefined);
+        // An effort or runtime chosen for one agent does not follow to another.
+        setChosenEffort(undefined);
+        setChosenRunner(null);
+        // A model chosen for a Chat Agent does not follow to another agent.
+        setChosenModel(null);
         selectConversation(null, agentId, {
           preserveComposer: true,
         });
@@ -774,7 +1303,7 @@ function ConversationBody({
     <section
       className={cn(
         'relative flex h-full min-h-0 min-w-0 flex-col',
-        page ? 'gap-0' : 'gap-3 px-4 py-3',
+        page ? 'gap-0' : 'gap-3',
         className,
       )}
       aria-label={conversation?.title ?? t('chat.newConversation')}
@@ -803,7 +1332,14 @@ function ConversationBody({
       }}
     >
       {resendNotice ? (
-        <p role='alert' className='px-3 py-2 text-sm text-destructive'>
+        <p
+          role='alert'
+          // Above the list, the notice takes the top space the list would otherwise start with.
+          className={cn(
+            'px-3 py-2 text-sm text-destructive',
+            inset && cn(inset, 'mt-3'),
+          )}
+        >
           {t(`chat.resend.${resendNotice}`)}
         </p>
       ) : null}
@@ -827,25 +1363,42 @@ function ConversationBody({
         <div
           className={cn(
             'flex min-h-full min-w-0 flex-col',
-            page && cn(PAGE_COLUMN, 'py-6'),
+            page
+              ? cn(PAGE_COLUMN, 'py-6')
+              : cn('px-4', !resendNotice && 'pt-3'),
           )}
         >
-          {empty ? (
-            <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
-              <BotMessageSquareIcon
-                className='size-8 text-muted-foreground'
-                aria-hidden='true'
+          {empty && emptyScope !== undefined ? (
+            <div
+              className='flex flex-1 flex-col justify-center gap-3 py-6'
+              data-testid='chat-scoped-empty-state'
+            >
+              <AgentSlotOutlet
+                name='emptyState'
+                scope={emptyScope}
+                props={emptyStateProps}
               />
+            </div>
+          ) : empty && panel.emptyIntroHidden ? (
+            <div className='flex-1' />
+          ) : empty ? (
+            <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
+              <span aria-hidden='true' className='contents'>
+                <ChatIcon className='size-8 text-muted-foreground' />
+              </span>
               <p className='text-sm font-medium'>
                 {t('chat.emptyTitle', { name: currentName })}
               </p>
               <p className='text-sm text-muted-foreground'>
-                {t('chat.emptyDescription')}
+                {newChatAgent?.agent?.description ||
+                  // A full-page conversation has no page behind it to take as context.
+                  t(
+                    panel.onChatPage
+                      ? 'chat.emptyDescriptionPage'
+                      : 'chat.emptyDescription',
+                  )}
               </p>
-              <AgentSlotOutlet
-                name='emptyState'
-                props={{ agentId: target?.id ?? null, insertText }}
-              />
+              <AgentSlotOutlet name='emptyState' props={emptyStateProps} />
             </div>
           ) : (
             <>
@@ -864,7 +1417,7 @@ function ConversationBody({
               <ol
                 role='log'
                 aria-label={t('chat.messages')}
-                className='flex min-w-0 flex-col gap-4 py-1'
+                className='flex min-w-0 flex-col gap-[16px] py-1'
               >
                 {entries.map((entry) => entry.node)}
                 {messages.pending.map((message) => (
@@ -898,7 +1451,9 @@ function ConversationBody({
                         clientId: message.clientId,
                       })
                     }
-                    onRetry={() =>
+                    onRetry={() => {
+                      // A runtime no longer offered is chosen again (or undone) first, as for a new message.
+                      if (runnerGone) return;
                       void send({
                         content: message.content,
                         context: message.context,
@@ -906,8 +1461,8 @@ function ConversationBody({
                           ? { attachments: message.attachments }
                           : {}),
                         clientId: message.clientId,
-                      })
-                    }
+                      });
+                    }}
                   />
                 ))}
                 {run && !conversation?.execution ? (
@@ -921,65 +1476,18 @@ function ConversationBody({
                   </li>
                 ) : null}
                 {/* Waiting belongs where the next reply will appear, not beside the composer. */}
-                {busyFeedback ? <li>{feedbackNotice}</li> : null}
+                {/* One status at a time: once the reply shows its stage or its process, it says where it stands. */}
+                {busyFeedback && !replyShowing ? (
+                  <li>{feedbackNotice}</li>
+                ) : null}
+                {endedCard}
               </ol>
             </>
           )}
         </div>
       </div>
-      {stream?.error ? (
-        <div role='alert' className='px-3 py-2 text-sm text-muted-foreground'>
-          {t('chat.connectionUnknown')}{' '}
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => {
-              messages.fetchNewer();
-              if (conversationId) void chatController.resume(conversationId);
-            }}
-          >
-            {t('chat.refreshHistory')}
-          </Button>
-          {conversationId ? (
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() =>
-                void chatController
-                  .finalize(conversationId)
-                  .then(() => setSaveError(null), setSaveError)
-              }
-            >
-              {t('chat.retrySaving')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      {busyFeedback ? null : feedbackNotice}
-      {nativeMessages &&
-      !resendDisabled &&
-      (feedback === 'failed' || feedback === 'cancelled') &&
-      !messages.items.some(
-        (message) =>
-          message.role === 'assistant' &&
-          (message.metadata?.seq ?? Infinity) > afterUser &&
-          appUIMessageText(message).trim(),
-      ) ? (
-        <Button
-          variant='ghost'
-          className='self-start'
-          onClick={() => {
-            const lastUser = messages.items
-              .filter((message) => message.role === 'user')
-              .at(-1);
-            if (lastUser) void submitResend({ messageId: lastUser.id });
-          }}
-        >
-          {t('chat.resendConfirm')}
-        </Button>
-      ) : null}
       <TurnAnnouncer running={running} />
-      <div className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : undefined}>
+      <div className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : 'px-4 pb-3'}>
         {nativeConversation && (configuration.error || selectModel.error) ? (
           <LoadError
             title={t(
@@ -994,32 +1502,9 @@ function ConversationBody({
             }}
           />
         ) : null}
-        {saveError ? (
-          <LoadError
-            title={t('chat.loadFailed')}
-            error={saveError}
-            onRetry={() => {
-              if (conversationId)
-                void chatController
-                  .finalize(conversationId)
-                  .then(() => setSaveError(null), setSaveError);
-            }}
-          />
-        ) : null}
         <Composer
           variant={variant}
-          disabled={
-            resend.isPending ||
-            modelChangeBlocked ||
-            (!conversation && target?.id === 'online' && !nativeReady) ||
-            running ||
-            Boolean(conversation && !conversation.availability.online) ||
-            chatController.submissions.blocked(
-              conversationId,
-              `registry:${source}:${conversationId ?? 'new'}`,
-            ) ||
-            Boolean(conversation && !conversation.execution)
-          }
+          disabled={sendBlocked || runnerGone}
           running={running}
           stopping={stopping}
           onStop={() => {
@@ -1027,12 +1512,13 @@ function ConversationBody({
           }}
           onSend={(content, context, attachments) => {
             if (modelChangeBlocked || resend.isPending) return false;
-            if (!conversation && target?.id === 'online' && !nativeReady)
-              return false;
+            if (!conversation && chatTarget && !nativeReady) return false;
+            // A runtime chosen but no longer offered is chosen again first, not replaced.
+            if (runnerGone) return false;
             const accepted = send({ content, context, attachments });
             if (accepted) {
               // The next new conversation starts with the agent this one went to.
-              if (target) panel.rememberAgent?.(target.id);
+              if (target) remember(target.id);
               focusComposer();
             }
             return accepted;
@@ -1042,13 +1528,14 @@ function ConversationBody({
           conversationId={conversationId}
           agentId={conversation ? conversation.agent.id : (target?.id ?? null)}
           toolbar={
-            <div className='flex min-w-0 flex-wrap items-center gap-1'>
-              {nativeConversation || target?.id === 'online' ? (
+            <div className='flex min-w-0 items-center gap-1'>
+              {nativeConversation || chatTarget ? (
                 <Button
                   type='button'
                   size='icon-sm'
                   className={cn(
-                    'shrink-0 rounded-full',
+                    // Narrow, it moves into the conversation options.
+                    'hidden shrink-0 rounded-full @md:inline-flex',
                     !searchEnabled && 'text-muted-foreground',
                   )}
                   aria-label={t('chat.webSearch.toggle')}
@@ -1082,14 +1569,27 @@ function ConversationBody({
                   <GlobeIcon aria-hidden='true' />
                 </Button>
               ) : null}
-              {headerSlot ? null : choice}
+              {choice}
+              <ComposerOptions
+                {...(effortChoice ? { effort: effortChoice } : {})}
+                {...(runnerChoice ? { runner: runnerChoice } : {})}
+                {...(searchChoice ? { search: searchChoice } : {})}
+              />
             </div>
           }
           notice={
             conversation ? (
-              <AgentNotice conversation={conversation} />
-            ) : target === null && agents.isSuccess ? (
-              (offered?.length ?? 0) > 0 ? (
+              <>
+                {runnerNotice}
+                <AgentNotice
+                  conversation={conversation}
+                  chatAgentGone={chatAgentGone}
+                />
+              </>
+            ) : runnerNotice ? (
+              runnerNotice
+            ) : target === null && agentsReady ? (
+              agents.length > 0 ? (
                 <p
                   className='text-xs text-muted-foreground'
                   data-testid='chat-choose-agent'
@@ -1103,7 +1603,6 @@ function ConversationBody({
           }
         />
       </div>
-      {headerSlot && choice ? createPortal(choice, headerSlot) : null}
     </section>
   );
 }
@@ -1121,10 +1620,7 @@ function NoAgentNotice(): ReactElement {
         route.id === AGENTS_SETTINGS_ROUTE_ID || !!route.children?.some(visit)
       );
     });
-  const { can: canReadSettings } = useCan({
-    resource: { type: 'settings', id: 'agents.agents' },
-    action: 'read',
-  });
+  const { can: canReadSettings } = useCan(pageAccess('settings.agents'));
   return (
     <p className='text-xs text-destructive' data-testid='chat-no-agent'>
       {t('chat.noAgent')}
@@ -1138,4 +1634,14 @@ function NoAgentNotice(): ReactElement {
       ) : null}
     </p>
   );
+}
+
+/** The chat's icon, `agents({ icon })`. */
+function ChatIcon({
+  className,
+}: {
+  readonly className?: string;
+}): ReactElement {
+  const { icon: Icon } = useContext(AgentsOptionsContext);
+  return <Icon className={className} />;
 }

@@ -154,6 +154,19 @@ describe('choosing what a run imports', () => {
     ).toEqual({ load: [hub], claimed: { audit: '@nocobase/audit-cli' } });
   });
 
+  it('loads extensions with their target without claiming their package topic', () => {
+    const extension = { ...audit, extendsTopic: 'hub' };
+    const packages = { installed: [hub, extension], unavailable: [] };
+    const select = (head: string) =>
+      selectCliPackages(packages, { head, wholeTree: false, registered: none });
+
+    expect(select('hub')).toEqual({ load: [hub, extension], claimed: {} });
+    expect(select('audit')).toEqual({
+      load: [],
+      claimed: { hub: '@nocobase/hub-cli' },
+    });
+  });
+
   it('imports none for another command', () => {
     expect(
       selectCliPackages(found, {
@@ -300,6 +313,28 @@ describe('loading a CLI entry', () => {
       /topic must be "hub"/,
     );
   });
+
+  it.each([
+    ['audit', 'reports'],
+    ['audit', undefined],
+    [undefined, 'reports'],
+  ])(
+    'rejects conflicting extendsTopic declarations (%s, %s)',
+    async (manifest, entry) => {
+      const name = '@nocobase/hub-cli';
+      install(
+        name,
+        {
+          ...CLI_MANIFEST,
+          nocobase: { cli: { entry: './cli', extendsTopic: manifest } },
+        },
+        pluginModule(name, `extendsTopic: ${JSON.stringify(entry)}`),
+      );
+      await expect(loadCliPackages([found(name)])).rejects.toThrow(
+        `${name} declares nocobase.cli.extendsTopic=${JSON.stringify(manifest)} in package.json but extendsTopic=${JSON.stringify(entry)} in defineCliPlugin`,
+      );
+    },
+  );
 
   it('rejects hooks, which only a plugin in cli/plugins.ts can contribute', async () => {
     install(

@@ -1,3 +1,4 @@
+import { withProviderLock } from '../provider-lock.js';
 import {
   ServiceProvider,
   type ServiceResolver,
@@ -6,6 +7,7 @@ import { userAdministrationServiceToken } from '@nocobase/app-plugin-authenticat
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { databaseManagerToken } from '@nocobase/db';
 import { loggingToken } from '@nocobase/app-server/logging';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import {
   jobExecutorServiceToken,
   type AppJobsConfig,
@@ -22,12 +24,16 @@ import {
 
 import { createMailProviderAdapterResolver } from '../adapter-resolver.js';
 import {
+  activeMailPush,
   resolveMailOAuthReturnUrl,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailConfig,
   type MailConfig,
 } from '../config.js';
-import { createDatabaseMailCredentialVault } from '../credentials.js';
+import {
+  createDatabaseMailCredentialVault,
+  createMailCredentialsSecretsStore,
+} from '../credentials.js';
 import { createMailProviderRegistry } from '../registry.js';
 import { createMailRuntime } from '../runtime.js';
 import { DefaultMailService } from '../service.js';
@@ -79,11 +85,28 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
         : 'builtin',
     });
     if (!this.app.container.has(mailCredentialVaultToken)) {
+      // The built-in vault seals credentials with the application's secrets keys; an application vault keeps them
+      // wherever it chooses, so only the built-in one is listed for `nocobase secrets rotate`.
       this.app.container.singleton(mailCredentialVaultToken, (container) =>
         createDatabaseMailCredentialVault(
           container.resolve(databaseManagerToken),
+          {
+            secrets: container.has(secretsServiceToken)
+              ? container.resolve(secretsServiceToken)
+              : undefined,
+            warn: (message) => this.warn(message),
+          },
         ),
       );
+      if (this.app.container.has(secretsServiceToken)) {
+        this.app.container
+          .resolve(secretsServiceToken)
+          .registerStore(
+            createMailCredentialsSecretsStore(() =>
+              this.app.container.resolve(databaseManagerToken).connection(),
+            ),
+          );
+      }
     }
     this.app.container.singleton(
       mailProviderAdapterResolverToken,
@@ -109,11 +132,14 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
         store: container.resolve(mailStoreToken),
         adapters: container.resolve(mailProviderAdapterResolverToken),
         executor: this.resolveJobExecutor(container),
-        automaticSyncIntervalMs: this.getMailConfig().automaticSyncIntervalMs,
-        syncBatchSize: this.getMailConfig().syncBatchSize,
-        pushWebhookUrl: this.getMailConfig().pushWebhookUrl,
-        pushWebhookSecret: this.getMailConfig().pushWebhookSecret,
-        logRetentionDays: this.getMailConfig().logRetentionDays,
+        automaticSyncIntervalMs: () =>
+          this.getMailConfig().automaticSyncIntervalMs,
+        syncBatchSize: () => this.getMailConfig().syncBatchSize,
+        pushWebhookUrl: () => activeMailPush(this.getMailConfig())?.url,
+        pushWebhookSecret: () => activeMailPush(this.getMailConfig())?.secret,
+        logRetentionDays: () => this.getMailConfig().logRetentionDays,
+        isProviderAvailable: (provider) =>
+          this.findProviderConfig(provider) !== undefined,
         outboundAttachments: container.resolve(
           mailOutboundAttachmentStorageToken,
         ),
@@ -134,7 +160,9 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
       (container) =>
         new DriveMailOutboundAttachmentStorage(
           container.resolve(mailStoreToken),
-          container.resolve(driveManagerToken),
+          // Drive is created on first use, so the application still starts while its default disk is unusable, such
+          // as an S3 disk without a bucket.
+          { use: (disk) => container.resolve(driveManagerToken).use(disk) },
           this.app.config.get<AppDriveConfig>('drive')!.default,
         ),
     );
@@ -150,8 +178,8 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
           store: container.resolve(mailStoreToken),
           adapters: container.resolve(mailProviderAdapterResolverToken),
           outbox: container.resolve(mailRuntimeToken),
-          syncBatchSize: this.getMailConfig().syncBatchSize,
-          defaultAutomaticSyncIntervalMinutes:
+          syncBatchSize: () => this.getMailConfig().syncBatchSize,
+          defaultAutomaticSyncIntervalMinutes: () =>
             resolveMailAutomaticSyncIntervalFromMs(
               this.getMailConfig().automaticSyncIntervalMs,
             ),
@@ -167,6 +195,13 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
             credentials: container.resolve(mailCredentialVaultToken),
           },
           credentials: container.resolve(mailCredentialVaultToken),
+          withProviderLock: (name, save) =>
+            withProviderLock(this.app, name, async () => {
+              // A shared lock may have been held by another instance which changed the store.
+              if (this.app.config.status?.().store.shared)
+                await this.app.config.reload();
+              await save();
+            }),
           resolveProviderConfig: (provider) =>
             this.resolveProviderConfig(provider),
           listProviderConfigs: () => this.listProviderConfigs(),
@@ -262,8 +297,13 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
       return;
     }
     if (!developmentReturn) return;
-    const message =
-      'Mail OAuth return URL points to a development-only page that is excluded from production builds. Configure mail.oauthReturnUrl to an application-owned production account page.';
+    this.warn(
+      'Mail OAuth return URL points to a development-only page that is excluded from production builds. Configure mail.oauthReturnUrl to an application-owned production account page.',
+    );
+    this.productionOAuthReturnWarningLogged = true;
+  }
+
+  private warn(message: string): void {
     if (this.app.container.has(loggingToken)) {
       this.app.container
         .resolve(loggingToken)
@@ -272,7 +312,6 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
     } else {
       console.warn(message);
     }
-    this.productionOAuthReturnWarningLogged = true;
   }
 
   private listProviderConfigs(): readonly import('../../shared/mail.js').MailProviderConfig[] {
@@ -284,14 +323,39 @@ export class MailCoreProvider extends ServiceProvider<MailCoreProviderApplicatio
   private resolveProviderConfig(
     provider: import('../../shared/mail.js').MailProviderIdentity,
   ): import('../../shared/mail.js').MailProviderConfig {
-    const config = this.getMailConfig().providers[provider.name];
-    if (!config || config.type !== provider.type || config.enabled === false) {
+    const config = this.findProviderConfig(provider);
+    if (!config) {
       throw mailFailedPrecondition(
         'MAIL_PROVIDER_UNAVAILABLE',
         `Mail Provider configuration "${provider.name}" is unavailable.`,
       );
     }
-    return { ...config, name: provider.name };
+    if (config.type !== 'imap-smtp') return { ...config, name: provider.name };
+    // The deployment's connection policy replaces anything the runtime-writable entry carries.
+    const { allowPlaintext, allowedPrivateHosts } =
+      this.getMailConfig().imapSmtp ?? {};
+    const policy = { allowPlaintext, allowedPrivateHosts };
+    const endpoint = (value: unknown) => ({
+      ...(value as ImapSmtpMailProviderConfig['imap']),
+      policy,
+    });
+    const resolved: ImapSmtpMailProviderConfig = {
+      ...(config as unknown as ImapSmtpMailProviderConfig),
+      name: provider.name,
+      imap: endpoint(config.imap),
+      smtp: endpoint(config.smtp),
+    };
+    return resolved;
+  }
+
+  /** The enabled configuration an account's Provider names, if there is one. */
+  private findProviderConfig(
+    provider: import('../../shared/mail.js').MailProviderIdentity,
+  ): MailConfig['providers'][string] | undefined {
+    const config = this.getMailConfig().providers[provider.name];
+    return config?.type === provider.type && config.enabled !== false
+      ? config
+      : undefined;
   }
 
   private getMailConfig(): MailConfig {

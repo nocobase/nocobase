@@ -1,7 +1,7 @@
 import { notifyMailMessageChange } from '../realtime.js';
 import { recipientIssues } from '../../shared/addresses.js';
 import { createHash } from 'node:crypto';
-import { SendMailOperation } from '../operations/send-mail.js';
+import { parseFutureDate, SendMailOperation } from '../operations/send-mail.js';
 import {
   type MailManagedSubmissionView,
   type MailOperationContext,
@@ -16,7 +16,11 @@ import {
   toSubmissionView,
 } from '../views.js';
 import { type MailServiceDependencies } from './dependencies.js';
-import { mailInvalidArgument, mailNotFound } from './errors.js';
+import {
+  mailAccountNotFound,
+  mailInvalidArgument,
+  mailNotFound,
+} from './errors.js';
 
 export class MailSubmissionsService {
   public constructor(
@@ -81,7 +85,7 @@ export class MailSubmissionsService {
   }
 
   /**
-   * Retry or cancel any member's submission, for a caller with `settings:mail.admin/manage`. The submission is sent,
+   * Retry or cancel any member's submission, for a caller with `mail.admin/manage`. The submission is sent,
    * or not, exactly as its owner's own retry or cancellation would; the answer is the settings view, without content.
    */
   public async transitionManagedSubmission(
@@ -149,6 +153,10 @@ export class MailSubmissionsService {
         'recipients',
       );
     }
+    // Another member's account must not reveal whether a batch key was used on it.
+    const account = await this.dependencies.store.getAccount(input.accountId);
+    if (!account || account.userId !== context.actorId)
+      throw mailAccountNotFound();
     const submissions: MailSubmissionView[] = [];
     const invalid = recipientIssues({ to: input.recipients })[0];
     const bulkKeyPrefix = `bulk:${createHash('sha256').update(input.idempotencyKey).digest('hex')}`;
@@ -206,11 +214,6 @@ export class MailSubmissionsService {
       // Preflight every child before any operation can create or close anything.
       for (const [index, recipient] of input.recipients.entries()) {
         const idempotencyKey = `${bulkKeyPrefix}:${index}`;
-        const existing =
-          await this.dependencies.store.getSubmissionByIdempotencyKey(
-            input.accountId,
-            idempotencyKey,
-          );
         const replay = await this.sendMail.replayTerminalSubmission(context, {
           ...input,
           draftMessageId: undefined,
@@ -218,7 +221,6 @@ export class MailSubmissionsService {
           to: [recipient],
           cc: [],
           bcc: [],
-          scheduledAt: input.scheduledAt ?? existing?.scheduledAt,
           idempotencyKey,
         });
         if (!replay) throw invalidBatch;
@@ -226,28 +228,26 @@ export class MailSubmissionsService {
       }
       return submissions;
     }
+    const bulkSchedule = input.scheduledAt
+      ? parseFutureDate(input.scheduledAt)
+      : new Date(Date.now() + 1000).toISOString();
     for (const [index, recipient] of input.recipients.entries()) {
       const idempotencyKey = `${bulkKeyPrefix}:${index}`;
-      const existing =
-        await this.dependencies.store.getSubmissionByIdempotencyKey(
-          input.accountId,
-          idempotencyKey,
-        );
       submissions.push(
         toSubmissionView(
-          await this.sendMail.execute(context, {
-            ...input,
-            draftMessageId: undefined,
-            sourceDraft,
-            to: [recipient],
-            cc: [],
-            bcc: [],
-            scheduledAt:
-              input.scheduledAt ??
-              existing?.scheduledAt ??
-              new Date(Date.now() + 1_000).toISOString(),
-            idempotencyKey,
-          }),
+          await this.sendMail.execute(
+            context,
+            {
+              ...input,
+              draftMessageId: undefined,
+              sourceDraft,
+              to: [recipient],
+              cc: [],
+              bcc: [],
+              idempotencyKey,
+            },
+            { bulkSchedule },
+          ),
         ),
       );
     }

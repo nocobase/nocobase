@@ -99,7 +99,7 @@ function RouteOverlayFrame({
   className,
   drawer = false,
 }: RouteOverlayProps & { readonly drawer?: boolean }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const parentPopup = useContext(ParentPopupContext);
   const popupRef = useRef<HTMLDivElement>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
@@ -171,6 +171,7 @@ function RouteOverlayFrame({
           finds the enclosing panel without knowing where the outlet lives. */}
       <ParentPopupContext.Provider value={popupRef}>
         <Dialog
+          backDismiss={false}
           open
           onOpenChange={(open) => {
             if (!open)
@@ -182,6 +183,7 @@ function RouteOverlayFrame({
           <DialogPortal ref={setPortal}>
             {/* Each nested panel needs its own backdrop above its parent panel. */}
             <DialogOverlay forceRender />
+            {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
             <DialogPrimitive.Popup
               ref={popupRef}
               finalFocus={() => {
@@ -199,7 +201,7 @@ function RouteOverlayFrame({
                 'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
                 // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                 drawer &&
-                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
+                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none max-md:pb-[env(safe-area-inset-bottom)] sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
                 className,
               )}
             >
@@ -222,7 +224,7 @@ function RouteOverlayFrame({
                   <Button
                     variant='ghost'
                     size='icon-sm'
-                    className='absolute top-2 right-2'
+                    className='absolute top-2 right-2 max-sm:top-1 max-sm:right-1 max-sm:size-[44px]'
                   />
                 }
               >

@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/backup",
-  "version": "0.1.0-beta.1",
+  "version": "3.0.0-beta.1",
   "description": "Application database and local file backups and restores for NocoBase.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -54,16 +54,17 @@
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
+    "tar": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "@types/better-sqlite3": "^7.6.13",
     "@types/pg": "^8.20.0"
   },
   "dependencies": {
+    "@nocobase/tar": "workspace:^",
     "better-sqlite3": "catalog:",
     "mysql2": "^3.25.0",
     "pg": "^8.23.0",
-    "tar": "catalog:",
     "zod": "catalog:"
   }
 }

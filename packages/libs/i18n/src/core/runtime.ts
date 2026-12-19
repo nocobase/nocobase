@@ -61,6 +61,11 @@ export type Translator = (
   options?: I18nTranslateOptions,
 ) => string;
 
+/** The languages a missing translation falls back to, in order. */
+function fallbackChain(defaultLocale: Locale): Locale[] {
+  return [...new Set([defaultLocale, BASE_LOCALE])];
+}
+
 /**
  * The shared i18next instance plus the loading rules around it.
  *
@@ -73,7 +78,7 @@ export class I18nRuntime {
 
   private readonly declaredLocales: readonly Locale[] | undefined;
   private locales: Locale[];
-  private readonly defaultLocale: Locale;
+  private defaultLocale: Locale;
   private initialized = false;
   private readonly localeLoads = new Map<Locale, Promise<void>>();
 
@@ -106,6 +111,24 @@ export class I18nRuntime {
 
   public getDefaultLocale(): Locale {
     return this.defaultLocale;
+  }
+
+  /**
+   * Replaces the application's default language while the runtime is in use.
+   *
+   * It moves only what the default decides: the languages on offer, the fallback of a translation, and where a
+   * request or a visitor without a choice of their own lands. A language someone chose still resolves to itself. The
+   * new default's resources are loaded first, so a failed load leaves the previous default in place.
+   */
+  public async setDefaultLocale(locale: Locale): Promise<void> {
+    if (locale === this.defaultLocale) return;
+    if (this.initialized) {
+      await this.loadOneLocale(locale);
+      // i18next reads its fallback chain from these options on every lookup.
+      this.i18n.options.fallbackLng = fallbackChain(locale);
+    }
+    this.defaultLocale = locale;
+    this.locales = this.computeLocales();
   }
 
   public getLocales(): readonly Locale[] {
@@ -228,7 +251,7 @@ export class I18nRuntime {
       // A chain, not one language: the application's default first, then English. A plugin that has not translated
       // the language in use falls back to the application's default, and to English when it lacks that one too — which
       // is what an application defaulting to Chinese and adding Spanish leaves a plugin facing.
-      fallbackLng: [...new Set([this.defaultLocale, BASE_LOCALE])],
+      fallbackLng: fallbackChain(this.defaultLocale),
       defaultNS: this.registry.getApplicationNamespace() ?? BASE_NAMESPACE,
       // Keys nest, so `trigger.types.schedule` addresses a tree. Namespaces never travel inside the key: they are
       // passed through options, which keeps a colon in a key from being read as a namespace separator.

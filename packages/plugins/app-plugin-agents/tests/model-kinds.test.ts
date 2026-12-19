@@ -118,7 +118,8 @@ describe('model kinds', () => {
     expect(await names('rerank')).toEqual(['mock-rerank']);
     expect(
       (
-        await harness.request('GET', '/agents/models?kind=embedding', {
+        await harness.request('GET', '/settings/agents/models?kind=embedding', {
+          can: ['agents.agents/read'],
           user: 'eve',
         })
       ).body.data[0].models,
@@ -133,7 +134,8 @@ describe('model kinds', () => {
     ]);
     expect(
       (
-        await harness.request('GET', '/agents/models?kind=nope', {
+        await harness.request('GET', '/settings/agents/models?kind=nope', {
+          can: ['agents.agents/read'],
           user: 'eve',
         })
       ).status,
@@ -243,17 +245,21 @@ describe('model kinds', () => {
     ).toEqual([]);
     // Anyone signed in reads it; without reading usage, a reader of agents included, there are no rows.
     for (const can of [[], ['agents.agents/read']]) {
-      const eve = await harness.request('GET', '/agents/usage/models', {
+      const eve = await harness.request('GET', '/me/agents/usage/models', {
         user: 'eve',
         can,
       });
       expect(eve.status).toBe(200);
       expect(eve.body.data.rows).toEqual([]);
     }
-    const reader = await harness.request('GET', '/agents/usage/models', {
-      user: 'eve',
-      can: ['agents.prices/read'],
-    });
+    const reader = await harness.request(
+      'GET',
+      '/settings/agents/usage/models',
+      {
+        user: 'eve',
+        can: ['agents.prices/read'],
+      },
+    );
     expect(reader.body.data.rows.length).toBeGreaterThan(0);
   });
 

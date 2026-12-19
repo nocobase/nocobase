@@ -3,9 +3,12 @@
  * with the authorization plugin, offered to every agent where the plugin says so, and held within the person's roles.
  */
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
-import { ResourceItems, type ResourceRef } from '@nocobase/authorization/core';
+import { cliRoute, describeRoute } from '@nocobase/app-server/router';
+import { Hono } from 'hono';
+import { type ResourceRef } from '@nocobase/authorization/core';
 import { describe, expect, it } from 'vitest';
 
+import { ONLINE_AGENT_CREDENTIAL } from '../server/cli/online-credential.js';
 import { createAgentActionCatalog } from '../server/core/agents/actions.js';
 import {
   AGENTS_VIEW_ACTION,
@@ -15,69 +18,52 @@ import {
 import {
   businessActionGate,
   businessActions,
+  runActionPolicy,
   installBusinessActionFallbacks,
 } from '../server/providers/business-actions.js';
 
-const deals = new ResourceItems();
-deals.add({
-  id: 'crm.deals',
-  title: { key: 'deals', ns: 'crm' },
-  actions: [
-    { name: 'view', title: { key: 'view', ns: 'crm' }, agentDefault: true },
-    { name: 'comment', agentDefault: true },
-    { name: 'export' },
-    { name: 'delete', humanOnly: { key: 'deleteHuman', ns: 'crm' } },
-  ],
-});
-const reports = new ResourceItems();
-reports.add({ id: 'reports.sales', title: 'Sales', actions: ['view'] });
-// A type the plugin files under Business by its default section, with no placement of its own.
-const books = new ResourceItems();
-books.add({
-  id: 'books.loans',
-  title: 'Loans',
-  actions: [{ name: 'view', agentDefault: true }],
-});
-
-/** Bob's roles grant these; a key scope narrows them further. */
-const grants: Record<string, readonly string[]> = {
-  bob: ['crm.deals/view', 'crm.deals/delete', 'crm.deals/export'],
-};
-
-/** The parts of the application's authorization the fallback reads. */
-function authorization(): AppAuthorization {
-  const sections: Record<string, { parent?: string }> = {
-    business: {},
-    crm: { parent: 'business' },
-    administration: {},
-    'business.other': { parent: 'business' },
-    'administration.other': { parent: 'administration' },
-  };
-  const defaults: Record<string, string> = { books: 'business' };
-  const placements: Record<string, string> = {
-    'crm:crm.deals': 'crm',
-    // Placed outside Business: a settings-like resource, not offered.
-    'reports:reports.sales': 'administration',
-  };
-  return {
-    resourceTypes: {
-      list: () => [
-        { type: 'crm', actions: [], recordAccess: false, items: deals },
-        { type: 'reports', actions: [], recordAccess: false, items: reports },
-        { type: 'books', actions: [], recordAccess: false, items: books },
-        { type: 'composite', actions: [], recordAccess: false },
-      ],
+const resources = [
+  {
+    id: 'crm.deals',
+    title: 'Deals',
+    collections: { deal: 'deals' },
+    actions: {
+      view: { agentDefault: true },
+      delete: { humanOnly: 'People only' },
+      export: {},
+      edit: {},
     },
-    ui: {
-      sections: {
-        get: (name: string) => sections[name],
-        isSubsection: (name: string) => sections[name]?.parent !== undefined,
-        other: (parent: string) => `${parent}.other`,
-      },
-      defaultSectionOf: (type: string) => defaults[type],
-      placementOf: (resource: ResourceRef) => {
-        const section = placements[`${resource.type}:${resource.id}`];
-        return section ? { section } : undefined;
+  },
+  {
+    id: 'reports.sales',
+    surface: 'settings',
+    title: 'Sales',
+    actions: { read: { agentDefault: true } },
+  },
+  {
+    id: 'books.loans',
+    surface: 'portal:books',
+    title: 'Loans',
+    actions: { view: { agentDefault: true } },
+  },
+  {
+    id: 'secrets',
+    surface: 'settings',
+    title: 'Secrets',
+    humanOnly: 'Private',
+    actions: { read: {} },
+  },
+];
+function authorization(): AppAuthorization {
+  return {
+    resources: {
+      list: () => resources,
+      get: (id: string) => resources.find((item) => item.id === id),
+      getAction: (id: string, action: string) => {
+        const actions: Record<string, unknown> | undefined = resources.find(
+          (item) => item.id === id,
+        )?.actions;
+        return actions?.[action];
       },
     },
     subjects: { resolveFor: () => Promise.resolve([]) },
@@ -87,9 +73,16 @@ function authorization(): AppAuthorization {
     }) => ({
       can: ({ resource, action }: { resource: ResourceRef; action: string }) =>
         Promise.resolve(
-          (grants[identity.principal.id] ?? []).includes(
-            `${resource.id}/${action}`,
-          ) &&
+          (identity.principal.id === 'bob'
+            ? [
+                'crm.deals/view',
+                'crm.deals/delete',
+                'crm.deals/export',
+                'secrets/read',
+                'reports.sales/read',
+              ]
+            : []
+          ).includes(`${resource.id}/${action}`) &&
             (identity.keyScope?.allows(resource, action) ?? true),
         ),
     }),
@@ -97,93 +90,414 @@ function authorization(): AppAuthorization {
 }
 
 describe('business actions from the authorization plugin', () => {
-  it('offers the actions of businesses placed under Business, the default and human-only ones marked', () => {
-    expect(
-      businessActions(authorization()).map((entry) => entry.option),
-    ).toEqual([
-      {
-        key: 'crm.deals/view',
-        group: 'crm.deals',
-        groupTitle: { key: 'deals', ns: 'crm' },
-        title: { key: 'view', ns: 'crm' },
-        defaultOn: true,
-      },
-      {
-        key: 'crm.deals/comment',
-        group: 'crm.deals',
-        groupTitle: { key: 'deals', ns: 'crm' },
-        defaultOn: true,
-      },
-      {
-        key: 'crm.deals/export',
-        group: 'crm.deals',
-        groupTitle: { key: 'deals', ns: 'crm' },
-      },
-      {
-        key: 'crm.deals/delete',
-        group: 'crm.deals',
-        groupTitle: { key: 'deals', ns: 'crm' },
-        grantable: false,
-        reason: { key: 'deleteHuman', ns: 'crm' },
-      },
-      // Filed under Business by its type's default section, as the permission workspace lists it.
-      {
-        key: 'books.loans/view',
-        group: 'books.loans',
-        groupTitle: { key: 'Loans', ns: '' },
-        defaultOn: true,
-      },
-    ]);
-  });
-
-  it('lets a person hold what their roles grant, and a run only what every agent has within them', async () => {
-    const authz = authorization();
+  it('lists composite, settings and portal resources and separates hidden and default actions', () => {
     const catalog = createAgentActionCatalog();
-    catalog.fallback(() => businessActions(authz).map((entry) => entry.option));
-    expect(catalog.defaults()).toEqual([
+    catalog.fallback(() =>
+      businessActions(authorization()).map((entry) => entry.option),
+    );
+    expect(catalog.keys()).toEqual([
       'crm.deals/view',
-      'crm.deals/comment',
+      'crm.deals/export',
+      'crm.deals/edit',
+      'reports.sales/read',
       'books.loans/view',
     ]);
-    const gate = createCallerGate();
-    gate.fallback(businessActionGate(authz, catalog));
-    expect(gate.custom()).toBe(false);
+    expect(catalog.defaults()).toEqual(['crm.deals/view', 'books.loans/view']);
+    expect(
+      catalog
+        .list()
+        .filter((option) => option.grantable === false)
+        .map((option) => option.key),
+    ).toEqual(['crm.deals/delete', 'secrets/read']);
+  });
 
-    const person = await gate.allowed({
-      kind: 'user',
+  it('intersects saved actions with the user and key, never granting human-only operations to a run', async () => {
+    const gate = createCallerGate();
+    gate.fallback(businessActionGate(authorization()));
+    const identity = {
+      kind: 'run' as const,
       userId: 'bob',
-      displayName: 'Bob',
-    });
-    expect([...person].sort()).toEqual(
-      [
-        AGENTS_VIEW_ACTION,
-        'crm.deals/delete',
-        'crm.deals/export',
-        'crm.deals/view',
-      ].sort(),
-    );
-    // Comment is every agent's but not Bob's; Export and Delete are Bob's but no agent's.
-    const run = await gate.allowed({
-      kind: 'run',
-      userId: 'bob',
-      displayName: 'Codex',
-    });
-    expect([...run].sort()).toEqual(
-      [AGENTS_VIEW_ACTION, RUN_SELF_ACTION, 'crm.deals/view'].sort(),
-    );
-    // A key scope narrows a person further.
-    const scoped = await gate.allowed({
-      kind: 'user',
-      userId: 'bob',
-      displayName: 'Bob',
-      keyScope: {
-        allows: (_resource: ResourceRef, action: string) => action === 'view',
+      displayName: 'Assistant',
+      agent: {
+        actions: [
+          'crm.deals/view',
+          'books.loans/view',
+          'reports.sales/read',
+          'secrets/read',
+          'crm.deals/delete',
+        ],
       } as never,
-    });
-    expect([...scoped].sort()).toEqual(
-      [AGENTS_VIEW_ACTION, 'crm.deals/view'].sort(),
+    };
+    expect(await gate.allowed(identity)).toEqual(
+      new Set([
+        AGENTS_VIEW_ACTION,
+        RUN_SELF_ACTION,
+        'crm.deals/view',
+        'reports.sales/read',
+      ]),
+    );
+    expect(
+      await gate.allowed({
+        ...identity,
+        keyScope: {
+          allows: (_resource: ResourceRef, action: string) => action === 'view',
+        } as never,
+      }),
+    ).toEqual(new Set([AGENTS_VIEW_ACTION, RUN_SELF_ACTION, 'crm.deals/view']));
+    expect(await gate.allowed({ ...identity, agent: undefined })).toEqual(
+      new Set([AGENTS_VIEW_ACTION, RUN_SELF_ACTION]),
     );
   });
+
+  it('enforces Chat Agent action permissions and blocks human-only actions on OnlineAgent callers', async () => {
+    const gate = createCallerGate();
+    gate.fallback(businessActionGate(authorization()));
+    // OnlineAgent keeps kind 'user' so person-only routes still accept it, while carrying its Chat Agent.
+    expect(
+      await gate.allowed({
+        kind: 'user',
+        userId: 'bob',
+        displayName: 'Bob',
+        agent: {
+          actions: ['crm.deals/view', 'crm.deals/delete', 'secrets/read'],
+        } as never,
+      }),
+    ).toEqual(new Set([AGENTS_VIEW_ACTION, 'crm.deals/view']));
+
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const app = new Hono()
+      .get(
+        '/deals',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['crm.deals/view'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'crm.deals/view' }) }),
+        (context) => context.body(null, 204),
+      )
+      .post(
+        '/export',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['crm.deals/view'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'crm.deals/export' }) }),
+        (context) => context.body(null, 204),
+      )
+      .get(
+        '/secrets',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: ['secrets/read'] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action: 'secrets/read' }) }),
+        (context) => context.body(null, 204),
+      )
+      .get(
+        '/person-only',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'exec-1',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { agent: { actions: [] } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ identities: ['person'] }) }),
+        (context) => context.body(null, 204),
+      );
+    expect((await app.request('/deals')).status).toBe(204);
+    expect((await app.request('/export', { method: 'POST' })).status).toBe(403);
+    expect((await app.request('/secrets')).status).toBe(403);
+    expect((await app.request('/person-only')).status).toBe(204);
+  });
+
+  it('follows the waking user’s non-settings, non-human-only business actions when actionScope is caller_business', async () => {
+    const gate = createCallerGate();
+    gate.fallback(businessActionGate(authorization()));
+    const agent = { actionScope: 'caller_business' as const, actions: [] };
+
+    // Bob holds crm.deals/view, crm.deals/export, crm.deals/delete (humanOnly),
+    // reports.sales/read (settings), and secrets/read (settings + humanOnly).
+    // Only non-settings, non-human-only business actions are allowed.
+    expect(
+      await gate.allowed({
+        kind: 'run',
+        userId: 'bob',
+        displayName: 'Assistant',
+        agent: agent as never,
+      }),
+    ).toEqual(
+      new Set([
+        AGENTS_VIEW_ACTION,
+        RUN_SELF_ACTION,
+        'crm.deals/view',
+        'crm.deals/export',
+      ]),
+    );
+
+    expect(
+      await gate.allowed({
+        kind: 'user',
+        userId: 'bob',
+        displayName: 'Bob',
+        agent: agent as never,
+      }),
+    ).toEqual(
+      new Set([AGENTS_VIEW_ACTION, 'crm.deals/view', 'crm.deals/export']),
+    );
+
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const check = async (
+      credentialType: 'run' | typeof ONLINE_AGENT_CREDENTIAL,
+      action: string,
+      child = false,
+    ) => {
+      const app = new Hono().post(
+        '/op',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: credentialType,
+            id: 'cred',
+            userId: 'bob',
+            scheme: 'runToken',
+            data:
+              credentialType === 'run'
+                ? {
+                    run: { run: child ? { parentRunId: 'parent' } : {} },
+                    agent,
+                  }
+                : { agent },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action }) }),
+        (context) => context.body(null, 204),
+      );
+      return (await app.request('/op', { method: 'POST' })).status;
+    };
+
+    expect(await check('run', 'crm.deals/view')).toBe(204);
+    expect(await check('run', 'crm.deals/export')).toBe(204);
+    expect(await check('run', 'crm.deals/export', true)).toBe(403);
+    expect(await check('run', 'crm.deals/view', true)).toBe(204);
+    expect(await check('run', 'reports.sales/read')).toBe(403);
+    expect(await check('run', 'crm.deals/delete')).toBe(403);
+    expect(await check('run', 'secrets/read')).toBe(403);
+
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'crm.deals/export')).toBe(204);
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'reports.sales/read')).toBe(
+      403,
+    );
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'crm.deals/delete')).toBe(403);
+    expect(await check(ONLINE_AGENT_CREDENTIAL, 'secrets/read')).toBe(403);
+  });
+
+  it('bounds OnlineAgent credentials without a configured agent, blocks disabled agents, and hides settings metadata', async () => {
+    const gate = createCallerGate();
+    gate.fallback({
+      ...businessActionGate(authorization()),
+      manifestPermissions: async (identity) => ({
+        actions: await businessActionGate(authorization()).allowed(identity),
+        settings: ['reports.sales'],
+      }),
+    });
+
+    // Without a configured agent record, OnlineAgent still cannot reach settings or human-only actions.
+    const unbound = await gate.manifestPermissions!({
+      kind: 'user',
+      onlineAgent: true,
+      userId: 'bob',
+      displayName: 'Bob',
+    });
+    expect(unbound.actions).toEqual(
+      new Set([AGENTS_VIEW_ACTION, 'crm.deals/view', 'crm.deals/export']),
+    );
+    expect(unbound.settings).toEqual([]);
+
+    // A disabled or removed Chat Agent gets no business actions at all.
+    const disabledAgent = {
+      status: 'disabled' as const,
+      actionScope: 'caller_business' as const,
+      actions: ['crm.deals/view'],
+    };
+    expect(
+      await gate.allowed({
+        kind: 'user',
+        onlineAgent: true,
+        userId: 'bob',
+        displayName: 'Bob',
+        agent: disabledAgent as never,
+      }),
+    ).toEqual(new Set([AGENTS_VIEW_ACTION]));
+
+    const policy = runActionPolicy(authorization(), {
+      actions: createAgentActionCatalog(),
+      gate: createCallerGate(),
+    });
+    const check = async (
+      action: string,
+      data?: Record<string, unknown>,
+    ): Promise<number> => {
+      const app = new Hono().post(
+        '/op',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: ONLINE_AGENT_CREDENTIAL,
+            id: 'cred',
+            userId: 'bob',
+            scheme: 'runToken',
+            ...(data ? { data } : {}),
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute({ action }) }),
+        (context) => context.body(null, 204),
+      );
+      return (await app.request('/op', { method: 'POST' })).status;
+    };
+
+    // Unbound OnlineAgent credential: business actions allowed, settings and human-only blocked.
+    expect(await check('crm.deals/view')).toBe(204);
+    expect(await check('reports.sales/read')).toBe(403);
+    expect(await check('crm.deals/delete')).toBe(403);
+    expect(await check('secrets/read')).toBe(403);
+
+    // Disabled agent: every business action is blocked.
+    expect(await check('crm.deals/view', { agent: disabledAgent })).toBe(403);
+
+    // Strict bound credential without a resolved agent fails closed.
+    expect(
+      await check('crm.deals/view', {
+        agentId: 'missing-agent',
+        strictAgent: true,
+      }),
+    ).toBe(403);
+  });
+
+  const view = 'crm.deals/view';
+  const edit = 'crm.deals/edit';
+  const exportDeals = 'crm.deals/export';
+  const writes = [edit, exportDeals];
+  const guarded = { action: view, requiresAny: writes };
+  const all = { action: view, requiresAll: writes };
+  const unavailable = ['crm.deals/delete', 'crm.deals/unknown'];
+  it.each([
+    ['direct write', { action: edit }, [edit], false, 204],
+    ['consultation write', { action: edit }, [edit], true, 403],
+    ['missing the first required action', all, [view, exportDeals], false, 403],
+    ['missing the second required action', all, [view, edit], false, 403],
+    [
+      'missing the primary with all additional actions',
+      all,
+      writes,
+      false,
+      403,
+    ],
+    ['every required action', all, [view, ...writes], false, 204],
+    ['required write in a consultation', all, [view, ...writes], true, 403],
+    [
+      'required action without a primary',
+      { requiresAll: writes },
+      [edit],
+      false,
+      403,
+    ],
+    [
+      'missing an alternative',
+      { ...all, requiresAny: unavailable },
+      [view, ...writes],
+      false,
+      403,
+    ],
+    ['only the primary action', guarded, [view], false, 403],
+    ['missing primary action', guarded, writes, false, 403],
+    ['first alternative', guarded, [view, edit], false, 204],
+    ['second alternative', guarded, [view, exportDeals], false, 204],
+    ['consultation with both writes', guarded, [view, ...writes], true, 403],
+    [
+      'consultation with a read',
+      { requiresAny: [...writes, view] },
+      [view],
+      true,
+      204,
+    ],
+    ['no primary action', { requiresAny: writes }, [view], false, 403],
+    [
+      'universal primary action',
+      { action: RUN_SELF_ACTION, requiresAny: writes },
+      [],
+      false,
+      403,
+    ],
+    [
+      'human-only and unregistered alternatives',
+      { action: view, requiresAny: unavailable },
+      [view, ...unavailable],
+      false,
+      403,
+    ],
+  ] as const)(
+    'checks a direct request with %s',
+    async (_name, route, actions, child, status) => {
+      const policy = runActionPolicy(authorization(), {
+        actions: createAgentActionCatalog(),
+        gate: createCallerGate(),
+      });
+      const run = child ? { parentRunId: 'parent' } : {};
+      const app = new Hono().post(
+        '/export',
+        async (context, next) => {
+          const decision = await policy(context, {
+            type: 'run',
+            id: 'run',
+            userId: 'bob',
+            scheme: 'runToken',
+            data: { run: { run }, agent: { actions } },
+          });
+          if (decision === false) return context.body(null, 403);
+          await next();
+        },
+        describeRoute({ ...cliRoute(route) }),
+        (context) => context.body(null, 204),
+      );
+      expect((await app.request('/export', { method: 'POST' })).status).toBe(
+        status,
+      );
+    },
+  );
 
   it('gives way to what the application provides itself', async () => {
     const catalog = createAgentActionCatalog();
@@ -230,68 +544,5 @@ describe('business actions from the authorization plugin', () => {
 
     remove();
     expect(actions.list()).toEqual([]);
-  });
-
-  it('offers a key two resource types share once, the first registered, and warns', async () => {
-    const first = new ResourceItems();
-    first.add({
-      id: 'shared.records',
-      title: 'First',
-      actions: [{ name: 'view', agentDefault: true }],
-    });
-    const second = new ResourceItems();
-    second.add({
-      id: 'shared.records',
-      title: 'Second',
-      actions: [{ name: 'view', agentDefault: true }, { name: 'edit' }],
-    });
-    // Bob holds only the second type's View.
-    const authz = {
-      resourceTypes: {
-        list: () => [
-          { type: 'first', actions: [], recordAccess: false, items: first },
-          { type: 'second', actions: [], recordAccess: false, items: second },
-        ],
-      },
-      ui: {
-        sections: {
-          get: (name: string) =>
-            name === 'shared' ? { parent: 'business' } : undefined,
-          isSubsection: (name: string) => name === 'shared',
-          other: (parent: string) => `${parent}.other`,
-        },
-        defaultSectionOf: () => undefined,
-        placementOf: () => ({ section: 'shared' }),
-      },
-      subjects: { resolveFor: () => Promise.resolve([]) },
-      for: () => ({
-        can: ({ resource }: { resource: ResourceRef }) =>
-          Promise.resolve(resource.type === 'second'),
-      }),
-    } as unknown as AppAuthorization;
-    const conflicts: string[][] = [];
-    expect(
-      businessActions(authz, {
-        onConflict: (...args) => conflicts.push(args),
-      }).map((entry) => [entry.resource.type, entry.option.key]),
-    ).toEqual([
-      ['first', 'shared.records/view'],
-      ['second', 'shared.records/edit'],
-    ]);
-    expect(conflicts).toEqual([['shared.records/view', 'first', 'second']]);
-
-    const warnings: string[] = [];
-    const actions = createAgentActionCatalog();
-    const gate = createCallerGate();
-    installBusinessActionFallbacks(authz, { actions, gate }, (message) =>
-      warnings.push(message),
-    );
-    actions.list();
-    actions.list();
-    expect(warnings).toHaveLength(1);
-    // The second type's View is not taken for the first's.
-    expect(
-      await gate.allowed({ kind: 'user', userId: 'bob', displayName: 'Bob' }),
-    ).toEqual(new Set(['shared.records/edit', AGENTS_VIEW_ACTION]));
   });
 });

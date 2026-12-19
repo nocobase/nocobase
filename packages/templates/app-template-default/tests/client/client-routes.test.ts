@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import applicationRoutes from '../../client/routes.ts';
+import { buildSettingsCatalog } from '../../client/routing/route-navigation.js';
 
 describe('app client routes', () => {
   it('keeps the landing page and the authentication pages', () => {
@@ -31,14 +32,26 @@ describe('app client routes', () => {
     );
   });
 
-  it('keeps workflow and process pages in System settings in a fresh application', () => {
-    const processPages = pagePaths(resolveRoutes().routes).filter((path) =>
-      /\/(?:workflows|processes)(?:\/|$)/.test(path),
-    );
-    expect(processPages).toEqual([
-      '/settings/workflows/definitions',
-      '/settings/workflows/executions',
+  it('lists only Schedules in Workflows and automation in a fresh application', () => {
+    // A fresh application has no workflow engine, so it registers no Workflow management module; an application that
+    // develops a process adds its own from `client/extensions/nocobase-workflow-management/`.
+    const { routes } = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-template-default',
+        routes: applicationRoutes,
+        source: 'application',
+      },
+      registeredPluginRoutes('@nocobase/app-plugin-scheduler'),
     ]);
+    const automation = buildSettingsCatalog(routes, new Set()).find(
+      (category) => category.route.name === 'systemSettings.automation',
+    );
+    expect(
+      automation?.modules.map((module) => [
+        module.route.name,
+        module.target.path,
+      ]),
+    ).toEqual([['schedules', '/settings/automation/schedules']]);
   });
 
   it('loads every page component', async () => {
@@ -68,44 +81,32 @@ describe('app client routes', () => {
     expect(pageAuthorizations(resolved.routes)).toEqual([
       { name: 'home', authorizedAs: null },
       { name: 'settingsHome', authorizedAs: null },
-      { name: 'settingsUsers', authorizedAs: 'user:*' },
-      { name: 'settingsUserCreate', authorizedAs: 'user:*' },
-      { name: 'settingsUser', authorizedAs: 'user:*' },
-      { name: 'settingsUserEdit', authorizedAs: 'user:*' },
-      {
-        name: 'settingsRoles',
-        authorizedAs: 'settings:authorization.permission-sets',
-      },
+      { name: 'settingsUsers', authorizedAs: 'settings.users' },
+      { name: 'settingsUserCreate', authorizedAs: 'resource:users' },
+      { name: 'settingsUser', authorizedAs: 'settings.users' },
+      { name: 'settingsUserEdit', authorizedAs: 'settings.users' },
+      { name: 'settingsRoles', authorizedAs: 'settings.roles' },
       {
         name: 'settingsRoleCreate',
-        authorizedAs: 'settings:authorization.permission-sets',
+        authorizedAs: 'resource:authorization.roles',
+      },
+      { name: 'settingsRoleEdit', authorizedAs: 'settings.roles' },
+      { name: 'settingsDefaultAccess', authorizedAs: 'settings.defaultAccess' },
+      {
+        name: 'settingsDefaultAccessCreate',
+        authorizedAs: 'resource:authorization.defaultAccess',
       },
       {
-        name: 'settingsRoleEdit',
-        authorizedAs: 'settings:authorization.permission-sets',
+        name: 'settingsDefaultAccessEdit',
+        authorizedAs: 'settings.defaultAccess',
       },
-      ...[
-        'settingsDefaultAccess',
-        'settingsDefaultAccessCreate',
-        'settingsDefaultAccessEdit',
-      ].map((name) => ({
-        name,
-        authorizedAs: 'settings:authorization.default-access',
-      })),
-      // Each kind of data rule opens at its own address, guarded by its own read permission.
-      {
-        name: 'settingsSharingRules',
-        authorizedAs: 'settings:authorization.sharing-rules',
-      },
+      { name: 'settingsSharingRules', authorizedAs: 'settings.sharingRules' },
       {
         name: 'settingsRestrictionRules',
-        authorizedAs: 'settings:authorization.restriction-rules',
+        authorizedAs: 'settings.restrictionRules',
       },
-      // Reading anyone's permissions is for an unrestricted role only.
       { name: 'settingsPermissionCheck', authorizedAs: 'unrestricted' },
-      { name: 'workflowDefinitions', authorizedAs: 'unrestricted' },
-      { name: 'workflowExecutions', authorizedAs: 'unrestricted' },
-      { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
+      { name: 'databaseExplorer', authorizedAs: 'settings.databaseExplorer' },
       // Personal settings belong to whoever is signed in, so they stay out of page authorization.
       { name: 'personalSettingsHome', authorizedAs: null },
       { name: 'personalAppearance', authorizedAs: null },
@@ -132,8 +133,6 @@ describe('app client routes', () => {
       '/settings/sharing-rules',
       '/settings/restriction-rules',
       '/settings/permission-check',
-      '/settings/workflows/definitions',
-      '/settings/workflows/executions',
       '/settings/database-explorer',
     ]);
     for (const loader of componentLoadersIn(resolveRoutes().routes))
@@ -159,7 +158,7 @@ function resolveRoutes() {
       source: 'application',
     },
     registeredPluginRoutes('@nocobase/app-plugin-users'),
-    authorizationPages(),
+    ...authorizationPages(),
   ]);
 }
 
@@ -198,9 +197,11 @@ function pageAuthorizations(
                 ? null
                 : route.authz === 'unrestricted'
                   ? 'unrestricted'
-                  : route.authz.resource.type === 'page'
-                    ? route.authz.resource.id
-                    : `${route.authz.resource.type}:${route.authz.resource.id}`,
+                  : !('resource' in route.authz)
+                    ? JSON.stringify(route.authz)
+                    : route.authz.resource.type === 'page'
+                      ? route.authz.resource.id
+                      : `${route.authz.resource.type}:${route.authz.resource.id}`,
           },
         ]
       : []),

@@ -5,7 +5,6 @@ import path from 'node:path';
 import test from 'node:test';
 import {
   checkDbTestPortability,
-  EXEMPT,
   findEntryViolations,
   findViolations,
   readMarker,
@@ -143,7 +142,7 @@ test('reads a marker and requires a reason', () => {
   assert.equal(readMarker("import x from 'y';\n"), undefined);
 });
 
-test('reports a listed file that is marked or no longer chooses a dialect', async () => {
+test('reports a listed file that is marked, no longer chooses a dialect or no longer exists', async () => {
   const root = mkdtempSync(path.join(os.tmpdir(), 'db-test-portability-'));
   try {
     const write = (relativePath, source) => {
@@ -151,19 +150,27 @@ test('reports a listed file that is marked or no longer chooses a dialect', asyn
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, source);
     };
-    const [exempt, markedExempt] = EXEMPT.keys();
-    write(exempt, 'const portable = true;\n');
+    const portable = 'packages/templates/a/tests/server/portable.test.ts';
+    const marked = 'packages/templates/a/tests/server/marked.test.ts';
+    const missing = 'packages/templates/a/tests/server/missing.test.ts';
+    write(portable, 'const portable = true;\n');
     write(
-      markedExempt,
+      marked,
       "// db-test-portability: sqlite-only — the SQLite driver\nconst c = { dialect: 'sqlite' };\n",
     );
 
-    const problems = await checkDbTestPortability({ repositoryRoot: root });
+    const problems = await checkDbTestPortability({
+      repositoryRoot: root,
+      exempt: new Map(
+        [portable, marked, missing].map((file) => [file, 'a reason']),
+      ),
+    });
     const about = (file) =>
       problems.filter((problem) => problem.file === file).map((p) => p.message);
 
-    assert.match(about(exempt).join('\n'), /remove it from EXEMPT/);
-    assert.match(about(markedExempt).join('\n'), /also listed/);
+    assert.match(about(portable).join('\n'), /remove it from EXEMPT/);
+    assert.match(about(marked).join('\n'), /also listed/);
+    assert.match(about(missing).join('\n'), /no longer exists/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -240,10 +247,6 @@ test('reports unmarked tests and helpers but not marked ones or the database pac
           problem.file === 'packages/plugins/e/tests/e.test.ts' &&
           /@nocobase\/app-testing\/server/.test(problem.message),
       ),
-    );
-    // Listed files that do not exist in this synthetic repository are reported as stale entries.
-    assert.ok(
-      problems.some((problem) => /no longer exists/.test(problem.message)),
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

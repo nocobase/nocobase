@@ -11,9 +11,11 @@ import {
   effortsFor,
   normalizeChatRoles,
   type Agent,
+  type AgentActionScope,
   type AgentName,
   type AgentSource,
   type AgentStatus,
+  type ChatAgentModel,
   type RunnerModelEntry,
 } from '../../../shared/agents.js';
 import type { I18nText } from '../../../shared/i18n.js';
@@ -36,6 +38,7 @@ export interface AgentRecord {
   readonly modelEntries: readonly unknown[];
   readonly instructions: string | null;
   readonly runnerIds: readonly unknown[];
+  readonly actionScope: string | null;
   readonly actions: readonly unknown[];
   readonly access: string;
   readonly ownerUserId: string;
@@ -84,6 +87,30 @@ export function entriesOf(value: unknown): RunnerModelEntry[] {
       });
   }
   return entries;
+}
+
+/** A Chat Agent's stored entry, `{ modelService, model, effort, webSearch }`; null when there is none. */
+export function chatEntryOf(value: unknown): ChatAgentModel | null {
+  let list: unknown = value;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  const first = Array.isArray(list) ? (list as unknown[])[0] : null;
+  if (first === null || typeof first !== 'object') return null;
+  const raw = first as Record<string, unknown>;
+  const modelService = text(raw.modelService);
+  const model = text(raw.model);
+  if (!modelService || !model) return null;
+  return {
+    modelService,
+    model,
+    effort: text(raw.effort),
+    webSearch: raw.webSearch !== false,
+  };
 }
 
 /** A runner agent is one tool and model; a stored entry may supply its existing reasoning effort. */
@@ -137,7 +164,10 @@ function chatRolesOf(value: unknown): readonly string[] | null {
 export function toAgent(record: AgentRecord): Agent {
   const toolPolicy =
     record.toolPolicy === null ? null : jsonObject(record.toolPolicy);
-  const source: AgentSource = record.source === 'system' ? 'system' : 'runner';
+  const source: AgentSource =
+    record.source === 'system' || record.source === 'service'
+      ? record.source
+      : 'runner';
   const isRunner = record.source === 'runner';
   const status: AgentStatus =
     !isRunner && (record.deletedAt || record.archivedAt)
@@ -145,6 +175,8 @@ export function toAgent(record: AgentRecord): Agent {
       : (AGENT_STATUSES as readonly string[]).includes(record.status)
         ? (record.status as AgentStatus)
         : 'disabled';
+  const actionScope: AgentActionScope =
+    record.actionScope === 'caller_business' ? 'caller_business' : 'custom';
   return {
     id: record.id,
     name: record.name,
@@ -154,10 +186,12 @@ export function toAgent(record: AgentRecord): Agent {
     avatar: record.avatar,
     source,
     status,
+    chat: source === 'service' ? chatEntryOf(record.modelEntries) : null,
     tool: isTool(record.tool) ? record.tool : null,
     model: record.model,
     modelEntries: runnerModelEntries(record),
     instructions: record.instructions,
+    actionScope,
     actions: stringArray(record.actions),
     maxConcurrentRuns: Number(record.maxConcurrentRuns),
     maxAttempts: Number(record.maxAttempts),
@@ -232,6 +266,9 @@ export async function agentDirectory(
     id: record.id,
     name: record.name,
     nameText: i18nTextOf(record.nameText),
+    type: record.type === 'online' ? 'chat' : 'coding',
+    deleted: record.deletedAt != null,
+    hasPage: true,
   }));
 }
 
@@ -249,12 +286,18 @@ export async function insertAgent(
   conn: DatabaseConnection,
   values: Omit<
     AgentRecord,
-    'lastClaimAt' | 'archivedAt' | 'deletedAt' | 'revision' | 'chatRoles'
-  >,
+    | 'lastClaimAt'
+    | 'archivedAt'
+    | 'deletedAt'
+    | 'revision'
+    | 'chatRoles'
+    | 'actionScope'
+  > & { readonly actionScope?: string | null },
 ): Promise<void> {
   await agentsRepo(conn).createOne({
     values: {
       ...values,
+      actionScope: values.actionScope ?? 'custom',
       lastClaimAt: null,
       archivedAt: null,
       deletedAt: null,

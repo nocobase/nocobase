@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import type { ComponentPropsWithoutRef, ReactElement } from 'react';
 import { cn } from 'cn';
 import { BrandLoadingMark } from './brand-loading-mark.js';
@@ -8,7 +9,7 @@ export function BrandSpinner({
   className,
   ...props
 }: ComponentPropsWithoutRef<'svg'>): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   return (
     <BrandLoadingMark
       data-slot='spinner'

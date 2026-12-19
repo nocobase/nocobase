@@ -22,6 +22,16 @@ const enUS = {
     other: 'Other',
   },
   options: {
+    roles: {
+      title: 'Roles & permissions',
+      view: 'View',
+      create: 'Create',
+      edit: 'Edit',
+      delete: 'Delete',
+      assign: 'Assign members',
+      humanOnly:
+        'Changing roles changes what their members may do, so only a signed-in person may do it.',
+    },
     defaultAndSharing: 'Use default data scope',
     actions: {
       assign: 'Manage assignments',

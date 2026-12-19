@@ -51,7 +51,7 @@ export function SkillWorkbench({
   /** What the server refused in the front matter on the last save. */
   readonly serverProblems?: readonly SkillFrontMatterProblem[];
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const notify = useNotify();
   const { draft, setDraft, selected, setSelected, setUploading } = state;

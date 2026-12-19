@@ -9,8 +9,8 @@ import type {
   PermissionObject,
   PermissionSettingsPage,
   PermissionValue,
-} from '#components/permission-editor';
-import { capFollowers } from '#components/permission-editor-model';
+} from '../components/permission-editor.js';
+import { capFollowers } from '../components/permission-editor-model.js';
 
 export type CatalogResource =
   AuthorizationOptionsResponse['sections'][number]['subsections'][number]['resources'][number];

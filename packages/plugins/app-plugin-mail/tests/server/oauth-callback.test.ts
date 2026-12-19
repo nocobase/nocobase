@@ -1,4 +1,5 @@
 import { createAppPaths } from '@nocobase/app-server/config';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { I18nRuntime } from '@nocobase/i18n';
@@ -6,9 +7,11 @@ import { createI18nMiddleware } from '@nocobase/i18n/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_MAIL_OAUTH_CALLBACK_PATH } from '../../server/config.js';
-import { mailOAuthCallbackRoutes } from '../../server/routes/oauth-callback.js';
+import { mailOAuthCallbackRoutes } from '../../server/callbacks/oauth-callback.js';
+import { mailOAuthBrowserBindingCookieName } from '../../server/oauth-browser-binding.js';
 import { mailServiceToken } from '../../server/tokens.js';
 import type { MailService } from '../../server/types.js';
+import type { Auth } from '@nocobase/app-plugin-authentication';
 import serverLocales from '../../server/locales/index.js';
 
 describe('Mail OAuth callback route', () => {
@@ -40,6 +43,7 @@ describe('Mail OAuth callback route', () => {
 
     const completed = await router.request(
       '/mail/oauth/callback?state=state-1&code=code-1',
+      bound(),
     );
     expect(completed.status).toBe(302);
     expect(completed.headers.get('location')).toBe(
@@ -47,8 +51,70 @@ describe('Mail OAuth callback route', () => {
     );
     expect(completeAuthorization).toHaveBeenCalledWith({
       state: 'state-1',
+      browserBinding: 'browser-token',
       code: 'code-1',
     });
+  });
+
+  it.each([
+    ['without a binding cookie', {}],
+    ['with the binding cookie of another state', bound('state-2')],
+    ['with an empty binding cookie', bound('state-1', '')],
+  ])(
+    'refuses a callback %s without consuming the state or the code',
+    async (_case, init) => {
+      const completeAuthorization = vi.fn<MailService['completeAuthorization']>(
+        async () => {
+          throw new Error('Not expected.');
+        },
+      );
+      const router = await createRouter(service({ completeAuthorization }));
+      const response = await router.request(
+        '/mail/oauth/callback?state=state-1&code=code-1',
+        init,
+      );
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe(
+        '/test/me/mail?mailAuthorization=failure',
+      );
+      expect(completeAuthorization).not.toHaveBeenCalled();
+    },
+  );
+
+  it('clears the binding cookie and passes the signed-in user for the service to match', async () => {
+    const completeAuthorization = vi.fn<MailService['completeAuthorization']>(
+      async () => ({
+        id: 'account-1',
+        userId: 'user-1',
+        provider: { type: 'gmail', name: 'google' },
+        address: 'user@example.com',
+        scopes: [],
+        status: 'active',
+      }),
+    );
+    const router = await createRouter(
+      service({ completeAuthorization }),
+      DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
+      undefined,
+      '/test',
+      'user-2',
+    );
+    const response = await router.request(
+      'https://mail.example.com/mail/oauth/callback?state=state-1&code=code-1',
+      bound(),
+    );
+
+    expect(response.status).toBe(302);
+    expect(completeAuthorization).toHaveBeenCalledWith({
+      state: 'state-1',
+      browserBinding: 'browser-token',
+      sessionUserId: 'user-2',
+      code: 'code-1',
+    });
+    expect(response.headers.get('set-cookie')).toBe(
+      `${mailOAuthBrowserBindingCookieName('state-1')}=; Max-Age=0; Path=/test/mail/oauth/callback; HttpOnly; Secure; SameSite=Lax`,
+    );
   });
 
   it('redirects Provider callback errors without exposing their details', async () => {
@@ -61,6 +127,7 @@ describe('Mail OAuth callback route', () => {
     );
     const response = await router.request(
       '/mail/oauth/callback?state=state-1&error=access_denied',
+      bound(),
     );
 
     expect(response.status).toBe(302);
@@ -86,6 +153,7 @@ describe('Mail OAuth callback route', () => {
     );
     const response = await router.request(
       '/mail/oauth/callback?state=state-1&code=code-1',
+      bound(),
     );
 
     expect(response.status).toBe(302);
@@ -112,11 +180,13 @@ describe('Mail OAuth callback route', () => {
 
     const response = await router.request(
       '/mail/oauth/complete?state=state-1&code=code-1',
+      bound(),
     );
 
     expect(response.status).toBe(302);
     expect(completeAuthorization).toHaveBeenCalledWith({
       state: 'state-1',
+      browserBinding: 'browser-token',
       code: 'code-1',
     });
   });
@@ -149,6 +219,7 @@ describe('Mail OAuth callback route', () => {
       );
       const response = await router.request(
         '/mail/oauth/callback?state=state-1&code=private-provider-code',
+        bound(),
       );
       expect(response.status).toBe(302);
       expect(response.headers.get('location')).toBe(
@@ -160,14 +231,55 @@ describe('Mail OAuth callback route', () => {
   );
 });
 
+describe('Mail OAuth callback session', () => {
+  it('fails without completing the authorization when the session cannot be read', async () => {
+    const completeAuthorization = vi.fn<MailService['completeAuthorization']>();
+    const router = await createRouter(
+      service({ completeAuthorization }),
+      DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
+      undefined,
+      '/test',
+      new Error('session store unavailable'),
+    );
+    const response = await router.request(
+      '/mail/oauth/callback?state=state-1&code=code-1',
+      bound(),
+    );
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe(
+      '/test/me/mail?mailAuthorization=failure',
+    );
+    // The state is neither consumed nor its code exchanged: both happen only in completeAuthorization.
+    expect(completeAuthorization).not.toHaveBeenCalled();
+    expect(response.headers.get('set-cookie')).toContain('Max-Age=0');
+  });
+});
+
+function bound(
+  state = 'state-1',
+  token = 'browser-token',
+): { headers: Record<string, string> } {
+  return {
+    headers: { cookie: `${mailOAuthBrowserBindingCookieName(state)}=${token}` },
+  };
+}
+
 async function createRouter(
   mail: MailService,
   oauthCallbackUrl: string = DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
   oauthReturnUrl?: string,
   publicBasePath: string = '/test',
+  signedInUserId?: string | Error,
 ): Promise<Hono> {
   const container = new ServiceContainer();
   container.instance(mailServiceToken, mail);
+  if (signedInUserId)
+    container.instance(authenticationToken, {
+      getSession: async () => {
+        if (signedInUserId instanceof Error) throw signedInUserId;
+        return { user: { id: signedInUserId } };
+      },
+    } as unknown as Auth);
   const contribution = await mailOAuthCallbackRoutes.createRouter({
     appName: 'test',
     publicBasePath,

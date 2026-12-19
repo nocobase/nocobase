@@ -119,6 +119,19 @@ export class ChatSubmissions {
         !['confirmed', 'rejected'].includes(record.status),
     );
   }
+  /**
+   * Whether a message of the conversation (or of the new conversation's editor) is on its way or its fate is not yet
+   * known. A message the server refused (`notSubmitted`) is not: it waits for the person, who may change what goes
+   * with it, such as the runtime, before sending it again.
+   */
+  public inFlight(id: string | null, key: string): boolean {
+    return this.records.some(
+      (record) =>
+        (id ? record.conversationId === id : record.editorKey === key) &&
+        !record.released &&
+        !['confirmed', 'rejected', 'notSubmitted'].includes(record.status),
+    );
+  }
   public submit(input: SubmissionInput): boolean {
     if (
       (!input.content.trim() && !input.attachments.length) ||
@@ -189,6 +202,9 @@ export class ChatSubmissions {
     const generation = this.generation;
     const operation = record.operation;
     let id = record.conversationId;
+    // A Runner message without an effort of its own runs at the one its new conversation was created with: the
+    // server reads an omitted effort as the Agent's default.
+    let effort = record.effort;
     if (!id) {
       try {
         const created = await this.deadline(
@@ -196,6 +212,8 @@ export class ChatSubmissions {
         );
         if (!this.valid(record, generation, operation)) return;
         id = created.id;
+        if (effort === undefined && created.mode === 'runner')
+          effort = created.effort ?? null;
         record.conversationId = id;
         record.status = 'sending';
         this.notify(created, record, true);
@@ -215,7 +233,7 @@ export class ChatSubmissions {
         this.api.sendMessage(id, {
           ...(record.agentId ? { agentId: record.agentId } : {}),
           ...(record.runnerId ? { runnerId: record.runnerId } : {}),
-          ...(record.effort !== undefined ? { effort: record.effort } : {}),
+          ...(effort !== undefined ? { effort } : {}),
           content: record.content,
           clientId: record.clientId,
           ...(record.context ? { context: record.context } : {}),

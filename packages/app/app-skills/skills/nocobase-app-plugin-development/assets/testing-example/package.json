@@ -21,6 +21,7 @@
     "@nocobase/app-plugin-authorization": "workspace:*",
     "@nocobase/app-server": "workspace:*",
     "@nocobase/audit": "workspace:*",
+    "@nocobase/app-template-default": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/authorization": "workspace:*",
     "@nocobase/db": "workspace:*",

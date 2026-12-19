@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { useClientApplication } from '@nocobase/app-client';
 import {
   authorizationClientToken,
@@ -22,10 +23,7 @@ function AuthorizedEntry({
   className,
 }: KnowledgeIndexingEntryProps): ReactElement | null {
   const { t } = useTranslation(ACCESS_NAMESPACE);
-  const read = useCan({
-    resource: { type: 'settings', id: 'kb.indexing' },
-    action: 'read',
-  });
+  const read = useCan(actionAccess('kb.indexing', 'read'));
   const [open, setOpen] = useState(false);
   if (!read.can) return null;
   return (

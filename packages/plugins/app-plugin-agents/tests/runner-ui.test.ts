@@ -4,12 +4,14 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from '@ai-sdk/react';
 import { DefaultChatTransport } from 'ai';
-import { Hono, type MiddlewareHandler } from 'hono';
+import type { Hono } from 'hono';
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { createAgents, type Agents } from '../server/composition.js';
 import type { OnlineAgentContext } from '../server/online/agent/types.js';
-import type { AdminEnv } from '../server/routes/admin.js';
-import { createChatRoutes } from '../server/routes/chat.js';
+import {
+  createAgentsRouter,
+  createAgentsTestApplication,
+} from './helpers/api-routes.js';
 import { OnlineAgentUIStreams } from '../server/online/agent/transport/streams.js';
 import { appUIMessageText, type AppUIMessage } from '../shared/online-agent.js';
 import { createHarness, claim, type Harness } from './harness.js';
@@ -29,17 +31,6 @@ const actor = (id = 'alice'): OnlineAgentContext => ({
     identity: { principal: { type: 'user', id } },
   } as AuthorizationContext,
 });
-const guard: MiddlewareHandler<AdminEnv> = async (context, next) => {
-  const id = context.req.header('x-test-user') ?? 'alice';
-  context.set('caller', {
-    userId: id,
-    can: async () => false,
-    scope: async () => 'none',
-    chatAudience: async () => 'all' as const,
-    onlineContext: actor(id),
-  });
-  await next();
-};
 const timeline = (messages: AppUIMessage[]) =>
   messages
     .flatMap((message) =>
@@ -66,7 +57,12 @@ it('refuses Runner resend through both the SDK and HTTP without creating a run',
   const agentId = await h.createAgent({ source: 'runner' });
   const agent = await h.services.onlineAgent.realtime(actor(), { agentId });
   await expect(agent.resend()).rejects.toThrow('message resend');
-  const app = new Hono().route('/agents', createChatRoutes(h.services, guard));
+  const app = await createAgentsRouter(
+    createAgentsTestApplication(h.services, {
+      defaultUser: 'alice',
+      allowAllChats: true,
+    }),
+  );
   const response = await app.request(
     `/agents/conversations/${agent.sessionId}/resend`,
     {
@@ -108,7 +104,12 @@ describe.skipIf(!process.env.PM481_REDIS_PORT)(
         basePath: () => '/main',
         onError: () => {},
       });
-      const appB = new Hono().route('/agents', createChatRoutes(other, guard));
+      const appB = await createAgentsRouter(
+        createAgentsTestApplication(other, {
+          defaultUser: 'alice',
+          allowAllChats: true,
+        }),
+      );
       const admitted = Promise.withResolvers<Response>();
       const chatFor = (app: Hono, messages: AppUIMessage[] = []) =>
         new Chat<AppUIMessage>({
@@ -383,10 +384,17 @@ describe.skipIf(!process.env.PM481_REDIS_PORT)(
         onError: () => {},
       });
       try {
-        const a = new Hono().route('/agents', createChatRoutes(other, guard));
-        const b = new Hono().route(
-          '/agents',
-          createChatRoutes(finalizer, guard),
+        const a = await createAgentsRouter(
+          createAgentsTestApplication(other, {
+            defaultUser: 'alice',
+            allowAllChats: true,
+          }),
+        );
+        const b = await createAgentsRouter(
+          createAgentsTestApplication(finalizer, {
+            defaultUser: 'alice',
+            allowAllChats: true,
+          }),
         );
         const path = `/agents/conversations/${local.sessionId}`;
         const answers = await Promise.all([

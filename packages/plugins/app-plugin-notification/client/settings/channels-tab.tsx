@@ -1,8 +1,28 @@
+import { copyText, useToaster } from '@nocobase/app-client';
+import type { ColumnDef } from '@tanstack/react-table';
+import {
+  ArrowRightIcon,
+  CheckCircle2Icon,
+  CircleAlertIcon,
+  CopyIcon,
+  EllipsisVerticalIcon,
+  SearchIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
-import { copyText } from '@nocobase/app-client';
-import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
-import { Badge } from '../components/ui/badge.js';
+import { DataTable } from '../components/data-table/index.js';
+import { Alert, AlertDescription } from '../components/ui/alert.js';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../components/ui/alert-dialog.js';
 import { Button } from '../components/ui/button.js';
 import {
   Dialog,
@@ -12,104 +32,392 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '../components/ui/input-group.js';
+import { Spinner } from '../components/ui/spinner.js';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { useNotificationChannelTypes } from '../extensions.js';
-import { failureMessage, useNotificationText } from '../text.js';
+import {
+  failureMessage,
+  useNotificationText,
+  type Translate,
+} from '../text.js';
 import type {
-  NotificationSettingsApi,
+  NotificationChannelTypeInfo,
   NotificationChannelView,
 } from './api.js';
+import { ChannelFormDialog } from './channel-form-dialog.js';
+import {
+  CHANNEL_GUIDES,
+  GUIDE_HIDDEN_TYPES,
+  RETRY_GUIDE,
+  genericGuide,
+} from './channel-guide.js';
+import {
+  useChannelTypeDisplay,
+  type ChannelTypeLike,
+} from './channel-display.js';
+import { useSavedToast } from './guards.js';
 import {
   useCanManageNotifications,
+  type ChannelsData,
   type Loaded,
   useSettingsApi,
 } from './hooks.js';
-import { LoadState } from './shared.js';
+import { OptionSelect } from './setting-fields.js';
+import {
+  ChannelTypeIcon,
+  EmptyState,
+  LoadState,
+  ToneBadge,
+  type SettingsLinkTarget,
+} from './shared.js';
 
-/** Channels in `notification.channels`, with a test send to the administrator alone. */
+const PAGE_SIZES = [10, 20, 50, 100] as const;
+
+interface ChannelTableMeta {
+  readonly t: Translate;
+  readonly typeName: (channel: ChannelTypeLike) => string;
+  readonly canManage: boolean;
+  readonly onOpen: (name: string) => void;
+  readonly onShowDeliveries: (name: string) => void;
+  readonly onTest: (channel: NotificationChannelView) => void;
+  readonly onDelete: (channel: NotificationChannelView) => void;
+  readonly onRestore: (channel: NotificationChannelView) => void;
+}
+
+// Kept at module scope so `flexRender` preserves cell component identity across re-renders instead of unmounting open row menus.
+const CHANNEL_COLUMNS: ColumnDef<NotificationChannelView, unknown>[] = [
+  {
+    id: 'name',
+    header: ({ table }) =>
+      (table.options.meta as ChannelTableMeta).t('channels.columns.name'),
+    cell: ({ row, table }) => {
+      const { onOpen } = table.options.meta as ChannelTableMeta;
+      return (
+        <span className='flex min-w-32 items-center gap-2'>
+          <ChannelTypeIcon
+            channel={row.original}
+            className='size-4 shrink-0 text-muted-foreground'
+          />
+          <Button
+            variant='link'
+            className='h-auto p-0 text-left font-medium break-all whitespace-normal text-foreground'
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpen(row.original.name);
+            }}
+          >
+            {row.original.name}
+          </Button>
+        </span>
+      );
+    },
+  },
+  {
+    id: 'type',
+    header: ({ table }) =>
+      (table.options.meta as ChannelTableMeta).t('channels.columns.type'),
+    cell: ({ row, table }) => {
+      const { t, typeName } = table.options.meta as ChannelTableMeta;
+      return (
+        <span className='flex min-w-24 flex-wrap items-center gap-1.5'>
+          {typeName(row.original)}
+          {row.original.channelType === 'in-app' ? (
+            <ToneBadge tone='info'>{t('channels.builtinBadge')}</ToneBadge>
+          ) : null}
+        </span>
+      );
+    },
+  },
+  {
+    id: 'status',
+    header: ({ table }) =>
+      (table.options.meta as ChannelTableMeta).t('channels.columns.status'),
+    cell: ({ row }) => <HealthBadge channel={row.original} />,
+  },
+  {
+    id: 'last24h',
+    header: ({ table }) =>
+      (table.options.meta as ChannelTableMeta).t('channels.columns.last24h'),
+    cell: ({ row, table }) => {
+      const { onShowDeliveries } = table.options.meta as ChannelTableMeta;
+      return (
+        <Last24h
+          channel={row.original}
+          onFailures={() => onShowDeliveries(row.original.name)}
+        />
+      );
+    },
+  },
+  {
+    id: 'actions',
+    header: ({ table }) => (
+      <span className='sr-only'>
+        {(table.options.meta as ChannelTableMeta).t('channels.columns.actions')}
+      </span>
+    ),
+    cell: ({ row, table }) => {
+      const { canManage, onTest, onOpen, onDelete, onRestore } = table.options
+        .meta as ChannelTableMeta;
+      return (
+        <ChannelActions
+          channel={row.original}
+          canManage={canManage}
+          onTest={() => onTest(row.original)}
+          onOpen={() => onOpen(row.original.name)}
+          onDelete={() => onDelete(row.original)}
+          onRestore={() => onRestore(row.original)}
+        />
+      );
+    },
+  },
+];
+
+/** A channel's health as the table filters by it. */
+type ChannelHealth = 'normal' | 'attention' | 'disabled';
+
+function channelHealth(channel: NotificationChannelView): ChannelHealth {
+  if (!channel.enabled) return 'disabled';
+  return channel.issues?.length ? 'attention' : 'normal';
+}
+
+/**
+ * The channels in `notification.channels` as a table, filtered by name, type and status: each one's last 24 hours, a
+ * test send to the administrator alone, and its settings, changed in place where the configuration lets them be.
+ */
 export function ChannelsTab({
   onShowDeliveries,
   onShowTest,
   loaded,
   reload,
+  adding,
+  addType,
+  onAddingChange,
+  onGuideChange,
+  onIssueLink,
 }: {
-  readonly loaded: Loaded<
-    Awaited<ReturnType<NotificationSettingsApi['channels']>>
-  >;
+  readonly loaded: Loaded<ChannelsData>;
+  /** Opens the delivery log at a test send, after the test dialog. */
   readonly onShowTest: (channel: string, id: string) => void;
+  /** Loads the channels again, such as for the counts after a test send. */
   readonly reload: () => void;
   /** Opens the delivery log filtered to one channel's failures. */
   readonly onShowDeliveries: (channel: string) => void;
+  /** Whether the dialog adding a channel is open; the page header opens it. */
+  readonly adding: boolean;
+  /** The channel type the dialog adding a channel starts at; the first addable one otherwise. */
+  readonly addType?: string | null;
+  readonly onAddingChange: (adding: boolean) => void;
+  /** Opens the guide to `config.yml` at a channel type. */
+  readonly onGuideChange: (guide: string) => void;
+  /** Goes to the place on the page an issue links to, such as a runtime setting. */
+  readonly onIssueLink?: (link: SettingsLinkTarget) => void;
 }): ReactElement {
   const { t } = useNotificationText();
+  const display = useChannelTypeDisplay();
   const canManage = useCanManageNotifications();
-  const [guide, setGuide] = useState(false);
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [health, setHealth] = useState('');
+  const [page, setPage] = useState({ pageIndex: 0, pageSize: 10 });
+  const [opened, setOpened] = useState<string | null>(null);
   const [testing, setTesting] = useState<NotificationChannelView | null>(null);
+  const [deleting, setDeleting] = useState<NotificationChannelView | null>(
+    null,
+  );
+  const [restoring, setRestoring] = useState<NotificationChannelView | null>(
+    null,
+  );
   if (loaded.state !== 'ready')
     return <LoadState loaded={loaded} onRetry={reload} />;
   const { data: channels, meta } = loaded.data;
+  const configuration = meta.configuration;
+  const types: readonly NotificationChannelTypeInfo[] = meta.channelTypes ?? [];
+  const search = query.trim().toLowerCase();
+  const matches = channels.filter(
+    (channel) =>
+      (!type || channel.type === type) &&
+      (!health || channelHealth(channel) === health) &&
+      (!search ||
+        `${channel.name} ${display.typeName(channel)}`
+          .toLowerCase()
+          .includes(search)),
+  );
+  const pageCount = Math.max(1, Math.ceil(matches.length / page.pageSize));
+  const pageIndex = Math.min(page.pageIndex, pageCount - 1);
+  const rows = matches.slice(
+    pageIndex * page.pageSize,
+    (pageIndex + 1) * page.pageSize,
+  );
+  const filtered = Boolean(query || type || health);
+  const clear = () => {
+    setQuery('');
+    setType('');
+    setHealth('');
+    setPage((current) => ({ ...current, pageIndex: 0 }));
+  };
+  const openChannel = channels.find((channel) => channel.name === opened);
+  const healthLabel = (value: ChannelHealth) => t(`channels.health.${value}`);
+  const tableMeta: ChannelTableMeta = {
+    t,
+    typeName: display.typeName,
+    canManage,
+    onOpen: setOpened,
+    onShowDeliveries,
+    onTest: setTesting,
+    onDelete: setDeleting,
+    onRestore: setRestoring,
+  };
   return (
-    <div className='min-w-0 space-y-6'>
-      {channels.length ? (
-        <ul
-          aria-label={t('channels.title')}
-          className='divide-y rounded-lg border'
-        >
-          <li
-            aria-hidden
-            className='hidden gap-4 px-4 py-2 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(9rem,1.2fr)_minmax(6rem,.8fr)_minmax(10rem,1.5fr)_minmax(6rem,1fr)_4rem]'
-          >
-            <span>{t('channels.columns.name')}</span>
-            <span>{t('templates.recipients')}</span>
-            <span>{t('channels.configuration')}</span>
-            <span>{t('channels.columns.last24h')}</span>
-            <span />
-          </li>
-          {channels.map((channel) => (
-            <ChannelRow
-              key={channel.name}
-              channel={channel}
-              canTest={canManage && channel.testable && channel.enabled}
-              onFailures={() => onShowDeliveries(channel.name)}
-              onTest={() => setTesting(channel)}
-            />
-          ))}
-        </ul>
-      ) : (
-        <p
-          role='status'
-          className='rounded-lg border p-8 text-center text-sm text-muted-foreground'
-        >
-          {t('channels.empty')}
-        </p>
-      )}
-      <div className='flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground'>
-        <span>
-          {meta.delivery.retry.maxAttempts === 1
-            ? t('channels.delivery.noRetry')
-            : t('channels.delivery.retryValue', {
-                count: meta.delivery.retry.maxAttempts,
-                seconds: meta.delivery.retry.intervalMs / 1000,
-              })}{' '}
-          ·{' '}
-          {t(
-            meta.delivery.retry.configured
-              ? 'channels.fromConfig'
-              : 'channels.fromDefault',
-          )}
-        </span>
-        <Button size='sm' variant='outline' onClick={() => setGuide(true)}>
-          {t('channels.guideTitle')}
-        </Button>
-      </div>
-      {guide && (
-        <ChannelGuide
-          jobs={meta.delivery.jobs}
-          onClose={() => setGuide(false)}
+    <div className='min-w-0 space-y-4'>
+      <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+        <InputGroup className='sm:w-72'>
+          <InputGroupAddon>
+            <SearchIcon aria-hidden='true' />
+          </InputGroupAddon>
+          <InputGroupInput
+            aria-label={t('channels.search')}
+            placeholder={t('channels.search')}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage((current) => ({ ...current, pageIndex: 0 }));
+            }}
+          />
+        </InputGroup>
+        <OptionSelect
+          aria-label={t('channels.columns.type')}
+          className='sm:w-44'
+          value={type}
+          onValueChange={(next) => {
+            setType(next);
+            setPage((current) => ({ ...current, pageIndex: 0 }));
+          }}
+          options={[
+            { value: '', label: t('channels.allTypes') },
+            ...[...new Map(channels.map((item) => [item.type, item]))].map(
+              ([value, item]) => ({ value, label: display.typeName(item) }),
+            ),
+          ]}
         />
-      )}
+        <OptionSelect
+          aria-label={t('channels.columns.status')}
+          className='sm:w-44'
+          value={health}
+          onValueChange={(next) => {
+            setHealth(next);
+            setPage((current) => ({ ...current, pageIndex: 0 }));
+          }}
+          options={[
+            { value: '', label: t('channels.allStatuses') },
+            ...(['normal', 'attention', 'disabled'] as const).map((value) => ({
+              value,
+              label: healthLabel(value),
+            })),
+          ]}
+        />
+        {filtered ? (
+          <Button variant='ghost' onClick={clear}>
+            {t('deliveries.clearFilters')}
+          </Button>
+        ) : null}
+      </div>
+      <DataTable
+        columns={CHANNEL_COLUMNS}
+        meta={tableMeta}
+        data={rows}
+        rowCount={matches.length}
+        pagination={{ pageIndex, pageSize: page.pageSize }}
+        onPaginationChange={(next) =>
+          setPage(
+            next.pageSize === page.pageSize
+              ? next
+              : { pageIndex: 0, pageSize: next.pageSize },
+          )
+        }
+        pageSizeOptions={PAGE_SIZES}
+        columnClassName={{ actions: 'w-px text-right' }}
+        summary={t('channels.total', { count: matches.length })}
+        getRowId={(row) => row.name}
+        empty={
+          filtered ? (
+            <EmptyState
+              title={t('channels.noMatches')}
+              action={
+                <Button variant='outline' size='sm' onClick={clear}>
+                  {t('deliveries.clearFilters')}
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState title={t('channels.emptyTitle')}>
+              {t('channels.emptyHint')}
+            </EmptyState>
+          )
+        }
+      />
+      {adding || openChannel ? (
+        <ChannelFormDialog
+          key={adding ? 'new' : openChannel?.name}
+          channel={adding ? undefined : openChannel}
+          {...(adding && addType ? { initialType: addType } : {})}
+          types={types}
+          names={channels.map((channel) => channel.name)}
+          configuration={configuration}
+          onClose={() => {
+            onAddingChange(false);
+            setOpened(null);
+          }}
+          onSaved={() => {
+            onAddingChange(false);
+            setOpened(null);
+            reload();
+          }}
+          onConflict={reload}
+          onIssueLink={
+            onIssueLink
+              ? (link) => {
+                  setOpened(null);
+                  onIssueLink(link);
+                }
+              : undefined
+          }
+          onGuide={
+            configuration?.storeEnabled
+              ? undefined
+              : (value) => {
+                  setOpened(null);
+                  onGuideChange(value);
+                }
+          }
+        />
+      ) : null}
+      <DeleteChannelDialog
+        channel={deleting}
+        onClose={() => setDeleting(null)}
+        onDeleted={reload}
+      />
+      <RestoreChannelDialog
+        channel={restoring}
+        revision={configuration?.revision ?? ''}
+        onClose={() => setRestoring(null)}
+        onRestored={reload}
+      />
       <TestDialog
         key={testing?.name ?? 'closed'}
         channel={testing}
+        onSent={reload}
         onShowTest={onShowTest}
         onClose={() => setTesting(null)}
       />
@@ -117,136 +425,384 @@ export function ChannelsTab({
   );
 }
 
-function ChannelRow({
+/** Normal, needs attention or disabled; what to fix is in the channel's dialog. */
+function HealthBadge({
   channel,
-  canTest,
-  onFailures,
-  onTest,
 }: {
   readonly channel: NotificationChannelView;
-  readonly canTest: boolean;
-  readonly onFailures: () => void;
-  readonly onTest: () => void;
 }): ReactElement {
-  const { t, text } = useNotificationText();
-  const display = useNotificationChannelTypes().get(channel.type);
-  const Icon = display?.icon;
-  const typeName = display
-    ? text(display.title)
-    : channel.typeLabel
-      ? text(channel.typeLabel)
-      : channel.type;
-  const { accepted, failed } = channel.last24h;
+  const { t } = useNotificationText();
+  const health = channelHealth(channel);
   return (
-    <li className='grid gap-3 px-4 py-3 text-sm lg:grid-cols-[minmax(9rem,1.2fr)_minmax(6rem,.8fr)_minmax(10rem,1.5fr)_minmax(6rem,1fr)_4rem] lg:items-center lg:gap-4'>
-      <div className='min-w-0'>
-        <p className='flex items-center gap-2 font-medium'>
-          {Icon && <Icon aria-hidden className='size-4' />}
-          {display
-            ? typeName
-            : t(`channelTypes.${channel.channelType}`, {
-                defaultValue: typeName,
-              })}
-          {!channel.enabled && (
-            <Badge variant='outline'>{t('channels.disabled')}</Badge>
-          )}
-        </p>
-        <code className='block break-all text-xs text-muted-foreground'>
-          {channel.name}
-        </code>
-      </div>
-      <span>
-        {t(
-          channel.reachesUsers ? 'channels.reachesUsers' : 'channels.groupOnly',
-        )}
-      </span>
-      <div className='min-w-0 text-xs text-muted-foreground'>
-        {display?.Summary ? (
-          <display.Summary channel={channel} />
-        ) : channel.summary.length ? (
-          <dl className='flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground'>
-            {channel.summary.map((item) => (
-              <div
-                key={`${text(item.label)}:${item.value}`}
-                className='flex min-w-0 gap-1'
-              >
-                <dt>{text(item.label)}</dt>
-                <dd className='font-mono break-all text-foreground/80'>
-                  {item.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : channel.type === 'in-app' ? (
-          t('channels.builtin')
-        ) : (
-          typeName
-        )}
-      </div>
-      <div className='flex flex-wrap items-center gap-1.5'>
-        <span className='text-xs text-muted-foreground lg:hidden'>
-          {t('channels.columns.last24h')}:
-        </span>
-        {failed > 0 ? (
-          <Button
-            variant='link'
-            size='sm'
-            className='h-auto p-0 text-destructive'
-            onClick={onFailures}
-          >
-            {t('channels.failedCount', { count: failed })}
-          </Button>
-        ) : null}
-        <span className='text-xs'>
-          {t('channels.acceptedCount', { count: accepted })}
-          {channel.last24h.pending > 0 &&
-            ` · ${t('status.pending')} ${channel.last24h.pending}`}
-          {channel.last24h.unknown > 0 &&
-            ` · ${t('status.unknown')} ${channel.last24h.unknown}`}
-        </span>
-      </div>
-      <div className='lg:text-right'>
-        {canTest ? (
-          <Button variant='outline' size='sm' onClick={onTest}>
-            {t('channels.test')}
-          </Button>
-        ) : null}
-      </div>
-    </li>
+    <ToneBadge
+      tone={
+        health === 'normal'
+          ? 'success'
+          : health === 'attention'
+            ? 'warning'
+            : 'neutral'
+      }
+    >
+      {health === 'attention' ? (
+        <TriangleAlertIcon aria-hidden />
+      ) : (
+        <span aria-hidden className='size-1.5 rounded-full bg-current' />
+      )}
+      {t(`channels.health.${health}`)}
+    </ToneBadge>
   );
 }
 
-const guideTypes = [
-  'email',
-  'feishu-webhook',
-  'dingtalk-webhook',
-  'web-push',
-  'sms',
-  'retry',
-] as const;
-const guideFields = {
-  email: 'notification.channels · type: email · mailer',
-  'feishu-webhook': 'notification.channels · type: feishu-webhook · webhookUrl',
-  'dingtalk-webhook':
-    'notification.channels · type: dingtalk-webhook · webhookUrl',
-  'web-push': 'notification.channels · type: web-push · WEB_PUSH_PRIVATE_KEY',
-  sms: 'notification.channels · type: sms · service · signName · templates · SMS_ALIYUN_ACCESS_KEY_SECRET',
-  retry: 'notification.retry.maxAttempts · notification.retry.intervalMs',
-} as const;
-function ChannelGuide({
-  jobs,
+/** Accepted deliveries in the last 24 hours, and a link to the failed ones. */
+function Last24h({
+  channel,
+  onFailures,
+}: {
+  readonly channel: NotificationChannelView;
+  readonly onFailures: () => void;
+}): ReactElement {
+  const { t } = useNotificationText();
+  const { accepted, failed, pending, unknown } = channel.last24h;
+  if (!accepted && !failed && !pending && !unknown)
+    return <span className='text-muted-foreground'>—</span>;
+  return (
+    <span className='flex min-w-28 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm'>
+      <span className='tabular-nums'>
+        {t('channels.acceptedCount', { count: accepted })}
+      </span>
+      {failed > 0 ? (
+        <Button
+          variant='link'
+          size='sm'
+          className='h-auto p-0 text-sm text-destructive'
+          onClick={(event) => {
+            event.stopPropagation();
+            onFailures();
+          }}
+        >
+          {t('channels.failedCount', { count: failed })}
+          <ArrowRightIcon aria-hidden />
+        </Button>
+      ) : null}
+      {pending + unknown > 0 ? (
+        <span className='text-(--status-warning) tabular-nums'>
+          {t('channels.pendingCount', { count: pending + unknown })}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Why a channel cannot send a test, or `undefined` when it can. */
+function testBlocker(
+  channel: NotificationChannelView,
+  t: (key: string) => string,
+): string | undefined {
+  if (!channel.enabled) return t('channels.testDisabled');
+  const blocking = channel.issues?.find((issue) => issue.blocksTest);
+  if (blocking)
+    return blocking.link
+      ? blocking.message.split('{{link}}').join(blocking.link.text)
+      : blocking.message;
+  if (!channel.testable) return t('channels.testUnsupported');
+  return undefined;
+}
+
+/** A row's menu: test, edit or view, and delete one added here. */
+function ChannelActions({
+  channel,
+  canManage,
+  onTest,
+  onOpen,
+  onDelete,
+  onRestore,
+}: {
+  readonly channel: NotificationChannelView;
+  readonly canManage: boolean;
+  readonly onTest: () => void;
+  readonly onOpen: () => void;
+  readonly onDelete: () => void;
+  readonly onRestore: () => void;
+}): ReactElement {
+  const { t } = useNotificationText();
+  const blocker = testBlocker(channel, t);
+  // Defined in config.yml: it cannot be deleted here, but what was saved over it can be removed.
+  const restorable =
+    channel.config?.overridden === true && channel.config.editable;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            aria-label={t('channels.actionsFor', { name: channel.name })}
+            size='icon-sm'
+            variant='ghost'
+          />
+        }
+      >
+        <EllipsisVerticalIcon aria-hidden='true' />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='w-auto min-w-40'>
+        {canManage ? (
+          <DropdownMenuItem
+            disabled={blocker !== undefined}
+            title={blocker}
+            onClick={onTest}
+          >
+            {t('channels.test')}
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem onClick={onOpen}>
+          {channel.config?.editable ? t('channels.edit') : t('channels.view')}
+        </DropdownMenuItem>
+        {channel.config?.deletable ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onDelete} variant='destructive'>
+              {t('channels.delete')}
+            </DropdownMenuItem>
+          </>
+        ) : restorable ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onRestore}>
+              {t('channels.restore')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Asks once before deleting a channel added here; a failure keeps the dialog open with its reason. */
+function DeleteChannelDialog({
+  channel,
+  onClose,
+  onDeleted,
+}: {
+  readonly channel: NotificationChannelView | null;
+  readonly onClose: () => void;
+  readonly onDeleted: () => void;
+}): ReactElement {
+  const { t, language } = useNotificationText();
+  const api = useSettingsApi();
+  const showSaved = useSavedToast();
+  const [busy, setBusy] = useState(false);
+  // Its sender is still used elsewhere: the channel cannot go until they use another one.
+  const users = channel?.config?.usedBy ?? [];
+  const blocked = users.length > 0;
+  const [error, setError] = useState<string>();
+  const close = () => {
+    if (busy) return;
+    setError(undefined);
+    onClose();
+  };
+  const confirm = async () => {
+    if (!channel) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const change = await api.deleteChannel(channel.name);
+      showSaved(t('channels.deleted', { name: channel.name }), change);
+      onDeleted();
+      onClose();
+    } catch (cause) {
+      setError(failureMessage(cause, t('channels.deleteFailed')));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AlertDialog
+      open={channel !== null}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('channels.deleteTitle', { name: channel?.name ?? '' })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {blocked
+              ? t('channels.deleteBlocked', {
+                  entry: channel?.config?.entry ?? channel?.name ?? '',
+                  users: new Intl.ListFormat(language, {
+                    type: 'conjunction',
+                  }).format(users),
+                })
+              : t('channels.deleteDescription')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {error ? (
+          <Alert variant='destructive'>
+            <CircleAlertIcon />
+            <AlertDescription className='wrap-anywhere'>
+              {error}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>
+            {t('common.cancel')}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            disabled={busy || blocked}
+            onClick={() => void confirm()}
+            variant='destructive'
+          >
+            {busy ? <Spinner aria-hidden /> : null}
+            {t('channels.delete')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Asks once before removing what was saved over a channel from config.yml; a failure keeps the dialog open. */
+function RestoreChannelDialog({
+  channel,
+  revision,
+  onClose,
+  onRestored,
+}: {
+  readonly channel: NotificationChannelView | null;
+  readonly revision: string;
+  readonly onClose: () => void;
+  readonly onRestored: () => void;
+}): ReactElement {
+  const { t } = useNotificationText();
+  const api = useSettingsApi();
+  const showSaved = useSavedToast();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const close = () => {
+    if (busy) return;
+    setError(undefined);
+    onClose();
+  };
+  const confirm = async () => {
+    if (!channel) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const change = await api.updateChannel(channel.name, {
+        revision,
+        restore: true,
+      });
+      showSaved(t('channels.restored', { name: channel.name }), change);
+      onRestored();
+      onClose();
+    } catch (cause) {
+      setError(failureMessage(cause, t('channels.restoreFailed')));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <AlertDialog
+      open={channel !== null}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {t('channels.restoreTitle', { name: channel?.name ?? '' })}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {t('channels.restoreDescription')}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {error ? (
+          <Alert variant='destructive'>
+            <CircleAlertIcon />
+            <AlertDescription className='wrap-anywhere'>
+              {error}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>
+            {t('common.cancel')}
+          </AlertDialogCancel>
+          <AlertDialogAction disabled={busy} onClick={() => void confirm()}>
+            {busy ? <Spinner aria-hidden /> : null}
+            {t('channels.restore')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/**
+ * How to add or change a channel in `config.yml`: one tab per channel type the installed plugins provide, and one for
+ * the retry policy, each with an example and a prompt for a development agent, both copyable.
+ */
+export function ChannelGuide({
+  channelTypes,
+  channels,
+  initial,
   onClose,
 }: {
-  readonly jobs?: string;
+  /** From the server; a server that predates it falls back to the configured channels' types. */
+  readonly channelTypes: readonly NotificationChannelTypeInfo[] | undefined;
+  readonly channels: readonly NotificationChannelView[];
+  /** The tab to open on, a channel type; empty opens the first. */
+  readonly initial: string;
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useNotificationText();
-  const [type, setType] = useState<(typeof guideTypes)[number]>('email');
-  const [copied, setCopied] = useState<boolean | null>(null);
-  const prompt = t(
-    type === 'retry' ? 'channels.retryPrompt' : 'channels.agentPrompt',
-    { type: t(`channels.guideTypes.${type}`), fields: guideFields[type] },
+  const display = useChannelTypeDisplay();
+  const toaster = useToaster();
+  const known = Object.keys(CHANNEL_GUIDES);
+  const rank = (type: string) =>
+    known.includes(type) ? known.indexOf(type) : known.length;
+  const types = (channelTypes ?? channels)
+    .filter(
+      (item, index, list) =>
+        !GUIDE_HIDDEN_TYPES.has(item.type) &&
+        list.findIndex((other) => other.type === item.type) === index,
+    )
+    .sort((a, b) => rank(a.type) - rank(b.type));
+  const tabs = [
+    ...types.map((item) => ({
+      key: item.type,
+      label: t(`channels.guideTypes.${item.type}`, {
+        defaultValue: display.typeName(item),
+      }),
+      name: display.typeName(item),
+      guide: CHANNEL_GUIDES[item.type] ?? genericGuide(item.type),
+    })),
+    {
+      key: 'retry',
+      label: t('channels.guideTypes.retry'),
+      name: t('channels.guideTypes.retry'),
+      guide: RETRY_GUIDE,
+    },
+  ];
+  const [current, setCurrent] = useState(
+    tabs.some((tab) => tab.key === initial) ? initial : tabs[0].key,
   );
+  const tab = tabs.find((item) => item.key === current) ?? tabs[0];
+  const prompt = t(
+    tab.key === 'retry' ? 'channels.retryPrompt' : 'channels.agentPrompt',
+    { type: tab.name, fields: tab.guide.fields },
+  );
+  const copy = (value: string, done: string) => {
+    void copyText(value).then((copied) =>
+      toaster.show(
+        copied
+          ? { type: 'success', title: done }
+          : { type: 'error', title: t('channels.manualCopy') },
+      ),
+    );
+  };
   return (
     <Dialog
       open
@@ -260,64 +816,103 @@ function ChannelGuide({
           <DialogDescription>{t('channels.howToHint')}</DialogDescription>
         </DialogHeader>
         <Tabs
-          value={type}
-          onValueChange={(value) => {
-            setType(value as typeof type);
-            setCopied(null);
-          }}
+          value={tab.key}
+          onValueChange={(value) => setCurrent(String(value))}
         >
-          <TabsList className='h-auto max-w-full flex-wrap'>
-            {guideTypes.map((item) => (
-              <TabsTrigger key={item} value={item}>
-                {t(`channels.guideTypes.${item}`)}
+          <TabsList className='h-auto max-w-full flex-wrap justify-start'>
+            {tabs.map((item) => (
+              <TabsTrigger key={item.key} value={item.key}>
+                {item.label}
               </TabsTrigger>
             ))}
           </TabsList>
         </Tabs>
-        <section className='rounded-lg border'>
-          <div className='flex items-center justify-between gap-3 border-b bg-muted/50 px-3 py-2'>
-            <h3 className='font-medium'>{t('channels.promptTitle')}</h3>
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => {
-                copyText(prompt).then(setCopied, () => setCopied(false));
-              }}
-            >
-              {t('channels.copyPrompt')}
-            </Button>
-          </div>
-          <pre className='whitespace-pre-wrap break-words p-3 font-sans text-sm leading-relaxed'>
-            {prompt}
+        <CopyCard
+          title={t('channels.yamlTitle')}
+          copyLabel={t('channels.copy')}
+          onCopy={() => copy(tab.guide.yaml, t('channels.yamlCopied'))}
+        >
+          <pre className='overflow-x-auto bg-muted p-3 font-mono text-xs leading-relaxed'>
+            {tab.guide.yaml}
           </pre>
-        </section>
-        {copied !== null && (
-          <span role='status'>
-            {t(copied ? 'channels.copied' : 'channels.manualCopy')}
-          </span>
-        )}
-        {type === 'retry' && (
-          <p className='text-xs text-muted-foreground'>
-            {t('channels.delivery.jobs')}: {jobs ?? 'jobs.default'}
+        </CopyCard>
+        <CopyCard
+          title={t('channels.promptTitle')}
+          copyLabel={t('channels.copy')}
+          onCopy={() => copy(prompt, t('channels.copied'))}
+        >
+          <p className='p-3 text-sm leading-relaxed break-words whitespace-pre-wrap'>
+            {prompt}
           </p>
-        )}
+        </CopyCard>
       </DialogContent>
     </Dialog>
   );
 }
 
+/** A titled block of text with a button that copies it. */
+export function CopyCard({
+  title,
+  copyLabel,
+  onCopy,
+  children,
+}: {
+  readonly title: string;
+  readonly copyLabel: string;
+  readonly onCopy: () => void;
+  readonly children: ReactElement;
+}): ReactElement {
+  return (
+    <section
+      aria-label={title}
+      className='min-w-0 overflow-hidden rounded-lg border'
+    >
+      <div className='flex items-center justify-between gap-3 border-b bg-muted/40 px-3 py-2'>
+        <h3 className='text-sm font-medium'>{title}</h3>
+        <Button variant='outline' size='sm' onClick={onCopy}>
+          <CopyIcon aria-hidden />
+          {copyLabel}
+        </Button>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Who a test of the channel reaches, in a sentence. */
+function useTestTarget(channel: NotificationChannelView | null): string {
+  const { t, text } = useNotificationText();
+  const display = useNotificationChannelTypes().get(channel?.type ?? '');
+  if (!channel) return '';
+  if (display?.testHint) return text(display.testHint);
+  if (!channel.reachesUsers) return t('channels.testToGroup');
+  switch (channel.channelType) {
+    case 'in-app':
+      return t('channels.testToInbox');
+    case 'email':
+      return t('channels.testToEmail');
+    case 'sms':
+      return t('channels.testToPhone');
+    default:
+      return t('channels.testToYou');
+  }
+}
+
 function TestDialog({
   channel,
   onClose,
+  onSent,
   onShowTest,
 }: {
   readonly channel: NotificationChannelView | null;
   readonly onShowTest: (channel: string, id: string) => void;
+  /** After the server accepted the test, so the counts can be loaded again. */
+  readonly onSent: () => void;
   readonly onClose: () => void;
 }): ReactElement {
   const api = useSettingsApi();
-  const { t, text } = useNotificationText();
-  const display = useNotificationChannelTypes().get(channel?.type ?? '');
+  const { t } = useNotificationText();
+  const target = useTestTarget(channel);
   const [state, setState] = useState<
     | { readonly state: 'idle' }
     | { readonly state: 'sending' }
@@ -328,7 +923,9 @@ function TestDialog({
       }
     | { readonly state: 'failed'; readonly message: string }
   >({ state: 'idle' });
+  const sending = state.state === 'sending';
   const close = () => {
+    if (sending) return;
     setState({ state: 'idle' });
     onClose();
   };
@@ -336,17 +933,21 @@ function TestDialog({
     if (!channel) return;
     setState({ state: 'sending' });
     api.testChannel(channel.name).then(
-      (result) =>
+      (result) => {
         setState({
           state: 'sent',
           notificationId: result.notificationId,
           status: result.status,
-        }),
-      (cause: unknown) =>
+        });
+        onSent();
+      },
+      (cause: unknown) => {
         setState({
           state: 'failed',
           message: failureMessage(cause, t('channels.testFailed')),
-        }),
+        });
+        onSent();
+      },
     );
   };
   return (
@@ -355,31 +956,27 @@ function TestDialog({
       onOpenChange={(open) => {
         if (!open) close();
       }}
+      disablePointerDismissal={sending}
     >
       <DialogContent showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>
             {t('channels.testTitle', { channel: channel?.name ?? '' })}
           </DialogTitle>
-          <DialogDescription>
-            {display?.testHint
-              ? text(display.testHint)
-              : t(
-                  channel?.reachesUsers
-                    ? 'channels.testToYou'
-                    : 'channels.testToGroup',
-                )}
-          </DialogDescription>
+          <DialogDescription>{target}</DialogDescription>
         </DialogHeader>
         {state.state === 'sent' ? (
-          <p role='status' className='text-sm'>
-            {t('channels.testSent', { id: state.notificationId })} ·{' '}
-            {t(`status.${state.status}`, { defaultValue: state.status })}
-          </p>
+          <Alert className='border-(--status-success)/30 bg-(--status-success-background) text-(--status-success)'>
+            <CheckCircle2Icon />
+            <AlertDescription className='text-(--status-success)'>
+              {t('channels.testSent', { id: state.notificationId })}
+            </AlertDescription>
+          </Alert>
         ) : state.state === 'failed' ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {state.message}
-          </p>
+          <Alert variant='destructive'>
+            <TriangleAlertIcon />
+            <AlertDescription>{state.message}</AlertDescription>
+          </Alert>
         ) : null}
         <DialogFooter>
           {state.state === 'sent' && channel && (
@@ -390,15 +987,16 @@ function TestDialog({
                 close();
               }}
             >
-              {t('settings.tabs.deliveries')}
+              {t('channels.showDeliveries')}
             </Button>
           )}
-          <Button variant='outline' onClick={close}>
+          <Button variant='outline' disabled={sending} onClick={close}>
             {t(state.state === 'sent' ? 'common.close' : 'common.cancel')}
           </Button>
           {state.state === 'sent' ? null : (
-            <Button disabled={state.state === 'sending'} onClick={send}>
-              {t('channels.testSend')}
+            <Button disabled={sending} onClick={send}>
+              {sending ? <Spinner aria-hidden /> : null}
+              {t(sending ? 'channels.testSending' : 'channels.testSend')}
             </Button>
           )}
         </DialogFooter>

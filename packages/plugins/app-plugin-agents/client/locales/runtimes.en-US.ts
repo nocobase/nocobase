@@ -88,6 +88,8 @@ const runtimesEnUS = {
       usedPercent: '{{percent}}% used',
       noUsage: 'No quota data yet',
       hint: 'A mark clears by itself at a known reset time, or when the tool reports quota left again. Clear it by hand only after confirming the quota is restored. Only the runtime owner and administrators can clear marks.',
+      ceilingSaved: '{{tool}} now pauses new runs at {{value}}% used',
+      ceilingRemoved: '{{tool}} no longer pauses new runs by usage',
     },
     workspaces: {
       paused:
@@ -140,8 +142,7 @@ const runtimesEnUS = {
       },
     },
     title: 'Runtimes',
-    description:
-      'The runtimes that run agents, and the coding tools each one reported.',
+    description: 'Manage Agent runtimes and see the coding tools they offer.',
     add: 'Add runtime',
     loadFailed: 'Could not load the runtimes',
     emptyTitle: 'No runtimes connected yet',
@@ -273,6 +274,7 @@ const runtimesEnUS = {
       offHint: 'Off: work for this tool is not sent to this runtime.',
       enableLabel: 'Run {{tool}} on {{name}}',
       version: 'Version {{version}}',
+      redetectRequested: 'Asked {{name}} to detect its coding tools again',
     },
     trust: {
       isolationHint:
@@ -326,6 +328,17 @@ const runtimesEnUS = {
       confirm: 'Delete',
       done: 'Deleted {{name}}',
     },
+    filters: {
+      allSharing: 'Any usage scope',
+      allStatuses: 'Any status',
+      allTools: 'Any coding tool',
+      clear: 'Clear filters',
+      sharing: 'Usage scope',
+      status: 'Status',
+      tool: 'Coding tool',
+    },
+    noMatch: 'No runtime matches the search or filters.',
+    search: 'Search name, machine or owner',
   },
   connect: {
     title: 'Add runtime',

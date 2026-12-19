@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -22,17 +23,18 @@ export const demoProjectRoutes: AppApiRouteContribution<AppPluginApplication> =
     router.onError(apiErrorHandler);
     router.get(
       '/demoProjects/tasks',
-      container.resolve(authenticationToken).required(),
+      container.resolve(authenticationToken).required({ scopedKeys: true }),
       container.resolve(authorizationToken).middleware(),
       async (context, next) => {
-        await context.get('authz').require({
-          resource: { type: 'page', id: 'demoProjects' },
-          action: 'access',
-        });
+        await context
+          .get('authz')
+          .require(actionAccess('demoProjects', 'read'));
         await next();
       },
       describeRoute({
         tags: ['DemoProjects'],
+        description:
+          'Requires demoProjects/read. Only tasks assigned to the caller are returned.',
         summary: 'List the current visitor tasks',
         operationId: 'demoProjectsListTasks',
         responses: {

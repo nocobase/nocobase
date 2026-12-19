@@ -1,4 +1,3 @@
-import { LoaderCircle, Plus, Save } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { Button } from './ui/button.js';
@@ -14,6 +13,7 @@ interface MailManagementFormActionsProps {
   readonly onCancel: () => void;
 }
 
+/** The buttons at the foot of a signature, template or label form, which stay in place while its fields scroll. */
 export function MailManagementFormActions({
   editing,
   busy,
@@ -24,23 +24,20 @@ export function MailManagementFormActions({
   onSubmit,
   onCancel,
 }: MailManagementFormActionsProps): ReactElement {
-  const SubmitIcon = busy ? LoaderCircle : editing ? Save : Plus;
-
   return (
-    <div className='flex flex-wrap items-center justify-end gap-2'>
-      <Button
-        disabled={busy}
-        onClick={onCancel}
-        type='button'
-        variant='outline'
-      >
-        {cancelLabel}
-      </Button>
+    <div className='flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-4 py-3'>
+      {/* A new item has nothing to go back to. */}
+      {editing ? (
+        <Button
+          disabled={busy}
+          onClick={onCancel}
+          type='button'
+          variant='outline'
+        >
+          {cancelLabel}
+        </Button>
+      ) : null}
       <Button disabled={busy || disabled} onClick={onSubmit} type='button'>
-        <SubmitIcon
-          aria-hidden='true'
-          className={busy ? 'size-4 animate-spin' : 'size-4'}
-        />
         {busy ? savingLabel : submitLabel}
       </Button>
     </div>

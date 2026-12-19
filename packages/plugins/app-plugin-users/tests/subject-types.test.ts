@@ -35,14 +35,20 @@ function provider(container: ServiceContainer): UsersProvider {
 function userAdministration(
   enabled: ReadonlySet<string>,
   calls: ListAdministratedUsersInput[],
+  accounts: Readonly<Record<string, Partial<AdministratedUser>>> = {},
 ): UserAdministrationService {
   const service: UserAdministrationService = {
     withConnection: () => service,
     list: (input = {}) => {
       calls.push(input);
-      const items = (input.userIds ?? [])
+      // Like the real service, people only unless asked otherwise.
+      const kind = input.kind ?? 'person';
+      const items = (input.userIds ?? [...enabled])
         .filter((id) => enabled.has(id))
-        .map((id) => ({ id }) as AdministratedUser);
+        .filter(
+          (id) => kind === 'all' || (accounts[id]?.kind ?? 'person') === kind,
+        )
+        .map((id) => ({ id, ...accounts[id] }) as AdministratedUser);
       return Promise.resolve({
         items,
         total: items.length,
@@ -102,8 +108,8 @@ describe('the user subject type this plugin declares', () => {
     const selection =
       authorization.subjects.get('user')?.administration?.selection;
     if (selection?.type !== 'collection') throw new Error('Missing selector');
-    const require = vi.fn().mockRejectedValue(new Error('Forbidden'));
-    const context = { authz: { require } as unknown as AuthorizationContext };
+    const policy = vi.fn().mockRejectedValue(new Error('Forbidden'));
+    const context = { authz: { policy } as unknown as AuthorizationContext };
     await expect(
       selection.list({ search: 'abc', page: 2, pageSize: 30 }, context),
     ).rejects.toThrow('Forbidden');
@@ -111,17 +117,71 @@ describe('the user subject type this plugin declares', () => {
       'Forbidden',
     );
     expect(calls).toEqual([]);
-    expect(require).toHaveBeenCalledWith({
-      resource: { type: 'user', id: '*' },
-      action: 'read',
+    expect(policy).toHaveBeenCalledWith({
+      resource: { type: 'resource', id: 'users' },
+      action: 'view',
     });
-    require.mockResolvedValue(undefined);
+    policy.mockResolvedValue({ read: true });
     await selection.list({ search: 'abc', page: 2, pageSize: 30 }, context);
     await selection.resolve(['one'], context);
     expect(calls).toEqual([
       { search: 'abc', page: 2, pageSize: 30, status: 'enabled' },
       { userIds: ['one'], pageSize: 100 },
     ]);
+    const ids = Array.from({ length: 200 }, (_, i) => String(i));
+    expect(await selection.resolve([...ids, 'one'], context)).toMatchObject([
+      { id: 'one' },
+    ]);
+    expect(calls.slice(2).map((call) => call.userIds?.length)).toEqual([
+      100, 100, 1,
+    ]);
+  });
+
+  it('describes people by their email, or by their username when they have no email, in searches and name resolution', async () => {
+    const container = new ServiceContainer();
+    const authorization = createAppAuthorization({ connection });
+    const calls: ListAdministratedUsersInput[] = [];
+    container.instance(authorizationToken, authorization);
+    container.instance(
+      userAdministrationServiceToken,
+      userAdministration(new Set(['ada', 'bob', 'bot']), calls, {
+        ada: {
+          name: 'Ada',
+          kind: 'person',
+          username: 'ada',
+          email: 'ada@example.com',
+        },
+        bob: { name: 'Bob', kind: 'person', username: 'bob', email: '' },
+        bot: {
+          name: 'Sync',
+          kind: 'service',
+          email: '0b9e@service.invalid',
+        },
+      }),
+    );
+    await provider(container).boot();
+    const selection =
+      authorization.subjects.get('user')?.administration?.selection;
+    if (selection?.type !== 'collection') throw new Error('Missing selector');
+    const context = {
+      authz: {
+        policy: () => Promise.resolve({ read: true }),
+      } as unknown as AuthorizationContext,
+    };
+    const expected = [
+      { id: 'ada', title: 'Ada', description: 'ada@example.com' },
+      { id: 'bob', title: 'Bob', description: 'bob' },
+    ];
+
+    await expect(selection.list({}, context)).resolves.toEqual({
+      items: expected,
+      total: 2,
+    });
+    await expect(
+      selection.resolve(['ada', 'bob', 'bot'], context),
+    ).resolves.toEqual(expected);
+    // The whole page resolves in one read.
+    expect(calls).toHaveLength(2);
   });
 
   it('boots an application that has no authorization at all', async () => {

@@ -1,10 +1,12 @@
 import { AppThemeProvider } from '../../client/theme/index.js';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
+import { useSyncExternalStore, type ReactElement } from 'react';
 import { useLocation } from 'react-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { DropdownMenuItem } from '#components/ui/dropdown-menu';
 import { UserMenu } from '../../client/layouts/components/user-menu.js';
 import { renderAuthenticatedClient } from '../helpers/authenticated-client.js';
 
@@ -90,4 +92,66 @@ it('opens personal settings from the first account menu entry', async () => {
   expect(
     await screen.findByRole('status', { name: 'Location' }),
   ).toHaveTextContent('/me');
+});
+
+it('renders plugin user menu items with keyboard navigation and keeps their overlays mounted after menu dismissal', async () => {
+  let overlayOpen = false;
+  const listeners = new Set<() => void>();
+  const setOverlayOpen = (next: boolean) => {
+    overlayOpen = next;
+    for (const listener of listeners) listener();
+  };
+  function TestOverlay(): ReactElement | null {
+    const open = useSyncExternalStore(
+      (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      () => overlayOpen,
+    );
+    return open ? <div role='dialog'>Plugin CLI dialog</div> : null;
+  }
+  const plugin = defineClientPlugin({
+    packageName: '@test/user-menu-plugin',
+    userMenuItems: [
+      {
+        name: 'test.cli',
+        order: 100,
+        component: ({ closeMenu }) => (
+          <DropdownMenuItem
+            onClick={() => {
+              closeMenu();
+              setOverlayOpen(true);
+            }}
+          >
+            Use in agent
+          </DropdownMenuItem>
+        ),
+        overlay: TestOverlay,
+      },
+    ],
+  });
+
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu />
+    </AppThemeProvider>,
+    { extraPlugins: [plugin()] },
+  );
+  const user = userEvent.setup();
+  screen.getByRole('button', { name: 'Open account menu' }).focus();
+  await user.keyboard('{Enter}');
+  const menu = await screen.findByRole('menu');
+  expect(
+    within(menu).getByRole('menuitem', { name: 'Use in agent' }),
+  ).toBeVisible();
+
+  // Navigate into the plugin item and activate it via click; dropdown closes while overlay remains open.
+  await user.click(
+    within(menu).getByRole('menuitem', { name: 'Use in agent' }),
+  );
+  expect(await screen.findByRole('dialog')).toHaveTextContent(
+    'Plugin CLI dialog',
+  );
+  expect(screen.queryByRole('menu')).toBeNull();
 });

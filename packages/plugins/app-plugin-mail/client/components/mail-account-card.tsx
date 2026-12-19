@@ -28,7 +28,7 @@ export function MailAccountCard({
   onSync,
 }: MailAccountCardProps): ReactElement {
   return (
-    <Card className='p-5 shadow-sm'>
+    <Card className='p-4'>
       <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
         <div className='min-w-0'>
           <div className='flex flex-wrap items-center gap-2'>
@@ -50,11 +50,13 @@ export function MailAccountCard({
           <Button
             disabled={syncing || account.status !== 'active'}
             onClick={() => onSync(account)}
+            size='sm'
             type='button'
+            variant='outline'
           >
             <RefreshCw
               aria-hidden='true'
-              className={`size-4 ${syncing ? 'animate-spin' : ''}`}
+              className={syncing ? 'animate-spin' : undefined}
             />
             {syncLabel}
           </Button>
@@ -68,5 +70,6 @@ function accountStatusTone(status: MailAccountView['status']): MailStatusTone {
   if (status === 'active') return 'success';
   if (status === 'connecting') return 'info';
   if (status === 'reauthorizationRequired') return 'warning';
-  return 'danger';
+  if (status === 'revoked') return 'danger';
+  return 'neutral';
 }

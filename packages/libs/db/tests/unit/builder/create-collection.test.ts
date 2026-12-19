@@ -203,6 +203,31 @@ describe('CollectionBuilder createCollection', () => {
     );
   });
 
+  it('rejects indexes that share a constraint name but require different keys or options', async () => {
+    const builder = new CollectionBuilder();
+    for (const index of [
+      { fields: ['status'] },
+      { fields: ['code'], type: 'hash' },
+    ]) {
+      await expect(
+        builder.createCollection(
+          'orders',
+          {
+            fields: [
+              { name: 'code', type: 'string' },
+              { name: 'status', type: 'string' },
+            ],
+            constraints: [{ type: 'unique', fields: ['code'] }],
+            indexes: [{ ...index, name: 'idx_orders_code' }],
+          },
+          { dryRun: true },
+        ),
+      ).rejects.toThrow(
+        'conflicting physical indexes with the same name "idx_orders_code"',
+      );
+    }
+  });
+
   it('creates a collection from object input', async () => {
     const builder = new CollectionBuilder();
 

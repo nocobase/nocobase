@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   archiveFor,
   createWorld,
@@ -321,6 +321,47 @@ describe('install', () => {
     expect(world.pm2.calls).toContain('delete nocobase-shop');
     expect(existsSync(path.join(root, 'installer.json'))).toBe(true);
     expect(readlinkSync(path.join(root, 'current'))).toBe(RELEASE);
+  });
+
+  it('writes settings to config.yml before the migrations create the configuration store', async () => {
+    const world = createWorld();
+    const run = world.run;
+    const stores: Record<string, string | undefined> = {};
+    world.run = (command, args, options) => {
+      const key = args.slice(1, 3).join(' ');
+      if (['config set', 'config check', 'db apply'].includes(key))
+        stores[args.includes('--from-env') ? `${key} --from-env` : key] =
+          options?.env?.APP_CONFIG_STORE;
+      return run(command, args, options);
+    };
+    vi.stubEnv('SHOP_LOG_LEVEL', 'debug');
+    try {
+      const result = await installer(world, [
+        'install',
+        '--archive',
+        archiveFor(world, temp.dir, '1.1.0'),
+        root,
+        '--port',
+        PORT,
+        '--set',
+        'mailers.default=system',
+        '--set-from-env',
+        'logging.level=SHOP_LOG_LEVEL',
+      ]);
+      expect(result.code).toBe(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    // Only the writes leave the store out; the application itself runs with its own setting.
+    expect(stores).toEqual({
+      'config set': 'none',
+      'config set --from-env': 'none',
+      'config check': undefined,
+      'db apply': undefined,
+    });
+    expect(readFileSync(path.join(root, 'app.env'), 'utf8')).not.toContain(
+      'APP_CONFIG_STORE',
+    );
   });
 
   it('masks --set values in errors', async () => {

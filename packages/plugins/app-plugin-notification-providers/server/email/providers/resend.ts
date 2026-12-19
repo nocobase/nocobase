@@ -1,10 +1,16 @@
+import type { NotificationSettingField } from '@nocobase/app-plugin-notification';
+import { RESEND_CHANNEL_FIELDS } from '../../fields.js';
 import { loggingToken } from '@nocobase/app-server/logging';
 import type {
   ChannelConfigSummaryItem,
   ChannelContext,
   NotificationI18nText,
 } from '@nocobase/app-plugin-notification';
-import { maskedSecret, PROVIDERS_CONTRIBUTOR } from '../../summary.js';
+import {
+  PROVIDERS_CONTRIBUTOR,
+  secretItem,
+  settingItem,
+} from '../../summary.js';
 import {
   type NotificationProviderDefinition,
   type ProviderSendResult,
@@ -12,7 +18,11 @@ import {
 import { resolveMailSenderFactory } from '@nocobase/app-server/mailers';
 import { validateResendProviderConfig } from '@nocobase/mailer';
 import { notificationProviderText } from '../../i18n.js';
-import { MailSenderChannel, RESEND_CAPABILITIES } from '../sender-channel.js';
+import {
+  MailSenderChannel,
+  RESEND_CAPABILITIES,
+  mailSendOptions,
+} from '../sender-channel.js';
 
 import type { PreparedEmailMessage, ResendProviderConfig } from '../types.js';
 
@@ -43,14 +53,10 @@ export function createResendProviderDefinition(): NotificationProviderDefinition
       return {
         type: 'resend',
         capabilities: RESEND_CAPABILITIES,
-        async send({
-          message,
-          deliveryId,
-          signal,
-        }): Promise<ProviderSendResult> {
+        async send(input): Promise<ProviderSendResult> {
           return sender.send(
-            { ...message.content, to: message.to },
-            { idempotencyKey: deliveryId, signal },
+            { ...input.message.content, to: input.message.to },
+            mailSendOptions(input),
           );
         },
         close: () => sender.close(),
@@ -69,14 +75,18 @@ export interface ResendChannelConfig extends Omit<
 /** Legacy inline channel. It creates its own sender from the application factory and closes it with itself. */
 export class ResendChannel extends MailSenderChannel {
   static readonly type = 'resend';
+  static readonly fields: readonly NotificationSettingField[] =
+    RESEND_CHANNEL_FIELDS;
   static readonly contributor: string = PROVIDERS_CONTRIBUTOR;
+  /** Kept for channels configured with inline credentials; a new email channel uses a mailer. */
+  static readonly legacy = true;
   /** Connection settings with the secret masked. */
   static summarize(
     config: ResendChannelConfig,
   ): readonly ChannelConfigSummaryItem[] {
     return [
-      { label: 'apiKey', value: maskedSecret(config.apiKey) },
-      { label: 'from', value: config.from },
+      secretItem('apiKey', config.apiKey),
+      settingItem('sender', config.from),
     ];
   }
   static readonly label: NotificationI18nText = notificationProviderText(
@@ -94,7 +104,7 @@ export class ResendChannel extends MailSenderChannel {
         provider: 'resend',
       }),
       RESEND_CAPABILITIES,
-      context.container,
+      context,
     );
     if (context.container.has(loggingToken))
       context.container

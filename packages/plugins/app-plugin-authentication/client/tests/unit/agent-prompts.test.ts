@@ -121,6 +121,14 @@ describe('the prompts the guides hand to a development agent', () => {
     expect(prompt).toContain('add passkey from @better-auth/passkey');
     expect(prompt).toContain('passkeyClient from @better-auth/passkey/client');
     expect(prompt).toContain("rpName 'Ada\\'s app'");
+    // A line break in the name stays inside the literal.
+    expect(
+      methodPrompt(t, {
+        method: 'passkey',
+        appName: 'Ada\r\nOps',
+        origin: 'https://crm.example.com',
+      }),
+    ).toContain("rpName 'Ada\\r\\nOps'");
     expect(prompt).toContain('from app.publicOrigin instead of hard-coding');
     expect(prompt).toContain('the public address is https://crm.example.com');
     expect(prompt).toContain(

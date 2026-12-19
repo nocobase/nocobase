@@ -3,7 +3,7 @@ import { createKnowledgeHarness, ADMIN, READER } from './harness.js';
 import {
   createKnowledgeRoutes,
   createKnowledgeTicketRoutes,
-} from '../server/routes/api.js';
+} from '../server/standalone-routes.js';
 
 it('disables every proposal path while preserving authorized direct edits', async () => {
   const h = await createKnowledgeHarness({ proposals: false });

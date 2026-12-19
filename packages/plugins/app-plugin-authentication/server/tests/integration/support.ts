@@ -38,6 +38,11 @@ export async function createAuthTestDatabase(
     readonly underscored: boolean;
   },
   migrations: readonly MigrationSource[] = [],
+  /**
+   * Apply the migrations through this one in a batch of their own and the later ones in a second batch, so a test can
+   * roll the later ones back and apply them again as an upgrade of existing data.
+   */
+  upgradeAfter?: string,
 ): Promise<AuthTestDatabase> {
   const databases = await provisionTestDatabases();
   const database = createDatabaseManager({
@@ -57,10 +62,12 @@ export async function createAuthTestDatabase(
     }
   };
   try {
-    await createMigrator({
+    const migrator = createMigrator({
       database,
       sources: [...authenticationMigrations, ...migrations],
-    }).latest();
+    });
+    if (upgradeAfter) await migrator.upTo(upgradeAfter);
+    await migrator.latest();
   } catch (error) {
     await destroy();
     throw error;
@@ -73,22 +80,25 @@ export async function createAuthFixture(
   naming?: { readonly underscored: boolean },
   /** Migrations an application adds for the Better Auth plugins it enables, such as the `deviceCode` table. */
   migrations: readonly MigrationSource[] = [],
+  /** See `createAuthTestDatabase()`. */
+  upgradeAfter?: string,
 ) {
   const { database, destroy } = await createAuthTestDatabase(
     naming,
     migrations,
+    upgradeAfter,
   );
   const caching = createCaching();
   const connection = database.connection();
-  const auth = new Auth({
-    connection,
+  const settings = {
     baseURL: 'http://localhost/api/auth',
     secret: testSecret,
     advanced: { cookiePrefix: 'nocobase3' },
     secondaryStorage: createAuthStorage(caching),
     session: { storeSessionInDatabase: true },
     ...options,
-  });
+  } satisfies Omit<AuthOptions, 'connection'>;
+  const auth = new Auth({ connection, ...settings });
   const router = new Hono<AuthEnv>();
   router.on(['GET', 'POST'], '/api/auth/*', (context) =>
     auth.handler(context.req.raw),
@@ -127,6 +137,8 @@ export async function createAuthFixture(
 
   return {
     auth,
+    /** What the fixture built `auth` from, for `auth.reconfigure()`. */
+    settings,
     connection,
     database,
     router,

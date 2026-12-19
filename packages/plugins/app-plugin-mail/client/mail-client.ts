@@ -21,6 +21,11 @@ import type {
   MailMessage,
   MailMessageSummary,
   MailSettingsOverview,
+  MailSettingsChange,
+  MailSettingsProviderView,
+  MailCreateSettingsProviderInput,
+  MailUpdateRuntimeSettingsInput,
+  MailUpdateSettingsProviderInput,
   MailTeamAccountView,
   MailUpdateMessageInput,
   MailMoveMessageInput,
@@ -41,14 +46,26 @@ import type {
   MailSaveTemplateInput,
   MailResolveDraftConflictInput,
 } from '../shared/mail.js';
+import type { MailMessageListRow } from '../shared/message-rows.js';
 
+export { mailAdminAccountStatus } from '../shared/mail.js';
+export type { MailMessageListRow } from '../shared/message-rows.js';
 export type {
   MailAdminAccountView,
+  MailProviderServerSummary,
+  MailProviderSettingsSummary,
   MailManagedSubmissionView,
   MailSettingSource,
   MailSettingValue,
   MailSettingsOverview,
   MailSettingsProviderView,
+  MailSettingsConfiguration,
+  MailSettingsProviderType,
+  MailSettingsChange,
+  MailProviderServerInput,
+  MailCreateSettingsProviderInput,
+  MailUpdateRuntimeSettingsInput,
+  MailUpdateSettingsProviderInput,
   MailTeamAccountView,
   MailAccountStatus,
   KnownMailAccountStatus,
@@ -122,6 +139,7 @@ interface ListResponse<T, M> {
 interface CursorMeta {
   readonly nextPageToken?: string;
   readonly total?: number;
+  readonly latestUpdatedAt?: string;
 }
 
 /** `meta` of a page-number-paged table. */
@@ -203,6 +221,21 @@ export interface MailAdminAccountsRequest {
   readonly q?: string;
 }
 
+/** One page of the Mail settings account list. */
+export interface MailAdminAccountsPageRequest extends MailAdminAccountsRequest {
+  /** From 1. */
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+/** A page of the Mail settings account list with the matching total and the count of each status. */
+export interface MailAdminAccountsPage {
+  readonly items: readonly MailAdminAccountView[];
+  readonly total: number;
+  /** Accounts matching every filter except the statuses, by status; failed removals count as `removalFailed`. */
+  readonly statusCounts: Readonly<Record<string, number>>;
+}
+
 export interface MailManagedMessagesQuery extends MailPageRequest {
   /** Only this member's accounts. */
   readonly userId?: string;
@@ -221,7 +254,7 @@ export class MailClient {
   public listProviders(): Promise<readonly MailProviderView[]> {
     return this.client
       .request<DataResponse<readonly MailProviderView[]>>({
-        path: 'mail/providers',
+        path: 'me/mail/providers',
       })
       .then((response) => response.data);
   }
@@ -229,7 +262,7 @@ export class MailClient {
   public listAccounts(): Promise<readonly MailAccountView[]> {
     return this.client
       .request<DataResponse<readonly MailAccountView[]>>({
-        path: 'mail/accounts',
+        path: 'me/mail/accounts',
       })
       .then((response) => response.data);
   }
@@ -241,7 +274,7 @@ export class MailClient {
     const { accountId, ...json } = input;
     return this.client
       .request<DataResponse<MailUpdatedAccountView>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}`,
         method: 'PATCH',
         json,
       })
@@ -254,7 +287,7 @@ export class MailClient {
     syncFolderIds: readonly string[] | null,
   ): Promise<MailSyncFolderPreview> {
     return this.post<MailSyncFolderPreview>(
-      `mail/accounts/${encodeURIComponent(accountId)}/previewSyncFolders`,
+      `me/mail/accounts/${encodeURIComponent(accountId)}/previewSyncFolders`,
       { syncFolderIds },
     );
   }
@@ -268,13 +301,13 @@ export class MailClient {
   ): Promise<MailAccountView | undefined> {
     return this.client
       .request<DataResponse<MailAccountView> | undefined>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}`,
         method: 'DELETE',
       })
       .then((response) => response?.data);
   }
 
-  /** Every member's accounts for the Mail settings page (`settings:mail.admin/read`). */
+  /** Every member's accounts for the Mail settings page (`mail.admin/read`). */
   public listManagedAccounts(
     request: MailAdminAccountsRequest = {},
   ): Promise<readonly MailAdminAccountView[]> {
@@ -293,7 +326,37 @@ export class MailClient {
       .then((response) => response.data);
   }
 
-  /** Every member's accounts for Team mail's filters (`mail:mail.management/view`). */
+  /** One page of every member's accounts for the Mail settings page (`mail.admin/read`). */
+  public listManagedAccountsPage(
+    request: MailAdminAccountsPageRequest,
+  ): Promise<MailAdminAccountsPage> {
+    return this.client
+      .request<
+        ListResponse<
+          MailAdminAccountView,
+          { total: number; statusCounts?: Record<string, number> }
+        >
+      >({
+        path: 'mail/settings/accounts',
+        query: {
+          page: request.page,
+          pageSize: request.pageSize,
+          status: request.statuses?.length
+            ? request.statuses.join(',')
+            : undefined,
+          provider: request.provider,
+          userId: request.userId,
+          q: request.q,
+        },
+      })
+      .then((response) => ({
+        items: response.data,
+        total: response.meta?.total ?? response.data.length,
+        statusCounts: response.meta?.statusCounts ?? {},
+      }));
+  }
+
+  /** Every member's accounts for Team mail's filters (`mail.team/view`). */
   public listManagementAccounts(): Promise<readonly MailTeamAccountView[]> {
     return this.client
       .request<DataResponse<readonly MailTeamAccountView[]>>({
@@ -307,6 +370,54 @@ export class MailClient {
     return this.client
       .request<DataResponse<MailSettingsOverview>>({
         path: 'mail/settings/overview',
+      })
+      .then((response) => response.data);
+  }
+
+  /** Save a new Provider members can connect through at once; needs `mail.settings/manage`. */
+  public createSettingsProvider(
+    input: MailCreateSettingsProviderInput,
+  ): Promise<MailSettingsProviderView & MailSettingsChange> {
+    return this.post<MailSettingsProviderView & MailSettingsChange>(
+      'mail/settings/providers',
+      input,
+    );
+  }
+
+  /** Change a Provider; needs `mail.settings/manage`. */
+  public updateSettingsProvider(
+    name: string,
+    input: MailUpdateSettingsProviderInput,
+  ): Promise<MailSettingsProviderView & MailSettingsChange> {
+    return this.client
+      .request<DataResponse<MailSettingsProviderView & MailSettingsChange>>({
+        path: `mail/settings/providers/${encodeURIComponent(name)}`,
+        method: 'PATCH',
+        json: input,
+      })
+      .then((response) => response.data);
+  }
+
+  /** Remove a Provider saved at runtime that no account uses; needs `mail.settings/manage`. */
+  public deleteSettingsProvider(name: string, revision: string): Promise<void> {
+    return this.client.request<void>({
+      path: `mail/settings/providers/${encodeURIComponent(name)}`,
+      method: 'DELETE',
+      query: { revision },
+    });
+  }
+
+  /** Change the runtime settings, such as the synchronization interval or push; needs `mail.settings/manage`. */
+  public updateRuntimeSettings(
+    input: MailUpdateRuntimeSettingsInput,
+  ): Promise<MailSettingsOverview['runtime'] & MailSettingsChange> {
+    return this.client
+      .request<
+        DataResponse<MailSettingsOverview['runtime'] & MailSettingsChange>
+      >({
+        path: 'mail/settings/runtime',
+        method: 'PATCH',
+        json: input,
       })
       .then((response) => response.data);
   }
@@ -343,7 +454,7 @@ export class MailClient {
       .then(toCursorPage);
   }
 
-  /** Retry any member's run; needs `settings:mail.admin/manage`. */
+  /** Retry any member's run; needs `mail.admin/manage`. */
   public retryManagedSyncRun(syncRunId: string): Promise<MailSyncRunView> {
     return this.post<MailSyncRunView>(
       `mail/settings/syncRuns/${encodeURIComponent(syncRunId)}/retry`,
@@ -351,7 +462,7 @@ export class MailClient {
     );
   }
 
-  /** Cancel any member's run; needs `settings:mail.admin/manage`. */
+  /** Cancel any member's run; needs `mail.admin/manage`. */
   public cancelManagedSyncRun(syncRunId: string): Promise<MailSyncRunView> {
     return this.post<MailSyncRunView>(
       `mail/settings/syncRuns/${encodeURIComponent(syncRunId)}/cancel`,
@@ -359,7 +470,7 @@ export class MailClient {
     );
   }
 
-  /** Retry any member's submission; needs `settings:mail.admin/manage`. */
+  /** Retry any member's submission; needs `mail.admin/manage`. */
   public retryManagedSubmission(
     submissionId: string,
   ): Promise<MailManagedSubmissionView> {
@@ -369,7 +480,7 @@ export class MailClient {
     );
   }
 
-  /** Cancel any member's submission; needs `settings:mail.admin/manage`. */
+  /** Cancel any member's submission; needs `mail.admin/manage`. */
   public cancelManagedSubmission(
     submissionId: string,
   ): Promise<MailManagedSubmissionView> {
@@ -389,7 +500,7 @@ export class MailClient {
     input: MailAuthorizationRequest,
   ): Promise<MailAuthorizationStartResult> {
     return this.post<MailAuthorizationStartResult>(
-      'mail/authorizations',
+      'me/mail/authorizations',
       input,
     );
   }
@@ -398,7 +509,7 @@ export class MailClient {
     input: MailConnectAccountRequest,
   ): Promise<MailAccountView> {
     const { type, name, ...json } = input;
-    return this.post<MailAccountView>('mail/accounts/connect', {
+    return this.post<MailAccountView>('me/mail/accounts/connect', {
       type,
       name,
       ...json,
@@ -408,7 +519,7 @@ export class MailClient {
   public listIdentities(accountId: string): Promise<readonly MailIdentity[]> {
     return this.client
       .request<DataResponse<readonly MailIdentity[]>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/identities`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/identities`,
       })
       .then((response) => response.data);
   }
@@ -417,7 +528,7 @@ export class MailClient {
     const { accountId, identityId, ...json } = input;
     return this.client
       .request<DataResponse<MailIdentity>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/identities/${encodeURIComponent(identityId)}`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/identities/${encodeURIComponent(identityId)}`,
         method: 'PATCH',
         json,
       })
@@ -427,7 +538,7 @@ export class MailClient {
   public listSignatures(accountId: string): Promise<readonly MailSignature[]> {
     return this.client
       .request<DataResponse<readonly MailSignature[]>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/signatures`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/signatures`,
       })
       .then((response) => response.data);
   }
@@ -436,7 +547,7 @@ export class MailClient {
     const { id, accountId, ...json } = input;
     return this.client
       .request<DataResponse<MailSignature>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/signatures${id ? `/${encodeURIComponent(id)}` : ''}`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/signatures${id ? `/${encodeURIComponent(id)}` : ''}`,
         method: id ? 'PATCH' : 'POST',
         json,
       })
@@ -448,7 +559,7 @@ export class MailClient {
     signatureId: string,
   ): Promise<void> {
     return this.client.request<void>({
-      path: `mail/accounts/${encodeURIComponent(accountId)}/signatures/${encodeURIComponent(signatureId)}`,
+      path: `me/mail/accounts/${encodeURIComponent(accountId)}/signatures/${encodeURIComponent(signatureId)}`,
       method: 'DELETE',
     });
   }
@@ -463,7 +574,7 @@ export class MailClient {
   ): Promise<readonly MailFolder[]> {
     return this.client
       .request<DataResponse<readonly MailFolder[]>>({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/folders`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/folders`,
         ...(options.includeUnsynced
           ? { query: { includeUnsynced: 'true' } }
           : {}),
@@ -490,7 +601,7 @@ export class MailClient {
           }
         >
       >({
-        path: `mail/accounts/${encodeURIComponent(accountId)}/folders`,
+        path: `me/mail/accounts/${encodeURIComponent(accountId)}/folders`,
         query: { includeUnsynced: 'true' },
       })
       .then((response) => ({
@@ -504,20 +615,20 @@ export class MailClient {
   public listLabels(): Promise<readonly MailLabel[]> {
     return this.client
       .request<DataResponse<readonly MailLabel[]>>({
-        path: 'mail/labels',
+        path: 'me/mail/labels',
       })
       .then((response) => response.data);
   }
 
   public createLabel(name: string, color?: MailLabelColor): Promise<MailLabel> {
-    return this.post<MailLabel>('mail/labels', { name, color });
+    return this.post<MailLabel>('me/mail/labels', { name, color });
   }
 
   public updateLabel(input: MailUpdateLabelInput): Promise<MailLabel> {
     const { id, ...json } = input;
     return this.client
       .request<DataResponse<MailLabel>>({
-        path: `mail/labels/${encodeURIComponent(id)}`,
+        path: `me/mail/labels/${encodeURIComponent(id)}`,
         method: 'PATCH',
         json,
       })
@@ -526,7 +637,7 @@ export class MailClient {
 
   public deleteLabel(labelId: string): Promise<void> {
     return this.client.request<void>({
-      path: `mail/labels/${encodeURIComponent(labelId)}`,
+      path: `me/mail/labels/${encodeURIComponent(labelId)}`,
       method: 'DELETE',
     });
   }
@@ -534,7 +645,7 @@ export class MailClient {
   public startSync(input: MailStartSyncInput): Promise<MailSyncRunView> {
     const { accountId, ...body } = input;
     return this.post<MailSyncRunView>(
-      `mail/accounts/${encodeURIComponent(accountId)}/sync`,
+      `me/mail/accounts/${encodeURIComponent(accountId)}/sync`,
       body,
     );
   }
@@ -542,7 +653,7 @@ export class MailClient {
   public getSyncRun(syncRunId: string): Promise<MailSyncRunView> {
     return this.client
       .request<DataResponse<MailSyncRunView>>({
-        path: `mail/syncRuns/${encodeURIComponent(syncRunId)}`,
+        path: `me/mail/syncRuns/${encodeURIComponent(syncRunId)}`,
       })
       .then((response) => response.data);
   }
@@ -613,6 +724,27 @@ export class MailClient {
         query: { ...input },
       })
       .then(toCursorPage);
+  }
+
+  /** The list's rows, one per conversation or message outside one, paged and counted by row. */
+  public listConversations(
+    input: MailMessagesQuery = {},
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.client
+      .request<ListResponse<MailMessageListRow, CursorMeta>>({
+        path: 'mail/conversations',
+        query: { ...input },
+      })
+      .then(toCursorPage);
+  }
+
+  /** How many messages match, read from a one-row page; undefined when the server does not say. */
+  public countMessages(
+    input: Omit<MailMessagesQuery, 'pageSize' | 'pageToken'> = {},
+  ): Promise<number | undefined> {
+    return this.listMessages({ ...input, pageSize: 1 }).then(
+      (page) => page.total,
+    );
   }
 
   public listManagedMessages(
@@ -739,7 +871,7 @@ export class MailClient {
   public listTemplates(): Promise<readonly MailTemplate[]> {
     return this.client
       .request<DataResponse<readonly MailTemplate[]>>({
-        path: 'mail/templates',
+        path: 'me/mail/templates',
       })
       .then((response) => response.data);
   }
@@ -749,8 +881,8 @@ export class MailClient {
     return this.client
       .request<DataResponse<MailTemplate>>({
         path: id
-          ? `mail/templates/${encodeURIComponent(id)}`
-          : 'mail/templates',
+          ? `me/mail/templates/${encodeURIComponent(id)}`
+          : 'me/mail/templates',
         method: id ? 'PATCH' : 'POST',
         json,
       })
@@ -760,7 +892,7 @@ export class MailClient {
   public deleteTemplate(templateId: string): Promise<void> {
     return this.client
       .request({
-        path: `mail/templates/${encodeURIComponent(templateId)}`,
+        path: `me/mail/templates/${encodeURIComponent(templateId)}`,
         method: 'DELETE',
       })
       .then(() => undefined);
@@ -897,6 +1029,9 @@ function toCursorPage<T>(response: ListResponse<T, CursorMeta>): MailPage<T> {
       : {}),
     ...(response.meta?.nextPageToken
       ? { nextCursor: response.meta.nextPageToken }
+      : {}),
+    ...(response.meta?.latestUpdatedAt
+      ? { latestUpdatedAt: response.meta.latestUpdatedAt }
       : {}),
   };
 }

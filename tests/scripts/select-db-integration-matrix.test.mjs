@@ -143,6 +143,18 @@ const chatRolesRace = {
   tests: 'tests/chat-roles-race.test.ts',
 };
 
+const servicesRace = {
+  dialect: 'postgres',
+  filter: '@nocobase/app-plugin-agents',
+  tests: 'tests/services-race.test.ts',
+};
+
+const pricesRace = {
+  dialect: 'postgres',
+  filter: '@nocobase/app-plugin-agents',
+  tests: 'tests/prices-race.test.ts',
+};
+
 const claimPagination = {
   dialect: 'postgres',
   filter: '@nocobase/app-plugin-agents',
@@ -186,6 +198,47 @@ test('the team default and chat role saves select their PostgreSQL lock race', (
     assert.deepEqual(selectPackageSuites([file]), [chatRolesRace], file);
     assert.deepEqual(selectDatabases([file]), [], file);
   }
+});
+
+test('model service updates select their PostgreSQL lock race', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-agents/server/online/services.ts',
+    'packages/plugins/app-plugin-agents/tests/services-race.test.ts',
+  ]) {
+    assert.deepEqual(selectPackageSuites([file]), [servicesRace], file);
+    assert.deepEqual(selectDatabases([file]), [], file);
+  }
+});
+
+test('price changes select their PostgreSQL revision race', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-agents/server/core/reports/prices.ts',
+    'packages/plugins/app-plugin-agents/tests/prices-race.test.ts',
+  ]) {
+    assert.deepEqual(selectPackageSuites([file]), [pricesRace], file);
+    assert.deepEqual(selectDatabases([file]), [], file);
+  }
+});
+
+const configStoreRace = {
+  dialect: 'postgres',
+  filter: '@nocobase/app-plugin-config',
+  tests: 'tests/server/store-concurrency.test.ts',
+};
+
+test('configuration store writes and migrations select their PostgreSQL lock race', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-config/server/migration.ts',
+    'packages/plugins/app-plugin-config/server/store.ts',
+    'packages/plugins/app-plugin-config/tests/server/store-concurrency.test.ts',
+  ]) {
+    assert.deepEqual(selectPackageSuites([file]), [configStoreRace], file);
+    assert.deepEqual(selectDatabases([file]), [], file);
+  }
+  assert.deepEqual(
+    selectPackageSuites(['packages/plugins/app-plugin-config/server/sync.ts']),
+    [],
+  );
 });
 
 test('claim pagination changes select the PostgreSQL boundary and competition suite', () => {
@@ -244,11 +297,69 @@ test('receipt writes select PostgreSQL and MySQL concurrency checks without char
     'packages/app/app-server/src/router/repository-routes.ts',
     'packages/app/app-server/tests/idempotency.test.ts',
     'packages/templates/app-template-default/database/main/migrations/202611020002_create_mutation_receipts.ts',
-    'packages/templates/app-template-examples/database/analytics/migrations/202611020002_create_mutation_receipts.ts',
   ])
     assert.deepEqual(selectPackageSuites([file]), receiptConcurrency, file);
   assert.deepEqual(
     selectPackageSuites(['packages/app/app-client/src/submission.ts']),
+    [],
+  );
+});
+
+const ldapLinkRace = ['postgres', 'mysql'].map((dialect) => ({
+  dialect,
+  filter: '@nocobase/app-plugin-auth-ldap',
+  tests: 'tests/server/sign-in.test.ts',
+}));
+
+test('LDAP account linking selects its row-lock race on both server dialects', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-auth-ldap/server/users.ts',
+    'packages/plugins/app-plugin-auth-ldap/server/service.ts',
+    'packages/plugins/app-plugin-auth-ldap/server/providers/auth-ldap.ts',
+    'packages/plugins/app-plugin-authentication/server/user-administration.ts',
+    'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/server/sign-in.test.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/helpers/app.ts',
+    'packages/plugins/app-plugin-auth-ldap/tests/helpers/fake-directory.ts',
+  ])
+    assert.deepEqual(
+      // The authentication plugin's own suites may guard a file too.
+      selectPackageSuites([file]).filter(
+        (suite) => suite.filter === '@nocobase/app-plugin-auth-ldap',
+      ),
+      ldapLinkRace,
+      file,
+    );
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-auth-ldap/client/index.ts',
+    ]),
+    [],
+  );
+});
+
+const authTransaction = ['postgres', 'mysql'].map((dialect) => ({
+  dialect,
+  filter: '@nocobase/app-plugin-authentication',
+  tests: 'server/tests/integration/auth-transaction-connection.test.ts',
+}));
+
+test('Auth.withTransaction() selects its own suite and the LDAP linking race on both server dialects', () => {
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-authentication/server/auth-transaction.ts',
+    ]),
+    [...authTransaction, ...ldapLinkRace],
+  );
+  for (const file of [
+    'packages/plugins/app-plugin-authentication/server/auth.ts',
+    'packages/plugins/app-plugin-authentication/server/better-auth/database-adapter.ts',
+  ])
+    assert.deepEqual(selectPackageSuites([file]), authTransaction, file);
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-authentication/client/index.ts',
+    ]),
     [],
   );
 });
@@ -358,9 +469,14 @@ test('missing or unavailable comparison commits conservatively select every data
     assert.deepEqual(plan.suites, [
       ...serverBackups,
       ...receiptConcurrency,
+      ...authTransaction,
+      ...ldapLinkRace,
       claimConcurrency,
       chatRolesRace,
+      servicesRace,
+      pricesRace,
       claimPagination,
+      configStoreRace,
       ...replacementRace,
     ]);
   }

@@ -362,6 +362,56 @@ describe('NotificationManager delivery lifecycle', () => {
     }
   });
 
+  it('applies saved retry settings to the next delivery without a restart', async () => {
+    vi.useFakeTimers();
+    try {
+      const failure: ProviderSendResult = {
+        status: 'failed',
+        disposition: 'same_provider',
+        error: { message: 'temporarily unavailable', category: 'provider' },
+      };
+      const send = vi
+        .fn<
+          (input: NotificationProviderSendInput) => Promise<ProviderSendResult>
+        >()
+        .mockResolvedValueOnce(failure)
+        .mockResolvedValueOnce(failure)
+        .mockResolvedValueOnce({ status: 'accepted' });
+      let retry: { maxAttempts?: number; intervalMs?: number } = {};
+      const { manager } = createEmailManagerHarness({
+        send,
+        reconcileIntervalMs: 60_000,
+        currentRetry: () => retry,
+      });
+
+      // One attempt by default: the failure is final.
+      const first = await manager.send({
+        idempotencyKey: 'live-retry-1',
+        messages: { email: { body: 'Before the change.' } },
+      });
+      expect(first.deliveries[0]).toMatchObject({ status: 'failed' });
+
+      retry = { maxAttempts: 2, intervalMs: 2_000 };
+      expect(manager.deliverySettings().retry).toMatchObject({
+        maxAttempts: 2,
+        intervalMs: 2_000,
+      });
+      const second = await manager.send({
+        idempotencyKey: 'live-retry-2',
+        messages: { email: { body: 'After the change.' } },
+      });
+      expect(second.deliveries[0]).toMatchObject({ status: 'retrying' });
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(send).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(send).toHaveBeenCalledTimes(3);
+
+      await manager.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not retry an unknown Delivery', async () => {
     const send = vi
       .fn<
@@ -390,6 +440,108 @@ describe('NotificationManager delivery lifecycle', () => {
   });
 });
 
+describe('NotificationManager with channels changed at runtime', () => {
+  it('adds, rebuilds, disables and removes channels from the current configuration without a restart', async () => {
+    type TokenConfig = {
+      readonly type: 'token';
+      readonly token: string;
+      readonly enabled?: boolean;
+    };
+    let channels: Record<string, TokenConfig> = {};
+    const sent: string[] = [];
+    const closed: string[] = [];
+    let release: (() => void) | undefined;
+    class TokenChannel implements ChannelInstance {
+      static readonly type = 'token';
+      constructor(
+        _context: unknown,
+        private readonly config: TokenConfig,
+      ) {}
+      validateMessage(message: unknown) {
+        return {
+          message: message as object,
+          recipients: [{ address: 'ops@example.com' }],
+        };
+      }
+      async prepare({ message }: ChannelPreparationInput): Promise<object> {
+        return message;
+      }
+      async send({
+        message,
+      }: NotificationProviderSendInput): Promise<ProviderSendResult> {
+        if ((message as { readonly hold?: boolean }).hold)
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        sent.push(this.config.token);
+        return { status: 'accepted' };
+      }
+      async close(): Promise<void> {
+        closed.push(this.config.token);
+      }
+    }
+    const manager = createNotificationManager({
+      database: {} as DatabaseManager,
+      executor: new InlineJobExecutor(),
+      logger: createLogger({ level: 'silent' }),
+      config: { channels: {} },
+      currentConfig: () => ({ channels }),
+      store: new FakeNotificationStore(),
+    });
+    manager.registry.registerChannelType(TokenChannel as never);
+    const send = (key: string, message: object = {}) =>
+      manager.send({
+        idempotencyKey: key,
+        messages: { ops: message },
+      } as never);
+
+    // Added: the next delivery starts it.
+    channels = { ops: { type: 'token', token: 'first' } };
+    await expect(send('added')).resolves.toMatchObject({
+      deliveries: [{ status: 'accepted' }],
+    });
+    expect(sent).toEqual(['first']);
+    expect((await manager.channels()).map((channel) => channel.name)).toEqual([
+      'ops',
+    ]);
+
+    // Credentials edited while a send runs: it finishes on the old instance, the next delivery uses the new one, and
+    // the old instance closes once its send is done.
+    const running = send('running', { hold: true });
+    await vi.waitFor(() => expect(release).toBeDefined());
+    channels = { ops: { type: 'token', token: 'second' } };
+    await expect(send('edited')).resolves.toMatchObject({
+      deliveries: [{ status: 'accepted' }],
+    });
+    expect(closed).toEqual([]);
+    release!();
+    await expect(running).resolves.toMatchObject({
+      deliveries: [{ status: 'accepted' }],
+    });
+    expect(sent).toEqual(['first', 'second', 'first']);
+    await vi.waitFor(() => expect(closed).toEqual(['first']));
+
+    // Disabled: no new delivery reaches it, and its instance closes.
+    channels = { ops: { type: 'token', token: 'second', enabled: false } };
+    await expect(send('disabled')).rejects.toThrow(/not enabled/u);
+    await vi.waitFor(() => expect(closed).toEqual(['first', 'second']));
+
+    // Enabled again, then deleted.
+    channels = { ops: { type: 'token', token: 'third' } };
+    await expect(send('enabled')).resolves.toMatchObject({
+      deliveries: [{ status: 'accepted' }],
+    });
+    channels = {};
+    await expect(send('deleted')).rejects.toThrow(/not enabled/u);
+    await vi.waitFor(() =>
+      expect(closed).toEqual(['first', 'second', 'third']),
+    );
+    expect(await manager.channels()).toEqual([]);
+    expect(sent).toEqual(['first', 'second', 'first', 'third']);
+    await manager.close();
+  });
+});
+
 function createEmailManagerHarness(input: {
   readonly send: (
     input: NotificationProviderSendInput,
@@ -398,6 +550,11 @@ function createEmailManagerHarness(input: {
   readonly store?: NotificationStore;
   readonly prepare?: (message: object) => object | Promise<object>;
   readonly retry?: {
+    readonly maxAttempts?: number;
+    readonly intervalMs?: number;
+  };
+  /** The retry settings as they are now, read on each use like the application's configuration. */
+  readonly currentRetry?: () => {
     readonly maxAttempts?: number;
     readonly intervalMs?: number;
   };
@@ -412,6 +569,14 @@ function createEmailManagerHarness(input: {
       channels: { email: { type: 'fake' } },
       retry: input.retry,
     },
+    ...(input.currentRetry
+      ? {
+          currentConfig: () => ({
+            channels: { email: { type: 'fake' } },
+            retry: input.currentRetry!(),
+          }),
+        }
+      : {}),
     reconcileIntervalMs: input.reconcileIntervalMs,
     store,
   });

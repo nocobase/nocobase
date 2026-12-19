@@ -72,9 +72,14 @@ export type HostManagementErrorCode =
   | 'BACKUP_UNSUPPORTED'
   | 'BACKUP_RETENTION_UNSUPPORTED'
   | 'BACKUP_COMMAND_UNAVAILABLE'
+  | 'POSTGRES_SCHEMA_BACKUP_REQUIRED'
+  | 'KINGBASE_SCHEMA_BACKUP_REQUIRED'
   | 'BACKUP_FAILED'
   | 'BACKUP_INCOMPLETE'
   | 'BACKUP_ARTIFACT_MISMATCH'
+  | 'BACKUP_CONFIG_INVALID'
+  | 'BACKUP_CONFIG_MISMATCH'
+  | 'RESTORE_CONFIG_MISSING'
   | 'OPERATION_CONFLICT';
 
 /** An operation under way, by scope and operation ID. */
@@ -221,6 +226,7 @@ export class ManagedScopes {
             keepBackupsOnPurge: true,
             logs: true,
             urlModes: ['path'],
+            liveConfigReload: true,
           },
           configSchema: {
             type: 'object',
@@ -243,7 +249,12 @@ export class ManagedScopes {
       mode,
       hostId: this.hostId,
       backends,
-      capabilities: { partialRestore: true },
+      capabilities: {
+        partialRestore: true,
+        configPublish: 2,
+        configStatus: true,
+        appRestart: true,
+      },
     };
   }
 
@@ -374,7 +385,7 @@ export class ManagedScopes {
           .map(([appId]) => appId);
         const { deployments, rejected, removed } = await reconcile(
           set.deployments,
-          owned,
+          set.rotationRecovery === true ? [] : owned,
           (spec) =>
             this.ownershipIssue(scope.id, spec.appId) ??
             this.backendIssue(spec, scope),
@@ -498,10 +509,14 @@ export class ManagedScopes {
       scopeId,
       appId,
       options.operationId,
-      requestDigest({ offline: options.offline === true }),
+      requestDigest({
+        offline: options.offline === true,
+        filesOnly: options.filesOnly || undefined,
+      }),
       () =>
         this.backups.create(appId, options.operationId, {
           offline: options.offline,
+          filesOnly: options.filesOnly,
         }),
     );
   }
@@ -524,6 +539,7 @@ export class ManagedScopes {
       requestDigest({
         backupId: options.backupId,
         sha256: options.sha256 ?? null,
+        filesOnly: options.filesOnly || undefined,
         deployment: target,
       }),
       (checkpoint) => {
@@ -532,7 +548,9 @@ export class ManagedScopes {
         return this.backups.restore(appId, {
           backupId: options.backupId,
           sha256: options.sha256,
+          filesOnly: options.filesOnly,
           deployment,
+          operationId: options.operationId,
           checkpoint,
           deploy: async (spec) => {
             if (options.scope) this.owners.set(appId, options.scope.id);
@@ -605,6 +623,7 @@ export class ManagedScopes {
     );
     return {
       ...status,
+      hostId: this.hostId,
       deployments,
       ...(state
         ? { scope: { id: state.scope.id, revision: state.revision } }
@@ -663,11 +682,15 @@ export class ManagedScopes {
    * Stops taking changes and waits (bounded) for the deployments under way, so that they record their outcome before
    * the process exits. Reads keep working.
    */
-  async drain(timeoutMs: number): Promise<void> {
+  async drain(
+    timeoutMs: number,
+    pendingHostChange?: Promise<unknown>,
+  ): Promise<void> {
     this.draining = true;
     const running = [...this.running.values()].map(
-      (operation) => operation.promise,
+      (operation): Promise<unknown> => operation.promise,
     );
+    if (pendingHostChange) running.push(pendingHostChange);
     if (!running.length) return;
     await Promise.race([
       Promise.allSettled(running),

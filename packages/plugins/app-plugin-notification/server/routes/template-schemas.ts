@@ -17,10 +17,43 @@ export const templateQuery: z.ZodObject<{
   category: z.string().max(200).optional(),
   channel: z.string().max(200).optional(),
 });
+export const kindChannelQuery: z.ZodObject<{
+  channelType: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  channelType: z.string().min(1).max(64).optional().meta({
+    description:
+      'A channel type declared by this kind, such as email. Channel-specific editions default to the first declared type.',
+  }),
+});
 export const previewInput: z.ZodObject<
-  { locale: z.ZodString },
+  {
+    locale: z.ZodString;
+    channelType: z.ZodOptional<z.ZodString>;
+    draft: z.ZodOptional<
+      z.ZodObject<
+        {
+          title: z.ZodOptional<z.ZodString>;
+          body: z.ZodOptional<z.ZodString>;
+        },
+        z.core.$strict
+      >
+    >;
+  },
   z.core.$strict
-> = z.strictObject({ locale: z.string().min(1).max(50) });
+> = z.strictObject({
+  ...kindChannelQuery.shape,
+  locale: z.string().min(1).max(50),
+  draft: z
+    .strictObject({
+      title: z.string().max(2000).optional(),
+      body: z.string().max(16000).optional(),
+    })
+    .optional()
+    .meta({
+      description:
+        'Unsaved application defaults to preview instead of the saved ones, for a kind whose text can be edited. An empty part uses the built-in text.',
+    }),
+});
 export const templateContentSchema: z.ZodType<NotificationTemplateContent> =
   z.object({
     title: z.string(),
@@ -51,10 +84,18 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
     recipients: templateTextSchema,
     businessRule: templateTextSchema,
     locales: z.array(z.string()),
+    templateByChannel: z.boolean().optional().meta({
+      description:
+        'Each declared channel type has its own application defaults and revision per locale.',
+    }),
     localeMode: z.enum(['separate', 'combined']),
     languagePolicy: templateTextSchema,
     variables: z.array(
-      z.object({ name: z.string(), description: templateTextSchema }),
+      z.object({
+        name: z.string(),
+        description: templateTextSchema,
+        group: templateTextSchema.optional(),
+      }),
     ),
     channels: z.array(
       z.object({
@@ -70,20 +111,34 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
       .array(
         z.object({
           type: z.string(),
-          policy: z.enum(['required', 'on', 'off']),
+          policy: z.enum(['required', 'on', 'off', 'sender']),
           adjustable: z.boolean(),
         }),
       )
       .optional()
       .meta({
         description:
-          'Per channel type: always sent, on or off by default, and whether a person may change it. Absent for a kind `notify()` does not send.',
+          'Per channel type: always sent, on or off by default, or selected by the sender, and whether a person may change it. Absent for a kind `notify()` does not send.',
       }),
   })
   .meta({ ref: 'NotificationKind' });
 export const previewSchema: z.ZodType<NotificationTemplatePreview> = z
   .object({
+    edition: z
+      .object({
+        revision: z.number().int().nonnegative(),
+        defaults: z.object({ title: z.string(), body: z.string() }),
+        overrides: z.object({
+          title: z.string().optional(),
+          body: z.string().optional(),
+        }),
+      })
+      .optional(),
     synthetic: z.literal(true),
+    channelType: z
+      .string()
+      .optional()
+      .meta({ description: 'Channel type used for this preview.' }),
     requestedLocale: z.string(),
     effectiveLocale: z.string(),
     content: templateContentSchema,

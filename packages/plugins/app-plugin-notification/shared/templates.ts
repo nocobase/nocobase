@@ -39,7 +39,7 @@ export interface NotificationTemplateChannel {
 
 /**
  * How a notification kind uses a channel type: `required` always sends and a person cannot turn it off, `on` sends
- * unless the person turned it off, `off` sends only when the person turned it on. The in-app inbox is always `required`.
+ * unless the person turned it off, `off` sends only when the person turned it on. For kinds with personal preferences the in-app inbox is always `required`.
  */
 export type NotificationChannelPolicy = 'required' | 'on' | 'off';
 
@@ -47,8 +47,9 @@ export type NotificationChannelPolicy = 'required' | 'on' | 'off';
 export interface NotificationKindChannelPolicy {
   /** The channel type (message family): `in-app`, `email`, `web-push`. */
   readonly type: string;
-  readonly policy: NotificationChannelPolicy;
-  /** Whether a person may change it: every policy except `required`. */
+  /** `sender` means the caller selects this type per event. */
+  readonly policy: NotificationChannelPolicy | 'sender';
+  /** Whether a person may change it in their preferences. */
   readonly adjustable: boolean;
 }
 
@@ -71,8 +72,12 @@ export interface NotificationTemplateView {
   readonly variables: readonly {
     readonly name: string;
     readonly description: NotificationTemplateText;
+    /** Optional submenu title in the template editor. Ungrouped variables remain directly selectable. */
+    readonly group?: NotificationTemplateText;
   }[];
   readonly channels: readonly NotificationTemplateChannel[];
+  /** Each declared channel type has its own defaults and revisions. */
+  readonly templateByChannel?: boolean;
   /**
    * The kind's channel policies, when it is sent with `notify()`. Absent for a template its owner sends itself (an
    * invitation to an email address), which is listed for reference only and has no personal preference.
@@ -83,7 +88,18 @@ export interface NotificationTemplateView {
 /** A notification kind is the template directory entry `notify()` sends; the two names describe one view. */
 export type NotificationKindView = NotificationTemplateView;
 
+/** Optional application overrides for one registered kind and language. Missing parts use the source defaults. */
+export interface NotificationTemplateEdition {
+  readonly revision: number;
+  readonly defaults: Pick<NotificationTemplateContent, 'title' | 'body'>;
+  readonly overrides: Partial<
+    Pick<NotificationTemplateContent, 'title' | 'body'>
+  >;
+}
+
 export interface NotificationTemplatePreview {
+  readonly channelType?: string;
+  readonly edition?: NotificationTemplateEdition;
   readonly synthetic: true;
   readonly requestedLocale: string;
   readonly effectiveLocale: string;

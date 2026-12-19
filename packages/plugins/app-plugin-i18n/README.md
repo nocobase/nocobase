@@ -48,12 +48,12 @@ const { locale, locales, setLocale, switching } = useAppLocale();
 
 Both `useAppLocale()` and `useSyncServerLocale()` must run inside `AppClientRoot`. They use `useApiClient()` to send requests through the current application's shared API client, including its configured `api.baseURL` and request hooks. Tests rendering these hooks must provide application context too.
 
-| Field       | Meaning                                                                                |
-| ----------- | -------------------------------------------------------------------------------------- |
-| `locale`    | The language currently in use                                                          |
-| `locales`   | Every available language, each with a `label` in its own language and a `direction`    |
-| `setLocale` | Switches language and returns `{ locale, requestedLocale, fallback }` from the server  |
-| `switching` | True while resources load and the server request is pending, for disabling the control |
+| Field       | Meaning                                                                               |
+| ----------- | ------------------------------------------------------------------------------------- |
+| `locale`    | The language currently in use                                                         |
+| `locales`   | Every available language, each with a `label` in its own language and a `direction`   |
+| `setLocale` | Switches language and returns `{ locale, requestedLocale, fallback }` from the server |
+| `switching` | True while any control of the application is switching, for disabling every control   |
 
 A label reads as short as stays unambiguous — "中文" rather than "中文（中国）" — and keeps the region only when two enabled languages share a language and the region is what tells them apart.
 
@@ -64,13 +64,13 @@ A label reads as short as stays unambiguous — "中文" rather than "中文（�
 `setLocale(next)` runs the whole chain:
 
 1. Loads every registered namespace's resources for the new language, in parallel
-2. Changes the interface language, which i18next broadcasts; the application runtime updates `<html lang>` and `<html dir>`
-3. Writes `localStorage`, so a refresh cannot lose the choice
-4. Tells the server which language was selected and returns its result
+2. Tells the server which language was selected (and, with the Users plugin, saves it as the signed-in person's preference)
+3. Changes the interface language, which i18next broadcasts; the application runtime updates `<html lang>` and `<html dir>`
+4. Writes `localStorage`, so a refresh cannot lose the choice, and returns the server's result
 
 Step 1 waits for every namespace together, so the interface switch is atomic: no frame renders half-translated. **Plugins need no code to follow a switch** — one i18next instance serves every namespace, and `useTranslation` subscribes to it.
 
-The interface remains in the selected language when the server does not support it. The server stores `en-US` and returns `fallback: true`; the template shows an informational toast using its client locale messages. An unsupported locale is a normal result, not an HTTP error. Transport failures reject `setLocale` and populate `error` without undoing the browser's choice, so a custom control must handle the rejection and tell the user that server synchronization failed.
+The interface switches to the selected language when the server does not support it. The server stores `en-US` and returns `fallback: true`; the template shows an informational toast using its client locale messages. An unsupported locale is a normal result, not an HTTP error. A failure in steps 1 or 2 rejects `setLocale` and populates `error` with the interface, the stored choice and the server still in the previous language, so a custom control reports the failure in that language. Other tabs of the application follow a switch: through `localStorage`, or through the person's preferences with the Users plugin.
 
 ## Keeping the server in step
 
@@ -96,3 +96,11 @@ Both sit under the application's base path, so an application served from `/main
 The optional `AppLocalePreferenceContext` contract from `@nocobase/app-client` lets an identity plugin own durable language selection without adding a users dependency to i18n. The users Client plugin supplies this integration automatically: explicit choices persist as `i18n.locale` in `userPreferences`, and login restores a validated server preference before browser cache. Missing preferences use the application default without importing legacy browser values. See the users plugin README for identity isolation, guest behavior and `resolveUserLocale` for background tasks.
 
 Without that integration, the language hooks keep browser storage and the server session synchronized. Startup synchronization and explicit changes share an ordered queue, preventing an older startup notification or slower earlier selection from becoming the final session language. HTTP request negotiation remains session `locale`, then `Accept-Language`, then the application default; neither startup synchronization nor request headers create a durable account preference.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject i18n --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject i18n i18nListLocales`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The language list is public for the sign-in page. The browser session-locale endpoint can be ejected as `i18nSetSessionLocale` and stays hidden from the public API document.

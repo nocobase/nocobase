@@ -32,7 +32,6 @@
 '@nocobase/app-server': patch
 '@nocobase/app-skills': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-testing': patch
 '@nocobase/create-plugin': patch
 '@nocobase/dev-config': patch

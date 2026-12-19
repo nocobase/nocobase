@@ -7,6 +7,8 @@ import pagesViVN from '../../shared/locales/pages.vi-VN.js';
 const viVN: LocaleResource<typeof enUS> = {
   ...pagesViVN,
   content: {
+    memberSyncPending:
+      'Nội dung chưa tải xong. Có thể xem sau lần đồng bộ tiếp theo của thành viên.',
     tooLarge:
       'Nội dung vượt quá giới hạn xem 16 MiB. Mở nó trong hộp thư ban đầu của bạn. Tệp đính kèm vẫn có thể được tải xuống.',
     deferred:
@@ -20,13 +22,13 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Phân trang',
-    page: 'Trang {{page}} · {{pageSize}} mỗi trang',
-    total: 'Bản ghi {{count}}',
+    total_one: '{{count}} bản ghi',
+    total_other: '{{count}} bản ghi',
     pageSize: 'Hàng trên mỗi trang',
-    perPage: '{{count}} trên mỗi trang',
     selectPage: 'Trang {{page}}',
-    jumpTo: 'Tới trang',
-    go: 'Đi',
+    pageOf: 'Trang {{page}} / {{pageCount}}',
+    firstPage: 'Trang đầu',
+    lastPage: 'Trang cuối',
   },
   logs: {
     pagination: 'Phân trang nhật ký',
@@ -34,17 +36,42 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: 'Hộp thư của tôi',
-    mail: 'Thư',
-    unread: '{{count}} tin nhắn chưa đọc',
+    mail: 'Hộp thư',
+    unread_one: '{{count}} thư chưa đọc',
+    unread_other: '{{count}} thư chưa đọc',
     syncLogs: 'Nhật ký đồng bộ hóa',
     sendLogs: 'Gửi nhật ký',
-    devAccounts: 'Tài khoản thư',
-    devBulkSend: 'Gửi hàng loạt',
+    devAccounts: 'Hộp thư của tôi',
   },
   actions: {
     refresh: 'Làm mới',
   },
   workspace: {
+    pagination: 'Trang cuộc hội thoại',
+    pageNumber: 'Trang {{page}}',
+    pageRange: '{{start}}-{{end}} của {{total}}',
+    noResults: '0 kết quả',
+    accountOfMessage: 'Tài khoản',
+    clearSearch: 'Xóa tìm kiếm',
+    filter: 'Bộ lọc',
+    loadingConversation: 'Đang tải cuộc hội thoại…',
+    noMatchingAccounts: 'Không có tài khoản phù hợp',
+    removeParticipantFilter: 'Xóa bộ lọc người tham gia {{value}}',
+    selectMessageHint:
+      'Chọn một cuộc hội thoại trong danh sách, hoặc dùng Bộ lọc để thu hẹp.',
+    batch: {
+      actions: 'Thao tác cho thư đã chọn',
+      addLabel: 'Thêm nhãn',
+      clear: 'Bỏ chọn',
+      deleteConfirm_one: 'Xóa {{count}} cuộc hội thoại đã chọn?',
+      deleteConfirm_other: 'Xóa {{count}} cuộc hội thoại đã chọn?',
+      deleteDescription:
+        'Thư được chuyển vào Thùng rác; thư đã ở Thùng rác sẽ bị xóa vĩnh viễn.',
+      result: 'Thành công: {{succeeded}}. Thất bại: {{failed}}.',
+      select: 'Chọn {{subject}}',
+      selectAll: 'Chọn tất cả trên trang này',
+      selected: 'Đã chọn {{count}}',
+    },
     imapSourceRequired:
       'Mở thư mục nguồn trước khi di chuyển hoặc xóa thư này.',
     imapTrashMissing:
@@ -74,18 +101,17 @@ const viVN: LocaleResource<typeof enUS> = {
       'Kiểm tra kết quả gửi và xóa người nhận đã được chấp nhận trước khi gửi lại.',
     deliveryReviewed: 'Tôi đã kiểm tra việc giao hàng và sửa người nhận',
     resizeImage: 'Thay đổi kích thước hình ảnh',
+    bodyUnavailable: 'Không thể hiển thị nội dung thư.',
     quotedContent: 'Nội dung được trích dẫn',
     removeQuote: 'Xóa nội dung được trích dẫn',
     restoreQuote: 'Khôi phục nội dung được trích dẫn',
     quotedMessage: 'Tin nhắn được trích dẫn',
     uploadImage: 'Tải hình ảnh lên',
     invalidImageType: 'Chọn hình ảnh PNG, JPEG, GIF hoặc WebP.',
-    pagination: 'Trang tin nhắn',
+    inlineImagesFailed:
+      'Một số hình ảnh không thể đính kèm và vẫn được nhúng trong thư, nơi một số ứng dụng thư không hiển thị chúng.',
     previousPage: 'Trang trước',
     nextPage: 'Trang tiếp theo',
-    pageNumber: 'Trang {{page}}',
-    pageRange: '{{start}}-{{end}} của {{total}}',
-    noResults: '0 kết quả',
     submissionUnknown:
       'Không thể xác nhận kết quả gửi. Kiểm tra hộp thư của bạn với nhà cung cấp trước khi gửi lại.',
     submissionPartial:
@@ -95,7 +121,6 @@ const viVN: LocaleResource<typeof enUS> = {
     keepEditing: 'Tiếp tục chỉnh sửa',
     closeDraftTitle: 'Đóng tin nhắn này?',
     discardChanges: 'Loại bỏ những thay đổi chưa được lưu',
-    dismiss: 'Loại bỏ',
     accepted: 'Tin nhắn được xếp hàng chờ gửi.',
     loadedCount: 'Đã tải {{count}}',
     mailboxNavigation: 'Hộp thư và thư mục',
@@ -104,13 +129,12 @@ const viVN: LocaleResource<typeof enUS> = {
     retry: 'Thử lại',
     noAccountsTitle: 'Kết nối hộp thư đầu tiên của bạn',
     connectAccount: 'Kết nối tài khoản thư',
-    title: 'Thư',
+    title: 'Hộp thư',
     allAccounts: 'Tất cả tài khoản',
     allMail: 'Tất cả thư',
     search: 'Tìm kiếm thư',
     participant: 'Người tham gia',
-    participantHint:
-      'Địa chỉ email đầy đủ hoặc @domain. Chỉ khớp từ, đến và Cc.',
+    participantPlaceholder: 'Người gửi, người nhận hoặc @tên miền',
     participantInvalid: 'Nhập địa chỉ email đầy đủ hợp lệ hoặc @domain.',
     unreadOnly: 'Chưa đọc',
     starredOnly: 'Được gắn dấu sao',
@@ -137,15 +161,17 @@ const viVN: LocaleResource<typeof enUS> = {
       forums: 'Diễn đàn',
     },
     noAccounts:
-      'Kết nối tài khoản thư từ trang Tài khoản thư để xem các thư đã đồng bộ hóa.',
+      'Kết nối hộp thư trong Hộp thư của tôi để xem các thư đã đồng bộ.',
     empty: 'Không có tin nhắn nào phù hợp với chế độ xem hộp thư này.',
+    emptyFolder: 'Không có thư nào trong thư mục này.',
     selectMessage: 'Chọn tin nhắn để đọc.',
-    conversation: 'Tin nhắn {{count}} trong cuộc trò chuyện này',
+    conversation_one: '{{count}} thư trong cuộc hội thoại này',
+    conversation_other: '{{count}} thư trong cuộc hội thoại này',
     subjectCount: 'Tin nhắn {{count}} trong cuộc trò chuyện này',
-    attachmentCount: 'Tệp đính kèm {{count}}',
+    attachmentCount_one: '{{count}} tệp đính kèm',
+    attachmentCount_other: '{{count}} tệp đính kèm',
     unknownSender: 'Người gửi không xác định',
     noSubject: '(không có chủ đề)',
-    loadMore: 'Tải thêm',
     loadEarlier: 'Tải tin nhắn trước đó',
     loading: 'Đang tải thư…',
     syncAll: 'Đồng bộ hóa tất cả các hộp thư',
@@ -154,8 +180,8 @@ const viVN: LocaleResource<typeof enUS> = {
     archive: 'Lưu trữ',
     delete: 'Xóa',
     permanentlyDelete: 'Xóa vĩnh viễn',
-    permanentlyDeleteConfirm:
-      'Xóa vĩnh viễn tin nhắn này? Không thể hoàn tác hành động này.',
+    permanentlyDeleteConfirm: 'Xóa vĩnh viễn tin nhắn này?',
+    permanentlyDeleteDescription: 'Không thể hoàn tác hành động này.',
     download: 'Tải xuống',
     downloadOriginal: 'Tải xuống thư gốc',
     downloadOriginalFailed: 'Không thể tải xuống thư gốc.',
@@ -214,8 +240,15 @@ const viVN: LocaleResource<typeof enUS> = {
       fontSizeSmall: 'Nhỏ',
       fontSizeNormal: 'Bình thường',
       fontSizeLarge: 'Lớn',
+      linkAddress: 'Địa chỉ liên kết',
+      imageAddress: 'Địa chỉ hình ảnh',
+      insert: 'Chèn',
+      removeLink: 'Xóa liên kết',
+      invalidAddress: 'Nhập địa chỉ bắt đầu bằng https://.',
     },
-    scheduledAt: 'Gửi sau (tùy chọn)',
+    scheduledAt: 'Thời gian gửi',
+    scheduledTime: 'Giờ',
+    scheduledAtPast: 'Chọn thời gian gửi trong tương lai.',
     scheduleSendToggle: 'Lịch gửi',
     scheduledAtRequired: 'Chọn thời gian gửi.',
     cancel: 'Hủy',
@@ -255,6 +288,8 @@ const viVN: LocaleResource<typeof enUS> = {
     more: 'Thêm hành động',
     saveNote: 'Lưu ghi chú',
     todo: 'Để làm',
+    hasAttachments: 'Có tệp đính kèm',
+    hasNote: 'Có ghi chú',
     markTodo: 'Đánh dấu là phải làm',
     cancelTodo: 'Xóa dấu việc cần làm',
     completeTodo: 'Đánh dấu là đã hoàn thành',
@@ -264,15 +299,13 @@ const viVN: LocaleResource<typeof enUS> = {
     template: 'Mẫu',
     defaultSignature: 'Chữ ký mặc định',
     noSignature: 'Không có chữ ký',
-    templateReplaceConfirm:
-      'Điều này thay thế chủ đề và nội dung thư hiện có. Tiếp tục?',
+    templateReplaceConfirm: 'Thay thế chủ đề và nội dung thư hiện có?',
   },
   templates: {
     list: 'Mẫu',
     loading: 'Đang tải mẫu…',
     empty: 'Chưa có mẫu nào.',
     emptyHint: 'Tạo mẫu để sử dụng lại trong trình soạn thư.',
-    formEyebrow: 'Thiết lập mẫu',
     new: 'Mẫu mới',
     edit: 'Chỉnh sửa mẫu',
     name: 'Tên mẫu',
@@ -281,21 +314,18 @@ const viVN: LocaleResource<typeof enUS> = {
     deleteDescription:
       'Thao tác này sẽ xóa vĩnh viễn mẫu. Không thể hoàn tác hành động này.',
     deleting: 'Đang xóa…',
-    close: 'Đóng',
-    deleteAction: 'Xóa {{name}}',
     add: 'Thêm mẫu',
     save: 'Lưu mẫu',
     cancel: 'Hủy',
     saving: 'Tiết kiệm…',
     variablesHelp:
-      'Sử dụng phần giữ chỗ như {{record.customer.name}}. Trang nhúng thành phần này phải cung cấp dữ liệu tương ứng; phần giữ chỗ chưa khớp vẫn không thay đổi.',
+      'Để điền thông tin của bản ghi bạn đang viết từ đó, chẳng hạn tên khách hàng, hãy nhập trường của nó trong cặp ngoặc nhọn kép: {{record.customer.name}}. Thông tin mà bản ghi không có sẽ giữ nguyên như đã nhập.',
   },
   labels: {
     list: 'Nhãn',
     loading: 'Đang tải nhãn…',
     empty: 'Chưa có nhãn.',
     emptyHint: 'Tạo một cái để sắp xếp các thông điệp một cách trực quan.',
-    formEyebrow: 'Thiết lập nhãn',
     new: 'Nhãn mới',
     edit: 'Chỉnh sửa nhãn',
     name: 'Tên nhãn',
@@ -312,11 +342,9 @@ const viVN: LocaleResource<typeof enUS> = {
     deleting: 'Đang xóa…',
     delete: 'Xóa nhãn',
     editAction: 'Chỉnh sửa {{name}}',
-    deleteAction: 'Xóa {{name}}',
     deleteTitle: 'Xóa nhãn?',
     deleteDescription:
       'Thao tác này sẽ xóa nhãn và xóa nhãn khỏi tất cả thư. Các tin nhắn sẽ không bị xóa.',
-    close: 'Đóng',
     colors: {
       slate: 'Đá phiến',
       red: 'Đỏ',
@@ -329,6 +357,33 @@ const viVN: LocaleResource<typeof enUS> = {
       pink: 'Màu hồng',
     },
   },
+  personal: {
+    discardTitle: 'Bỏ các thay đổi chưa lưu?',
+    discardDescription:
+      'Các thay đổi của bạn chưa được lưu. Nếu tiếp tục, chúng sẽ bị mất.',
+    keepEditing: 'Tiếp tục chỉnh sửa',
+    discard: 'Bỏ thay đổi',
+    clearSearch: 'Xóa tìm kiếm',
+    searchSignatures: 'Tìm chữ ký',
+    searchTemplates: 'Tìm mẫu',
+    searchLabels: 'Tìm nhãn',
+    signatureSaved: 'Đã lưu chữ ký',
+    templateSaved: 'Đã lưu mẫu',
+    labelSaved: 'Đã lưu nhãn',
+    defaultSignature: 'Dùng làm chữ ký mặc định',
+    defaultSignatureHint:
+      'Được thêm vào thư mới viết từ tài khoản này. Mỗi tài khoản có một chữ ký mặc định.',
+    imageTooLarge: 'Chọn hình ảnh từ 512 KB trở xuống.',
+    imageUnsupported: 'Chọn hình ảnh PNG, JPEG, GIF hoặc WebP.',
+    goToMail: 'Đến Hộp thư',
+    goToMailSettings: 'Đến cài đặt hộp thư',
+    goToAccounts: 'Đến Tài khoản',
+    signaturesNeedAccount:
+      'Chữ ký thuộc về một tài khoản thư. Hãy kết nối một tài khoản trước.',
+    actionsFor: 'Thao tác với {{name}}',
+    showPassword: 'Hiện mật khẩu',
+    hidePassword: 'Ẩn mật khẩu',
+  },
   settings: {
     eyebrow: 'Truyền thông',
     loading: 'Đang tải cấu hình thư…',
@@ -336,9 +391,6 @@ const viVN: LocaleResource<typeof enUS> = {
       'Đã kết nối tài khoản. Hãy chọn các thư mục đồng bộ để bắt đầu nhập thư. Lần đồng bộ đầu tiên có thể mất một lúc; xem tiến độ trong nhật ký đồng bộ.',
     authorizationFailure: 'Không thể kết nối tài khoản thư. Hãy thử lại.',
     initialSync: {
-      title: 'Ngày đồng bộ hóa lần đầu',
-      description:
-        'Chọn ngày bắt đầu đồng bộ hóa ban đầu cho các tài khoản mới. Ngày lưu của mỗi tài khoản được hiển thị trong danh sách tài khoản.',
       receivedAfter: 'Nhập tin nhắn nhận được sau',
       pickDate: 'Chọn một ngày',
     },
@@ -365,7 +417,9 @@ const viVN: LocaleResource<typeof enUS> = {
       sentHint:
         'Chưa chọn Đã gửi, nên các thư trả lời của chính bạn có thể không hiển thị trong hội thoại. Việc gửi thư vẫn hoạt động.',
       removeTitle: 'Xóa thư cục bộ ngoài phạm vi?',
-      removeDescription:
+      removeDescription_one:
+        'Thay đổi này xóa {{count}} thư cục bộ cùng dữ liệu cục bộ liên quan. Thư trên máy chủ thư không bị xóa, và thư vẫn thuộc thư mục được chọn sẽ được giữ lại.',
+      removeDescription_other:
         'Thay đổi này xóa {{count}} thư cục bộ cùng dữ liệu cục bộ liên quan. Thư trên máy chủ thư không bị xóa, và thư vẫn thuộc thư mục được chọn sẽ được giữ lại.',
       back: 'Quay lại',
       confirm: 'Xóa thư cục bộ và đồng bộ',
@@ -380,7 +434,7 @@ const viVN: LocaleResource<typeof enUS> = {
       pending: 'Chọn thư mục để bắt đầu đồng bộ',
     },
     providers: {
-      title: 'Thêm tài khoản thư',
+      title: 'Kết nối hộp thư',
       description:
         'Chọn loại tài khoản, sau đó ủy quyền hoặc nhập thông tin đăng nhập hộp thư. Sau khi kết nối, chọn các thư mục đồng bộ; thư được nhập từ ngày đồng bộ ban đầu. Lần đồng bộ đầu tiên có thể mất một lúc, tùy số lượng thư và mạng. Xem tiến độ trong nhật ký đồng bộ.',
       accountType: 'Loại tài khoản thư',
@@ -407,7 +461,7 @@ const viVN: LocaleResource<typeof enUS> = {
       deactivate: 'Vô hiệu hóa',
       deactivateTitle: 'Vô hiệu hóa tài khoản thư?',
       deactivateDescription:
-        'Tài khoản này sẽ ngừng đồng bộ hóa và gửi thư và sẽ bị ẩn khỏi Trung tâm thư. Thư được đồng bộ hóa sẽ vẫn có sẵn trong quản lý Thư. Bạn có thể kích hoạt lại tài khoản sau.',
+        'Tài khoản này sẽ ngừng đồng bộ và gửi thư, đồng thời bị ẩn khỏi Hộp thư. Thư đã đồng bộ vẫn có trong Hộp thư nhóm. Bạn có thể kích hoạt lại tài khoản sau.',
       deactivateCancel: 'Hủy',
       deactivateConfirm: 'Vô hiệu hóa tài khoản',
       deactivating: 'Đang vô hiệu hóa…',
@@ -418,8 +472,6 @@ const viVN: LocaleResource<typeof enUS> = {
       removeTitle: 'Xóa tài khoản thư?',
       removeDescription:
         'Thao tác này sẽ xóa thư, thư mục, chữ ký, bản ghi đồng bộ hóa và dữ liệu ủy quyền được lưu trữ trong ứng dụng này. Nó sẽ không xóa thư từ nhà cung cấp của bạn.',
-      removeLocalDataNotice:
-        'Chỉ dữ liệu tài khoản cục bộ của ứng dụng này mới bị xóa.',
       removeCancel: 'Hủy',
       removeConfirm: 'Xóa tài khoản',
     },
@@ -429,7 +481,6 @@ const viVN: LocaleResource<typeof enUS> = {
       loading: 'Đang tải chữ ký…',
       empty: 'Chưa có chữ ký.',
       emptyHint: 'Tạo một tài khoản cho tài khoản thư được kết nối.',
-      formEyebrow: 'Thiết lập chữ ký',
       new: 'Chữ ký mới',
       edit: 'Chỉnh sửa chữ ký',
       cancel: 'Hủy',
@@ -449,10 +500,9 @@ const viVN: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Thao tác này sẽ xóa vĩnh viễn chữ ký. Không thể hoàn tác hành động này.',
       deleting: 'Đang xóa…',
-      close: 'Đóng',
     },
     sendLogs: {
-      eyebrow: 'Thư',
+      eyebrow: 'Hộp thư',
       title: 'Gửi nhật ký',
       description: 'Xem lại kết quả và kết quả gửi thư gần đây.',
     },
@@ -464,20 +514,10 @@ const viVN: LocaleResource<typeof enUS> = {
         'Gửi riêng biệt không hỗ trợ Cc hoặc Bcc. Xóa chúng để gửi riêng.',
       bulkHelp:
         'Gửi riêng sẽ tạo một tin nhắn độc lập cho mỗi người nhận (tối đa 100); địa chỉ trùng lặp sẽ bị xóa.',
-      compose: 'Soạn thư',
-      bulk: 'Gửi hàng loạt',
-      bulkSubmitted: 'Đã gửi hàng loạt. Xem tiến trình gửi trong nhật ký Thư.',
     },
-    eyebrow: 'Công cụ phát triển',
-    title: 'Sân chơi thư',
-    description:
-      'Thực hiện API gửi và đồng bộ hóa đối với tài khoản được kết nối. Tuyến đường này được loại trừ khỏi các bản dựng sản xuất.',
-    accountsTitle: 'Tài khoản thư',
     accountsDescription:
       'Kết nối và quản lý tài khoản thư của bạn và chọn thời điểm bắt đầu đồng bộ hóa thư.',
     connectedAccountsTitle: 'Tài khoản được kết nối',
-    connectedAccountsDescription:
-      'Quản lý tài khoản thư và ngày đồng bộ hóa ban đầu đã lưu của chúng.',
     connectedAccountsEmptyDescription:
       'Chọn Kết nối tài khoản để kết nối hộp thư đầu tiên của bạn.',
     associateAccount: 'Kết nối tài khoản',
@@ -492,96 +532,14 @@ const viVN: LocaleResource<typeof enUS> = {
     providerColumn: 'Nhà cung cấp',
     statusColumn: 'Trạng thái',
     initialSyncColumn: 'Ngày bắt đầu đồng bộ hóa lần đầu',
-    actionsColumn: 'Thao tác',
     signatureManagement: 'Chữ ký',
     signatureManagementTitle: 'Quản lý chữ ký',
     signatureManagementDescription:
       'Quản lý chữ ký cho từng tài khoản được kết nối.',
-    syncLogsCategory: 'Lịch sử thời gian chạy',
-    sendLogsCategory: 'Lịch sử giao hàng',
-    management: {
-      pageSize: 'Tin nhắn trên mỗi trang',
-      perPage: '{{count}} trên mỗi trang',
-      providerMessageId: 'ID tin nhắn của nhà cung cấp',
-      loadMore: 'Tải thêm tin nhắn',
-    },
     bulkSend: {
-      previousLogs: 'Trang trước',
-      nextLogs: 'Trang tiếp theo',
-      category: 'Hoạt động',
-      description:
-        'Tạo một bản gửi độc lập cho mỗi người nhận và xem xét mọi kết quả.',
-      title: 'Gửi hàng loạt',
-      sender: 'Từ địa chỉ',
-      noSenders: 'Không có địa chỉ người gửi',
-      recipients: 'Người nhận',
-      clearRecipients: 'Xóa',
-      recipientPlaceholder:
-        'Một địa chỉ trên mỗi dòng hoặc phân tách bằng dấu phẩy hoặc dấu chấm phẩy',
-      duplicatesRemoved: 'đã xóa bản sao',
-      removeRecipient: 'Xóa người nhận',
-      body: 'Nội dung thư',
-      bodyPlaceholder: 'Viết tin nhắn cho mọi người nhận.',
-      review: 'Đánh giá người nhận',
-      signatureSelected: 'Chữ ký: {{name}}',
-      accountRequired: 'Chọn tài khoản và địa chỉ người gửi.',
-      recipientRequired: 'Thêm ít nhất một người nhận hợp lệ.',
-      invalidRecipient:
-        'Trước tiên hãy xóa hoặc sửa địa chỉ người nhận không hợp lệ.',
       tooManyRecipients: 'Gửi hàng loạt hỗ trợ tối đa 100 người nhận.',
-      contentRequired: 'Trước tiên, hãy thêm chủ đề và nội dung thư.',
-      templateConfirm:
-        'Điều này thay thế chủ đề và nội dung thư hiện có. Tiếp tục?',
-      reviewTitle: 'Đánh giá gửi hàng loạt',
-      attachments: 'Tệp đính kèm',
-      sendNow: 'Gửi ngay',
-      back: 'Quay lại chỉnh sửa',
-      confirm: 'Xác nhận và gửi',
-      sending: 'Đang gửi…',
-      resultsTitle: 'Kết quả giao hàng',
-      recipient: 'Người nhận',
     },
-    sendPageTitle: 'Gửi thư',
-    sendCategory: 'Hoạt động',
-    sendPageDescription:
-      'Thực hiện gửi thư API dựa trên tài khoản được kết nối và địa chỉ chính của tài khoản đó.',
     account: 'Tài khoản',
-    send: {
-      title: 'Gửi tin nhắn',
-      description:
-        'Mỗi lần gửi sẽ nhận được một khóa tạm thời mới và chạy qua thao tác gửi Thư.',
-      to: 'Để',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'Từ địa chỉ',
-      noSenders: 'Không có địa chỉ người gửi',
-      subject: 'Chủ đề',
-      subjectPlaceholder: 'Kiểm tra thư NocoBase',
-      body: 'Nội dung văn bản thuần túy',
-      bodyPlaceholder:
-        'Tin nhắn này được gửi từ trang phát triển Thư NocoBase.',
-      sending: 'Đang gửi…',
-      submit: 'Gửi tin nhắn',
-      accepted: 'Đệ trình',
-      templateConfirm:
-        'Điều này thay thế chủ đề và nội dung thư hiện có. Tiếp tục?',
-    },
-    sync: {
-      title: 'Đồng bộ hộp thư',
-      description:
-        'Sử dụng đồng bộ hóa ban đầu có giới hạn cho tài khoản mới. Sử dụng đồng bộ hóa tăng dần sau khi tồn tại con trỏ cơ sở.',
-      mode: 'Chế độ',
-      initial: 'Ban đầu',
-      incremental: 'Tăng dần',
-      receivedAfter: 'Nhập tin nhắn nhận được sau',
-      start: 'Bắt đầu đồng bộ hóa',
-      run: 'Chạy đồng bộ',
-    },
-    messages: {
-      title: 'Tin nhắn được đồng bộ hóa',
-      empty: 'Không có tin nhắn địa phương. Trước tiên hãy chạy đồng bộ hóa.',
-      noSubject: '(không có chủ đề)',
-      unknownSender: 'Người gửi không xác định',
-    },
   },
   capabilities: {
     receive: 'Nhận',

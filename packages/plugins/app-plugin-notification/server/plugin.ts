@@ -14,6 +14,7 @@ import locales from './locales/index.js';
 const notificationPlugin: AppServerPlugin<NotificationProviderApplicationConfig> =
   defineServerPlugin<NotificationProviderApplicationConfig>({
     baseDir: path.resolve(import.meta.dirname, '..'),
+    requiredConfigSections: ['notification'],
     packageName: '@nocobase/app-plugin-notification',
     locales,
     serviceProviders,

@@ -118,3 +118,4 @@ export {
   type AppDatabaseTaskCoordinatorContext,
   type AppDatabaseTaskCoordinator,
 } from './tasks.js';
+export { defaultConnectionName } from './plan.js';

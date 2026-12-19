@@ -20,7 +20,6 @@ interface ShellSpec {
   readonly path: string;
   readonly title: string;
   readonly icon: typeof Settings;
-  readonly authz: AppClientRegisteredRoute['authz'];
   readonly order: number;
   readonly belongs: (
     route: Pick<AppClientRegisteredRoute, 'surface'>,
@@ -34,7 +33,6 @@ const SHELLS: readonly ShellSpec[] = [
     path: SYSTEM_SETTINGS_ROUTE_PATH,
     title: 'settings.title',
     icon: Settings,
-    authz: 'unrestricted',
     order: 100,
     belongs: isSystemSettingsRoute,
     surface: 'systemSettings',
@@ -44,7 +42,6 @@ const SHELLS: readonly ShellSpec[] = [
     path: PERSONAL_SETTINGS_ROUTE_PATH,
     title: 'settings.personal.title',
     icon: UserRound,
-    authz: 'skip',
     order: 110,
     belongs: isPersonalSettingsRoute,
     surface: 'personalSettings',
@@ -76,7 +73,7 @@ export function withSettingsShell(
       name: spec.name,
       path: spec.path,
       auth: 'required',
-      authz: spec.authz,
+      authz: 'skip',
       packageName,
       source: 'application',
       surface: spec.surface,

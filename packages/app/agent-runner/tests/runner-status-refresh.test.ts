@@ -82,11 +82,19 @@ it('reports a changed program on heartbeats while a running task remains active'
       );
     });
     const link = daemon['links'][0]!;
+    vi.spyOn(link, 'sampleHostResources').mockRejectedValueOnce(
+      new Error('unavailable'),
+    );
     await daemon.heartbeat(link);
+    expect(server.lastHeartbeat()).not.toHaveProperty('hostResources');
+    expect(server.lastHeartbeat()?.active).toEqual([
+      expect.objectContaining({ runId: run.payload.run.id }),
+    ]);
     await (
       await link.detection?.capabilities
     )?.['pending'];
     await daemon.heartbeat(link);
+    expect(server.lastHeartbeat()?.hostResources?.measuredAt).toBeDefined();
     expect(server.lastHeartbeat()?.tools[0]?.version).toBe('2.0.28');
     version = '2.0.29';
     vi.setSystemTime(Date.now() + MODEL_REFRESH_INTERVAL_MS);

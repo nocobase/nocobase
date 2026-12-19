@@ -2,7 +2,6 @@
 '@nocobase/app-server': patch
 '@nocobase/queue': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-skills': patch
 ---
 

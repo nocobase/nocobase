@@ -13,7 +13,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   loading: 'Carregando faturas…',
   empty: 'Nenhuma fatura está disponível no seu escopo de acesso à cotação.',
   emptyHint:
-    'Execute as tarefas do banco de dados de Exemplos e faça login como sales_manager ou use uma conta que possa visualizar a cotação de vendas vinculada.',
+    'Execute as tarefas do banco de dados da aplicação e faça login como sales_manager ou use uma conta que possa visualizar a cotação de vendas vinculada.',
   loadFailed: 'Não foi possível carregar faturas.',
   download: 'Baixar DOCX',
   downloading: 'Renderizando…',

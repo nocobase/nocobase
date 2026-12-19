@@ -184,6 +184,49 @@ it('creates exclusive senders: concurrent first sends share one transport, closi
   expect(create).toHaveBeenCalledTimes(4);
 });
 
+it('follows the mailers as they are at each send, finishing running sends on the previous transport', async () => {
+  const { create, created } = fakeTransports();
+  let mailers: Record<string, unknown> = {
+    default: 'main',
+    main: { ...smtp, auth: { user: 'synthetic', pass: 'first' } },
+  };
+  const factory = new MailSenderFactory(() => mailers as never);
+  const byDefault = factory.create();
+  const running = byDefault.send(message);
+  expect(create.mock.calls[0][0]).toMatchObject({ auth: { pass: 'first' } });
+
+  // Changed credentials: the next send opens a new transport, the old one closes once its send finishes.
+  mailers = {
+    ...mailers,
+    main: { ...smtp, auth: { user: 'synthetic', pass: 'second' } },
+  };
+  const next = byDefault.send(message);
+  expect(create).toHaveBeenCalledTimes(2);
+  expect(create.mock.calls[1][0]).toMatchObject({ auth: { pass: 'second' } });
+  await Promise.resolve();
+  expect(created[0].close).not.toHaveBeenCalled();
+  created[0].finish({ status: 'accepted' });
+  await expect(running).resolves.toMatchObject({ status: 'accepted' });
+  await vi.waitFor(() => expect(created[0].close).toHaveBeenCalledOnce());
+  created[1].finish({ status: 'accepted' });
+  await expect(next).resolves.toMatchObject({ status: 'accepted' });
+
+  // A new mailer made the default is used by a sender that follows the default.
+  mailers = { ...mailers, default: 'added', added: { ...smtp, port: 2525 } };
+  void byDefault.send(message);
+  expect(create.mock.calls[2][0]).toMatchObject({ port: 2525 });
+  expect(factory.defaultMailer).toBe('added');
+
+  // A removed mailer fails the send instead of throwing.
+  mailers = { main: smtp };
+  await expect(byDefault.send(message)).resolves.toMatchObject({
+    status: 'failed',
+    error: { category: 'configuration' },
+  });
+  created[2].finish({ status: 'accepted' });
+  await byDefault.close();
+});
+
 it('snapshots nested legacy SMTP credentials before the first send', async () => {
   const { create, created } = fakeTransports();
   const inline = {
@@ -273,7 +316,7 @@ it('observes a synchronous transport close failure and still waits for active se
   expect(settled).toBe(true);
 });
 
-it('passes cancellation and idempotency keys through unchanged', async () => {
+it('passes cancellation, idempotency keys and start-by times through unchanged', async () => {
   const { created } = fakeTransports();
   const sender = new MailSenderFactory({
     default: 'main',
@@ -283,10 +326,12 @@ it('passes cancellation and idempotency keys through unchanged', async () => {
   const pending = sender.send(message, {
     signal: controller.signal,
     idempotencyKey: 'synthetic-key',
+    startBy: 1_000,
   });
   expect(created[0].send).toHaveBeenCalledWith(message, {
     signal: controller.signal,
     idempotencyKey: 'synthetic-key',
+    startBy: 1_000,
   });
   created[0].finish({ status: 'accepted' });
   await pending;
@@ -340,7 +385,9 @@ it('registers one factory from the startup snapshot; consumers own and close the
   const factory = app.container.resolve(mailSenderFactoryToken);
   source = { mailers: { ...source.mailers, default: 'other' } };
   await config.reload();
-  expect(config.get('mailers.default')).toBe('other');
+  // A restart setting waits for the next start, so the running snapshot and the factory keep the startup value.
+  expect(config.get('mailers.default')).toBe('main');
+  expect(config.status().pendingRestart).toContain('mailers.default');
   expect(factory.defaultMailer).toBe('main');
   expect(app.container.resolve(mailSenderFactoryToken)).toBe(factory);
   await app.shutdown();

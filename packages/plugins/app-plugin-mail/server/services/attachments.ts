@@ -87,7 +87,8 @@ export class MailAttachmentsService {
       accountId,
       messageId,
     );
-    if (!message) throw mailMessageNotFound();
+    // An unsent draft and its local uploads stay with the member who wrote it.
+    if (!message || message.draft) throw mailMessageNotFound();
     return this.openAttachment(account, message, attachmentId, context.signal);
   }
 

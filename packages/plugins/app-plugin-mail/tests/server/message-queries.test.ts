@@ -155,8 +155,23 @@ describe('mail queries', () => {
       },
       { ...message('native'), providerConversationId: 'native-thread' },
       message('no-headers'),
-    ])
-      await store.saveMessage(accountId, item);
+    ]) {
+      const saved = await store.saveMessage(accountId, item);
+      const current = await database
+        .query()
+        .selectFrom('mailMessages')
+        .select('references')
+        .where('id', '=', saved.id)
+        .executeTakeFirst();
+      expect(current?.references).toEqual(item.references ?? []);
+      // The immutable September migration ran before Mail started writing native arrays.
+      await database
+        .query()
+        .updateTable('mailMessages')
+        .set({ references: JSON.stringify(item.references ?? []) })
+        .where('id', '=', saved.id)
+        .execute();
+    }
     await database
       .query()
       .updateTable('mailMessages')
@@ -335,6 +350,87 @@ describe('mail queries', () => {
     });
     expect(drafts.items).toHaveLength(2);
     expect(drafts.items.every((item) => item.draft)).toBe(true);
+  });
+
+  it('pages conversations by row with every matching message of a row on its one page', async () => {
+    for (const [id, conversation, date, read] of [
+      ['a1', 'thread-a', '2026-09-01', false],
+      ['c', undefined, '2026-09-02', false],
+      ['a2', 'thread-a', '2026-09-03', false],
+      ['b', undefined, '2026-09-04', false],
+      ['a3', 'thread-a', '2026-09-05', true],
+      ['d', undefined, '2026-09-06', false],
+      ['local-draft:a1', 'thread-a', '2026-09-07', true],
+      ['local-draft:a2', 'thread-a', '2026-09-08', true],
+    ] as const) {
+      const draft = id.startsWith('local-draft:');
+      await store.saveMessage(accountId, {
+        ...message(id),
+        providerConversationId: conversation,
+        providerFolderIds: draft ? ['__nocobase_local_drafts__'] : ['inbox'],
+        draft,
+        read,
+        receivedAt: `${date}T00:00:00.000Z`,
+      });
+    }
+    const rows = (page: Awaited<ReturnType<MailStore['listConversations']>>) =>
+      page.items.map((row) => [
+        row.message.providerMessageId,
+        row.messages.map((item) => item.providerMessageId),
+      ]);
+    const first = await store.listConversations('owner', {
+      limit: 2,
+      withTotal: true,
+    });
+    expect(first.total).toBe(4);
+    expect(rows(first)).toEqual([
+      ['d', ['d']],
+      ['a3', ['a3', 'a2', 'a1']],
+    ]);
+    expect(first.items[1].key).toBe(`${accountId}:conversation:thread-a`);
+    expect(first.items[1].message).toMatchObject({
+      read: false,
+      subjectCount: 3,
+    });
+    const second = await store.listConversations('owner', {
+      limit: 2,
+      withTotal: true,
+      cursor: first.nextCursor,
+    });
+    expect(rows(second)).toEqual([
+      ['b', ['b']],
+      ['c', ['c']],
+    ]);
+    expect(second.nextCursor).toBeUndefined();
+    expect(
+      rows(await store.listConversations('owner', { limit: 2, offset: 2 })),
+    ).toEqual(rows(second));
+
+    // The newest matching message heads the row, which holds only matching messages and keeps the whole count.
+    const unread = await store.listConversations('owner', {
+      unread: true,
+      withTotal: true,
+    });
+    expect(unread.total).toBe(4);
+    expect(rows(unread)).toEqual([
+      ['d', ['d']],
+      ['b', ['b']],
+      ['a2', ['a2', 'a1']],
+      ['c', ['c']],
+    ]);
+    expect(unread.items[2].message.subjectCount).toBe(3);
+
+    // Drafts stay rows of their own, even in one conversation.
+    expect(
+      rows(
+        await store.listConversations('owner', {
+          folderIds: ['__nocobase_local_drafts__'],
+        }),
+      ),
+    ).toEqual([
+      ['local-draft:a2', ['local-draft:a2']],
+      ['local-draft:a1', ['local-draft:a1']],
+    ]);
   });
 
   it('keeps local drafts visible in the provider draft folder and removes synced duplicates before pagination', async () => {

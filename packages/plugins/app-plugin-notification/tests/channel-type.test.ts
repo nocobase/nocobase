@@ -91,6 +91,8 @@ function harness(channels: NotificationConfigInput['channels']) {
     executor: new InlineJobExecutor(),
     logger: createLogger({ level: 'silent' }),
     config: { channels },
+    publicOrigin: 'https://apps.example.test',
+    publicBasePath: '/team',
     registry,
     container,
     store,
@@ -131,6 +133,10 @@ describe('class channel types', () => {
       expect(
         result.deliveries.every((delivery) => delivery.status === 'accepted'),
       ).toBe(true);
+      expect(h.constructed.mock.calls[0][0]).toMatchObject({
+        publicOrigin: 'https://apps.example.test',
+        publicBasePath: '/team',
+      });
       expect(h.sent.mock.calls.map(([input]) => input.message.text)).toEqual([
         'A:hello',
         'B:hello',

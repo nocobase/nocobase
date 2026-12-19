@@ -13,6 +13,8 @@ Enabling one takes four steps, all in the application:
 3. Add the UI it needs, preferring a UI Library block when one exists.
 4. Test the flow end to end through `/api/auth/*`, including the migration.
 
+System settings › Authentication reports `deviceAuthorization()`, `twoFactor()` and `passkey()` as enabled once they are in `plugins`; it does not check their migrations. A `genericOAuth()` or `socialProviders` provider that lacks a required setting (client id, client secret unless the token endpoint needs none, or for `genericOAuth()` a discovery or authorization URL) is named on its method's row with what it lacks, and `GET /api/authentication/settings` returns it in that method's `incompleteProviders`; the method's status is `incomplete` while none of its providers is complete.
+
 Every endpoint the plugin adds is served under `/api/auth/*` at once and documented in the application's API document; do not write a Hono route for it. Do not add `openAPI()`, which would publish an unauthenticated reference page of its own.
 
 ## Schema
@@ -30,7 +32,7 @@ Never copy or edit the authentication plugin's migrations, never run Better Auth
 
 Import `authTransactionConnection()` from `@nocobase/app-plugin-authentication/server` in trusted server-side extensions. It returns `Promise<DatabaseConnection | undefined>`. Call it inside an authentication callback such as a transactional OIDC resolver or a `databaseHooks.session.create.before` hook. When Better Auth runs that callback in a NocoBase adapter transaction, use the returned connection for application queries that must see uncommitted authentication changes or roll back with them. Using the application’s main connection from inside the transaction can wait on the transaction itself on SQLite.
 
-The result is `undefined` outside an active authentication transaction, including after-commit hooks. Decide how to handle that case according to the extension’s needs. If atomicity is required, abort when the connection is unavailable. Await all work that uses the borrowed connection before returning from the callback. To roll back the transaction on rejection, propagate the failure through the transaction callback, for example by throwing an `APIError` from a session hook.
+Inside `Auth.withTransaction()` it returns the caller's transaction, or the savepoint `createUserWithAccount()` writes in; see [writing users and accounts in your own transaction](custom-better-auth-plugin.md#writing-users-and-accounts-in-your-own-transaction). The result is `undefined` outside an active authentication transaction, including after-commit hooks. Decide how to handle that case according to the extension’s needs. If atomicity is required, abort when the connection is unavailable. Await all work that uses the borrowed connection before returning from the callback. To roll back the transaction on rejection, propagate the failure through the transaction callback, for example by throwing an `APIError` from a session hook.
 
 ## Common cases
 
@@ -48,7 +50,7 @@ RFC 8628 through `deviceAuthorization()`: the CLI posts its client id to `/api/a
 - Set `validateClient` to accept only the client ids of the application's CLIs. `@nocobase/app-cli-client` sends `nocobase-cli` unless a branded CLI configures its own (`AppCliConfig.auth.clientId`).
 - Give `verificationUri` as an app-local path such as `/device`: the authentication provider places it below the application's public base path, which Better Auth itself would drop.
 - Install the `device-approval` block and render it from a `/device` page. The templates route it as `auth: 'optional'`, so it renders outside the shell like the sign-in pages, and the page sends a person who is not signed in to `/login?redirect=<the /device address with its code>`, from which the guest guard brings them back.
-- Create the `deviceCode` model: `deviceCode` and `userCode` (strings, required, each unique), `userId` (string, optional), `expiresAt` (date, required), `status` (string, required), `lastPolledAt` (date, optional), `pollingInterval` (number, optional, milliseconds), `clientId` and `scope` (strings, optional), plus `id`. That is the shape in better-auth 1.7.5; check the installed version's `schema.mjs`.
+- Create the `deviceCode` model: `deviceCode` and `userCode` (strings, required, each unique), `userId` (string, optional), `expiresAt` (date, required), `status` (string, required), `lastPolledAt` (date, optional), `pollingInterval` (number, optional, milliseconds), `clientId` and `scope` (strings, optional), plus `id`. That is the shape in better-auth 1.7.21; check the installed version's `schema.mjs`.
 - The plugin needs no join queries. With the API Keys plugin installed, no API key reaches the approval endpoints: approving issues a session, which takes a sign-in.
 - Adding `bearer()` documents a `bearerAuth` security scheme beside `cookieAuth` in the API document.
 

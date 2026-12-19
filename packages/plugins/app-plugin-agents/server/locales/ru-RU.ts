@@ -24,6 +24,31 @@ const ruRU: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'CLI приложения',
+        description:
+          'Установка и использование CLI приложения во внешних coding-агентах.',
+        actions: {
+          use: {
+            title: 'Использовать во внешних агентах',
+            description:
+              'Скачать CLI приложения и войти из внешних coding-агентов.',
+            all: 'Использовать CLI приложения',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'Клиенты MCP',
+        description: 'Подключайте внешние ИИ-клиенты с помощью ключа API.',
+        actions: {
+          use: {
+            title: 'Использовать MCP',
+            description:
+              'Подключать внешние ИИ-клиенты к приложению через его MCP-сервер в пределах прав вызывающего.',
+            all: 'Использовать MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -32,7 +57,12 @@ const ruRU: LocaleResource<typeof enUS> = {
         prices: 'Цены моделей',
         services: 'Сервисы моделей',
         skills: 'Навыки',
+        mcp: 'MCP-сервер',
       },
+    },
+    mcpSettings: {
+      read: 'Просмотр настроек',
+      manage: 'Управление настройками',
     },
     actions: {
       read: 'Просмотр',
@@ -41,6 +71,10 @@ const ruRU: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Управление сервисами моделей записывает ключи поставщиков; это может сделать только человек.',
+      cliUse:
+        'Для установки CLI приложения требуется вошедший пользователь; API-ключи не могут выдавать токены загрузки.',
+      mcpManage:
+        'Изменять то, что открывает MCP-сервер, может только вошедший пользователь; API-ключи этого не могут.',
     },
     keyScopes: {
       agents: {

@@ -61,18 +61,15 @@ describe.each([
     expect(screen.getByRole('status').textContent).toBe(
       copy.listFeedback.empty,
     );
+    // A new role is named in a dialog, like the other role actions.
     await userEvent.click(create);
     expect(
       await screen.findByRole('dialog', { name: copy.settings.newRole }),
     ).toBeVisible();
-    await userEvent.click(
-      screen.getByRole('button', { name: copy.settings.cancel }),
-    );
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 
-it('shows failed role options with retry and prevents incomplete saves', async () => {
+it('shows failed role options with retry and prevents saving', async () => {
   const calls = vi.fn(({ path }: { path: string }) => {
     if (path === 'authorization/permissions')
       return { data: { unrestricted: true, permissions: [] } };
@@ -81,16 +78,18 @@ it('shows failed role options with retry and prevents incomplete saves', async (
         { error: { code: 'INTERNAL_SERVER_ERROR', message: 'Unavailable' } },
         { status: 500 },
       );
-    return { data: [{ key: 'sales', title: 'Sales', grants: [] }] };
+    if (path.endsWith('/assignments')) return { data: [] };
+    const sales = { key: 'sales', title: 'Sales', grants: [] };
+    return { data: path.endsWith('/sales') ? sales : [sales] };
   });
   await renderWithApp(
     <Routes>
       <Route path='/settings/roles' element={<RolesPage />}>
-        <Route path='create' element={<RoleForm />} />
+        <Route path=':key/edit' element={<RoleForm />} />
       </Route>
     </Routes>,
     {
-      route: '/settings/roles/create',
+      route: '/settings/roles/sales/edit',
       namespaces: appNamespaces,
       fetch: answerApi(calls),
     },
@@ -103,7 +102,9 @@ it('shows failed role options with retry and prevents incomplete saves', async (
     screen.getAllByRole('button', { name: 'Retry' }).length,
   ).toBeGreaterThan(0);
   expect(
-    calls.mock.calls.some(([call]) => Reflect.get(call, 'method') === 'POST'),
+    calls.mock.calls.some(([call]) =>
+      ['POST', 'PATCH'].includes(String(Reflect.get(call, 'method'))),
+    ),
   ).toBe(false);
 });
 
@@ -132,10 +133,12 @@ it('preserves the role draft on a conditional save conflict and submits the orig
                   title: 'Settings',
                   resources: [
                     {
-                      type: 'settings',
-                      id: 'authorization.permission-sets',
+                      type: 'resource',
+                      id: 'authorization.roles',
+                      surface: 'settings',
+                      pageLinks: ['settings.roles'],
                       title: 'Roles',
-                      actions: [{ name: 'read', title: 'Read roles' }],
+                      actions: [{ name: 'view', title: 'Read roles' }],
                     },
                   ],
                 },
@@ -148,6 +151,7 @@ it('preserves the role draft on a conditional save conflict and submits the orig
         },
       };
     if (path === 'authorization/permissionSets') return { data: [role] };
+    if (path.endsWith('/assignments')) return { data: [] };
     if (method === 'PATCH')
       return Response.json(
         {

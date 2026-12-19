@@ -13,7 +13,7 @@ const migration: MigrationDefinition = defineMigration({
       collection.optimisticLock('version');
       collection.unique('phone');
       collection
-        .belongsTo('user', 'user')
+        .belongsTo('user', 'user', { index: false })
         .targetKey('id')
         .foreignKey('userId')
         .constraints(true)

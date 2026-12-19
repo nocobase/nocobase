@@ -17,7 +17,7 @@ export function RefreshButton({
   /** Refetches the page's data; the icon spins until the promise settles. */
   readonly onRefresh: () => Promise<unknown>;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [pending, setPending] = useState(false);
   const label = t('common.refresh');
   return (

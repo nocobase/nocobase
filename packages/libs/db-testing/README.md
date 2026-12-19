@@ -24,10 +24,9 @@ Each dialect reads its server from the variables its own integration suite uses:
 | `oracle`    | `ORACLE_HOST` (`127.0.0.1`), `ORACLE_PORT` (`1521`), `ORACLE_ADMIN_USER` (`system`), `ORACLE_ADMIN_PASSWORD` (`nocobase`), `ORACLE_SERVICE_NAME` (`FREEPDB1`)                      |
 | `dameng`    | `DAMENG_HOST` (`127.0.0.1`), `DAMENG_PORT` (`5236`), `DAMENG_USER` (`SYSDBA`), `DAMENG_PASSWORD` (`SYSDBA001`)                                                                     |
 
-The defaults are those of the services in `docker-compose.yml` of `@nocobase/app-template-examples`, which also ships in every application created from that template and reads the same port variables. Starting a service from it is enough to run tests on that dialect without setting anything else:
+A server listening at those defaults is enough to run tests on that dialect without setting anything else:
 
 ```bash
-docker compose -f packages/templates/app-template-examples/docker-compose.yml up -d --wait postgres
 NOCOBASE_TEST_DB_DIALECT=postgres pnpm --filter @nocobase/app-plugin-scheduler test
 ```
 

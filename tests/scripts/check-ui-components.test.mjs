@@ -53,10 +53,10 @@ test('finds duplicate native controls, widget roles and clickable layout nodes w
 test('does not confuse semantic layout, hidden fields, component use, strings or comments with primitives', () => {
   const result = inspect(`// <button>example</button>
     const example = '<select/>';
-    export const Page = () => <main><form><label>Name</label><Input/><SaveButton/>
+    export const Page = () => <main><FeedbackForm><label>Name</label><Input/><SaveButton/>
       <input type="hidden"/><input type={'hidden'}/><nav><a href="/home">Home</a></nav>
       <table><tbody><tr><td>Data</td></tr></tbody></table><p>{example}</p>
-    </form></main>`);
+    </FeedbackForm></main>`);
   assert.deepEqual(result.findings, []);
 });
 
@@ -80,6 +80,89 @@ test('recognizes aliased and namespace primitive imports in direct Base UI rende
   assert.deepEqual(
     result.findings.map((item) => item.tag),
     ['button', 'button'],
+  );
+});
+
+test('accepts either branch of a conditional passed to a primitive render, but not its test', () => {
+  const result = inspect(`import { Button } from '#components/ui/button';
+    export const Page = ({ page }) => <>
+      <Button render={page ? <a href="/x"/> : (<button type="button"/>)}/>
+      <Button render={<div role="button"/> ? <a href="/x"/> : null}/>
+      <Unknown render={page ? <a href="/x"/> : <button/>}/>
+    </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.tag),
+    ['div', 'button'],
+  );
+});
+
+test('accepts a concealed file input opened by a Button, but not a visible one', () => {
+  const result = inspect(`export const Page = () => <>
+    <input type="file" hidden/><input type='file' hidden={true}/><input type="file" className="sr-only"/>
+    <input type="file"/><input type="file" hidden={false}/><input type="file" className="not-sr-only"/>
+    <input type="text" className="sr-only"/>
+    <input type="file" className="sr-only sm:not-sr-only"/><input type="file" className="not-sr-only sr-only"/>
+    <input type="file" className="sr-only sm:not-sr-only!"/><input type="file" className="sr-only !not-sr-only"/>
+    <input type="file" className="sr-only md:hover:not-sr-only!"/>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => `${item.tag}:${item.line}`),
+    [
+      'input:3',
+      'input:3',
+      'input:3',
+      'input:4',
+      'input:5',
+      'input:5',
+      'input:6',
+      'input:6',
+      'input:7',
+    ],
+  );
+});
+
+test('accepts a container whose click handler only stops propagation', () => {
+  const result = inspect(`function stop(event) { event.stopPropagation(); }
+    const halt = (event) => event.stopPropagation();
+    export const Page = () => <>
+      <div onClick={stop}/><div onClick={halt}/><span onClick={(event) => { event.stopPropagation(); }}/>
+      <div onClick={(event) => { event.stopPropagation(); open(); }}/>
+      <div onClick={(event) => other.stopPropagation()}/>
+      <div onClick={stop} onPointerDown={drag}/>
+    </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [5, 6, 7],
+  );
+});
+
+test('accepts pointer dragging on a separator, but not a separator acting on keys or clicks', () => {
+  const result = inspect(`export const Page = () => <>
+    <div role="separator" aria-orientation="vertical" onPointerDown={start} onClick={(event) => event.stopPropagation()}/>
+    <div role="separator" onClick={fit}/>
+    <div role="separator" tabIndex={0} onKeyDown={resize}/>
+    <div role="slider" onPointerDown={start}/>
+    <div onPointerDown={start}/>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [3, 4, 5, 6],
+  );
+});
+
+test('accepts a canvas that only delegates keys from focusable descendants, but not a focusable, editable or clickable one', () => {
+  const result = inspect(`export const Page = () => <>
+    <div aria-label="Diagram" onFocus={track} onKeyDown={activate}/>
+    <div tabIndex={0} onKeyDown={activate}/>
+    <div role="application" onKeyDown={activate}/>
+    <div onKeyDown={activate} onClick={open}/>
+    <div contentEditable onKeyDown={submitOnEnter}/>
+    <span contentEditable="plaintext-only" onKeyDown={submitOnEnter}/>
+    <div {...focusProps} onKeyDown={activate}/>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [3, 4, 5, 6, 7, 8],
   );
 });
 
@@ -550,7 +633,7 @@ test('rejects a plain form that bypasses the route overlay discard question, a F
   );
   assert.match(
     result.findings[1].replacement,
-    /FeedbackForm.*savedValues.*M7\.4/,
+    /FeedbackForm.*savedValues.*T3\.9/,
   );
   assert.match(
     result.findings[2].replacement,
@@ -754,14 +837,7 @@ test('compares every FeedbackForm in a route overlay, unless the file asks its o
   );
 });
 
-test('leaves forms that are not create or edit forms alone', () => {
-  // A chat composer without React Hook Form or an overlay, a tool form on a page, and FeedbackForm's own <form>.
-  assert.deepEqual(
-    inspect(
-      `export const Chat = () => <form onSubmit={send}><Textarea/></form>`,
-    ).findings,
-    [],
-  );
+test('leaves tool FeedbackForms and the implementation of FeedbackForm alone', () => {
   assert.deepEqual(
     inspect(`import { useForm } from 'react-hook-form';
       import { PageContainer } from '#components/page-container';
@@ -988,4 +1064,384 @@ test('accepts links passed as a RowAction render, built inline or in a function 
         cell: ({ row }) => <RowActions label='x' exposed={['open']} actions={[{ key: 'open', label: 'Open', render: (<a href={row.original.url} />) }]} /> },
     ];`);
   assert.deepEqual(result.findings, []);
+});
+
+test('reports hard-coded colors in class lists and styles, never in content strings (F1)', () => {
+  const result = inspect(`const label = 'bg-red-100 #fff';
+    export const Page = () => <div className='bg-red-100 hover:text-white bg-[#fafafa] bg-muted text-muted-foreground border-border'
+      style={{ color: 'rgb(0 0 0)', background: 'var(--card)' }}>
+      <span className={cn('text-blue-600/80', active && 'ring-primary')}>{label}</span><p>text-red-500</p>
+    </div>`);
+  assert.deepEqual(
+    result.findings.map((item) => `${item.tag}:${item.type}`),
+    [
+      'class:bg-red-100',
+      'class:hover:text-white',
+      'class:bg-[#fafafa]',
+      'style:color',
+      'class:text-blue-600/80',
+    ],
+  );
+  assert.match(result.findings[0].replacement, /F1/u);
+});
+
+test('reports arbitrary font size, spacing, radius and shadow values, not widths or variables (F2, F3, F4)', () => {
+  const result = inspect(
+    `export const Page = () => <div className='text-[13px] p-[7px] gap-x-[5px] rounded-t-[5px] shadow-[0_1px_2px_black] w-[320px] max-w-[min(var(--a),10px)] text-(--x) text-sm p-4 rounded-lg'/>`,
+  );
+  assert.deepEqual(
+    result.findings.map((item) => item.type),
+    [
+      'text-[13px]',
+      'p-[7px]',
+      'gap-x-[5px]',
+      'rounded-t-[5px]',
+      'shadow-[0_1px_2px_black]',
+    ],
+  );
+  assert.match(result.findings[0].replacement, /F2/u);
+  assert.match(result.findings[2].replacement, /F3/u);
+  assert.match(result.findings[3].replacement, /F4/u);
+});
+
+test('reports icon libraries other than lucide-react (F5)', () => {
+  const result = inspect(`import { HomeIcon } from '@heroicons/react/24/solid';
+    import { FaUser } from 'react-icons/fa';
+    import { HomeIcon as Home } from 'lucide-react';
+    export const Page = () => <Home/>;`);
+  assert.deepEqual(
+    result.findings.map((item) => `${item.tag}:${item.type}`),
+    ['import:@heroicons/react/24/solid', 'import:react-icons/fa'],
+  );
+});
+
+test('reports the Badge primitive on a business page, but not in a shared StatusBadge (T1.4)', () => {
+  const page = inspect(`import { Badge } from '#components/ui/badge';
+    export const Page = () => <Badge variant='default'>Active</Badge>;`);
+  assert.deepEqual(
+    page.findings.map((item) => item.tag),
+    ['Badge'],
+  );
+  assert.match(page.findings[0].replacement, /StatusBadge/u);
+  const shared = inspectSource(
+    parser,
+    `import { Badge } from '#components/ui/badge';
+    export function StatusBadge(props) { return <Badge {...props}/>; }`,
+    resolve(root, 'client/components/status-badge.tsx'),
+    root,
+  );
+  assert.deepEqual(shared.findings, []);
+});
+
+test('reports native browser validation on inputs, keeping aria-required and an explicit false (V1)', () => {
+  const result = inspect(`import { Input } from '#components/ui/input';
+    import { Textarea } from '#components/ui/textarea';
+    export const Page = () => <>
+      <Input required/><Input pattern='[0-9]+'/><Textarea minLength={2}/><input type='number' min={1} max={9}/>
+      <Input aria-required='true'/><Input required={false}/><Input maxLength={100}/>
+    </>;`);
+  assert.deepEqual(
+    result.findings
+      .filter((item) => item.type)
+      .map((item) => `${item.tag}:${item.type}`),
+    [
+      'Input:required',
+      'Input:pattern',
+      'Textarea:minLength',
+      'input:min',
+      'input:max',
+    ],
+  );
+  assert.match(result.findings.find((item) => item.type).replacement, /V1/u);
+});
+
+test('accepts an exception marker for a styling finding, as for a native control', () => {
+  const result = inspect(`export const Page = () => (
+    // ui-component-exception: brand color required by the customer's printed form
+    <div className='bg-[#c8102e]'/>
+  );`);
+  assert.deepEqual(result.findings, []);
+  assert.equal(result.accepted.length, 1);
+});
+
+test('reports repeated business records and their hand-styled status independently', () => {
+  const result = inspect(`export function Overview() {
+    return <section>{notes.map(note => (
+      <Card key={note.id}>
+        {note.title}
+        <span className="bg-primary/10 text-xs text-primary">{note.status}</span>
+      </Card>
+    ))}</section>;
+  }`);
+  assert.deepEqual(
+    result.findings.map(({ tag, line }) => [tag, line]),
+    [
+      ['span', 5],
+      ['Card', 3],
+    ],
+  );
+  assert.match(result.findings[0].replacement, /StatusBadge.*list\.tsx/);
+  assert.match(result.findings[1].replacement, /DataTable.*list\.tsx/);
+  for (const tag of ['li', 'article', 'div']) {
+    const source = `const list = rows.map(({id, name}) => { return <${tag} key={id}>{name}</${tag}>; })`;
+    assert.equal(inspect(source).findings.length, 1);
+    assert.equal(
+      inspect(`${source}; const Page = () => <DataTable/>`).findings.length,
+      0,
+    );
+  }
+});
+
+test('keeps navigation, choices, tags, field groups, detail lines and timelines out of record lists', () => {
+  const result = inspect(`export const Page = () => <>
+    <nav>{items.map(x => <li key={x.id}>{x.title}</li>)}</nav>
+    {options.map(x => <div key={x.id}>{x.name}</div>)}
+    {tags.map(tag => <li key={tag.id}>{tag.name}</li>)}
+    {items.map(x => <div key={x.value}>{x.label}</div>)}
+    <FeedbackForm>{lines.map(x => <li key={x.id}>{x.title}</li>)}</FeedbackForm>
+    <ol>{changes.map(x => <li key={x.id}>{x.fromStatus} → {x.toStatus}</li>)}</ol>
+    <div className="bg-muted text-xs text-muted-foreground">{count}</div>
+    <span className="size-7 rounded-full bg-primary text-xs text-primary-foreground">{state ? 1 : 2}</span>
+  </>`);
+  assert.deepEqual(result.findings, []);
+});
+
+test('distinguishes action hints, timelines and relation definitions from the records they describe', () => {
+  const result = inspect(`const Page = () => <>
+    {blocked.map(x => <li key={x.name}>{x.title}{x.blockers.map(reason)}</li>)}
+    {detail.available.map(x => <li key={x.name}>{x.allowed}{x.blockers.map(reason)}</li>)}
+    <ol>{history.map(({id, actorId, at, from, event}) => <li key={id}>{from} → {event.result.state}</li>)}</ol>
+    <ol>{entries.map(x => <li key={x.key}>{x.node}</li>)}</ol>
+    {entity.relations.map(x => <section key={x.name}>{x.many ? x.target : x.name}</section>)}
+    {blocked.map(x => <li key={x.id}>{x.title}{x.blockers.map(reason)}</li>)}
+    {entries.map(x => <li key={x.key}>{x.node}{x.status}</li>)}
+    {entity.relations.map(x => <section key={x.id}>{x.name}{x.many ? x.target : x.name}</section>)}
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [7, 8, 9],
+  );
+});
+
+test('keeps editable draft lines and static action panels distinct from saved records', () => {
+  const result =
+    inspect(`const panels = [{ id: 'stock', title: 'Stock', hint: 'Adjust', actions: ['add'] }] as const;
+  const Page = ({ rows, records }) => <>
+    {rows.map((row, i) => <div key={i}><Input value={row.amount} onChange={edit}/></div>)}
+    {rows.map((row, i) => <div key={i}>{row.amount}</div>)}
+    {rows.map((row, i) => <div key={i}>{row.id}<Input value={row.amount} onChange={edit}/></div>)}
+    {panels.map(x => <Card key={x.id}>{x.title}{x.hint}{x.actions.map(button)}</Card>)}
+    {records.map(x => <Card key={x.id}>{x.title}{x.hint}{x.actions.map(button)}</Card>)}
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [4, 5, 7],
+  );
+});
+
+test('distinguishes a conversation timeline from records with the same collection name', () => {
+  const result = inspect(`const Page = () => <>
+    <ol>{thread.map(item => item.kind === 'event'
+      ? <li key={item.id}>{item.text}</li>
+      : <li key={item.id}>{item.author}{item.body}</li>)}</ol>
+    <ol>{thread.map(item => <li key={item.id}>{item.title}{item.status}</li>)}</ol>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [5],
+  );
+});
+
+test('checks compact enum labels even with conditional classes or other StatusBadge uses', () => {
+  const result = inspect(`const Page = () => <>
+    <StatusBadge tone="info">{order.status}</StatusBadge>
+    <div className={cn('text-xs', ok ? 'bg-green-100 text-green-700' : 'bg-muted text-foreground')}>{format(order.type)}</div>
+    <span className="text-sm bg-primary/10">{order.status}</span>
+  </>`);
+  assert.deepEqual(
+    result.findings
+      .filter((item) => item.tag === 'div')
+      .map((item) => item.line),
+    [3],
+  );
+  assert.equal(
+    result.findings.filter((item) => item.tag === 'class').length,
+    2,
+  );
+  assert.equal(
+    result.findings.some((item) => item.tag === 'span'),
+    false,
+  );
+});
+
+test('distinguishes compact enum values from hint panels, translation keys and partial names', () => {
+  const result = inspect(`const Page = () => <>
+    <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{t('upload.typeNotAllowed')}</div>
+    <div className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">{t('orders.emptyStateHint')}</div>
+    <div className="bg-background text-sm text-foreground">{t('form.typeHint')}</div>
+    <div className="bg-destructive/10 p-3 text-sm text-destructive">{error.status}</div>
+    <div className="bg-primary/10 w-full text-xs text-primary">{state}</div>
+    <div className="bg-muted text-xs text-muted-foreground">{order.type}</div>
+    <span className="bg-background text-xs text-foreground">{status}</span>
+    <span className="bg-primary/10 text-xs text-primary">{t('orders.status')}</span>
+    <span className="bg-primary/10 text-xs text-primary">{prototype}{typeHint}{emptyState}</span>
+    <span className="bg-primary/10 text-xs text-primary px-2 py-0.5">{t(\`status.\${task.status}\`)}</span>
+    <div className="bg-primary/10 text-sm text-primary">{priority}</div>
+  </>`);
+  assert.deepEqual(
+    result.findings.map(({ tag, line }) => [tag, line]),
+    [
+      ['span', 11],
+      ['div', 12],
+    ],
+  );
+});
+
+test('checks camel-case enum words without reading strings, translation keys or hint names', () => {
+  const result = inspect(`const Page = () => <>
+    <span className="rounded-full bg-primary/10 px-2 text-xs text-primary">{order.orderStatus}</span>
+    <span className="bg-primary/10 text-xs text-primary">{statusLabel(note.paymentStatus)}</span>
+    <div className="bg-primary/10 text-sm text-primary">{note.paymentStatus}</div>
+    <span className="bg-primary/10 text-xs text-primary">{deliveryState}</span>
+    <span className="bg-primary/10 text-xs text-primary">{t('orders.orderStatus')}</span>
+    <span className="bg-primary/10 text-xs text-primary">{'paymentStatus'}</span>
+    <span className="bg-primary/10 text-xs text-primary">{emptyStateHint}{statusHint}</span>
+    <span className="bg-muted text-xs text-primary">{order.orderStatus}</span>
+    <div className="bg-primary/10 p-4 text-sm text-primary">{note.paymentStatus}</div>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [2, 3, 4, 5],
+  );
+  for (const item of result.findings)
+    assert.match(item.replacement, /StatusBadge/);
+});
+
+test('keeps list filters, instant settings and unrelated actions out of forms', () => {
+  const result = inspect(`
+    function Orders() {
+      const [status, setStatus] = useState('all');
+      return <PageContainer>
+        <PageHeader actions={<Button onClick={() => openCreate()}>{t('New')}</Button>} />
+        <Select value={status} onValueChange={setStatus} />
+        <DataTable data={rows} columns={columns} />
+      </PageContainer>;
+    }
+    const Settings = () => <div>
+      <Switch checked={on} onCheckedChange={setOn} />
+      <Button onClick={() => confirmDelete()}>Delete</Button>
+    </div>;
+    const Toggles = () => <>
+      <Switch checked={on} onCheckedChange={setOn} />
+      <Button onClick={saveView}>Save</Button>
+    </>;
+    const Toolbar = () => <>
+      <Input value={query} onChange={setQuery} />
+      <Button onClick={handleCreate}>Create</Button>
+      <Button onClick={() => confirmDelete()}>Confirm</Button>
+      <Button onClick={() => openDialog(save)}>Open</Button>
+    </>;
+    const Filters = () => <>
+      <Input type="search" value={query} onChange={setQuery} />
+      <Select value={status} onValueChange={setStatus} />
+      <DataTable data={rows} columns={columns} />
+      <Button onClick={saveView}>Save</Button>
+    </>;
+    const DialogActions = () => <>
+      <Input value={title} onChange={setTitle} />
+      <Button onClick={() => openCreate()}>Create</Button>
+      <Button onClick={confirmDelete}>提交</Button>
+      <Button onClick={showOptions}>Save as</Button>
+      <Button onClick={showOptions}>创建副本</Button>
+      <Button onClick={showOptions}>{t('Create')}</Button>
+      <Button onClick={showOptions}>submit</Button>
+    </>;
+  `);
+  assert.deepEqual(result.findings, []);
+});
+
+test('pairs controlled inputs with exact submit captions and mutation calls', () => {
+  const actions = [
+    ...[
+      'Save',
+      'Submit',
+      'Finish',
+      'Create',
+      '提交',
+      '保存',
+      '完成',
+      '创建',
+    ].map((caption) => `<Button onClick={run}>${caption}</Button>`),
+    '<Button onClick={() => mutation.mutate({ title })}>Submit</Button>',
+    '<Button onClick={() => mutation.mutate({ title })}>{t("continue")}</Button>',
+    '<Button onClick={() => createContract(title)}>Create</Button>',
+    '<Button onClick={() => createContract(title)}>{"创建"}</Button>',
+    '<Button onClick={handleCreate}>Create</Button>',
+  ];
+  for (const action of actions) {
+    const result = inspect(`const Edit = () => <>
+      <Input value={title} onChange={setTitle} />${action}
+    </>`);
+    assert.deepEqual(
+      result.findings.map((item) => item.tag),
+      ['Input'],
+      action,
+    );
+    assert.match(
+      result.findings[0].replacement,
+      /FeedbackForm.*wizard\.tsx.*master-detail\.tsx/,
+    );
+  }
+});
+
+test('pairs controlled editors with explicit submits and directly invoked submit handlers', () => {
+  for (const action of [
+    '<SubmitButton/>',
+    '<Button onClick={saveDraft}/>',
+    '<Button onClick={() => submit(name)}/>',
+    '<Button onClick={async () => { await form.finishStep(); }}/>',
+  ]) {
+    const result = inspect(`const Edit = () => <>
+      <Select value={status} onValueChange={setStatus} />${action}
+    </>`);
+    assert.deepEqual(
+      result.findings.map((item) => item.tag),
+      ['Select'],
+      action,
+    );
+  }
+});
+
+test('reports plain forms and controlled wizards outside FeedbackForm without requiring a form library', () => {
+  const result =
+    inspect(`export const Chat = () => <form onSubmit={send}><Textarea/></form>;
+    export const ContractWizard = () => <>
+      <Input value={title} onChange={setTitle}/>
+      <Button onClick={() => void submitContract()}>Finish</Button>
+    </>;
+    export const Edit = () => <div><Textarea value={text} onChange={change}/><PendingButton type="submit"/></div>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.tag),
+    ['form', 'Input', 'Textarea'],
+  );
+  for (const item of result.findings)
+    assert.match(
+      item.replacement,
+      /FeedbackForm.*wizard\.tsx.*master-detail\.tsx/,
+    );
+});
+
+test('does not pair unrelated buttons, search and filter controls or fields in a FeedbackForm', () => {
+  assert.deepEqual(
+    inspect(`
+    const Editor = () => <>
+      <FeedbackForm id="edit"><Input value={name} onChange={setName}/></FeedbackForm>
+      <Button type="submit" form="edit"/>
+    </>;
+    const Filter = () => <form role="search"><Input value={query} onChange={filter}/><Button type="submit"/></form>;
+    const Selector = () => <><Input value={query} onChange={filter}/><Button onClick={reset}>Clear</Button></>;
+    const Action = () => <Button onClick={save}>Save</Button>;
+  `).findings,
+    [],
+  );
 });

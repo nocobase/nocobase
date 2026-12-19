@@ -5,8 +5,27 @@ import {
 } from '@nocobase/service-provider';
 import { useContext, useSyncExternalStore, type ComponentType } from 'react';
 
+import type {
+  UserScopeCapabilities,
+  UserScopeNeeds,
+} from '../../shared/user-scope.js';
+
+export interface UserScopeScene {
+  readonly subject: boolean;
+  readonly variables: boolean;
+  readonly types?: readonly string[];
+  readonly fields: readonly {
+    readonly path: string;
+    readonly title: string;
+    readonly type: string;
+    readonly target?: string;
+    readonly multiple?: boolean;
+  }[];
+}
+
 /** What the picker hands a condition type's parameter editor. */
 export interface UserScopeParamsEditorProps<TParams = unknown> {
+  readonly scene: UserScopeScene;
   readonly value: TParams;
   readonly onChange: (value: TParams) => void;
   readonly disabled?: boolean;
@@ -39,6 +58,11 @@ export interface UserScopeParamsEditorProps<TParams = unknown> {
  * ```
  */
 export interface UserScopeTypeDefinition<TParams = unknown> {
+  /** Minimum context required to offer this type before it has parameters. */
+  readonly requires?: UserScopeCapabilities;
+  /** Only offer this type when the host names it in scene.types. */
+  readonly explicitOnly?: boolean;
+  readonly needs?: (params: TParams) => UserScopeNeeds;
   readonly key: string;
   /** The readable English fallback for the title. */
   readonly title: string;

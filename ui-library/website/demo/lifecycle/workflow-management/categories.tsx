@@ -18,7 +18,7 @@ import {
   DropdownMenuRadioItem,
 } from '#components/ui/dropdown-menu';
 
-/** Match the example application's named category palette. */
+/** The named category palette. */
 const categoryColors = {
   gray: '#64748b',
   red: '#ef4444',

@@ -279,7 +279,7 @@ describe('jobs', () => {
     // Its owner turns the switch on through the admin API.
     const patched = await h.request(
       'PATCH',
-      `/agents/runners/${capable.runnerId}`,
+      `/me/agents/runners/${capable.runnerId}`,
       { user: 'owner', body: { acceptJobs: true } },
     );
     expect(patched.status).toBe(200);

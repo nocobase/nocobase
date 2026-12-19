@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineAuditConfig } from '@nocobase/audit';
 import { AppConfig } from '@nocobase/app-server/config';
+import { parseDriveDiskConfig } from '@nocobase/drive';
 import { describe, expect, it } from 'vitest';
 
 // `pnpm nocobase config init` writes config.yml from this file: it replaces the instruction on the first line with
@@ -31,6 +32,31 @@ describe('config.example.yml', () => {
     );
   });
 
+  it('declares the shell settings the client reads, and no navigation layout', async () => {
+    const config = new AppConfig().loadFile(
+      fileURLToPath(new URL('../../config.example.yml', import.meta.url)),
+    );
+    await config.loadAll();
+    const client =
+      config.get<Record<string, Record<string, unknown>>>('client');
+    expect(client?.systemSettings).toEqual({ entry: 'sidebar' });
+    expect(client?.layout).toEqual({
+      sidebarVariant: 'sidebar',
+    });
+    expect(await read()).toContain('# sidebarFooter: default');
+    expect(await read()).not.toMatch(/navigation:|\b(?:top|mix)\b.*layout/u);
+  });
+
+  it('keeps bootstrap store selection as a comment-only example', async () => {
+    const example = await read();
+    expect(example).toContain('#     type: database');
+    const config = new AppConfig().loadFile(
+      fileURLToPath(new URL('../../config.example.yml', import.meta.url)),
+    );
+    await config.loadAll();
+    expect(config.get('config')).toBeUndefined();
+  });
+
   it('keeps audit opt-in and ships a valid rolling file example', async () => {
     const exampleFile = fileURLToPath(
       new URL('../../config.example.yml', import.meta.url),
@@ -49,24 +75,55 @@ describe('config.example.yml', () => {
       const config = new AppConfig().loadFile(file);
       await config.loadAll();
       const audit = config.get('audit');
-      const error = (field: string, message: string) => {
-        throw new Error(`${field} ${message}`);
-      };
-      for (const validate of defineAuditConfig().rules.validators)
-        validate(audit, { error });
+      config.defineSections(new Map([['audit', defineAuditConfig().rules]]));
+      expect(await config.validate()).toEqual([]);
       expect(audit).toEqual({
         enabled: true,
         autoDetect: false,
+        retentionDays: 180,
         transports: {
           localFile: {
             driver: 'file',
             options: {
               path: 'logs/audit.jsonl',
               maxFileSizeMB: 50,
-              retentionDays: 180,
             },
           },
         },
+      });
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+  it('keeps object storage opt-in and ships an S3 disk example its driver accepts', async () => {
+    const active = new AppConfig().loadFile(
+      fileURLToPath(new URL('../../config.example.yml', import.meta.url)),
+    );
+    await active.loadAll();
+    // Applications composed from this template may add disks of their own; none ships an active S3 disk.
+    expect(active.get('drive.disks.s3')).toBeUndefined();
+    // A composed application's YAML tooling may indent the comment block, so the markers are matched with any indent.
+    const example = (await read()).match(
+      /^ *# drive:\n(?: *# {2,}.*\n)+/m,
+    )?.[0];
+    expect(example).toBeDefined();
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), 'drive-config-example-'),
+    );
+    try {
+      const file = path.join(directory, 'config.yml');
+      await writeFile(file, example!.replace(/^ *# ?/gm, ''));
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      const drive = config.get<{
+        default: string;
+        disks: Record<string, unknown>;
+      }>('drive')!;
+      expect(drive.default).toBe('s3');
+      expect(parseDriveDiskConfig(drive.disks.s3)).toMatchObject({
+        driver: 's3',
+        bucket: 'my-bucket',
+        visibility: 'private',
       });
     } finally {
       await rm(directory, { recursive: true, force: true });

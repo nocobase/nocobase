@@ -3,6 +3,28 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Hapus filter',
+    loading: 'Memuat',
+    refreshFailed: 'Gagal menyegarkan; menampilkan data sebelumnya',
+    retry: 'Coba lagi',
+    retrying: 'Mencoba lagi…',
+    signIn: 'Masuk',
+    empty: 'Belum ada data',
+    noResults: 'Tidak ada hasil',
+    forbidden: 'Akses ditolak',
+    unauthenticated: 'Sesi berakhir',
+    failed: 'Tidak dapat memuat daftar',
+  },
+  pendingFeedback: {
+    longWait:
+      'Ini memakan waktu lebih lama dari biasanya. Anda dapat terus menunggu.',
+    working: 'Memproses…',
+  },
+  status: {
+    loading: 'Memuat',
+    refreshing: 'Menyegarkan',
+  },
   storage: {
     title: 'Penyimpanan file',
     navDescription:
@@ -10,9 +32,18 @@ const idID: LocaleResource<typeof enUS> = {
     description:
       'Lihat pengaturan penyimpanan dan fitur yang menggunakan setiap disk.',
     checkAction: 'Periksa penyimpanan',
-    loading: 'Memuat penyimpanan file…',
-    loadFailed: 'Penyimpanan file tidak dapat dimuat.',
-    retry: 'Coba lagi',
+    refresh: 'Muat ulang',
+    refreshErrors: {
+      failed: 'Gagal memuat ulang. Menampilkan data yang terakhir dimuat.',
+      forbidden:
+        'Anda tidak lagi memiliki izin untuk melihat penyimpanan file. Menampilkan data yang terakhir dimuat.',
+      unauthenticated:
+        'Sesi Anda telah berakhir. Masuk lagi untuk memuat ulang. Menampilkan data yang terakhir dimuat.',
+    },
+    justNow: 'baru saja',
+    back: 'Kembali ke penyimpanan file',
+    emptyDisks:
+      'Belum ada disk yang dikonfigurasi. Tambahkan disk di `drive.disks` pada `config.yml`, lalu deploy ulang.',
     tabs: { disks: 'Penyimpanan', usages: 'Fitur' },
     hints: {
       title_one: '{{count}} pemberitahuan',
@@ -35,9 +66,9 @@ const idID: LocaleResource<typeof enUS> = {
       setting: 'Pengaturan',
       value: 'Nilai saat ini',
       source: 'Sumber',
+      actions: 'Tindakan',
     },
     default: 'Default',
-    details: 'Detail',
     usageCount_one: '{{count}} fitur',
     usageCount_other: '{{count}} fitur',
     drivers: {
@@ -50,6 +81,8 @@ const idID: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (di dalam direktori aplikasi)',
       outsideApp: 'Di luar direktori aplikasi',
       bucketMissing: 'bucket belum diatur',
+      endpoint: 'endpoint {{host}}',
+      domain: 'domain {{host}}',
       unknown: 'Diatur di kode',
     },
     visibility: {
@@ -64,7 +97,6 @@ const idID: LocaleResource<typeof enUS> = {
       public: 'URL publik',
       signed: 'URL bertanda tangan yang kedaluwarsa',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: 'Baca dan tulis OK',
       failed: 'Pemeriksaan gagal',
@@ -97,10 +129,40 @@ const idID: LocaleResource<typeof enUS> = {
     howToChange: 'Cara mengubah',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) dan driver kustom juga didukung. Deploy ulang setelah perubahan, dan naikkan batas ukuran body permintaan reverse proxy setidaknya sebesar ukuran file maks.',
+    snippet: {
+      copy: 'Salin',
+      copied: 'Tersalin',
+      copyFailed: 'Tidak dapat menyalin',
+      default:
+        'unggahan baru disimpan di sini; file yang ada tidak dipindahkan',
+      location: 'direktori, relatif terhadap direktori aplikasi',
+      endpoint: 'hanya untuk layanan yang kompatibel dengan S3',
+      ossRegion: 'selalu berbentuk oss-<region>',
+      ossDomain: 'domain HTTPS kustom, opsional',
+      custom: 'driver disk ini ditentukan dalam kode',
+      maxFileSize: 'ukuran maksimum satu file, dalam MB',
+      s3Credentials:
+        'hilangkan untuk memakai rantai kredensial default AWS SDK, seperti peran IAM',
+      ossCredentials:
+        'atau provider: aliyun-ecs-ram-role sebagai ganti kunci, jangan keduanya',
+    },
     check: {
       title: 'Pemeriksaan',
       run: 'Periksa',
       rerun: 'Periksa lagi',
+      all: 'Periksa semua disk',
+      allRunning: 'Memeriksa disk…',
+      runDisk: 'Periksa {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Semua disk telah diperiksa. OK: {{ok}}. Gagal atau tidak berjalan: {{failed}}.',
+      leftBehind:
+        'File sementara {{key}} masih ada di disk. Hapus secara manual.',
+      stepStatus: {
+        passed: 'Lulus',
+        failed: 'Gagal',
+        skipped: 'Dilewati',
+      },
       running: 'Memeriksa…',
       failed: 'Pemeriksaan tidak dapat dijalankan.',
       never: 'Disk ini belum diperiksa pada instans ini sejak dimulai.',
@@ -142,7 +204,8 @@ const idID: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Default ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplikasi',
-    filesValue: '{{files}} file · {{size}}',
+    filesValue_one: '{{files}} file · {{size}}',
+    filesValue_other: '{{files}} file · {{size}}',
     filesUnavailable: 'Tidak dapat dihitung',
     empty: {
       title: 'Belum ada fitur yang menyimpan file',

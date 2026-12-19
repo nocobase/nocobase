@@ -150,7 +150,8 @@ try {
   assert.equal(server.getUrl(row), '/uploads/invoices/' + row.id + '.txt');
   await assert.rejects(
     files.uploadOne({
-      file: new File([new Uint8Array(5 * 1024 * 1024)], 'large.bin'),
+      // Over the local disk's default 20 MiB limit, which uploads follow without an explicit maxSize.
+      file: new File([new Uint8Array(21 * 1024 * 1024)], 'large.bin'),
     }),
     { status: 413, reason: 'BODY_TOO_LARGE' },
   );

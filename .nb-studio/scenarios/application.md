@@ -17,6 +17,11 @@ function: Application shell and plugin inventory
     "permission": true
   },
   {
+    "key": "application.default-settings-menu",
+    "title": "An administrator of a new Default application opens Schedules from Workflows & automation",
+    "expected": "In a newly created Default application, System settings › Workflows & automation lists only Schedules, which opens the Schedules page at /settings/automation/schedules; no Workflow management entry or empty Definitions and Executions pages appear, and opening /settings/workflows/definitions leads to the home page."
+  },
+  {
     "key": "application.plugin-list",
     "title": "An administrator reviews the application's plugins",
     "expected": "The plugin list identifies registered plugins and distinguishes built-in plugins.",
@@ -29,10 +34,107 @@ function: Application shell and plugin inventory
     "permission": true
   },
   {
+    "key": "application.overlay-entry-draft",
+    "title": "用户在有未保存修改的页面上打开并用返回关闭临时面板",
+    "expected": "页面表单有未保存修改时，打开会写入浏览器历史的临时面板，再用浏览器返回或面板自己的关闭按钮关闭它，都不会出现离开确认，表单内容保持不变；面板关闭后再返回离开页面时，离开确认照常出现。"
+  },
+  {
+    "key": "application.same-url-record-draft",
+    "title": "用户在同一地址下切换到另一条记录时保留未保存草稿",
+    "expected": "页面表单有未保存修改时，在同一地址下通过前进、返回或页面内操作切换到另一条记录，会出现离开确认；选择留下后仍显示原记录，草稿内容不变。"
+  },
+  {
+    "key": "application.settings-entry-placement",
+    "title": "An operator moves the System settings entry to the header or hides it",
+    "expected": "With systemSettings.entry set to header, the settings button sits left of the account menu on every page, is highlighted on settings pages and from any of them leads back to the page the user left, and on a 390px phone moves into More without wrapping the header, More closing once the user picks it; with none, no entry is shown and /settings still opens. A member who may open no settings page never sees the button.",
+    "permission": true
+  },
+  {
+    "key": "application.settings-disabled",
+    "title": "An operator turns System settings off",
+    "expected": "With systemSettings.enabled set to false, no settings entry is shown anywhere and opening /settings or a settings page leads to the home page."
+  },
+  {
+    "key": "application.settings-search",
+    "title": "An administrator finds a setting by name in the settings menu",
+    "expected": "The search box stays in view above the menu while a long menu scrolls; typing part of a setting's or a category's name leaves only the matching entries, with their categories held open even when a heading is clicked; a search with no match says no settings match, and clearing it, with its clear button or Escape, restores the categories the user had folded."
+  },
+  {
+    "key": "application.settings-groups",
+    "title": "An administrator opens and folds submenus in the settings menu",
+    "expected": "Regular settings categories flatten directly into top-level entries, while submenu-marked suites such as AI render as default-collapsed submenu rows with an arrow at the right end; clicking a submenu toggles it, fold state persists while visiting other settings pages, and opening a page inside a folded submenu expands it automatically."
+  },
+  {
+    "key": "application.white-label",
+    "title": "An operator brands the application with its own logo, title and icon",
+    "expected": "After app.title, app.logo and app.favicon are configured, the expanded sidebar, the collapsed sidebar, the sign-in page and the browser tab show the configured title, logo, square mark and icon from the first paint, a link to the application shared elsewhere previews the square mark, the sign-in page's NocoBase panel is gone while the background watermark follows app.watermark alone, and a logo that fails to load gives way to the title."
+  },
+  {
+    "key": "application.settings-menu-style",
+    "title": "An application composes its settings menus with primitives and tolerates legacy settingsMenuStyle",
+    "expected": "Exporting systemSettingsMenu or personalSettingsMenu in client/config/settings-menu.ts composes item, submenu, group, divider, and remaining freely across the System settings menu, personal settings menu, and personal settings dialog with unified .app-navigation row spacing; in the icon-only sidebar, items show tooltips, submenus open their children in a popover, and group or divider boundaries draw separators; legacy layout.settingsMenuStyle values in config.yml are silently ignored without error."
+  },
+  {
+    "key": "application.sidebar-variant",
+    "title": "An operator chooses the sidebar's container",
+    "expected": "With layout.sidebarVariant set to sidebar, floating or inset, the sidebar sits against the edge, floats as a rounded card, or blends into the background with the header and page as a raised rounded card beside it, expanded and collapsed, with a single scroll bar; on a 390px phone the navigation still opens as a drawer."
+  },
+  {
+    "key": "application.sidebar-footer",
+    "title": "An operator chooses the sidebar footer",
+    "expected": "layout.sidebarFooter shows two compact lines with the NocoBase brand, CE/Pro/EE edition badge and template version by default, a one-line footer in compact mode, the operator's own title and subtitle without a NocoBase link, or no footer, staying consistent between application and settings pages."
+  },
+  {
+    "key": "application.full-height-page",
+    "title": "A user works on a full-height page under a banner",
+    "expected": "A page that fills the content area, such as Agent conversations, ends at the bottom of the window with a single scroll area, also when a banner sits above the header and with either density preset."
+  },
+  {
     "key": "plugins.view-access",
     "title": "Only a role with Plugins · View sees which plugins the application uses",
     "expected": "An identity holding Plugins · View opens System settings › System › Plugins and its older URLs lead there. A member without it does not see the entry, the page and its older URLs show \"Access denied\", and the plugin list API answers 403.",
     "permission": true
+  },
+  {
+    "key": "examples-ui.content-width",
+    "title": "A user reads ordinary pages and a covering child page on a wide screen",
+    "expected": "With the default theme, on a screen wider than 1440px plus the sidebar, the content of each ordinary page, including plugin pages and their covering child pages, is at most 1440px wide and centered beside the sidebar; on a phone it uses the full width."
+  },
+  {
+    "key": "examples-ui.full-width-page",
+    "title": "A user works on a full-width page and its child page on a wide screen",
+    "expected": "On a screen wider than 1440px plus the sidebar, a page declared full width and the covering child page it opens both span the whole content column beside the sidebar."
+  },
+  {
+    "key": "application.enter-without-websocket",
+    "title": "A signed-in user opens the application while WebSocket connections are blocked",
+    "expected": "With /ws unreachable, the user goes straight to the home page and permitted pages load their data without a long wait or a full-screen connection error; after a few seconds a warning notice below the top bar says the network connection is unstable and pages can't update automatically, and the page stays usable."
+  },
+  {
+    "key": "application.network-notice-retry",
+    "title": "A user retries after the connection drops and sees the notice clear when it recovers",
+    "expected": "When the connection stays down for a few seconds a notice with Retry now appears without blocking the page; once the server is reachable again, after Retry now or on its own, the notice disappears and the page shows current data and permissions."
+  },
+  {
+    "key": "application.offline-notice",
+    "title": "A user whose device goes offline is told to check the network",
+    "expected": "A few seconds after the device goes offline, a notice says the user is offline and should check the network connection, with no retry button; it disappears as soon as the device is back online."
+  },
+  {
+    "key": "application.permission-revoked-while-disconnected",
+    "title": "A member keeps a page open while an administrator revokes access during a connection outage",
+    "expected": "While the member's WebSocket connection is down, an administrator removes the member's access to the open page; once the connection recovers, the same page shows \"Access denied\" without a manual reload, while an administrator keeps seeing the page.",
+    "permission": true
+  },
+  {
+    "key": "application.network-notice-phone",
+    "title": "A phone user uses the navigation and reaches the last item of a long page while the network notice shows",
+    "expected": "On a 390px-wide phone with the connection notice showing as a one-line warning strip below the top bar, the top bar's buttons still respond, and on a long page such as System settings › System › Plugins the last item and its button are fully visible at the end of the scroll and respond to a tap; Retry now still works."
+  },
+  {
+    "key": "application.network-notice-expand",
+    "title": "A phone user reads the full network notice and folds it again",
+    "expected": "On a 390px-wide phone the network notice shows on one line ending in an ellipsis with Retry now beside it; tapping the expand toggle or the message shows the whole message, and tapping again folds it back to one line. On a 1440px-wide desktop the full message shows on one line with no expand toggle."
   }
 ]
 ```

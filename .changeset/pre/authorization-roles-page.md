@@ -2,7 +2,6 @@
 '@nocobase/app-plugin-authorization': minor
 '@nocobase/app-plugin-authz-default-access': minor
 '@nocobase/app-template-default': minor
-'@nocobase/app-template-examples': minor
 '@nocobase/app-skills': patch
 ---
 

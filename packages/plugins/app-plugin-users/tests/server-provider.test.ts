@@ -1,10 +1,11 @@
-import createAuthenticationTables from '../../app-plugin-authentication/database/migrations/202608200001_create_authentication_tables.js';
+import { authenticationMigrations } from './fixtures/migrations.js';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
   type Authorization,
 } from '@nocobase/app-plugin-authorization';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { RecordAccessRegistry } from '@nocobase/authorization/core';
 import type { DatabaseConnection } from '@nocobase/db';
 import { createDatabaseTest } from '@nocobase/app-testing/server';
 import { ServiceContainer } from '@nocobase/service-provider';
@@ -15,7 +16,7 @@ import { createUserManagementService } from '../server/services/users.js';
 import { createUserRoleScopeRegistry } from '../server/services/users.js';
 import type { UserRoleScope } from '../server/tokens.js';
 
-const it = createDatabaseTest();
+const it = createDatabaseTest({ migrations: [authenticationMigrations] });
 
 describe('@nocobase/app-plugin-users service', () => {
   it('rolls back the created user when role assignment fails', async ({
@@ -108,11 +109,6 @@ describe('@nocobase/app-plugin-users service', () => {
     database,
   }) => {
     const connection = database.connection();
-    await createAuthenticationTables.up({
-      connection,
-      builder: connection.builder,
-      query: connection.query,
-    });
     await connection.query
       .insertInto('user')
       .values({
@@ -204,7 +200,10 @@ describe('@nocobase/app-plugin-users service', () => {
     );
     const service = createUserManagementService({
       database,
-      users: administrationService(database.connection()),
+      users: {
+        ...administrationService(database.connection()),
+        passwordPolicy: () => Promise.resolve({ minLength: 10, maxLength: 64 }),
+      },
       roleScopes: registry,
     });
 
@@ -222,6 +221,28 @@ describe('@nocobase/app-plugin-users service', () => {
           ],
         },
       ],
+      deletionEnabled: false,
+      passwordPolicy: { minLength: 10, maxLength: 64 },
+    });
+    await database
+      .connection()
+      .query.insertInto('user')
+      .values(administratedUser('user-1', new Date()))
+      .execute();
+    await expect(service.remove('user-1', 'admin')).rejects.toMatchObject({
+      status: 409,
+      code: 'USER_DELETION_NOT_CONFIGURED',
+    });
+    // Deletion is configured once a scope both vets and cleans up a deleted user.
+    registry.register(
+      roleScope({
+        key: 'cleanup',
+        assertCanDelete: () => Promise.resolve(),
+        onDelete: () => Promise.resolve(),
+      }),
+    );
+    await expect(service.options()).resolves.toMatchObject({
+      deletionEnabled: true,
     });
   });
 
@@ -300,11 +321,13 @@ describe('@nocobase/app-plugin-users service', () => {
 });
 
 describe('@nocobase/app-plugin-users resource authorization', () => {
-  it('does not treat a conditional grant as unconditional user access', async () => {
+  it('defines the directory and nine human-only management actions', async () => {
     const add = vi.fn();
     const container = new ServiceContainer();
+    const recordAccess = new RecordAccessRegistry();
     container.instance(authorizationToken, {
-      resourceTypes: { add },
+      resources: { define: add },
+      recordAccess,
       subjects: { add: vi.fn() },
     } as unknown as Authorization);
     const provider = new UsersProvider({
@@ -319,41 +342,35 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
     });
 
     await provider.boot();
+    expect((await recordAccess.listAvailable()).map(({ key }) => key)).toEqual([
+      'users.self',
+    ]);
 
-    const handler = add.mock.calls[0]?.[0] as {
-      authorize(
-        request: object,
-        context: object,
-      ): Promise<{ readonly effect: string }>;
-    };
-    await expect(
-      handler.authorize(
-        {
-          principal: { type: 'user', id: 'user-1' },
-          resource: { type: 'user', id: 'user-2' },
-          action: 'update',
-        },
-        {
-          grants: {
-            resolve: () =>
-              Promise.resolve([
-                {
-                  source: { plugin: 'permission-sets', id: 'conditional' },
-                  resource: { type: 'user', id: '*' },
-                  action: 'update',
-                  policy: { type: 'unsupported-user-filter' },
-                },
-              ]),
-          },
-        },
-      ),
-    ).resolves.toMatchObject({ effect: 'deny' });
-    // Managing accounts is a person's only: every action says so, so no API key may be given or take one.
-    const { actions } = handler as unknown as {
-      actions: readonly { name: string; humanOnly?: unknown }[];
-    };
-    expect(actions.length).toBeGreaterThan(0);
-    for (const action of actions)
+    const resource = add.mock
+      .calls[0]?.[0] as import('@nocobase/authorization/core').ResourceDefinition;
+    expect(resource).toMatchObject({
+      id: 'users',
+      collection: 'user',
+      surface: 'settings',
+      usedOn: ['settings.users'],
+    });
+    const { view, ...writes } = resource.actions;
+    expect(view.risk).toBe('sensitive');
+    expect(view.humanOnly).toBeUndefined();
+    expect(view.agentDefault).toBeUndefined();
+    const management = Object.values(writes);
+    expect(Object.keys(writes).sort()).toEqual([
+      'assignRole',
+      'create',
+      'delete',
+      'disable',
+      'edit',
+      'enable',
+      'invite',
+      'resetPassword',
+      'revokeSessions',
+    ]);
+    for (const action of management)
       expect(action.humanOnly).toEqual({
         key: 'humanOnly.manageAccounts',
         ns: '@nocobase/app-plugin-users',

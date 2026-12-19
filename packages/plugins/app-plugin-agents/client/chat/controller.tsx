@@ -1938,14 +1938,24 @@ export class ChatController {
 const ControllerContext = createContext<ChatController | null>(null);
 export function ChatClientProvider({
   children,
+  controllerRef,
 }: {
   children?: ReactNode;
+  /** Receives the controller, for `ChatProvider`, which renders this provider inside itself. */
+  controllerRef?: { current: ChatController | null };
 }): ReactElement {
   const host = useApiClient();
   const controller = useMemo(
     () => new ChatController(new ChatApi(host)),
     [host],
   );
+  useLayoutEffect(() => {
+    if (!controllerRef) return undefined;
+    controllerRef.current = controller;
+    return () => {
+      if (controllerRef.current === controller) controllerRef.current = null;
+    };
+  }, [controllerRef, controller]);
   const lifetimesRef = useRef(new Map<ChatController, number>());
   useLayoutEffect(() => {
     controller.activate();

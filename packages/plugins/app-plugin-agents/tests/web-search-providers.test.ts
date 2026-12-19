@@ -1,5 +1,6 @@
 import { WEB_SEARCH_RETRIEVAL_INSTRUCTIONS } from '../server/online/search/prompts.js';
-import { createModelGateway } from '../server/online/gateway.js';
+import { classify, createModelGateway } from '../server/online/gateway.js';
+import { ollamaSearch } from '../server/online/search/ollama.js';
 import { createHarness, type Harness } from './harness.js';
 import {
   createServer,
@@ -8,6 +9,141 @@ import {
 } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MODEL_USER_AGENT } from '../server/online/providers.js';
+import { inspect } from 'node:util';
+
+describe('Ollama Cloud native web search', () => {
+  const apiKey = 'offline-ollama-sentinel';
+  const connection = {
+    provider: 'ollama',
+    baseUrl: 'https://ollama.com/api/',
+    apiKey,
+  } as const;
+  const query = 'Acme funding';
+  const model = { modelService: 'ollama', model: 'deepseek-v4.1-flash' };
+  const page = {
+    title: `Acme news ${apiKey}`,
+    url: 'https://news.example/acme',
+    content: `Acme raised funding. ${apiKey}`,
+  };
+  const adapter = (service = connection) =>
+    ollamaSearch(service, query, new AbortController().signal);
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('advertises Cloud search in the model catalog and returns safe evidence via the gateway', async () => {
+    const transport = vi.fn(() =>
+      Promise.resolve(
+        Response.json({
+          results: [
+            page,
+            { ...page, url: 'https://NEWS.example/acme' },
+            { ...page, url: 'javascript:alert(1)' },
+            { ...page, url: 'https://user:password@news.example/acme' },
+            { ...page, url: `https://news.example/${apiKey}` },
+          ],
+        }),
+      ),
+    );
+    vi.stubGlobal('fetch', transport);
+    const h = await createHarness();
+    try {
+      const { services, gateway } = h.services.models;
+      await services.create({
+        title: 'Ollama',
+        ...connection,
+        models: [{ value: model.model }],
+      });
+      expect((await gateway.catalog()).services).toContainEqual(
+        expect.objectContaining({
+          name: model.modelService,
+          models: [
+            expect.objectContaining({
+              value: model.model,
+              capabilities: { webSearch: true },
+            }),
+          ],
+        }),
+      );
+      const search = () =>
+        gateway.search({
+          model,
+          queries: [query],
+          signal: new AbortController().signal,
+          source: 'agents.webSearch',
+        });
+      expect(await search()).toEqual({
+        results: [
+          {
+            query,
+            status: 'success',
+            findings:
+              '[1] Acme news [redacted]\nAcme raised funding. [redacted]',
+            sources: [{ title: 'Acme news [redacted]', url: page.url }],
+          },
+        ],
+      });
+      expect(transport).toHaveBeenCalledExactlyOnceWith(
+        'https://ollama.com/api/web_search',
+        expect.objectContaining({
+          method: 'POST',
+          headers: new Headers({
+            authorization: `Bearer ${apiKey}`,
+            'content-type': 'application/json',
+            'user-agent': MODEL_USER_AGENT,
+          }),
+          body: JSON.stringify({ query, max_results: 10 }),
+          redirect: 'error',
+        }),
+      );
+
+      await services.update(model.modelService, {
+        baseUrl: 'https://ollama.com:443/api',
+      });
+      expect(
+        (await gateway.catalog()).services[0]?.models[0]?.capabilities,
+      ).toEqual({ webSearch: false });
+      await expect(search()).rejects.toMatchObject({ code: 'config' });
+      expect(transport).toHaveBeenCalledTimes(1);
+    } finally {
+      await h.close();
+    }
+  });
+
+  it('returns no evidence when Ollama finds no safe pages', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ results: [] }));
+    await expect(adapter()).resolves.toEqual({
+      query,
+      status: 'failed',
+      reason: 'noEvidence',
+    });
+  });
+
+  it.each([
+    [400, 'badResponse'],
+    [401, 'auth'],
+    [402, 'quota'],
+    [403, 'auth'],
+    [408, 'network'],
+    [429, 'rateLimit'],
+    [500, 'network'],
+  ])(
+    'classifies HTTP %i without exposing the upstream body',
+    async (status, code) => {
+      vi.stubGlobal('fetch', async () => new Response(apiKey, { status }));
+      const error = await adapter().catch((error: unknown) => error);
+      expect(classify(error)).toMatchObject({ code, status });
+      expect(inspect(error, { depth: 10 })).not.toContain(apiKey);
+    },
+  );
+
+  it('classifies transport errors without exposing the upstream cause', async () => {
+    vi.stubGlobal('fetch', () => {
+      throw new Error(apiKey);
+    });
+    const error = await adapter().catch((error: unknown) => error);
+    expect(classify(error).code).toBe('network');
+    expect(inspect(error, { depth: 10 })).not.toContain(apiKey);
+  });
+});
 
 interface Candidate {
   readonly provider: 'anthropic' | 'google';

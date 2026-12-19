@@ -110,7 +110,11 @@ export class SyncMailboxOperation {
       },
       'Mail synchronization step started.',
     );
-    const signal = AbortSignal.timeout(SYNC_STEP_TIMEOUT_MS);
+    const lost = new AbortController();
+    const signal = AbortSignal.any([
+      lost.signal,
+      AbortSignal.timeout(SYNC_STEP_TIMEOUT_MS),
+    ]);
     const account = await this.dependencies.store.getAccount(run.accountId);
     if (!account || account.status !== 'active') {
       await this.failSyncRun(
@@ -170,6 +174,7 @@ export class SyncMailboxOperation {
       return;
     }
     const stopLeaseHeartbeat = this.startLeaseHeartbeat(
+      lost,
       run.id,
       leaseToken,
       leaseMs,
@@ -177,6 +182,7 @@ export class SyncMailboxOperation {
     try {
       await this.executeStep(run, adapter, signal);
     } catch (error) {
+      if (lost.signal.aborted) return;
       if (await this.isCancelledOrRemoved(run)) return;
       const normalized = normalizeError(error);
       if (isCursorInvalid(normalized)) {
@@ -246,7 +252,7 @@ export class SyncMailboxOperation {
       }
       await this.failSyncRun(run, normalized, error);
     } finally {
-      stopLeaseHeartbeat();
+      await stopLeaseHeartbeat();
       if (adapter instanceof ImapSmtpAdapter)
         writeMailLog(
           this.dependencies.logger,
@@ -370,18 +376,27 @@ export class SyncMailboxOperation {
   }
 
   private startLeaseHeartbeat(
+    lost: AbortController,
     syncRunId: string,
     leaseToken: string,
     leaseMs: number,
-  ): () => void {
+  ): () => Promise<void> {
+    let renewal: Promise<void> | undefined;
     const interval = setInterval(
       () => {
-        void this.dependencies.store
+        if (renewal) return;
+        renewal = this.dependencies.store
           .renewSyncRunLease(
             syncRunId,
             leaseToken,
             new Date(Date.now() + leaseMs).toISOString(),
           )
+          .then((ok) => {
+            if (!ok) lost.abort();
+          })
+          .finally(() => {
+            renewal = undefined;
+          })
           .catch((error: unknown) => {
             writeMailLog(
               this.dependencies.logger,
@@ -398,7 +413,10 @@ export class SyncMailboxOperation {
       Math.max(1_000, Math.floor(leaseMs / 3)),
     );
     interval.unref();
-    return (): void => clearInterval(interval);
+    return async () => {
+      clearInterval(interval);
+      await renewal;
+    };
   }
 
   private async executeStep(
@@ -544,7 +562,10 @@ export class SyncMailboxOperation {
     }
     const page = unwrap(
       await adapter.listMessages({
-        providerFolderIds,
+        providerFolderIds:
+          adapter.identity?.type === 'gmail' && !run.policy.syncFolderIds
+            ? undefined
+            : providerFolderIds,
         receivedAfter: run.policy.receivedAfter,
         baselineCursor: run.baselineCursor,
         cursor: run.historyCursor,

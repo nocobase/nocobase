@@ -4,7 +4,10 @@ import {
   sharesRepo,
 } from './shares.js';
 import { runnerUIPage } from '../../online/agent/runner/projection.js';
+import { modelFailureDetailsSchema } from '../../../shared/model-failure.js';
 import { NativeMessages } from '../../online/agent/messages/projection.js';
+import type { OnlineAgentService } from '../../online/agent/service.js';
+import { jsonSafe } from '../../online/agent/messages/json.js';
 import { OnlineAgentConfigurator } from '../../online/agent/configuration.js';
 import { outputBlock, TERMINAL_RUN_STATUSES } from '@nocobase/agent-protocol';
 import {
@@ -93,7 +96,13 @@ import type { IdSource } from '../../kernel/ids.js';
 import { asJson, jsonObject } from '../../kernel/values.js';
 import type { People } from '../../kernel/people.js';
 import type { Tx, TxRunner } from '../../kernel/tx.js';
-import { type AgentService, findAgent, findAgents } from '../agents/index.js';
+import {
+  type AgentService,
+  chatAgentId,
+  findAgent,
+  findAgents,
+} from '../agents/index.js';
+import { PANEL_CHAT_SOURCES } from '../agents/chat-agents.js';
 import { agentNamesOf } from '../agents/agent.store.js';
 import { listPrices } from '../reports/prices.js';
 import { groupUsageTokens } from '../reports/usage-query.js';
@@ -161,7 +170,10 @@ import {
   type HistoryLine,
 } from './prompt.js';
 import { autoTitle, cleanTitle } from './titles.js';
-import { createConversationLinks } from './links.js';
+import {
+  createConversationLinks,
+  type ConversationLinksInternal,
+} from './links.js';
 import type { AppUIMessage, AppUIJson } from '../../../shared/online-agent.js';
 
 /** Events read per page while turning a run's events into messages. */
@@ -193,8 +205,14 @@ export interface ConversationServiceDeps {
   readonly people: People;
   readonly settings: ChatSettingsService;
   readonly contextKinds: PageContextKinds;
+  /** A native conversation needs the full trusted entry, never synthesized credentials from a user ID. */
+  readonly onlineAgent?: () => OnlineAgentService;
   /** Availability of the built-in model-backed chat capability. */
   readonly nativeAvailable?: () => Promise<boolean>;
+  /** The Chat Agents `audience` may talk to now, in the order offered: the chat panel offers online chats only then. */
+  readonly chatAgents?: (audience: ChatAudience) => Promise<readonly Agent[]>;
+  /** The model services' titles by name, for an online conversation whose Chat Agent is gone (`Service · model`). */
+  readonly modelServiceTitles?: () => Promise<ReadonlyMap<string, string>>;
   /** Transient Runner admission/finalization occupancy, in addition to persisted open runs. */
   readonly runnerBusy?: (sessionId: string) => boolean;
   /** Native process occupancy, combined with the authorized persisted row. */
@@ -295,7 +313,7 @@ function noticeText(
     case 'switchedToOnline':
       return `${name(notice.fromAgentId)} has no runner for you now, so ${name(notice.agentId)} answers until you switch back.`;
     case 'onlineFallbackUnavailable':
-      return `The online fallback agent cannot answer (${notice.reason}). This conversation stays with ${name(notice.fromAgentId)} while it waits for a runner.`;
+      return `The fallback Chat Agent cannot answer (${notice.reason}). This conversation stays with ${name(notice.fromAgentId)} while it waits for a runner.`;
     case 'switchedAgent':
       return `This conversation now uses ${name(notice.agentId)}. The conversation history is preserved.`;
     case 'switchedBack':
@@ -320,6 +338,21 @@ function refOf(record: ConversationRecord): ConversationRef {
     source: record.source,
     projectId: record.projectId ?? null,
   };
+}
+
+/** The id online conversations are created with (`agentId: 'online'`) and stand for while they have no Chat Agent. */
+const ONLINE_AGENT = 'online';
+
+/** Whether a conversation is answered by the application's own model agent, through a Chat Agent. */
+function isOnlineConversation(record: ConversationRecord): boolean {
+  return Boolean(jsonObject(record.metadata).onlineAgent);
+}
+
+/** The id of the Chat Agent an online conversation answers with: the one of its model service and model. */
+function chatAgentIdOf(record: ConversationRecord): string | null {
+  return isOnlineConversation(record) && record.modelService && record.model
+    ? chatAgentId(record.modelService, record.model)
+    : null;
 }
 
 function onlineExecution(
@@ -395,9 +428,17 @@ function runnerOf(id: string, runner: Runner | undefined): ConversationRunner {
   };
 }
 
+/** A runner a person may choose for a conversation, with whose it is. */
+function runnerChoiceOf(runner: Runner): ConversationRunner {
+  return {
+    ...runnerOf(runner.id, runner),
+    trust: runner.trust === 'team' ? 'team' : 'personal',
+  };
+}
+
 export function createConversationService(
   deps: ConversationServiceDeps,
-): ConversationService {
+): ConversationService & { readonly links: ConversationLinksInternal } {
   const { tx, ids, clock } = deps;
   const now = () => clock.now().toISOString();
   /** A message as the API answers it, its files' URLs under the application's base path. */
@@ -495,6 +536,52 @@ export function createConversationService(
     };
   }
 
+  /**
+   * The agent of an online conversation: its Chat Agent by name, a disabled or removed one included, which is shown as
+   * unavailable in a chat-panel conversation (the only kind Chat Agents govern). Without one (a conversation from before
+   * Chat Agents, or one whose model never had one), its model service and model: `Service · model`.
+   */
+  function chatAgentRef(
+    record: ConversationRecord,
+    agent: Agent | null,
+    titles: ReadonlyMap<string, string> | null,
+  ): ConversationAgent {
+    const id = chatAgentIdOf(record);
+    if (id && agent)
+      return {
+        ...agentRef(id, agent),
+        archived:
+          PANEL_CHAT_SOURCES.has(record.source ?? '') &&
+          agent.status !== 'enabled',
+      };
+    const service = record.modelService
+      ? (titles?.get(record.modelService) ?? record.modelService)
+      : null;
+    return {
+      id: id ?? ONLINE_AGENT,
+      name: [service, record.model].filter(Boolean).join(' · ') || null,
+      nameText: null,
+      avatar: null,
+      archived: false,
+    };
+  }
+
+  /** The services' titles, read only when an online conversation among `records` has no Chat Agent. */
+  async function missingChatAgentTitles(
+    records: readonly ConversationRecord[],
+    agents: ReadonlyMap<string, Agent | null>,
+  ): Promise<ReadonlyMap<string, string> | null> {
+    const missing = records.some(
+      (record) =>
+        isOnlineConversation(record) &&
+        record.modelService &&
+        !agents.get(chatAgentIdOf(record) ?? ''),
+    );
+    return missing && deps.modelServiceTitles
+      ? deps.modelServiceTitles()
+      : null;
+  }
+
   function runRef(runs: readonly Run[]): ConversationRun | null {
     const run = runs[runs.length - 1];
     return run
@@ -510,7 +597,7 @@ export function createConversationService(
     const ids = new Set<string>(defaultId ? [defaultId] : []);
     for (const record of records)
       for (const id of [
-        jsonObject(record.metadata).onlineAgent ? null : record.agentId,
+        isOnlineConversation(record) ? chatAgentIdOf(record) : record.agentId,
         record.fallbackFromAgentId,
       ])
         if (id) ids.add(id);
@@ -550,6 +637,7 @@ export function createConversationService(
       ));
     const runners = loaded?.runners ?? (await summaryRunners(conn, records));
     const machines = new Map(runners.map((runner) => [runner.id, runner]));
+    const titles = await missingChatAgentTitles(records, agents);
     return Promise.all(
       records.map(async (record) => ({
         id: record.id,
@@ -573,14 +661,12 @@ export function createConversationService(
               )
             : false,
         ),
-        agent: jsonObject(record.metadata).onlineAgent
-          ? {
-              id: 'online',
-              name: 'Online agent',
-              nameText: null,
-              avatar: null,
-              archived: false,
-            }
+        agent: isOnlineConversation(record)
+          ? chatAgentRef(
+              record,
+              agents.get(chatAgentIdOf(record) ?? '') ?? null,
+              titles,
+            )
           : agentRef(
               record.agentId,
               record.agentId ? (agents.get(record.agentId) ?? null) : null,
@@ -814,9 +900,12 @@ export function createConversationService(
     const conn = tx.read();
     const { record, share } = await conversationAccess(conn, userId, id);
     if (!share) return detailOf(conn, record);
-    const agent =
-      !jsonObject(record.metadata).onlineAgent && record.agentId
-        ? await findAgent(conn, record.agentId)
+    const online = isOnlineConversation(record);
+    const agentId = online ? chatAgentIdOf(record) : record.agentId;
+    const agent = agentId ? await findAgent(conn, agentId) : null;
+    const titles =
+      online && !agent && record.modelService && deps.modelServiceTitles
+        ? await deps.modelServiceTitles()
         : null;
     // Whitelist snapshot fields: no latest runner, project, execution, usage, wait or owner attention.
     return {
@@ -827,14 +916,9 @@ export function createConversationService(
       showInChatList: false,
       source: 'panel',
       mode: record.mode,
-      agent: jsonObject(record.metadata).onlineAgent
-        ? {
-            id: 'online',
-            name: 'Online agent',
-            nameText: null,
-            avatar: null,
-            archived: false,
-          }
+      // A Chat Agent is shown as its owner sees it: its name, avatar and whether it is still available.
+      agent: online
+        ? chatAgentRef(record, agent, titles)
         : {
             ...agentRef(record.agentId, agent),
             avatar: null,
@@ -1253,8 +1337,12 @@ export function createConversationService(
     });
   }
 
-  /** Deletes the runs of `ids` with everything they recorded. */
-  async function deleteRuns(
+  /**
+   * Retires the ended runs of `ids` once their conversation is gone: what they recorded (events, inputs, tokens,
+   * repositories, briefs) and their texts go, while the run rows and their usage stay for the usage report, so a month's
+   * costs still add up after its conversations were deleted.
+   */
+  async function retireRuns(
     conn: DatabaseConnection,
     ids: readonly string[],
   ): Promise<void> {
@@ -1262,7 +1350,6 @@ export function createConversationService(
       const chunk = ids.slice(start, start + 200);
       for (const name of [
         'agRunEvents',
-        'agRunUsage',
         'agRunInputs',
         'agRunTokens',
         'agRunRepos',
@@ -1271,29 +1358,41 @@ export function createConversationService(
         await conn.repository(name).deleteMany({
           filter: (f) => f.or(chunk.map((id) => f.string('runId').eq(id))),
         });
-      await runsRepo(conn).deleteMany({
+      await runsRepo(conn).updateMany({
         filter: (f) => f.or(chunk.map((id) => f.string('id').eq(id))),
+        values: {
+          summary: null,
+          failureDetail: null,
+          sessionId: null,
+          workDir: null,
+        },
       });
     }
   }
 
-  /** Ended runs of conversations deleted while those runs were still stopping, a batch at a time. */
+  /**
+   * Ended runs of conversations deleted while those runs were still stopping, a batch at a time: those still holding
+   * their inputs, which a retired run no longer has.
+   */
   async function purgeOrphanRuns(): Promise<void> {
     const conn = tx.read();
-    const ended = await runsRepo(conn).findMany({
-      filter: (f) =>
-        f.and([
-          f.string('subjectKind').eq(CONVERSATION_SUBJECT),
-          f.or(
-            TERMINAL_RUN_STATUSES.map((status) =>
-              f.string('status').eq(status),
-            ),
-          ),
-        ]),
-      sort: (sort) => sort.field('id').asc(),
-      limit: 500,
-    });
-    const subjects = [...new Set(ended.map((run) => String(run.subjectId)))];
+    const pending = await conn.query
+      .selectFrom('agRuns')
+      .select(['id', 'subjectId'])
+      .where('subjectKind', '=', CONVERSATION_SUBJECT)
+      .where('status', 'in', [...TERMINAL_RUN_STATUSES])
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('agRunInputs')
+            .select('agRunInputs.id')
+            .whereRef('agRunInputs.runId', '=', 'agRuns.id'),
+        ),
+      )
+      .orderBy('id')
+      .limit(500)
+      .execute<{ id: string; subjectId: string }>();
+    const subjects = [...new Set(pending.map((run) => String(run.subjectId)))];
     if (subjects.length === 0) return;
     const kept = new Set(
       (
@@ -1302,10 +1401,10 @@ export function createConversationService(
         })
       ).map((record) => String(record.id)),
     );
-    const orphans = ended
+    const orphans = pending
       .filter((run) => !kept.has(String(run.subjectId)))
       .map((run) => String(run.id));
-    if (orphans.length) await tx.run((unit) => deleteRuns(unit.conn, orphans));
+    if (orphans.length) await tx.run((unit) => retireRuns(unit.conn, orphans));
   }
 
   /**
@@ -1338,8 +1437,8 @@ export function createConversationService(
     await sessionsRepo(unit.conn).deleteMany({
       filter: { subjectKind: CONVERSATION_SUBJECT, subjectId: record.id },
     });
-    // Its finished runs and what they recorded; one still stopping goes once it ended (`purgeOrphanRuns`).
-    await deleteRuns(
+    // What its finished runs recorded, their usage kept; one still stopping is retired once it ended (`purgeOrphanRuns`).
+    await retireRuns(
       unit.conn,
       (
         await runsRepo(unit.conn).findMany({
@@ -1735,7 +1834,11 @@ export function createConversationService(
           await notice(
             unit,
             record,
-            { code: 'runFailed', runId: run.id, reason: run.failureReason },
+            {
+              code: 'runFailed',
+              runId: run.id,
+              reason: run.failureReason ?? 'unknown',
+            },
             run.id,
           );
         // The run's response now closes with its turn's footer, one revision on: a page showing it rereads it.
@@ -1887,8 +1990,8 @@ export function createConversationService(
       throw invalid(
         `content must be 1 to ${MESSAGE_CONTENT_MAX} characters, or empty with files.`,
       );
-    const links = deps.attachments;
-    if (attachmentIds.length > 0 && !links)
+    const attachments = deps.attachments;
+    if (attachmentIds.length > 0 && !attachments)
       throw invalid('This application takes no files in chat.', {
         field: 'attachmentIds',
       });
@@ -2090,8 +2193,8 @@ export function createConversationService(
           ...(realtime?.queue ? { queued: true } : {}),
         },
       });
-      if (links && attachmentIds.length > 0) {
-        const files = await links.attach(
+      if (attachments && attachmentIds.length > 0) {
+        const files = await attachments.attach(
           unit.conn,
           userId,
           { conversationId: id, messageId: message.id },
@@ -2138,6 +2241,12 @@ export function createConversationService(
         }))!,
       };
     });
+    const items =
+      realtime?.linkItems ??
+      request.context?.items ??
+      realtime?.workContext?.items;
+    if (items?.length)
+      links.linkFirstMessage(userId, id, Number(sent.message.seq), items);
     // A Runner-bound caller only needs the committed receipt. No fallible read follows admission.
     if (realtime) return { seq: sent.message.seq, run: sent.run };
     return {
@@ -2147,9 +2256,25 @@ export function createConversationService(
     } satisfies SendMessageResult;
   }
 
-  const service: ConversationService = {
+  const service: ConversationService & {
+    readonly links: ConversationLinksInternal;
+  } = {
     binding,
     shares,
+    async modelFailureDetails(userId, id, messageId) {
+      const conn = tx.read();
+      await owned(conn, userId, id);
+      const message = await messagesRepo(conn).findOne({
+        filter: { conversationId: id, id: messageId, role: 'assistant' },
+        select: (s) => s.fields('metadata'),
+      });
+      const details = modelFailureDetailsSchema.safeParse(
+        jsonObject(message?.metadata).modelFailureDetails,
+      );
+      if (!details.success || (!details.data.code && !details.data.status))
+        throw notFound('Message');
+      return details.data;
+    },
     async snapshotMessages(userId, id, query) {
       const conn = tx.read();
       const { record, share } = await conversationAccess(conn, userId, id);
@@ -2265,6 +2390,11 @@ export function createConversationService(
           : null;
       if (linked && linked.length === 0)
         return { items: [], nextCursor: null } satisfies ConversationPage;
+      const filtered =
+        query.agentId && query.agentId !== 'online'
+          ? await findAgent(conn, query.agentId)
+          : null;
+      const chatModel = filtered?.source === 'service' ? filtered.chat : null;
       const rows = await conversationsRepo(conn).findMany({
         filter: (f) =>
           f.and([
@@ -2282,7 +2412,14 @@ export function createConversationService(
               ? [
                   query.agentId === 'online'
                     ? f.string('agentId').eq('0')
-                    : f.string('agentId').eq(query.agentId),
+                    : chatModel
+                      ? // A Chat Agent's conversations carry no agent id: they name its model service and model.
+                        f.and([
+                          f.string('agentId').eq('0'),
+                          f.string('modelService').eq(chatModel.modelService),
+                          f.string('model').eq(chatModel.model),
+                        ])
+                      : f.string('agentId').eq(query.agentId),
                 ]
               : []),
             ...(query.mode
@@ -2338,7 +2475,35 @@ export function createConversationService(
       } satisfies ConversationPage;
     },
 
-    async create(userId, request, runnerConfig) {
+    async create(owner, request, runnerConfig) {
+      const userId = typeof owner === 'string' ? owner : owner.user.id;
+      const requested = request.agentId ?? request.config?.agentId;
+      if (
+        typeof owner !== 'string' &&
+        requested &&
+        !runnerConfig &&
+        (await findAgent(tx.read(), requested))?.source === 'service'
+      ) {
+        if (!deps.onlineAgent) throw invalid('Chat Agents are unavailable.');
+        if (
+          request.source &&
+          request.source !== 'panel' &&
+          !sources.has(request.source)
+        )
+          throw invalid('Unknown conversation source.');
+        const { config, ...options } = request;
+        const session = await deps.onlineAgent().realtime(owner, {
+          ...config,
+          ...options,
+          agentId: requested,
+          source: request.source ?? 'panel',
+          title:
+            request.title === undefined
+              ? undefined
+              : titleFor(request.title, CONVERSATION_TITLE_MAX),
+        });
+        return detail(userId, session.sessionId);
+      }
       const prepared = request.projectId
         ? await workspace?.prepare(userId)
         : undefined;
@@ -2647,7 +2812,8 @@ export function createConversationService(
       });
     },
 
-    async start(userId, request) {
+    async start(owner, request) {
+      const userId = typeof owner === 'string' ? owner : owner.user.id;
       if (!sources.has(request.source))
         throw invalid(
           `source must be one of ${
@@ -2663,11 +2829,43 @@ export function createConversationService(
         throw invalid(
           `The text is longer than a message may be (${MESSAGE_CONTENT_MAX} characters).`,
         );
-      const conversation = await service.create(userId, {
+      const conversation = await service.create(owner, {
         ...(request.agentId ? { agentId: request.agentId } : {}),
         ...(request.title ? { title: request.title } : {}),
         source: request.source,
       });
+      if (
+        conversation.mode === 'online' &&
+        typeof owner !== 'string' &&
+        deps.onlineAgent
+      ) {
+        const workContext = request.context
+          ? await deps.contextKinds.resolve(tx.read(), userId, request.context)
+          : undefined;
+        const agent = await deps
+          .onlineAgent()
+          .realtime(
+            workContext ? { ...owner, business: jsonSafe(workContext) } : owner,
+            { sessionId: conversation.id },
+          );
+        const seq = await agent.send(
+          [{ role: 'user', content: request.text }],
+          {
+            attachmentIds: [[...(request.attachmentIds ?? [])]],
+            clientId: request.clientId,
+            workContext,
+            linkItems: request.context?.items,
+          },
+        );
+        const message = await messagesRepo(tx.read()).findOne({
+          filter: { conversationId: conversation.id, seq },
+        });
+        return {
+          message: viewOf(message!),
+          run: null,
+          conversation: await detail(userId, conversation.id),
+        };
+      }
       return sendMessage(userId, conversation.id, {
         content: request.text,
         ...(request.attachmentIds
@@ -2820,7 +3018,7 @@ export function createConversationService(
         ? await workspace?.prepare(userId)
         : undefined;
       return (await selectableRunners(tx.read(), record, prepared)).map(
-        (runner) => runnerOf(runner.id, runner),
+        runnerChoiceOf,
       );
     },
 
@@ -3213,6 +3411,18 @@ export function createConversationService(
       const who: ChatAudience = limited && audience ? await audience() : 'all';
       const variableStates = await deps.eligibility.prepare(conn, agents, {});
       const now = clock.now().getTime();
+      // The Chat Agents offered while a chat model is configured; the first stands in for the default `online` agent
+      // (the team default when none is set, and a default saved before Chat Agents existed).
+      const chat =
+        (await deps.nativeAvailable?.()) && deps.chatAgents
+          ? await deps.chatAgents(who)
+          : [];
+      const defaultOf = (id: string | null) =>
+        id === ONLINE_AGENT ? (chat[0]?.id ?? null) : id;
+      const systemDefaultId = defaultOf(
+        settings.defaultAgentId ?? ONLINE_AGENT,
+      );
+      const myDefaultId = defaultOf(preferences.defaultAgentId);
       const catalog = await Promise.all(
         agents
           // People talk to the agents discovered from runners; an application's own agents do work of its own.
@@ -3240,8 +3450,9 @@ export function createConversationService(
               nameText: agent.nameText,
               descriptionText: agent.descriptionText,
               avatar: agent.avatar,
-              isSystemDefault: agent.id === settings.defaultAgentId,
-              isMyDefault: agent.id === preferences.defaultAgentId,
+              isSystemDefault: agent.id === systemDefaultId,
+              isMyDefault: agent.id === myDefaultId,
+              mode: 'runner',
               ...agentModelOf(agent),
               availability: availabilityOf(
                 agent,
@@ -3258,32 +3469,37 @@ export function createConversationService(
                 )
                 .slice(0, 3)
                 .map((runner) => runner.name),
+              // The same runners a conversation's first message may bind to (`runnerId`).
+              runners: eligible.map(runnerChoiceOf),
               personalOnly:
                 fitting.length > 0 &&
                 fitting.every((runner) => runner.trust !== 'team'),
             };
           }),
       );
-      if (await deps.nativeAvailable?.()) {
+      for (const agent of chat)
         catalog.push({
-          id: 'online',
+          id: agent.id,
+          name: agent.name,
+          description: agent.description,
+          nameText: agent.nameText,
+          descriptionText: agent.descriptionText,
+          avatar: agent.avatar,
+          mode: 'online',
+          ...(agent.chat
+            ? {
+                chatModel: {
+                  modelService: agent.chat.modelService,
+                  model: agent.chat.model,
+                },
+              }
+            : {}),
+          isSystemDefault: agent.id === systemDefaultId,
+          isMyDefault: agent.id === myDefaultId,
           runnerNames: [],
-          name: 'Online agent',
-          description: 'Chat with a configured model and registered tools.',
-          nameText: null,
-          descriptionText: null,
-          avatar: null,
-          isSystemDefault:
-            settings.defaultAgentId === 'online' || !settings.defaultAgentId,
-          isMyDefault: preferences.defaultAgentId === 'online',
           personalOnly: false,
-          availability: {
-            online: true,
-            reason: null,
-            onlineRunners: 0,
-          },
+          availability: { online: true, reason: null, onlineRunners: 0 },
         });
-      }
       return catalog;
     },
   };

@@ -41,7 +41,7 @@ The write methods take no body and need no token of their own. A write authentic
 
 `GET /api/notificationInApp/messages/unreadCount?byCategory=true` also answers `categories: [{ category, count }]`, the unread messages per category; messages without a category have no `category` key. The inbox page takes each category's name from `GET /api/notifications/preferences`.
 
-Durable inbox mutations publish a user-scoped realtime invalidation event. Clients use that event as a refetch signal and continue to treat the HTTP API as the authoritative inbox state.
+Durable inbox mutations publish a user-scoped realtime `inbox.changed` event that carries the recipient's new unread count (`unreadCount`) when the server could count it. Clients set the badge from that count without a request and refetch only the lists; an event without it is a refetch signal for every inbox query. The HTTP API stays the authoritative inbox state.
 
 Every operation runs behind the authentication plugin's `auth.required()` and takes the user only from its Better Auth session, never from the NocoBase session, so signing out ends inbox access at once. Reads and writes are constrained to that user; another user's message is reported as not found. Failures use the application's standard error body with domain `notificationInApp`; clients branch on `reason`:
 
@@ -66,7 +66,7 @@ Every operation runs behind the authentication plugin's `auth.required()` and ta
 | `useInboxUnreadByCategory()`         | The unread count of each category                                                                                                                     |
 | `useInboxUnreadCount()`              | The unread count                                                                                                                                      |
 | `useInboxActions()`                  | `{ mark(id, action), readAll(), pending }`: updates the cached list and count at once, restores them if the server refuses, refetches settled         |
-| `useInboxRefresh(extraTopics?)`      | Invalidates `inboxKeys.all` on the plugin's realtime signal, on reconnection and on window focus, and on each of `extraTopics`                        |
+| `useInboxRefresh(extraTopics?)`      | Sets the unread count an event carries and refreshes the lists; refreshes `inboxKeys.all` on other events, on reconnection and on `extraTopics`       |
 
 ```tsx
 import {
@@ -92,11 +92,11 @@ Prefer these hooks over calling `fetchInbox` and the mutation helpers from compo
 
 ## Client inbox page and header button
 
-Set `inboxRoute: false` to leave the inbox path to the application. Use `headerButton: false` to omit the plugin’s header action independently.
+Set `inboxRoute: false` to leave the inbox path to the application. Use `headerButton: false` to omit the plugin’s header action independently. `appBadge: (count) => …` receives the signed-in person's unread count whenever it changes, for an installed app's icon badge; the default template passes it to Web Push's `setAppBadge`. It runs with the header button, so `headerButton: false` turns it off too.
 
-Registering `@nocobase/app-plugin-notification-in-app/client` is enough: the plugin registers the route `inbox` at `/inbox` (signed in, no page grant, because the API answers each person's own messages only) and the header button `inbox` through `headerActions`. The button opens a popover with the latest messages, "Mark all read" and a link to the page; its badge is what waits on the viewer, in the `attention` tone, when a pending source counts anything, else the unread count, else nothing. The badge hook also keeps every inbox query fresh over realtime while the person is signed in, so the button, the page and every other open tab update together.
+Registering `@nocobase/app-plugin-notification-in-app/client` is enough: the plugin registers the route `inbox` at `/inbox` (signed in, no page grant, because the API answers each person's own messages only) and the header button `inbox` through `headerActions`. The button opens a popover with the latest messages, "Mark all read", which says so when it fails, a retry when the messages cannot load, and a link to the page; its badge is what waits on the viewer, in the `attention` tone, when a pending source counts anything, else the unread count, else nothing. The badge hook also keeps every inbox query fresh over realtime while the person is signed in, so the button, the page and every other open tab update together.
 
-The page is the master–detail inbox the UI Library block used to copy into the templates: a left rail with All, Unread, Pending and one entry per category; a list grouped as Pending, Today and Earlier; a detail pane that marks read or unread, deletes and opens the item's target. The view, the category and the selected item are in the URL (`?view=unread|todo`, `?category=`, `?item=`). Without a renderer for its kind an item shows its body and Open.
+The page is a two-column workspace on the whole content area (`layout: 'fullWidth'`), with the breadcrumb Inbox: a header with "Mark all as read"; a list column whose tabs choose Pending, Unread or All, with one type filter that lists the types and then the notification categories with their unread counts, grouped as Pending, Today and Earlier; and a detail pane that marks read or unread, deletes and opens the item's target. The columns sit side by side on a large screen (Tailwind's `lg`); a smaller one shows the list, then the selected item with a way back to the list. The view, the type, the category and the selected item are in the URL (`?view=unread|todo`, `?kind=`, `?category=`, `?item=`). Without a renderer for its kind an item shows its body and Open.
 
 ### Customizing it
 
@@ -104,7 +104,7 @@ The page is the master–detail inbox the UI Library block used to copy into the
 2. **Plugin options.** `notificationInApp({ headerButton: false })` leaves the header button out; `inboxPath: '/messages'` moves the page. The route keeps its name `inbox`.
 3. **Extension points.** Two lists, bound by the plugin's client service provider; register into them from your own client service provider's `boot()`:
    - **Entry renderers** (`inboxRenderersToken`): `app.container.resolve(inboxRenderersToken).register(defineInboxRenderer({ kinds: ['approval.requested'], icon, text, detail, actions }))`. A renderer matches an item by its notification `kind` first, else by its notice's `source` and `types`; it gives the icon, the wording, the detail and the actions, such as Approve and Reject through `DecisionActionsBar`.
-   - **Pending sources** (`inboxSourcesToken`): `resolve(inboxSourcesToken).register({ id, notices, waiting, pending, refreshTopics })`. `notices` says who sent each item and whether its decision still waits or how it ended ("Approved by Wang Fang"), `waiting` lists what waits on the viewer in full, `pending` counts it per category for the rail and the header badge. Several sources are combined: counts add up, and a failing source leaves the others.
+   - **Pending sources** (`inboxSourcesToken`): `resolve(inboxSourcesToken).register({ id, notices, waiting, pending, refreshTopics })`. `notices` says who sent each item and whether its decision still waits or how it ended ("Approved by Wang Fang"), `waiting` lists what waits on the viewer in full, `pending` counts it per category for the Pending tab and the header badge. Several sources are combined: counts add up, and a failing source leaves the others.
 4. **Replace the page.** `routeComponentOverrides: [{ routeId: INBOX_ROUTE_ID, componentLoader: () => import('./pages/my-inbox.js') }]` in the application's `client/plugins.ts` replaces the whole page (`INBOX_ROUTE_ID` is `'@nocobase/app-plugin-notification-in-app:inbox'`); `headerActionOverrides: [{ name: 'inbox', component: MyButton }]` (or `hidden: true`) replaces the button. A replacement can still render the exported `InboxPage` with its own `registry`, `source`, `title` or `detailToolbar`, or build on the `/client/inbox` hooks. The UI Library's inbox block is generated from this plugin's source, for an application that wants to copy the page and own it entirely.
 
 ## Development
@@ -131,3 +131,9 @@ Pass `target: { type: 'route', path: '/topics/123' }` for application navigation
 Run the target-column migration before using the updated inbox. It adds nullable JSON storage; existing `actionUrl` values are ignored and never converted. The old column is left unused. For multi-Channel sends, provide a complete message under each `messages` key, with an IM URL or links in email bodies as appropriate.
 
 Configure `notification.channels.inbox: { type: 'in-app' }`. Business code sends to people with `notify(kind, { to: userIds })` from `@nocobase/app-plugin-notification`: the in-app channel reaches every user by their ID and fills the item's `kind`, `category`, `sourceType` and `sourceId`. A direct send uses `messages: { inbox: { to: '123', title: 'Approved', body: 'Review the result' } }`. The native `to` value accepts one application user ID or a non-empty readonly array. Each user receives an independent Delivery and retry; no current user is inferred.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject notification-in-app --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject notification-in-app inbox notificationInAppListMessages`. The application loads its copy in place of the original.
+
+Pages: `inbox`.

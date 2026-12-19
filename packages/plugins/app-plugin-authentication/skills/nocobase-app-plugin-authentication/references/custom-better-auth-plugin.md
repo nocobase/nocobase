@@ -126,7 +126,7 @@ the browser. The session must be a Better Auth session so `auth.required()`,
 
 ## Storing the binding
 
-When the platform only yields standard provider data, reuse `account`: `providerId` identifies a stable configured provider, `accountId` is its subject, and `userId` identifies the application user. Better Auth 1.7.5 uses the unique pair `providerId + accountId`; the account table has no `issuer` column. Give distinct identity issuers distinct provider IDs, including separate tenants of the same platform, and continue verifying the protocol issuer and audience. Do not reuse a provider ID for a different issuer or merge identities by email. When the protocol needs queryable extras such as a tenant or device id, declare a model in the plugin's `schema` and create it with an application migration:
+When the platform only yields standard provider data, reuse `account`: `providerId` identifies a stable configured provider, `accountId` is its subject, and `userId` identifies the application user. Better Auth 1.7.21 finds an account by the pair `providerId + accountId`, which the authentication plugin's `account` table makes unique; the table has no `issuer` column. Give distinct identity issuers distinct provider IDs, including separate tenants of the same platform, and continue verifying the protocol issuer and audience. Do not reuse a provider ID for a different issuer or merge identities by email. When the protocol needs queryable extras such as a tenant or device id, declare a model in the plugin's `schema` and create it with an application migration:
 
 ```ts
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
@@ -159,6 +159,69 @@ export default migration;
 The plugin schema and the migration describe the same structure; change both
 together. Do not add physical foreign keys to the authentication tables.
 
+## Writing users and accounts in your own transaction
+
+When a sign-in must create or link a user together with writes of its own, such as permission sets or a profile it keeps, and all of it must commit or roll back as one, run them in one transaction with `Auth.withTransaction()` rather than through the endpoint context's adapters, which write on the main connection:
+
+```ts
+import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
+import { databaseManagerToken } from '@nocobase/db';
+import { APIError } from 'better-auth/api';
+
+const refused = () =>
+  APIError.from('FORBIDDEN', {
+    code: 'TICKET_SIGN_IN_REFUSED',
+    message: 'This sign-in was refused.',
+  });
+
+const auth = container.resolve(authenticationToken);
+const user = await container
+  .resolve(databaseManagerToken)
+  .connection()
+  .transaction((transaction) =>
+    auth.withTransaction(transaction, async (tx) => {
+      const key = { providerId: 'ticket', accountId: identity.subject };
+      const account = await tx.findAccount(key);
+      if (account) {
+        // Hold the user's row until commit, then decide only on what is read under the lock: the link may have been
+        // removed or moved, or the user disabled, while this transaction waited.
+        await tx.lockUser(account.userId);
+        const linked = await tx.findAccount(key);
+        const user = await tx.findUserById(account.userId);
+        if (
+          linked?.userId !== account.userId ||
+          !user ||
+          user.deletedAt != null ||
+          user.disabledAt != null ||
+          user.kind === 'service'
+        )
+          throw refused();
+        return user;
+      }
+      const created = await tx.createUserWithAccount(
+        { name: identity.name, email: identity.email, emailVerified: false },
+        key,
+      );
+      if (!created) throw refused(); // an account hook declined the link
+      await tx.connection.query
+        .insertInto('ticketProfile')
+        .values({ userId: created.user.id, tenant: identity.tenant })
+        .execute();
+      return created.user;
+    }),
+  );
+```
+
+The lock serializes only with code that takes it too: user deletion and the other account administration of the authentication plugin do, and every other writer of these accounts (an unlink endpoint of the plugin, for example) must lock the user before it changes them.
+
+- `withTransaction()` rejects a connection that is not a transaction. `tx.connection` is the same transaction, for the plugin's own writes.
+- Each operation writes through the transaction and Better Auth's adapters, so the configured `databaseHooks` and user initializers run; `authTransactionConnection()` returns the transaction in them. Only the profile fields (`name`, `email`, `emailVerified`, `image`, `username`) of what `createUserWithAccount()` and `updateUser()` are given are written.
+- `createUserWithAccount()` runs in a savepoint of its own and creates both or neither: it answers `null` when an account hook declines the link, and rejects, with the savepoint rolled back, when a user hook declines the user or a `before` hook or user initializer throws. Its `after` hooks run only once the caller's transaction commits, so a throw there rejects nothing. `linkAccount()` and `updateUser()` answer `null` when a hook declines them. Treat `null` as a refusal and throw.
+- A rejection of `work` reaches the caller; the transaction rolls back only when the caller lets it propagate, as above. Hooks Better Auth runs after a commit (`after` database hooks, refreshing cached sessions after `updateUser()`) wait for the outermost commit and are dropped on rollback; their failures do not reach the caller and do not stop the hooks after them. A hook's effects outside the database, such as mail sent from a `before` hook, are not rolled back.
+- Reads return users whatever their state: check `deletedAt`, `disabledAt` and `kind` (a service account never signs in) before signing anyone in, after `lockUser()` when the decision depends on it.
+- `tx` is valid only while `work` runs. `tx.betterAuth((context) => …)` hands the whole Better Auth context, bound to the transaction, to code that needs an operation the methods do not cover; it bypasses their field filtering and refusal handling, so keep it to trusted code and finish it inside `work`.
+- The operations authorize nothing: the plugin decides who may be created, linked or changed. Create the session after the commit, through the endpoint context, so that the session hooks see the committed user.
+
 ## Replay protection
 
 "Read then delete" races under concurrency. Hash the credential with a purpose
@@ -185,6 +248,10 @@ Add `ticketAuth({ ... })` to `plugins` in `server/config/auth.ts`; the
 endpoint becomes `POST /api/auth/sign-in/ticket` with no extra route. On the
 client, post the ticket through the Better Auth client's `$fetch` or the
 application API client, then call `refresh()` from `useAuthentication()`.
+
+The `message` of an `APIError` or of `$ERROR_CODES` is for logs and API callers; it never reaches the person through the plugin's client. `useAuthenticationErrorResolver()` from `@nocobase/app-plugin-authentication/client/actions` turns a failed call into `{ message, code }`, where `message` is the authentication plugin's localized text for codes it knows and a generic message otherwise, so a new code such as `TICKET_EXPIRED` arrives as `code` with the generic message. Translate the plugin's own codes in the page that calls the endpoint, from the application's locales, by `error.code`.
+
+To show the method on System settings › Authentication, add a row with `signInMethodsToken.add()` (see the Skill's `SKILL.md`). Its `describe()` reports only `enabled` or `notConfigured`: the `incomplete` status and `incompleteProviders` are computed only for `socialProviders` and `genericOAuth()` providers that lack a required setting, so a custom method that is missing its settings reports `notConfigured` with the `configPath` to fix.
 
 ## Tests
 

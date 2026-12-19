@@ -1,21 +1,12 @@
-/**
- * Personal settings › API keys › a key: what it is, when it expires and was last used, and what it can do, read-only.
- * Permissions its owner has lost show struck through as lapsed; they come back when the owner gets them again. A
- * personal key's permissions never change: the page offers rotate and revoke only.
- */
-import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { TriangleAlertIcon } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
-
+import { type ReactElement } from 'react';
+import { Link } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import type { ApiKeyDetailView, CreatedApiKey } from '../../shared/scopes.js';
 import {
   ConfirmDialog,
   ErrorAlert,
@@ -23,56 +14,33 @@ import {
   KeyScopeSummary,
   LastUsed,
   RotatedKeyDialog,
-} from '../components/key-parts.js';
-import { PermissionTable } from '../components/permission-table.js';
-import { RecordPicker } from '../components/record-picker.js';
-import { useApiKeysApi } from '../lib/api.js';
-import { API_KEYS_NAMESPACE } from '../namespace.js';
-import type { PersonalKeysOutletContext } from './personal-keys.js';
+} from '@nocobase/app-plugin-api-keys/client/key-components';
+import {
+  PermissionTable,
+  RecordPicker,
+} from '@nocobase/app-plugin-api-keys/client/key-components';
+
+import { usePersonalKeyDetail } from '@nocobase/app-plugin-api-keys/client/page-parts/personal-key-detail';
 
 export default function PersonalKeyDetailPage(): ReactElement {
-  const { t } = useTranslation(API_KEYS_NAMESPACE);
-  const { keyId = '' } = useParams();
-  const api = useApiKeysApi();
-  const toaster = useToaster();
-  const navigate = useNavigate();
-  const outlet = useOutletContext<PersonalKeysOutletContext | undefined>();
-  const [key, setKey] = useState<ApiKeyDetailView>();
-  const [error, setError] = useState<unknown>();
-  const [mayCreate, setMayCreate] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const [revoking, setRevoking] = useState(false);
-  const [rotating, setRotating] = useState(false);
-  const [rotated, setRotated] = useState<CreatedApiKey>();
-  const reload = useCallback(() => {
-    setError(undefined);
-    setRevision((value) => value + 1);
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([api.get(keyId), api.list()]).then(
-      ([detail, list]) => {
-        if (!active) return;
-        setKey(detail);
-        setMayCreate(list.meta.mayCreate);
-      },
-      (failure: unknown) => {
-        if (active) setError(failure);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [api, keyId, revision]);
-
-  // Permission check reads anyone's permissions, so it opens for an unrestricted role only.
-  const { can: mayCheck } = useCan('unrestricted');
-  const lapsedCount = (key?.lapsed ?? []).reduce(
-    (total, grant) => total + grant.actions.length,
-    0,
-  );
-
+  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  const {
+    keyId,
+    key,
+    error,
+    mayCreate,
+    reload,
+    revoking,
+    setRevoking,
+    rotating,
+    setRotating,
+    rotated,
+    setRotated,
+    mayCheck,
+    lapsedCount,
+    revokeKey,
+    rotateKey,
+  } = usePersonalKeyDetail(t);
   return (
     <PageContainer>
       <PageHeader
@@ -195,17 +163,7 @@ export default function PersonalKeyDetailPage(): ReactElement {
         action={t('personal.revoke')}
         destructive
         onCancel={() => setRevoking(false)}
-        onConfirm={async () => {
-          try {
-            await api.revoke(keyId);
-            toaster.show({ type: 'success', title: t('personal.revoked') });
-            setRevoking(false);
-            outlet?.reload();
-            void navigate('..', { relative: 'path' });
-          } catch {
-            toaster.show({ type: 'error', title: t('personal.revokeFailed') });
-          }
-        }}
+        onConfirm={revokeKey}
       />
       <ConfirmDialog
         open={rotating}
@@ -213,16 +171,7 @@ export default function PersonalKeyDetailPage(): ReactElement {
         description={t('personal.rotateDescription')}
         action={t('personal.rotate')}
         onCancel={() => setRotating(false)}
-        onConfirm={async () => {
-          try {
-            setRotated(await api.rotate(keyId));
-            setRotating(false);
-            reload();
-            outlet?.reload();
-          } catch {
-            toaster.show({ type: 'error', title: t('personal.rotateFailed') });
-          }
-        }}
+        onConfirm={rotateKey}
       />
       <RotatedKeyDialog
         created={rotated}

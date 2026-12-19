@@ -20,6 +20,16 @@ const jaJP: LocaleResource<typeof enUS> = {
     other: 'その他',
   },
   options: {
+    roles: {
+      title: 'ロールと権限',
+      view: '表示',
+      create: '作成',
+      edit: '編集',
+      delete: '削除',
+      assign: 'メンバーを割り当て',
+      humanOnly:
+        'ロールの変更はメンバーができることを変えるため、サインインした人だけが行えます。',
+    },
     defaultAndSharing: 'デフォルトのデータスコープを使用する',
     actions: {
       assign: '割り当ての管理',

@@ -13,9 +13,11 @@ export { appUIMessageText };
 import {
   AIToolRendererProvider as ToolRendererProvider,
   useAIToolRenderer as useToolRenderer,
+  useAIToolLookup as useToolLookup,
   getAIToolSourceMessage as toolSourceMessage,
 } from '../../../../packages/plugins/app-plugin-agents/client/chat/tool-renderer.js';
 export type {
+  AIToolLookup,
   AIToolPart,
   AIToolRendererContext,
   AIToolRendererMap,
@@ -27,9 +29,11 @@ export type {
 export const AIToolRendererProvider: typeof Chat.AIToolRendererProvider =
   ToolRendererProvider;
 export const useAIToolRenderer: typeof Chat.useAIToolRenderer = useToolRenderer;
+export const useAIToolLookup: typeof Chat.useAIToolLookup = useToolLookup;
 export const getAIToolSourceMessage: typeof Chat.getAIToolSourceMessage =
   toolSourceMessage;
 export { chatMessageSegments } from '../../../../packages/plugins/app-plugin-agents/client/chat/message-model.js';
+export { modelFailureReasons } from '../../../../packages/plugins/app-plugin-agents/shared/model-failure.js';
 import {
   CHAT_LAST_AGENT_STORAGE_KEY as CHAT_LAST_AGENT_KEY,
   readLastAgent,
@@ -61,6 +65,11 @@ import type {
 import type { ModelService } from '@nocobase/app-plugin-agents/shared/models';
 import { BotIcon } from 'lucide-react';
 import {
+  NO_RUN_TOOL_ACTIVITY as NO_TOOL_ACTIVITY,
+  runToolActivity as toolActivityOf,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/run-tool-activity.js';
+import { PROCESS_RUN_EVENTS } from './agent-chat-process-scenarios.js';
+import {
   type ContextType,
   createContext,
   useCallback,
@@ -72,7 +81,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { cn } from 'cn';
 import {
@@ -110,74 +119,6 @@ const zh =
   new URLSearchParams(window.location.search).get('lang') === 'zh-CN';
 const L = (en: string, cn: string): string => (zh ? cn : en);
 
-const AGENTS: readonly ChatAgent[] = [
-  {
-    id: 'assistant',
-    name: L('Assistant', '助手'),
-    description: 'Everyday coding and writing.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: true,
-    runnerNames: [L('Dev machine', '开发机')],
-    availability: online,
-    personalOnly: false,
-  },
-  {
-    id: 'coder',
-    name: L('Coding agent', '编码 Agent'),
-    description: 'Works in a repository on a runner.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: true,
-    isMyDefault: false,
-    runnerNames: [L('Dev machine', '开发机')],
-    availability: online,
-    personalOnly: false,
-  },
-  {
-    id: 'release',
-    name: L('Release manager', '发布经理'),
-    description: null,
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: false,
-    runnerNames: [],
-    availability: { online: false, reason: 'noRunner', onlineRunners: 0 },
-    personalOnly: true,
-  },
-  {
-    id: 'online',
-    name: L('Online agent', '在线 Agent'),
-    description: 'Chat with a configured model and registered tools.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: false,
-    runnerNames: [],
-    availability: { online: true, reason: null, onlineRunners: 0 },
-    personalOnly: false,
-  },
-];
-
-/** `?agents=online` or `?agents=runner` shows the panel with one kind of agent configured, and no switch. */
-function configuredAgents(): readonly ChatAgent[] {
-  const only =
-    typeof window === 'undefined'
-      ? null
-      : new URLSearchParams(window.location.search).get('agents');
-  return only === 'online'
-    ? AGENTS.filter((agent) => agent.id === 'online')
-    : only === 'runner'
-      ? AGENTS.filter((agent) => agent.id !== 'online')
-      : AGENTS;
-}
-
 const MODELS: readonly ModelService[] = [
   {
     name: 'demo',
@@ -209,6 +150,84 @@ const MODELS: readonly ModelService[] = [
     ],
   },
 ];
+
+/** A Chat Agent for each demo model, named as the model. */
+const CHAT_AGENTS: readonly ChatAgent[] = MODELS.flatMap((service) =>
+  service.models.map((model): ChatAgent => ({
+    id: `chat-${model.value}`,
+    name: model.label ?? model.value,
+    description: null,
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'online',
+    chatModel: { modelService: service.name, model: model.value },
+    isSystemDefault: false,
+    isMyDefault: false,
+    runnerNames: [],
+    availability: { online: true, reason: null, onlineRunners: 0 },
+    personalOnly: false,
+  })),
+);
+
+const AGENTS: readonly ChatAgent[] = [
+  {
+    id: 'assistant',
+    name: L('Assistant', '助手'),
+    description: 'Everyday coding and writing.',
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: false,
+    isMyDefault: true,
+    runnerNames: [L('Dev machine', '开发机')],
+    availability: online,
+    personalOnly: false,
+  },
+  {
+    id: 'coder',
+    name: L('Coding agent', '编码 Agent'),
+    description: 'Works in a repository on a runner.',
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: true,
+    isMyDefault: false,
+    runnerNames: [L('Dev machine', '开发机')],
+    availability: online,
+    personalOnly: false,
+  },
+  {
+    id: 'release',
+    name: L('Release manager', '发布经理'),
+    description: null,
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: false,
+    isMyDefault: false,
+    runnerNames: [],
+    availability: { online: false, reason: 'noRunner', onlineRunners: 0 },
+    personalOnly: true,
+  },
+  ...CHAT_AGENTS,
+];
+
+/** `?agents=online` or `?agents=runner` shows the panel with one kind of agent configured, and no switch. */
+function configuredAgents(): readonly ChatAgent[] {
+  const only =
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('agents');
+  return only === 'online'
+    ? AGENTS.filter((agent) => agent.mode === 'online')
+    : only === 'runner'
+      ? AGENTS.filter((agent) => agent.mode !== 'online')
+      : AGENTS;
+}
 
 function agentRef(id: string): ConversationDetail['agent'] {
   const agent = AGENTS.find((candidate) => candidate.id === id);
@@ -591,10 +610,10 @@ function initialStore(): Store {
           lastMessageAt: ago(2),
         },
       ),
-      // Online agent, idle: its last messages offer edit, copy and regenerate on hover; it consulted a runner agent.
+      // Chat Agent, idle: its last messages offer edit, copy and regenerate on hover; it consulted a runner agent.
       conversation(
         'release-plan',
-        'online',
+        'chat-fast',
         L('Plan the onboarding release', '规划新手引导发布'),
         {
           lastMessageAt: ago(3),
@@ -602,10 +621,10 @@ function initialStore(): Store {
           execution: { status: 'idle' },
         },
       ),
-      // Online agent, archived.
+      // Chat Agent, archived.
       conversation(
         'naming',
-        'online',
+        'chat-deep',
         L('Name the onboarding checklist', '给新手清单起名'),
         {
           lastMessageAt: ago(300),
@@ -635,6 +654,16 @@ function initialStore(): Store {
           lastMessageAt: ago(12),
         },
       ),
+      // A conversation someone shared with the viewer: a read-only snapshot with two long answers.
+      conversation(
+        'shared-answers',
+        'coder',
+        L('Shared: flaky test notes', '分享：不稳定测试笔记'),
+        {
+          lastMessageAt: ago(20),
+          snapshot: { cutoffSeq: 4, snapshotAt: ago(20) },
+        },
+      ),
       // Runner agent, archived after its run failed.
       conversation(
         'notes',
@@ -647,6 +676,44 @@ function initialStore(): Store {
       ),
     ],
     messages: {
+      'shared-answers': [
+        message(
+          'shared-answers',
+          1,
+          'user',
+          L(
+            'List what can make the sign-in test flaky.',
+            '列出登录测试不稳定的原因。',
+          ),
+        ),
+        message(
+          'shared-answers',
+          2,
+          'assistant',
+          Array.from(
+            { length: 42 },
+            (_, line) =>
+              `${line + 1}. A sign-in note, kept long enough to fold.`,
+          ).join('\n'),
+          { metadata: { agentId: 'coder' } },
+        ),
+        message(
+          'shared-answers',
+          3,
+          'user',
+          L('And how to fix each of them?', '每条怎么修？'),
+        ),
+        message(
+          'shared-answers',
+          4,
+          'assistant',
+          Array.from(
+            { length: 42 },
+            (_, line) => `${line + 1}. A fix note, kept long enough to fold.`,
+          ).join('\n'),
+          { metadata: { agentId: 'coder' } },
+        ),
+      ],
       'release-follow-up': [
         message(
           'release-follow-up',
@@ -681,7 +748,7 @@ function initialStore(): Store {
           'assistant',
           'Here are three: **First steps**, **Getting started** and **Welcome checklist**.',
           {
-            metadata: { agentId: 'online', sourceUserMessageId: 'naming-1' },
+            metadata: { agentId: 'chat-deep', sourceUserMessageId: 'naming-1' },
           },
         ),
       ],
@@ -756,7 +823,7 @@ function initialStore(): Store {
           ),
           {
             metadata: {
-              agentId: 'online',
+              agentId: 'chat-fast',
               sourceUserMessageId: 'release-plan-1',
             },
           },
@@ -869,6 +936,7 @@ const chats = new Map<string, SDKChat<Chat.AppUIMessage>>();
 const demoWatermarks = new Map<string, number>();
 const stopReplies = new Map<string, () => void>();
 let generation = 0;
+let scopedSeed = 0;
 function demoChat(id: string): SDKChat<Chat.AppUIMessage> {
   let chat = chats.get(id);
   if (!chat) {
@@ -1253,6 +1321,7 @@ const unavailable: Chat.ChatPanelValue = {
   conversationId: null,
   newAgentId: null,
   openChat: noop,
+  openScopedChat: async () => undefined,
   closeChat: noop,
   toggleChat: noop,
   setMode: noop,
@@ -1297,7 +1366,10 @@ const noSources: Chat.ChatSourcesValue = {
 export const useChatSources: typeof Chat.useChatSources = () =>
   useContext(SourcesContext) ?? noSources;
 
-export { useChatPages } from '../../../../packages/plugins/app-plugin-agents/client/chat/chat-pages.js';
+export {
+  sidePanelTarget,
+  useChatPages,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/chat-pages.js';
 
 export const useChatPageTracking: typeof Chat.useChatPageTracking = () =>
   useContext(PageContext);
@@ -1360,6 +1432,7 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     conversationId: null as string | null,
     newAgentId: null as string | null,
     agentMode: null as ConversationMode | null,
+    scoped: null as Chat.ChatScopedConversation | null,
   });
   const memoryKey = `demo:${memoryScope ?? ''}`;
   const [lastAgentId, setLastAgentId] = useState(() =>
@@ -1416,8 +1489,16 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     };
   }, []);
 
+  // Set while a full-page conversation shows (below): the block's header button opens the panel with no options,
+  // which on that page means its message box, as the plugin's Agent button does.
+  const pageFocusRef = useRef<(() => void) | null>(null);
+  const chatPageRef = useRef({ on: false, readOnly: false });
   const openChat = useCallback(
     (options: Chat.OpenChatOptions = {}) => {
+      if (chatPageRef.current.on && Object.keys(options).length === 0) {
+        if (!chatPageRef.current.readOnly) pageFocusRef.current?.();
+        return;
+      }
       const fresh =
         options.conversationId !== undefined &&
         (options.conversationId === null ||
@@ -1458,14 +1539,120 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     },
     [resetComposer],
   );
+  // As the plugin's provider: the scoped conversation is kept while it has no message or is about the same subject,
+  // and the open's own context and draft replace what an earlier one left.
+  const scopedRef = useRef<Chat.ChatScopedConversation | null>(null);
+  const openScopedChat = useCallback(
+    async ({ scope, subject, ...open }: Chat.OpenScopedChatOptions) => {
+      const previous = scopedRef.current;
+      const scoped =
+        previous &&
+        previous.conversationId === conversationRef.current &&
+        previous.scope === scope
+          ? previous
+          : null;
+      const reuse =
+        scoped !== null &&
+        ((subject !== undefined && scoped.subject === subject) ||
+          !store.messages[scoped.conversationId]?.length);
+      let id = scoped?.conversationId ?? '';
+      if (reuse) {
+        setPinned([]);
+        setContextChange((current) => ({
+          revision: (current?.revision ?? 0) + 1,
+          pin: open.pin,
+          uiSources: open.uiSources,
+        }));
+      } else {
+        const agent = CHAT_AGENTS[0];
+        id = `scoped-${Date.now().toString(36)}-${++scopedSeed}`;
+        const created = conversation(id, agent.id, '', {
+          title: null,
+          mode: 'online',
+          execution: { status: 'idle' },
+          lastMessageAt: new Date().toISOString(),
+        });
+        update((current) => ({
+          ...current,
+          conversations: [created, ...current.conversations],
+          messages: { ...current.messages, [id]: [] },
+        }));
+      }
+      openChat({ ...open, draft: open.draft ?? '', conversationId: id });
+      const next = { conversationId: id, scope, subject: subject ?? null };
+      scopedRef.current = next;
+      setState((current) => ({ ...current, scoped: next }));
+    },
+    [openChat],
+  );
   const closeChat = useCallback(
-    () => setState((current) => ({ ...current, open: false })),
+    () => setState((current) => ({ ...current, open: false, mode: 'docked' })),
     [],
   );
-  const toggleChat = useCallback(
-    () => setState((current) => ({ ...current, open: !current.open })),
+
+  // A full-page conversation (`ChatPageTracking`), as the plugin's provider keeps it: arriving closes the panel, which
+  // stays closed until the last page leaves; meanwhile the Agent button and ⌘J / Ctrl+J go to the page's composer,
+  // and do nothing on a read-only snapshot. "Open in side panel" returns to the location before the page.
+  const location = useLocation();
+  const pagesRef = useRef(0);
+  const [onChatPage, setOnChatPage] = useState(false);
+  const [pageReadOnly, setPageReadOnly] = useState(false);
+  useLayoutEffect(() => {
+    chatPageRef.current = { on: onChatPage, readOnly: pageReadOnly };
+  }, [onChatPage, pageReadOnly]);
+  const lastRef = useRef<string | null>(null);
+  const beforeRef = useRef<string | null>(null);
+  const outsideRef = useRef<string | null>(null);
+  const here = `${location.pathname}${location.search}${location.hash}`;
+  const hereRef = useRef(here);
+  useLayoutEffect(() => {
+    hereRef.current = here;
+  });
+  useEffect(() => {
+    if (pagesRef.current > 0) return;
+    beforeRef.current = lastRef.current;
+    lastRef.current = here;
+  }, [here]);
+  const tracking = useMemo<Chat.ChatPageTracking>(
+    () => ({
+      enter: (page) => {
+        if (pagesRef.current === 0) {
+          outsideRef.current =
+            lastRef.current === hereRef.current
+              ? beforeRef.current
+              : lastRef.current;
+          setState((current) =>
+            current.open
+              ? { ...current, open: false, mode: 'docked' }
+              : current,
+          );
+          setOnChatPage(true);
+        }
+        pagesRef.current += 1;
+        const focus = page?.focus ?? null;
+        if (focus) pageFocusRef.current = focus;
+        return () => {
+          pagesRef.current -= 1;
+          if (pageFocusRef.current === focus) pageFocusRef.current = null;
+          if (pagesRef.current === 0) {
+            setOnChatPage(false);
+            setPageReadOnly(false);
+          }
+        };
+      },
+      composer: (composer) => {
+        pageFocusRef.current = composer?.focus ?? null;
+        setPageReadOnly(composer?.readOnly === true);
+      },
+      returnTo: () => outsideRef.current,
+    }),
     [],
   );
+  const toggleChat = useCallback(() => {
+    if (onChatPage) {
+      if (!pageReadOnly) pageFocusRef.current?.();
+    } else setState((current) => ({ ...current, open: !current.open }));
+  }, [onChatPage, pageReadOnly]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent): void {
@@ -1481,8 +1668,12 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
   const panel = useMemo<Chat.ChatPanelValue>(
     () => ({
       ...state,
+      open: available && state.open && !onChatPage,
+      onChatPage,
+      chatPageReadOnly: onChatPage && pageReadOnly,
       available,
       openChat,
+      openScopedChat,
       closeChat,
       toggleChat,
       setMode: (mode) => setState((current) => ({ ...current, mode })),
@@ -1527,8 +1718,11 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
       lastAgentId,
       rememberAgent,
       state,
+      onChatPage,
+      pageReadOnly,
       available,
       openChat,
+      openScopedChat,
       closeChat,
       toggleChat,
       pinned,
@@ -1669,11 +1863,6 @@ export const ChatProvider: typeof Chat.ChatProvider = ({
     ],
   );
 
-  const tracking = useMemo<Chat.ChatPageTracking>(
-    () => ({ enter: () => noop, returnTo: () => null }),
-    [],
-  );
-
   return (
     <PanelContext.Provider value={panel}>
       <SourcesContext.Provider value={sources}>
@@ -1701,9 +1890,37 @@ function query<T>(data: T | undefined): never {
 export const useChatAgents: typeof Chat.useChatAgents = () =>
   query([...configuredAgents()]);
 
+export const useChatAgentsAvailable: typeof Chat.useChatAgentsAvailable = () =>
+  configuredAgents().some((agent) => agent.mode === 'online');
+
+// The demo's runners report no runtimes to switch to and the person keeps every agent's default effort.
+export const useDefaultChatAgent: typeof Chat.useDefaultChatAgent = (
+  picked = null,
+) => {
+  const panel = useChatPanel();
+  const agents = useChatAgents().data ?? [];
+  const first = agents.find((agent) => agent.mode === 'online') ?? null;
+  return {
+    agent:
+      picked === 'online'
+        ? first
+        : (newConversationAgent(agents, picked, panel.lastAgentId) ?? first),
+    agents,
+    ready: true,
+    loading: false,
+    chatAgentsAvailable: !!first,
+    remember: (id) => panel.rememberAgent?.(id),
+  };
+};
+
+export const useConversationRunners: typeof Chat.useConversationRunners = () =>
+  query([]);
+
+export const usePreferredEffort: typeof Chat.usePreferredEffort = () => null;
+
 export const useChatModels: typeof Chat.useChatModels = () =>
   query(
-    configuredAgents().some((agent) => agent.id === 'online')
+    configuredAgents().some((agent) => agent.mode === 'online')
       ? [...MODELS]
       : [],
   );
@@ -1820,7 +2037,7 @@ export const useConversationList: typeof Chat.useConversationList = (
           Boolean(item.archivedAt) === Boolean(filter.archived)) &&
         (!filter.agentId || item.agent.id === filter.agentId) &&
         (!filter.mode ||
-          (item.agent.id === 'online') === (filter.mode === 'online')) &&
+          (item.mode === 'online') === (filter.mode === 'online')) &&
         (!filter.source || item.source === filter.source) &&
         (!q ||
           (item.title ?? '').toLowerCase().includes(q) ||
@@ -1865,18 +2082,27 @@ export const useSendMessage: typeof Chat.useSendMessage = ({
   conversationId,
   agentId,
   source,
+  selectedModel,
   onCreated,
 }) =>
   useCallback(
     (input) => {
       let id = conversationId;
-      const agent = AGENTS.find((candidate) => candidate.id === agentId);
+      // A Chat Agent's chat is created as `online`, with the agent's model.
+      const agent = AGENTS.find((candidate) =>
+        agentId === 'online'
+          ? candidate.chatModel?.model === selectedModel?.model
+          : candidate.id === agentId,
+      );
       if (!id) {
         if (!agent) return false;
         id = `new-${Date.now().toString(36)}`;
         const created = conversation(id, agent.id, input.content.slice(0, 30), {
           source,
           lastMessageAt: new Date().toISOString(),
+          ...(agent.mode === 'online'
+            ? { mode: 'online', execution: { status: 'idle' } }
+            : {}),
         });
         update((current) => ({
           ...current,
@@ -1899,7 +2125,7 @@ export const useSendMessage: typeof Chat.useSendMessage = ({
       if (detail) void sdk.sendMessage(saved);
       return true;
     },
-    [conversationId, agentId, source, onCreated],
+    [conversationId, agentId, source, selectedModel, onCreated],
   );
 /** Preview-only destructive resend, using the same official SDK entry points as production. */
 export const useResendMessage: typeof Chat.useResendMessage = (
@@ -2065,6 +2291,55 @@ export const useConversationActions: typeof Chat.useConversationActions =
 export const useLiveRunEvents: typeof Chat.useLiveRunEvents = (runId) =>
   useStore().events[runId] ?? [];
 
+// The run's tool activity from the same in-memory events, through the plugin's own model.
+export const useRunToolActivity: typeof Chat.useRunToolActivity = (runId) => {
+  const stored = useStore().events;
+  const events =
+    runId === null ? undefined : (stored[runId] ?? PROCESS_RUN_EVENTS[runId]);
+  return useMemo(
+    () => (events ? toolActivityOf(events) : NO_TOOL_ACTIVITY),
+    [events],
+  );
+};
+
+export const useSavedToolOutput: typeof Chat.useSavedToolOutput = (
+  runId,
+  seq,
+  toolCallId,
+) => {
+  const events = useStore().events[runId] ?? PROCESS_RUN_EVENTS[runId] ?? [];
+  return useQuery(
+    {
+      queryKey: ['preview', 'savedToolOutput', runId, seq, toolCallId],
+      queryFn: () => {
+        const event = events.find(
+          (item) =>
+            item.seq === seq &&
+            item.type === 'toolResult' &&
+            item.meta?.toolUseId === toolCallId,
+        );
+        if (!event) throw new Error('The saved tool result is unavailable.');
+        return {
+          output: event.output ?? '',
+          truncated: event.truncated === true,
+        };
+      },
+      retry: false,
+    },
+    linkedPanelQueries,
+  );
+};
+// The preview has no run inputs to read: whether a retry repeats the message is unknown, so the card says to send it.
+export const useRetryCarries: typeof Chat.useRetryCarries = () => 'unknown';
+// Retrying a run is the server's; the preview has nothing to start again.
+export const useRetryRun: typeof Chat.useRetryRun = () => async () => {};
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/run-tool-activity.js';
+
 const SOURCES: readonly Chat.ConversationSourceOption[] = [
   { key: 'askAgent', label: 'Ask agent' },
   { key: 'home', label: 'Home page' },
@@ -2084,9 +2359,11 @@ export const useChatController: typeof Chat.useChatController = () =>
     resume: async () => {},
     finalize: async () => {},
     approve: async () => {},
+    withdraw: async () => {},
     isStopping: () => false,
     submissions: {
       blocked: () => false,
+      inFlight: () => false,
       snapshot: () => [],
       releaseUnknown: () => false,
     },
@@ -2099,7 +2376,7 @@ export {
 export { useChatScroll } from '../../../../packages/plugins/app-plugin-agents/client/chat/use-chat-scroll.js';
 
 // The linked-panel recipe reuses the public query cache for a passive usage snapshot.
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 export { chatKeys } from '../../../../packages/plugins/app-plugin-agents/client/chat/keys.js';
 const linkedPanelQueries = new QueryClient();
 export const agentsQueryClient: typeof Chat.agentsQueryClient = () =>
@@ -2132,6 +2409,8 @@ export const useChatApi: typeof Chat.useChatApi = () =>
       );
     },
     conversationLinks: async () => [],
+    // A shared snapshot reads its messages as the recipient may see them.
+    messages: async (id: string) => ({ items: store.messages[id] ?? [] }),
     usage: async () => ({
       inputTokens: 1200,
       cacheReadTokens: 8000,
@@ -2141,9 +2420,25 @@ export const useChatApi: typeof Chat.useChatApi = () =>
       costUsd: null,
     }),
   }) as unknown as ReturnType<typeof Chat.useChatApi>;
-export { isChatShortcut } from '../../../../packages/plugins/app-plugin-agents/client/chat/panel-state.js';
+export {
+  CHAT_PANEL_MAX_WIDTH,
+  CHAT_PANEL_MIN_WIDTH,
+  CHAT_PANEL_WIDTH_STORAGE_KEY,
+  clampPanelWidth,
+  isChatShortcut,
+  readPanelWidth,
+  writePanelWidth,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/panel-state.js';
 // The panel's extension points (`agents.slots`, `agents.components`) are the plugin's own registry, which needs no server.
 export {
   AgentSlotOutlet,
   replaceable,
 } from '../../../../packages/plugins/app-plugin-agents/client/ui-slots.js';
+export {
+  useAssociationOptions,
+  ConversationAssociationsProvider,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/associations.js';
+export {
+  useAgentSlot,
+  useAssociationKinds,
+} from '../../../../packages/plugins/app-plugin-agents/client/ui-registry.js';

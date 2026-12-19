@@ -1,8 +1,7 @@
 import { ApiClientError, useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
+  GripVerticalIcon,
   PlusIcon,
   Trash2Icon,
   UsersIcon,
@@ -32,15 +31,29 @@ import {
   type ResolvedUserScope,
   type UserScopeCondition,
 } from '../user-client.js';
-import { useUserScopeTypes, type UserScopeTypeDefinition } from './registry.js';
+import { AlwaysMultipleContext } from './choice-mode.js';
+import {
+  useUserScopeTypes,
+  type UserScopeScene,
+  type UserScopeTypeDefinition,
+} from './registry.js';
+
+const DEFAULT_SCENE: UserScopeScene = {
+  subject: false,
+  variables: false,
+  fields: [],
+};
 
 export interface UserScopePickerProps {
+  readonly scene?: UserScopeScene;
   /** The conditions, in the order the resolved people follow. */
   readonly value: readonly UserScopeCondition[];
   readonly onChange: (value: UserScopeCondition[]) => void;
   readonly disabled?: boolean;
   /** Shows the Preview button, which asks the server whom the complete conditions name. Defaults to true. */
   readonly preview?: boolean;
+  /** Offer multiple choices immediately in role and other choice fields, with no mode switch. */
+  readonly alwaysMultiple?: boolean;
   /** How many resolved people the preview names; the rest are counted. Defaults to 20. */
   readonly previewSize?: number;
   /**
@@ -86,7 +99,8 @@ type PreviewState =
       readonly errors: ConditionErrors;
     };
 
-type ConditionState = 'unknown' | 'invalid' | 'incomplete' | 'ready';
+type ConditionState =
+  'unknown' | 'invalid' | 'incomplete' | 'ready' | 'unavailable' | 'variables';
 
 /**
  * Edits a user scope: an ordered list of conditions, each one of the condition types registered on
@@ -98,7 +112,9 @@ export function UserScopePicker({
   value,
   onChange,
   disabled = false,
-  preview = true,
+  preview: showPreview = true,
+  scene = DEFAULT_SCENE,
+  alwaysMultiple = false,
   previewSize = 20,
   previewSubjectId,
   previewUnavailable,
@@ -108,7 +124,15 @@ export function UserScopePicker({
   const types = useUserScopeTypes();
   const api = useApiClient();
   const client = useMemo(() => new UsersClient(api), [api]);
-  const keys = useConditionKeys(value.length);
+  const keys = useConditionKeys(value);
+  const [dragging, setDragging] = useState<number>();
+  const [over, setOver] = useState<number>();
+  const list = useRef<HTMLOListElement>(null);
+  const sortable = !disabled && value.length > 1;
+  const endDrag = () => {
+    setDragging(undefined);
+    setOver(undefined);
+  };
   const idBase = useId();
   // The preview belongs to the configuration it was asked for: a different value, whether edited here or replaced by
   // the caller, shows none of it, and an answer that arrives after another preview started is dropped.
@@ -118,9 +142,27 @@ export function UserScopePicker({
     () => `${previewSubjectId ?? ''}:${scopeKey(value)}`,
     [value, previewSubjectId],
   );
-  const current = previewState?.key === valueKey ? previewState : undefined;
+  const offered = types.filter((type) => available(type, scene));
+  const states = value.map((condition) =>
+    conditionState(
+      types.find((item) => item.key === condition.type),
+      condition.params,
+      scene,
+    ),
+  );
+
+  const preview =
+    showPreview &&
+    !states.includes('variables') &&
+    !states.includes('unavailable');
+  const current =
+    preview && previewState?.key === valueKey ? previewState : undefined;
   const result = current?.status === 'done' ? current.result : undefined;
-  const errors: ConditionErrors = current?.errors ?? NO_ERRORS;
+  const errors = new Map(current?.errors);
+  states.forEach((state, index) => {
+    if (state === 'unavailable')
+      errors.set(index, t('userScopes.errors.unavailable'));
+  });
 
   const title = (type: UserScopeTypeDefinition) =>
     type.titleI18nKey
@@ -129,40 +171,50 @@ export function UserScopePicker({
 
   // An edit drops the preview and any answer still on its way, so the configuration can be previewed again even when
   // the edit is undone and the conditions match the ones that were being previewed.
-  const change = (next: UserScopeCondition[]) => {
+  const change = (
+    next: UserScopeCondition[],
+    list: readonly string[] = keys.list,
+  ) => {
     request.current += 1;
     setPreviewState(undefined);
+    keys.plan(next, list);
     onChange(next);
   };
 
   const add = (type: UserScopeTypeDefinition) => {
-    keys.insert(value.length);
-    change([...value, { type: type.key, params: type.defaultParams() }]);
+    change(
+      [...value, { type: type.key, params: type.defaultParams() }],
+      [...keys.list, create()],
+    );
   };
   const remove = (index: number) => {
-    keys.remove(index);
-    change(value.filter((_, position) => position !== index));
+    change(
+      value.filter((_, position) => position !== index),
+      keys.list.filter((_, position) => position !== index),
+    );
   };
-  const move = (index: number, offset: -1 | 1) => {
-    const target = index + offset;
-    if (target < 0 || target >= value.length) return;
-    keys.swap(index, target);
+  const move = (index: number, target: number) => {
+    if (!sortable || index === target || target < 0 || target >= value.length)
+      return;
     const next = [...value];
     next.splice(target, 0, ...next.splice(index, 1));
-    change(next);
+    const list = [...keys.list];
+    list.splice(target, 0, ...list.splice(index, 1));
+    change(next, list);
+  };
+  const cardAtPoint = (x: number, y: number) => {
+    const card = document
+      .elementFromPoint(x, y)
+      ?.closest<HTMLElement>('[data-condition-index]');
+    if (card && card.parentElement === list.current)
+      return Number(card.dataset.conditionIndex);
+    return undefined;
   };
   const replace = (index: number, params: unknown) => {
     const next = [...value];
     next[index] = { type: value[index].type, params };
     change(next);
   };
-
-  const states = value.map((condition) =>
-    conditionState(
-      types.find((item) => item.key === condition.type),
-      condition.params,
-    ),
-  );
 
   const runPreview = () => {
     const id = ++request.current;
@@ -216,14 +268,12 @@ export function UserScopePicker({
       ) : (
         <>
           {value.length > 1 && (
-            <p
-              id={`${idBase}-relation`}
-              className='text-sm text-muted-foreground'
-            >
+            <p id={`${idBase}-relation`} className='sr-only'>
               {t('userScopes.anyCondition')}
             </p>
           )}
           <ol
+            ref={list}
             className='flex flex-col gap-2'
             aria-label={t('userScopes.conditions')}
             {...(value.length > 1
@@ -242,58 +292,129 @@ export function UserScopePicker({
                 <li
                   key={keys.list[index]}
                   aria-label={label}
+                  data-condition-index={index}
+                  draggable={sortable}
+                  onPointerDownCapture={(event) => {
+                    if (!sortable || event.button !== 0 || !event.isPrimary)
+                      return;
+                    const card = event.currentTarget;
+                    const target = event.target as Element;
+                    if (!card.contains(target)) return;
+                    const control = target.closest(
+                      'button, input, textarea, select, a, label, [contenteditable=true], [role=combobox]',
+                    );
+                    const handle =
+                      control?.hasAttribute('data-sort-handle') ?? false;
+                    const canDrag = !control || handle;
+                    card.draggable = canDrag && event.pointerType === 'mouse';
+                    // Touch and pen drag only from the handle, so a finger anywhere else on the card scrolls the page.
+                    if (!handle || event.pointerType === 'mouse') return;
+                    event.preventDefault();
+                    if (control instanceof HTMLElement)
+                      control.focus({ preventScroll: true });
+                    card.setPointerCapture(event.pointerId);
+                    setDragging(index);
+                  }}
+                  onPointerMove={(event) => {
+                    if (
+                      dragging === index &&
+                      event.currentTarget.hasPointerCapture(event.pointerId)
+                    )
+                      setOver(cardAtPoint(event.clientX, event.clientY));
+                  }}
+                  onPointerUp={(event) => {
+                    if (
+                      dragging !== index ||
+                      !event.currentTarget.hasPointerCapture(event.pointerId)
+                    )
+                      return;
+                    const target = cardAtPoint(event.clientX, event.clientY);
+                    if (target !== undefined) move(index, target);
+                    endDrag();
+                  }}
+                  onLostPointerCapture={(event) => {
+                    if (
+                      event.target === event.currentTarget &&
+                      event.pointerType !== 'mouse'
+                    )
+                      endDrag();
+                  }}
+                  onPointerCancel={(event) => {
+                    // Native mouse dragging sends pointercancel after dragstart.
+                    if (event.pointerType !== 'mouse') endDrag();
+                  }}
+                  onDragStart={(event) => {
+                    const card = event.currentTarget;
+                    if (!sortable || !card.draggable || event.target !== card) {
+                      event.preventDefault();
+                      return;
+                    }
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', label);
+                    setDragging(index);
+                  }}
+                  onDragOver={(event) => {
+                    if (dragging === undefined) return;
+                    event.preventDefault();
+                    setOver(index);
+                  }}
+                  onDrop={(event) => {
+                    if (dragging === undefined) return;
+                    event.preventDefault();
+                    move(dragging, index);
+                    endDrag();
+                  }}
+                  onDragEnd={endDrag}
                   className={cn(
-                    'flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3',
+                    'group/condition flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3',
+                    dragging === index && 'opacity-50',
+                    over === index && dragging !== index && 'border-ring',
                     errors.has(index) && 'border-destructive',
                   )}
                 >
                   <div className='flex items-center gap-2'>
+                    {sortable && (
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        className='-ms-1 cursor-grab touch-none text-muted-foreground active:cursor-grabbing'
+                        aria-label={t('userScopes.reorder', { label })}
+                        data-sort-handle
+                        aria-keyshortcuts='ArrowUp ArrowDown'
+                        onKeyDown={(event) => {
+                          if (
+                            event.key !== 'ArrowUp' &&
+                            event.key !== 'ArrowDown'
+                          )
+                            return;
+                          event.preventDefault();
+                          move(
+                            index,
+                            index + (event.key === 'ArrowUp' ? -1 : 1),
+                          );
+                        }}
+                      >
+                        <GripVerticalIcon aria-hidden />
+                      </Button>
+                    )}
                     <span className='flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums'>
                       {index + 1}
                     </span>
                     <span className='min-w-0 flex-1 truncate text-sm font-medium'>
                       {type ? title(type) : condition.type}
                     </span>
-                    {index > 0 && (
-                      <Badge
-                        variant='outline'
-                        className='hidden sm:inline-flex'
-                      >
-                        {t('userScopes.or')}
-                      </Badge>
-                    )}
-                    <div className='flex shrink-0 items-center'>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon-sm'
-                        aria-label={t('userScopes.moveUp', { label })}
-                        disabled={disabled || index === 0}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ArrowUpIcon />
-                      </Button>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon-sm'
-                        aria-label={t('userScopes.moveDown', { label })}
-                        disabled={disabled || index === value.length - 1}
-                        onClick={() => move(index, 1)}
-                      >
-                        <ArrowDownIcon />
-                      </Button>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon-sm'
-                        aria-label={t('userScopes.remove', { label })}
-                        disabled={disabled}
-                        onClick={() => remove(index)}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    </div>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='icon-sm'
+                      className='opacity-0 group-hover/condition:opacity-100 group-focus-within/condition:opacity-100 [@media(hover:none)]:opacity-100'
+                      aria-label={t('userScopes.remove', { label })}
+                      disabled={disabled}
+                      onClick={() => remove(index)}
+                    >
+                      <Trash2Icon />
+                    </Button>
                   </div>
                   {!type || !Editor ? (
                     <p className='text-sm text-destructive'>
@@ -314,18 +435,21 @@ export function UserScopePicker({
                         />
                       }
                     >
-                      <Editor
-                        value={condition.params}
-                        label={label}
-                        disabled={disabled}
-                        {...(errors.has(index)
-                          ? {
-                              error: errors.get(index),
-                              errorId: `${idBase}-${index}-error`,
-                            }
-                          : {})}
-                        onChange={(params) => replace(index, params)}
-                      />
+                      <AlwaysMultipleContext.Provider value={alwaysMultiple}>
+                        <Editor
+                          scene={scene}
+                          value={condition.params}
+                          label={label}
+                          disabled={disabled}
+                          {...(errors.has(index)
+                            ? {
+                                error: errors.get(index),
+                                errorId: `${idBase}-${index}-error`,
+                              }
+                            : {})}
+                          onChange={(params) => replace(index, params)}
+                        />
+                      </AlwaysMultipleContext.Provider>
                     </EditorBoundary>
                   )}
                   {errors.has(index) && (
@@ -345,14 +469,14 @@ export function UserScopePicker({
       <div className='flex flex-wrap items-center gap-2'>
         <DropdownMenu>
           <DropdownMenuTrigger
-            disabled={disabled || types.length === 0}
+            disabled={disabled || offered.length === 0}
             render={<Button type='button' variant='outline' size='sm' />}
           >
             <PlusIcon />
             {t('userScopes.addCondition')}
           </DropdownMenuTrigger>
           <DropdownMenuContent className='w-auto min-w-48'>
-            {types.map((type) => (
+            {offered.map((type) => (
               <DropdownMenuItem key={type.key} onClick={() => add(type)}>
                 {title(type)}
               </DropdownMenuItem>
@@ -444,15 +568,33 @@ function scopeKey(value: readonly UserScopeCondition[]): string {
   }
 }
 
+function available(
+  type: UserScopeTypeDefinition,
+  scene: UserScopeScene,
+): boolean {
+  return (
+    (scene.types ? scene.types.includes(type.key) : !type.explicitOnly) &&
+    (!type.requires?.subject || scene.subject) &&
+    (!type.requires?.variables || scene.variables)
+  );
+}
+
 /** Whether a condition's saved parameters fit its type, and are complete enough to resolve. */
 function conditionState(
   type: UserScopeTypeDefinition | undefined,
   params: unknown,
+  scene: UserScopeScene,
 ): ConditionState {
   if (!type) return 'unknown';
   try {
     if (type.validate && !type.validate(params)) return 'invalid';
-    return (type.isComplete?.(params) ?? true) ? 'ready' : 'incomplete';
+    if (!available(type, scene)) return 'unavailable';
+    if (type.isComplete && !type.isComplete(params)) return 'incomplete';
+    const needs = type.needs?.(params);
+    if (needs?.subject && !scene.subject) return 'unavailable';
+    if (type.requires?.variables || needs?.variables?.length)
+      return scene.variables ? 'variables' : 'unavailable';
+    return 'ready';
   } catch {
     // A type without `validate` whose `isComplete` cannot read these parameters.
     return 'invalid';
@@ -539,37 +681,45 @@ let conditionKeys = 0;
 const create = (): string => `condition-${(conditionKeys += 1)}`;
 
 /** Stable React keys for the conditions, so an editor keeps its own state when its condition moves. */
-function useConditionKeys(length: number): {
+/**
+ * Stable React keys for the conditions. The picker's own edits (adding, removing, moving, editing one) keep each
+ * condition's key with it; any other value, such as a configuration loaded or replaced by the caller, gets fresh keys,
+ * even when it has as many conditions, so no editor keeps the state of a condition that is gone.
+ */
+function useConditionKeys(value: readonly UserScopeCondition[]): {
   readonly list: readonly string[];
-  insert(index: number): void;
-  remove(index: number): void;
-  swap(left: number, right: number): void;
+  /** Records the keys the next value from this picker's own edit takes. */
+  plan(next: readonly UserScopeCondition[], list: readonly string[]): void;
 } {
-  const [list, setList] = useState<string[]>(() =>
-    Array.from({ length }, create),
-  );
-  // A value replaced from outside, such as a loaded configuration, gets fresh keys.
-  let current = list;
-  if (list.length !== length) {
-    current = Array.from({ length }, (_, index) => list[index] ?? create());
-    setList(current);
+  const fresh = (length: number) => Array.from({ length }, create);
+  const [state, setState] = useState<{
+    readonly value: readonly UserScopeCondition[];
+    readonly key: string;
+    readonly list: readonly string[];
+    /** The keys the picker's own next edit gives its conditions, recorded by `plan`. */
+    readonly planned?: {
+      readonly key: string;
+      readonly list: readonly string[];
+    };
+  }>(() => ({ value, key: scopeKey(value), list: fresh(value.length) }));
+  let current = state;
+  if (state.value !== value) {
+    const key = scopeKey(value);
+    const plan = state.planned;
+    const list =
+      key === state.key && state.list.length === value.length
+        ? state.list
+        : plan?.key === key && plan.list.length === value.length
+          ? plan.list
+          : fresh(value.length);
+    current = { value, key, list };
+    setState(current);
   }
   return {
-    list: current,
-    insert: (index) =>
-      setList((keys) => [
-        ...keys.slice(0, index),
-        create(),
-        ...keys.slice(index),
-      ]),
-    remove: (index) =>
-      setList((keys) => keys.filter((_, position) => position !== index)),
-    swap: (left, right) =>
-      setList((keys) => {
-        const swapped = [...keys];
-        swapped.splice(right, 0, ...swapped.splice(left, 1));
-        return swapped;
-      }),
+    list: current.list,
+    plan: (next, list) => {
+      setState((old) => ({ ...old, planned: { key: scopeKey(next), list } }));
+    },
   };
 }
 
@@ -590,6 +740,8 @@ function scopeErrorMessage(error: unknown, t: (key: string) => string): string {
       return t('userScopes.errors.typeNotFound');
     case 'USER_SCOPE_REFERENCE_NOT_FOUND':
       return t('userScopes.errors.referenceNotFound');
+    case 'USER_SCOPE_VARIABLES_REQUIRED':
+      return t('userScopes.errors.unavailable');
     case 'USER_SCOPE_SUBJECT_REQUIRED':
       return t('userScopes.errors.subjectRequired');
     case 'INVALID_USER_SCOPE_PARAMS':

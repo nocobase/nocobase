@@ -64,6 +64,29 @@ describeIntegrationDatabases('Repository Filter field types', (context) => {
     },
   );
 
+  it('distinguishes adjacent bigInt members above the safe integer range', async () => {
+    await context.builder.createCollection('exactMembers', (c) => {
+      c.bigInt('key').primary().notNull();
+    });
+    const records = context.database.repository('exactMembers');
+    await records.createMany({
+      values: [{ key: '9007199254740992' }, { key: '9007199254740993' }],
+    });
+    expect(
+      await records.findMany({
+        filter: (f) => f.number('key').in(['9007199254740993', 1]),
+      }),
+    ).toEqual([{ key: '9007199254740993' }]);
+    for (const members of [
+      ['9007199254740993'],
+      ['9007199254740993', '9007199254740994'],
+    ]) {
+      expect(
+        await records.count({ filter: (f) => f.number('key').in(members) }),
+      ).toBe(1);
+    }
+  });
+
   it('filters time equality and nulls without treating them as dates', async () => {
     await context.builder.createCollection('filterTimes', (c) => {
       c.string('key').primary().notNull();

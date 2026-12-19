@@ -15,10 +15,10 @@ Submission history is available through `MailService.listSubmissions()`, and `GE
 | `pending`    | Waiting, possibly for scheduled time; cancellable before a worker claims it                 |
 | `submitting` | Submission in progress; observe its result                                                  |
 | `accepted`   | Provider accepted the request; not proof of recipient delivery or reading                   |
-| `failed`     | Inspect the error and retry eligibility; supported retries reuse the stored snapshot        |
+| `failed`     | Inspect the error, then retry or cancel it; supported retries reuse the stored snapshot     |
 | `unknown`    | Provider may have accepted it; confirm provider-side outcome before deciding further action |
 
-Use `POST /api/mail/submissions/:submissionId/retry` or `/cancel` for eligible persisted submissions. Accepted and unknown submissions cannot be retried or cancelled through these actions. Older records whose snapshots were cleared cannot recover recipient details or be retried. Do not implement retry as “send a new message” for every terminal status.
+Use `POST /api/mail/submissions/:submissionId/retry` for a `failed` submission and `/cancel` for a `pending` (including scheduled) or `failed` one. Submitting, accepted and unknown submissions cannot be retried or cancelled through these actions. Older records whose snapshots were cleared cannot recover recipient details or be retried. Do not implement retry as “send a new message” for every terminal status.
 
 SMTP can accept some recipients and reject others. The submission remains `accepted` with `SMTP_RECIPIENTS_REJECTED`, accepted/rejected recipient lists and `retryable: false`. Present the partial outcome; only rejected recipients belong in a new send. Avoid resending to everyone based on the presence of an error field.
 

@@ -139,7 +139,7 @@ RUN set -eux; \
       rpm_tools='rpm2cpio cpio'; \
     fi; \
     apt-get update; \
-    apt-get install -y --no-install-recommends libpq5 libreadline8 liblz4-1 libzstd1 libssl3 libncurses6 mariadb-client-core ${rpm_tools}; \
+    apt-get install -y --no-install-recommends libpq5 libreadline8 liblz4-1 libzstd1 libssl3 libncurses6 mariadb-client-core pigz ${rpm_tools}; \
     cd /tmp; \
     apt-get download "postgresql-client-${POSTGRES_CLIENT_MAJOR}" mariadb-client ${mysql}; \
     dpkg -x postgresql-client-*.deb postgresql; \
@@ -161,6 +161,7 @@ RUN set -eux; \
     rm -rf /tmp/*; \
     apt-get purge -y --auto-remove curl gnupg ${rpm_tools}; \
     rm -rf /var/lib/apt/lists/*; \
+    tar --version; pigz --version; \
     pg_dump --version; psql --version; mariadb-dump --version; mysqldump --version; mysql --version
 # The client is not tied to a mount path; the container picks one at run time with -e APP_BASE_PATH=<path>. The default
 # is spelled out rather than left to the server because the health check below has to probe the same path.

@@ -18,7 +18,7 @@ export function SkillsSelect({
   readonly disabled?: boolean;
   readonly onChange: (skillIds: string[]) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
   const skills = useQuery({
     queryKey: agentsKeys.skills,

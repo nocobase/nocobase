@@ -661,6 +661,8 @@ export async function lastSummary(
             f.string('subjectId').eq(key.subjectId),
             f.string('status').eq('completed'),
             f.string('id').ne(exceptRunId),
+            // A Chat Agent turn has no summary to carry on from.
+            f.string('agentType').ne('online'),
           ]),
         sort: (sort) => [
           sort.field('finishedAt').desc(),

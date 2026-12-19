@@ -9,7 +9,12 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { AppConfig, createAppPaths } from '../src/config/index.js';
-import { DriveProvider, driveManagerToken } from '../src/drive/index.js';
+import {
+  defineDriveConfig,
+  DriveProvider,
+  driveManagerToken,
+  registerDriveConfig,
+} from '../src/drive/index.js';
 import type { AppPluginApplication } from '../src/plugins/index.js';
 
 let root: string;
@@ -82,6 +87,67 @@ it.each(['custom', 's3'])(
     await provider.shutdown();
   },
 );
+
+it('captures the stored default after registration and keeps deployment disks protected', async () => {
+  const drive: AppDriveConfig = {
+    default: 'local',
+    disks: {
+      local: { driver: 'fs', visibility: 'private', location: root },
+      inherited: {
+        driver: 'fs',
+        visibility: 'private',
+        location: 'storage/uploads/inherited',
+      },
+    },
+  };
+  const app = await application(drive);
+  const config = app.config as AppConfig;
+  registerDriveConfig(config, app.paths.storageDir);
+  config.defineSections(
+    new Map([
+      ['drive', defineDriveConfig(drive, { protected: ['archive'] }).rules!],
+    ]),
+  );
+  const provider = new DriveProvider(app);
+  provider.register();
+  await config.attachStore({
+    name: 'test',
+    shared: false,
+    read: async () => ({
+      revision: '1',
+      entries: {
+        'drive.default': 'photos',
+        'drive.disks.inherited.visibility': 'public',
+        'drive.disks.photos.driver': 'fs',
+        'drive.disks.photos.visibility': 'private',
+        'drive.disks.photos.location': 'storage/uploads/photos',
+      },
+    }),
+    write: async () => {
+      throw new Error('Unexpected write');
+    },
+  });
+  await provider.boot();
+  try {
+    expect(existsSync(app.paths.storage('uploads/inherited'))).toBe(true);
+    expect(config.namedEntries()[0].protected).toEqual(['local', 'archive']);
+    await expect(
+      config.update(
+        [{ op: 'set', path: 'drive.disks.archive', value: drive.disks.local }],
+        { expectedRevision: '1', dryRun: true },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_PATH_NOT_WRITABLE' });
+    const disk = app.container.resolve(driveManagerToken).use();
+    await disk.put('image.txt', 'stored');
+    expect(existsSync(app.paths.storage('uploads/photos/image.txt'))).toBe(
+      true,
+    );
+    expect(await disk.get('image.txt')).toBe('stored');
+    await disk.delete('image.txt');
+  } finally {
+    await provider.shutdown();
+  }
+});
 
 it('boots with only a factory and never creates an unused driver during shutdown', async () => {
   const factory = vi.fn(() => {

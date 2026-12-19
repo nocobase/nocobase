@@ -26,6 +26,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Falha na negociação TLS de {{protocol}}. Verifique SSL/STARTTLS e a porta.',
     connectionConnectionFailed:
       'Falha na conexão {{protocol}}. Verifique o servidor e a rede.',
+    connectionHostNotAllowed:
+      'O endereço do servidor {{protocol}} não é permitido. Use o endereço público do servidor do provedor de e-mail.',
     connectionConnectionLost:
       'A conexão {{protocol}} foi perdida. Tente novamente.',
 
@@ -61,6 +63,19 @@ const ptBR: LocaleResource<typeof enUS> = {
     messageNotFound: 'A mensagem de correio não foi encontrada.',
     authorizationStateRequired:
       'O estado de autorização de correio é necessário.',
+    settingsChanged:
+      'A configuração acabou de ser alterada por outra pessoa. Atualize e tente novamente.',
+    settingsStoreDisabled:
+      'Este aplicativo não tem armazenamento de configuração, portanto as configurações só podem ser alteradas em config.yml.',
+    settingsSecretKeys:
+      'Defina secrets.keys em config.yml antes de salvar um segredo aqui.',
+    settingsRejected:
+      'A configuração não aceitou estes valores. Verifique-os e tente novamente.',
+    providerNameTaken: 'Este nome já está em uso.',
+    providerInUse: 'Ainda há contas conectadas por este provedor.',
+    providerNotDeletable:
+      'Este provedor faz parte da implantação e só pode ser desativado.',
+    providerNotFound: 'Este provedor não existe mais.',
   },
 };
 

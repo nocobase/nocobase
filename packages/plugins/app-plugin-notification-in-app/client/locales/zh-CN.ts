@@ -39,13 +39,14 @@ const zhCN: InAppNotificationClientResource = {
       today: '今天',
     },
     detailsUnavailable: '部分站内信详情加载失败。',
-    loadFailed: '无法加载收件箱',
+    loadFailed: '无法加载站内信',
     loadFailedDescription: '请检查网络后重试。',
     loadMore: '加载更多',
     loading: '加载中',
     noMatchDescription: '清除筛选，查看所有类型。',
     nothingSelected: '选择一条查看',
     notification: '通知',
+    notificationCategories: '通知分类',
     open: '打开',
     outcomes: {
       approved: '已批准',
@@ -54,6 +55,7 @@ const zhCN: InAppNotificationClientResource = {
     },
     pendingDecisions: '{{count}} 项待处理',
     readAll: '全部标为已读',
+    readAllFailed: '全部标为已读失败，请稍后重试。',
     request: {
       approve: '批准',
       commentFor: '{{action}}：{{title}}',

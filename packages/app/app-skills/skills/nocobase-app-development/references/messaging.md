@@ -35,7 +35,7 @@ Enqueue after the inbox commits and a crash in between loses the hand-over. A re
 
 ## Prerequisites in the application
 
-Both application templates have everything below. Check that it is still there before relying on it:
+The Default template has everything below. Check that it is still there before relying on it:
 
 1. `server/app.ts` registers `MessageBrokerServiceProvider` from `@nocobase/app-server/message-broker`. It creates the service under `messageBrokerServiceToken` and sets it up in `start()`, after every plugin provider has booted.
 2. `server/plugins.ts` registers `@nocobase/app-plugin-message-broker/server`, which adds the outbox and inbox tables through its migration and runs the outbox relay. Without it, `publish(…, { transaction })` and `inbox: true` fail with an error that names `@nocobase/app-plugin-message-broker`. Run `pnpm nocobase db apply` after adding it.

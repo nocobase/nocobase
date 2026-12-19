@@ -32,14 +32,14 @@ demoMode:
 
 The example assigns `demo.members` once through `createAccount.permissionSets`. The framework's default `app` role scope is optional; do not also assign that same Permission Set through `roleScopes.app`, which would duplicate its assignment. If an application requires a role scope, adapt `roleScopes` in `business.ts` and the account factory together so each Permission Set is assigned by exactly one mechanism. Use an existing real administrator to generate data.
 
-Every page declares `authz`: a protected page without it is open only to unrestricted identities such as root, so visitors would be refused. Add the business page to the business routes in `client/routes.ts`, using page access:
+Every page declares `authz`: a protected page without it is open only to unrestricted identities such as root, so visitors would be refused. Add the business page to the business routes in `client/routes.ts`, using `pageAccess` from `@nocobase/authorization/core/access`.
 
 ```ts
 {
   name: 'demoProjects',
   path: '/demo-projects',
   auth: 'required',
-  authz: { resource: { type: 'page', id: 'demoProjects' }, action: 'access' },
+  authz: pageAccess('demoProjects'),
   componentLoader: () => import('./pages/demo-projects.js'),
   navigation: { title: 'exampleDemo.title' },
 },
@@ -48,6 +48,7 @@ Every page declares `authz`: a protected page without it is open only to unrestr
 Add the management page to the application's existing System management group, not as a top-level business entry. In the template that group is the `settings` route in `client/pages/settings/routes.ts`; register that contribution in `client/routes.ts` if the application has not yet done so. Build its demo children with the plugin's helper and spread `...demoManagementRoutes` into the existing group's `children`:
 
 ```ts
+import { pageAccess } from '@nocobase/authorization/core/access';
 import { demoModeRoutes } from '@nocobase/app-plugin-demo-mode/client';
 
 const demoManagementRoutes = demoModeRoutes([
@@ -55,10 +56,7 @@ const demoManagementRoutes = demoModeRoutes([
     name: 'settingsDemoMode',
     path: '/demo-mode',
     auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'demoMode.data' },
-      action: 'read',
-    },
+    authz: pageAccess('settings.demoMode'),
     navigation: { title: 'exampleDemo.management' },
     breadcrumb: { title: 'exampleDemo.management' },
     componentLoader: () => import('./demo-mode.js'),
@@ -68,7 +66,7 @@ const demoManagementRoutes = demoModeRoutes([
 
 `defineDemoModeConfig()` publishes `demoMode.enabled` to the browser. `demoModeRoutes()` includes these routes only when that flag is `true`, so ordinary deployments have neither the menu nor a directly accessible management route, even for root. Existing applications must wrap their own demo route declarations with this helper; registering the plugin alone cannot change application-owned menus. Verify both enabled and disabled deployments after integration.
 
-The generated visitor Permission Set grants `page:demoProjects/access`. Keep normal business-page authorization enabled. Give page viewers `settings:demoMode.data/read` and `settings:demoMode.configuration/read` through the host's authorization mechanism. API mutations additionally need the corresponding `manage` or `configure` action. Do not add a page grant for the management route: it uses settings authorization. Outside Demo Mode these settings items are not registered; see [management access](../SKILL.md#management-access). The page is read-only for every account and has no generation, clear, reset or dataset language controls.
+The visitor role grants `page:demoProjects/access` and `demoProjects/read`. Give management page viewers `page:settings.demoMode/access`, `demoMode.data/read` and `demoMode.configuration/read`. Mutations also require the corresponding human-only `manage` action. Outside Demo Mode these settings items are not registered; see [management access](../SKILL.md#management-access). The page is read-only for every account and has no generation, clear, reset or dataset language controls.
 
 Create `client/pages/settings/demo-mode.tsx` using the public component:
 

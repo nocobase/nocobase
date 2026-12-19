@@ -1,3 +1,4 @@
+import { pageAccess } from '@nocobase/authorization/core';
 import type { ClientApplication } from '@nocobase/app-client';
 import type { ClientServiceProviderConstructor } from '@nocobase/app-client/plugins';
 import { AUTHORIZATION_NAMESPACE } from '@nocobase/app-plugin-authorization/client';
@@ -20,10 +21,7 @@ export class DefaultAccessServiceProvider extends ServiceProvider<ClientApplicat
         ns: AUTHORIZATION_NAMESPACE,
       },
       order: 10,
-      authz: {
-        resource: { type: 'settings', id: 'authorization.default-access' },
-        action: 'read',
-      },
+      authz: pageAccess('settings.defaultAccess'),
       component: loadDefaultAccessRules,
     });
     return Promise.resolve();

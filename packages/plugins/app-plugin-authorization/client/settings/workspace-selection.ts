@@ -1,11 +1,10 @@
 import type { LocalizedText } from '../authorization-client.js';
-import type { PermissionRisk } from '#components/permission-editor';
+import type { PermissionRisk } from '../components/permission-editor.js';
 
 /**
- * The business objects an application implements and the pages that use them, which the role editor lists. The
- * application passes it as the plugin's `workspace` option and updates it whenever it adds a business feature: give
- * each action a localized description, map each page's primary and related objects, and name additional scope slots
- * with registered collection titles.
+ * @deprecated Register resources with `authz.resources.define`. The role editor reads the server catalog.
+ *
+ * Kept for applications that still pass a workspace selection.
  */
 export interface PermissionWorkspaceSelection {
   /**
@@ -53,7 +52,7 @@ export interface PermissionWorkspaceSelection {
       }
     >
   >;
-  /** Composite management resources owned by each settings route, including operations without a route of their own. An initial record access applies only when a role newly enables an action. */
+  /** @deprecated Ignored: a resource names the settings pages it is used on with `usedOn`. */
   readonly settingsComposites?: Readonly<
     Record<
       string,

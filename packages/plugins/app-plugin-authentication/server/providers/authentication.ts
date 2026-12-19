@@ -1,10 +1,12 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import {
   resolveMailSenderFactory,
   type MailersConfig,
 } from '@nocobase/app-server/mailers';
 import {
-  createPasswordResetSender,
-  type PasswordResetSenderSelection,
+  createLiveResetSender,
+  type LiveResetSender,
+  type ResetSenderSources,
 } from '../reset-sender.js';
 import {
   createAppCookieScope,
@@ -21,14 +23,14 @@ import { cachingToken } from '@nocobase/app-server/caching';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { idGeneratorToken } from '@nocobase/app-server/id-generator';
-import { type AppIdentityConfig } from '@nocobase/app-server/config';
+import type { AppIdentityConfig } from '@nocobase/app-server/config';
 import type { NodeServerConfig } from '@nocobase/app-server/node';
 import {
   realtimePrincipalResolverToken,
   realtimeServiceToken,
   type RealtimePrincipal,
 } from '@nocobase/app-server/realtime';
-import { apiDocsToken, cliToken } from '@nocobase/app-server/router';
+import { ApiError, apiDocsToken, cliToken } from '@nocobase/app-server/router';
 import { APIError, type BetterAuthPlugin } from 'better-auth';
 import {
   deviceAuthorization,
@@ -47,14 +49,21 @@ import {
   createSessionSecurityFragment,
 } from '../api-docs.js';
 import { createAuthStorage } from '../auth-storage.js';
+import { canonicalAuthPath } from '../audit.js';
 import {
   authenticationToken,
+  AUTHENTICATION_SETTINGS_ID,
+  authenticationAuthorizationToken,
+  authenticationSettingsAccessToken,
+  authenticationSettingsConfigureAccessToken,
   signInMethodsToken,
+  beforeUserRemovalToken,
   userAdministrationServiceToken,
 } from '../tokens.js';
 import { createSignInMethodRegistry } from '../sign-in-methods.js';
 import {
   authenticationSettingsServiceToken,
+  countBlockedAccounts,
   createAuthenticationSettingsService,
   describeResetSender,
 } from '../settings-service.js';
@@ -92,36 +101,67 @@ export class AuthenticationProvider<
 > extends ServiceProvider<TApplication> {
   public readonly name: string = '@nocobase/app-plugin-authentication';
 
-  private emailSnapshot?: Pick<AuthConfig, 'email' | 'passwordReset'>;
-  /** This Provider owns the reset sender and closes it alongside Auth's native work. */
-  private resetSender?: PasswordResetSenderSelection;
+  /** The built-in sender for password reset and email verification; this Provider owns and closes it. */
+  private liveSender?: LiveResetSender;
+  /** Whether a sender was selected, and through a legacy channel, as the running Better Auth was built with. */
+  private builtWith?: string;
   private shutdownPromise?: Promise<void>;
 
-  public override register(): void {
-    // Freeze only the sender selection; other auth settings keep their lazy read so later defaults still apply.
+  /** What the reset sender is selected from, as the configuration has it now. */
+  private senderSources(): ResetSenderSources {
     const auth = this.app.config.get<AuthConfig>('auth') ?? {};
-    this.emailSnapshot = {
-      email: auth.email && structuredClone(auth.email),
-      passwordReset: auth.passwordReset && { ...auth.passwordReset },
-    };
-    // Select now so an invalid reference fails startup; no transport is allocated until the first send.
-    const mailerFactory = resolveMailSenderFactory(
-      this.app.container,
-      this.app.config.get<MailersConfig>('mailers') ?? {},
-    );
-    this.resetSender = createPasswordResetSender(mailerFactory, {
-      ...this.emailSnapshot,
+    return {
+      email: auth.email,
+      passwordReset: auth.passwordReset,
       legacyChannels: this.app.config.get<{
         channels?: Readonly<Record<string, unknown>>;
       }>('notification')?.channels,
-    });
+    };
+  }
+
+  private mailerFactory() {
+    return resolveMailSenderFactory(
+      this.app.container,
+      this.app.config.get<MailersConfig>('mailers') ?? {},
+    );
+  }
+
+  /** Creates the sender on first use; an invalid explicit mailer reference fails here, at startup. */
+  private resetSender(): LiveResetSender {
+    this.liveSender ??= createLiveResetSender(this.mailerFactory(), () =>
+      this.senderSources(),
+    );
+    return this.liveSender;
+  }
+
+  /** Which sender password reset uses now, for the settings page. */
+  private describeSender(): ReturnType<typeof describeResetSender> {
+    return describeResetSender(this.senderSources(), this.mailerFactory());
+  }
+
+  /**
+   * Builds Better Auth again when what it was built with changed: the settings page saved `auth`, or a mailer or
+   * channel was added or removed so that password reset and email verification gained or lost their sender. A sender
+   * that only changed which mailer it uses needs no rebuild; it follows by itself at the next email.
+   */
+  private applyLiveSettings(force: boolean): void {
+    const running = this.app.container.resolveIfCreated(authenticationToken);
+    if (!running || !this.liveSender) return;
+    const state = JSON.stringify(this.liveSender.refresh());
+    if (!force && state === this.builtWith) return;
+    running.reconfigure(this.authenticationOptions(this.app.container));
+  }
+
+  public override register(): void {
     this.app.container.singleton(authenticationToken, (container) =>
       this.createAuthentication(container),
     );
+    this.app.config.subscribe('auth', () => this.applyLiveSettings(true));
+    for (const namespace of ['mailers', 'notification'])
+      this.app.config.subscribe(namespace, () => this.applyLiveSettings(false));
     this.app.container.singleton(signInMethodsToken, () =>
       createSignInMethodRegistry(),
     );
-    const resetSender = describeResetSender(this.emailSnapshot, mailerFactory);
     this.app.container.singleton(
       authenticationSettingsServiceToken,
       (container) =>
@@ -129,7 +169,20 @@ export class AuthenticationProvider<
           config: this.app.config,
           authentication: () => container.resolve(authenticationToken),
           methods: container.resolve(signInMethodsToken),
-          resetSender,
+          resetSender: () => this.describeSender(),
+          blockedAccounts: async () =>
+            countBlockedAccounts(
+              container.resolve(databaseManagerToken).connection(),
+            ),
+          fallbackSender: () => {
+            const sources = this.senderSources();
+            const { mailer: _mailer, ...passwordReset } =
+              sources.passwordReset ?? {};
+            return describeResetSender(
+              { ...sources, passwordReset },
+              this.mailerFactory(),
+            );
+          },
           authBasePath: resolvePublicPath(
             '/api/auth',
             this.app.config.get<AppIdentityConfig>('app')?.publicBasePath ?? '',
@@ -139,11 +192,13 @@ export class AuthenticationProvider<
             container.resolve(secretsServiceToken).ready,
         }),
     );
+    this.app.container.instance(beforeUserRemovalToken, new Set());
     this.app.container.singleton(
       userAdministrationServiceToken,
       (container) => {
         const database = container.resolve(databaseManagerToken);
         return createUserAdministrationService({
+          beforeRemove: container.resolve(beforeUserRemovalToken),
           auth: container.resolve(authenticationToken),
           connection: database.connection(),
           ...(container.has(realtimeServiceToken)
@@ -171,8 +226,10 @@ export class AuthenticationProvider<
                 ? { userId: session.user.id, sessionId: session.session.id }
                 : undefined;
             } catch (error) {
-              // A refused credential (Better Auth APIError) is not signed in, here.
-              if (error instanceof APIError) return undefined;
+              // A refused credential (Better Auth's APIError, or an issued-credential resolver's ApiError) is not
+              // signed in, here.
+              if (error instanceof APIError || error instanceof ApiError)
+                return undefined;
               throw error;
             }
           },
@@ -187,6 +244,40 @@ export class AuthenticationProvider<
    * does not build Better Auth's schema.
    */
   public override async boot(): Promise<void> {
+    const { container } = this.app;
+    if (container.has(authenticationAuthorizationToken)) {
+      const authz = container.resolve(authenticationAuthorizationToken);
+      const id = AUTHENTICATION_SETTINGS_ID;
+      const ns = '@nocobase/app-plugin-authorization';
+      authz.resources.define({
+        id,
+        surface: 'settings',
+        usedOn: ['settings.authentication'],
+        legacyAliases: [{ type: 'settings', id }],
+        title: {
+          key: 'settings.title',
+          ns: '@nocobase/app-plugin-authentication',
+        },
+        humanOnly: { key: 'settings.permissionEditor.humanOnly', ns },
+        actions: {
+          read: { title: { key: 'options.actions.read', ns } },
+          configure: {
+            title: { key: 'options.actions.configure', ns },
+            risk: 'sensitive',
+          },
+        },
+      });
+      if (!container.has(authenticationSettingsAccessToken))
+        container.singleton(authenticationSettingsAccessToken, () =>
+          authz.guard(actionAccess(id, 'read')),
+        );
+      if (!container.has(authenticationSettingsConfigureAccessToken))
+        container.singleton(authenticationSettingsConfigureAccessToken, () =>
+          authz.guard(actionAccess(id, 'configure')),
+        );
+    }
+    // Select now, with stored settings attached, so an invalid mailer reference fails startup.
+    this.resetSender();
     const warning = registrationFeedbackWarning(
       this.app.config.get<AuthConfig>('auth') ?? {},
     );
@@ -220,7 +311,7 @@ export class AuthenticationProvider<
     this.shutdownPromise ??= settleShutdown(
       [
         () => this.app.container.resolveIfCreated(authenticationToken)?.close(),
-        () => this.resetSender?.sender?.close(),
+        () => this.liveSender?.close(),
       ],
       'Authentication provider shutdown failed.',
     );
@@ -228,6 +319,41 @@ export class AuthenticationProvider<
   }
 
   private createAuthentication(container: ServiceResolver): Auth {
+    const app = this.app.config.get<AppIdentityConfig>('app')!;
+    const publicPaths = this.app.config.publicPaths?.();
+    if (
+      publicPaths &&
+      !publicPaths.includes('auth.emailAndPassword.disableSignUp') &&
+      container.has(loggingToken)
+    ) {
+      container
+        .resolve(loggingToken)
+        .getLogger('auth')
+        .warn(
+          {},
+          'The auth section is not declared with defineAuthConfig, so its settings are not validated and the browser cannot tell whether sign-up is open. Declare it with defineAuthConfig from @nocobase/app-plugin-authentication/server in server/config/auth.ts.',
+        );
+    }
+    const auth = createAuthentication(this.authenticationOptions(container));
+    const originalAuthHandler = auth.handler.bind(auth);
+    auth.handler = (
+      request: Request,
+      options?: AuthRequestOptions,
+    ): Promise<Response> =>
+      originalAuthHandler(
+        toPublicRequest(request, app.publicBasePath),
+        options,
+      );
+    return auth;
+  }
+
+  /** Better Auth's options from the configuration as it is now, with the selected password reset sender. */
+  private authenticationOptions(
+    container: ServiceResolver,
+  ): CreateAuthenticationOptions {
+    const sender = this.resetSender();
+    const selected = sender.refresh();
+    this.builtWith = JSON.stringify(selected);
     const app = this.app.config.get<AppIdentityConfig>('app')!;
     const configuredAuth = this.app.config.get<AuthConfig>('auth') ?? {};
     const { secret: _secret, secrets: _secrets, ...rest } = configuredAuth;
@@ -256,25 +382,18 @@ export class AuthenticationProvider<
     const logger = container.has(loggingToken)
       ? container.resolve(loggingToken).getLogger('auth')
       : undefined;
-    const publicPaths = this.app.config.publicPaths?.();
-    if (
-      publicPaths &&
-      !publicPaths.includes('auth.emailAndPassword.disableSignUp')
-    ) {
-      logger?.warn(
-        {},
-        'The auth section is not declared with defineAuthConfig, so its settings are not validated and the browser cannot tell whether sign-up is open. Declare it with defineAuthConfig from @nocobase/app-plugin-authentication/server in server/config/auth.ts.',
-      );
-    }
-    const auth = createAuthentication({
+    return {
       connection: database?.connection(),
-      secondaryStorage: createAuthStorage(caching),
+      // Sessions, verification tokens and revocations kept in a cache only one instance sees would be lost or
+      // stay valid on the others: only a shared cache backs Better Auth's secondary storage.
+      ...(caching.describe().sharing === 'shared'
+        ? { secondaryStorage: createAuthStorage(caching) }
+        : {}),
       appName: app.name,
       ...authConfig,
-      ...this.emailSnapshot,
       passwordResetServices: {
-        sender: this.resetSender?.sender,
-        legacySender: this.resetSender?.legacy,
+        sender: selected.available ? sender : undefined,
+        legacySender: selected.legacy,
         increment: (key) =>
           caching
             .getCounter({ namespace: 'password-reset-rate-limit' })
@@ -285,15 +404,21 @@ export class AuthenticationProvider<
             { category },
             'Password reset submission did not complete.',
           ),
+        disconnectUser: async (userId) => {
+          if (container.has(realtimeServiceToken))
+            await container
+              .resolve(realtimeServiceToken)
+              .disconnectUser(userId);
+        },
       },
       logger:
         authConfig.logger ??
         (logger
           ? {
-              level: 'debug',
+              ...betterAuthLogLevel(logger.level),
               log: (level, message, ...details: unknown[]) => {
                 logger[level](
-                  { ...(details.length ? { details } : {}) },
+                  details.length ? { details: redactLogDetails(details) } : {},
                   message,
                 );
               },
@@ -326,17 +451,7 @@ export class AuthenticationProvider<
           ...authConfig.advanced?.defaultCookieAttributes,
         },
       },
-    });
-    const originalAuthHandler = auth.handler.bind(auth);
-    auth.handler = (
-      request: Request,
-      options?: AuthRequestOptions,
-    ): Promise<Response> =>
-      originalAuthHandler(
-        toPublicRequest(request, app.publicBasePath),
-        options,
-      );
-    return auth;
+    };
   }
 }
 
@@ -475,17 +590,22 @@ export function resolvePublicPath(
   return localPath ? joinBasePath(basePath, localPath) : `${basePath}/`;
 }
 
-/** Restores the public mount path on an app-local request. */
+/**
+ * Restores the public mount path on an app-local request, in the canonical spelling the audit records it under: no
+ * repeated or trailing slashes.
+ */
 export function toPublicRequest(
   request: Request,
   publicBasePath: string,
 ): Request {
-  if (!normalizeBasePath(publicBasePath)) {
+  const url = new URL(request.url);
+  const pathname = canonicalAuthPath(
+    resolvePublicPath(url.pathname, publicBasePath),
+  );
+  if (pathname === url.pathname) {
     return request;
   }
-
-  const url = new URL(request.url);
-  url.pathname = resolvePublicPath(url.pathname, publicBasePath);
+  url.pathname = pathname;
 
   const init: RequestInitWithDuplex = {
     method: request.method,
@@ -498,4 +618,54 @@ export function toPublicRequest(
   }
 
   return new Request(url, init);
+}
+
+/** Better Auth's log level for the application's: its debug output only when the application logs at debug. */
+function betterAuthLogLevel(level: string): {
+  readonly level?: 'debug' | 'info' | 'warn' | 'error';
+  readonly disabled?: boolean;
+} {
+  switch (level) {
+    case 'trace':
+    case 'debug':
+      return { level: 'debug' };
+    case 'info':
+      return { level: 'info' };
+    case 'warn':
+      return { level: 'warn' };
+    case 'silent':
+      return { disabled: true };
+    default:
+      return { level: 'error' };
+  }
+}
+
+const SENSITIVE_LOG_KEY =
+  /pass(?:word|wd)?|secret|token|api[-_]?key|authorization|cookie|credential|session|otp|verifier|^key$|^code$/iu;
+
+/**
+ * Better Auth's log arguments, with every value under a sensitive key replaced at any depth. The application's logger
+ * redacts only known top-level fields, and Better Auth passes its details as an array.
+ */
+export function redactLogDetails(value: unknown, depth = 0): unknown {
+  if (depth > 6) return '[TRUNCATED]';
+  if (typeof value === 'string')
+    return value.replace(/((?:Bearer|Basic)\s+)[^\s"',;]+/giu, '$1[REDACTED]');
+  if (value instanceof Error)
+    return {
+      name: value.name,
+      message: redactLogDetails(value.message, depth + 1),
+    };
+  if (Array.isArray(value))
+    return value.map((item) => redactLogDetails(item, depth + 1));
+  if (value && typeof value === 'object') {
+    if (value instanceof Date) return value;
+    const result: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value))
+      result[key] = SENSITIVE_LOG_KEY.test(key)
+        ? '[REDACTED]'
+        : redactLogDetails(item, depth + 1);
+    return result;
+  }
+  return value;
 }

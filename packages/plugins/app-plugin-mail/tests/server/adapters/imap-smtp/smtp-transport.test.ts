@@ -1,7 +1,8 @@
 import { createServer, type Server, type Socket } from 'node:net';
 import { simpleParser } from 'mailparser';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImapSmtpAdapter } from '../../../../server/adapters/imap-smtp/adapter.js';
+import type { ImapSmtpEndpointConfig } from '../../../../server/adapters/imap-smtp/config.js';
 import type {
   MailProviderContext,
   MailProviderSendInput,
@@ -26,8 +27,15 @@ describe('SMTP adapter over a real local TCP connection', () => {
     messages.length = 0;
   });
 
+  // The fixture is a plaintext server on loopback, which the deployment has to allow explicitly.
+  const loopbackPolicy = {
+    allowPlaintext: true,
+    allowedPrivateHosts: ['127.0.0.1'],
+  };
+
   async function start(
     recipientCode: number | ((command: string) => number) = 250,
+    smtp: Partial<ImapSmtpEndpointConfig> = {},
   ): Promise<ImapSmtpAdapter> {
     server = createServer((socket) => {
       sockets.add(socket);
@@ -54,6 +62,8 @@ describe('SMTP adapter over a real local TCP connection', () => {
           commands.push(line);
           if (/^(EHLO|HELO) /u.test(line))
             socket.write('250-localhost\r\n250 AUTH PLAIN\r\n');
+          else if (line === 'STARTTLS')
+            socket.write('454 4.7.0 TLS not available\r\n');
           else if (line.startsWith('AUTH PLAIN'))
             socket.write('235 2.7.0 authenticated\r\n');
           else if (line.startsWith('MAIL FROM:'))
@@ -84,7 +94,13 @@ describe('SMTP adapter over a real local TCP connection', () => {
         type: 'imap-smtp',
         name: 'local',
         imap: { host: '127.0.0.1', port: 993, secure: true },
-        smtp: { host: '127.0.0.1', port: address.port, secure: false },
+        smtp: {
+          host: '127.0.0.1',
+          port: address.port,
+          secure: false,
+          policy: loopbackPolicy,
+          ...smtp,
+        },
       },
       {
         id: 'account',
@@ -159,6 +175,62 @@ describe('SMTP adapter over a real local TCP connection', () => {
       });
       expect(messages).toEqual([]);
       expect(commands).not.toContain('DATA');
+    },
+  );
+
+  it('requires STARTTLS and never sends credentials in plaintext unless the deployment allows it', async () => {
+    const transport = await start(250, {
+      policy: { allowedPrivateHosts: ['127.0.0.1'] },
+    });
+    expect(await transport.sendMessage(input())).toMatchObject({
+      status: 'failed',
+      error: { category: 'configuration' },
+    });
+    expect(commands).toContain('STARTTLS');
+    expect(commands.some((command) => command.startsWith('AUTH'))).toBe(false);
+    expect(messages).toEqual([]);
+  });
+
+  it('connects a host name only to the address it resolved and checked', async () => {
+    const resolve = vi.fn(async () => [{ address: '127.0.0.1', family: 4 }]);
+    const transport = await start(250, {
+      host: 'relay.internal.test',
+      policy: {
+        ...loopbackPolicy,
+        allowedPrivateHosts: ['127.0.0.0/8'],
+        resolve,
+      },
+    });
+    expect(await transport.sendMessage(input())).toMatchObject({
+      status: 'accepted',
+    });
+    expect(resolve).toHaveBeenCalledExactlyOnceWith('relay.internal.test');
+    expect(messages).toHaveLength(1);
+  });
+
+  it.each([
+    ['a loopback address', { host: '127.0.0.1', allowed: [] }],
+    ['a private resolution', { host: 'relay.internal.test', allowed: [] }],
+  ])(
+    'refuses %s the deployment does not allow before connecting',
+    async (_, { host, allowed }) => {
+      const transport = await start(250, {
+        host,
+        policy: {
+          allowPlaintext: true,
+          allowedPrivateHosts: allowed,
+          resolve: async () => [{ address: '127.0.0.1', family: 4 }],
+        },
+      });
+      expect(await transport.sendMessage(input())).toMatchObject({
+        status: 'failed',
+        error: {
+          code: 'MAIL_HOST_NOT_ALLOWED',
+          category: 'configuration',
+          retryable: false,
+        },
+      });
+      expect(commands).toEqual([]);
     },
   );
 });

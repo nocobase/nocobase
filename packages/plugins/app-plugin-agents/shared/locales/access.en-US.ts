@@ -12,8 +12,10 @@ export interface AccessLocale {
         readonly runners: string;
         readonly skills: string;
         readonly prices: string;
+        readonly mcp: string;
       };
     };
+    readonly mcpSettings: { readonly read: string; readonly manage: string };
     readonly actions: { readonly read: string; readonly manage: string };
     readonly businessSection: string;
     readonly businesses: {
@@ -31,9 +33,25 @@ export interface AccessLocale {
           };
         };
       };
+      readonly mcpClient: AccessLocale['access']['businesses']['cli'];
+      readonly cli: {
+        readonly title: string;
+        readonly description: string;
+        readonly actions: {
+          readonly use: {
+            readonly title: string;
+            readonly description: string;
+            readonly all: string;
+          };
+        };
+      };
     };
     /** Why an action is a person's only, as the permission editor shows it for an API key. */
-    readonly humanOnly: { readonly servicesManage: string };
+    readonly humanOnly: {
+      readonly servicesManage: string;
+      readonly cliUse: string;
+      readonly mcpManage: string;
+    };
     readonly keyScopes: {
       readonly [K in 'agents' | 'runners' | 'prices' | 'services']: {
         readonly title: string;
@@ -64,6 +82,31 @@ const accessEnUS: AccessLocale = {
           },
         },
       },
+      cli: {
+        title: 'Application CLI',
+        description:
+          'Install and use the application CLI from external coding agents.',
+        actions: {
+          use: {
+            title: 'Use in external agents',
+            description:
+              'Download the application CLI and sign in from external coding agents.',
+            all: 'Use application CLI',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'MCP clients',
+        description: 'Connect external AI clients with an API key.',
+        actions: {
+          use: {
+            title: 'Use MCP',
+            description:
+              'Connect external AI clients to the application through MCP access, limited to what the caller may do.',
+            all: 'Use MCP',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -72,12 +115,18 @@ const accessEnUS: AccessLocale = {
         runners: 'Runtimes',
         skills: 'Skills',
         prices: 'Usage',
+        mcp: 'MCP access',
       },
     },
+    mcpSettings: { read: 'View settings', manage: 'Manage settings' },
     actions: { read: 'View', manage: 'Manage' },
     humanOnly: {
       servicesManage:
         'Managing model services writes provider keys; only a person may do it.',
+      cliUse:
+        'Installing the application CLI requires a signed-in person; API keys cannot mint download tokens.',
+      mcpManage:
+        'Changing what MCP access exposes requires a signed-in person; API keys cannot do it.',
     },
     keyScopes: {
       agents: {

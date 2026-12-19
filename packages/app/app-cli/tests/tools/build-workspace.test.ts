@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -15,6 +16,7 @@ import {
   buildNodeOptions,
   resolveBuildWorkspacePackages,
 } from '../../src/tools/scripts/utils/build-workspace.mjs';
+import { resolveBuildWorkspace } from '../../src/tools/scripts/utils/workspace-packages.mjs';
 
 const directories: string[] = [];
 afterEach(() => {
@@ -126,6 +128,50 @@ it('builds root runtime and client packages in order without building dependency
     .split('\n');
   expect(order.indexOf('shared')).toBeLessThan(order.indexOf('client'));
   expect(order.indexOf('shared')).toBeLessThan(order.indexOf('plugin'));
+});
+
+it('selects linked plugins and their workspace dependencies, separating nonmembers from pnpm filters', () => {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'build-workspace-'));
+  directories.push(root);
+  writeFileSync(
+    path.join(root, 'pnpm-workspace.yaml'),
+    "packages: ['packages/*']\n",
+  );
+  const app = path.join(root, 'local/default');
+  function write(relative: string, name: string, dependencies = {}) {
+    const directory = path.join(root, relative);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(
+      path.join(directory, 'package.json'),
+      JSON.stringify({ name, dependencies }),
+    );
+  }
+  write('local/default', 'app', {
+    core: 'workspace:*',
+    example: 'link:../../packages/example',
+    private: 'link:../private',
+    published: '^1',
+  });
+  writeFileSync(path.join(app, 'pnpm-workspace.yaml'), "packages: ['.']\n");
+  for (const name of ['core', 'example', 'shared', 'published'])
+    write('packages/' + name, name);
+  write('local/private', 'private', { shared: 'workspace:^' });
+  const workspace = resolveBuildWorkspace(app);
+  expect(workspace.linkedNonMembers).toEqual(new Set(['private']));
+  const aliasParent = mkdtempSync(path.join(os.tmpdir(), 'build-workspace-'));
+  directories.push(aliasParent);
+  const aliasRoot = path.join(aliasParent, 'repo');
+  symlinkSync(root, aliasRoot, 'dir');
+  expect(
+    resolveBuildWorkspace(path.join(aliasRoot, 'local/default'))
+      .linkedNonMembers,
+  ).toEqual(new Set(['private']));
+  expect(resolveBuildWorkspacePackages(app)).toEqual([
+    'core',
+    'example',
+    'private',
+    'shared',
+  ]);
 });
 
 it('returns no workspace build targets for an application with only published dependencies', () => {

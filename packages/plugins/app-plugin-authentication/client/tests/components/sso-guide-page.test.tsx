@@ -1,22 +1,28 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { useEffect } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../locales/en-US.js';
+import zhCN from '../../locales/zh-CN.js';
 
+const i18n = vi.hoisted(() => ({ resource: {} as unknown }));
 const settings = vi.hoisted(() => ({
   current: {} as Record<string, unknown>,
 }));
+const breadcrumb = vi.hoisted(() => ({
+  levels: undefined as unknown,
+}));
 
-/** The English resources with interpolation, as the plugin's `t` resolves them. */
+/** The plugin's resources with interpolation, as its `t` resolves them; English unless a test switches them. */
 function translate(key: string, values: Record<string, unknown> = {}): string {
   const text = key
     .split('.')
     .reduce<unknown>(
       (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-      enUS,
+      i18n.resource,
     );
-  if (typeof text !== 'string') return key;
+  if (typeof text !== 'string') return String(values.defaultValue ?? key);
   return text.replace(/\{\{(\w+)\}\}/gu, (_match, name: string) =>
     String(values[name]),
   );
@@ -29,6 +35,9 @@ vi.mock('@nocobase/app-client', () => ({
   copyText: () => Promise.resolve(true),
   useClientApplication: () => ({ config: { get: () => 'Acme CRM' } }),
   useToaster: () => ({ show: () => 'toast' }),
+  usePageBreadcrumb: (levels: unknown) => {
+    breadcrumb.levels = levels;
+  },
 }));
 vi.mock('../../settings/data.js', () => ({
   useAuthenticationSettings: () => settings.current,
@@ -36,10 +45,26 @@ vi.mock('../../settings/data.js', () => ({
 
 const { default: SsoGuidePage } = await import('../../pages/sso-guide-page.js');
 
-function renderGuide(): void {
+const router = vi.hoisted(() => ({
+  navigate: (_to: string): unknown => undefined,
+}));
+function Navigator(): null {
+  const navigate = useNavigate();
+  useEffect(() => {
+    router.navigate = (to) => navigate(to);
+  }, [navigate]);
+  return null;
+}
+
+function renderGuide(type: 'sso' | 'social' = 'social'): void {
   render(
-    <MemoryRouter initialEntries={['/settings/authentication/sso?type=social']}>
-      <SsoGuidePage />
+    <MemoryRouter
+      initialEntries={[`/settings/authentication/sso?type=${type}`]}
+    >
+      <Navigator />
+      <Routes>
+        <Route path='/settings/authentication/sso' element={<SsoGuidePage />} />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -56,6 +81,21 @@ const read = {
   },
 };
 
+beforeEach(() => {
+  i18n.resource = enUS;
+});
+
+describe('the single sign-on guide in Chinese', () => {
+  it('names the Chinese-market presets in Chinese', () => {
+    i18n.resource = zhCN;
+    settings.current = read;
+    renderGuide('sso');
+    for (const name of ['飞书', '钉钉', '企业微信']) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
+  });
+});
+
 describe('the social sign-in guide', () => {
   it('keeps a built-in provider’s id, so it never writes a key socialProviders refuses', () => {
     settings.current = read;
@@ -71,6 +111,14 @@ describe('the social sign-in guide', () => {
     expect(screen.getByTestId('sso-callback')).toHaveTextContent(
       'https://crm.example.com/api/auth/callback/github',
     );
+  });
+
+  it('shows the callback address in the theme’s colors, so it stays readable in dark mode', () => {
+    settings.current = read;
+    renderGuide();
+    const box = screen.getByTestId('sso-callback').parentElement!;
+    expect(box).toHaveClass('bg-muted', 'text-foreground');
+    expect(box.className).not.toMatch(/zinc|gray|slate|neutral/u);
   });
 
   it('lets Other take any id, through genericOAuth', () => {
@@ -90,12 +138,65 @@ describe('the social sign-in guide', () => {
   });
 
   it('builds no prompt when the settings cannot be read', () => {
-    settings.current = { isPending: false, refetch: () => undefined };
+    settings.current = {
+      isPending: false,
+      isFetching: false,
+      refetch: () => undefined,
+    };
     renderGuide();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Could not load the authentication settings.',
     );
     expect(screen.queryByTestId('agent-prompt')).toBeNull();
+  });
+
+  it('waits on Retry while the settings are read again', () => {
+    settings.current = {
+      isPending: false,
+      isFetching: true,
+      refetch: () => undefined,
+    };
+    renderGuide();
+    expect(screen.getByRole('button', { name: /Retry/u })).toBeDisabled();
+  });
+
+  it('names social sign-in in its title and breadcrumb, under Authentication', () => {
+    settings.current = read;
+    renderGuide();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Turn on social sign-in',
+    );
+    expect(breadcrumb.levels).toEqual([
+      { label: 'Authentication', to: '/settings/authentication' },
+      { label: 'Turn on social sign-in' },
+    ]);
+  });
+});
+
+describe('switching between single sign-on and social sign-in in the address', () => {
+  it('starts the guide over, with nothing locked', () => {
+    settings.current = read;
+    renderGuide('sso');
+    fireEvent.change(screen.getByLabelText('Identifier'), {
+      target: { value: 'acme' },
+    });
+    act(() => {
+      void router.navigate('/settings/authentication/sso?type=social');
+    });
+    expect(screen.getByLabelText('Identifier')).toHaveValue('github');
+    expect(breadcrumb.levels).toEqual([
+      { label: 'Authentication', to: '/settings/authentication' },
+      { label: 'Turn on social sign-in' },
+    ]);
+    act(() => {
+      void router.navigate('/settings/authentication/sso?type=sso');
+    });
+    const id = screen.getByLabelText('Identifier');
+    expect(id).toHaveValue('feishu');
+    expect(id).not.toHaveAttribute('readonly');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Turn on single sign-on (OIDC)',
+    );
   });
 });
 

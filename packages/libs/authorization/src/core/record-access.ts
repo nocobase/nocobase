@@ -134,11 +134,13 @@ function applies(
 
 export class RecordAccessRegistry {
   private readonly entries = new Map<string, RecordAccessDefinition>();
+  private readonly availability = new Map<string, () => Promise<boolean>>();
 
   define<K extends string, P>(
     definition:
       | (RecordAccessDefinition<P> & { readonly key: K })
       | RecordAccessBuilder<K, P>,
+    options?: { readonly available?: () => Promise<boolean> },
   ): RecordAccessReference<K> {
     const built =
       definition instanceof RecordAccessBuilder
@@ -146,6 +148,7 @@ export class RecordAccessRegistry {
         : validateDefinition(definition);
     if (this.entries.has(built.key))
       throw new TypeError(`Record access already defined: ${built.key}`);
+    if (options?.available) this.availability.set(built.key, options.available);
     const { resolve, ...metadata } = built;
     this.entries.set(built.key, {
       ...structuredClone(metadata),
@@ -163,6 +166,17 @@ export class RecordAccessRegistry {
 
   list(): readonly RecordAccessDefinition[] {
     return [...this.entries.keys()].map((key) => this.get(key)!);
+  }
+
+  /** Only editors consult availability. Existing policies still validate and resolve by key. */
+  async listAvailable(): Promise<readonly RecordAccessDefinition[]> {
+    const definitions = this.list();
+    const available = await Promise.all(
+      definitions.map(
+        ({ key }) => this.availability.get(key)?.() ?? Promise.resolve(true),
+      ),
+    );
+    return definitions.filter((_, index) => available[index]);
   }
 
   listFor(collection: string): readonly RecordAccessDefinition[] {

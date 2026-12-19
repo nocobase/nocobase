@@ -102,11 +102,11 @@ const status = {
 
 const everything = [
   {
-    resource: { type: 'settings', id: 'demoMode.data' },
+    resource: { type: 'resource', id: 'demoMode.data' },
     actions: ['read', 'manage'],
   },
   {
-    resource: { type: 'settings', id: 'demoMode.configuration' },
+    resource: { type: 'resource', id: 'demoMode.configuration' },
     actions: ['read', 'configure'],
   },
 ];

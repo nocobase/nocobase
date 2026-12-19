@@ -1,0 +1,329 @@
+import { z } from 'zod';
+
+import type {
+  AuthenticationSettings,
+  AuthenticationSettingsChange,
+  AuthenticationSettingsUpdate,
+  ConfigOrigin,
+  SignInMethodText,
+} from '../../shared/settings.js';
+import { AUTH_NUMBER_LIMITS } from '../config.js';
+
+/** The public authentication capabilities returned without a session. */
+export interface PasswordResetCapability {
+  readonly passwordResetAvailable: boolean;
+}
+
+export const PasswordResetCapabilitySchema: z.ZodObject<{
+  passwordResetAvailable: z.ZodBoolean;
+}> = z.object({ passwordResetAvailable: z.boolean() }).meta({
+  ref: 'AuthenticationPasswordResetCapability',
+  description: 'Whether email-based password reset is configured.',
+});
+
+const ConfigOriginSchema: z.ZodType<ConfigOrigin> = z
+  .object({
+    path: z.string().meta({
+      description: 'The configuration path, such as `auth.session.expiresIn`.',
+    }),
+    source: z.enum(['env', 'store', 'file', 'code', 'default']).meta({
+      description:
+        'Where the value comes from: an environment variable, a value saved from the settings page, `config.yml`, the application code, or the default.',
+    }),
+    env: z
+      .string()
+      .optional()
+      .meta({ description: 'The environment variable, for `env`.' }),
+  })
+  .meta({ ref: 'AuthenticationConfigOrigin' });
+
+const TextSchema: z.ZodType<SignInMethodText> = z
+  .object({ key: z.string(), ns: z.string(), defaultValue: z.string() })
+  .meta({
+    ref: 'AuthenticationText',
+    description: 'A translatable text and its English default.',
+  });
+
+const setting = <TValue extends z.ZodType>(schema: TValue) =>
+  z.object({
+    value: schema,
+    origin: ConfigOriginSchema,
+    editable: z.boolean().optional().meta({
+      description:
+        'For a setting the settings page edits: whether a saved value is the one in use.',
+    }),
+  });
+
+const InvitationSenderSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('mailer'),
+    mailer: z.string(),
+    followsDefault: z.boolean(),
+  }),
+  z.object({ kind: z.enum(['legacyChannel', 'none']) }),
+]);
+
+export const AuthenticationSettingsSchema: z.ZodObject = z
+  .object({
+    configuration: z
+      .object({
+        revision: z.string().meta({
+          description:
+            'The configuration revision; send it back when changing the settings.',
+        }),
+        storeEnabled: z.boolean(),
+        canConfigure: z.boolean().meta({
+          description: 'Whether the caller may change the settings.',
+        }),
+      })
+      .optional()
+      .meta({
+        description:
+          'How the settings can be changed; absent when the application cannot save them at runtime.',
+      }),
+    issues: z.array(
+      z.object({
+        code: z.enum([
+          'passwordResetUnavailable',
+          'publicOriginMissing',
+          'registrationFeedback',
+        ]),
+        path: z.string(),
+      }),
+    ),
+    app: z.object({
+      publicOrigin: setting(z.string().nullable()),
+      authBasePath: z.string(),
+      authBaseUrl: z.string().nullable(),
+    }),
+    methods: z.array(
+      z.object({
+        id: z.string(),
+        title: TextSchema,
+        description: TextSchema.optional(),
+        config: z.string().optional(),
+        configNote: TextSchema.optional(),
+        status: z.enum(['enabled', 'incomplete', 'notConfigured']),
+        origin: ConfigOriginSchema.optional(),
+        signInEntry: z.boolean(),
+        entryLabel: z
+          .object({
+            label: z.string().optional(),
+            labels: z.record(z.string(), z.string()).optional(),
+          })
+          .optional(),
+        entryTitle: TextSchema.optional(),
+        detailsPath: z.string().optional(),
+        providers: z.array(z.string()),
+        incompleteProviders: z
+          .array(z.object({ id: z.string(), missing: z.array(z.string()) }))
+          .optional(),
+        guide: z.enum(['sso', 'social', 'twoFactor', 'passkey']).optional(),
+      }),
+    ),
+    signInPage: z.object({
+      password: z.boolean(),
+      signUp: z.boolean(),
+      forgotPassword: z.boolean(),
+    }),
+    registration: z.object({
+      selfSignUp: setting(z.boolean()),
+      autoSignIn: setting(z.boolean()),
+      requireEmailVerification: setting(z.boolean()),
+      verificationSender: z.boolean().meta({
+        description:
+          'Whether the application can send verification emails, which email verification needs.',
+      }),
+      invitations: z
+        .object({
+          mailer: setting(z.string().nullable()),
+          sender: InvitationSenderSchema,
+          fallback: InvitationSenderSchema,
+        })
+        .nullable()
+        .meta({
+          description:
+            'Invitation emails: the mailer chosen in users.invitations.mailer, what sends them now and what sends them while none is chosen; null without user invitations.',
+        }),
+    }),
+    password: z.object({
+      minLength: setting(z.number()),
+      maxLength: setting(z.number()),
+      username: z
+        .object({
+          minLength: z.number(),
+          maxLength: z.number(),
+          origin: ConfigOriginSchema,
+        })
+        .nullable(),
+    }),
+    passwordReset: z.object({
+      available: z.boolean(),
+      passwordSignIn: z.boolean(),
+      enabled: setting(z.boolean().nullable()),
+      mailer: setting(z.string().nullable()),
+      mailers: z.array(
+        z.object({
+          name: z.string(),
+          provider: z.string(),
+          isDefault: z.boolean(),
+        }),
+      ),
+      fallback: z
+        .object({
+          kind: z.enum(['mailer', 'inline', 'legacyChannel', 'custom', 'none']),
+          mailer: z.string().optional(),
+          provider: z.string().optional(),
+        })
+        .meta({
+          description:
+            'What sends reset and verification emails while mailer is not set, such as the default mailer.',
+        }),
+      customSender: z.boolean(),
+      sender: z.object({
+        kind: z.enum(['mailer', 'inline', 'legacyChannel', 'custom', 'none']),
+        mailer: z.string().optional(),
+        provider: z.string().optional(),
+        configured: z.boolean(),
+        origin: ConfigOriginSchema,
+      }),
+      publicOrigin: z.boolean(),
+    }),
+    session: z.object({
+      expiresIn: setting(z.number()),
+      updateAge: setting(z.number()),
+      storage: setting(z.enum(['database', 'cache'])),
+      cookieCache: setting(z.boolean()),
+      cookie: z.object({
+        secure: z.boolean(),
+        sameSite: z.string(),
+        httpOnly: z.boolean(),
+        origin: ConfigOriginSchema,
+      }),
+    }),
+    security: z.object({
+      signingKeys: z.object({
+        kind: z.enum(['authSecrets', 'secretsKeys', 'authSecret']),
+        origin: ConfigOriginSchema,
+        versions: z.array(z.number()),
+        currentVersion: z.number().nullable(),
+        legacySecret: z.boolean(),
+      }),
+      encryptOAuthTokens: setting(z.boolean()),
+      rateLimit: z.object({
+        enabled: setting(z.boolean()),
+        window: setting(z.number()),
+        max: setting(z.number()),
+      }),
+      blockedAccounts: z
+        .object({
+          disabledUsers: z.number().int(),
+          serviceAccounts: z.number().int(),
+        })
+        .nullable()
+        .meta({
+          description:
+            'Accounts that cannot sign in: disabled people and service accounts, deleted ones not counted; null when they could not be counted.',
+        }),
+    }),
+  })
+  .meta({
+    ref: 'AuthenticationSettings',
+    description:
+      'The effective sign-in and authentication settings, where each comes from, and the problems to fix. Never holds a secret, a signing key, a client secret or a mail credential.',
+  }) satisfies z.ZodType<AuthenticationSettings>;
+
+export const AuthenticationProviderSchema: z.ZodObject<{
+  id: z.ZodString;
+  name: z.ZodString;
+  type: z.ZodEnum<{ oidc: 'oidc'; social: 'social' }>;
+}> = z
+  .object({
+    id: z.string().meta({
+      description: 'The provider id Better Auth links accounts with.',
+    }),
+    name: z.string(),
+    type: z.enum(['oidc', 'social']),
+  })
+  .meta({
+    ref: 'AuthenticationProvider',
+    description: 'A single sign-on or social provider a person can link.',
+  });
+
+export const AuthenticationProvidersMetaSchema: z.ZodObject<{
+  total: z.ZodNumber;
+}> = z.object({ total: z.number().int() });
+
+const wholeNumber = ({
+  min,
+  max,
+}: {
+  readonly min: number;
+  readonly max: number;
+}) => z.number().int().min(min).max(max);
+
+/** The body of `PATCH /api/authentication/settings`. */
+export const AuthenticationSettingsUpdateSchema: z.ZodType<AuthenticationSettingsUpdate> =
+  z
+    .strictObject({
+      revision: z.string().meta({
+        description:
+          '`configuration.revision` as it was read; a change saved over an older revision is refused.',
+      }),
+      selfSignUp: z.boolean().optional().meta({
+        description:
+          'Whether people may create an account on the sign-in page (`auth.emailAndPassword.disableSignUp`, inverted).',
+      }),
+      autoSignIn: z.boolean().optional(),
+      requireEmailVerification: z.boolean().optional(),
+      minPasswordLength: wholeNumber(
+        AUTH_NUMBER_LIMITS.passwordLength,
+      ).optional(),
+      maxPasswordLength: wholeNumber(
+        AUTH_NUMBER_LIMITS.passwordLength,
+      ).optional(),
+      passwordResetEnabled: z.boolean().optional(),
+      passwordResetMailer: z.string().min(1).nullable().optional().meta({
+        description:
+          'The application mailer for reset emails; `null` returns to the one the deployment or the defaults select.',
+      }),
+      invitationMailer: z.string().min(1).nullable().optional().meta({
+        description:
+          'The application mailer for invitation emails (`users.invitations.mailer`); `null` returns to the one the deployment or the defaults select.',
+      }),
+      sessionExpiresIn: wholeNumber(AUTH_NUMBER_LIMITS.sessionExpiresIn)
+        .optional()
+        .meta({ description: 'Seconds a sign-in lasts.' }),
+      sessionUpdateAge: wholeNumber(AUTH_NUMBER_LIMITS.sessionUpdateAge)
+        .optional()
+        .meta({
+          description: 'Seconds after which a used session is extended.',
+        }),
+      storeSessionInDatabase: z.boolean().optional(),
+      cookieCache: z.boolean().optional(),
+      rateLimitEnabled: z.boolean().optional(),
+      rateLimitWindow: wholeNumber(AUTH_NUMBER_LIMITS.rateLimitWindow)
+        .optional()
+        .meta({ description: 'Seconds over which requests are counted.' }),
+      rateLimitMax: wholeNumber(AUTH_NUMBER_LIMITS.rateLimitMax).optional(),
+    })
+    .meta({ ref: 'AuthenticationSettingsUpdate' });
+
+const AuthenticationSettingsChangeSchema: z.ZodType<AuthenticationSettingsChange> =
+  z.object({
+    takesEffect: z.enum(['now', 'restart', 'restartAll', 'shadowed']).meta({
+      description:
+        '`now` for the next request, or `shadowed` while an environment variable keeps the value in use.',
+    }),
+    hint: z.string(),
+    shadowed: z.array(
+      z.object({ path: z.string(), variable: z.string().optional() }),
+    ),
+  });
+
+export const AuthenticationSettingsSavedSchema: z.ZodObject = z
+  .object({
+    settings: AuthenticationSettingsSchema,
+    change: AuthenticationSettingsChangeSchema,
+  })
+  .meta({ ref: 'AuthenticationSettingsSaved' });

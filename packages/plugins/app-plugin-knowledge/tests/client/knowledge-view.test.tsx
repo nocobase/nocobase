@@ -388,6 +388,11 @@ describe('the knowledge view', () => {
         fireEvent.change(within(dialog).getByLabelText('File'), {
           target: { files: [new File(['text'], 'reference.txt')] },
         });
+      if (kind === 'article')
+        expect(within(dialog).getByLabelText(/Reason/)).toHaveAttribute(
+          'aria-required',
+          'true',
+        );
       fireEvent.change(within(dialog).getByLabelText(/Reason/), {
         target: { value: 'Add reference' },
       });

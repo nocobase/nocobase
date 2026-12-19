@@ -86,6 +86,19 @@ export class MailAccountsStore {
       .orderBy('userId', 'asc')
       .orderBy('address', 'asc')
       .execute<AccountRow>();
+    // One query for every failed removal, so the settings page can tell a failed removal from one still running.
+    if (rows.some((row) => row.status === 'removing')) {
+      const failed = await this.database
+        .query()
+        .selectFrom('mailAccountRemovals')
+        .select('accountId')
+        .where('failed', '=', true)
+        .execute<{ accountId: string }>();
+      const ids = new Set(failed.map((removal) => removal.accountId));
+      for (const row of rows)
+        if (row.status === 'removing' && ids.has(row.id))
+          row.removalFailed = true;
+    }
     return rows.map(fromAccountRow);
   }
 

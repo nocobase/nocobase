@@ -11,6 +11,7 @@ import {
   type MailOperationContext,
   type MailPage,
 } from '../../shared/mail.js';
+import type { MailMessageListRow } from '../../shared/message-rows.js';
 import { requireOwnedAccount, requireOwnedMessage } from './access.js';
 import { type MailServiceDependencies } from './dependencies.js';
 import { assertProviderResult } from './errors.js';
@@ -32,6 +33,7 @@ export class MailMessagesService {
       | 'listFolders'
       | 'listLabels'
       | 'listMessages'
+      | 'listConversations'
       | 'moveMessage'
       | 'saveMessageContent'
       | 'updateMessageLabels'
@@ -135,6 +137,13 @@ export class MailMessagesService {
     input: MailListMessagesInput,
   ): Promise<MailPage<MailMessageSummary>> {
     return this.dependencies.store.listMessages(context.actorId, input);
+  }
+
+  public listConversations(
+    context: MailOperationContext,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.dependencies.store.listConversations(context.actorId, input);
   }
 
   public async retryMessageContent(

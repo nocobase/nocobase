@@ -22,7 +22,7 @@ export {
 } from './metrics.js';
 export {
   createModelUsageRecorder,
-  modelUsageRows,
+  modelUsageReport,
   type ModelUsageEntry,
   type ModelUsageRecorder,
 } from './model-usage.js';

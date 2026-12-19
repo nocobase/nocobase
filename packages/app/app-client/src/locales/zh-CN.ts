@@ -2,6 +2,7 @@
 export default {
   settings: {
     categories: {
+      application: '应用与外观',
       account: '账号与权限',
       automation: '流程与自动化',
       messages: '通信',

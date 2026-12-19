@@ -1,6 +1,5 @@
 ---
 "@nocobase/app-plugin-agents": patch
-"@nocobase/app-template-examples": patch
 ---
 
 Allow idle OnlineAgent conversations to switch models without starting a new conversation. Show a model-only picker for existing native chats, preserve conversation configuration and drafts, and prevent sends while a model change is being saved or reconciled.

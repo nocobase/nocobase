@@ -1,9 +1,48 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import mcpEnUS from './mcp.en-US.js';
+import shellEnUS from './shell.en-US.js';
+import panelEnUS from './panel.en-US.js';
+import { withPluralForms } from './plural-forms.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   openAgentSettings: '에이전트 설정 열기',
+  actionEditor: {
+    title: '에이전트 작업',
+    scopeTitle: '권한 범위',
+    hint: '실행하는 사람에게도 권한이 있는 선택된 작업만 수행할 수 있습니다.',
+    app: '업무 작업',
+    portals: '다중 포털',
+    settings: '시스템 설정(운영)',
+    optIn:
+      '기본적으로 권한이 없습니다. 사전 설정은 이 탭의 선택을 읽기 전용 검사로 대체합니다.',
+    preset: '읽기 전용 문제 해결 적용',
+    clear: '선택 지우기',
+    all: '전체',
+    granted: '허용됨',
+    risk: '위험',
+    search: '작업 검색',
+    default: '기본값',
+    empty: '일치하는 작업 없음',
+    scopes: {
+      callerBusiness: {
+        title: '현재 사용자 따르기(업무 작업만)',
+        description:
+          '활성 사용자의 업무 권한을 동적으로 따릅니다(시스템 설정 및 사람 전용 작업 제외). 새 업무 모듈도 자동으로 적용됩니다.',
+      },
+      custom: {
+        title: '사용자 지정 범위',
+        description:
+          '이 에이전트가 수행할 수 있는 작업을 직접 선택하며 항상 활성 사용자의 권한과 교집합으로 제한됩니다. 시스템 설정 작업은 여기에서 활성화합니다.',
+      },
+    },
+    templates: {
+      businessReadOnly: '읽기 전용 업무 작업',
+      opsReadOnly: '읽기 전용 문제 해결(시스템 설정)',
+    },
+    hidden: '숨겨진 사용자 전용 작업',
+  },
   myConversations: '내 대화',
   fileUsage: '채팅 첨부 파일',
   modelSuggestions: {
@@ -80,6 +119,8 @@ const koKR: LocaleResource<typeof enUS> = {
     INVALID_INPUT: '일부 값이 올바르지 않습니다.',
     SECRETS_KEY_MISSING:
       '서버에 비밀 키가 없어 변수를 저장하거나 표시할 수 없습니다. 관리자에게 애플리케이션 설정의 secrets.keys 설정을 요청하세요.',
+    AGENT_TEAM_DEFAULT:
+      '이 Agent는 팀 기본 Agent입니다. 먼저 위에서 다른 팀 기본값을 선택하세요.',
   },
   command: {
     copy: '복사',
@@ -92,6 +133,8 @@ const koKR: LocaleResource<typeof enUS> = {
     opencode: 'OpenCode',
     pi: 'Pi',
     antigravity: 'Antigravity CLI',
+    'command-code': 'Command Code',
+    trae: 'TRAE CLI',
     gemini: 'Gemini CLI',
     copilot: 'GitHub Copilot',
     cursor: 'Cursor',
@@ -111,9 +154,6 @@ const koKR: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: '지금 사용할 수 없음',
     title: 'Agent',
-    description:
-      '실행 환경이 보고한 모델로 Agent를 추가합니다. Lead Agent는 작업의 각 단계를 설명이 맞는 Agent에게 맡깁니다.',
-    fromRunners: '실행 환경의 Agent',
     display: {
       search: '모델 또는 제공자 검색',
       select: '{{name}} 선택',
@@ -131,12 +171,7 @@ const koKR: LocaleResource<typeof enUS> = {
     loadFailed: 'Agent를 불러올 수 없습니다',
     loadMore: '더 보기',
     emptyTitle: '아직 Agent가 없습니다',
-    emptyDescription:
-      "코딩 도구에 로그인된 실행 환경을 연결한 뒤 '사용 가능한 모델'에서 Agent를 추가하세요.",
     noneInFilter: '여기에는 Agent가 없습니다.',
-    howToAdd:
-      "Agent를 추가하려면 실행 환경에 코딩 도구를 설치하고 사용할 수 있는 모델에 로그인하세요. 실행 환경이 보고하면 '사용 가능한 모델'에서 잘하는 일을 적어 추가합니다. 개인 실행 환경에만 있는 Agent는 그 소유자가 시작한 작업만 수행합니다.",
-    goodAtMissing: '아직 작성되지 않음',
     columns: {
       agent: 'Agent',
       goodAt: '잘하는 일',
@@ -177,16 +212,11 @@ const koKR: LocaleResource<typeof enUS> = {
       reportedBy_one: '온라인 실행 환경 {{count}}개가 보고함: {{names}}.',
       reportedBy_other: '온라인 실행 환경 {{count}}개가 보고함: {{names}}.',
       noRunnerNow: '이 모델이 있는 실행 환경이 지금 온라인이 아닙니다.',
-      goodAtHint:
-        'Lead Agent는 이 문구로 이 Agent에게 무엇을 맡길지 결정합니다. 적합한 일과 적합하지 않은 일을 적으세요.',
-      goodAtRequired: '사용하기 전에 잘하는 일을 적으세요.',
-      effortHint: 'Lead Agent는 작업을 넘길 때 이를 바꿀 수 없습니다.',
+      effortHint: 'Agent가 작업할 때 쓰는 추론 강도입니다.',
       personalOnly:
-        '개인 실행 환경에만 있습니다. Lead Agent는 그 소유자가 시작한 작업만 맡깁니다.',
+        '개인 실행 환경에만 있습니다. 그 소유자가 시작한 작업만 맡습니다.',
     },
     edit: {
-      button: '편집',
-      buttonFor: '{{name}} 편집',
       title: '{{name}} 편집',
       enabled: '사용',
       done: '{{name}}을(를) 저장했습니다',
@@ -194,48 +224,18 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Agent 추가',
-      title: '사용 가능한 모델',
-      description:
-        '실행 환경이 확인한 도구만 감지되어 여기에 표시됩니다. 애플리케이션이 권장하는 조합은 실행 환경이 보고하는 즉시 자동으로 만들어지고 사용 설정되며, 그 밖의 조합에서는 직접 Agent를 추가하세요.',
-      recommended: '보고되면 자동으로 사용 설정',
-      added: '추가됨',
-      add: '추가',
       status: {
         available: '사용 가능',
         needsSetup: '설정 필요',
         versionTooOld: '버전이 너무 낮음',
         failed: '감지 실패',
       },
-      details: '도구 상세',
-      setupCommand: '설정 필요: 실행 환경에서 {{command}}을(를) 실행하세요.',
       setupUnknown: '이 도구는 설정이 필요하지만 설정 명령을 알 수 없습니다.',
       upgradeAdvice:
         '실행 환경에서 도구와 ACP 어댑터를 최신 릴리스로 업그레이드한 뒤 감지를 새로 고치세요.',
-      minimumVersionUnknown:
-        '지원되는 최소 도구 릴리스를 알 수 없습니다. 도구의 호환성 문서를 참고하세요.',
       noDetail: '도구가 추가 정보를 제공하지 않았습니다.',
-      showMore: '더 보기',
-      showLess: '접기',
-      groupSearchPlaceholder: '이 도구의 모델 검색',
-      group_one: '{{tool}} · 모델 {{count}}개 · {{runners}}',
-      group_other: '{{tool}} · 모델 {{count}}개 · {{runners}}',
       runners_one: '실행 환경 {{count}}개',
       runners_other: '실행 환경 {{count}}개',
-      noModels: '여기에는 모델이 없습니다.',
-      selectedCount_one: '{{count}}개 선택됨',
-      selectedCount_other: '{{count}}개 선택됨',
-      addSelected: '{{count}}개 추가',
-      confirmTitle_one: 'Agent {{count}}개 추가',
-      confirmTitle_other: 'Agent {{count}}개 추가',
-      confirmAction_one: '{{count}}개 추가',
-      confirmAction_other: '{{count}}개 추가',
-      goodAtNeeded: '무엇을 잘하나요?',
-      addedCount_one: 'Agent {{count}}개를 추가했습니다.',
-      addedCount_other: 'Agent {{count}}개를 추가했습니다.',
-      addedPartial:
-        '{{succeeded}}개를 추가했고 {{failed}}개는 추가하지 못했습니다. 각 항목 아래의 이유를 확인하세요.',
-      addFailed:
-        '{{failed}}개를 추가하지 못했습니다. 각 항목 아래의 이유를 확인하고 다시 시도하세요.',
     },
     chatRoles: {
       label: '채팅할 수 있는 사용자',
@@ -250,7 +250,13 @@ const koKR: LocaleResource<typeof enUS> = {
       viewFor: '{{name}} 보기',
       readOnly:
         '이 에이전트를 볼 수 있습니다. 에이전트 관리자만 수정할 수 있습니다.',
+      unsaved: '저장되지 않은 변경 사항이 있습니다',
+      unsavedRisky:
+        '저장되지 않은 변경 사항이 있습니다(고위험 또는 시스템 설정 작업 포함)',
+      discard: '변경 사항 취소',
       tabs: {
+        basic: '기본 설정',
+        permissions: '작업 권한',
         settings: '설정',
         actions: '업무 작업',
         skills: '기본 스킬',
@@ -275,27 +281,357 @@ const koKR: LocaleResource<typeof enUS> = {
       skillsNone: '팀 기본 스킬이 아직 없습니다.',
       skillsUnavailable: '스킬을 보려면 조회 권한이 필요합니다.',
     },
+    kinds: {
+      all: '전체',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: '유형으로 필터',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        '앱에 설정된 모델 서비스를 사용합니다. 질문에 답하고 데이터를 조회하며, 권한 범위에서 업무 작업(예: 결재 초안 구성)을 수행합니다.',
+      codingHint:
+        '연결된 실행 환경의 Codex, Claude Code 등 도구를 사용해 프로젝트 디렉터리에서 파일을 읽고 쓰며 명령과 테스트를 실행합니다.',
+    },
+    search: 'Agent 검색',
+    pageDescription:
+      'Chat Agent는 모델 제공업체의 API 키로 연결되어 질문에 답하고 데이터를 조회하며 권한 범위에서 업무 작업을 수행합니다. Coding Agent는 실행 환경의 코딩 도구에 연결되어 프로젝트 디렉터리에서 파일을 읽고 쓰며 명령과 테스트를 실행합니다.',
+    goodAtHint:
+      '잘 맞는 일과 맞지 않는 일을 적어 주세요. Agent를 고를 때 참고합니다.',
+    unusable: {
+      modelUnavailable:
+        '모델 서비스 「{{service}}」에서 {{model}}이(가) 대화 모델로 선택되어 있지 않습니다. 모델 서비스에서 선택하세요.',
+      serviceOff:
+        '모델 서비스 「{{service}}」이(가) 비활성화되어 있습니다. 모델 서비스에서 활성화하세요.',
+      serviceNoKey:
+        '모델 서비스 「{{service}}」에 아직 API 키가 설정되지 않았습니다.',
+      serviceGone:
+        '모델 서비스가 삭제되었습니다. 이 Agent를 삭제하거나 다른 모델로 Agent를 추가하세요.',
+    },
+    source: {
+      label: '출처',
+      gone: '모델 서비스가 삭제됨',
+      serviceUnavailable: '{{service}} · 사용 불가',
+      serviceOff: '{{service}} · 비활성화됨',
+      serviceNoKey: '{{service}} · API 키 없음',
+      modelUnavailable: '{{service}} · 대화 모델로 선택되지 않음',
+      coding: '{{tool}} · {{where}}',
+      service: '제공업체',
+      tool: '코딩 도구',
+      keySet: 'API 키 설정됨',
+      keyMissing: 'API 키 없음',
+      test: '연결 테스트',
+      testOk: '연결 정상',
+      testFailed: '연결 실패: {{message}}',
+      readOnly:
+        '출처는 변경할 수 없습니다. 다른 모델을 쓰려면 새 Agent를 추가하세요.',
+      runners: '실행 환경',
+      chatSubtitle: '{{service}} API로 연결, 실행 환경 불필요',
+      codingSubtitle: '실행 환경의 {{tool}}이(가) 제공',
+    },
+    effortModelDefault: '모델 기본값',
+    add: {
+      title: 'Agent 추가',
+      type: '유형',
+      models: '모델',
+      search: '추가할 수 있는 모델 {{count}}개 검색',
+      clearSearch: '검색 지우기',
+      noMatch: '“{{query}}”와 일치하는 모델이 없습니다.',
+      connected: '연결됨',
+      ready: '사용 가능',
+      new: '신규',
+      chosen: '{{count}}개 선택됨',
+      total_one: '총 {{count}}개',
+      total_other: '총 {{count}}개',
+      addedCount_one: '{{count}}개 추가됨',
+      addedCount_other: '{{count}}개 추가됨',
+      allAdded: '모두 추가됨',
+      allAddedService: '이 서비스의 모든 모델에 활성화된 에이전트가 있습니다',
+      allAddedTool: '이 도구의 모든 모델에 활성화된 에이전트가 있습니다',
+      addedAs: '추가됨:',
+      addedTag: '추가됨',
+      addedCountDisabled: '{{count}}개 추가됨 (비활성 {{disabled}})',
+      disabledTag: '비활성',
+      existingAgent: '기존 에이전트:',
+      existingDisabled: ' (비활성)',
+      willEnable: '활성화 예정:',
+      keepSettings: ', 기존 설정 유지',
+      autoAdded: '자동으로 추가됨',
+      lockedHint: '이미 추가되어 여기서 해제할 수 없습니다.',
+      matches_one: '{{count}}개 일치',
+      matches_other: '{{count}}개 일치',
+      fromService: '이 서비스의 모델',
+      fromTool: '이 도구의 모델(실행 환경이 감지한 대로)',
+      testConnection: '연결 테스트',
+      connectionOk: '연결이 정상입니다.',
+      connectionFailed: '연결 실패: {{message}}',
+      editService: '「모델 서비스」에서 편집',
+      viewRuntimes: '실행 환경 보기',
+      selectAll: '추가 가능한 항목 모두 선택',
+      selectNone: '선택 해제',
+      goodAt: '잘하는 일: {{text}}',
+      tags: { webSearch: '웹 검색' },
+      showMore: '{{count}}개 더 보기',
+      orSearch: '또는 위에서 검색',
+      notOfferedNow:
+        '이 모델을 제공하는 런타임이 더 이상 없어 그대로 두었습니다.',
+      noMatchAsk:
+        '“{{query}}”와 일치하는 모델이 없습니다. 목록에 없는 모델을 쓰려면 관리자에게 모델 서비스에서 추가해 달라고 요청하세요.',
+      noModels:
+        '모델을 가져오지 못했습니다. 이 공급자는 모델 목록을 제공하지 않을 수 있으니 모델 ID로 추가하세요',
+      byId: {
+        open: '+ 모델 ID로 추가',
+        openHint:
+          '목록에 없는 모델: 새로 출시된 모델, 프록시나 사설 배포의 모델 등',
+        title: '모델 ID로 {{title}}에 추가',
+        placeholder: '예: deepseek-r2-preview',
+        add: '추가',
+        hint: '공급자 API의 모델 ID를 입력합니다(대소문자 구분). 체크하면 추가할 때 이 서비스의 모델에 포함됩니다.',
+        empty: '모델 ID를 입력하세요.',
+        added:
+          '{{title}}에 이미 이 모델이 있으며 {{agent}}(으)로 추가되었습니다.',
+        listed: '{{title}}에 이미 이 모델이 있어 목록에서 체크했습니다.',
+        done: '{{title}}에 {{id}}을(를) 넣고 체크했습니다',
+        tag: 'ID로 추가',
+        remove: '제거',
+        onSubmit: '추가할 때 {{title}}의 모델에 포함되고 Agent가 생성됩니다',
+        off: '체크하지 않으면 이 서비스에 추가되지 않습니다',
+        noMatch:
+          '“{{query}}”와 일치하는 모델이 없습니다. 모델 ID로 추가할 수 있습니다:',
+        addTo: '+ {{id}}을(를) {{title}}에 추가',
+        count: ' (ID로 추가 {{n}}개)',
+      },
+      unavailable: {
+        keyMissing: 'API 키 없음',
+        disabled: '꺼짐',
+      },
+      why: {
+        keyMissing:
+          'API 키가 없습니다. 연결하면 아래 모델을 추가할 수 있습니다.',
+        disabled:
+          '이 서비스는 꺼져 있습니다. 켜면 아래 모델을 추가할 수 있습니다.',
+        signIn:
+          '이 도구는 아직 로그인하지 않았습니다. 로그인하면 아래 모델을 추가할 수 있습니다.',
+        setup:
+          '이 도구는 아직 설정되지 않았습니다. 설정하면 아래 모델을 추가할 수 있습니다.',
+        tooOld:
+          '이 도구의 버전이 너무 낮습니다. 업그레이드하면 아래 모델을 추가할 수 있습니다.',
+        failed:
+          '이 도구를 확인하지 못했습니다. 아래 문제를 해결한 뒤 다시 확인하세요.',
+      },
+      fix: {
+        checkingOn: '{{names}}에서 다시 감지하는 중…',
+        detected: '{{title}}을(를) 다시 감지했습니다.',
+        stillUnavailable:
+          '{{title}}은(는) 아직 사용할 수 없습니다: {{reason}}.',
+        askOwner: '실행 환경 소유자에게 다시 감지를 요청하세요.',
+        keyPlaceholder: '{{title}}의 API 키 붙여넣기',
+        saveKey: '저장하고 연결',
+        connectFailed: '연결 실패: {{message}}. 아무것도 저장되지 않았습니다.',
+        enable: '켜기',
+        runOnRuntime: '실행 환경에서 다음을 실행한 뒤 다시 확인하세요:',
+        recheck: '다시 확인',
+      },
+      fixed: {
+        ready: '{{title}}을(를) 이제 사용할 수 있습니다.',
+        connected: '{{title}}에 연결됨: 채팅 모델 {{count}}개를 찾았습니다.',
+        enabled: '{{title}}을(를) 켰습니다.',
+      },
+      askAdminFix: '관리자에게 해결을 요청하세요.',
+      addService: '+ 모델 서비스 추가',
+      addServiceHint: '원하는 모델이 없나요?',
+      addRuntime: '+ 실행 환경 추가',
+      addRuntimeHint: '다른 코딩 도구나 머신을 쓰시나요?',
+      firstStep: '여기서 시작',
+      askAdminService:
+        '아직 사용할 수 있는 모델 서비스가 없습니다. 관리자에게 추가를 요청하세요.',
+      askAdminRuntime:
+        '아직 사용할 수 있는 실행 환경이 없습니다. 관리자에게 추가를 요청하세요.',
+      serviceForm: {
+        addedById:
+          '모델 서비스 {{title}}을(를) {{id}}(으)로 연결해 추가하고 아래에서 체크했습니다',
+        byIdLabel: '공급자가 모델 목록을 제공하지 않나요? 모델 ID로 연결',
+        connectById: '이 모델로 연결',
+        byIdHint: '이 키로 모델에 짧은 질문을 보내고, 응답할 때만 저장합니다.',
+        addedNoModels:
+          '모델 서비스 {{title}}을(를) 추가했습니다. 모델을 가져오지 못했으니 ID로 추가할 수 있습니다',
+        intro:
+          '아직 모델 서비스가 없습니다. Chat Agent는 모델 서비스의 API를 통해 답합니다. 제공업체를 선택하고 API 키를 붙여넣으면, 연결된 뒤 해당 채팅 모델이 이 목록에 나타납니다.',
+        provider: '제공업체',
+        apiKey: 'API 키',
+        keyPlaceholder: 'API 키 붙여넣기',
+        baseUrl: 'Base URL',
+        baseUrlHint:
+          '비워 두면 {{url}}을(를) 사용합니다. 프록시나 비공개 배포용입니다.',
+        baseUrlRequired:
+          '제공업체의 API 주소로, http:// 또는 https://로 시작합니다.',
+        customUrl: '사용자 지정 Base URL(프록시 또는 비공개 배포)',
+        connect: '연결하고 모델 가져오기',
+        connecting: '연결하고 모델을 가져오는 중…',
+        savedAs:
+          '「{{title}}」(으)로 저장하고 켰습니다. 이름과 기타 설정은 「모델 서비스」에서 변경하세요.',
+        failed: '연결 실패: {{message}}. 아무것도 저장되지 않았습니다.',
+        added:
+          '모델 서비스 {{title}}을(를) 추가했습니다: 채팅 모델 {{count}}개를 찾았습니다.',
+      },
+      runtime: {
+        fixHint: '조치하면 모델이 목록에 표시됩니다.',
+        joinedNoneFix:
+          '{{name}} 연결됨 · {{needs}}을(를) 조치하면 모델을 추가할 수 있습니다',
+        signIn: '로그인 필요',
+        intro:
+          '아직 실행 환경이 없습니다. 실행 환경은 코딩 도구가 설치된 컴퓨터나 서버로, Coding Agent가 그곳에서 파일을 읽고 쓰며 명령을 실행합니다.',
+        chooseTitle: '코딩 도구와 사용 범위',
+        slotsSummary: '최대 {{slots}}개 동시 실행',
+        moreTools: '{{count}}개 더…',
+        change: '변경',
+        installTitle: '해당 머신에 설치',
+        installLocked: '명령이 생성되면 표시됩니다',
+        installDone: '설치 명령 실행됨',
+        orRun: '또는 해당 머신에서 다음을 실행:',
+        waitTitle: '연결 대기 중',
+        resultTitle: '연결 결과',
+        waiting: '실행 환경의 연결을 기다리는 중…',
+        checking: '{{name}}에 연결됨, 코딩 도구를 확인하는 중…',
+        closeHint:
+          '이 창을 닫아도 됩니다. 실행 환경이 연결되면 「실행 환경」 페이지에 나타나고, 다음에 이곳을 열 때 해당 모델이 이 목록에 있습니다.',
+        found_one: '{{name}}에 연결됨: 코딩 도구 {{count}}개를 찾았습니다.',
+        found_other: '{{name}}에 연결됨: 코딩 도구 {{count}}개를 찾았습니다.',
+        newTool_one: '새 도구 · 모델 {{count}}개',
+        newTool_other: '새 도구 · 모델 {{count}}개',
+        known: '이미 목록에 있음 · 실행 환경 {{from}} → {{to}}',
+        othersWork: '다른 실행 환경은 계속 작동합니다',
+        runOn: '{{name}}에서 다음을 실행:',
+        readyHint: '해당 모델을 지금 추가할 수 있습니다.',
+        loginHint: '로그인하면 해당 모델이 목록에 나타납니다.',
+        goToModels: '모델 선택 →',
+        later: '나중에',
+        noneFound:
+          '{{name}}에 연결되었지만 {{tools}} 중 어느 것도 찾지 못했습니다.',
+        noneHint:
+          '해당 머신에서 도구가 설치되어 있고 터미널에서 바로 실행되는지(PATH에 있는지) 확인한 뒤 다시 확인하세요. 또는 돌아가서 다른 도구를 선택하세요.',
+        chooseAgain: '다른 도구 선택',
+        joined: '{{name}} 참여 · {{ready}} 추가 가능',
+        joinedSome:
+          '{{name}} 연결됨 · {{ready}} 추가 가능, {{needs}} 조치 필요',
+        joinedNone: '{{name}} 참여 · 로그인하면 모델을 추가할 수 있습니다',
+      },
+      defaults: {
+        title: '기본 설정으로 추가',
+        later: '나중에 Agent 설정에서 변경할 수 있습니다',
+        labels: {
+          name: '이름',
+          goodAt: '잘하는 일',
+          effort: '추론 강도',
+          audience: '채팅할 수 있는 사람',
+          actionScope: '작업 권한',
+          webSearch: '웹 검색',
+          permission: '권한',
+          where: '실행 위치',
+          state: '상태',
+        },
+        chat: {
+          name: '「서비스 · 모델」, 예: DeepSeek · DeepSeek V4 Pro',
+          goodAt: '제안 내용, 없으면 비워 둠',
+          effort: '모델 기본값',
+          audience: '모든 구성원',
+          actionScope: '현재 사용자 따르기(업무 작업만)',
+          webSearch: '웹 검색이 가능한 모델은 켜짐',
+          state: '바로 사용',
+        },
+        coding: {
+          name: '「도구 · 모델」, 예: Claude · Sonnet 5.5',
+          goodAt: '제안 내용, 없으면 비워 둠',
+          permission: '코드 편집',
+          effort: '모델 기본값',
+          where: '사용 가능한 아무 실행 환경',
+          audience: '모든 구성원',
+          actionScope: '현재 사용자 따르기(업무 작업만)',
+          state: '바로 사용',
+        },
+      },
+      hint: '모델을 선택하면 각각 Agent가 됩니다.',
+      hintNoService: '먼저 모델 서비스를 추가하세요',
+      hintNoRuntime: '먼저 실행 환경을 연결하세요',
+      selected_one: '{{count}}개 선택됨',
+      selected_other: '{{count}}개 선택됨',
+      submit: '추가',
+      submitCount_one: '{{count}}개 추가',
+      submitCount_other: '{{count}}개 추가',
+      done_one: 'Agent {{count}}개를 추가했습니다.',
+      done_other: 'Agent {{count}}개를 추가했습니다.',
+      goChat: '지금 채팅',
+      partial:
+        '{{succeeded}}개를 추가했고, {{failed}}개는 추가하지 못했습니다.',
+      selectedEnable: '{{count}}개 선택됨: 비활성 {{enable}}개 활성화',
+      selectedMixed:
+        '{{count}}개 선택됨: 새로 {{create}}개, 비활성 {{enable}}개 활성화',
+      submitEnable: '{{count}}개 활성화',
+      submitMixed: '{{create}}개 추가, {{enable}}개 활성화',
+      doneEnable_one: 'Agent {{count}}개를 활성화했습니다.',
+      doneEnable_other: 'Agent {{count}}개를 활성화했습니다.',
+      doneMixed: '{{create}}개를 추가하고 Agent {{enable}}개를 활성화했습니다.',
+      serviceManageRequired:
+        '서비스가 아직 제공하지 않는 모델을 추가하려면 모델 서비스 관리 권한이 필요합니다.',
+    },
+    menu: {
+      label: '작업',
+      actionsFor: '{{name}} 작업',
+      enable: '활성화',
+      disable: '비활성화',
+      enabled: '{{name}} 활성화됨',
+      disabled: '{{name}} 비활성화됨',
+      statusHint:
+        '목록의 행 메뉴에서도 이 에이전트를 활성화하거나 비활성화할 수 있습니다.',
+    },
+    settings: {
+      name: '이름',
+      capabilities: '기능',
+      webSearch: '웹 검색',
+      webSearchHint: '답할 때 웹을 검색할 수 있음',
+      webSearchUnsupported: '이 모델은 웹 검색을 지원하지 않습니다',
+      sandbox: '샌드박스',
+      sandboxHint:
+        '항상 켜짐: 격리된 환경에서 스크립트를 실행하고 파일을 처리하며 기본 스킬을 사용할 수 있습니다.',
+      permission: '권한',
+      permissions: {
+        plan: '읽기 및 계획',
+        acceptEdits: '코드 수정 가능',
+        bypass: '제한 없음',
+      },
+      permissionHints: {
+        plan: '「읽기 및 계획」: 코드를 읽고 계획만 하며 파일은 바꾸지 않습니다.',
+        acceptEdits:
+          '「코드 수정 가능」: 작업 디렉터리의 파일을 바꿀 수 있고 명령은 실행 환경의 로컬 정책을 따릅니다.',
+        bypass:
+          '「제한 없음」: 실행 환경의 로컬 정책 안에서 묻지 않고 명령을 실행합니다.',
+      },
+      actionsNote: '업무 작업은 대화하는 사람의',
+      rolesLink: '「역할 및 권한」',
+      skillsNote: '권한을 따릅니다. 스킬은 전역',
+      skillsLink: '「기본 스킬」',
+      delete: '삭제',
+      deleteTitle: '{{name}}을(를) 삭제할까요?',
+      deleteDescription:
+        '이 작업은 되돌릴 수 없습니다. 에이전트 추가에서 모델을 다시 추가할 수 있습니다. 잠시 사용하지 않으려면 에이전트를 비활성화하세요.',
+      deleted: '{{name}} 삭제됨',
+      nameRequired: '이름을 입력하세요.',
+    },
     teamDefault: {
       label: '팀 기본 에이전트',
-      none: '없음',
+      none: '없음(사용 가능한 첫 번째 Chat Agent)',
       hint: '개인 기본값을 선택하지 않으면 이 에이전트와 새 대화를 시작합니다. 모든 구성원이 대화할 수 있는 활성 에이전트만 팀 기본값으로 지정할 수 있습니다.',
       saved: '팀 기본 에이전트를 저장했습니다',
+      badge: '팀 기본값',
+      stale: '더 이상 해당되지 않음',
+      loadFailed: '팀 기본 Agent를 불러올 수 없습니다',
     },
-  },
-  agentTypes: {
-    label: 'Agent 유형',
-    question: '어떤 Agent인가요?',
-    online: '온라인',
-    runner: 'Runner',
-    onlineHint:
-      '서버에서 모델 서비스를 통해 몇 초 만에 답합니다. 실행 환경이 필요 없으며 코드는 다루지 않습니다.',
-    runnerHint:
-      '실행 환경에서 코딩 도구를 구동하며 작업 디렉터리에서 코드, 파일, 명령을 다룹니다.',
-    immutable:
-      'Agent 유형은 바꿀 수 없습니다. 다른 유형이 필요하면 새 Agent를 만드세요.',
-    onServer: '서버에서',
-    filterAll: '모든 유형',
-    noneOfType: '이 유형의 Agent가 없습니다.',
+    clearFilters: '필터 지우기',
+    emptyDescription:
+      '모델 서비스에서 Chat Agent를, 실행 환경이 보고한 코딩 도구에서 Coding Agent를 추가하세요.',
+    emptyReadOnly:
+      '아직 추가된 Agent가 없습니다. 관리자에게 추가를 요청하세요.',
+    noMatch: '검색 또는 필터와 일치하는 Agent가 없습니다.',
   },
   agentSkills: {
     title: '스킬',
@@ -411,10 +747,52 @@ const koKR: LocaleResource<typeof enUS> = {
     consultation: '상담',
   },
   usage: {
+    refreshFailed:
+      '사용량을 새로 고치지 못했습니다. 아래 수치는 마지막으로 성공한 불러오기의 결과입니다.',
+    legacyChat: {
+      title: '업그레이드 이전의 Chat 대화',
+      description:
+        'Chat Agent 대화가 위의 실행에 포함되기 전에 기록되어 날짜와 모델로만 볼 수 있으며, Agent, 사용자, 대화는 구분할 수 없습니다.',
+      turns: '턴',
+      origins: {
+        panel: '채팅 패널',
+        scope: '애플리케이션 도우미',
+        entry: '기타 진입점',
+      },
+    },
+    export: {
+      label: '내보내기',
+      csv: 'CSV',
+      json: 'JSON',
+      durationMs: '시간(밀리초)',
+      reasoning: '추론',
+    },
+    kpi: {
+      label: '주요 지표',
+      cost: '예상 비용',
+      coverage: '{{total}}회 중 {{priced}}회 가격 있음',
+      runs: '실행 및 대화 턴',
+      duration: '작업 시간 {{duration}}',
+      tokens: '토큰',
+      cacheHit: '캐시 적중률 {{rate}}',
+      other: '기타 모델 사용',
+      calls: '호출 {{count}}회',
+    },
+    agentDeleted: '삭제됨',
+    builtinChat: 'Agent 없는 채팅',
     otherUse: {
+      refreshFailed:
+        '기타 모델 사용을 새로 고치지 못했습니다. 아래 수치는 마지막으로 성공한 불러오기의 결과입니다.',
+      sources: {
+        knowledgeIndexing: '지식 베이스 색인',
+        knowledgeSearch: '지식 베이스 검색',
+        webSearch: '웹 검색',
+      },
+      unpricedNote: '일부 모델에 아직 가격이 없어 비용이 “—”로 표시됩니다.',
+      loadFailed: '기타 모델 사용을 불러오지 못했습니다',
       title: '기타 모델 사용',
       description:
-        '지식 베이스 인덱싱과 검색처럼 Agent 실행 밖에서 일어난 모델 호출입니다.',
+        'Agent 외에 애플리케이션 자체가 수행한 모델 호출(예: 지식 베이스 색인 및 검색).',
       purpose: '용도',
       source: '요청자',
       model: '모델',
@@ -427,15 +805,16 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
     title: '사용량',
-    description: 'Agent 실행이 사용한 양과 현재 모델 가격 기준 비용입니다.',
+    description:
+      'Chat Agent 대화와 Coding Agent 실행의 사용량, 그리고 현재 모델 가격 기준 예상 비용입니다.',
     loadFailed: '사용량을 불러올 수 없습니다',
     groupBy: '그룹 기준',
     groupByValue: '{{group}} 기준 그룹',
-    empty: '이 기간에는 실행이 없습니다.',
+    empty: '이 기간에는 사용량이 없습니다.',
     total: '합계',
     noGroup: '없음',
     unknown: '알 수 없음',
-    onlineTool: '온라인(모델 서비스)',
+    onlineTool: 'Chat Agent(모델 서비스)',
     setPrices: '가격 설정',
     chart: {
       title: '일별 추이',
@@ -448,6 +827,9 @@ const koKR: LocaleResource<typeof enUS> = {
     pricedNote:
       '비용은 실행 {{total}}개 중 {{priced}}개를 포함합니다. 아직 가격이 없는 모델: {{models}}.',
     filters: {
+      reset: '필터 초기화',
+      allTypes: '모든 Agent 유형',
+      agentType: 'Agent 유형',
       allGroups: '전체: {{group}}',
       agent: 'Agent',
       allAgents: '모든 Agent',
@@ -470,7 +852,7 @@ const koKR: LocaleResource<typeof enUS> = {
       subject: '대상',
       day: '일',
       model: '모델',
-      tool: '코딩 도구',
+      tool: '출처',
       type: 'Agent 유형',
     },
     columns: {
@@ -711,6 +1093,9 @@ const koKR: LocaleResource<typeof enUS> = {
       usedPercent: '{{percent}}% 사용',
       noUsage: '아직 할당량 데이터가 없습니다',
       hint: '표시는 알려진 초기화 시각이나 도구가 다시 남은 할당량을 보고하면 자동으로 해제됩니다. 할당량이 복구된 것을 확인한 뒤에만 직접 해제하세요. 실행 환경 소유자와 관리자만 표시를 해제할 수 있습니다.',
+      ceilingSaved:
+        '{{tool}}는 이제 사용률 {{value}}%에서 새 실행 접수를 중지합니다',
+      ceilingRemoved: '{{tool}}의 접수 중지 임계값을 제거했습니다',
     },
     workspaces: {
       paused:
@@ -891,6 +1276,7 @@ const koKR: LocaleResource<typeof enUS> = {
       offHint: '끔: 이 도구의 작업은 이 실행 환경으로 보내지 않습니다.',
       enableLabel: '{{name}}에서 {{tool}} 실행',
       version: '버전 {{version}}',
+      redetectRequested: '{{name}}에 코딩 도구를 다시 감지하도록 요청했습니다',
     },
     trust: {
       isolationHint:
@@ -945,6 +1331,17 @@ const koKR: LocaleResource<typeof enUS> = {
       confirm: '삭제',
       done: '{{name}}을(를) 삭제했습니다',
     },
+    filters: {
+      allSharing: '모든 사용 범위',
+      allStatuses: '모든 상태',
+      allTools: '모든 코딩 도구',
+      clear: '필터 지우기',
+      sharing: '사용 범위',
+      status: '상태',
+      tool: '코딩 도구',
+    },
+    noMatch: '검색 또는 필터와 일치하는 실행 환경이 없습니다.',
+    search: '이름, 머신 또는 소유자 검색',
   },
   connect: {
     title: '실행 환경 추가',
@@ -995,6 +1392,106 @@ const koKR: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: '더 보기', less: '접기' },
+    options: {
+      title: '대화 옵션',
+      summary: '대화 옵션: {{summary}}',
+      effort: '추론 강도',
+      effortValue: '추론 강도: {{level}}',
+      providerDefault: '제공자 기본값',
+      agentDefault: '기본값',
+      defaultEffort: '기본값',
+      runner: '실행 환경',
+      runnerValue: '실행 환경: {{name}}',
+      chooseRunner: '실행 환경 선택',
+      online: '{{n}}대 온라인',
+      auto: '자동',
+      autoHint: '개인 설정에 따름',
+      team: '팀',
+      personal: '개인',
+      noOtherRunner: '사용 가능한 다른 실행 환경이 없습니다',
+      switchTitle: '실행 환경을 {{name}}(으)로 전환할까요?',
+      switchDescription:
+        '지금은 아무것도 중단되지 않습니다. 다음 메시지가 이 대화를 {{name}}에 연결하고 그곳에서 새 도구 컨텍스트를 시작하며, {{current}}의 로컬 상태는 이어지지 않습니다.',
+      switchConfirm: '전환',
+      cancel: '취소',
+      pending:
+        '다음 메시지부터 실행 환경 {{name}}(으)로 전환됩니다(새 컨텍스트)',
+      pendingShort: '다음 메시지에서 {{name}}(으)로 전환',
+      pendingUnavailable:
+        '{{name}}을(를) 더 이상 사용할 수 없습니다. 전환을 취소하거나 다른 실행 환경을 선택하세요.',
+      runnerUnavailable:
+        '{{name}}을(를) 지금 사용할 수 없습니다. 다른 실행 환경을 선택하거나 자동을 사용하세요.',
+      useAuto: '자동 사용',
+      undo: '실행 취소',
+      efforts: {
+        off: '끄기',
+        minimal: '최소',
+        low: '낮음',
+        medium: '보통',
+        high: '높음',
+        xhigh: '매우 높음',
+        max: '최대',
+        ultra: '울트라',
+      },
+    },
+    // Not translated yet: the English wording.
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'ko-KR'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: '전체 출력 보기',
+        hideFull: '전체 출력 숨기기',
+        truncated: '출력이 64KB를 초과하여 잘렸습니다.',
+        unavailable: '저장된 출력을 읽을 수 없습니다.',
+        loading: '저장된 출력을 불러오는 중…',
+      },
+    },
+    review: withPluralForms(panelEnUS.chat.review, 'ko-KR'),
+    queue: withPluralForms(panelEnUS.chat.queue, 'ko-KR'),
+    code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
+    failure: {
+      stepLimit:
+        '이번 응답은 {{limit}}단계 제한에 도달해 일시 중지되었습니다. 대화와 도구 결과는 유지됩니다.',
+      detailsUnavailable: '모델 오류 세부 정보를 읽을 수 없습니다.',
+      detailsLoading: '세부 정보를 불러오는 중…',
+      providerCode: '제공업체 오류 코드: {{code}}',
+      providerStatus: '제공업체 HTTP 상태: {{status}}',
+      model: {
+        quota:
+          '모델 서비스 할당량이 소진되었습니다. 계정의 할당량 또는 지출 한도를 확인하세요.',
+        rateLimit:
+          '모델 서비스에 요청이 너무 많습니다. 나중에 다시 시도하세요.',
+        authentication:
+          '모델 서비스 인증에 실패했습니다. 관리자에게 설정 확인을 요청하세요.',
+        timeout: '요청 시간이 초과되었습니다. 다시 시도하세요.',
+        contextOverflow:
+          '대화가 모델의 컨텍스트 한도를 초과했습니다. 새 대화를 시작하세요.',
+        unavailable:
+          '모델 서비스를 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.',
+      },
+      failed: '답변 실패',
+      unknown: '결과 미확인',
+      cancelled: '취소됨',
+      paused: '일시 중지됨',
+      continue: '계속하기',
+      check:
+        '일부 작업이 이미 완료되었을 수 있습니다. 다시 보내기 전에 확인하세요.',
+      disconnected:
+        '연결이 끊어져 이 답변이 이미 완료되었을 수 있습니다. 기록을 새로 고쳐 확인한 후 다시 보낼지 결정하세요.',
+      unconfirmed:
+        '일부 작업이 이미 완료되었을 수 있습니다. 기록을 새로 고쳐 확인한 후 다시 보낼지 결정하세요.',
+      resend: '다시 보내기',
+      details: '세부 정보 보기',
+      hideDetails: '세부 정보 숨기기',
+      retry: '다시 시도',
+      log: '실행 로그 보기',
+      hideLog: '실행 로그 숨기기',
+      retryFailed:
+        '실행을 다시 시작할 수 없습니다. 대화를 새로 고치세요. 이미 다시 시도되었을 수 있습니다.',
+      sendAgain:
+        '다시 시도해도 메시지가 에이전트에게 다시 전달되지 않을 수 있습니다. 계속하려면 다시 보내거나 실행 로그를 확인하세요.',
+    },
     thinking: {
       levels: {
         'provider-default': '기본값',
@@ -1015,8 +1512,6 @@ const koKR: LocaleResource<typeof enUS> = {
       choose: '사고 수준: {{level}}',
       useDefault: '제공자 기본값 사용',
     },
-    executionFailed:
-      '실행에 실패했습니다. 다시 시도하기 전에 저장된 대화를 확인하세요.',
     untitled: '제목 없는 대화',
     renamed: '이름을 바꿨습니다',
     archivedNamed: '“{{title}}”을(를) 보관했습니다',
@@ -1088,7 +1583,7 @@ const koKR: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '지금 {{own}}을(를) 위한 실행 환경이 없어 {{own}}이(가) 돌아올 때까지 {{name}}이(가) 답합니다.',
       onlineFallbackUnavailable:
-        '온라인 대체 Agent가 답할 수 없습니다({{reason}}). 이 대화는 실행 환경을 기다리는 동안 {{own}}에 남습니다.',
+        '대체 Chat Agent가 답할 수 없습니다({{reason}}). 이 대화는 실행 환경을 기다리는 동안 {{own}}에 남습니다.',
       switchedAgent: '이 대화 기록과 함께 {{name}}(으)로 전환했습니다.',
       switchedBack: '다시 {{name}}와(과) 함께합니다.',
       runFailed: 'Agent가 답하기 전에 멈췄습니다.',
@@ -1143,8 +1638,6 @@ const koKR: LocaleResource<typeof enUS> = {
       modelOnlySwitch: '모델: {{name}} · {{service}}. 모델 선택',
       modelLoadFailed: '대화 모델을 불러올 수 없습니다',
       modelChangeFailed: '모델 변경을 확인할 수 없습니다',
-      modelSearch: '모델 검색',
-      noMatchingModels: '일치하는 모델 없음',
       modelHint: '대화할 온라인 모델을 선택하세요.',
       mixedHint: '대화할 온라인 모델 또는 실행 환경의 에이전트를 선택하세요.',
       search: '모델 또는 Agent 검색',
@@ -1160,7 +1653,7 @@ const koKR: LocaleResource<typeof enUS> = {
       personal: '개인 실행 환경만',
       temporary: '임시',
       chatHint:
-        '활성 에이전트와 지금 응답할 수 없는 이유를 표시합니다. 온라인 응답은 앱의 모델을 사용합니다. 다른 에이전트는 사용 가능한 실행 환경을 기다립니다.',
+        '활성 에이전트와 지금 응답할 수 없는 이유를 표시합니다. Chat Agent는 모델 서비스로 답하고, Coding Agent는 사용 가능한 실행 환경을 기다립니다.',
     },
     sharing: {
       related: '관련 기록',
@@ -1170,6 +1663,7 @@ const koKR: LocaleResource<typeof enUS> = {
       sensitive:
         '이 대화에는 민감한 정보가 있을 수 있습니다. 볼 필요가 있는 사람과만 공유하세요.',
       asOf: '{{time}} 기준으로 공유됨',
+      agentUnavailable: '{{name}}은(는) 더 이상 사용할 수 없습니다.',
       recipient: '애플리케이션 사용자 선택',
       share: '공유',
       update: '업데이트',
@@ -1205,13 +1699,11 @@ const koKR: LocaleResource<typeof enUS> = {
       noEvidence: '확인된 웹 근거가 반환되지 않았습니다.',
       sources: '출처',
     },
-    retrySaving: '다시 저장',
     cancel: '취소',
     editMessage: '편집',
     copyMessage: '복사',
     refreshReply: '다시 생성',
     copyFailed: '메시지를 복사할 수 없습니다.',
-    resendConfirm: '다시 보내기',
     resend: {
       rejected:
         '메시지를 다시 보내지 않았습니다. 편집한 내용은 보관되어 있습니다.',
@@ -1223,6 +1715,9 @@ const koKR: LocaleResource<typeof enUS> = {
     contextFailed:
       '선택한 컨텍스트를 읽거나 메시지를 보낼 수 없습니다. 현재 페이지를 확인하고 다시 시도하세요.',
     approval: {
+      denyReason: '이유(선택 사항)',
+      confirmDeny: '거절 확인',
+      cancelDeny: '취소',
       request: '이 도구는 실행하기 전에 승인이 필요합니다.',
       approve: '승인',
       deny: '거부',
@@ -1235,15 +1730,6 @@ const koKR: LocaleResource<typeof enUS> = {
       waiting: 'Agent를 기다리는 중…',
       thinking: '생각하는 중…',
       stopping: '중지를 요청했습니다. Agent가 끝나기를 기다리는 중…',
-      completed: '완료되었습니다.',
-      cancelled:
-        '취소되었습니다. 반복하기 전에 이미 완료되었을 수 있는 작업을 확인하세요.',
-      failed:
-        '응답에 실패했습니다. 다시 보낼지 결정하기 전에 기록을 확인하세요.',
-      unknown:
-        '결과 또는 저장된 기록이 확인되지 않았습니다. 다시 보낼지 결정하기 전에 기록을 새로 고치세요.',
-      effectReview:
-        '일부 작업이 완료되었을 수 있습니다. 반복하기 전에 결과를 확인하세요.',
     },
     historicalReadOnly:
       '이 지난 대화는 읽기 전용입니다. 계속하려면 새 채팅을 시작하세요.',
@@ -1253,13 +1739,18 @@ const koKR: LocaleResource<typeof enUS> = {
     refreshHistory: '기록 새로 고침',
     title: 'Agent 채팅',
     ask: '에이전트에게 질문',
-    launcher: '에이전트 열기',
-    closeLauncher: '에이전트 닫기',
+    launcher: '채팅 열기',
+    closeLauncher: '채팅 닫기',
     close: '닫기',
     expand: '전체 너비',
     restoreSize: '사이드 패널로 돌아가기',
     openPage: '전체 화면으로 열기',
     openInPanel: '사이드 패널에서 열기',
+    openPageSending: '메시지가 전송된 후 전체 화면으로 열 수 있습니다',
+    focusPageComposer: '메시지 입력란으로 이동',
+    pageReadOnly: '이 공유된 대화는 읽기 전용입니다',
+    resizePanel: '패널 너비 조정',
+    emptyDescriptionPage: '무엇이든 물어보거나 정리할 작업을 설명하세요.',
     more: '더 보기',
     newConversation: '새 대화',
     rename: '이름 바꾸기',
@@ -1268,6 +1759,8 @@ const koKR: LocaleResource<typeof enUS> = {
     unarchive: '보관 해제',
     you: '나',
     agentGone: '삭제된 Agent',
+    chatAgentGone:
+      '이 대화의 Agent를 더 이상 사용할 수 없습니다. 대화는 볼 수 있지만 이어갈 수 없습니다. 다른 Agent로 새 대화를 시작하세요.',
     anyAgent: '에이전트',
     loadFailed: '대화를 불러올 수 없습니다',
     notFound: '이 대화를 열 수 없습니다',
@@ -1331,12 +1824,6 @@ const koKR: LocaleResource<typeof enUS> = {
       inspect: '컨텍스트 표시: {{label}}',
       preview: '컨텍스트: {{label}}',
     },
-    modes: {
-      online: '온라인 Agent',
-      runner: '실행 환경 에이전트',
-      switchToOnline: '온라인 Agent로 전환',
-      switchToRunner: '실행 환경 에이전트로 전환',
-    },
     history: {
       title: '대화',
       fold: '대화 목록 접기',
@@ -1380,7 +1867,6 @@ const koKR: LocaleResource<typeof enUS> = {
       offline: '실행 환경 오프라인',
       needsMe: '내 확인 필요',
       working: '진행 중',
-      reply: '새 응답',
       failed: '실패',
       confirm: '내게 온 질문',
     },
@@ -1415,6 +1901,7 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
     backToList: '목록으로 돌아가기',
+    backToConversation: '대화로 돌아가기',
     showDetails: '세부 정보 표시',
     hideDetails: '세부 정보 숨기기',
     detailsTitle: '세션 세부 정보',
@@ -1460,16 +1947,37 @@ const koKR: LocaleResource<typeof enUS> = {
   models: {
     title: '모델',
     description:
-      '온라인 Agent가 호출하는 모델 서비스와 각 서비스의 모델입니다: Agent용 채팅 모델, 검색용 임베딩·재순위 모델.',
+      'Chat Agent가 호출하는 모델 서비스와 각 서비스의 모델입니다: Chat Agent용 채팅 모델, 검색용 임베딩·재순위 모델.',
   },
   defaultModel: {
     title: '기본 채팅 모델',
     description:
-      '새 Agent나 애플리케이션과 함께 제공된 Agent처럼 자체 모델이 없는 온라인 Agent가 이 모델로 답합니다.',
+      '모델을 지정하지 않은 대화는 이 모델로 답합니다. 새 대화는 이 모델의 Chat Agent로 시작하고, 애플리케이션의 AI 기능도 이 모델을 사용합니다.',
     none: '아직 켜진 채팅 모델이 없습니다. 모델 서비스를 추가하고 채팅 모델을 켜세요. 첫 번째 모델이 기본값이 됩니다.',
     saved: '이제 기본 채팅 모델은 {{model}}입니다.',
   },
   services: {
+    agents: {
+      option: '새로 선택한 채팅 모델에 Agent 추가({{count}}개)',
+      optionHint:
+        '모델마다 Chat Agent를 하나씩 만듭니다. 나중에 Agent 목록에서 변경하거나 비활성화할 수 있습니다.',
+      has: 'Agent 있음',
+      hasOff: 'Agent 있음(비활성)',
+      saved_one: '{{title}} 저장됨, Agent {{count}}개 추가됨',
+      saved_other: '{{title}} 저장됨, Agent {{count}}개 추가됨',
+      added_one: 'Agent {{count}}개 추가됨',
+      added_other: 'Agent {{count}}개 추가됨',
+      failed_one: 'Agent {{count}}개를 추가하지 못했습니다:',
+      failed_other: 'Agent {{count}}개를 추가하지 못했습니다:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: '다시 시도',
+      view: '보기',
+      viewAgents: 'Agent 보기',
+      existing: '이미 Agent가 있어 추가하지 않음:',
+      checking: '이미 Agent가 있는 모델을 확인하는 중…',
+      checkFailed:
+        '이미 Agent가 있는 모델을 확인하지 못했습니다. 저장할 때 해당 모델은 건너뜁니다.',
+    },
     list: '모델 서비스',
     columns: {
       name: '이름',
@@ -1480,7 +1988,7 @@ const koKR: LocaleResource<typeof enUS> = {
     empty: {
       title: '아직 모델 서비스가 없습니다',
       description:
-        '모델 서비스를 추가하면 온라인 Agent가 이를 통해 답할 수 있습니다.',
+        '모델 서비스를 추가하면 Chat Agent가 이를 통해 답할 수 있습니다.',
       readOnly: '관리자에게 모델 서비스 추가를 요청하세요.',
     },
     add: {
@@ -1506,12 +2014,12 @@ const koKR: LocaleResource<typeof enUS> = {
       name: '이름',
       enabled: '사용',
       enabledHint:
-        '켜져 있는 동안에만 온라인 Agent가 이 서비스의 모델을 사용할 수 있습니다.',
+        '켜져 있는 동안에만 Chat Agent가 이 서비스의 모델을 사용할 수 있습니다.',
       saved: '{{title}}을(를) 저장했습니다.',
       delete: '삭제',
       deleteTitle: '{{title}}을(를) 삭제할까요?',
       deleteDescription:
-        '이 서비스의 모델을 쓰는 Agent는 다른 모델을 받을 때까지 답하지 않으며, 모델 가격도 삭제됩니다.',
+        '이 서비스의 모델을 쓰는 Agent는 다른 모델을 지정할 때까지 응답하지 않습니다. 사용량과 모델 가격은 보고서를 위해 유지됩니다.',
       deleted: '{{title}}을(를) 삭제했습니다.',
     },
     connection: {
@@ -1528,6 +2036,7 @@ const koKR: LocaleResource<typeof enUS> = {
       testNeedsModel: '연결을 테스트하려면 모델을 체크하세요.',
       openCodeHint:
         'OpenCode는 모든 요청에 x-opencode-session을 보냅니다(대화마다 세션 ID 하나). 모델 계열마다 자체 API로 제공합니다: DeepSeek, GLM, Kimi, MiMo는 DeepSeek 또는 OpenAI 호환, Claude, MiniMax, Qwen은 Anthropic, GPT와 Grok은 OpenAI. 필요한 유형마다 이 기본 URL로 서비스를 추가하세요.',
+      baseUrlMissing: '제공업체 API 주소를 입력하세요.',
     },
     models: {
       title: '모델',
@@ -1568,27 +2077,68 @@ const koKR: LocaleResource<typeof enUS> = {
         embedding: '임베딩 {{count}}',
         rerank: '재순위 {{count}}',
       },
+      dimensionsInvalid: '1에서 8192 사이의 정수를 입력하거나 비워 두세요.',
     },
+    filters: {
+      allProviders: '모든 제공업체',
+      allStatuses: '모든 상태',
+      clear: '필터 지우기',
+      provider: '제공업체',
+      status: '상태',
+    },
+    noMatch: '검색 또는 필터와 일치하는 모델 서비스가 없습니다.',
+    search: '이름, 호스트 또는 제공업체 검색',
   },
   prices: {
+    kinds: {
+      chat: '채팅',
+      embedding: '임베딩',
+      rerank: '재순위',
+    },
+    service: {
+      disabled: '꺼짐',
+      deleted: '삭제됨',
+      priced: '{{total}}개 중 {{priced}}개 가격 있음',
+    },
     loadFailed: '모델 가격을 불러올 수 없습니다',
     section: {
+      noModels: '이 서비스에는 가격을 매길 모델이 없습니다.',
+      inactive: '꺼졌거나 삭제된 서비스',
+      onlineHint:
+        '모델 서비스별로 가격을 매깁니다. 채팅 모델은 Chat Agent용, 임베딩 및 재순위 모델은 지식 베이스용입니다.',
       title: '모델 가격',
       description:
-        '100만 토큰당 입력 / 출력 가격입니다. 보고서는 이를 기준으로 비용을 계산합니다.',
-      online: '온라인(모델 서비스)',
+        '100만 토큰당 가격입니다. 보고서는 이를 기준으로 비용을 계산합니다.',
+      online: '모델 서비스',
       noOnline:
-        '아직 가격을 매길 모델이 없습니다. 먼저 모델 서비스와 모델을 켜세요.',
-      runner: 'Runner(코딩 도구)',
+        '아직 가격을 매길 모델이 없습니다. 먼저 모델 서비스와 모델을 추가하세요.',
+      runner: 'Coding Agent(코딩 도구)',
     },
     price: {
+      reload: '최신 가격 불러오기',
+      changed:
+        '편집하는 동안 다른 사람이 이 가격을 저장했습니다. 최신 가격을 불러온 뒤 다시 변경하세요.',
+      changedTitle: '이 가격이 변경되었습니다',
+      conflict:
+        '그 사이 다른 사람이 가격을 변경했습니다. 최신 가격을 표시했으니 다시 변경하세요.',
+      unpriceDescription:
+        '다시 가격을 매길 때까지 해당 사용량의 비용은 보고서에서 “—”로 표시됩니다.',
+      unpriceTitle: '{{model}}의 가격을 제거할까요?',
+      unprice: '가격 제거',
+      dialogDescription: '{{source}}, 100만 토큰당.',
+      dialogTitle: '{{model}} 가격',
+      modelRequired: '모델 또는 패턴을 입력하세요.',
+      required: '가격을 입력하세요.',
+      notePlaceholder: '가격 출처 또는 변경 이유',
+      note: '메모',
+      currency: '통화',
+      edit: '{{model}} 가격 편집',
+      cacheWrite: '캐시 쓰기 / 100만',
+      cacheRead: '캐시 읽기 / 100만',
       model: '모델',
       state: '가격 출처 및 작업',
       input: '입력 / 1M',
       output: '출력 / 1M',
-      inputOf: '{{model}}의 100만 토큰당 입력 가격',
-      outputOf: '{{model}}의 100만 토큰당 출력 가격',
-      save: '{{model}} 가격 저장',
       saved: '{{model}} 가격을 저장했습니다.',
       remove: '{{model}} 가격 삭제',
       removed: '{{model}} 가격을 삭제했습니다.',
@@ -1768,6 +2318,7 @@ const koKR: LocaleResource<typeof enUS> = {
       version: '버전',
       agents: 'Agent',
       updated: '업데이트',
+      global: '전역',
     },
     versions: {
       title: '버전',
@@ -1784,7 +2335,26 @@ const koKR: LocaleResource<typeof enUS> = {
       restoreDescription:
         '최신 버전으로 다시 저장되며 Agent는 다음 실행에서 받습니다. 현재 버전은 기록에 남아 아무것도 잃지 않습니다.',
       restored: '버전 {{version}}을(를) 버전 {{current}}(으)로 복원했습니다.',
+      binaryFile: '[바이너리 · {{size}} · {{hash}}]',
+      executableFile: '[실행 파일]',
+      loadFailed: '버전을 불러올 수 없습니다',
+      compareFailed: '비교할 버전을 불러올 수 없습니다',
     },
+    filters: {
+      all: '모든 스킬',
+      global: '전역 연결됨',
+      notGlobal: '전역 연결 안 됨',
+      label: '전역 연결',
+      clear: '필터 지우기',
+    },
+    globalMounted: '전역',
+    newForbidden: '스킬을 만들 수 없습니다',
+    newForbiddenHint:
+      '스킬을 만들려면 스킬 관리 권한이 필요합니다. 관리자에게 요청하세요.',
+    noMatch: '검색 또는 필터와 일치하는 스킬이 없습니다.',
+    search: '이름 또는 설명 검색',
+    globalLoadFailed: '전역 연결된 스킬을 불러올 수 없습니다',
+    globalUnknown: '알 수 없음',
   },
   runWait: {
     capacity:
@@ -1837,6 +2407,31 @@ const koKR: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: '애플리케이션 CLI',
+        description:
+          '외부 코딩 에이전트에서 애플리케이션 CLI를 설치하고 사용합니다.',
+        actions: {
+          use: {
+            title: '외부 에이전트에서 사용',
+            description:
+              '애플리케이션 CLI를 다운로드하고 외부 코딩 에이전트에서 로그인합니다.',
+            all: '애플리케이션 CLI 사용',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'MCP 클라이언트',
+        description: 'API 키로 외부 AI 클라이언트를 연결합니다.',
+        actions: {
+          use: {
+            title: 'MCP 사용',
+            description:
+              'MCP 서버를 통해 외부 AI 클라이언트를 애플리케이션에 연결합니다. 호출자에게 허용된 범위로 제한됩니다.',
+            all: 'MCP 사용',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -1845,8 +2440,10 @@ const koKR: LocaleResource<typeof enUS> = {
         prices: '모델 가격',
         services: '모델 서비스',
         skills: '스킬',
+        mcp: 'MCP 서버',
       },
     },
+    mcpSettings: { read: '설정 보기', manage: '설정 관리' },
     actions: {
       read: '보기',
       manage: '관리',
@@ -1854,6 +2451,10 @@ const koKR: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         '모델 서비스 관리는 공급자 키를 기록합니다. 사람만 할 수 있습니다.',
+      cliUse:
+        '애플리케이션 CLI 설치는 로그인한 사용자 본인이 필요하며 API 키로는 다운로드 토큰을 발급할 수 없습니다.',
+      mcpManage:
+        'MCP 서버가 공개하는 범위를 바꾸려면 로그인한 사용자가 직접 해야 하며 API 키로는 할 수 없습니다.',
     },
     keyScopes: {
       agents: {
@@ -1881,7 +2482,13 @@ const koKR: LocaleResource<typeof enUS> = {
     title: '에이전트',
     description:
       '새 대화의 상대, 내가 추가한 실행 환경 및 실행 사용량을 확인하고 설정하세요.',
-    defaultAgent: { title: '내 기본 에이전트' },
+    refreshFailed: '새로 고치지 못했습니다. 이전에 불러온 내용을 표시합니다.',
+    preferences: { title: '환경설정' },
+    defaultAgent: {
+      title: '내 기본 에이전트',
+      description: '내가 시작하는 새 대화는 이 에이전트에게 전달됩니다.',
+      none: '아직 사용할 수 있는 에이전트가 없습니다. 관리자에게 에이전트를 추가하거나 대화를 허용해 달라고 요청하세요.',
+    },
     effort: {
       title: '추론 강도',
       description:
@@ -1890,13 +2497,34 @@ const koKR: LocaleResource<typeof enUS> = {
       default: '각 에이전트의 기본값',
       saved: '추론 강도를 저장했습니다',
     },
+    runner: {
+      label: '실행 환경 우선순위',
+      description:
+        '코딩 에이전트 실행을 먼저 맡길 실행 환경입니다. 해당 실행 환경이 바쁘거나 오프라인이거나 실행할 수 없으면 다른 쪽이 넘겨받습니다. 지금부터 대기열에 들어가는 실행에 적용됩니다.',
+      auto: '자동',
+      personal: '내 실행 환경 우선',
+      team: '팀 실행 환경 우선',
+      saved: '실행 환경 우선순위를 저장했습니다',
+    },
     runtimes: {
       title: '내가 추가한 실행 환경',
       description:
-        '개인 실행 환경은 내 작업만 실행합니다. 시스템 설정의 실행 환경 페이지에서 추가하거나 관리자에게 문의하세요.',
+        '개인 실행 환경은 내 작업만 실행하고, 팀과 공유한 실행 환경은 팀의 작업도 실행합니다.',
+      askAdmin: '실행 환경을 추가하려면 관리자에게 문의하세요.',
+      add: '실행 환경 추가',
+      shared: '팀과 공유됨',
       none: '추가한 실행 환경이 없습니다.',
       loadFailed: '내 실행 환경을 불러올 수 없습니다',
-      status: { online: '온라인', offline: '오프라인', revoked: '취소됨' },
+      status: {
+        online: '온라인',
+        busy: '사용 중',
+        low_disk: '디스크 공간 부족',
+        offline: '오프라인',
+        revoked: '취소됨',
+        upgrade_required: '업그레이드 필요',
+        updatePending: '업데이트 대기 중',
+        pruning: '정리 중',
+      },
     },
     usage: {
       title: '내 사용량',
@@ -1904,7 +2532,43 @@ const koKR: LocaleResource<typeof enUS> = {
       runs: '실행',
       tokens: '토큰',
       cost: '예상 비용',
+      agent: '에이전트',
+      unknownAgent: '삭제된 에이전트',
+      unpriced:
+        '예상 비용은 실행 {{total}}건 중 {{priced}}건을 포함합니다. 나머지는 가격이 없는 모델을 사용했습니다.',
+      none: '지난 30일 동안 실행이 없습니다.',
       loadFailed: '내 사용량을 불러올 수 없습니다',
+    },
+  },
+  format: {
+    accountWindow: '계정',
+    days: '{{count}}일',
+    hours: '{{count}}시간',
+    minutes: '{{count}}분',
+    seconds: '{{count}}초',
+    hoursMinutes: '{{hours}}시간 {{minutes}}분',
+    minutesSeconds: '{{minutes}}분 {{seconds}}초',
+  },
+  pagination: {
+    previous: '이전',
+    next: '다음',
+    page: '{{page}}/{{pages}} 페이지',
+    total: '총 {{count}}개',
+  },
+  cli: shellEnUS.cli,
+  mcp: {
+    ...mcpEnUS.mcp,
+    readOnlyAccess:
+      '설정 보기 권한이 있습니다. MCP 설정을 변경하려면 설정 관리 권한이 필요합니다.',
+    endpoint: {
+      ...mcpEnUS.mcp.endpoint,
+      description:
+        'API 키로 연결합니다. 구성원과 제한된 키 모두 업무 권한에서 MCP 사용 권한이 필요합니다.',
+    },
+    dialog: {
+      ...mcpEnUS.mcp.dialog,
+      step2Hint:
+        'MCP 사용과 클라이언트에 필요한 작업만 허용하는 제한된 API 키를 만드세요.',
     },
   },
 };

@@ -8,6 +8,7 @@ import type { ChatAgent } from '../shared/conversations.js';
 import { RUNNERS_TOPIC } from '../shared/realtime.js';
 import { agentsKeys } from './api/keys.js';
 import { coalescedInvalidation } from './chat/coalesced-invalidation.js';
+import { useChatAgents } from './chat/use-chat.js';
 import { useAgentsApi } from './hooks/use-agents-api.js';
 import { useQuotaExpiry } from './hooks/use-quota-expiry.js';
 import { useRealtimeTopic } from './hooks/use-realtime-topic.js';
@@ -122,22 +123,13 @@ export function useRunnerOptions(): RunnerOptions {
 /** The enabled agents, as picker options. A hook for any tree. */
 export function useAgentOptions(): AgentOptions {
   const text = useAgentText();
-  const api = useAgentsApi();
-  const agents = useQuery(
-    {
-      queryKey: agentsKeys.agents,
-      queryFn: () => api.agents(),
-      staleTime: 30_000,
-    },
-    agentsQueryClient(),
-  );
+  const agents = useChatAgents();
   const list = agents.data ?? [];
-  useQuotaExpiry(list);
-  const offered = list.filter((agent) => agent.status === 'enabled');
+  const offered = list.filter((agent) => agent.mode === 'runner');
   return {
     loading: agents.isPending,
     failed: agents.isError,
-    agents: offered.map((agent) => pickerAgentOf(agent, text.name(agent))),
+    agents: offered.map((agent) => ({ ...agent, name: text.name(agent) })),
     options: offered.map((agent) => ({
       value: agent.id,
       label: text.name(agent),
@@ -158,7 +150,7 @@ const candidateRefreshes = new WeakMap<
   >
 >();
 
-/** One candidate, including an application's system agent, using the viewer-scoped detail API. */
+/** One administrative candidate, including application-owned system agents. Requires agents.agents/read. */
 export function useAgentOption(agentId: string): ChatAgent | null {
   const api = useAgentsApi();
   const text = useAgentText();

@@ -1,4 +1,4 @@
-import { PLUGINS_ACCESS } from '@nocobase/app-plugin-foundation/client';
+import { pageAccess } from '@nocobase/app-client/plugins';
 import { resolveAppRuntime } from '@nocobase/app-client/runtime';
 import { describe, expect, it } from 'vitest';
 
@@ -18,7 +18,7 @@ function flatten(
 }
 
 describe('plugins page integration', () => {
-  it('lists Plugins in System settings behind «Plugins · View»', async () => {
+  it('lists Plugins in System settings behind its page grant', async () => {
     const runtime = await resolveAppRuntime(appRuntime);
     const system = buildSettingsCatalog(runtime.routes, new Set()).find(
       ({ route }) => route.name === 'systemSettings.system',
@@ -30,7 +30,7 @@ describe('plugins page integration', () => {
     expect(plugins?.route).toMatchObject({
       id: '@nocobase/app-plugin-foundation:plugins',
       auth: 'required',
-      authz: PLUGINS_ACCESS,
+      authz: pageAccess('settings.plugins'),
     });
     // A settings page, not a business menu entry.
     expect(

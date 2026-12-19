@@ -13,7 +13,7 @@ export function AvailabilityDot({
   readonly availability: ChatAvailability;
   readonly className?: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const label = availability.online
     ? t('chat.availability.online')
     : t(`chat.availability.${availability.reason ?? 'noRunner'}`);

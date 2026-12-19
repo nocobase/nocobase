@@ -470,10 +470,9 @@ describe('options', () => {
         key: 'options.settingsModules.authorization',
       }),
     });
-    // The inspector is not a grantable settings item; its routes admit only an unrestricted identity. Reading the
-    // Authentication settings is declared here for the authentication plugin, which cannot depend on this one.
+    // The inspector is not a grantable settings item; its routes admit only an unrestricted identity.
     expect(administration[0]?.resources.map((resource) => resource.id)).toEqual(
-      ['authorization.permission-sets', 'authentication.settings'],
+      ['authorization.roles'],
     );
     expect(administration[1]?.resources).toEqual([
       {

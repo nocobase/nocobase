@@ -6,13 +6,14 @@ import {
   Folder,
   Inbox,
   MailOpen,
+  PenLine,
   Send,
   ShieldAlert,
   Star,
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 
 import type {
   KnownMailFolderType,
@@ -29,7 +30,7 @@ import {
 } from '../lib/mail-folders.js';
 import { Button } from './ui/button.js';
 import { MailLabelColorDot } from './mail-label-tag.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailSelect } from './mail-select.js';
 
 export type MailboxSmartView = 'all' | 'unread' | 'starred';
 
@@ -41,10 +42,21 @@ export interface MailboxSidebarLabels {
   readonly folders: string;
   readonly accounts: string;
   readonly labels: string;
-  /** Appended to an account that must be reconnected, such as "needs reauthorization". */
+  /** Shown under an account that must be reconnected, such as "Needs reauthorization". */
   readonly needsReauthorization?: string;
   readonly folderNames: MailDefaultFolderNames;
   readonly systemFolderNames: MailSystemFolderNames;
+  /** The account list's search when nothing matches. */
+  readonly noMatches?: string;
+  readonly compose?: string;
+}
+
+/** Counts shown beside the inbox, drafts and unread views; an absent count shows nothing. */
+export interface MailboxSidebarCounts {
+  /** Unread messages in the inbox. */
+  readonly inbox?: number;
+  readonly drafts?: number;
+  readonly unread?: number;
 }
 
 export interface MailboxFolderGroup {
@@ -71,6 +83,10 @@ export interface MailboxSidebarProps {
   readonly onLabelChange: (labelId?: string) => void;
   readonly onSmartViewChange: (view: MailboxSmartView) => void;
   readonly smartView: MailboxSmartView;
+  readonly counts?: MailboxSidebarCounts;
+  /** Shows the Compose button at the top of the sidebar. */
+  readonly onCompose?: () => void;
+  readonly composeDisabled?: boolean;
 }
 
 const folderIcons: Readonly<Record<KnownMailFolderType, LucideIcon>> = {
@@ -98,7 +114,11 @@ export function MailboxSidebar({
   onLabelChange,
   onSmartViewChange,
   smartView,
+  counts,
+  onCompose,
+  composeDisabled,
 }: MailboxSidebarProps): ReactElement {
+  const accountLabelId = useId();
   const [collapsedAccountIds, setCollapsedAccountIds] = useState<
     ReadonlySet<string>
   >(() => new Set());
@@ -122,6 +142,7 @@ export function MailboxSidebar({
     ownerAccountId?: string,
     ownerAccountLabel?: string,
     displayName?: string,
+    count?: number,
   ): ReactElement => {
     const Icon = folderIcons[folder.type as KnownMailFolderType] ?? Folder;
     const selected =
@@ -135,6 +156,7 @@ export function MailboxSidebar({
       <SidebarButton
         accountLabel={ownerAccountLabel}
         active={selected}
+        count={count}
         icon={Icon}
         key={`${ownerAccountId ?? accountId}:${folder.id}`}
         label={displayName ?? folder.name}
@@ -149,26 +171,41 @@ export function MailboxSidebar({
 
   return (
     <aside className='flex h-full min-h-0 flex-col overflow-y-auto border-r bg-muted/20 p-3'>
-      <label className='grid gap-2 text-xs font-medium text-muted-foreground'>
-        {labels.account}
-        <NativeSelect
-          className='bg-background'
-          onChange={(event) => onAccountChange(event.target.value)}
-          value={accountId}
+      {onCompose ? (
+        <Button
+          className='mb-4 w-full'
+          data-slot='mail-compose'
+          disabled={composeDisabled}
+          onClick={onCompose}
+          type='button'
         >
-          <option value=''>{labels.allAccounts}</option>
-          {accounts.map((account) => (
-            <option key={account.id} value={account.id}>
-              {account.address}
-              {labels.needsReauthorization &&
-              (account.status === 'reauthorizationRequired' ||
-                account.status === 'revoked')
-                ? ` — ${labels.needsReauthorization}`
-                : ''}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
+          <PenLine aria-hidden='true' />
+          {labels.compose ?? 'Compose'}
+        </Button>
+      ) : null}
+      <div className='grid gap-2 text-xs font-medium text-muted-foreground'>
+        <span id={accountLabelId}>{labels.account}</span>
+        <MailSelect
+          aria-labelledby={accountLabelId}
+          className='bg-background text-foreground'
+          emptyText={labels.noMatches}
+          onValueChange={onAccountChange}
+          options={[
+            { value: '', label: labels.allAccounts },
+            ...accounts.map((account) => ({
+              value: account.id,
+              label: account.address,
+              description:
+                account.status === 'reauthorizationRequired' ||
+                account.status === 'revoked'
+                  ? labels.needsReauthorization
+                  : undefined,
+            })),
+          ]}
+          searchable
+          value={accountId}
+        />
+      </div>
 
       <nav aria-label={labels.folders} className='mt-4 space-y-1'>
         {inboxFolderItem
@@ -177,10 +214,12 @@ export function MailboxSidebar({
               accountId || undefined,
               undefined,
               inboxFolderItem.name,
+              counts?.inbox,
             )
           : null}
         <SidebarButton
           active={!folderId && !labelId && smartView === 'unread'}
+          count={counts?.unread}
           icon={MailOpen}
           label={labels.unread}
           onClick={() => {
@@ -204,12 +243,18 @@ export function MailboxSidebar({
       {accountId ? (
         accounts.length > 0 ? (
           <>
-            <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+            <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
               {labels.folders}
             </p>
             <nav aria-label={labels.folders} className='mt-2 space-y-1'>
               {otherFolderItems.map(({ folder, name }) =>
-                renderFolderButton(folder, accountId, undefined, name),
+                renderFolderButton(
+                  folder,
+                  accountId,
+                  undefined,
+                  name,
+                  folder.type === 'drafts' ? counts?.drafts : undefined,
+                ),
               )}
               {visibleAccountFolderGroups.flatMap((group) =>
                 getMailFolderDisplayItems(
@@ -233,13 +278,19 @@ export function MailboxSidebar({
           {otherFolderItems.length > 0 ? (
             <nav aria-label={labels.folders} className='mt-1 space-y-1'>
               {otherFolderItems.map(({ folder, name }) =>
-                renderFolderButton(folder, undefined, undefined, name),
+                renderFolderButton(
+                  folder,
+                  undefined,
+                  undefined,
+                  name,
+                  folder.type === 'drafts' ? counts?.drafts : undefined,
+                ),
               )}
             </nav>
           ) : null}
           {accounts.length > 0 ? (
             <>
-              <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+              <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
                 {labels.accounts}
               </p>
               <nav aria-label={labels.accounts} className='mt-2 space-y-1'>
@@ -250,7 +301,7 @@ export function MailboxSidebar({
                     <div key={group.accountId}>
                       <Button
                         aria-expanded={expanded}
-                        className='w-full justify-between gap-2 rounded-lg px-2.5 text-left text-sm font-medium'
+                        className='w-full justify-between gap-2 text-left aria-expanded:bg-transparent aria-expanded:hover:bg-muted dark:aria-expanded:hover:bg-muted/50'
                         onClick={() =>
                           setCollapsedAccountIds((current) => {
                             const next = new Set(current);
@@ -267,7 +318,7 @@ export function MailboxSidebar({
                       >
                         <Chevron
                           aria-hidden='true'
-                          className='size-4 shrink-0 text-muted-foreground'
+                          className='text-muted-foreground'
                         />
                         <span
                           className='min-w-0 flex-1 truncate'
@@ -306,7 +357,7 @@ export function MailboxSidebar({
       )}
       {customLabels.length > 0 ? (
         <>
-          <p className='mt-6 px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+          <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
             {labels.labels}
           </p>
           <nav aria-label={labels.labels} className='mt-2 space-y-1'>
@@ -332,6 +383,7 @@ export function MailboxSidebar({
 interface SidebarButtonProps {
   readonly accountLabel?: string;
   readonly active: boolean;
+  readonly count?: number;
   readonly color?: MailLabel['color'];
   readonly icon?: LucideIcon;
   readonly label: string;
@@ -341,6 +393,7 @@ interface SidebarButtonProps {
 function SidebarButton({
   accountLabel,
   active,
+  count,
   color,
   icon: Icon,
   label,
@@ -351,19 +404,31 @@ function SidebarButton({
       aria-label={accountLabel ? `${label} — ${accountLabel}` : undefined}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'h-9 w-full justify-start gap-2 rounded-lg px-2.5 text-left text-sm',
-        active && 'bg-primary/10 font-medium text-primary hover:bg-primary/15',
+        'w-full justify-start gap-2 text-left [&_svg]:text-muted-foreground',
+        active
+          ? 'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent'
+          : 'font-normal',
       )}
       onClick={onClick}
       type='button'
       variant='ghost'
     >
       {color ? (
-        <MailLabelColorDot color={color} />
+        <span className='flex size-4 shrink-0 items-center justify-center'>
+          <MailLabelColorDot color={color} />
+        </span>
       ) : Icon ? (
-        <Icon aria-hidden='true' className='size-4 shrink-0' />
+        <Icon aria-hidden='true' />
       ) : null}
       <span className='min-w-0 flex-1 truncate'>{label}</span>
+      {count ? (
+        <span
+          className='shrink-0 text-xs font-normal text-muted-foreground tabular-nums'
+          data-slot='mail-folder-count'
+        >
+          {count > 999 ? '999+' : count}
+        </span>
+      ) : null}
     </Button>
   );
 }

@@ -7,6 +7,8 @@ import pagesDeDE from '../../shared/locales/pages.de-DE.js';
 const deDE: LocaleResource<typeof enUS> = {
   ...pagesDeDE,
   content: {
+    memberSyncPending:
+      'Der Inhalt ist noch nicht vollständig heruntergeladen. Er ist nach der nächsten Synchronisierung des Mitglieds lesbar.',
     tooLarge:
       'Der Text überschreitet die Anzeigebeschränkung von 16 MiB. Öffnen Sie es in Ihrem ursprünglichen Postfach. Anhänge können weiterhin heruntergeladen werden.',
     deferred:
@@ -21,13 +23,13 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   pagination: {
     label: 'Paginierung',
-    page: 'Seite {{page}} · {{pageSize}} pro Seite',
-    total: '{{count}}-Datensätze',
+    total_one: '{{count}} Datensatz',
+    total_other: '{{count}} Datensätze',
     pageSize: 'Zeilen pro Seite',
-    perPage: '{{count}} pro Seite',
     selectPage: 'Seite {{page}}',
-    jumpTo: 'Gehe zur Seite',
-    go: 'Geh',
+    pageOf: 'Seite {{page}} von {{pageCount}}',
+    firstPage: 'Erste Seite',
+    lastPage: 'Letzte Seite',
   },
   logs: {
     pagination: 'Protokoll-Paginierung',
@@ -35,17 +37,42 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   nav: {
     myAccounts: 'Meine Postfächer',
-    mail: 'Post',
-    unread: '{{count}} ungelesene Nachrichten',
+    mail: 'Postfächer',
+    unread_one: '{{count}} ungelesene Nachricht',
+    unread_other: '{{count}} ungelesene Nachrichten',
     syncLogs: 'Protokolle synchronisieren',
     sendLogs: 'Protokolle senden',
-    devAccounts: 'E-Mail-Konten',
-    devBulkSend: 'Massenversand',
+    devAccounts: 'Meine Postfächer',
   },
   actions: {
     refresh: 'Aktualisieren',
   },
   workspace: {
+    pagination: 'Unterhaltungsseiten',
+    pageNumber: 'Seite {{page}}',
+    pageRange: '{{start}}-{{end}} von {{total}}',
+    noResults: '0 Ergebnisse',
+    accountOfMessage: 'Konto',
+    clearSearch: 'Suche löschen',
+    filter: 'Filter',
+    loadingConversation: 'Unterhaltung wird geladen…',
+    noMatchingAccounts: 'Keine passenden Konten',
+    removeParticipantFilter: 'Teilnehmerfilter {{value}} entfernen',
+    selectMessageHint:
+      'Wählen Sie eine Unterhaltung aus der Liste oder grenzen Sie sie mit „Filter“ ein.',
+    batch: {
+      actions: 'Aktionen für ausgewählte Nachrichten',
+      addLabel: 'Label hinzufügen',
+      clear: 'Auswahl aufheben',
+      deleteConfirm_one: '{{count}} ausgewählte Unterhaltung löschen?',
+      deleteConfirm_other: '{{count}} ausgewählte Unterhaltungen löschen?',
+      deleteDescription:
+        'Nachrichten werden in den Papierkorb verschoben; Nachrichten im Papierkorb werden endgültig gelöscht.',
+      result: 'Erfolgreich: {{succeeded}}. Fehlgeschlagen: {{failed}}.',
+      select: '{{subject}} auswählen',
+      selectAll: 'Alle auf dieser Seite auswählen',
+      selected: '{{count}} ausgewählt',
+    },
     imapSourceRequired:
       'Öffnen Sie den Quellordner, bevor Sie diese Nachricht verschieben oder löschen.',
     imapTrashMissing:
@@ -77,18 +104,17 @@ const deDE: LocaleResource<typeof enUS> = {
     deliveryReviewed:
       'Ich habe die Lieferung überprüft und die Empfänger korrigiert',
     resizeImage: 'Bildgröße ändern',
+    bodyUnavailable: 'Der Nachrichtentext konnte nicht angezeigt werden.',
     quotedContent: 'Zitierter Inhalt',
     removeQuote: 'Zitierte Inhalte entfernen',
     restoreQuote: 'Zitierten Inhalt wiederherstellen',
     quotedMessage: 'Zitierte Nachricht',
     uploadImage: 'Bild hochladen',
     invalidImageType: 'Wählen Sie ein PNG-, JPEG-, GIF- oder WebP-Bild.',
-    pagination: 'Nachrichtenseiten',
+    inlineImagesFailed:
+      'Einige Bilder konnten nicht angehängt werden und bleiben in die Nachricht eingebettet, wo manche Mail-Apps sie nicht anzeigen.',
     previousPage: 'Vorherige Seite',
     nextPage: 'Nächste Seite',
-    pageNumber: 'Seite {{page}}',
-    pageRange: '{{start}}-{{end}} von {{total}}',
-    noResults: '0 Ergebnisse',
     submissionUnknown:
       'Das Sendeergebnis konnte nicht bestätigt werden. Überprüfen Sie Ihr Postfach beim Anbieter, bevor Sie erneut senden.',
     submissionPartial:
@@ -98,7 +124,6 @@ const deDE: LocaleResource<typeof enUS> = {
     keepEditing: 'Bearbeiten Sie weiter',
     closeDraftTitle: 'Diese Nachricht schließen?',
     discardChanges: 'Nicht gespeicherte Änderungen verwerfen',
-    dismiss: 'Abweisen',
     accepted: 'Nachricht steht zur Zustellung in der Warteschlange.',
     loadedCount: '{{count}} geladen',
     mailboxNavigation: 'Postfächer und Ordner',
@@ -107,13 +132,12 @@ const deDE: LocaleResource<typeof enUS> = {
     retry: 'Versuchen Sie es erneut',
     noAccountsTitle: 'Verbinden Sie Ihr erstes Postfach',
     connectAccount: 'E-Mail-Konto verbinden',
-    title: 'Post',
+    title: 'Postfächer',
     allAccounts: 'Alle Konten',
     allMail: 'Alle Post',
     search: 'E-Mails durchsuchen',
     participant: 'Teilnehmer',
-    participantHint:
-      'Vollständige E-Mail-Adresse oder @domain. Entspricht nur „From“, „To“ und „Cc“.',
+    participantPlaceholder: 'Absender, Empfänger oder @Domain',
     participantInvalid:
       'Geben Sie eine gültige vollständige E-Mail-Adresse oder @domain ein.',
     unreadOnly: 'Ungelesen',
@@ -141,15 +165,17 @@ const deDE: LocaleResource<typeof enUS> = {
       forums: 'Foren',
     },
     noAccounts:
-      'Verbinden Sie ein E-Mail-Konto über die Seite „E-Mail-Konten“, um synchronisierte Nachrichten anzuzeigen.',
+      'Verbinden Sie unter „Meine Postfächer“ ein Postfach, um synchronisierte Nachrichten anzuzeigen.',
     empty: 'Keine Nachrichten stimmen mit dieser Postfachansicht überein.',
+    emptyFolder: 'Keine Nachrichten in diesem Ordner.',
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
-    conversation: '{{count}}-Nachrichten in dieser Konversation',
+    conversation_one: '{{count}} Nachricht in dieser Unterhaltung',
+    conversation_other: '{{count}} Nachrichten in dieser Unterhaltung',
     subjectCount: '{{count}}-Nachrichten in dieser Konversation',
-    attachmentCount: '{{count}} Anhänge',
+    attachmentCount_one: '{{count}} Anhang',
+    attachmentCount_other: '{{count}} Anhänge',
     unknownSender: 'Unbekannter Absender',
     noSubject: '(kein Thema)',
-    loadMore: 'Mehr laden',
     loadEarlier: 'Frühere Nachrichten laden',
     loading: 'E-Mail wird geladen…',
     syncAll: 'Alle Postfächer synchronisieren',
@@ -158,8 +184,9 @@ const deDE: LocaleResource<typeof enUS> = {
     archive: 'Archivieren',
     delete: 'Löschen',
     permanentlyDelete: 'Endgültig löschen',
-    permanentlyDeleteConfirm:
-      'Diese Nachricht dauerhaft löschen? Diese Aktion kann nicht rückgängig gemacht werden.',
+    permanentlyDeleteConfirm: 'Diese Nachricht dauerhaft löschen?',
+    permanentlyDeleteDescription:
+      'Diese Aktion kann nicht rückgängig gemacht werden.',
     download: 'Herunterladen',
     downloadOriginal: 'Original herunterladen',
     downloadOriginalFailed:
@@ -219,8 +246,15 @@ const deDE: LocaleResource<typeof enUS> = {
       fontSizeSmall: 'Klein',
       fontSizeNormal: 'Normal',
       fontSizeLarge: 'Groß',
+      linkAddress: 'Linkadresse',
+      imageAddress: 'Bildadresse',
+      insert: 'Einfügen',
+      removeLink: 'Link entfernen',
+      invalidAddress: 'Geben Sie eine Adresse ein, die mit https:// beginnt.',
     },
-    scheduledAt: 'Später senden (optional)',
+    scheduledAt: 'Sendezeit',
+    scheduledTime: 'Uhrzeit',
+    scheduledAtPast: 'Wählen Sie eine Sendezeit in der Zukunft.',
     scheduleSendToggle: 'Senden planen',
     scheduledAtRequired: 'Wählen Sie eine Sendezeit.',
     cancel: 'Abbrechen',
@@ -261,6 +295,8 @@ const deDE: LocaleResource<typeof enUS> = {
     more: 'Weitere Aktionen',
     saveNote: 'Notiz speichern',
     todo: 'Zu tun',
+    hasAttachments: 'Hat Anhänge',
+    hasNote: 'Hat eine Notiz',
     markTodo: 'Markieren Sie, was zu tun ist',
     cancelTodo: 'To-Do-Markierung entfernen',
     completeTodo: 'Als abgeschlossen markieren',
@@ -270,15 +306,13 @@ const deDE: LocaleResource<typeof enUS> = {
     template: 'Vorlage',
     defaultSignature: 'Standardsignatur',
     noSignature: 'Keine Unterschrift',
-    templateReplaceConfirm:
-      'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
+    templateReplaceConfirm: 'Vorhandenen Betreff und Nachrichtentext ersetzen?',
   },
   templates: {
     list: 'Vorlagen',
     loading: 'Vorlagen werden geladen…',
     empty: 'Noch keine Vorlagen.',
     emptyHint: 'Erstellen Sie eine, um sie im Composer wiederzuverwenden.',
-    formEyebrow: 'Vorlageneinrichtung',
     new: 'Neue Vorlage',
     edit: 'Vorlage bearbeiten',
     name: 'Vorlagenname',
@@ -287,21 +321,18 @@ const deDE: LocaleResource<typeof enUS> = {
     deleteDescription:
       'Dadurch wird die Vorlage dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
     deleting: 'Löschen…',
-    close: 'Schließen',
-    deleteAction: '{{name}} löschen',
     add: 'Vorlage hinzufügen',
     save: 'Vorlage speichern',
     cancel: 'Abbrechen',
     saving: 'Speichern…',
     variablesHelp:
-      'Verwenden Sie Platzhalter wie {{record.customer.name}}. Die Seite, auf der diese Komponente eingebettet ist, muss die entsprechenden Daten bereitstellen; Nicht übereinstimmende Platzhalter bleiben unverändert.',
+      'Um Angaben des Datensatzes einzusetzen, aus dem Sie schreiben, etwa den Kundennamen, geben Sie sein Feld in doppelten geschweiften Klammern ein: {{record.customer.name}}. Eine Angabe, die der Datensatz nicht hat, bleibt wie eingegeben.',
   },
   labels: {
     list: 'Etiketten',
     loading: 'Etiketten werden geladen…',
     empty: 'Noch keine Etiketten.',
     emptyHint: 'Erstellen Sie eines, um Nachrichten visuell zu organisieren.',
-    formEyebrow: 'Label-Setup',
     new: 'Neues Etikett',
     edit: 'Beschriftung bearbeiten',
     name: 'Labelname',
@@ -318,11 +349,9 @@ const deDE: LocaleResource<typeof enUS> = {
     deleting: 'Löschen…',
     delete: 'Label löschen',
     editAction: '{{name}} bearbeiten',
-    deleteAction: '{{name}} löschen',
     deleteTitle: 'Label löschen?',
     deleteDescription:
       'Dadurch wird das Label gelöscht und aus allen Nachrichten entfernt. Die Nachrichten werden nicht gelöscht.',
-    close: 'Schließen',
     colors: {
       slate: 'Schiefer',
       red: 'Rot',
@@ -335,6 +364,33 @@ const deDE: LocaleResource<typeof enUS> = {
       pink: 'Rosa',
     },
   },
+  personal: {
+    discardTitle: 'Nicht gespeicherte Änderungen verwerfen?',
+    discardDescription:
+      'Ihre Änderungen wurden nicht gespeichert. Wenn Sie fortfahren, gehen sie verloren.',
+    keepEditing: 'Weiter bearbeiten',
+    discard: 'Änderungen verwerfen',
+    clearSearch: 'Suche löschen',
+    searchSignatures: 'Signaturen suchen',
+    searchTemplates: 'Vorlagen suchen',
+    searchLabels: 'Labels suchen',
+    signatureSaved: 'Signatur gespeichert',
+    templateSaved: 'Vorlage gespeichert',
+    labelSaved: 'Label gespeichert',
+    defaultSignature: 'Als Standardsignatur verwenden',
+    defaultSignatureHint:
+      'Wird neuen Nachrichten aus diesem Konto hinzugefügt. Jedes Konto hat eine Standardsignatur.',
+    imageTooLarge: 'Wählen Sie ein Bild mit höchstens 512 KB.',
+    imageUnsupported: 'Wählen Sie ein PNG-, JPEG-, GIF- oder WebP-Bild.',
+    goToMail: 'Zu Postfächer',
+    goToMailSettings: 'Zu den Postfacheinstellungen',
+    goToAccounts: 'Zu Konten',
+    signaturesNeedAccount:
+      'Eine Signatur gehört zu einem Mailkonto. Verbinden Sie zuerst ein Konto.',
+    actionsFor: 'Aktionen für {{name}}',
+    showPassword: 'Passwort anzeigen',
+    hidePassword: 'Passwort verbergen',
+  },
   settings: {
     eyebrow: 'Kommunikation',
     loading: 'E-Mail-Konfiguration wird geladen…',
@@ -343,9 +399,6 @@ const deDE: LocaleResource<typeof enUS> = {
     authorizationFailure:
       'Das E-Mail-Konto konnte nicht verbunden werden. Versuchen Sie es erneut.',
     initialSync: {
-      title: 'Erstes Synchronisierungsdatum',
-      description:
-        'Wählen Sie das anfängliche Startdatum der Synchronisierung für neue Konten. Das Speicherdatum jedes Kontos wird in der Kontoliste angezeigt.',
       receivedAfter: 'Nachher empfangene Nachrichten importieren',
       pickDate: 'Wählen Sie ein Datum',
     },
@@ -373,7 +426,9 @@ const deDE: LocaleResource<typeof enUS> = {
       sentHint:
         '„Gesendet“ ist nicht ausgewählt, daher fehlen Ihre eigenen Antworten möglicherweise in Unterhaltungen. Das Senden funktioniert weiterhin.',
       removeTitle: 'Lokale Nachrichten außerhalb des Umfangs löschen?',
-      removeDescription:
+      removeDescription_one:
+        'Diese Änderung löscht {{count}} lokale Nachricht und ihre lokalen Daten. Nachrichten auf dem Mailserver werden nicht gelöscht, und Nachrichten in einem ausgewählten Ordner bleiben erhalten.',
+      removeDescription_other:
         'Diese Änderung löscht {{count}} lokale Nachrichten und ihre lokalen Daten. Nachrichten auf dem Mailserver werden nicht gelöscht, und Nachrichten in einem ausgewählten Ordner bleiben erhalten.',
       back: 'Zurück',
       confirm: 'Lokale Nachrichten löschen und synchronisieren',
@@ -388,7 +443,7 @@ const deDE: LocaleResource<typeof enUS> = {
       pending: 'Ordner wählen, um die Synchronisierung zu starten',
     },
     providers: {
-      title: 'E-Mail-Konto hinzufügen',
+      title: 'Postfach verbinden',
       description:
         'Wählen Sie einen Kontotyp und autorisieren Sie ihn oder geben Sie die Zugangsdaten des Postfachs ein. Wählen Sie nach dem Verbinden die zu synchronisierenden Ordner; Nachrichten werden ab dem Startdatum der ersten Synchronisierung importiert. Die erste Synchronisierung kann je nach Nachrichtenanzahl und Netzwerk einige Zeit dauern. Den Fortschritt sehen Sie in den Synchronisierungsprotokollen.',
       accountType: 'E-Mail-Kontotyp',
@@ -415,7 +470,7 @@ const deDE: LocaleResource<typeof enUS> = {
       deactivate: 'Deaktivieren',
       deactivateTitle: 'Mailkonto deaktivieren?',
       deactivateDescription:
-        'Dieses Konto stoppt die Synchronisierung und den E-Mail-Versand und wird im Mail-Center ausgeblendet. Synchronisierte E-Mails bleiben in der E-Mail-Verwaltung verfügbar. Sie können das Konto später wieder aktivieren.',
+        'Dieses Konto synchronisiert und sendet keine E-Mails mehr und wird unter „Postfächer“ ausgeblendet. Synchronisierte E-Mails bleiben unter „Team-Postfächer“ verfügbar. Sie können das Konto später wieder aktivieren.',
       deactivateCancel: 'Abbrechen',
       deactivateConfirm: 'Konto deaktivieren',
       deactivating: 'Deaktivieren…',
@@ -426,8 +481,6 @@ const deDE: LocaleResource<typeof enUS> = {
       removeTitle: 'E-Mail-Konto entfernen?',
       removeDescription:
         'Dadurch werden synchronisierte E-Mails, Ordner, Signaturen, Synchronisierungsdatensätze und Autorisierungsdaten gelöscht, die in dieser App gespeichert sind. Es werden keine E-Mails von Ihrem Provider gelöscht.',
-      removeLocalDataNotice:
-        'Nur die lokalen Kontodaten dieser Anwendung werden entfernt.',
       removeCancel: 'Abbrechen',
       removeConfirm: 'Konto entfernen',
     },
@@ -437,7 +490,6 @@ const deDE: LocaleResource<typeof enUS> = {
       loading: 'Signaturen werden geladen…',
       empty: 'Noch keine Unterschriften.',
       emptyHint: 'Erstellen Sie eines für ein verbundenes E-Mail-Konto.',
-      formEyebrow: 'Signatur-Setup',
       new: 'Neue Signatur',
       edit: 'Signatur bearbeiten',
       cancel: 'Abbrechen',
@@ -457,10 +509,9 @@ const deDE: LocaleResource<typeof enUS> = {
       deleteDescription:
         'Dadurch wird die Signatur dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
       deleting: 'Löschen…',
-      close: 'Schließen',
     },
     sendLogs: {
-      eyebrow: 'Post',
+      eyebrow: 'Postfächer',
       title: 'Protokolle senden',
       description:
         'Überprüfen Sie aktuelle Einsendungen und Ergebnisse der E-Mail-Zustellung.',
@@ -473,21 +524,10 @@ const deDE: LocaleResource<typeof enUS> = {
         'Separates Senden unterstützt weder Cc noch Bcc. Löschen Sie sie, um sie separat zu senden.',
       bulkHelp:
         'Separat senden erstellt für jeden Empfänger (bis zu 100) eine unabhängige Nachricht; Doppelte Adressen werden entfernt.',
-      compose: 'Verfassen',
-      bulk: 'Massenversand',
-      bulkSubmitted:
-        'Charge übermittelt. Sehen Sie sich den Zustellungsfortschritt in den E-Mail-Protokollen an.',
     },
-    eyebrow: 'Entwicklungstools',
-    title: 'Postspielplatz',
-    description:
-      'Üben Sie die Sende- und Synchronisierungs-APIs für ein verbundenes Konto aus. Diese Route ist von Produktions-Builds ausgeschlossen.',
-    accountsTitle: 'E-Mail-Konten',
     accountsDescription:
       'Verbinden und verwalten Sie Ihre E-Mail-Konten und wählen Sie aus, wann mit der Synchronisierung von Nachrichten begonnen werden soll.',
     connectedAccountsTitle: 'Verbundene Konten',
-    connectedAccountsDescription:
-      'E-Mail-Konten und deren gespeicherte Erstsynchronisierungsdaten verwalten.',
     connectedAccountsEmptyDescription:
       'Wählen Sie „Konto verbinden“, um Ihr erstes Postfach zu verbinden.',
     associateAccount: 'Konto verbinden',
@@ -503,98 +543,14 @@ const deDE: LocaleResource<typeof enUS> = {
     providerColumn: 'Anbieter',
     statusColumn: 'Status',
     initialSyncColumn: 'Anfangsdatum der Synchronisierung',
-    actionsColumn: 'Aktionen',
     signatureManagement: 'Unterschriften',
     signatureManagementTitle: 'Signaturverwaltung',
     signatureManagementDescription:
       'Signaturen für jedes verbundene Konto verwalten.',
-    syncLogsCategory: 'Laufzeitverlauf',
-    sendLogsCategory: 'Lieferhistorie',
-    management: {
-      pageSize: 'Nachrichten pro Seite',
-      perPage: '{{count}} pro Seite',
-      providerMessageId: 'Nachrichten-ID des Anbieters',
-      loadMore: 'Weitere Nachrichten laden',
-    },
     bulkSend: {
-      previousLogs: 'Vorherige Seite',
-      nextLogs: 'Nächste Seite',
-      category: 'Operationen',
-      description:
-        'Erstellen Sie für jeden Empfänger eine unabhängige Einreichung und überprüfen Sie jedes Ergebnis.',
-      title: 'Massenversand',
-      sender: 'Absenderadresse',
-      noSenders: 'Keine Absenderadressen verfügbar',
-      recipients: 'Empfänger',
-      clearRecipients: 'Leeren',
-      recipientPlaceholder:
-        'Eine Adresse pro Zeile oder durch Kommas oder Semikolons getrennt',
-      duplicatesRemoved: 'Duplikate entfernt',
-      removeRecipient: 'Empfänger entfernen',
-      body: 'Nachrichtentext',
-      bodyPlaceholder: 'Schreiben Sie für jeden Empfänger eine Nachricht.',
-      review: 'Bewertungsempfänger',
-      signatureSelected: 'Signatur: {{name}}',
-      accountRequired: 'Wählen Sie ein Konto und eine Absenderadresse.',
-      recipientRequired: 'Fügen Sie mindestens einen gültigen Empfänger hinzu.',
-      invalidRecipient:
-        'Entfernen oder korrigieren Sie zuerst ungültige Empfängeradressen.',
       tooManyRecipients: 'Der Massenversand unterstützt maximal 100 Empfänger.',
-      contentRequired:
-        'Fügen Sie zunächst einen Betreff und einen Nachrichtentext hinzu.',
-      templateConfirm:
-        'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
-      reviewTitle: 'Massenversand prüfen',
-      attachments: 'Anhänge',
-      sendNow: 'Jetzt senden',
-      back: 'Zurück zur Bearbeitung',
-      confirm: 'Bestätigen und senden',
-      sending: 'Einreichen…',
-      resultsTitle: 'Lieferergebnisse',
-      recipient: 'Empfänger',
     },
-    sendPageTitle: 'E-Mail senden',
-    sendCategory: 'Operationen',
-    sendPageDescription:
-      'Führen Sie den E-Mail-Versand API gegen ein verbundenes Konto und dessen primäre Adresse aus.',
     account: 'Konto',
-    send: {
-      title: 'Senden Sie eine Nachricht',
-      description:
-        'Jede Übermittlung erhält einen neuen Idempotenzschlüssel und durchläuft den Mail-Sendevorgang.',
-      to: 'Zu',
-      toPlaceholder: 'alice@example.com, bob@example.com',
-      from: 'Absenderadresse',
-      noSenders: 'Keine Absenderadressen verfügbar',
-      subject: 'Betreff',
-      subjectPlaceholder: 'NocoBase Mail-Test',
-      body: 'Nur-Text-Körper',
-      bodyPlaceholder:
-        'Diese Nachricht wurde von der NocoBase Mail-Entwicklungsseite gesendet.',
-      sending: 'Einreichen…',
-      submit: 'Nachricht senden',
-      accepted: 'Einreichung',
-      templateConfirm:
-        'Dies ersetzt den vorhandenen Betreff und Nachrichtentext. Weitermachen?',
-    },
-    sync: {
-      title: 'Postfach synchronisieren',
-      description:
-        'Begrenzte Erstsynchronisierung für ein neues Konto verwenden. Verwenden Sie die inkrementelle Synchronisierung, nachdem ein Basiscursor vorhanden ist.',
-      mode: 'Modus',
-      initial: 'Initiale',
-      incremental: 'Inkrementell',
-      receivedAfter: 'Nachher empfangene Nachrichten importieren',
-      start: 'Synchronisierung starten',
-      run: 'Sync-Lauf',
-    },
-    messages: {
-      title: 'Synchronisierte Nachrichten',
-      empty:
-        'Es sind keine lokalen Nachrichten verfügbar. Führen Sie zunächst eine Synchronisierung durch.',
-      noSubject: '(kein Thema)',
-      unknownSender: 'Unbekannter Absender',
-    },
   },
   capabilities: {
     receive: 'Empfangen',

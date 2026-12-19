@@ -23,6 +23,7 @@ const TABS = ['menus', 'objects', 'settings'] as const;
 export function RoleReview({
   changes,
   notes,
+  extensions = [],
   busy,
   onCancel,
   onConfirm,
@@ -30,13 +31,24 @@ export function RoleReview({
   readonly changes: readonly PermissionDraftChange[];
   /** Changes outside the permission tabs, such as a new name, one sentence each. */
   readonly notes: readonly string[];
+  /** What each extension tab changed, by tab, with the high-risk actions it reports. */
+  readonly extensions?: readonly {
+    readonly title: string;
+    readonly items: readonly string[];
+    readonly risky: number;
+  }[];
   readonly busy: boolean;
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
-  const risky = changes.filter((change) => change.risk === 'high').length;
-  const count = changes.length + notes.length;
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
+  const risky =
+    changes.filter((change) => change.risk === 'high').length +
+    extensions.reduce((sum, tab) => sum + tab.risky, 0);
+  const count =
+    changes.length +
+    notes.length +
+    extensions.reduce((sum, tab) => sum + tab.items.length, 0);
   return (
     <Dialog
       open
@@ -73,6 +85,29 @@ export function RoleReview({
               ))}
             </section>
           )}
+          {extensions.map((tab) => (
+            <section
+              key={tab.title}
+              data-slot='role-review-extension'
+              className='flex flex-col gap-1.5'
+            >
+              <h3 className='flex flex-wrap items-center gap-2 text-sm font-medium'>
+                {tab.title}
+                {tab.risky > 0 && (
+                  <Badge variant='destructive'>
+                    {t('settings.review.extensionRisky', { count: tab.risky })}
+                  </Badge>
+                )}
+              </h3>
+              <ul className='flex flex-col gap-1'>
+                {tab.items.map((item) => (
+                  <li key={item} className='text-sm text-muted-foreground'>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
           {TABS.map((tab) => {
             const items = changes.filter((change) => change.tab === tab);
             if (!items.length) return null;

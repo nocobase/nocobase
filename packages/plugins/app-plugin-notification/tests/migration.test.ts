@@ -20,6 +20,7 @@ import namesMigration from '../database/migrations/202609200001_notification_cha
 import singleProviderMigration from '../database/migrations/202609200003_notification_single_provider.js';
 import kindsMigration from '../database/migrations/202611220005_notification_kinds_and_preferences.js';
 import skippedMigration from '../database/migrations/202611220006_notification_skipped_recipients.js';
+import queryIndexesMigration from '../database/migrations/202612120001_notification_query_indexes.js';
 import { notificationMigrations } from './helpers/database.js';
 
 const COLLECTIONS = [
@@ -37,6 +38,7 @@ const MIGRATION_NAMES = [
   '202609200003_notification_single_provider',
   '202611220005_notification_kinds_and_preferences',
   skippedMigration.name,
+  queryIndexesMigration.name,
 ] as const;
 
 interface DispatchRow extends Row {
@@ -629,6 +631,63 @@ describeMigration(skippedMigration.name, {
   },
   down: async ({ expectCollection }) => {
     await expectCollection('notificationDispatches').not.toHaveField('skipped');
+  },
+});
+
+const QUERY_INDEXES = [
+  ['notificationDeliveries', ['recipientKey']],
+  ['notificationDeliveries', ['channelName', 'createdAt']],
+  ['notificationDeliveries', ['status', 'leaseExpiresAt']],
+  ['notificationDispatches', ['createdAt', 'id']],
+  ['notificationDispatches', ['kind', 'createdAt']],
+  ['notificationDispatches', ['sourceReferenceId']],
+  ['notificationPreferences', ['kind', 'userId']],
+] as const;
+
+describeMigration(queryIndexesMigration.name, {
+  sources: notificationMigrations,
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('notificationDispatches')
+      .values({
+        id: 'before-indexes',
+        sourceType: 'application',
+        sourceReferenceId: 'order-1',
+        kind: 'example.assigned',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      })
+      .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    for (const [collection, fields] of QUERY_INDEXES)
+      await expectCollection(collection).toHaveIndex(fields, {
+        unique: false,
+      });
+    // Existing rows are kept, and the indexed columns still answer the delivery log's filters.
+    expect(
+      await connection.query
+        .selectFrom('notificationDispatches')
+        .select(['id'])
+        .where('kind', '=', 'example.assigned')
+        .where('sourceReferenceId', '=', 'order-1')
+        .execute(),
+    ).toEqual([{ id: 'before-indexes' }]);
+  },
+  down: async ({ connection, expectCollection }) => {
+    for (const [collection, fields] of QUERY_INDEXES)
+      await expectCollection(collection).not.toHaveIndex(fields);
+    // The unique choice per person, kind and channel type stays.
+    await expectCollection('notificationPreferences').toHaveIndex(
+      ['userId', 'kind', 'channelType'],
+      { unique: true },
+    );
+    expect(
+      await connection.query
+        .selectFrom('notificationDispatches')
+        .select(['id'])
+        .execute(),
+    ).toEqual([{ id: 'before-indexes' }]);
   },
 });
 

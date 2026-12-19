@@ -1,6 +1,6 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
-import type { AuthorizationEnv } from '@nocobase/authorization/core';
+import { actionAccess, type AuthorizationEnv } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponses,
@@ -23,24 +23,12 @@ export const readingListRoutes: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const router = new Hono<AuthorizationEnv>();
     const service = container.resolve(readingListToken);
-    router.use(
-      '/readingList',
-      container.resolve(authenticationToken).required(),
-    );
-    router.use(
-      '/readingList',
-      container.resolve(authorizationToken).middleware(),
-    );
     router.get(
       '/readingList',
-      async (context, next) => {
-        await context.get('authz').require({
-          resource: { type: 'readingList', id: 'shared' },
-          action: 'read',
-        });
-        await next();
-      },
+      container.resolve(authenticationToken).required(),
+      container.resolve(authorizationToken).guard(actionAccess('readingList', 'view')),
       describeRoute({
+        description: 'Requires readingList/view.',
         tags: ['ReadingList'],
         summary: 'List shared reading entries',
         operationId: 'readingListListEntries',

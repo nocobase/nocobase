@@ -10,9 +10,9 @@ Ask the application agent to upgrade NocoBase using the application-local [templ
 
 Complete the target’s requirements in that same upgrade: reconcile dependencies, copied template and Registry sources, application-owned table/card consumers and translations while preserving business customizations, grants, records and executed migrations. For list feedback, follow the target Skill’s `references/list-feedback-upgrade.md`. Do not finish with only a version bump, dependency update or Skill sync. Missing targets, unresolved business conflicts or failed acceptance stop completion; confirm `defaultTemplateVersion` only after the checks pass. See the target Skill’s `references/versioned-upgrade-verification.md` for package integrity records and verification after publication.
 
-## Default and Examples
+## Default template scope
 
-Default provides the application shell and product capabilities without example plugins or business demo pages. Application-owned business API routes start empty, and new databases receive no article sample data. A bare create-app shows Home and, for administrators, System settings with Users and Permission management (Accounts and permissions), Workflow management for unrestricted administrators (Workflows and automation), Database Explorer (Data and files) and Plugins (System); each module is shown to those its grant admits, such as anyone granted `page:database-explorer/access` for Database Explorer, or the «Plugins · View» settings item (`foundation.plugins` / `read`) for Plugins. Plugins, from `@nocobase/app-plugin-foundation` registered on both Client and Server, lists the plugins the application uses, their versions and states, at `/settings/plugins` under the application base path, with the commands that enable, update or disable each one. The Users and Authorization plugins register their respective settings pages from the start; as business capabilities are developed, the app development skill reconciles missing administration on every iteration, and each actually used configurable capability includes its administration as part of feature delivery. Its built-in Users integration lists direct Authorization Permission Sets as application roles, while access assigned to all authenticated users remains separate. Use `app-template-examples` for article management and runnable plugin demonstrations.
+Default provides the application shell and product capabilities without example plugins or business demo pages. Application-owned business API routes start empty, and new databases receive no article sample data. A bare create-app shows Home and, for administrators, System settings with Users and Permission management (Accounts and permissions), Schedules (Workflows and automation), Database Explorer (Data and files), Interface and appearance (Application & appearance), and Plugins (System); each module is shown to those its grant admits, such as anyone granted `page:database-explorer/access` for Database Explorer, or the «Plugins · View» settings item (`foundation.plugins` / `read`) for Plugins. Plugins, from `@nocobase/app-plugin-foundation` registered on both Client and Server, lists the plugins the application uses, their versions and states, at `/settings/plugins` under the application base path, with the commands that enable, update or disable each one. The Users and Authorization plugins register their respective settings pages from the start; as business capabilities are developed, the app development skill reconciles missing administration on every iteration, and each actually used configurable capability includes its administration as part of feature delivery. Its built-in Users integration lists direct Authorization Permission Sets as application roles, while access assigned to all authenticated users remains separate.
 
 Existing Default installations retain their data when example plugins are unregistered. If an installation already ran the article migration, retain its original migration sources as described in the [upgrade migration rules](.agents/skills/nocobase-app-upgrade/references/edge-cases.md#migrations) before upgrading. Do not erase migration history or delete existing data to make an upgrade start.
 
@@ -72,7 +72,7 @@ APP_SERVER_PORT=13399 PROXY_TARGET_URL=http://127.0.0.1:13000/main pnpm dev
 `pnpm nocobase config init` wrote `config.yml` from `config.example.yml`, with a generated `secrets.keys` key filled in. It gets you running on SQLite; adjust it for your situation:
 
 - **Database.** Default preinstalls the SQLite, PostgreSQL, MySQL, SQL Server and Oracle drivers in `devDependencies`. In a fresh application, `pnpm nocobase config init --dialect sqlite` selects SQLite and moves its driver to `dependencies` with its existing range. Choose `--dialect postgres` for PostgreSQL and set the connection with `pnpm nocobase config set`. Include the driver for each additional connection in `dependencies`. Run `pnpm nocobase config check --no-connect` for an offline check. A driver error lists the affected connections, the package to promote and the command to retry.
-- **Change a value** with `pnpm nocobase config set key=value`, which keeps the comments and refuses a section the application does not know. Values that differ per machine — `APP_SERVER_PORT`, `APP_SERVER_HOST`, `APP_PUBLIC_ORIGIN` — are better set in the environment, which is applied over this file; `config set` says when an environment variable overrides what it wrote.
+- **Change a value** with `pnpm nocobase config set key=value`. A setting that may change at runtime is saved in the [runtime configuration store](#runtime-configuration-store), which needs the migrated database; any other goes to `config.yml`, keeping its comments. Add `--target file` to write `config.yml` in either case. The command refuses a section the application does not know. Values that differ per machine — `APP_SERVER_PORT`, `APP_SERVER_HOST`, `APP_PUBLIC_ORIGIN` — are better set in the environment, which is applied over this file; `config set` says when an environment variable overrides what it wrote.
 - **Where the application is served.** `APP_BASE_PATH` is the public mount path, `/main` by default, so the development URL looks like `http://127.0.0.1:13000/main/`. `APP_SERVER_PORT` and `APP_SERVER_HOST` change what the server binds to.
 - **Anything a feature you enable requires** — mail delivery, IM webhooks, storage. Every section is already here, commented out where it is optional.
 
@@ -101,6 +101,7 @@ client/                  Browser application
 ├── locales/             Your translated strings
 ├── theme/               App-wide theme and light/dark selector
 ├── extensions/          Application-owned copies of plugin-published UI
+├── overrides/           Pages taken over from plugins; index.ts is generated
 ├── plugins.ts           Which plugins the browser loads
 ├── react-providers.ts   Your React context providers
 ├── service-provider.ts  Your client startup logic
@@ -109,6 +110,7 @@ client/                  Browser application
 server/                  API server
 ├── routes/              Your HTTP endpoints
 ├── providers/           Your services and their lifecycle
+├── overrides/           API routes taken over from plugins or the framework; index.ts is generated
 ├── config/              Application configuration composition
 ├── plugins.ts           Which plugins the server loads
 ├── app.ts               Application assembly
@@ -175,7 +177,7 @@ Database tasks support `--connection <name>` and `--all`; no argument targets `d
 
 ### Plugins
 
-Mail (`@nocobase/app-plugin-mail`) is included and registered on the client and server. Configure mailbox providers under `mail.providers` in `config.yml` before connecting accounts; no provider credentials or demo mailboxes are included. See the [Mail configuration guide](.agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md). The plugin provides services and UI components; applications compose their own mailbox pages.
+Mail (`@nocobase/app-plugin-mail`) is included and registered on the client and server. Add mail providers on System settings › Mailboxes, or under `mail.providers` in `config.yml`, before connecting accounts; no provider credentials or demo mailboxes are included. See the [Mail configuration guide](.agents/skills/nocobase-app-plugin-mail/references/configuration-and-accounts.md). The plugin provides services and UI components; applications compose their own mailbox pages.
 
 Plugins add features to your application. Let these commands edit `package.json`, `client/plugins.ts`, and `server/plugins.ts` for you rather than editing those files by hand.
 
@@ -187,6 +189,7 @@ Preinstalled plugins belong in devDependencies and provide Skills. Run `pnpm noc
 | `pnpm nocobase plugin remove <name>`   | Remove a plugin and its wiring                              |
 | `pnpm nocobase plugin update [name]`   | Upgrade one or all registered plugins and re-sync skills    |
 | `pnpm nocobase plugin inspect <name>`  | Report a plugin's registration state; read-only             |
+| `pnpm nocobase plugin eject <name>`    | Copy a plugin's page or API route here to change it         |
 | `pnpm nocobase package remove <name>`  | Remove a direct NocoBase package and its synchronized Skill |
 | `pnpm nocobase skills sync`            | Sync direct NocoBase package Skills into `.agents/skills/`  |
 
@@ -204,6 +207,8 @@ pnpm nocobase plugin update @nocobase/app-plugin-authentication --dry-run  # Pre
 With no arguments, the command updates every plugin registered in `client/plugins.ts`, `server/plugins.ts` or `cli/plugins.ts`. To update a preinstalled plugin in `devDependencies`, pass its name explicitly. The command uses the application's package manager. With pnpm, it follows the declared version ranges. After a successful update, the application synchronizes its agent Skills.
 
 Ordering in `client/plugins.ts` and `server/plugins.ts` is contribution order, and a plugin is enabled by appearing in the array. Reorder entries or pass a plugin its options by hand; leave adding and removing entries to the commands.
+
+To change a page or an API route a plugin provides, eject it: `pnpm nocobase plugin eject <name> --list` names what the plugin offers, and `pnpm nocobase plugin eject <name> <unit...>` copies those files to `client/overrides/` and `server/overrides/`, where the application's copy takes the place of the plugin's.
 
 ### Removing a NocoBase package
 
@@ -467,3 +472,9 @@ The registration page treats `usePasswordRegistration().isSuccess` as request ac
 ## Existing installations of the distributed plugin
 
 If the application still declares `@nocobase/app-plugin-distributed`, remove it with `pnpm nocobase plugin remove @nocobase/app-plugin-distributed` to clean up its registration, dependency and synchronized Skill. The plugin owns no tables; shared backend configuration belongs to the application. To keep the readiness page, first confirm access to the Pro replacement, then register `@nocobase/app-plugin-cluster-readiness` in the same update and change any custom imports or route overrides to use the new package name. The settings URL, status API and existing page grant carry over.
+
+## Runtime configuration store
+
+The runtime configuration store is on by default (`config.store.type: database`): settings that sections declare writable can be changed while the application runs, and are saved on the default database connection by the configuration store plugin the template registers. `config.yml` supplies the defaults and the settings that cannot change at runtime; environment variables override both, and a value they set stays locked while they are set. Set `config.store.type: none` in `config.yml`, or `APP_CONFIG_STORE=none` in the environment, and restart to turn it off.
+
+Change a running application with `pnpm nocobase config set logging.level=debug --target store`, which needs no running server, or through the settings page of the plugin that owns the setting, where it offers one; System settings › Interface and appearance changes the name, logos, theme, layout and default language. `pnpm nocobase config list --status customized --json` shows each value with its default (`baseValue`) and state; `pnpm nocobase config unset logging.level --target store` returns a value to its default. Live settings such as `logging.level` take effect at once; the result's `takesEffect` says when restart settings apply. `pnpm nocobase config status` reports every instance's state from the database, also while none runs. Instances learn about a change from a notifier and, as a fallback, by checking the store every 30 seconds (`config.sync.pollIntervalMs`); the default `inProcess` notifier reaches only its own process, so several instances need a notifier adapter that reaches all of them. `pnpm nocobase config store export`, `clear` and `import` move runtime changes between environments, keeping secrets sealed.

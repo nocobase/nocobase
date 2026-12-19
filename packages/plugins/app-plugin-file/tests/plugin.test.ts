@@ -5,10 +5,11 @@ import server, {
   createFileServerPlugin,
   FILE_COLUMNS,
 } from '../server/index.js';
+import storageRoutes from '../server/routes/index.js';
 
 it('provides services, public disk limits and the file storage settings page without owning collections', () => {
   expect(server.serviceProviders).toHaveLength(2);
-  expect(server.routes ?? []).toHaveLength(1);
+  expect(server.routes).toEqual(storageRoutes);
   expect(server.database).toBeUndefined();
   const registration = client();
   expect(registration.serviceProviders).toHaveLength(1);

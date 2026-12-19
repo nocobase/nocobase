@@ -730,7 +730,7 @@ describe('subscribing to assignment changes', () => {
     expect(changed).not.toHaveBeenCalled();
   });
 
-  it('notifies after the commit of a transaction that offers afterCommit', async () => {
+  it('notifies after commit without accessing the transaction-bound service again', async () => {
     const authorization = authorizationWith();
     const changed = vi.fn();
     authorization.onGrantsChanged(changed);
@@ -741,10 +741,16 @@ describe('subscribing to assignment changes', () => {
       },
     };
 
-    await authorization.permissionSets.withTransaction(connection).assign({
+    const { proxy: sets, revoke } = Proxy.revocable(
+      authorization.permissionSets.withTransaction(connection),
+      {},
+    );
+    await sets.assign({
       subject: { type: 'user', id: 'second' },
       permissionSet: 'administrator',
     });
+    // The savepoint that assigned the set can end before the outer commit.
+    revoke();
     expect(changed).not.toHaveBeenCalled();
 
     for (const callback of committed) await callback();

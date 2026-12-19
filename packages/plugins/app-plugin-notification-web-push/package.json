@@ -2,14 +2,14 @@
   "name": "@nocobase/app-plugin-notification-web-push",
   "displayName": "Web Push App Plugin",
   "description": "Web Push App Plugin.",
-  "version": "0.1.0-beta.15",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
   },
   "nocobase": {
-    "pluginPolicy": "preinstall-only",
+    "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Web push",
       "zh-CN": "浏览器推送"
@@ -17,6 +17,16 @@
     "description": {
       "en-US": "Push notifications to browsers and phones",
       "zh-CN": "浏览器和手机推送通知"
+    },
+    "ejectable": {
+      "server": {
+        "webPushReadPushKey": "server/routes/subscriptions/read-key.ts",
+        "webPushListPushSubscriptions": "server/routes/subscriptions/list.ts",
+        "webPushSavePushSubscription": "server/routes/subscriptions/save.ts",
+        "webPushUpdatePushSubscription": "server/routes/subscriptions/update.ts",
+        "webPushDeletePushSubscription": "server/routes/subscriptions/delete.ts",
+        "webPushTestPushSubscription": "server/routes/subscriptions/test.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -37,7 +47,11 @@
       "types": "./client/plugin.ts",
       "import": "./client/plugin.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit/subscriptions": {
+      "types": "./server/route-kit/subscriptions.ts",
+      "import": "./server/route-kit/subscriptions.ts"
+    }
   },
   "imports": {
     "#components/*": {
@@ -58,9 +72,13 @@
     }
   },
   "files": [
+    "client",
+    "server",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -75,19 +93,35 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit/subscriptions": {
+        "types": "./dist/server/route-kit/subscriptions.d.ts",
+        "import": "./dist/server/route-kit/subscriptions.js"
+      }
     },
     "imports": {
-      "#components/*": "./dist/client/components/*.js",
-      "#hooks/*": "./dist/client/hooks/*.js",
-      "#lib/*": "./dist/client/lib/*.js",
-      "#extensions/*": "./dist/client/extensions/*.js"
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#extensions/*": {
+        "development": "./client/extensions/*.js",
+        "default": "./client/extensions/*.js"
+      }
     }
   },
   "scripts": {
@@ -108,6 +142,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/app-plugin-api-keys": "workspace:^",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/db": "workspace:^",
@@ -115,6 +150,7 @@
     "@nocobase/service-provider": "workspace:^",
     "react": "^19.0.0",
     "@nocobase/app-plugin-notification": "workspace:^",
+    "@nocobase/app-plugin-concurrency": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-i18n": "workspace:^",
     "@tanstack/react-query": "catalog:",

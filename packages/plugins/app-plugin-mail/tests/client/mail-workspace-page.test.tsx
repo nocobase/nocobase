@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { renderWithApp, type RenderedApp } from '@nocobase/app-testing/client';
 import {
   realtimeClientToken,
+  toasterToken,
   type RealtimeWatchOptions,
 } from '@nocobase/app-client';
 import { I18nRuntime } from '@nocobase/i18n';
@@ -26,6 +27,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mail = vi.hoisted(() => ({
   cancelSubmission: vi.fn(),
+  countMessages: vi.fn(),
   deleteMessage: vi.fn(),
   downloadAttachment: vi.fn(),
   getSyncRun: vi.fn(),
@@ -43,7 +45,7 @@ const mail = vi.hoisted(() => ({
   listLabels: vi.fn(),
   listIdentities: vi.fn(),
   listSignatures: vi.fn(),
-  listMessages: vi.fn(),
+  listConversations: vi.fn(),
   listTemplates: vi.fn(),
   sendMessage: vi.fn(),
   sendBulk: vi.fn(),
@@ -53,8 +55,11 @@ const mail = vi.hoisted(() => ({
   updateMessageLabels: vi.fn(),
   createLabel: vi.fn(),
   moveMessage: vi.fn(),
+  retryMessageContent: vi.fn(),
   uploadAttachment: vi.fn(),
 }));
+
+const toasts = vi.hoisted(() => vi.fn());
 
 const realtime = vi.hoisted(() => ({
   watch: vi.fn((_topic: string, _options?: RealtimeWatchOptions<unknown>) => ({
@@ -71,24 +76,54 @@ vi.mock('../../client/runtime.js', () => ({
 }));
 
 import { MAIL_VIRTUAL_FOLDER_IDS } from '../../shared/mail.js';
+import {
+  groupMailMessageListRows,
+  mailMessageListRow,
+} from '../../shared/message-rows.js';
 import type {
   MailClient,
   MailMessage,
+  MailMessageSummary,
   MailOutboundAttachmentView,
 } from '../../client/mail-client.js';
 import MailWorkspacePage from '../../client/pages/mail-workspace-page.js';
+import MailTeamPage from '../../client/pages/mail-team-page.js';
 import { MAIL_UNREAD_COUNT_CHANGED_EVENT } from '../../client/components/mail-navigation-icon.js';
+
+/** A conversation list page as the server answers it: the messages, newest first, grouped into rows. */
+function rowsPage<T extends { readonly items: readonly unknown[] }>(page: T) {
+  return {
+    ...page,
+    items: groupMailMessageListRows(
+      page.items as readonly MailMessageSummary[],
+    ),
+  };
+}
 
 describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   let user: ReturnType<typeof userEvent.setup>;
 
   const setFormValue = async (element: HTMLElement, value: string) => {
-    if (element instanceof HTMLSelectElement) {
-      await user.selectOptions(element, value);
+    // A Select is chosen in as a person does: open it and pick the option shown as `value`.
+    if (element.getAttribute('aria-haspopup') === 'listbox') {
+      await waitFor(() => expect(element).toBeEnabled());
+      await user.click(element);
+      await user.click(await screen.findByRole('option', { name: value }));
       return;
     }
     // Seed form state in one change so a timeout cannot leave pending keystrokes for the next test.
     fireEvent.change(element, { target: { value } });
+  };
+
+  /** What a Select offers: opens it, reads its options and closes it again. */
+  const optionsOf = async (trigger: HTMLElement) => {
+    await user.click(trigger);
+    const names = within(await screen.findByRole('listbox'))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+    return names;
   };
 
   const seedRichTextHtml = (editor: HTMLElement, html: string) => {
@@ -106,6 +141,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     window.localStorage.clear();
     window.sessionStorage.clear();
     for (const mock of Object.values(mail)) mock.mockReset();
+    toasts.mockReset();
     mail.listAccounts.mockResolvedValue([
       {
         id: 'account-1',
@@ -161,7 +197,8 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       },
     ]);
     mail.listSignatures.mockResolvedValue([]);
-    mail.listMessages.mockResolvedValue({ items: [] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [] }));
+    mail.countMessages.mockResolvedValue(undefined);
     mail.listManagedMessages.mockResolvedValue({ items: [] });
     mail.manageMessages.mockResolvedValue({
       items: [],
@@ -241,7 +278,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   it('refreshes provider changes without focus and keeps the current reader and composer', async () => {
     const initial = { ...createUnreadMessage('current-mail'), read: true };
     const incoming = { ...createUnreadMessage('new-mail'), read: true };
-    mail.listMessages.mockResolvedValue({ items: [initial] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [initial] }));
     mail.getMessage.mockResolvedValue(initial);
     await renderPage(<MailWorkspacePage />);
     await user.click(
@@ -254,7 +291,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       within(composer).getByLabelText('To'),
       'unfinished@example.com',
     );
-    mail.listMessages.mockResolvedValue({ items: [incoming, initial] });
+    mail.listConversations.mockResolvedValue(
+      rowsPage({ items: [incoming, initial] }),
+    );
     const watch = realtime.watch as unknown as {
       mock: {
         calls: [string, { onEvent: (event: { payload: unknown }) => void }][];
@@ -276,7 +315,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       name: 'Connect mail account',
     });
     expect(connect).toHaveAttribute('href', '/mail/accounts');
-    expect(screen.getByRole('button', { name: 'Compose' })).toBeDisabled();
+    // Compose sits beside the mailboxes, so it waits for one to be connected.
+    expect(
+      screen.queryByRole('button', { name: 'Compose' }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows no setup link when the application names no accounts page', async () => {
@@ -316,7 +358,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         expect(
           screen.getByRole('button', { name: 'Application action' }),
         ).toBeEnabled();
-        expect(screen.getByRole('button', { name: 'Compose' })).toBeDisabled();
+        expect(
+          screen.queryByRole('button', { name: 'Compose' }),
+        ).not.toBeInTheDocument();
         expect(
           screen.getByRole('button', { name: 'Sync all mailboxes' }),
         ).toBeDisabled();
@@ -345,7 +389,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         screen.queryByRole('link', { name: 'Connect mail account' }),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('link', { name: 'Mail accounts' }),
+        screen.queryByRole('link', { name: 'My mailboxes' }),
       ).not.toBeInTheDocument();
       expect(
         document.querySelector('a[href*="/dev/mail/accounts"]'),
@@ -363,7 +407,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       expect(screen.getByRole('button', { name: 'Compose' })).toBeEnabled(),
     );
     expect(
-      screen.queryByRole('link', { name: 'Mail accounts' }),
+      screen.queryByRole('link', { name: 'My mailboxes' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Connect mail account' }),
@@ -388,11 +432,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         }
       />,
     );
-    const compose = screen.getByRole('button', { name: 'Compose' });
+    const compose = await screen.findByRole('button', { name: 'Compose' });
     const sync = screen.getByRole('button', { name: 'Sync all mailboxes' });
     await waitFor(() => expect(compose).toBeEnabled());
     expect(
-      await screen.findByRole('link', { name: 'Mail accounts' }),
+      await screen.findByRole('link', { name: 'My mailboxes' }),
     ).toHaveAttribute('href', '/mail/accounts');
     expect(
       screen.queryByRole('link', { name: 'Connect mail account' }),
@@ -436,7 +480,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ),
     });
     const message = createUnreadMessage('opened');
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
     await renderWithApp(
       <MailWorkspacePage
@@ -456,7 +500,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       screen.getByRole('button', { name: 'Application action' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Compose' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Compose' }),
+    ).toBeInTheDocument();
     await user.click(action);
     expect(reloadSeen).toHaveBeenCalledWith(1);
     expect(screen.queryByText(/^Customer of/u)).not.toBeInTheDocument();
@@ -482,7 +528,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       expect(
         await screen.findByRole('link', { name: 'Connect mail account' }),
       ).toHaveAttribute('href', '/mail/accounts');
-      expect(screen.getByRole('button', { name: 'Compose' })).toBeDisabled();
+      expect(
+        screen.queryByRole('button', { name: 'Compose' }),
+      ).not.toBeInTheDocument();
     },
   );
 
@@ -500,10 +548,14 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
     await setFormValue(screen.getByLabelText('Search mail'), 'project');
     await waitFor(() =>
-      expect(mail.listMessages).toHaveBeenCalledWith(
+      expect(mail.listConversations).toHaveBeenCalledWith(
         expect.objectContaining({ q: 'project' }),
       ),
     );
+    // A search that finds nothing is not an empty folder.
+    expect(
+      await screen.findByText('No messages match this mailbox view.'),
+    ).toBeVisible();
     expect(within(editor).getByRole('alert')).toHaveTextContent(
       'templates unavailable',
     );
@@ -530,14 +582,14 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       starred: false,
       text: 'Message content',
     };
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
     await renderPage(<MailWorkspacePage />);
     await user.click(
       await screen.findByRole('button', { name: /Reading flow/ }),
     );
     expect(await screen.findByText('Message content')).toBeInTheDocument();
-    const requests = mail.listMessages.mock.calls.length;
+    const requests = mail.listConversations.mock.calls.length;
     expect(
       screen.getByRole('button', { name: 'Back to message list' }),
     ).toHaveClass('@min-[56rem]/mail:hidden');
@@ -548,17 +600,19 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       screen.getByRole('button', { name: /Reading flow/ }),
     ).toBeInTheDocument();
-    expect(mail.listMessages).toHaveBeenCalledTimes(requests);
+    expect(mail.listConversations).toHaveBeenCalledTimes(requests);
   });
 
   it('keeps the mounted list, page and scroll position when returning and ignores late details', async () => {
     const first = { ...createUnreadMessage('First mobile page'), read: true };
     const second = { ...createUnreadMessage('Second mobile page'), read: true };
-    mail.listMessages.mockResolvedValueOnce({
-      items: [first],
-      nextCursor: 'mobile-page-2',
-    });
-    mail.listMessages.mockResolvedValueOnce({ items: [second] });
+    mail.listConversations.mockResolvedValueOnce(
+      rowsPage({
+        items: [first],
+        nextCursor: 'mobile-page-2',
+      }),
+    );
+    mail.listConversations.mockResolvedValueOnce(rowsPage({ items: [second] }));
     let resolveDetails!: (message: typeof second) => void;
     mail.getMessage.mockImplementationOnce(
       () =>
@@ -570,9 +624,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await screen.findByText(first.subject);
     await user.click(screen.getByRole('button', { name: 'Next page' }));
     await screen.findByText(second.subject);
-    const list = screen.getByRole('region', { name: 'Mail' });
+    const list = screen.getByRole('region', { name: 'Mailboxes' });
     list.scrollTop = 137;
-    const requests = mail.listMessages.mock.calls.length;
+    const requests = mail.listConversations.mock.calls.length;
     await user.click(
       screen.getByRole('button', { name: new RegExp(second.subject) }),
     );
@@ -582,7 +636,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       container.querySelector('[data-slot=mail-conversation-pane]'),
     ).toHaveClass('flex');
-    expect(screen.getByRole('region', { name: 'Mail' })).toBe(list);
+    expect(screen.getByRole('region', { name: 'Mailboxes' })).toBe(list);
     await user.click(
       screen.getByRole('button', { name: 'Back to message list' }),
     );
@@ -595,11 +649,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       container.querySelector('[data-slot=mail-conversation-pane]'),
     ).toHaveClass('hidden');
-    expect(screen.getByRole('region', { name: 'Mail' })).toBe(list);
+    expect(screen.getByRole('region', { name: 'Mailboxes' })).toBe(list);
     expect(list.scrollTop).toBe(137);
     expect(screen.getByText('Page 2')).toBeInTheDocument();
     expect(screen.queryByText(second.text)).not.toBeInTheDocument();
-    expect(mail.listMessages).toHaveBeenCalledTimes(requests);
+    expect(mail.listConversations).toHaveBeenCalledTimes(requests);
     expect(mail.updateMessage).not.toHaveBeenCalled();
   });
 
@@ -608,14 +662,14 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ...createUnreadMessage('Mobile drawer message'),
       read: true,
     };
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
     const { container } = await renderPage(<MailWorkspacePage />);
     await user.click(
       await screen.findByRole('button', { name: new RegExp(message.subject) }),
     );
     await screen.findByText(message.text);
-    const requests = mail.listMessages.mock.calls.length;
+    const requests = mail.listConversations.mock.calls.length;
     await user.click(
       screen.getByRole('button', { name: 'Mailboxes and folders' }),
     );
@@ -636,7 +690,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(
       container.querySelector('[data-slot=mail-conversation-pane]'),
     ).toHaveClass('hidden');
-    expect(mail.listMessages).toHaveBeenCalledTimes(requests);
+    expect(mail.listConversations).toHaveBeenCalledTimes(requests);
   });
 
   it.each(['Unread', 'Starred', 'Sent', 'Drafts'])(
@@ -657,7 +711,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
       );
       await waitFor(() =>
-        expect(mail.listMessages).toHaveBeenLastCalledWith(
+        expect(mail.listConversations).toHaveBeenLastCalledWith(
           expect.objectContaining(
             name === 'Unread'
               ? { unread: true }
@@ -691,13 +745,13 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     });
     await setFormValue(
       within(drawer).getByRole('combobox', { name: 'Account' }),
-      'account-1',
+      'user@example.com',
     );
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     await waitFor(() =>
-      expect(mail.listMessages).toHaveBeenLastCalledWith(
+      expect(mail.listConversations).toHaveBeenLastCalledWith(
         expect.objectContaining({ accountId: 'account-1' }),
       ),
     );
@@ -712,7 +766,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     await waitFor(() =>
-      expect(mail.listMessages).toHaveBeenLastCalledWith(
+      expect(mail.listConversations).toHaveBeenLastCalledWith(
         expect.objectContaining({
           accountId: 'account-1',
           labelId: 'mobile-label',
@@ -723,7 +777,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
   it('focuses the narrow reader and restores its retained row without scrolling', async () => {
     const message = { ...createUnreadMessage('Keyboard reading'), read: true };
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
     await renderPage(<MailWorkspacePage />);
     const row = await screen.findByRole('button', {
@@ -736,7 +790,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     vi.spyOn(navigation, 'getClientRects').mockReturnValue(
       Object.assign([bounds], { item: () => bounds }),
     );
-    const list = screen.getByRole('region', { name: 'Mail' });
+    const list = screen.getByRole('region', { name: 'Mailboxes' });
     list.scrollTop = 137;
     row.focus();
     await user.click(row);
@@ -755,13 +809,13 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
     // Compose can be enabled before the initial message-list effect has settled.
     await waitFor(() => {
-      expect(mail.listMessages).toHaveBeenCalledTimes(1);
-      expect(screen.getByRole('region', { name: 'Mail' })).toHaveAttribute(
+      expect(mail.listConversations).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('region', { name: 'Mailboxes' })).toHaveAttribute(
         'aria-busy',
         'false',
       );
     });
-    await screen.findByText('No messages match this mailbox view.');
+    await screen.findByText('No messages in this folder.');
     const navigation = screen.getByRole('button', {
       name: 'Mailboxes and folders',
     });
@@ -788,7 +842,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       },
     );
     try {
-      const requests = mail.listMessages.mock.calls.length;
+      const requests = mail.listConversations.mock.calls.length;
       await user.click(navigation);
       await screen.findByRole('dialog', { name: 'Mailboxes and folders' });
       act(() => {
@@ -803,7 +857,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           screen.getByRole('textbox', { name: 'Search mail' }),
         ).toHaveFocus(),
       );
-      expect(mail.listMessages).toHaveBeenCalledTimes(requests);
+      expect(mail.listConversations).toHaveBeenCalledTimes(requests);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -814,8 +868,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Compose' })).toBeEnabled(),
     );
-    await waitFor(() => expect(mail.listMessages).toHaveBeenCalledTimes(1));
-    const requests = mail.listMessages.mock.calls.length;
+    await waitFor(() =>
+      expect(mail.listConversations).toHaveBeenCalledTimes(1),
+    );
+    const requests = mail.listConversations.mock.calls.length;
     await user.click(
       screen.getByRole('button', { name: 'Mailboxes and folders' }),
     );
@@ -828,7 +884,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
-    expect(mail.listMessages).toHaveBeenCalledTimes(requests);
+    expect(mail.listConversations).toHaveBeenCalledTimes(requests);
   });
   it.each(['Reply', 'Forward'])(
     'removes and restores quoted content in %s without changing the authored body',
@@ -839,7 +895,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         read: true,
         from: { address: 'sender@example.com' },
       };
-      mail.listMessages.mockResolvedValue({ items: [message] });
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
       mail.getMessage.mockResolvedValue(message);
       await renderPage(<MailWorkspacePage />);
       await user.click(
@@ -882,6 +938,76 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     },
   );
 
+  it('shows the attachments of a body a retry downloads', async () => {
+    const deferred = {
+      ...createUnreadMessage('deferred-forward'),
+      read: true,
+      replyTo: [],
+      text: undefined,
+      contentStatus: 'deferred',
+    };
+    const loaded = {
+      ...deferred,
+      contentStatus: 'complete',
+      text: 'Full body',
+      hasAttachments: true,
+      attachments: [
+        {
+          id: 'file',
+          messageId: 'deferred-forward',
+          providerAttachmentId: 'file',
+          fileName: 'invoice.pdf',
+          contentType: 'application/pdf',
+          size: 3,
+          inline: false,
+        },
+      ],
+    };
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [deferred] }));
+    mail.getMessage.mockResolvedValue(deferred);
+    mail.retryMessageContent.mockResolvedValue(loaded);
+    await renderPage(<MailWorkspacePage />);
+    await user.click(
+      await screen.findByRole('button', { name: /deferred-forward/ }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: 'Load message body' }),
+    );
+    expect(await screen.findByText('Full body')).toBeInTheDocument();
+    expect(await screen.findByText('invoice.pdf')).toBeInTheDocument();
+  });
+
+  it('loads a deferred body before forwarding it', async () => {
+    const deferred = {
+      ...createUnreadMessage('deferred-forward'),
+      read: true,
+      replyTo: [],
+      text: undefined,
+      contentStatus: 'deferred',
+    };
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [deferred] }));
+    mail.getMessage.mockResolvedValue(deferred);
+    mail.retryMessageContent.mockResolvedValue({
+      ...deferred,
+      contentStatus: 'complete',
+      text: 'Full body',
+    });
+    await renderPage(<MailWorkspacePage />);
+    await user.click(
+      await screen.findByRole('button', { name: /deferred-forward/ }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Forward' }));
+    await waitFor(() =>
+      expect(
+        screen.getByTitle('Forwarded message').getAttribute('srcdoc'),
+      ).toContain('Full body'),
+    );
+    expect(mail.retryMessageContent).toHaveBeenCalledExactlyOnceWith(
+      'account-1',
+      'deferred-forward',
+    );
+  });
+
   it.each([true, false])(
     'replies to Reply-To with a From fallback: %s',
     async (hasReplyTo) => {
@@ -893,7 +1019,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           ? [{ address: 'reply@example.com' }, { address: 'team@example.com' }]
           : [],
       };
-      mail.listMessages.mockResolvedValue({ items: [message] });
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
       mail.getMessage.mockResolvedValue(message);
       await renderPage(<MailWorkspacePage />);
       await user.click(
@@ -928,61 +1054,82 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     },
   );
 
-  it('includes copied reply images in the outgoing attachments without forwarding ordinary files', async () => {
-    const message = {
-      ...createUnreadMessage('image-reply'),
-      read: true,
-      replyTo: [],
-      from: { address: 'sender@example.com' },
-      html: '<p>Original body</p><img src="cid:logo">',
-      attachments: [
-        {
-          id: 'logo',
-          messageId: 'image-reply',
-          providerAttachmentId: 'logo',
-          fileName: 'logo.png',
-          contentType: 'image/png',
-          size: 3,
-          inline: true,
-          contentId: 'logo',
-        },
-      ],
-    };
-    mail.listMessages.mockResolvedValue({ items: [message] });
-    mail.getMessage.mockResolvedValue(message);
-    mail.downloadAttachment.mockResolvedValue(new Response('png').body);
-    mail.uploadAttachment.mockResolvedValue({
-      id: 'reply-image',
-      fileName: 'logo.png',
-      contentType: 'image/png',
-      size: 3,
-      expiresAt: '',
-    });
-    await renderPage(<MailWorkspacePage />);
-    await user.click(
-      await screen.findByRole('button', { name: /image-reply/ }),
-    );
-    await user.click(await screen.findByRole('button', { name: 'Reply' }));
-    const editor = await screen.findByLabelText('Message body');
-    seedRichTextHtml(editor, '<p>My reply</p>');
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
-    );
-    await user.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() =>
-      expect(mail.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attachmentIds: ['reply-image'],
-          replyBodyIncluded: true,
-          html: expect.stringContaining('cid:nocobase-reply-image@mail.inline'),
-        }),
-      ),
-    );
-  });
+  it.each([
+    ['includes', false],
+    ['leaves out', true],
+  ])(
+    '%s copied reply images in the outgoing attachments when the quote is removed: %s',
+    async (_name, removeQuote) => {
+      const message = {
+        ...createUnreadMessage('image-reply'),
+        read: true,
+        replyTo: [],
+        from: { address: 'sender@example.com' },
+        html: '<p>Original body</p><img src="cid:logo">',
+        attachments: [
+          {
+            id: 'logo',
+            messageId: 'image-reply',
+            providerAttachmentId: 'logo',
+            fileName: 'logo.png',
+            contentType: 'image/png',
+            size: 3,
+            inline: true,
+            contentId: 'logo',
+          },
+        ],
+      };
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
+      mail.getMessage.mockResolvedValue(message);
+      mail.downloadAttachment.mockResolvedValue(new Response('png').body);
+      mail.uploadAttachment.mockResolvedValue({
+        id: 'reply-image',
+        fileName: 'logo.png',
+        contentType: 'image/png',
+        size: 3,
+        expiresAt: '',
+      });
+      await renderPage(<MailWorkspacePage />);
+      await user.click(
+        await screen.findByRole('button', { name: /image-reply/ }),
+      );
+      await user.click(await screen.findByRole('button', { name: 'Reply' }));
+      const editor = await screen.findByLabelText('Message body');
+      seedRichTextHtml(editor, '<p>My reply</p>');
+      if (removeQuote) {
+        await user.click(
+          screen.getByRole('button', { name: 'Remove quoted content' }),
+        );
+        // The quote's image does not turn into an ordinary attachment.
+        expect(
+          screen.queryByRole('button', { name: 'Remove logo.png' }),
+        ).not.toBeInTheDocument();
+      }
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled(),
+      );
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() =>
+        expect(mail.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining(
+            removeQuote
+              ? { attachmentIds: [], html: '<p>My reply</p>' }
+              : {
+                  attachmentIds: ['reply-image'],
+                  replyBodyIncluded: true,
+                  html: expect.stringContaining(
+                    'cid:nocobase-reply-image@mail.inline',
+                  ),
+                },
+          ),
+        ),
+      );
+    },
+  );
 
   it('marks opened unread mail as read and immediately invalidates the unread badge', async () => {
     const message = createUnreadMessage('opened');
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
     let finishRead!: (value: typeof message) => void;
     mail.updateMessage.mockImplementationOnce(
@@ -1015,9 +1162,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         await screen.findByRole('menuitem', { name: 'Mark unread' }),
       ).toBeVisible();
       await user.keyboard('{Escape}');
-      expect(screen.getByRole('button', { name: /opened/ })).not.toHaveClass(
-        'bg-muted/30',
-      );
+      expect(
+        screen
+          .getByRole('button', { name: /opened/ })
+          .closest('[data-slot="mail-message-row"]'),
+      ).not.toHaveAttribute('data-unread');
       expect(refresh).toHaveBeenCalledOnce();
     } finally {
       window.removeEventListener(MAIL_UNREAD_COUNT_CHANGED_EVENT, refresh);
@@ -1026,7 +1175,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
   it('keeps the body readable and unread state intact when marking read fails', async () => {
     const message = createUnreadMessage('failed-read');
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
     mail.updateMessage.mockRejectedValue(new Error('Read update failed'));
     await renderPage(<MailWorkspacePage />);
@@ -1040,9 +1189,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       messageId: 'failed-read',
       read: true,
     });
-    expect(screen.getByRole('button', { name: /failed-read/ })).toHaveClass(
-      'bg-muted/30',
-    );
+    expect(
+      screen
+        .getByRole('button', { name: /failed-read/ })
+        .closest('[data-slot="mail-message-row"]'),
+    ).toHaveAttribute('data-unread', 'true');
   });
 
   it('marks loaded conversation messages read, including earlier pages, without writing already-read mail or drafts', async () => {
@@ -1053,7 +1204,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     const read = { ...createUnreadMessage('read'), read: true };
     const draft = { ...createUnreadMessage('draft'), draft: true };
     const older = createUnreadMessage('older');
-    mail.listMessages.mockResolvedValue({ items: [unread] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [unread] }));
     mail.listConversationMessages
       .mockResolvedValueOnce({
         items: [unread, read, draft],
@@ -1083,7 +1234,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   it('does not mark an unread message read when its detail arrives after selecting another message', async () => {
     const first = createUnreadMessage('first');
     const second = { ...createUnreadMessage('second'), read: true };
-    mail.listMessages.mockResolvedValue({ items: [first, second] });
+    mail.listConversations.mockResolvedValue(
+      rowsPage({ items: [first, second] }),
+    );
     let finishFirst!: (value: typeof first) => void;
     mail.getMessage
       .mockImplementationOnce(
@@ -1118,11 +1271,13 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         ...createUnreadMessage(`message-${index}`),
         read: true,
       }));
-      mail.listMessages.mockResolvedValueOnce({
-        items,
-        total: 2333,
-        nextCursor: 'page-2',
-      });
+      mail.listConversations.mockResolvedValueOnce(
+        rowsPage({
+          items,
+          total: 2333,
+          nextCursor: 'page-2',
+        }),
+      );
       await renderPage(
         <I18nProvider runtime={runtime}>
           <MailWorkspacePage />
@@ -1133,36 +1288,46 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           ? `第 ${start}-${end} 条，共 ${total} 条`
           : `${start}-${end} of ${total}`;
       expect(await screen.findByText(range(1, 50, 2333))).toBeVisible();
-      expect(mail.listMessages).toHaveBeenLastCalledWith(
+      expect(mail.listConversations).toHaveBeenLastCalledWith(
         expect.objectContaining({ pageSize: 50 }),
       );
       const next = screen.getByRole('button', { name: labels.nextPage });
-      mail.listMessages.mockResolvedValueOnce({
-        items,
-        total: 2333,
-        nextCursor: 'page-3',
-      });
+      mail.listConversations.mockResolvedValueOnce(
+        rowsPage({
+          items,
+          total: 2333,
+          nextCursor: 'page-3',
+        }),
+      );
       await user.click(next);
       expect(await screen.findByText(range(51, 100, 2333))).toBeVisible();
-      mail.listMessages.mockResolvedValueOnce({
-        items,
-        total: 2333,
-        nextCursor: 'page-4',
-      });
+      mail.listConversations.mockResolvedValueOnce(
+        rowsPage({
+          items,
+          total: 2333,
+          nextCursor: 'page-4',
+        }),
+      );
       await user.click(next);
       expect(await screen.findByText(range(101, 150, 2333))).toBeVisible();
-      mail.listMessages.mockRejectedValueOnce(new Error('Page unavailable'));
+      mail.listConversations.mockRejectedValueOnce(
+        new Error('Page unavailable'),
+      );
       await user.click(next);
       await screen.findByText('Page unavailable');
       expect(screen.getByText(range(101, 150, 2333))).toBeVisible();
-      mail.listMessages.mockResolvedValueOnce({
-        items: items.slice(0, 3),
-        total: 153,
-      });
+      mail.listConversations.mockResolvedValueOnce(
+        rowsPage({
+          items: items.slice(0, 3),
+          total: 153,
+        }),
+      );
       await user.click(next);
       expect(await screen.findByText(range(151, 153, 153))).toBeVisible();
       expect(next).toBeDisabled();
-      mail.listMessages.mockResolvedValueOnce({ items: [], total: 0 });
+      mail.listConversations.mockResolvedValueOnce(
+        rowsPage({ items: [], total: 0 }),
+      );
       await user.click(screen.getByRole('button', { name: labels.unreadOnly }));
       expect(await screen.findByText(labels.noResults)).toBeVisible();
       expect(screen.queryByText(range(151, 153, 153))).not.toBeInTheDocument();
@@ -1186,10 +1351,12 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       read: true,
       starred: false,
     });
-    mail.listMessages.mockResolvedValueOnce({
-      items: [message('First page message')],
-      nextCursor: 'page-2',
-    });
+    mail.listConversations.mockResolvedValueOnce(
+      rowsPage({
+        items: [message('First page message')],
+        nextCursor: 'page-2',
+      }),
+    );
     await renderPage(<MailWorkspacePage />);
     await screen.findByText('First page message');
     const previous = screen.getByRole('button', { name: 'Previous page' });
@@ -1197,8 +1364,8 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(previous).toBeDisabled();
     expect(screen.getByText('Page 1')).toBeVisible();
 
-    let resolvePage!: (page: { items: ReturnType<typeof message>[] }) => void;
-    mail.listMessages.mockImplementationOnce(
+    let resolvePage!: (page: ReturnType<typeof rowsPage>) => void;
+    mail.listConversations.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolvePage = resolve;
@@ -1207,12 +1374,12 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(next);
     await user.click(next);
     expect(next).toBeDisabled();
-    expect(mail.listMessages).toHaveBeenCalledTimes(2);
-    expect(mail.listMessages).toHaveBeenLastCalledWith(
+    expect(mail.listConversations).toHaveBeenCalledTimes(2);
+    expect(mail.listConversations).toHaveBeenLastCalledWith(
       expect.objectContaining({ pageToken: 'page-2', pageSize: 50 }),
     );
     await act(async () => {
-      resolvePage({ items: [message('Second page message')] });
+      resolvePage(rowsPage({ items: [message('Second page message')] }));
     });
     expect(screen.queryByText('First page message')).not.toBeInTheDocument();
     expect(screen.getByText('Second page message')).toBeVisible();
@@ -1220,61 +1387,71 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(next).toBeDisabled();
     expect(previous).toBeEnabled();
 
-    mail.listMessages.mockRejectedValueOnce(new Error('Page unavailable'));
+    mail.listConversations.mockRejectedValueOnce(new Error('Page unavailable'));
     await user.click(previous);
     await screen.findByText('Page unavailable');
     expect(screen.getByText('Second page message')).toBeVisible();
     expect(screen.getByText('Page 2')).toBeVisible();
-    mail.listMessages.mockResolvedValueOnce({
-      items: [message('First page message')],
-      nextCursor: 'page-2',
-    });
+    mail.listConversations.mockResolvedValueOnce(
+      rowsPage({
+        items: [message('First page message')],
+        nextCursor: 'page-2',
+      }),
+    );
     await user.click(previous);
     await screen.findByText('First page message');
-    expect(mail.listMessages).toHaveBeenLastCalledWith(
+    expect(mail.listConversations).toHaveBeenLastCalledWith(
       expect.objectContaining({ pageToken: undefined }),
     );
     expect(screen.getByText('Page 1')).toBeVisible();
 
-    mail.listMessages.mockResolvedValueOnce({
-      items: [message('Second page message')],
-    });
+    mail.listConversations.mockResolvedValueOnce(
+      rowsPage({
+        items: [message('Second page message')],
+      }),
+    );
     await user.click(next);
     await screen.findByText('Second page message');
-    mail.listMessages.mockResolvedValueOnce({
-      items: [message('Unread message')],
-    });
+    mail.listConversations.mockResolvedValueOnce(
+      rowsPage({
+        items: [message('Unread message')],
+      }),
+    );
     await user.click(screen.getByRole('button', { name: 'Unread' }));
     await screen.findByText('Unread message');
     expect(screen.getByText('Page 1')).toBeVisible();
     expect(previous).toBeDisabled();
-    expect(mail.listMessages).toHaveBeenLastCalledWith(
+    expect(mail.listConversations).toHaveBeenLastCalledWith(
       expect.objectContaining({ unread: true }),
     );
-    expect(mail.listMessages.mock.lastCall?.[0]).not.toHaveProperty(
+    expect(mail.listConversations.mock.lastCall?.[0]).not.toHaveProperty(
       'pageToken',
     );
   });
 
   it('ignores a pending page response after switching mailbox filters', async () => {
-    mail.listMessages.mockResolvedValueOnce({
-      items: [],
-      nextCursor: 'page-2',
-    });
+    mail.listConversations.mockResolvedValueOnce(
+      rowsPage({
+        items: [],
+        nextCursor: 'page-2',
+      }),
+    );
     await renderPage(<MailWorkspacePage />);
     const next = await screen.findByRole('button', { name: 'Next page' });
     await waitFor(() => expect(next).toBeEnabled());
     let resolvePage!: (page: { items: []; nextCursor: string }) => void;
-    mail.listMessages.mockImplementationOnce(
+    mail.listConversations.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           resolvePage = resolve;
         }),
     );
     await user.click(next);
-    mail.listMessages.mockResolvedValueOnce({ items: [] });
+    mail.listConversations.mockResolvedValueOnce(rowsPage({ items: [] }));
     await user.click(screen.getByRole('button', { name: 'Unread' }));
-    await waitFor(() => expect(mail.listMessages).toHaveBeenCalledTimes(3));
+    await waitFor(() =>
+      expect(mail.listConversations).toHaveBeenCalledTimes(3),
+    );
     await act(async () => {
       resolvePage({ items: [], nextCursor: 'stale-page-3' });
     });
@@ -1291,7 +1468,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       ...body,
       read: true,
     };
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
     await act(async () => {
       await renderPage(<MailWorkspacePage />);
@@ -1348,7 +1525,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         draft: true,
       }),
     );
-    mail.listMessages.mockResolvedValue({ items: [source] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [source] }));
     mail.getMessage.mockResolvedValue(source);
     const first = await renderPage(<MailWorkspacePage />);
     await user.click(await screen.findByText('styled-forward'));
@@ -1376,7 +1553,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       subject: 'Saved styled forward',
       draft: true,
     };
-    mail.listMessages.mockResolvedValue({ items: [draft] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [draft] }));
     mail.getMessage.mockResolvedValue(draft);
     await act(async () => {
       await renderPage(<MailWorkspacePage />);
@@ -1409,37 +1586,55 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   it.each(['', '   '])(
     'confirms sending without a subject (%j) and preserves the composer on cancel',
     async (subject) => {
-      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-      try {
-        await renderPage(<MailWorkspacePage />);
-        const compose = await screen.findByRole('button', { name: 'Compose' });
-        await waitFor(() => expect(compose).toBeEnabled());
-        await user.click(compose);
-        await setFormValue(
-          await screen.findByLabelText('To'),
-          'recipient@example.com',
-        );
-        await setFormValue(screen.getByLabelText('Subject'), subject);
-        const editor = screen.getByLabelText('Message body');
-        seedRichTextHtml(editor, '<p>Message content</p>');
-        const send = screen.getByRole('button', { name: 'Send' });
-        await waitFor(() => expect(send).toBeEnabled());
-        await user.click(send);
-        expect(confirm).toHaveBeenCalledWith(
-          'Send this message without a subject?',
-        );
-        expect(mail.sendMessage).not.toHaveBeenCalled();
-        expect(editor).toHaveTextContent('Message content');
-        confirm.mockReturnValue(true);
-        await user.click(send);
-        await waitFor(() =>
-          expect(mail.sendMessage).toHaveBeenCalledWith(
-            expect.objectContaining({ subject }),
-          ),
-        );
-      } finally {
-        confirm.mockRestore();
-      }
+      await renderPage(<MailWorkspacePage />);
+      const compose = await screen.findByRole('button', { name: 'Compose' });
+      await waitFor(() => expect(compose).toBeEnabled());
+      await user.click(compose);
+      await setFormValue(
+        await screen.findByLabelText('To'),
+        'recipient@example.com',
+      );
+      await setFormValue(screen.getByLabelText('Subject'), subject);
+      const editor = screen.getByLabelText('Message body');
+      seedRichTextHtml(editor, '<p>Message content</p>');
+      const send = screen.getByRole('button', { name: 'Send' });
+      await waitFor(() => expect(send).toBeEnabled());
+      await user.click(send);
+      const question = {
+        name: 'Send this message without a subject?',
+      };
+      await screen.findByRole('alertdialog', question);
+      expect(mail.sendMessage).not.toHaveBeenCalled();
+      // Escape answers the question alone; the composer behind it stays open.
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole('button', { name: 'Send' })).toHaveFocus();
+
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      let confirm = await screen.findByRole('alertdialog', question);
+      await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole('button', { name: 'Send' })).toHaveFocus();
+      expect(mail.sendMessage).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('Message body')).toHaveTextContent(
+        'Message content',
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      confirm = await screen.findByRole('alertdialog', question);
+      await user.dblClick(
+        within(confirm).getByRole('button', { name: 'Send' }),
+      );
+      await waitFor(() =>
+        expect(mail.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining({ subject }),
+        ),
+      );
+      expect(mail.sendMessage).toHaveBeenCalledTimes(1);
     },
   );
 
@@ -1509,32 +1704,38 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       await waitFor(() => expect(compose).toBeEnabled());
       await user.click(compose);
       await waitFor(() =>
-        expect(screen.getByLabelText('From address')).toHaveValue(
-          JSON.stringify(['account-1', 'identity-1']),
-        ),
+        expect(
+          screen.getByRole('combobox', { name: 'From address' }),
+        ).toHaveTextContent('user@example.com'),
       );
       await setFormValue(screen.getByLabelText('To'), 'recipient@example.com');
       await setFormValue(screen.getByLabelText('Subject'), 'Delivery status');
       const body = screen.getByLabelText('Message body');
       seedRichTextHtml(body, '<p>Test content</p>');
       await user.click(screen.getByRole('button', { name: 'Send' }));
-      if (status === 'unknown') {
-        expect(
-          await screen.findByText(
-            'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
-          ),
-        ).toBeInTheDocument();
-      } else {
-        const notice = await screen.findByText(
-          (_, element) =>
-            element?.tagName === 'SPAN' &&
-            element.textContent?.includes(
-              'One or more messages could not be sent.',
-            ),
-        );
-        expect(notice).toHaveTextContent('GMAIL_HTTP_403');
-        expect(notice).toHaveTextContent(/Gmail's per-user request limit/);
-      }
+      // It stays until the person closes it.
+      await waitFor(() =>
+        expect(toasts).toHaveBeenCalledWith(
+          status === 'unknown'
+            ? expect.objectContaining({
+                type: 'warning',
+                duration: 0,
+                title:
+                  'The sending result could not be confirmed. Check your mailbox with the provider before sending again.',
+              })
+            : expect.objectContaining({
+                type: 'error',
+                duration: 0,
+                title: expect.stringContaining(
+                  'One or more messages could not be sent.',
+                ),
+                description: expect.stringMatching(
+                  /Gmail's per-user request limit.*GMAIL_HTTP_403/,
+                ),
+              }),
+        ),
+      );
+      expect(toasts).toHaveBeenCalledTimes(1);
       expect(screen.queryByLabelText('Subject')).not.toBeInTheDocument();
       expect(
         sessionStorage.getItem('nocobase:mail:composer-recovery:v1:account-1'),
@@ -1577,25 +1778,46 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     seedRichTextHtml(editor, '<p>Message content</p>');
 
     expect(
-      screen.queryByLabelText('Send later (optional)'),
+      screen.queryByRole('button', { name: /^Send time/ }),
     ).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Schedule send' }));
     const send = screen.getByRole('button', { name: 'Send' });
     expect(send).toBeDisabled();
 
-    const scheduledAt = '2099-01-01T10:30';
-    await setFormValue(
-      screen.getByLabelText('Send later (optional)'),
-      scheduledAt,
+    await user.click(
+      screen.getByRole('button', { name: 'Send time Pick a date' }),
     );
+    const calendar = await screen.findByRole('grid');
+    await user.click(screen.getByRole('button', { name: /next month/i }));
+    const now = new Date();
+    const scheduledAt = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      15,
+      10,
+      30,
+    );
+    await user.click(
+      await screen.findByRole('button', {
+        name: new RegExp(
+          `${scheduledAt.toLocaleString('en-US', { month: 'long' })} 15`,
+        ),
+      }),
+    );
+    await waitFor(() => expect(calendar).not.toBeInTheDocument());
+    const time = screen.getByLabelText('Time');
+    expect(time).toHaveValue('09:00');
+    await setFormValue(time, '');
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await setFormValue(time, '10:30');
     expect(screen.getByRole('button', { name: 'Schedule send' })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Schedule send' }));
 
     await waitFor(() =>
       expect(mail.sendMessage).toHaveBeenCalledWith(
         expect.objectContaining({
-          scheduledAt: new Date(scheduledAt).toISOString(),
+          scheduledAt: scheduledAt.toISOString(),
         }),
       ),
     );
@@ -1623,9 +1845,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
     await renderPage(<MailWorkspacePage />);
 
-    expect(await screen.findByLabelText('Account')).toHaveValue('');
+    expect(
+      await screen.findByRole('combobox', { name: 'Account' }),
+    ).toHaveValue('All accounts');
     await waitFor(() =>
-      expect(mail.listMessages).toHaveBeenCalledWith(
+      expect(mail.listConversations).toHaveBeenCalledWith(
         expect.objectContaining({ accountId: undefined }),
       ),
     );
@@ -1687,11 +1911,13 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(projects);
 
     await waitFor(() =>
-      expect(screen.getByLabelText('Account')).toHaveValue(''),
+      expect(screen.getByRole('combobox', { name: 'Account' })).toHaveValue(
+        'All accounts',
+      ),
     );
     expect(projects).toHaveAttribute('aria-current', 'page');
     await waitFor(() =>
-      expect(mail.listMessages).toHaveBeenCalledWith(
+      expect(mail.listConversations).toHaveBeenCalledWith(
         expect.objectContaining({
           accountId: 'account-1',
           folderId: 'Projects',
@@ -1723,17 +1949,49 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
     await renderPage(<MailWorkspacePage />);
 
-    const accountSelect = await screen.findByLabelText('Account');
-    expect(
-      within(accountSelect).getByRole('option', {
-        name: 'first@example.com',
-      }),
-    ).toBeInTheDocument();
-    expect(
-      within(accountSelect).getByRole('option', {
-        name: 'second@example.com',
-      }),
-    ).toBeInTheDocument();
+    const accountSelect = await screen.findByRole('combobox', {
+      name: 'Account',
+    });
+    expect(await optionsOf(accountSelect)).toEqual(
+      expect.arrayContaining(['first@example.com', 'second@example.com']),
+    );
+  });
+
+  it('keeps the loaded Providers and labels when a later refresh cannot load them, and applies only the latest refresh', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
+    mail.listLabels.mockResolvedValue([
+      { id: 'label-1', name: 'Customer', color: 'blue' },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    const compose = await screen.findByRole('button', { name: 'Compose' });
+    await waitFor(() => expect(compose).toBeEnabled());
+    expect(screen.getAllByText('Customer').length).toBeGreaterThan(0);
+
+    // A slow refresh is overtaken by a later one that fails to load Providers and labels.
+    let finishSlow!: (value: unknown) => void;
+    mail.listAccounts.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSlow = resolve;
+        }),
+    );
+    mail.listProviders.mockRejectedValue(new Error('providers unavailable'));
+    mail.listLabels.mockRejectedValue(new Error('labels unavailable'));
+    vi.setSystemTime(30_000);
+    await act(async () => {
+      fireEvent.focus(window);
+    });
+    vi.setSystemTime(60_000);
+    await act(async () => {
+      fireEvent.focus(window);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('labels unavailable'),
+    );
+    await act(async () => finishSlow([]));
+    expect(compose).toBeEnabled();
+    expect(screen.getAllByText('Customer').length).toBeGreaterThan(0);
   });
 
   it('shows the standard folders and custom folders for a selected account', async () => {
@@ -1749,7 +2007,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     ]);
 
     await renderPage(<MailWorkspacePage />);
-    await setFormValue(await screen.findByLabelText('Account'), 'account-1');
+    await setFormValue(
+      await screen.findByRole('combobox', { name: 'Account' }),
+      'user@example.com',
+    );
 
     await waitFor(() => {
       const folders = screen.getAllByRole('navigation', { name: 'Folders' })[1];
@@ -1794,7 +2055,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       replyTo: [],
       references: [],
     };
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
     await renderPage(<MailWorkspacePage />);
     const compose = await screen.findByRole('button', { name: 'Compose' });
@@ -1878,7 +2139,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         replyTo: [],
         references: [],
       };
-      mail.listMessages.mockResolvedValue({ items: [message] });
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
       mail.getMessage.mockResolvedValue(message);
       await renderPage(<MailWorkspacePage />);
       await waitFor(() =>
@@ -1923,11 +2184,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     },
   );
 
-  // Skipped while it fails intermittently in CI: the "Permanently delete" menu item is sometimes not found before the
-  // query times out (https://github.com/chenos/nocobase-ci/actions/runs/38114158032/job/114395623484). Re-enable once
-  // the menu's rendering is awaited deterministically.
-  // eslint-disable-next-line vitest/no-disabled-tests -- kept as a skip rather than a todo so the body survives
-  it.skip('permanently deletes a message from Trash only after confirmation', async () => {
+  it('permanently deletes a message from Trash only after confirmation', async () => {
     const message = {
       id: 'message-trash',
       accountId: 'account-1',
@@ -1957,93 +2214,111 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         kind: 'folder',
       },
     ]);
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-
-    try {
-      await renderPage(<MailWorkspacePage />);
-      await setFormValue(await screen.findByLabelText('Account'), 'account-1');
-      await waitFor(() => {
-        expect(mail.listMessages).toHaveBeenLastCalledWith(
-          expect.objectContaining({ accountId: 'account-1' }),
-        );
-        expect(screen.getByRole('region', { name: 'Mail' })).toHaveAttribute(
-          'aria-busy',
-          'false',
-        );
-      });
-      await user.click(await screen.findByText('Trash message'));
-      await screen.findByRole('heading', { name: 'Trash message' });
-      await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await renderPage(<MailWorkspacePage />);
+    await setFormValue(
+      await screen.findByRole('combobox', { name: 'Account' }),
+      'user@example.com',
+    );
+    await waitFor(() => {
+      expect(mail.listConversations).toHaveBeenLastCalledWith(
+        expect.objectContaining({ accountId: 'account-1' }),
+      );
+      expect(screen.getByRole('region', { name: 'Mailboxes' })).toHaveAttribute(
+        'aria-busy',
+        'false',
+      );
+    });
+    // The message counts as in Trash once the account's folders are loaded.
+    await screen.findByRole('button', { name: 'Trash' });
+    await user.click(
+      await screen.findByRole('button', { name: 'Trash message' }),
+    );
+    await screen.findByRole('heading', { name: 'Trash message' });
+    const askToDelete = async (): Promise<HTMLElement> => {
+      await user.click(
+        await screen.findByRole('button', { name: 'More actions' }),
+      );
       await user.click(
         await screen.findByRole('menuitem', { name: 'Permanently delete' }),
       );
+      return screen.findByRole('alertdialog', {
+        name: 'Permanently delete this message?',
+      });
+    };
 
-      expect(confirm).toHaveBeenCalledWith(
-        'Permanently delete this message? This action cannot be undone.',
-      );
-      expect(mail.deleteMessage).toHaveBeenCalledWith(
-        'account-1',
-        'message-trash',
-        true,
-      );
-    } finally {
-      confirm.mockRestore();
-    }
+    let confirm = await askToDelete();
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(mail.deleteMessage).not.toHaveBeenCalled();
+
+    confirm = await askToDelete();
+    expect(mail.deleteMessage).not.toHaveBeenCalled();
+    await user.dblClick(
+      within(confirm).getByRole('button', { name: 'Permanently delete' }),
+    );
+    expect(mail.deleteMessage).toHaveBeenCalledExactlyOnceWith(
+      'account-1',
+      'message-trash',
+      true,
+    );
   });
 
-  it('groups messages from the same conversation into one mailbox row', async () => {
-    mail.listMessages.mockResolvedValue({
-      items: [
-        {
-          id: 'message-1',
-          accountId: 'account-1',
-          providerMessageId: 'provider-message-1',
-          conversationId: 'conversation-1',
-          folderIds: ['INBOX'],
-          labelIds: [],
-          from: { address: 'latest@example.com' },
-          to: [{ address: 'user@example.com' }],
-          cc: [],
-          bcc: [],
-          subject: 'Project update',
-          preview: 'Latest update',
-          receivedAt: '2026-09-08T00:00:00.000Z',
-          read: false,
-          starred: false,
-          draft: false,
-          hasAttachments: false,
-          todo: false,
-        },
-        {
-          id: 'message-2',
-          accountId: 'account-1',
-          providerMessageId: 'provider-message-2',
-          conversationId: 'conversation-1',
-          folderIds: ['INBOX'],
-          labelIds: [],
-          from: { address: 'older@example.com' },
-          to: [{ address: 'user@example.com' }],
-          cc: [],
-          bcc: [],
-          subject: ' Re:   project   update ',
-          preview: 'Older update',
-          receivedAt: '2026-09-07T00:00:00.000Z',
-          read: true,
-          starred: true,
-          draft: false,
-          hasAttachments: true,
-          todo: true,
-        },
-      ],
+  it('shows the server rows, counts and selects them by row, and acts on every message of a row', async () => {
+    const thread = (id: string, read: boolean) => ({
+      ...createUnreadMessage(id),
+      conversationId: 'conversation-1',
+      subject: 'Project update',
+      subjectCount: 3,
+      read,
     });
-
+    // The conversation's oldest message is one that a page of messages would have left for the next page.
+    mail.listConversations.mockResolvedValue({
+      items: [
+        mailMessageListRow([
+          thread('latest', false),
+          thread('middle', true),
+          thread('oldest', false),
+        ]),
+        mailMessageListRow([createUnreadMessage('standalone')]),
+      ],
+      total: 2,
+    });
+    mail.updateMessage.mockImplementation(
+      async ({ messageId }: { messageId: string }) => ({
+        ...createUnreadMessage(messageId),
+        read: true,
+      }),
+    );
     await renderPage(<MailWorkspacePage />);
 
     expect(await screen.findByText('Project update')).toBeInTheDocument();
     expect(screen.getAllByText('Project update')).toHaveLength(1);
-    expect(screen.getByText('2', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('3', { exact: true })).toBeInTheDocument();
+    expect(
+      screen.getByRole('navigation', { name: 'Conversation pages' }),
+    ).toHaveTextContent('1-2 of 2');
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Select all on this page' }),
+    );
+    const toolbar = screen.getByRole('toolbar', {
+      name: 'Actions for selected messages',
+    });
+    expect(toolbar).toHaveTextContent('2 selected');
+    await user.click(
+      within(toolbar).getByRole('button', { name: 'Mark read' }),
+    );
+    await waitFor(() =>
+      expect(toasts).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Succeeded: 3. Failed: 0.' }),
+      ),
+    );
+    expect(
+      mail.updateMessage.mock.calls.map(([input]) => input.messageId).sort(),
+    ).toEqual(['latest', 'oldest', 'standalone']);
   });
 
   it('hides suspended accounts and does not load their mail or folders', async () => {
@@ -2060,17 +2335,17 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
     await renderPage(<MailWorkspacePage accountsHref='/mail/accounts' />);
 
+    await screen.findByText('Connect your first mailbox');
     expect(
-      await screen.findByRole('button', { name: 'Compose' }),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: 'Compose' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'Sync all mailboxes' }),
     ).toBeDisabled();
-    await screen.findByText('Connect your first mailbox');
     expect(
       screen.queryByRole('option', { name: 'user@example.com' }),
     ).toBeNull();
-    expect(mail.listMessages).not.toHaveBeenCalled();
+    expect(mail.listConversations).not.toHaveBeenCalled();
     expect(mail.listFolders).not.toHaveBeenCalled();
   });
 
@@ -2086,16 +2361,13 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       },
     ]);
     await renderPage(<MailWorkspacePage />);
-    const selector = await screen.findByLabelText('Account');
+    const selector = await screen.findByRole('combobox', { name: 'Account' });
     await waitFor(() =>
       expect(mail.listFolders).toHaveBeenCalledWith('account-1'),
     );
-    expect(
-      within(selector).getByRole('option', { name: 'user@example.com' }),
-    ).toBeVisible();
-    expect(
-      within(selector).queryByRole('option', { name: 'paused@example.com' }),
-    ).toBeNull();
+    const offered = await optionsOf(selector);
+    expect(offered).toContain('user@example.com');
+    expect(offered).not.toContain('paused@example.com');
     expect(mail.listFolders).not.toHaveBeenCalledWith('suspended');
   });
 
@@ -2103,14 +2375,16 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(0);
     const active = (await mail.listAccounts())[0];
-    mail.listMessages.mockResolvedValue({
-      items: [
-        {
-          ...createUnreadMessage('old-mail'),
-          subject: 'Previously visible mail',
-        },
-      ],
-    });
+    mail.listConversations.mockResolvedValue(
+      rowsPage({
+        items: [
+          {
+            ...createUnreadMessage('old-mail'),
+            subject: 'Previously visible mail',
+          },
+        ],
+      }),
+    );
     await renderPage(<MailWorkspacePage accountsHref='/mail/accounts' />);
     expect(await screen.findByText('Previously visible mail')).toBeVisible();
     mail.listAccounts.mockResolvedValue([{ ...active, status: 'suspended' }]);
@@ -2194,27 +2468,120 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         updatedAt: '2026-09-08T00:00:00.000Z',
       },
     ]);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
 
-    try {
-      await renderPage(<MailWorkspacePage />);
-      await user.click(await screen.findByRole('button', { name: 'Compose' }));
-      const editor = await screen.findByLabelText('Message body');
-      await waitFor(() => expect(editor).toHaveTextContent('Regards, Sales'));
-      await user.click(screen.getByRole('button', { name: 'Signature' }));
-      await user.click(
-        await screen.findByRole('menuitem', { name: 'Support' }),
-      );
-      expect(editor).toHaveTextContent('Support team');
-      expect(editor).not.toHaveTextContent('Regards, Sales');
-      await user.click(screen.getByRole('button', { name: 'Signature' }));
-      await user.click(
-        await screen.findByRole('menuitem', { name: 'No signature' }),
-      );
-      expect(editor).not.toHaveTextContent('Support team');
-    } finally {
-      confirm.mockRestore();
-    }
+    await renderPage(<MailWorkspacePage />);
+    await user.click(await screen.findByRole('button', { name: 'Compose' }));
+    const editor = await screen.findByLabelText('Message body');
+    await waitFor(() => expect(editor).toHaveTextContent('Regards, Sales'));
+    await user.click(screen.getByRole('button', { name: 'Signature' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Support' }));
+    expect(editor).toHaveTextContent('Support team');
+    expect(editor).not.toHaveTextContent('Regards, Sales');
+    await user.click(screen.getByRole('button', { name: 'Signature' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'No signature' }),
+    );
+    expect(editor).not.toHaveTextContent('Support team');
+  });
+
+  it('sends the images of the default and a chosen signature as inline attachments', async () => {
+    let uploads = 0;
+    mail.uploadAttachment.mockImplementation(async (file: File) => ({
+      id: `image-${++uploads}`,
+      fileName: file.name,
+      contentType: file.type,
+      size: file.size,
+      expiresAt: '2026-09-08T00:00:00.000Z',
+    }));
+    mail.listSignatures.mockResolvedValue([
+      {
+        id: 'signature-default',
+        accountId: 'account-1',
+        name: 'Default',
+        text: 'Regards, Sales',
+        html: '<p>Regards, Sales</p><img src="data:image/png;base64,iVBORw0KGgo=" alt="Sales logo">',
+        isDefault: true,
+        createdAt: '2026-09-08T00:00:00.000Z',
+        updatedAt: '2026-09-08T00:00:00.000Z',
+      },
+      {
+        id: 'signature-support',
+        accountId: 'account-1',
+        name: 'Support',
+        text: 'Support team',
+        html: '<p>Support team</p><img src="data:image/gif;base64,R0lGODlh" alt="Support logo">',
+        isDefault: false,
+        createdAt: '2026-09-08T00:00:00.000Z',
+        updatedAt: '2026-09-08T00:00:00.000Z',
+      },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    const compose = await screen.findByRole('button', { name: 'Compose' });
+    await waitFor(() => expect(compose).toBeEnabled());
+    await user.click(compose);
+    expect(await screen.findByAltText('Sales logo')).toHaveAttribute(
+      'src',
+      '/api/mail/attachments/image-1',
+    );
+    await user.click(screen.getByRole('button', { name: 'Signature' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Support' }));
+    expect(await screen.findByAltText('Support logo')).toHaveAttribute(
+      'src',
+      '/api/mail/attachments/image-2',
+    );
+    expect(screen.queryByAltText('Sales logo')).not.toBeInTheDocument();
+    await setFormValue(screen.getByLabelText('To'), 'first@example.com');
+    await setFormValue(screen.getByLabelText('Subject'), 'Logo');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() => expect(mail.sendMessage).toHaveBeenCalled());
+    const input = mail.sendMessage.mock.calls[0]![0] as {
+      html: string;
+      attachmentIds: string[];
+    };
+    expect(input.html).toContain('src="cid:nocobase-image-2@mail.inline"');
+    expect(input.html).not.toContain('data:');
+    expect(input.html).not.toContain('Regards, Sales');
+    expect(input.attachmentIds).toEqual(['image-2']);
+  });
+
+  it('keeps a template image that cannot be uploaded embedded and still sends', async () => {
+    mail.uploadAttachment.mockRejectedValue(new Error('storage unavailable'));
+    mail.listTemplates.mockResolvedValue([
+      {
+        id: 'template-1',
+        name: 'Launch',
+        subject: 'Launch',
+        text: 'Launch day',
+        html: '<p>Launch day</p><img src="data:image/png;base64,iVBORw0KGgo=" alt="Banner">',
+        scope: 'private',
+      },
+    ]);
+    await renderPage(<MailWorkspacePage />);
+    const compose = await screen.findByRole('button', { name: 'Compose' });
+    await waitFor(() => expect(compose).toBeEnabled());
+    await user.click(compose);
+    await user.click(await screen.findByRole('button', { name: 'Template' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Launch' }));
+    expect(
+      await screen.findByText(
+        'Some images could not be attached and stay embedded in the message, where some mail apps do not show them.',
+      ),
+    ).toBeInTheDocument();
+    await setFormValue(screen.getByLabelText('To'), 'first@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() =>
+      expect(mail.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subject: 'Launch',
+          html: expect.stringContaining(
+            'src="data:image/png;base64,iVBORw0KGgo="',
+          ),
+          attachmentIds: [],
+        }),
+      ),
+    );
   });
 
   it('does not allow sending without a subject and message body', async () => {
@@ -2309,7 +2676,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         updatedAt: '2026-09-08T00:00:00.000Z',
       },
     ]);
-    mail.listMessages.mockResolvedValue({ items: [message] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
     mail.getMessage.mockResolvedValue(message);
 
     await renderPage(<MailWorkspacePage />);
@@ -2322,10 +2689,14 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       name: /IMAP message/,
     });
     expect(messageRow).not.toHaveAttribute('aria-current');
-    expect(within(messageRow).getByText('Local label')).toBeInTheDocument();
+    const rowContent = messageRow.closest<HTMLElement>(
+      '[data-slot="mail-message-row"]',
+    );
+    if (!rowContent) throw new Error('Missing message row');
+    expect(within(rowContent).getByText('Local label')).toBeInTheDocument();
     await user.click(await screen.findByText('IMAP message'));
     await screen.findByRole('heading', { name: 'IMAP message' });
-    expect(within(messageRow).getByText('Local label')).toBeInTheDocument();
+    expect(within(rowContent).getByText('Local label')).toBeInTheDocument();
     const conversation = screen
       .getByRole('heading', { name: 'IMAP message' })
       .closest('section');
@@ -2432,24 +2803,49 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
-  it('closes immediately and flushes the draft in the background without a confirmation', async () => {
-    const user = userEvent.setup();
-    await renderPage(<MailWorkspacePage />);
-    const compose = await screen.findByRole('button', { name: 'Compose' });
-    await waitFor(() => expect(compose).toBeEnabled());
-    await user.click(compose);
-    await setFormValue(await screen.findByLabelText('To'), 'draft@example.com');
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByLabelText('To')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('dialog', { name: 'Close this message?' }),
-    ).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(mail.saveDraft).toHaveBeenCalledWith(
-        expect.objectContaining({ to: [{ address: 'draft@example.com' }] }),
-      ),
-    );
-  });
+  it.each([
+    ['its sender is known', false],
+    ['its senders are still loading', true],
+  ])(
+    'closes immediately and flushes the draft in the background without a confirmation when %s',
+    async (_name, sendersPending) => {
+      const user = userEvent.setup();
+      let releaseSenders = (): void => {};
+      if (sendersPending) {
+        const identities = mail.listIdentities.getMockImplementation()!;
+        const released = new Promise<void>((resolve) => {
+          releaseSenders = resolve;
+        });
+        mail.listIdentities.mockImplementation(async (accountId: string) => {
+          await released;
+          return identities(accountId);
+        });
+      }
+      await renderPage(<MailWorkspacePage />);
+      const compose = await screen.findByRole('button', { name: 'Compose' });
+      await waitFor(() => expect(compose).toBeEnabled());
+      await user.click(compose);
+      await setFormValue(
+        await screen.findByLabelText('To'),
+        'draft@example.com',
+      );
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(screen.queryByLabelText('To')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('dialog', { name: 'Close this message?' }),
+      ).not.toBeInTheDocument();
+      releaseSenders();
+      await waitFor(() =>
+        expect(mail.saveDraft).toHaveBeenCalledWith(
+          expect.objectContaining({
+            identityId: 'identity-1',
+            to: [{ address: 'draft@example.com' }],
+          }),
+        ),
+      );
+      expect(mail.saveDraft).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('binds current record values when applying a template', async () => {
     mail.listTemplates.mockResolvedValue([
@@ -2475,56 +2871,95 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(
       await screen.findByRole('menuitem', { name: 'Order update' }),
     );
-    expect(screen.getByLabelText('Subject')).toHaveValue('Order SO-1001');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Subject')).toHaveValue('Order SO-1001'),
+    );
     expect(screen.getByLabelText('Message body')).toHaveTextContent(
       'Hello Ada',
     );
+
+    // Over what is already written it asks first.
+    await setFormValue(screen.getByLabelText('Subject'), 'My own subject');
+    const askToReplace = async (): Promise<HTMLElement> => {
+      await user.click(screen.getByRole('button', { name: 'Template' }));
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Order update' }),
+      );
+      return screen.findByRole('alertdialog', {
+        name: 'Replace the existing subject and message body?',
+      });
+    };
+    let confirm = await askToReplace();
+    await user.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText('Subject')).toHaveValue('My own subject');
+    confirm = await askToReplace();
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Apply template' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Subject')).toHaveValue('Order SO-1001'),
+    );
   });
 
-  it('removes inline attachment references when the image is deleted from the body', async () => {
-    await renderPage(<MailWorkspacePage />);
-    const compose = await screen.findByRole('button', { name: 'Compose' });
-    // Compose is rendered before account and provider metadata enables it.
-    await waitFor(() => expect(compose).toBeEnabled());
-    await user.click(compose);
-    await setFormValue(
-      await screen.findByLabelText('To'),
-      'recipient@example.com',
-    );
-    await setFormValue(screen.getByLabelText('Subject'), 'Inline image');
-    const file = new File(['image'], 'inline.png', { type: 'image/png' });
-    const input = await waitFor(() => {
-      const candidate = document.querySelector(
-        'input[accept="image/png,image/jpeg,image/gif,image/webp"]',
+  it.each([
+    ['drops', false],
+    ['keeps', true],
+  ])(
+    '%s the inline attachment of an image deleted from the body, when undo restores it: %s',
+    async (_name, undo) => {
+      await renderPage(<MailWorkspacePage />);
+      const compose = await screen.findByRole('button', { name: 'Compose' });
+      // Compose is rendered before account and provider metadata enables it.
+      await waitFor(() => expect(compose).toBeEnabled());
+      await user.click(compose);
+      await setFormValue(
+        await screen.findByLabelText('To'),
+        'recipient@example.com',
       );
-      expect(candidate).toBeInstanceOf(HTMLInputElement);
-      return candidate as HTMLInputElement;
-    });
-    await user.upload(input, file);
-    await waitFor(() =>
-      expect(screen.getByAltText('inline.png')).toHaveAttribute(
-        'src',
-        '/api/mail/attachments/attachment-1',
-      ),
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Remove report.txt' }),
-    ).not.toBeInTheDocument();
-    const editor = screen.getByLabelText('Message body');
-    seedRichTextHtml(editor, '<p>Remaining text</p>');
-    expect(
-      screen.queryByRole('button', { name: 'Remove report.txt' }),
-    ).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Send' }));
-    await waitFor(() =>
-      expect(mail.sendMessage).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attachmentIds: [],
-          html: '<p>Remaining text</p>',
-        }),
-      ),
-    );
-  });
+      await setFormValue(screen.getByLabelText('Subject'), 'Inline image');
+      const file = new File(['image'], 'inline.png', { type: 'image/png' });
+      const input = await waitFor(() => {
+        const candidate = document.querySelector(
+          'input[accept="image/png,image/jpeg,image/gif,image/webp"]',
+        );
+        expect(candidate).toBeInstanceOf(HTMLInputElement);
+        return candidate as HTMLInputElement;
+      });
+      await user.upload(input, file);
+      await waitFor(() =>
+        expect(screen.getByAltText('inline.png')).toHaveAttribute(
+          'src',
+          '/api/mail/attachments/attachment-1',
+        ),
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Remove report.txt' }),
+      ).not.toBeInTheDocument();
+      const editor = screen.getByLabelText('Message body');
+      const withImage = editor.innerHTML;
+      seedRichTextHtml(editor, '<p>Remaining text</p>');
+      expect(
+        screen.queryByRole('button', { name: 'Remove report.txt' }),
+      ).not.toBeInTheDocument();
+      // Undo puts the image back as it was in the editor.
+      if (undo) seedRichTextHtml(editor, withImage);
+      await user.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() =>
+        expect(mail.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            attachmentIds: undo ? ['attachment-1'] : [],
+            html: undo
+              ? expect.stringContaining('cid:')
+              : '<p>Remaining text</p>',
+          }),
+        ),
+      );
+    },
+  );
 
   it('previews an uploaded inline image and sends image-only HTML with its attachment', async () => {
     await renderPage(<MailWorkspacePage />);
@@ -2786,9 +3221,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await renderPage(<MailWorkspacePage />);
     await user.click(await screen.findByRole('button', { name: 'Compose' }));
     const first = await screen.findByRole('dialog', { name: 'New message' });
-    await waitFor(() =>
+    await waitFor(async () =>
       expect(
-        within(first).getByLabelText('From address').querySelectorAll('option'),
+        await optionsOf(
+          within(first).getByRole('combobox', { name: 'From address' }),
+        ),
       ).toHaveLength(3),
     );
     await setFormValue(
@@ -2810,7 +3247,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await within(first).findByText('report.txt');
     await setFormValue(
       within(first).getByLabelText('From address'),
-      JSON.stringify(['account-2', 'identity-account-2']),
+      'account-2@example.com',
     );
     await waitFor(() =>
       expect(screen.getByRole('dialog', { name: 'New message' })).not.toBe(
@@ -2826,7 +3263,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
     await setFormValue(
       within(second).getByLabelText('From address'),
-      JSON.stringify(['account-1', 'identity-account-1']),
+      'account-1@example.com',
     );
     await waitFor(() =>
       expect(
@@ -2845,7 +3282,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(within(restored).getByText('report.txt')).toBeVisible();
     await setFormValue(
       within(restored).getByLabelText('From address'),
-      JSON.stringify(['account-3', 'identity-account-3']),
+      'account-3@example.com',
     );
     await waitFor(() =>
       expect(screen.getByRole('dialog', { name: 'New message' })).not.toBe(
@@ -2883,6 +3320,22 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         'nocobase:mail:last-compose-account:v1:user-1',
       ),
     ).toBe('account-3');
+    // The messages left behind the other senders keep their edits as drafts.
+    await waitFor(() =>
+      expect(mail.saveDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          accountId: 'account-1',
+          subject: 'First draft',
+          attachmentIds: ['attachment-1'],
+        }),
+      ),
+    );
+    expect(mail.saveDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountId: 'account-2',
+        subject: 'Second draft',
+      }),
+    );
   });
 
   it('keeps available senders when another account fails and excludes inactive or receive-only accounts', async () => {
@@ -2944,15 +3397,15 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(await screen.findByRole('button', { name: 'Compose' }));
     await screen.findByText('Account identities unavailable');
     const from = screen.getByRole('combobox', { name: 'From address' });
-    expect(within(from).getAllByRole('option')).toHaveLength(2);
+    expect(await optionsOf(from)).toHaveLength(2);
     expect(mail.listIdentities).not.toHaveBeenCalledWith('suspended');
     expect(mail.listIdentities).not.toHaveBeenCalledWith('receive-only');
     await setFormValue(
       screen.getByLabelText('Subject'),
       'Keep same-account content',
     );
-    await setFormValue(from, JSON.stringify(['account-1', 'alias']));
-    expect(from).toHaveValue(JSON.stringify(['account-1', 'alias']));
+    await setFormValue(from, 'alias@example.com');
+    expect(from).toHaveTextContent('alias@example.com');
     expect(screen.getByLabelText('Subject')).toHaveValue(
       'Keep same-account content',
     );
@@ -3034,7 +3487,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         scheduledAt: '2099-01-01T10:00:00Z',
       },
     };
-    mail.listMessages.mockResolvedValue({ items: [draft] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [draft] }));
     mail.getMessage.mockResolvedValue(draft);
     let finishCancel!: () => void;
     mail.cancelSubmission.mockImplementation(
@@ -3084,7 +3537,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         scheduledAt: '2099-01-01T10:00:00Z',
       },
     };
-    mail.listMessages.mockResolvedValue({ items: [draft] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [draft] }));
     mail.getMessage.mockResolvedValue(draft);
     mail.cancelSubmission.mockRejectedValue(new Error('Already submitting'));
     await renderPage(<MailWorkspacePage />);
@@ -3109,7 +3562,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       draftRevision: 1,
     };
     const latest = { ...stale, draftRevision: 7, text: 'Latest stored body' };
-    mail.listMessages.mockResolvedValue({ items: [stale] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [stale] }));
     mail.getMessage.mockResolvedValueOnce(stale).mockResolvedValue(latest);
     mail.saveDraft.mockImplementation(
       async (input: { draftRevision: number; text: string }) =>
@@ -3211,7 +3664,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         },
       ],
     };
-    mail.listMessages.mockResolvedValue({ items: [draft] });
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [draft] }));
     mail.getMessage.mockResolvedValue(draft);
     await renderPage(<MailWorkspacePage />);
 
@@ -3267,7 +3720,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
             : []),
         ],
       };
-      mail.listMessages.mockResolvedValue({ items: [draft] });
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [draft] }));
       mail.getMessage.mockResolvedValue(draft);
       await renderPage(<MailWorkspacePage />);
       await user.click(await screen.findByText('inline-draft'));
@@ -3320,7 +3773,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         .mockReturnValue(pendingUpload);
       mail.downloadAttachment.mockImplementation(download);
       mail.uploadAttachment.mockImplementation(upload);
-      mail.listMessages.mockResolvedValue({ items: [message] });
+      mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
       mail.getMessage.mockResolvedValue(message);
       await renderPage(<MailWorkspacePage />);
       await user.click(
@@ -3395,6 +3848,637 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       expect(upload).toHaveBeenCalledTimes(1);
     },
   );
+  it('applies batch actions to the checked conversations and summarizes what succeeded', async () => {
+    const first = createUnreadMessage('first');
+    const second = createUnreadMessage('second');
+    mail.listConversations.mockResolvedValue(
+      rowsPage({ items: [first, second] }),
+    );
+    mail.listLabels.mockResolvedValue([
+      {
+        id: 'label-1',
+        name: 'Customers',
+        color: 'blue',
+        createdAt: '2026-09-08T00:00:00.000Z',
+        updatedAt: '2026-09-08T00:00:00.000Z',
+      },
+    ]);
+    mail.updateMessage.mockImplementation(
+      async ({ messageId }: { messageId: string }) => {
+        if (messageId === 'second') throw new Error('Provider refused');
+        return { ...first, read: true };
+      },
+    );
+    mail.updateMessageLabels.mockImplementation(
+      async ({ messageId }: { messageId: string }) => ({
+        ...(messageId === 'first' ? first : second),
+        labelIds: ['label-1'],
+      }),
+    );
+    await renderPage(<MailWorkspacePage />);
+
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Select first' }),
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Select second' }));
+    const toolbar = screen.getByRole('toolbar', {
+      name: 'Actions for selected messages',
+    });
+    expect(toolbar).toHaveTextContent('2 selected');
+    await user.click(
+      within(toolbar).getByRole('button', { name: 'Mark read' }),
+    );
+    await waitFor(() =>
+      expect(toasts).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'warning',
+          title: 'Succeeded: 1. Failed: 1.',
+        }),
+      ),
+    );
+    expect(mail.updateMessage).toHaveBeenCalledTimes(2);
+    expect(mail.updateMessage).toHaveBeenCalledWith({
+      accountId: 'account-1',
+      messageId: 'first',
+      read: true,
+    });
+    expect(
+      screen.queryByRole('toolbar', { name: 'Actions for selected messages' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('checkbox', { name: 'Select all on this page' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Add label' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Customers' }),
+    );
+    await waitFor(() =>
+      expect(toasts).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          type: 'success',
+          title: 'Succeeded: 2. Failed: 0.',
+        }),
+      ),
+    );
+    expect(mail.updateMessageLabels).toHaveBeenCalledWith({
+      accountId: 'account-1',
+      messageId: 'second',
+      addLabelIds: ['label-1'],
+      removeLabelIds: [],
+    });
+
+    await user.click(screen.getByRole('checkbox', { name: 'Select second' }));
+    await user.click(
+      within(
+        screen.getByRole('toolbar', { name: 'Actions for selected messages' }),
+      ).getByRole('button', { name: 'Delete' }),
+    );
+    const confirm = await screen.findByRole('alertdialog', {
+      name: 'Delete 1 selected conversation?',
+    });
+    expect(mail.deleteMessage).not.toHaveBeenCalled();
+    await user.click(within(confirm).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(mail.deleteMessage).toHaveBeenCalledWith(
+        'account-1',
+        'second',
+        false,
+      ),
+    );
+  });
+
+  it('stars, reads and deletes a conversation from its row without opening it', async () => {
+    const message = createUnreadMessage('quick');
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [message] }));
+    mail.updateMessage.mockImplementation(
+      async (input: { starred?: boolean; read?: boolean }) => ({
+        ...message,
+        ...input,
+      }),
+    );
+    await renderPage(<MailWorkspacePage />);
+    const row = (
+      await screen.findByRole('button', { name: /quick/ })
+    ).closest<HTMLElement>('[data-slot="mail-message-row"]')!;
+
+    await user.click(within(row).getByRole('button', { name: 'Star' }));
+    await waitFor(() =>
+      expect(mail.updateMessage).toHaveBeenCalledWith({
+        accountId: 'account-1',
+        messageId: 'quick',
+        starred: true,
+      }),
+    );
+    await user.click(within(row).getByRole('button', { name: 'Mark read' }));
+    await waitFor(() =>
+      expect(mail.updateMessage).toHaveBeenCalledWith({
+        accountId: 'account-1',
+        messageId: 'quick',
+        read: true,
+      }),
+    );
+    expect(mail.getMessage).not.toHaveBeenCalled();
+    await user.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(mail.deleteMessage).toHaveBeenCalledWith(
+        'account-1',
+        'quick',
+        false,
+      ),
+    );
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('deletes a row on the current page without leaving the page or closing another open conversation', async () => {
+    const open = { ...createUnreadMessage('open-mail'), read: true };
+    const other = { ...createUnreadMessage('other-mail'), read: true };
+    mail.listConversations
+      .mockResolvedValueOnce(
+        rowsPage({
+          items: [createUnreadMessage('first-page')],
+          nextCursor: 'page-2',
+        }),
+      )
+      .mockResolvedValue(rowsPage({ items: [open, other] }));
+    mail.getMessage.mockResolvedValue(open);
+    await renderPage(<MailWorkspacePage />);
+    await screen.findByRole('button', { name: /first-page/ });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await user.click(await screen.findByRole('button', { name: /open-mail/ }));
+    await screen.findByText('Body open-mail');
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [open] }));
+    const row = screen
+      .getByRole('button', { name: /other-mail/ })
+      .closest<HTMLElement>('[data-slot="mail-message-row"]')!;
+    await user.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /other-mail/ }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(mail.listConversations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageToken: 'page-2' }),
+    );
+    expect(screen.getByText('Page 2')).toBeVisible();
+    expect(screen.getByText('Body open-mail')).toBeInTheDocument();
+  });
+
+  it('keeps the page and the conversation opened, even still loading, while a delete of the previously open one was pending', async () => {
+    const first = { ...createUnreadMessage('first-open'), read: true };
+    const second = { ...createUnreadMessage('second-open'), read: true };
+    mail.listConversations
+      .mockResolvedValueOnce(
+        rowsPage({
+          items: [createUnreadMessage('first-page')],
+          nextCursor: 'page-2',
+        }),
+      )
+      .mockResolvedValue(rowsPage({ items: [first, second] }));
+    let finishSecond!: () => void;
+    const secondLoaded = new Promise<void>((resolve) => {
+      finishSecond = resolve;
+    });
+    mail.getMessage.mockImplementation(async (_accountId, id) => {
+      if (id === first.id) return first;
+      await secondLoaded;
+      return second;
+    });
+    let finishDelete!: () => void;
+    mail.deleteMessage.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishDelete = resolve;
+        }),
+    );
+    await renderPage(<MailWorkspacePage />);
+    await screen.findByRole('button', { name: /first-page/ });
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await user.click(await screen.findByRole('button', { name: /first-open/ }));
+    await screen.findByText('Body first-open');
+    const row = screen
+      .getByRole('button', { name: /first-open/ })
+      .closest<HTMLElement>('[data-slot="mail-message-row"]')!;
+    await user.click(within(row).getByRole('button', { name: 'Delete' }));
+    await waitFor(() => expect(mail.deleteMessage).toHaveBeenCalled());
+
+    // Another conversation is opened, and is still loading, when the delete answers.
+    await user.click(screen.getByRole('button', { name: /second-open/ }));
+    mail.listConversations.mockResolvedValue(rowsPage({ items: [second] }));
+    await act(async () => finishDelete());
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: /first-open/ }),
+      ).not.toBeInTheDocument(),
+    );
+    await act(async () => finishSecond());
+    expect(await screen.findByText('Body second-open')).toBeInTheDocument();
+    expect(screen.getByText('Page 2')).toBeVisible();
+    expect(mail.listConversations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageToken: 'page-2' }),
+    );
+  });
+
+  it('filters by participant from the Filter popover, shows it as a removable chip and clears the search', async () => {
+    await renderPage(<MailWorkspacePage />);
+    const search = await screen.findByRole('textbox', { name: 'Search mail' });
+    await user.type(search, 'renewal');
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(search).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'Filter' }));
+    await user.type(
+      await screen.findByLabelText('Participant'),
+      'alice@example.com',
+    );
+    await waitFor(() =>
+      expect(mail.listConversations).toHaveBeenLastCalledWith(
+        expect.objectContaining({ participant: 'alice@example.com' }),
+      ),
+    );
+    await user.keyboard('{Escape}');
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Remove participant filter alice@example.com',
+      }),
+    );
+    await waitFor(() =>
+      expect(mail.listConversations).toHaveBeenLastCalledWith(
+        expect.not.objectContaining({ participant: expect.anything() }),
+      ),
+    );
+  });
+
+  it('counts unread inbox mail, drafts and unread mail beside their views', async () => {
+    mail.countMessages.mockImplementation(
+      async (query: { folderId?: string; unread?: boolean }) => {
+        if (query.folderId === MAIL_VIRTUAL_FOLDER_IDS.inbox) return 3;
+        if (query.folderId === MAIL_VIRTUAL_FOLDER_IDS.drafts) return 2;
+        return query.unread ? 1200 : 0;
+      },
+    );
+    await renderPage(<MailWorkspacePage />);
+    const navigation = await screen.findAllByRole('navigation', {
+      name: 'Folders',
+    });
+    await waitFor(() =>
+      expect(
+        within(navigation[0]).getByRole('button', { name: /Inbox/ }),
+      ).toHaveTextContent('Inbox3'),
+    );
+    expect(
+      screen.getAllByRole('button', { name: /Unread/ })[0],
+    ).toHaveTextContent('999+');
+  });
+
+  describe('Team mailboxes', () => {
+    const member = (
+      id: string,
+      overrides: Partial<MailMessage> = {},
+    ): MailMessage =>
+      ({
+        ...createUnreadMessage(id),
+        ...overrides,
+      }) as MailMessage;
+
+    beforeEach(() => {
+      mail.listManagementAccounts.mockResolvedValue([
+        {
+          id: 'account-1',
+          userId: 'user-1',
+          ownerName: 'Ada',
+          address: 'user@example.com',
+          provider: { type: 'gmail', name: 'google' },
+          status: 'active',
+        },
+      ]);
+      mail.listManagedMessages.mockResolvedValue({
+        items: [member('one'), member('two')],
+        total: 2,
+      });
+    });
+
+    it('filters by read status, folder and star, validates the participant and resets', async () => {
+      await renderPage(<MailTeamPage />);
+      await screen.findAllByRole('button', { name: 'one' });
+      await setFormValue(
+        screen.getByRole('combobox', { name: 'Read status' }),
+        'Unread',
+      );
+      await setFormValue(
+        screen.getByRole('combobox', { name: 'Folder' }),
+        'Sent',
+      );
+      await user.click(screen.getByRole('checkbox', { name: 'Starred only' }));
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            unread: true,
+            starred: true,
+            folderId: MAIL_VIRTUAL_FOLDER_IDS.sent,
+          }),
+        ),
+      );
+      const calls = mail.listManagedMessages.mock.calls.length;
+      await user.type(
+        screen.getByRole('textbox', { name: 'Address or @domain' }),
+        'alice',
+      );
+      expect(
+        await screen.findByText(
+          'Enter a full email address or @domain. The list is not filtered until it is valid.',
+        ),
+      ).toBeInTheDocument();
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      });
+      expect(mail.listManagedMessages).toHaveBeenCalledTimes(calls);
+      // The subject search still applies while the participant waits to be corrected.
+      await user.type(
+        screen.getByRole('textbox', { name: 'Subject keyword' }),
+        'renewal',
+      );
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
+          expect.objectContaining({ q: 'renewal' }),
+        ),
+      );
+      expect(mail.listManagedMessages.mock.lastCall![0]).not.toHaveProperty(
+        'participant',
+      );
+      // A list that fails to load shows no rows from before.
+      mail.listManagedMessages.mockRejectedValueOnce(
+        new Error('Team mail down'),
+      );
+      await user.click(screen.getByRole('checkbox', { name: 'Starred only' }));
+      expect(await screen.findByText('Team mail down')).toBeInTheDocument();
+      expect(screen.queryAllByRole('button', { name: 'one' })).toEqual([]);
+
+      await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith({
+          page: 1,
+          pageSize: 20,
+        }),
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Reset filters' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('offers the filters in a sheet behind a Filter button that counts those in use', async () => {
+      await renderPage(<MailTeamPage />);
+      await screen.findAllByRole('button', { name: 'one' });
+      await user.click(screen.getByRole('button', { name: 'Filter' }));
+      let sheet = await screen.findByRole('dialog', { name: 'Filter' });
+      await user.click(
+        within(sheet).getByRole('checkbox', { name: 'Starred only' }),
+      );
+      await setFormValue(
+        within(sheet).getByRole('combobox', { name: 'Read status' }),
+        'Unread',
+      );
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
+          expect.objectContaining({ starred: true, unread: true }),
+        ),
+      );
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Filter · 2' }));
+      sheet = await screen.findByRole('dialog', { name: 'Filter' });
+      await user.click(
+        within(sheet).getByRole('button', { name: 'Reset filters' }),
+      );
+      await waitFor(() =>
+        expect(mail.listManagedMessages).toHaveBeenLastCalledWith({
+          page: 1,
+          pageSize: 20,
+        }),
+      );
+      await user.keyboard('{Escape}');
+      expect(
+        await screen.findByRole('button', { name: 'Filter' }),
+      ).toBeInTheDocument();
+    });
+
+    it('clears the selection when the filters or the page size change', async () => {
+      mail.listManagedMessages.mockResolvedValue({
+        items: [member('one'), member('two')],
+        total: 30,
+      });
+      await renderPage(<MailTeamPage />);
+      await user.click(
+        (await screen.findAllByRole('checkbox', { name: 'one' }))[0]!,
+      );
+      expect(
+        screen.getByRole('toolbar', { name: 'Actions for selected messages' }),
+      ).toHaveTextContent('1 selected');
+      await setFormValue(
+        screen.getByRole('combobox', { name: 'Read status' }),
+        'Read',
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('toolbar', {
+            name: 'Actions for selected messages',
+          }),
+        ).not.toBeInTheDocument(),
+      );
+
+      await user.click(
+        (await screen.findAllByRole('checkbox', { name: 'two' }))[0]!,
+      );
+      expect(
+        screen.getByRole('toolbar', { name: 'Actions for selected messages' }),
+      ).toHaveTextContent('1 selected');
+      await setFormValue(
+        screen.getByRole('combobox', { name: 'Rows per page' }),
+        '50',
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('toolbar', {
+            name: 'Actions for selected messages',
+          }),
+        ).not.toBeInTheDocument(),
+      );
+    });
+
+    it('confirms marking read and archiving, and applies the reverse actions at once', async () => {
+      mail.manageMessages.mockResolvedValue({
+        items: [],
+        succeeded: 1,
+        failed: 0,
+      });
+      await renderPage(<MailTeamPage />);
+      const [checkbox] = await screen.findAllByRole('checkbox', {
+        name: 'one',
+      });
+      await user.click(checkbox!);
+      const toolbar = screen.getByRole('toolbar', {
+        name: 'Actions for selected messages',
+      });
+      expect(toolbar).toHaveTextContent('1 selected');
+      await user.click(
+        within(toolbar).getByRole('button', { name: 'Mark read' }),
+      );
+      const confirm = await screen.findByRole('alertdialog', {
+        name: 'Mark 1 message as read?',
+      });
+      expect(mail.manageMessages).not.toHaveBeenCalled();
+      await user.click(
+        within(confirm).getByRole('button', { name: 'Mark read' }),
+      );
+      await waitFor(() =>
+        expect(mail.manageMessages).toHaveBeenCalledWith({
+          action: 'markRead',
+          items: [{ accountId: 'account-1', messageId: 'one' }],
+        }),
+      );
+
+      await user.click(
+        (await screen.findAllByRole('checkbox', { name: 'two' }))[0]!,
+      );
+      await user.click(screen.getByRole('button', { name: 'Mark unread' }));
+      await waitFor(() =>
+        expect(mail.manageMessages).toHaveBeenLastCalledWith({
+          action: 'markUnread',
+          items: [{ accountId: 'account-1', messageId: 'two' }],
+        }),
+      );
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+
+    it('opens a row with its recipients, folder and attachments, and moves to the next message', async () => {
+      mail.getManagedMessage.mockImplementation(
+        async (_accountId: string, id: string) =>
+          member(id, {
+            to: [{ name: 'Bob', address: 'bob@example.com' }],
+            cc: [{ address: 'carol@example.com' }],
+            folderIds: ['INBOX'],
+            contentStatus: id === 'two' ? 'deferred' : 'complete',
+            html:
+              id === 'one'
+                ? '<p>Body one</p><img src="cid:logo" alt="Logo">'
+                : undefined,
+            attachments: [
+              {
+                id: `${id}-file`,
+                messageId: id,
+                providerAttachmentId: 'provider-file',
+                fileName: 'quote.pdf',
+                contentType: 'application/pdf',
+                size: 2048,
+                inline: false,
+              },
+              {
+                id: `${id}-logo`,
+                messageId: id,
+                providerAttachmentId: 'provider-logo',
+                fileName: 'logo.png',
+                contentType: 'image/png',
+                size: 64,
+                inline: true,
+                contentId: 'logo',
+              },
+              {
+                id: `${id}-terms`,
+                messageId: id,
+                providerAttachmentId: 'provider-terms',
+                fileName: 'terms.pdf',
+                contentType: 'application/pdf',
+                size: 1024,
+                inline: true,
+              },
+            ],
+          }),
+      );
+      mail.listManagedFolders.mockResolvedValue([
+        {
+          id: 'folder-inbox',
+          accountId: 'account-1',
+          providerFolderId: 'INBOX',
+          type: 'inbox',
+          name: 'INBOX',
+          kind: 'folder',
+        },
+      ]);
+      mail.downloadManagedAttachment.mockResolvedValue(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('pdf'));
+            controller.close();
+          },
+        }),
+      );
+      vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:quote');
+      vi.spyOn(URL, 'revokeObjectURL').mockReturnValue(undefined);
+      const clicked: boolean[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        function (this: HTMLAnchorElement) {
+          clicked.push(this.isConnected);
+        },
+      );
+      await renderPage(<MailTeamPage />);
+      const [row] = await screen.findAllByRole('button', { name: 'one' });
+      await user.click(row!);
+
+      const sheet = await screen.findByRole('dialog', { name: 'one' });
+      // Another member's inline images load through the management API, and an inline PDF stays downloadable.
+      const body = await within(sheet).findByTitle<HTMLIFrameElement>('one');
+      expect(body.srcdoc).toContain(
+        '/api/mail/management/accounts/account-1/messages/one/attachments/one-logo',
+      );
+      expect(
+        within(sheet).getByRole('button', { name: 'Download terms.pdf' }),
+      ).toBeInTheDocument();
+      expect(
+        within(sheet).queryByRole('button', { name: 'Download logo.png' }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(sheet).getByText('Bob <bob@example.com>'),
+      ).toBeInTheDocument();
+      expect(within(sheet).getByText('carol@example.com')).toBeInTheDocument();
+      expect(await within(sheet).findByText('Inbox')).toBeInTheDocument();
+      expect(within(sheet).getByText('1 of 2')).toBeInTheDocument();
+      expect(
+        within(sheet).getByRole('button', { name: 'Previous message' }),
+      ).toBeDisabled();
+      await user.click(
+        within(sheet).getByRole('button', { name: 'Download quote.pdf' }),
+      );
+      await waitFor(() =>
+        expect(mail.downloadManagedAttachment).toHaveBeenCalledWith(
+          'account-1',
+          'one',
+          'one-file',
+        ),
+      );
+      // Safari needs the anchor in the document and the file's address after the click returns.
+      await waitFor(() => expect(clicked).toEqual([true]));
+      expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+
+      await user.click(
+        within(sheet).getByRole('button', { name: 'Next message' }),
+      );
+      const next = await screen.findByRole('dialog', { name: 'two' });
+      expect(
+        await within(next).findByText(
+          'The body has not finished downloading. It can be read after the member’s next synchronization.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(next).queryByRole('button', { name: 'Load message body' }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(next).getByRole('button', { name: 'Next message' }),
+      ).toBeDisabled();
+    });
+  });
 });
 
 function createUnreadMessage(id: string) {
@@ -3423,6 +4507,13 @@ async function renderPage(ui: ReactElement): Promise<RenderedApp> {
     namespace: MAIL_PLUGIN_NS,
     namespaces: { [MAIL_PLUGIN_NS]: locales },
     services: (app) => {
+      app.container.singleton(toasterToken, () => ({
+        show: (options) => {
+          toasts(options);
+          return 'toast';
+        },
+        close: () => undefined,
+      }));
       vi.spyOn(
         app.container.resolve(realtimeClientToken),
         'watch',
@@ -3432,3 +4523,7 @@ async function renderPage(ui: ReactElement): Promise<RenderedApp> {
     },
   });
 }
+
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({ can: true }),
+}));

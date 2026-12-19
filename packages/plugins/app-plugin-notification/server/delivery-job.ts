@@ -21,11 +21,13 @@ export type DeliveryJobClass = JobClass<
  */
 export function createDeliveryJob(
   channelManager: ChannelManager,
+  started?: (deliveryId: string) => void,
 ): DeliveryJobClass {
   return class DeliveryJob extends Job<DeliveryJobPayload> {
     public static readonly jobName: string = DELIVERY_JOB_NAME;
 
     public async execute(): Promise<void> {
+      started?.(this.payload.deliveryId);
       await channelManager.send(this.payload.deliveryId);
     }
   };

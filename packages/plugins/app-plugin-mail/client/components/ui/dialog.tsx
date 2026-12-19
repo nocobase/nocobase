@@ -1,119 +1,184 @@
-// shadcn base-nova source adapted for declaration-emitting ESM builds.
+import { useOverlayBackDismiss } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { MAIL_PLUGIN_NS } from '../../namespace.js';
+import * as React from 'react';
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
-import { X } from 'lucide-react';
-import type { ComponentProps, ReactElement } from 'react';
+import { cn } from 'cn';
 
-import { cn } from '../../lib/utils.js';
 import { Button } from './button.js';
+import { XIcon } from 'lucide-react';
 
-export function Dialog(props: DialogPrimitive.Root.Props): ReactElement {
-  return <DialogPrimitive.Root data-slot='dialog' {...props} />;
+function Dialog({
+  backDismiss,
+  ...props
+}: DialogPrimitive.Root.Props & { backDismiss?: boolean }): React.JSX.Element {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return <DialogPrimitive.Root data-slot='dialog' {...props} {...dismiss} />;
 }
 
-export function DialogPortal(
-  props: DialogPrimitive.Portal.Props,
-): ReactElement {
+function DialogTrigger({
+  ...props
+}: DialogPrimitive.Trigger.Props): React.JSX.Element {
+  return <DialogPrimitive.Trigger data-slot='dialog-trigger' {...props} />;
+}
+
+function DialogPortal({
+  ...props
+}: DialogPrimitive.Portal.Props): React.JSX.Element {
   return <DialogPrimitive.Portal data-slot='dialog-portal' {...props} />;
 }
 
-export function DialogBackdrop(
-  props: DialogPrimitive.Backdrop.Props,
-): ReactElement {
+function DialogClose({
+  ...props
+}: DialogPrimitive.Close.Props): React.JSX.Element {
+  return <DialogPrimitive.Close data-slot='dialog-close' {...props} />;
+}
+
+function DialogOverlay({
+  className,
+  ...props
+}: DialogPrimitive.Backdrop.Props): React.JSX.Element {
   return (
     <DialogPrimitive.Backdrop
-      className='fixed inset-0 z-50 bg-black/45'
-      data-slot='dialog-backdrop'
+      data-slot='dialog-overlay'
+      className={cn(
+        'fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function DialogPopup({
-  className,
-  ...props
-}: DialogPrimitive.Popup.Props): ReactElement {
-  return (
-    <DialogPrimitive.Popup
-      className={className}
-      data-slot='dialog-popup'
-      {...props}
-    />
-  );
-}
-
-export function DialogContent({
+function DialogContent({
   className,
   children,
-  closeLabel = 'Close',
+  showCloseButton = true,
+  closeLabel,
   ...props
 }: DialogPrimitive.Popup.Props & {
-  readonly closeLabel?: string;
-}): ReactElement {
+  showCloseButton?: boolean;
+  closeLabel?: string;
+}): React.JSX.Element {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
   return (
     <DialogPortal>
-      <DialogBackdrop />
-      <DialogPopup
+      {/* Base UI leaves out the backdrop of a dialog opened inside another one; render it anyway, so the layer below
+          takes no taps or clicks while this one is open (mobile.md M7.2). */}
+      <DialogOverlay forceRender />
+      <DialogPrimitive.Popup
         data-slot='dialog-content'
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 max-h-[90svh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border bg-background p-6 shadow-2xl outline-none',
+          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto rounded-xl bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-lg data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           className,
         )}
         {...props}
       >
         {children}
-        <DialogPrimitive.Close
-          data-slot='dialog-close'
-          render={
-            <Button
-              aria-label={closeLabel}
-              className='absolute top-4 right-4 size-9 p-0'
-              variant='ghost'
-            />
-          }
-        >
-          <X aria-hidden='true' />
-        </DialogPrimitive.Close>
-      </DialogPopup>
+        {showCloseButton && (
+          <DialogPrimitive.Close
+            data-slot='dialog-close'
+            render={
+              <Button
+                variant='ghost'
+                className='absolute top-2 end-2 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
+                size='icon-sm'
+              />
+            }
+          >
+            <XIcon />
+            <span className='sr-only'>
+              {closeLabel ?? t('dev.closePanel', { defaultValue: 'Close' })}
+            </span>
+          </DialogPrimitive.Close>
+        )}
+      </DialogPrimitive.Popup>
     </DialogPortal>
   );
 }
 
-export function DialogHeader({
+function DialogHeader({
   className,
   ...props
-}: ComponentProps<'div'>): ReactElement {
-  return <div className={cn('space-y-1', className)} {...props} />;
-}
-
-export function DialogFooter({
-  className,
-  ...props
-}: ComponentProps<'div'>): ReactElement {
+}: React.ComponentProps<'div'>): React.JSX.Element {
   return (
-    <div className={cn('mt-6 flex justify-end gap-2', className)} {...props} />
+    <div
+      data-slot='dialog-header'
+      className={cn('flex flex-col gap-2', className)}
+      {...props}
+    />
   );
 }
 
-export function DialogTitle(props: DialogPrimitive.Title.Props): ReactElement {
-  const { className, ...titleProps } = props;
+function DialogFooter({
+  className,
+  showCloseButton = false,
+  children,
+  ...props
+}: React.ComponentProps<'div'> & {
+  showCloseButton?: boolean;
+}): React.JSX.Element {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  return (
+    <div
+      data-slot='dialog-footer'
+      className={cn(
+        '-mx-6 -mb-6 flex flex-col-reverse gap-3 rounded-b-xl border-t bg-muted/30 px-6 py-4 sm:flex-row sm:justify-end',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+      {showCloseButton && (
+        <DialogPrimitive.Close render={<Button variant='outline' />}>
+          {t('dev.closePanel', { defaultValue: 'Close' })}
+        </DialogPrimitive.Close>
+      )}
+    </div>
+  );
+}
+
+function DialogTitle({
+  className,
+  ...props
+}: DialogPrimitive.Title.Props): React.JSX.Element {
   return (
     <DialogPrimitive.Title
-      className={cn('text-xl font-semibold', className)}
       data-slot='dialog-title'
-      {...titleProps}
+      className={cn(
+        'font-heading text-base leading-none font-medium',
+        className,
+      )}
+      {...props}
     />
   );
 }
 
-export function DialogDescription(
-  props: DialogPrimitive.Description.Props,
-): ReactElement {
-  const { className, ...descriptionProps } = props;
+function DialogDescription({
+  className,
+  ...props
+}: DialogPrimitive.Description.Props): React.JSX.Element {
   return (
     <DialogPrimitive.Description
-      className={cn('text-sm text-muted-foreground', className)}
       data-slot='dialog-description'
-      {...descriptionProps}
+      className={cn(
+        'text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground',
+        className,
+      )}
+      {...props}
     />
   );
 }
+
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+};

@@ -68,22 +68,27 @@ const records = await db.repository('projects').findMany({ filter });
 
 `root` 必须是 group。`collection` 可省略，提供时必须与当前 Repository 匹配。`path` 是逻辑字段路径数组，不是数据库列名；嵌套分组放入 `items`。Builder 会构造相同语义的节点，不需要调用 `.build()`。
 
+## 集合筛选
+
+`filter: (f) => f.string('ownerId').in(ids)` 等价于 AST 条件 `{ kind: 'condition', path: ['ownerId'], operator: '$in', value: ids }`。字符串入口支持 string、uuid、char、enum，数字入口支持 increments、integer、bigInt。集合成员按字段等值规则校验，bigInt 可用整数字符串。变量可以提供整个数组或单个成员。空数组不匹配任何行，重复值只算一次，字段为 NULL 时不匹配。数组不能包含 null、嵌套数组或类型不符的成员。
+
 ## 按字段类型选操作符
 
-| Builder 入口         | 方法                                                           | AST operator                                                                                      |
-| -------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `string()`／`text()` | `eq / ne`                                                      | `$eq / $ne`                                                                                       |
-| `string()`／`text()` | `includes / notIncludes / startsWith / endsWith`               | `$includes / $notIncludes / $startsWith / $endsWith`                                              |
-| `number()`           | `eq / ne / gt / gte / lt / lte`                                | `$eq / $ne / $gt / $gte / $lt / $lte`                                                             |
-| `date()`             | `on / notOn / before / after / notBefore / notAfter / between` | `$dateOn / $dateNotOn / $dateBefore / $dateAfter / $dateNotBefore / $dateNotAfter / $dateBetween` |
-| `time()`             | `eq / ne`                                                      | `$eq / $ne`                                                                                       |
-| `boolean()`          | `isTrue / isFalse`                                             | `$isTruly / $isFalsy`                                                                             |
-| 上述全部入口         | `empty / notEmpty`                                             | `$empty / $notEmpty`                                                                              |
-| `json()`             | 结构、路径、数组及 NULL                                        | 见 [JSON Filter](./filter.md#json-字段条件)                                                       |
+| Builder 入口           | 方法                                                           | AST operator                                                                                      |
+| ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `string()`／`text()`   | `eq / ne`                                                      | `$eq / $ne`                                                                                       |
+| `string()`／`text()`   | `includes / notIncludes / startsWith / endsWith`               | `$includes / $notIncludes / $startsWith / $endsWith`                                              |
+| `string()`／`number()` | `in`（见上方支持的字段类型）                                   | `$in`                                                                                             |
+| `number()`             | `eq / ne / gt / gte / lt / lte`                                | `$eq / $ne / $gt / $gte / $lt / $lte`                                                             |
+| `date()`               | `on / notOn / before / after / notBefore / notAfter / between` | `$dateOn / $dateNotOn / $dateBefore / $dateAfter / $dateNotBefore / $dateNotAfter / $dateBetween` |
+| `time()`               | `eq / ne`                                                      | `$eq / $ne`                                                                                       |
+| `boolean()`            | `isTrue / isFalse`                                             | `$isTruly / $isFalsy`                                                                             |
+| 上述全部入口           | `empty / notEmpty`                                             | `$empty / $notEmpty`                                                                              |
+| `json()`               | 结构、路径、数组及 NULL                                        | 见 [JSON Filter](./filter.md#json-字段条件)                                                       |
 
 字段组不是任意强制转换：uuid 用 `string()`，text 用 `text()`，integer／bigInt／decimal 等数值字段用 `number()`，date／datetime 用 `date()`。类型不匹配报 `FIELD_CAPABILITY_NOT_SUPPORTED`。
 
-数值 Filter 的字面量目前要求有限 `number`，不是原子更新所支持的 decimal string／bigint 输入。比较超出 JavaScript 安全精度的数值时，不要通过 `Number()` 强行转换绕过此限制。
+integer 和 increments 的筛选值必须是安全整数。bigInt 还接受十进制整数字符串，超出 JavaScript 安全整数范围的 ID 应按字符串传入，以免丢失精度。
 
 ### 空值与日期
 

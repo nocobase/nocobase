@@ -12,13 +12,13 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import { DefaultDemoConfigurationService } from '../configuration/service.js';
 import { demoWriteGuardToken } from '../guard.js';
-import { DEMO_CONFIGURATION_SETTINGS } from '../routes/configuration.js';
+import { DEMO_CONFIGURATION_SETTINGS } from '../route-kit/configuration.js';
 import { resolveDemoModeSettings } from '../config.js';
 import { DemoModels } from '../data/models.js';
 import { DefaultDemoDataService } from '../data/service.js';
 import { DEMO_MODE_NAMESPACE } from '../namespace.js';
 import type { DemoDailySchedule } from '../../shared/configuration.js';
-import { DEMO_DATA_SETTINGS } from '../routes/data.js';
+import { DEMO_DATA_SETTINGS } from '../route-kit/data.js';
 import {
   demoDataToken,
   demoModeServiceToken,
@@ -120,41 +120,41 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
     if (!container.resolve(demoModeServiceToken).enabled) return;
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);
-      authz.ui.sections.add({
-        name: 'demo-mode',
-        title: { key: 'authorization.configuration', ns: DEMO_MODE_NAMESPACE },
-        parent: 'administration',
+      const text = (key: string) => ({
+        key: 'authorization.' + key,
+        ns: DEMO_MODE_NAMESPACE,
       });
-      authz.settings.add({
-        id: DEMO_CONFIGURATION_SETTINGS,
-        title: { key: 'authorization.configuration', ns: DEMO_MODE_NAMESPACE },
-        actions: [
-          {
-            name: 'read',
-            title: { key: 'authorization.read', ns: DEMO_MODE_NAMESPACE },
+      const humanOnly = {
+        key: 'settings.permissionEditor.humanOnly',
+        ns: '@nocobase/app-plugin-authorization',
+      };
+      // The host application owns the optional settings page and chooses its page ID.
+      for (const id of [DEMO_CONFIGURATION_SETTINGS, DEMO_DATA_SETTINGS]) {
+        const data = id === DEMO_DATA_SETTINGS;
+        authz.resources.define({
+          id,
+          surface: 'settings',
+          title: text(data ? 'title' : 'configuration'),
+          legacyAliases: [
+            {
+              type: 'settings',
+              id,
+              ...(data
+                ? {}
+                : { actions: { read: 'read', configure: 'manage' } }),
+            },
+          ],
+          actions: {
+            read: { title: text('read') },
+            manage: {
+              title: text(data ? 'manage' : 'configure'),
+              requires: ['read'],
+              humanOnly,
+              ...(data ? { risk: 'high' as const } : {}),
+            },
           },
-          {
-            name: 'configure',
-            title: { key: 'authorization.configure', ns: DEMO_MODE_NAMESPACE },
-          },
-        ],
-      });
-      for (const id of [DEMO_DATA_SETTINGS, DEMO_CONFIGURATION_SETTINGS])
-        authz.ui.place({ type: 'settings', id }, { section: 'demo-mode' });
-      authz.settings.add({
-        id: DEMO_DATA_SETTINGS,
-        title: { key: 'authorization.title', ns: DEMO_MODE_NAMESPACE },
-        actions: [
-          {
-            name: 'read',
-            title: { key: 'authorization.read', ns: DEMO_MODE_NAMESPACE },
-          },
-          {
-            name: 'manage',
-            title: { key: 'authorization.manage', ns: DEMO_MODE_NAMESPACE },
-          },
-        ],
-      });
+        });
+      }
     }
   }
 

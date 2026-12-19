@@ -31,6 +31,23 @@ export class MailOutboxStore {
       .execute<OutboxRow>();
     const claimed: MailOutboxRecord[] = [];
     for (const candidate of candidates) {
+      if (candidate.attempts >= 10) {
+        await this.database
+          .query()
+          .updateTable<OutboxRow>('mailOutbox')
+          .set({
+            status: 'dead',
+            publishedAt: now,
+            leaseToken: null,
+            leaseExpiresAt: null,
+          })
+          .where('id', '=', candidate.id)
+          .where('status', '=', candidate.status)
+          .where('attempts', '=', candidate.attempts)
+          .execute();
+        continue;
+      }
+
       const result = await this.database
         .query()
         .updateTable<OutboxRow>('mailOutbox')
@@ -89,15 +106,29 @@ export class MailOutboxStore {
   }
 
   public async deletePublishedOutboxBefore(before: string): Promise<number> {
-    const result = await this.database
-      .query()
-      .deleteFrom<OutboxRow>('mailOutbox')
-      .where('status', '=', 'published')
-      .where('publishedAt', '<=', before)
-      .execute();
-    return result.deletedCount ?? 0;
+    let deleted = 0;
+    while (true) {
+      const ids = await this.database
+        .query()
+        .selectFrom<OutboxRow>('mailOutbox')
+        .select('id')
+        .where('status', 'in', ['published', 'dead'])
+        .where('publishedAt', '<=', before)
+        .orderBy('publishedAt', 'asc')
+        .limit(200)
+        .pluck<string>('id');
+      if (!ids.length) return deleted;
+      const result = await this.database
+        .query()
+        .deleteFrom<OutboxRow>('mailOutbox')
+        .where('id', 'in', ids)
+        .where('status', 'in', ['published', 'dead'])
+        .where('publishedAt', '<=', before)
+        .execute();
+      deleted += result.deletedCount ?? 0;
+      if (ids.length < 200) return deleted;
+    }
   }
-
   public async releaseOutbox(
     outboxId: string,
     leaseToken: string,

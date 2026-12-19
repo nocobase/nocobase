@@ -7,22 +7,22 @@ import {
   composerImageSources,
 } from '../lib/mail-editor-images.js';
 import { mailEditorLabels } from '../lib/mail-editor-labels.js';
-import { Paperclip, X } from 'lucide-react';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import { CircleAlert, Paperclip, X } from 'lucide-react';
 import {
   type ComponentProps,
   type ReactElement,
   type ReactNode,
   useId,
+  useRef,
+  useState,
   useSyncExternalStore,
 } from 'react';
 import { useMailComposer } from '../hooks/use-mail-composer.js';
 import type { MailComposerComponentProps } from '../contracts/composer.js';
-import {
-  formatBytes,
-  formatIdentity,
-  localDateTimeMinimum,
-  replaceComposerSignature,
-} from '../lib/mail-composer-state.js';
+import { formatIdentity } from '../lib/mail-composer-state.js';
+import { isPastSchedule } from '../lib/mail-schedule.js';
+import type { MailTemplate } from '../mail-client.js';
 import { htmlToPlainText, renderMailTemplate } from '../lib/mail-template.js';
 import {
   resolveMailTemplateVariables,
@@ -31,15 +31,20 @@ import {
 import { MailSlotBoundary } from './mail-slot-boundary.js';
 import { MailRichTextEditor } from './mail-rich-text-editor.js';
 import { MailHtmlBody } from './mail-html-body.js';
+import { MailAttachmentItem } from './mail-attachment-item.js';
+import { MailConfirmDialog } from './mail-confirm-dialog.js';
+import { MailScheduleField } from './mail-schedule-field.js';
+import { Alert, AlertTitle } from './ui/alert.js';
 import { Button } from './ui/button.js';
-import { Dialog, DialogPopup, DialogPortal, DialogTitle } from './ui/dialog.js';
+import { Dialog, DialogPortal, DialogTitle } from './ui/dialog.js';
 import { Checkbox } from './ui/checkbox.js';
 
 import { Input } from './ui/input.js';
-import { NativeSelect } from './ui/native-select.js';
+import { MailSelect } from './mail-select.js';
 export function MailComposer(props: MailComposerComponentProps): ReactElement {
   const fieldId = useId();
-  const Surface = props.inline ? 'section' : DialogPopup;
+  // Not a DialogContent: the composer docks in a corner without a backdrop, so the mail behind it stays in use.
+  const Surface = props.inline ? 'section' : DialogPrimitive.Popup;
   const Title = props.inline ? 'h2' : DialogTitle;
   const { templateVariables } = props;
   const extensions = useMailExtensions();
@@ -72,7 +77,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
     setScheduleEnabled,
     signatures,
     signatureId,
-    setSignatureId,
+    selectSignature,
+    applyTemplate,
     sending,
     draftSaveStatus,
     setDraftSaveStatus,
@@ -91,6 +97,9 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
     saveComposer,
     closeComposer,
     sendComposer,
+    emptySubjectPending,
+    confirmEmptySubject,
+    cancelEmptySubject,
     uploadComposerAttachments,
     uploadInlineImage,
     composerHasRequiredContent,
@@ -108,6 +117,31 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
   const visibleRetained = retainedAttachments.filter(
     (attachment) => !attachment.inline,
   );
+  const [pendingTemplate, setPendingTemplate] = useState<MailTemplate>();
+  const templateRequestRef = useRef(0);
+  const renderTemplate = (template: MailTemplate): void => {
+    const request = ++templateRequestRef.current;
+    // Registered variables first; a `templateVariables` prop of the same key wins.
+    void resolveMailTemplateVariables(extensions, {
+      accountId: composerAccountId,
+      to: composer?.to ?? '',
+    }).then((registered) => {
+      // A template chosen later wins, however long the variables of this one took.
+      if (request !== templateRequestRef.current) return;
+      applyTemplate(
+        renderMailTemplate(template, { ...registered, ...templateVariables }),
+      );
+    });
+  };
+  const removeAttachmentLabel = (fileName: string): string =>
+    t('workspace.removeAttachment', {
+      fileName,
+      defaultValue: 'Remove {{fileName}}',
+    }).replace('{{fileName}}', fileName);
+  const pastScheduleText = t('workspace.scheduledAtPast', {
+    defaultValue: 'Choose a send time in the future.',
+  });
+  const schedulePast = isPastSchedule(composer?.scheduledAt ?? '');
   const senderOptions =
     props.senderSelection?.options ??
     sendableComposerIdentities.map((identity) => ({
@@ -139,16 +173,12 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
             })}
             className={
               props.inline
-                ? 'flex min-h-0 flex-col overflow-hidden rounded-2xl border bg-background shadow-sm'
-                : 'fixed inset-0 z-50 flex h-svh w-full flex-col overflow-hidden bg-background shadow-2xl outline-none sm:inset-auto sm:right-5 sm:bottom-5 sm:h-auto sm:max-h-[calc(100svh-2.5rem)] sm:w-[min(42rem,calc(100vw-2.5rem))] sm:rounded-2xl sm:border'
+                ? 'flex min-h-0 flex-col overflow-hidden rounded-xl border bg-background'
+                : 'fixed inset-0 z-50 flex h-svh w-full flex-col overflow-hidden bg-popover text-popover-foreground shadow-lg outline-none sm:inset-auto sm:right-5 sm:bottom-5 sm:h-auto sm:max-h-[calc(100svh-2.5rem)] sm:w-[min(42rem,calc(100vw-2.5rem))] sm:rounded-xl sm:border'
             }
           >
-            <header className='flex items-center border-b bg-muted/30 px-4 py-3'>
-              <Title
-                className={
-                  props.inline ? 'font-semibold' : 'text-base font-semibold'
-                }
-              >
+            <header className='flex shrink-0 items-center border-b px-4 py-3'>
+              <Title className='font-heading text-lg font-semibold'>
                 {t(`workspace.composer.${composer.mode}`, {
                   defaultValue:
                     composer.mode === 'reply'
@@ -165,7 +195,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                   aria-label={t('workspace.closeComposer', {
                     defaultValue: 'Close composer',
                   })}
-                  className='ml-auto size-8 px-0'
+                  className='ml-auto'
+                  size='icon-sm'
                   disabled={sending || uploading}
                   onClick={() => closeComposer()}
                   variant='ghost'
@@ -175,25 +206,22 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
               ) : null}
             </header>
             {error ? (
-              <div
-                role='alert'
-                className='shrink-0 border-b border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'
-              >
-                {error}
+              <div className='shrink-0 px-4 pt-4'>
+                <Alert variant='destructive'>
+                  <CircleAlert aria-hidden='true' />
+                  <AlertTitle>{error}</AlertTitle>
+                </Alert>
               </div>
             ) : null}
             <div className='min-h-0 flex-1 space-y-3 overflow-y-auto p-4'>
               {recoveryOffer ? (
-                <div
-                  className='rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm'
-                  role='status'
-                >
-                  <p className='font-medium'>
+                <Alert data-tone='info' role='status'>
+                  <AlertTitle>
                     {t('workspace.recoveryAvailable', {
                       defaultValue: 'An unfinished message can be restored.',
                     })}
-                  </p>
-                  <div className='mt-2 flex gap-2'>
+                  </AlertTitle>
+                  <div className='mt-1 flex gap-2'>
                     <Button onClick={restoreDraft} type='button'>
                       {t('workspace.restoreDraft', {
                         defaultValue: 'Restore',
@@ -209,20 +237,23 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       })}
                     </Button>
                   </div>
-                </div>
+                </Alert>
               ) : null}
 
               <div className='flex flex-wrap items-end gap-2'>
-                <label className='grid min-w-0 flex-1 gap-2 text-sm font-medium'>
-                  {t('workspace.from', { defaultValue: 'From address' })}
-                  <NativeSelect
+                <div className='grid min-w-0 flex-1 gap-2 text-sm font-medium'>
+                  <span id={`${fieldId}-from`}>
+                    {t('workspace.from', { defaultValue: 'From address' })}
+                  </span>
+                  <MailSelect
+                    aria-labelledby={`${fieldId}-from`}
                     disabled={senderOptions.length === 0}
-                    onChange={(event) => {
+                    onValueChange={(next) => {
                       const selected = senderOptions.find(
                         ({ accountId, identity }) =>
                           (props.senderSelection
                             ? JSON.stringify([accountId, identity.id])
-                            : identity.id) === event.target.value,
+                            : identity.id) === next,
                       );
                       if (!selected) return;
                       if (props.senderSelection) {
@@ -232,33 +263,22 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                         );
                       } else setIdentityId(selected.identity.id);
                     }}
+                    options={senderOptions.map(({ accountId, identity }) => ({
+                      value: props.senderSelection
+                        ? JSON.stringify([accountId, identity.id])
+                        : identity.id,
+                      label: formatIdentity(identity),
+                    }))}
+                    placeholder={t('workspace.noSenders', {
+                      defaultValue: 'No sender addresses available',
+                    })}
                     value={
                       props.senderSelection && identityId
                         ? JSON.stringify([composerAccountId, identityId])
                         : identityId
                     }
-                  >
-                    {senderOptions.length === 0 ? (
-                      <option value=''>
-                        {t('workspace.noSenders', {
-                          defaultValue: 'No sender addresses available',
-                        })}
-                      </option>
-                    ) : null}
-                    {senderOptions.map(({ accountId, identity }) => (
-                      <option
-                        key={JSON.stringify([accountId, identity.id])}
-                        value={
-                          props.senderSelection
-                            ? JSON.stringify([accountId, identity.id])
-                            : identity.id
-                        }
-                      >
-                        {formatIdentity(identity)}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </label>
+                  />
+                </div>
               </div>
               <div className='space-y-2'>
                 <div className='flex items-center gap-2'>
@@ -288,7 +308,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       aria-controls={`${fieldId}-cc`}
                       aria-expanded={ccVisible}
                       aria-pressed={ccVisible}
-                      className='h-9 px-1.5 text-sm font-normal text-muted-foreground'
+                      className='px-1.5 font-normal text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted'
                       onClick={() => setCcVisible((visible) => !visible)}
                       type='button'
                       variant='ghost'
@@ -299,7 +319,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       aria-controls={`${fieldId}-bcc`}
                       aria-expanded={bccVisible}
                       aria-pressed={bccVisible}
-                      className='h-9 px-1.5 text-sm font-normal text-muted-foreground'
+                      className='px-1.5 font-normal text-muted-foreground aria-expanded:bg-transparent aria-expanded:hover:bg-muted'
                       onClick={() => setBccVisible((visible) => !visible)}
                       type='button'
                       variant='ghost'
@@ -440,18 +460,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                         label: signature.name,
                       })),
                     ],
-                    onSelect: (nextSignatureId) => {
-                      setComposer((current) =>
-                        current
-                          ? replaceComposerSignature(
-                              current,
-                              signatures,
-                              nextSignatureId,
-                            )
-                          : current,
-                      );
-                      setSignatureId(nextSignatureId);
-                    },
+                    onSelect: (nextSignatureId) =>
+                      selectSignature(signatures, nextSignatureId),
                     selectedId: signatureId,
                   },
                   template: {
@@ -475,62 +485,13 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                         composer?.text.trim() ||
                         composer?.html.trim(),
                       );
-                      if (
-                        hasExistingContent &&
-                        !window.confirm(
-                          t('workspace.templateReplaceConfirm', {
-                            defaultValue:
-                              'This replaces the existing subject and message body. Continue?',
-                          }),
-                        )
-                      ) {
-                        return;
-                      }
-                      // Registered variables first; a `templateVariables` prop of the same key wins.
-                      void resolveMailTemplateVariables(extensions, {
-                        accountId: composerAccountId,
-                        to: composer?.to ?? '',
-                      }).then((registered) => {
-                        const rendered = renderMailTemplate(template, {
-                          ...registered,
-                          ...templateVariables,
-                        });
-                        setComposer((current) =>
-                          current
-                            ? {
-                                ...current,
-                                subject: rendered.subject,
-                                text: rendered.text,
-                                html: rendered.html,
-                              }
-                            : current,
-                        );
-                      });
+                      if (hasExistingContent) setPendingTemplate(template);
+                      else renderTemplate(template);
                     },
                   },
                 }}
                 labels={mailEditorLabels(t)}
                 onChange={(value) => {
-                  const remaining = referencedImageIds(
-                    value.html + (composer.forwardQuote?.html ?? ''),
-                  );
-                  const removed = (id: string): boolean =>
-                    bodyImageIds.has(normalizeImageId(id)) &&
-                    !remaining.has(normalizeImageId(id));
-                  setComposeAttachments((current) =>
-                    current.filter(
-                      (attachment) =>
-                        !removed(uploadedImageContentId(attachment.id)),
-                    ),
-                  );
-                  setRetainedAttachments((current) =>
-                    current.filter(
-                      (attachment) =>
-                        !attachment.inline ||
-                        !attachment.contentId ||
-                        !removed(attachment.contentId),
-                    ),
-                  );
                   setComposer((current) =>
                     current
                       ? { ...current, text: value.text, html: value.html }
@@ -615,7 +576,8 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       title={t('workspace.removeQuote', {
                         defaultValue: 'Remove quoted content',
                       })}
-                      className='size-7 rounded-md border-0 p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2'
+                      className='text-muted-foreground'
+                      size='icon-sm'
                       disabled={sending || uploading}
                       onClick={() =>
                         setComposer((current) =>
@@ -631,7 +593,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       type='button'
                       variant='ghost'
                     >
-                      <X aria-hidden='true' className='size-4' />
+                      <X aria-hidden='true' />
                     </Button>
                   </div>
                   <MailHtmlBody
@@ -689,7 +651,7 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                   type='button'
                   variant='outline'
                 >
-                  <Paperclip aria-hidden='true' className='size-4' />
+                  <Paperclip aria-hidden='true' />
                   {uploading
                     ? t('workspace.uploadingAttachment', {
                         defaultValue: 'Uploading…',
@@ -699,100 +661,64 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                       })}
                 </Button>
                 {visibleRetained.length > 0 || visibleUploads.length > 0 ? (
-                  <ul className='space-y-1 text-sm'>
+                  <ul className='flex min-w-0 flex-wrap gap-2'>
                     {visibleRetained.map((attachment) => (
-                      <li
-                        className='flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1'
+                      <MailAttachmentItem
+                        disabled={sending || uploading}
+                        fileName={attachment.fileName}
                         key={attachment.id}
-                      >
-                        <span className='min-w-0 flex-1 truncate'>
-                          {attachment.fileName}
-                        </span>
-                        <span className='text-xs text-muted-foreground'>
-                          {formatBytes(attachment.size)}
-                        </span>
-                        <Button
-                          aria-label={t('workspace.removeAttachment', {
-                            fileName: attachment.fileName,
-                            defaultValue: 'Remove {{fileName}}',
-                          }).replace('{{fileName}}', attachment.fileName)}
-                          className='size-7 px-0'
-                          disabled={sending || uploading}
-                          onClick={() => {
-                            setRetainedAttachments((current) =>
-                              current.filter(
-                                (item) => item.id !== attachment.id,
-                              ),
-                            );
-                            setComposer((current) =>
-                              current
-                                ? {
-                                    ...current,
-                                    html: removeEditorImage(
-                                      current.html,
-                                      attachment.contentId,
-                                    ),
-                                    forwardQuote: removeQuotedImage(
-                                      current.forwardQuote,
-                                      attachment.contentId,
-                                    ),
-                                  }
-                                : current,
-                            );
-                          }}
-                          type='button'
-                          variant='ghost'
-                        >
-                          <X aria-hidden='true' className='size-3.5' />
-                        </Button>
-                      </li>
+                        onRemove={() => {
+                          setRetainedAttachments((current) =>
+                            current.filter((item) => item.id !== attachment.id),
+                          );
+                          setComposer((current) =>
+                            current
+                              ? {
+                                  ...current,
+                                  html: removeEditorImage(
+                                    current.html,
+                                    attachment.contentId,
+                                  ),
+                                  forwardQuote: removeQuotedImage(
+                                    current.forwardQuote,
+                                    attachment.contentId,
+                                  ),
+                                }
+                              : current,
+                          );
+                        }}
+                        removeLabel={removeAttachmentLabel(attachment.fileName)}
+                        size={attachment.size}
+                      />
                     ))}
                     {visibleUploads.map((attachment) => (
-                      <li
-                        className='flex items-center gap-2 rounded-md bg-muted/50 px-2 py-1'
+                      <MailAttachmentItem
+                        disabled={sending || uploading}
+                        fileName={attachment.fileName}
                         key={attachment.id}
-                      >
-                        <span className='min-w-0 flex-1 truncate'>
-                          {attachment.fileName}
-                        </span>
-                        <span className='text-xs text-muted-foreground'>
-                          {formatBytes(attachment.size)}
-                        </span>
-                        <Button
-                          aria-label={t('workspace.removeAttachment', {
-                            fileName: attachment.fileName,
-                            defaultValue: 'Remove {{fileName}}',
-                          }).replace('{{fileName}}', attachment.fileName)}
-                          className='size-7 px-0'
-                          disabled={sending || uploading}
-                          onClick={() => {
-                            setComposeAttachments((current) =>
-                              current.filter(
-                                (item) => item.id !== attachment.id,
-                              ),
-                            );
-                            setComposer((current) =>
-                              current
-                                ? {
-                                    ...current,
-                                    html: removeEditorImage(
-                                      current.html,
-                                      uploadedImageContentId(attachment.id),
-                                    ),
-                                    forwardQuote: removeQuotedImage(
-                                      current.forwardQuote,
-                                      uploadedImageContentId(attachment.id),
-                                    ),
-                                  }
-                                : current,
-                            );
-                          }}
-                          type='button'
-                          variant='ghost'
-                        >
-                          <X aria-hidden='true' className='size-3.5' />
-                        </Button>
-                      </li>
+                        onRemove={() => {
+                          setComposeAttachments((current) =>
+                            current.filter((item) => item.id !== attachment.id),
+                          );
+                          setComposer((current) =>
+                            current
+                              ? {
+                                  ...current,
+                                  html: removeEditorImage(
+                                    current.html,
+                                    uploadedImageContentId(attachment.id),
+                                  ),
+                                  forwardQuote: removeQuotedImage(
+                                    current.forwardQuote,
+                                    uploadedImageContentId(attachment.id),
+                                  ),
+                                }
+                              : current,
+                          );
+                        }}
+                        removeLabel={removeAttachmentLabel(attachment.fileName)}
+                        size={attachment.size}
+                      />
                     ))}
                   </ul>
                 ) : null}
@@ -818,35 +744,29 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                   })}
                 </label>
                 {scheduleEnabled ? (
-                  <label
-                    className='grid gap-2 text-xs text-muted-foreground'
-                    htmlFor={`${fieldId}-scheduled-at`}
-                  >
-                    <span>
-                      {t('workspace.scheduledAt', {
-                        defaultValue: 'Send later (optional)',
-                      })}
-                    </span>
-                    <Input
-                      disabled={sending}
-                      id={`${fieldId}-scheduled-at`}
-                      min={localDateTimeMinimum()}
-                      onChange={(event) => {
-                        setDraftSaveStatus('idle');
-                        setComposer((current) =>
-                          current
-                            ? { ...current, scheduledAt: event.target.value }
-                            : current,
-                        );
-                      }}
-                      type='datetime-local'
-                      value={composer.scheduledAt}
-                    />
-                  </label>
+                  <MailScheduleField
+                    disabled={sending}
+                    error={
+                      // Sending says the same above the fields.
+                      schedulePast && error !== pastScheduleText
+                        ? pastScheduleText
+                        : undefined
+                    }
+                    label={t('workspace.scheduledAt', {
+                      defaultValue: 'Send time',
+                    })}
+                    onChange={(scheduledAt) => {
+                      setDraftSaveStatus('idle');
+                      setComposer((current) =>
+                        current ? { ...current, scheduledAt } : current,
+                      );
+                    }}
+                    value={composer.scheduledAt}
+                  />
                 ) : null}
               </div>
             </div>
-            <footer className='flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-3'>
+            <footer className='flex shrink-0 flex-wrap items-center gap-2 border-t bg-muted/30 px-4 py-3'>
               <span
                 className='mr-auto text-xs text-muted-foreground'
                 role='status'
@@ -893,6 +813,24 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                 </Button>
               ) : null}
 
+              {props.allowBulkSend ? (
+                <Button
+                  disabled={
+                    !composerCanSend ||
+                    !identityId ||
+                    !composerHasRequiredContent ||
+                    sending ||
+                    uploading ||
+                    Boolean(composer.cc.trim() || composer.bcc.trim())
+                  }
+                  onClick={() => sendComposer('bulk')}
+                  variant='outline'
+                >
+                  {t('dev.sendHub.sendSeparately', {
+                    defaultValue: 'Send separately',
+                  })}
+                </Button>
+              ) : null}
               <Button
                 disabled={
                   !composerCanSend ||
@@ -912,24 +850,6 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                     : t('workspace.send', { defaultValue: 'Send' })}
               </Button>
               {props.allowBulkSend ? (
-                <Button
-                  disabled={
-                    !composerCanSend ||
-                    !identityId ||
-                    !composerHasRequiredContent ||
-                    sending ||
-                    uploading ||
-                    Boolean(composer.cc.trim() || composer.bcc.trim())
-                  }
-                  onClick={() => sendComposer('bulk')}
-                  variant='outline'
-                >
-                  {t('dev.sendHub.sendSeparately', {
-                    defaultValue: 'Send separately',
-                  })}
-                </Button>
-              ) : null}
-              {props.allowBulkSend ? (
                 <p className='w-full text-xs text-muted-foreground'>
                   {composer.cc.trim() || composer.bcc.trim()
                     ? t('dev.sendHub.bulkNoCopies', {
@@ -943,6 +863,39 @@ export function MailComposer(props: MailComposerComponentProps): ReactElement {
                 </p>
               ) : null}
             </footer>
+            {/* Inside the window, so its dialogs stack above it and Escape closes only the question. */}
+            <MailConfirmDialog
+              cancelLabel={t('workspace.cancel', { defaultValue: 'Cancel' })}
+              confirmLabel={
+                composer.scheduledAt
+                  ? t('workspace.scheduleSend', {
+                      defaultValue: 'Schedule send',
+                    })
+                  : t('workspace.send', { defaultValue: 'Send' })
+              }
+              onCancel={cancelEmptySubject}
+              onConfirm={confirmEmptySubject}
+              open={emptySubjectPending}
+              title={t('workspace.emptySubjectConfirm', {
+                defaultValue: 'Send this message without a subject?',
+              })}
+            />
+            <MailConfirmDialog
+              cancelLabel={t('workspace.cancel', { defaultValue: 'Cancel' })}
+              confirmLabel={t('workspace.applyTemplate', {
+                defaultValue: 'Apply template',
+              })}
+              onCancel={() => setPendingTemplate(undefined)}
+              onConfirm={() => {
+                if (!pendingTemplate) return;
+                setPendingTemplate(undefined);
+                renderTemplate(pendingTemplate);
+              }}
+              open={Boolean(pendingTemplate)}
+              title={t('workspace.templateReplaceConfirm', {
+                defaultValue: 'Replace the existing subject and message body?',
+              })}
+            />
           </Surface>
         ) : null}
       </ComposerFrame>

@@ -1,30 +1,59 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, type ReactElement } from 'react';
-import { Navigate } from 'react-router';
+import { Navigate, useLocation } from 'react-router';
 
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
+import { useSidebar } from '#components/ui/sidebar';
 
+import {
+  firstSettingsMenuPage,
+  resolveSettingsMenu,
+  systemSettingsMenu,
+} from '../../config/settings-menu.js';
+import { SettingsDirectory } from '../../layouts/components/settings-directory.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {
   buildSettingsNavigation,
-  firstNavigationPage,
+  selectedNavigationId,
 } from '../../routing/route-navigation.js';
 
 /**
- * `/settings` itself: opens the first system settings page the viewer may open, in the order of the settings menu.
- * A viewer who may open none sees an empty state instead.
+ * `/settings` itself: opens the first system settings page the viewer may open, in the order of the settings menu. On
+ * a phone, where the menu is not in view beside the page, it is the searchable menu instead, so a page's way back to
+ * `/settings` lands on the list of pages rather than on the first of them. A viewer who may open none sees an empty
+ * state instead.
  */
 export default function SettingsHomePage(): ReactElement {
   const { t } = useTranslation();
   const routes = useRouteTree();
   const { denied, loading } = useRouteAccess();
-  const target = useMemo(
-    () => firstNavigationPage(buildSettingsNavigation(routes, denied)),
+  const { pathname } = useLocation();
+  const { isMobile } = useSidebar();
+  const items = useMemo(
+    () => buildSettingsNavigation(routes, denied),
     [routes, denied],
   );
+  const menuNodes = useMemo(
+    () => resolveSettingsMenu(items, systemSettingsMenu),
+    [items],
+  );
+  const target = firstSettingsMenuPage(menuNodes);
   if (loading) return <Loading />;
+  if (isMobile)
+    return (
+      <SettingsDirectory
+        title={t('settings.title')}
+        label={t('settings.navigation', {
+          defaultValue: 'Settings navigation',
+        })}
+        nodes={menuNodes}
+        selectedKey={selectedNavigationId(routes, pathname, denied, items)}
+        searchable
+        empty={t('settings.home.empty')}
+      />
+    );
   if (target) return <Navigate replace to={target.path} />;
   return (
     <PageContainer>

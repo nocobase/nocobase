@@ -18,6 +18,7 @@ import {
   AUTHORIZATION_EXAMPLE_DOMAIN,
   AUTHORIZATION_EXAMPLE_TAGS as tags,
   authorizeSalesAction,
+  optionalPolicies,
   bodyTooLargeResponse,
   forbidden,
   forbiddenResponse,
@@ -47,7 +48,7 @@ export function createOrderRoutes(
       summary: "Get an order's relations",
       operationId: 'authorizationExampleGetOrderRelations',
       description:
-        "The order's carrier, checks and collaborators, which mutation operations the caller's `manageRelations` grant allows on each, and the carriers it may connect. Requires `composite:example.sales.orders` `view`.",
+        "The order's carrier, checks and collaborators, which mutation operations the caller's `manageRelations` grant allows on each, and the carriers it may connect. Requires `resource:example.sales.orders` `view`.",
       responses: {
         200: dataResponse(OrderRelations),
         ...apiErrorResponses,
@@ -59,7 +60,7 @@ export function createOrderRoutes(
       const { orderId } = c.req.valid('param');
       const order = await database
         .repository(ORDERS)
-        .withPolicy(c.var.salesPolicies[ORDERS])
+        .withPolicy(c.var.salesPolicies.orders)
         .findOne({
           filter: { id: orderId },
           select: (select) =>
@@ -75,15 +76,13 @@ export function createOrderRoutes(
         });
       if (!order) throw forbidden();
 
-      const manage = await c.var.authz.authorize({
-        resource: { type: 'composite', id: 'example.sales.orders' },
-        action: 'manageRelations',
-      });
-
-      const policy =
-        manage.effect !== 'deny'
-          ? manage.conditions?.database?.[ORDERS]
-          : undefined;
+      const policy = (
+        await optionalPolicies(
+          c.var.authz,
+          'example.sales.orders',
+          'manageRelations',
+        )
+      )?.orders;
       const editable =
         policy &&
         (await writableRepository(database, ORDERS, policy, [])?.findOne({
@@ -162,7 +161,7 @@ export function createOrderRoutes(
       summary: "Update a ready order's relations",
       operationId: 'authorizationExampleUpdateOrderRelations',
       description:
-        'Applies a Repository mutation tree to the order\'s `carrier`, `checks` or `collaborators`, such as `{ "carrier": { "connect": { "id": "carrier-1" } } }`. The bound Policy decides which operations and targets are allowed. Requires `composite:example.sales.orders` `manageRelations`.',
+        'Applies a Repository mutation tree to the order\'s `carrier`, `checks` or `collaborators`, such as `{ "carrier": { "connect": { "id": "carrier-1" } } }`. The bound Policy decides which operations and targets are allowed. Requires `resource:example.sales.orders` `manageRelations`.',
       responses: {
         200: dataResponse(SalesOrder, 'The updated order.'),
         ...apiErrorResponses,
@@ -179,7 +178,7 @@ export function createOrderRoutes(
     async (c) => {
       const { orderId } = c.req.valid('param');
       const values = c.req.valid('json');
-      const policy = c.var.salesPolicies[ORDERS];
+      const policy = c.var.salesPolicies.orders;
 
       const order = await writableRepository(
         database,
@@ -217,7 +216,7 @@ export function createOrderRoutes(
       summary: 'Deliver an order',
       operationId: 'authorizationExampleDeliverOrder',
       description:
-        'Moves a ready order to `delivered` with its delivery reference. Requires `composite:example.sales.orders` `deliver` with `status` and `deliveryReference` writable.',
+        'Moves a ready order to `delivered` with its delivery reference. Requires `resource:example.sales.orders` `deliver` with `status` and `deliveryReference` writable.',
       responses: {
         200: dataResponse(SalesOrder, 'The delivered order.'),
         ...apiErrorResponses,
@@ -244,7 +243,7 @@ export function createOrderRoutes(
             { field: 'deliveryReference', description: 'Must not be blank.' },
           ],
         });
-      const policy = c.var.salesPolicies[ORDERS];
+      const policy = c.var.salesPolicies.orders;
 
       const order = await writableRepository(database, ORDERS, policy, [
         'status',

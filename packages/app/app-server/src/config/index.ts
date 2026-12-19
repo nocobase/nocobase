@@ -1,4 +1,9 @@
-export { AppConfig, resolveDefaultAppConfigFile } from './app-config.js';
+export {
+  AppConfig,
+  AppConfigRevisionConflictError,
+  configItemActions,
+  resolveDefaultAppConfigFile,
+} from './app-config.js';
 export {
   envBoolean,
   envInteger,
@@ -20,10 +25,13 @@ export {
 } from './variables.js';
 export {
   defineAppConfig,
+  isVisibleConfigLeaf,
   defaultAppConfigs,
   type AppConfigDefinition,
   type AppConfigFactory,
+  type AppConfigField,
   type AppConfigRules,
+  type AppConfigRuleInput,
   type AppIdentityConfig,
   type ConfigIssueOptions,
   type ConfigValidationContext,
@@ -36,6 +44,8 @@ export {
   type ConfigIssue,
 } from './validation.js';
 export type * from './app-config-types.js';
+export type * from './named-entries.js';
+export * from './config-variants.js';
 export * from './context.js';
 export * from './not-configured.js';
 export * from './placeholder-secret.js';
@@ -47,3 +57,57 @@ export {
 export type * from './types.js';
 
 export { resolveChannelType } from './channel-type.js';
+
+export {
+  scopedVariantOf,
+  type ScopedVariantMatch,
+  dynamicEntryOf,
+  type DynamicEntry,
+  type ConfigDynamicEntryRule,
+  isSecret,
+  matchApply,
+  matchesConfigPath,
+  readonlyReason,
+  variantOf,
+  type ConfigApplyMode,
+  type ConfigApplyPolicy,
+  type ConfigLiveMode,
+  type ConfigReadonlyContext,
+  type ConfigReadonlyReason,
+  type ConfigRuleDeclarations,
+  type ConfigRules,
+  type ConfigVariantMatch,
+  type ConfigVariantRule,
+} from './config-rules.js';
+export {
+  buildConfigManifest,
+  type ConfigManifest,
+  type ConfigManifestSection,
+  type ConfigManifestPath,
+} from './config-manifest.js';
+export * from './sync.js';
+export {
+  ConfigRestartError,
+  type ConfigRestartRequest,
+  type ConfigRestartResult,
+} from './restart.js';
+export { isCredentialProperty, redactConnection } from './credentials.js';
+export { ConfigNotifierProvider } from './notifier-provider.js';
+export {
+  ConfigStoreProvider,
+  type ResolvedConfigStore,
+} from './store-provider.js';
+export {
+  configStoreRegistryToken,
+  configStoreToken,
+  createConfigStoreRegistry,
+  defineConfigStoreSettings,
+  resolveConfigStoreType,
+  type AppConfigStoreSettings,
+  type ConfigStoreFactory,
+  type ConfigStoreFactoryContext,
+  type ConfigStoreRegistrationOptions,
+  type ConfigStoreRegistry,
+} from './store-config.js';
+export { configStoreHints, type ConfigStoreHints } from './store-hints.js';
+export * from './named-entry-ops.js';

@@ -2,14 +2,14 @@
   "name": "@nocobase/app-plugin-verification",
   "displayName": "Verification App Plugin",
   "description": "One-time verification codes, verified phone numbers, and step-up credentials.",
-  "version": "0.1.0-beta.1",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
   },
   "nocobase": {
-    "pluginPolicy": "preinstall-only",
+    "pluginPolicy": "do-not-preinstall",
     "title": {
       "en-US": "Verification",
       "zh-CN": "身份验证"
@@ -17,6 +17,14 @@
     "description": {
       "en-US": "Require users to verify their identity again before sensitive operations.",
       "zh-CN": "在用户执行敏感操作前进行二次验证。"
+    },
+    "ejectable": {
+      "server": {
+        "verificationSendCode": "server/routes/codes/send.ts",
+        "verificationIssueStepUpToken": "server/routes/step-up/issue-token.ts",
+        "verificationGetMyPhone": "server/routes/phone/get.ts",
+        "verificationSetMyPhone": "server/routes/phone/set.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -33,19 +41,28 @@
       "types": "./server/tokens.ts",
       "import": "./server/tokens.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
     "exports": {
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./server": {
         "types": "./dist/server/index.d.ts",
@@ -55,7 +72,11 @@
         "types": "./dist/server/tokens.d.ts",
         "import": "./dist/server/tokens.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
     }
   },
   "scripts": {
@@ -75,6 +96,7 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/app-plugin-api-keys": "workspace:^",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-server": "workspace:^",
     "@nocobase/db": "workspace:^",

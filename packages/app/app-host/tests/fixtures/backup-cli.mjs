@@ -1,4 +1,4 @@
-// A stand-in for an application's `dist/cli/index.js`: the four `backup` commands with their `--json` documents,
+// A stand-in for an application's `dist/cli/index.js`: the `backup` commands with their `--json` documents,
 // backing up `data.txt` of the App's storage. It records each command in `$BACKUP_CLI_LOG` with the first line of
 // its configuration file, writes its process ID to `$BACKUP_CLI_PID` and, with `$BACKUP_CLI_HOLD`, waits until that
 // file disappears before it writes anything. `$BACKUP_CLI_FAIL_RESTORE` makes `restore` fail after it checked the
@@ -15,6 +15,7 @@ import path from 'node:path';
 
 const [topic, command, ...rest] = process.argv.slice(2);
 const name = `${topic} ${command}`;
+const filesOnly = rest.includes('--files-only');
 const storage = process.env.APP_STORAGE_DIR;
 const flag = (key) => {
   const index = rest.indexOf(key);
@@ -42,7 +43,7 @@ if (process.env.BACKUP_CLI_PID)
 if (process.env.BACKUP_CLI_LOG)
   appendFileSync(
     process.env.BACKUP_CLI_LOG,
-    `${name} ${process.env.APP_CONFIG_FILE ? readFileSync(process.env.APP_CONFIG_FILE, 'utf8').split('\n')[0] : 'no-config'}\n`,
+    `${name}${filesOnly ? ' --files-only' : ''} ${process.env.APP_CONFIG_FILE ? readFileSync(process.env.APP_CONFIG_FILE, 'utf8').split('\n')[0] : 'no-config'}\n`,
   );
 // `$BACKUP_CLI_HOLD_COMMAND` (such as `restore`) holds only that command.
 const hold =
@@ -66,9 +67,33 @@ const manifest = {
   ],
   disks: [{ name: 'local', mode: 'files', count: 1, size: 1 }],
   limitations: [],
+  ...(filesOnly ? { connections: [] } : {}),
   ...JSON.parse(process.env.BACKUP_CLI_MANIFEST ?? '{}'),
 };
 switch (command) {
+  case 'capabilities': {
+    if (!rest.includes('--json')) fail('INVALID_USAGE', 'Expected --json');
+    const file = process.env.BACKUP_CLI_CAPABILITIES;
+    const mode = file ? readFileSync(file, 'utf8') : 'supported';
+    if (mode === 'missing')
+      fail('INVALID_USAGE', 'command backup:capabilities not found');
+    if (mode === 'failed') fail('COMMAND_FAILED', 'Private command diagnostic');
+    succeed({
+      ...(mode === 'postgres-only'
+        ? {}
+        : {
+            kingbase: {
+              schemaBackup: mode !== 'kb-no-backup',
+              schemaRestore: mode !== 'kb-no-restore',
+            },
+          }),
+      postgres: {
+        schemaBackup: mode !== 'no-backup',
+        schemaRestore: mode === 'invalid' ? 'true' : mode !== 'no-restore',
+      },
+    });
+    break;
+  }
   case 'create': {
     const output = flag('--output');
     if (existsSync(output))
@@ -110,12 +135,16 @@ switch (command) {
       fail('RESTORE_IMPORT_FAILED', 'The database import failed.', {
         connections: [{ name: 'main', status: 'rolled-back' }],
       });
-    writeFileSync(
-      path.join(storage, 'data.txt'),
-      JSON.parse(readFileSync(file, 'utf8')).data,
-    );
+    const archive = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(path.join(storage, 'data.txt'), archive.data);
+    // Like `@nocobase/backup`, `--files-only` leaves each database in the archive untouched and reports it skipped.
     succeed({
-      connections: [{ name: 'main', status: 'restored' }],
+      connections: filesOnly
+        ? archive.manifest.connections.map(({ name }) => ({
+            name,
+            status: 'skipped',
+          }))
+        : [{ name: 'main', status: 'restored' }],
       disks: [{ name: 'local', status: 'restored' }],
       missingFiles: [],
     });

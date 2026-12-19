@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { describeMigration } from '@nocobase/app-testing/server';
+import { expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const authPackage = '@nocobase/app-plugin-authentication';
@@ -22,7 +23,16 @@ describeMigration(migration, {
     },
   ],
   up: async ({ expectCollection }) => {
-    await expectCollection('userPhones').toHaveField('phone', {
+    const phones = expectCollection('userPhones');
+    const schema = await phones.toExist();
+    expect(schema.primaryKey).toEqual(['userId']);
+    await phones.not.toHaveIndex(['userId']);
+    await phones.toHaveForeignKey(['userId'], 'user', {
+      referencedFields: ['id'],
+      onDelete: 'cascade',
+    });
+    await phones.toHaveIndex(['phone'], { unique: true });
+    await phones.toHaveField('phone', {
       type: 'string',
       nullable: false,
       length: 16,

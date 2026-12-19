@@ -3,15 +3,45 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'フィルターをクリア',
+    loading: '読み込み中',
+    refreshFailed: '更新に失敗しました。以前のデータを表示しています',
+    retry: '再試行',
+    retrying: '再試行中…',
+    signIn: 'サインイン',
+    empty: 'データはまだありません',
+    noResults: '結果がありません',
+    forbidden: 'アクセスが拒否されました',
+    unauthenticated: 'セッションの有効期限が切れました',
+    failed: '一覧を読み込めません',
+  },
+  pendingFeedback: {
+    longWait: '通常より時間がかかっています。そのままお待ちいただけます。',
+    working: '処理中…',
+  },
+  status: {
+    loading: '読み込み中',
+    refreshing: '更新中',
+  },
   storage: {
     title: 'ファイルストレージ',
     navDescription:
       'アップロードされたファイルの保存先と、ファイルを保存している機能',
     description: 'ストレージの設定と、各ディスクを使用する機能を確認できます。',
     checkAction: 'ストレージを確認',
-    loading: 'ファイルストレージを読み込んでいます…',
-    loadFailed: 'ファイルストレージを読み込めませんでした。',
-    retry: '再試行',
+    refresh: '更新',
+    refreshErrors: {
+      failed: '更新できませんでした。前回読み込んだデータを表示しています。',
+      forbidden:
+        'ファイルストレージを表示する権限がなくなりました。前回読み込んだデータを表示しています。',
+      unauthenticated:
+        'セッションの有効期限が切れました。再度サインインしてから更新してください。前回読み込んだデータを表示しています。',
+    },
+    justNow: 'たった今',
+    back: 'ファイルストレージに戻る',
+    emptyDisks:
+      'ディスクが設定されていません。`drive.disks`（`config.yml` 内）にディスクを追加して再デプロイしてください。',
     tabs: { disks: 'ストレージ', usages: '利用機能' },
     hints: {
       title_one: '{{count}} 件のお知らせ',
@@ -34,9 +64,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       setting: '設定',
       value: '現在の値',
       source: '設定元',
+      actions: '操作',
     },
     default: '既定',
-    details: '詳細',
     usageCount_one: '{{count}} 個の機能',
     usageCount_other: '{{count}} 個の機能',
     drivers: {
@@ -49,6 +79,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       inApp: '{{path}}（アプリケーションディレクトリ内）',
       outsideApp: 'アプリケーションディレクトリ外',
       bucketMissing: 'bucket 未設定',
+      endpoint: 'エンドポイント {{host}}',
+      domain: 'ドメイン {{host}}',
       unknown: 'コードで設定',
     },
     visibility: {
@@ -63,13 +95,12 @@ const jaJP: LocaleResource<typeof enUS> = {
       public: '公開 URL',
       signed: '有効期限付きの署名付き URL',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: '読み書き可能',
       failed: '確認失敗',
       incomplete: '設定が不完全',
       unchecked: '未確認',
-      checkedAgo: '{{time}}に確認',
+      checkedAgo: '最終確認: {{time}}',
     },
     problems: {
       LOCATION_MISSING: 'location が空です',
@@ -97,10 +128,39 @@ const jaJP: LocaleResource<typeof enUS> = {
     howToChange: '変更方法',
     howToChangeNote:
       'Alibaba Cloud OSS（`oss`）やカスタムドライバーも使用できます。変更後は再デプロイし、リバースプロキシのリクエストボディ上限をファイルサイズ上限以上に引き上げてください。',
+    snippet: {
+      copy: 'コピー',
+      copied: 'コピーしました',
+      copyFailed: 'コピーできませんでした',
+      default: '新しいアップロードの保存先。既存のファイルは移動されません',
+      location: 'ディレクトリ。アプリケーションディレクトリからの相対パス',
+      endpoint: 'S3 互換サービスの場合のみ',
+      ossRegion: '常に oss-<region> の形式',
+      ossDomain: '任意のカスタム HTTPS ドメイン',
+      custom: 'このディスクのドライバーはコードで定義されています',
+      maxFileSize: '1 ファイルの最大サイズ（MB）',
+      s3Credentials:
+        '省略すると AWS SDK の既定の認証チェーン（IAM ロールなど）を使用します',
+      ossCredentials:
+        'キーの代わりに provider: aliyun-ecs-ram-role も使用可。併用不可',
+    },
     check: {
       title: '確認',
       run: '確認',
       rerun: '再確認',
+      all: 'すべてのディスクを確認',
+      allRunning: 'ディスクを確認中…',
+      runDisk: '{{disk}} を確認',
+      announce: '{{disk}}：{{result}}',
+      announceAll:
+        'すべてのディスクを確認しました。正常: {{ok}}、失敗または未実行: {{failed}}。',
+      leftBehind:
+        '一時ファイル {{key}} がディスクに残っています。手動で削除してください。',
+      stepStatus: {
+        passed: '成功',
+        failed: '失敗',
+        skipped: 'スキップ',
+      },
       running: '確認しています…',
       failed: '確認を実行できませんでした。',
       never:
@@ -143,7 +203,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → 既定（{{disk}}）',
     plugin: '{{plugin}} プラグイン',
     application: 'アプリケーション',
-    filesValue: '{{files}} ファイル · {{size}}',
+    filesValue_one: '{{files}} 件のファイル · {{size}}',
+    filesValue_other: '{{files}} 件のファイル · {{size}}',
     filesUnavailable: '集計できません',
     empty: {
       title: 'ファイルを保存している機能はまだありません',

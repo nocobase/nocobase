@@ -36,7 +36,7 @@ describe('claiming', () => {
       });
       expect(await claim(h, runner)).toEqual([]);
       expect((await h.services.runs.get(runId)).status).toBe('queued');
-      const response = await h.request('GET', '/agents', {
+      const response = await h.request('GET', '/settings/agents', {
         user: 'admin',
         can: ['agents.agents/read'],
       });
@@ -93,7 +93,7 @@ describe('claiming', () => {
     expect(await claim(h, runner)).toEqual([]);
 
     // The brief is kept for people to read.
-    const brief = await h.request('GET', `/agents/runs/${runId}/brief`, {
+    const brief = await h.request('GET', `/me/agents/runs/${runId}/brief`, {
       user: 'owner',
     });
     expect(brief.status).toBe(200);
@@ -531,15 +531,19 @@ describe('claiming', () => {
     const agentId = await h.createAgent();
     await h.enqueue(agentId, '1');
     const runner = await h.registerRunner();
-    const reset = await h.request('POST', '/agents/workspaces/sample/1/reset', {
-      user: 'owner',
-    });
+    const reset = await h.request(
+      'POST',
+      '/me/agents/workspaces/sample/1/reset',
+      {
+        user: 'owner',
+      },
+    );
     expect(reset.status).toBe(204);
     const [payload] = await claim(h, runner);
     expect(payload.workspace.clean).toBe(true);
     expect(
       (
-        await h.request('POST', '/agents/workspaces/sample/1/reset', {
+        await h.request('POST', '/me/agents/workspaces/sample/1/reset', {
           user: 'stranger',
         })
       ).status,
@@ -673,6 +677,7 @@ describe('claiming', () => {
     ).toEqual([runId]);
 
     // Without work, the wait ends empty after the poll timeout.
+    vi.spyOn(h.services.signal, 'wait').mockResolvedValueOnce('timeout');
     const empty = await h.request('POST', '/agents/runners/claim?wait=true', {
       runnerKey: runner.key,
       body: { free: 1 },

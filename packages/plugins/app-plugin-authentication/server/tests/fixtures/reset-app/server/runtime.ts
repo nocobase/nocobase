@@ -3,12 +3,18 @@ import { defineMailersConfig } from '@nocobase/app-server/mailers/config';
 // database configuration names no connection of its own, so every database it opens is one a test provisioned.
 import {
   AppConfig,
+  configStoreRegistryToken,
   defaultAppConfigs,
   defineAppConfig,
   type AppIdentityConfig,
 } from '@nocobase/app-server/config';
 import { defineAppDatabaseConfig } from '@nocobase/app-server/database';
-import { defineServerPlugins } from '@nocobase/app-server/plugins';
+import {
+  defineServerPlugins,
+  type AppPluginApplication,
+} from '@nocobase/app-server/plugins';
+import { applyConfigStoreChanges } from '@nocobase/config';
+import { ServiceProvider } from '@nocobase/service-provider';
 import {
   joinBasePath,
   normalizeBasePath,
@@ -20,6 +26,31 @@ import {
 } from '@nocobase/app-server/runtime';
 
 import authenticationPlugin, { defineAuthConfig } from '../../../../index.js';
+
+/**
+ * A configuration store in this process's memory, which a test selects with `config.store.type: memory` to save
+ * settings the way a settings page does.
+ */
+class MemoryConfigStoreProvider extends ServiceProvider<AppPluginApplication> {
+  public readonly name: string = 'reset-app-fixture-config-store';
+  public override register(): void {
+    let snapshot = { revision: '0', entries: {} };
+    this.app.container
+      .resolve(configStoreRegistryToken)
+      .register('memory', () => ({
+        name: 'memory',
+        shared: false,
+        read: async () => snapshot,
+        write: async (changes) => {
+          snapshot = {
+            revision: String(Number(snapshot.revision) + 1),
+            entries: applyConfigStoreChanges(snapshot.entries, changes),
+          };
+          return snapshot;
+        },
+      }));
+  }
+}
 
 const appRuntime: AppRuntimeDefinition = defineAppRuntime({
   createAppConfig: (context) => {
@@ -68,7 +99,7 @@ const appRuntime: AppRuntimeDefinition = defineAppRuntime({
     })),
   }),
   plugins: defineServerPlugins([authenticationPlugin]),
-  serviceProviders: [],
+  serviceProviders: [MemoryConfigStoreProvider],
   routes: [],
 });
 

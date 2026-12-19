@@ -17,8 +17,17 @@ describe('Jobs public exports', () => {
   });
 
   it('has one public source and published entry without a backend barrel', () => {
-    expect(Object.keys(packageMetadata.exports)).toEqual(['.']);
-    expect(Object.keys(packageMetadata.publishConfig.exports)).toEqual(['.']);
+    // `./worker` is loaded inside worker threads, apart from the rest.
+    expect(Object.keys(packageMetadata.exports)).toEqual([
+      '.',
+      './worker',
+      './testing',
+    ]);
+    expect(Object.keys(packageMetadata.publishConfig.exports)).toEqual([
+      '.',
+      './worker',
+      './testing',
+    ]);
     expect(existsSync(new URL('../../src/backend.ts', import.meta.url))).toBe(
       false,
     );

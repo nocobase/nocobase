@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { resolveAuthenticationActionError } from '../../actions/errors.js';
 import enUS from '../../locales/en-US.js';
@@ -19,6 +19,37 @@ const chinese = (key: string, defaultValue: string) =>
   (zhCN.errors as Record<string, string>)[key] ?? defaultValue;
 
 describe('resolveAuthenticationActionError', () => {
+  it('loads none of the plugin’s locales, which each language loads on its own', async () => {
+    vi.resetModules();
+    vi.doMock('../../locales/en-US.js', () => {
+      throw new Error('The English locale was loaded.');
+    });
+    try {
+      const errors = await import('../../actions/errors.js');
+      expect(
+        errors.resolveAuthenticationActionError(
+          fetchError(403, 'Forbidden', { code: 'SESSION_NOT_FRESH' }),
+        )?.message,
+      ).toBe(enUS.errors.SESSION_NOT_FRESH);
+    } finally {
+      vi.doUnmock('../../locales/en-US.js');
+    }
+  });
+
+  it.each([
+    'SESSION_EXPIRED',
+    'SOCIAL_ACCOUNT_ALREADY_LINKED',
+    'LINKED_ACCOUNT_ALREADY_EXISTS',
+    'CREDENTIAL_ACCOUNT_NOT_FOUND',
+  ] as const)('has its own message for Better Auth’s %s', (code) => {
+    expect(
+      resolveAuthenticationActionError(
+        fetchError(400, 'Bad Request', { code }),
+        chinese,
+      ),
+    ).toEqual({ code, message: zhCN.errors[code] });
+  });
+
   it('returns nothing without an error', () => {
     expect(resolveAuthenticationActionError(undefined)).toBeUndefined();
   });
@@ -33,6 +64,9 @@ describe('resolveAuthenticationActionError', () => {
       '当前访问地址未受信任。请检查 config.yml 中的 app.publicOrigin，重启应用后重试。',
     ],
     ['USERNAME_IS_ALREADY_TAKEN', 422, '这个用户名已被占用。'],
+    ['SESSION_NOT_FRESH', 403, '为了账号安全，请退出后重新登录，再试一次。'],
+    ['ACCOUNT_NOT_FOUND', 400, '找不到这个账号，请刷新页面后重试。'],
+    ['APP_ACCESS_DENIED', 403, '你的账号没有访问这个应用的权限。'],
   ])('localizes the server code %s', (code, status, message) => {
     const error = fetchError(status, 'Unauthorized', {
       code,

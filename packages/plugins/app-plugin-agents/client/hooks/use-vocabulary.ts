@@ -34,7 +34,7 @@ export function useText(): (
   text: I18nText | null | undefined,
   fallback: string,
 ) => string {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return useCallback(
     (text, fallback) =>
       text ? t(text.key, { ns: text.ns, defaultValue: fallback }) : fallback,

@@ -16,6 +16,7 @@ import {
   AlertDialogCancel,
 } from '#components/ui/alert-dialog';
 
+/** Shows a translated settings error and the supported recovery action. */
 export function SettingsError({
   error,
   retry,
@@ -25,7 +26,7 @@ export function SettingsError({
   readonly retry?: () => void;
   readonly inline?: boolean;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   if (!error) return null;
   const status: unknown =
     typeof error === 'object' && error !== null
@@ -61,7 +62,7 @@ export function SettingsError({
         </Button>
       )}
       {retry && ![400, 401, 403, 404, 409].includes(Number(status)) && (
-        <Button variant='outline' size='sm' onClick={retry}>
+        <Button type='button' variant='outline' size='sm' onClick={retry}>
           {t('settings.retry')}
         </Button>
       )}
@@ -75,8 +76,9 @@ export function SettingsError({
     </Alert>
   );
 }
+/** Provides a loading placeholder for a settings editor. */
 export function SettingsLoading(): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   return (
     <div aria-label={t('settings.loading')} className='flex flex-col gap-3'>
       <Skeleton className='h-10 w-full' />
@@ -85,6 +87,7 @@ export function SettingsLoading(): ReactElement {
     </div>
   );
 }
+/** Confirms an operation before calling its handler. */
 export function ConfirmAction({
   open,
   title,
@@ -104,7 +107,7 @@ export function ConfirmAction({
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   return (
     <AlertDialog
       open={open}
@@ -130,5 +133,37 @@ export function ConfirmAction({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/** The last item of a paged list (`<ul>`) while more remain: loads the next page, and shows how many are listed so far. */
+export function LoadMoreButton({
+  shown,
+  total,
+  loading,
+  onClick,
+}: {
+  readonly shown: number;
+  readonly total: number;
+  readonly loading: boolean;
+  readonly onClick: () => void;
+}): ReactElement | null {
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
+  if (shown >= total) return null;
+  return (
+    <li className='p-1'>
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        className='w-full'
+        disabled={loading}
+        onClick={onClick}
+      >
+        {loading
+          ? t('settings.loadingMore')
+          : t('settings.loadMore', { shown, total })}
+      </Button>
+    </li>
   );
 }

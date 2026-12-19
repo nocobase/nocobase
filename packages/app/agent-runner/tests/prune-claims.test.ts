@@ -53,16 +53,18 @@ describe('claiming and pruning the shared store', () => {
   const daemon = async (
     pruneStore: DaemonOptions['pruneStore'],
     readDisk?: DaemonOptions['readDisk'],
+    heartbeatIntervalMs = FAST_TIMINGS.heartbeatIntervalMs,
   ) => {
     const paths = runnerPaths(home, `${home}-work`);
-    const [connection] = await readConnections(paths);
+    const connections = await readConnections(paths);
+    const [connection] = connections;
     if (connection === undefined) throw new Error('Not registered.');
     const runner = new RunnerDaemon({
       paths,
       settings: await readSettings(paths),
-      connections: [connection],
+      connections,
       adapters: new Map(),
-      timings: FAST_TIMINGS,
+      timings: { ...FAST_TIMINGS, heartbeatIntervalMs },
       log: () => {},
       pruneStore,
       ...(readDisk ? { readDisk } : {}),
@@ -73,6 +75,68 @@ describe('claiming and pruning the shared store', () => {
     daemons.push(runner);
     return runner;
   };
+
+  async function claimDelays(
+    responses: (number | 'claimed' | 'error' | 'wake')[],
+    timeout = 25_000,
+    fallback = 15_000,
+  ) {
+    const runner = await daemon(async () => true);
+    Object.assign(runner['timings'], {
+      pollTimeoutMs: timeout,
+      pollFallbackMs: fallback,
+    });
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const delays: number[] = [];
+    let finished: number | undefined;
+    runner['claimFrom'] = async () => {
+      if (finished !== undefined) delays.push(Date.now() - finished);
+      const response = responses.shift();
+      if (response === undefined) {
+        runner['stopping'].abort();
+        return 0;
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, typeof response === 'number' ? response : 50),
+      );
+      finished = Date.now();
+      if (response === 'error') throw new Error('offline');
+      if (response === 'wake') runner['wake']();
+      return response === 'claimed' ? 1 : 0;
+    };
+    const loop = runner['claim']();
+    await vi.runAllTimersAsync();
+    await loop;
+    vi.useRealTimers();
+    return delays;
+  }
+
+  it('reconnects after normal early wakes and backs off only from the third fast empty poll', async () => {
+    expect(await claimDelays([1500, 100, 100, 50, 50, 50, 50, 50, 50])).toEqual(
+      [0, 0, 0, 1000, 2000, 4000, 8000, 15000, 15000],
+    );
+  });
+
+  it.each([1000, 25000, 'claimed', 'wake', 'error'] as const)(
+    'resets the empty streak on %s without stacking delays',
+    async (response) => {
+      expect(await claimDelays([50, 50, 50, response, 50, 50])).toEqual([
+        0,
+        0,
+        1000,
+        response === 'error' ? 2000 : 0,
+        0,
+        0,
+      ]);
+    },
+  );
+
+  it('scales the short poll threshold and backoff cap for small timeouts', async () => {
+    expect(
+      await claimDelays([50, 50, 200, 50, 50, 100, 99, 99, 99], 200, 200),
+    ).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 200]);
+  });
 
   const abandoned = () => {
     const dir = path.join(`${home}-work`, 'app', 'abandoned-task');
@@ -302,6 +366,87 @@ describe('claiming and pruning the shared store', () => {
     expect(runner['diskPaused']).toBe(false);
     expect(server.lastHeartbeat()?.load).not.toHaveProperty('draining');
     expect(server.lastHeartbeat()?.load.free).toBeGreaterThan(0);
+  });
+
+  it.each([null, { bytes: 1 }])(
+    'wakes waiting claims immediately when the server sets %j',
+    async (minFreeDisk) => {
+      const gb = 1024 ** 3;
+      const read = vi.fn(async () => ({
+        freeBytes: 2 * gb,
+        totalBytes: 100 * gb,
+      }));
+      const runner = await daemon(async () => true, read, 60_000);
+      const link = runner['links'][0]!;
+      server.minFreeDisk = { percent: 10 };
+      await runner.start();
+      await runner['collecting'];
+      expect(server.lastHeartbeat()?.disk?.minFreeBytes).toBe(10 * gb);
+      expect(server.lastHeartbeat()?.load.draining).toBe('diskLow');
+      await waitFor(() => !!runner['slotFreed']);
+      const run = server.enqueue({ subject: { key: 'pressure' } });
+      const reports = server.runners.get('runner-1')!.heartbeats;
+      const before = reports.length;
+      read.mockClear();
+      await runner.heartbeat(link);
+      expect(read).toHaveBeenCalledOnce();
+      expect(reports).toHaveLength(before + 1);
+      expect(run.status).toBe('queued');
+      server.minFreeDisk = minFreeDisk;
+      await runner.heartbeat(link);
+      expect(reports).toHaveLength(before + 3);
+      expect(server.lastHeartbeat()?.disk?.minFreeBytes).toBe(
+        minFreeDisk?.bytes,
+      );
+      expect(server.lastHeartbeat()?.load.draining).toBeUndefined();
+      await waitFor(() => run.complete);
+    },
+  );
+
+  it('drops and restores shared disk reserves as links disconnect, reconnect or lose compatibility', async () => {
+    const second = new FakeServer({ app: { id: 'second', name: 'Second' } });
+    await second.listen();
+    try {
+      await second.seedRunner(home);
+      second.workspaceReporting = { intervalMs: 60_000 };
+      const gb = 1024 ** 3;
+      const runner = await daemon(
+        async () => true,
+        async () => ({ freeBytes: 6 * gb, totalBytes: 100 * gb }),
+      );
+      const strict = runner['links'].find((link) => link.key === 'second')!;
+      const other = runner['links'].find((link) => link !== strict)!;
+      server.minFreeDisk = null;
+      await runner.heartbeat(other);
+      await runner.heartbeat(strict);
+      expect(second.lastHeartbeat()?.disk?.minFreeBytes).toBe(5 * gb);
+      second.minFreeDisk = { percent: 10 };
+      await runner.heartbeat(strict);
+      await runner['collecting'];
+      expect(second.workspaceReports.at(-1)?.disk?.minFreeBytes).toBe(10 * gb);
+      expect(second.lastHeartbeat()?.load.draining).toBe('diskLow');
+      vi.spyOn(strict.client, 'post').mockRejectedValueOnce(
+        new Error('offline'),
+      );
+      await runner.heartbeat(strict);
+      expect(runner['diskPaused']).toBe(false);
+      await runner.heartbeat(strict);
+      expect(second.lastHeartbeat()?.load.draining).toBe('diskLow');
+      second.unsupported = 'verdict';
+      await runner.heartbeat(strict);
+      expect(second.lastHeartbeat()?.load.draining).toBeUndefined();
+      second.unsupported = undefined;
+      await runner.heartbeat(strict);
+      expect(second.lastHeartbeat()?.load.draining).toBe('diskLow');
+      second.authFailure = {
+        route: RUNNER_ROUTES.heartbeat,
+        reason: 'RUNNER_REVOKED',
+      };
+      await runner.heartbeat(strict);
+      expect(runner['diskPaused']).toBe(false);
+    } finally {
+      await second.close();
+    }
   });
 
   it('honors a heartbeat pause that arrives while the claim disk probe is still pending', async () => {

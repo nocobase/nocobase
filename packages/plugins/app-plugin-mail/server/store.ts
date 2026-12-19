@@ -33,7 +33,9 @@ import {
   type MailSyncRun,
   type MailTemplate,
 } from '../shared/mail.js';
+import type { MailMessageListRow } from '../shared/message-rows.js';
 import {
+  type MailAuthorizationBinding,
   type MailAuthorizationTransaction,
   type MailCreateSyncRunInput,
   type MailOutboxRecord,
@@ -85,8 +87,13 @@ export class DatabaseMailStore implements MailStore {
   public async consumeAuthorizationTransaction(
     stateHash: string,
     now: string,
+    binding: MailAuthorizationBinding,
   ): Promise<MailAuthorizationTransaction | undefined> {
-    return this.authorization.consumeAuthorizationTransaction(stateHash, now);
+    return this.authorization.consumeAuthorizationTransaction(
+      stateHash,
+      now,
+      binding,
+    );
   }
 
   public async deleteExpiredAuthorizationTransactions(
@@ -130,8 +137,10 @@ export class DatabaseMailStore implements MailStore {
 
   public async deleteOutboundAttachment(
     attachmentId: string,
+    now: string,
+    remove: () => Promise<void>,
   ): Promise<boolean> {
-    return this.attachments.deleteOutboundAttachment(attachmentId);
+    return this.attachments.deleteOutboundAttachment(attachmentId, now, remove);
   }
 
   public async listTemplates(
@@ -481,6 +490,13 @@ export class DatabaseMailStore implements MailStore {
     return this.messages.listAllMessages(input);
   }
 
+  public async listConversations(
+    userId: string,
+    input: MailListMessagesInput,
+  ): Promise<MailPage<MailMessageListRow>> {
+    return this.messages.listConversations(userId, input);
+  }
+
   public async getMessage(
     userId: string,
     accountId: string,
@@ -811,6 +827,12 @@ export class DatabaseMailStore implements MailStore {
     return this.submissions.clearScheduledSubmission(submissionId);
   }
 
+  public async retryScheduledSubmission(
+    payload: Parameters<MailStore['retryScheduledSubmission']>[0],
+    availableAt: string,
+  ): Promise<void> {
+    return this.submissions.retryScheduledSubmission(payload, availableAt);
+  }
   public async failScheduledSubmission(
     submissionId: string,
     error: MailProviderError,
@@ -830,6 +852,13 @@ export class DatabaseMailStore implements MailStore {
     );
   }
 
+  public renewSubmissionLease(
+    id: string,
+    token: string,
+    expires: string,
+  ): Promise<boolean> {
+    return this.submissions.renewSubmissionLease(id, token, expires);
+  }
   public async recoverExpiredSubmissions(now: string): Promise<number> {
     return this.submissions.recoverExpiredSubmissions(now);
   }

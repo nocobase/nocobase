@@ -155,8 +155,12 @@ export function logMailFailure(
             host: endpoint.host,
             port: endpoint.port,
             secure: endpoint.secure,
-            // Both SDKs opportunistically upgrade when implicit TLS is disabled.
-            starttls: endpoint.secure ? 'disabled' : 'opportunistic',
+            // Without implicit TLS, STARTTLS is required unless the deployment allows plaintext.
+            starttls: endpoint.secure
+              ? 'disabled'
+              : endpoint.policy?.allowPlaintext === true
+                ? 'opportunistic'
+                : 'required',
             rejectUnauthorized: endpoint.rejectUnauthorized ?? true,
           }
         : {}),

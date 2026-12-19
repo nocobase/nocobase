@@ -58,7 +58,7 @@ The agents plugin's own conversation panel, generated from @nocobase/app-plugin-
 - Install: `yes n | pnpm exec shadcn add @nocobase/agent-chat`
 - Installs to: `client/extensions/nocobase-agent-chat/`
 - Plugin dependencies: `@nocobase/app-plugin-agents`, `@nocobase/app-plugin-authorization`, `@nocobase/app-plugin-file`
-- Also installs: `@nocobase/markdown-view`, `@nocobase/agent-run-history`, `@nocobase/agent-composer`, `@nocobase/agent-picker`, `@nocobase/attachment-list`
+- Also installs: `@nocobase/markdown-view`, `@nocobase/agent-run-history`, `@nocobase/agent-composer`, `@nocobase/agent-picker`, `@nocobase/attachment-list`, `@nocobase/drawer`
 - Example: `@nocobase/agent-chat-demo` (`pnpm exec shadcn view @nocobase/agent-chat-demo`)
 - After installing: Generated from the agents plugin's panel (ui-library/scripts/sync-agent-chat.mjs); the plugin already renders this panel, so install the copy only to replace it entirely, with agents({ headerAction: false, panel: false }): the plugin keeps providing ChatProvider (from @nocobase/app-plugin-agents/client/chat) around the signed-in layout, so do not add another; optionally add ChatExtensionsContext for cards among the messages. Render ChatPanel as a sibling of <main> inside a `relative flex` row, ChatHeaderButton in the header and ChatFloatingButton anywhere; add the plugin's chatLinkRoutes(base) for links that open the panel; spread locales/ into client/locales/.
 
@@ -70,7 +70,7 @@ The agent chat workspace: the conversation list, one conversation and its detail
 - Install: `yes n | pnpm exec shadcn add @nocobase/agent-chat-details`
 - Installs to: `client/extensions/nocobase-agent-chat/`
 - Plugin dependencies: none
-- Also installs: `@nocobase/agent-chat`
+- Also installs: `@nocobase/agent-chat`, `@nocobase/drawer`
 - Example: `@nocobase/agent-chat-details-demo` (`pnpm exec shadcn view @nocobase/agent-chat-details-demo`)
 - After installing: Mount ChatWorkspace on a page (selection in the address) and LinkedChatPanel under the same ChatProvider as the simple ChatPanel (selection in the panel store); both are the same workspace. Add application-specific parts through narrow slots: list.heading, list.row (extra, facts, status), list.filters/filter, renderBody, metadata, detailsMetadata and scope; slots[kind] renders a related-work section and renderSummary the summary row. Passive details reuse cached conversation and usage snapshots; no polling is added.
 
@@ -161,7 +161,7 @@ A controlled permission editor for one role in up to three tabs: Menus, a checkb
 
 ### role-list
 
-A role administration table built with the standard DataTable: localized column headers, sortable names and identifiers, protected/custom badges, and pagination. The host supplies authorized rows and edit destinations. Preinstalled in both application templates.
+A role administration table built with the standard DataTable: localized column headers, sortable names and identifiers, protected/custom badges, and pagination. The host supplies authorized rows and edit destinations. Preinstalled in the Default application template.
 
 - Kind: component
 - Install: `yes n | pnpm exec shadcn add @nocobase/role-list`
@@ -180,13 +180,13 @@ Controlled default data scope fields grouped by operation, with independently na
 - Installs to: `client/components/default-access-editor.tsx`
 - Plugin dependencies: none
 - Example: `@nocobase/default-access-editor-demo` (`pnpm exec shadcn view @nocobase/default-access-editor-demo`)
-- After installing: Pass localized labels, a stable rule key, resource choices and scope controls. Explain that default data scopes combine with role-granted scopes for users who already hold the operation permission, and that restriction rules still constrain final access. The host loads authorization/defaultAccess and authorization/defaultAccess/options, enforces settings:authorization.default-access read/create/update/delete, and owns draft preservation, custom filters, validation, confirmation and writes. Existing apps reconcile the editor, default-access pages/model/routes, locales from the updated template. No existing rule is seeded or rewritten on upgrade. Both templates expose one Permission management sidebar entry with Roles and permissions and Default data scopes tabs, without changing their route ids, URLs, settings guards or stored rules. This navigation organization does not add sharing or restriction editors. Keep global default data scopes in the Permission management tabs and omit the contextual shortcut from role editors to avoid confusing global rules with the current role’s scopes. Group scopes with the same stable actionId under one operation heading; each scope retains its independent id, selection, filter and error. The application shares scope captions with its role permission adapter rather than exposing collection identifiers, and preserves original resource/action/scope keys and stored rules.
+- After installing: Pass localized labels, a stable rule key, resource choices and scope controls. The Default access plugin owns `/settings/default-access` with `pageAccess('settings.defaultAccess')`. Its endpoints under `/api/authorization/defaultAccess` require a signed-in person with the corresponding `authorization.defaultAccess` action (`view`, `create`, `edit` or `delete`). The host owns draft preservation, record selection, custom filters, validation, confirmation and writes. Group scopes with the same stable action ID under one heading and preserve each scope's independent selection, filter and error. Omit row filters for creation. Explain that defaults add records for users who hold the operation, so a narrower role scope cannot reduce an all-records default. Restrictions can still limit access.
 
 ## Data display
 
 ### record-link
 
-A native router link for record names and identifiers in tables and lists: foreground text at rest, underline on hover and visible keyboard focus. Preinstalled in both application templates.
+A native router link for record names and identifiers in tables and lists: foreground text at rest, underline on hover and visible keyboard focus. Preinstalled in the Default application template.
 
 - Kind: component
 - Install: `yes n | pnpm exec shadcn add @nocobase/record-link`
@@ -367,7 +367,7 @@ Preserves form input, maps safe field errors and focuses the first editable erro
 
 ### inbox
 
-The /inbox page of @nocobase/app-plugin-notification-in-app, generated from the plugin's own source, for an application that copies the page out to own it entirely: a rail with All, Unread, Pending and the notification categories, a list grouped as Pending, Today and Earlier, a detail pane with read, unread, delete and open, decisions through registered renderers and pending sources, j / k navigation and realtime refresh. Normally register the plugin instead: it provides this page at /inbox and the header inbox button, and is customized through its options, its extension points and routeComponentOverrides.
+The /inbox page of @nocobase/app-plugin-notification-in-app, generated from the plugin's own source, for an application that copies the page out to own it entirely: a two-column workspace whose list column has Pending, Unread and All tabs and one type filter with the notification categories, a list grouped as Pending, Today and Earlier, a detail pane with read, unread, delete and open, decisions through registered renderers and pending sources, j / k navigation and realtime refresh. Normally register the plugin instead: it provides this page at /inbox and the header inbox button, and is customized through its options, its extension points and routeComponentOverrides.
 
 - Kind: block
 - Install: `yes n | pnpm exec shadcn add @nocobase/inbox`
@@ -405,15 +405,15 @@ Application-owned delivery and provider attempt log components backed by the Noc
 
 ### data-table
 
-Standard TanStack Table v8 table with controlled server pagination and sorting, selection and column visibility.
+Standard TanStack Table v8 table with controlled server pagination and sorting, selection and column visibility, plus optional table-settings, filter-tag and search-box extension points.
 
 - Kind: component
 - Install: `yes n | pnpm exec shadcn add @nocobase/data-table`
-- Installs to: `client/components/data-table/column-header.tsx`, `client/components/data-table/data-table.tsx`, `client/components/data-table/filters.tsx`, `client/components/data-table/index.ts`, `client/components/data-table/pagination.tsx`, `client/components/data-table/search.tsx`, `client/components/data-table/sort-menu.tsx`, `client/components/data-table/view-options.tsx`
+- Installs to: `client/components/data-table/column-header.tsx`, `client/components/data-table/conditions.tsx`, `client/components/data-table/data-table.tsx`, `client/components/data-table/filters.tsx`, `client/components/data-table/index.ts`, `client/components/data-table/pagination.tsx`, `client/components/data-table/search.tsx`, `client/components/data-table/sort-menu.tsx`, `client/components/data-table/view-options.tsx`
 - Plugin dependencies: none
-- Also installs: `@nocobase/list-feedback`, `@nocobase/loading`
+- Also installs: `@nocobase/drawer`, `@nocobase/list-feedback`, `@nocobase/loading`
 - Example: `@nocobase/data-table-demo` (`pnpm exec shadcn view @nocobase/data-table-demo`)
-- After installing: Use DataTable with typed columns and getRowId. Server data must use manualPagination and manualSorting with controlled state; never sort or paginate only a fetched page locally. pagination=false renders every supplied row and leaves pagination to the caller. Pass loading={active && request.loading} for an app-owned list: explicit false suppresses unresolved loading feedback while the query is paused, while omitting loading keeps listState-driven feedback. Pass loading for the current request: with rows of the current query it is a background refresh that keeps rows and shows a delayed RefreshIndicator; a new query hides previous rows, keeps their body and pagination height, and never shows the previous page count. Pass listState from resolveListState so loading, empty, failure and permission states stay distinct. Pass loadingIdentity, the current query's stable identity such as its request path, so a new query restarts the 300ms and 10-second display thresholds without remounting the table or losing its kept geometry; the table itself is busy only while it shows retained rows. Pass renderCard for an ordinary business list so phones narrower than 768px show compact cards with the same states, selection and pagination. Pass DataTableSearch (value, onSearch, label) as search, with no separate search button: it applies 300ms after typing pauses and at once on Enter, never mid-IME composition. Pass each filter as a DataTableFilter with its label in filters, with filterCount: they share one toolbar row, and on a phone the filters collapse into an icon Filters button named and badged with the count that opens a bottom sheet; on desktop each filter sits in a compact slot of its own. Pass a result count as summary instead of a row above the table: it ends the toolbar row on desktop and sits above the pagination on a phone. Pass a translated getColumnLabel so phone cards get the icon Sort menu on that row by themselves; do not render another DataTableSortMenu in the toolbar. Each card shows the cell of the actions column (actionsColumnId, 'actions' by default): place renderCard's card.actions in the card's layout, or the table puts it in the card's top-right corner; pass actionsColumnId={null} only for a list whose rows and cards deliberately offer no actions. Spread useTableUrlState into DataTable so its sortableColumns limit header and menu sorting to the URL's sortColumns. Pass filtered with onClearFilters so Clear filters stays on the toolbar row while filtered results show, and give the select column's header checkbox its own aria-label: the visible "Select all on this page" text above the cards is a tap target hidden from assistive technology. Keep the selection column's id as select (or pass selectionColumnId) so its select-all header stays above the cards with a visible label.
+- After installing: Use DataTable with typed columns and getRowId. Server data must use manualPagination and manualSorting with controlled state; never sort or paginate only a fetched page locally. pagination=false renders every supplied row and leaves pagination to the caller. Pass loading={active && request.loading} for an app-owned list: explicit false suppresses unresolved loading feedback while the query is paused, while omitting loading keeps listState-driven feedback. Pass loading for the current request: with rows of the current query it is a background refresh that keeps rows and shows a delayed RefreshIndicator; a new query hides previous rows, keeps their body and pagination height, and never shows the previous page count. Pass listState from resolveListState so loading, empty, failure and permission states stay distinct. Pass loadingIdentity, the current query's stable identity such as its request path, so a new query restarts the 300ms and 10-second display thresholds without remounting the table or losing its kept geometry; the table itself is busy only while it shows retained rows. Do not pass renderCard for an ordinary business list: on phones narrower than 768px it stays a table that scrolls sideways inside its own frame, with header sort, selection, row actions and pagination by tap. Pass renderCard only when the business explicitly needs a card view; phones then show compact cards with the same states, selection and pagination. Pass DataTableSearch (value, onSearch, label) as search, with no separate search button: it applies 300ms after typing pauses and at once on Enter, never mid-IME composition. Pass each filter as a DataTableFilter with its label in filters, with filterCount: they share one toolbar row, and on a phone the filters collapse into an icon Filters button named and badged with the count that opens a bottom sheet; on desktop each filter sits in a compact slot of its own. Pass a result count as summary instead of a row above the table: it ends the toolbar row on desktop and sits above the pagination on a phone. With renderCard, pass a translated getColumnLabel so the phone cards get the icon Sort menu on that row by themselves; do not render another DataTableSortMenu in the toolbar. Each phone card shows the cell of the actions column (actionsColumnId, 'actions' by default): place renderCard's card.actions in the card's layout, or the table puts it in the card's top-right corner; pass actionsColumnId={null} only for a list whose rows and cards deliberately offer no actions. Spread useTableUrlState into DataTable so its sortableColumns limit header and menu sorting to the URL's sortColumns. Pass filtered with onClearFilters so Clear filters stays on the toolbar row while filtered results show, and give the select column's header checkbox its own aria-label: the visible "Select all on this page" text above the cards is a tap target hidden from assistive technology. Keep the selection column's id as select (or pass selectionColumnId) so its select-all header stays above the cards with a visible label. Three optional props are extension points and change nothing when omitted: searchBox renders DataTableSearch from its props in place of search; conditions (DataTableConditions: fields, value, onChange, max) adds a Filter button and one removable tag per temporary condition the host keeps and sends to its list; views (DataTableViews, normally the tableProps of @nocobase/app-plugin-table-views) lays the columns out by its draft (order, visibility, display names, widths, frozen leading columns, row density), resizes columns from their headers when setColumnWidth is given, adds its toolbar controls, and makes phone cards show the visible columns in order under their display names instead of renderCard.
 
 ### list-feedback
 
@@ -511,11 +511,22 @@ A child route presented as a non-modal page covering the content area, keeping t
 - Example: `@nocobase/route-child-page-demo` (`pnpm exec shadcn view @nocobase/route-child-page-demo`)
 - After installing: Return RouteChildPage from the component of a child route. It covers the nearest positioned ancestor, so render a page's own outlet beside its container rather than inside it. A child page that can only render inside another one, such as the child page of a tab, covers that one whole. On a route declaring a child-page presentation the application opens the layer first; this component then adds its content and className to that layer. Like RouteDialog, it asks "Discard changes?" before the back button, a breadcrumb, a link or browser back while a FeedbackForm inside (values and savedValues) or any other form differs from what is saved, and warns before a reload, inside an application's NavigationGuardProvider; write no guard of the page's own. Forms that ask their own question render OwnDiscardQuestion. The question's copy is under routeOverlay.discardTitle, routeOverlay.discardDescription, routeOverlay.keepEditing and routeOverlay.discard.
 
+### drawer
+
+A touch drawer for navigation, filters and pane details. Drag toward the opening edge to dismiss it.
+
+- Kind: component
+- Install: `yes n | pnpm exec shadcn add @nocobase/drawer`
+- Installs to: `client/components/ui/drawer.tsx`
+- Plugin dependencies: none
+- Example: `@nocobase/drawer-demo` (`pnpm exec shadcn view @nocobase/drawer-demo`)
+- After installing: Match swipeDirection to the content side (down for bottom). Translate actions.close in the host namespace.
+
 ## Task Center
 
 ### task-center-ui
 
-Presentational components for a personal task center layered as source → subject → status → task cards: a source navigation with subjects folded under each source, pending counts and a client-side subject search; To do / Done / All tabs; day-grouped task cards whose summary each task type contributes; one-type-at-a-time batch selection with a floating action bar and confirmation; and a right-side detail drawer whose form and actions the task's business supplies. Takes data already shaped and translated; pairs with a task index such as @nocobase/app-plugin-task-center.
+Presentational components for a personal task center layered as source → subject → status → task cards: a source navigation with subjects folded under each source, pending counts and a client-side subject search; To do / Done / All tabs; day-grouped task cards whose summary each task type contributes; one-type-at-a-time batch selection with a floating action bar and confirmation; and a right-side detail drawer whose form and actions the task's business supplies. Takes data already shaped and translated; pairs with an application-owned task index or API.
 
 - Kind: block
 - Install: `yes n | pnpm exec shadcn add @nocobase/task-center-ui`

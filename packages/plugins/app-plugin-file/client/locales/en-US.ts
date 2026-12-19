@@ -1,13 +1,43 @@
 export default {
+  listFeedback: {
+    clear: 'Clear filters',
+    loading: 'Loading',
+    refreshFailed: 'Refresh failed; showing previous data',
+    retry: 'Retry',
+    retrying: 'Retrying…',
+    signIn: 'Sign in',
+    empty: 'No data yet',
+    noResults: 'No results',
+    forbidden: 'Access denied',
+    unauthenticated: 'Session expired',
+    failed: 'Unable to load list',
+  },
+  pendingFeedback: {
+    longWait: 'This is taking longer than usual. You can keep waiting.',
+    working: 'Working…',
+  },
+  status: {
+    loading: 'Loading',
+    refreshing: 'Refreshing',
+  },
   storage: {
     title: 'File storage',
     navDescription:
       'Where uploaded files are stored, and which features store them',
     description: 'View storage settings and the features that use each disk.',
     checkAction: 'Check storage',
-    loading: 'Loading file storage…',
-    loadFailed: 'File storage could not be loaded.',
-    retry: 'Retry',
+    refresh: 'Refresh',
+    refreshErrors: {
+      failed: 'Refresh failed. Showing the last loaded data.',
+      forbidden:
+        'You no longer have permission to view file storage. Showing the last loaded data.',
+      unauthenticated:
+        'Your session has expired. Sign in again to refresh. Showing the last loaded data.',
+    },
+    justNow: 'just now',
+    back: 'Back to file storage',
+    emptyDisks:
+      'No disk is configured. Add one under `drive.disks` in `config.yml` and redeploy.',
     tabs: { disks: 'Storage', usages: 'Features' },
     hints: {
       title_one: '{{count}} notice',
@@ -30,9 +60,9 @@ export default {
       setting: 'Setting',
       value: 'Current value',
       source: 'Source',
+      actions: 'Actions',
     },
     default: 'Default',
-    details: 'Details',
     usageCount_one: '{{count}} feature',
     usageCount_other: '{{count}} features',
     drivers: {
@@ -45,6 +75,8 @@ export default {
       inApp: '{{path}} (in the application directory)',
       outsideApp: 'Outside the application directory',
       bucketMissing: 'bucket not set',
+      endpoint: 'endpoint {{host}}',
+      domain: 'domain {{host}}',
       unknown: 'Set in code',
     },
     visibility: {
@@ -59,7 +91,6 @@ export default {
       public: 'Public URL',
       signed: 'Signed URL that expires',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: 'Read and write OK',
       failed: 'Check failed',
@@ -96,10 +127,39 @@ export default {
     howToChange: 'How to change',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) and custom drivers are supported too. Redeploy after the change, and raise the reverse proxy’s request body limit to at least the max file size.',
+    snippet: {
+      copy: 'Copy',
+      copied: 'Copied',
+      copyFailed: 'Could not copy',
+      default: 'new uploads go here; existing files are not moved',
+      location: 'a directory, relative to the application directory',
+      endpoint: 'only for an S3-compatible service',
+      ossRegion: 'always oss-<region>',
+      ossDomain: 'optional custom HTTPS domain',
+      custom: "this disk's driver is defined in code",
+      maxFileSize: 'largest file allowed, in MB',
+      s3Credentials:
+        "leave out to use the AWS SDK's default chain, such as an IAM role",
+      ossCredentials:
+        'or provider: aliyun-ecs-ram-role instead of the keys, never both',
+    },
     check: {
       title: 'Check',
       run: 'Check',
       rerun: 'Check again',
+      all: 'Check all disks',
+      allRunning: 'Checking disks…',
+      runDisk: 'Check {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'All disks checked. OK: {{ok}}. Failed or not run: {{failed}}.',
+      leftBehind:
+        'The temporary file {{key}} is still on the disk. Remove it by hand.',
+      stepStatus: {
+        passed: 'Passed',
+        failed: 'Failed',
+        skipped: 'Skipped',
+      },
       running: 'Checking…',
       failed: 'The check could not be run.',
       never:
@@ -142,7 +202,8 @@ export default {
     diskConfigDefault: '{{path}} → Default ({{disk}})',
     plugin: '{{plugin}} plugin',
     application: 'Application',
-    filesValue: '{{files}} files · {{size}}',
+    filesValue_one: '{{files}} file · {{size}}',
+    filesValue_other: '{{files}} files · {{size}}',
     filesUnavailable: 'Could not be counted',
     empty: {
       title: 'No feature stores files yet',

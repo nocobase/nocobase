@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { ConversationLinkSchema } from '../server/routes/schemas.js';
+import { ConversationLinkSchema } from '../server/route-support/schemas.js';
 
 it('preserves optional target update times without requiring them on older link kinds', () => {
   const link = {
@@ -20,6 +20,7 @@ it('preserves optional target update times without requiring them on older link 
   expect(ConversationLinkSchema.parse(link)).toEqual(link);
   const updated = {
     ...link,
+    title: { 'zh-CN': '设备', 'en-US': 'Devices' },
     view: { ...link.view, targetUpdatedAt: '2026-11-01T01:00:00Z' },
   };
   expect(ConversationLinkSchema.parse(updated)).toEqual(updated);

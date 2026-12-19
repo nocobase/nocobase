@@ -1,4 +1,6 @@
 import type { ServiceContainer } from '@nocobase/service-provider';
+import type { NotificationSettingInput } from '../shared/settings.js';
+import type { NotificationTemplateContent } from '../shared/templates.js';
 import type { NotificationTarget } from '../shared/target.js';
 import type {
   NotificationI18nText,
@@ -14,6 +16,9 @@ export interface ChannelConfig {
 
 export interface ChannelContext {
   readonly channelName: string;
+  /** Configured application address for channels that link to internal routes. */
+  readonly publicOrigin?: string;
+  readonly publicBasePath?: string;
   readonly container: ServiceContainer;
 }
 
@@ -45,14 +50,11 @@ export type ChannelCapabilities = NotificationProviderCapabilities;
  * What `notify()` asks a channel to deliver: one notification of a kind, already rendered, before the channel turns it
  * into its own message with `compose()`.
  */
-export interface NotificationContent {
+export interface NotificationContent extends NotificationTemplateContent {
   /** The notification kind, such as `approval.requested`. */
   readonly kind: string;
   /** The kind's category key, such as `approval`; absent for a channel test send. */
   readonly category?: string;
-  readonly title: string;
-  readonly body: string;
-  readonly html?: string;
   /** Where opening the notification leads. */
   readonly target?: NotificationTarget;
   /** The record the notification is about. */
@@ -91,6 +93,12 @@ export interface ChannelInstance<
    * `email` or `id`, in that order.
    */
   recipientKey?(recipient: TRecipient): string;
+  /**
+   * What an administrator should fix in this channel's configuration, shown on the settings page beside the channel,
+   * such as a missing signing secret. A problem with `blocksTest` also turns the channel's test off, with the problem as
+   * the reason. Cheap and side-effect free: called whenever the settings page lists channels, never to send.
+   */
+  diagnose?(): readonly ChannelIssue[];
   validateMessage(
     input: unknown,
   ): ValidatedChannelMessage<TMessage, TRecipient>;
@@ -105,6 +113,103 @@ export interface ChannelInstance<
 export interface ChannelConfigSummaryItem {
   readonly label: string | NotificationI18nText;
   readonly value: string;
+  /**
+   * Whether the setting has a value, for a credential or an optional setting. When given, the settings page shows
+   * "Set" or "Not set" instead of `value`, and a credential's `value` stays a mask.
+   */
+  readonly status?: 'set' | 'unset';
+}
+
+/** A problem in one channel's configuration, as `diagnose()` reports it. */
+export interface ChannelIssue {
+  /** What is wrong and how to fix it, in a sentence. `{{link}}` marks where `link` appears in it. */
+  readonly message: string | NotificationI18nText;
+  /** The channel cannot send a test until it is fixed. */
+  readonly blocksTest?: boolean;
+  /** The place on the settings page that fixes it, linked in the message. */
+  readonly link?: NotificationSettingsLink;
+}
+
+/** A place on the notification settings page: a tab, and the setting to focus there. */
+export interface NotificationSettingsLink {
+  /** The link's text. */
+  readonly text: string | NotificationI18nText;
+  readonly tab: 'channels' | 'kinds' | 'deliveries' | 'runtime';
+  /** The key of the setting to scroll to and focus, such as `push.contact`. */
+  readonly field?: string;
+}
+
+/**
+ * One setting the settings page edits, as a channel type declares it. Its texts are plain strings or translation keys
+ * of the declaring plugin's server locales, resolved in the request's language.
+ */
+export interface NotificationSettingField {
+  /**
+   * A channel field's path below the channel's entry in `notification.channels`, such as `auth.pass`; a runtime
+   * setting's full configuration path, such as `push.contact`. The configuration must declare the path writable for
+   * it to be changed, and treats it as a secret by its own rules whatever `input` says.
+   */
+  readonly key: string;
+  readonly label: string | NotificationI18nText;
+  readonly input: NotificationSettingInput;
+  /** A channel cannot be added without it. A secret is only required when the channel is added. */
+  readonly required?: boolean;
+  readonly description?: string | NotificationI18nText;
+  readonly placeholder?: string;
+  readonly options?: readonly {
+    readonly value: string;
+    readonly label: string | NotificationI18nText;
+  }[];
+  /** The options are the entry names under this configuration path, such as `mailers` or `jobs.backends`. */
+  readonly optionsFrom?: string;
+  /** Shown under the form's Advanced section. */
+  readonly advanced?: boolean;
+  /** Shown only while the form's `field` has this value. */
+  readonly when?: { readonly field: string; readonly equals: string };
+  readonly min?: number;
+  readonly max?: number;
+  /** How many configuration units one shown unit is: `1000` shows milliseconds as seconds. */
+  readonly scale?: number;
+  readonly unit?: string | NotificationI18nText;
+  /** A button fills the field with a new value: `p256PrivateKey` makes a VAPID private key. */
+  readonly generate?: 'p256PrivateKey';
+  /** A switch shown on the row of this other field, to the right of its input, such as TLS beside the port. */
+  readonly beside?: string;
+}
+
+/** Application-wide settings a channel type uses, shown as one group under Runtime settings. */
+export interface NotificationSettingsGroup {
+  readonly key: string;
+  readonly title: string | NotificationI18nText;
+  readonly description?: string | NotificationI18nText;
+  /** Each `key` is a full configuration path, such as `push.privateKey`. */
+  readonly fields: readonly NotificationSettingField[];
+}
+
+/**
+ * A channel type whose settings live in a named entry of another configuration section, such as `mailers.<name>`, which
+ * other parts of the application may use too. The channel saves only its type and the entry's name under
+ * `reference`. Adding one on the settings page creates the entry under the channel's name in the same save; changing
+ * it changes the entry; deleting it removes the entry too, and is refused while anything else still uses the entry.
+ */
+export interface ChannelSettingsEntry {
+  /** The section holding the entries, such as `mailers`. */
+  readonly section: string;
+  /** The channel field naming its entry, such as `mailer`. Unset, the channel uses the section's default entry. */
+  readonly reference: string;
+  /** The key in the section naming the default entry, such as `default`. The first entry added becomes the default. */
+  readonly defaultKey?: string;
+  /** The switch field of the form that makes the entry the default; it is saved as the section's default. */
+  readonly defaultField?: string;
+  /**
+   * What else uses entry `name`, one name each, such as "Password reset"; channels are counted by the settings page
+   * itself. `isDefault` tells whether the entry is the section's default.
+   */
+  usedBy?(
+    config: { get<TValue = unknown>(path: string): TValue | undefined },
+    name: string,
+    isDefault: boolean,
+  ): readonly (string | NotificationI18nText)[];
 }
 
 /** The constructor and static contract checked by registerChannelType(). */
@@ -124,6 +229,20 @@ export interface ChannelTypeClass<
    * notification settings. Without it the settings page shows only the type.
    */
   summarize?(config: TConfig): readonly ChannelConfigSummaryItem[];
+  /**
+   * What an administrator fills in to add or change a channel of this type on the settings page, besides its name and
+   * whether it is enabled. Without it, channels of the type are shown but not added or changed there.
+   */
+  readonly fields?: readonly NotificationSettingField[];
+  /**
+   * Where `fields` are saved when they belong to an entry of another configuration section that the channel names,
+   * such as an email channel's mailer under `mailers`.
+   */
+  readonly settingsEntry?: ChannelSettingsEntry;
+  /** Shown and changed on the settings page, but no longer offered for a new channel. */
+  readonly legacy?: boolean;
+  /** Application-wide settings the type uses, changed under the settings page's Runtime settings. */
+  readonly settings?: NotificationSettingsGroup;
   validateConfig?(config: TConfig): void;
   new (
     context: ChannelContext,

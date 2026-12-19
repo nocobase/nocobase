@@ -8,6 +8,7 @@ import {
 import type { ConnectionSummary } from '../server/types.js';
 
 const SECRETS = [
+  'do-not-leak-connect-string',
   'do-not-leak-password',
   'do-not-leak-user',
   'PEM-DO-NOT-LEAK',
@@ -80,6 +81,32 @@ const configurations = {
     database: 'erp',
     ...credentials,
   },
+  // Commercial dialects ship as their own packages; this plugin names none of them.
+  kingbase: {
+    dialect: 'kingbase',
+    host: 'do-not-leak-host',
+    port: 54321,
+    database: 'app_prod',
+    schema: 'public',
+    ...credentials,
+  },
+  dameng: {
+    dialect: 'dameng',
+    host: 'do-not-leak-host',
+    port: 5236,
+    schema: 'APP',
+    connectString: 'dm://do-not-leak-connect-string',
+    ...credentials,
+  },
+  oceanbase: {
+    dialect: 'oceanbase',
+    host: 'do-not-leak-host',
+    port: 2881,
+    database: 'shop',
+    socketPath: '/tmp/do-not-leak.sock',
+    ssl: { key: 'PEM-DO-NOT-LEAK' },
+    ...credentials,
+  },
   // A dialect package this plugin has never seen, carrying its own secret.
   future: {
     dialect: 'futuredb',
@@ -120,7 +147,24 @@ describe('describeConnection', () => {
     ).toEqual([]);
   });
 
-  it('reports base fields only for a dialect it does not know', () => {
+  it.each([
+    ['kingbase', { databaseName: 'app_prod', schemas: ['public'] }],
+    ['dameng', { schemas: ['APP'] }],
+    ['oceanbase', { databaseName: 'shop' }],
+  ] as const)(
+    'reads the generic database and schema of %s without naming the dialect',
+    (name, expected) => {
+      const summary = describeConnection(name, configurations[name], 'main');
+      const { databaseName, schemas } = summary;
+      expect({ databaseName, schemas }).toEqual({
+        databaseName: undefined,
+        schemas: undefined,
+        ...expected,
+      });
+    },
+  );
+
+  it('reports base fields only for a dialect without a database or schema', () => {
     expect(describeConnection('odd', configurations.future, 'main')).toEqual({
       name: 'odd',
       isDefault: false,

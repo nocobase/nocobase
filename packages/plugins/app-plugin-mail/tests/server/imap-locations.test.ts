@@ -165,7 +165,11 @@ vi.mock('imapflow', () => {
         },
       };
     }
-    public on(): void {}
+    public usable = true;
+    private onError?: (error: Error) => void;
+    public on(event: string, listener: (error: Error) => void): void {
+      if (event === 'error') this.onError = listener;
+    }
     public async connect(): Promise<void> {
       if (!server.allowNetwork)
         throw new Error('Migration must not connect to IMAP');
@@ -174,6 +178,7 @@ vi.mock('imapflow', () => {
       server.logouts += 1;
     }
     public close(): void {
+      this.usable = false;
       server.closes += 1;
     }
     public async status(path: string): Promise<unknown> {
@@ -228,10 +233,17 @@ vi.mock('imapflow', () => {
       emailId?: string;
       header?: Record<string, string | boolean>;
       or?: { emailId?: string; header?: Record<string, string | boolean> }[];
-    }): Promise<number[]> {
+    }): Promise<number[] | false> {
       await this.exec('UID SEARCH', []);
-      const result = server.onSearch?.();
-      if (result !== undefined) return result as number[];
+      let result;
+      try {
+        result = server.onSearch?.();
+      } catch (error) {
+        if ((error as { code?: string }).code !== 'LineTooLarge') throw error;
+        this.onError?.(error as Error);
+        return false;
+      }
+      if (result !== undefined) return result;
       const folder = this.selected();
       const identities =
         query.or ?? (query.emailId || query.header ? [query] : []);
@@ -1676,6 +1688,7 @@ describe('IMAP operations on verified copies', () => {
     );
     const attachment = message!.attachments[0];
     const logouts = server.logouts;
+    const closes = server.closes;
     const content = await service().getAttachment(
       owner,
       accountId,
@@ -1685,7 +1698,8 @@ describe('IMAP operations on verified copies', () => {
     // The connection stays open while the stream is in use.
     expect(server.logouts).toBe(logouts);
     await content.stream.cancel();
-    expect(server.logouts).toBe(logouts + 1);
+    expect(server.closes).toBe(closes + 1);
+    expect(server.logouts).toBe(logouts);
 
     const adapter = await adapters.resolve(
       (await store.getAccount(accountId))!,
@@ -3041,6 +3055,20 @@ describe('IMAP final scope and mutation safety', () => {
         ?.status,
     ).toBe('valid');
   });
+  it('falls back to UID FETCH when SEARCH exceeds the line limit', async () => {
+    server.capabilities.add('OBJECTID');
+    folder('INBOX');
+    deliver('INBOX', { raw: raw('<large@example.com>'), emailId: 'LARGE' });
+    server.onSearch = () => {
+      throw Object.assign(new Error('Large line'), { code: 'LineTooLarge' });
+    };
+    await sync();
+    expect(await messages()).toHaveLength(1);
+    server.folders.get('INBOX')!.uidNext += 10000;
+    deliver('INBOX', { raw: raw('<later@example.com>'), emailId: 'LATER' });
+    await sync({ mode: 'incremental' });
+    expect(await messages()).toHaveLength(2);
+  });
   it('does not authorize cleanup from an incomplete final SEARCH', async () => {
     server.capabilities.add('OBJECTID');
     folder('INBOX');
@@ -3806,6 +3834,31 @@ describe('IMAP selected-copy move and durable protection', () => {
       expect(server.transfers).toHaveLength(1);
     },
   );
+  it('reconciles an abandoned move without repeating the remote command', async () => {
+    const original = await prepare(true, true);
+    server.loseResponse = true;
+    await expect(move(original, 'INBOX')).rejects.toMatchObject({
+      reason: 'MAIL_IMAP_MOVE_OUTCOME_UNKNOWN',
+    });
+    server.loseResponse = false;
+    await database
+      .query()
+      .updateTable('mailMessageImapLocations')
+      .set({ updatedAt: new Date(Date.now() - 600000).toISOString() })
+      .where('messageId', '=', original.id)
+      .where('status', '=', 'pending')
+      .execute();
+    await sync({ mode: 'incremental' });
+    expect(await messages()).toContainEqual(
+      expect.objectContaining({ id: original.id, note: 'Keep my note' }),
+    );
+    expect(
+      (await messages())
+        .find((item) => item.id === original.id)
+        ?.locations.some((item) => item.status === 'pending'),
+    ).toBe(false);
+    expect(server.transfers).toHaveLength(1);
+  });
   it('accepts the untagged COPYUID from native MOVE without UIDPLUS', async () => {
     const original = await prepare(true);
     server.mapping = 'untagged';

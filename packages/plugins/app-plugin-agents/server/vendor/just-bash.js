@@ -1,9 +1,8 @@
-// Development resolves the pinned package. The build replaces this entry with the lightweight bundle.
-// Keep runtime exports aligned with just-bash.d.ts and scripts/bundle-just-bash.mjs.
+// Workspace development shim. Published code imports the compiled vendor bundle.
 export {
   Bash,
   createCommandContext,
   defineCommand,
   getCommandNames,
   InMemoryFs,
-} from 'just-bash';
+} from '../../scripts/just-bash-entry.js';

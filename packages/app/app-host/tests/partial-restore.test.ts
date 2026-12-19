@@ -450,6 +450,29 @@ describe.each(['in-process', 'IPC'])('partial restore over %s', (channel) => {
     ).rejects.toMatchObject({ code: 'HOST_DRAINING' });
   });
 
+  it('keeps healthy Apps on targeted rotation recovery', async () => {
+    const set = {
+      scope,
+      partial: true,
+      rotationRecovery: true,
+      revision: 1,
+      deployments: [deployment('healthy')],
+    };
+    const first = await management.restoreDeploymentSet(set);
+    const second = await management.restoreDeploymentSet({
+      ...set,
+      revision: 2,
+      deployments: [deployment('other')],
+    });
+    expect(second.status.hostId).toBe((await management.describeHost()).hostId);
+    expect(
+      second.status.deployments.find((item) => item.appId === 'healthy'),
+    ).toMatchObject({
+      observedState: 'running',
+      revision: first.status.deployments[0].revision,
+    });
+  });
+
   it('keeps the legacy errors and ignores partial on apply', async () => {
     const set = { scope, revision: 1, deployments: [deployment('valid')] };
     const badPath = {

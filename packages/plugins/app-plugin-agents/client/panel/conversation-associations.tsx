@@ -1,9 +1,11 @@
+import { type ReactElement } from 'react';
+import { useNavigate } from 'react-router';
+import { useTranslation } from '@nocobase/i18n/client';
 import {
-  createContext,
-  useContext,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+  useAssociationOptions,
+  useAssociationKinds,
+  type AssociationSectionProps,
+} from '../chat.js';
 import {
   useConversationLinks,
   useRemoveConversationLink,
@@ -14,48 +16,13 @@ import { LinkIcon, PanelRightIcon, UnlinkIcon } from 'lucide-react';
 import { Button } from '../components/ui/button.js';
 import { useChatTranslation } from './chat-i18n.js';
 
-export interface AssociationSectionProps {
-  readonly conversationId: string;
-  readonly links: readonly ConversationLink[];
-  readonly onOpen?: ((link: ConversationLink) => boolean | void) | undefined;
-}
-export interface ConversationAssociationSlot {
-  readonly label: string;
-  /** Shown before the label in the details' section heading. */
-  readonly icon?: ReactNode;
-  readonly hidden?: boolean;
-  /** Omitted: the kind keeps the default rows under its own label. */
-  readonly render?: (props: AssociationSectionProps) => ReactNode;
-}
-export interface ConversationAssociationOptions {
-  readonly slots?: Readonly<Record<string, ConversationAssociationSlot>>;
-  readonly renderSummary?:
-    | ((
-        props: AssociationSectionProps & { readonly onOpenDetails: () => void },
-      ) => ReactNode)
-    | undefined;
-  readonly onOpen?: ((link: ConversationLink) => boolean | void) | undefined;
-}
-const AssociationContext = createContext<ConversationAssociationOptions>({});
-export function ConversationAssociationsProvider({
-  children,
-  ...options
-}: ConversationAssociationOptions & {
-  readonly children: ReactNode;
-}): ReactElement {
-  const inherited = useContext(AssociationContext);
-  return (
-    <AssociationContext.Provider
-      value={{
-        ...inherited,
-        ...options,
-        slots: { ...inherited.slots, ...options.slots },
-      }}
-    >
-      {children}
-    </AssociationContext.Provider>
-  );
-}
+export {
+  ConversationAssociationsProvider,
+  type ConversationAssociationOptions,
+  type AssociationSectionProps,
+  type ConversationAssociationSlot,
+} from '../chat.js';
+
 export function ConversationAssociationSummary({
   conversationId,
   onOpenDetails,
@@ -63,7 +30,7 @@ export function ConversationAssociationSummary({
   readonly conversationId: string;
   readonly onOpenDetails: () => void;
 }): ReactElement | null {
-  const options = useContext(AssociationContext);
+  const options = useAssociationOptions();
   const { t } = useChatTranslation();
   const links = useConversationLinks(conversationId).data ?? [];
   if (!links.length) return null;
@@ -117,8 +84,10 @@ export function ConversationAssociations({
   readonly conversationId: string;
   readonly onOpen?: ((link: ConversationLink) => boolean | void) | undefined;
 }): ReactElement {
-  const options = useContext(AssociationContext);
+  const options = useAssociationOptions();
   const links = useConversationLinks(conversationId).data ?? [];
+  const registered = useAssociationKinds();
+  const { t, i18n } = useTranslation();
   const groups = new Map<string, ConversationLink[]>();
   for (const link of links) {
     if (!link.view) continue;
@@ -126,12 +95,26 @@ export function ConversationAssociations({
     group.push(link);
     groups.set(link.kind, group);
   }
-  const open = onOpen ?? options.onOpen;
   return (
     <>
       {[...groups].map(([kind, items]) => {
-        const slot = options.slots?.[kind];
-        if (slot?.hidden) return null;
+        const local = options.slots?.[kind];
+        const global = registered(kind);
+        const slot = { ...global, ...local };
+        if (slot.hidden) return null;
+        const open =
+          onOpen ?? local?.onOpen ?? options.onOpen ?? global?.onOpen;
+        const title = slot.label ?? items[0]?.title;
+        const label = () => {
+          if (!title) return kind;
+          if (typeof title === 'function') return title(t);
+          if (typeof title === 'string') return title;
+          if ('key' in title)
+            return title.ns === '' ? title.key : t(title.key, { ns: title.ns });
+          return (
+            title[i18n.language] ?? title['en-US'] ?? Object.values(title)[0]
+          );
+        };
         return (
           <section
             key={kind}
@@ -139,13 +122,13 @@ export function ConversationAssociations({
             data-association-kind={kind}
           >
             <h3 className='flex items-center gap-1.5 text-sm font-semibold'>
-              {slot?.icon}
-              {slot?.label ?? kind}
+              {slot.icon}
+              {label() || kind}
               <span className='font-medium text-muted-foreground tabular-nums'>
                 {items.length}
               </span>
             </h3>
-            {slot?.render ? (
+            {slot.render ? (
               slot.render({ conversationId, links: items, onOpen: open })
             ) : (
               <DefaultAssociations
@@ -160,11 +143,16 @@ export function ConversationAssociations({
     </>
   );
 }
+function isRelative(url: string): boolean {
+  return !/^(?:[a-z][a-z\d+.-]*:|[\\/]{2})/iu.test(url.trim());
+}
+
 function DefaultAssociations({
   conversationId,
   links,
   onOpen,
 }: AssociationSectionProps): ReactElement {
+  const navigate = useNavigate();
   const remove = useRemoveConversationLink(conversationId);
   const { t } = useChatTranslation();
   return (
@@ -176,19 +164,32 @@ function DefaultAssociations({
             className='flex min-w-0 items-center gap-2 px-2 py-1 text-xs'
           >
             <a
-              href={link.view!.url ? resolveAppUrl(link.view!.url) : undefined}
+              href={
+                link.view!.url
+                  ? isRelative(link.view!.url)
+                    ? resolveAppUrl(link.view!.url)
+                    : link.view!.url
+                  : undefined
+              }
               aria-label={`${link.view!.key ?? ''} ${link.view!.title}`.trim()}
               className='flex min-w-0 flex-1 flex-col gap-0.5'
               onClick={(event) => {
+                const url = link.view?.url;
                 if (
-                  onOpen &&
-                  event.button === 0 &&
-                  !event.metaKey &&
-                  !event.ctrlKey &&
-                  !event.shiftKey &&
-                  !event.altKey
-                ) {
-                  if (onOpen(link) !== false) event.preventDefault();
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.altKey ||
+                  (url && !isRelative(url))
+                )
+                  return;
+                if (onOpen && onOpen(link) !== false) {
+                  event.preventDefault();
+                } else if (url) {
+                  event.preventDefault();
+                  void navigate(url.startsWith('/') ? url : '/' + url);
                 }
               }}
             >

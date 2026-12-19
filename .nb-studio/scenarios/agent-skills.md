@@ -45,6 +45,27 @@ function: Agent skills
     "title": "An administrator deletes a disposable skill",
     "expected": "The deleted skill disappears from the Skills list.",
     "permission": true
+  },
+  {
+    "key": "agent-skills.find",
+    "title": "A member finds a skill and sees whether it is attached globally",
+    "expected": "The skills table has a Global column tagging skills every run gets; searching by name or description and filtering by global attachment narrow it, 20 per page, and Clear filters shows all again."
+  },
+  {
+    "key": "agent-skills.keep-draft",
+    "title": "An editor keeps an unsaved skill draft when the skill changes elsewhere",
+    "expected": "While editing a skill, switching its global attachment or another person saving a new version keeps the typed draft on screen, shows the newer-version banner and holds back Save new version until the latest version is loaded."
+  },
+  {
+    "key": "agent-skills.leave-draft",
+    "title": "An editor is asked before leaving an unsaved skill draft",
+    "expected": "With a new skill or an edited skill not yet saved, following a link, the breadcrumb or the browser's Back asks Discard changes? and Keep editing leaves the draft as typed; reloading the tab shows the browser's leave warning."
+  },
+  {
+    "key": "agent-skills.create-permission",
+    "title": "A member who only reads skills opens the new skill page",
+    "expected": "Opening /settings/skills/new without permission to manage skills shows that creating a skill needs that permission and a link back to the skills list, with no editor; a member who manages skills sees the editor.",
+    "permission": true
   }
 ]
 ```

@@ -128,3 +128,38 @@ it.each([
     expect(document.querySelector('[data-seq="1"]')).toHaveTextContent('Coder');
   },
 );
+
+it('leaves how a reply ended to the conversation and keeps what blocks writing above the composer', async () => {
+  const runtime = await createTestI18nRuntime({
+    namespaces: { '@nocobase/app-plugin-agents': enUS },
+  });
+  const view = render(
+    <TestI18nProvider runtime={runtime}>
+      <AgentNotice
+        conversation={{
+          ...conversation,
+          execution: { status: 'idle', outcome: 'failed' },
+        }}
+      />
+      <AgentNotice
+        conversation={{
+          ...conversation,
+          execution: { status: 'idle', requiresEffectReview: true },
+        }}
+      />
+    </TestI18nProvider>,
+  );
+  expect(view.container).toBeEmptyDOMElement();
+  view.rerender(
+    <TestI18nProvider runtime={runtime}>
+      <AgentNotice
+        conversation={{
+          ...conversation,
+          execution: { status: 'idle', outcome: 'failed' },
+          availability: { online: false, reason: 'noRunner', onlineRunners: 0 },
+        }}
+      />
+    </TestI18nProvider>,
+  );
+  expect(screen.getByTestId('chat-offline')).toBeVisible();
+});

@@ -4,7 +4,9 @@
  * System settings mount (`agentsSettingsRoutes`). A page's links to its own children and parent resolve relative to
  * its route instead, so they follow any mount.
  */
+import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
 import { createContext, useContext, type Context } from 'react';
+import { UNSAFE_LocationContext } from 'react-router';
 
 export interface AgentsMount {
   /** Where a usage row of one agent links to, or null when that mount has no page for it. */
@@ -25,9 +27,18 @@ export function settingsMount(agentsPath: string): AgentsMount {
   };
 }
 
-export const AgentsMountContext: Context<AgentsMount> =
-  createContext<AgentsMount>(BUSINESS_MOUNT);
+const SETTINGS_MOUNT = settingsMount(`${SYSTEM_SETTINGS_ROUTE_PATH}/agents`);
+
+export const AgentsMountContext: Context<AgentsMount | null> =
+  createContext<AgentsMount | null>(null);
 
 export function useAgentsMount(): AgentsMount {
-  return useContext(AgentsMountContext);
+  const mount = useContext(AgentsMountContext);
+  const pathname = useContext(UNSAFE_LocationContext)?.location.pathname;
+  return (
+    mount ??
+    (pathname?.startsWith(`${SYSTEM_SETTINGS_ROUTE_PATH}/`)
+      ? SETTINGS_MOUNT
+      : BUSINESS_MOUNT)
+  );
 }

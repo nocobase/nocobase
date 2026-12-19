@@ -22,10 +22,15 @@ describe('mail environment variables', () => {
     const declared = Object.keys(mailEnvironmentMappings).sort();
     expect(declared).toEqual([
       'MAIL_AUTOMATIC_SYNC_INTERVAL_MS',
+      'MAIL_GMAIL_PUSH_AUDIENCE',
+      'MAIL_GMAIL_PUSH_SERVICE_ACCOUNT',
+      'MAIL_IMAP_SMTP_ALLOWED_PRIVATE_HOSTS',
+      'MAIL_IMAP_SMTP_ALLOW_PLAINTEXT',
       'MAIL_JOBS',
       'MAIL_LOG_RETENTION_DAYS',
       'MAIL_OAUTH_CALLBACK_URL',
       'MAIL_OAUTH_RETURN_URL',
+      'MAIL_PUSH_ENABLED',
       'MAIL_PUSH_WEBHOOK_SECRET',
       'MAIL_PUSH_WEBHOOK_URL',
       'MAIL_SYNC_BATCH_SIZE',
@@ -94,6 +99,23 @@ describe('mail namespace configuration', () => {
     );
     expect(() => resolveMailConfig({ jobs: '' })).toThrow('mail.jobs');
     expect(() => resolveMailConfig({ jobs: 1 })).toThrow('mail.jobs');
+    for (const imapSmtp of [
+      true,
+      { allowPlaintext: 'yes' },
+      { allowedPrivateHosts: '10.0.0.0/8' },
+      { allowedPrivateHosts: ['10.0.0.0/33'] },
+      { allowedPrivateHosts: ['a/b/c'] },
+    ])
+      expect(() => resolveMailConfig({ imapSmtp })).toThrow('mail.imapSmtp');
+  });
+
+  it('keeps the deployment IMAP and SMTP connection policy only when one is set', () => {
+    expect(resolveMailConfig({})).not.toHaveProperty('imapSmtp');
+    const imapSmtp = {
+      allowPlaintext: true,
+      allowedPrivateHosts: ['relay.internal', '10.0.0.0/8', 'fd00::/8', '::1'],
+    };
+    expect(resolveMailConfig({ imapSmtp })).toMatchObject({ imapSmtp });
   });
 
   it('keeps the jobs configuration name only when one is set', () => {

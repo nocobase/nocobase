@@ -4,11 +4,12 @@ Use Client Routes for navigable browser pages. A plugin contributes its pages th
 
 ## Settings pages
 
-A plugin's administration page is declared with `defineSystemSettingsRoutes()` and mounted under `/settings`, in the application's System settings ([System settings navigation](../../nocobase-app-development/references/settings-navigation.md)). The definition is the same as an App route's; its `path` is relative to `/settings`, a top-level page names a built-in category with `parent` through `SYSTEM_SETTINGS_CATEGORIES` (`account`, `automation`, `messages`, `ai`, `data`, `system` or `other`), a top-level group declares `kind: 'module'`, and without its own `authz` it admits only unrestricted administrators. A plugin with business configuration may add its own category with a root group declaring `category: true`; a page naming an unknown category is shown under `other` ([categories](../../nocobase-app-development/references/settings-navigation.md#categories)). Pass several contributions as an array:
+A plugin's administration page is declared with `defineSystemSettingsRoutes()` and mounted under `/settings`, in the application's System settings ([System settings navigation](../../nocobase-app-development/references/settings-navigation.md)). The definition is the same as an App route's; its `path` is relative to `/settings`, a top-level page names a built-in category with `parent` through `SYSTEM_SETTINGS_CATEGORIES` (`account`, `ai`, `messages`, `automation`, `data`, `application`, `system` or `other`), a top-level group declares `kind: 'module'`, and without its own `authz` it admits only unrestricted administrators. A plugin with business configuration may add its own category with a root group declaring `category: true`; a page naming an unknown category is shown under `other` ([categories](../../nocobase-app-development/references/settings-navigation.md#categories)). Pass several contributions as an array:
 
 ```ts
 import {
   defineAppRoutes,
+  pageAccess,
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
 } from '@nocobase/app-client/plugins';
@@ -20,7 +21,7 @@ const routes = [
       parent: SYSTEM_SETTINGS_CATEGORIES.system,
       name: 'storageSettings',
       path: '/storage', // /settings/storage
-      authz: { resource: { type: 'settings', id: 'storage' }, action: 'read' },
+      authz: pageAccess('settings.fileStorage'),
       navigation: {
         title: 'settings.title',
         description: 'settings.description',
@@ -31,7 +32,7 @@ const routes = [
 ];
 ```
 
-The page still sits on a server capability: the settings item and API that read and change the configuration ([system settings](system-settings.md)) check the same grant as the page's `authz`. There is no dev surface; do not ship development-only tool pages as routes. `@nocobase/app-plugin-routes-example` shows one settings page beside its App route.
+Use [dedicated settings actions](system-settings.md) for reading and changing configuration. Never check the page grant on the server. See `@nocobase/app-plugin-routes-example` for both surfaces.
 
 A page where each signed-in person configures their own account, such as their own API keys or mail accounts, is a personal settings page declared with `definePersonalSettingsRoutes()` and mounted under `/me`, opened from the account menu ([personal settings](../../nocobase-app-development/references/settings-navigation.md#personal-settings)). Its `path` is relative to `/me`, a top-level page names a personal category with `parent` through `PERSONAL_SETTINGS_CATEGORIES` (`account` for profile, security and preferences, `integrations` for API keys and connected accounts), and without its own `authz` it admits every signed-in person and stays out of page permissions; its API reads and writes only the current person's data, taken from the session. A plugin with both an application-wide and a personal side declares one page on each surface.
 
@@ -42,6 +43,7 @@ Paths are internal application paths. Do not include `/main` or another deployme
 ```ts
 import {
   defineAppRoutes,
+  pageAccess,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -52,7 +54,7 @@ const routes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     navigation: { title: 'navigation.orders' },
     breadcrumb: { title: 'breadcrumbs.orders' },
-    authz: { resource: { type: 'page', id: 'orders' }, action: 'access' },
+    authz: pageAccess('orders'),
     componentLoader: () => import('./pages/orders-page.js'),
   },
 ]);
@@ -66,7 +68,7 @@ Each page module must default-export a React component. Declaration modules rema
 
 App Routes accept `auth: 'required' | 'guest' | 'optional'`. Omitted authentication defaults to `required`; child Routes inherit their ancestor's value and cannot change it. Reserved authentication paths such as `/login`, `/register`, `/forgot-password`, and `/reset-password` must use `guest`.
 
-Declare `authz` on the first page of every path, a stable `{ resource: { type, id }, action }`, `'skip'` or `'unrestricted'`; nothing is inferred from the route name. Nested pages inherit it, and an entry page that omits it registers with a development warning and defaults to `'unrestricted'` (root only) on protected pages or `'skip'` on guest and optional pages. If access is denied, the page is omitted from available navigation and its loader is not run.
+Declare `authz` on the first page of every path, a stable `{ resource: { type, id }, action }`, `'skip'` or `'unrestricted'`; nothing is inferred from the route name. An array such as `[pageAccess('orders'), pageAccess('reports')]` accepts any matching check. Import `pageAccess` and `actionAccess` from `@nocobase/app-client/plugins` or, in shared code, `@nocobase/authorization/core`. Navigation groups without a component cannot declare guards. An explicit child action such as `actionAccess('orders', 'create')` still requires access to its parent. Otherwise nested pages inherit the closest page guard, and an entry page that omits it registers with a development warning and defaults to `'unrestricted'` (root only) on protected pages or `'skip'` on guest and optional pages. If access is denied, the page is omitted from available navigation and its loader is not run.
 
 Client `auth` and `authz` control navigation and page loading only. Every Server Route called by the page must install and test its own authentication and authorization. Similar Client and Server route names create no automatic connection.
 
@@ -85,7 +87,7 @@ A group can declare the layout for its descendants. A page and its nested pages 
 A group has `name`, `navigation`, and non-empty `children`, may have a path prefix, and has no `componentLoader`. Groups may nest recursively and pathless groups organize navigation without changing descendant URLs. A page may also contain child pages, but its component must render an `Outlet` for the matched child to appear.
 
 ```ts
-import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import { defineAppRoutes, pageAccess } from '@nocobase/app-client/plugins';
 
 export default defineAppRoutes([
   {
@@ -96,14 +98,13 @@ export default defineAppRoutes([
         name: 'orders',
         path: '/orders',
         navigation: { title: 'navigation.orders' },
-        authz: { resource: { type: 'page', id: 'orders' }, action: 'access' },
+        authz: pageAccess('orders'),
         componentLoader: () => import('./pages/orders.js'),
         children: [
           {
             name: 'order-detail',
             path: ':orderId',
             breadcrumb: { title: 'breadcrumbs.orderDetail' },
-            authz: 'skip',
             componentLoader: () => import('./pages/order-detail.js'),
           },
         ],
@@ -155,7 +156,7 @@ export default defineAppRoutes([
 
 Relative links resolve from the current route. Test direct navigation, refresh, browser back and forward, parent layout preservation, menu selection, denied access, and each intended Outlet.
 
-A root App route may declare `parent` to be appended to an existing navigation group: a group name in the same package, or `package-name:group-name` for one another package declares. Only root entries may declare it; its path is relative to the target group. Avoid accidental name and normalized-path collisions; parameter names do not make structurally identical dynamic paths distinct.
+A root App route may declare `parent` to be appended to a navigation group or a layout route with both `componentLoader` and `children`. Use the route name within the same package or `package-name:route-name` across packages. Only root entries may declare `parent`. The child path is relative to the target, and a layout must render an `Outlet` for the child. Avoid accidental name and normalized-path collisions; parameter names do not make structurally identical dynamic paths distinct.
 
 ## Implement page Tabs through child routes
 
@@ -183,11 +184,11 @@ When the App needs different UI for a plugin page, override only the component l
 const override = {
   routeId: '@nocobase/app-plugin-orders:orders',
   componentLoader: () => import('./pages/custom-orders-page.js'),
-  componentEntry: './client/pages/custom-orders-page',
+  componentEntry: './pages/custom-orders-page.js',
 };
 ```
 
-The target ID must resolve to a page rather than a group, and a route may have only one final override. Include `componentEntry` so later maintainers can locate App-owned source. If an overridden parent page owns children, the replacement must preserve its `Outlet`.
+The target ID must resolve to a page rather than a group, and a route may have only one final override. Include `componentEntry`, the same path the loader imports, so later maintainers can locate App-owned source. If an overridden parent page owns children, the replacement must preserve its `Outlet`.
 
 ## Publish stable route and toolbar action IDs
 

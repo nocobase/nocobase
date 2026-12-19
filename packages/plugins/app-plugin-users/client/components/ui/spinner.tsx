@@ -1,18 +1,23 @@
-import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { Loader2Icon } from 'lucide-react';
+import type { ComponentPropsWithoutRef, ReactElement } from 'react';
 
-function Spinner(inputProps: React.ComponentProps<'svg'>): ReactElement {
-  const { t } = useTranslation('@nocobase/app-plugin-users');
-  const { className, ...props } = inputProps;
+import { USERS_NAMESPACE } from '../../namespace.js';
+import { BrandLoadingMark } from '../brand-loading-mark.js';
 
+/** The shadcn Spinner API on the application's brand indicator, as page and startup loading show it. */
+function Spinner({
+  className,
+  ...props
+}: ComponentPropsWithoutRef<'svg'>): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
   return (
-    <Loader2Icon
+    <BrandLoadingMark
       data-slot='spinner'
       role='status'
+      aria-hidden={undefined}
       aria-label={t('page.loading', { defaultValue: 'Loading' })}
-      className={cn('size-4 animate-spin', className)}
+      className={cn('size-5 text-current', className)}
       {...props}
     />
   );

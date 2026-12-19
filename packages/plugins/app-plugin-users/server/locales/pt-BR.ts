@@ -10,10 +10,10 @@ const ptBR: LocaleResource<typeof enUS> = {
     intro: '{{inviter}} convidou você para {{app}}.',
     summary: 'Você também ingressará em: {{items}}.',
     separator: ', ',
-    action: 'Aceite o convite',
+    action: 'Aceitar o convite',
     validity:
-      'Abra o link para definir seu nome e senha. Funciona uma vez, até {{date}}.',
-    fallback: 'Se o link não abrir, copie-o em seu navegador:',
+      'Abra o link para definir seu nome e sua senha. Ele pode ser usado uma vez, até {{date}}.',
+    fallback: 'Se o link não abrir, copie-o e cole-o no seu navegador:',
   },
 };
 

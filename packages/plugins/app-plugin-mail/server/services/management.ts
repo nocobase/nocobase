@@ -5,6 +5,7 @@ import {
   type MailAdminAccountFilter,
   type MailAdminAccountView,
   type MailFolder,
+  mailAdminAccountStatus,
   type MailManagedLogFilter,
   type MailManagedSubmissionView,
   type MailTeamAccountView,
@@ -29,7 +30,7 @@ import {
 import { type MailServiceDependencies } from './dependencies.js';
 import { mailAccountNotFound, toManagementActionError } from './errors.js';
 
-/** Trusted management entry: callers must authorize mail.management access. */
+/** Trusted management entry: callers must authorize mail.team access. */
 export class MailManagementService {
   private readonly mutations: MailMessageMutations;
   public constructor(
@@ -83,7 +84,7 @@ export class MailManagementService {
       .filter(
         (account) =>
           (!filter.statuses?.length ||
-            filter.statuses.includes(account.status)) &&
+            filter.statuses.includes(mailAdminAccountStatus(account))) &&
           (filter.providerName === undefined ||
             account.provider.name === filter.providerName) &&
           (filter.userId === undefined || account.userId === filter.userId) &&
@@ -125,7 +126,7 @@ export class MailManagementService {
 
   /**
    * Every member's sync runs, newest first, continuing after `pageToken`. `canManage` is whether the caller holds
-   * `settings:mail.admin/manage`, the permission the settings retry and cancel routes require; a run of the caller's own
+   * `mail.admin/manage`, the permission the settings retry and cancel routes require; a run of the caller's own
    * is managed from their Mail accounts page instead. Failures carry only their code and category.
    */
   public async listManagedSyncRunsPage(
@@ -225,7 +226,9 @@ export class MailManagementService {
     userId?: string,
   ): Promise<MailPage<MailMessageSummary>> {
     if (userId === undefined)
-      return this.dependencies.store.listAllMessages(input);
+      return toManagedPage(
+        await this.dependencies.store.listAllMessages(input),
+      );
     const memberAccountIds = (
       await this.dependencies.store.listAccounts(userId)
     )
@@ -235,18 +238,25 @@ export class MailManagementService {
       );
     if (memberAccountIds.length === 0)
       return { items: [], ...(input.withTotal ? { total: 0 } : {}) };
-    return this.dependencies.store.listAllMessages({
-      ...input,
-      accountIds: memberAccountIds,
-    });
+    return toManagedPage(
+      await this.dependencies.store.listAllMessages({
+        ...input,
+        accountIds: memberAccountIds,
+      }),
+    );
   }
 
-  public getManagedMessage(
+  /** A member's message as Team mail shows it; an unsent draft is the member's own and is not found. */
+  public async getManagedMessage(
     _context: MailOperationContext,
     accountId: string,
     messageId: string,
   ): Promise<MailMessage | undefined> {
-    return this.dependencies.store.getMessageForAccount(accountId, messageId);
+    const message = await this.dependencies.store.getMessageForAccount(
+      accountId,
+      messageId,
+    );
+    return message && !message.draft ? toManagedMessage(message) : undefined;
   }
 
   public async manageMessages(
@@ -287,7 +297,9 @@ export class MailManagementService {
       account.id,
       target.messageId,
     );
-    if (!message) throw new Error('Mail message was not found.');
+    // A member's unsent draft is theirs alone, as if it did not exist.
+    if (!message || message.draft)
+      throw new Error('Mail message was not found.');
     const targetInput = { accountId: account.id, messageId: message.id };
     switch (input.action) {
       case 'markRead':
@@ -329,4 +341,19 @@ export class MailManagementService {
         });
     }
   }
+}
+
+/**
+ * A message without what only its owner keeps on it: their note, to-do flag and labels, and the conflict of a draft.
+ * Team mail answers every member's message through this.
+ */
+function toManagedMessage<T extends MailMessageSummary>(message: T): T {
+  const { note: _note, draftConflict: _draftConflict, ...shared } = message;
+  return { ...shared, labelIds: [], todo: false } as unknown as T;
+}
+
+function toManagedPage(
+  page: MailPage<MailMessageSummary>,
+): MailPage<MailMessageSummary> {
+  return { ...page, items: page.items.map(toManagedMessage) };
 }

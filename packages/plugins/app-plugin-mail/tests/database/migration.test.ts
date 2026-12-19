@@ -15,6 +15,7 @@ import {
 } from '../helpers/database.js';
 
 const COLLECTIONS = [
+  'mailAuthorizationJournal',
   'mailDraftStates',
   'mailCredentials',
   'mailOutboundAttachments',
@@ -48,7 +49,11 @@ const MIGRATIONS = [
   '202610250001_mail_imap_message_locations',
   '202611180001_mail_account_sync_folders',
   '202611210001_mail_log_created_indexes',
+  '202612130002_mail_grants',
+  '202612180001_mail_authorization_browser_binding',
+  '202612180002_mail_storage_limits',
 ] as const;
+const GRANTS_MIGRATION = '202612130002_mail_grants';
 const sources = [
   {
     directory: resolve(process.cwd(), 'database/migrations'),
@@ -56,7 +61,8 @@ const sources = [
   },
 ];
 
-for (const name of MIGRATIONS) {
+// Every migration from the grants one on applies the Authorization plugin's migrations and has its own test below.
+for (const name of MIGRATIONS.slice(0, MIGRATIONS.indexOf(GRANTS_MIGRATION))) {
   describeMigration(name, {
     sources,
     up: async ({ expectCollection }) => {
@@ -96,7 +102,10 @@ describe('mail database migration', () => {
     });
     expect(
       (await inspectCollection(connection, 'mailAuthorizationStates'))?.fields,
-    ).toMatchObject({ syncFolderIds: { type: 'json' } });
+    ).toMatchObject({
+      syncFolderIds: { type: 'json' },
+      browserBindingHash: { type: 'string' },
+    });
     expect(accounts?.fields.defaultForUserId).toBeUndefined();
     expect(
       (await metadataStore.get('mailAccounts'))?.document.fields
@@ -444,3 +453,121 @@ async function migrateUp(database: DatabaseManager) {
 async function migrateDown(database: DatabaseManager) {
   return database.createMigrator(sources[0]).rollback();
 }
+
+const grant = (type: string, id: string, ...actions: string[]) => ({
+  resource: { type, id },
+  actions: actions.map((action) => ({ action })),
+});
+const legacy = [
+  grant('page', 'mail.workspace', 'access'),
+  grant('mail', 'mail.management', 'view', 'process'),
+  grant('settings', 'mail.admin', 'read', 'manage'),
+];
+const table = 'authorizationPermissionSets';
+
+const sourcesWithAuthorization = [
+  ...sources,
+  {
+    directory: resolve(
+      process.cwd(),
+      '../app-plugin-authorization/database/migrations',
+    ),
+    packageName: '@nocobase/app-plugin-authorization',
+  },
+];
+
+describeMigration('202612180001_mail_authorization_browser_binding', {
+  sources: sourcesWithAuthorization,
+  up: async ({ expectCollection }) => {
+    await expectCollection('mailAuthorizationStates').toHaveField(
+      'browserBindingHash',
+      { type: 'string' },
+    );
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('mailAuthorizationStates').not.toHaveField(
+      'browserBindingHash',
+    );
+  },
+});
+
+describeMigration('202612180002_mail_storage_limits', {
+  sources: sourcesWithAuthorization,
+  up: async ({ expectCollection }) => {
+    await expectCollection('mailSubmissions').toHaveIndex([
+      'requestedBy',
+      'status',
+      'id',
+    ]);
+    await expectCollection('mailDraftStates').toHaveField('providerMessageId', {
+      type: 'string',
+      length: 500,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('mailSubmissions').not.toHaveIndex([
+      'requestedBy',
+      'status',
+      'id',
+    ]);
+  },
+});
+describeMigration(GRANTS_MIGRATION, {
+  sources: sourcesWithAuthorization,
+  before: async ({ connection }) => {
+    // Simulate an interrupted upgrade that committed the journal DDL before migrating grants.
+    await connection.builder.createCollection(
+      'mailAuthorizationJournal',
+      (c) => {
+        c.string('key', { length: 128 }).primary().notNull();
+        c.json('value').notNull();
+        c.datetime('updatedAt').notNull();
+      },
+    );
+    for (const key of ['member', 'system-key-mail']) {
+      await connection.query
+        .insertInto(table)
+        .values({
+          key,
+          id: key,
+          grants: JSON.stringify(legacy),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+    }
+  },
+  up: async ({ connection }) => {
+    const read = async (key: string) => {
+      const { grants } = await connection.query
+        .selectFrom(table)
+        .select('grants')
+        .where('key', '=', key)
+        .executeTakeFirstOrThrow();
+      return typeof grants === 'string' ? JSON.parse(grants) : grants;
+    };
+    expect(await read('member')).toEqual([
+      legacy[0],
+      grant('resource', 'mail.workspace', 'use', 'send'),
+      grant('page', 'mail.team', 'access'),
+      grant('resource', 'mail.team', 'view', 'process'),
+      grant('page', 'settings.mail', 'access'),
+      grant('resource', 'mail.admin', 'read', 'manage'),
+    ]);
+    expect(await read('system-key-mail')).toEqual([
+      grant('resource', 'mail.team', 'view', 'process'),
+      grant('resource', 'mail.admin', 'read'),
+    ]);
+  },
+  down: async ({ connection }) => {
+    const rows = await connection.query
+      .selectFrom(table)
+      .select('grants')
+      .execute();
+    expect(rows).toHaveLength(2);
+    for (const { grants } of rows)
+      expect(typeof grants === 'string' ? JSON.parse(grants) : grants).toEqual(
+        legacy,
+      );
+  },
+});

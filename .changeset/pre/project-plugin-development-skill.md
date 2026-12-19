@@ -3,7 +3,6 @@
 "@nocobase/app-cli": patch
 "@nocobase/create-plugin": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/app-plugin-demo-mode": patch
 ---
 

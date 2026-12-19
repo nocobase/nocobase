@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { defineConfigVariant } from '../config/config-variants.js';
 
 import type {
   AppServerPlugin,
@@ -25,6 +26,27 @@ export function defineServerPlugin<TConfig = object>(
   return Object.freeze({
     packageName,
     baseDir: path.normalize(definition.baseDir),
+    ...(definition.configVariants && {
+      configVariants: Object.freeze(
+        definition.configVariants.map((variant) => {
+          if (!Array.isArray(variant.validators))
+            throw new TypeError(
+              'Use defineConfigVariant to declare plugin variants.',
+            );
+          return defineConfigVariant({
+            ...variant,
+            validate: variant.validators,
+          });
+        }),
+      ),
+    }),
+    ...(definition.requiredConfigSections
+      ? {
+          requiredConfigSections: Object.freeze([
+            ...definition.requiredConfigSections,
+          ]),
+        }
+      : {}),
     serviceProviders: Object.freeze([...(definition.serviceProviders ?? [])]),
     routes: Object.freeze([...(definition.routes ?? [])]),
     database: definition.database

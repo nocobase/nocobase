@@ -22,6 +22,8 @@ const ownEnUS = {
       '{{protocol}} TLS negotiation failed. Check the SSL/STARTTLS settings and port.',
     connectionConnectionFailed:
       '{{protocol}} connection failed. Check the server and network settings.',
+    connectionHostNotAllowed:
+      "{{protocol}} server address is not allowed. Use the mail provider's public server address.",
     connectionConnectionLost: '{{protocol}} connection was lost. Try again.',
 
     imapMoveLocationChanged:
@@ -55,6 +57,19 @@ const ownEnUS = {
     syncRunNotFound: 'Mail sync run was not found.',
     messageNotFound: 'Mail message was not found.',
     authorizationStateRequired: 'Mail authorization state is required.',
+    settingsChanged:
+      'The configuration was just changed by someone else. Reload and try again.',
+    settingsStoreDisabled:
+      'This application has no configuration store, so its settings can only be changed in config.yml.',
+    settingsSecretKeys:
+      'Set secrets.keys in config.yml before saving a secret here.',
+    settingsRejected:
+      'The configuration did not accept these settings. Check the values and try again.',
+    providerNameTaken: 'This name is already in use.',
+    providerInUse: 'Accounts are still connected through this Provider.',
+    providerNotDeletable:
+      'This Provider is part of the deployment and can only be disabled.',
+    providerNotFound: 'This Provider no longer exists.',
   },
 };
 

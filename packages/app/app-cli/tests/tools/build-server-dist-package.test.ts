@@ -120,6 +120,89 @@ function readJson(filePath: string): Record<string, unknown> {
 }
 
 describe('server package generation', () => {
+  it('deploys local workspace and linked code with portable resolution rules from the repository', () => {
+    const { root } = createWorkspace();
+    const repo = path.resolve(root, '../../..');
+    const app = path.join(repo, 'local/default');
+    const linked = '@fixture/app-plugin-private';
+    const plugin = '@fixture/plugin-demo';
+    writeJson(path.join(app, 'package.json'), {
+      name: 'local-app',
+      dependencies: {
+        [plugin]: 'workspace:*',
+        [linked]: 'link:../private',
+        '@fixture/app': '^1.0.0',
+      },
+    });
+    mkdirSync(path.join(app, 'dist/server'), { recursive: true });
+    writeJson(path.join(app, 'node_modules', plugin, 'package.json'), {
+      name: plugin,
+      version: '0.0.1',
+    });
+    writeJson(path.join(repo, 'local/private/package.json'), { name: linked });
+    writeJson(path.join(repo, 'local/private/dist/server/marker.json'), {
+      local: true,
+    });
+    writeFileSync(path.join(repo, 'fix.patch'), 'repository patch');
+    writeFileSync(
+      path.join(repo, 'pnpm-workspace.yaml'),
+      stringify({
+        packages: ['packages/*/*'],
+        catalog: { hono: '^4.5.0' },
+        overrides: { hono: 'catalog:', example: 'link:./dev' },
+        patchedDependencies: { hono: 'fix.patch' },
+      }),
+    );
+    writeFileSync(
+      path.join(app, 'pnpm-workspace.yaml'),
+      stringify({
+        packages: ['.'],
+        overrides: {
+          [`local-app>${plugin}@workspace:*`]:
+            'link:../../packages/templates/app/node_modules/' + plugin,
+        },
+        patchedDependencies: { hono: 'fix.patch' },
+      }),
+    );
+    const result = generate(app);
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    const dist = path.join(app, 'dist');
+    expect(
+      readJson(path.join(dist, 'package.json')).dependencies,
+    ).toMatchObject({
+      [plugin]: 'file:vendor/' + plugin,
+      [linked]: 'file:vendor/' + linked,
+      '@fixture/lib': 'file:vendor/@fixture/lib',
+      '@fixture/app': '1.0.0',
+    });
+    expect(
+      readJson(path.join(dist, 'vendor', linked, 'dist/server/marker.json')),
+    ).toEqual({ local: true });
+    const settings = readFileSync(
+      path.join(dist, 'pnpm-workspace.yaml'),
+      'utf8',
+    );
+    expect(settings).not.toContain('link:');
+    expect(parse(settings)).toMatchObject({
+      catalog: { hono: '^4.5.0' },
+      overrides: { hono: 'catalog:' },
+      patchedDependencies: { hono: 'patches/0-fix.patch' },
+    });
+    expect(readFileSync(path.join(dist, 'patches/0-fix.patch'), 'utf8')).toBe(
+      'repository patch',
+    );
+
+    // An installed version must not silently replace a missing workspace package.
+    writeFileSync(
+      path.join(repo, 'pnpm-workspace.yaml'),
+      "packages: ['packages/libs/*']\n",
+    );
+    expect(generate(app).stderr).toContain(
+      'Cannot find workspace package ' + plugin,
+    );
+  });
+
   it('records development plugin metadata without adding packages to the deployment install', () => {
     const { root } = createWorkspace();
     const file = path.join(root, 'package.json');
@@ -133,8 +216,18 @@ describe('server package generation', () => {
     writeJson(path.join(root, 'node_modules', portal, 'package.json'), {
       name: portal,
       version: '1.0.0',
-      nocobase: { title: 'Help', privateSetting: 'omit' },
-      exports: { './client': './dist/client.js', './private': './private.js' },
+      nocobase: {
+        title: 'Help',
+        privateSetting: 'omit',
+        edition: 'enterprise',
+        pluginPolicy: 'preinstall-only',
+      },
+      exports: {
+        './client': './dist/client.js',
+        './server': null,
+        './private': './private.js',
+      },
+      dependencies: { '@acme/app-plugin-search': '^1', lodash: '^4' },
       peerDependencies: { [peer]: '^2', react: '^19' },
       peerDependenciesMeta: { [peer]: { optional: true } },
     });
@@ -147,7 +240,12 @@ describe('server package generation', () => {
         [portal]: {
           version: '1.0.0',
           exports: { './client': true },
-          nocobase: { title: 'Help' },
+          nocobase: {
+            title: 'Help',
+            edition: 'enterprise',
+            pluginPolicy: 'preinstall-only',
+          },
+          dependencies: { '@acme/app-plugin-search': '*' },
           peerDependencies: { [peer]: '*' },
           peerDependenciesMeta: { [peer]: { optional: true } },
         },
@@ -420,6 +518,24 @@ describe('server package generation', () => {
       'Could not find a declared or installed version for hono',
     );
   });
+});
+
+it('preserves the npm package behind a vendored dependency alias', () => {
+  const { root, library } = createWorkspace();
+  const manifestPath = path.join(library, 'package.json');
+  const alias = 'npm:tar@8.1.9';
+  writeJson(manifestPath, {
+    ...readJson(manifestPath),
+    dependencies: { 'node-tar': alias },
+  });
+  writeJson(path.join(library, 'node_modules/node-tar/package.json'), {
+    name: 'tar',
+    version: '8.1.9',
+  });
+  expect(generate(root).status).toBe(0);
+  expect(
+    readJson(path.join(root, 'dist/package.json')).dependencies,
+  ).toMatchObject({ 'node-tar': alias });
 });
 
 it('keeps an official tarball source instead of its unpublished registry version', () => {

@@ -1,5 +1,6 @@
 import type { ListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { AUTHORIZATION_NAMESPACE } from '../../../shared.js';
 import { ListFeedback, ListFeedbackActions } from '#components/list-feedback';
 import { RefreshIndicator } from '#components/loading';
 import {
@@ -241,7 +242,7 @@ export function DataTable<TData, TValue = unknown>({
   selectionColumnId = 'select',
   sortableColumns,
 }: DataTableProps<TData, TValue>): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const phone = useIsPhone(renderCard !== undefined || filters !== undefined);
   const cards = phone && renderCard;
   const tableData = useMemo(() => [...data], [data]);

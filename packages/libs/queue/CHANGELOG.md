@@ -1,5 +1,26 @@
 # @nocobase/queue
 
+## 3.0.0-beta.1
+
+### Patch Changes
+
+- cf23bfe: Start all NocoBase 3 packages below `3.0.0` on the `3.0.0-beta.x` version line (beginning at `3.0.0-beta.1`) to avoid confusion with NocoBase 2 and avoid `0.x` semver caret breaks after exiting prerelease, and republish `>=3.0.0` packages against the updated workspace dependency ranges.
+- Updated dependencies [cf23bfe]
+  - @nocobase/worker-thread@3.0.0-beta.1
+
+## 3.0.0-beta.0
+
+## 1.0.0-beta.14
+
+### Minor Changes
+
+- 853f73f: Add `queue.createWorker()` for default-exported queue consumers and native Worker entries. Shared Worker RPC checks the host methods required by a default-exported consumer at compile time, and the queue manages retries, cancellation, and shutdown.
+
+### Patch Changes
+
+- Updated dependencies [c54e4d8]
+  - @nocobase/worker-thread@0.1.0-beta.1
+
 ## 1.0.0-beta.13
 
 ### Patch Changes

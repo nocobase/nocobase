@@ -47,6 +47,56 @@ function shell(commands: readonly CliCommand[], send: CommandSurface['send']) {
 }
 
 describe('Sandbox CLI public parser/request compatibility (adapter contracts, not business acceptance)', () => {
+  it('shows required and alternative actions in the command documentation', async () => {
+    const bash = shell(
+      [
+        {
+          ...command,
+          requiresAll: ['teams/view', 'projects/view'],
+          requiresAny: ['records/edit', 'records/manage'],
+        },
+      ],
+      vi.fn(),
+    );
+    const { stdout } = await bash.exec('acme docs record update');
+    expect(stdout).toContain('REQUIRES ALL OF\n  teams/view, projects/view');
+    expect(stdout).toContain('REQUIRES ONE OF\n  records/edit, records/manage');
+  });
+
+  it('reports the invalid field in the online shell', async () => {
+    const fieldViolations = [
+      { field: 'scopes.fin', description: 'Expected an array' },
+    ];
+    const invalid = () =>
+      Response.json(
+        {
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_INPUT',
+            domain: 'records',
+            message: 'Invalid input',
+            fieldViolations,
+          },
+        },
+        { status: 400 },
+      );
+    const bash = shell([command], async () => invalid());
+    const result = await bash.exec(
+      'acme record update abc --file body.json --json',
+    );
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      error: {
+        code: 'INVALID_INPUT',
+        suggestions: [],
+        details: { fieldViolations },
+      },
+    });
+    expect(
+      (await bash.exec('acme record update abc --file body.json')).stderr,
+    ).toContain('scopes.fin: Expected an array');
+  });
+
   it('lists operation-key commands and refuses execution before sending while retaining help', async () => {
     const send = vi.fn<CommandSurface['send']>();
     const bash = shell(
@@ -208,6 +258,37 @@ describe('Sandbox CLI public parser/request compatibility (adapter contracts, no
     expect(result.stdout).toContain('RECORD_LOCKED');
     expect(result.stdout).not.toContain('approval-requested');
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains a refused run credential in both CLI output formats', async () => {
+    const bash = shell([command], async () =>
+      Response.json(
+        {
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            reason: 'CREDENTIAL_NOT_ACCEPTED',
+            domain: 'authentication',
+            message: 'This endpoint does not accept this credential.',
+          },
+        },
+        { status: 403 },
+      ),
+    );
+    const message = 'This endpoint is not open to the built-in agent.';
+    const json = await bash.exec('acme record update abc --json');
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CREDENTIAL_NOT_ACCEPTED',
+        message: expect.stringContaining(message),
+        details: { httpStatus: 403 },
+      },
+    });
+    const plain = await bash.exec('acme record update abc');
+    expect(plain.exitCode).toBe(json.exitCode);
+    expect(plain.stderr).toContain(message);
+    expect(plain.stderr).toContain('CREDENTIAL_NOT_ACCEPTED');
   });
 
   it('refuses real downloads and confirmation requirements without sending or automatically adding --yes', async () => {

@@ -8,10 +8,11 @@ import {
 import { databasePlugin } from '../../server/database/plugin.js';
 import { settingsPlugin } from '../../server/settings.js';
 import { uiPlugin } from '../../server/ui.js';
+import { defineRoleResource } from '../../server/route-administration.js';
 
 /**
  * Core Authorization with the `settings` and `ui` plugins installed
- * first and the authorization settings items registered.
+ * first and role administration registered.
  */
 export const createAuthorization: typeof createCoreAuthorization = (
   options,
@@ -21,14 +22,7 @@ export const createAuthorization: typeof createCoreAuthorization = (
     ...options,
     plugins: [settings, uiPlugin(), ...options.plugins],
   });
-  const api = settings.authorizationApi!.settings;
-  api.add({
-    id: 'authorization.permission-sets',
-    title: 'Permission Sets',
-    actions: ['read', 'create', 'update', 'delete', 'assign'].map((name) => ({
-      name,
-    })),
-  });
+  defineRoleResource(authz);
   return authz;
 };
 

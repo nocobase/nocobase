@@ -36,6 +36,7 @@ import {
   type InvitationMailer,
 } from './mail.js';
 import {
+  InvitationEmailConflict,
   INVITATION_TTL_MS,
   hashToken,
   mintToken,
@@ -55,7 +56,7 @@ import {
 
 /** Where links point and what the email calls the application. */
 export interface InvitationSite {
-  /** Configured origin, falling back to the invitation request origin when omitted. */
+  /** Only this configured origin may be used in email. Manual links can use the request origin. */
   readonly publicOrigin?: string;
   readonly publicBasePath: string;
   readonly appTitle: string;
@@ -139,13 +140,34 @@ export function createInvitationManager(
     return offered(inviterLocale) ?? options.i18n?.getDefaultLocale() ?? null;
   }
 
-  async function userIdByEmail(
-    email: string,
-    connection?: DatabaseConnection,
-  ): Promise<string | undefined> {
-    const service = connection ? users.withConnection(connection) : users;
-    const page = await service.list({ search: email, pageSize: 100 });
-    return page.items.find((user) => user.email.toLowerCase() === email)?.id;
+  // Invite input is capped at 50. Deleted accounts still reserve their email.
+  async function usersByEmail(
+    emails: readonly string[],
+    connection: DatabaseConnection,
+    submitted?: readonly string[],
+  ) {
+    const rows = await connection.query
+      .selectFrom('user')
+      .select(['id', 'email', 'deletedAt', 'kind'])
+      .where('email', 'in', emails)
+      .execute();
+    const ids = new Map<string, string>();
+    for (const row of rows) {
+      const email = String(row.email).toLowerCase();
+      if (row.deletedAt != null || row.kind !== 'person') {
+        const index = submitted?.findIndex(
+          (value) => value.trim().toLowerCase() === email,
+        );
+        if (index !== undefined && index >= 0)
+          throw new InvitationEmailConflict(index);
+        throw new UserAdministrationError(
+          'USER_IDENTITY_CONFLICT',
+          'A user with this email or username already exists',
+        );
+      }
+      ids.set(email, String(row.id));
+    }
+    return ids;
   }
 
   async function nameOf(userId: string): Promise<string> {
@@ -153,12 +175,43 @@ export function createInvitationManager(
   }
 
   function linkBase(origin: string | undefined): string {
-    const start = options.site.publicOrigin || origin;
-    if (!start)
-      throw new Error(
-        'Invitation links need app.publicOrigin in the application config, or the request origin.',
+    const url = URL.parse(options.site.publicOrigin ?? origin ?? '');
+    if (
+      !url ||
+      !['http:', 'https:'].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.pathname !== '/'
+    )
+      throw new UserManagementError(
+        'INVALID_INVITATION',
+        'Invitation links require a valid HTTP or HTTPS origin.',
       );
-    return `${start.replace(/\/+$/u, '')}${options.site.publicBasePath.replace(/\/+$/u, '')}`;
+    return `${url.origin}${options.site.publicBasePath.replace(/\/+$/u, '')}`;
+  }
+
+  async function checkInvitationRoles(
+    roles: UserInvitation['roleScopes'],
+    actorId: string,
+    connection: DatabaseConnection,
+  ) {
+    for (const [key, value] of Object.entries(roles)) {
+      const scope = options.requireScope(key);
+      await scope.assertCanInvite?.(value, actorId, connection);
+      const allowed = new Set(
+        (await scope.options(connection))
+          .filter((option) => option.assignable !== false)
+          .map((option) => option.value),
+      );
+      for (const role of typeof value === 'string' ? [value] : value)
+        if (!allowed.has(role))
+          throw new UserManagementError(
+            'INVALID_ROLE_SCOPE_VALUE',
+            'The requested role is unavailable.',
+          );
+    }
   }
 
   /** Emails a committed invitation once; failure does not prevent private delivery of its link. */
@@ -212,10 +265,9 @@ export function createInvitationManager(
   /** Submits each email after the rows committed and records the outcome on the row. */
   async function deliver(
     outgoing: readonly Outgoing[],
-    origin: string | undefined,
+    base: string,
     sendEmail: boolean = true,
   ): Promise<UserInvitationResult[]> {
-    const base = linkBase(origin);
     const deadline = Date.now() + DELIVERY_BUDGET_MS;
     const results = new Array<UserInvitationResult>(outgoing.length);
     const pending = outgoing.entries();
@@ -227,6 +279,8 @@ export function createInvitationManager(
           id: row.id,
         });
         if (
+          // Never mail a credential to a destination derived from the request Host.
+          options.site.publicOrigin &&
           sendEmail &&
           Date.now() < deadline &&
           before?.tokenHash === row.tokenHash &&
@@ -291,14 +345,21 @@ export function createInvitationManager(
   return {
     async invite(input) {
       const emails = normalizeEmails(input.emails);
-      // Checked now, so an invitation never fails on acceptance for roles its inviter chose.
+      // Check shape before writing and check the issuer's authority again on acceptance.
       options.validateRoleScopes(input.roleScopes ?? {});
       const locale = invitationLocale(input.locale, input.inviterLocale);
+      const base = linkBase(input.origin);
       const direct: UserInvitationResult[] = [];
       const outgoing = await database.transaction(async (connection) => {
+        await checkInvitationRoles(
+          input.roleScopes ?? {},
+          input.invitedBy,
+          connection,
+        );
         const links: Outgoing[] = [];
+        const existing = await usersByEmail(emails, connection, input.emails);
         for (const email of emails) {
-          const userId = await userIdByEmail(email, connection);
+          const userId = existing.get(email);
           if (userId) {
             direct.push({ email, outcome: 'existingUser', userId });
             continue;
@@ -330,7 +391,7 @@ export function createInvitationManager(
         }
         return links;
       });
-      const sent = await deliver(outgoing, input.origin);
+      const sent = await deliver(outgoing, base);
       const byEmail = new Map(
         [...direct, ...sent].map((result) => [result.email, result]),
       );
@@ -352,7 +413,7 @@ export function createInvitationManager(
     },
 
     async resendInvitation(id, input = {}) {
-      linkBase(input.origin);
+      const base = linkBase(input.origin);
       const outgoing = await database.transaction(async (connection) => {
         const row = await findInvitation(connection, { id });
         if (!row) throw notFound();
@@ -362,6 +423,11 @@ export function createInvitationManager(
             'Only a pending invitation can be sent again.',
             409,
           );
+        await checkInvitationRoles(
+          row.roleScopes,
+          input.actorId ?? row.invitedById,
+          connection,
+        );
         const { token, hash } = mintToken();
         const expiresAt = new Date(
           Date.now() + INVITATION_TTL_MS,
@@ -380,7 +446,7 @@ export function createInvitationManager(
             row.locale ?? invitationLocale(undefined, input.inviterLocale),
         };
       });
-      const [result] = await deliver([outgoing], input.origin, input.sendEmail);
+      const [result] = await deliver([outgoing], base, input.sendEmail);
       return result;
     },
 
@@ -410,6 +476,9 @@ export function createInvitationManager(
         summary: row.summary,
         expiresAt: row.expiresAt,
         locale: row.locale ?? null,
+        ...(users.passwordPolicy
+          ? { passwordPolicy: await users.passwordPolicy() }
+          : {}),
       };
     },
 
@@ -423,7 +492,9 @@ export function createInvitationManager(
             tokenHash: hashToken(input.token),
           }),
         );
-        const existing = await userIdByEmail(row.email, connection);
+        const existing = (await usersByEmail([row.email], connection)).get(
+          row.email,
+        );
         if (existing && existing !== authenticatedUserId)
           throw new UserManagementError(
             'INVITATION_SIGN_IN_REQUIRED',
@@ -468,7 +539,9 @@ export function createInvitationManager(
             });
           userId = created.id;
           for (const [key, value] of Object.entries(row.roleScopes))
-            await options.requireScope(key).replace(userId, value, connection);
+            await options
+              .requireScope(key)
+              .replace(userId, value, connection, row.invitedById);
           // The language the page was in becomes the new account's, so its first sign-in matches the invitation.
           const locale = offered(input.locale) ?? offered(row.locale);
           if (locale && options.preferences)

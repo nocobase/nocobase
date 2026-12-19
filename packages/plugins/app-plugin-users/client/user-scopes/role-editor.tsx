@@ -72,10 +72,11 @@ export function RoleEditor({
 
   const scope = scopes?.find((item) => item.key === value.scope);
   // A new condition names no scope until the application's are known.
+  // A disabled editor shows the condition as it is and changes nothing.
   useEffect(() => {
-    if (!value.scope && scopes?.[0])
+    if (!disabled && !value.scope && scopes?.[0])
       onChange({ ...value, scope: scopes[0].key });
-  }, [scopes, value, onChange]);
+  }, [disabled, scopes, value, onChange]);
 
   const translate = (
     item: Pick<UserRoleOption, 'label' | 'labelI18nKey' | 'labelI18nNs'>,
@@ -90,13 +91,14 @@ export function RoleEditor({
         <Select
           value={value.scope}
           disabled={disabled}
-          onValueChange={(next) =>
+          onValueChange={(next) => {
+            if (disabled || typeof next !== 'string' || !next) return;
             onChange({
-              scope: String(next),
+              scope: next,
               roles: [],
               ...(isMultipleRoles(value) ? { multiple: true } : {}),
-            })
-          }
+            });
+          }}
         >
           <SelectTrigger
             className='w-full sm:w-44'
@@ -138,13 +140,14 @@ export function RoleEditor({
           missingLabel={(role) => t('userScopes.missingRole', { role })}
           error={error}
           errorId={errorId}
-          onChange={(roles, multiple) =>
+          onChange={(roles, multiple) => {
+            if (disabled) return;
             onChange({
               scope: value.scope,
               roles,
               ...(multiple ? { multiple: true } : {}),
-            })
-          }
+            });
+          }}
         />
         {loadError && (
           <p role='alert' className='text-sm text-destructive'>

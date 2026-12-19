@@ -1,5 +1,6 @@
-import { useContext, useRef } from 'react';
-import { useNavigate } from 'react-router';
+import { useContext, useRef, useSyncExternalStore } from 'react';
+import { overlayEntryDepth } from '@nocobase/app-client';
+import { useLocation, useNavigate } from 'react-router';
 import { ShareConversation } from './share-conversation.js';
 import { useState, type ComponentType, type ReactElement } from 'react';
 import {
@@ -15,56 +16,69 @@ import type { ConversationDetail } from '@nocobase/app-plugin-agents/shared/conv
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
+  ArrowLeftIcon,
+  FullscreenIcon,
   Share2Icon,
+  SquarePenIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react';
 import { DropdownMenuItem } from '#components/ui/dropdown-menu';
 import { Button } from '#components/ui/button';
-import { SquarePenIcon, XIcon } from 'lucide-react';
 import {
   ConversationHeader,
   ConversationHeading,
 } from './conversation-header.js';
-import { ConversationMetadata } from './conversation-metadata.js';
 import { DeleteConversationDialog } from './delete-conversation.js';
+import { usePanelNavigation } from './panel-navigation.js';
 import { useMediaQuery } from './use-media-query.js';
-import { useChatMode } from './chat-mode.js';
 import { useChatTranslation } from './chat-i18n.js';
 import { replaceable } from '@nocobase/app-plugin-agents/client/chat';
 
-export interface PanelHeaderProps {
-  /**
-   * Receives the element the conversation renders its choices into (the agent, the model and its thinking level);
-   * a replacement that leaves it out shows them in the composer's toolbar instead.
-   */
-  readonly choiceSlot?: ((element: HTMLElement | null) => void) | undefined;
+/**
+ * The panel's header over a conversation, on one row: its title, then the conversation list, a new conversation, the
+ * full-page view, the panel's size, the conversation's menu and close; replaceable as `PanelHeader`. The
+ * conversation's agent, model and thinking choices stay in the composer's toolbar, as on the full-page view.
+ */
+export type PanelHeaderProps = Record<string, never>;
+
+function subscribeNothing(): () => void {
+  return () => {};
 }
 
-/**
- * The panel's header over a conversation: its choices, the conversation list, a new conversation, the full-page view,
- * the panel's size, the conversation's menu and close, then its title; replaceable as `PanelHeader`.
- */
+/** The panel's default header. */
 export function DefaultPanelHeader(): ReactElement {
   const panel = useChatPanel();
+  const nav = usePanelNavigation();
   const conversation = useConversation(panel.conversationId, {
     passive: true,
   }).data;
   const actions = useConversationActions();
   const { t } = useChatTranslation();
   const phone = useMediaQuery(CHAT_MOBILE_QUERY);
+  const stacked = phone && Boolean(nav?.stacked);
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const store = useContext(PageDraftStoreContext);
   const { chatPath } = useContext(AgentsOptionsContext);
   // The draft opens the conversation list, which the application may have left out.
   const { list: hasChatList } = useChatPages(chatPath);
+  const location = useLocation();
   const navigate = useNavigate();
   const openingRef = useRef(false);
-  const [openError, setOpenError] = useState(false);
+  // A failure to move the draft belongs to the conversation it was tried from, and to this opening of the panel.
+  const [openError, setOpenError] = useState<string | null>(null);
+  const errorKey = `${panel.conversationId ?? ''}:${panel.open}`;
+  const failed = openError === errorKey;
+  // A message on its way cannot move to the full page: its button waits, disabled, until it is sent.
+  const sending = useSyncExternalStore(
+    store?.subscribe ?? subscribeNothing,
+    () => store?.sending ?? false,
+  );
   async function openSessions(): Promise<void> {
     if (!store || openingRef.current) return;
     openingRef.current = true;
-    setOpenError(false);
+    setOpenError(null);
     try {
       const context = await store.readers.context?.();
       const editor = store.readers.editor?.();
@@ -78,6 +92,7 @@ export function DefaultPanelHeader(): ReactElement {
         ...store.readers.choices?.(),
         text: editor?.text ?? '',
         files: editor?.files ?? [],
+        ...(editor?.uploaded ? { uploaded: editor.uploaded } : {}),
         ...(context ? { context } : {}),
       });
       const search = new URLSearchParams(
@@ -85,14 +100,20 @@ export function DefaultPanelHeader(): ReactElement {
           ? { conversation: panel.conversationId }
           : { draft: '1' },
       );
+      if (phone && overlayEntryDepth(location.state) > 0) {
+        // Replace the panel's overlay entry with the list before opening the conversation, so Back steps
+        // conversation -> list -> the page underneath instead of skipping the list or hitting a stale overlay entry.
+        void navigate(chatPath, { replace: true });
+      }
       await navigate(
         { pathname: chatPath, search: search.toString() },
         { state: { agentDraft: key } },
       );
+      // The draft moved with its uploads: the panel starts afresh without discarding them.
       panel.closeChat();
       panel.selectConversation(null);
     } catch {
-      setOpenError(true);
+      setOpenError(errorKey);
     } finally {
       openingRef.current = false;
     }
@@ -106,7 +127,8 @@ export function DefaultPanelHeader(): ReactElement {
             ? (title) => actions.rename.mutate({ id: conversation.id, title })
             : undefined
         }
-        onHistory={() => panel.setView('history')}
+        onBack={stacked ? nav?.returnToHistory : undefined}
+        onHistory={stacked ? undefined : () => panel.setView('history')}
         onOpenPage={
           store
             ? hasChatList
@@ -116,20 +138,18 @@ export function DefaultPanelHeader(): ReactElement {
               ? () => panel.openPage?.(conversation.id)
               : undefined
         }
+        openPageBlocked={Boolean(store) && sending}
         onNew={() => panel.selectConversation(null)}
         onExpand={
-          !store && !phone
+          // With the full-page view, the panel does not expand itself; one expanded by a link
+          // (`?chatMode=expanded`) still offers Restore.
+          !phone && (!store || panel.mode === 'expanded')
             ? () =>
                 panel.setMode(panel.mode === 'expanded' ? 'docked' : 'expanded')
             : undefined
         }
         expanded={panel.mode === 'expanded'}
         onClose={panel.closeChat}
-        metadata={
-          conversation && !conversation.snapshot ? (
-            <ConversationMetadata conversation={conversation} />
-          ) : null
-        }
         menuItems={
           conversation && !conversation.snapshot ? (
             <>
@@ -163,7 +183,15 @@ export function DefaultPanelHeader(): ReactElement {
           ) : null
         }
       />
-      {openError && <p role='alert'>{t('chat.contextFailed')}</p>}
+      {failed && (
+        <p
+          role='alert'
+          className='border-b px-4 py-2 text-sm text-destructive'
+          data-testid='chat-open-page-error'
+        >
+          {t('chat.contextFailed')}
+        </p>
+      )}
       {conversation && (
         <ShareConversation
           conversationId={conversation.id}
@@ -188,20 +216,65 @@ export const PanelHeader: ComponentType<PanelHeaderProps> = replaceable(
   DefaultPanelHeader,
 );
 
-export function PanelHistoryHeader(): ReactElement {
+/**
+ * The panel's header over the conversation list: its label, a new conversation, the full-page list when the
+ * application has one, and close; replaceable as `PanelHistoryHeader`.
+ */
+export type PanelHistoryHeaderProps = Record<string, never>;
+
+/** The panel's default header over the conversation list. */
+export function DefaultPanelHistoryHeader(): ReactElement {
   const panel = useChatPanel();
+  const nav = usePanelNavigation();
   const { t } = useChatTranslation();
   const phone = useMediaQuery(CHAT_MOBILE_QUERY);
+  const { chatPath } = useContext(AgentsOptionsContext);
+  const { list: hasChatList } = useChatPages(chatPath);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const split = !phone && panel.mode === 'expanded' && panel.view !== 'history';
   return (
     <header
       data-testid='chat-history-header'
-      className='flex items-center gap-2 border-b px-4 py-2'
+      className='flex items-center gap-1 border-b px-4 py-2'
     >
+      {!split && (
+        <Button
+          data-testid='chat-history-back'
+          variant='ghost'
+          size='icon-sm'
+          className='shrink-0'
+          aria-label={t('chat.backToConversation')}
+          title={t('chat.backToConversation')}
+          onClick={() =>
+            nav ? nav.returnToConversation() : panel.setView('chat')
+          }
+        >
+          <ArrowLeftIcon />
+        </Button>
+      )}
       <h2 className='min-w-0 flex-1 truncate text-sm font-semibold'>
         {t('chat.list.label')}
       </h2>
       <NewConversationButton />
-      {!(!phone && panel.mode === 'expanded' && panel.view !== 'history') && (
+      {hasChatList && (
+        <Button
+          data-testid='chat-history-open-page'
+          variant='ghost'
+          size='icon-sm'
+          aria-label={t('chat.openPage')}
+          title={t('chat.openPage')}
+          onClick={() => {
+            void navigate(chatPath, {
+              replace: phone && overlayEntryDepth(location.state) > 0,
+            });
+            panel.closeChat();
+          }}
+        >
+          <FullscreenIcon />
+        </Button>
+      )}
+      {!split && (
         <Button
           variant='ghost'
           size='icon-sm'
@@ -214,6 +287,10 @@ export function PanelHistoryHeader(): ReactElement {
     </header>
   );
 }
+// eslint-disable-next-line react-refresh/only-export-components -- wrapped once at load, so replacements follow it
+export const PanelHistoryHeader: ComponentType<PanelHistoryHeaderProps> =
+  replaceable('PanelHistoryHeader', DefaultPanelHistoryHeader);
+
 /** Compatibility for page titles; all editing UI lives in ConversationHeading. */
 export function ConversationTitle({
   conversation,
@@ -243,7 +320,9 @@ export function ConversationTitle({
 
 /** Public list action retained for applications that compose their own list heading. */
 export function NewConversationButton(): ReactElement {
-  const mode = useChatMode();
+  const panel = useChatPanel();
+  const nav = usePanelNavigation();
+  const phone = useMediaQuery(CHAT_MOBILE_QUERY);
   const { t } = useChatTranslation();
   return (
     <Button
@@ -251,7 +330,13 @@ export function NewConversationButton(): ReactElement {
       variant='ghost'
       size='icon-sm'
       aria-label={t('chat.newConversation')}
-      onClick={mode.startNew}
+      onClick={() => {
+        if (phone && nav) nav.openNewFromHistory();
+        else {
+          panel.selectConversation(null);
+          panel.focusComposer();
+        }
+      }}
     >
       <SquarePenIcon />
     </Button>

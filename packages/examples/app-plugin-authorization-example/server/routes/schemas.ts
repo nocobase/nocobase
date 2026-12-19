@@ -78,7 +78,7 @@ const operationAccess = (
     description: `Whether the caller may ${what} this row: \`allowed\`, or the reason it may not.`,
   });
 
-/** Page-number paging plus the sales pages the caller may open. */
+/** Page-number paging plus the sales lists the caller may read. */
 export const SalesListMeta = z
   .object({
     page: z.number().int(),
@@ -90,7 +90,7 @@ export const SalesListMeta = z
         quotes: z.boolean(),
         orders: z.boolean(),
       })
-      .meta({ description: 'Which sales pages the caller may open.' }),
+      .meta({ description: 'Which sales lists the caller may read.' }),
   })
   .meta({ ref: 'AuthorizationExampleSalesListMeta' });
 

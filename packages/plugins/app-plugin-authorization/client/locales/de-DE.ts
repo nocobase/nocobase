@@ -9,7 +9,14 @@ const deDE: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
-  settings,
+  settings: {
+    ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: 'Diese Rolle kann nur vergeben werden an: {{types}}.',
+      typeNotAllowed: 'Diese Rolle kann nicht vergeben werden an: {{type}}.',
+    },
+  },
   permissionSets: {
     builtIn: {
       root: 'Systemadministrator',
@@ -24,6 +31,7 @@ const deDE: LocaleResource<typeof enUS> = {
     other: 'Sonstiges',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: 'Standarddatenbereich verwenden',
     actions: {
       assign: 'Aufgaben verwalten',

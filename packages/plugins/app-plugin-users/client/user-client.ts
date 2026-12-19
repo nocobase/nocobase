@@ -26,6 +26,13 @@ export interface UserRoleScopeOption {
 
 export interface UsersOptions {
   readonly roleScopes: readonly UserRoleScopeOption[];
+  /** Whether the application configured user deletion; absent from a server that predates it, which means no. */
+  readonly deletionEnabled?: boolean;
+  /** The password lengths the application accepts, when the server reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
 
 export interface ManagedUser {
@@ -40,8 +47,8 @@ export interface ManagedUser {
   readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
 }
 
-export interface ManagedUserPage {
-  readonly items: readonly ManagedUser[];
+export interface ManagedUserPage<TUser extends ManagedUser = ManagedUser> {
+  readonly items: readonly TUser[];
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
@@ -53,7 +60,8 @@ export interface ListUsersInput {
   /** Matches name, username and email. */
   readonly q?: string;
   readonly status?: 'enabled' | 'disabled';
-  readonly sort?: 'name';
+  /** Newest first when omitted. */
+  readonly sort?: 'name' | 'email' | 'createdAt';
   readonly order?: 'asc' | 'desc';
   readonly roleScope?: string;
   readonly role?: string;
@@ -117,6 +125,11 @@ export interface PublicUserInvitation {
   readonly expiresAt: string;
   /** The invitation's language, which the page opens in; null for older invitations. */
   readonly locale: string | null;
+  /** The password lengths a new account accepts, when the server reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
 
 export interface AcceptUserInvitationInput {
@@ -191,20 +204,27 @@ interface ListResponse<T> {
   };
 }
 
+/**
+ * The User management API. The methods that return users take the user type as a type argument, for an application
+ * whose own routes add fields, such as `client.get<ManagedUser & { phone: string | null }>(id)`. `create` and `update`
+ * send their whole input as the request body, so extra fields an application's routes accept travel in the same request.
+ */
 export class UsersClient {
   constructor(private readonly api: ApiClient) {}
 
-  get(userId: string): Promise<ManagedUser> {
-    return this.getData<ManagedUser>(`users/${encodeURIComponent(userId)}`);
+  get<TUser extends ManagedUser = ManagedUser>(userId: string): Promise<TUser> {
+    return this.getData<TUser>(`users/${encodeURIComponent(userId)}`);
   }
 
   options(): Promise<UsersOptions> {
     return this.getData<UsersOptions>('users/options');
   }
 
-  list(input: ListUsersInput = {}): Promise<ManagedUserPage> {
+  list<TUser extends ManagedUser = ManagedUser>(
+    input: ListUsersInput = {},
+  ): Promise<ManagedUserPage<TUser>> {
     return this.api
-      .request<ListResponse<ManagedUser>>({
+      .request<ListResponse<TUser>>({
         path: 'users',
         query: Object.fromEntries(
           Object.entries(input).filter(([, value]) => value !== undefined),
@@ -213,41 +233,56 @@ export class UsersClient {
       .then(({ data, meta }) => ({ items: data, ...meta }));
   }
 
-  create(
+  /** `signal` abandons the request, as `useSubmission` does when its wait times out. */
+  create<TUser extends ManagedUser = ManagedUser>(
     input: CreateUserInput,
     idempotencyKey?: string,
-  ): Promise<ManagedUser> {
-    return this.send<ManagedUser>('users', 'POST', input, idempotencyKey);
+    signal?: AbortSignal,
+  ): Promise<TUser> {
+    return this.send<TUser>('users', 'POST', input, idempotencyKey, signal);
   }
 
-  update(
+  /** `signal` abandons the request, as `useSubmission` does when its wait times out. */
+  update<TUser extends ManagedUser = ManagedUser>(
     userId: string,
     input: UpdateUserInput,
     idempotencyKey?: string,
-  ): Promise<ManagedUser> {
-    return this.send<ManagedUser>(
+    signal?: AbortSignal,
+  ): Promise<TUser> {
+    return this.send<TUser>(
       `users/${encodeURIComponent(userId)}`,
       'PATCH',
       input,
       idempotencyKey,
+      signal,
     );
   }
 
-  disable(userId: string, idempotencyKey?: string): Promise<ManagedUser> {
-    return this.send<ManagedUser>(
+  disable<TUser extends ManagedUser = ManagedUser>(
+    userId: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ): Promise<TUser> {
+    return this.send<TUser>(
       `users/${encodeURIComponent(userId)}/disable`,
       'POST',
       undefined,
       idempotencyKey,
+      signal,
     );
   }
 
-  enable(userId: string, idempotencyKey?: string): Promise<ManagedUser> {
-    return this.send<ManagedUser>(
+  enable<TUser extends ManagedUser = ManagedUser>(
+    userId: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ): Promise<TUser> {
+    return this.send<TUser>(
       `users/${encodeURIComponent(userId)}/enable`,
       'POST',
       undefined,
       idempotencyKey,
+      signal,
     );
   }
 
@@ -256,12 +291,14 @@ export class UsersClient {
     scope: string,
     value: UserRoleValue,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<ManagedUser> {
     return this.send<ManagedUser>(
       `users/${encodeURIComponent(userId)}/roleScopes/${encodeURIComponent(scope)}`,
       'PUT',
       { value },
       idempotencyKey,
+      signal,
     );
   }
 
@@ -269,31 +306,43 @@ export class UsersClient {
     userId: string,
     password: string,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}/resetPassword`,
       method: 'POST',
       json: { password },
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
     });
   }
 
-  async remove(userId: string, idempotencyKey?: string): Promise<void> {
+  async remove(
+    userId: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}`,
       method: 'DELETE',
       query: { confirm: true },
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
     });
   }
 
-  async revokeSessions(userId: string, idempotencyKey?: string): Promise<void> {
+  async revokeSessions(
+    userId: string,
+    idempotencyKey?: string,
+    signal?: AbortSignal,
+  ): Promise<void> {
     await this.api.request({
       path: `users/${encodeURIComponent(userId)}/revokeSessions`,
+      ...(signal ? { signal } : {}),
       ...(idempotencyKey
         ? { headers: { 'Idempotency-Key': idempotencyKey } }
         : {}),
@@ -374,6 +423,14 @@ export class UsersClient {
     } = {},
   ): Promise<UserScopeCandidatePage> {
     const { ids, ...rest } = input;
+    // No ids name nobody; the server would read an empty list as no filter and answer with everyone.
+    if (ids && ids.length === 0)
+      return Promise.resolve({
+        items: [],
+        page: 1,
+        pageSize: rest.pageSize ?? 0,
+        total: 0,
+      });
     return this.api
       .request<ListResponse<UserScopeUser>>({
         path: 'users/scopes/candidates',
@@ -396,11 +453,13 @@ export class UsersClient {
     method: 'POST' | 'PATCH' | 'PUT',
     json?: unknown,
     idempotencyKey?: string,
+    signal?: AbortSignal,
   ): Promise<T> {
     return this.api
       .request<DataResponse<T>>({
         path,
         method,
+        ...(signal ? { signal } : {}),
         ...(idempotencyKey
           ? { headers: { 'Idempotency-Key': idempotencyKey } }
           : {}),

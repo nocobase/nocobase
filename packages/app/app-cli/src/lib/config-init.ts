@@ -1,4 +1,7 @@
-import { commercialDatabaseNotice } from './commercial-database.js';
+import {
+  commercialDatabaseNotice,
+  withCommercialDatabaseNotice,
+} from './commercial-database.js';
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -611,14 +614,20 @@ function assertDriverInstalled(
   if (where.mode === 'deployment') {
     throw new ConfigInitError(
       'driver-missing',
-      `This build does not include ${packageName}. Install it in the application sources and build again.${commercialDatabaseNotice(dialect) ? ` ${commercialDatabaseNotice(dialect)}` : ''}`,
+      withCommercialDatabaseNotice(
+        dialect,
+        `This build does not include ${packageName}. Install it in the application sources and build again.`,
+      ),
       { details: { dialect, missingDrivers: [packageName] } },
     );
   }
 
   throw new ConfigInitError(
     'driver-missing',
-    `The ${dialect} driver is not installed.${commercialDatabaseNotice(dialect) ? ` ${commercialDatabaseNotice(dialect)}` : ''}`,
+    withCommercialDatabaseNotice(
+      dialect,
+      `The ${dialect} driver is not installed.`,
+    ),
     {
       suggestion: installSuggestion(where.rootDir, packageName),
       details: { dialect, missingDrivers: [packageName] },

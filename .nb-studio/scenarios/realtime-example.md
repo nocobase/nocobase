@@ -1,60 +1,28 @@
 ---
-function: Realtime example
+function: Realtime examples
 ---
 
 ```json
 [
   {
-    "key": "realtime-example.create-task",
-    "title": "A user creates a task in the realtime example",
-    "expected": "The task list opens the newly saved task from its detail link.",
-    "permission": true
+    "key": "realtime-example.task-create",
+    "title": "A user creates and assigns a task on the Tasks board",
+    "expected": "The new task appears on the Tasks board of the creator and of the assignee without a page refresh, and the assignee receives a notification in Inbox."
   },
   {
-    "key": "realtime-example.task-update",
-    "title": "A user opens a task while another session changes it",
-    "expected": "The open task view reflects the changed task without a full page reload.",
-    "permission": true
+    "key": "realtime-example.task-required-marks",
+    "title": "A user sees which fields a new task requires",
+    "expected": "In New task, Title, Description and Assignee show a red asterisk after the label, and assistive technology announces the title, description and assignee controls as required without reading the asterisk. Creating with an empty title and description shows an error under each field and creates nothing."
   },
   {
-    "key": "realtime-example.task-inbox",
-    "title": "A user opens a task from their realtime inbox",
-    "expected": "The inbox entry opens the detail for the corresponding task.",
-    "permission": true
+    "key": "realtime-example.task-status",
+    "title": "A participant moves a task to another status",
+    "expected": "The new status shows on the task in every open Tasks board of its creator and assignee without a page refresh, and the other participant receives a notification in Inbox."
   },
   {
     "key": "realtime-example.export",
-    "title": "A user requests a background export",
-    "expected": "The export view shows completion and makes the generated file available.",
-    "permission": true
-  },
-  {
-    "key": "realtime-example.personal-event",
-    "title": "A user sends a personal update in the Realtime Lab",
-    "expected": "The intended identity sees the test event in its live feed.",
-    "permission": true
-  },
-  {
-    "key": "realtime-example.counter",
-    "title": "A user increments the shared example counter",
-    "expected": "Connected subscribers see the updated count."
-  },
-  {
-    "key": "realtime-example.room-access",
-    "title": "A user changes access to an example room",
-    "expected": "Only sessions with the resulting access receive the room's event.",
-    "permission": true
-  },
-  {
-    "key": "realtime-example.room-event",
-    "title": "A user sends an authorized room update",
-    "expected": "The update appears in the selected room's event feed.",
-    "permission": true
-  },
-  {
-    "key": "realtime-example.reconnect",
-    "title": "A user reconnects after an interrupted realtime session",
-    "expected": "The connection becomes active and subsequent updates appear in the feed."
+    "title": "A user exports the tasks they can see",
+    "expected": "Exports shows the export progressing to completed, also in a second window, and the downloaded CSV lists only the tasks visible to that user."
   }
 ]
 ```

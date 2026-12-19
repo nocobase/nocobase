@@ -1,3 +1,5 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { MAIL_ACCESS } from '../../shared/access.js';
 import {
   notifyComposerCompletion,
   reportComposerCompletionError,
@@ -42,6 +44,13 @@ import {
   type MailSignature,
   type MailTemplate,
 } from '../mail-client.js';
+import { isPastSchedule } from '../lib/mail-schedule.js';
+import {
+  hasDataImages,
+  inlineDataImages,
+  normalizeImageId,
+  referencedImageIds,
+} from '../lib/mail-editor-images.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { useMailClient } from '../runtime.js';
 const AUTO_SAVE_DELAY_MS = 2_000;
@@ -157,7 +166,8 @@ export function useMailComposer({
     initialRecovery?.signatureId ?? '',
   );
   const [sending, setSending] = useState(false);
-
+  // A send without a subject waiting for the person to confirm it, in the mode it was asked for.
+  const [pendingSend, setPendingSend] = useState<'normal' | 'bulk'>();
   const [autoSaving, setAutoSaving] = useState(false);
   const [draftSaveStatus, setDraftSaveStatus] = useState<
     'idle' | 'saving' | 'saved' | 'failed'
@@ -205,6 +215,204 @@ export function useMailComposer({
     },
     [t],
   );
+  const uploadInlineImage = useCallback(
+    async (file: File): Promise<{ cid: string; src: string }> => {
+      if (!/^image\/(?:png|jpeg|gif|webp)$/iu.test(file.type)) {
+        const error = new Error(t('workspace.invalidImageType'));
+        requestError(error);
+        throw error;
+      }
+      setUploading(true);
+      setError(undefined);
+      try {
+        const attachment = await mail.uploadAttachment(file);
+        setComposeAttachments((current) => [...current, attachment]);
+        return {
+          cid: `cid:${uploadedImageContentId(attachment.id)}`,
+          src: resolveAppUrl(
+            `/api/mail/attachments/${encodeURIComponent(attachment.id)}`,
+          ),
+        };
+      } catch (error) {
+        requestError(error);
+        throw error;
+      } finally {
+        setUploading(false);
+      }
+    },
+    [mail, requestError, t],
+  );
+  // Signatures and templates keep local images in their body as `data:` addresses, which mail apps such as Gmail on the
+  // web do not show. Inserting one uploads those images like the composer's own and points them at their `cid:`; what
+  // the signature or template saved is left as it is. The uploads stay with the message only while the body uses them.
+  const inlineBodyImages = useCallback(
+    async (
+      html: string,
+    ): Promise<{ readonly html: string; readonly uploads: string[] }> => {
+      const uploads: string[] = [];
+      const result = await inlineDataImages(html, async (file) => {
+        const image = await uploadInlineImage(file);
+        uploads.push(image.cid);
+        return image;
+      });
+      if (result.failed > 0)
+        setError(
+          t('workspace.inlineImagesFailed', {
+            defaultValue:
+              'Some images could not be attached and stay embedded in the message, where some mail apps do not show them.',
+          }),
+        );
+      return { html: result.html, uploads };
+    },
+    [t, uploadInlineImage],
+  );
+  // Uploads made for a signature or template another choice replaced before they finished never reach the body.
+  const discardUploads = useCallback((uploads: readonly string[]): void => {
+    if (uploads.length === 0) return;
+    const discarded = new Set(uploads.map(normalizeImageId));
+    setComposeAttachments((current) =>
+      current.filter(
+        (attachment) =>
+          !discarded.has(
+            normalizeImageId(uploadedImageContentId(attachment.id)),
+          ),
+      ),
+    );
+  }, []);
+  // The body each signature was last inserted with, its images as uploaded, so that choosing another one finds it.
+  const insertedSignaturesRef = useRef(new Map<string, string>());
+  const signatureChoiceRef = useRef(0);
+  const selectSignature = useCallback(
+    (items: readonly MailSignature[], nextSignatureId: string): void => {
+      const choice = ++signatureChoiceRef.current;
+      setSignatureId(nextSignatureId);
+      const inserted = insertedSignaturesRef.current;
+      const known = [
+        ...items.flatMap((signature) => {
+          const html = inserted.get(signature.id);
+          return html === undefined ? [] : [{ ...signature, html }];
+        }),
+        ...items,
+      ];
+      const target =
+        nextSignatureId === '__none__'
+          ? undefined
+          : items.find((signature) =>
+              nextSignatureId
+                ? signature.id === nextSignatureId
+                : signature.isDefault,
+            );
+      const insert = (html: string | undefined): void =>
+        setComposer((current) => {
+          if (!current) return current;
+          const bare = replaceComposerSignature(current, known, '__none__');
+          return target
+            ? replaceComposerSignature(bare, [{ ...target, html }], target.id)
+            : bare;
+        });
+      if (!target?.html || !hasDataImages(target.html)) {
+        insert(target?.html);
+        return;
+      }
+      void inlineBodyImages(target.html).then(({ html, uploads }) => {
+        // A later choice wins, and the images uploaded for this one leave with it.
+        if (choice !== signatureChoiceRef.current) {
+          discardUploads(uploads);
+          return;
+        }
+        inserted.set(target.id, html);
+        insert(html);
+      });
+    },
+    [discardUploads, inlineBodyImages],
+  );
+  const templateChoiceRef = useRef(0);
+  const applyTemplate = (rendered: {
+    readonly subject: string;
+    readonly text: string;
+    readonly html: string;
+  }): void => {
+    const choice = ++templateChoiceRef.current;
+    void inlineBodyImages(rendered.html).then(({ html, uploads }) => {
+      // A later template wins over this one when its images finish uploading first.
+      if (choice !== templateChoiceRef.current) {
+        discardUploads(uploads);
+        return;
+      }
+      setComposer((current) =>
+        current
+          ? { ...current, subject: rendered.subject, text: rendered.text, html }
+          : current,
+      );
+    });
+  };
+  // An inline image's attachment goes with the message only while the body or the quote shows the image. One the body
+  // stops showing, deleted from the editor, left with a replaced signature or with removed quoted content, is set aside
+  // and comes back when the image does, as with undo or restoring the quote, so the two never disagree.
+  const bodyHtml = composer
+    ? composer.html + (composer.forwardQuote?.html ?? '')
+    : undefined;
+  const shownImagesRef = useRef<ReadonlySet<string> | undefined>(undefined);
+  const setAsideImagesRef = useRef(
+    new Map<
+      string,
+      | { readonly upload: MailOutboundAttachmentView }
+      | { readonly retained: MailMessage['attachments'][number] }
+    >(),
+  );
+  useEffect(() => {
+    if (bodyHtml === undefined) return;
+    const shown = referencedImageIds(bodyHtml);
+    const previous = shownImagesRef.current;
+    shownImagesRef.current = shown;
+    if (!previous) return;
+    const hidden = new Set([...previous].filter((id) => !shown.has(id)));
+    const setAside = setAsideImagesRef.current;
+    const returning = [...shown].flatMap((id) => {
+      const item = setAside.get(id);
+      if (!item || previous.has(id)) return [];
+      setAside.delete(id);
+      return [item];
+    });
+    if (hidden.size === 0 && returning.length === 0) return;
+    const uploadId = (attachment: MailOutboundAttachmentView): string =>
+      normalizeImageId(uploadedImageContentId(attachment.id));
+    setComposeAttachments((current) => {
+      const kept = current.filter((attachment) => {
+        const id = uploadId(attachment);
+        if (!hidden.has(id)) return true;
+        setAside.set(id, { upload: attachment });
+        return false;
+      });
+      const back = returning.flatMap((item) =>
+        'upload' in item &&
+        !kept.some((attachment) => attachment.id === item.upload.id)
+          ? [item.upload]
+          : [],
+      );
+      return kept.length === current.length && back.length === 0
+        ? current
+        : [...kept, ...back];
+    });
+    setRetainedAttachments((current) => {
+      const kept = current.filter((attachment) => {
+        if (!attachment.inline || !attachment.contentId) return true;
+        const id = normalizeImageId(attachment.contentId);
+        if (!hidden.has(id)) return true;
+        setAside.set(id, { retained: attachment });
+        return false;
+      });
+      const back = returning.flatMap((item) =>
+        'retained' in item &&
+        !kept.some((attachment) => attachment.id === item.retained.id)
+          ? [item.retained]
+          : [],
+      );
+      return kept.length === current.length && back.length === 0
+        ? current
+        : [...kept, ...back];
+    });
+  }, [bodyHtml]);
   const composerAccount = accounts.find(
     (account) => account.id === composerAccountId,
   );
@@ -215,12 +423,11 @@ export function useMailComposer({
   const sendableComposerIdentities = composerIdentities.filter(
     (identity) => identity.canSend,
   );
-  const composerCanSend = Boolean(
-    composerAccount?.status === 'active' && composerProviderCapabilities?.send,
-  );
+  const { can: sendAllowed } = useCan(MAIL_ACCESS.send);
   const composerCanDraft = Boolean(
     composerAccount?.status === 'active' && composerProviderCapabilities?.send,
   );
+  const composerCanSend = sendAllowed && composerCanDraft;
   useEffect(() => {
     let active = true;
     const next = request.value;
@@ -243,14 +450,9 @@ export function useMailComposer({
           recovery?.signatureId,
           items,
         );
-        setSignatureId(nextSignatureId);
-        if (next.mode !== 'edit' && !next.text.trim() && !next.html.trim()) {
-          setComposer((current) =>
-            current
-              ? replaceComposerSignature(current, items, nextSignatureId)
-              : current,
-          );
-        }
+        if (next.mode !== 'edit' && !next.text.trim() && !next.html.trim())
+          selectSignature(items, nextSignatureId);
+        else setSignatureId(nextSignatureId);
       },
       (cause: unknown) => {
         if (active) requestError(cause);
@@ -260,21 +462,11 @@ export function useMailComposer({
       (items) => {
         if (!active) return;
         setComposerIdentities(items);
-        const nextIdentityId =
-          items.find(
-            (identity) =>
-              identity.canSend && identity.id === recovery?.identityId,
-          )?.id ??
-          items.find(
-            (identity) =>
-              identity.canSend &&
-              identity.address.toLowerCase() ===
-                next.fromAddress?.toLowerCase(),
-          )?.id ??
-          items.find((identity) => identity.isPrimary && identity.canSend)
-            ?.id ??
-          items.find((identity) => identity.canSend)?.id ??
-          '';
+        const nextIdentityId = chooseIdentityId(
+          items,
+          recovery?.identityId,
+          next.fromAddress,
+        );
         setLocalIdentityId(nextIdentityId);
         if (!recovery) {
           setLastSavedFingerprint(
@@ -296,12 +488,13 @@ export function useMailComposer({
       active = false;
       composerSessionRef.current += 1;
     };
-  }, [initialRecovery, mail, request, requestError]);
+  }, [initialRecovery, mail, request, requestError, selectSignature]);
   const persistDraft = useCallback(
     (
       snapshot: ComposerState,
       uploads: readonly MailOutboundAttachmentView[],
       retained: MailMessage['attachments'],
+      sender: string = identityId,
     ): Promise<MailMessage> => {
       const revision = ++draftRevisionRef.current;
       const pending = (pendingSaveRef.current ?? Promise.resolve())
@@ -310,7 +503,7 @@ export function useMailComposer({
           mail.saveDraft({
             ...buildDraftComposerInput(
               composerAccountId,
-              identityId,
+              sender,
               signatureId,
               {
                 ...snapshot,
@@ -363,30 +556,20 @@ export function useMailComposer({
   const closeComposer = (sent = false): void => {
     if (!sent && (sending || uploading)) return;
     endingRef.current = true;
-    if (!sent && composer && composerHasContent && composerCanDraft) {
-      const snapshot = composer;
-      void persistDraft(snapshot, composeAttachments, retainedAttachments)
-        .then((draft) => {
-          const recovery = readComposerRecovery(composerAccountId);
-          if (recovery?.draftKey !== draftKeyRef.current) return;
-          writeComposerRecovery({
-            ...recovery,
-            draftRevision: draft.draftRevision ?? draftRevisionRef.current,
-            composer: { ...recovery.composer, draftMessageId: draft.id },
-          });
-        })
-        .catch(() => {
-          /* Recovery stays available when the background save fails. */
-        });
-    }
+    if (!sent) saveInBackground();
     if (sent) clearComposerRecovery(composerAccountId);
     composerSessionRef.current += 1;
     setComposer(undefined);
     onClose();
   };
 
-  const sendComposer = (mode: 'normal' | 'bulk' = 'normal'): void => {
+  const submitComposer = (
+    mode: 'normal' | 'bulk',
+    emptySubjectConfirmed: boolean,
+  ): void => {
     if (
+      // Set at once when a send or the closing starts, so a second click before the next render sends nothing again.
+      endingRef.current ||
       !composer ||
       !composerAccountId ||
       !identityId ||
@@ -441,6 +624,14 @@ export function useMailComposer({
       );
       return;
     }
+    if (isPastSchedule(composer.scheduledAt)) {
+      setError(
+        t('workspace.scheduledAtPast', {
+          defaultValue: 'Choose a send time in the future.',
+        }),
+      );
+      return;
+    }
     const seenRecipients = new Set<string>();
     const recipients = to.filter((recipient) => {
       const address = recipient.address.toLowerCase();
@@ -467,26 +658,28 @@ export function useMailComposer({
         return;
       }
     }
-    if (
-      !composer.subject.trim() &&
-      !window.confirm(
-        t('workspace.emptySubjectConfirm', {
-          defaultValue: 'Send this message without a subject?',
-        }),
-      )
-    )
+    if (!composer.subject.trim() && !emptySubjectConfirmed) {
+      setPendingSend(mode);
       return;
+    }
+    let input: ReturnType<typeof buildComposerInput>;
+    try {
+      input = buildComposerInput(
+        composerAccountId,
+        identityId,
+        signatureId,
+        composer,
+        composeAttachments,
+        retainedAttachments,
+      );
+    } catch (cause) {
+      // Nothing was sent yet, so the message stays open to be corrected.
+      requestError(cause);
+      return;
+    }
     endingRef.current = true;
     setSending(true);
     setError(undefined);
-    let input = buildComposerInput(
-      composerAccountId,
-      identityId,
-      signatureId,
-      composer,
-      composeAttachments,
-      retainedAttachments,
-    );
     let submitted = false;
     let completion: Exclude<
       MailComposerCompletionDetails,
@@ -677,32 +870,15 @@ export function useMailComposer({
       .finally(() => setSending(false));
   };
 
-  const uploadInlineImage = async (
-    file: File,
-  ): Promise<{ cid: string; src: string }> => {
-    if (!/^image\/(?:png|jpeg|gif|webp)$/iu.test(file.type)) {
-      const error = new Error(t('workspace.invalidImageType'));
-      requestError(error);
-      throw error;
-    }
-    setUploading(true);
-    setError(undefined);
-    try {
-      const attachment = await mail.uploadAttachment(file);
-      setComposeAttachments((current) => [...current, attachment]);
-      return {
-        cid: `cid:${uploadedImageContentId(attachment.id)}`,
-        src: resolveAppUrl(
-          `/api/mail/attachments/${encodeURIComponent(attachment.id)}`,
-        ),
-      };
-    } catch (error) {
-      requestError(error);
-      throw error;
-    } finally {
-      setUploading(false);
-    }
+  const sendComposer = (mode: 'normal' | 'bulk' = 'normal'): void =>
+    submitComposer(mode, false);
+  // The message is checked again as it is now: an autosave may have finished while the question was open.
+  const confirmEmptySubject = (): void => {
+    if (!pendingSend) return;
+    setPendingSend(undefined);
+    submitComposer(pendingSend, true);
   };
+  const cancelEmptySubject = (): void => setPendingSend(undefined);
 
   const uploadComposerAttachments = (files: FileList | null): void => {
     if (!files?.length || uploading) return;
@@ -753,6 +929,68 @@ export function useMailComposer({
     (currentComposerFingerprint !== lastSavedFingerprint ||
       composer.scheduledAt),
   );
+
+  /** Saves the message as a draft without waiting, as the composer closes or goes away. */
+  const saveInBackground = (): void => {
+    if (!composer || !composerHasContent || !composerCanDraft) return;
+    const snapshot = composer;
+    // Closed before its senders arrived, the draft is saved from the sender the composer would have chosen.
+    void (
+      identityId
+        ? Promise.resolve(identityId)
+        : mail
+            .listIdentities(composerAccountId)
+            .then((items) =>
+              chooseIdentityId(items, undefined, snapshot.fromAddress),
+            )
+    )
+      .then((sender) => {
+        if (!sender) throw new Error('No sender address can save the draft.');
+        return persistDraft(
+          snapshot,
+          composeAttachments,
+          retainedAttachments,
+          sender,
+        );
+      })
+      .then((draft) => {
+        const recovery = readComposerRecovery(composerAccountId);
+        if (recovery?.draftKey !== draftKeyRef.current) return;
+        writeComposerRecovery({
+          ...recovery,
+          draftRevision: draft.draftRevision ?? draftRevisionRef.current,
+          composer: { ...recovery.composer, draftMessageId: draft.id },
+        });
+      })
+      .catch(() => {
+        /* Recovery stays available when the background save fails. */
+      });
+  };
+  // A composer that goes away without being closed, such as another sender's message left in the background when the
+  // workspace closes its composer, keeps the edits it has not saved yet.
+  const saveOnUnmountRef = useRef<(() => void) | undefined>(undefined);
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    saveOnUnmountRef.current = () => {
+      if (
+        endingRef.current ||
+        currentComposerFingerprint === lastSavedFingerprint
+      )
+        return;
+      endingRef.current = true;
+      saveInBackground();
+    };
+  });
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      // A development remount comes back at once and keeps editing.
+      queueMicrotask(() => {
+        if (!mountedRef.current) saveOnUnmountRef.current?.();
+      });
+    };
+  }, []);
 
   useEffect(() => {
     if (!composer || !composerAccountId || !currentComposerFingerprint) return;
@@ -814,8 +1052,13 @@ export function useMailComposer({
       setDraftSaveStatus('saving');
       void persistDraft(snapshot, composeAttachments, retainedAttachments)
         .then((draft) => {
-          if (composerSessionRef.current !== session || endingRef.current)
+          if (composerSessionRef.current !== session) return;
+          // A send started meanwhile; should it fail, the composer stays open and shows this save as finished.
+          if (endingRef.current) {
+            setLastSavedFingerprint(fingerprint);
+            setDraftSaveStatus('saved');
             return;
+          }
           setLastSavedFingerprint(fingerprint);
           failedFingerprintRef.current = undefined;
           setComposer((current) =>
@@ -850,8 +1093,7 @@ export function useMailComposer({
           }
         })
         .catch(() => {
-          if (composerSessionRef.current !== session || endingRef.current)
-            return;
+          if (composerSessionRef.current !== session) return;
           failedFingerprintRef.current = fingerprint;
           setDraftSaveStatus('failed');
         })
@@ -985,7 +1227,8 @@ export function useMailComposer({
     setScheduleEnabled,
     signatures,
     signatureId,
-    setSignatureId,
+    selectSignature,
+    applyTemplate,
     sending,
     autoSaving,
     draftSaveStatus,
@@ -1004,11 +1247,33 @@ export function useMailComposer({
     closeComposer,
     saveComposer,
     sendComposer,
+    emptySubjectPending: pendingSend !== undefined,
+    confirmEmptySubject,
+    cancelEmptySubject,
     uploadComposerAttachments,
     uploadInlineImage,
     composerHasRequiredContent,
     composerHasUnsavedChanges,
   };
+}
+
+/** The sender a composer starts with: the recovered one, the one the message was from, the primary one or any. */
+function chooseIdentityId(
+  items: readonly MailIdentity[],
+  recoveredId: string | undefined,
+  fromAddress: string | undefined,
+): string {
+  const sendable = items.filter((identity) => identity.canSend);
+  return (
+    sendable.find((identity) => identity.id === recoveredId)?.id ??
+    sendable.find(
+      (identity) =>
+        identity.address.toLowerCase() === fromAddress?.toLowerCase(),
+    )?.id ??
+    sendable.find((identity) => identity.isPrimary)?.id ??
+    sendable[0]?.id ??
+    ''
+  );
 }
 
 function resolveSignatureSelection(
@@ -1047,7 +1312,17 @@ export interface MailComposerController {
   readonly setScheduleEnabled: Dispatch<SetStateAction<boolean>>;
   readonly signatures: readonly MailSignature[];
   readonly signatureId: string;
-  readonly setSignatureId: Dispatch<SetStateAction<string>>;
+  /** Chooses a signature (`''` the default, `'__none__'` none) and puts it in place of the one in the body. */
+  readonly selectSignature: (
+    signatures: readonly MailSignature[],
+    signatureId: string,
+  ) => void;
+  /** Replaces the subject and body with a rendered template. */
+  readonly applyTemplate: (rendered: {
+    readonly subject: string;
+    readonly text: string;
+    readonly html: string;
+  }) => void;
   readonly sending: boolean;
   readonly autoSaving: boolean;
   readonly draftSaveStatus: 'idle' | 'saving' | 'saved' | 'failed';
@@ -1071,7 +1346,11 @@ export interface MailComposerController {
   readonly composerCanDraft: boolean;
   readonly closeComposer: (force?: boolean) => void;
   readonly saveComposer: (closeAfterSave?: boolean) => void;
+  /** Sends the message, after `confirmEmptySubject` when it has no subject. */
   readonly sendComposer: (mode?: 'normal' | 'bulk') => void;
+  readonly emptySubjectPending: boolean;
+  readonly confirmEmptySubject: () => void;
+  readonly cancelEmptySubject: () => void;
   readonly uploadInlineImage: (
     file: File,
   ) => Promise<{ cid: string; src: string }>;

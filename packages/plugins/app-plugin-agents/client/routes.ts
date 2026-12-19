@@ -4,10 +4,8 @@
  * the others) for an application that also routes one elsewhere. Each page renders its own page frame and heading,
  * and brings this plugin's translations and query cache, since it renders in the application's tree.
  *
- * Each page stands behind reading the settings item its API checks (`shared/access.ts`): Agent `agents.agents`, Model
- * services `agents.services`, Runtimes `agents.runners`, Skills `agents.skills`, Usage `agents.prices`. Without it the
- * entry is not shown; with reading alone a page shows no changing actions and the API refuses changes.
  */
+import { actionAccess, pageAccess } from '@nocobase/authorization/core';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -17,32 +15,24 @@ import {
   type AppClientRoutePageDefinition,
   type AppClientSystemSettingsRoutesContribution,
 } from '@nocobase/app-client/plugins';
-import { Bot, BrainCircuit, ChartColumn, Server, Sparkles } from 'lucide-react';
-import { createElement, type ComponentType } from 'react';
+import {
+  Bot,
+  BrainCircuit,
+  ChartColumn,
+  Plug,
+  Server,
+  Sparkles,
+} from 'lucide-react';
+import { createElement } from 'react';
 
-import type { SettingsItem } from '../shared/access.js';
+import { SETTINGS_PAGES, type SettingsItem } from '../shared/access.js';
 import {
   AgentsMountContext,
   settingsMount,
   type AgentsMount,
 } from './mount.js';
 
-/** Each page stands behind reading the settings item its API checks. */
-const reads = (id: SettingsItem) =>
-  ({ resource: { type: 'settings', id }, action: 'read' }) as const;
-
-/** A page module, loaded with this plugin's cache and translations. */
-function withPlugin(
-  load: () => Promise<{ readonly default: ComponentType }>,
-): AppClientRouteComponentLoader {
-  return async () => {
-    const [{ default: Page }, { withAgents }] = await Promise.all([
-      load(),
-      import('./query.js'),
-    ]);
-    return { default: withAgents(Page) };
-  };
-}
+const page = (id: SettingsItem) => pageAccess(SETTINGS_PAGES[id]);
 
 /** `loader` with the pages told where they are mounted (`client/mount.ts`), for their links to one another. */
 function mountedAt(
@@ -62,13 +52,21 @@ function mountedAt(
   };
 }
 
-/** `/agents`: the agents discovered from runners, which people enable and describe. */
+/** `/agents`: the agents discovered from runners, which people enable and describe; `:agentId` opens its settings page. */
 export const agentsRoute: AppClientRoutePageDefinition = {
   name: 'agents',
   path: '/agents',
   auth: 'required',
-  authz: reads('agents.agents'),
-  componentLoader: withPlugin(() => import('./pages/agents/index.js')),
+  authz: page('agents.agents'),
+  componentLoader: () => import('./pages/agents/index.js'),
+  children: [
+    {
+      name: 'agentsDetail',
+      path: ':agentId',
+      presentation: { kind: 'child-page' },
+      componentLoader: () => import('./pages/agents/detail/index.js'),
+    },
+  ],
 };
 
 /** `/runtimes`: the runtimes that run agents and the coding tools each reported; `connect` adds one. */
@@ -76,18 +74,18 @@ export const runtimesRoute: AppClientRoutePageDefinition = {
   name: 'runtimes',
   path: '/runtimes',
   auth: 'required',
-  authz: reads('agents.runners'),
-  componentLoader: withPlugin(() => import('./pages/runtimes/index.js')),
+  authz: page('agents.runners'),
+  componentLoader: () => import('./pages/runtimes/index.js'),
   children: [
     {
-      name: 'runtimes-connect',
+      name: 'runtimesConnect',
       path: 'connect',
       presentation: {
         kind: 'dialog',
         title: 'connect.title',
         namespace: '@nocobase/app-plugin-agents',
       },
-      componentLoader: withPlugin(() => import('./pages/runtimes/connect.js')),
+      componentLoader: () => import('./pages/runtimes/connect.js'),
     },
   ],
 };
@@ -97,22 +95,22 @@ export const skillsRoute: AppClientRoutePageDefinition = {
   name: 'skills',
   path: '/skills',
   auth: 'required',
-  authz: reads('agents.skills'),
-  componentLoader: withPlugin(() => import('./pages/skills/index.js')),
+  authz: page('agents.skills'),
+  componentLoader: () => import('./pages/skills/index.js'),
   children: [
     {
-      name: 'skills-new',
+      name: 'skillsNew',
       path: 'new',
+      // Creating a skill needs managing skills, as its API does.
+      authz: actionAccess('agents.skills', 'manage'),
       presentation: { kind: 'child-page' },
-      componentLoader: withPlugin(() => import('./pages/skills/new.js')),
+      componentLoader: () => import('./pages/skills/new.js'),
     },
     {
-      name: 'skills-detail',
+      name: 'skillsDetail',
       path: ':skillId',
       presentation: { kind: 'child-page' },
-      componentLoader: withPlugin(
-        () => import('./pages/skills/detail/index.js'),
-      ),
+      componentLoader: () => import('./pages/skills/detail/index.js'),
     },
   ],
 };
@@ -122,8 +120,8 @@ export const usageRoute: AppClientRoutePageDefinition = {
   name: 'usage',
   path: '/usage',
   auth: 'required',
-  authz: reads('agents.prices'),
-  componentLoader: withPlugin(() => import('./pages/usage/index.js')),
+  authz: page('agents.prices'),
+  componentLoader: () => import('./pages/usage/index.js'),
 };
 
 /**
@@ -134,37 +132,76 @@ export const modelsRoute: AppClientRoutePageDefinition = {
   name: 'models',
   path: '/models',
   auth: 'required',
-  authz: reads('agents.services'),
-  componentLoader: withPlugin(() => import('./pages/models/index.js')),
+  authz: page('agents.services'),
+  componentLoader: () => import('./pages/models/index.js'),
 };
 
-/** Where the settings pages link an agent: the agents page beside them, which has no page per agent. */
+/**
+ * `/mcp`: the MCP access settings — whether `/api/mcp` answers, whether it only reads, and which modules it exposes.
+ * Who reads `agents.mcp` sees them; who manages it changes them.
+ */
+export const mcpRoute: AppClientRoutePageDefinition = {
+  name: 'mcp',
+  path: '/mcp',
+  auth: 'required',
+  authz: page('agents.mcp'),
+  componentLoader: () => import('./pages/mcp/index.js'),
+};
+
+/**
+ * The System settings category of MCP access. MCP access now sits inside AI, so this names the AI category and a page
+ * that joins it with `parent` lands beside MCP access.
+ *
+ * @deprecated Use `SYSTEM_SETTINGS_CATEGORIES.ai` from `@nocobase/app-client/plugins`.
+ */
+export const MCP_SETTINGS_CATEGORY: typeof SYSTEM_SETTINGS_CATEGORIES.ai =
+  SYSTEM_SETTINGS_CATEGORIES.ai;
+
+/** Where the settings pages link an agent: the agents page beside them (`/settings/agents`). */
 const SETTINGS_MOUNT = settingsMount(`${SYSTEM_SETTINGS_ROUTE_PATH}/agents`);
 
 /**
- * The agent management pages as System settings pages in the built-in AI category: `/settings/agents`,
- * `/settings/runtimes`, `/settings/skills`, `/settings/models` and `/settings/usage`, titled in this plugin's
- * namespace. The plugin registers them whatever its options; replace one with the application's
- * `routeComponentOverrides` (`@nocobase/app-plugin-agents:agents`, `:models`, `:runtimes`, `:skills`, `:usage`).
+ * The agent management pages as System settings pages in the built-in AI category, in this order: Agents
+ * (`/settings/agents`), Models (`/settings/models`), Runtimes (`/settings/runtimes`), Skills (`/settings/skills`), MCP
+ * access (`/settings/mcp`) and Usage (`/settings/usage`), titled in this plugin's namespace. The plugin registers them whatever its options; replace one with the application's
+ * `routeComponentOverrides` (`@nocobase/app-plugin-agents:agents`, `:models`, `:runtimes`, `:skills`, `:usage`, `:mcp`).
  */
 export const agentsSettingsRoutes: AppClientSystemSettingsRoutesContribution =
   defineSystemSettingsRoutes([
-    settingsPage(agentsRoute, 'agents.title', Bot),
-    settingsPage(modelsRoute, 'models.title', BrainCircuit),
-    settingsPage(runtimesRoute, 'runtimes.title', Server),
-    settingsPage(skillsRoute, 'skills.title', Sparkles),
-    settingsPage(usageRoute, 'usage.title', ChartColumn),
+    settingsPage(agentsRoute, 'agents', Bot, 100, 'agents.pageDescription'),
+    settingsPage(modelsRoute, 'models', BrainCircuit, 200),
+    settingsPage(runtimesRoute, 'runtimes', Server, 300),
+    settingsPage(skillsRoute, 'skills', Sparkles, 400),
+    {
+      ...settingsPage(mcpRoute, 'mcp', Plug, 450),
+      // The menu says "MCP"; the page, its breadcrumb and permission say "MCP access".
+      navigation: {
+        title: 'mcp.menu',
+        icon: Plug,
+        order: 450,
+        description: 'mcp.description',
+      },
+    },
+    settingsPage(usageRoute, 'usage', ChartColumn, 500),
   ]);
 
+/**
+ * One AI settings page, titled and described by the `<keys>.title` and `<keys>.description` translations. Its order
+ * is explicit, spaced by a hundred, so an AI settings page another plugin adds (such as a knowledge base's index) can
+ * take a place between them rather than land wherever it registers.
+ */
 function settingsPage(
   route: AppClientRoutePageDefinition,
-  title: string,
+  keys: string,
   icon: typeof Bot,
+  order: number,
+  description = `${keys}.description`,
 ): AppClientRoutePageDefinition {
+  const title = `${keys}.title`;
   return {
     ...mounted(route),
     parent: SYSTEM_SETTINGS_CATEGORIES.ai,
-    navigation: { title, icon },
+    navigation: { title, icon, order, description },
     breadcrumb: { title },
   };
 }

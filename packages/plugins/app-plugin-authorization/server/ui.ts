@@ -88,6 +88,7 @@ export interface AuthorizationUiApi {
   readonly sections: AuthorizationUiSections;
   readonly groups: AuthorizationUiGroups;
   /**
+   * @deprecated Declare the surface and usedOn pages in `authz.resources.define`.
    * Lists a resource under a subsection and, optionally, a group. The
    * subsection, group and resource may be registered later; startup
    * validation reports any that never are.
@@ -261,6 +262,7 @@ class AuthorizationUi implements AuthorizationUiApi {
     string,
     { resource: ResourceRef; placement: AuthorizationUiPlacement }
   >();
+  readonly inferred = new Map<string, AuthorizationUiPlacement>();
   private readonly defaults = new Map<string, string>();
 
   place(
@@ -324,7 +326,9 @@ class AuthorizationUi implements AuthorizationUiApi {
   }
 
   placementOf(resource: ResourceRef): AuthorizationUiPlacement | undefined {
-    const found = this.placements.get(refKey(resource))?.placement;
+    const found =
+      this.placements.get(refKey(resource))?.placement ??
+      this.inferred.get(refKey(resource));
     return found && structuredClone(found);
   }
 
@@ -382,7 +386,18 @@ export function uiPlugin(): UiPlugin {
   });
   ui.defaultSection('composite', 'business');
   ui.defaultSection('settings', 'administration');
-  return { id: 'ui', authorizationApi: { ui } };
+  return {
+    id: 'ui',
+    authorizationApi: { ui },
+    setup(authz) {
+      authz.resources.onDefine(({ id, surface }) => {
+        if (authz.surfaces.get(surface ?? 'app')?.agentDefaultVisible)
+          ui.inferred.set(refKey({ type: 'resource', id }), {
+            section: ui.sections.other('business'),
+          });
+      });
+    },
+  };
 }
 
 export interface AuthorizationUiReportOptions {

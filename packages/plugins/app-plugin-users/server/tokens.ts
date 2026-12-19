@@ -1,4 +1,4 @@
-import type { DatabaseConnection } from '@nocobase/db';
+import type { DatabaseConnection, RepositoryPolicy } from '@nocobase/db';
 import {
   createServiceToken,
   type ServiceToken,
@@ -12,6 +12,10 @@ import type {
 import type { UserPreferencesService } from './preferences/service.js';
 import type { UserScopeService } from './user-scopes/service.js';
 
+export type {
+  UserScopeCapabilities,
+  UserScopeNeeds,
+} from '../shared/user-scope.js';
 export type {
   UserScopeCondition,
   UserScopeResolveContext,
@@ -81,6 +85,13 @@ export interface UserRoleScope {
     userId: string,
     value: UserRoleValue,
     connection: DatabaseConnection,
+    actorId?: string,
+  ): Promise<void>;
+  /** Checks roles for a future account before issuing or rotating an invitation. */
+  assertCanInvite?(
+    value: UserRoleValue,
+    actorId: string,
+    connection: DatabaseConnection,
   ): Promise<void>;
   assertCanDelete?(
     userId: string,
@@ -91,6 +102,7 @@ export interface UserRoleScope {
   assertCanDisable?(
     userId: string,
     connection: DatabaseConnection,
+    actorId?: string,
   ): Promise<void>;
   /**
    * Refuses `actorId` doing `action` to `userId`, such as changing an application owner's account by someone who is
@@ -110,6 +122,23 @@ export interface UserRoleScopeRegistry {
   register(scope: UserRoleScope): () => void;
   get(key: string): UserRoleScope | undefined;
   list(): readonly UserRoleScope[];
+}
+
+export interface UserAccountEvent {
+  readonly type: 'disabled' | 'enabled' | 'deleted';
+  readonly userId: string;
+  /** Null when the caller did not name an actor. */
+  readonly actorId: string | null;
+  /** ISO 8601 timestamp of the account change. */
+  readonly occurredAt: string;
+}
+
+export type UserAccountEventListener = (
+  event: UserAccountEvent,
+) => void | Promise<void>;
+
+export interface UserAccountEvents {
+  subscribe(listener: UserAccountEventListener): () => void;
 }
 
 export interface ManagedUser extends AdministratedUser {
@@ -135,7 +164,17 @@ export interface UserManagementOptions {
     defaultValue?: UserRoleValue;
     options: readonly UserRoleOption[];
   }[];
+  /** Whether a role scope cleans deleted users up, so `DELETE /users/:userId` can succeed at all. */
+  readonly deletionEnabled: boolean;
+  /** The password lengths the application accepts, when the account service reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
+
+/** The fields the user list sorts by. */
+export type ManagedUserSortField = 'name' | 'email' | 'createdAt';
 
 export interface ListManagedUsersInput {
   readonly page?: number;
@@ -143,7 +182,7 @@ export interface ListManagedUsersInput {
   readonly search?: string;
   readonly status?: 'enabled' | 'disabled';
   readonly roleScope?: string;
-  readonly sort?: 'name';
+  readonly sort?: ManagedUserSortField;
   readonly order?: 'asc' | 'desc';
   readonly role?: string;
 }
@@ -232,6 +271,11 @@ export interface PublicUserInvitation {
   readonly expiresAt: string;
   /** The invitation's language, which the page opens in; null for invitations created before it was kept. */
   readonly locale: string | null;
+  /** The password lengths a new account accepts, when the account service reports them. */
+  readonly passwordPolicy?: {
+    readonly minLength: number;
+    readonly maxLength: number;
+  };
 }
 
 export interface AcceptUserInvitationInput {
@@ -276,10 +320,20 @@ export interface UserManagementService {
     action: UserAdministrationAction,
     connection?: DatabaseConnection,
   ): Promise<void>;
-  get(userId: string): Promise<ManagedUser>;
+  /** Check each supplied policy against the locked target in the mutation transaction. */
+  withTargetPolicies(
+    policies: readonly RepositoryPolicy[],
+    /** Only resolved on a denied target to distinguish a visible account from a missing one. */
+    viewPolicy?: () => Promise<RepositoryPolicy>,
+    actorId?: string,
+  ): UserManagementService;
+  get(userId: string, policy?: RepositoryPolicy): Promise<ManagedUser>;
   options(): Promise<UserManagementOptions>;
-  list(input?: ListManagedUsersInput): Promise<ManagedUserPage>;
-  create(input: CreateManagedUserInput): Promise<ManagedUser>;
+  list(
+    input?: ListManagedUsersInput,
+    policy?: RepositoryPolicy,
+  ): Promise<ManagedUserPage>;
+  create(input: CreateManagedUserInput, actorId?: string): Promise<ManagedUser>;
   /**
    * The account actions below take the acting user as `actorId`, which role scopes check the target against
    * (`UserRoleScope.assertCanAdminister`). Leave it out only for the application's own server-side work, which acts
@@ -304,7 +358,8 @@ export interface UserManagementService {
     actorId?: string,
   ): Promise<void>;
   revokeSessions(userId: string, actorId?: string): Promise<void>;
-  remove(userId: string, actorId: string): Promise<void>;
+  /** `locale` is the deleting person's language, passed to the account removal hooks for their own records. */
+  remove(userId: string, actorId: string, locale?: string): Promise<void>;
   /** Invites each address; one without an account gets a link by email. */
   invite(input: InviteUsersInput): Promise<UserInvitationResult[]>;
   /** Pending and expired invitations, newest first; only `invitedBy`'s when given. */
@@ -318,6 +373,7 @@ export interface UserManagementService {
     input?: {
       readonly origin?: string;
       readonly sendEmail?: boolean;
+      readonly actorId?: string;
       /** The email's language for an invitation created before languages were kept; otherwise its own is used. */
       readonly inviterLocale?: string;
     },
@@ -365,7 +421,7 @@ export class UserRoleScopeError extends Error {
   constructor(
     readonly code: string,
     message: string,
-    readonly status: 400 | 404 | 409 = 400,
+    readonly status: 400 | 403 | 404 | 409 = 400,
   ) {
     super(message);
     this.name = 'UserRoleScopeError';
@@ -375,6 +431,23 @@ export class UserRoleScopeError extends Error {
 export const userRoleScopeRegistryToken: ServiceToken<UserRoleScopeRegistry> =
   createServiceToken<UserRoleScopeRegistry>(
     '@nocobase/app-plugin-users/role-scopes',
+  );
+
+export const userAccountEventsToken: ServiceToken<UserAccountEvents> =
+  createServiceToken<UserAccountEvents>(
+    '@nocobase/app-plugin-users/account-events',
+  );
+
+/** Trusted directory writers only. Use the live mutation's transaction, never profile input. */
+export type SetPrimaryDepartment = (
+  connection: DatabaseConnection,
+  userIds: readonly string[],
+  departmentId: string | null,
+) => Promise<void>;
+
+export const setPrimaryDepartmentToken: ServiceToken<SetPrimaryDepartment> =
+  createServiceToken<SetPrimaryDepartment>(
+    '@nocobase/app-plugin-users/set-primary-department',
   );
 
 export const userManagementServiceToken: ServiceToken<UserManagementService> =

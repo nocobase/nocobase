@@ -1,3 +1,7 @@
+import {
+  authorizationClientToken,
+  type AuthorizationClient,
+} from '@nocobase/app-plugin-authorization/client';
 /* eslint-disable react-refresh/only-export-components -- Standalone production fixture entry point, not an HMR component module. */
 import React, { Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -165,6 +169,11 @@ const app = new ClientApplication({
     }),
 });
 runtime.app = app;
+app.container.instance(authorizationClientToken, {
+  can: async () => true,
+  revision: () => 0,
+  onInvalidated: () => () => {},
+} as unknown as AuthorizationClient);
 await app.start();
 Object.assign(window, {
   __mailBrowserFixture: {

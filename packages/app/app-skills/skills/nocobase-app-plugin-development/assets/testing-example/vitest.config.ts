@@ -5,6 +5,8 @@ import { createReactVitestConfig } from '@nocobase/dev-config/vitest/react';
 import { searchForWorkspaceRoot } from 'vite';
 import { defineConfig } from 'vitest/config';
 
+import tsconfig from './tsconfig.json' with { type: 'json' };
+
 // The verifier links installed workspace dependencies into an isolated temporary copy.
 const server = {
   fs: {
@@ -27,6 +29,14 @@ export default defineConfig({
       }),
       createReactVitestConfig({
         server,
+        // Match the second source root used by TypeScript for this fixture's missing registry item.
+        resolve: {
+          alias: {
+            './components/data-table/index.js': realpathSync(
+              `${tsconfig.compilerOptions.rootDirs[1]}/components/data-table/index.ts`,
+            ),
+          },
+        },
         test: { name: 'client', include: ['tests/client/**/*.test.tsx'] },
       }),
     ],

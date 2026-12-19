@@ -6,6 +6,11 @@ import type enUS from './en-US.js';
 const koKR: LocaleResource<typeof enUS> = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: '내 계정',
+    myDepartment: '내 부서',
+    nonProtected: '보호되지 않은 계정(임원 제외)',
+  },
   actions: {
     close: '닫기',
   },
@@ -62,6 +67,59 @@ const koKR: LocaleResource<typeof enUS> = {
     refreshing: '새로 고치는 중',
   },
   management: {
+    outcomeRetryRefused:
+      '마지막 저장을 다시 시도했지만 아래 이유로 거부되어, 이전 저장이 완료되었는지 아직 알 수 없습니다. 먼저 사용자 목록에서 확인하세요. 없다면 “저장 안 됨, 계속”을 선택해 양식을 수정하고 다시 저장하세요.',
+    assignRoleRequired:
+      '사용자를 만들면 역할도 함께 설정되지만 역할을 할당할 권한이 없습니다. 관리자에게 권한을 요청하세요.',
+    createdAt: '생성일',
+    delete: '삭제',
+    deleteHint:
+      '계정이 삭제되어 더 이상 로그인할 수 없습니다. 이 작업은 되돌릴 수 없습니다.',
+    deleteTitle: '사용자 "{{name}}"을(를) 삭제할까요?',
+    edit: '편집',
+    hidePassword: '비밀번호 숨기기',
+    moreRoles: '+{{count}}',
+    newPassword: '새 비밀번호',
+    noRoleDefaultAccess:
+      '선택한 역할이 없습니다. 이 사용자는 로그인한 모든 사용자에게 주어지는 접근 권한은 계속 가집니다.',
+    passwordHint: '{{min}}~{{max}}자로 입력하세요.',
+    refresh: '새로 고침',
+    resetPassword: '비밀번호 재설정',
+    resetPasswordRetry:
+      '지난 요청이 완료되지 않았습니다. 확인하면 같은 비밀번호를 다시 보냅니다.',
+    resetPasswordHint:
+      '새 비밀번호를 설정하고 안전한 방법으로 사용자에게 알려 주세요. 현재 비밀번호는 더 이상 사용할 수 없습니다.',
+    resetPasswordTitle: '"{{name}}"의 비밀번호를 재설정할까요?',
+    showPassword: '비밀번호 표시',
+    errors: {
+      roleScopeRequired: '필수 역할 범위마다 역할을 선택하세요.',
+      invalidRoleScopeValue:
+        '선택한 역할 중 여기서 부여할 수 없는 역할이 있습니다. 페이지를 새로 고친 후 다시 선택하세요.',
+      roleScopeNotFound:
+        '역할 범위가 더 이상 존재하지 않습니다. 페이지를 새로 고친 후 다시 시도하세요.',
+      deletionNotConfigured:
+        '이 애플리케이션은 사용자 삭제를 지원하지 않습니다. 대신 계정을 비활성화하세요.',
+      emailConflict: '이 이메일은 다른 계정에서 사용 중입니다.',
+      invalidInvitation:
+        '초대할 수 없는 주소가 있습니다. 확인 후 다시 시도하세요.',
+      invitationClosed:
+        '이 초대는 이미 수락되었거나 취소되었습니다. 목록을 새로 고치세요.',
+      invitationLinkForbidden:
+        '초대를 보낸 사람만 링크를 받을 수 있습니다. 대신 이메일로 다시 보내세요.',
+      lastAssignment:
+        '항상 누군가 가지고 있어야 하는 역할을 가진 마지막 계정입니다. 먼저 다른 계정에 그 역할을 할당하세요.',
+      precondition: '계정의 현재 상태에서는 이 작업을 할 수 없습니다.',
+      protectedRole: '보호된 역할이라 여기서 할당하거나 제거할 수 없습니다.',
+      selfDelete: '자신의 계정은 삭제할 수 없습니다.',
+      serviceAccountPassword:
+        '서비스 계정에는 비밀번호가 없으며 API 키로만 접근합니다.',
+      invalidUsername:
+        '이 사용자 이름은 규칙에 맞지 않습니다: 3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
+      usernameCharacters:
+        '사용자 이름에는 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있으며 공백이나 하이픈 등은 사용할 수 없습니다.',
+      usernameLength: '사용자 이름은 3~30자여야 합니다.',
+      usernameConflict: '이 사용자 이름은 다른 계정에서 사용 중입니다.',
+    },
     actions: '작업',
     actionsFor: '{{name}} 작업',
     all: '모든 상태',
@@ -69,7 +127,6 @@ const koKR: LocaleResource<typeof enUS> = {
     assignedRoles: '할당된 역할',
     backToSource: '이전 페이지로 돌아가기',
     cancel: '취소',
-    clear: '필터 지우기',
     confirm: '확인',
     conflict:
       '요청이 현재 데이터와 충돌합니다. 최신 기록을 확인한 후 다시 시도하세요.',
@@ -106,7 +163,8 @@ const koKR: LocaleResource<typeof enUS> = {
     passwordPolicy: '비밀번호가 현재 비밀번호 정책을 충족하지 않습니다.',
     required: '이 필드를 입력하세요',
     retry: '다시 시도',
-    revokeHint: '이 사용자는 다시 로그인해야 합니다.',
+    revokeHint:
+      '이 계정은 모든 브라우저와 기기에서 로그아웃됩니다. 계속 사용하려면 다시 로그인해야 합니다.',
     revokeRoleHint: '나열된 역할로 부여된 접근 권한이 제거됩니다.',
     revokeRoleTitle: '"{{name}}"의 역할을 취소할까요?',
     revokeSessions: '세션 취소',
@@ -124,18 +182,76 @@ const koKR: LocaleResource<typeof enUS> = {
     total_one: '사용자 {{count}}명',
     total_other: '사용자 {{count}}명',
     userActionSaved: {
+      resetPassword: '"{{name}}"의 비밀번호를 재설정했습니다',
+      delete: '사용자 "{{name}}"을(를) 삭제했습니다',
       disable: '사용자 "{{name}}"을(를) 비활성화했습니다',
       enable: '사용자 "{{name}}"을(를) 활성화했습니다',
       revokeSessions: '"{{name}}"의 활성 세션을 취소했습니다',
     },
     userSearch: '이름, 사용자 이름 또는 이메일 검색',
+    outcomeUnresolved:
+      '이 양식의 이전 저장 결과를 알 수 없으며 입력했던 내용이 남아 있지 않습니다. 먼저 사용자 목록에서 저장되었는지 확인하세요. 없다면 “저장 안 됨, 계속”을 눌러 다시 입력하세요.',
+    outcomeNotSaved: '저장 안 됨, 계속',
     username: '사용자 이름',
-    users: '사용자 관리',
+    usernameHint:
+      '3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
+    outcomeUnknown:
+      '마지막 저장 결과를 알 수 없습니다. 입력 내용은 유지되었습니다. “다시 시도”를 눌러 같은 내용을 다시 보내거나, 사용자 목록에서 저장되었는지 확인하세요.',
+    users: '사용자',
     usersDescription: '계정, 접근 권한 및 활성 세션을 관리합니다.',
+  },
+  invitations: {
+    tooManyEmails: '한 번에 최대 {{max}}개의 주소만 초대할 수 있습니다.',
+    assignRoleRequired:
+      '새 계정에는 역할이 있어야 하지만 역할을 할당할 권한이 없습니다. 관리자에게 권한을 요청하세요.',
+    actionFailed: '초대를 업데이트하지 못했습니다',
+    actionsFor: '{{email}} 초대에 대한 작업',
+    copyLink: '링크 복사',
+    copyManually:
+      '자동으로 복사하지 못했습니다. 링크가 선택되어 있으니 직접 복사하세요.',
+    done: '완료',
+    emails: '이메일 주소',
+    emailsPlaceholder: '한 줄에 하나씩, 또는 쉼표로 구분',
+    emailsRequired: '이메일 주소를 하나 이상 입력하세요.',
+    expired: '만료됨',
+    expiredAt: '{{date}}에 만료됨',
+    expiresAt: '{{date}}에 만료',
+    invalidEmails: '유효하지 않은 이메일 주소: {{emails}}',
+    invite: '사용자 초대',
+    inviteHint:
+      '각 주소로 계정 생성 초대가 전송됩니다. 이미 계정이 있는 주소는 건너뜁니다.',
+    inviteTitle: '사용자 초대',
+    invitedBy: '초대한 사람: {{name}}',
+    inviting: '초대하는 중…',
+    loadingRoles: '초대로 부여할 수 있는 역할을 불러오는 중…',
+    linkCopied: '링크를 복사했습니다',
+    linkFor: '{{email}} 초대 링크',
+    linkHint: '새 링크로 바뀌어 이전 링크는 더 이상 작동하지 않습니다.',
+    linkTitle: '{{email}} 초대 링크',
+    newLink: '새 링크 복사',
+    notSent:
+      '{{email}}에 초대 이메일을 보내지 못했습니다. 나중에 다시 시도하세요.',
+    outcome: {
+      emailSent: '초대 이메일을 보냈습니다.',
+      existingUser: '이미 계정이 있어 초대를 만들지 않았습니다.',
+      linkOnly: '이메일을 보내지 않았습니다. 링크를 복사해 전달하세요.',
+    },
+    pending: '대기 중',
+    resend: '이메일 다시 보내기',
+    resent: '{{email}}에 초대를 다시 보냈습니다',
+    results: '초대 결과',
+    resultsHint: '주소별 처리 결과:',
+    revoke: '취소',
+    revokeHint:
+      '초대 링크가 더 이상 작동하지 않습니다. 이 주소는 나중에 다시 초대할 수 있습니다.',
+    revokeTitle: '{{email}} 초대를 취소할까요?',
+    revoked: '{{email}} 초대를 취소했습니다',
+    send: '초대 보내기',
+    title: '초대 ({{count}})',
   },
   humanOnly: {
     manageAccounts:
-      '계정 관리는 사람만 할 수 있으며 API 키에는 부여할 수 없습니다.',
+      '로그인한 사용자만 계정을 변경할 수 있습니다. API 키로 사용자 목록을 읽으려면 명시적인 권한이 필요합니다.',
   },
   page: {
     roles: '역할',
@@ -165,6 +281,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: '선택한 일부 사용자를 불러오지 못했습니다.',
     types: {
       users: '특정 사용자',
       role: '역할별 사용자',
@@ -173,11 +290,9 @@ const koKR: LocaleResource<typeof enUS> = {
     conditionLabel: '조건 {{position}}: {{title}}',
     empty: '아직 조건이 없습니다. 조건을 추가해 포함할 사람을 고르세요.',
     addCondition: '조건 추가',
-    or: '또는',
     anyCondition:
       '조건 중 하나라도 일치하는 사용자가 포함되며, 중복된 사용자는 한 번만 계산됩니다.',
-    moveUp: '{{label}} 위로 이동',
-    moveDown: '{{label}} 아래로 이동',
+    reorder: '{{label}} 순서 변경',
     remove: '{{label}} 삭제',
     unknownType:
       '이 애플리케이션에서는 조건 유형 “{{type}}”을(를) 사용할 수 없습니다. 삭제하거나 이를 제공하는 플러그인을 설치하세요.',
@@ -211,6 +326,7 @@ const koKR: LocaleResource<typeof enUS> = {
     resetCondition: '조건 초기화',
     errors: {
       incomplete: '이 조건을 완성하거나 삭제하세요.',
+      unavailable: '여기서는 이 조건을 사용할 수 없습니다.',
       typeNotFound: '서버에 이 조건 유형이 없습니다.',
       subjectRequired:
         '이 조건은 작업을 시작하는 사람에 따라 달라지며, 미리 볼 대상자가 없습니다.',
@@ -221,6 +337,9 @@ const koKR: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong: '비밀번호는 최대 {{max}}자까지 입력할 수 있습니다.',
+    signInFailed: '계정은 생성되었지만 로그인에 실패했습니다.',
+    summarySeparator: ', ',
     title: '초대 수락',
     language: '언어',
     description: '{{inviter}} 님이 초대했습니다.',
@@ -229,7 +348,10 @@ const koKR: LocaleResource<typeof enUS> = {
     email: '이메일',
     name: '이름',
     username: '사용자 이름(선택)',
-    usernameHint: '이 사용자 이름으로 로그인할 수 있습니다.',
+    outcomeUnknown:
+      '계정이 생성되었는지 확인할 수 없습니다. 입력 내용은 유지되었습니다. “다시 시도”를 눌러 같은 내용을 다시 보내세요. 계정이 두 번 생성되지는 않습니다.',
+    usernameHint:
+      '이 사용자 이름으로 로그인할 수 있습니다. 3~30자, 영문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.',
     password: '비밀번호',
     nameRequired: '이름을 입력하세요.',
     passwordTooShort: '비밀번호는 {{min}}자 이상이어야 합니다.',
@@ -244,6 +366,8 @@ const koKR: LocaleResource<typeof enUS> = {
       '이 주소로 이미 계정이 있습니다. 계속하려면 해당 계정으로 로그인하세요.',
     alreadyHaveAccount: '이미 계정이 있으신가요? 로그인',
     goToLogin: '로그인으로 이동',
+    signOutAndSignIn: '로그아웃하고 로그인으로 이동',
+    accountCreated: '계정이 생성되었습니다. 계속하려면 로그인하세요.',
     errors: {
       notFound: '유효하지 않은 초대 링크입니다.',
       expired: '초대가 만료되었습니다. 새 초대를 요청하세요.',

@@ -20,7 +20,7 @@ export function useChatRoles(): UseQueryResult<ChatRole[]> {
 export function useRoleTitle(
   roles: readonly ChatRole[] | undefined,
 ): (key: string) => string {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   return useCallback(
     (key: string) => {
       const title = roles?.find((role) => role.key === key)?.title;

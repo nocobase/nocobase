@@ -7,6 +7,7 @@
  * conversation has a reply in progress, a small dot in the primary color sits on their corner.
  */
 import {
+  AgentsOptionsContext,
   CHAT_PANEL_ID,
   modifierKeyLabel,
   useChatPanel,
@@ -14,7 +15,7 @@ import {
   type ChatContextItem,
 } from '@nocobase/app-plugin-agents/client/chat';
 import { BotMessageSquareIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useContext, useState, type ReactElement } from 'react';
 
 import { Button } from '#components/ui/button';
 import { Kbd } from '#components/ui/kbd';
@@ -75,7 +76,8 @@ function HeaderButton({
   const { t } = useChatTranslation();
   const panel = useChatPanel();
   const replying = useReplying();
-  const label = t('chat.title');
+  const { icon: Icon } = useContext(AgentsOptionsContext);
+  const label = t(panel.open ? 'chat.closeLauncher' : 'chat.launcher');
   return (
     <TooltipProvider>
       <Tooltip>
@@ -100,7 +102,7 @@ function HeaderButton({
             />
           }
         >
-          <BotMessageSquareIcon className='size-5' />
+          <Icon className='size-5' />
           {replying ? <ReplyingDot className='-top-0.5 -right-0.5' /> : null}
         </TooltipTrigger>
         <TooltipContent side='bottom'>
@@ -136,6 +138,7 @@ function FloatingButton({
   const replying = useReplying();
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const bottom = useFloatingButtonBottom(button);
+  const { icon: Icon } = useContext(AgentsOptionsContext);
   return (
     <Button
       ref={setButton}
@@ -152,7 +155,7 @@ function FloatingButton({
       onClick={() => (onOpen ? onOpen() : panel.openChat())}
       data-testid='chat-floating-button'
     >
-      <BotMessageSquareIcon className='size-5' />
+      <Icon className='size-5' />
       {/* On the circle's edge, not its bounding box's corner. */}
       {replying ? <ReplyingDot className='top-0.5 right-0.5' /> : null}
     </Button>

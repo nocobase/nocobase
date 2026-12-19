@@ -4,6 +4,11 @@ import type { UsersResource } from './en-US.js';
 const zhCN: UsersResource = {
   ...auditLabels,
   // The shared list, form and overlay components (`components/`).
+  recordAccess: {
+    self: '仅自己',
+    myDepartment: '本部门成员',
+    nonProtected: '非受保护账号（不含高管）',
+  },
   actions: {
     close: '关闭',
   },
@@ -58,6 +63,52 @@ const zhCN: UsersResource = {
     refreshing: '正在刷新',
   },
   management: {
+    outcomeRetryRefused:
+      '重试上次保存时被拒绝，原因如下，因此仍无法确定之前的保存是否成功。请先在用户列表中查看；如果没有，请选择“未保存，继续”后修改表单并重新保存。',
+    assignRoleRequired:
+      '新建用户时需要同时设置角色，但你没有分配角色的权限。请联系管理员开通该权限。',
+    createdAt: '创建时间',
+    delete: '删除',
+    deleteHint: '账号将被删除且无法再登录，此操作不可撤销。',
+    deleteTitle: '删除用户“{{name}}”？',
+    edit: '编辑',
+    hidePassword: '隐藏密码',
+    moreRoles: '+{{count}}',
+    newPassword: '新密码',
+    noRoleDefaultAccess:
+      '未选择角色。此用户仍拥有所有已登录用户的默认访问权限。',
+    passwordHint: '长度为 {{min}}–{{max}} 个字符。',
+    refresh: '刷新',
+    resetPassword: '重置密码',
+    resetPasswordRetry: '上次提交的结果未知，确认后将再次提交相同的密码。',
+    resetPasswordHint:
+      '设置新密码后请通过安全的方式告知该用户，其当前密码将失效。',
+    resetPasswordTitle: '重置“{{name}}”的密码？',
+    showPassword: '显示密码',
+    errors: {
+      roleScopeRequired: '请为每个必填的角色范围选择角色。',
+      invalidRoleScopeValue:
+        '所选角色中有无法在此分配的角色。请刷新页面后重新选择。',
+      roleScopeNotFound: '某个角色范围已不存在。请刷新页面后重试。',
+      deletionNotConfigured: '此应用不支持删除用户，请改为禁用该账号。',
+      emailConflict: '此邮箱已被其他账号使用。',
+      invalidInvitation: '部分邮箱无法邀请，请检查后重试。',
+      invitationClosed: '此邀请已被接受或撤销，请刷新列表。',
+      invitationLinkForbidden:
+        '只有发出邀请的人可以获取邀请链接，你可以改为重新发送邀请邮件。',
+      lastAssignment:
+        '这是某个必须保留成员的角色的最后一个账号，请先将该角色分配给其他账号。',
+      precondition: '账号当前的状态不允许执行此操作。',
+      protectedRole: '此角色受保护，不能在这里分配或移除。',
+      selfDelete: '不能删除自己的账号。',
+      serviceAccountPassword: '服务账号没有密码，只能通过 API 密钥访问。',
+      invalidUsername:
+        '用户名不符合规则：3～30 个字符，仅支持英文字母、数字、下划线和英文句点。',
+      usernameCharacters:
+        '用户名只能包含英文字母、数字、下划线和英文句点，不支持中文、空格和短横线。',
+      usernameLength: '用户名长度需为 3～30 个字符。',
+      usernameConflict: '此用户名已被其他账号使用。',
+    },
     actions: '操作',
     actionsFor: '{{name}} 的操作',
     all: '全部状态',
@@ -65,7 +116,6 @@ const zhCN: UsersResource = {
     assignedRoles: '已分配角色',
     backToSource: '返回原页面',
     cancel: '取消',
-    clear: '清除筛选',
     confirm: '确认',
     conflict: '此操作与当前数据冲突，请查看最新记录后再试。',
     create: '创建',
@@ -74,7 +124,7 @@ const zhCN: UsersResource = {
     disable: '禁用',
     disableHint: '该用户将无法登录，现有会话将失效。',
     disableTitle: '禁用用户“{{name}}”？',
-    disabled: '停用',
+    disabled: '已禁用',
     discardHint: '未保存的更改将丢失。',
     discardTitle: '放弃未保存的更改？',
     editUser: '编辑用户',
@@ -82,7 +132,7 @@ const zhCN: UsersResource = {
     enable: '启用',
     enableHint: '该用户可以重新登录。',
     enableTitle: '启用用户“{{name}}”？',
-    enabled: '启用',
+    enabled: '已启用',
     failed: '请求失败，请重试。',
     identityConflict: '此邮箱或用户名已被使用。',
     invalidEmail: '请输入有效邮箱',
@@ -99,7 +149,8 @@ const zhCN: UsersResource = {
     passwordPolicy: '密码不符合当前密码策略。',
     required: '请填写此字段',
     retry: '重试',
-    revokeHint: '该用户需要重新登录。',
+    revokeHint:
+      '该账号在所有浏览器和设备上的登录都会失效。用户需要重新登录才能继续使用。',
     revokeRoleHint: '将移除所列角色授予的访问权限。',
     revokeRoleTitle: '撤销“{{name}}”的角色？',
     revokeSessions: '撤销会话',
@@ -117,17 +168,71 @@ const zhCN: UsersResource = {
     total_one: '共 {{count}} 位用户',
     total_other: '共 {{count}} 位用户',
     userActionSaved: {
+      resetPassword: '已重置“{{name}}”的密码',
+      delete: '已删除用户“{{name}}”',
       disable: '已禁用用户“{{name}}”',
       enable: '已启用用户“{{name}}”',
       revokeSessions: '已撤销“{{name}}”的登录会话',
     },
     userSearch: '搜索姓名、用户名或邮箱',
+    outcomeUnresolved:
+      '此表单上一次提交的结果未知，且原填写内容已不在此处。请先在用户列表中确认是否已保存；如果没有，点击“未保存，继续”重新填写。',
+    outcomeNotSaved: '未保存，继续',
     username: '用户名',
-    users: '用户管理',
-    usersDescription: '管理用户账户、角色及登录会话。',
+    usernameHint: '3～30 个字符，仅支持英文字母、数字、下划线和英文句点',
+    outcomeUnknown:
+      '上次提交结果未知，已保留您的输入。请点击“重试”按原内容重新提交，或到用户列表中确认是否已保存。',
+    users: '用户',
+    usersDescription: '管理用户账号、角色及登录会话。',
+  },
+  invitations: {
+    tooManyEmails: '一次最多邀请 {{max}} 个邮箱地址。',
+    assignRoleRequired:
+      '新账号必须分配角色，而你没有分配角色的权限。请联系管理员开通该权限。',
+    actionFailed: '邀请更新失败',
+    actionsFor: '发给 {{email}} 的邀请的操作',
+    copyLink: '复制链接',
+    copyManually: '无法自动复制，链接已选中，请手动复制。',
+    done: '完成',
+    emails: '邮箱地址',
+    emailsPlaceholder: '每行一个，或用逗号分隔',
+    emailsRequired: '请至少输入一个邮箱地址。',
+    expired: '已过期',
+    expiredAt: '已于 {{date}} 过期',
+    expiresAt: '{{date}} 过期',
+    invalidEmails: '以下邮箱地址无效：{{emails}}',
+    invite: '邀请用户',
+    inviteHint: '仅向未注册的邮箱发送账号邀请。',
+    inviteTitle: '邀请用户',
+    invitedBy: '邀请人：{{name}}',
+    inviting: '正在邀请…',
+    loadingRoles: '正在加载可分配的角色…',
+    linkCopied: '链接已复制',
+    linkFor: '{{email}} 的邀请链接',
+    linkHint: '新链接已替换之前的链接，旧链接已失效。',
+    linkTitle: '{{email}} 的邀请链接',
+    newLink: '复制新链接',
+    notSent: '发给 {{email}} 的邀请邮件未能发送，请稍后重试。',
+    outcome: {
+      emailSent: '已发送邀请邮件。',
+      existingUser: '已有账号，未创建邀请。',
+      linkOnly: '未发送邮件，请复制链接发给对方。',
+    },
+    pending: '待接受',
+    resend: '重新发送邮件',
+    resent: '已重新向 {{email}} 发送邀请',
+    results: '邀请结果',
+    resultsHint: '每个邮箱的处理结果：',
+    revoke: '撤销',
+    revokeHint: '邀请链接将失效，之后仍可再次邀请此邮箱。',
+    revokeTitle: '撤销发给 {{email}} 的邀请？',
+    revoked: '已撤销发给 {{email}} 的邀请',
+    send: '发送邀请',
+    title: '邀请（{{count}}）',
   },
   humanOnly: {
-    manageAccounts: '账号只能由人来管理，不能交给 API 密钥。',
+    manageAccounts:
+      '只有登录的用户才能变更账号。API 密钥须经显式授权才能读取用户目录。',
   },
   page: {
     roles: '角色',
@@ -156,6 +261,7 @@ const zhCN: UsersResource = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: '部分已选人员加载失败。',
     types: {
       users: '指定用户',
       role: '按角色',
@@ -164,10 +270,8 @@ const zhCN: UsersResource = {
     conditionLabel: '条件 {{position}}：{{title}}',
     empty: '还没有条件。添加一条条件来选择包含哪些人。',
     addCondition: '添加条件',
-    or: '或',
     anyCondition: '满足任一条件的用户都会入选，重复用户只计一次。',
-    moveUp: '上移{{label}}',
-    moveDown: '下移{{label}}',
+    reorder: '调整{{label}}顺序',
     remove: '删除{{label}}',
     unknownType:
       '此应用中没有“{{type}}”这种条件类型。请删除它，或安装提供它的插件。',
@@ -199,6 +303,7 @@ const zhCN: UsersResource = {
     resetCondition: '重置条件',
     errors: {
       incomplete: '请完成或删除此条件。',
+      unavailable: '当前位置无法使用此条件。',
       typeNotFound: '服务端没有这种条件类型。',
       subjectRequired: '此条件取决于发起人，当前没有可用于预览的人员。',
       referenceNotFound:
@@ -208,6 +313,9 @@ const zhCN: UsersResource = {
     },
   },
   accept: {
+    passwordTooLong: '密码最多 {{max}} 个字符。',
+    signInFailed: '账号已创建，但登录失败。',
+    summarySeparator: '、',
     title: '接受邀请',
     language: '语言',
     description: '{{inviter}} 邀请了你。',
@@ -216,7 +324,10 @@ const zhCN: UsersResource = {
     email: '邮箱',
     name: '姓名',
     username: '用户名（可选）',
-    usernameHint: '填写后可用此用户名登录。',
+    outcomeUnknown:
+      '无法确认账号是否已创建，已保留您的输入。请点击“重试”按原内容重新提交，不会重复创建账号。',
+    usernameHint:
+      '填写后可用此用户名登录。3～30 个字符，仅支持英文字母、数字、下划线和英文句点。',
     password: '密码',
     nameRequired: '请填写姓名。',
     passwordTooShort: '密码至少需要 {{min}} 个字符。',
@@ -229,6 +340,8 @@ const zhCN: UsersResource = {
     existingAccount: '这个邮箱已有账号，请用它登录后继续。',
     alreadyHaveAccount: '已有账号？去登录',
     goToLogin: '去登录',
+    signOutAndSignIn: '退出当前账号并去登录',
+    accountCreated: '账号已创建，请登录后继续。',
     errors: {
       notFound: '邀请链接无效。',
       expired: '邀请已过期，请联系邀请人重新发送。',

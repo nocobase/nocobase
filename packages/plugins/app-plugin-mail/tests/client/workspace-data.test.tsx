@@ -6,9 +6,11 @@ import {
   type RealtimeListener,
 } from '@nocobase/app-client';
 import { useMailWorkspaceData } from '../../client/hooks/use-mail-workspace-data.js';
+import { mailMessageListRow } from '../../shared/message-rows.js';
 import type {
   MailClient,
   MailMessage,
+  MailMessageListRow,
   MailPage,
   MailAccountView,
 } from '../../client/mail-client.js';
@@ -56,10 +58,14 @@ function message(id: string): MailMessage {
   };
 }
 
+function row(id: string): MailMessageListRow {
+  return mailMessageListRow([message(id)]);
+}
+
 function setup() {
-  const listMessages = vi
-    .fn<MailClient['listMessages']>()
-    .mockResolvedValue({ items: [message('selected')] });
+  const listConversations = vi
+    .fn<MailClient['listConversations']>()
+    .mockResolvedValue({ items: [row('selected')] });
   const getMessage = vi
     .fn<MailClient['getMessage']>()
     .mockResolvedValue(message('selected'));
@@ -73,7 +79,7 @@ function setup() {
       read: input.read ?? true,
     }));
   const mail = {
-    listMessages,
+    listConversations,
     getMessage,
     listConversationMessages,
     updateMessage,
@@ -91,7 +97,7 @@ function setup() {
   return {
     ...hook,
     options,
-    listMessages,
+    listConversations,
     getMessage,
     listConversationMessages,
     updateMessage,
@@ -113,9 +119,9 @@ describe('workspace data invalidation', () => {
   });
 
   it('preserves page and selection when focus supplies equivalent account objects', async () => {
-    const { result, listMessages, options, rerender } = setup();
-    listMessages.mockResolvedValueOnce({
-      items: [message('selected')],
+    const { result, listConversations, options, rerender } = setup();
+    listConversations.mockResolvedValueOnce({
+      items: [row('selected')],
       nextCursor: 'page2',
     });
     await waitFor(() => expect(result.current.nextCursor).toBe('page2'));
@@ -128,12 +134,12 @@ describe('workspace data invalidation', () => {
     await act(async () => {});
     expect(result.current.pageIndex).toBe(1);
     expect(result.current.selected?.id).toBe('selected');
-    expect(listMessages).toHaveBeenCalledTimes(2);
+    expect(listConversations).toHaveBeenCalledTimes(2);
   });
 
   it('keeps explicitly unread messages unread through refresh and marks new replies only', async () => {
     const { result, getMessage, updateMessage } = setup();
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     act(() => result.current.selectMessage(message('selected')));
     await waitFor(() => expect(result.current.conversation).toHaveLength(1));
     const unread = { ...message('selected'), read: false };
@@ -143,6 +149,19 @@ describe('workspace data invalidation', () => {
     await waitFor(() => expect(getMessage).toHaveBeenCalledTimes(2));
     expect(updateMessage).not.toHaveBeenCalled();
     expect(result.current.conversation[0]?.read).toBe(false);
+  });
+
+  it('does not mark a conversation read when it arrives after the workspace has gone', async () => {
+    const { result, getMessage, updateMessage, unmount } = setup();
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    const detail = Promise.withResolvers<MailMessage>();
+    getMessage.mockReturnValue(detail.promise);
+    act(() => result.current.selectMessage(message('selected')));
+    unmount();
+    await act(async () =>
+      detail.resolve({ ...message('selected'), read: false }),
+    );
+    expect(updateMessage).not.toHaveBeenCalled();
   });
 
   it('bounds automatic reads and serializes a manual unread intent after an in-flight read', async () => {
@@ -160,7 +179,7 @@ describe('workspace data invalidation', () => {
       read: false,
     }));
     listConversationMessages.mockResolvedValue({ items });
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     act(() =>
       result.current.selectMessage({ ...items[0], conversationId: 'thread' }),
     );
@@ -200,7 +219,7 @@ describe('workspace data invalidation', () => {
       return message(input.messageId);
     });
     listConversationMessages.mockResolvedValue({ items });
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     act(() =>
       result.current.selectMessage({ ...items[0], conversationId: 'thread' }),
     );
@@ -221,14 +240,14 @@ describe('workspace data invalidation', () => {
   });
 
   it('recovers a failed initial list request when mail changes', async () => {
-    const { result, listMessages, requestError } = setup();
-    listMessages.mockRejectedValueOnce(new Error('Temporary failure'));
+    const { result, listConversations, requestError } = setup();
+    listConversations.mockRejectedValueOnce(new Error('Temporary failure'));
     await waitFor(() => expect(requestError).toHaveBeenCalledOnce());
     expect(result.current.loadingMessages).toBe(false);
-    listMessages.mockResolvedValue({ items: [message('recovered')] });
+    listConversations.mockResolvedValue({ items: [row('recovered')] });
     invalidate();
     await waitFor(() =>
-      expect(result.current.messages[0]?.id).toBe('recovered'),
+      expect(result.current.rows[0]?.message.id).toBe('recovered'),
     );
   });
 
@@ -237,7 +256,7 @@ describe('workspace data invalidation', () => {
     listConversationMessages.mockResolvedValueOnce({
       items: [message('selected')],
     });
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     act(() =>
       result.current.selectMessage({
         ...message('selected'),
@@ -264,23 +283,23 @@ describe('workspace data invalidation', () => {
   });
 
   it('keeps a reader when new messages push its row off the current page', async () => {
-    const { result, listMessages } = setup();
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    const { result, listConversations } = setup();
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     act(() => result.current.selectMessage(message('selected')));
     await waitFor(() => expect(result.current.conversation).toHaveLength(1));
-    listMessages.mockResolvedValue({ items: [message('new')] });
+    listConversations.mockResolvedValue({ items: [row('new')] });
     invalidate();
-    await waitFor(() => expect(result.current.messages[0]?.id).toBe('new'));
+    await waitFor(() => expect(result.current.rows[0]?.message.id).toBe('new'));
     expect(result.current.selected?.id).toBe('selected');
     expect(result.current.conversation[0]?.id).toBe('selected');
   });
 
   it('applies list changes when the selected detail was deleted remotely', async () => {
-    const { result, listMessages, getMessage, requestError } = setup();
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    const { result, listConversations, getMessage, requestError } = setup();
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     act(() => result.current.selectMessage(message('selected')));
     await waitFor(() => expect(result.current.conversation).toHaveLength(1));
-    listMessages.mockResolvedValue({ items: [message('remaining')] });
+    listConversations.mockResolvedValue({ items: [row('remaining')] });
     getMessage.mockRejectedValue(
       new ApiClientError('Mail message was not found.', {
         status: 404,
@@ -292,7 +311,7 @@ describe('workspace data invalidation', () => {
     );
     invalidate();
     await waitFor(() =>
-      expect(result.current.messages[0]?.id).toBe('remaining'),
+      expect(result.current.rows[0]?.message.id).toBe('remaining'),
     );
     expect(result.current.selected).toBeUndefined();
     expect(result.current.conversation).toHaveLength(0);
@@ -300,19 +319,21 @@ describe('workspace data invalidation', () => {
   });
 
   it('replays invalidations that arrive during a pending list request', async () => {
-    const old = Promise.withResolvers<MailPage<MailMessage>>();
-    const { result, listMessages } = setup();
-    listMessages
+    const old = Promise.withResolvers<MailPage<MailMessageListRow>>();
+    const { result, listConversations } = setup();
+    listConversations
       .mockImplementationOnce(() => old.promise)
-      .mockResolvedValue({ items: [message('fresh')] });
-    await waitFor(() => expect(listMessages).toHaveBeenCalledOnce());
+      .mockResolvedValue({ items: [row('fresh')] });
+    await waitFor(() => expect(listConversations).toHaveBeenCalledOnce());
     invalidate();
     await new Promise((resolve) => setTimeout(resolve, 150));
     await act(async () => {
-      old.resolve({ items: [message('old')] });
+      old.resolve({ items: [row('old')] });
       await old.promise;
     });
-    await waitFor(() => expect(result.current.messages[0]?.id).toBe('fresh'));
+    await waitFor(() =>
+      expect(result.current.rows[0]?.message.id).toBe('fresh'),
+    );
   });
 
   it('does not let a stale refresh erase newly loaded conversation pages', async () => {
@@ -322,7 +343,7 @@ describe('workspace data invalidation', () => {
       items: [message('latest')],
       nextCursor: 'older',
     });
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     act(() =>
       result.current.selectMessage({
         ...message('selected'),
@@ -361,7 +382,7 @@ describe('workspace data invalidation', () => {
     listConversationMessages
       .mockImplementationOnce(() => old.promise)
       .mockResolvedValue({ items: [message('fresh-reply')] });
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     act(() =>
       result.current.selectMessage({
         ...message('selected'),
@@ -387,7 +408,7 @@ describe('workspace data invalidation', () => {
     const items = Array.from({ length: 250 }, (_, index) =>
       message(`message-${index}`),
     );
-    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
     listConversationMessages.mockResolvedValueOnce({
       items: items.slice(200),
       nextCursor: '200',

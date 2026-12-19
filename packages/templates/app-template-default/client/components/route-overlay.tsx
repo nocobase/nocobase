@@ -2,6 +2,7 @@ import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useTranslation } from '@nocobase/i18n/client';
 import { XIcon } from 'lucide-react';
 import {
+  useEffect,
   createContext,
   useCallback,
   useContext,
@@ -15,7 +16,7 @@ import {
 } from 'react';
 import { useLocation, useNavigate, type To } from 'react-router';
 
-import { DiscardScope } from '#components/discard-guard';
+import { DiscardScope, FORM_SUBMIT_EVENT } from '#components/discard-guard';
 import { Button } from '#components/ui/button';
 import {
   Dialog,
@@ -242,6 +243,24 @@ function RouteOverlayFrame({
   const isClosing = closingScope === closeScope;
   const pendingRef = useRef<Promise<void> | null>(null);
   const generationRef = useRef(0);
+  // The forms of this panel whose FeedbackForm save is running: until it settles, Esc, the backdrop, × and Cancel
+  // (`close()`) keep the panel open, so a failed save still finds its input. A page needs no `beforeClose` for it.
+  const savingRef = useRef(new Set<Element>());
+  useEffect(() => {
+    const submit = (event: Event): void => {
+      const form = event.target;
+      if (
+        !(form instanceof Element) ||
+        form.closest('[data-slot=route-overlay-content]') !== popupRef.current
+      )
+        return;
+      const { phase } = (event as CustomEvent<{ phase?: string }>).detail ?? {};
+      if (phase === 'start') savingRef.current.add(form);
+      else if (phase === 'end') savingRef.current.delete(form);
+    };
+    document.addEventListener(FORM_SUBMIT_EVENT, submit);
+    return () => document.removeEventListener(FORM_SUBMIT_EVENT, submit);
+  }, []);
 
   // A location change or concealment invalidates pending closes. Activity cleanup can resolve a form's old
   // confirmation, but that result must never navigate, including after permission is restored.
@@ -256,6 +275,8 @@ function RouteOverlayFrame({
 
   const close = useCallback((): Promise<void> => {
     if (closeBlocked) return Promise.resolve();
+    if ([...savingRef.current].some((form) => form.isConnected))
+      return Promise.resolve();
     if (pendingRef.current) return pendingRef.current;
     const requestGeneration = generationRef.current;
     setClosingScope(closeScope);
@@ -288,6 +309,7 @@ function RouteOverlayFrame({
           finds the enclosing panel without knowing where the outlet lives. */}
       <ParentPopupContext.Provider value={popupRef}>
         <Dialog
+          backDismiss={false}
           open
           onOpenChange={(open) => {
             if (!open)
@@ -299,6 +321,7 @@ function RouteOverlayFrame({
           <DialogPortal ref={setPortal}>
             {/* Each nested panel needs its own backdrop above its parent panel. */}
             <DialogOverlay forceRender />
+            {/* ui-component-exception: the bottom inset comes from the device safe area and has no spacing scale equivalent */}
             <DialogPrimitive.Popup
               ref={popupRef}
               data-slot='route-overlay-content'
@@ -321,7 +344,7 @@ function RouteOverlayFrame({
                 'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
                 // The viewport constraints are deliberate; all ordinary styling uses theme tokens.
                 drawer &&
-                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
+                  'top-0 right-0 left-auto h-dvh max-h-dvh w-full max-w-full translate-x-0 translate-y-0 rounded-none max-md:pb-[env(safe-area-inset-bottom)] sm:max-w-xl data-open:slide-in-from-right data-open:zoom-in-100',
                 className,
               )}
             >
@@ -361,7 +384,7 @@ function RouteOverlayFrame({
                   <Button
                     variant='ghost'
                     size='icon-sm'
-                    className='absolute top-2 right-2'
+                    className='absolute top-2 end-2 max-sm:top-1 max-sm:end-1 max-sm:size-[44px]'
                   />
                 }
               >

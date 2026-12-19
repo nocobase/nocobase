@@ -349,7 +349,7 @@ describe('client plugin definitions', () => {
     ).toThrow('cannot declare presentation');
   });
 
-  it('never lets an override inherit the presentation of the route it replaces', () => {
+  it('lets an override inherit the presentation of the route it replaces only when it says so', () => {
     const Page = (): null => null;
     const [route] = resolveAppClientContributions([
       {
@@ -398,6 +398,44 @@ describe('client plugin definitions', () => {
       ),
     ).toThrow('must define a title');
     expect(route.presentation).toEqual({ kind: 'dialog', title: 'items.new' });
+    const [inherited] = applyClientRouteComponentOverrides(
+      [route],
+      defineClientRouteComponentOverrides([
+        {
+          routeId,
+          componentLoader: async () => ({ default: Page }),
+          presentation: 'inherit',
+        },
+      ]),
+    );
+    expect(inherited.presentation).toEqual({
+      kind: 'dialog',
+      title: 'items.new',
+    });
+    const [plain] = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-plugin-example',
+        routes: defineAppRoutes([
+          {
+            name: 'list',
+            path: '/list',
+            authz: 'skip',
+            componentLoader: async () => ({ default: Page }),
+          },
+        ]),
+      },
+    ]).routes;
+    const [inheritedNone] = applyClientRouteComponentOverrides(
+      [plain],
+      [
+        {
+          routeId: '@nocobase/app-plugin-example:list',
+          componentLoader: async () => ({ default: Page }),
+          presentation: 'inherit',
+        },
+      ],
+    );
+    expect(inheritedNone).not.toHaveProperty('presentation');
   });
 
   it('validates route component override targets and loaders', async () => {

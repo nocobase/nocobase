@@ -3,6 +3,7 @@ import {
   type MailSender,
 } from '@nocobase/app-server/mailers';
 import { createPasswordResetSender } from './reset-sender.js';
+import { EmailVerificationMail } from './email-verification.js';
 import type { AuthEmailConfig } from './email-config.js';
 import {
   PasswordResetPolicy,
@@ -39,8 +40,20 @@ import {
   routeAcceptsScheme,
 } from '@nocobase/app-server/router';
 import { databaseAdapter } from './better-auth/database-adapter.js';
+import {
+  isTransactionConnection,
+  runAuthTransaction,
+  type AuthTransaction,
+} from './auth-transaction.js';
 import { createAuthEndpoint, createAuthMiddleware } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
+import { findInvalidTrustedProxies } from '@better-auth/core/utils/ip';
+import {
+  accountDisabledError,
+  accountStatePlugin,
+  guardSessionLookups,
+  isInactiveUser,
+} from './account-state.js';
 import { z } from 'zod';
 
 // No HTTP path: only trusted server code can invoke this through Auth.signInUser().
@@ -155,7 +168,7 @@ export type AuthSession = {
 export interface AuthEnv {
   Variables: {
     auth: AuthSession;
-    authHttpIdentity?: { readonly userId: string };
+    authHttpIdentity?: { readonly userId: string; readonly apiKeyId?: string };
   };
 }
 
@@ -166,7 +179,10 @@ export interface GetSessionOptions {
    * deciding whether a request may read the API documentation, passes `true`.
    */
   readonly disableRefresh?: boolean;
-  /** Check stored session state even when the browser carries a cached session. */
+  /**
+   * @deprecated Always on: the stored session is checked even when the browser carries a cached one, so a revoked
+   * session never authenticates a request.
+   */
   readonly disableCookieCache?: boolean;
 }
 
@@ -191,10 +207,15 @@ export interface AuthRequestOptions {
   /** The transport's real connection peer, never a client-supplied header. */
   readonly clientAddress?: string;
   /** Observe the identity established by the native HTTP endpoint. */
-  readonly onIdentity?: (identity: {
-    readonly userId: string;
-    readonly session?: AuthSession;
-  }) => void;
+  readonly onIdentity?: (identity: AuthHttpIdentity) => void;
+}
+
+/** Who an `/api/auth/*` request acted as, and the record it acted on when that is not the user. */
+export interface AuthHttpIdentity {
+  readonly userId: string;
+  readonly session?: AuthSession;
+  /** The API key an `/api-key/create` or `/api-key/delete` request created or deleted: its ID, never the key. */
+  readonly apiKeyId?: string;
 }
 
 export interface RequiredAuthMiddlewareOptions extends AuthMiddlewareOptions {
@@ -246,17 +267,24 @@ const serviceAccountRefusal = () =>
   });
 
 export class Auth {
-  private readonly auth;
+  private auth!: ReturnType<Auth['createBetterAuth']>;
   private readonly httpObservers = new WeakMap<
     Request,
     NonNullable<AuthRequestOptions['onIdentity']>
   >();
   private readonly connection: DatabaseConnection;
-  private readonly options: AuthOptions;
-  private readonly resetPolicy: PasswordResetPolicy;
+  private options!: AuthOptions;
+  private resetPolicy!: PasswordResetPolicy;
+  /** Sends verification emails through the selected mailer; absent while the code sends them or none is needed. */
+  private verificationMail?: EmailVerificationMail;
+  /**
+   * What `reconfigure()` replaced and is still finishing the emails it was sending. Each closes once they are sent;
+   * `close()` ends those still here.
+   */
+  private readonly retiring = new Set<{ close(): Promise<void> }>();
   private closePromise?: Promise<void>;
   /** Created by this instance when the caller supplied no sender; borrowed by connection bindings. */
-  private readonly ownedSender?: MailSender;
+  private readonly ownedSenders: MailSender[] = [];
   private scopedCredentialChecks = new Set<ScopedCredentialCheck>();
   private credentialResolvers = new Set<CredentialResolver>();
   private credentialRoutePolicies = new Set<CredentialRoutePolicy>();
@@ -281,6 +309,36 @@ export class Auth {
   }
 
   constructor(options: AuthOptions) {
+    this.connection = options.connection;
+    this.configure(options);
+  }
+
+  /**
+   * Applies changed settings, such as whether people may sign up, the password lengths, the session lifetime or the
+   * rate limit, to the requests that start from now on. Better Auth reads its options once, so its instance is built
+   * again; what other plugins registered here (credential checks, user initializers) stays. The connection stays as
+   * well. A request already running finishes under the settings it started with.
+   */
+  reconfigure(options: Omit<AuthOptions, 'connection'>): void {
+    const previous = [this.resetPolicy, this.verificationMail];
+    this.configure({ ...options, connection: this.connection });
+    for (const replaced of previous) if (replaced) this.retire(replaced);
+  }
+
+  /** Closes what `reconfigure()` replaced once the emails it is still sending have finished. */
+  private retire(replaced: {
+    idle(): Promise<void>;
+    close(): Promise<void>;
+  }): void {
+    this.retiring.add(replaced);
+    void replaced
+      .idle()
+      .then(() => replaced.close())
+      .catch(() => undefined)
+      .finally(() => this.retiring.delete(replaced));
+  }
+
+  private configure(options: AuthOptions): void {
     const {
       connection,
       email,
@@ -288,10 +346,16 @@ export class Auth {
       passwordResetServices,
       ...config
     } = options;
-    this.connection = connection;
     if (!config.secret?.trim() && !config.secrets?.length) {
       throw new Error('Authentication secret is required.');
     }
+    const invalidProxies = findInvalidTrustedProxies(
+      config.advanced?.ipAddress?.trustedProxies ?? [],
+    );
+    if (invalidProxies.length)
+      throw new Error(
+        `auth.advanced.ipAddress.trustedProxies accepts only IP addresses and CIDR ranges: ${invalidProxies.join(', ')}.`,
+      );
     let resetServices: PasswordResetServices = passwordResetServices ?? {};
     if (!Object.hasOwn(resetServices, 'sender')) {
       // Preserve standalone inline/legacy/default selection; named mailers are injected by the caller.
@@ -300,13 +364,14 @@ export class Auth {
         passwordReset,
         legacyChannels: resetServices.legacyChannels,
       });
-      this.ownedSender = selection.sender;
+      if (selection.sender) this.ownedSenders.push(selection.sender);
       resetServices = {
         ...resetServices,
         sender: selection.sender,
         legacySender: selection.legacy,
       };
     }
+    // The selected sender is kept, so building again for changed settings does not select or create another.
     this.options = { ...options, passwordResetServices: resetServices };
     this.resetPolicy = new PasswordResetPolicy(
       passwordReset ?? {},
@@ -315,6 +380,23 @@ export class Auth {
       resetServices,
       email,
     );
+    this.verificationMail = EmailVerificationMail.for(
+      config,
+      resetServices.sender,
+      resetServices.report,
+    );
+    this.auth = this.createBetterAuth(config, connection);
+  }
+
+  private createBetterAuth(
+    config: Omit<
+      AuthOptions,
+      'connection' | 'email' | 'passwordReset' | 'passwordResetServices'
+    >,
+    connection: DatabaseConnection,
+  ) {
+    // The services `configure()` selected for this build, so a reset reaches the realtime connections it should end.
+    const resetServices = this.options.passwordResetServices ?? {};
     const plugins = (config.plugins ?? []).some(
       (plugin) => Reflect.get(plugin, 'id') === 'username',
     )
@@ -333,7 +415,12 @@ export class Auth {
       if (!observer) return;
       const session = context.context.newSession ?? context.context.session;
       if (session) {
-        observer({ userId: session.user.id, session });
+        const apiKeyId = apiKeyIdOf(context);
+        observer({
+          userId: session.user.id,
+          session,
+          ...(apiKeyId ? { apiKeyId } : {}),
+        });
       } else if (context.path === '/sign-up/email') {
         const returned: unknown = context.context.returned;
         const user: unknown =
@@ -350,6 +437,9 @@ export class Auth {
     const resetGate = createAuthMiddleware(async (context) =>
       this.resetPolicy.prepareRequest(context),
     );
+    const sessionGuard = createAuthMiddleware(async (context) => {
+      guardSessionLookups(context);
+    });
     // Read through the hook's own adapter when there is one: it runs on the sign-in's transaction, which may hold
     // the only connection (SQLite).
     const userKindOf = async (
@@ -375,7 +465,7 @@ export class Auth {
               .where('id', '=', userId)
               .executeTakeFirst()
           )?.kind;
-    this.auth = betterAuth({
+    return betterAuth({
       ...config,
       appName: config.appName ?? 'NocoBase3',
       database: databaseAdapter(connection, {
@@ -388,6 +478,10 @@ export class Auth {
         ...(plugins ?? []),
         this.resetPolicy.plugin(),
         trustedSessionPlugin,
+        accountStatePlugin({
+          protectUsernameAvailability:
+            config.emailAndPassword?.disableSignUp === true,
+        }),
       ],
       hooks: {
         ...config.hooks,
@@ -395,6 +489,7 @@ export class Auth {
         before: Object.assign(
           async (...args: Parameters<typeof configuredBefore>) => {
             await resetGate(...args);
+            await sessionGuard(...args);
             return configuredBefore(...args);
           },
           configuredBefore,
@@ -413,20 +508,39 @@ export class Auth {
           if (request)
             this.httpObservers.get(request)?.({ userId: data.user.id });
           await config.emailAndPassword?.onPasswordReset?.(data, request);
+          // Signed-out sessions must not keep their live connections either.
+          try {
+            await resetServices.disconnectUser?.(data.user.id);
+          } catch {
+            resetServices.report?.('disconnect');
+          }
         },
         enabled: config.emailAndPassword?.enabled ?? true,
         ...(this.resetPolicy.available
           ? { sendResetPassword: this.resetPolicy.send }
           : { sendResetPassword: undefined }),
+        // Whoever sends the link, a reset ends every session the old password opened.
+        revokeSessionsOnPasswordReset:
+          config.emailAndPassword?.revokeSessionsOnPasswordReset ?? true,
         ...(this.resetPolicy.automatic
           ? {
               resetPasswordTokenExpiresIn:
                 config.emailAndPassword?.resetPasswordTokenExpiresIn ?? 3600,
-              revokeSessionsOnPasswordReset:
-                config.emailAndPassword?.revokeSessionsOnPasswordReset ?? true,
             }
           : {}),
       },
+      account: {
+        ...config.account,
+        encryptOAuthTokens: config.account?.encryptOAuthTokens ?? true,
+      },
+      ...(this.verificationMail
+        ? {
+            emailVerification: {
+              ...config.emailVerification,
+              sendVerificationEmail: this.verificationMail.send,
+            },
+          }
+        : {}),
       user: {
         ...config.user,
         additionalFields: {
@@ -437,6 +551,13 @@ export class Auth {
             type: 'date',
             required: false,
             input: false,
+          },
+          // Kept when the account is enabled again; never sent to clients.
+          lastDisabledAt: {
+            type: 'date',
+            required: false,
+            input: false,
+            returned: false,
           },
           kind: {
             type: 'string',
@@ -505,22 +626,19 @@ export class Auth {
                   )
                 : await connection.query
                     .selectFrom('user')
-                    .select(['disabledAt', 'kind'])
+                    .select(['disabledAt', 'deletedAt', 'kind'])
                     .where('id', '=', session.userId)
                     .executeTakeFirst();
               const service = isServiceAccount(user);
-              if (!user || Reflect.get(user, 'disabledAt') != null || service) {
+              if (isInactiveUser(user) || service) {
                 // A login already in flight may persist after user deletion.
                 // Remove its new session before returning it to the caller.
                 const adapter =
                   context?.context.internalAdapter ??
-                  (await this.auth.$context).internalAdapter;
+                  (await this.currentContext()).internalAdapter;
                 await adapter.deleteSession(session.token);
                 if (service) throw serviceAccountRefusal();
-                throw APIError.from('FORBIDDEN', {
-                  code: 'ACCOUNT_DISABLED',
-                  message: 'This account is disabled.',
-                });
+                throw accountDisabledError();
               }
             },
             before: async (session, context) => {
@@ -541,15 +659,10 @@ export class Auth {
                   )
                 : await connection.query
                     .selectFrom('user')
-                    .select(['id', 'disabledAt', 'kind'])
+                    .select(['id', 'disabledAt', 'deletedAt', 'kind'])
                     .where('id', '=', candidate.userId)
                     .executeTakeFirst();
-              if (!user || Reflect.get(user, 'disabledAt') != null) {
-                throw APIError.from('FORBIDDEN', {
-                  code: 'ACCOUNT_DISABLED',
-                  message: 'This account is disabled.',
-                });
-              }
+              if (isInactiveUser(user)) throw accountDisabledError();
               // Every interactive sign-in (password, magic link, one-time code, social or OIDC provider) ends in a
               // session row; an API key's session is never stored, so this refuses the account everything but keys.
               if (isServiceAccount(user)) throw serviceAccountRefusal();
@@ -580,37 +693,77 @@ export class Auth {
     );
   }
 
+  /**
+   * Serves Better Auth's endpoints. Better Auth reads the client address (rate limits, a session's IP address) from
+   * forwarding headers; they reach it only as the address anchored to the transport's peer, so a client cannot choose
+   * its own rate-limit bucket and a direct connection is not mistaken for an unknown one.
+   */
   async handler(
     request: Request,
     options: AuthRequestOptions = {},
   ): Promise<Response> {
-    if (options.onIdentity) this.httpObservers.set(request, options.onIdentity);
+    const anchored = this.withAnchoredClientAddress(
+      request,
+      options.clientAddress,
+    );
+    if (options.onIdentity)
+      this.httpObservers.set(anchored, options.onIdentity);
     try {
       return await this.resetPolicy.runRequest(options.clientAddress, () =>
-        this.auth.handler(request),
+        this.auth.handler(anchored),
       );
     } finally {
-      if (options.onIdentity) this.httpObservers.delete(request);
+      if (options.onIdentity) this.httpObservers.delete(anchored);
     }
+  }
+
+  /** The request with its client-address headers replaced by the one address resolved from `peer`, or none. */
+  private withAnchoredClientAddress(
+    request: Request,
+    peer: string | undefined,
+  ): Request {
+    const names = this.options.advanced?.ipAddress?.ipAddressHeaders ?? [
+      'x-forwarded-for',
+    ];
+    const address = this.clientAddress(request, peer);
+    const headers = new Headers(request.headers);
+    for (const name of names) headers.delete(name);
+    if (address) headers.set(names[0] ?? 'x-forwarded-for', address);
+    const init: RequestInit & { duplex?: 'half' } = {
+      method: request.method,
+      headers,
+      signal: request.signal,
+      redirect: request.redirect,
+    };
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      init.body = request.body;
+      init.duplex = 'half';
+    }
+    return new Request(request.url, init);
   }
 
   /**
    * Creates an ordinary browser session after a trusted caller has authorized this sign-in. Has no HTTP endpoint;
    * callers own their access policy. Session hooks, disabled/service-account checks and cookie configuration apply.
    */
-  signInUser(
+  async signInUser(
     userId: string,
     request: Request,
     options: AuthRequestOptions = {},
   ): Promise<Response> {
-    return this.resetPolicy.runRequest(options.clientAddress, () =>
-      this.auth.api.signInUser({
-        body: { userId },
-        headers: request.headers,
-        request,
-        asResponse: true,
-      }),
-    );
+    if (options.onIdentity) this.httpObservers.set(request, options.onIdentity);
+    try {
+      return await this.resetPolicy.runRequest(options.clientAddress, () =>
+        this.auth.api.signInUser({
+          body: { userId },
+          headers: request.headers,
+          request,
+          asResponse: true,
+        }),
+      );
+    } finally {
+      if (options.onIdentity) this.httpObservers.delete(request);
+    }
   }
 
   passwordResetAvailable(): boolean {
@@ -624,10 +777,20 @@ export class Auth {
 
   close(): Promise<void> {
     this.closePromise ??= settleShutdown(
-      [() => this.resetPolicy.close(), () => this.ownedSender?.close()],
+      [
+        ...[this.resetPolicy, this.verificationMail, ...this.retiring].map(
+          (owned) => () => owned?.close(),
+        ),
+        ...this.ownedSenders.map((sender) => () => sender.close()),
+      ],
       'Authentication shutdown failed.',
     );
     return this.closePromise;
+  }
+
+  /** Better Auth's context, typed loosely so the instance's own options do not depend on it. */
+  private currentContext(): Promise<AuthContext> {
+    return this.auth.$context as unknown as Promise<AuthContext>;
   }
 
   async getSession(
@@ -638,20 +801,21 @@ export class Auth {
       const credential = await resolve(headers);
       if (credential) return this.credentialSession(credential);
     }
+    // A cached session cookie outlives revocation; only the stored session says whether it is still valid.
     const session = await this.auth.api.getSession({
       headers,
       query: {
         disableRefresh: options.disableRefresh,
-        disableCookieCache: options.disableCookieCache,
+        disableCookieCache: true,
       },
     });
     if (!session) return null;
     const user = await this.connection.query
       .selectFrom('user')
-      .select(['id', 'disabledAt'])
+      .select(['id', 'disabledAt', 'deletedAt'])
       .where('id', '=', session.user.id)
       .executeTakeFirst();
-    if (!user || user.disabledAt != null) return null;
+    if (isInactiveUser(user)) return null;
     return session;
   }
 
@@ -661,7 +825,7 @@ export class Auth {
   ): Promise<AuthSession> {
     const context = await this.auth.$context;
     const user = await context.internalAdapter.findUserById(credential.userId);
-    if (!user || Reflect.get(user, 'disabledAt') != null) return null;
+    if (!user || isInactiveUser(user)) return null;
     const now = new Date();
     const key = `${credential.type}:${credential.id}`;
     return {
@@ -826,9 +990,37 @@ export class Auth {
     return (await this.auth.$context).authCookies.sessionToken.name;
   }
 
-  /** @internal Used by the Authentication-owned administration service. */
+  /**
+   * @internal Used by the Authentication-owned administration service. Other plugins use `withTransaction()`, which
+   * binds Better Auth to their transaction.
+   */
   administrationContext(): typeof this.auth.$context {
     return this.auth.$context;
+  }
+
+  /**
+   * Runs `work` with trusted user and account operations on `transaction`, a transaction the caller owns: finding users
+   * and accounts, creating a user with a linked account, linking an account, updating a profile, locking a user's row,
+   * and Better Auth calls bound to the transaction. They write through Better Auth's adapters, so the configured
+   * database hooks and user initializers run, and their database writes commit or roll back with the caller's
+   * transaction; inside it, `authTransactionConnection()` returns the transaction. A rejection of `work` is returned to
+   * the caller, whose transaction rolls back when the caller lets it propagate. Better Auth's after-commit hooks wait for
+   * the outermost commit (see `AuthTransaction`). The operations authorize nothing; the caller has decided the write is
+   * allowed. Rejects when `transaction` is not a transaction.
+   */
+  async withTransaction<T>(
+    transaction: DatabaseConnection,
+    work: (auth: AuthTransaction) => Promise<T>,
+  ): Promise<T> {
+    if (!(await isTransactionConnection(transaction)))
+      throw new TypeError(
+        'Auth.withTransaction() needs a transaction: call it inside connection.transaction().',
+      );
+    const bound = this.forConnection(transaction);
+    // The same context object: its type is parameterized by this instance's literal options, which TypeScript holds
+    // invariant against `AuthContext<BetterAuthOptions>`.
+    const context = (await bound.auth.$context) as unknown as AuthContext;
+    return runAuthTransaction(context, transaction, work);
   }
 
   /** Binds trusted server operations to a caller-owned connection or transaction. */
@@ -1070,4 +1262,24 @@ function rejectedCredential(context: Context, error: APIError): Response {
     }),
     context,
   );
+}
+
+/** The API key an `/api-key/create` or `/api-key/delete` request acted on: its ID, read from the result or the body. */
+function apiKeyIdOf(context: {
+  readonly path?: string;
+  readonly body?: unknown;
+  readonly context: { readonly returned?: unknown };
+}): string | undefined {
+  const source =
+    context.path === '/api-key/create'
+      ? context.context.returned
+      : context.path === '/api-key/delete'
+        ? context.body
+        : undefined;
+  if (!source || typeof source !== 'object') return undefined;
+  const id: unknown = Reflect.get(
+    source,
+    context.path === '/api-key/create' ? 'id' : 'keyId',
+  );
+  return typeof id === 'string' && id ? id : undefined;
 }

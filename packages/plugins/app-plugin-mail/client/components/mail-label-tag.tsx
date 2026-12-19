@@ -19,9 +19,9 @@ export function MailLabelTag({
   return (
     <span
       className={cn(
-        'inline-flex max-w-full items-center gap-1.5 rounded-full border font-medium',
+        'inline-flex max-w-full items-center gap-1.5 rounded-full border text-xs font-medium',
         styles.tag,
-        size === 'md' ? 'px-2.5 py-1 text-xs' : 'px-2 py-0.5 text-[11px]',
+        size === 'md' ? 'px-2.5 py-1' : 'px-2 py-0.5',
         className,
       )}
       title={label.name}

@@ -6,7 +6,7 @@ import {
 } from '../../client/extensions.js';
 import mail from '../../client/plugin.js';
 import { mailRoutes } from '../../client/routes.js';
-import { MAIL_ACCESS } from '../../shared/access.js';
+import { MAIL_ACCESS, MAIL_PAGES } from '../../shared/access.js';
 
 interface RouteLike {
   readonly name?: string;
@@ -30,7 +30,7 @@ function routesByName(
 }
 
 describe('Mail pages', () => {
-  it('registers the four pages with the requirements the API checks', () => {
+  it('registers independent page checks and a personal account page', () => {
     const routes = routesByName(mailRoutes());
 
     expect([...routes.keys()].sort()).toEqual([
@@ -41,18 +41,20 @@ describe('Mail pages', () => {
     ]);
     expect(routes.get('mail')).toMatchObject({
       path: '/mail',
-      authz: MAIL_ACCESS.workspace,
+      authz: MAIL_PAGES.workspace,
     });
     expect(routes.get('mailTeam')).toMatchObject({
       path: '/mail/team',
-      authz: MAIL_ACCESS.teamView,
+      authz: MAIL_PAGES.team,
     });
     expect(routes.get('mailSettings')).toMatchObject({
-      authz: MAIL_ACCESS.settingsRead,
+      authz: MAIL_PAGES.settings,
     });
+    // Only someone who may use Mail sees My mailboxes in personal settings.
     expect(routes.get('mailAccounts')).toMatchObject({
       parent: 'integrations',
       path: '/mail',
+      authz: MAIL_ACCESS.workspace,
     });
     expect(routes.get('mail')?.navigation).toBeDefined();
   });

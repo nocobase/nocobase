@@ -26,6 +26,31 @@ const deDE: LocaleResource<typeof enUS> = {
           },
         },
       },
+      cli: {
+        title: 'Anwendungs-CLI',
+        description:
+          'Anwendungs-CLI aus externen Coding-Agents installieren und verwenden.',
+        actions: {
+          use: {
+            title: 'In externen Agents verwenden',
+            description:
+              'Anwendungs-CLI herunterladen und in externen Coding-Agents anmelden.',
+            all: 'Anwendungs-CLI verwenden',
+          },
+        },
+      },
+      mcpClient: {
+        title: 'MCP-Clients',
+        description: 'Externe KI-Clients mit einem API-Schlüssel verbinden.',
+        actions: {
+          use: {
+            title: 'MCP verwenden',
+            description:
+              'Externe KI-Clients über den MCP-Zugriff mit der Anwendung verbinden, beschränkt auf das, was der Aufrufer darf.',
+            all: 'MCP verwenden',
+          },
+        },
+      },
     },
     settings: {
       agents: {
@@ -34,7 +59,12 @@ const deDE: LocaleResource<typeof enUS> = {
         prices: 'Modellpreise',
         services: 'Musterdienste',
         skills: 'Fähigkeiten',
+        mcp: 'MCP-Zugriff',
       },
+    },
+    mcpSettings: {
+      read: 'Einstellungen anzeigen',
+      manage: 'Einstellungen verwalten',
     },
     actions: {
       read: 'Anzeigen',
@@ -43,6 +73,10 @@ const deDE: LocaleResource<typeof enUS> = {
     humanOnly: {
       servicesManage:
         'Das Verwalten von Modelldiensten schreibt Anbieterschlüssel; nur eine Person darf das tun.',
+      cliUse:
+        'Das Installieren der Anwendungs-CLI erfordert eine angemeldete Person; API-Schlüssel können keine Download-Tokens ausstellen.',
+      mcpManage:
+        'Um festzulegen, was der MCP-Zugriff freigibt, muss eine angemeldete Person handeln; API-Schlüssel können das nicht.',
     },
     keyScopes: {
       agents: {

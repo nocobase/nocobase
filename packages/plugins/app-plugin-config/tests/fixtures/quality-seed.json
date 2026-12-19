@@ -1,0 +1,54 @@
+{
+  "identities": [],
+  "projects": [],
+  "entities": {
+    "configEntries": [
+      {
+        "id": "feature.label",
+        "path": "feature.label"
+      }
+    ],
+    "configMeta": [
+      {
+        "id": "store"
+      }
+    ],
+    "configNodes": [
+      {
+        "id": "seed-node",
+        "nodeId": "seed-node"
+      }
+    ],
+    "appearanceImages": [
+      {
+        "id": "5f0c3a1e-8b7d-4c2a-9e61-0d4b7a2c9f13.png",
+        "key": "appearance/5f0c3a1e-8b7d-4c2a-9e61-0d4b7a2c9f13.png"
+      }
+    ]
+  },
+  "protected": [],
+  "bindings": {
+    "values": {},
+    "writes": {},
+    "paths": {
+      "file": "5f0c3a1e-8b7d-4c2a-9e61-0d4b7a2c9f13.png"
+    }
+  },
+  "declarations": [
+    {
+      "on": ["configEntries", "configMeta", "configNodes"],
+      "access": "none",
+      "reason": "The configuration provider reads and writes these tables itself. Plugins use app.config for runtime settings. Operators inspect configuration items and node status with the local nocobase config CLI."
+    },
+    {
+      "on": ["POST /api/config/appearance/assets"],
+      "access": "resource:config.appearance manage",
+      "reason": "Uploading a brand image changes nothing until the settings are saved, but only people who may change Interface and appearance may store one; a caller without a session is refused before the body is read."
+    },
+    {
+      "on": ["GET /api/config/appearance/assets/{file}"],
+      "access": "none",
+      "reason": "Brand images are public: the sign-in page, the browser tab icon and other sites' link previews load them without a session. Only generated names under the appearance/ prefix of the default disk are served."
+    }
+  ]
+}

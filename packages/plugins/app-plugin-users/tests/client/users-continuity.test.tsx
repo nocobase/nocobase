@@ -101,7 +101,7 @@ it.each(['fast', 'slow'] as const)(
     );
     await user.click(await screen.findByRole('link', { name: 'Alice' }));
     await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'Name *' })).toHaveValue(
+      expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue(
         'Alice',
       ),
     );
@@ -159,7 +159,7 @@ it('uses role labels and paired server filters, retaining the source and orderin
       fetch: answerApi(calls),
     },
   );
-  expect(await screen.findByText('Sales team, retired-role')).toBeVisible();
+  expect(await screen.findByTitle('Sales team, retired-role')).toBeVisible();
   expect(
     screen.getByRole('link', { name: 'Return to previous page' }),
   ).toHaveAttribute('href', source);
@@ -271,7 +271,7 @@ it('resolves localized role descriptors through their namespace without rewritin
     ),
   });
   expect(
-    await screen.findByText(`${zhCN.management.roleFilter}, retired-role`),
+    await screen.findByTitle(`${zhCN.management.roleFilter}, retired-role`),
   ).toBeVisible();
 });
 
@@ -333,7 +333,7 @@ it.each(['/settings/users', '/users'])(
         fetch: answerApi(calls),
       },
     );
-    const name = await screen.findByRole('textbox', { name: 'Name *' });
+    const name = await screen.findByRole('textbox', { name: 'Name' });
     await waitFor(() => expect(name).toHaveValue('Alice'));
     await user.clear(name);
     await user.type(name, 'Alice updated');
@@ -343,7 +343,9 @@ it.each(['/settings/users', '/users'])(
         exact: true,
       }),
     );
-    expect(await screen.findByText(enUS.management.failed)).toBeVisible();
+    expect(
+      await screen.findByText(enUS.management.outcomeUnknown),
+    ).toBeVisible();
     expect(name).toHaveValue('Alice updated');
     expect(screen.getByTestId('location')).toHaveTextContent('/edit');
     await user.click(
@@ -388,7 +390,7 @@ it('keeps loaded users visible when role labels fail and provides retry without 
     ),
   });
   expect(await screen.findByText('Alice', { exact: true })).toBeVisible();
-  expect(await screen.findByText('sales, retired-role')).toBeVisible();
+  expect(await screen.findByTitle('sales, retired-role')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
   expect(
     screen.queryByRole('button', { name: 'Actions for Alice' }),

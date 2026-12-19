@@ -19,6 +19,7 @@ import {
   emptyResponse,
   generateApiDocument,
   listResponse,
+  renderCliReference,
   type CliCaller,
   type CliCommand,
   type CliService,
@@ -533,6 +534,72 @@ describe('deriveCliCommands', () => {
     });
   });
 
+  it.each([
+    { requiresAll: [] },
+    { requiresAll: ['records/create', 'records/edit'] },
+  ])(
+    'combines the primary action and alternatives with $requiresAll',
+    ({ requiresAll }) => {
+      const document = {
+        openapi: '3.1.0',
+        info: { title: 'Records', version: '1' },
+        paths: {
+          '/records/copy': {
+            post: {
+              ...cliRoute({
+                command: 'records copy',
+                action: 'records/view',
+                requiresAll,
+                requiresAny: ['records/design', 'records/configure'],
+                identities: ['person', 'run'],
+              }),
+              operationId: 'copyRecord',
+              tags: ['Records'],
+              summary: 'Copy a record',
+              responses: { '200': { description: 'Copied' } },
+            },
+          },
+        },
+      };
+      const manifest = (...actions: string[]) =>
+        deriveCliCommands(document, {
+          kind: 'run',
+          userId: 'one',
+          displayName: 'One',
+          actions: new Set(actions),
+        });
+      const required = ['records/view', ...requiresAll];
+      for (const missing of required) {
+        const result = manifest(
+          ...required.filter((key) => key !== missing),
+          'records/design',
+        );
+        expect(result.commands).toEqual([]);
+        expect(result.withheld[0]?.action).toBe(missing);
+      }
+      expect(manifest(...required).commands).toEqual([]);
+      expect(manifest(...required).withheld[0]?.action).toBe(
+        'records/design or records/configure',
+      );
+      for (const key of ['records/design', 'records/configure']) {
+        const result = manifest(...required, key);
+        expect(result.commands.map((c) => c.id)).toEqual(['records:copy']);
+        expect(result.commands[0]?.requiresAll).toEqual(
+          requiresAll.length ? requiresAll : undefined,
+        );
+        const reference = renderCliReference(result);
+        expect(reference).toContain('action `records/view`');
+        expect(reference).toContain(
+          'one of `records/design`, `records/configure`',
+        );
+        if (requiresAll.length)
+          expect(reference).toContain(
+            'all of `records/create`, `records/edit`',
+          );
+      }
+    },
+  );
+
   it("keeps a caller to its identity's commands and the actions it holds", async () => {
     const document = await trackerDocument();
     const run: CliCaller = {
@@ -731,7 +798,7 @@ describe('GET /api/cli/manifest', () => {
     );
   });
 
-  it('lists the identity schemes the document declares in the manifest route security', async () => {
+  it('documents action requirements and the supported identity schemes for the manifest', async () => {
     const app = createApp((cli) => {
       cli.addCaller(() => person);
       cli.addIdentityScheme('runToken', 'run');
@@ -750,6 +817,12 @@ describe('GET /api/cli/manifest', () => {
     });
     await app.start();
     const document = await docs.getDocument();
+    expect(document.components?.schemas?.CliCommand).toMatchObject({
+      properties: {
+        requiresAll: { type: 'array', items: { type: 'string' } },
+        requiresAny: { type: 'array', items: { type: 'string' } },
+      },
+    });
     expect(document.paths?.['/api/cli/manifest']?.get?.security).toEqual([
       { apiKeyAuth: [] },
       { runToken: [] },

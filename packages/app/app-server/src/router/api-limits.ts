@@ -185,9 +185,15 @@ export const validateApiConfig: ConfigValidator<ApiConfig> = (api, context) => {
       );
   }
   const { max, window } = rateLimit;
-  if (typeof max !== 'number' || !Number.isInteger(max) || max <= 0)
+  if (!isSet(max))
+    context.error('rateLimit.max', 'is required. Set max and window together.');
+  else if (typeof max !== 'number' || !Number.isInteger(max) || max <= 0)
     context.error('rateLimit.max', 'must be a positive integer.');
-  if (!isSet(window)) context.error('rateLimit.window', 'is required.');
+  if (!isSet(window))
+    context.error(
+      'rateLimit.window',
+      'is required. Set max and window together.',
+    );
   else
     check('rateLimit.window', () =>
       parseApiDuration(window, 'api.rateLimit.window'),
@@ -222,9 +228,25 @@ export function defineApiConfig(
         ? (definition.validate as readonly ConfigValidator<ApiConfig>[])
         : [definition.validate as ConfigValidator<ApiConfig>];
   return defineAppConfig<ApiConfig>({
+    writable: ['bodyLimit', 'timeout', 'rateLimit.max', 'rateLimit.window'],
+    apply: 'restart',
+    ...definition,
+    fields: {
+      bodyLimit: { type: 'string', examples: ['10mb'] },
+      timeout: { type: 'string', examples: ['30s'] },
+      'rateLimit.max': {
+        type: 'number',
+        description: 'Set together with rateLimit.window.',
+      },
+      'rateLimit.window': {
+        type: 'string',
+        examples: ['1m'],
+        description: 'Set together with rateLimit.max.',
+      },
+      ...definition.fields,
+    },
     defaults: definition.defaults ?? {},
     validate: [validateApiConfig, ...extra],
-    ...(definition.public ? { public: definition.public } : {}),
     env: { ...API_ENVIRONMENT, ...definition.env },
   });
 }
@@ -380,13 +402,20 @@ interface NodeIncomingBindings {
   };
 }
 
-/** The remote address of the connection, as `@hono/node-server` exposes it, or `undefined` outside a Node server. */
+/**
+ * The remote address of the connection: the one an App host passed as `clientAddress` when it serves the App
+ * in-process, else the socket's as `@hono/node-server` exposes it, or `undefined` outside a Node server.
+ */
 export function getClientAddress(context: Context): string | undefined {
   const env = context.env as
-    | (NodeIncomingBindings & { readonly server?: NodeIncomingBindings })
+    | (NodeIncomingBindings & {
+        readonly server?: NodeIncomingBindings;
+        readonly clientAddress?: unknown;
+      })
     | undefined;
-  const address = (env?.incoming ?? env?.server?.incoming)?.socket
-    ?.remoteAddress;
+  const address =
+    env?.clientAddress ??
+    (env?.incoming ?? env?.server?.incoming)?.socket?.remoteAddress;
   return typeof address === 'string' && address ? address : undefined;
 }
 

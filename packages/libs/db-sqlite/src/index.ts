@@ -12,7 +12,10 @@ import { SqliteSchemaInspector } from './inspectors/sqlite.js';
 import { compileSqliteJsonCondition } from './json.js';
 
 import type { SqliteConnectionConfig } from './config.js';
-export type { SqliteConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type SqliteConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const BetterSqlite3: unknown = require('better-sqlite3') as unknown;
@@ -90,6 +93,14 @@ export const sqliteDriver: DatabaseDriverDefinition<
       enumGroupKey: ({ client, field }) =>
         client.raw('?? collate binary', [field]),
       compileFilterCondition: ({ query, node, field, name, boolean }) => {
+        if (node.operator === '$in') {
+          const column = field?.type === 'enum' ? '(?? collate binary)' : '??';
+          query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
+            `${column} in (select value from json_each(?))`,
+            [name, JSON.stringify(node.value)],
+          );
+          return { handled: true };
+        }
         if (
           field?.db?.preciseAggregate &&
           node.value != null &&
@@ -262,3 +273,5 @@ function compactObject(
 }
 
 export { sqliteTypes } from './inspectors/sqlite.js';
+
+export { connectionConfigAliases } from './config.js';

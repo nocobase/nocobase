@@ -1,6 +1,20 @@
 {
   "items": [
     {
+      "name": "drawer-demo",
+      "type": "registry:example",
+      "title": "Drawer Demo",
+      "description": "A bottom drawer with a drag handle.",
+      "registryDependencies": ["@nocobase/drawer", "button"],
+      "files": [
+        {
+          "path": "components/drawer.tsx",
+          "type": "registry:example",
+          "target": "client/extensions/nocobase-drawer-demo/drawer.tsx"
+        }
+      ]
+    },
+    {
       "name": "agent-queue-demo",
       "type": "registry:example",
       "title": "Agent Queue Demo",
@@ -811,6 +825,7 @@
       "description": "The agent chat panel with conversation details (linked tasks, usage, context, runner), list-first opening and an application slot for tasks.",
       "categories": ["agents"],
       "dependencies": [
+        "@nocobase/app-client@^4.0.0-beta.23",
         "@nocobase/app-plugin-agents@^1.0.0-beta.21",
         "cn@^0.4.0",
         "lucide-react@^0.487.0",

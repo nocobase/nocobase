@@ -134,7 +134,11 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
       </Routes>
       <Where />
     </>,
-    { route: '/rules', fetch: surface('sharingRules', [], writes) },
+    {
+      namespace: 'app',
+      route: '/rules',
+      fetch: surface('sharingRules', [], writes),
+    },
   );
   await user.click(
     await screen.findByRole('button', { name: words.sharingRules.new }),
@@ -152,7 +156,7 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
   );
   await user.click(
     within(sheet).getByRole('combobox', {
-      name: `${words.defaultAccess.resource} *`,
+      name: words.defaultAccess.resource,
     }),
   );
   await user.click(await screen.findByRole('option', { name: 'Projects' }));
@@ -166,11 +170,24 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
     screen.queryByRole('option', { name: 'All records' }),
   ).not.toBeInTheDocument();
   await user.click(await screen.findByRole('option', { name: 'Own records' }));
-  // Saving without anyone to share with is refused before any request.
+  // The subjects are required, and both the group and its Add button describe them so.
+  const subjects = within(sheet).getByRole('group', {
+    name: words.sharingRules.subjects,
+  });
+  expect(subjects).toHaveAccessibleDescription(words.ruleSubjects.required);
+  expect(
+    within(subjects).getByRole('button', {
+      name: words.ruleSubjects.addSubject,
+    }),
+  ).toHaveAccessibleDescription(words.ruleSubjects.required);
+  // Saving without anyone to share with is refused before any request, and the error joins the description.
   await user.click(within(sheet).getByRole('button', { name: words.save }));
   expect(
     await within(sheet).findByText(words.sharingRules.subjectsRequired),
   ).toBeVisible();
+  expect(subjects).toHaveAccessibleDescription(
+    `${words.ruleSubjects.required} ${words.sharingRules.subjectsRequired}`,
+  );
   expect(writes).toEqual([]);
   await user.click(
     within(sheet).getByRole('button', { name: words.ruleSubjects.addSubject }),
@@ -181,6 +198,10 @@ it('creates a sharing rule in a side sheet, naming who it shares with and never 
   await user.click(
     await within(picker).findByRole('button', { name: 'Add Alice' }),
   );
+  // Everyone fits on the first page, so the list offers nothing more to load.
+  expect(
+    within(picker).queryByRole('button', { name: /Load more/ }),
+  ).not.toBeInTheDocument();
   await user.keyboard('{Escape}');
   await waitFor(() => expect(picker).not.toBeInTheDocument());
   await within(sheet).findByText('Alice');
@@ -234,6 +255,7 @@ it('edits a restriction rule and asks once before discarding a draft', async () 
       <Where />
     </>,
     {
+      namespace: 'app',
       route: '/rules?edit=interns',
       fetch: surface('restrictionRules', [restriction], writes),
     },
@@ -284,6 +306,7 @@ it('deletes a restriction rule from its sheet after confirmation', async () => {
       <Route path='/rules' element={<RestrictionRules />} />
     </Routes>,
     {
+      namespace: 'app',
       route: '/rules?edit=interns',
       fetch: surface('restrictionRules', [restriction], writes),
     },
@@ -298,6 +321,7 @@ it('deletes a restriction rule from its sheet after confirmation', async () => {
     }),
   );
   const confirm = await screen.findByRole('alertdialog');
+  expect(confirm).toHaveAccessibleName(/Interns see their own projects/);
   expect(writes).toEqual([]);
   await user.click(
     within(confirm).getByRole('button', { name: words.defaultAccess.delete }),

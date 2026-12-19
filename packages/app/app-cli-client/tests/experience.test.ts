@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { configureAppCli } from '../src/config.ts';
 import { setOriginalArgv, unknownCommandError } from '../src/dynamic/index.ts';
+import { commandDocs } from '../src/docs.ts';
+import { CliCommandSchema } from '../src/dynamic/manifest.ts';
+import { send } from '../src/dynamic/execute.ts';
 import { renderAnswer } from '../src/dynamic/output.ts';
 import { errorJsonOf } from '../src/lib/envelope.ts';
 import { AppApiError } from '../src/lib/http.ts';
@@ -34,6 +37,55 @@ const manifest: CliManifest = {
 };
 
 describe('CLI experience', () => {
+  it('documents required and alternative actions from the manifest', () => {
+    configureAppCli(TEST_CLI);
+    const parsed = CliCommandSchema.parse({
+      ...command,
+      action: 'issues/view',
+      requiresAll: ['projects/view', 'teams/view'],
+      requiresAny: ['issues/edit', 'issues/manage'],
+    });
+    const docs = commandDocs(parsed, 'acme');
+    expect(docs).toContain(
+      'The caller must hold all of projects/view, teams/view.',
+    );
+    expect(docs).toContain(
+      'The caller must hold one of issues/edit, issues/manage.',
+    );
+  });
+
+  it('retains invalid fields from the response in JSON and plain output', async () => {
+    const fieldViolations = [
+      { field: 'scopes.fin', description: 'Expected an array' },
+    ];
+    const invalid = () =>
+      Response.json(
+        {
+          error: {
+            code: 400,
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_INPUT',
+            domain: 'records',
+            message: 'Invalid input',
+            fieldViolations,
+          },
+        },
+        { status: 400 },
+      );
+    const error = await send(
+      new URL('https://example.test/env'),
+      { method: 'PATCH' },
+      { fetch: async () => invalid() },
+    ).catch((e: unknown) => e);
+    expect(errorJsonOf(error)).toMatchObject({
+      code: 'INVALID_INPUT',
+      details: { fieldViolations },
+    });
+    expect(asCliError(error).message).toContain(
+      'scopes.fin: Expected an array',
+    );
+  });
+
   it.each([
     {
       message: 'Move the issue to In progress.',

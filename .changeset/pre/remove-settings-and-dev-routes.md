@@ -1,7 +1,6 @@
 ---
 '@nocobase/app-client': major
 '@nocobase/app-template-default': minor
-'@nocobase/app-template-examples': minor
 '@nocobase/create-plugin': minor
 '@nocobase/app-skills': minor
 '@nocobase/app-plugin-routes-example': minor

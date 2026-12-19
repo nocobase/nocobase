@@ -4,7 +4,7 @@ import { cn } from 'cn';
 function Textarea({
   className,
   ...props
-}: React.ComponentProps<'textarea'>): React.ReactElement {
+}: React.ComponentProps<'textarea'>): React.JSX.Element {
   return (
     <textarea
       data-slot='textarea'

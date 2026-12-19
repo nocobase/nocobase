@@ -12,7 +12,7 @@ const source = readFileSync(
 it.each([true, false])(
   'strict=%s controls the server watcher and preserves failure status',
   (strictStartup) => {
-    const spawnDevProcess = vi.fn(() => ({ stdin: {} }));
+    const spawnDevProcess = vi.fn(() => ({ stdin: {}, on: vi.fn() }));
     const watchConfigFiles = vi.fn();
     // Test process supervision independently of application environment assembly.
     runInNewContext(
@@ -22,6 +22,9 @@ it.each([true, false])(
       ),
       {
         strictStartup,
+        backend: strictStartup ? undefined : {},
+        backendWatch: 'file:///backend-watch.mjs',
+        watchServer: '/watch-server.mjs',
         isolated: false,
         path,
         serverEnv: {},

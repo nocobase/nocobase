@@ -6,14 +6,14 @@ import type enUS from './en-US.js';
 const zhCN: LocaleResource<typeof enUS> = {
   ...auditLabels,
   navigation: {
-    personal: 'API 密钥',
+    personal: '个人 API 密钥',
     system: 'API 密钥',
   },
   permissions: {
     apiKeys: 'API 密钥',
     personalApiKeys: '个人 API 密钥',
-    read: '进入页面（查看系统密钥和成员的个人密钥）',
-    manage: '管理系统密钥',
+    read: '查看系统密钥、成员密钥和密钥规则',
+    manage: '管理系统密钥、撤销成员密钥和修改规则',
     create: '创建个人 API 密钥',
     humanOnly: '密钥不能管理密钥，只能由人来做。',
   },
@@ -47,13 +47,13 @@ const zhCN: LocaleResource<typeof enUS> = {
     notFound: '密钥不存在，或不属于你。',
   },
   personal: {
-    title: 'API 密钥',
+    title: '个人 API 密钥',
     description:
-      '个人密钥以你本人的身份调用接口，权限不会超过你当前的权限。你离开团队或被禁用时，你的密钥全部失效。对接外部系统、需要长期运行的，请让管理员在系统设置里建系统密钥。',
-    myKeys: '我的密钥',
+      '个人密钥沿用本人身份，权限不超过本人。离队或账号停用后密钥失效。长期集成请用系统密钥。',
+    myKeys: '个人密钥',
     count_one: '{{count}} 个',
     count_other: '{{count}} 个',
-    newKey: '新建密钥',
+    newKey: '新建个人密钥',
     empty: '你还没有 API 密钥。',
     emptyCannotCreate: '你没有 API 密钥，你的角色也不能创建。',
     cannotCreate: '你的角色不能创建密钥，但仍可以查看和撤销已有的密钥。',
@@ -81,7 +81,12 @@ const zhCN: LocaleResource<typeof enUS> = {
   },
   system: {
     title: 'API 密钥',
-    description: '管理外部集成使用的系统密钥。',
+    description:
+      '管理系统密钥、审查成员密钥并配置密钥规则；以个人身份调用 API 请使用「个人 API 密钥」。',
+    tabs: {
+      system: '系统密钥',
+    },
+    personalKeys: '个人密钥',
     more: '更多操作',
     memberReview: '成员密钥审查',
     keyRules: '密钥规则',
@@ -104,7 +109,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     failed: '保存失败。',
     disableTitle: '停用「{{name}}」？',
     disableDescription:
-      '停用后立即无法调用，重新启用后恢复。权限和活动记录保留。',
+      '停用后立即无法调用，重新启用后恢复。权限和变更记录保留。',
     disableManaged: '停用后立即无法调用，并会通知 {{title}}。',
     deleteTitle: '删除「{{name}}」？',
     deleteDescription:
@@ -132,15 +137,15 @@ const zhCN: LocaleResource<typeof enUS> = {
       edit: '编辑',
       check: '权限检查',
       permissions: '权限',
-      activity: '活动记录',
+      activity: '变更记录',
       save: '保存',
       saved: '权限已保存',
       discard: '放弃修改',
-      saveHint: '修改立即生效，并在活动记录中记下改前改后。',
+      saveHint: '权限保存后立即生效。可在「变更记录」中查看修改前后的权限。',
       managed:
         '由 {{title}} 托管：权限和轮换在托管方调整。这里可以查看、停用和删除。',
       rotateDescription:
-        '密钥会换成新的值，旧值立即失效。身份、名称、权限和活动记录都不变。',
+        '密钥会换成新的值，旧值立即失效。身份、名称、权限和变更记录都不变。',
     },
     activity: {
       create: '创建',
@@ -155,17 +160,37 @@ const zhCN: LocaleResource<typeof enUS> = {
       before: '修改前',
       after: '修改后',
       nothing: '无',
+      showAll: '展开全部变更明细',
+      collapse: '收起',
+      more: '另有 {{count}} 条',
+      summary: '修改前 {{before}} 条 · 修改后 {{after}} 条',
+      addedCount: '新增 {{count}} 项',
+      removedCount: '移除 {{count}} 项',
+      changedCount: '变更 {{count}} 项',
+      expiryDays_one: '有效期 {{count}} 天',
+      expiryDays_other: '有效期 {{count}} 天',
+      expiryNever: '永不过期',
+      initialPermissions: '初始权限',
+      nameChanged: '名称：{{before}} → {{after}}',
+      descriptionChanged: '说明：{{before}} → {{after}}',
+      ownerAssigned: '已指定负责人',
+      ownerRemoved: '已移除负责人',
+      ownerReassigned: '已变更负责人',
+      rotatedPrefix: '新密钥前缀：',
+      disabledIdle: '因闲置 {{days}} 天自动停用',
     },
   },
   members: {
-    hint: '所有成员的个人密钥。你能看到每把密钥能做什么，但看不到密钥本身，也不能修改它们的权限；对权限过宽或长期未用的密钥可以撤销。',
+    hint: '可查看所有成员的个人密钥权限摘要和最后使用时间。有管理权限的用户可撤销密钥。密钥明文不可见，权限不可修改。',
+    inheritsMember: '跟随成员权限',
     search: '搜索密钥或成员',
     filter: '显示',
     filters: {
       all: '全部',
-      sameAsMember: '与成员相同',
+      sameAsMember: '跟随成员权限',
       idle: '{{count}} 天未使用',
     },
+    reset: '重置',
     columns: {
       member: '成员',
     },
@@ -178,13 +203,12 @@ const zhCN: LocaleResource<typeof enUS> = {
     revoked: '密钥已撤销',
   },
   rules: {
-    newKeysOnly:
-      '这些规则只对之后新建和轮换的密钥生效，已有密钥的有效期不变。谁能进入此页、管理系统密钥或创建个人密钥，在角色上设置。',
-    whoMay: '角色与权限',
+    newKeysOnly: '规则仅对新建或轮换的密钥生效，已有密钥有效期不变。',
+    whoMay: '前往角色与权限',
     sameAsMe: {
       title: '个人密钥的权限范围',
       description:
-        '持有这类密钥的人可能以该成员的身份登录系统。关闭此选项后，成员新建个人密钥时必须指定权限范围。',
+        '开启后，成员可新建「与我相同」的个人密钥，持有密钥的人可能以成员身份登录。关闭后，新建个人密钥必须指定权限范围。',
       allow: '允许成员创建拥有本人全部权限的密钥',
     },
     maxDays: {
@@ -204,7 +228,44 @@ const zhCN: LocaleResource<typeof enUS> = {
     noLimit: '不限',
     readOnly: '只有能管理系统密钥的人可以修改规则。',
     saved: '规则已保存',
+    restored: '规则已恢复',
     failed: '规则保存失败。',
+    allowed: '允许',
+    notAllowed: '不允许',
+    sourceLabel: '来源：',
+    source: {
+      default: '默认值',
+      config: 'config.yml',
+      environment: '环境变量',
+      store: '页面保存',
+      code: '应用代码',
+    },
+    reason: {
+      environment: '修改 {{name}} 才能更改此规则。',
+      locked: '已由部署锁定（config.locked）。',
+      notWritable: '由部署设置，请在 config.yml 中修改。',
+    },
+    restoreConfig: '恢复为 config.yml 中的值（{{value}}）',
+    restoreDefault: '恢复为默认值（{{value}}）',
+    storeDisabled:
+      '此应用运行时不保存设置（config.store.type: none）。请在 config.yml 或 API_KEYS_* 环境变量中修改规则，然后重启。',
+    shadowed: '已保存，但环境变量仍决定当前生效的值：{{names}}。',
+    errors: {
+      conflict: '其他人已先修改了设置。已加载最新规则，请检查后重新保存。',
+      conflictPending:
+        '其他人已先修改了设置，但当前服务尚未读取到。你的修改已保留，请稍后再次保存。',
+      readOnly: '此应用运行时无法保存规则。',
+      locked: '你修改的规则已被部署锁定。',
+      invalid: '有规则超出允许范围，请检查后重新保存。',
+      forbidden: '你没有修改规则的权限。',
+      failed: '规则保存失败。',
+    },
+    leave: {
+      title: '放弃未保存的修改？',
+      description: '你对密钥规则的修改尚未保存。',
+      keep: '继续编辑',
+      discard: '放弃修改',
+    },
   },
   check: {
     systemKey: '系统密钥',
@@ -213,10 +274,12 @@ const zhCN: LocaleResource<typeof enUS> = {
     search: '搜索',
     change: '更换',
     none: '没有找到。',
+    loadMore: '加载更多（已显示 {{shown}} / {{total}}）',
+    loading: '加载中…',
   },
   create: {
     title: '新建个人密钥',
-    breadcrumb: '新建',
+    breadcrumb: '新建个人密钥',
     name: '名称',
     namePlaceholder: '例如：报表同步',
     description: '说明',
@@ -224,11 +287,19 @@ const zhCN: LocaleResource<typeof enUS> = {
     scope: '权限范围',
     custom: '自定义（推荐）',
     customHint:
-      '从你当前拥有的权限里挑选。默认全选，可用模板、快速设置或逐项取消不需要的。建好后不能修改。',
+      '从当前权限中选择，创建后不可修改。读取用户目录需手动勾选「查看用户」。',
     sameAsMe: '与我相同',
     sameAsMeHint:
-      '和你本人权限完全一样，以后获得的新权限也会带上，并能调用账号相关接口。',
-    sameAsMeOff: '管理员已关闭：密钥必须选择具体权限。',
+      '密钥权限随本人角色权限同步更新，不包括页面访问、读取用户目录和仅限登录用户执行的操作。',
+    sameAsMeKeeps:
+      '自动同步你的角色允许的操作（不含仅限登录人的操作和读取用户目录），以及全部 4 层数据规则，与你本人一致。',
+    sameAsMeNever:
+      '永不包含任何页面访问，也不能调用账号管理、角色、数据规则、API 密钥、模型服务密钥等仅限登录人的操作。要读取用户目录，请创建自定义密钥并手动勾选「查看用户」。',
+    sameAsMeOff:
+      '管理员已关闭此选项，个人密钥必须选择具体权限。如需使用，请联系管理员。',
+    sameAsMeOffManager:
+      '已关闭，个人密钥必须选择具体权限。如需开启，请前往「系统设置 → API 密钥 → 密钥规则」，打开「允许成员创建拥有本人全部权限的密钥」。',
+    goToKeyRules: '前往密钥规则',
     sameAsMeWarning:
       '「与我相同」的密钥能换出你的登录状态，泄露等于账号被盗；你以后获得的新权限也会自动带上。只在可信的本机脚本里用。',
     expiry: '有效期',
@@ -296,7 +367,8 @@ const zhCN: LocaleResource<typeof enUS> = {
     lastUsed: '最后使用',
     description: '说明',
     what: '能做什么',
-    sameAsMe: '这把密钥能做你能做的一切，包括你以后获得的权限。',
+    sameAsMe:
+      '这把密钥能执行你的角色允许的操作，包括你以后获得的，数据规则与你一致；永不持有页面访问和仅限登录人的操作，也不能读取用户目录，读取目录需要创建自定义密钥并勾选「查看用户」。',
     lapsed_one:
       '{{count}} 项已失效：你已不再拥有，这把密钥也随之失去；重新获得后自动恢复。',
     lapsed_other:

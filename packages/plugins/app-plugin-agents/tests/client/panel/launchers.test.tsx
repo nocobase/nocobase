@@ -14,11 +14,18 @@ import {
   AgentHeaderButton,
   AskAgentButton,
 } from '../../../client/launchers/index.js';
+import { ChatPanelPreloadContext } from '../../../client/shell/panel-preload.js';
+import {
+  AgentsOptionsContext,
+  resolveAgentsOptions,
+} from '../../../client/shell/options.js';
 
 // The launchers reach the panel only through its state; a stand-in records what they ask of it.
 const panel = {
   available: true,
   open: false,
+  onChatPage: false,
+  chatPageReadOnly: false,
   toggleChat: vi.fn(),
   openChat: vi.fn(),
 };
@@ -38,6 +45,8 @@ function renderWith(node: ReactElement): ReturnType<typeof render> {
 beforeEach(() => {
   panel.available = true;
   panel.open = false;
+  panel.onChatPage = false;
+  panel.chatPageReadOnly = false;
   panel.toggleChat.mockClear();
   panel.openChat.mockClear();
 });
@@ -56,7 +65,7 @@ const customer: ChatContextItem = {
 describe('AgentHeaderButton', () => {
   it('names the open action, shows ⌘J / Ctrl+J, and toggles the panel', async () => {
     renderWith(<AgentHeaderButton />);
-    const button = screen.getByRole('button', { name: 'Open Agent' });
+    const button = screen.getByRole('button', { name: 'Open chat' });
     expect(button).toHaveAttribute('aria-keyshortcuts', 'Meta+J Control+J');
     expect(button).toHaveAttribute('aria-expanded', 'false');
     await userEvent.hover(button);
@@ -65,13 +74,67 @@ describe('AgentHeaderButton', () => {
     expect(panel.toggleChat).toHaveBeenCalledTimes(1);
   });
 
+  it('starts loading the panel when it is hovered or focused', async () => {
+    const preload = vi.fn();
+    renderWith(
+      <ChatPanelPreloadContext.Provider value={preload}>
+        <AgentHeaderButton />
+      </ChatPanelPreloadContext.Provider>,
+    );
+    const button = screen.getByRole('button', { name: 'Open chat' });
+    await userEvent.hover(button);
+    expect(preload).toHaveBeenCalledTimes(1);
+    fireEvent.focus(button);
+    expect(preload).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws the icon the application chose with agents({ icon })', () => {
+    function Sparkle({ className }: { readonly className?: string }) {
+      return <svg data-testid='custom-icon' className={className} />;
+    }
+    renderWith(
+      <AgentsOptionsContext.Provider
+        value={resolveAgentsOptions({ icon: Sparkle })}
+      >
+        <AgentHeaderButton />
+      </AgentsOptionsContext.Provider>,
+    );
+    expect(screen.getByRole('button', { name: 'Open chat' })).toContainElement(
+      screen.getByTestId('custom-icon'),
+    );
+  });
+
   it('names the close action when the panel is open', () => {
     panel.open = true;
     renderWith(<AgentHeaderButton />);
-    expect(screen.getByRole('button', { name: 'Close Agent' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Close chat' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
+  });
+
+  it('shows itself pressed on a full-page conversation, where it goes to the message box', () => {
+    panel.onChatPage = true;
+    renderWith(<AgentHeaderButton />);
+    const button = screen.getByRole('button', {
+      name: 'Go to the message box',
+    });
+    expect(button).toHaveAttribute('data-active');
+    expect(button).not.toHaveAttribute('aria-expanded');
+    fireEvent.click(button);
+    expect(panel.toggleChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('is disabled on a page with no message box, such as a shared snapshot, and says why', () => {
+    panel.onChatPage = true;
+    panel.chatPageReadOnly = true;
+    renderWith(<AgentHeaderButton />);
+    const button = screen.getByRole('button', {
+      name: 'This shared conversation is read-only',
+    });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(panel.toggleChat).not.toHaveBeenCalled();
   });
 
   it('renders nothing where the viewer may not chat', () => {

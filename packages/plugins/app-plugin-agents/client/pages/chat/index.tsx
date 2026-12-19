@@ -1,21 +1,30 @@
+import {
+  ChatConversationPage,
+  useConversationRoute,
+} from '@nocobase/app-plugin-agents/client/page-kit/agentChat';
+import { withAgents } from '@nocobase/app-plugin-agents/client/page-scope';
+import type { ComponentType, ReactElement } from 'react';
+import { Navigate, useLocation } from 'react-router';
+
 /**
- * `/chat/:conversationId` (route `agentChat`): one conversation as a page of its own, in the panel's lazy chunk.
- * Starting a new conversation opens a draft on the My conversations page. Replace it with the application's own page through `routeComponentOverrides`
- * (`@nocobase/app-plugin-agents:agentChat`).
+ * Compose the agentChat route: the conversation opens in the conversations workspace, keeping a draft handed over
+ * with the navigation. An application that leaves out the conversation list (excluding `agentConversations`) keeps
+ * this route as the conversation's own page, `ChatConversationPage`.
  */
-import { useContext, type ReactElement } from 'react';
-import { AgentsOptionsContext } from '../../shell/options.js';
-import { useParams } from 'react-router';
-
-import { ChatConversationPage } from '../../panel/index.js';
-
-export default function AgentChatPage(): ReactElement {
-  const { conversationId = '' } = useParams();
-  const { chatPath } = useContext(AgentsOptionsContext);
-  return (
-    <ChatConversationPage
-      conversationId={conversationId}
-      newConversationPath={chatPath + '?draft=1'}
-    />
-  );
+export function AgentChatPage(): ReactElement {
+  const { conversationId, newConversationPath, workspacePath } =
+    useConversationRoute();
+  const location = useLocation();
+  const state: unknown = location.state;
+  if (workspacePath === null)
+    return (
+      <ChatConversationPage
+        conversationId={conversationId}
+        newConversationPath={newConversationPath}
+      />
+    );
+  return <Navigate replace to={workspacePath + location.hash} state={state} />;
 }
+
+const Page: ComponentType = withAgents(AgentChatPage);
+export default Page;

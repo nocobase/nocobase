@@ -31,7 +31,11 @@ import {
 import type { DiskStage } from './files.js';
 import { hasOtherMysqlSessions, mysqlEngine } from './mysql.js';
 import { assertName, canonical, fileStat } from './paths.js';
-import { hasOtherPostgresSessions, postgresEngine } from './postgres.js';
+import {
+  hasOtherPostgresSessions,
+  postgresEngine,
+  backupSchema,
+} from './postgres.js';
 import { sqliteEngine } from './sqlite.js';
 import type {
   BackupConnection,
@@ -95,8 +99,25 @@ function database(connection: BackupConnection): BoundEngine {
         );
       }
       return bindEngine(sqliteEngine, connection);
-    case 'postgres':
-      return bindEngine(postgresEngine, connection);
+    case 'kingbase':
+    case 'postgres': {
+      const schema = backupSchema(connection);
+      if (
+        schema !== undefined &&
+        (!schema.trim() ||
+          /^(pg_|information_schema$)|[\r\n\0]/iu.test(schema) ||
+          (connection.dialect === 'kingbase' &&
+            /^(sys_catalog|sys_hm|sysaudit|sysmac|\$user)$/iu.test(schema)) ||
+          Buffer.byteLength(schema) > 63)
+      )
+        throw new BackupError(
+          'BACKUP_INVALID_TARGET',
+          'Invalid ' +
+            (connection.dialect === 'kingbase' ? 'KingbaseES' : 'PostgreSQL') +
+            ' backup schema.',
+        );
+      return bindEngine(postgresEngine, { ...connection, schema });
+    }
     case 'mysql':
       return bindEngine(mysqlEngine, connection);
     default:
@@ -115,7 +136,7 @@ async function verifyDump(
   const engine =
     server.type === 'sqlite'
       ? sqliteEngine
-      : server.type === 'postgres'
+      : server.type === 'postgres' || server.type === 'kingbase'
         ? postgresEngine
         : mysqlEngine;
   try {
@@ -280,11 +301,12 @@ function assertServerMatches(
     server.type !== saved.type ||
     server.majorVersion !== saved.majorVersion ||
     server.charset !== saved.charset ||
+    server.schema !== saved.schema ||
     server.lowerCaseTableNames !== saved.lowerCaseTableNames
   ) {
     throw new BackupError(
       'RESTORE_SERVER_MISMATCH',
-      'The database server type, major version, character set, or table-name casing differs from the backup.',
+      'The database server type, major version, character set, schema, or table-name casing differs from the backup.',
       {
         connection: archive.name,
         expected: saved,
@@ -315,7 +337,11 @@ async function assertDistinctDatabases(
                   .toLowerCase()
                   .replace(/^localhost$/, '127.0.0.1'),
             connection.port ??
-              (connection.dialect === 'postgres' ? 5432 : 3306),
+              (connection.dialect === 'postgres'
+                ? 5432
+                : connection.dialect === 'kingbase'
+                  ? 54321
+                  : 3306),
             connection.database,
           ];
     const key = JSON.stringify(identity);
@@ -353,6 +379,29 @@ async function verifyTarget(
       },
     );
   }
+  const connections = new Map(
+    target.connections.map((connection) => [connection.name, connection]),
+  );
+  // Different tenants normally have different keys too. Report the wrong archive
+  // before suggesting that the operator change a tenant's secrets.
+  for (const entry of manifest.connections) {
+    if (
+      entry.mode !== 'dump' ||
+      (entry.dialect !== 'postgres' && entry.dialect !== 'kingbase')
+    )
+      continue;
+    const connection = connections.get(entry.name);
+    if (
+      connection?.dialect === entry.dialect &&
+      entry.server.schema !== backupSchema(connection)
+    ) {
+      throw new BackupError(
+        'RESTORE_SERVER_MISMATCH',
+        `The ${entry.dialect === 'kingbase' ? 'KingbaseES' : 'PostgreSQL'} backup schema differs from the target. Choose a backup of the target schema.`,
+        { connection: entry.name },
+      );
+    }
+  }
   const keys = new Map(
     target.keyFingerprints.map(({ version, fingerprint }) => [
       version,
@@ -375,9 +424,6 @@ async function verifyTarget(
         .filter(({ mode }) => mode !== 'excluded')
         .map(({ name }) => name),
     ),
-  );
-  const connections = new Map(
-    target.connections.map((connection) => [connection.name, connection]),
   );
   for (const entry of manifest.connections) {
     if (entry.mode === 'excluded') continue;
@@ -1067,7 +1113,7 @@ export async function assertBackupDatabasesIdle(
       continue;
     await inConnection(connection, 'RESTORE_SESSION_CHECK_FAILED', async () => {
       const busy =
-        connection.dialect === 'postgres'
+        connection.dialect === 'postgres' || connection.dialect === 'kingbase'
           ? await hasOtherPostgresSessions(connection)
           : await hasOtherMysqlSessions(connection);
       if (busy)

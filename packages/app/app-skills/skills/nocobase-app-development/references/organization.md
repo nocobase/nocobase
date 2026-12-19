@@ -1,6 +1,12 @@
 # Build an organisation dimension
 
-Use this reference when permission sets should follow where people sit in the organisation: departments, and optionally positions or roles. It builds the organisation in the application and plugs it into authorization as an inherited subject type, so an administrator assigns a permission set to a department and its members inherit it. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
+## Use the Organization plugin first
+
+The Default template does not preinstall or enable `@nocobase/app-plugin-organization`. Check `package.json`, `server/plugins.ts` and `client/plugins.ts`. When an application needs departments, memberships, heads, department role assignments or the **My departments** and **My departments and sub-departments** record scopes, install and register it on demand with `pnpm nocobase plugin register @nocobase/app-plugin-organization` (and synchronize Skills if needed), then follow the installed `nocobase-app-plugin-organization` Skill to give business records an `ownerId` and a `departmentId`, enforce their operations and read the live organization through `organizationQueryServiceToken`. The same Skill's pages reference puts the Departments and Members pages in the application's business menu, such as under `/hr`; never copy them or redirect to `/settings`.
+
+Never build a separate department or membership table next to it. Two trees drift apart, role assignments land on the wrong one and record scopes stop matching. When adopting the plugin in an existing application, follow [Organization first install](../../nocobase-app-upgrade/references/organization-upgrade.md). Model a position or another dimension that roles are assigned to as its own subject on top of the plugin's departments, as [subjects, sync and seeds](organization/subjects.md#positions-and-roles) describes, and read department IDs and memberships from the query service.
+
+The walkthrough below applies only to an application that deliberately does not register the plugin. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
 
 ## When to use it, and its scope
 
@@ -37,7 +43,7 @@ Permission-set assignment belongs to the authorization plugin and its API; do no
 
 - Disabling a parent is a check on the ancestor chain, not a cascade that rewrites child rows.
 - Never accept membership, departments or subjects from the client. `resolveFor` reads the database, and background work that calls `authz.for(identity)` supplies verified subjects itself.
-- `list`, `resolve` and the picker run behind the settings item of the endpoint calling them — permission sets, the inspector or a rule plugin — not behind your organisation item. Add a check of your own in them only if the directory has an independent boundary.
+- Use the calling endpoint's action for `list`, `resolve` and pickers. Apply independent directory permissions and row policies when required. A selection never authorizes assignment.
 - Inspecting a department through the authorization plugin's inspector API shows the department's own grants, not the union of its members'. Inspect a member to see what inheritance gives that person.
 - A department id stored in an assignment outlives the department; disable instead of deleting so its assignments stay readable and revocable.
 - Never build a separate role-to-permission table; it would bypass the workspace, the inspector and the rule plugins.

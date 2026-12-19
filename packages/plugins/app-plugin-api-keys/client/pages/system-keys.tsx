@@ -1,162 +1,53 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ArrowUpRightIcon,
-  EllipsisIcon,
-  PlusIcon,
-  SlidersHorizontalIcon,
-  UsersIcon,
-} from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
-
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '#components/ui/popover';
+import { PlusIcon } from 'lucide-react';
+import { type ReactElement } from 'react';
+import { Link, Outlet } from 'react-router';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import {
-  SYSTEM_KEYS_PAGE,
-  useApiKeysAdminApi,
-  type SystemKey,
-} from '../lib/admin-api.js';
-import { API_KEYS_NAMESPACE } from '../namespace.js';
-import {
+  ApiKeysSettingsFrame,
   ErrorAlert,
   KeyExpiry,
   KeyScopeSummary,
   LastUsed,
-} from '../components/key-parts.js';
+} from '@nocobase/app-plugin-api-keys/client/key-components';
 
-/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
-const PHONE_PLUS =
-  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
-
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
-
-/** What the list's outlet gives a key's pages: a way to refresh the list after a change. */
-export interface SystemKeysOutletContext {
-  readonly reload: () => void;
-}
-
+import {
+  type SystemKeysOutletContext,
+  useSystemKeys,
+} from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
+export type { SystemKeysOutletContext } from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
 export default function SystemKeysPage(): ReactElement {
-  const { t } = useTranslation(API_KEYS_NAMESPACE);
-  const admin = useApiKeysAdminApi();
-  const location = useLocation();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
-  const [search, setSearch] = useState('');
-  const [keys, setKeys] = useState<SystemKey[]>();
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [error, setError] = useState<unknown>();
-  const [revision, setRevision] = useState(0);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const reload = useCallback(() => {
-    setError(undefined);
-    setRevision((value) => value + 1);
-  }, []);
-  useEffect(() => {
-    let active = true;
-    const timer = setTimeout(() => {
-      admin
-        .systemKeys({
-          page,
-          ...(search.trim() ? { search: search.trim() } : {}),
-        })
-        .then(
-          (found) => {
-            if (!active) return;
-            const lastPage = Math.max(
-              1,
-              Math.ceil(found.total / SYSTEM_KEYS_PAGE),
-            );
-            if (page > lastPage) {
-              setPage(lastPage);
-              return;
-            }
-            setError(undefined);
-            setKeys(found.data);
-            setTotal(found.total);
-          },
-          (failure: unknown) => {
-            if (active) setError(failure);
-          },
-        );
-    }, 150);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [admin, search, page, revision, location.pathname]);
-  const pages = Math.max(1, Math.ceil(total / SYSTEM_KEYS_PAGE));
-  const shown = keys ?? [];
+  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  const {
+    mayManage,
+    search,
+    setSearch,
+    keys,
+    page,
+    setPage,
+    error,
+    reload,
+    pages,
+    shown,
+  } = useSystemKeys();
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('system.title')}
-        description={t('system.description')}
-        actions={
-          <>
-            {mayManage && (
-              <Button
-                className={PHONE_PLUS}
-                nativeButton={false}
-                render={<Link to='create' />}
-                aria-label={t('system.newKey')}
-              >
-                <PlusIcon aria-hidden data-icon='inline-start' />
-                {/* A phone shows the plus alone, beside the page's title. */}
-                <span className='max-sm:sr-only'>{t('system.newKey')}</span>
-              </Button>
-            )}
-            <Popover open={moreOpen} onOpenChange={setMoreOpen}>
-              <PopoverTrigger
-                render={
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='icon'
-                    aria-label={t('system.more')}
-                    title={t('system.more')}
-                  />
-                }
-              >
-                <EllipsisIcon aria-hidden />
-              </PopoverTrigger>
-              <PopoverContent align='end' className='w-auto min-w-36 gap-0 p-1'>
-                <Button
-                  variant='ghost'
-                  className='justify-start'
-                  nativeButton={false}
-                  render={<Link to='members' />}
-                  onClick={() => setMoreOpen(false)}
-                >
-                  <UsersIcon aria-hidden />
-                  {t('system.memberReview')}
-                </Button>
-                <Button
-                  variant='ghost'
-                  className='justify-start'
-                  nativeButton={false}
-                  render={<Link to='rules' />}
-                  onClick={() => setMoreOpen(false)}
-                >
-                  <SlidersHorizontalIcon aria-hidden />
-                  {t('system.keyRules')}
-                </Button>
-              </PopoverContent>
-            </Popover>
-          </>
-        }
-      />
+    <ApiKeysSettingsFrame
+      tab='system'
+      actions={
+        mayManage ? (
+          <Button nativeButton={false} render={<Link to='create' />}>
+            <PlusIcon aria-hidden data-icon='inline-start' />
+            {t('system.newKey')}
+          </Button>
+        ) : null
+      }
+      after={<Outlet context={{ reload } satisfies SystemKeysOutletContext} />}
+    >
       <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
-        <div className='flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3'>
+        <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
           <Input
             value={search}
             placeholder={t('system.search')}
@@ -167,13 +58,6 @@ export default function SystemKeysPage(): ReactElement {
               setPage(1);
             }}
           />
-          <Link
-            to='/me/api-keys'
-            className='inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground hover:underline'
-          >
-            {t('personal.myKeys')}
-            <ArrowUpRightIcon aria-hidden className='size-3.5' />
-          </Link>
         </div>
         {error ? (
           <div className='p-4'>
@@ -207,32 +91,41 @@ export default function SystemKeysPage(): ReactElement {
                 className='grid min-w-0 gap-2 border-t px-4 py-3 text-sm md:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)] md:items-center md:gap-3'
               >
                 <div role='cell' className='min-w-0'>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <Link
-                      to={encodeURIComponent(key.identityId)}
-                      className='font-medium break-words hover:underline'
-                    >
-                      {key.name}
-                    </Link>
-                    {key.managedBy ? (
-                      <Badge variant='secondary'>
-                        {t('system.managedTag', { title: key.managedBy.title })}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <div className='text-xs text-muted-foreground'>
-                    {key.owner
-                      ? t('system.ownedBy', { name: key.owner.name })
-                      : t('system.noOwner')}
-                    {' · '}
-                    <code className='font-mono'>{key.start ?? '—'}…</code>
-                  </div>
+                  {/* The whole cell opens the key, so a short name is as easy to hit as a long one. */}
+                  <Link
+                    to={encodeURIComponent(key.identityId)}
+                    data-slot='system-key-open'
+                    className='group -mx-2 -my-1.5 flex min-h-9 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 transition-colors outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring'
+                  >
+                    <span className='flex flex-wrap items-center gap-2'>
+                      <span className='font-medium break-words group-hover:underline'>
+                        {key.name}
+                      </span>
+                      {key.managedBy ? (
+                        <Badge variant='secondary'>
+                          {t('system.managedTag', {
+                            title: key.managedBy.title,
+                          })}
+                        </Badge>
+                      ) : null}
+                    </span>
+                    <span className='text-xs text-muted-foreground'>
+                      {key.owner
+                        ? t('system.ownedBy', { name: key.owner.name })
+                        : t('system.noOwner')}
+                      {' · '}
+                      <code className='font-mono'>{key.start ?? '—'}…</code>
+                    </span>
+                  </Link>
                 </div>
                 <div
                   role='cell'
                   className='flex min-w-0 flex-wrap items-center gap-2'
                 >
-                  <KeyScopeSummary permissions={key.permissions} />
+                  <KeyScopeSummary
+                    permissions={key.permissions}
+                    showCustomBadge={false}
+                  />
                 </div>
                 <div role='cell' className='flex flex-wrap items-center gap-2'>
                   {key.enabled ? (
@@ -277,7 +170,6 @@ export default function SystemKeysPage(): ReactElement {
           </div>
         )}
       </section>
-      <Outlet context={{ reload } satisfies SystemKeysOutletContext} />
-    </PageContainer>
+    </ApiKeysSettingsFrame>
   );
 }

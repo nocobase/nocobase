@@ -3,6 +3,28 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Limpar filtros',
+    loading: 'Carregando',
+    refreshFailed: 'Falha ao atualizar; exibindo os dados anteriores',
+    retry: 'Tentar novamente',
+    retrying: 'Tentando novamente…',
+    signIn: 'Entrar',
+    empty: 'Ainda não há dados',
+    noResults: 'Nenhum resultado',
+    forbidden: 'Acesso negado',
+    unauthenticated: 'Sessão expirada',
+    failed: 'Não foi possível carregar a lista',
+  },
+  pendingFeedback: {
+    longWait:
+      'Está demorando mais que o normal. Você pode continuar aguardando.',
+    working: 'Processando…',
+  },
+  status: {
+    loading: 'Carregando',
+    refreshing: 'Atualizando',
+  },
   storage: {
     title: 'Armazenamento de arquivos',
     navDescription:
@@ -10,9 +32,18 @@ const ptBR: LocaleResource<typeof enUS> = {
     description:
       'Veja as configurações de armazenamento e os recursos que usam cada disco.',
     checkAction: 'Verificar armazenamento',
-    loading: 'Carregando o armazenamento de arquivos…',
-    loadFailed: 'Não foi possível carregar o armazenamento de arquivos.',
-    retry: 'Tentar novamente',
+    refresh: 'Atualizar',
+    refreshErrors: {
+      failed: 'Falha ao atualizar. Exibindo os últimos dados carregados.',
+      forbidden:
+        'Você não tem mais permissão para ver o armazenamento de arquivos. Exibindo os últimos dados carregados.',
+      unauthenticated:
+        'Sua sessão expirou. Entre novamente para atualizar. Exibindo os últimos dados carregados.',
+    },
+    justNow: 'agora mesmo',
+    back: 'Voltar ao armazenamento de arquivos',
+    emptyDisks:
+      'Nenhum disco está configurado. Adicione um em `drive.disks` no `config.yml` e implante novamente.',
     tabs: { disks: 'Armazenamento', usages: 'Recursos' },
     hints: {
       title_one: '{{count}} aviso',
@@ -36,9 +67,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       setting: 'Configuração',
       value: 'Valor atual',
       source: 'Origem',
+      actions: 'Ações',
     },
     default: 'Padrão',
-    details: 'Detalhes',
     usageCount_one: '{{count}} recurso',
     usageCount_many: '{{count}} recursos',
     usageCount_other: '{{count}} recursos',
@@ -52,6 +83,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (no diretório da aplicação)',
       outsideApp: 'Fora do diretório da aplicação',
       bucketMissing: 'bucket não definido',
+      endpoint: 'endpoint {{host}}',
+      domain: 'domínio {{host}}',
       unknown: 'Definido no código',
     },
     visibility: {
@@ -66,7 +99,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       public: 'URL pública',
       signed: 'URL assinada que expira',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: 'Leitura e gravação OK',
       failed: 'Falha na verificação',
@@ -104,10 +136,39 @@ const ptBR: LocaleResource<typeof enUS> = {
     howToChange: 'Como alterar',
     howToChangeNote:
       'Alibaba Cloud OSS (`oss`) e drivers personalizados também são suportados. Faça uma nova implantação após a alteração e aumente o limite do corpo da requisição do proxy reverso para pelo menos o tamanho máximo do arquivo.',
+    snippet: {
+      copy: 'Copiar',
+      copied: 'Copiado',
+      copyFailed: 'Não foi possível copiar',
+      default: 'novos envios ficam aqui; arquivos existentes não são movidos',
+      location: 'um diretório, relativo ao diretório da aplicação',
+      endpoint: 'apenas para um serviço compatível com S3',
+      ossRegion: 'sempre no formato oss-<region>',
+      ossDomain: 'domínio HTTPS personalizado, opcional',
+      custom: 'o driver deste disco é definido no código',
+      maxFileSize: 'tamanho máximo de um arquivo, em MB',
+      s3Credentials:
+        'omita para usar a cadeia padrão do AWS SDK, como uma função do IAM',
+      ossCredentials:
+        'ou provider: aliyun-ecs-ram-role no lugar das chaves, nunca os dois',
+    },
     check: {
       title: 'Verificação',
       run: 'Verificar',
       rerun: 'Verificar novamente',
+      all: 'Verificar todos os discos',
+      allRunning: 'Verificando discos…',
+      runDisk: 'Verificar {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Todos os discos foram verificados. OK: {{ok}}. Com falha ou não executados: {{failed}}.',
+      leftBehind:
+        'O arquivo temporário {{key}} ainda está no disco. Remova-o manualmente.',
+      stepStatus: {
+        passed: 'Aprovado',
+        failed: 'Falhou',
+        skipped: 'Ignorado',
+      },
       running: 'Verificando…',
       failed: 'Não foi possível executar a verificação.',
       never:
@@ -150,7 +211,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Padrão ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Aplicação',
-    filesValue: '{{files}} arquivos · {{size}}',
+    filesValue_one: '{{files}} arquivo · {{size}}',
+    filesValue_many: '{{files}} arquivos · {{size}}',
+    filesValue_other: '{{files}} arquivos · {{size}}',
     filesUnavailable: 'Não foi possível contar',
     empty: {
       title: 'Nenhum recurso armazena arquivos ainda',
@@ -181,11 +244,11 @@ const ptBR: LocaleResource<typeof enUS> = {
   fileTooLarge: 'O arquivo excede o tamanho máximo.',
   fileTypeNotAllowed: 'O tipo de arquivo não é permitido.',
   removalFailed: 'Falha na remoção do arquivo.',
-  urlNotAllowed: 'O arquivo URL não é permitido.',
+  urlNotAllowed: 'A URL do arquivo não é permitida.',
   downloadFailed: 'Falha no download do arquivo.',
-  invalidUrl: 'O arquivo URL está ausente ou não é permitido.',
+  invalidUrl: 'A URL do arquivo está ausente ou não é permitida.',
   pdfPreviewFailed: 'Não é possível carregar a visualização do PDF.',
-  pdfPreviewMarkup: 'O arquivo URL retornou HTML ou XML em vez de PDF.',
+  pdfPreviewMarkup: 'A URL do arquivo retornou HTML ou XML em vez de PDF.',
   previewFailed: 'Não foi possível carregar a visualização do arquivo.',
   'files.empty': 'Nenhum arquivo.',
   'files.preview': 'Visualização',

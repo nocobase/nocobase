@@ -24,10 +24,10 @@ import {
   type TestDatabase,
 } from '@nocobase/app-testing/server';
 import { ServiceContainer } from '@nocobase/service-provider';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { apiRoutes } from '../server/routes/index.js';
+import { createPluginRouter } from './helpers/plugin-router.js';
 import { createApplicationUserRoleScope } from '../server/services/permission-set-scope.js';
 import { createUserRoleScopeRegistry } from '../server/services/users.js';
 import {
@@ -105,6 +105,27 @@ describe('user scopes', () => {
     resolved.map((id) => Object.keys(ids).find((name) => ids[name] === id));
 
   describe('service', () => {
+    it('looks up repeated roles once per resolution', async () => {
+      const roleScopes = createUserRoleScopeRegistry();
+      const scope = createApplicationUserRoleScope(
+        authorization.permissionSets,
+      );
+      const options = vi.fn(scope.options);
+      const findUserIds = vi.fn(scope.findUserIds);
+      roleScopes.register({ ...scope, options, findUserIds });
+      const resolver = createUserScopeService({
+        database: fixture.database,
+        users,
+        roleScopes,
+      });
+      const conditions = Array.from({ length: 50 }, () => ({
+        type: 'role',
+        params: { scope: 'app', roles: Array<string>(100).fill('reviewer') },
+      }));
+      expect(await resolver.resolve(conditions)).toHaveLength(2);
+      expect(options).toHaveBeenCalledTimes(1);
+      expect(findUserIds).toHaveBeenCalledTimes(1);
+    });
     it('merges specific users and a role without duplicates, in first-appearance order, leaving disabled accounts out', async () => {
       const resolved = await scopes.resolve([
         { type: 'users', params: { userIds: [ids.Bob, ids.Alice] } },
@@ -125,6 +146,66 @@ describe('user scopes', () => {
           ])
           .then(names),
       ).resolves.toEqual(['Erin']);
+    });
+
+    it('checks normalized dependencies before resolving and accepts an unset optional field', async () => {
+      const resolve = vi.fn(async () => [ids.Alice!]);
+      scopes.register({
+        key: 'fixed',
+        title: 'Fixed',
+        params: z.strictObject({}),
+        resolve,
+      });
+      scopes.register({
+        key: 'field',
+        title: 'Field',
+        params: z.strictObject({ field: z.string().trim().min(1) }),
+        needs: ({ field }) => ({
+          subject: true,
+          variables: [`values.${field}`],
+        }),
+        resolve: async ({ field }, { variables, subjectId }) => {
+          const value = (variables!.values as Record<string, string>)[field];
+          return value ? [subjectId!, value] : [];
+        },
+      });
+      const conditions = [
+        { type: 'fixed' },
+        { type: 'field', params: { field: ' owner ' } },
+      ];
+      expect(() => scopes.validate([{ type: 'field' }])).toThrow(
+        expect.objectContaining({ index: 0, field: 'params.field' }),
+      );
+      expect(() => scopes.validate(conditions)).toThrow(
+        expect.objectContaining({
+          code: 'USER_SCOPE_SUBJECT_REQUIRED',
+          index: 1,
+          field: 'subjectId',
+        }),
+      );
+      expect(
+        scopes.validate(conditions, { subject: true, variables: true }),
+      ).toEqual([{}, { subject: true, variables: ['values.owner'] }]);
+      await expect(
+        scopes.resolve(conditions, { subjectId: ids.Bob }),
+      ).rejects.toMatchObject({
+        code: 'USER_SCOPE_VARIABLES_REQUIRED',
+        index: 1,
+        field: 'variables',
+      });
+      expect(resolve).not.toHaveBeenCalled();
+      await expect(
+        scopes.resolve(conditions, {
+          subjectId: ids.Bob,
+          variables: { values: {} },
+        }),
+      ).resolves.toEqual([ids.Alice]);
+      await expect(
+        scopes.resolve(conditions, {
+          subjectId: ids.Bob,
+          variables: { values: { owner: ids.Carol } },
+        }),
+      ).resolves.toEqual([ids.Alice, ids.Bob, ids.Carol]);
     });
 
     it('resolves a type another plugin registers, in its place in the order', async () => {
@@ -568,25 +649,38 @@ describe('user scopes', () => {
         },
       } as Auth);
       container.instance(authorizationToken, {
+        guard: () => async (_context, next) => next(),
         middleware: () => async (context, next) => {
           context.set('authz', {
             identity: { principal: { type: 'user', id: ids.Alice } },
             // `allowed` may read users; `manager` may also update them. Anything else is unexpected.
-            require: (request: { resource: unknown; action: string }) =>
+            policy: (request: { resource: unknown; action: string }) =>
               mode === 'forbidden'
                 ? deny()
-                : request.action === 'read'
-                  ? Promise.resolve()
-                  : request.action === 'update'
+                : request.action === 'view'
+                  ? Promise.resolve({
+                      read: true,
+                      update: true,
+                      create: true,
+                      delete: true,
+                    })
+                  : request.action === 'edit'
                     ? mode === 'manager'
-                      ? Promise.resolve()
+                      ? Promise.resolve({
+                          read: true,
+                          update: true,
+                          create: true,
+                          delete: true,
+                        })
                       : deny()
                     : Promise.reject(new Error(`Unexpected ${request.action}`)),
           });
           await next();
         },
       } as unknown as Authorization);
-      container.instance(userManagementServiceToken, {} as never);
+      container.instance(userManagementServiceToken, {
+        get: users.get.bind(users),
+      } as never);
       container.instance(userAdministrationServiceToken, users);
       container.instance(userScopeServiceToken, scopes);
       return {
@@ -606,7 +700,7 @@ describe('user scopes', () => {
     });
 
     it('resolves a scope with a named preview', async () => {
-      const router = await apiRoutes.createRouter(application('allowed'));
+      const router = await createPluginRouter(application('allowed'));
       const response = await router.request(
         '/users/scopes/resolve',
         post({
@@ -627,7 +721,7 @@ describe('user scopes', () => {
     });
 
     it('previews several roles as the service resolves them, and refuses several roles with multiple off', async () => {
-      const router = await apiRoutes.createRouter(application('allowed'));
+      const router = await createPluginRouter(application('allowed'));
       const conditions = [
         { type: 'users', params: { userIds: [ids.Erin] } },
         {
@@ -677,6 +771,37 @@ describe('user scopes', () => {
       });
     });
 
+    it('refuses variable-dependent conditions even when a preview request supplies values', async () => {
+      const resolve = vi.fn(async () => []);
+      scopes.register({
+        key: 'field',
+        title: 'Field',
+        params: z.strictObject({}),
+        needs: () => ({ variables: ['values.owner'] }),
+        resolve,
+      });
+      const router = await createPluginRouter(application('allowed'));
+      const conditions = [{ type: 'field' }];
+      for (const body of [
+        { conditions },
+        { conditions, variables: { values: { owner: ids.Alice } } },
+      ]) {
+        const response = await router.request(
+          '/users/scopes/resolve',
+          post(body),
+        );
+        expect(response.status).toBe(400);
+        if (!('variables' in body))
+          expect(await response.json()).toMatchObject({
+            error: {
+              reason: 'USER_SCOPE_VARIABLES_REQUIRED',
+              fieldViolations: [{ field: 'conditions.0.variables' }],
+            },
+          });
+      }
+      expect(resolve).not.toHaveBeenCalled();
+    });
+
     it('previews a condition relative to a person for the signed-in user, and for someone else only with update on that user', async () => {
       scopes.register({
         key: 'self',
@@ -690,7 +815,7 @@ describe('user scopes', () => {
         mode: 'allowed' | 'manager',
         body: object,
       ): Promise<{ status: number; userIds?: string[] }> => {
-        const router = await apiRoutes.createRouter(application(mode));
+        const router = await createPluginRouter(application(mode));
         const response = await router.request(
           '/users/scopes/resolve',
           post({ conditions, ...body }),
@@ -718,7 +843,7 @@ describe('user scopes', () => {
     });
 
     it('answers an unregistered type and a deleted role with a field violation', async () => {
-      const router = await apiRoutes.createRouter(application('allowed'));
+      const router = await createPluginRouter(application('allowed'));
       const unknown = await router.request(
         '/users/scopes/resolve',
         post({ conditions: [{ type: 'department', params: {} }] }),
@@ -756,7 +881,7 @@ describe('user scopes', () => {
           email: `zed${index}@example.test`,
           password: 'secret-password',
         });
-      const router = await apiRoutes.createRouter(application('allowed'));
+      const router = await createPluginRouter(application('allowed'));
       const first = await router.request(
         '/users/scopes/candidates?q=zed&pageSize=20',
       );
@@ -782,14 +907,14 @@ describe('user scopes', () => {
       expect(disabled.data).toEqual([]);
       const saved = (await (
         await router.request(
-          `/users/scopes/candidates?ids=${ids.Carol},${ids.Dave},${ids.Alice}`,
+          `/users/scopes/candidates?ids=${ids.Carol},${ids.Carol},${ids.Dave},${ids.Alice}`,
         )
       ).json()) as { data: { name: string }[] };
       expect(saved.data.map((user) => user.name)).toEqual(['Carol', 'Alice']);
     });
 
     it('lists registered types', async () => {
-      const router = await apiRoutes.createRouter(application('allowed'));
+      const router = await createPluginRouter(application('allowed'));
       const response = await router.request('/users/scopes/types');
       expect(await response.json()).toMatchObject({
         data: [{ key: 'users' }, { key: 'role' }],
@@ -801,7 +926,7 @@ describe('user scopes', () => {
       ['anonymous', 401],
       ['forbidden', 403],
     ] as const)('refuses %s callers', async (mode, status) => {
-      const router = await apiRoutes.createRouter(application(mode));
+      const router = await createPluginRouter(application(mode));
       for (const request of [
         router.request('/users/scopes/types'),
         router.request('/users/scopes/candidates?q=a'),
@@ -814,7 +939,7 @@ describe('user scopes', () => {
     });
 
     it('declares its routes in the API document', async () => {
-      const router = await apiRoutes.createRouter(application('allowed'));
+      const router = await createPluginRouter(application('allowed'));
       expect(findUndeclaredApiRoutes(router)).toEqual([]);
       const document = await generateApiDocument(router, {
         info: { title: 'Test', version: '1.0.0' },
@@ -837,7 +962,7 @@ describe('user scopes', () => {
       ])
         expect(
           (operation as { 'x-cli'?: { action?: string } })['x-cli']?.action,
-        ).toBe('user/read');
+        ).toBe('users/view');
       const commandsOf = (actions: readonly string[]) =>
         deriveCliCommands(document, {
           kind: 'person',
@@ -849,7 +974,7 @@ describe('user scopes', () => {
           .filter((id) => id.startsWith('user:scope:'))
           .sort();
       expect(commandsOf([])).toEqual([]);
-      expect(commandsOf(['user/read'])).toEqual([
+      expect(commandsOf(['users/view'])).toEqual([
         'user:scope:candidates',
         'user:scope:resolve',
         'user:scope:types',

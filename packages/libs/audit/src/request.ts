@@ -7,6 +7,7 @@ import { parseAuditAddress } from './ip.js';
 import {
   auditSnapshot,
   copyAuditRedactRules,
+  mergeAuditRedactRules,
   readAuditBody,
   type AuditRedactRules,
 } from './redact.js';
@@ -66,24 +67,24 @@ interface RouteAudit {
   readonly context: Context;
 }
 
+export interface AuditRouteSpec {
+  readonly hide?:
+    | boolean
+    | ((input: { c?: Context; method: string; path: string }) => boolean);
+  readonly operationId?:
+    string | ((route: Context['req']['matchedRoutes'][number]) => string);
+  readonly summary?: string;
+  readonly tags?: readonly string[];
+  readonly repository?: {
+    readonly exposure: string;
+    readonly collection: string;
+    readonly action: string;
+  };
+}
+
 /** Router capabilities supplied by the host at composition time. */
 export interface AuditRequestHost {
-  declaredRouteOf(context: Context):
-    | {
-        readonly hide?:
-          | boolean
-          | ((input: { c?: Context; method: string; path: string }) => boolean);
-        readonly operationId?:
-          string | ((route: Context['req']['matchedRoutes'][number]) => string);
-        readonly summary?: string;
-        readonly tags?: readonly string[];
-        readonly repository?: {
-          readonly exposure: string;
-          readonly collection: string;
-          readonly action: string;
-        };
-      }
-    | undefined;
+  declaredRouteOf(context: Context): AuditRouteSpec | undefined;
   declaredRouteActionOf(context: Context): string | undefined;
   matchForwardedRoute(context: Context): Context | undefined;
   observeForwardedContext(
@@ -129,6 +130,38 @@ function copyDeclaration(declaration: Declaration): Declaration {
   });
 }
 
+/** Settings a later declaration provides override earlier ones; one it leaves unset keeps the earlier value, and redaction rules accumulate. */
+function mergeDeclarations(
+  earlier: AuditRouteOptions | undefined,
+  later: AuditRouteOptions | undefined,
+): AuditRouteOptions | undefined {
+  if (!earlier || !later) return earlier ?? later;
+  const provided = Object.fromEntries(
+    Object.entries(later).filter(([, value]) => value !== undefined),
+  ) as AuditRouteOptions;
+  return {
+    ...earlier,
+    ...provided,
+    redact: mergeAuditRedactRules(earlier.redact, later.redact),
+  };
+}
+
+function isHidden(
+  hide: AuditRouteSpec['hide'],
+  context: Context,
+  path: string,
+  report: () => void,
+): boolean {
+  if (typeof hide !== 'function') return hide === true;
+  try {
+    return hide({ c: context, method: context.req.method, path }) === true;
+  } catch {
+    // An undecidable visibility is treated as hidden, as the API document does.
+    report();
+    return true;
+  }
+}
+
 function routeAudit(
   context: Context,
   host: AuditRequestHost,
@@ -149,28 +182,34 @@ function routeAudit(
     )[auditDeclaration];
     if (!resolve) continue;
     const previous = context.req.routeIndex;
+    let resolved: Declaration | undefined;
     try {
       context.req.routeIndex = index;
-      const resolved = resolve(context);
-      if (resolved === false) return false;
-      if (resolved) declaration = { ...resolved, ...declaration };
+      resolved = resolve(context);
     } catch {
+      // A failing resolver is not an opt-out: keep earlier declarations and inference.
       report();
-      return false;
+      continue;
     } finally {
       context.req.routeIndex = previous;
     }
+    if (resolved === false) return false;
+    if (resolved) declaration = mergeDeclarations(declaration, resolved);
   }
   const spec = host.declaredRouteOf(context);
   if (spec?.repository) {
     const { exposure, collection, action } = spec.repository;
     const repository = repositoryAuditOptions(exposure, collection, action);
     if (repository === false) return false;
-    declaration = { ...repository, ...declaration };
+    declaration = mergeDeclarations(repository, declaration);
   }
   if (!declaration && (!autoDetect || !writes.has(context.req.method)))
     return undefined;
-  if (!declaration && (spec?.hide || !spec?.operationId)) return undefined;
+  if (
+    !declaration &&
+    (!spec?.operationId || isHidden(spec.hide, context, route.path, report))
+  )
+    return undefined;
   const operationId =
     typeof spec?.operationId === 'string'
       ? spec.operationId
@@ -186,6 +225,39 @@ function routeAudit(
     options: declaration ?? {},
     context,
   };
+}
+
+const errorPattern = {
+  status: /^[A-Z][A-Z_]{0,63}$/u,
+  reason: /^[A-Z0-9][A-Z0-9_]{0,127}$/u,
+  domain: /^[a-z0-9][\w.-]{0,127}$/u,
+} as const;
+const errorCodePath: ReadonlySet<string> = new Set(['error.code']);
+
+/**
+ * Keep the machine-readable fields of a standard `/api` error body: an HTTP status number as `code`, an upper-case
+ * `status` and `reason` and a `domain`. Any other body, and the message and details of a standard one, are dropped.
+ */
+function auditErrorOf(body: unknown): { error: object } | undefined {
+  const error: unknown =
+    body && typeof body === 'object'
+      ? (body as { readonly error?: unknown }).error
+      : undefined;
+  if (!error || typeof error !== 'object') return undefined;
+  const { code, status, reason, domain } = error as Record<string, unknown>;
+  if (
+    !Number.isInteger(code) ||
+    (code as number) < 400 ||
+    (code as number) > 599 ||
+    typeof status !== 'string' ||
+    !errorPattern.status.test(status) ||
+    typeof reason !== 'string' ||
+    !errorPattern.reason.test(reason) ||
+    typeof domain !== 'string' ||
+    !errorPattern.domain.test(domain)
+  )
+    return undefined;
+  return { error: { code, status, reason, domain } };
 }
 
 /** Read a scalar record key from a bounded execution result. */
@@ -319,7 +391,10 @@ export function auditMiddleware(options: {
       captureBody !== false &&
       declaration.captureBody !== false &&
       (captureBody === true || declaration.captureBody === true);
-    const body = capture ? readAuditBody(context.req.raw) : undefined;
+    const bodyRead = new AbortController();
+    const body = capture
+      ? readAuditBody(context.req.raw, bodyRead.signal)
+      : undefined;
     const { resolveTargets } = declaration;
     if (resolveTargets) host.enableExecutionResult(context);
     let actual: Context = context;
@@ -338,6 +413,10 @@ export function auditMiddleware(options: {
       const status = thrown ? 500 : context.res.status;
       const durationMs = Math.round(performance.now() - started);
       const success = status >= 200 && status < 400;
+      // A route that rejects a request without reading it, such as a guard
+      // answering 401, must not wait for a body the client may never send.
+      if (body && !context.req.raw.bodyUsed)
+        setImmediate(() => bodyRead.abort());
       const replay =
         success && context.res.headers.get('Idempotency-Replayed') === 'true';
       if (!replay)
@@ -346,7 +425,11 @@ export function auditMiddleware(options: {
             !success && declaration.authenticationAttempt;
           const request = failedAuthentication ? undefined : await body;
           const response =
-            capture && success ? await readAuditBody(context.res) : undefined;
+            capture && !failedAuthentication
+              ? success
+                ? await readAuditBody(context.res)
+                : auditErrorOf(await readAuditBody(context.res))
+              : undefined;
           let targets = before;
           if (success && resolveTargets) {
             try {
@@ -366,19 +449,10 @@ export function auditMiddleware(options: {
               report('Could not resolve audit targets.');
             }
           }
-          const redact =
-            declaration.redact && globalRedact
-              ? {
-                  fields: [
-                    ...(globalRedact.fields ?? []),
-                    ...(declaration.redact.fields ?? []),
-                  ],
-                  paths: [
-                    ...(globalRedact.paths ?? []),
-                    ...(declaration.redact.paths ?? []),
-                  ],
-                }
-              : (declaration.redact ?? globalRedact);
+          const redact = mergeAuditRedactRules(
+            globalRedact,
+            declaration.redact,
+          );
           const snapshot = (value: unknown) => auditSnapshot(value, redact);
           const safeTarget = ({
             collection,
@@ -398,10 +472,14 @@ export function auditMiddleware(options: {
             operation && typeof operation === 'object'
               ? { ns: operation.ns, key: operation.key }
               : undefined;
-          const roles =
-            (context as Context<SessionContext>)
+          const grantsOf = (source: Context) =>
+            (source as Context<SessionContext>)
               .get('authz')
               ?.resolvedGrantSources?.() ?? [];
+          let roles = grantsOf(context);
+          // A forwarded route authorizes in its own context, as it identifies the actor there.
+          if (roles.length === 0 && actual !== context)
+            roles = grantsOf(actual);
           let actor = failedAuthentication
             ? ({ type: 'anonymous' } as const)
             : actorOf(context, options.service);
@@ -446,7 +524,10 @@ export function auditMiddleware(options: {
             occurredAt,
             request:
               capture && !failedAuthentication ? snapshot(request) : undefined,
-            response: capture && success ? snapshot(response) : undefined,
+            // A validated error's numeric `code` is a status, not a credential; custom rules still apply.
+            response: success
+              ? snapshot(response)
+              : auditSnapshot(response, redact, errorCodePath),
           });
         } catch {
           options.report();

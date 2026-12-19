@@ -5,6 +5,18 @@ import { AppConfig, defaultAppConfigs } from '@nocobase/app-server/config';
 import { defineUsersConfig } from '../server/config.js';
 
 describe('defineUsersConfig', () => {
+  it('preserves application write rules', () => {
+    const factory = defineUsersConfig({
+      writable: ['permissionSets'],
+      apply: 'restart-all',
+    });
+
+    expect(factory.rules).toMatchObject({
+      writable: ['permissionSets'],
+      apply: [{ '*': 'restart-all' }],
+    });
+  });
+
   it('maps the initial administrator from the environment', async () => {
     const config = new AppConfig();
     await config.loadAll();

@@ -51,20 +51,78 @@ function: Mailbox and message management
   {
     "key": "mail-inbox.retry-content",
     "title": "A user retries loading a stored message body",
-    "expected": "The requested message shows its body once retrieval succeeds.",
+    "expected": "The requested message shows its body and its attachments once retrieval succeeds.",
     "permission": true,
     "requires": ["mail"]
   },
   {
+    "key": "mail-inbox.forward-unloaded",
+    "title": "A user forwards a message whose body has not been downloaded",
+    "expected": "The forward draft opens with the original message's full body.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-inbox.hostile-html",
+    "title": "A user opens, replies to and forwards a message whose HTML hides forms, scripts or vector graphics",
+    "expected": "The message, the reply and the forward show only the readable text and images; the mailbox keeps working and nothing in the message runs or loads pages of the application.",
+    "requires": ["mail"]
+  },
+  {
     "key": "mail-inbox.bulk-update",
-    "title": "A mail manager updates the selected messages together",
-    "expected": "Only the selected messages show the requested management change.",
+    "title": "A mail manager updates the selected Team mailboxes messages together",
+    "expected": "Only the selected messages show the requested change, marking read and archiving only after the manager confirms, and the page reports how many succeeded and failed.",
     "permission": true
   },
   {
     "key": "mail.team-view-vs-process",
-    "title": "Team mail lets supervisors read members' mail and only processors change it",
-    "expected": "An identity holding Team mail · View opens Team mail and reads every member's synchronized messages; opening a message does not mark it read and offers no reply, and no batch actions are offered. Holding Team mail · Process as well adds mark read, star, archive and move for members' messages. A member without Team mail · View does not see Team mail.",
+    "title": "Team mailboxes lets supervisors read members' mail and only processors change it",
+    "expected": "With the Team mailboxes page and View, a supervisor can read synchronized messages without marking them as read. Process also enables batch changes. The page alone reveals no messages.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-inbox.batch",
+    "title": "A user applies one action to several conversations at once",
+    "expected": "The checked conversations are marked read or unread, archived, labeled or, after confirmation, deleted, and the user is told how many succeeded and failed.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.quick-actions",
+    "title": "A user stars, marks, archives or deletes a conversation from its list row",
+    "expected": "The conversation shows the change without being opened, the row's actions stay disabled until the change finishes, and deleting from Trash asks for confirmation first.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.participant-filter",
+    "title": "A user filters mail by a sender or recipient address or domain",
+    "expected": "The list shows only matching mail, the active filter appears as a removable chip, and an incomplete address is explained without filtering.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.counts",
+    "title": "A user sees how much mail awaits in the mailbox sidebar",
+    "expected": "Inbox, Drafts and Unread show counts for the selected account and update after messages are read.",
+    "permission": true
+  },
+  {
+    "key": "mail.team-filters",
+    "title": "A supervisor narrows Team mailboxes by member, account, participant, read status, star and folder",
+    "expected": "The list shows only matching synchronized messages, an invalid participant is reported as typed, and resetting restores the full list. On a phone, the filters beyond member and keyword open from a Filter button and the ones in use show as removable chips.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.team-detail",
+    "title": "A supervisor reads a member's message in Team mailboxes",
+    "expected": "The detail shows the sender, every recipient, the folder, inline images in the body and downloadable attachments, moves to the previous or next message, and explains a body not yet downloaded instead of offering to retry it.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail.team-private-drafts",
+    "title": "A supervisor browses Team mailboxes while a member keeps an unsent draft with a note, to-do and labels",
+    "expected": "Team mailboxes lists and opens the member's synchronized mail without the unsent draft or its attachments, and shows none of the member's notes, to-dos or labels.",
     "permission": true,
     "requires": ["mail"]
   }

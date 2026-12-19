@@ -6,8 +6,38 @@ function: Authentication settings
 [
   {
     "key": "authentication-settings.configure-password",
-    "title": "An administrator updates password sign-in settings",
-    "expected": "The saved password sign-in options are shown when authentication settings are reopened.",
+    "title": "An administrator changes the password rules and password recovery in place",
+    "expected": "After saving from the bar on Password & recovery, the new minimum and maximum lengths apply to the next registration or password change without a restart, a minimum above the maximum is refused under its input, and reopening the page shows the saved values.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.configure-registration",
+    "title": "An administrator turns self-registration off in place",
+    "expected": "After saving on the Registration tab, the sign-in page no longer offers sign-up and the server refuses registrations without a restart; turning it on again brings both back. Email verification cannot be turned on while the application has no verification email sender.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.configure-sessions",
+    "title": "An administrator changes session lifetime and sign-in rate limiting in place",
+    "expected": "After saving on Sessions & security, new sign-ins stay signed in for the saved lifetime, and with rate limiting on, sign-in attempts beyond the saved number within the window are refused until it ends.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.settings-read-only",
+    "title": "A person looks at a setting they cannot change on the Authentication page",
+    "expected": "A setting an environment variable or the code fixes shows its value as text with its source; without the Configure permission of Authentication, or without a configuration store, every setting shows as text with only its source, and one note at the top says why.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.settings-unsaved",
+    "title": "An administrator leaves or saves the Authentication settings with changes someone else saved first",
+    "expected": "Leaving with unsaved changes asks first; when another administrator saved first, the newer values are loaded, the edited input is kept and saving again succeeds.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.issue-view",
+    "title": "An administrator follows a problem listed at the top of the Authentication page",
+    "expected": "View opens the tab of the setting to fix and moves to it; after the fix is saved, the problem is no longer listed.",
     "permission": true
   },
   {
@@ -73,9 +103,69 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.add-provider",
+    "title": "An administrator adds another sign-in provider when single sign-on and social sign-in are already on",
+    "expected": "Add a provider on the single sign-on or social row opens its guide, with System settings › Authentication › the guide's title in the breadcrumb.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.open-method-guide",
+    "title": "An administrator opens the guide to turn on a sign-in method that is not configured",
+    "expected": "How to enable on the single sign-on, social account, two-factor or passkey row shows that method's guide in place of the sign-in method list, matching the address and breadcrumb; going back shows the sign-in method list again."
+  },
+  {
+    "key": "authentication-settings.linkable-providers",
+    "title": "A member chooses an account to link on the Security page",
+    "expected": "The list includes fully configured providers from each single sign-on registration under their configured names and omits incomplete and internal providers."
+  },
+  {
+    "key": "authentication-settings.provider-incomplete",
+    "title": "An administrator checks a provider configured without its client secret",
+    "expected": "With GitHub configured without clientSecret as the only social provider, the Social accounts row shows Incomplete instead of On and says github is missing clientSecret; once clientSecret is set and the application restarted, the row shows On without the warning."
+  },
+  {
+    "key": "authentication-settings.users-link-permission",
+    "title": "An administrator who can open Authentication settings looks for where to invite users",
+    "expected": "On the Registration tab, an identity that may also read users sees Invite in Users, which opens User management; an identity that may open Authentication settings but not read users sees no such entry.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.guide-switch-type",
+    "title": "An administrator switches a provider guide between single sign-on and social sign-in in the address",
+    "expected": "The guide starts over with the first provider of the new type, nothing stays locked, and its title and breadcrumb name the new type.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.sign-in-page-entries",
+    "title": "An administrator checks which sign-in options the sign-in page offers",
+    "expected": "What the sign-in page shows lists each enabled sign-in option that adds a button, such as the platform's own sign-in, and says third-party sign-in buttons are not shown only when the sign-in page has none."
+  },
+  {
+    "key": "authentication-settings.sign-in-page-declared-methods",
+    "title": "An administrator checks whether an enabled sign-in method appears on the sign-in page",
+    "expected": "With LDAP enabled, What the sign-in page shows lists the LDAP tab under its configured name when the application declares it in authentication({ signInMethods }), and as enabled but not shown on the sign-in page when the application declares other methods only."
+  },
+  {
+    "key": "authentication-settings.unlink-account",
+    "title": "A user unlinks an external account",
+    "expected": "After confirming in a dialog, the account shows Not linked; cancelling the dialog keeps it linked.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.sign-out-other-devices",
+    "title": "A user signs out of all their other devices",
+    "expected": "After confirming in a dialog, only this device is listed under Signed-in devices and the other devices must sign in again.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.linked-accounts-failure",
+    "title": "A user opens Account and security while linked accounts cannot be read",
+    "expected": "The section says the linked accounts could not be loaded and offers Retry; no provider is shown as not linked until the accounts are read."
+  },
+  {
     "key": "auth.settings-access",
-    "title": "Only a role with authentication settings access configures sign-in methods",
-    "expected": "An identity holding Authentication settings · View sees Authentication in System settings with its sign-in methods, SSO, two-factor and passkey pages. A member without it does not see the entry, the pages' URLs show \"Access denied\", and the settings API answers 403.",
+    "title": "A member opens the authentication setup guides",
+    "expected": "One Authentication entry opens the sign-in, SSO, two-factor, and passkey guides. Without page access their URLs show Access denied. Reading the settings also requires View and a signed-in person, even for an administrator’s API key.",
     "permission": true
   },
   {

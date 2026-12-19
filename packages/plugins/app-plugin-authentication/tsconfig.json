@@ -3,9 +3,6 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "paths": {
-      "@/*": ["./client/*"]
-    },
     "rootDir": ".",
     "outDir": "dist"
   },
@@ -17,5 +14,5 @@
     "client/**/*.tsx",
     "shared/**/*.ts"
   ],
-  "exclude": ["server/tests", "client/tests", "ui/tests"]
+  "exclude": ["server/tests", "client/tests"]
 }

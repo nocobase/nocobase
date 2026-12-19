@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-notification-providers",
   "displayName": "Notification Providers App Plugin",
   "description": "Provides built-in notification Channels and Providers.",
-  "version": "1.0.0-beta.23",
+  "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -108,6 +108,7 @@
     "@nocobase/service-provider": "workspace:^"
   },
   "devDependencies": {
+    "@nocobase/app-cli": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/db": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
@@ -116,9 +117,10 @@
     "@types/node": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
-    "nodemailer": "^10.1.4",
+    "nodemailer": "^10.5.0",
     "prettier": "catalog:",
     "resend": "^6.22.1",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -59,6 +59,17 @@ export function sessionModels(
     : undefined;
 }
 
+/** Some agents expose modes through session/set_mode alongside model config options. */
+export function configuresMode(
+  options: readonly acp.SessionConfigOption[] | null | undefined,
+): boolean {
+  return (
+    options?.some(
+      (option) => option.type === 'select' && option.category === 'mode',
+    ) ?? false
+  );
+}
+
 export function sessionChoices(
   configOptions: readonly acp.SessionConfigOption[] | null | undefined,
   modes: acp.SessionModeState | null | undefined,
@@ -84,23 +95,25 @@ export function sessionChoices(
         ]
       : [],
   );
-  return normalizeSessionChoices(
-    choices.length || !modes
-      ? choices
-      : [
-          {
-            id: 'mode',
-            name: 'Mode',
-            category: 'mode',
-            currentValue: modes.currentModeId,
-            options: modes.availableModes.map((mode) => ({
-              value: mode.id,
-              name: mode.name,
-              ...(mode.description ? { description: mode.description } : {}),
-            })),
-          },
-        ],
-  );
+  if (
+    modes &&
+    !choices.some(
+      (choice) => choice.category === 'mode' || choice.id === 'mode',
+    )
+  ) {
+    choices.push({
+      id: 'mode',
+      name: 'Mode',
+      category: 'mode',
+      currentValue: modes.currentModeId,
+      options: modes.availableModes.map((mode) => ({
+        value: mode.id,
+        name: mode.name,
+        ...(mode.description ? { description: mode.description } : {}),
+      })),
+    });
+  }
+  return normalizeSessionChoices(choices);
 }
 
 /** Only an explicit missing session permits recovery. Authentication and transport errors must reach the caller. */
@@ -159,7 +172,7 @@ export async function configureSession(
     mode?.options.some((item) => item.value === value),
   );
   if (mode && wanted && mode.currentValue !== wanted) {
-    if (state.configOptions?.length) {
+    if (configuresMode(state.configOptions)) {
       const response = await process.agent.request(
         acp.methods.agent.session.setConfigOption,
         { sessionId, configId: mode.id, value: wanted },

@@ -10,6 +10,21 @@ import {
   MailConnectionError,
 } from '../../connection-diagnostics.js';
 
+/**
+ * The one answer for an IMAP or SMTP server address the deployment does not allow, such as a loopback, private or
+ * link-local address. It never says which rule matched, so a refused address reveals nothing about the network.
+ */
+export const MAIL_HOST_NOT_ALLOWED = 'MAIL_HOST_NOT_ALLOWED' as const;
+
+export class MailHostNotAllowedError extends Error {
+  public readonly code: typeof MAIL_HOST_NOT_ALLOWED = MAIL_HOST_NOT_ALLOWED;
+
+  public constructor() {
+    super('The mail server address is not allowed.');
+    this.name = 'MailHostNotAllowedError';
+  }
+}
+
 export function throwIfAborted(signal: AbortSignal | undefined): void {
   if (signal?.aborted) throw signal.reason ?? new Error('Operation aborted.');
 }
@@ -33,6 +48,19 @@ export function classifyError(
   code: string,
   protocol?: 'imap' | 'smtp',
 ): MailProviderError {
+  if (errorRecord(connectionCause(error)).code === MAIL_HOST_NOT_ALLOWED) {
+    const refusedProtocol =
+      error instanceof MailConnectionError ? error.protocol : protocol;
+    return {
+      ...(refusedProtocol === 'imap' || refusedProtocol === 'smtp'
+        ? { reasonCode: `${refusedProtocol}HostNotAllowed` }
+        : {}),
+      code: MAIL_HOST_NOT_ALLOWED,
+      message: 'The mail server address is not allowed.',
+      category: 'configuration',
+      retryable: false,
+    };
+  }
   const value = (connectionCause(error) ?? {}) as {
     code?: unknown;
     originalCode?: unknown;
@@ -40,6 +68,7 @@ export function classifyError(
     responseText?: unknown;
     serverResponseCode?: unknown;
     authenticationFailed?: unknown;
+    tlsFailed?: unknown;
     throttleReset?: unknown;
     response?: unknown;
     message?: unknown;
@@ -55,7 +84,10 @@ export function classifyError(
         ? value.code
         : typeof value.serverResponseCode === 'string'
           ? value.serverResponseCode
-          : code;
+          : // imapflow marks a required STARTTLS the server refused or did not offer.
+            value.tlsFailed === true
+            ? 'ETLS'
+            : code;
   const responseCode =
     typeof value.responseCode === 'number' ? value.responseCode : undefined;
   const message =

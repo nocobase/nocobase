@@ -412,6 +412,54 @@ async function application(disks?: AppDriveConfig['disks']) {
   return { app: new Application({ config, paths }), drive, paths };
 }
 
+it('restores files without checking database sessions and protects SQLite files inside Drive', async () => {
+  const { app, paths } = await application();
+  app.config.mergeDefaults({
+    database: {
+      default: 'main',
+      drivers: { sqlite },
+      connections: {
+        main: {
+          dialect: 'mysql',
+          database: 'app',
+          username: 'app',
+          socketPath: join(root, 'unavailable.sock'),
+        },
+        other: { dialect: 'sqlite', database: 'data.sqlite' },
+      },
+    },
+  });
+  await mkdir(paths.storage(), { recursive: true });
+  const files = [
+    'data.sqlite',
+    'data.sqlite-wal',
+    'data.sqlite-shm',
+    'data.sqlite-journal',
+  ];
+  for (const file of files) await writeFile(paths.storage(file), 'database');
+  await writeFile(paths.storage('upload'), 'before');
+  const target = await resolveAppBackupTarget(app, { filesOnly: true });
+  const saved = await createBackup(target, {
+    output: join(root, 'files.tgz'),
+    online: false,
+  });
+  expect(saved.manifest).toMatchObject({
+    connections: [],
+    disks: [{ count: 1, skippedPaths: expect.arrayContaining(files) }],
+  });
+  await writeFile(paths.storage('upload'), 'after');
+  for (const file of files) await writeFile(paths.storage(file), 'current');
+  await expect(
+    restoreBackup(saved.file, await resolveAppBackupTarget(app)),
+  ).rejects.toMatchObject({
+    code: 'RESTORE_SESSION_CHECK_FAILED',
+  });
+  await restoreBackup(saved.file, target, { filesOnly: true });
+  expect(await readFile(paths.storage('upload'), 'utf8')).toBe('before');
+  for (const file of files)
+    expect(await readFile(paths.storage(file), 'utf8')).toBe('current');
+});
+
 it('excludes a path on the named disk and preserves it during restore', async () => {
   const uploads = join(root, 'uploads');
   const documents = join(root, 'documents');
@@ -463,6 +511,35 @@ it('rejects exclusions for unknown disks', async () => {
   });
 });
 
+it.each([
+  ['tenant_a', 'tenant_a'],
+  ['', 'public'],
+  [undefined, 'public'],
+])(
+  'scopes KingbaseES backups to the configured schema (%s)',
+  async (schema, expected) => {
+    const { app } = await application();
+    app.config.mergeDefaults({
+      database: {
+        default: 'main',
+        connections: {
+          main: {
+            dialect: 'kingbase',
+            database: 'shared',
+            username: 'tenant',
+            schema,
+          },
+        },
+      },
+    });
+    const target = await resolveAppBackupTarget(app, { tenant: true });
+    expect(target.connections[0]).toMatchObject({
+      dialect: 'kingbase',
+      schema: expected,
+    });
+  },
+);
+
 it('keeps explicit backup TLS and executable overrides for a database', async () => {
   const { app, paths } = await application();
   app.config.mergeDefaults({
@@ -472,6 +549,7 @@ it('keeps explicit backup TLS and executable overrides for a database', async ()
         main: {
           dialect: 'postgres',
           database: 'example',
+          schema: 'tenant_a',
           username: 'exporter',
           ssl: { rejectUnauthorized: false },
         },
@@ -481,6 +559,14 @@ it('keeps explicit backup TLS and executable overrides for a database', async ()
   });
   const inferred = await resolveAppBackupTarget(app);
   expect(inferred.connections[0]).toMatchObject({ tls: { mode: 'require' } });
+  expect(inferred.connections[0]).not.toHaveProperty('schema');
+  const hosted = await resolveAppBackupTarget(app, { tenant: true });
+  expect(hosted.connections[0]).toMatchObject({ schema: 'tenant_a' });
+  const files = await resolveAppBackupTarget(app, {
+    tenant: true,
+    filesOnly: true,
+  });
+  expect(files.connections).toEqual([]);
   expect(inferred.tools).toEqual({
     pgDump: join(paths.deploymentRootDir, 'tools/pg_dump'),
     psql: 'psql',

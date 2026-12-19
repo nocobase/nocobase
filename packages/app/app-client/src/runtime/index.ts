@@ -49,6 +49,13 @@ import {
   type AppClientRegisteredHeaderAction,
 } from '../header-actions.js';
 import {
+  applyUserMenuItemOverrides,
+  resolveUserMenuItems,
+  type AppClientRegisteredUserMenuItem,
+  type AppClientUserMenuItemOverride,
+  type AppClientUserMenuItems,
+} from '../user-menu-items.js';
+import {
   readAppClientPublicConfig,
   readAppClientRuntimeConfig,
 } from './browser-config.js';
@@ -83,6 +90,10 @@ export interface AppRuntimeDefinition {
   readonly headerActions?: AppClientHeaderActions;
   /** Hides or replaces header actions by name, the application's own or its plugins' (`AppClientHeaderActionOverride`). */
   readonly headerActionOverrides?: readonly AppClientHeaderActionOverride[];
+  /** The application's own user menu items, beside its plugins' (`AppClientUserMenuItemDefinition`). */
+  readonly userMenuItems?: AppClientUserMenuItems;
+  /** Hides or replaces user menu items by name (`AppClientUserMenuItemOverride`). */
+  readonly userMenuItemOverrides?: readonly AppClientUserMenuItemOverride[];
   readonly sourceExtensions?: readonly AppClientSourceExtension[];
   readonly validate?: AppRuntimeValidator;
 }
@@ -110,6 +121,8 @@ export interface AppRuntimeContext {
   readonly routes: readonly AppClientRegisteredRoute[];
   /** The header's actions in order, overrides applied. Older hand-composed runtimes may omit this. */
   readonly headerActions?: readonly AppClientRegisteredHeaderAction[];
+  /** The account menu items in order, overrides applied. Older hand-composed runtimes may omit this. */
+  readonly userMenuItems?: readonly AppClientRegisteredUserMenuItem[];
   /** The plugins' layout providers and asides, in registration order. Older hand-composed runtimes may omit this. */
   readonly layoutExtensions?: readonly AppClientRegisteredLayoutExtension[];
   readonly validate?: AppRuntimeValidator;
@@ -132,6 +145,10 @@ export function defineAppRuntime(
     headerActions: freezeOptionalList(definition.headerActions),
     headerActionOverrides: definition.headerActionOverrides
       ? Object.freeze([...definition.headerActionOverrides])
+      : undefined,
+    userMenuItems: freezeOptionalList(definition.userMenuItems),
+    userMenuItemOverrides: definition.userMenuItemOverrides
+      ? Object.freeze([...definition.userMenuItemOverrides])
       : undefined,
     routeComponentOverrides: definition.routeComponentOverrides
       ? Object.freeze([...definition.routeComponentOverrides])
@@ -217,6 +234,20 @@ export async function resolveAppRuntime(
     );
   }
 
+  const userMenuItems = resolveUserMenuItems([
+    {
+      packageName: definition.packageName,
+      source: 'application',
+      userMenuItems:
+        resolveDeclaration(definition.userMenuItems, undefined) ?? [],
+    },
+    ...definition.plugins.plugins.map((plugin) => ({
+      packageName: plugin.packageName,
+      source: 'plugin' as const,
+      userMenuItems: plugin.userMenuItems,
+    })),
+  ]);
+
   const runtime: AppRuntimeContext = {
     registeredPlugins: Object.freeze(
       definition.plugins.plugins.map(({ packageName }) =>
@@ -251,6 +282,12 @@ export async function resolveAppRuntime(
         definition.headerActionOverrides ?? [],
       ).filter(
         ({ routeId }) => routeId === undefined || routesById.has(routeId),
+      ),
+    ),
+    userMenuItems: Object.freeze(
+      applyUserMenuItemOverrides(
+        userMenuItems,
+        definition.userMenuItemOverrides ?? [],
       ),
     ),
     layoutExtensions: resolveLayoutExtensions(

@@ -251,7 +251,7 @@ defineAppRoutes([
     name: 'audit-log',
     path: '/audit-log',
     navigation: { title: 'auditLog.title' },
-    authz: { resource: { type: 'page', id: 'audit-log' }, action: 'access' },
+    authz: pageAccess('audit-log'),
     componentLoader: () => import('./pages/audit-log-page.js'),
   },
 ]);

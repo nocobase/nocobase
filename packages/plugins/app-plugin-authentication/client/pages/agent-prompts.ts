@@ -1,4 +1,9 @@
-import { ssoConfig, variablePrefix } from './sso-config.js';
+import {
+  SSO_CONFIG_COMMENTS,
+  ssoConfig,
+  variablePrefix,
+  type SsoConfigComments,
+} from './sso-config.js';
 
 /** A translation function: the page passes the plugin's `t`, tests a lookup in the English resources. */
 export type Translate = (
@@ -89,12 +94,20 @@ export function providerPrompt(
     '',
     t('prompt.configIntro'),
     '',
-    ssoConfig({
-      type: input.type,
-      id: input.id,
-      discoveryUrl: input.discoveryUrl,
-      signUp: input.signUp,
-    }),
+    ssoConfig(
+      {
+        type: input.type,
+        id: input.id,
+        discoveryUrl: input.discoveryUrl,
+        signUp: input.signUp,
+      },
+      Object.fromEntries(
+        Object.entries(SSO_CONFIG_COMMENTS).map(([key, text]) => [
+          key,
+          t(`prompt.config.${key}`, { defaultValue: text }),
+        ]),
+      ) as unknown as SsoConfigComments,
+    ),
     '',
     t('prompt.doneProvider'),
   ].join('\n');
@@ -107,8 +120,12 @@ export function providerPrompt(
  * security sections and the sign-in steps this plugin does not provide.
  */
 export function methodPrompt(t: Translate, input: MethodPromptInput): string {
-  // A string literal, as it goes into the configuration: twoFactor({ issuer: 'Acme' }).
-  const appName = `'${input.appName.replace(/['\\]/gu, '\\$&')}'`;
+  // A string literal, as it goes into the configuration: twoFactor({ issuer: 'Acme' }). A line break in the name is
+  // escaped too, or the literal would end at it.
+  const appName = `'${input.appName
+    .replace(/['\\]/gu, '\\$&')
+    .replace(/\r/gu, '\\r')
+    .replace(/\n/gu, '\\n')}'`;
   const values = { appName, origin: input.origin };
   const steps = ['add', 'migration', 'account', 'signIn', 'tests'] as const;
   return [

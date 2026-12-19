@@ -14,6 +14,20 @@ import {
   type AppCommandContextOptions,
 } from './default-context.ts';
 
+// A plugin's own tests check its `nocobase.ejectable` manifest with this, through `@nocobase/app-testing/cli`.
+export {
+  validateEjectableManifest,
+  type EjectableManifestProblem,
+  type EjectableManifestProblemCode,
+} from './lib/plugin-eject-manifest.ts';
+// An application's tests fail with this when `nocobase plugin eject --check` would.
+export {
+  checkEjectedCopies,
+  type EjectCheckProblem,
+  type EjectCheckProblemCode,
+  type EjectCheckReport,
+} from './lib/plugin-eject-check.ts';
+
 export interface BindAppCommandOptions extends AppCommandContextOptions {
   /**
    * The id the runner would register the command under, colon-separated: `app:orders:export` for an application's

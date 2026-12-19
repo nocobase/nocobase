@@ -45,10 +45,17 @@
   },
   "i18n": { "en": "Languages", "zh": "多语言", "ja": "多言語" },
   "users": { "en": "Users", "zh": "用户", "ja": "ユーザー" },
+  "organization": { "en": "Organization", "zh": "组织", "ja": "組織" },
   "authentication": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "auth": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "session": { "en": "Authentication", "zh": "认证", "ja": "認証" },
+  "auth-ldap": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "api-keys": { "en": "API keys", "zh": "API 密钥", "ja": "API キー" },
+  "table-views": {
+    "en": "Table settings",
+    "zh": "表格设置",
+    "ja": "テーブル設定"
+  },
   "authorization": { "en": "Permissions", "zh": "权限", "ja": "権限" },
   "authz": { "en": "Permissions", "zh": "权限", "ja": "権限" },
   "acl": { "en": "Permissions", "zh": "权限", "ja": "権限" },
@@ -73,7 +80,7 @@
   "files": { "en": "Files", "zh": "文件", "ja": "ファイル" },
   "backup": { "en": "Backup", "zh": "备份", "ja": "バックアップ" },
   "drive": { "en": "Files", "zh": "文件", "ja": "ファイル" },
-  "mail": { "en": "Mail", "zh": "邮件", "ja": "メール" },
+  "mail": { "en": "Mailboxes", "zh": "邮箱", "ja": "メールボックス" },
   "mailer": { "en": "Mail", "zh": "邮件", "ja": "メール" },
   "notification": { "en": "Notifications", "zh": "通知", "ja": "通知" },
   "notifications": { "en": "Notifications", "zh": "通知", "ja": "通知" },
@@ -105,6 +112,11 @@
     "ja": "バックグラウンドジョブ"
   },
   "queue": {
+    "en": "Background jobs",
+    "zh": "后台任务",
+    "ja": "バックグラウンドジョブ"
+  },
+  "worker-thread": {
     "en": "Background jobs",
     "zh": "后台任务",
     "ja": "バックグラウンドジョブ"
@@ -215,16 +227,6 @@
     "ja": "アプリテンプレート"
   },
   "app-template-default": {
-    "en": "App templates",
-    "zh": "应用模板",
-    "ja": "アプリテンプレート"
-  },
-  "app-template-examples": {
-    "en": "App templates",
-    "zh": "应用模板",
-    "ja": "アプリテンプレート"
-  },
-  "examples": {
     "en": "App templates",
     "zh": "应用模板",
     "ja": "アプリテンプレート"

@@ -9,7 +9,14 @@ const koKR: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
-  settings,
+  settings: {
+    ...settings,
+    members: {
+      ...settings.members,
+      onlyTypes: '이 역할은 다음에만 부여할 수 있습니다: {{types}}.',
+      typeNotAllowed: '이 역할은 다음에 부여할 수 없습니다: {{type}}.',
+    },
+  },
   permissionSets: {
     builtIn: {
       root: '시스템 관리자',
@@ -24,6 +31,7 @@ const koKR: LocaleResource<typeof enUS> = {
     other: '기타',
   },
   options: {
+    roles: auditLabels.options.roles,
     defaultAndSharing: '기본 데이터 범위 사용',
     actions: {
       assign: '할당 관리',

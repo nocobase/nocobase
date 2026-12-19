@@ -87,8 +87,75 @@ describe('user invitations', () => {
     await testDatabase.destroy();
   });
 
+  it('matches a reserved email exactly even behind more than a page of similar names', async () => {
+    for (let n = 0; n < 101; n++)
+      await insertUser('new' + n, 'ann@example.com');
+    await expect(
+      service.invite({ emails: ['ANN@example.com'], invitedBy: 'ann' }),
+    ).resolves.toEqual([
+      { email: 'ann@example.com', outcome: 'existingUser', userId: 'ann' },
+    ]);
+    await database
+      .connection()
+      .query.updateTable('user')
+      .set({ deletedAt: new Date() })
+      .where('id', '=', 'ann')
+      .execute();
+    await expect(
+      service.invite({ emails: ['ann@example.com'], invitedBy: 'ann' }),
+    ).rejects.toMatchObject({ code: 'USER_IDENTITY_CONFLICT' });
+    expect(mail).toHaveLength(0);
+  });
+  it('rejects unknown roles before sending', async () => {
+    await expect(
+      service.invite({
+        emails: ['new@example.com'],
+        invitedBy: 'ann',
+        roleScopes: { app: ['missing'] },
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_ROLE_SCOPE_VALUE' });
+    expect(mail).toHaveLength(0);
+  });
   const tokenOf = (email: InvitationEmail) =>
     /\/main\/invite\/([\w-]+)/u.exec(email.text)?.[1] ?? '';
+
+  it.each(['revoke', 'resend'] as const)(
+    'rejects a stale %s write after acceptance commits',
+    async (action) => {
+      await service.invite({ emails: ['new@example.com'], invitedBy: 'ann' });
+      const connection = database.connection();
+      const token = tokenOf(mail[0]!);
+      const pending = await invitationStore.findInvitation(connection, {
+        tokenHash: hashToken(token),
+      });
+      if (pending?.status !== 'pending')
+        throw new Error('Expected a pending invitation');
+
+      const accepted = await service.acceptInvitation({
+        token,
+        name: 'New',
+        password: 'secret-password',
+      });
+      // Resume the writer after its precheck, with the original pending snapshot.
+      await expect(
+        invitationStore.updateInvitation(
+          connection,
+          pending.id,
+          action === 'revoke'
+            ? { status: 'revoked' }
+            : { tokenHash: hashToken('replacement') },
+        ),
+      ).rejects.toMatchObject({ code: 'INVITATION_CLOSED', status: 409 });
+      expect(
+        await invitationStore.findInvitation(connection, { id: pending.id }),
+      ).toMatchObject({
+        status: 'accepted',
+        acceptedUserId: accepted.userId,
+        tokenHash: pending.tokenHash,
+      });
+    },
+  );
+
   it('bounds slow batch delivery and omits queued links that were revoked or rotated', async () => {
     const send = vi.fn((email: InvitationEmail) =>
       email.to === 'batch-0@example.test'
@@ -160,7 +227,7 @@ describe('user invitations', () => {
   });
 
   it.each([true, false])(
-    'uses the request origin without publicOrigin and accepts the link when mail succeeds: %s',
+    'keeps a request-derived origin out of email even with a mailer: %s',
     async (emailAvailable) => {
       const local = createUserManagementService({
         database,
@@ -183,9 +250,9 @@ describe('user invitations', () => {
         origin: ORIGIN,
       });
       if (result.outcome !== 'invited') throw new Error('Expected invitation');
-      expect(result.emailSent).toBe(emailAvailable);
+      expect(result.emailSent).toBe(false);
       expect(result.inviteUrl).toContain(`${ORIGIN}/main/invite/`);
-      if (emailAvailable) expect(mail[0].text).toContain(result.inviteUrl);
+      expect(mail).toEqual([]);
       const token = result.inviteUrl?.split('/').at(-1) ?? '';
       const joined = await local.acceptInvitation({
         token,
@@ -199,6 +266,27 @@ describe('user invitations', () => {
       expect(Boolean(account?.emailVerified)).toBe(false);
     },
   );
+
+  it('rejects unsafe link protocols before storing an invitation', async () => {
+    const local = createUserManagementService({
+      database,
+      users: userAdministration(database.connection()),
+      roleScopes: createUserRoleScopeRegistry(),
+      site: {
+        publicOrigin: 'ftp://invalid.example',
+        publicBasePath: '/main',
+        appTitle: 'Test',
+      },
+    });
+    await expect(
+      local.invite({
+        emails: ['invalid@example.test'],
+        invitedBy: 'ann',
+        origin: ORIGIN,
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_INVITATION' });
+    expect(await local.listInvitations()).toEqual([]);
+  });
 
   it('prefers the configured origin over the request origin', async () => {
     const [result] = await service.invite({
@@ -280,6 +368,8 @@ describe('user invitations', () => {
       email: 'new@example.com',
       inviterName: 'Ann',
       summary: ['Apollo'],
+      // The accept page checks the new password against the rules the account service enforces.
+      passwordPolicy: { minLength: 10, maxLength: 64 },
     });
     const result = await service.acceptInvitation({
       token,
@@ -713,6 +803,7 @@ function userAdministration(
     connection: DatabaseConnection,
   ): UserAdministrationService => ({
     withConnection: (next) => create(next),
+    passwordPolicy: () => Promise.resolve({ minLength: 10, maxLength: 64 }),
     async list(input = {}) {
       const rows = await connection.query
         .selectFrom('user')

@@ -22,6 +22,7 @@ import { resolveLocalesContribution } from '@nocobase/i18n';
 import { I18nProvider, NamespaceScope } from '@nocobase/i18n/client';
 import {
   createTestI18nRuntime,
+  type TestApplicationResources,
   type TestNamespaceResources,
 } from '@nocobase/i18n/testing';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -79,6 +80,13 @@ export interface RenderWithAppOptions {
   readonly services?: (app: ClientApplication) => void;
   /** Translations of namespaces besides the plugins' own, keyed by package name. */
   readonly namespaces?: Readonly<Record<string, TestNamespaceResources>>;
+  /**
+   * The application's namespace and translations, as `{ namespace: packageMetadata.name, resources: locales }`: what
+   * `APP_NS` names and what every other namespace falls back to, as in a running application. A page an application
+   * ejected from a plugin reads the keys the application added to its copy from here, with `{ ns: APP_NS }`. Its
+   * locales decide which languages are on offer.
+   */
+  readonly application?: TestApplicationResources;
   /** The locale the page renders in; `en-US` by default. */
   readonly locale?: string;
   /**
@@ -163,6 +171,7 @@ export async function renderWithApp(
     );
     const i18n = await createTestI18nRuntime({
       ...(options.locale ? { locale: options.locale } : {}),
+      ...(options.application ? { application: options.application } : {}),
       ...(options.strictTranslations === undefined
         ? {}
         : { strict: options.strictTranslations }),

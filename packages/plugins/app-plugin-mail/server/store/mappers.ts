@@ -64,7 +64,7 @@ export function toAccountRow(
     displayName: account.displayName,
     credentialReference: account.credentialReference,
     authorizationSubject: account.authorizationSubject,
-    scopes: JSON.stringify(account.scopes),
+    scopes: account.scopes,
     status: account.status,
     initialSyncReceivedAfter: account.initialSyncReceivedAfter ?? null,
     automaticSyncIntervalMinutes:
@@ -207,14 +207,14 @@ export function toMessageRow(
       .filter(Boolean)
       .join(' '),
     sender: jsonOrNull(message.from),
-    recipients: JSON.stringify({
+    recipients: {
       to: message.to,
       cc: message.cc,
       bcc: message.bcc,
-    }),
-    replyTo: JSON.stringify(message.replyTo),
+    },
+    replyTo: message.replyTo,
     inReplyTo: message.inReplyTo,
-    references: JSON.stringify(message.references),
+    references: message.references,
     subject: message.subject,
     preview: message.preview,
     text: message.text,
@@ -225,11 +225,13 @@ export function toMessageRow(
     read: message.read,
     starred: message.starred,
     draft: message.draft,
-    attachments: JSON.stringify(message.attachments),
+    attachments: message.attachments,
     note: local?.note ?? null,
     todo: local?.todo ?? false,
     draftConflict: jsonOrNull(message.draftConflict),
-    draftSource: jsonOrNull(message.draftSource),
+    draftSource: message.draftSource
+      ? JSON.stringify(message.draftSource)
+      : null,
     remoteDraftFingerprint: message.remoteDraftFingerprint ?? null,
     createdAt,
     updatedAt,
@@ -364,7 +366,7 @@ export function toSyncRunRow(run: MailSyncRun): SyncRunRow {
       run.status === 'pending' || run.status === 'running'
         ? run.accountId
         : null,
-    policy: JSON.stringify(run.policy),
+    policy: run.policy,
     baselineCursor: jsonOrNull(run.baselineCursor),
     changeCursor: jsonOrNull(run.changeCursor),
     error: jsonOrNull(run.error),

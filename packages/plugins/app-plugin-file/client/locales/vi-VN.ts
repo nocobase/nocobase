@@ -3,14 +3,44 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
+  listFeedback: {
+    clear: 'Xóa bộ lọc',
+    loading: 'Đang tải',
+    refreshFailed: 'Làm mới thất bại; đang hiển thị dữ liệu cũ',
+    retry: 'Thử lại',
+    retrying: 'Đang thử lại…',
+    signIn: 'Đăng nhập',
+    empty: 'Chưa có dữ liệu',
+    noResults: 'Không có kết quả',
+    forbidden: 'Bị từ chối truy cập',
+    unauthenticated: 'Phiên đã hết hạn',
+    failed: 'Không thể tải danh sách',
+  },
+  pendingFeedback: {
+    longWait: 'Việc này đang lâu hơn bình thường. Bạn có thể tiếp tục chờ.',
+    working: 'Đang xử lý…',
+  },
+  status: {
+    loading: 'Đang tải',
+    refreshing: 'Đang làm mới',
+  },
   storage: {
     title: 'Lưu trữ tệp',
     navDescription: 'Nơi lưu các tệp đã tải lên và những tính năng lưu tệp',
     description: 'Xem cấu hình lưu trữ và các tính năng sử dụng từng ổ đĩa.',
     checkAction: 'Kiểm tra lưu trữ',
-    loading: 'Đang tải lưu trữ tệp…',
-    loadFailed: 'Không thể tải lưu trữ tệp.',
-    retry: 'Thử lại',
+    refresh: 'Làm mới',
+    refreshErrors: {
+      failed: 'Làm mới không thành công. Đang hiển thị dữ liệu tải lần trước.',
+      forbidden:
+        'Bạn không còn quyền xem lưu trữ tệp. Đang hiển thị dữ liệu tải lần trước.',
+      unauthenticated:
+        'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để làm mới. Đang hiển thị dữ liệu tải lần trước.',
+    },
+    justNow: 'vừa xong',
+    back: 'Quay lại lưu trữ tệp',
+    emptyDisks:
+      'Chưa cấu hình ổ đĩa nào. Thêm ổ đĩa trong `drive.disks` của `config.yml` rồi triển khai lại.',
     tabs: { disks: 'Lưu trữ', usages: 'Tính năng' },
     hints: {
       title_one: '{{count}} thông báo',
@@ -33,9 +63,9 @@ const viVN: LocaleResource<typeof enUS> = {
       setting: 'Thiết lập',
       value: 'Giá trị hiện tại',
       source: 'Nguồn',
+      actions: 'Thao tác',
     },
     default: 'Mặc định',
-    details: 'Chi tiết',
     usageCount_one: '{{count}} tính năng',
     usageCount_other: '{{count}} tính năng',
     drivers: {
@@ -48,6 +78,8 @@ const viVN: LocaleResource<typeof enUS> = {
       inApp: '{{path}} (trong thư mục ứng dụng)',
       outsideApp: 'Ngoài thư mục ứng dụng',
       bucketMissing: 'chưa đặt bucket',
+      endpoint: 'endpoint {{host}}',
+      domain: 'tên miền {{host}}',
       unknown: 'Đặt trong mã',
     },
     visibility: {
@@ -62,7 +94,6 @@ const viVN: LocaleResource<typeof enUS> = {
       public: 'URL công khai',
       signed: 'URL có chữ ký, có thời hạn',
     },
-    sizeMb: '{{size}} MB',
     status: {
       ok: 'Đọc ghi bình thường',
       failed: 'Kiểm tra thất bại',
@@ -96,10 +127,38 @@ const viVN: LocaleResource<typeof enUS> = {
     howToChange: 'Cách thay đổi',
     howToChangeNote:
       'Cũng hỗ trợ Alibaba Cloud OSS (`oss`) và driver tùy chỉnh. Triển khai lại sau khi thay đổi, và nâng giới hạn kích thước nội dung yêu cầu của reverse proxy lên ít nhất bằng kích thước tệp tối đa.',
+    snippet: {
+      copy: 'Sao chép',
+      copied: 'Đã sao chép',
+      copyFailed: 'Không sao chép được',
+      default: 'tệp tải lên mới được lưu ở đây; tệp hiện có không bị di chuyển',
+      location: 'thư mục, tương đối với thư mục ứng dụng',
+      endpoint: 'chỉ dành cho dịch vụ tương thích S3',
+      ossRegion: 'luôn có dạng oss-<region>',
+      ossDomain: 'tên miền HTTPS tùy chỉnh, không bắt buộc',
+      custom: 'trình điều khiển của ổ đĩa này được định nghĩa trong mã',
+      maxFileSize: 'kích thước tối đa của một tệp, tính bằng MB',
+      s3Credentials:
+        'bỏ qua để dùng chuỗi thông tin xác thực mặc định của AWS SDK, chẳng hạn vai trò IAM',
+      ossCredentials:
+        'hoặc dùng provider: aliyun-ecs-ram-role thay cho khóa, không dùng cả hai',
+    },
     check: {
       title: 'Kiểm tra',
       run: 'Kiểm tra',
       rerun: 'Kiểm tra lại',
+      all: 'Kiểm tra tất cả ổ đĩa',
+      allRunning: 'Đang kiểm tra ổ đĩa…',
+      runDisk: 'Kiểm tra {{disk}}',
+      announce: '{{disk}}: {{result}}',
+      announceAll:
+        'Đã kiểm tra tất cả ổ đĩa. Đạt: {{ok}}. Không đạt hoặc không chạy được: {{failed}}.',
+      leftBehind: 'Tệp tạm {{key}} vẫn còn trên ổ đĩa. Hãy xóa thủ công.',
+      stepStatus: {
+        passed: 'Đạt',
+        failed: 'Không đạt',
+        skipped: 'Bỏ qua',
+      },
       running: 'Đang kiểm tra…',
       failed: 'Không thể chạy kiểm tra.',
       never:
@@ -142,7 +201,8 @@ const viVN: LocaleResource<typeof enUS> = {
     diskConfigDefault: '{{path}} → Mặc định ({{disk}})',
     plugin: 'Plugin {{plugin}}',
     application: 'Ứng dụng',
-    filesValue: '{{files}} tệp · {{size}}',
+    filesValue_one: '{{files}} tệp · {{size}}',
+    filesValue_other: '{{files}} tệp · {{size}}',
     filesUnavailable: 'Không thể đếm',
     empty: {
       title: 'Chưa có tính năng nào lưu tệp',

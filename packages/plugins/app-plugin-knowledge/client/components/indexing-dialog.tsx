@@ -1,3 +1,4 @@
+import { actionAccess } from '@nocobase/authorization/core/access';
 import {
   ApiClientError,
   createUuid,
@@ -100,7 +101,7 @@ function PageLeaveGuard({
   useNavigationGuard(guard);
   return null;
 }
-const resource = { type: 'settings', id: 'kb.indexing' };
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -311,8 +312,8 @@ function SettingsEditor({
   const notify = useNotify();
   const forms = useIndexingForms();
   const liveRef = useMounted();
-  const configure = useCan({ resource, action: 'configure' });
-  const rebuild = useCan({ resource, action: 'rebuild' });
+  const configure = useCan(actionAccess('kb.indexing', 'manage'));
+  const rebuild = useCan(actionAccess('kb.indexing', 'rebuild'));
   const [baseline, setBaseline] = useState(initial);
   const canConfigure = configure.can && baseline.capabilities.configure;
   const canRebuild = rebuild.can && baseline.capabilities.rebuild;
@@ -847,7 +848,7 @@ function OpenedDialog(
   },
 ): ReactElement {
   const { t } = useTranslation(ACCESS_NAMESPACE);
-  const read = useCan({ resource, action: 'read' });
+  const read = useCan(actionAccess('kb.indexing', 'read'));
   const settings = useKnowledgeIndexingSettings(read.can);
   const instances = useKnowledgeIndexingInstances(read.can);
   const status = useKnowledgeIndexingStatus(read.can);

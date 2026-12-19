@@ -4,7 +4,7 @@ import { cn } from 'cn';
 import { Loader2Icon } from 'lucide-react';
 
 function Spinner(inputProps: React.ComponentProps<'svg'>): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-agents');
   const { className, ...props } = inputProps;
 
   return (
