@@ -42,11 +42,13 @@ async function createAppWithInstalledPlugin({
   client = true,
   server = true,
   skills = true,
+  pluginName = 'audit-log',
   pluginPolicy,
 }: {
   client?: boolean;
   server?: boolean;
   skills?: boolean;
+  pluginName?: string;
   pluginPolicy?: string;
 } = {}): Promise<string> {
   const appRoot = await mkdtemp(
@@ -71,14 +73,14 @@ async function createAppWithInstalledPlugin({
     appRoot,
     'node_modules',
     '@nocobase',
-    'app-plugin-audit-log',
+    `app-plugin-${pluginName}`,
   );
   await mkdir(pluginRoot, { recursive: true });
   await writeFile(
     path.join(pluginRoot, 'package.json'),
     `${JSON.stringify(
       {
-        name: '@nocobase/app-plugin-audit-log',
+        name: `@nocobase/app-plugin-${pluginName}`,
         version: '1.0.0',
         exports: {
           ...(client ? { './client': './client/index.js' } : {}),
@@ -1578,6 +1580,82 @@ describe('app plugin register command', () => {
     );
   });
 
+  it.each(['approval', 'task-center'])(
+    'refuses first registration of deprecated %s and recommends approvals',
+    async (pluginName) => {
+      const appRoot = await createAppWithInstalledPlugin({
+        pluginName,
+        pluginPolicy: 'deprecated',
+        skills: false,
+      });
+      const packageName = `@nocobase/app-plugin-${pluginName}`;
+      const manifest = path.join(appRoot, 'package.json');
+      // Installation alone does not count as a runtime registration.
+      const original = JSON.stringify({
+        dependencies: { [packageName]: '^1.0.0' },
+      });
+      await writeFile(manifest, original);
+      const args = [packageName, '--dir', appRoot, '--no-install', '--json'];
+      const previousExitCode = process.exitCode;
+      try {
+        const refused = await runCommand(config, 'plugin:register', args);
+        expect(JSON.parse(refused.stdout)).toMatchObject({
+          ok: false,
+          error: {
+            code: 'PLUGIN_DEPRECATED',
+            suggestions: [
+              {
+                message: expect.stringContaining(
+                  '@nocobase/app-plugin-approvals',
+                ),
+              },
+              { message: expect.stringContaining('--allow-deprecated') },
+            ],
+          },
+        });
+      } finally {
+        process.exitCode = previousExitCode;
+      }
+      expect(await readFile(manifest, 'utf8')).toBe(original);
+      expect(existsSync(path.join(appRoot, 'server/plugins.ts'))).toBe(false);
+      const allowed = await runCommand(config, 'plugin:register', [
+        ...args,
+        '--allow-deprecated',
+      ]);
+      expect(JSON.parse(allowed.stdout)).toMatchObject({ status: 'success' });
+      const repeated = await runCommand(config, 'plugin:register', args);
+      expect(JSON.parse(repeated.stdout)).toMatchObject({
+        status: 'success-noop',
+      });
+    },
+  );
+
+  it('keeps a deprecated Skills-only plugin enabled after explicit registration', async () => {
+    const appRoot = await createAppWithInstalledPlugin({
+      client: false,
+      server: false,
+      pluginPolicy: 'deprecated',
+    });
+    const args = ['audit-log', '--dir', appRoot, '--no-install'];
+    await expect(
+      runCommand(config, 'plugin:register', args),
+    ).rejects.toMatchObject({
+      errorCode: 'PLUGIN_DEPRECATED',
+    });
+    expect(existsSync(path.join(appRoot, '.agents/skills'))).toBe(false);
+    await runCommand(config, 'plugin:register', [
+      ...args,
+      '--allow-deprecated',
+    ]);
+    const repeated = await runCommand(config, 'plugin:register', [
+      ...args,
+      '--json',
+    ]);
+    expect(JSON.parse(repeated.stdout)).toMatchObject({
+      status: 'success-noop',
+    });
+  });
+
   it('warns when registering or inspecting a deprecated plugin', async () => {
     const appRoot = await createAppWithInstalledPlugin({
       pluginPolicy: 'deprecated',
@@ -1590,6 +1668,7 @@ describe('app plugin register command', () => {
       '--dir',
       appRoot,
       '--no-install',
+      '--allow-deprecated',
       '--dry-run',
       '--json',
     ]);
@@ -1605,6 +1684,7 @@ describe('app plugin register command', () => {
       '--dir',
       appRoot,
       '--no-install',
+      '--allow-deprecated',
       '--json',
     ]);
     expect(JSON.parse(registered.stdout)).toMatchObject({

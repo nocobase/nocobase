@@ -172,6 +172,7 @@ export default class PluginRegister extends AppCommand {
     app: Interfaces.OptionFlag<string | undefined>;
     'workspace-root': Interfaces.OptionFlag<string | undefined>;
     version: Interfaces.OptionFlag<string | undefined>;
+    'allow-deprecated': Interfaces.BooleanFlag<boolean>;
     disabled: Interfaces.BooleanFlag<boolean>;
     'no-install': Interfaces.BooleanFlag<boolean>;
     'no-skills': Interfaces.BooleanFlag<boolean>;
@@ -191,6 +192,10 @@ export default class PluginRegister extends AppCommand {
     version: Flags.string({
       description:
         'Version range to install. Defaults to workspace:^ in workspace mode, otherwise the declared range or the latest published version for a new plugin.',
+    }),
+    'allow-deprecated': Flags.boolean({
+      default: false,
+      description: 'Allow first-time registration of deprecated plugins.',
     }),
     disabled: Flags.boolean({
       default: false,
@@ -264,6 +269,7 @@ export default class PluginRegister extends AppCommand {
       readonly app?: string;
       readonly 'workspace-root'?: string;
       readonly version?: string;
+      readonly 'allow-deprecated': boolean;
       readonly disabled: boolean;
       readonly 'no-install': boolean;
       readonly 'no-skills': boolean;
@@ -286,13 +292,12 @@ export default class PluginRegister extends AppCommand {
         `${packageName} is registered. Run plugin unregister to keep it preinstalled.`,
       );
     }
-    if (
-      flags.disabled &&
-      Object.hasOwn(
-        (await readAppPackage(appRoot)).dependencies ?? {},
-        packageName,
-      )
-    ) {
+    // Installation can add a dependency, which by itself enables a Skills-only plugin.
+    const wasDependency = Object.hasOwn(
+      (await readAppPackage(appRoot)).dependencies ?? {},
+      packageName,
+    );
+    if (flags.disabled && wasDependency) {
       await checkRetainedPluginReferences(
         appRoot,
         await planPluginUnregistration({ appRoot, packageName }),
@@ -317,6 +322,27 @@ export default class PluginRegister extends AppCommand {
 
     const manifest = await readManifest(installed.directory);
     if (manifest.nocobase?.pluginPolicy === 'deprecated') {
+      if (
+        !flags['allow-deprecated'] &&
+        !(wasDependency && hasNoRuntimeEntries(manifest)) &&
+        !(await resolveRegisteredPluginNames(appRoot)).includes(packageName)
+      ) {
+        const replacement =
+          packageName === '@nocobase/app-plugin-approval' ||
+          packageName === '@nocobase/app-plugin-task-center'
+            ? 'Use @nocobase/app-plugin-approvals instead.'
+            : 'Check the plugin documentation for a supported replacement.';
+        throw new CommandError(
+          `${packageName} is deprecated and was not registered.`,
+          {
+            code: 'PLUGIN_DEPRECATED',
+            suggestions: [
+              replacement,
+              'To register it anyway, rerun the command with --allow-deprecated.',
+            ],
+          },
+        );
+      }
       this.warn(
         `${packageName} is deprecated (nocobase.pluginPolicy: deprecated). Existing applications can continue using it, but it is not recommended for new applications or features.`,
       );
@@ -625,7 +651,11 @@ async function isSkillsOnly(
 ): Promise<boolean> {
   const directory = await installedPluginDirectory(appRoot, packageName);
   if (directory === undefined) return false;
-  const exports = (await readManifest(directory)).exports ?? {};
+  return hasNoRuntimeEntries(await readManifest(directory));
+}
+
+function hasNoRuntimeEntries(manifest: PluginManifest): boolean {
+  const exports = manifest.exports ?? {};
   return ['./client', './server', './cli'].every(
     (entry) => exports[entry] == null,
   );

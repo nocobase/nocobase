@@ -137,6 +137,8 @@ A command name nested with `:`, such as `export:csv`, sits in a nested topic, `a
 
 `plugin register` places enabled plugins in `dependencies`. With `--disabled` it installs the plugin in `devDependencies` and synchronizes Skills. Registering again moves an old `devDependencies` declaration into `dependencies`; without `--version` an ordinary application keeps the declared range. `--no-install` fixes the manifest without running the package manager, leaving the lockfile to the caller. The CLI parses and edits the client, server and CLI composition roots and formats them with the application's Prettier when available. Registration works without an application TypeScript installation.
 
+The first registration of a plugin marked `nocobase.pluginPolicy: "deprecated"` requires `--allow-deprecated`, including with `--disabled`. The CLI checks the installed manifest before editing the registration lists or copying Skills. The package manager may already have added the dependency. Existing registrations can be repeated or updated without the flag.
+
 `plugin update` upgrades one plugin, given by full name or short name, or every registered plugin when no name is given, and then synchronizes its Skills.
 
 `plugin eject` copies one page or API endpoint of an installed plugin into the application, where the copy takes the place of the plugin's. A plugin lists what can be ejected under `nocobase.ejectable` in its `package.json`, `{ "client": { "<route name>": "client/<file>" }, "server": { "<operationId>": "server/<file>" } }`; the command reads that manifest and the listed files and never runs plugin code. A copy goes to `client/overrides/<package>/` or `server/overrides/<package>/` at the path it has in the plugin, below a first line recording its origin:
