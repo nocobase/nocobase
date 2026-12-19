@@ -70,6 +70,8 @@ const deDE: LocaleResource<typeof enUS> = {
     refreshing: 'Wird aktualisiert',
   },
   management: {
+    outcomeRetryRefused:
+      'Der erneute Versuch, zuletzt zu speichern, wurde aus dem unten genannten Grund abgelehnt. Ob das frühere Speichern erfolgreich war, ist daher weiterhin unbekannt. Prüfen Sie zuerst die Benutzerliste. Wenn der Eintrag dort fehlt, wählen Sie „Nicht gespeichert, weiter“, um das Formular zu bearbeiten und erneut zu speichern.',
     assignRoleRequired:
       'Beim Anlegen eines Benutzers werden auch seine Rollen festgelegt, und Sie dürfen keine Rollen zuweisen. Bitten Sie einen Administrator um diese Berechtigung.',
     createdAt: 'Erstellt',
@@ -93,6 +95,12 @@ const deDE: LocaleResource<typeof enUS> = {
     resetPasswordTitle: 'Passwort von „{{name}}“ zurücksetzen?',
     showPassword: 'Passwort anzeigen',
     errors: {
+      roleScopeRequired:
+        'Wählen Sie für jeden erforderlichen Rollenbereich eine Rolle.',
+      invalidRoleScopeValue:
+        'Eine der ausgewählten Rollen kann hier nicht vergeben werden. Laden Sie die Seite neu und wählen Sie erneut.',
+      roleScopeNotFound:
+        'Ein Rollenbereich existiert nicht mehr. Laden Sie die Seite neu und versuchen Sie es erneut.',
       deletionNotConfigured:
         'Diese Anwendung unterstützt das Löschen von Benutzern nicht. Deaktivieren Sie das Konto stattdessen.',
       emailConflict:
@@ -127,7 +135,6 @@ const deDE: LocaleResource<typeof enUS> = {
     assignedRoles: 'Zugewiesene Rollen',
     backToSource: 'Zur vorherigen Seite zurückkehren',
     cancel: 'Abbrechen',
-    clear: 'Filter zurücksetzen',
     confirm: 'Bestätigen',
     conflict:
       'Die Anfrage steht im Konflikt mit den aktuellen Daten. Prüfen Sie den neuesten Datensatz, bevor Sie es erneut versuchen.',
@@ -154,7 +161,7 @@ const deDE: LocaleResource<typeof enUS> = {
     invalidEmail: 'Geben Sie eine gültige E-Mail-Adresse ein',
     invalidRequest:
       'Einige Werte sind ungültig. Prüfen Sie Ihre Eingaben oder Filter und versuchen Sie es erneut.',
-    listChanged: 'Die Liste hat sich geändert. Bitte erneut versuchen.',
+    listChanged: 'Die Liste hat sich geändert. Versuchen Sie es erneut.',
     loading: 'Wird geladen',
     missing: 'Dieser Datensatz existiert nicht oder wurde gelöscht.',
     name: 'Name',
@@ -197,17 +204,20 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     userSearch: 'Namen, Benutzernamen oder E-Mail-Adressen suchen',
     outcomeUnresolved:
-      'Das Ergebnis eines früheren Speicherns in diesem Formular ist unbekannt, und die Eingaben sind nicht mehr vorhanden. Prüfe zuerst in der Benutzerliste, ob gespeichert wurde. Falls nicht, wähle „Nicht gespeichert, weiter“, um das Formular neu auszufüllen.',
+      'Das Ergebnis eines früheren Speicherns in diesem Formular ist unbekannt, und die Eingaben sind nicht mehr vorhanden. Prüfen Sie zuerst in der Benutzerliste, ob gespeichert wurde. Falls nicht, wählen Sie „Nicht gespeichert, weiter“, um das Formular neu auszufüllen.',
     outcomeNotSaved: 'Nicht gespeichert, weiter',
     username: 'Benutzername',
     usernameHint:
       '3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
     outcomeUnknown:
-      'Das Ergebnis des letzten Speicherns ist unbekannt; deine Eingaben bleiben erhalten. Versuche es erneut, um denselben Inhalt noch einmal zu senden, oder prüfe in der Benutzerliste, ob gespeichert wurde.',
+      'Das Ergebnis des letzten Speicherns ist unbekannt; Ihre Eingaben bleiben erhalten. Versuchen Sie es erneut, um denselben Inhalt noch einmal zu senden, oder prüfen Sie in der Benutzerliste, ob gespeichert wurde.',
     users: 'Benutzer',
     usersDescription: 'Konten, Zugriffe und aktive Sitzungen verwalten.',
   },
   invitations: {
+    tooManyEmails: 'Laden Sie höchstens {{max}} Adressen auf einmal ein.',
+    assignRoleRequired:
+      'Neue Konten benötigen eine Rolle, und Sie haben keine Berechtigung, Rollen zuzuweisen. Bitten Sie einen Administrator um diese Berechtigung.',
     actionFailed: 'Die Einladung konnte nicht aktualisiert werden',
     actionsFor: 'Aktionen für die Einladung an {{email}}',
     copyLink: 'Link kopieren',
@@ -288,6 +298,8 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed:
+      'Einige ausgewählte Personen konnten nicht geladen werden.',
     types: {
       users: 'Bestimmte Benutzer',
       role: 'Benutzer mit einer Rolle',
@@ -345,45 +357,50 @@ const deDE: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
-    title: 'Nimm die Einladung an',
+    passwordTooLong: 'Das Passwort darf höchstens {{max}} Zeichen haben.',
+    signInFailed:
+      'Ihr Konto wurde erstellt, aber die Anmeldung ist fehlgeschlagen.',
+    summarySeparator: ', ',
+    title: 'Einladung annehmen',
     language: 'Sprache',
     description: '{{inviter}} hat Sie eingeladen.',
-    summary: 'Sie werden auch beitreten: {{items}}',
+    summary: 'Sie treten außerdem bei: {{items}}',
     loading: 'Die Einladung wird geladen…',
     email: 'E-Mail',
     name: 'Name',
     username: 'Benutzername (optional)',
     outcomeUnknown:
-      'Wir konnten nicht bestätigen, ob dein Konto erstellt wurde. Deine Eingaben bleiben erhalten. Versuche es erneut, um dieselben Angaben noch einmal zu senden; dabei entsteht nie ein zweites Konto.',
+      'Wir konnten nicht bestätigen, ob Ihr Konto erstellt wurde. Ihre Eingaben bleiben erhalten. Versuchen Sie es erneut, um dieselben Angaben noch einmal zu senden; dabei entsteht nie ein zweites Konto.',
     usernameHint:
-      'Du kannst dich mit diesem Benutzernamen anmelden. 3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
+      'Sie können sich mit diesem Benutzernamen anmelden. 3–30 Zeichen: nur englische Buchstaben, Ziffern, Unterstriche (_) und Punkte (.).',
     password: 'Passwort',
     nameRequired: 'Geben Sie Ihren Namen ein.',
-    passwordTooShort: 'Das Passwort benötigt mindestens {{min}} Zeichen.',
+    passwordTooShort: 'Das Passwort muss mindestens {{min}} Zeichen haben.',
     submit: 'Konto erstellen und beitreten',
     join: 'Einladung annehmen',
-    submitting: 'Beitritt…',
+    submitting: 'Wird beigetreten…',
     signedIn:
       'Sie sind als {{name}} angemeldet. Melden Sie sich ab, um diese Einladung mit einem neuen Konto anzunehmen.',
     signOut: 'Abmelden',
     signOutFailed: 'Abmeldung konnte nicht durchgeführt werden.',
     existingAccount:
       'Für diese Adresse gibt es bereits ein Konto. Melden Sie sich damit an, um fortzufahren.',
-    alreadyHaveAccount: 'Du hast schon ein Konto? Anmelden',
-    goToLogin: 'Gehen Sie zur Anmeldung',
+    alreadyHaveAccount: 'Sie haben bereits ein Konto? Anmelden',
+    goToLogin: 'Zur Anmeldung',
+    signOutAndSignIn: 'Abmelden und zur Anmeldung',
     accountCreated:
-      'Dein Konto wurde erstellt. Melde dich an, um fortzufahren.',
+      'Ihr Konto wurde erstellt. Melden Sie sich an, um fortzufahren.',
     errors: {
       notFound: 'Dieser Einladungslink ist ungültig.',
-      expired: 'Diese Einladung ist abgelaufen. Fordern Sie ein neues an.',
+      expired: 'Diese Einladung ist abgelaufen. Fordern Sie eine neue an.',
       accepted: 'Diese Einladung wurde bereits angenommen.',
       revoked: 'Diese Einladung wurde widerrufen.',
       password: 'Das Passwort entspricht nicht den Anforderungen.',
       usernameConflict:
-        'Dieser Name wird bereits als Benutzername oder E-Mail-Adresse verwendet. Wähle einen anderen.',
+        'Dieser Name wird bereits als Benutzername oder E-Mail-Adresse verwendet. Wählen Sie einen anderen.',
       accountConflict:
         'Ein Konto mit dieser Adresse kann nicht erstellt werden.',
-      failed: 'Etwas ist schief gelaufen. Bitte versuchen Sie es erneut.',
+      failed: 'Etwas ist schiefgelaufen. Versuchen Sie es erneut.',
     },
   },
 };

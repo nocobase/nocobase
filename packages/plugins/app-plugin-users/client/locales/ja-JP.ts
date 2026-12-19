@@ -49,7 +49,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     refreshFailed: '更新に失敗しました。以前のデータを表示しています',
     retry: '再試行',
     retrying: '再試行中…',
-    signIn: 'サインイン',
+    signIn: 'ログイン',
     empty: 'データはまだありません',
     noResults: '結果がありません',
     forbidden: 'アクセスが拒否されました',
@@ -68,19 +68,21 @@ const jaJP: LocaleResource<typeof enUS> = {
     refreshing: '更新中',
   },
   management: {
+    outcomeRetryRefused:
+      '前回の保存の再試行は以下の理由で拒否されたため、以前の保存が完了したかどうかはまだ不明です。まずユーザー一覧で確認してください。見つからない場合は「保存されていない、続行」を選んでフォームを編集し、もう一度保存してください。',
     assignRoleRequired:
       'ユーザーを作成するとロールも設定されますが、ロールを割り当てる権限がありません。管理者に権限を依頼してください。',
     createdAt: '作成日',
     delete: '削除',
     deleteHint:
-      'アカウントは削除され、サインインできなくなります。この操作は元に戻せません。',
+      'アカウントは削除され、ログインできなくなります。この操作は元に戻せません。',
     deleteTitle: 'ユーザー「{{name}}」を削除しますか？',
     edit: '編集',
     hidePassword: 'パスワードを隠す',
     moreRoles: '+{{count}}',
     newPassword: '新しいパスワード',
     noRoleDefaultAccess:
-      'ロールが選択されていません。このユーザーにはサインイン済みの全ユーザーに共通するアクセス権が残ります。',
+      'ロールが選択されていません。このユーザーにはログイン済みの全ユーザーに共通するアクセス権が残ります。',
     passwordHint: '{{min}}〜{{max}} 文字で入力してください。',
     refresh: '更新',
     resetPassword: 'パスワードをリセット',
@@ -91,6 +93,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     resetPasswordTitle: '「{{name}}」のパスワードをリセットしますか？',
     showPassword: 'パスワードを表示',
     errors: {
+      roleScopeRequired: '必須のロールスコープごとにロールを選択してください。',
+      invalidRoleScopeValue:
+        '選択したロールの中に、ここでは付与できないものがあります。ページを再読み込みして選び直してください。',
+      roleScopeNotFound:
+        'ロールスコープが存在しなくなりました。ページを再読み込みしてもう一度お試しください。',
       deletionNotConfigured:
         'このアプリケーションではユーザーを削除できません。代わりにアカウントを無効にしてください。',
       emailConflict: 'このメールアドレスは別のアカウントで使用されています。',
@@ -122,7 +129,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     assignedRoles: '割り当て済みロール',
     backToSource: '前のページに戻る',
     cancel: 'キャンセル',
-    clear: 'フィルターをクリア',
     confirm: '確認',
     conflict:
       '現在のデータと競合しています。最新の記録を確認してから再試行してください。',
@@ -131,7 +137,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     denied: 'アクセス権がありません。管理者に連絡してください。',
     disable: '無効化',
     disableHint:
-      'このユーザーはサインインできなくなり、既存のセッションは終了します。',
+      'このユーザーはログインできなくなり、既存のセッションは終了します。',
     disableTitle: 'ユーザー「{{name}}」を無効にしますか？',
     disabled: '無効',
     discardHint: '保存されていない変更は失われます。',
@@ -139,7 +145,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     editUser: 'ユーザーを編集',
     email: 'メールアドレス',
     enable: '有効化',
-    enableHint: 'このユーザーは再びサインインできるようになります。',
+    enableHint: 'このユーザーは再びログインできるようになります。',
     enableTitle: 'ユーザー「{{name}}」を有効にしますか？',
     enabled: '有効',
     failed: 'リクエストを完了できませんでした。再試行してください。',
@@ -155,14 +161,14 @@ const jaJP: LocaleResource<typeof enUS> = {
     newUser: '新規ユーザー',
     noAssignedRoles: 'ロールの割り当てなし',
     noRoleAccess:
-      'このユーザーは引き続きサインインしてアカウントの基本機能を使用できます。ロールによる業務アクセスは付与されていません。',
+      'このユーザーは引き続きログインしてアカウントの基本機能を使用できます。ロールによる業務アクセスは付与されていません。',
     noRolesFound: '該当するロールがありません。',
     password: '初期パスワード',
     passwordPolicy: 'パスワードが現在のパスワードポリシーを満たしていません。',
     required: 'この項目を入力してください',
     retry: '再試行',
     revokeHint:
-      'このアカウントはすべてのブラウザーとデバイスでサインアウトされます。引き続き利用するには再度サインインする必要があります。',
+      'このアカウントはすべてのブラウザーとデバイスでログアウトされます。引き続き利用するには再度ログインする必要があります。',
     revokeRoleHint:
       '表示されているロールによって付与されたアクセス権が削除されます。',
     revokeRoleTitle: '「{{name}}」からロールを取り消しますか？',
@@ -176,8 +182,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     saving: '保存中…',
     searchRoles: 'ロールを検索',
     selectRoles: 'ロールを選択',
-    sessionEnded: 'セッションが終了しました。再度サインインしてください。',
-    signInAgain: '再度サインイン',
+    sessionEnded: 'セッションが終了しました。再度ログインしてください。',
+    signInAgain: '再度ログイン',
     status: 'ステータス',
     total_one: '{{count}} 人のユーザー',
     total_other: '{{count}} 人のユーザー',
@@ -202,6 +208,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       'アカウント、アクセス権、アクティブなセッションを管理します。',
   },
   invitations: {
+    tooManyEmails: '一度に招待できるアドレスは {{max}} 件までです。',
+    assignRoleRequired:
+      '新しいアカウントにはロールが必要ですが、あなたにはロールを割り当てる権限がありません。管理者に権限を依頼してください。',
     actionFailed: '招待を更新できませんでした',
     actionsFor: '{{email}} への招待の操作',
     copyLink: 'リンクをコピー',
@@ -281,6 +290,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: '選択した一部のユーザーを読み込めませんでした。',
     types: {
       users: '指定ユーザー',
       role: 'ロールで指定',
@@ -337,6 +347,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong: 'パスワードは {{max}} 文字以内で入力してください。',
+    signInFailed: 'アカウントは作成されましたが、ログインに失敗しました。',
+    summarySeparator: '、',
     title: '招待を受ける',
     language: '言語',
     description: '{{inviter}} さんがあなたを招待しました。',
@@ -356,19 +369,20 @@ const jaJP: LocaleResource<typeof enUS> = {
     join: '招待を受ける',
     submitting: '参加中…',
     signedIn:
-      '{{name}} としてサインインしています。新しいアカウントでサインアウトしてこの招待を受け入れます。',
-    signOut: 'サインアウト',
-    signOutFailed: 'サインアウトできませんでした。',
+      '{{name}} としてログインしています。新しいアカウントでこの招待を受けるには、先にログアウトしてください。',
+    signOut: 'ログアウト',
+    signOutFailed: 'ログアウトできませんでした。',
     existingAccount:
-      'このアドレスにはすでにアカウントがあります。続行するには、サインインしてください。',
+      'このアドレスにはすでにアカウントがあります。続行するには、ログインしてください。',
     alreadyHaveAccount: 'すでにアカウントをお持ちですか？ログイン',
-    goToLogin: 'サインインに移動',
+    goToLogin: 'ログイン画面へ',
+    signOutAndSignIn: 'ログアウトしてログイン画面へ',
     accountCreated:
-      'アカウントが作成されました。サインインして続行してください。',
+      'アカウントが作成されました。ログインして続行してください。',
     errors: {
       notFound: 'この招待リンクは無効です。',
       expired:
-        'この招待状の有効期限は切れています。新しいものを求めてください。',
+        'この招待の有効期限が切れています。新しい招待を依頼してください。',
       accepted: 'この招待はすでに承諾されています。',
       revoked: 'この招待は取り消されました。',
       password: 'パスワードが要件を満たしていません。',

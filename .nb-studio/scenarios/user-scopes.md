@@ -22,7 +22,12 @@ function: User scopes (choosing people)
   {
     "key": "user-scopes.search",
     "title": "An administrator finds people to choose by name",
-    "expected": "Searching user scope candidates for part of a name lists only the enabled people whose name, username or email matches, sorted by name, 20 per page with the total; the next page lists the rest, and a disabled account never appears. After the search text changes, the list shows Searching… and offers none of the previous search's people until the new results arrive."
+    "expected": "Searching user scope candidates for part of a name lists only the enabled people whose name, username or email matches, sorted by name, 20 per page with the total; the next page lists the rest, each person once even when the directory changed between pages, and a disabled account never appears. After the search text changes, the list shows Searching… and offers none of the previous search's people until the new results arrive. Reopening the list starts from everyone with an empty search."
+  },
+  {
+    "key": "user-scopes.saved-names-failed",
+    "title": "An administrator opens saved specific users while their names cannot be loaded",
+    "expected": "The saved people are shown by their IDs with a message that their names could not be loaded and a Retry button; after Retry succeeds, their names replace the IDs and the message disappears."
   },
   {
     "key": "user-scopes.preview",

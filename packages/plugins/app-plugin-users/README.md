@@ -8,7 +8,7 @@ applications and business plugins remain responsible for roles and grants.
 
 ## Register the plugin
 
-Register Authentication and Authorization before Users on both runtimes:
+Register Authentication and Authorization before Users on both runtimes. The package declares `@nocobase/app-plugin-api-keys` as a required peer dependency, used by the preference and invitation routes to recognize API-key sessions, so the application must install it:
 
 ```ts
 // client/plugins.ts
@@ -20,13 +20,17 @@ users;
 
 The plugin contributes User management under System settings (`/settings/users`, with the New user dialog and the Edit user drawer) and the public invitation page at `/invite/:token`. The list's row menu offers Edit, Disable or Enable, Reset password, Revoke sessions and, when deletion is configured, Delete, each by the viewer's grants; holders of `invite` get an Invite users dialog and the open invitations under the list, with Copy new link (for the original inviter), Resend email and Revoke; `inviteComponentLoader` replaces the invitation page's implementation without changing its identity or path.
 
+`INVITE_ROUTE_ID` from `@nocobase/app-plugin-users/client` identifies the invitation page, the route `inviteComponentLoader` overrides. `USERS_PAGE` and `USERS_ACTIONS` are exported from `@nocobase/app-plugin-users/client/routes`, and `USERS_ACTIONS` also from `@nocobase/app-plugin-users/server/route-kit`.
+
+Declare the `users` configuration section with `defineUsersConfig()` from `@nocobase/app-plugin-users/server/config`, in place of `defineAppConfig`, as the Default template does in `server/config/users.ts`. It adds the `INITIAL_ADMIN_USERNAME`, `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` environment variables, read only while the user table is empty, and validates `users.invitations.mailer`, which must name a mailer declared in the application's `mailers` and can be changed from System settings without a restart; `permissionSets` and `invitations.emailChannel` apply after a restart.
+
 Grant `pageAccess('settings.users')` for the navigation entry and `actionAccess('users', 'view')` for the directory. The New user route checks `actionAccess('users', 'create')`. The inherited profile routes check the page and apply the relevant actions to their data. Users does not create roles or grant access by itself.
 
 `shared/access.ts` defines the page and all ten actions. The settings resource binds to Authentication's `user` collection. Choose a record scope for each bound action, for example `.grant(USERS_ACTIONS.view, { scope: 'allRecords' })`. A role without a positive scope relies on the application's data rules. Scope checks run before pagination and again inside account changes. A combined profile and role update must reach the account under both policies.
 
-When Organization is enabled, **My department** follows the viewer's primary department and includes only people with the same primary department. An unassigned viewer matches nobody through this scope. Only trusted server code can set this attribute. The directory uses `setPrimaryDepartmentToken` from `@nocobase/app-plugin-users/server/tokens` with its transaction connection, the affected person IDs and the department ID or `null`. The writer skips service accounts and deleted accounts.
+When Organization is enabled, **My department** follows the viewer's primary department and includes only people with the same primary department. An unassigned viewer matches nobody through this scope. Only trusted server code can set this attribute. The directory resolves `setPrimaryDepartmentToken` from `@nocobase/app-plugin-users/server/tokens`, a function `(connection, userIds, departmentId) => Promise<void>`, and calls it with its transaction connection, the affected person IDs and the department ID or `null`. The writer skips service accounts and deleted accounts.
 
-The role and data rule editors always offer My account (`users.self`). My department (`users.myDepartment`) requires at least one person with a department ID. Non-protected accounts (`users.nonProtected`) requires at least one protected person or executive. Deleted accounts and service accounts do not count. Without directory data, both options stay hidden. These checks affect the choices in the editor only. Existing rules still resolve by key.
+The plugin registers three record-access scopes on Authentication's `user` collection. The role and data rule editors always offer My account (`users.self`). My department (`users.myDepartment`) requires at least one person with a department ID. Non-protected accounts (`users.nonProtected`) requires at least one protected person or executive. Deleted accounts and service accounts do not count. Without directory data, both options stay hidden. These checks affect the choices in the editor only. Existing rules still resolve by key.
 
 ## Upgrading existing grants
 
@@ -74,51 +78,68 @@ a stable `409 ALREADY_EXISTS` instead of exposing a database error.
 
 This permission covers the user list, individual profiles, options, scope types, scope candidates and scope resolution for the caller. Resolving for another subject requires `users/edit`. Only signed-in people with the appropriate grants can invite, create, edit, disable, enable or delete accounts, assign roles, reset passwords or revoke sessions.
 
-| Method   | Path                                          | Success                                                        |
-| -------- | --------------------------------------------- | -------------------------------------------------------------- |
-| `GET`    | `/api/users/:userId`                          | `200 { data }`                                                 |
-| `GET`    | `/api/users/options`                          | `200 { data }`                                                 |
-| `GET`    | `/api/users`                                  | `200 { data: [...], meta: { page, pageSize, total } }`         |
-| `POST`   | `/api/users`                                  | `201 { data }`                                                 |
-| `PATCH`  | `/api/users/:userId`                          | `200 { data }`                                                 |
-| `DELETE` | `/api/users/:userId?confirm=true`             | `204`                                                          |
-| `POST`   | `/api/users/:userId/disable`                  | `200 { data }`                                                 |
-| `POST`   | `/api/users/:userId/enable`                   | `200 { data }`                                                 |
-| `PUT`    | `/api/users/:userId/roleScopes/:scope`        | `200 { data }`                                                 |
-| `POST`   | `/api/users/:userId/resetPassword`            | `204`                                                          |
-| `POST`   | `/api/users/:userId/revokeSessions`           | `204`                                                          |
-| `GET`    | `/api/users/invitations`                      | `200 { data: [...], meta: { total } }`                         |
-| `POST`   | `/api/users/invitations`                      | `201 { data: [...] }`, one result per address                  |
-| `POST`   | `/api/users/invitations/:invitationId/resend` | `200 { data }`                                                 |
-| `DELETE` | `/api/users/invitations/:invitationId`        | `204`, revokes a pending invitation                            |
-| `POST`   | `/api/users/invitations/lookup`               | `200 { data }`, public, `{ token }`                            |
-| `POST`   | `/api/users/invitations/accept`               | `200 { data }`, public, `{ token, name, password, username? }` |
-| `GET`    | `/api/users/scopes/types`                     | `200 { data: [...], meta: { total } }`                         |
-| `GET`    | `/api/users/scopes/candidates`                | `200 { data: [...], meta: { page, pageSize, total } }`         |
-| `POST`   | `/api/users/scopes/resolve`                   | `200 { data: { userIds, total, users } }`                      |
+| Method   | Path                                          | Requires                                                                               | Success                                                |
+| -------- | --------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `GET`    | `/api/users/me/preferences`                   | Signed-in session, no grant                                                            | `200 { data: { <key>: <value> } }`                     |
+| `PATCH`  | `/api/users/me/preferences`                   | Signed-in session, no grant                                                            | `200 { data }`                                         |
+| `PUT`    | `/api/users/me/preferences/:key`              | Signed-in session, no grant                                                            | `200 { data }`                                         |
+| `DELETE` | `/api/users/me/preferences/:key`              | Signed-in session, no grant                                                            | `204`                                                  |
+| `POST`   | `/api/users/invitations/lookup`               | Public; the invitation token is the credential                                         | `200 { data }`, `{ token }`                            |
+| `POST`   | `/api/users/invitations/accept`               | Public; the token, and a session as the invited account for an existing account        | `200 { data }`, `{ token, name, password, username? }` |
+| `GET`    | `/api/users/scopes/types`                     | `users/view`                                                                           | `200 { data: [...], meta: { total } }`                 |
+| `GET`    | `/api/users/scopes/candidates`                | `users/view`                                                                           | `200 { data: [...], meta: { page, pageSize, total } }` |
+| `POST`   | `/api/users/scopes/resolve`                   | `users/view`; another `subjectId` also needs `users/edit` on that account              | `200 { data: { userIds, total, users } }`              |
+| `GET`    | `/api/users/options`                          | `users/view`                                                                           | `200 { data }`                                         |
+| `GET`    | `/api/users/invitations`                      | `users/invite`, signed-in person                                                       | `200 { data: [...], meta: { total } }`                 |
+| `POST`   | `/api/users/invitations`                      | `users/invite`, signed-in person; roles also need full-directory `users/assignRole`    | `201 { data: [...] }`, one result per address          |
+| `POST`   | `/api/users/invitations/:invitationId/resend` | `users/invite`, signed-in person; roles also need full-directory `users/assignRole`    | `200 { data }`                                         |
+| `DELETE` | `/api/users/invitations/:invitationId`        | `users/invite`, signed-in person                                                       | `204`, revokes a pending invitation                    |
+| `GET`    | `/api/users`                                  | `users/view`                                                                           | `200 { data: [...], meta: { page, pageSize, total } }` |
+| `POST`   | `/api/users`                                  | `users/create` and `users/assignRole`, signed-in person                                | `201 { data }`                                         |
+| `GET`    | `/api/users/:userId`                          | `users/view`                                                                           | `200 { data }`                                         |
+| `PATCH`  | `/api/users/:userId`                          | `users/edit` for profile fields, `users/assignRole` for `roleScopes`, signed-in person | `200 { data }`                                         |
+| `DELETE` | `/api/users/:userId?confirm=true`             | `users/delete`, signed-in person                                                       | `204`                                                  |
+| `POST`   | `/api/users/:userId/disable`                  | `users/disable`, signed-in person                                                      | `200 { data }`                                         |
+| `POST`   | `/api/users/:userId/enable`                   | `users/enable`, signed-in person                                                       | `200 { data }`                                         |
+| `PUT`    | `/api/users/:userId/roleScopes/:scope`        | `users/assignRole`, signed-in person                                                   | `200 { data }`                                         |
+| `POST`   | `/api/users/:userId/resetPassword`            | `users/resetPassword`, signed-in person                                                | `204`                                                  |
+| `POST`   | `/api/users/:userId/revokeSessions`           | `users/revokeSessions`, signed-in person                                               | `204`                                                  |
 
-The invitation list holds pending and expired invitations only, so it is not paged. `lookup` needs no session. New accounts supply the invitation token, name and password to `accept`, with an optional username they can use to sign in. Usernames are trimmed and lowercased as in account creation; a username matching an existing username or email returns `409 USER_IDENTITY_CONFLICT`, leaving the invitation pending for retry. Existing accounts must authenticate with the invited email; supplied name, username and password do not change their account.
+Routes that require only `users/view` also accept an API key explicitly granted that action. Routes marked signed-in person refuse scoped API keys and service-account keys with `403 SCOPED_KEY_FORBIDDEN`. The preference routes refuse every API key through `requireSignInSession()` from `@nocobase/app-plugin-api-keys/server`. Lookup and acceptance are rate limited per token and per client address, and acceptance refuses API keys and scoped credentials. Without a user, a route answers `401`; without the action, `403`.
+
+The invitation list holds pending and expired invitations only, so it is not paged. `lookup` needs no session and answers the invitation's `email`, `inviterName`, `summary`, `expiresAt`, `locale` and, when the account service reports it, `passwordPolicy` (`minLength`, `maxLength`), which the accept page checks and states. New accounts supply the invitation token, name and password to `accept`, with an optional username they can use to sign in. Usernames are trimmed and lowercased as in account creation; a username matching an existing username or email returns `409 USER_IDENTITY_CONFLICT`, leaving the invitation pending for retry. Existing accounts must authenticate with the invited email; supplied name, username and password do not change their account.
 
 Each route is described, with its parameters, request and response schemas and error statuses, in the application's API document at `/api/swagger/docs` (JSON at `/api/swagger`, served to a signed-in user or a valid API key), under the `Users` tag with operation ids such as `usersDisableUser`.
 
 The list accepts `page`, `pageSize` (default 20, capped at 100), `q` (name, username or email), `status`, and `roleScope` with `role`. Every input is validated: an unknown body field or an invalid value answers `400 INVALID_ARGUMENT` with reason `INVALID_INPUT`. Failures use the standard error body; branch on `error.reason`:
 
-| Reason                                                                                                                                                       | Status                                    | Domain           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | ---------------- |
-| `USER_NOT_FOUND`                                                                                                                                             | `404 NOT_FOUND`                           | `users`          |
-| `ROLE_SCOPE_NOT_FOUND`                                                                                                                                       | `404` in the path, else `400`             | `users`          |
-| `ROLE_SCOPE_REQUIRED`, `INVALID_ROLE_SCOPE_VALUE`                                                                                                            | `400 INVALID_ARGUMENT`                    | `users`          |
-| `SELF_DELETE_NOT_ALLOWED`, `USER_DELETION_NOT_CONFIGURED`, `PROTECTED_ROLE_ASSIGNMENT` and the reasons of an application role scope                          | `400 FAILED_PRECONDITION`                 | `users`          |
-| `INVITATION_NOT_FOUND`: no invitation by that id, or, from `lookup` and `accept`, by that token (`400` with a field violation on `token`)                    | `404 NOT_FOUND` or `400 INVALID_ARGUMENT` | `users`          |
-| `INVITATION_EXPIRED`, `INVITATION_ACCEPTED`, `INVITATION_REVOKED`, `INVITATION_CLOSED`                                                                       | `400 FAILED_PRECONDITION`                 | `users`          |
-| `INVALID_PREFERENCE_KEY`, `INVALID_PREFERENCE_VALUE`, `TOO_MANY_PREFERENCES`                                                                                 | `400 INVALID_ARGUMENT`                    | `users`          |
-| `USER_SCOPE_TYPE_NOT_FOUND`, `INVALID_USER_SCOPE_PARAMS`, `USER_SCOPE_REFERENCE_NOT_FOUND`, with a field violation `conditions.<index>…`                     | `400 INVALID_ARGUMENT`                    | `users`          |
-| `LAST_ASSIGNMENT`                                                                                                                                            | `400 FAILED_PRECONDITION`                 | `authorization`  |
-| `USER_EMAIL_CONFLICT`, `USER_USERNAME_CONFLICT`, `USER_IDENTITY_CONFLICT`                                                                                    | `409 ALREADY_EXISTS`                      | `authentication` |
-| `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`                                                                                                                    | `400 INVALID_ARGUMENT`                    | `authentication` |
-| `INVALID_USERNAME`: the username is not 3 to 30 letters, digits, underscores or dots (the `username()` plugin's rules), with a field violation on `username` | `400 INVALID_ARGUMENT`                    | `authentication` |
+| Reason                                                                                                                                                                  | HTTP status and standard status                          | Domain           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ---------------- |
+| `INVALID_INPUT`: an unknown field or an invalid value, with one field violation per issue                                                                               | `400 INVALID_ARGUMENT`                                   | `app`            |
+| `USER_NOT_FOUND`: no such account, or one hidden from the caller's `view` scope                                                                                         | `404 NOT_FOUND`                                          | `users`          |
+| `ROLE_SCOPE_NOT_FOUND`                                                                                                                                                  | `404 NOT_FOUND` in the path, else `400 INVALID_ARGUMENT` | `users`          |
+| `ROLE_SCOPE_REQUIRED`, `INVALID_ROLE_SCOPE_VALUE`, `INVALID_INVITATION`                                                                                                 | `400 INVALID_ARGUMENT`                                   | `users`          |
+| `SELF_DELETE_NOT_ALLOWED`, `USER_DELETION_NOT_CONFIGURED`, `PROTECTED_ROLE_ASSIGNMENT`                                                                                  | `400 FAILED_PRECONDITION`                                | `users`          |
+| `PROTECTED_ACCOUNT`, `ROLE_ASSIGNMENT_DENIED`, `SELF_ROLE_CHANGE_DENIED`, from the built-in `app` permission-set scope                                                  | `403 PERMISSION_DENIED`                                  | `users`          |
+| `INVITATION_NOT_FOUND`: no invitation by that id, or, from `lookup` and `accept`, by that token (a field violation on `token`)                                          | `404 NOT_FOUND` or `400 INVALID_ARGUMENT`                | `users`          |
+| `INVITATION_EXPIRED`, `INVITATION_ACCEPTED`, `INVITATION_REVOKED`, `INVITATION_SIGN_IN_REQUIRED`                                                                        | `400 FAILED_PRECONDITION`                                | `users`          |
+| `INVITATION_CLOSED`: the invitation stopped being pending while it was resent                                                                                           | `409 ABORTED`                                            | `users`          |
+| `INVITATION_LINK_FORBIDDEN`: `sendEmail=false` from someone other than the original inviter, or for a plugin invitation                                                 | `403 PERMISSION_DENIED`                                  | `users`          |
+| `RATE_LIMITED`: too many `lookup` or `accept` requests                                                                                                                  | `429 RESOURCE_EXHAUSTED`                                 | `users` or `app` |
+| `INVALID_PREFERENCE_KEY`, `INVALID_PREFERENCE_VALUE`, `TOO_MANY_PREFERENCES`                                                                                            | `400 INVALID_ARGUMENT`                                   | `users`          |
+| `USER_PREFERENCE_IDENTITY_CHANGED`: `expectedUserId` differs from the signed-in user                                                                                    | `409 ABORTED`                                            | `users`          |
+| `USER_SCOPE_TYPE_NOT_FOUND`, `INVALID_USER_SCOPE_PARAMS`, `USER_SCOPE_REFERENCE_NOT_FOUND`, `USER_SCOPE_SUBJECT_REQUIRED`, with a field violation `conditions.<index>…` | `400 INVALID_ARGUMENT`                                   | `users`          |
+| `OPERATION_KEY_REQUIRED`: a write without `Idempotency-Key` when the application requires operation receipts                                                            | `400 INVALID_ARGUMENT`                                   | `users`          |
+| `IDEMPOTENCY_UNAVAILABLE`: an `Idempotency-Key` when the application keeps no operation receipts                                                                        | `400 FAILED_PRECONDITION`                                | `users`          |
+| `PRINCIPAL_REQUIRED`: a receipt-protected write without an authenticated principal                                                                                      | `403 PERMISSION_DENIED`                                  | `users`          |
+| `LAST_ASSIGNMENT`                                                                                                                                                       | `400 FAILED_PRECONDITION`                                | `authorization`  |
+| `USER_EMAIL_CONFLICT`, `USER_USERNAME_CONFLICT`, `USER_IDENTITY_CONFLICT` (on invitation, a field violation `emails.<index>`)                                           | `409 ALREADY_EXISTS`                                     | `authentication` |
+| `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`                                                                                                                               | `400 INVALID_ARGUMENT`                                   | `authentication` |
+| `INVALID_USERNAME`: not 3 to 30 letters, digits, underscores or dots (the `username()` plugin's rules), with a field violation on `username`                            | `400 INVALID_ARGUMENT`                                   | `authentication` |
+| `SCOPED_KEY_FORBIDDEN`: a signed-in-person route called with a scoped API key or service-account key, or `accept` with any API key                                      | `403 PERMISSION_DENIED`                                  | `authentication` |
+| `API_KEY_SESSION_FORBIDDEN`: a preference route called with an API key                                                                                                  | `403 PERMISSION_DENIED`                                  | `apiKeys`        |
 
-A role scope reports a refusal by throwing `UserRoleScopeError(reason, message, status)`: `404` answers `NOT_FOUND`, `409` answers `FAILED_PRECONDITION`, and `400` answers `INVALID_ARGUMENT`.
+A role scope reports a refusal by throwing `UserRoleScopeError(reason, message, status)` with domain `users`: `400` answers `400 INVALID_ARGUMENT`, `403` answers `403 PERMISSION_DENIED`, `404` answers `404 NOT_FOUND`, and `409` answers `400 FAILED_PRECONDITION`.
 
 ## User scopes
 
@@ -140,13 +161,17 @@ same API contract. It covers pagination, search, status and role filters,
 account editing, enable/disable, password reset, Session revocation, and
 application-provided role scopes.
 
+The write methods `create`, `update`, `disable`, `enable`, `replaceRoleScope`, `resetPassword`, `remove` and `revokeSessions` take an optional trailing `signal?: AbortSignal` after the optional idempotency key, for example `disable(userId, idempotencyKey?, signal?)`; the signal abandons the request, as `useSubmission` does when its wait times out. `listScopeCandidates({ ids: [] })` answers an empty page without sending a request, because the server reads an empty list as no filter. `lookupInvitation()` returns `PublicUserInvitation`, whose optional `passwordPolicy` (`minLength`, `maxLength`) states the password lengths a new account accepts.
+
+`UserForm`, the default New user and Edit user page exported from `@nocobase/app-plugin-users/client`, is a `React.lazy` component that loads the page when first rendered, which keeps the client entry free of an import cycle with the page. Render it inside a `<Suspense>` boundary, as route pages are.
+
 ## Personal preferences
 
 Each signed-in person keeps small preferences of their own on the server, such as their language, their theme or whether a sound plays, so a choice follows them to every browser. The plugin stores them and never interprets one: the application names the keys.
 
 - The `userPreferences` table (migration `202610020201_create_user_preferences`) holds one row per person and key, the value as JSON text of at most 4 KB, and at most 200 keys per person. A key is lower-case letters, digits, dots, dashes and underscores, starting with a letter (`theme.mode`, `inbox.chime`).
 - `userPreferencesServiceToken` resolves `UserPreferencesService`: `list`, `get`, `set`, `setMany`, `remove` and `removeAll`, for whichever user the caller names.
-- `/api/users/me/preferences` serves only the signed-in person's own: `GET /` answers `{ data: { <key>: <value> } }`, `PATCH /` sets several keys from an object, `PUT /:key` sets one from `{ value }`, `DELETE /:key` answers 204. It needs no grant, and `auth.required()` refuses a scoped API key and a service account's key.
+- `/api/users/me/preferences` serves only the signed-in person's own: `GET /` answers `{ data: { <key>: <value> } }`, `PATCH /` sets several keys from an object, `PUT /:key` sets one from `{ value }`, `DELETE /:key` answers 204. It needs no grant but requires a signed-in session: `auth.required()` refuses a scoped API key and a service account's key, and `requireSignInSession()` from `@nocobase/app-plugin-api-keys/server` refuses every other API key with `403 API_KEY_SESSION_FORBIDDEN`.
 
 In the browser, `@nocobase/app-plugin-users/client/preferences` exports `useUserPreference(key, { defaultValue, parse?, legacy? })`, which returns `[value, setValue, { loaded, stored }]`. The server is the source of truth; a cache in `localStorage` lets the first frame paint with the last known values, and the server's replace them when they arrive. `legacy` reads a value the application kept in the browser before preferences existed: when the server holds nothing for the key, that value is written to it once. `UserPreferencesClient` and `useUserPreferenceStore` are the same API without the hook. A choice shows at once, but only values the server has confirmed reach the cache, so tabs of the same person, which follow each other through the cache's `storage` events, never see an unsaved value; when writes fail, the key shows its last saved value again.
 
@@ -211,7 +236,7 @@ A user editor can submit profile fields and `roleScopes` together through `PATCH
 
 ## Explicit Member assignments
 
-New accounts default to a saved, editable Member role. Omitted creation scopes use the default; an explicit empty role list stays empty. See [Member roles and the upgrade checklist](MEMBER-ROLES.md) for existing-user preservation, account basics, and the required package and application-page updates.
+New accounts default to a saved, editable Member role. Omitted creation scopes use the default; an explicit empty role list stays empty. See [Member roles and the upgrade checklist](MEMBER-ROLES.md) for existing-user preservation, account basics, and the upgrade checklist.
 
 ## Durable language preferences
 

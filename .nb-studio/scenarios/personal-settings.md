@@ -33,6 +33,11 @@ function: Personal settings
     "expected": "The interface switches to the selected language, another open tab follows it, and it persists when the user reloads and signs in again."
   },
   {
+    "key": "personal-settings.language-reload",
+    "title": "A signed-in user reloads the application in their chosen language",
+    "expected": "While the session loads, the page stays in the user's last language instead of briefly showing the default one, and choosing another language sends a single language update to the server."
+  },
+  {
     "key": "personal-settings.language-search",
     "title": "A user finds their language by searching the language list",
     "expected": "Typing part of a language's own name, its name in the current language or its code narrows the list to the matching languages, each shown by its own name and its name in the current language."

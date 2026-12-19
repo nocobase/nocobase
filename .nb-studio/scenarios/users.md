@@ -85,6 +85,11 @@ function: User management
     "expected": "When Retry of a save with an unknown result is answered that the username is invalid or already used, the reason shows under Username and the unknown-result message disappears. Changing the username and choosing Create then creates the account."
   },
   {
+    "key": "users.retry-refused-reason",
+    "title": "An administrator gets a refusal that names no field when retrying a save",
+    "expected": "When Retry of a save with an unknown result is refused for a reason such as a role scope that no longer exists, the form shows that reason, says whether the earlier save went through is still unknown, and offers Retry and Not saved. After Not saved, choosing Create sends the current input as a new save."
+  },
+  {
     "key": "users.reopen-outcome-unknown",
     "title": "An administrator reopens New user after leaving a save whose result is unknown",
     "expected": "Reopening New user shows at once that an earlier save has an unknown result and asks to check the Users list; Create sends nothing until Not saved, continue is chosen. After that the form saves the new input as a new account."
@@ -118,6 +123,11 @@ function: User management
     "title": "An administrator resets a user's password",
     "expected": "The selected user can sign in using the newly set password, and a password reset link sent to them before the reset no longer changes the password.",
     "permission": true
+  },
+  {
+    "key": "users.reset-password-unconfirmed",
+    "title": "An administrator finishes a password reset whose result was lost after another action on the user is refused",
+    "expected": "Reopening Reset password still shows the password first sent, locked, and Reset password completes with that same password; the user signs in with it."
   },
   {
     "key": "users.revoke-sessions",
@@ -173,6 +183,17 @@ function: User management
     "permission": true
   },
   {
+    "key": "users.invite-limits",
+    "title": "An administrator invites more addresses than allowed",
+    "expected": "Sending more than 50 addresses, or an address longer than 255 characters, explains the problem in the dialog and no invitation is created."
+  },
+  {
+    "key": "users.invite-required-role",
+    "title": "An administrator who cannot assign roles invites while a role is required for new accounts",
+    "expected": "An administrator with Users · Assign roles chooses the required role and sends the invitation. One with only Users · View and Users · Invite sees Send stay disabled until the roles have loaded, gets Retry when they fail to load, and then reads that a required role needs the assign-roles permission, and no invitation is created.",
+    "permission": true
+  },
+  {
     "key": "users.accept-invite",
     "title": "An invited user accepts an invitation",
     "expected": "The new account can sign in with the role stated in the invitation. A personal or service API key cannot accept the invitation.",
@@ -192,6 +213,11 @@ function: User management
     "key": "users.accept-invite-outcome-unknown",
     "title": "An invited user retries after losing the connection while accepting",
     "expected": "After the connection drops while accepting, the page keeps the input locked, says it could not confirm whether the account was created and offers Retry. Retry creates exactly one account; when the lost request had already accepted the invitation, the page says the account was created and offers Go to sign in instead of signing in automatically."
+  },
+  {
+    "key": "users.accept-invite-sign-in-failed",
+    "title": "An invited user's automatic sign-in fails after accepting",
+    "expected": "When the account is created but signing in with the new password fails, or the session the application ends up with is missing or belongs to another account, the page leaves Joining…, says that signing in failed, and offers Go to sign in, which replaces the invitation page in the browser history and shows the sign-in form. While another account is signed in, it offers Sign out and go to sign in instead: the sign-in form appears only after that account is signed out, and a failed sign-out says so and can be retried. Reloading the page then shows the invitation again instead of waiting, and pressing Enter twice while accepting sends one request."
   },
   {
     "key": "users.resend-invite",

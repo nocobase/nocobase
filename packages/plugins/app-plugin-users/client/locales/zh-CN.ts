@@ -63,6 +63,8 @@ const zhCN: UsersResource = {
     refreshing: '正在刷新',
   },
   management: {
+    outcomeRetryRefused:
+      '重试上次保存时被拒绝，原因如下，因此仍无法确定之前的保存是否成功。请先在用户列表中查看；如果没有，请选择“未保存，继续”后修改表单并重新保存。',
     assignRoleRequired:
       '新建用户时需要同时设置角色，但你没有分配角色的权限。请联系管理员开通该权限。',
     createdAt: '创建时间',
@@ -84,6 +86,10 @@ const zhCN: UsersResource = {
     resetPasswordTitle: '重置“{{name}}”的密码？',
     showPassword: '显示密码',
     errors: {
+      roleScopeRequired: '请为每个必填的角色范围选择角色。',
+      invalidRoleScopeValue:
+        '所选角色中有无法在此分配的角色。请刷新页面后重新选择。',
+      roleScopeNotFound: '某个角色范围已不存在。请刷新页面后重试。',
       deletionNotConfigured: '此应用不支持删除用户，请改为禁用该账号。',
       emailConflict: '此邮箱已被其他账号使用。',
       invalidInvitation: '部分邮箱无法邀请，请检查后重试。',
@@ -110,7 +116,6 @@ const zhCN: UsersResource = {
     assignedRoles: '已分配角色',
     backToSource: '返回原页面',
     cancel: '取消',
-    clear: '清除筛选',
     confirm: '确认',
     conflict: '此操作与当前数据冲突，请查看最新记录后再试。',
     create: '创建',
@@ -178,9 +183,12 @@ const zhCN: UsersResource = {
     outcomeUnknown:
       '上次提交结果未知，已保留您的输入。请点击“重试”按原内容重新提交，或到用户列表中确认是否已保存。',
     users: '用户管理',
-    usersDescription: '管理用户账户、角色及登录会话。',
+    usersDescription: '管理用户账号、角色及登录会话。',
   },
   invitations: {
+    tooManyEmails: '一次最多邀请 {{max}} 个邮箱地址。',
+    assignRoleRequired:
+      '新账号必须分配角色，而你没有分配角色的权限。请联系管理员开通该权限。',
     actionFailed: '邀请更新失败',
     actionsFor: '发给 {{email}} 的邀请的操作',
     copyLink: '复制链接',
@@ -253,6 +261,7 @@ const zhCN: UsersResource = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: '部分已选人员加载失败。',
     types: {
       users: '指定用户',
       role: '按角色',
@@ -304,6 +313,9 @@ const zhCN: UsersResource = {
     },
   },
   accept: {
+    passwordTooLong: '密码最多 {{max}} 个字符。',
+    signInFailed: '账号已创建，但登录失败。',
+    summarySeparator: '、',
     title: '接受邀请',
     language: '语言',
     description: '{{inviter}} 邀请了你。',
@@ -328,6 +340,7 @@ const zhCN: UsersResource = {
     existingAccount: '这个邮箱已有账号，请用它登录后继续。',
     alreadyHaveAccount: '已有账号？去登录',
     goToLogin: '去登录',
+    signOutAndSignIn: '退出当前账号并去登录',
     accountCreated: '账号已创建，请登录后继续。',
     errors: {
       notFound: '邀请链接无效。',

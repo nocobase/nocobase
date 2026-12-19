@@ -62,6 +62,9 @@ export function SpecificUsersEditor({
   }>();
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  // Reading the saved people's names failed; `namesAttempt` counts the viewer's retries.
+  const [namesError, setNamesError] = useState(false);
+  const [namesAttempt, setNamesAttempt] = useState(0);
   const request = useRef(0);
   const userIds = value.userIds;
 
@@ -85,6 +88,7 @@ export function SpecificUsersEditor({
     void client.listScopeCandidates({ ids }).then(
       (page) => {
         if (!active) return;
+        setNamesError(false);
         remember(page.items);
         const found = new Set(page.items.map((user) => user.id));
         setMissing((current) => {
@@ -93,12 +97,14 @@ export function SpecificUsersEditor({
           return next;
         });
       },
-      () => undefined,
+      () => {
+        if (active) setNamesError(true);
+      },
     );
     return () => {
       active = false;
     };
-  }, [client, unnamedKey, remember]);
+  }, [client, unnamedKey, remember, namesAttempt]);
 
   const load = useCallback(
     (term: string, page: number) => {
@@ -113,9 +119,16 @@ export function SpecificUsersEditor({
             search: term,
             page,
             total: result.total,
+            // A person who moved to an earlier page while paging is listed once.
             items:
               page > 1 && current?.search === term
-                ? [...current.items, ...result.items]
+                ? [
+                    ...current.items,
+                    ...result.items.filter(
+                      (user) =>
+                        !current.items.some((shown) => shown.id === user.id),
+                    ),
+                  ]
                 : result.items,
           }));
           setLoading(false);
@@ -145,7 +158,11 @@ export function SpecificUsersEditor({
     (id): UserScopeUser =>
       known.get(id) ?? {
         id,
-        name: missing.has(id) ? t('userScopes.unavailableUser') : '…',
+        name: missing.has(id)
+          ? t('userScopes.unavailableUser')
+          : namesError
+            ? id
+            : '…',
         email: '',
       },
   );
@@ -168,7 +185,12 @@ export function SpecificUsersEditor({
         open={open}
         onOpenChange={(next) => {
           setOpen(next);
-          if (next && !disabled) load(search, 1);
+          if (next && !disabled) {
+            // Each opening starts from an empty search, so the previous term is never sent again.
+            setQuery('');
+            setSearch('');
+            load('', 1);
+          }
         }}
         itemToStringLabel={(user) => user.name}
         itemToStringValue={(user) => user.id}
@@ -260,6 +282,25 @@ export function SpecificUsersEditor({
           )}
         </ComboboxContent>
       </Combobox>
+      {namesError && unnamed.length ? (
+        <p
+          role='alert'
+          className='flex flex-wrap items-center gap-2 text-sm text-destructive'
+        >
+          {t('userScopes.loadNamesFailed')}
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => {
+              setNamesError(false);
+              setNamesAttempt((count) => count + 1);
+            }}
+          >
+            {t('listFeedback.retry')}
+          </Button>
+        </p>
+      ) : null}
     </div>
   );
 }

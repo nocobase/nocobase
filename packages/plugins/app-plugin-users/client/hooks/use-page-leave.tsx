@@ -1,6 +1,6 @@
 import { useNavigationGuard } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useLayoutEffect, useState, type ReactElement } from 'react';
+import { useLayoutEffect, useState, type ReactElement } from 'react';
 import { useLocation } from 'react-router';
 
 import { USERS_NAMESPACE } from '../namespace.js';
@@ -69,7 +69,7 @@ class LeaveController {
 
 /**
  * Asks "Discard changes?" before a form with unsaved input is left by any way out: the overlay's close, browser back
- * and forward, and links. Reloading or closing the tab gets the browser's own warning.
+ * and forward, and links. Reloading or closing the tab gets the browser's own warning, also while a save is running.
  */
 export function usePageLeave(
   dirty: boolean,
@@ -93,15 +93,17 @@ export function usePageLeave(
     controller.reset();
   }, [controller, location.key]);
   useLayoutEffect(() => () => controller.cancel(), [controller]);
-  useEffect(() => {
-    if (!dirty) return;
+  // Bound in a layout effect so the warning is in place before the browser can paint, and so before the viewer can
+  // reload, from the moment a save starts.
+  useLayoutEffect(() => {
+    if (!dirty && !busy) return;
     const handler = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', handler);
     return () => window.removeEventListener('beforeunload', handler);
-  }, [dirty]);
+  }, [dirty, busy]);
   return {
     guard: controller.guard,
     allow: controller.allow,

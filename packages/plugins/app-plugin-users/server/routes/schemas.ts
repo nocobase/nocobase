@@ -4,11 +4,7 @@ import {
   MAX_USER_PREFERENCES,
   type UserPreferences,
 } from '../preferences/service.js';
-import type {
-  PublicUserInvitation,
-  UserInvitation,
-  UserInvitationResult,
-} from '../tokens.js';
+import type { UserInvitationResult } from '../tokens.js';
 
 const nonEmpty = z.string().trim().min(1);
 
@@ -297,6 +293,9 @@ const roleValue = z.union([z.string(), z.array(z.string())]).meta({
 });
 
 /**
+ * Object schemas keep their `z.ZodObject` type, so a replaced (ejected) route documents a field of its own with
+ * `.extend({ ... })`, which is a new, unnamed schema.
+ *
  * A user as the user-management routes return it, documented as `UsersUser`. An object schema: a route that returns a
  * field of its own documents it with `ManagedUserSchema.extend({ ... })`, which is a new, unnamed schema.
  */
@@ -336,7 +335,10 @@ export const ManagedUserSchema: z.ZodObject<
   .meta({ ref: 'UsersUser' });
 
 /** The `meta` of a page of users. */
-export const UsersPageMeta: z.ZodType = z
+export const UsersPageMeta: z.ZodObject<
+  { page: z.ZodNumber; pageSize: z.ZodNumber; total: z.ZodNumber },
+  z.core.$strip
+> = z
   .object({
     page: z.number().int(),
     pageSize: z.number().int(),
@@ -347,7 +349,18 @@ export const UsersPageMeta: z.ZodType = z
   })
   .meta({ ref: 'UsersPageMeta' });
 
-const RoleOptionSchema = z.object({
+const RoleOptionSchema: z.ZodObject<
+  {
+    value: z.ZodString;
+    label: z.ZodString;
+    labelI18nKey: z.ZodOptional<z.ZodString>;
+    labelI18nNs: z.ZodOptional<z.ZodString>;
+    description: z.ZodOptional<z.ZodString>;
+    assignable: z.ZodOptional<z.ZodBoolean>;
+    removable: z.ZodOptional<z.ZodBoolean>;
+  },
+  z.core.$strip
+> = z.object({
   value: z.string(),
   label: z.string(),
   labelI18nKey: z.string().optional(),
@@ -364,7 +377,36 @@ const RoleOptionSchema = z.object({
 });
 
 /** The role scopes and roles a user can be assigned, as the user form offers them. */
-export const UserManagementOptionsSchema: z.ZodType = z
+export const UserManagementOptionsSchema: z.ZodObject<
+  {
+    roleScopes: z.ZodArray<
+      z.ZodObject<
+        {
+          key: z.ZodString;
+          label: z.ZodString;
+          labelI18nKey: z.ZodOptional<z.ZodString>;
+          labelI18nNs: z.ZodOptional<z.ZodString>;
+          selection: z.ZodEnum<{ single: 'single'; multiple: 'multiple' }>;
+          requiredOnCreate: z.ZodBoolean;
+          defaultValue: z.ZodOptional<
+            z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>
+          >;
+          hasAuthenticatedDefaultAccess: z.ZodBoolean;
+          options: z.ZodArray<typeof RoleOptionSchema>;
+        },
+        z.core.$strip
+      >
+    >;
+    deletionEnabled: z.ZodBoolean;
+    passwordPolicy: z.ZodOptional<
+      z.ZodObject<
+        { minLength: z.ZodNumber; maxLength: z.ZodNumber },
+        z.core.$strip
+      >
+    >;
+  },
+  z.core.$strip
+> = z
   .object({
     roleScopes: z.array(
       z.object({
@@ -399,7 +441,33 @@ export const UserManagementOptionsSchema: z.ZodType = z
   })
   .meta({ ref: 'UsersManagementOptions' });
 
-export const UserInvitationSchema: z.ZodType<UserInvitation> = z
+export const UserInvitationSchema: z.ZodObject<
+  {
+    id: z.ZodString;
+    email: z.ZodString;
+    status: z.ZodEnum<{
+      pending: 'pending';
+      accepted: 'accepted';
+      revoked: 'revoked';
+      expired: 'expired';
+    }>;
+    invitedBy: z.ZodObject<
+      { id: z.ZodString; name: z.ZodString },
+      z.core.$strip
+    >;
+    roleScopes: z.ZodRecord<
+      z.ZodString,
+      z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>
+    >;
+    data: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+    summary: z.ZodArray<z.ZodString>;
+    expiresAt: z.ZodString;
+    sentAt: z.ZodNullable<z.ZodString>;
+    locale: z.ZodNullable<z.ZodString>;
+    createdAt: z.ZodString;
+  },
+  z.core.$strip
+> = z
   .object({
     id: z.string(),
     email: z.string(),
@@ -462,19 +530,40 @@ export const UserInvitationResultSchema: z.ZodType<UserInvitationResult> = z
   ])
   .meta({ ref: 'UsersInvitationResult' });
 
-export const PublicUserInvitationSchema: z.ZodType<PublicUserInvitation> =
-  z.object({
-    email: z.string(),
-    inviterName: z.string(),
-    summary: z.array(z.string()),
-    expiresAt: dateTime(),
-    locale: invitationLocale(),
-  });
+export const PublicUserInvitationSchema: z.ZodObject<
+  {
+    email: z.ZodString;
+    inviterName: z.ZodString;
+    summary: z.ZodArray<z.ZodString>;
+    expiresAt: z.ZodString;
+    locale: z.ZodNullable<z.ZodString>;
+    passwordPolicy: z.ZodOptional<
+      z.ZodObject<
+        { minLength: z.ZodNumber; maxLength: z.ZodNumber },
+        z.core.$strip
+      >
+    >;
+  },
+  z.core.$strip
+> = z.object({
+  email: z.string(),
+  inviterName: z.string(),
+  summary: z.array(z.string()),
+  expiresAt: dateTime(),
+  locale: invitationLocale(),
+  passwordPolicy: z
+    .object({ minLength: z.number().int(), maxLength: z.number().int() })
+    .optional()
+    .meta({
+      description:
+        'The password lengths a new account accepts, for the sign-up form to check and state them.',
+    }),
+});
 
-export const AcceptedInvitationSchema: z.ZodType<{
-  email: string;
-  existingAccount: boolean;
-}> = z.object({
+export const AcceptedInvitationSchema: z.ZodObject<
+  { email: z.ZodString; existingAccount: z.ZodBoolean },
+  z.core.$strip
+> = z.object({
   email: z.string(),
   existingAccount: z.boolean().meta({
     description:
@@ -490,12 +579,18 @@ export const UserPreferencesSchema: z.ZodType<UserPreferences> = z
       "The signed-in person's preferences by key; each value is application-defined JSON.",
   });
 
-export const UserPreferenceSchema: z.ZodType<{ value: unknown }> = z.object({
+export const UserPreferenceSchema: z.ZodObject<
+  { value: z.ZodJSONSchema },
+  z.core.$strip
+> = z.object({
   value: z.json().meta({ description: 'Application-defined JSON.' }),
 });
 
 /** Pending and expired invitations are a bounded list, so it is not paged. */
-export const InvitationsMeta: z.ZodType<{ total: number }> = z.object({
+export const InvitationsMeta: z.ZodObject<
+  { total: z.ZodNumber },
+  z.core.$strip
+> = z.object({
   total: z.number().int(),
 });
 
@@ -506,7 +601,15 @@ export interface UserScopeUserView {
   readonly email: string;
 }
 
-export const UserScopeUserSchema: z.ZodType<UserScopeUserView> = z
+export const UserScopeUserSchema: z.ZodObject<
+  {
+    id: z.ZodString;
+    name: z.ZodString;
+    username: z.ZodOptional<z.ZodString>;
+    email: z.ZodString;
+  },
+  z.core.$strip
+> = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -521,34 +624,45 @@ export interface ResolveUserScopeBody {
   readonly subjectId?: string;
 }
 
-export const ResolveUserScopeInput: z.ZodType<ResolveUserScopeBody> =
-  z.strictObject({
-    conditions: z
-      .array(
-        z.strictObject({
-          type: z.string().min(1).meta({
-            description:
-              'A registered condition type, such as `users`, `role` or one another plugin registers.',
-          }),
-          params: z.unknown().optional().meta({
-            description:
-              "The type's parameters, such as `{ userIds }` for `users` and `{ scope, roles, multiple? }` for `role`, where `roles` holds one role unless `multiple` is true.",
-          }),
+export const ResolveUserScopeInput: z.ZodObject<
+  {
+    conditions: z.ZodArray<
+      z.ZodObject<
+        { type: z.ZodString; params: z.ZodOptional<z.ZodUnknown> },
+        z.core.$strict
+      >
+    >;
+    previewSize: z.ZodOptional<z.ZodNumber>;
+    subjectId: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  conditions: z
+    .array(
+      z.strictObject({
+        type: z.string().min(1).meta({
+          description:
+            'A registered condition type, such as `users`, `role` or one another plugin registers.',
         }),
-      )
-      .max(50)
-      .meta({
-        description: 'The conditions, in the order the result follows.',
+        params: z.unknown().optional().meta({
+          description:
+            "The type's parameters, such as `{ userIds }` for `users` and `{ scope, roles, multiple? }` for `role`, where `roles` holds one role unless `multiple` is true.",
+        }),
       }),
-    previewSize: z.number().int().min(0).max(100).optional().meta({
-      description:
-        'How many of the resolved people to return with their names, from the start; 20 by default.',
+    )
+    .max(50)
+    .meta({
+      description: 'The conditions, in the order the result follows.',
     }),
-    subjectId: z.string().min(1).optional().meta({
-      description:
-        'The person to resolve for, such as whoever would start the approval, for conditions relative to a person; the signed-in user by default.',
-    }),
-  });
+  previewSize: z.number().int().min(0).max(100).optional().meta({
+    description:
+      'How many of the resolved people to return with their names, from the start; 20 by default.',
+  }),
+  subjectId: z.string().min(1).optional().meta({
+    description:
+      'The person to resolve for, such as whoever would start the approval, for conditions relative to a person; the signed-in user by default.',
+  }),
+});
 
 export interface ResolvedUserScopeView {
   readonly userIds: readonly string[];
@@ -556,7 +670,14 @@ export interface ResolvedUserScopeView {
   readonly users: readonly UserScopeUserView[];
 }
 
-export const ResolvedUserScopeSchema: z.ZodType<ResolvedUserScopeView> = z
+export const ResolvedUserScopeSchema: z.ZodObject<
+  {
+    userIds: z.ZodArray<z.ZodString>;
+    total: z.ZodNumber;
+    users: z.ZodArray<typeof UserScopeUserSchema>;
+  },
+  z.core.$strip
+> = z
   .object({
     userIds: z.array(z.string()).meta({
       description:
@@ -576,7 +697,15 @@ export interface UserScopeTypeView {
   readonly titleI18nNs?: string;
 }
 
-export const UserScopeTypeSchema: z.ZodType<UserScopeTypeView> = z
+export const UserScopeTypeSchema: z.ZodObject<
+  {
+    key: z.ZodString;
+    title: z.ZodString;
+    titleI18nKey: z.ZodOptional<z.ZodString>;
+    titleI18nNs: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strip
+> = z
   .object({
     key: z.string(),
     title: z.string(),
@@ -585,7 +714,10 @@ export const UserScopeTypeSchema: z.ZodType<UserScopeTypeView> = z
   })
   .meta({ ref: 'UsersScopeType' });
 
-export const UserScopeTypesMeta: z.ZodType<{ total: number }> = z.object({
+export const UserScopeTypesMeta: z.ZodObject<
+  { total: z.ZodNumber },
+  z.core.$strip
+> = z.object({
   total: z.number().int(),
 });
 
@@ -596,32 +728,39 @@ export interface ListUserScopeCandidatesParams {
   readonly ids?: string;
 }
 
-export const ListUserScopeCandidatesQuery: z.ZodType<ListUserScopeCandidatesParams> =
-  z.object({
-    page: z.coerce
-      .number()
-      .int()
-      .positive()
-      .optional()
-      .describe('The page number, starting at 1.'),
-    pageSize: z.coerce
-      .number()
-      .int()
-      .positive()
-      .max(100)
-      .optional()
-      .describe('Users per page, 20 by default and at most 100.'),
-    q: z
-      .string()
-      .trim()
-      .max(200)
-      .optional()
-      .describe('Matches name, username and email.'),
-    ids: z
-      .string()
-      .max(4000)
-      .optional()
-      .describe(
-        'Comma-separated user ids to look up instead of searching, such as the ones a saved condition names.',
-      ),
-  });
+export const ListUserScopeCandidatesQuery: z.ZodObject<
+  {
+    page: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
+    pageSize: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
+    q: z.ZodOptional<z.ZodString>;
+    ids: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strip
+> = z.object({
+  page: z.coerce
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('The page number, starting at 1.'),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(100)
+    .optional()
+    .describe('Users per page, 20 by default and at most 100.'),
+  q: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe('Matches name, username and email.'),
+  ids: z
+    .string()
+    .max(4000)
+    .optional()
+    .describe(
+      'Comma-separated user ids to look up instead of searching, such as the ones a saved condition names.',
+    ),
+});

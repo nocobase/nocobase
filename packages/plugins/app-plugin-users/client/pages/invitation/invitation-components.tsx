@@ -4,15 +4,19 @@ import {
   useToaster,
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
-import { usePasswordLogin } from '@nocobase/app-plugin-authentication/client/actions';
+import {
+  useAuthenticationErrorResolver,
+  type AuthenticationActionError,
+} from '@nocobase/app-plugin-authentication/client/actions';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  useRef,
   useState,
   type FormEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { Button } from '../../components/ui/button.js';
 import { Input } from '../../components/ui/input.js';
@@ -33,7 +37,8 @@ import {
   type InvitationPageState,
 } from './use-invitation-page.js';
 
-const MIN_PASSWORD = 8;
+/** The password lengths assumed when the server does not report its policy. */
+const DEFAULT_PASSWORD_POLICY = { minLength: 8, maxLength: 128 } as const;
 
 /**
  * A message kept as its translation key and values rather than as text, so a problem already on screen follows the
@@ -115,7 +120,9 @@ export function InvitationLoginLink({
       variant={variant}
       nativeButton={false}
       render={
+        // Replacing this page keeps one history entry holding the link's token instead of two.
         <Link
+          replace
           to={
             redirect
               ? `/login?redirect=${encodeURIComponent(redirect)}`
@@ -126,6 +133,59 @@ export function InvitationLoginLink({
     >
       {t(variant === 'link' ? 'accept.alreadyHaveAccount' : 'accept.goToLogin')}
     </Button>
+  );
+}
+
+/**
+ * The way to sign-in after signing in failed. A visitor without a session goes there directly; while another account is
+ * signed in, the guest sign-in page would send it back home, so that account is signed out first, on request, and the
+ * sign-in page opens only once the server confirms no session is left. A failed sign-out stays here to be retried.
+ */
+export function InvitationSignInAgain(): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
+  const { session, client, refresh } = useAuthentication();
+  const navigate = useNavigate();
+  const [signingOut, setSigningOut] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!session) return <InvitationLoginLink />;
+  const signOut = async (): Promise<void> => {
+    setSigningOut(true);
+    setFailed(false);
+    try {
+      // Better Auth reports failures as data rather than throwing.
+      const result = await client
+        .signOut()
+        .catch((error: unknown) => ({ error }));
+      const current = result.error ? undefined : await client.getSession();
+      if (!current || current.error || current.data) {
+        setFailed(true);
+        return;
+      }
+      // Published before leaving, so the guest sign-in page sees no session to send home.
+      await refresh();
+      void navigate('/login', { replace: true });
+    } catch {
+      setFailed(true);
+    } finally {
+      setSigningOut(false);
+    }
+  };
+  return (
+    <>
+      {failed ? (
+        <InvitationProblem>{t('accept.signOutFailed')}</InvitationProblem>
+      ) : null}
+      <Button
+        className='w-full'
+        disabled={signingOut}
+        onClick={() => void signOut()}
+      >
+        {signingOut ? (
+          <Spinner data-icon='inline-start' aria-label={t('page.loading')} />
+        ) : null}
+        {t('accept.signOutAndSignIn')}
+      </Button>
+    </>
   );
 }
 
@@ -153,8 +213,14 @@ export function InvitationAcceptForm({
   const { token, users } = page;
   const { t, i18n } = useTranslation(USERS_NAMESPACE);
   const toaster = useToaster();
-  const { session, client, refresh } = useAuthentication();
-  const login = usePasswordLogin();
+  const { session, isPending, client, refresh } = useAuthentication();
+  const resolveLoginError = useAuthenticationErrorResolver();
+  const [signingIn, setSigningIn] = useState(false);
+  const [loginError, setLoginError] = useState<AuthenticationActionError>();
+  const [signingOut, setSigningOut] = useState(false);
+  // Set as soon as a request starts, before React renders the busy state, so a second Enter is not a second request.
+  const inFlight = useRef(false);
+  const policy = invitation.passwordPolicy ?? DEFAULT_PASSWORD_POLICY;
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [usernameProblem, setUsernameProblem] = useState<InvitationMessage>();
@@ -167,22 +233,31 @@ export function InvitationAcceptForm({
   const [uncertain, setUncertain] = useState<AcceptUserInvitationInput>();
   const invitedSession =
     session?.user.email.toLowerCase() === invitation.email.toLowerCase();
+  // Asked to join after signing in: only the session the application then publishes decides, so one that is missing
+  // or another account's is a failed sign-in, and the page stays here with a way to the sign-in page.
+  const [joinRequested, setJoinRequested] = useState(false);
+  const publishedElsewhere = joinRequested && !isPending && !invitedSession;
 
   if (session && !invitedSession && !done) {
     const signOut = async (): Promise<void> => {
-      // Better Auth reports failures as data rather than throwing.
-      const result = await client
-        .signOut()
-        .catch((error: unknown) => ({ error }));
-      if (result.error) {
-        toaster.show({
-          ...errorToastOptions(result.error),
-          type: 'error',
-          title: t('accept.signOutFailed'),
-        });
-        return;
+      setSigningOut(true);
+      try {
+        // Better Auth reports failures as data rather than throwing.
+        const result = await client
+          .signOut()
+          .catch((error: unknown) => ({ error }));
+        if (result.error) {
+          toaster.show({
+            ...errorToastOptions(result.error),
+            type: 'error',
+            title: t('accept.signOutFailed'),
+          });
+          return;
+        }
+        await refresh();
+      } finally {
+        setSigningOut(false);
       }
-      await refresh();
     };
     return (
       <div className='space-y-5'>
@@ -194,6 +269,7 @@ export function InvitationAcceptForm({
         <Button
           className='w-full'
           variant='outline'
+          disabled={signingOut}
           onClick={() => {
             signOut().catch((error: unknown) => {
               toaster.show({
@@ -204,6 +280,9 @@ export function InvitationAcceptForm({
             });
           }}
         >
+          {signingOut ? (
+            <Spinner data-icon='inline-start' aria-label={t('page.loading')} />
+          ) : null}
           {t('accept.signOut')}
         </Button>
       </div>
@@ -231,18 +310,50 @@ export function InvitationAcceptForm({
       </div>
     );
 
-  /** The invitation was accepted: the new account signs in, and the invited account's own session joins as it is. */
+  /**
+   * The invitation was accepted: the invited account's own session joins as it is, and a new account signs in first.
+   * The page moves on only once the session the application publishes is the invited account's; a failure, including
+   * a sign-in that left no session or published another one, stays on the form with its reason and a way to the
+   * sign-in page, since the account now exists.
+   */
   const joined = async (
     existingAccount: boolean,
     acceptedPassword: string,
   ): Promise<void> => {
     setDone('signedUp');
-    page.join();
-    if (!existingAccount)
-      await login.submit({
-        identifier: invitation.email,
-        password: acceptedPassword,
-      });
+    if (existingAccount) {
+      setJoinRequested(true);
+      return page.join(invitation.email);
+    }
+    setLoginError(undefined);
+    setSigningIn(true);
+    try {
+      await client.signIn.email(
+        { email: invitation.email, password: acceptedPassword },
+        { throw: true },
+      );
+      // Signing in can answer without leaving a session behind; only the invited account's own session counts.
+      const current = await client.getSession();
+      if (
+        current.data?.user.email.toLowerCase() !==
+        invitation.email.toLowerCase()
+      ) {
+        setLoginError({ message: '' });
+        return;
+      }
+      // Remembered before the session is published: publishing it may remount this page, and the page that mounts
+      // next goes in instead of looking up an invitation that is already accepted.
+      page.rememberJoin(invitation.email);
+      await refresh();
+    } catch (error) {
+      page.forgetJoin();
+      setLoginError(resolveLoginError(error));
+      return;
+    } finally {
+      setSigningIn(false);
+    }
+    setJoinRequested(true);
+    page.join(invitation.email);
   };
 
   /** A refusal the invitee can act on: under the field it names, or above the button. */
@@ -278,6 +389,8 @@ export function InvitationAcceptForm({
     input: AcceptUserInvitationInput,
     recovering: boolean,
   ): Promise<void> => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setProblem(undefined);
     setUsernameProblem(undefined);
     setSaving(true);
@@ -309,12 +422,14 @@ export function InvitationAcceptForm({
     } catch (error) {
       setProblem({ key: `accept.errors.${errorKey(error)}` });
     } finally {
+      inFlight.current = false;
       setSaving(false);
     }
   };
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
+    if (inFlight.current || done === 'signedUp') return;
     // The fields are locked on the request whose result was lost, so submitting is its retry.
     if (uncertain) return void accept(uncertain, true);
     if (!invitedSession && !name.trim())
@@ -329,10 +444,15 @@ export function InvitationAcceptForm({
       document.getElementById('invite-username')?.focus();
       return;
     }
-    if (!invitedSession && password.length < MIN_PASSWORD)
+    if (!invitedSession && password.length < policy.minLength)
       return setProblem({
         key: 'accept.passwordTooShort',
-        values: { min: MIN_PASSWORD },
+        values: { min: policy.minLength },
+      });
+    if (!invitedSession && password.length > policy.maxLength)
+      return setProblem({
+        key: 'accept.passwordTooLong',
+        values: { max: policy.maxLength },
       });
     const input: AcceptUserInvitationInput = {
       token,
@@ -417,11 +537,21 @@ export function InvitationAcceptForm({
               aria-required='true'
               type='password'
               autoComplete='new-password'
-              maxLength={128}
+              maxLength={policy.maxLength}
               readOnly={!!uncertain}
               value={password}
+              aria-describedby='invite-password-hint'
               onChange={(event) => setPassword(event.target.value)}
             />
+            <p
+              id='invite-password-hint'
+              className='text-sm text-muted-foreground'
+            >
+              {t('management.passwordHint', {
+                min: policy.minLength,
+                max: policy.maxLength,
+              })}
+            </p>
           </div>
         </>
       ) : null}
@@ -442,21 +572,23 @@ export function InvitationAcceptForm({
           ) : null}
         </InvitationProblem>
       ) : null}
-      {done === 'signedUp' && login.error ? (
+      {done === 'signedUp' && (loginError || publishedElsewhere) ? (
         <>
-          <InvitationProblem>{login.error.message}</InvitationProblem>
-          <InvitationLoginLink />
+          <InvitationProblem>
+            {t('accept.signInFailed')} {loginError?.message}
+          </InvitationProblem>
+          <InvitationSignInAgain />
         </>
       ) : null}
       <Button
         className='w-full'
         type='submit'
-        disabled={saving || login.isPending || done === 'signedUp'}
+        disabled={saving || signingIn || done === 'signedUp'}
       >
-        {saving || login.isPending ? (
+        {saving || signingIn ? (
           <Spinner data-icon='inline-start' aria-label={t('page.loading')} />
         ) : null}
-        {saving || login.isPending
+        {saving || signingIn
           ? t('accept.submitting')
           : t(invitedSession ? 'accept.join' : 'accept.submit')}
       </Button>

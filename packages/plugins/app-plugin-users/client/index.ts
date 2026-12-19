@@ -1,3 +1,5 @@
+import { lazy, type LazyExoticComponent, type ReactElement } from 'react';
+
 // The plugin's public client surface. The default export is the registration factory an application lists in
 // its client/plugins.ts.
 export { default } from './plugin.js';
@@ -80,9 +82,14 @@ export {
   UserFormTextField,
   type UserFormTextFieldProps,
 } from './pages/users/user-form-components.js';
-// The default New user and Edit user page. It imports this entry itself, as an ejectable page does; nothing here
-// runs at module evaluation, so the cycle is harmless.
-export { default as UserForm } from './pages/users/user-form.js';
+/**
+ * The default New user and Edit user page, loaded when first rendered. The page imports this entry, as an ejectable
+ * page does, so it is not imported here: the entry stays free of an import cycle and of the page's module tree. Render
+ * it inside a `<Suspense>` boundary, as route pages are.
+ */
+export const UserForm: LazyExoticComponent<() => ReactElement> = lazy(
+  () => import('./pages/users/user-form.js'),
+);
 export {
   useInvitationPage,
   type InvitationLookup,
@@ -93,6 +100,7 @@ export {
   InvitationLanguageSelect,
   InvitationLoginLink,
   InvitationProblem,
+  InvitationSignInAgain,
 } from './pages/invitation/invitation-components.js';
 export type {
   UserScopeCapabilities,

@@ -368,6 +368,8 @@ describe('user invitations', () => {
       email: 'new@example.com',
       inviterName: 'Ann',
       summary: ['Apollo'],
+      // The accept page checks the new password against the rules the account service enforces.
+      passwordPolicy: { minLength: 10, maxLength: 64 },
     });
     const result = await service.acceptInvitation({
       token,
@@ -801,6 +803,7 @@ function userAdministration(
     connection: DatabaseConnection,
   ): UserAdministrationService => ({
     withConnection: (next) => create(next),
+    passwordPolicy: () => Promise.resolve({ minLength: 10, maxLength: 64 }),
     async list(input = {}) {
       const rows = await connection.query
         .selectFrom('user')

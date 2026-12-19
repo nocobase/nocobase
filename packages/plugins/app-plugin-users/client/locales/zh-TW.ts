@@ -65,8 +65,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     refreshing: '正在重新整理',
   },
   management: {
+    outcomeRetryRefused:
+      '重試上次儲存時遭到拒絕，原因如下，因此仍無法確定先前的儲存是否成功。請先在使用者清單中確認；若沒有，請選擇「未儲存，繼續」後修改表單並重新儲存。',
     assignRoleRequired:
-      '新增使用者時需要同時設定角色，但你沒有指派角色的權限。請聯絡管理員開通該權限。',
+      '新增使用者時需要同時設定角色，但您沒有指派角色的權限。請聯絡管理員開通該權限。',
     createdAt: '建立時間',
     delete: '刪除',
     deleteHint: '帳號將被刪除且無法再登入，此操作無法復原。',
@@ -86,12 +88,16 @@ const zhTW: LocaleResource<typeof enUS> = {
     resetPasswordTitle: '重設「{{name}}」的密碼？',
     showPassword: '顯示密碼',
     errors: {
+      roleScopeRequired: '請為每個必填的角色範圍選擇角色。',
+      invalidRoleScopeValue:
+        '所選角色中有無法在此指派的角色。請重新整理頁面後再選擇。',
+      roleScopeNotFound: '某個角色範圍已不存在。請重新整理頁面後再試一次。',
       deletionNotConfigured: '此應用程式不支援刪除使用者，請改為停用該帳號。',
       emailConflict: '此電子郵件已被其他帳號使用。',
       invalidInvitation: '部分地址無法邀請，請檢查後重試。',
       invitationClosed: '此邀請已被接受或撤銷，請重新整理清單。',
       invitationLinkForbidden:
-        '只有發出邀請的人可以取得邀請連結，你可以改為重新寄送邀請郵件。',
+        '只有發出邀請的人可以取得邀請連結，您可以改為重新寄送邀請郵件。',
       lastAssignment:
         '這是某個必須保留成員的角色的最後一個帳號，請先將該角色指派給其他帳號。',
       precondition: '帳號目前的狀態不允許執行此操作。',
@@ -112,7 +118,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     assignedRoles: '已指派角色',
     backToSource: '返回原頁面',
     cancel: '取消',
-    clear: '清除篩選',
     confirm: '確認',
     conflict: '此操作與目前資料衝突，請查看最新記錄後再試。',
     create: '建立',
@@ -178,11 +183,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     username: '使用者名稱',
     usernameHint: '3～30 個字元，僅支援英文字母、數字、底線和英文句點',
     outcomeUnknown:
-      '上次提交結果未知，已保留您的輸入。請點擊「重試」依原內容重新提交，或到使用者列表中確認是否已儲存。',
+      '上次提交結果未知，已保留您的輸入。請點擊「重試」依原內容重新提交，或到使用者清單中確認是否已儲存。',
     users: '使用者管理',
     usersDescription: '管理使用者帳號、角色及登入工作階段。',
   },
   invitations: {
+    tooManyEmails: '一次最多邀請 {{max}} 個電子郵件地址。',
+    assignRoleRequired:
+      '新帳號必須指派角色，但您沒有指派角色的權限。請向管理員申請此權限。',
     actionFailed: '邀請更新失敗',
     actionsFor: '寄給 {{email}} 的邀請的操作',
     copyLink: '複製連結',
@@ -245,7 +253,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '郵件只使用一種語言，在邀請時決定：預設為邀請人的介面語言，也可以另選。重新寄送沿用同一語言。如果該語言沒有郵件文案，郵件改用應用程式預設語言和英文。',
       channel: '邀請郵件寄件設定',
       variables: {
-        app: '應用名稱',
+        app: '應用程式名稱',
         inviter: '發出邀請的人的名字',
         items: '邀請授予的角色或權限',
         date: '邀請的到期時間，依郵件語言顯示，時區為 UTC',
@@ -255,6 +263,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed: '部分已選人員無法載入。',
     types: {
       users: '指定使用者',
       role: '依角色',
@@ -306,40 +315,45 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong: '密碼最多 {{max}} 個字元。',
+    signInFailed: '帳號已建立，但登入失敗。',
+    summarySeparator: '、',
     title: '接受邀請',
     language: '語言',
-    description: '{{inviter}} 邀請你。',
+    description: '{{inviter}} 邀請您加入。',
     summary: '您還將加入：{{items}}',
-    loading: '正在載入邀請...',
+    loading: '正在載入邀請…',
     email: '電子郵件',
-    name: '名稱',
+    name: '姓名',
     username: '使用者名稱（選填）',
     outcomeUnknown:
       '無法確認帳號是否已建立，已保留您的輸入。請點擊「重試」依原內容重新提交，不會重複建立帳號。',
     usernameHint:
       '填寫後可使用此名稱登入。3～30 個字元，僅支援英文字母、數字、底線和英文句點。',
     password: '密碼',
-    nameRequired: '輸入您的姓名。',
-    passwordTooShort: '密碼至少需要{{min}}個字元。',
-    submit: '建立帳戶並加入',
+    nameRequired: '請輸入您的姓名。',
+    passwordTooShort: '密碼至少需要 {{min}} 個字元。',
+    submit: '建立帳號並加入',
     join: '接受邀請',
-    submitting: '加入…',
-    signedIn: '您以 {{name}} 登入。退出以使用新帳戶接受此邀請。',
+    submitting: '正在加入…',
+    signedIn:
+      '您目前以 {{name}} 的身分登入。若要使用新帳號接受此邀請，請先登出。',
     signOut: '登出',
     signOutFailed: '無法登出。',
-    existingAccount: '該地址已有賬戶。使用它登入以繼續。',
+    existingAccount: '此地址已有帳號，請使用該帳號登入以繼續。',
     alreadyHaveAccount: '已有帳號？前往登入',
     goToLogin: '前往登入',
+    signOutAndSignIn: '登出目前帳號並前往登入',
     accountCreated: '帳號已建立，請登入後繼續。',
     errors: {
       notFound: '此邀請連結無效。',
-      expired: '此邀請已過期。要求換一張新的。',
+      expired: '此邀請已過期，請向邀請人索取新的邀請。',
       accepted: '此邀請已被接受。',
       revoked: '此邀請已撤銷。',
       password: '密碼不符合要求。',
       usernameConflict: '此名稱已被用作使用者名稱或電子郵件，請換一個。',
-      accountConflict: '無法建立具有此位址的帳戶。',
-      failed: '出了點問題。請再試一次。',
+      accountConflict: '無法以此地址建立帳號。',
+      failed: '發生錯誤，請再試一次。',
     },
   },
 };

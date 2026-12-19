@@ -70,6 +70,8 @@ const frFR: LocaleResource<typeof enUS> = {
     refreshing: 'Actualisation',
   },
   management: {
+    outcomeRetryRefused:
+      'La nouvelle tentative du dernier enregistrement a été refusée pour la raison ci-dessous ; on ne sait donc toujours pas si l’enregistrement précédent a abouti. Vérifiez d’abord la liste des utilisateurs. S’il n’y figure pas, choisissez « Non enregistré, continuer » pour modifier le formulaire et l’enregistrer à nouveau.',
     assignRoleRequired:
       "Créer un utilisateur définit aussi ses rôles, et vous n'avez pas la permission d'attribuer des rôles. Demandez cette permission à un administrateur.",
     createdAt: 'Créé le',
@@ -93,6 +95,12 @@ const frFR: LocaleResource<typeof enUS> = {
     resetPasswordTitle: 'Réinitialiser le mot de passe de « {{name}} » ?',
     showPassword: 'Afficher le mot de passe',
     errors: {
+      roleScopeRequired:
+        'Choisissez un rôle pour chaque périmètre de rôles obligatoire.',
+      invalidRoleScopeValue:
+        'L’un des rôles sélectionnés ne peut pas être attribué ici. Actualisez la page et choisissez à nouveau.',
+      roleScopeNotFound:
+        'Un périmètre de rôles n’existe plus. Actualisez la page et réessayez.',
       deletionNotConfigured:
         'Cette application ne permet pas de supprimer des utilisateurs. Désactivez plutôt le compte.',
       emailConflict:
@@ -128,7 +136,6 @@ const frFR: LocaleResource<typeof enUS> = {
     assignedRoles: 'Rôles attribués',
     backToSource: 'Revenir à la page précédente',
     cancel: 'Annuler',
-    clear: 'Effacer les filtres',
     confirm: 'Confirmer',
     conflict:
       'La demande entre en conflit avec les données actuelles. Consultez l’enregistrement le plus récent avant de réessayer.',
@@ -176,7 +183,7 @@ const frFR: LocaleResource<typeof enUS> = {
     revokeTitle: 'Révoquer les sessions de « {{name}} » ?',
     roleFilter: 'Filtrer par rôle',
     roleFilterIncomplete:
-      'Choisissez à la fois une portée de rôle et un rôle, ou effacez les filtres.',
+      'Choisissez à la fois un périmètre de rôles et un rôle, ou effacez les filtres.',
     save: 'Enregistrer',
     saved: '« {{name}} » enregistré',
     saving: 'Enregistrement…',
@@ -208,6 +215,9 @@ const frFR: LocaleResource<typeof enUS> = {
     total_many: '{{count}} d’utilisateurs',
   },
   invitations: {
+    tooManyEmails: 'Invitez au maximum {{max}} adresses à la fois.',
+    assignRoleRequired:
+      'Les nouveaux comptes doivent recevoir un rôle, et vous n’avez pas l’autorisation d’attribuer des rôles. Demandez cette autorisation à un administrateur.',
     actionFailed: 'Impossible de mettre à jour l’invitation',
     actionsFor: 'Actions pour l’invitation de {{email}}',
     copyLink: 'Copier le lien',
@@ -286,6 +296,8 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   // The user scope picker (`user-scopes/`).
   userScopes: {
+    loadNamesFailed:
+      'Certaines personnes sélectionnées n’ont pas pu être chargées.',
     types: {
       users: 'Utilisateurs précis',
       role: 'Utilisateurs ayant un rôle',
@@ -345,6 +357,10 @@ const frFR: LocaleResource<typeof enUS> = {
     },
   },
   accept: {
+    passwordTooLong:
+      'Le mot de passe peut contenir au maximum {{max}} caractères.',
+    signInFailed: 'Votre compte a été créé, mais la connexion a échoué.',
+    summarySeparator: ', ',
     title: "Accepter l'invitation",
     language: 'Langue',
     description: '{{inviter}} vous a invité.',
@@ -360,7 +376,7 @@ const frFR: LocaleResource<typeof enUS> = {
     password: 'Mot de passe',
     nameRequired: 'Entrez votre nom.',
     passwordTooShort:
-      'Le mot de passe nécessite au moins des caractères {{min}}.',
+      'Le mot de passe doit contenir au moins {{min}} caractères.',
     submit: 'Créer un compte et rejoindre',
     join: "Accepter l'invitation",
     submitting: 'Rejoindre…',
@@ -372,6 +388,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Cette adresse possède déjà un compte. Connectez-vous avec pour continuer.',
     alreadyHaveAccount: 'Vous avez déjà un compte ? Connectez-vous',
     goToLogin: 'Allez vous connecter',
+    signOutAndSignIn: 'Se déconnecter et aller se connecter',
     accountCreated: 'Votre compte a été créé. Connectez-vous pour continuer.',
     errors: {
       notFound: "Ce lien d'invitation n'est pas valide.",

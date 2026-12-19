@@ -112,7 +112,9 @@ describe('@nocobase/app-plugin-users Client routes', () => {
   }, 15_000);
 
   it('exports the user form and API client for applications that replace a page', () => {
-    expect(UserForm).toBe(UserFormPage);
+    // Loaded on first render, so the entry does not import the page that imports it.
+    expect(UserForm).toMatchObject({ $$typeof: Symbol.for('react.lazy') });
+    expect(UserFormPage).toEqual(expect.any(Function));
     expect(RoleSelection).toEqual(expect.any(Function));
     expect(UsersClient).toEqual(expect.any(Function));
   });
