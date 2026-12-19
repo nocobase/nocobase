@@ -55,10 +55,7 @@ export interface MenuDividerNode {
 }
 
 export type MenuNode =
-  | MenuItemNode
-  | MenuSubmenuNode
-  | MenuGroupNode
-  | MenuDividerNode;
+  MenuItemNode | MenuSubmenuNode | MenuGroupNode | MenuDividerNode;
 
 export interface MenuItemOptions {
   /** When referencing a category or route group, flatten its entries into the current level instead of keeping the wrapper. */

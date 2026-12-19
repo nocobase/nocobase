@@ -65,6 +65,34 @@ export type NavigationBadges = Readonly<Record<string, NavigationBadge>>;
 
 const NavigationBadgesContext = createContext<NavigationBadges>({});
 
+export interface NavigationItemOverride {
+  readonly label?: string;
+  readonly icon?: AppClientRouteIcon;
+}
+
+export type NavigationItemOverrides = ReadonlyMap<
+  string,
+  NavigationItemOverride
+>;
+
+const NavigationItemOverridesContext = createContext<
+  NavigationItemOverrides | undefined
+>(undefined);
+
+export function NavigationItemOverridesProvider({
+  value,
+  children,
+}: {
+  readonly value: NavigationItemOverrides | undefined;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <NavigationItemOverridesContext value={value}>
+      {children}
+    </NavigationItemOverridesContext>
+  );
+}
+
 export function NavigationBadgesProvider({
   value,
   children,
@@ -214,7 +242,10 @@ function NavigationSection({
   onNavigate,
   inPopover = false,
 }: ItemProps): ReactElement {
-  const label = useItemLabel(item);
+  const contextOverride = useContext(NavigationItemOverridesContext)?.get(
+    routeKey(item.route),
+  );
+  const label = useItemLabel(item, contextOverride?.label);
   return (
     <SidebarMenuItem>
       <SidebarGroup role='group' aria-label={label} className='p-0'>
@@ -244,8 +275,9 @@ function NavigationSection({
   );
 }
 
-function useItemLabel(item: RouteNavigationItem): string {
+function useItemLabel(item: RouteNavigationItem, override?: string): string {
   const { t } = useTranslation(item.route.packageName || undefined);
+  if (override !== undefined) return override;
   const title = item.route.navigation?.title ?? '';
   return t(title, { defaultValue: title });
 }
@@ -282,9 +314,12 @@ export function NavigationItem({
   const { state, isMobile } = useSidebar();
   const closeSheet = useCloseOnNavigate();
   const navigate = onNavigate ?? closeSheet;
-  const defaultLabel = useItemLabel(item);
-  const label = labelOverride ?? defaultLabel;
-  const Icon = iconOverride ?? item.route.navigation?.icon;
+  const contextOverride = useContext(NavigationItemOverridesContext)?.get(
+    routeKey(item.route),
+  );
+  const label = useItemLabel(item, labelOverride ?? contextOverride?.label);
+  const Icon =
+    iconOverride ?? contextOverride?.icon ?? item.route.navigation?.icon;
   const isSelected = routeKey(item.route) === selectedKey;
   const children = item.children;
   const disclosure = useDisclosure(item, selectedKey);
@@ -311,7 +346,7 @@ export function NavigationItem({
           item={item}
           label={label}
           name={counted ?? label}
-          iconOverride={iconOverride}
+          iconOverride={Icon}
           selectedKey={selectedKey}
         />
         {badge.count > 0 && <EntryBadge {...badge} dot />}
@@ -515,9 +550,12 @@ export function NavigationSubItem({
   labelOverride,
   iconOverride,
 }: ItemProps): ReactElement | null {
-  const defaultLabel = useItemLabel(item);
-  const label = labelOverride ?? defaultLabel;
-  const Icon = iconOverride ?? item.route.navigation?.icon;
+  const contextOverride = useContext(NavigationItemOverridesContext)?.get(
+    routeKey(item.route),
+  );
+  const label = useItemLabel(item, labelOverride ?? contextOverride?.label);
+  const Icon =
+    iconOverride ?? contextOverride?.icon ?? item.route.navigation?.icon;
   const isSelected = routeKey(item.route) === selectedKey;
   const disclosure = useDisclosure(item, selectedKey);
   const badge = useNavigationBadge(item);

@@ -49,8 +49,10 @@ import {
 import {
   NavigationBadgesProvider,
   NavigationItem,
+  NavigationItemOverridesProvider,
   NavigationSubItem,
   type NavigationBadges,
+  type NavigationItemOverride,
 } from './navigation-menu.js';
 
 export interface ComposedNavigationProps {
@@ -121,6 +123,7 @@ export function ComposedNavigation({
   };
 
   let content: ReactElement | ReactElement[] | null;
+  let iconOverrides: ReadonlyMap<string, NavigationItemOverride> | undefined;
   if (visibleNodes.length === 0) {
     content = searching ? (
       <p
@@ -132,12 +135,15 @@ export function ComposedNavigation({
       </p>
     ) : null;
   } else if (iconOnly) {
+    const collected = new Map<string, NavigationItemOverride>();
     content = renderIconOnly(
       visibleNodes,
       selectedKey,
       resolveTitle,
       resolveIcon,
+      collected,
     );
+    iconOverrides = collected.size > 0 ? collected : undefined;
   } else {
     content = renderExpandedTopLevel(
       visibleNodes,
@@ -152,9 +158,11 @@ export function ComposedNavigation({
 
   return (
     <NavigationBadgesProvider value={badges}>
-      <nav aria-label={label} data-navigation={surface}>
-        {content}
-      </nav>
+      <NavigationItemOverridesProvider value={iconOverrides}>
+        <nav aria-label={label} data-navigation={surface}>
+          {content}
+        </nav>
+      </NavigationItemOverridesProvider>
     </NavigationBadgesProvider>
   );
 }
@@ -312,6 +320,7 @@ function renderIconOnly(
   selectedKey: string | undefined,
   resolveTitle: TitleResolver,
   resolveIcon: IconResolver,
+  overridesOut: Map<string, NavigationItemOverride>,
 ): ReactElement[] {
   const blocks = groupTopLevelBlocks(nodes);
   const elements: ReactElement[] = [];
@@ -336,6 +345,7 @@ function renderIconOnly(
         block.node.children,
         resolveTitle,
         resolveIcon,
+        overridesOut,
       );
       if (iconEntries.length > 0) {
         elements.push(
@@ -369,6 +379,7 @@ function renderIconOnly(
       block.nodes,
       resolveTitle,
       resolveIcon,
+      overridesOut,
     );
     if (iconEntries.length > 0) {
       elements.push(
@@ -418,23 +429,53 @@ function collectIconEntries(
   nodes: readonly MenuNode[],
   resolveTitle: TitleResolver,
   resolveIcon: IconResolver,
+  overridesOut: Map<string, NavigationItemOverride>,
 ): IconEntry[] {
   const entries: IconEntry[] = [];
   for (const node of nodes) {
     if (node.kind === 'item') {
+      const overrides = itemOverrides(node, resolveTitle, resolveIcon);
+      if (
+        overrides.labelOverride !== undefined ||
+        overrides.iconOverride !== undefined
+      ) {
+        overridesOut.set(node.id, {
+          ...(overrides.labelOverride !== undefined
+            ? { label: overrides.labelOverride }
+            : {}),
+          ...(overrides.iconOverride !== undefined
+            ? { icon: overrides.iconOverride }
+            : {}),
+        });
+      }
       entries.push({
         key: node.id,
         item: node.item,
-        ...itemOverrides(node, resolveTitle, resolveIcon),
+        ...overrides,
       });
     } else if (node.kind === 'submenu') {
+      const submenuItem = toSubmenuRouteItem(
+        node,
+        resolveTitle,
+        resolveIcon,
+        overridesOut,
+      );
+      const labelOverride = resolveTitle(node);
+      const iconOverride = resolveIcon(node.icon);
       entries.push({
         key: node.id,
-        item: toSubmenuRouteItem(node, resolveTitle, resolveIcon),
+        item: submenuItem,
+        labelOverride,
+        ...(iconOverride ? { iconOverride } : {}),
       });
     } else if (node.kind === 'group') {
       entries.push(
-        ...collectIconEntries(node.children, resolveTitle, resolveIcon),
+        ...collectIconEntries(
+          node.children,
+          resolveTitle,
+          resolveIcon,
+          overridesOut,
+        ),
       );
     }
   }
@@ -445,22 +486,45 @@ function toSubmenuRouteItem(
   node: MenuSubmenuNode,
   resolveTitle: TitleResolver,
   resolveIcon: IconResolver,
+  overridesOut: Map<string, NavigationItemOverride>,
 ): RouteNavigationItem {
   const children: RouteNavigationItem[] = [];
   for (const child of node.children) {
     if (child.kind === 'item') {
+      const overrides = itemOverrides(child, resolveTitle, resolveIcon);
+      if (
+        overrides.labelOverride !== undefined ||
+        overrides.iconOverride !== undefined
+      ) {
+        overridesOut.set(child.id, {
+          ...(overrides.labelOverride !== undefined
+            ? { label: overrides.labelOverride }
+            : {}),
+          ...(overrides.iconOverride !== undefined
+            ? { icon: overrides.iconOverride }
+            : {}),
+        });
+      }
       children.push(child.item);
     } else if (child.kind === 'submenu') {
-      children.push(toSubmenuRouteItem(child, resolveTitle, resolveIcon));
+      children.push(
+        toSubmenuRouteItem(child, resolveTitle, resolveIcon, overridesOut),
+      );
     } else if (child.kind === 'group') {
       const sectionChildren = collectIconEntries(
         child.children,
         resolveTitle,
         resolveIcon,
+        overridesOut,
       ).map(({ item }) => item);
       if (sectionChildren.length > 0) {
+        const sectionRoute = syntheticRoute(child.id, resolveTitle(child));
+        overridesOut.set(
+          `${sectionRoute.packageName}:${sectionRoute.path}:${sectionRoute.id}`,
+          { label: resolveTitle(child) },
+        );
         children.push({
-          route: syntheticRoute(child.id, resolveTitle(child)),
+          route: sectionRoute,
           section: true,
           children: sectionChildren,
         });
@@ -468,12 +532,13 @@ function toSubmenuRouteItem(
     }
   }
   const icon = resolveIcon(node.icon);
-  return {
-    route:
-      node.route ??
-      syntheticRoute(node.id, resolveTitle(node), undefined, icon),
-    children,
-  };
+  const label = resolveTitle(node);
+  const route = node.route ?? syntheticRoute(node.id, label, undefined, icon);
+  overridesOut.set(`${route.packageName}:${route.path}:${route.id}`, {
+    label,
+    ...(icon ? { icon } : {}),
+  });
+  return { route, children };
 }
 
 function syntheticRoute(

@@ -95,8 +95,9 @@ export function resolveAppMenu(
       ? config({ items, settingsCategories, defaults })
       : config;
 
-  // Pass 1: collect hidden and explicitly claimed keys so `hide()` and `remaining()` work in any order.
+  // Pass 1: collect hidden and claimed keys so `hide()`, `remaining()`, and explicit child placement work in any order.
   const claimed = new Set<string>();
+  const directClaimed = new Set<string>();
   const hidden = new Set<string>();
   const addMatchKeys = (target: Set<string>, match: AppLookupMatch): void => {
     if (match.kind === 'item') {
@@ -110,7 +111,11 @@ export function resolveAppMenu(
     for (const spec of specs) {
       if (spec.kind === 'item') {
         const match = lookup.resolve(spec.route);
-        if (match) addMatchKeys(claimed, match);
+        if (match) {
+          addMatchKeys(claimed, match);
+          if (match.kind === 'item')
+            directClaimed.add(routeKey(match.item.route));
+        }
       } else if (spec.kind === 'hide') {
         for (const ref of spec.routes) {
           const match = lookup.resolve(ref);
@@ -136,9 +141,13 @@ export function resolveAppMenu(
   ): MenuItemNode | null => {
     const key = routeKey(entry.route);
     if (hidden.has(key) || emitted.has(key)) return null;
+    const excludedDescendants = new Set<string>([...hidden, ...emitted]);
+    for (const claimedKey of directClaimed) {
+      if (claimedKey !== key) excludedDescendants.add(claimedKey);
+    }
     const pruned = omitChildren
       ? { ...entry, children: [] }
-      : pruneExcludedDescendants(entry, hidden, true);
+      : pruneExcludedDescendants(entry, excludedDescendants, true);
     emitted.add(key);
     if (!omitChildren) {
       for (const descendantKey of collectRouteItemKeys(pruned))
@@ -154,10 +163,15 @@ export function resolveAppMenu(
   ): MenuNode[] => {
     const key = routeKey(entry.route);
     if (hidden.has(key)) return [];
-    const visibleChildren = entry.children.filter(
-      (child) =>
-        !hidden.has(routeKey(child.route)) && !isOptionalNavigationItem(child),
-    );
+    const visibleChildren = entry.children.filter((child) => {
+      const childKey = routeKey(child.route);
+      return (
+        !hidden.has(childKey) &&
+        !emitted.has(childKey) &&
+        !directClaimed.has(childKey) &&
+        !isOptionalNavigationItem(child)
+      );
+    });
     if (spec.flatten) {
       const flat: MenuNode[] = [];
       if (entry.route.componentLoader) {
@@ -390,7 +404,10 @@ function toDefaultNode(
 
 type AppLookupMatch =
   | { readonly kind: 'item'; readonly item: RouteNavigationItem }
-  | { readonly kind: 'settingsCategory'; readonly category: RouteNavigationItem };
+  | {
+      readonly kind: 'settingsCategory';
+      readonly category: RouteNavigationItem;
+    };
 
 function buildAppLookup(
   appItems: readonly RouteNavigationItem[],
@@ -431,7 +448,8 @@ function buildAppLookup(
     };
     const catKey = routeKey(category.route);
     if (!byKey.has(catKey)) byKey.set(catKey, categoryMatch);
-    if (!byId.has(category.route.id)) byId.set(category.route.id, categoryMatch);
+    if (!byId.has(category.route.id))
+      byId.set(category.route.id, categoryMatch);
     registerName(settingsByName, category.route.name, categoryMatch);
     if (category.route.category)
       registerName(settingsByName, category.route.category, categoryMatch);

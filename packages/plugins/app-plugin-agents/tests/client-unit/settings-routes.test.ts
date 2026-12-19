@@ -76,7 +76,11 @@ describe('what registering the plugin brings', () => {
       auth: 'required',
       authz: 'skip',
     });
-    expect(conversations?.navigation).toBeUndefined();
+    expect(conversations?.navigation).toMatchObject({
+      title: 'myConversations',
+      visibility: 'optional',
+    });
+    expect(conversations?.navigation?.icon).toBeDefined();
     const personal = routes.find((route) => route.name === 'agentPreferences');
     expect(personal).toMatchObject({ path: '/me/agent', auth: 'required' });
     expect(personal?.authz).toBe('skip');

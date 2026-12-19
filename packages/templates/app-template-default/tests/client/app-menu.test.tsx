@@ -20,6 +20,9 @@ import {
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SidebarProvider } from '#components/ui/sidebar';
+import { ComposedNavigation } from '../../client/layouts/components/settings-navigation.js';
+
 import {
   buildDefaultAppMenu,
   divider,
@@ -583,6 +586,52 @@ describe('AppLayout with composable appMenu', () => {
     ).toHaveAttribute('aria-current', 'page');
     const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(breadcrumb).queryByText('System settings')).toBeNull();
+  });
+
+  it('preserves title and icon overrides on submenus and popover child items in desktop icon-only mode', async () => {
+    const user = userEvent.setup();
+    const routes = buildSampleRoutes();
+    const catalog = buildAppNavigationCatalog(routes, new Set());
+    const nodes = resolveAppMenu(catalog, [
+      submenu({
+        id: 'ops',
+        title: { 'en-US': 'Operations Hub' },
+        icon: CalendarClock,
+        children: [
+          item('reports', { title: { 'en-US': 'Executive Reports' } }),
+        ],
+      }),
+    ]);
+
+    await renderWithApp(
+      <SidebarProvider defaultOpen={false}>
+        <ComposedNavigation
+          nodes={nodes}
+          label='Application navigation'
+          selectedKey={undefined}
+        />
+      </SidebarProvider>,
+      {
+        route: '/',
+        namespace: packageMetadata.name,
+        namespaces: {
+          [packageMetadata.name]: {
+            ...enUS,
+            Reports: 'Reports',
+          },
+        },
+        fetch: answerApi(() => ({ data: {} })),
+      },
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Operations Hub' });
+    expect(trigger).toBeVisible();
+    await user.hover(trigger);
+    await waitFor(() => {
+      expect(
+        screen.getByRole('link', { name: 'Executive Reports' }),
+      ).toBeVisible();
+    });
   });
 
   it('still enters the System settings sidebar for non-promoted settings pages', async () => {

@@ -1,5 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
-import { Bell, CalendarClock, Home, Mail, ShieldCheck, Users } from 'lucide-react';
+import {
+  Bell,
+  CalendarClock,
+  Home,
+  Mail,
+  ShieldCheck,
+  Users,
+} from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -237,9 +244,9 @@ describe('@nocobase/app-client menu engine', () => {
       { item: 'schedules' },
     ]);
 
-    expect(
-      summarize(resolveAppMenu(appCatalog, [item('orders')])),
-    ).toEqual([{ item: 'orders', children: ['orderApprovals'] }]);
+    expect(summarize(resolveAppMenu(appCatalog, [item('orders')]))).toEqual([
+      { item: 'orders', children: ['orderApprovals'] },
+    ]);
 
     expect(
       summarize(resolveSettingsMenu(settingsCategories, [item('automation')])),
@@ -312,15 +319,41 @@ describe('@nocobase/app-client menu engine', () => {
     ).toBe('settingsUsers');
   });
 
+  it('detaches an explicitly placed child from its parent in either order without losing or duplicating it', () => {
+    const { appCatalog } = buildTestTree();
+
+    const parentFirst = resolveAppMenu(appCatalog, [
+      item('orders'),
+      group({
+        id: 'approvals-group',
+        title: 'Approvals',
+        children: [item('orderApprovals')],
+      }),
+    ]);
+    expect(summarize(parentFirst)).toEqual([
+      { item: 'orders' },
+      {
+        group: 'approvals-group',
+        title: 'Approvals',
+        children: [{ item: 'orderApprovals' }],
+      },
+    ]);
+
+    const childFirst = resolveAppMenu(appCatalog, [
+      item('orderApprovals'),
+      item('orders'),
+    ]);
+    expect(summarize(childFirst)).toEqual([
+      { item: 'orderApprovals' },
+      { item: 'orders' },
+    ]);
+  });
+
   it('resolves locale-map titles and string icon registry lookups', () => {
     const t = (key: string, options?: { readonly ns?: string }) =>
       options?.ns ? `${options.ns}:${key}` : key;
     expect(
-      resolveMenuTitle(
-        { 'en-US': 'Workspace', 'zh-CN': '工作台' },
-        t,
-        'zh-CN',
-      ),
+      resolveMenuTitle({ 'en-US': 'Workspace', 'zh-CN': '工作台' }, t, 'zh-CN'),
     ).toBe('工作台');
     expect(
       resolveMenuTitle({ en: 'Workspace', zh: '工作台' }, t, 'zh-TW'),

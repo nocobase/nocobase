@@ -24,6 +24,7 @@ import {
 } from './settings-shell.js';
 import {
   organizeNavigation,
+  SETTINGS_HOME,
   settingsCatalog,
   settingsNavigation,
   type SettingsCategory,
@@ -69,10 +70,13 @@ export function buildAppNavigationCatalog(
   denied: ReadonlySet<string>,
 ): RouteNavigationItem[] {
   const routes = withSettingsShell(registered);
-  return visibleRouteNavigation(routes, denied).filter(
+  return organizeNavigation(
+    visibleRouteNavigation(routes, denied).filter(
+      (item) => !isPersonalSettingsShell(item.route),
+    ),
+  ).filter(
     (item) =>
-      !isPersonalSettingsShell(item.route) &&
-      !isSystemSettingsShell(item.route),
+      !isSystemSettingsShell(item.route) && item.route.name !== SETTINGS_HOME,
   );
 }
 
