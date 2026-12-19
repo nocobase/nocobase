@@ -7,15 +7,16 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { Table, type PluginSettingsPageType } from '@nocobase/client-v2';
+import { Table } from '@nocobase/client-v2';
 import { useFlowContext } from '@nocobase/flow-engine';
 import { useRequest } from 'ahooks';
 import { Checkbox } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
+import type { PermissionRow, Setting } from '../../../common/plugin-permissions';
+import { usePluginPermissions } from '../../../common/usePluginPermissions';
 import { useT } from '../../locale';
 import type { Role } from '../../registries';
-import { getSettingsChildren, toRoleSnippetsPayload, translateTitle } from './utils';
+import { translateTitle } from './utils';
 
 interface PluginPermissionsTableProps {
   active: boolean;
@@ -23,131 +24,82 @@ interface PluginPermissionsTableProps {
   onSnippetsChange?: (snippets: string[]) => void;
 }
 
-function normalizeSettingsItem(item: PluginSettingsPageType): PluginSettingsPageType {
-  const children = (item.children ?? [])
-    .filter((child) => child.key !== item.key && child.title !== item.title)
-    .filter((child) => !item.aclSnippet || child.aclSnippet !== item.aclSnippet)
-    .map((child) => normalizeSettingsItem(child));
-
-  if (!children.length) {
-    return { ...item, children: undefined };
-  }
-  return { ...item, children };
-}
-
-function normalizeSettingsItems(items: PluginSettingsPageType[]): PluginSettingsPageType[] {
-  return items.map((item) => normalizeSettingsItem(item));
-}
-
-function getChildrenAclSnippets(item: PluginSettingsPageType, result: string[] = []) {
-  getSettingsChildren(item).forEach((child) => {
-    if (child.aclSnippet) {
-      result.push(child.aclSnippet);
-    }
-    getChildrenAclSnippets(child, result);
-  });
-  return result;
-}
-
-function getDeniedSnippets(item: PluginSettingsPageType) {
-  const snippets = [item.aclSnippet, ...getChildrenAclSnippets(item)].filter((snippet): snippet is string =>
-    Boolean(snippet),
-  );
-  return Array.from(new Set(snippets.map((snippet) => `!${snippet}`)));
-}
+// Classic-only permissions belong in the role editor without registering pages in the V2 sidebar.
+const classicPermissions = [
+  ['backup-restore', 'backup-restore', 'pm.backup-restore', 'Backup & Restore'],
+  ['charts', 'charts', 'pm.charts.queries', 'Charts'],
+  ['multi-app-manager', 'multi-app-manager', 'pm.multi-app-manager.applications', 'Multi-app manager (deprecated)'],
+  ['multi-app', 'multi-app', 'pm.multi-app.applications', 'Multi-app'],
+  ['block-template', 'ui-templates.reference-v1', 'pm.ui-templates.reference-v1', 'Reference template (v1)'],
+  ['block-template', 'ui-templates.inherited-v1', 'pm.ui-templates.inherited-v1', 'Inherited template (v1)'],
+] as const;
 
 export default function PluginPermissionsTable(props: PluginPermissionsTableProps) {
   const ctx = useFlowContext();
   const t = useT();
-  const settings = useMemo(() => normalizeSettingsItems(ctx.app.pluginSettingsManager.getList(false)), [ctx.app]);
-  const allAclSnippets = ctx.app.pluginSettingsManager.getAclSnippets();
-  const [snippets, setSnippets] = useState<string[]>(props.role.snippets ?? []);
-  const resource = ctx.api.resource('roles.snippets', props.role.name);
-
-  const { loading, refreshAsync } = useRequest(
+  const {
+    data: discovered,
+    loading: checkingPlugins,
+    error,
+  } = useRequest(
     async () => {
-      const response = await resource.list({ paginate: false });
-      return toRoleSnippetsPayload(response?.data).data ?? [];
-    },
-    {
-      ready: props.active && !!props.role.name,
-      refreshDeps: [props.role.name],
-      onSuccess(data) {
-        setSnippets(data);
-        props.onSnippetsChange?.(data);
-      },
-    },
-  );
-
-  const allChecked = snippets.includes('pm.*') && allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
-
-  const columns = useMemo<ColumnsType<PluginSettingsPageType>>(
-    () => [
-      {
-        dataIndex: 'title',
-        title: t('Plugin name'),
-        render: (value) => translateTitle(value, t),
-      },
-      {
-        dataIndex: 'accessible',
-        title: (
-          <Checkbox
-            checked={allChecked}
-            onChange={async () => {
-              const values = allAclSnippets.map((snippet) => `!${snippet}`);
-              if (allChecked) {
-                await resource.add({ values });
-              } else {
-                await resource.remove({ values });
-              }
-              await refreshAsync();
-              ctx.message.success(t('Saved successfully'));
-            }}
-          >
-            {t('Allow access')}
-          </Checkbox>
-        ),
-        render: (_, record) => {
-          const deniedSnippets = getDeniedSnippets(record);
-          const accessible = deniedSnippets.every((snippet) => !snippets.includes(snippet));
-          return (
-            <Checkbox
-              checked={accessible}
-              onChange={async () => {
-                if (accessible) {
-                  await resource.add({ values: deniedSnippets });
-                } else {
-                  await resource.remove({ values: deniedSnippets });
-                }
-                await refreshAsync();
-                ctx.message.success(t('Saved successfully'));
-              }}
-            />
-          );
-        },
-      },
-    ],
-    [allAclSnippets, allChecked, ctx.message, refreshAsync, resource, snippets, t],
-  );
-
-  const dataSource = settings
-    .filter((item) => item.isTopLevel !== false)
-    .map((item) => {
-      if (item.showTabs !== false) {
-        return item;
+      const response = await ctx.api.resource('pm').listEnabled();
+      const plugins: { packageName: string; options?: { deprecated?: boolean } }[] = response.data.data;
+      const names = new Set<string>();
+      for (const plugin of plugins) {
+        if (plugin.packageName === '@nocobase/plugin-mobile' && plugin.options?.deprecated) continue;
+        names.add(plugin.packageName);
       }
-      const { children, ...rest } = item;
-      return rest;
-    });
+      return names;
+    },
+    { ready: props.active, refreshOnWindowFocus: props.active },
+  );
+  // A failed refresh can leave the previous plugin list in the request cache.
+  const enabled = error ? undefined : discovered;
+  const settings = useMemo(() => {
+    const items: Setting[] = ctx.app.pluginSettingsManager.getList(false);
+    const registered = items.flatMap((item) => [item, ...(item.children ?? [])]);
+    const extra: Setting[] = [];
+    for (const [plugin, key, aclSnippet, title] of classicPermissions) {
+      if (!enabled?.has('@nocobase/plugin-' + plugin)) continue;
+      if (registered.some((item) => item.key === key || item.aclSnippet === aclSnippet)) continue;
+      extra.push({ key, title, aclSnippet });
+    }
+    return [...items, ...extra];
+  }, [ctx.app, enabled]);
+  const { all, loading, checkboxProps } = usePluginPermissions({
+    ...props,
+    roles: ctx.api.resource('roles'),
+    resource: ctx.api.resource('roles.snippets', props.role.name),
+    settings,
+    mobile: { title: t('Mobile'), available: !!enabled?.has('@nocobase/plugin-mobile') },
+    onSaved: () => ctx.message.success(t('Saved successfully')),
+  });
 
+  const selectAll = checkboxProps(all);
   return (
-    <Table<PluginSettingsPageType>
-      loading={loading}
+    <Table<PermissionRow>
+      loading={loading || checkingPlugins}
       rowKey="key"
       pagination={false}
       expandable={{ defaultExpandAllRows: true }}
-      columns={columns}
-      dataSource={dataSource}
+      columns={[
+        {
+          dataIndex: 'title',
+          title: t('Plugin name'),
+          render: (value) => translateTitle(value, t),
+        },
+        {
+          dataIndex: 'accessible',
+          title: (
+            <Checkbox {...selectAll} disabled={checkingPlugins || !!error || selectAll.disabled}>
+              {t('Allow access')}
+            </Checkbox>
+          ),
+          render: (_, record) => <Checkbox {...checkboxProps(record)} />,
+        },
+      ]}
+      dataSource={all.children}
     />
   );
 }
