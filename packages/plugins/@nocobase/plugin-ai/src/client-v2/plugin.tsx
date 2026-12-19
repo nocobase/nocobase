@@ -76,7 +76,8 @@ export const registerPluginAISettingsPages = (
     key: 'employees',
     icon: 'TeamOutlined',
     title: t('AI employees'),
-    aclSnippet: 'pm.ai.employees',
+    aclSnippet: 'pm.ai.ai-employees',
+    aclSnippetAliases: ['pm.ai.employees'],
     componentLoader: () => import('./pages/EmployeesPage'),
     sort: 10,
   });
@@ -103,7 +104,8 @@ export const registerPluginAISettingsPages = (
     key: 'settings',
     icon: 'SettingOutlined',
     title: t('Settings'),
-    aclSnippet: 'pm.ai.settings',
+    aclSnippet: 'pm.ai.ai-settings',
+    aclSnippetAliases: ['pm.ai.settings'],
     componentLoader: () => import('./pages/AdminSettingsPage'),
     sort: 100,
   });

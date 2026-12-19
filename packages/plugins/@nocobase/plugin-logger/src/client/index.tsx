@@ -25,6 +25,8 @@ export class PluginLoggerClient extends Plugin {
     this.app.pluginSettingsManager.add('logger', {
       title: lang('Logger'),
       icon: 'FileTextOutlined',
+      aclSnippet: 'pm.logger.logger',
+      aclSnippetAliases: ['pm.logger'],
       Component: LogsDownloader,
     });
   }

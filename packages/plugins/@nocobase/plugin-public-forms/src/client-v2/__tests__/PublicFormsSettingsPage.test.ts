@@ -35,6 +35,7 @@ const testState = vi.hoisted(() => ({
   update: vi.fn(),
   navigate: vi.fn(),
   viewerDrawer: vi.fn(),
+  hasAuth: vi.fn(),
   ensurePublicFormFlowModel: vi.fn(),
   flowEngine: { uid: 'test-flow-engine' } as Record<string, unknown>,
   flowContext: null as unknown,
@@ -153,7 +154,9 @@ vi.mock('@nocobase/flow-engine', async () => {
 
   return {
     ...actual,
-    FlowModelRenderer: (props: { model?: { uid?: string; context?: { view?: unknown } } }) => {
+    FlowModelRenderer: (props: {
+      model?: { uid?: string; context?: { view?: unknown; flowSettingsEnabled?: boolean } };
+    }) => {
       const ctx = actual.useFlowContext();
       testState.renderedFlowView = ctx?.view;
       testState.renderedFlowSettingsEnabled = ctx?.flowSettingsEnabled;
@@ -185,6 +188,7 @@ function createFlowContext() {
         getBasename: () => '',
       },
       pluginSettingsManager: {
+        hasAuth: testState.hasAuth,
         getRoutePath: () => '/admin/settings/public-forms',
       },
     },
@@ -205,6 +209,7 @@ function createFlowContext() {
 beforeEach(() => {
   testState.dataSources = [];
   testState.list.mockReset();
+  testState.hasAuth.mockReset().mockReturnValue(true);
   testState.get.mockReset();
   testState.update.mockReset();
   testState.navigate.mockReset();
@@ -348,6 +353,18 @@ describe('PublicFormsSettingsPage toolbar', () => {
     expect(await screen.findByText('Main / Users')).toBeTruthy();
     expect(screen.getByText('Form')).toBeTruthy();
     expect(container.querySelector('.anticon-check')).toBeTruthy();
+  });
+
+  it('hides Configure when a legacy role excludes only the settings detail page', async () => {
+    testState.hasAuth.mockReturnValue(false);
+    testState.list.mockResolvedValue({
+      data: { data: [{ key: 'form-1', title: 'Form 1', collection: 'main:users', type: 'form' }], meta: { count: 1 } },
+    });
+    render(React.createElement(App, null, React.createElement(PublicFormsSettingsPage)));
+    expect(await screen.findByText('Form 1')).toBeTruthy();
+    expect(testState.hasAuth).toHaveBeenCalledWith('public-forms.:name');
+    expect(screen.queryByText('Configure')).toBeNull();
+    expect(testState.ensurePublicFormFlowModel).not.toHaveBeenCalled();
   });
 
   it('opens configure page using the same settings detail path as v1', async () => {

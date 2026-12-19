@@ -37,16 +37,19 @@ export class PluginMobileClient extends Plugin {
   addSettings() {
     this.app.pluginSettingsManager.add(NAMESPACE, {
       title: `{{t("Mobile Client-side(Deprecated)", { ns: "${NAMESPACE}" })}}`,
+      hidden: true,
       icon: 'MobileOutlined',
       Component: () => <Outlet />,
     });
     this.app.pluginSettingsManager.add(`${NAMESPACE}.interface`, {
       title: `{{t("Interface Configuration", { ns: "${NAMESPACE}" })}}`,
+      hidden: true,
       Component: InterfaceConfiguration,
       sort: 1,
     });
     this.app.pluginSettingsManager.add(`${NAMESPACE}.app`, {
       title: `{{t("App Configuration", { ns: "${NAMESPACE}" })}}`,
+      hidden: true,
       Component: AppConfiguration,
       sort: 2,
     });

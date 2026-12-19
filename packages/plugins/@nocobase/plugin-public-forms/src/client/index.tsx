@@ -65,6 +65,8 @@ export class PluginPublicFormsClient extends Plugin {
     this.app.pluginSettingsManager.add(`public-forms/:name`, {
       title: false,
       pluginKey: 'public-forms',
+      aclSnippet: 'pm.public-forms',
+      aclSnippetAliases: ['pm.public-forms/:name', 'pm.public-forms.:name'],
       isTopLevel: false,
       Component: AdminPublicFormPage,
     });

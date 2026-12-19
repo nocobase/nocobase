@@ -24,6 +24,8 @@ export class PluginAPIKeysClientV2 extends Plugin<Record<string, never>, Applica
     this.pluginSettingsManager.addPageTabItem({
       menuKey: 'api-keys',
       key: 'index',
+      aclSnippet: 'pm.api-keys.configuration',
+      aclSnippetAliases: ['pm.api-keys.index'],
       title,
       componentLoader: () => import('./pages/ApiKeysPage'),
     });
