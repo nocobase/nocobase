@@ -10,7 +10,7 @@
 import { ISchema } from '@formily/react';
 import { uid } from '@formily/shared';
 import { RoleCollectionsTable } from '../RoleCollectionsTable';
-import { useRoleResourceValues } from './useRoleResourceValues';
+import { RoleResourceDrawer, RoleResourceFields } from './RoleResourceDrawer';
 import { useSaveRoleResourceAction } from './useSaveRoleResourceAction';
 import { PermissionResourceActionProvider } from '../PermissionResourceActionProvider';
 
@@ -169,34 +169,37 @@ export const roleCollectionsSchema: ISchema = {
                       properties: {
                         drawer: {
                           type: 'void',
-                          'x-component': 'Action.Drawer',
+                          'x-component': RoleResourceDrawer,
                           'x-decorator': 'Form',
-                          'x-decorator-props': {
-                            useValues: useRoleResourceValues,
-                          },
                           title: '{{t("Configure permission")}}',
                           properties: {
-                            usingActionsConfig: {
-                              title: '{{t("Permission policy")}}',
-                              'x-component': 'Radio.Group',
-                              'x-decorator': 'FormItem',
-                              default: false,
-                              enum: [
-                                { value: false, label: '{{t("General")}}' },
-                                { value: true, label: '{{t("Individual")}}' },
-                              ],
-                              'x-reactions': {
-                                target: 'actions',
-                                fulfill: {
-                                  state: {
-                                    hidden: '{{!$self.value}}',
+                            fields: {
+                              type: 'void',
+                              'x-component': RoleResourceFields,
+                              properties: {
+                                usingActionsConfig: {
+                                  title: '{{t("Permission policy")}}',
+                                  'x-component': 'Radio.Group',
+                                  'x-decorator': 'FormItem',
+                                  default: false,
+                                  enum: [
+                                    { value: false, label: '{{t("General")}}' },
+                                    { value: true, label: '{{t("Individual")}}' },
+                                  ],
+                                  'x-reactions': {
+                                    target: 'actions',
+                                    fulfill: {
+                                      state: {
+                                        hidden: '{{!$self.value}}',
+                                      },
+                                    },
                                   },
                                 },
+                                actions: {
+                                  'x-component': 'RolesResourcesActions',
+                                  'x-decorator': 'FormItem',
+                                },
                               },
-                            },
-                            actions: {
-                              'x-component': 'RolesResourcesActions',
-                              'x-decorator': 'FormItem',
                             },
                             footer: {
                               type: 'void',
