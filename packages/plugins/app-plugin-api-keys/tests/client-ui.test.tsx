@@ -15,6 +15,8 @@ import locales from '../client/locales/index.js';
 import { API_KEYS_NAMESPACE } from '../client/namespace.js';
 
 const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  createSystemKey: vi.fn(),
   canChecks: new Map<string, { can: boolean; isPending: boolean }>(),
   events: [] as {
     readonly id: string;
@@ -50,7 +52,84 @@ vi.mock('@nocobase/app-plugin-authorization/client', async () => {
 vi.mock('../client/lib/admin-api.js', () => ({
   useApiKeysAdminApi: () => ({
     events: async () => mocks.events,
+    createSystemKey: mocks.createSystemKey,
   }),
+}));
+
+const grantable = vi.hoisted(() => ({
+  unrestricted: false,
+  grants: [
+    {
+      resource: { type: 'resource', id: 'orders' },
+      title: 'Orders',
+      actions: [{ action: 'view', title: 'View', humanOnly: null, risk: null }],
+    },
+  ],
+  templates: [],
+  objectSources: ['orders'],
+  maxScopedKeyDays: null,
+  defaultExpiresInDays: 90,
+  mayCreate: true,
+  allowSameAsMe: true,
+}));
+
+vi.mock('../client/lib/api.js', () => {
+  const api = {
+    grantable: async () => grantable,
+    create: mocks.create,
+  };
+  return { useApiKeysApi: () => api };
+});
+
+vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthentication: () => ({ session: { user: { id: '1', name: 'Admin' } } }),
+}));
+
+vi.mock('@nocobase/app-client', async (importOriginal) => {
+  const client = { request: async () => ({ data: [] }) };
+  return {
+    ...(await importOriginal<typeof import('@nocobase/app-client')>()),
+    useApiClient: () => client,
+  };
+});
+
+// The authorization plugin's table: a way to clear every permission, and each granted row's extra, such as its records.
+vi.mock('../client/components/permission-table.js', () => ({
+  PermissionTable: (props: {
+    readonly value: readonly { readonly resource: { readonly id: string } }[];
+    readonly onChange: (next: readonly never[]) => void;
+    readonly objectExtra?: (resource: { readonly id: string }) => ReactNode;
+  }) => (
+    <div>
+      <button type='button' onClick={() => props.onChange([])}>
+        Clear permissions
+      </button>
+      {props.value.map((grant) => (
+        <div key={grant.resource.id}>{props.objectExtra?.(grant.resource)}</div>
+      ))}
+    </div>
+  ),
+}));
+
+// A record picker whose button limits the row to no records yet.
+vi.mock('../client/components/record-picker.js', () => ({
+  RecordPicker: (props: {
+    readonly id?: string;
+    readonly invalid?: boolean;
+    readonly describedBy?: string;
+    readonly onChange?: (next: readonly string[]) => void;
+  }) => (
+    <button
+      type='button'
+      id={props.id}
+      aria-invalid={props.invalid || undefined}
+      aria-describedby={props.describedBy}
+      onClick={() => props.onChange?.([])}
+    >
+      Limit records
+    </button>
+  ),
+  ScopeRecordPicker: () => null,
 }));
 
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
@@ -62,6 +141,9 @@ import { SegmentedChoices } from '../client/components/segmented-choices.js';
 import { ApiKeysSettingsFrame } from '../client/components/settings-frame.js';
 import { SameAsMeOffNotice } from '../client/pages/personal-key-create-content.js';
 import { SystemKeyActivity } from '../client/pages/system-key-detail-content.js';
+import PersonalKeyCreatePage from '../client/pages/personal-key-create.js';
+import SystemKeyCreatePage from '../client/pages/system-key-create.js';
+import { ApiClientError } from '@nocobase/app-client';
 
 async function renderUi(
   ui: ReactElement,
@@ -84,8 +166,37 @@ function LocationProbe(): ReactElement {
   return <div data-testid='location'>{pathname}</div>;
 }
 
+function serverError(reason: string): ApiClientError {
+  return new ApiClientError(reason, {
+    status: 400,
+    reason,
+    method: 'POST',
+    url: '/api/apiKeys',
+  });
+}
+
+/** The error message an invalid control points at with `aria-describedby`. */
+function describedError(control: HTMLElement): HTMLElement | null {
+  const id = control.getAttribute('aria-describedby');
+  return id ? document.getElementById(id) : null;
+}
+
+/** Every alert in the form belongs to a field or is the form's own alert at the top: none sits above the actions. */
+function expectNoErrorAboveActions(): void {
+  const actions = screen.getByRole('button', {
+    name: 'Create key',
+  }).parentElement;
+  let node = actions?.previousElementSibling;
+  while (node && node.getAttribute('aria-hidden') === 'true')
+    node = node.previousElementSibling;
+  expect(node?.matches('[role=alert]')).toBe(false);
+  expect(node?.querySelector('[role=alert]:not([id])') ?? null).toBeNull();
+}
+
 afterEach(() => {
   cleanup();
+  mocks.create.mockReset();
+  mocks.createSystemKey.mockReset();
   mocks.canChecks.clear();
   mocks.events = [];
 });
@@ -534,5 +645,165 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show all changes' }));
     expect(screen.getByText('d: read')).toBeInTheDocument();
+  });
+
+  describe('creating a personal key', () => {
+    it('shows every problem under its field, sends nothing and focuses the first one', async () => {
+      const user = userEvent.setup();
+      await renderUi(<PersonalKeyCreatePage />);
+      const name = await screen.findByRole('textbox', { name: /Name/ });
+      expect(name).toHaveAttribute('aria-required', 'true');
+      expect(name).not.toHaveAttribute('aria-invalid');
+
+      await user.type(name, '   ');
+      await user.click(
+        screen.getByRole('button', { name: 'Clear permissions' }),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(name).toHaveAttribute('aria-invalid', 'true');
+      const nameError = describedError(name);
+      expect(nameError).toHaveTextContent('Enter a name.');
+      // Right below the input, inside the same field.
+      expect(name.closest('[data-slot=field]')).toContainElement(nameError);
+      const permissions = screen.getByRole('group', { name: 'What it can do' });
+      expect(describedError(permissions)).toHaveTextContent(
+        'Choose at least one permission.',
+      );
+      expect(permissions).toHaveAttribute('data-invalid', 'true');
+      expect(name).toHaveFocus();
+      expectNoErrorAboveActions();
+
+      // Fixing a field clears its own error at once; the others stay until the next submission.
+      await user.type(name, 'Reports');
+      expect(name).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByText('Enter a name.')).toBeNull();
+      expect(
+        screen.getByText('Choose at least one permission.'),
+      ).toBeInTheDocument();
+    });
+
+    it("asks for a row's records under its picker and focuses it", async () => {
+      const user = userEvent.setup();
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      const picker = screen.getByRole('button', { name: 'Limit records' });
+      await user.click(picker);
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).not.toHaveBeenCalled();
+      expect(picker).toHaveAttribute('aria-invalid', 'true');
+      expect(describedError(picker)).toHaveTextContent(
+        'Choose the records for Orders.',
+      );
+      expect(picker).toHaveFocus();
+    });
+
+    it('does not check permissions for a Same as me key', async () => {
+      const user = userEvent.setup();
+      mocks.create.mockReturnValue(new Promise(() => undefined));
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(
+        screen.getByRole('button', { name: 'Clear permissions' }),
+      );
+      await user.click(screen.getByRole('radio', { name: /Same as me/ }));
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Reports', permissions: null }),
+      );
+    });
+
+    it("shows a server error under the field it names, and any other at the form's top", async () => {
+      const user = userEvent.setup();
+      mocks.create.mockRejectedValueOnce(serverError('INVALID_EXPIRY'));
+      await renderUi(<PersonalKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Reports',
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      const expiry = await screen.findByRole('radiogroup', {
+        name: 'Expires in',
+        invalid: true,
+      });
+      expect(describedError(expiry)).toHaveTextContent(
+        'Choose an expiry your administrator allows.',
+      );
+      expect(screen.getByRole('radio', { name: '90 days' })).toHaveFocus();
+      expectNoErrorAboveActions();
+
+      mocks.create.mockRejectedValueOnce(
+        serverError('KEY_SCOPE_EXCEEDS_YOURS'),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+      const alert = await screen.findByText(
+        'The key would do more than you can do now. Reload and choose again.',
+      );
+      const formAlert = alert.closest('[data-slot=alert]');
+      expect(formAlert?.parentElement?.firstElementChild).toBe(formAlert);
+      expect(formAlert).toHaveFocus();
+      expect(expiry).not.toHaveAttribute('aria-invalid');
+      expectNoErrorAboveActions();
+    });
+  });
+
+  describe('creating a system key', () => {
+    it('shows a missing name under the input, sends nothing and focuses it', async () => {
+      const user = userEvent.setup();
+      await renderUi(<SystemKeyCreatePage />);
+      const name = await screen.findByRole('textbox', { name: /Name/ });
+      expect(name).toHaveAttribute('aria-required', 'true');
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      expect(mocks.createSystemKey).not.toHaveBeenCalled();
+      expect(name).toHaveAttribute('aria-invalid', 'true');
+      expect(describedError(name)).toHaveTextContent('Enter a name.');
+      expect(name.closest('[data-slot=field]')).toContainElement(
+        describedError(name),
+      );
+      expect(name).toHaveFocus();
+      expectNoErrorAboveActions();
+    });
+
+    it("shows a server error under the field it names, and any other at the form's top", async () => {
+      const user = userEvent.setup();
+      mocks.createSystemKey.mockRejectedValueOnce(serverError('EMPTY_SCOPE'));
+      await renderUi(<SystemKeyCreatePage />);
+      await user.type(
+        await screen.findByRole('textbox', { name: /Name/ }),
+        'Sync',
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+
+      const permissions = await screen.findByRole('group', {
+        name: 'What it can do',
+      });
+      await waitFor(() =>
+        expect(describedError(permissions)).toHaveTextContent(
+          'Choose at least one permission.',
+        ),
+      );
+      expect(permissions).toHaveFocus();
+
+      mocks.createSystemKey.mockRejectedValueOnce(
+        serverError('SYSTEM_KEY_SCOPE'),
+      );
+      await user.click(screen.getByRole('button', { name: 'Create key' }));
+      const alert = await screen.findByText(/A system key acts as no member/);
+      const formAlert = alert.closest('[data-slot=alert]');
+      expect(formAlert?.parentElement?.firstElementChild).toBe(formAlert);
+      expect(formAlert).toHaveFocus();
+      expectNoErrorAboveActions();
+    });
   });
 });

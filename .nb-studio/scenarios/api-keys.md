@@ -128,6 +128,11 @@ function: Personal and system API keys
     "title": "An administrator limits personal key lifetimes in Key rules",
     "expected": "Lowering Longest personal key lifetime removes longer options from Default lifetime of a new personal key and lowers its choice when needed, and Tab still reaches the chosen default so arrow keys can change it. After Save and a reload the three duration rows keep their values. Someone who may read but not manage the rules sees the rows with a dashed outline and their current values, cannot change them by click or keyboard, and has no Save button.",
     "permission": true
+  },
+  {
+    "key": "api-keys.create-validation",
+    "title": "A user fixes a key form submitted with missing details",
+    "expected": "On New personal key and New system key, Name is labeled above its input with a red asterisk. Submitting with an empty or blank name, or with Custom permissions and nothing selected, creates no key: each problem shows in red right below its own field, the first one is focused and fully visible, and nothing appears above the Create key bar. A refusal not tied to a field shows at the top of the form and is focused. Editing a field removes its message at once."
   }
 ]
 ```

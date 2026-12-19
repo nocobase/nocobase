@@ -59,9 +59,13 @@ export function focusFirst(ids: readonly string[]): void {
     if (!element) continue;
     const target = element.matches('input, textarea, button, [tabindex]')
       ? element
-      : (element.querySelector<HTMLElement>(
-          '[aria-checked="true"]:not(:disabled), [tabindex="0"], button:not(:disabled)',
-        ) ?? element);
+      : ([
+          '[aria-checked="true"]:not(:disabled)',
+          '[tabindex="0"]',
+          'button:not(:disabled)',
+        ]
+          .map((selector) => element.querySelector<HTMLElement>(selector))
+          .find(Boolean) ?? element);
     target.focus({ preventScroll: true });
     element.scrollIntoView?.({ block: 'center' });
     return;
