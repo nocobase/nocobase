@@ -135,6 +135,11 @@ function: Application shell and plugin inventory
     "key": "application.network-notice-expand",
     "title": "A phone user reads the full network notice and folds it again",
     "expected": "On a 390px-wide phone the network notice shows on one line ending in an ellipsis with Retry now beside it; tapping the expand toggle or the message shows the whole message, and tapping again folds it back to one line. On a 1440px-wide desktop the full message shows on one line with no expand toggle."
+  },
+  {
+    "key": "application.drawer-close-focus",
+    "title": "A user closes a hosted route drawer with the mouse and keeps entry focus without opening the account menu",
+    "expected": "Clicking the top-right close button of a hosted route drawer while the pointer stays stationary over the header avatar closes the drawer without opening the account menu and returns focus to the page entry; moving away and re-entering the avatar, clicking it, or using keyboard or touch still opens the account menu normally."
   }
 ]
 ```

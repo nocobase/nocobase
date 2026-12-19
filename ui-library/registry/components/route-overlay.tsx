@@ -36,6 +36,13 @@ import {
 } from '@nocobase/app-client/route-containers';
 import { cn } from 'cn';
 
+import {
+  readOverlayBounds,
+  recordRouteOverlayClose,
+  type OverlayBounds,
+  type OverlayPoint,
+} from './use-route-overlay.js';
+
 // The template's own forms that ask their own question render it inside the overlay; see `discard-guard.tsx`.
 export { OwnDiscardQuestion } from '#components/discard-guard';
 
@@ -214,13 +221,27 @@ function RouteOverlayFrame({
   const { t } = useTranslation();
   const parentPopup = useContext(ParentPopupContext);
   const popupRef = useRef<HTMLDivElement>(null);
+  const lastPointerRef = useRef<{
+    readonly point: OverlayPoint | null;
+    readonly type: string | null;
+  }>({ point: null, type: null });
+  const lastBoundsRef = useRef<OverlayBounds | null>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   // A parent route's Activity can stop at its first DOM element, while this portal lives outside that element.
   // Base UI creates the portal after mount, so track the actual node before connecting its visibility lifecycle.
   useLayoutEffect(() => {
     if (!portal) return;
+    const node = popupRef.current;
     portal.style.removeProperty('display');
     return () => {
+      // Snapshot the pointer and bounds before this panel hides or unmounts so underlying hover triggers
+      // (such as the top-right account menu) do not open under a stationary cursor and steal returned focus.
+      recordRouteOverlayClose({
+        ownerDocument: node?.ownerDocument ?? portal.ownerDocument,
+        pointer: lastPointerRef.current.point,
+        pointerType: lastPointerRef.current.type,
+        bounds: readOverlayBounds(node) ?? lastBoundsRef.current,
+      });
       portal.style.display = 'none';
     };
   }, [portal]);
@@ -326,6 +347,29 @@ function RouteOverlayFrame({
               ref={popupRef}
               data-slot='route-overlay-content'
               data-presentation={drawer ? 'drawer' : 'dialog'}
+              onPointerMove={(event) => {
+                if (event.pointerType === 'mouse') {
+                  lastPointerRef.current = {
+                    point: { x: event.clientX, y: event.clientY },
+                    type: 'mouse',
+                  };
+                }
+              }}
+              onPointerDown={(event) => {
+                lastPointerRef.current =
+                  event.pointerType === 'mouse'
+                    ? {
+                        point: { x: event.clientX, y: event.clientY },
+                        type: 'mouse',
+                      }
+                    : { point: null, type: event.pointerType || null };
+                lastBoundsRef.current = readOverlayBounds(popupRef.current);
+              }}
+              onPointerLeave={(event) => {
+                if (event.pointerType === 'mouse') {
+                  lastPointerRef.current = { point: null, type: null };
+                }
+              }}
               finalFocus={() => {
                 const previous = previousFocusRef.current;
                 if (parentPopup?.current) {
@@ -380,6 +424,18 @@ function RouteOverlayFrame({
                 </footer>
               )}
               <DialogClose
+                onClick={(event) => {
+                  if (
+                    lastPointerRef.current.type === null &&
+                    event.detail > 0
+                  ) {
+                    lastPointerRef.current = {
+                      point: { x: event.clientX, y: event.clientY },
+                      type: 'mouse',
+                    };
+                  }
+                  lastBoundsRef.current = readOverlayBounds(popupRef.current);
+                }}
                 render={
                   <Button
                     variant='ghost'

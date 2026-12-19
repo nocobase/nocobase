@@ -34,7 +34,12 @@ import { FeedbackForm } from '../../client/components/feedback-form';
 import { RouteDialog } from '../../client/components/route-dialog';
 import { RouteChildPage } from '../../client/components/route-child-page';
 import { RouteDrawer } from '../../client/components/route-drawer';
-import { useRouteOverlay } from '../../client/components/use-route-overlay';
+import { RouteOverlayHost } from '../../client/components/route-overlay';
+import {
+  clearRouteOverlayUncoverHover,
+  isRouteOverlayUncoverHover,
+  useRouteOverlay,
+} from '../../client/components/use-route-overlay';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -2240,5 +2245,131 @@ describe('a route overlay while its form is saving', () => {
     const history = setup(() => Promise.resolve());
     await userEvent.click(await screen.findByRole('button', { name: 'Save' }));
     await waitFor(() => expect(history.path).toBe('/orders?page=2'));
+  });
+});
+
+describe('stationary pointer hover after closing a route drawer', () => {
+  function setupDrawerWithTrigger(triggerRect: DOMRect) {
+    clearRouteOverlayUncoverHover();
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/items',
+          element: (
+            <>
+              <button type='button' aria-label='Open account menu'>
+                SA
+              </button>
+              <Link to='edit'>Edit item</Link>
+              <Outlet />
+            </>
+          ),
+          children: [
+            {
+              path: 'edit',
+              element: (
+                <RouteOverlayHost drawer title='Edit item' ready>
+                  <RouteDrawer title='Edit item' footer={<Actions />}>
+                    <p>Body</p>
+                  </RouteDrawer>
+                </RouteOverlayHost>
+              ),
+            },
+          ],
+        },
+      ],
+      { initialEntries: ['/items'] },
+    );
+    render(<RouterProvider router={router} />, { wrapper: I18n });
+    const trigger = screen.getByRole('button', { name: 'Open account menu' });
+    vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue(triggerRect);
+    return { router, trigger };
+  }
+
+  it('flags an uncover hover when the close click overlaps the trigger and restores entry focus', async () => {
+    const { trigger } = setupDrawerWithTrigger(new DOMRect(1390, 10, 36, 36));
+    const entry = screen.getByRole('link', { name: 'Edit item' });
+    entry.focus();
+    fireEvent.click(entry);
+    const drawer = await screen.findByRole('dialog', { name: 'Edit item' });
+    const closeBtn = within(drawer).getByRole('button', { name: 'Close' });
+
+    fireEvent.pointerDown(closeBtn, {
+      pointerType: 'mouse',
+      clientX: 1412,
+      clientY: 28,
+    });
+    fireEvent.click(closeBtn, { detail: 1, clientX: 1412, clientY: 28 });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+
+    const detachedEvent = new MouseEvent('mouseenter', {
+      clientX: 1412,
+      clientY: 28,
+      relatedTarget: closeBtn,
+    });
+    expect(isRouteOverlayUncoverHover(trigger, detachedEvent)).toBe(true);
+
+    const nullRelatedEvent = new MouseEvent('mouseenter', {
+      clientX: 1412,
+      clientY: 28,
+      relatedTarget: null,
+    });
+    expect(isRouteOverlayUncoverHover(trigger, nullRelatedEvent)).toBe(true);
+
+    // Deliberate movement from a connected element on the page is never suppressed.
+    const deliberateReenter = new MouseEvent('mouseenter', {
+      clientX: 1412,
+      clientY: 28,
+      relatedTarget: document.body,
+    });
+    expect(isRouteOverlayUncoverHover(trigger, deliberateReenter)).toBe(false);
+    await waitFor(() => expect(entry).toHaveFocus());
+    clearRouteOverlayUncoverHover();
+  });
+
+  it('does not suppress hover when closing from outside the trigger or by touch', async () => {
+    const { trigger } = setupDrawerWithTrigger(new DOMRect(1390, 10, 36, 36));
+    fireEvent.click(screen.getByRole('link', { name: 'Edit item' }));
+    let drawer = await screen.findByRole('dialog', { name: 'Edit item' });
+    const cancelBtn = within(drawer).getByRole('button', { name: 'Cancel' });
+
+    fireEvent.pointerDown(cancelBtn, {
+      pointerType: 'mouse',
+      clientX: 1200,
+      clientY: 860,
+    });
+    fireEvent.click(cancelBtn, { detail: 1, clientX: 1200, clientY: 860 });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(
+      isRouteOverlayUncoverHover(
+        trigger,
+        new MouseEvent('mouseenter', { clientX: 1412, clientY: 28 }),
+      ),
+    ).toBe(false);
+
+    // Touch close on the overlapping close button does not suppress hover either.
+    fireEvent.click(screen.getByRole('link', { name: 'Edit item' }));
+    drawer = await screen.findByRole('dialog', { name: 'Edit item' });
+    const closeBtn = within(drawer).getByRole('button', { name: 'Close' });
+    fireEvent.pointerDown(closeBtn, {
+      pointerType: 'touch',
+      clientX: 1412,
+      clientY: 28,
+    });
+    fireEvent.click(closeBtn, { detail: 1, clientX: 1412, clientY: 28 });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(
+      isRouteOverlayUncoverHover(
+        trigger,
+        new MouseEvent('mouseenter', { clientX: 1412, clientY: 28 }),
+      ),
+    ).toBe(false);
+    clearRouteOverlayUncoverHover();
   });
 });
