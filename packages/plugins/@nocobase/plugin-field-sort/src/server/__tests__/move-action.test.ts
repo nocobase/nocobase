@@ -187,7 +187,24 @@ describe('sort action', () => {
       return api.destroy();
     });
 
-    it('targetId', async () => {
+    it.each([
+      { sourceId: 1, targetId: 3, method: 'insertBefore', expected: [2, 1, 3, 4] },
+      { sourceId: 1, targetId: 3, method: 'insertAfter', expected: [2, 3, 1, 4] },
+      { sourceId: 4, targetId: 2, method: 'insertBefore', expected: [1, 4, 2, 3] },
+      { sourceId: 4, targetId: 2, method: 'insertAfter', expected: [1, 2, 4, 3] },
+      { sourceId: 1, targetId: 2, method: 'insertBefore', expected: [1, 2, 3, 4] },
+      { sourceId: 2, targetId: 1, method: 'insertAfter', expected: [1, 2, 3, 4] },
+      { sourceId: 1, targetId: 4, method: 'insertAfter', expected: [2, 3, 4, 1] },
+    ])('moves $sourceId relative to $targetId with $method', async ({ sourceId, targetId, method, expected }) => {
+      const resource = api.agent().resource('tests');
+      const response = await resource.move({ sourceId, targetId, method });
+      expect(response.status).toBe(200);
+
+      const { body } = await resource.list({ sort: ['sort'] });
+      expect(body.data).toMatchObject(expected.map((id, index) => ({ title: `t${id}`, sort: index + 1 })));
+    });
+
+    it('moves down to the target position without a method', async () => {
       await api.agent().resource('tests').move({
         sourceId: 1,
         targetId: 3,
@@ -222,7 +239,7 @@ describe('sort action', () => {
       });
     });
 
-    it('targetId', async () => {
+    it('moves up to the target position without a method', async () => {
       await api.agent().resource('tests').move({
         sourceId: 3,
         targetId: 1,
