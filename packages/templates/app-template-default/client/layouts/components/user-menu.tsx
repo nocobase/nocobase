@@ -9,8 +9,17 @@ import {
 import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { LogOut, UserCog, UserRound } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+} from 'react';
 
+import {
+  clearRouteOverlayUncoverHover,
+  isRouteOverlayUncoverHover,
+} from '#components/use-route-overlay';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,6 +49,8 @@ export function UserMenu(): ReactElement {
       }
     : null;
   const [menuOpen, setMenuOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const suppressHoverUntilLeaveRef = useRef(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const { t } = useTranslation();
   const toaster = useToaster();
@@ -52,6 +63,24 @@ export function UserMenu(): ReactElement {
     (route) => route.surface === 'personalSettings',
   );
   const closeMenu = (): void => setMenuOpen(false);
+  const handleOpenChange: NonNullable<
+    ComponentProps<typeof DropdownMenu>['onOpenChange']
+  > = (nextOpen, eventDetails) => {
+    if (nextOpen && eventDetails.reason === 'trigger-hover') {
+      if (
+        suppressHoverUntilLeaveRef.current ||
+        isRouteOverlayUncoverHover(triggerRef.current, eventDetails.event)
+      ) {
+        suppressHoverUntilLeaveRef.current = true;
+        eventDetails.cancel();
+        return;
+      }
+    } else if (nextOpen) {
+      suppressHoverUntilLeaveRef.current = false;
+      clearRouteOverlayUncoverHover();
+    }
+    setMenuOpen(nextOpen);
+  };
 
   const name =
     identity?.fullName ||
@@ -63,10 +92,17 @@ export function UserMenu(): ReactElement {
 
   return (
     <>
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+      <DropdownMenu open={menuOpen} onOpenChange={handleOpenChange}>
         <DropdownMenuTrigger
+          ref={triggerRef}
           openOnHover
           delay={0}
+          onMouseLeave={() => {
+            if (suppressHoverUntilLeaveRef.current) {
+              suppressHoverUntilLeaveRef.current = false;
+              clearRouteOverlayUncoverHover();
+            }
+          }}
           aria-label={t('account.openMenu', {
             defaultValue: 'Open account menu',
           })}
