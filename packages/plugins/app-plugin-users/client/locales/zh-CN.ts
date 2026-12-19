@@ -202,7 +202,7 @@ const zhCN: UsersResource = {
     expiresAt: '{{date}} 过期',
     invalidEmails: '以下邮箱地址无效：{{emails}}',
     invite: '邀请用户',
-    inviteHint: '每个邮箱都会收到创建账号的邀请，已有账号的邮箱会被跳过。',
+    inviteHint: '仅向未注册的邮箱发送账号邀请。',
     inviteTitle: '邀请用户',
     invitedBy: '邀请人：{{name}}',
     inviting: '正在邀请…',
