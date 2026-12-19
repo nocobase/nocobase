@@ -23,7 +23,10 @@ import {
 } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useOverlayBackDismiss } from '../src/overlay-back-stack.js';
+import {
+  useOverlayBackDismiss,
+  useOverlayEntryHold,
+} from '../src/overlay-back-stack.js';
 import { NavigationGuardProvider } from '../src/navigation-guard-provider.js';
 import {
   isOverlayEntryChange,
@@ -931,6 +934,68 @@ describe('mobile overlay back stack', () => {
     expect(screen.getByText('/edit:1:0')).toBeInTheDocument();
     expect(go).not.toHaveBeenCalledWith(-1);
   });
+  it.each([true, false])(
+    'stops a Back from another URL on an overlay entry only while its overlay still holds it (open: %s)',
+    async (keepOpen) => {
+      // A sheet that pushes its own entry, and an item it opens at another URL (`?item=`) over the page.
+      function Page(): ReactElement {
+        const location = useLocation();
+        const navigate = useNavigate();
+        const hold = useOverlayEntryHold();
+        const [sheet, setSheet] = useState<unknown>(null);
+        useLayoutEffect(() => (sheet === null ? undefined : hold(sheet)), [hold, sheet]);
+        return (
+          <>
+            <output>
+              {location.pathname + location.search}:
+              {overlayEntryDepth(location.state)}
+            </output>
+            <button
+              onClick={() => {
+                const state = overlayEntryState(location, 1);
+                setSheet(state);
+                void navigate(location, { state });
+              }}
+            >
+              Sheet
+            </button>
+            <button
+              onClick={() => {
+                if (!keepOpen) setSheet(null);
+                void navigate('/edit?item=1');
+              }}
+            >
+              Item
+            </button>
+            <button onClick={() => navigate(-1)}>Back</button>
+          </>
+        );
+      }
+      render(
+        <MemoryRouter initialEntries={['/list', '/edit']} initialIndex={1}>
+          <NavigationGuardProvider>
+            <Page />
+          </NavigationGuardProvider>
+        </MemoryRouter>,
+      );
+      const click = (text: string) => fireEvent.click(screen.getByText(text));
+      click('Sheet');
+      await screen.findByText('/edit:1');
+      click('Item');
+      await screen.findByText('/edit?item=1:0');
+      click('Back');
+      if (keepOpen) {
+        await screen.findByText('/edit:1');
+        await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+        expect(screen.getByText('/edit:1')).toBeInTheDocument();
+      } else {
+        // Closed with the item's opening: its entry was left behind, so Back steps over it to the page.
+        await screen.findByText('/edit:0');
+        click('Back');
+        await screen.findByText('/list:0');
+      }
+    },
+  );
   it.each([
     [false, 390],
     [true, 768],

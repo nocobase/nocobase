@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useRef,
@@ -8,7 +9,11 @@ import {
   type RefObject,
 } from 'react';
 import type { Location, Navigator } from 'react-router';
-import { overlayEntryDepth, overlayEntryState } from './navigation-guard.js';
+import {
+  overlayEntryBaseKey,
+  overlayEntryDepth,
+  overlayEntryState,
+} from './navigation-guard.js';
 
 interface Layer {
   depth: number;
@@ -26,6 +31,8 @@ export class OverlayBackStack {
   // so an entry pushed meanwhile can be dropped or land under the traversal; openings wait for it instead.
   private traversing = false;
   private waiting: ((location: Location) => void)[] = [];
+  // Entries still held by an open overlay that manages its own entry, by base key and depth; they outlive route changes.
+  private readonly held = new Map<string, number>();
 
   constructor(
     private readonly navigator: Navigator,
@@ -117,6 +124,24 @@ export class OverlayBackStack {
     };
   }
 
+  /**
+   * Marks the overlay entry `state` describes as held by an overlay that is still open, so a Back landing on it from
+   * another URL stops there instead of collapsing it as left behind. Returns the release, called once it closes.
+   */
+  hold(state: unknown): () => void {
+    const key = heldKey(state);
+    if (key === null) return () => {};
+    this.held.set(key, (this.held.get(key) ?? 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const count = (this.held.get(key) ?? 1) - 1;
+      if (count > 0) this.held.set(key, count);
+      else this.held.delete(key);
+    };
+  }
+
   cleanup(): void {
     if (this.pending.current || this.decidingPop.current || this.traversing)
       return;
@@ -129,7 +154,8 @@ export class OverlayBackStack {
   }
 
   /**
-   * Skip orphaned overlay entries left behind on a previous route when a backward POP lands on one.
+   * Skip orphaned overlay entries left behind on a previous route when a backward POP lands on one. An entry an open
+   * overlay still holds is no orphan: Back stops on it, so the next Back closes that overlay.
    * Waiting a macrotask lets the accepted POP commit first and cancels cleanly if another navigation or
    * overlay opening supersedes it.
    */
@@ -142,11 +168,17 @@ export class OverlayBackStack {
         this.decidingPop.current ||
         this.traversing ||
         this.layers.length > 0 ||
-        this.location.current.key !== expectedKey
+        this.location.current.key !== expectedKey ||
+        this.isHeld(this.location.current.state)
       )
         return;
       this.traverse(delta);
     }, 0);
+  }
+
+  private isHeld(state: unknown): boolean {
+    const key = heldKey(state);
+    return key !== null && this.held.has(key);
   }
 
   private traverse(delta: number): void {
@@ -174,6 +206,11 @@ export class OverlayBackStack {
       else place(location);
     }
   }
+}
+
+function heldKey(state: unknown): string | null {
+  const baseKey = overlayEntryBaseKey(state);
+  return baseKey === null ? null : `${overlayEntryDepth(state)}:${baseKey}`;
 }
 
 export const OverlayBackContext: Context<OverlayBackStack | null> =
@@ -235,4 +272,20 @@ export function useOverlayBackDismiss<Details extends { isCanceled: boolean }>(
         setTriggerOpen(next);
     },
   };
+}
+
+/**
+ * For an overlay that pushes its own history entry with `overlayEntryState` instead of `useOverlayBackDismiss`: returns
+ * `hold(state)`, which marks that entry as belonging to an overlay that is still open until the returned release is
+ * called. A Back that lands on an overlay entry from another URL (say, from `?id=` pushed over a sheet) collapses it to
+ * the page below as left behind, unless the overlay still holds it; then Back stops there and the next one closes it.
+ * Release when the overlay closes or unmounts, so an entry left behind on a page the person navigated away from is
+ * still skipped.
+ */
+export function useOverlayEntryHold(): (state: unknown) => () => void {
+  const stack = useContext(OverlayBackContext);
+  return useCallback(
+    (state: unknown) => (stack ? stack.hold(state) : () => {}),
+    [stack],
+  );
 }
