@@ -46,6 +46,11 @@ const koKR: LocaleResource<typeof enUS> = {
       '이 계정을 찾을 수 없습니다. 페이지를 새로 고친 후 다시 시도하세요.',
     APP_ACCESS_DENIED:
       '이 계정에는 이 애플리케이션에 대한 접근 권한이 없습니다.',
+    SESSION_EXPIRED: '세션이 만료되었습니다. 다시 로그인한 뒤 다시 시도하세요.',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      '이 외부 계정은 이미 다른 사용자에게 연결되어 있습니다.',
+    LINKED_ACCOUNT_ALREADY_EXISTS: '이 계정은 이미 연결되어 있습니다.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: '계정에 비밀번호가 설정되어 있지 않습니다.',
   },
   settings: {
     title: '인증',

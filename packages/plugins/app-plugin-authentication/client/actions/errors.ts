@@ -1,16 +1,16 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback } from 'react';
 
-import enUS from '../locales/en-US.js';
+import errorMessages from './error-messages.js';
 import type { AuthenticationActionError } from './types.js';
 
 /** The authentication plugin's locale namespace (`client/locales/`). */
 export const AUTHENTICATION_NAMESPACE = '@nocobase/app-plugin-authentication';
 
-type ErrorKey = keyof typeof enUS.errors;
+type ErrorKey = keyof typeof errorMessages;
 
 const KNOWN_CODES = new Set<string>(
-  Object.keys(enUS.errors).filter((key) => /^[A-Z_]+$/u.test(key)),
+  Object.keys(errorMessages).filter((key) => /^[A-Z_]+$/u.test(key)),
 );
 
 export type TranslateAuthenticationError = (
@@ -59,11 +59,11 @@ export function resolveAuthenticationActionError(
 ): AuthenticationActionError | undefined {
   if (!error) return undefined;
   const { code, status } = describe(error);
-  const message = (key: ErrorKey) => translate(key, enUS.errors[key]);
+  const message = (key: ErrorKey) => translate(key, errorMessages[key]);
   if (code === 'INVALID_ORIGIN' && origin && /^https?:\/\//u.test(origin)) {
     const template = translate(
       'invalidOriginWithAddress',
-      enUS.errors.invalidOriginWithAddress,
+      errorMessages.invalidOriginWithAddress,
       { origin },
     );
     return { code, message: template.replaceAll('{{origin}}', () => origin) };

@@ -1,4 +1,4 @@
-import { useApiClient } from '@nocobase/app-client';
+import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import { useCallback, useEffect, useState } from 'react';
 
 import type {
@@ -34,6 +34,33 @@ export interface Query<TData> {
   readonly replace: (data: TData) => void;
 }
 
+// The reads each application's `ApiClient` has in flight, by path. A guide opened directly renders inside the
+// Authentication page, and both read the settings at once: the second joins the first instead of sending its own.
+const inFlight = new WeakMap<ApiClient, Map<string, Promise<unknown>>>();
+
+function read<TData>(
+  api: ApiClient,
+  path: string,
+  fresh: boolean,
+): Promise<TData> {
+  let reads = inFlight.get(api);
+  if (!reads) {
+    reads = new Map();
+    inFlight.set(api, reads);
+  }
+  const running = reads.get(path);
+  // A `refetch()` asks for what is true now, so it never joins a read started before it.
+  if (running && !fresh) return running as Promise<TData>;
+  const request = api
+    .request<{ readonly data: TData }>({ path })
+    .then((response) => response.data)
+    .finally(() => {
+      if (reads.get(path) === request) reads.delete(path);
+    });
+  reads.set(path, request);
+  return request;
+}
+
 function useRead<TData>(path: string): Query<TData> {
   const api = useApiClient();
   const [attempt, setAttempt] = useState(0);
@@ -45,11 +72,11 @@ function useRead<TData>(path: string): Query<TData> {
   }>({ isPending: true, isFetching: true });
   useEffect(() => {
     let active = true;
-    api.request<{ readonly data: TData }>({ path }).then(
-      (response) => {
+    read<TData>(api, path, attempt > 0).then(
+      (data) => {
         if (active)
           setState({
-            data: response.data,
+            data,
             isPending: false,
             isFetching: false,
           });

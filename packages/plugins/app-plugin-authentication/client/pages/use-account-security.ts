@@ -39,44 +39,82 @@ export interface ListQuery<TItem> {
   readonly items?: readonly TItem[];
   /** The last read failed. */
   readonly failed: boolean;
+  /** Why the last read failed, for `useAuthenticationErrorResolver`; `undefined` unless `failed`. */
+  readonly error?: unknown;
   /** A read is running, the first one or a `reload()`. */
   readonly loading: boolean;
   readonly reload: () => void;
 }
 
-/** Loads a list from Better Auth and reloads it on demand. */
+/**
+ * Loads a list from Better Auth and reloads it on demand. The list is read again when the client or the signed-in
+ * person changes, and a read started for an earlier one never replaces a later one.
+ */
 export function useList<TItem>(
   load: () => Promise<readonly TItem[]>,
+  client?: unknown,
+  personId?: string | null,
 ): ListQuery<TItem> {
   const [state, setState] = useState<{
     items?: readonly TItem[];
     failed: boolean;
+    error?: unknown;
     loading: boolean;
-  }>({ failed: false, loading: true });
+    /** Whose list it is: what it was read through and for. */
+    client?: unknown;
+    personId?: string | null;
+  }>({ failed: false, loading: true, client, personId });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     load().then(
       (items) => {
-        if (active) setState({ items, failed: false, loading: false });
-      },
-      () => {
         if (active)
-          setState((current) => ({ ...current, failed: true, loading: false }));
+          setState({ items, failed: false, loading: false, client, personId });
+      },
+      (error: unknown) => {
+        if (active)
+          setState((current) => ({
+            ...(current.client === client && current.personId === personId
+              ? current
+              : {}),
+            failed: true,
+            error,
+            loading: false,
+            client,
+            personId,
+          }));
       },
     );
     return () => {
       active = false;
     };
-    // `load` is stable for a client; `attempt` reloads.
+    // `load` reads through `client` for `personId`; `attempt` reloads.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
+  }, [attempt, client, personId]);
   const reload = useCallback(() => {
     setState((current) => ({ ...current, loading: true }));
     setAttempt((value) => value + 1);
   }, []);
-  return { ...state, reload };
+  // Another client's or another person's list is not shown while this one's is read.
+  if (state.client !== client || state.personId !== personId)
+    return { failed: false, loading: true, reload };
+  return {
+    items: state.items,
+    failed: state.failed,
+    error: state.failed ? state.error : undefined,
+    loading: state.loading,
+    reload,
+  };
 }
+
+/** Whether a failed read asked for a recent sign-in (`SESSION_NOT_FRESH`), which retrying cannot fix. */
+export function needsFreshSignIn(error: unknown): boolean {
+  const body = (error instanceof AuthCallError ? error.error : error) as
+    { readonly code?: unknown } | null | undefined;
+  return body?.code === 'SESSION_NOT_FRESH';
+}
+
 interface AccountSecurityState {
   client: AuthClient;
   sessions: ListQuery<DeviceSession>;
@@ -95,22 +133,30 @@ interface AccountSecurityState {
 
 /** Loads account details, linked accounts and devices for the current session. */
 export function useAccountSecurity(): AccountSecurityState {
-  const { client, session } = useAuthentication();
-  const sessions = useList<DeviceSession>(() =>
-    unwrap(
-      client.listSessions() as Promise<{
-        data: DeviceSession[] | null;
-        error: unknown;
-      }>,
-    ),
+  const { client, session, refresh } = useAuthentication();
+  // Another client or another person reads the lists again; a renewed session of the same person does not.
+  const personId = session?.user.id ?? null;
+  const sessions = useList<DeviceSession>(
+    () =>
+      unwrap(
+        client.listSessions() as Promise<{
+          data: DeviceSession[] | null;
+          error: unknown;
+        }>,
+      ),
+    client,
+    personId,
   );
-  const accounts = useList<LinkedAccount>(() =>
-    unwrap(
-      client.listAccounts() as Promise<{
-        data: LinkedAccount[] | null;
-        error: unknown;
-      }>,
-    ),
+  const accounts = useList<LinkedAccount>(
+    () =>
+      unwrap(
+        client.listAccounts() as Promise<{
+          data: LinkedAccount[] | null;
+          error: unknown;
+        }>,
+      ),
+    client,
+    personId,
   );
   const user = session?.user as
     | {
@@ -119,17 +165,30 @@ export function useAccountSecurity(): AccountSecurityState {
         readonly name?: string;
       }
     | undefined;
-  // Changing the password with "Sign out of other devices" replaces this device's session.
-  const [renewedToken, setRenewedToken] = useState<string>();
-  const currentToken = renewedToken ?? session?.session.token;
+  // Changing the password with "Sign out of other devices" replaces this device's session. Until the session is read
+  // again, the token the change answered stands in for the one it replaced; once it has been read, it is the session's.
+  const [renewed, setRenewed] = useState<{
+    readonly from: string;
+    readonly to: string;
+  }>();
+  const sessionToken = session?.session.token;
+  const currentToken =
+    renewed && renewed.from === sessionToken ? renewed.to : sessionToken;
   const credential = accounts.items?.find(
     (account) => account.providerId === 'credential',
   );
 
   const passwordChanged = (token: string | undefined) => {
-    if (token) setRenewedToken(token);
-    sessions.reload();
-    accounts.reload();
+    if (token && sessionToken && token !== sessionToken)
+      setRenewed({ from: sessionToken, to: token });
+    // Take the new session in place, so the realtime connection follows it and nothing on the page unmounts; then read
+    // the lists, which the new session answers. A failed read keeps the stand-in token.
+    void refresh()
+      .catch(() => undefined)
+      .finally(() => {
+        sessions.reload();
+        accounts.reload();
+      });
   };
   return {
     client,

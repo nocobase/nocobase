@@ -47,6 +47,11 @@ const ptBR: LocaleResource<typeof enUS> = {
     ACCOUNT_NOT_FOUND:
       'Esta conta não foi encontrada. Atualize a página e tente novamente.',
     APP_ACCESS_DENIED: 'Sua conta não tem acesso a este aplicativo.',
+    SESSION_EXPIRED: 'Sua sessão expirou. Entre novamente e tente outra vez.',
+    SOCIAL_ACCOUNT_ALREADY_LINKED:
+      'Esta conta externa já está vinculada a outro usuário.',
+    LINKED_ACCOUNT_ALREADY_EXISTS: 'Você já vinculou esta conta.',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: 'Sua conta não tem senha.',
   },
   settings: {
     title: 'Autenticação',

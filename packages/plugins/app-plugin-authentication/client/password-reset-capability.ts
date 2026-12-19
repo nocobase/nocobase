@@ -41,7 +41,9 @@ async function requestCapability(
   if (refresh) state.cached = undefined;
   if (state.cached && state.cached.expiresAt > Date.now())
     return state.cached.value;
-  state.request ??= api
+  // A forced read never joins one started before it, whose answer may predate what changed.
+  if (state.request && !refresh) return state.request;
+  const request = api
     .request<{
       readonly data?: { readonly passwordResetAvailable?: unknown };
     }>({ path: 'authentication/capabilities' })
@@ -54,13 +56,16 @@ async function requestCapability(
       const value = {
         passwordResetAvailable: response.data.passwordResetAvailable,
       };
-      state.cached = { value, expiresAt: Date.now() + 60_000 };
+      // Only the latest read is cached: an earlier one answering last does not replace it.
+      if (state.request === request)
+        state.cached = { value, expiresAt: Date.now() + 60_000 };
       return value;
     })
     .finally(() => {
-      state.request = undefined;
+      if (state.request === request) state.request = undefined;
     });
-  return state.request;
+  state.request = request;
+  return request;
 }
 
 /** Reads and briefly caches the server's password-reset policy. */
