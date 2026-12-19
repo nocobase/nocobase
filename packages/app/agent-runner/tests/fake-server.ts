@@ -27,6 +27,7 @@ import {
   type CompleteRequest,
   type FailRequest,
   type HeartbeatRequest,
+  type FreeSpace,
   type JobEvent,
   type JobFailRequest,
   type JobPayload,
@@ -243,6 +244,7 @@ export class FakeServer {
   uploadStatus: number | undefined;
   /** The slots the registration token carries; registration answers the runner's own, else these, else 1. */
   tokenSlots: number | undefined;
+  minFreeDisk: FreeSpace | null | undefined;
   capacity:
     | { slots: number; toolSlots: Partial<Record<AgentTool, number>> }
     | undefined = { slots: 1, toolSlots: {} };
@@ -694,6 +696,7 @@ export class FakeServer {
         .map(([id]) => id);
       return ok(c, {
         ok: true,
+        minFreeDisk: this.minFreeDisk,
         ...(this.capacity ? { capacity: this.capacity } : {}),
         serverTime: new Date().toISOString(),
         enabledTools: this.enabledTools,

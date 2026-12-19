@@ -700,7 +700,8 @@ export interface CollectOptions {
   readonly paths: RunnerPaths;
   readonly now?: number;
   /** What to keep free on the disk holding the work root; null for nothing. */
-  readonly threshold?: FreeSpace | null;
+  readonly threshold?:
+    FreeSpace | null | ((disk: DiskSpace) => FreeSpace | null);
   /** For each application that accepts reports, by its registration key: sends one. */
   readonly reporters?: ReadonlyMap<
     string,
@@ -736,16 +737,21 @@ export async function collectWorkspaces(
   options: CollectOptions,
 ): Promise<CollectResult> {
   const { log, paths } = options;
-  const threshold = options.threshold ?? null;
+  const threshold = (disk: DiskSpace | undefined) =>
+    disk === undefined
+      ? null
+      : typeof options.threshold === 'function'
+        ? options.threshold(disk)
+        : (options.threshold ?? null);
   const read = options.readDisk ?? readDisk;
   const before = await read(paths.workRoot);
   const entries = await scanWorkspaces(paths, {
-    force: lowOnDisk(before, threshold),
+    force: lowOnDisk(before, threshold(before)),
     ...(options.now === undefined ? {} : { now: options.now }),
     ...(log === undefined ? {} : { log }),
   });
   const disk =
-    before === undefined ? undefined : workspaceDisk(before, threshold);
+    before === undefined ? undefined : workspaceDisk(before, threshold(before));
   for (const [appKey, report] of options.reporters ?? []) {
     try {
       const response = await report(
@@ -776,9 +782,11 @@ export async function collectWorkspaces(
       );
     }
   }
-  const pressure = lowOnDisk(before, threshold);
-  const recovered = async (): Promise<boolean> =>
-    !lowOnDisk(await read(paths.workRoot), threshold);
+  const pressure = lowOnDisk(before, threshold(before));
+  const recovered = async (): Promise<boolean> => {
+    const current = await read(paths.workRoot);
+    return !lowOnDisk(current, threshold(current));
+  };
   const artifactsCleaned =
     options.artifacts === undefined
       ? []
@@ -828,7 +836,7 @@ export async function collectWorkspaces(
   const warning = lowDiskWarning(
     entries.filter((entry) => !gone.has(entry.workDir)),
     after,
-    threshold,
+    threshold(after),
   );
   if (warning !== undefined) log?.(`workspaces: ${warning}`);
   return {

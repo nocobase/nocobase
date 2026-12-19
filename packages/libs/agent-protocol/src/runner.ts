@@ -616,7 +616,17 @@ export const UpgradeRequiredSchema: z.ZodType<UpgradeRequired> = z.object({
   message: z.string(),
 });
 
+export type FreeSpace =
+  { readonly bytes: number } | { readonly percent: number };
+
+export const FreeSpaceSchema: z.ZodType<FreeSpace> = z.union([
+  z.strictObject({ bytes: z.number().int().positive() }),
+  z.strictObject({ percent: z.number().gt(0).lt(100) }),
+]);
+
 export interface HeartbeatResponse {
+  /** Omit to inherit local settings, or send null to disable this application's disk reserve. */
+  readonly minFreeDisk?: FreeSpace | null;
   readonly diagnostics?: DiagnosticsRequest;
   /** The application accepts gzip-compressed JSON for run and job event and terminal reports. */
   readonly gzipRequests?: boolean;
@@ -649,6 +659,7 @@ export interface HeartbeatResponse {
 }
 
 export const HeartbeatResponseSchema: z.ZodType<HeartbeatResponse> = z.object({
+  minFreeDisk: FreeSpaceSchema.nullable().optional(),
   diagnostics: DiagnosticsRequestSchema.optional(),
   gzipRequests: z.boolean().optional(),
   enabledTools: z.array(AgentToolSchema).optional(),
