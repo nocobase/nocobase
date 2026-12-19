@@ -197,6 +197,7 @@ export type {
   AppClientRouteGroupDefinition,
   AppClientRoutes,
   AppClientServiceProviders,
+  AppClientNavigationVisibility,
   AppClientRouteIcon,
   AppClientRouteNavigation,
   AppClientRoutePresentation,

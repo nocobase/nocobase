@@ -8,6 +8,11 @@ import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { useSidebar } from '#components/ui/sidebar';
 
 import {
+  appMenu,
+  promotedSettingsRouteKeys,
+  resolveAppMenu,
+} from '../../config/app-menu.js';
+import {
   firstSettingsMenuPage,
   resolveSettingsMenu,
   systemSettingsMenu,
@@ -15,7 +20,9 @@ import {
 import { SettingsDirectory } from '../../layouts/components/settings-directory.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {
+  buildAppNavigationCatalog,
   buildSettingsNavigation,
+  routeKey,
   selectedNavigationId,
 } from '../../routing/route-navigation.js';
 
@@ -39,7 +46,21 @@ export default function SettingsHomePage(): ReactElement {
     () => resolveSettingsMenu(items, systemSettingsMenu),
     [items],
   );
-  const target = firstSettingsMenuPage(menuNodes);
+  const promotedKeys = useMemo(() => {
+    if (!appMenu) return undefined;
+    const appCatalog = buildAppNavigationCatalog(routes, denied);
+    const appNodes = resolveAppMenu(appCatalog, appMenu, items);
+    const keys = promotedSettingsRouteKeys(appNodes);
+    return keys.size > 0 ? keys : undefined;
+  }, [routes, denied, items]);
+  // Prefer the first settings page not promoted into `appMenu`, so opening `/settings` enters the settings sidebar.
+  const target =
+    (promotedKeys
+      ? firstSettingsMenuPage(
+          menuNodes,
+          (route) => !promotedKeys.has(routeKey(route)),
+        )
+      : undefined) ?? firstSettingsMenuPage(menuNodes);
   if (loading) return <Loading />;
   if (isMobile)
     return (

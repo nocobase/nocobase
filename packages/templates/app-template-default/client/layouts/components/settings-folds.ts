@@ -1,24 +1,29 @@
 import { useState } from 'react';
 
-import type { SettingsMenuNode } from '../../config/settings-menu.js';
-import { routeKey } from '../../routing/route-navigation.js';
+import type { MenuNode } from '../../config/menu-primitives.js';
+import {
+  routeKey,
+  type RouteNavigationItem,
+} from '../../routing/route-navigation.js';
 
-/** Which collapsible containers (`submenu` or collapsible `group`) of a settings menu are folded, and how to change it. */
-export interface SettingsFolds {
+/** Which collapsible containers (`submenu` or collapsible `group`) of a composed menu are folded, and how to change it. */
+export interface MenuFolds {
   readonly isFolded: (id: string, defaultOpen?: boolean) => boolean;
   readonly set: (id: string, folded: boolean) => void;
 }
 
+export type SettingsFolds = MenuFolds;
+
 /**
- * Tracks the open/folded state of collapsible settings menu nodes (`submenu` defaults to folded; collapsible `group`
- * defaults to open). User toggles persist across settings pages, and navigating to a page inside a folded container
- * opens every ancestor container along its path. Held by the application layout so closing the phone's sheet does not
- * discard what the viewer toggled.
+ * Tracks the open/folded state of collapsible menu nodes (`submenu` defaults to folded; collapsible `group` defaults to
+ * open). User toggles persist across pages, and navigating to a page inside a folded container opens every ancestor
+ * container along its path. Held by the application layout so closing the phone's sheet does not discard what the
+ * viewer toggled.
  */
-export function useSettingsFolds(
-  nodes: readonly SettingsMenuNode[],
+export function useMenuFolds(
+  nodes: readonly MenuNode[],
   selectedKey: string | undefined,
-): SettingsFolds {
+): MenuFolds {
   const defaults = collectDefaultOpen(nodes);
   const ancestors = ancestorCollapsibleIds(nodes, selectedKey);
   const [state, setState] = useState<{
@@ -60,8 +65,10 @@ export function useSettingsFolds(
   };
 }
 
+export const useSettingsFolds: typeof useMenuFolds = useMenuFolds;
+
 function collectDefaultOpen(
-  nodes: readonly SettingsMenuNode[],
+  nodes: readonly MenuNode[],
   out = new Map<string, boolean>(),
 ): Map<string, boolean> {
   for (const node of nodes) {
@@ -76,16 +83,25 @@ function collectDefaultOpen(
   return out;
 }
 
+function routeItemMatches(
+  entry: RouteNavigationItem,
+  selectedKey: string,
+): boolean {
+  if (routeKey(entry.route) === selectedKey) return true;
+  if (entry.activeRouteKeys?.includes(selectedKey)) return true;
+  return entry.children.some((child) => routeItemMatches(child, selectedKey));
+}
+
 function ancestorCollapsibleIds(
-  nodes: readonly SettingsMenuNode[],
+  nodes: readonly MenuNode[],
   selectedKey: string | undefined,
 ): string[] {
   if (!selectedKey) return [];
   const path: string[] = [];
-  const visit = (list: readonly SettingsMenuNode[]): boolean => {
+  const visit = (list: readonly MenuNode[]): boolean => {
     for (const node of list) {
       if (node.kind === 'item') {
-        if (routeKey(node.item.route) === selectedKey) return true;
+        if (routeItemMatches(node.item, selectedKey)) return true;
       } else if (node.kind === 'submenu' || node.kind === 'group') {
         if (visit(node.children)) {
           if (node.kind === 'submenu' || node.collapsible) path.push(node.id);

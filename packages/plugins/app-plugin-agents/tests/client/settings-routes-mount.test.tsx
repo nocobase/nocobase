@@ -62,4 +62,15 @@ describe('agentsSettingsRoutes', () => {
     await renderLoaded(usageRoute);
     expect(screen.getByTestId('agent-link')).toHaveTextContent('/agents/a%201');
   });
+
+  it('declares optional navigation metadata on the conversations workspace route', () => {
+    const conversations = agents()
+      .routes.flatMap((contribution) => contribution.routes)
+      .find((route) => route.name === 'agentConversations');
+    expect(conversations?.navigation).toMatchObject({
+      title: 'myConversations',
+      visibility: 'optional',
+    });
+    expect(conversations?.navigation?.icon).toBeDefined();
+  });
 });

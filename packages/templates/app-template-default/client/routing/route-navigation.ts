@@ -10,6 +10,7 @@ import { matchPath, matchRoutes, type RouteObject } from 'react-router';
 import { EMPTY_ARRAY } from '#lib/constants';
 import {
   isPersonalSettingsShell,
+  isSystemSettingsShell,
   withSettingsShell,
 } from './settings-shell.js';
 import {
@@ -34,7 +35,8 @@ export interface RouteNavigationItem {
 
 /**
  * Navigation helpers take the registered routes as they are or already gathered (`withSettingsShell`): settings pages
- * always appear under the application's Settings group.
+ * always appear under the application's Settings group. Routes declared with `navigation.visibility: 'optional'` are
+ * left out of the default navigation and can be included explicitly through `client/config/app-menu.ts`.
  */
 export function buildRouteNavigation(
   registered: readonly AppClientRegisteredRoute[],
@@ -43,10 +45,47 @@ export function buildRouteNavigation(
   const routes = withSettingsShell(registered);
   // Personal settings open from the account menu, never from the application's menu.
   return organizeNavigation(
-    visibleRouteNavigation(routes, denied).filter(
-      (item) => !isPersonalSettingsShell(item.route),
+    stripOptionalNavigation(
+      visibleRouteNavigation(routes, denied).filter(
+        (item) => !isPersonalSettingsShell(item.route),
+      ),
     ),
   );
+}
+
+/**
+ * Full permission-filtered application navigation catalog, including `navigation.visibility: 'optional'` routes and
+ * excluding the System and Personal settings shells. Passed into `resolveAppMenu()` so `client/config/app-menu.ts` can
+ * explicitly pull in optional built-in pages (such as Mail, Agent conversations, or Inbox).
+ */
+export function buildAppNavigationCatalog(
+  registered: readonly AppClientRegisteredRoute[],
+  denied: ReadonlySet<string>,
+): RouteNavigationItem[] {
+  const routes = withSettingsShell(registered);
+  return visibleRouteNavigation(routes, denied).filter(
+    (item) =>
+      !isPersonalSettingsShell(item.route) &&
+      !isSystemSettingsShell(item.route),
+  );
+}
+
+function stripOptionalNavigation(
+  items: readonly RouteNavigationItem[],
+): RouteNavigationItem[] {
+  const result: RouteNavigationItem[] = [];
+  for (const item of items) {
+    if (item.route.navigation?.visibility === 'optional') continue;
+    const children = stripOptionalNavigation(item.children);
+    if (!item.route.componentLoader && children.length === 0) continue;
+    result.push(
+      children.length === item.children.length &&
+        children.every((child, index) => child === item.children[index])
+        ? item
+        : { ...item, children },
+    );
+  }
+  return result;
 }
 
 /** The settings home's categories and modules the viewer may open (`settingsCatalog`). */
@@ -254,6 +293,7 @@ export function useRouteNavigation(
   return {
     loading,
     items: loading ? [] : buildRouteNavigation(routes, denied),
+    catalog: loading ? [] : buildAppNavigationCatalog(routes, denied),
     denied,
   };
 }
