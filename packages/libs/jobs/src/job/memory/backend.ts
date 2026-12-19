@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
 import type { ResolvedMemoryJobsConfig } from '../../config.js';
-import type { JobBackend, JobRunner, JobSubmission } from '../backend.js';
+import type {
+  JobQueueCounts,
+  JobBackend,
+  JobRunner,
+  JobSubmission,
+} from '../backend.js';
 import {
   JobHandlerNotRegisteredError,
   JobInterruptedError,
@@ -25,12 +30,22 @@ export class MemoryJobBackend implements JobBackend {
     this.file = new JobStateFile(config);
   }
 
+  private failed = 0;
+  public counts(): Promise<JobQueueCounts> {
+    return Promise.resolve({
+      waiting: this.queue.length,
+      active: this.running.size,
+      failed: this.failed,
+    });
+  }
+
   public async open(): Promise<void> {
     const jobs = await this.file.read();
     this.pending.clear();
     for (const job of jobs) this.pending.set(job.jobId, job);
     this.queue = [...jobs];
     this.abort = new AbortController();
+    this.failed = 0;
     this.failures = [];
     this.opened = true;
   }
@@ -141,6 +156,7 @@ export class MemoryJobBackend implements JobBackend {
         error instanceof JobHandlerNotRegisteredError ||
         job.failures >= job.attempts
       ) {
+        this.failed++;
         this.pending.delete(job.jobId);
       } else {
         this.queue.push(job);

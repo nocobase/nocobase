@@ -14,6 +14,7 @@ import type {
 } from '../../../src/schedule/types.js';
 
 class FakeBackend implements ScheduleBackend {
+  public triggerNow = vi.fn(async () => {});
   public settings = { attempts: 1 };
   public readonly rules = new Map<string, StoredScheduleRule>();
   public readonly writes: ScheduleRuleWrite[] = [];
@@ -237,6 +238,7 @@ describe('BackendScheduleExecutor', () => {
     await backend.runner!.run({ ...run('job-1'), nextRunAt: new Date(3) });
 
     expect(execute).toHaveBeenCalledWith({
+      trigger: 'scheduled',
       jobId: 'job-1:1',
       scheduledAt: new Date(1),
       runAt: new Date(2),
@@ -277,6 +279,9 @@ describe('BackendScheduleExecutor', () => {
     });
     const event = (name: ScheduleEvent['name']): ScheduleEvent => ({
       name,
+      scope: 'test',
+      backendName: 'memory',
+      trigger: 'scheduled',
       jobId: 'j',
       jobName: 'job-1',
       scheduledAt: new Date(1),

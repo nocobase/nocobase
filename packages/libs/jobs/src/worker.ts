@@ -81,6 +81,7 @@ export interface JobWorkerTaskInput<TPayload = unknown> {
 /** What one firing of a native schedule entry receives as its task. */
 export interface ScheduleWorkerTaskInput<TPayload = unknown> {
   readonly kind: 'schedule';
+  readonly trigger: ScheduleExecutionContext['trigger'];
   readonly payload: TPayload;
   readonly jobId: string;
   readonly jobName: string;

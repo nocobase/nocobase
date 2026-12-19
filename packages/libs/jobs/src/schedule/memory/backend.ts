@@ -22,6 +22,7 @@ import { firstFiring, nextFiring } from './timing.js';
 const MAX_TIMER_DELAY = 2_147_483_647;
 
 interface QueuedFiring {
+  readonly manual?: { readonly jobId: string; readonly payload: unknown };
   readonly name: string;
   readonly scheduledAt: number;
 }
@@ -141,6 +142,21 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
     await this.file.write(this.state);
   }
 
+  public async triggerNow(input: {
+    readonly name: string;
+    readonly jobId: string;
+    readonly payload: unknown;
+  }): Promise<void> {
+    if (!this.runner)
+      throw new Error('Manual memory execution requires a consuming executor.');
+    this.queue.push({
+      name: input.name,
+      scheduledAt: Date.now(),
+      manual: input,
+    });
+    this.pump();
+  }
+
   private removeRule(name: string): boolean {
     if (!this.state.delete(name)) return false;
     this.disarm(name);
@@ -184,7 +200,8 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
 
   private dropQueued(name: string): void {
     for (let index = this.queue.length - 1; index >= 0; index -= 1) {
-      if (this.queue[index].name === name) this.queue.splice(index, 1);
+      if (!this.queue[index].manual && this.queue[index].name === name)
+        this.queue.splice(index, 1);
     }
   }
 
@@ -217,6 +234,7 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
   }
 
   private async start(firing: QueuedFiring): Promise<void> {
+    if (firing.manual) return this.execute(firing, 1);
     const job = this.state.get(firing.name);
     // Replaced or removed since this firing was planned.
     if (!job || job.nextRunAt !== firing.scheduledAt || !this.runner) return;
@@ -228,17 +246,18 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
     };
     this.state.set(firing.name, current);
     this.arm(firing.name);
-    await this.execute(firing, current);
+    await this.execute(
+      firing,
+      Number(job.settings.attempts ?? this.config.attempts),
+    );
   }
 
-  private async execute(
-    firing: QueuedFiring,
-    job: MemoryJobState,
-  ): Promise<void> {
+  private async execute(firing: QueuedFiring, attempts: number): Promise<void> {
     const runner = this.runner!;
-    const jobId = `${firing.name}:${firing.scheduledAt}`;
+    const jobId =
+      firing.manual?.jobId ?? `${firing.name}:${firing.scheduledAt}`;
     const scheduledAt = new Date(firing.scheduledAt);
-    const attempts = Number(job.settings.attempts ?? this.config.attempts);
+
     const signal = this.abort.signal;
     for (let attempt = 1; ; attempt += 1) {
       const runAt = new Date();
@@ -250,23 +269,23 @@ export class InMemoryScheduleBackend implements ScheduleBackend {
         runAt,
         ...(nextRunAt ? { nextRunAt } : {}),
       };
-      runner.emit({ name: 'ScheduleStart', ...base });
+
       try {
-        await runner.run({ ...base, signal });
-        runner.emit({ name: 'ScheduleEnd', ...base });
+        await runner.run({
+          ...base,
+          signal,
+          attempt,
+          trigger: firing.manual ? 'manual' : 'scheduled',
+          payload: firing.manual?.payload,
+        });
         return;
       } catch (caught) {
-        const error =
-          caught instanceof Error ? caught : new Error(String(caught));
-        const notRegistered =
-          error instanceof ScheduleHandlerNotRegisteredError;
-        runner.emit({
-          name: 'ScheduleError',
-          ...base,
-          reason: notRegistered ? 'handler-not-registered' : 'execute-failed',
-          error,
-        });
-        if (notRegistered || attempt >= attempts || signal.aborted) return;
+        if (
+          caught instanceof ScheduleHandlerNotRegisteredError ||
+          attempt >= attempts ||
+          signal.aborted
+        )
+          return;
       }
     }
   }

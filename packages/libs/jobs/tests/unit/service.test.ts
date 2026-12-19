@@ -16,6 +16,7 @@ import type { ScheduleExecutor } from '../../src/schedule/types.js';
 function fakeExecutor(): ScheduleExecutor {
   return {
     addJob: vi.fn(),
+    triggerNow: vi.fn(),
     removeJob: vi.fn(),
     countJob: vi.fn(),
     listJob: vi.fn(),

@@ -2,7 +2,13 @@ import type { JobsImplementation } from './adapters.js';
 import type { ResolvedJobsConfig } from './config.js';
 import type { CreateWorker } from './create-worker.js';
 import type { JobExecutor } from './job/types.js';
-import type { ScheduleExecutor } from './schedule/types.js';
+import type {
+  ScheduleExecutor,
+  ScheduleJob,
+  ScheduleTriggerKind,
+  ScheduleOverlapPolicy,
+  ScheduleEvent,
+} from './schedule/types.js';
 
 /**
  * Hands out one private executor per consumer. `scope` identifies the consumer
@@ -60,6 +66,29 @@ export interface JobsDescription {
   readonly registered: boolean;
   readonly backends: readonly JobsBackendDescription[];
   readonly selections: readonly JobsSelection[];
+}
+
+export interface RegisteredScheduleDescriptor {
+  readonly scope: string;
+  readonly backendName: string;
+  readonly job: ScheduleJob;
+}
+export interface ScheduleGovernor {
+  onBeforeWrite(
+    descriptor: RegisteredScheduleDescriptor,
+  ): Promise<{ readonly enabled: boolean; readonly remainingLimit?: number }>;
+  onScopeReady?(
+    scope: string,
+    activeJobNames: readonly string[],
+  ): Promise<void>;
+  onBeforeRun?(input: {
+    readonly scope: string;
+    readonly jobName: string;
+    readonly jobId: string;
+    readonly trigger: ScheduleTriggerKind;
+    readonly overlap: ScheduleOverlapPolicy;
+  }): Promise<'run' | 'skip'>;
+  onEvent(event: ScheduleEvent): Promise<void>;
 }
 
 export type Unsubscribe = () => void;

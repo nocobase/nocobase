@@ -15,7 +15,13 @@ export interface JobRunner {
   run(run: JobRun): Promise<void>;
 }
 
+export interface JobQueueCounts {
+  readonly waiting: number;
+  readonly active: number;
+  readonly failed: number;
+}
 export interface JobBackend {
+  counts?(): Promise<JobQueueCounts>;
   open(): Promise<void>;
   enqueue(job: JobSubmission): Promise<JobReceipt>;
   consume(runner: JobRunner): Promise<void>;

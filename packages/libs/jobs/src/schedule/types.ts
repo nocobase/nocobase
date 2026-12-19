@@ -1,6 +1,34 @@
 import type { Unsubscribe } from '../types.js';
 
+export type ScheduleVisibility = 'internal' | 'system' | 'business';
+export type ScheduleOverlapPolicy = 'skip' | 'allow';
+export type ScheduleTriggerKind = 'scheduled' | 'manual';
+export type LocalizedLabel =
+  string | { readonly key: string; readonly ns: string };
+export interface ScheduleJobMeta {
+  readonly title?: LocalizedLabel;
+  readonly description?: LocalizedLabel;
+  readonly visibility?: ScheduleVisibility;
+  readonly overlap?: ScheduleOverlapPolicy;
+  /** Management actions are opt-in, independent of programmatic execution. */
+  readonly pausable?: boolean;
+  readonly manualTrigger?: boolean;
+}
+export interface ScheduleTriggerReceipt {
+  readonly jobId: string;
+  readonly jobName: string;
+  readonly enqueuedAt: Date;
+}
+export interface ScheduleTriggerOptions {
+  readonly jobId?: string;
+  readonly payload?: unknown;
+}
 export interface ScheduleExecutor {
+  /** Enqueue one attempt without advancing the rule. Subscribe for completion. */
+  triggerNow(
+    name: string,
+    options?: ScheduleTriggerOptions,
+  ): Promise<ScheduleTriggerReceipt>;
   /**
    * Adds or updates a job and registers its handler. With `registerOnly` the
    * handler is registered and the backend is neither read nor written.
@@ -32,6 +60,7 @@ export interface ScheduleSetupOptions {
 }
 
 export interface ScheduleExecutionContext {
+  readonly trigger: ScheduleTriggerKind;
   /** Identifies this firing; the same value as the events' `jobId`. */
   readonly jobId: string;
   /** When this firing was planned to run. */
@@ -49,7 +78,10 @@ export interface ScheduleJob<TPayload = unknown> {
   readonly name: string;
   readonly options: ScheduleJobOption;
   readonly payload: TPayload;
-  execute(context: ScheduleExecutionContext): Promise<void>;
+  readonly meta?: ScheduleJobMeta;
+  execute(
+    context: ScheduleExecutionContext,
+  ): Promise<void | Record<string, unknown>>;
 }
 
 export interface ScheduleJobOption {
@@ -99,22 +131,29 @@ export interface JobScheduler {
 }
 
 export type ScheduleEventName =
-  'ScheduleStart' | 'ScheduleEnd' | 'ScheduleError';
+  'ScheduleStart' | 'ScheduleEnd' | 'ScheduleError' | 'ScheduleSkipped';
 
 /**
  * Why a firing failed. `handler-not-registered` means the backend held a rule
  * this instance has no handler for; such a firing is never retried.
  */
-export type ScheduleErrorReason = 'handler-not-registered' | 'execute-failed';
+export type ScheduleErrorReason =
+  'handler-not-registered' | 'execute-failed' | 'overlap' | 'interrupted';
 
 export interface ScheduleEvent {
+  readonly scope: string;
+  readonly backendName: string;
+  readonly trigger: ScheduleTriggerKind;
+  readonly result?: Record<string, unknown>;
+  readonly attempt?: number;
+  readonly durationMs?: number;
   readonly name: ScheduleEventName;
   readonly jobId: string;
   readonly jobName: string;
   readonly scheduledAt: Date;
   readonly runAt: Date;
   readonly nextRunAt?: Date;
-  /** Present on `ScheduleError`. */
+  /** Present on errors and skipped firings. */
   readonly reason?: ScheduleErrorReason;
   /** The failure, present on `ScheduleError`. */
   readonly error?: Error;

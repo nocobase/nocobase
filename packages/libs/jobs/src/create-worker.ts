@@ -302,10 +302,11 @@ async function createModuleWorker(
   const {
     name,
     options: scheduleOptions,
+    meta,
     payload,
   } = exported as WorkerScheduleJob;
   return createScheduleJob(
-    { name, options: scheduleOptions, payload },
+    { name, options: scheduleOptions, ...(meta ? { meta } : {}), payload },
     execution,
     toTask,
   );
@@ -357,7 +358,7 @@ function createJobClass<TTask>(
 }
 
 function createScheduleJob<TTask>(
-  declaration: Pick<ScheduleJob, 'name' | 'options' | 'payload'>,
+  declaration: Pick<ScheduleJob, 'name' | 'options' | 'payload' | 'meta'>,
   execution: Execution<TTask>,
   toTask: (input: ScheduleWorkerTaskInput) => TTask,
 ): ScheduleJob {
@@ -365,11 +366,13 @@ function createScheduleJob<TTask>(
     name: declaration.name,
     options: declaration.options,
     payload: declaration.payload,
+    ...(declaration.meta ? { meta: declaration.meta } : {}),
     async execute(context: ScheduleExecutionContext): Promise<void> {
       const outcome = await execute(
         execution,
         toTask({
           kind: 'schedule',
+          trigger: context.trigger,
           payload: this.payload,
           jobId: context.jobId,
           jobName: this.name,
