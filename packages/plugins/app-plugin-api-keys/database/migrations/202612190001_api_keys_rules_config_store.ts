@@ -1,7 +1,7 @@
 import {
   seedConfigStoreEntries,
   type ConfigStoreSeedEntry,
-} from '@nocobase/app-plugin-config/server';
+} from '@nocobase/app-plugin-config/server/migration';
 import { defineMigration, type MigrationDefinition } from '@nocobase/db';
 
 interface RulesRow {

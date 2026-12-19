@@ -100,7 +100,6 @@ vi.mock('../client/lib/admin-api.js', () => ({
   useApiKeysAdminApi: () => adminApi,
 }));
 
-
 import { actionAccess, pageAccess } from '@nocobase/authorization/core/access';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ApiClientError } from '@nocobase/app-client';
