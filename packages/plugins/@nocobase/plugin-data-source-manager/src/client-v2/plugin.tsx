@@ -321,7 +321,7 @@ export class PluginDataSourceManagerClientV2 extends Plugin<any, Application> {
       title: this.t('Data sources'),
       componentLoader: () => import('./pages/DataSourcesPage'),
       sort: 1,
-      aclSnippet: 'pm.data-source-manager',
+      aclSnippet: 'pm.data-source-manager*',
     });
 
     this.pluginSettingsManager.addPageTabItem({
@@ -331,7 +331,7 @@ export class PluginDataSourceManagerClientV2 extends Plugin<any, Application> {
       componentLoader: () => import('./pages/DataSourceCollectionsPage'),
       hidden: true,
       sort: 2,
-      aclSnippet: 'pm.data-source-manager',
+      aclSnippet: 'pm.data-source-manager*',
     });
   }
 
