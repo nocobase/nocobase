@@ -360,6 +360,8 @@ const settings = {
     'Some values are invalid. Check your input or filters and try again.',
   retry: 'Retry',
   loading: 'Loading',
+  loadMore: 'Load more ({{shown}} of {{total}})',
+  loadingMore: 'Loading…',
   denied: 'You do not have access. Contact an administrator.',
   missing: 'This record does not exist or has been deleted.',
   conflict:
@@ -493,7 +495,6 @@ const settings = {
     typeNotAllowed: 'This role cannot be given to {{type}}.',
     immediate:
       'Adding and removing members takes effect at once and does not affect unsaved permission changes.',
-    more: 'Showing {{shown}} of {{total}}. Search to narrow the list.',
   },
   keyPermissions: {
     missing: "You don't have: {{actions}}",
