@@ -5,7 +5,14 @@ import {
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
-import { CircleCheckBig, FolderKanban, Inbox, Plus, Send } from 'lucide-react';
+import {
+  CircleCheckBig,
+  FolderKanban,
+  Inbox,
+  Plus,
+  Send,
+  Settings2,
+} from 'lucide-react';
 
 const workspaceList = () => import('./pages/workspace/workspace-list.js');
 
@@ -29,7 +36,7 @@ const routes: AppClientRouteContribution = defineAppRoutes([
     breadcrumb: { title: 'workspaceTitle' },
     sidebar: {
       primaryAction: { routeId: 'workspace-new' },
-      footerItems: [{ routeId: 'exampleSettings' }],
+      footerItems: [{ routeId: 'exampleSettings', icon: Settings2 }],
     },
     componentLoader: () => import('./pages/workspace/workspace-layout.js'),
     children: [

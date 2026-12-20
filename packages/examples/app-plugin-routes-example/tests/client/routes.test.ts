@@ -28,7 +28,7 @@ describe('client routes', () => {
       authz: { resource: { type: 'page', id: 'workspace' }, action: 'access' },
       sidebar: {
         primaryAction: { routeId: 'workspace-new' },
-        footerItems: [{ routeId: 'exampleSettings' }],
+        footerItems: [{ routeId: 'exampleSettings', icon: expect.anything() }],
       },
     });
     const names = (workspace?.children ?? []).flatMap((child) => [
