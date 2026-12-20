@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const esES: ConfigClientResource = {
   access: {
-    settings: { appearance: 'Interfaz y apariencia' },
+    settings: { appearance: 'Apariencia' },
     actions: { read: 'Ver', manage: 'Modificar' },
   },
   common: { loading: 'Cargando' },
@@ -42,7 +42,7 @@ const esES: ConfigClientResource = {
   save: { saving: 'Guardando…', failed: 'No se pudieron guardar los cambios.' },
   sections: {
     client: {
-      title: 'Interfaz y apariencia',
+      title: 'Apariencia',
       description:
         'Configure el nombre de la aplicación, las imágenes de marca, la apariencia predeterminada y el diseño de navegación.',
     },

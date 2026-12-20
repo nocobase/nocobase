@@ -84,7 +84,7 @@ const ConfigItemSchema: z.ZodType<ConfigItemView> = z
   })
   .meta({ ref: 'ConfigItem' });
 
-/** The interface and appearance settings as their page reads them. */
+/** The appearance settings as their page reads them. */
 export interface ConfigAppearanceView {
   readonly revision: string;
   readonly storeEnabled: boolean;

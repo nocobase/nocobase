@@ -1,5 +1,5 @@
 /**
- * Interface and appearance: the `client` settings the application shell reads, and the default language. Each field the
+ * Appearance: the `client` settings the application shell reads, and the default language. Each field the
  * route accepts writes the one configuration path named here; a request never names a path.
  */
 export const APPEARANCE_FIELDS = {
