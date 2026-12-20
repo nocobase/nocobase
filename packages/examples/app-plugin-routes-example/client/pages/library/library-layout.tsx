@@ -1,9 +1,12 @@
 import { useRouteSidebarActive } from '@nocobase/app-client';
-import type { ReactElement } from 'react';
+import { lazy, Suspense, type ReactElement } from 'react';
 import { Navigate, Outlet, useMatch } from 'react-router';
 
 import { LIBRARY_ROUTE_ID } from './data.js';
-import LibrarySidebar from './library-sidebar.js';
+
+// Loaded only where the page draws the folder tree itself, so the page never waits for the sidebar's code while the
+// shell shows it, and a sidebar that fails to load leaves the page working.
+const LibrarySidebar = lazy(() => import('./library-sidebar.js'));
 
 function noop(): void {}
 
@@ -20,11 +23,13 @@ export default function LibraryLayout(): ReactElement {
   return (
     <div className='mx-auto flex w-full max-w-5xl gap-6 px-6'>
       <aside className='w-56 shrink-0 border-r pt-6'>
-        <LibrarySidebar
-          routeId={LIBRARY_ROUTE_ID}
-          collapsed={false}
-          closeMobile={noop}
-        />
+        <Suspense fallback={null}>
+          <LibrarySidebar
+            routeId={LIBRARY_ROUTE_ID}
+            collapsed={false}
+            closeMobile={noop}
+          />
+        </Suspense>
       </aside>
       <div className='min-w-0 flex-1'>
         <Outlet />

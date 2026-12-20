@@ -11,7 +11,7 @@ import type {
   AppClientRouteSidebarLink,
 } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Plus, RotateCw } from 'lucide-react';
+import { Plus, RefreshCw, RotateCw } from 'lucide-react';
 import {
   Suspense,
   use,
@@ -240,20 +240,32 @@ function LoadedRouteSidebarContent({
   return <Content {...props} />;
 }
 
-/** In place of content that failed to load or render: what happened, and a way to try again without leaving. */
+/**
+ * In place of content that failed to load or render: what happened, and a way to try again without leaving. Once a
+ * retry failed too it also offers a full reload, because a browser may keep answering a failed module import from its
+ * module map without fetching it again, as the page's own load error does.
+ */
 function RouteSidebarContentError({
   onRetry,
+  retried,
 }: {
   readonly onRetry: () => void;
+  readonly retried: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const retry = t('status.retry', { defaultValue: 'Retry' });
+  const reload = t('status.reloadPage', { defaultValue: 'Reload page' });
   return (
     <SidebarGroup role='alert'>
       <p className='px-2 pb-2 text-sm text-muted-foreground group-data-[collapsible=icon]:hidden'>
-        {t('navigation.contentFailed', {
-          defaultValue: 'Unable to load this navigation.',
-        })}
+        {retried
+          ? t('status.retryFailedDescription', {
+              defaultValue:
+                'It still could not be loaded. Reloading the whole page may help; unsaved changes on this page may be lost.',
+            })
+          : t('navigation.contentFailed', {
+              defaultValue: 'Unable to load this navigation.',
+            })}
       </p>
       <SidebarMenu>
         <SidebarMenuItem>
@@ -265,6 +277,17 @@ function RouteSidebarContentError({
             <span>{retry}</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
+        {retried ? (
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => window.location.reload()}
+              tooltip={{ children: reload, role: 'tooltip', sideOffset: 8 }}
+            >
+              <RefreshCw />
+              <span>{reload}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ) : null}
       </SidebarMenu>
     </SidebarGroup>
   );
@@ -301,6 +324,7 @@ export function RouteSidebarContent({
   // the error boundary instead of starting another load. The layout keys this component by route, so leaving and
   // entering the route again starts from the cache.
   const [module, setModule] = useState(() => loadContentModule(contentLoader));
+  const [retried, setRetried] = useState(false);
   const collapsed = state === 'collapsed' && !isMobile;
   const closeMobile = useCallback(() => {
     if (isMobile) setOpenMobile(false);
@@ -316,7 +340,11 @@ export function RouteSidebarContent({
         onError={() => forgetContentModule(contentLoader, module)}
         fallbackRender={() => (
           <RouteSidebarContentError
-            onRetry={() => setModule(loadContentModule(contentLoader))}
+            retried={retried}
+            onRetry={() => {
+              setRetried(true);
+              setModule(loadContentModule(contentLoader));
+            }}
           />
         )}
       >

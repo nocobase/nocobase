@@ -841,6 +841,23 @@ describe('route sidebar content', () => {
     expect(demo.stats.loads).toBe(2);
   });
 
+  it('offers a full reload once a retry fails too', async () => {
+    const user = userEvent.setup();
+    const demo = createDemoContent(2);
+    await renderContentShell('/demo/a', { demoContent: demo.load });
+    await failure();
+    expect(screen.queryByRole('button', { name: 'Reload page' })).toBeNull();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await act(() => user.click(retry));
+    expect(
+      await screen.findByRole('button', { name: 'Reload page' }),
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'It still could not be loaded.',
+    );
+    expect(demo.stats.loads).toBe(2);
+  });
+
   it('loads the content again when the viewer leaves the route and comes back', async () => {
     const demo = createDemoContent(1);
     await renderContentShell('/demo/a', { demoContent: demo.load });
