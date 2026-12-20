@@ -101,6 +101,7 @@
     "zh": "定时任务",
     "ja": "スケジュールタスク"
   },
+  "approvals": { "en": "Approvals", "zh": "审批", "ja": "承認" },
   "template-print": {
     "en": "Template print",
     "zh": "模板打印",

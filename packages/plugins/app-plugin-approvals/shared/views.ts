@@ -1,0 +1,378 @@
+import type {
+  ApprovalTaskFields,
+  ApprovalActionFields,
+  ApprovalExtraBoxes,
+} from './definition.js';
+/**
+ * What the approval center's routes answer with (`docs/approval/spec/api.md` sections 3–5), shared by the server
+ * views that build them and the pages that read them.
+ */
+import type { FieldAccess } from './definition/types.js';
+
+export type DocumentState =
+  | 'draft'
+  | 'running'
+  | 'returned'
+  | 'approved'
+  | 'rejected'
+  | 'withdrawn'
+  | 'terminated';
+
+import type {
+  FieldColumnView,
+  FieldPresentationText,
+  FieldReadDisplay,
+  FieldRelationView,
+  FieldWidget,
+} from './field-display.js';
+
+export type TaskKind = 'main' | 'addsign' | 'cc';
+
+export type VisibleAccess = Exclude<FieldAccess, 'hide'>;
+
+export interface ApprovalUserRef {
+  readonly id: string;
+  readonly nickname: string;
+}
+
+export interface ApprovalAttachmentRef {
+  readonly fileId: string;
+  readonly filename: string;
+  readonly mimeType: string;
+  readonly size: number;
+}
+
+export interface ApprovalFieldView
+  extends FieldPresentationText, FieldReadDisplay {
+  readonly name: string;
+  readonly title: string;
+  /** The field's input type derived from the model, such as `string` or `number`. */
+  readonly interface: string;
+  readonly permission: VisibleAccess;
+  /** The model’s display widget, explicit or inferred. */
+  readonly widget?: FieldWidget;
+  readonly defaultValue?: unknown;
+  readonly columns?: readonly FieldColumnView[] | undefined;
+  readonly relation?: FieldRelationView;
+  readonly decimals?: number;
+  readonly currency?: string;
+  /** A line under the field. */
+  readonly help?: string;
+  /** An enum's values and the texts of those that have one. */
+  readonly options?: {
+    readonly values?: readonly string[];
+    readonly labels?: Readonly<Record<string, string>>;
+  };
+}
+
+export interface ApprovalFlowCard {
+  readonly key: string;
+  readonly name: string;
+  readonly icon: string;
+  readonly category: string;
+  readonly description?: string;
+}
+
+export interface ApprovalPageAssets {
+  readonly js: string;
+  readonly css: string;
+  /** This version's UI translations in the requested language. */
+  readonly texts?: Readonly<Record<string, string>>;
+}
+
+export interface ApprovalStartForm {
+  readonly viewerId: string;
+  readonly createdDocumentId?: string | undefined;
+  readonly key: string;
+  readonly versionId: string;
+  readonly revision: number;
+  readonly versionNo: number;
+  readonly name: string;
+  readonly icon: string;
+  readonly description?: string | undefined;
+  readonly fields: readonly ApprovalFieldView[];
+  readonly draftAllowed: boolean;
+  readonly ui: ApprovalPageAssets | null;
+  readonly uiUnavailable?: boolean;
+}
+
+export interface ApprovalPathStepView extends Pick<
+  import('./hooks.js').NodeContext<object>['node'],
+  'policy' | 'verdict'
+> {
+  readonly nodeKey: string;
+  readonly name: string;
+  readonly type: 'approve' | 'handle' | 'cc';
+  readonly assignees: readonly ApprovalUserRef[];
+  readonly deferred?: boolean;
+  readonly empty?: string;
+  /** `applicant`, or the key of an extension's automatic decision. */
+  readonly auto?: string;
+}
+
+export type TaskActionName =
+  'approve' | 'reject' | 'complete' | 'return' | (string & {});
+
+export type DocumentActionName =
+  | 'submit'
+  | 'resubmit'
+  | 'withdraw'
+  | 'cancel'
+  | (string & {})
+  | 'comment'
+  | 'executeAction'
+  | 'terminate';
+
+export type TaskOperation = TaskActionName | (string & {});
+
+export interface ApprovalCopy {
+  readonly taskId: string;
+  readonly runSeq: number;
+  readonly nodeName: string;
+  readonly createdAt: string;
+  readonly status: 'read' | 'unread';
+}
+
+export interface ApprovalTaskView extends ApprovalTaskFields {
+  readonly id: string;
+  readonly kind: TaskKind;
+  readonly status: string;
+  /** `applicant`, `empty`, or the key of an extension's automatic decision. */
+  readonly auto?: string;
+  readonly nodeKey: string;
+  readonly nodeName: string;
+  readonly assignee: ApprovalUserRef | null;
+  readonly comment: string | null;
+  readonly actedAt: string | null;
+  readonly createdAt: string;
+  readonly workStartedAt: string | null;
+  readonly parentTaskId?: string;
+  readonly fromTaskId?: string;
+  readonly allowed?: readonly TaskActionName[];
+  readonly returnTargets?: readonly {
+    readonly target: string;
+    readonly name: string;
+  }[];
+  readonly needsComment?: Partial<
+    Record<'approve' | 'reject' | 'complete' | 'return', boolean>
+  >;
+}
+
+export interface ApprovalNodeView extends Pick<
+  import('./hooks.js').NodeContext<object>['node'],
+  'policy' | 'verdict'
+> {
+  readonly key: string;
+  readonly name: string;
+  readonly type: string;
+  /** `stopped`: the step was in progress when the run ended, by a return, a withdrawal or a termination. */
+  readonly status: 'done' | 'active' | 'todo' | 'skipped' | 'stopped';
+  readonly tasks: readonly ApprovalTaskView[];
+  readonly deferred?: boolean;
+  /** For a node still to come: the people it would go to now. */
+  readonly assignees?: readonly ApprovalUserRef[];
+}
+
+export interface ApprovalRunView {
+  readonly id: string;
+  readonly seq: number;
+  readonly revision: number;
+  readonly status: string;
+  readonly currentNodeKey: string | null;
+  readonly startedAt: string;
+  readonly endedAt: string | null;
+  readonly nodes: readonly ApprovalNodeView[];
+}
+
+export interface ApprovalDocumentActions extends ApprovalActionFields {
+  readonly terminate: boolean;
+  readonly extensions?: readonly import('./actions.js').AvailableAction[];
+  readonly submit: boolean;
+  readonly resubmit: boolean;
+  readonly edit: boolean;
+  readonly delete: boolean;
+  readonly cancel: boolean;
+  readonly comment: boolean;
+  readonly withdraw: { readonly allowed: boolean; readonly reason?: string };
+  /** An administrator on a running document, for the administrator actions of installed extensions (ui.md 4.4). */
+  readonly manage: boolean;
+}
+
+export interface ApprovalDocument {
+  readonly reviewRequired?: boolean | undefined;
+  /** The document's id: its page and every operation on it use it. */
+  readonly id: string;
+  readonly writeBackResults?: readonly import('./hooks.js').WriteBackResult[];
+  readonly refKey: string | null;
+  readonly approvalKey: string;
+  readonly name: string;
+  readonly icon: string;
+  readonly status: DocumentState;
+  readonly title: string;
+  readonly summary: Readonly<Record<string, unknown>>;
+  readonly initiator: ApprovalUserRef | null;
+  readonly version: { readonly id: string; readonly no: number } | null;
+  readonly run: ApprovalRunView | null;
+  readonly values: Readonly<Record<string, unknown>>;
+  readonly draftLoss?: {
+    readonly labels: readonly string[];
+    readonly fields: readonly string[];
+    readonly concealed: boolean;
+  };
+  readonly initialValues: Readonly<Record<string, unknown>> | null;
+  readonly fields: readonly ApprovalFieldView[];
+  readonly myTasks: readonly ApprovalTaskView[];
+  /** All rounds, absent on servers without manual read status. */
+  readonly myCopies?: readonly ApprovalCopy[];
+  readonly actions: ApprovalDocumentActions;
+  readonly ui: ApprovalPageAssets | null;
+  readonly uiUnavailable?: boolean;
+}
+
+export interface ApprovalDocumentSummary {
+  /** `summary` holds the fields the list's identity may see; `summaryTitles` their titles. */
+  readonly id: string;
+  readonly refKey: string | null;
+  readonly approvalKey: string;
+  readonly name: string;
+  readonly icon: string;
+  readonly title: string;
+  readonly summary: Readonly<Record<string, unknown>>;
+  readonly summaryTitles: Readonly<Record<string, string>>;
+  readonly status: string;
+  readonly initiator: ApprovalUserRef | null;
+  readonly versionNo: number | null;
+  readonly currentNodeKey: string | null;
+  readonly currentNodeName: string | null;
+  readonly startedAt: string | null;
+  readonly endedAt: string | null;
+  /** The whole list only (documents management, ui.md 5.15): who holds the open tasks, and the last change. */
+  readonly assignees?: readonly ApprovalUserRef[];
+  readonly lastActionAt?: string | null;
+  /** In flight: since when the document waits where it is (the current node, or the return). */
+  readonly waitingSince?: string | null;
+  /** In flight: a current node's task has nobody to handle it (`unassigned`). */
+  readonly unassigned?: boolean;
+}
+
+export type ApprovalProgress = Pick<
+  ApprovalDocumentSummary,
+  | 'id'
+  | 'approvalKey'
+  | 'name'
+  | 'title'
+  | 'status'
+  | 'initiator'
+  | 'currentNodeKey'
+  | 'currentNodeName'
+  | 'startedAt'
+  | 'endedAt'
+>;
+
+export interface ApprovalTaskListItem {
+  /** Immediate recipient of a transferred task. The original task keeps its historical signer. */
+  readonly transferredTo?: ApprovalUserRef;
+  readonly copy?: ApprovalCopy;
+  readonly task: ApprovalTaskView;
+  readonly document: ApprovalDocumentSummary;
+  readonly ui: { readonly js: string; readonly css: string } | null;
+}
+
+export interface ApprovalEventView {
+  readonly id: string;
+  readonly runId: string;
+  readonly runSeq: number;
+  readonly nodeKey: string | null;
+  readonly nodeName: string | null;
+  readonly taskId: string | null;
+  readonly actor: ApprovalUserRef | null;
+  readonly onBehalfOf: ApprovalUserRef | null;
+  readonly originalAssignee: ApprovalUserRef | null;
+  readonly signer: ApprovalUserRef | null;
+  readonly viaAgent: boolean;
+  readonly action: string;
+  readonly data: Readonly<Record<string, unknown>>;
+  readonly at: string;
+}
+
+export type TaskBox = Extract<
+  'pending' | 'done' | 'cc' | keyof ApprovalExtraBoxes,
+  string
+>;
+
+/** One approval under a todo center source: its name and how many of its items still need the viewer. */
+export interface ApprovalTaskGroup {
+  readonly approvalKey: string;
+  readonly name: string;
+  readonly icon: string;
+  /** Pending tasks, unread copies or unassigned tasks; 0 for what was handled or started. */
+  readonly count: number;
+}
+
+/** The todo center's navigation: the approvals each source holds. `unassigned` for administrators only. */
+export interface ApprovalTaskGroups {
+  readonly pending: readonly ApprovalTaskGroup[];
+  readonly done: readonly ApprovalTaskGroup[];
+  readonly cc: readonly ApprovalTaskGroup[];
+  readonly mine: readonly ApprovalTaskGroup[];
+  readonly unassigned?: readonly ApprovalTaskGroup[];
+}
+
+export interface TaskListQuery {
+  readonly box: string;
+  readonly approvalKey?: string;
+  readonly q?: string;
+  readonly read?: boolean;
+  readonly pageSize: number;
+  readonly pageToken?: string;
+}
+
+export interface DocumentListQuery {
+  readonly mine: boolean;
+  readonly refKey?: string;
+  readonly status?: readonly string[];
+  readonly approvalKey?: string;
+  readonly versionNo?: number;
+  readonly q?: string;
+  readonly sort?: DocumentSort;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
+/**
+ * The documents management list's orders (ui.md 5.15): `submitted` newest first (the default), `waiting` the longest
+ * waiting in flight first, `ended` the latest finished first.
+ */
+export const DOCUMENT_SORTS = ['submitted', 'waiting', 'ended'] as const;
+export type DocumentSort = (typeof DOCUMENT_SORTS)[number];
+
+/** The whole list's documents by tab (ui.md 5.15), under the same approval, version and search. */
+export interface DocumentCounts {
+  /** In flight: `running` and `returned`. */
+  readonly running: number;
+  readonly returned: number;
+  /** `approved`, `rejected`, `withdrawn` and `terminated`. */
+  readonly finished: number;
+  readonly all: number;
+}
+
+export interface CursorPage<T> {
+  readonly data: T[];
+  readonly meta: { readonly nextPageToken?: string };
+}
+
+export interface NumberedPage<T> {
+  readonly data: T[];
+  readonly meta: {
+    readonly total: number;
+    readonly page: number;
+    readonly pageSize: number;
+  };
+}
+
+/** A page of documents; the whole list also counts them by tab. */
+export interface DocumentPage extends NumberedPage<ApprovalDocumentSummary> {
+  readonly meta: NumberedPage<ApprovalDocumentSummary>['meta'] & {
+    readonly counts?: DocumentCounts;
+  };
+}

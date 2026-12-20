@@ -1,0 +1,93 @@
+import type admin from './admin.en-US.js';
+
+const flowView: (typeof admin)['flowView'] = {
+  diagram: {
+    label: '流程圖',
+    zoom: '縮放',
+    zoomIn: '放大',
+    zoomOut: '縮小',
+    zoomReset: '重設縮放',
+    fit: '符合畫布',
+    applicant: '申請人',
+    initiators: '可發起人：',
+    ccTo: '副本給',
+    approvers: '審批人',
+    handlers: '辦理人',
+    end: '結束',
+    emptyBranch: '此分支無需處理',
+    priority: '優先順序 {{n}}',
+    fallback: '預設分支',
+    fallbackSummary: '其他條件都不符合時',
+  },
+  nodeTypes: {
+    start: '發起',
+    approve: '審批',
+    handle: '辦理',
+    branch: '條件',
+    cc: '副本',
+  },
+  people: {
+    allUsers: '所有使用者',
+    missing: '尚未指定',
+    roleEmpty: '此角色下沒有成員',
+    rolesCount_one: '{{count}} 個角色',
+    rolesCount_other: '{{count}} 個角色',
+    usersCount_one: '{{count}} 位使用者',
+    usersCount_other: '{{count}} 位使用者',
+    role: '角色「{{role}}」',
+    specific: '指定：{{names}}',
+    applicant: '申請人',
+    andMore_one: '{{names}} 等 {{count}} 人',
+    andMore_other: '{{names}} 等 {{count}} 人',
+    separator: '、',
+  },
+  modes: {
+    any: '或簽',
+    all: '會簽',
+    seq: '依序審批',
+  },
+  tags: {
+    draft: '可存草稿',
+    return: '可退回',
+  },
+  details: {
+    branches: '分支',
+    condition: '條件',
+    steps_one: '{{count}} 個節點',
+    steps_other: '{{count}} 個節點',
+    noSteps: '無節點',
+  },
+  fields: {
+    empty: '此版本沒有表單欄位。',
+  },
+  notifications: {
+    title: '通知',
+    description: '在什麼情況下通知誰，以及應用程式已設定時透過哪些管道傳送。',
+    event: '事件',
+    recipients: '收件人',
+    channels: '管道',
+    customized:
+      '此版本在 notifications.json 或節點上設定了自己的管道，安裝審批專業版後生效；在此之前使用下列管道。',
+    events: {
+      todo: '有待辦',
+      cc: '收到副本',
+      approved: '已通過',
+      rejected: '已拒絕',
+      returned: '已退回',
+    },
+    eventRecipients: {
+      todo: '節點的處理人',
+      cc: '收到副本的人',
+      approved: '申請人',
+      rejected: '申請人',
+      returned: '申請人',
+    },
+    channelNames: {
+      'in-app': '站內訊息',
+      email: '電子郵件',
+      'web-push': '瀏覽器推播',
+    },
+  },
+};
+
+export default flowView;

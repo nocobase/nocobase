@@ -1,0 +1,270 @@
+import { createHash, randomUUID } from 'node:crypto';
+import type { DatabaseConnection } from '@nocobase/db';
+import type { JsonObject } from '@nocobase/lifecycle';
+
+import type { ModelField } from '../../shared/definition/model.js';
+import { COLLECTIONS } from '../../shared/names.js';
+import type { FlowModel } from '../compiler/index.js';
+import { ApprovalFlowsError } from '../errors.js';
+
+import type { ApprovalAttachmentRef } from '../../shared/views.js';
+
+export type { ApprovalAttachmentRef } from '../../shared/views.js';
+
+export interface AttachmentRow {
+  readonly id: string;
+  readonly documentId: string | number | null;
+  readonly uploadedById: string;
+  readonly disk: string;
+  readonly key: string;
+  readonly filename: string;
+  readonly ext: string;
+  readonly mimeType: string;
+  readonly sourceCollection?: string | null;
+  readonly sourceId?: string | null;
+  readonly size: string | number;
+  readonly createdAt: Date | string;
+  readonly updatedAt: Date | string;
+}
+
+/** A failed storage deletion rolls back the claim so the next sweep can retry it. */
+export async function cleanOrphanAttachments(
+  db: DatabaseConnection,
+  remove: (file: AttachmentRow) => Promise<void>,
+  now: Date = new Date(),
+): Promise<void> {
+  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const failures: unknown[] = [];
+  for (;;) {
+    const batch: AttachmentRow[] = await db
+      .repository<AttachmentRow>(COLLECTIONS.attachments)
+      .findMany({
+        filter: (f) =>
+          f.and([
+            f.number('documentId').empty(),
+            f.date('createdAt').before(cutoff),
+          ]),
+        sort: (s) => s.field('id').asc(),
+        offset: failures.length,
+        limit: 100,
+      });
+    for (const file of batch) {
+      try {
+        await db.transaction(async (tx) => {
+          // Compete atomically with bindAttachments and any other instance.
+          const { deletedCount } = await tx
+            .repository(COLLECTIONS.attachments)
+            .deleteMany({
+              filter: { id: file.id, documentId: null },
+            });
+          if (deletedCount === 1) await remove(file);
+        });
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (batch.length < 100) break;
+  }
+  if (failures.length)
+    throw new AggregateError(
+      failures,
+      'Could not remove expired approval attachments.',
+    );
+}
+
+export function attachmentRef(
+  file: Pick<AttachmentRow, 'id' | 'filename' | 'mimeType' | 'size'>,
+): ApprovalAttachmentRef {
+  return {
+    fileId: file.id,
+    filename: file.filename,
+    mimeType: file.mimeType,
+    size: Number(file.size),
+  };
+}
+
+export const SNAPSHOT_FILE_FIELDS = [
+  'id',
+  'disk',
+  'key',
+  'filename',
+  'ext',
+  'mimeType',
+  'size',
+] as const;
+
+type SourceFile = Pick<
+  AttachmentRow,
+  'disk' | 'key' | 'filename' | 'ext' | 'mimeType' | 'size'
+> & {
+  readonly sourceCollection: string;
+  readonly sourceId: string;
+};
+
+const snapshotFiles = new WeakMap<object, SourceFile>();
+
+/** Picker refs identify candidates. Storage metadata stays on trusted in-process objects. */
+export function snapshotFile(
+  collection: string,
+  row: Record<string, unknown>,
+): JsonObject {
+  const file = {
+    sourceCollection: collection,
+    sourceId: String(row['id']),
+    disk: String(row['disk']),
+    key: String(row['key']),
+    filename: String(row['filename']),
+    ext: String(row['ext']),
+    mimeType: String(row['mimeType']),
+    size: Number(row['size']),
+  };
+  const id =
+    'source:' +
+    createHash('sha256')
+      .update(JSON.stringify([collection, file.sourceId]))
+      .digest('hex');
+  const ref = { ...attachmentRef({ ...file, id }) };
+  snapshotFiles.set(ref, file);
+  return ref;
+}
+
+/** Resolve submitted picker tokens exclusively against the server's snapshot for this column. */
+export function snapshotFileEdits(
+  edits: JsonObject[string],
+  snapshot: JsonObject[string],
+): JsonObject[string] {
+  const candidates = Array.isArray(snapshot) ? snapshot : [snapshot];
+  const resolve = (value: JsonObject[string]) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      return value;
+    return (
+      candidates.find(
+        (item) =>
+          item &&
+          typeof item === 'object' &&
+          !Array.isArray(item) &&
+          item['fileId'] === value['fileId'],
+      ) ?? value
+    );
+  };
+  return Array.isArray(edits) ? edits.map(resolve) : resolve(edits);
+}
+
+const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+
+/** D23: bind new uploads inside the document write and keep only canonical metadata in its JSON. */
+export async function bindAttachments(
+  db: DatabaseConnection,
+  model: FlowModel,
+  documentId: string,
+  actorId: string,
+  values: JsonObject,
+): Promise<JsonObject> {
+  const files = db.repository<AttachmentRow>(COLLECTIONS.attachments);
+  const refs = new Map<string, ApprovalAttachmentRef>();
+
+  async function bind(
+    value: JsonObject[string],
+    path: string,
+  ): Promise<JsonObject[string]> {
+    const id =
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      value['fileId'];
+    const invalid = (): never => {
+      throw new ApprovalFlowsError(
+        'INVALID_ARGUMENT',
+        'The attachment is unavailable for this document.',
+        { field: path },
+      );
+    };
+    if (typeof id !== 'string') return invalid();
+    const source =
+      value && typeof value === 'object' && snapshotFiles.get(value);
+    if (source) {
+      const known = refs.get(id);
+      if (known) return { ...known };
+      const filter = {
+        documentId,
+        sourceCollection: source.sourceCollection,
+        sourceId: source.sourceId,
+      };
+      const existing = await files.findOne({ filter });
+      const now = new Date();
+      const row =
+        existing ??
+        (
+          await files.createOne({
+            values: {
+              ...source,
+              id: randomUUID(),
+              documentId,
+              uploadedById: actorId,
+              createdAt: now,
+              updatedAt: now,
+            },
+          })
+        ).record;
+      const ref = attachmentRef(row);
+      refs.set(id, ref);
+      return { ...ref };
+    }
+    if (!UUID.test(id)) return invalid();
+    const known = refs.get(id);
+    if (known) return { ...known };
+    const row = await files.findOne({ filter: { id } });
+    if (!row) return invalid();
+    if (String(row.documentId) !== documentId) {
+      if (row.documentId !== null || row.uploadedById !== actorId)
+        return invalid();
+      const { updatedCount } = await files.updateMany({
+        filter: { id, documentId: null, uploadedById: actorId },
+        values: { documentId, updatedAt: new Date() },
+      });
+      if (updatedCount !== 1) return invalid();
+    }
+    const ref = attachmentRef(row);
+    refs.set(id, ref);
+    return { ...ref };
+  }
+
+  async function normalize(
+    value: JsonObject[string],
+    field: ModelField | undefined,
+    path: string,
+  ): Promise<JsonObject[string]> {
+    if (!field || value === null) return value;
+    if (field['x-widget'] === 'file') return bind(value, path);
+    if (Array.isArray(value)) {
+      const items = [];
+      for (const [index, item] of value.entries())
+        items.push(
+          await (field['x-widget'] === 'files'
+            ? bind(item, `${path}.${index}`)
+            : normalize(item, field.items, `${path}.${index}`)),
+        );
+      return items;
+    }
+    if (field['x-widget'] === 'files')
+      throw new ApprovalFlowsError(
+        'INVALID_ARGUMENT',
+        'Expected a list of attachments.',
+        { field: path },
+      );
+    if (typeof value !== 'object') return value;
+    const result: [string, JsonObject[string]][] = [];
+    for (const [name, entry] of Object.entries(value)) {
+      const property =
+        field.properties && Object.hasOwn(field.properties, name)
+          ? field.properties[name]
+          : typeof field.additionalProperties === 'object'
+            ? field.additionalProperties
+            : undefined;
+      result.push([name, await normalize(entry, property, `${path}.${name}`)]);
+    }
+    return Object.fromEntries(result);
+  }
+
+  return (await normalize(values, model.documentModel, 'values')) as JsonObject;
+}

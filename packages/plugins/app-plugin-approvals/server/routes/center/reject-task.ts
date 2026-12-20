@@ -1,0 +1,59 @@
+import { Hono } from 'hono';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  apiValidator,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { approvalDocumentsToken } from '@nocobase/app-plugin-approvals/server/tokens';
+import {
+  approvalRouter,
+  tags,
+  viewerOf,
+  DecideBody,
+  TaskParams,
+  taskActionResponses,
+  approvalRouteMiddleware,
+  jsonLimit,
+  decided,
+  assignee,
+} from '@nocobase/app-plugin-approvals/server/route-kit';
+
+const approvalFlowsRejectTask: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes((app) => {
+    const { container } = app;
+    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const documents = () => container.resolve(approvalDocumentsToken);
+
+    const router = approvalRouter();
+    router.post(
+      '/approvalFlows/tasks/:taskId/reject',
+      auth,
+      authz,
+      describeRoute({
+        tags,
+        ...operation('approvalFlowsRejectTask'),
+        summary: 'Reject a task',
+        description: `${assignee} Ends the document as rejected.`,
+        responses: taskActionResponses(app),
+      }),
+      jsonLimit,
+      apiValidator('param', TaskParams),
+      apiValidator('json', DecideBody),
+      async (c) => {
+        const { taskId } = c.req.valid('param');
+        const body = c.req.valid('json');
+        const data = await documents().act(
+          taskId,
+          'reject',
+          await viewerOf(c, app),
+          { requestId: body.requestId, ...decided(body) },
+        );
+        return c.json({ data }, 200);
+      },
+    );
+    return new Hono().route('/', router);
+  });
+
+export default approvalFlowsRejectTask;

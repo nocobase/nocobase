@@ -109,6 +109,7 @@ catalog:
   oxlint-tsgolint: 7.0.2009
   prettier: ^3.9.6
   publint: ^0.3.24
+  quickjs-emscripten: 0.31.0
   react: ^19.2.8
   react-day-picker: 10.0.1
   react-dom: ^19.2.8

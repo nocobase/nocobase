@@ -1,0 +1,897 @@
+// M1.2 / M2.1 engine against a real database: the scenarios of docs/approval/spec/scenarios/engine.md and the
+// automated tests engine.md section 10 asks for.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { COLLECTIONS } from '../../shared/names.js';
+import { ApprovalFlowsError } from '../../server/errors.js';
+import {
+  approve,
+  createEngineHarness,
+  flowPackage,
+  handle,
+  requestId,
+  USERS,
+  type EngineHarness,
+} from '../support/engine.js';
+
+if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle')
+  vi.setConfig({ testTimeout: 240_000 });
+else vi.setConfig({ testTimeout: 60_000 });
+
+let h: EngineHarness;
+
+beforeEach(async () => {
+  h = await createEngineHarness();
+});
+
+afterEach(async () => {
+  await h.destroy();
+});
+
+const reason = async (promise: Promise<unknown>): Promise<string> => {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof ApprovalFlowsError) return error.code;
+    throw error;
+  }
+  throw new Error('Expected the operation to fail.');
+};
+
+/** env.json for nodes whose assignee is `users`, by username. */
+const env = (nodes: Record<string, string[]>) => ({
+  start: { users: [] },
+  nodes: Object.fromEntries(
+    Object.entries(nodes).map(([key, names]) => [key, { users: names }]),
+  ),
+});
+
+describe('engine', () => {
+  it.each([{ mode: 'all', sequential: true }, { mode: 'seq' }])(
+    'sequential countersign dispatches the next task only after approval (%j)',
+    async (policy) => {
+      await h.install(
+        flowPackage(
+          {
+            nodes: [approve('fin', { type: 'env' }, policy), handle('office')],
+          },
+          env({ fin: ['li.min', 'liu.zong'] }),
+        ),
+      );
+      const id = await h.draft();
+      await h.submit(id);
+      expect(await h.status(id)).toBe('running');
+      expect(await h.pending(id)).toEqual({ fin: [USERS.li] });
+      await h.act(id, USERS.li, 'approve');
+      expect(await h.pending(id)).toEqual({ fin: [USERS.liu] });
+      await h.act(id, USERS.liu, 'approve');
+      expect(await h.pending(id)).toEqual({ office: [USERS.off1, USERS.off2] });
+      const [run] = await h.runs(id);
+      expect(run).toMatchObject({
+        currentNodeKey: 'office',
+        cursor: ['office'],
+      });
+      // Either office person completes the any-mode handling node; the other task is cancelled.
+      await h.act(id, USERS.off2, 'complete');
+      expect(await h.status(id)).toBe('approved');
+      const tasks = await h.tasks(id);
+      expect(tasks.find((t) => t.assigneeId === USERS.off1)?.status).toBe(
+        'cancelled',
+      );
+      expect((await h.runs(id))[0]).toMatchObject({
+        status: 'approved',
+        currentNodeKey: null,
+      });
+    },
+  );
+
+  it('engine.all: a countersign node waits for everyone', async () => {
+    await h.install(
+      flowPackage(
+        {
+          nodes: [
+            approve('fin', { type: 'env' }, { mode: 'all' }),
+            handle('office'),
+          ],
+        },
+        env({ fin: ['li.min', 'liu.zong'] }),
+      ),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    expect(await h.pending(id)).toEqual({ fin: [USERS.li, USERS.liu] });
+    await h.act(id, USERS.liu, 'approve');
+    expect(await h.pending(id)).toEqual({ fin: [USERS.li] });
+    await h.act(id, USERS.li, 'approve');
+    expect(await h.pending(id)).toEqual({ office: [USERS.off1, USERS.off2] });
+    const [run] = await h.runs(id);
+    expect(run).toMatchObject({
+      currentNodeKey: 'office',
+      cursor: ['office'],
+    });
+    // Either office person completes the any-mode handling node; the other task is cancelled.
+    await h.act(id, USERS.off2, 'complete');
+    expect(await h.status(id)).toBe('approved');
+    const tasks = await h.tasks(id);
+    expect(tasks.find((t) => t.assigneeId === USERS.off1)?.status).toBe(
+      'cancelled',
+    );
+    expect((await h.runs(id))[0]).toMatchObject({
+      status: 'approved',
+      currentNodeKey: null,
+    });
+  });
+
+  it('engine.branch: conditions are evaluated when the flow gets there, nested and empty branches included', async () => {
+    const flow = {
+      nodes: [
+        {
+          key: 'g1',
+          type: 'branch',
+          name: 'Amount',
+          branches: [
+            {
+              key: 'big',
+              when: 'values.total > 10000',
+              nodes: [
+                approve('ceo', { type: 'role', params: { roles: ['gm'] } }),
+                {
+                  key: 'g2',
+                  type: 'branch',
+                  name: 'Supplier',
+                  branches: [
+                    {
+                      key: 'lenovo',
+                      when: 'steps.g1.outcome == "big" and steps.ceo.outcome == "approved" and values.supplier == "联想直营"',
+                      nodes: [
+                        approve('it', {
+                          type: 'role',
+                          params: { roles: ['it'] },
+                        }),
+                      ],
+                    },
+                    { key: 'other', else: true, nodes: [] },
+                  ],
+                },
+              ],
+            },
+            {
+              key: 'lenovo',
+              when: 'values.supplier == "联想直营"',
+              nodes: [
+                approve('it2', { type: 'role', params: { roles: ['it'] } }),
+              ],
+            },
+            { key: 'else', else: true, nodes: [] },
+          ],
+        },
+        approve('mgr'),
+      ],
+    };
+    await h.install(flowPackage(flow));
+
+    const model = await h.engine.startable('purchase', USERS.lin);
+    const preview = await h.engine.previewPath(
+      model,
+      { total: 20000, supplier: '联想直营' },
+      USERS.lin,
+    );
+    expect(preview.map((step) => step.nodeKey)).toEqual(['ceo', 'it', 'mgr']);
+
+    const big = await h.draft({ total: 20000, supplier: '联想直营' });
+    await h.submit(big);
+    expect(await h.pending(big)).toEqual({ ceo: [USERS.gm] });
+    expect((await h.runs(big))[0]?.cursor).toEqual(['g1', 'big', 'ceo']);
+    const remaining = await h.engine.previewPath(
+      model,
+      { total: 20000, supplier: '联想直营' },
+      USERS.lin,
+      model.places.get('g2')!.node,
+      await h.nodeRuns(big),
+    );
+    expect(remaining.map((step) => step.nodeKey)).toEqual(['it', 'mgr']);
+    await h.act(big, USERS.gm, 'approve');
+    expect(await h.pending(big)).toEqual({ it: [USERS.it] });
+    expect((await h.runs(big))[0]?.cursor).toEqual([
+      'g1',
+      'big',
+      'g2',
+      'lenovo',
+      'it',
+    ]);
+    await h.act(big, USERS.it, 'approve');
+    // The nested branch ends, then the outer one: on to the node after g1.
+    expect(await h.pending(big)).toEqual({ mgr: [USERS.mgr] });
+
+    const lenovo = await h.draft({ total: 100, supplier: '联想直营' });
+    await h.submit(lenovo);
+    expect(await h.pending(lenovo)).toEqual({ it2: [USERS.it] });
+
+    const plain = await h.draft({ total: 100, supplier: 'Acme' });
+    await h.submit(plain);
+    expect(await h.pending(plain)).toEqual({ mgr: [USERS.mgr] });
+    const branchEvents = (await h.events(plain)).filter(
+      (e) => e.action === 'branch',
+    );
+    expect(branchEvents.map((e) => e.data)).toEqual([{ branch: 'else' }]);
+
+    // An empty amount cannot be compared: the branch is not taken and the event says why.
+    const empty = await h.draft({ total: null, supplier: 'Acme' });
+    await h.submit(empty);
+    const [event] = (await h.events(empty)).filter(
+      (e) => e.action === 'branch',
+    );
+    expect(event?.data).toMatchObject({
+      branch: 'else',
+      errors: [{ branch: 'big' }],
+    });
+  });
+
+  it('engine.reject: a rejection ends the document', async () => {
+    await h.install(
+      flowPackage({
+        nodes: [
+          approve('mgr'),
+          approve('ceo', { type: 'role', params: { roles: ['gm'] } }),
+        ],
+      }),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    expect(await reason(h.act(id, USERS.mgr, 'reject'))).toBe(
+      'COMMENT_REQUIRED',
+    );
+    await h.act(id, USERS.mgr, 'reject', { comment: 'Too expensive' });
+    expect(await h.status(id)).toBe('rejected');
+    expect((await h.runs(id))[0]?.status).toBe('rejected');
+    expect(await reason(h.submit(id))).toBe('INVALID_DOCUMENT_STATE');
+    expect(
+      await reason(
+        h.engine.resubmit({
+          documentId: id,
+          actor: { id: USERS.lin },
+          requestId: requestId(),
+        }),
+      ),
+    ).toBe('INVALID_DOCUMENT_STATE');
+  });
+
+  it('engine.return: back to a node visited before, re-running what follows with conditions evaluated again', async () => {
+    await h.install(
+      flowPackage({
+        nodes: [
+          approve('mgr'),
+          {
+            key: 'g1',
+            type: 'branch',
+            name: 'Amount',
+            branches: [
+              {
+                key: 'big',
+                when: 'values.total > 10000',
+                nodes: [
+                  approve('ceo', { type: 'role', params: { roles: ['gm'] } }),
+                ],
+              },
+              { key: 'else', else: true, nodes: [] },
+            ],
+          },
+          {
+            key: 'check-outcome',
+            type: 'branch',
+            branches: [
+              { key: 'large', when: 'steps.g1.outcome == "big"', nodes: [] },
+              { key: 'normal', else: true, nodes: [] },
+            ],
+          },
+          handle(
+            'office',
+            { type: 'role', params: { roles: ['office'] } },
+            { actions: { return: ['applicant', 'previous', 'visited'] } },
+          ),
+        ],
+      }),
+    );
+    const id = await h.draft({ total: 20000 });
+    await h.submit(id);
+    await h.act(id, USERS.mgr, 'approve');
+    await h.act(id, USERS.gm, 'approve');
+    const office = await h.taskOf(id, USERS.off1);
+    const run = (await h.runs(id))[0]!;
+    const nodeRuns = await h.nodeRuns(id);
+    const targets = await h.engine.returnTargets(
+      h.testDatabase.connection,
+      run,
+      await h.definitions.model(run.versionId),
+      nodeRuns.find((n) => n.nodeKey === 'office')!,
+      (await h.definitions.model(run.versionId)).places.get('office')!
+        .node as never,
+    );
+    expect(targets).toEqual(['applicant', 'ceo', 'mgr']);
+    expect(
+      await reason(
+        h.act(id, USERS.off1, 'return', { target: 'nowhere', comment: 'x' }),
+      ),
+    ).toBe('INVALID_RETURN_TARGET');
+    // The amount changes meanwhile: going through the branch again takes the other way.
+    const row = await h.document(id);
+    await h.testDatabase.connection
+      .repository(COLLECTIONS.documents)
+      .updateMany({
+        filter: { id },
+        values: {
+          data: JSON.stringify({ ...JSON.parse(row.data), total: 100 }),
+        },
+      });
+    await h.act(id, USERS.off1, 'return', {
+      target: 'mgr',
+      comment: 'Check the amount',
+    });
+    expect(await h.status(id)).toBe('running');
+    expect(await h.pending(id)).toEqual({ mgr: [USERS.mgr] });
+    expect((await h.tasks(id)).find((t) => t.id === office.id)?.status).toBe(
+      'returned',
+    );
+    const mgrRuns = (await h.nodeRuns(id)).filter((n) => n.nodeKey === 'mgr');
+    expect(mgrRuns.map((n) => n.attempt)).toEqual([1, 2]);
+    await h.act(id, USERS.mgr, 'approve');
+    expect(await h.pending(id)).toEqual({ office: [USERS.off1, USERS.off2] });
+    const branches = (await h.events(id))
+      .filter((e) => e.action === 'branch')
+      .map((e) => e.data['branch']);
+    expect(branches).toEqual(['big', 'large', 'else', 'normal']);
+  });
+
+  it('engine.resubmit confirms an automatic conclusion and only acknowledges legacy transitions', async () => {
+    await h.install(
+      flowPackage({
+        nodes: [
+          {
+            key: 'amount',
+            type: 'branch',
+            name: 'Amount',
+            branches: [
+              {
+                key: 'big',
+                when: 'values.total > 100',
+                nodes: [approve('mgr')],
+              },
+              { key: 'small', else: true, nodes: [] },
+            ],
+          },
+        ],
+      }),
+    );
+    const documentId = await h.draft();
+    await h.submit(documentId);
+    await h.act(documentId, USERS.mgr, 'return', {
+      target: 'applicant',
+      comment: 'Reduce',
+    });
+    const packet = {
+      documentId,
+      actor: { id: USERS.lin },
+      requestId: requestId(),
+      values: { total: 10 },
+    };
+    await expect(h.engine.resubmit(packet)).resolves.toMatchObject({
+      status: 'approved',
+    });
+    await expect(h.engine.resubmit(packet)).resolves.toMatchObject({
+      replayed: true,
+      status: 'approved',
+    });
+    const db = h.testDatabase.connection;
+    await db.repository(COLLECTIONS.transitions).updateMany({
+      filter: { recordId: documentId, requestId: packet.requestId },
+      values: { input: { viaAgent: false } },
+    });
+    await expect(
+      h.engine.resubmit({ ...packet, values: { total: 1234 } }),
+    ).resolves.toMatchObject({ replayed: true, reviewRequired: true });
+    expect(JSON.parse((await h.document(documentId)).data).total).toBe('10');
+    expect(await h.runs(documentId)).toHaveLength(2);
+  });
+
+  it('engine.withdraw: before anyone acts the applicant may withdraw; after, they may not', async () => {
+    await h.install(
+      flowPackage({
+        nodes: [
+          approve('mgr'),
+          approve('ceo', { type: 'role', params: { roles: ['gm'] } }),
+        ],
+      }),
+    );
+    const withdraw = (recordId: string, as = USERS.lin) =>
+      h.engine.withdraw({
+        documentId: recordId,
+        actor: { id: as },
+        requestId: requestId(),
+      });
+    const early = await h.draft();
+    await h.submit(early);
+    expect(await reason(withdraw(early, USERS.zhao))).toBe('NOT_INITIATOR');
+    await withdraw(early);
+    expect(await h.status(early)).toBe('withdrawn');
+    expect((await h.tasks(early)).map((t) => t.status)).toEqual(['cancelled']);
+
+    const late = await h.draft();
+    await h.submit(late);
+    await h.act(late, USERS.mgr, 'approve');
+    expect(await reason(withdraw(late))).toBe('WITHDRAW_NOT_ALLOWED');
+    expect(await h.status(late)).toBe('running');
+  });
+
+  it('resolves the applicant and honors the explicit fail policy without extensions', async () => {
+    await h.install(
+      flowPackage({
+        nodes: [approve('self', { type: 'applicant' })],
+        settings: { onEmpty: 'fail' },
+      }),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    expect(await h.tasks(id)).toMatchObject([
+      { assigneeId: USERS.lin, status: 'pending' },
+    ]);
+    await h.act(id, USERS.lin, 'approve');
+    expect(await h.status(id)).toBe('approved');
+  });
+  it('engine.empty: fails fast with NO_ASSIGNEE in community edition when no assignee resolves', async () => {
+    await h.install(
+      flowPackage({
+        nodes: [
+          approve('pur', { type: 'role', params: { roles: ['purchaser'] } }),
+          approve('mgr'),
+        ],
+      }),
+    );
+    const id = await h.draft();
+    expect(await reason(h.submit(id))).toBe('NO_ASSIGNEE');
+    expect(await h.status(id)).toBe('draft');
+  });
+
+  it('engine.applicant: onApplicant autoApprove approves the applicant automatically', async () => {
+    await h.install(
+      flowPackage({
+        settings: { onApplicant: 'autoApprove' },
+        nodes: [
+          approve(
+            'self',
+            { type: 'role', params: { roles: ['member'] } },
+            { mode: 'all' },
+          ),
+        ],
+      }),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    // lin (the applicant) is approved automatically; zhao still has to.
+    expect(await h.pending(id)).toEqual({ self: [USERS.zhao] });
+    expect(
+      (await h.tasks(id)).find((t) => t.assigneeId === USERS.lin),
+    ).toMatchObject({ auto: 'applicant', status: 'approved' });
+    await h.act(id, USERS.zhao, 'approve');
+    expect(await h.status(id)).toBe('approved');
+  });
+
+  it('engine.cc: copies go out when the document is approved, unread until read', async () => {
+    await h.install(
+      flowPackage(
+        {
+          nodes: [
+            approve('mgr'),
+            {
+              key: 'cc',
+              type: 'cc',
+              name: 'Copy',
+              to: [{ type: 'env' }, { type: 'applicant' }],
+            },
+          ],
+        },
+        env({ cc: ['zhao.lei'] }),
+      ),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    await h.act(id, USERS.mgr, 'approve');
+    expect(await h.status(id)).toBe('approved');
+    const copies = (await h.tasks(id)).filter((t) => t.kind === 'cc');
+    expect(copies.map((t) => [t.assigneeId, t.status])).toEqual([
+      [USERS.zhao, 'unread'],
+      [USERS.lin, 'unread'],
+    ]);
+    const before = await h.runs(id);
+    const taskId = String(copies[0]!.id);
+    const key = requestId();
+    const mark = (read = true, token = requestId()) =>
+      h.engine.act(
+        taskId,
+        'markRead',
+        { id: USERS.zhao },
+        { requestId: token, read },
+      );
+    const results = await Promise.all([
+      mark(true, key),
+      mark(true, key),
+      mark(),
+    ]);
+    expect(results.filter((r) => r.replayed)).toHaveLength(1);
+    expect((await h.taskOf(id, USERS.zhao, 'read')).actedAt).toBeTruthy();
+    await expect(mark(false, key)).rejects.toMatchObject({
+      code: 'REQUEST_ID_REUSED',
+    });
+    await mark(false);
+    // A receipt written by the old server proves only that this task was once marked read.
+    const oldKey = requestId();
+    await h.testDatabase.connection.repository(COLLECTIONS.requests).createOne({
+      values: {
+        requestId: oldKey,
+        runId: before[0]!.id,
+        operation: 'markRead',
+        response: { taskId },
+        createdAt: new Date(),
+      },
+    });
+    await expect(mark(true, oldKey)).resolves.toMatchObject({ replayed: true });
+    await expect(mark(false, oldKey)).rejects.toMatchObject({
+      code: 'REQUEST_ID_REUSED',
+    });
+    await expect(
+      h.engine.act(
+        String(copies[1]!.id),
+        'markRead',
+        { id: USERS.lin },
+        { requestId: oldKey },
+      ),
+    ).rejects.toMatchObject({ code: 'REQUEST_ID_REUSED' });
+    await expect(mark(true, key)).resolves.toMatchObject({ replayed: true });
+    expect(
+      (await h.tasks(id))
+        .filter((t) => t.kind === 'cc')
+        .map((t) => [t.status, t.actedAt]),
+    ).toEqual([
+      ['unread', null],
+      ['unread', null],
+    ]);
+    const changes = async () =>
+      (await h.events(id))
+        .filter((e) => e.action === 'read' || e.action === 'unread')
+        .map((e) => e.action);
+    expect(await changes()).toEqual(['read', 'unread']);
+    await Promise.all([mark(), mark(false)]);
+    const history = await changes();
+    const last = (await h.tasks(id)).find((t) => String(t.id) === taskId)!;
+    expect(history).toEqual(
+      last.status === 'read'
+        ? ['read', 'unread', 'read']
+        : ['read', 'unread', 'read', 'unread'],
+    );
+    expect(await h.runs(id)).toEqual(before);
+  });
+
+  it.each(['reject', 'withdraw'])(
+    'engine.cc: copies remain editable after %s',
+    async (action) => {
+      await h.install(
+        flowPackage({
+          nodes: [
+            {
+              key: 'notify',
+              type: 'cc',
+              name: 'Notify',
+              to: [{ type: 'applicant' }],
+            },
+            approve('mgr'),
+          ],
+        }),
+      );
+      const id = await h.draft();
+      await h.submit(id);
+      const input = { documentId: id, requestId: requestId() };
+      if (action === 'reject')
+        await h.act(id, USERS.mgr, 'reject', { comment: 'No' });
+      else if (action === 'withdraw')
+        await h.engine.withdraw({ ...input, actor: { id: USERS.lin } });
+      else
+        await h.engine.execute('terminate', {
+          ...input,
+          actor: { id: USERS.mgr, admin: true },
+          reason: 'Stop',
+        });
+      const runs = await h.runs(id);
+      await h.act(id, USERS.lin, 'markRead');
+      await h.engine.act(
+        String((await h.taskOf(id, USERS.lin, 'read')).id),
+        'markRead',
+        { id: USERS.lin },
+        { requestId: requestId(), read: false },
+      );
+      expect(await h.runs(id)).toEqual(runs);
+      expect(await h.taskOf(id, USERS.lin, 'unread')).toMatchObject({
+        actedAt: null,
+      });
+    },
+  );
+
+  it('engine.cc: a CC between two steps goes out when the flow gets there, and the flow carries on', async () => {
+    await h.install(
+      flowPackage(
+        {
+          nodes: [
+            approve('mgr'),
+            {
+              key: 'notify',
+              type: 'cc',
+              name: 'Notify',
+              to: [{ type: 'env' }],
+            },
+            approve('ceo', { type: 'role', params: { roles: ['gm'] } }),
+          ],
+        },
+        env({ notify: ['zhao.lei'] }),
+      ),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    expect((await h.tasks(id)).some((t) => t.kind === 'cc')).toBe(false);
+    await h.act(id, USERS.mgr, 'approve');
+    expect(await h.status(id)).toBe('running');
+    expect(await h.pending(id)).toEqual({ ceo: [USERS.gm] });
+    const copies = (await h.tasks(id)).filter((t) => t.kind === 'cc');
+    expect(copies.map((t) => [t.nodeKey, t.assigneeId, t.status])).toEqual([
+      ['notify', USERS.zhao, 'unread'],
+    ]);
+    const runs = await h.runs(id);
+    const nodes = await h.nodeRuns(id);
+    const document = await h.document(id);
+    await h.act(id, USERS.zhao, 'markRead');
+    expect(await h.runs(id)).toEqual(runs);
+    expect(await h.nodeRuns(id)).toEqual(nodes);
+    expect(await h.document(id)).toEqual(document);
+    await h.act(id, USERS.gm, 'approve', { revision: runs[0]!.revision });
+    expect(await h.status(id)).toBe('approved');
+  });
+
+  it('10.1 two countersigners at once conclude only once', async () => {
+    await h.install(
+      flowPackage(
+        { nodes: [approve('fin', { type: 'env' }, { mode: 'all' })] },
+        env({ fin: ['li.min', 'liu.zong'] }),
+      ),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    const li = await h.taskOf(id, USERS.li);
+    const liu = await h.taskOf(id, USERS.liu);
+    const results = await Promise.allSettled([
+      h.engine.act(
+        String(li.id),
+        'approve',
+        { id: USERS.li },
+        { requestId: requestId(), revision: 0 },
+      ),
+      h.engine.act(
+        String(liu.id),
+        'approve',
+        { id: USERS.liu },
+        { requestId: requestId(), revision: 0 },
+      ),
+    ]);
+    const failed = results.filter((r) => r.status === 'rejected');
+    for (const r of failed)
+      expect((r.reason as ApprovalFlowsError).code).toBe('DOCUMENT_CHANGED');
+    if (failed.length === 0) expect(await h.status(id)).toBe('approved');
+    else {
+      expect(await h.status(id)).toBe('running');
+      await h.act(
+        id,
+        failed.length && (await h.pending(id))['fin']?.[0] === USERS.li
+          ? USERS.li
+          : USERS.liu,
+        'approve',
+      );
+      expect(await h.status(id)).toBe('approved');
+    }
+    const concluded = await h.testDatabase.connection
+      .repository('approvalFlowTransitions')
+      .count({ filter: { recordId: id, transition: 'approve' } });
+    expect(concluded).toBe(1);
+  });
+
+  it('10.2 a withdrawal and an approval at once: one succeeds, the other is told the document changed', async () => {
+    await h.install(
+      flowPackage({
+        settings: { withdraw: 'beforeEnd' },
+        nodes: [approve('mgr')],
+      }),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    const task = await h.taskOf(id, USERS.mgr);
+    const results = await Promise.allSettled([
+      h.engine.withdraw({
+        documentId: id,
+        actor: { id: USERS.lin },
+        requestId: requestId(),
+      }),
+      h.engine.act(
+        String(task.id),
+        'approve',
+        { id: USERS.mgr },
+        { requestId: requestId(), revision: 0 },
+      ),
+    ]);
+    const ok = results.filter((r) => r.status === 'fulfilled');
+    expect(ok.length).toBeGreaterThanOrEqual(1);
+    const status = await h.status(id);
+    expect(['withdrawn', 'approved']).toContain(status);
+    for (const r of results)
+      if (r.status === 'rejected')
+        expect([
+          'DOCUMENT_CHANGED',
+          'INVALID_DOCUMENT_STATE',
+          'TASK_NOT_PENDING',
+        ]).toContain((r.reason as ApprovalFlowsError).code);
+    if (ok.length === 2)
+      throw new Error('Both the withdrawal and the approval succeeded.');
+  });
+
+  it.each([false, true])(
+    'confirms a concurrent start only for the original intent (submit=%s)',
+    async (submit) => {
+      await h.install(flowPackage({ nodes: [approve('mgr')] }));
+      const values = { title: 'Laptops', total: 5000, supplier: 'Acme' };
+      const original = {
+        key: 'purchase',
+        actor: { id: USERS.lin },
+        requestId: requestId(),
+        submit,
+        values,
+        refKey: 'purchase:1',
+      };
+      const [a, b] = await Promise.all([
+        h.engine.start(original),
+        h.engine.start(original),
+      ]);
+      expect(a.documentId).toBe(b.documentId);
+      expect(a.replayed).not.toBe(b.replayed);
+      const id = a.documentId;
+      if (!submit)
+        await expect(
+          h.engine.submit({
+            documentId: id,
+            actor: original.actor,
+            requestId: original.requestId,
+          }),
+        ).rejects.toMatchObject({ code: 'REQUEST_ID_REUSED' });
+      await expect(
+        h.engine.start({
+          ...original,
+          values: { supplier: 'Acme', total: 5000, title: 'Laptops' },
+        }),
+      ).resolves.toMatchObject({ documentId: id, replayed: true });
+      for (const change of [
+        { submit: !submit },
+        { actor: { id: USERS.zhao } },
+        { refKey: 'purchase:2' },
+        { values: { ...values, total: 9000 } },
+        { revision: 77 },
+        { versionId: '99' },
+      ]) {
+        await expect(
+          h.engine.start({ ...original, ...change }),
+        ).rejects.toMatchObject({ code: 'REQUEST_ID_REUSED', details: {} });
+      }
+      const db = h.testDatabase.connection;
+      expect(await db.repository(COLLECTIONS.documents).count()).toBe(1);
+      expect(await h.runs(id)).toHaveLength(submit ? 1 : 0);
+      expect(await h.tasks(id)).toHaveLength(submit ? 1 : 0);
+      expect(await h.events(id)).toHaveLength(submit ? 1 : 0);
+      await db.repository(COLLECTIONS.requests).updateMany({
+        filter: { requestId: original.requestId },
+        values: { response: { documentId: id } },
+      });
+      await expect(h.engine.start(original)).rejects.toMatchObject({
+        code: 'REQUEST_ID_REUSED',
+      });
+    },
+  );
+
+  it('10.3 the same requestId takes effect once', async () => {
+    await h.install(
+      flowPackage(
+        { nodes: [approve('fin', { type: 'env' }, { mode: 'all' })] },
+        env({ fin: ['li.min', 'liu.zong'] }),
+      ),
+    );
+    const id = await h.draft();
+    const submitKey = requestId();
+    const submit = () =>
+      h.engine.submit({
+        documentId: id,
+        actor: { id: USERS.lin },
+        requestId: submitKey,
+      });
+    await Promise.all([submit(), submit()]);
+    for (const [actor, code] of [
+      [USERS.zhao, 'NOT_PARTICIPANT'],
+      [USERS.lin, 'REQUEST_ID_REUSED'],
+    ] as const)
+      await expect(
+        h.engine.submit({
+          documentId: id,
+          actor: { id: actor },
+          requestId: submitKey,
+          values: { total: 100 },
+        }),
+      ).rejects.toMatchObject({ code });
+    await expect(submit()).resolves.toMatchObject({
+      replayed: true,
+      status: 'running',
+    });
+    expect(await h.runs(id)).toHaveLength(1);
+    const task = await h.taskOf(id, USERS.li);
+    const key = requestId();
+    const once = () =>
+      h.engine.act(
+        String(task.id),
+        'approve',
+        { id: USERS.li },
+        { requestId: key, revision: 0 },
+      );
+    await once();
+    await expect(once()).resolves.toMatchObject({ replayed: true });
+    expect(
+      (await h.events(id)).filter((e) => e.action === 'approve'),
+    ).toHaveLength(1);
+    const liu = await h.taskOf(id, USERS.liu);
+    expect(
+      await reason(
+        h.engine.act(
+          String(liu.id),
+          'transfer',
+          { id: USERS.liu },
+          { requestId: key, userId: USERS.zhao },
+        ),
+      ),
+    ).toBe('REQUEST_ID_REUSED');
+  });
+
+  it('10.4 a document runs to the end on the version it was submitted with', async () => {
+    await h.install(
+      flowPackage({
+        nodes: [
+          approve('mgr'),
+          approve('ceo', { type: 'role', params: { roles: ['gm'] } }),
+        ],
+      }),
+    );
+    const id = await h.draft();
+    await h.submit(id);
+    const result = await h.definitions.importPackage(
+      flowPackage({ nodes: [approve('mgr')] }),
+      { activate: true },
+    );
+    expect(result.activated).toBe(true);
+    await h.act(id, USERS.mgr, 'approve');
+    expect(await h.pending(id)).toEqual({ ceo: [USERS.gm] });
+    // A document submitted now runs on the new version.
+    const later = await h.draft();
+    await h.submit(later);
+    await h.act(later, USERS.mgr, 'approve');
+    expect(await h.status(later)).toBe('approved');
+  });
+
+  it('starting needs an enabled approval and an initiator', async () => {
+    await h.install(flowPackage({ nodes: [approve('mgr')] }));
+    expect(await reason(h.draft({}, USERS.mgr))).toBe('NOT_INITIATOR');
+    const id = await h.draft();
+    expect(await reason(h.submit(id, USERS.zhao))).toBe('NOT_PARTICIPANT');
+    await h.testDatabase.connection
+      .repository('approvalFlowSettings')
+      .updateMany({ filter: { key: 'purchase' }, values: { enabled: false } });
+    expect(await reason(h.submit(id))).toBe('APPROVAL_DISABLED');
+    expect(await h.status(id)).toBe('draft');
+  });
+});

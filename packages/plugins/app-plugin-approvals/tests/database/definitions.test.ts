@@ -1,0 +1,698 @@
+// M1.1 definitions against a real database: importing an approval package creates a version and activates it without
+// changing its collection; versionFor gives the current version's model; a document's locked version keeps its own
+// model.
+import type { DatabaseConnection } from '@nocobase/db';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { FlowCompiler } from '../../server/compiler/index.js';
+import type { ApprovalCheckContext } from '../../server/definitions/check.js';
+import { envHash } from '../../server/definitions/env.js';
+import { ApprovalDefinitionsService } from '../../server/definitions/service.js';
+import { ApprovalFlowsError } from '../../server/errors.js';
+import { COLLECTIONS } from '../../shared/names.js';
+import {
+  withoutOptionalActions,
+  approvalPackage as baseApprovalPackage,
+  changedFlow as baseChangedFlow,
+  checkContext,
+  exampleEnv,
+} from '../fixtures/approval-package.js';
+import {
+  createDatabaseHarness,
+  type DatabaseHarness,
+} from '../support/database.js';
+
+function communityFlow(change?: (flow: any) => void): Record<string, unknown> {
+  return baseChangedFlow((flow) => {
+    withoutOptionalActions(flow);
+    delete flow.settings.dedupe;
+    delete flow.settings.onEmpty;
+    for (const node of flow.nodes) {
+      if (node.mode === 'seq') node.mode = 'all';
+      if (node.actions?.return) node.actions.return = ['applicant'];
+    }
+    change?.(flow);
+  });
+}
+
+function approvalPackage(
+  overrides: Record<string, unknown> = {},
+  key = 'purchase',
+) {
+  return baseApprovalPackage(
+    {
+      'flow.json': communityFlow(),
+      'steps/start.tsx': undefined,
+      'steps/fin.tsx': undefined,
+      ...overrides,
+    },
+    key,
+  );
+}
+
+function changedFlow(change: (flow: any) => void): Record<string, unknown> {
+  return communityFlow(change);
+}
+
+const startup = { startup: true };
+// Each test migrates a fresh database, which takes Oracle close to the default 30 seconds.
+if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle')
+  vi.setConfig({ testTimeout: 120_000 });
+
+let harness: DatabaseHarness;
+
+function definitions(
+  options: {
+    context?: ApprovalCheckContext;
+  } = {},
+): ApprovalDefinitionsService {
+  return new ApprovalDefinitionsService({
+    database: harness.testDatabase.database,
+    compiler: new FlowCompiler(),
+    lock: (_name, work) => work(),
+    checkContext: () => Promise.resolve(options.context ?? checkContext),
+    envFile: undefined,
+  });
+}
+
+async function seedPeople(db: DatabaseConnection) {
+  const { builder } = db;
+  await builder.createCollection('user', (table) => {
+    table.string('id', { length: 64 }).primary().notNull();
+    table.string('username');
+    table.string('kind').notNull().defaultTo('person');
+    table.datetimeTz('disabledAt');
+    table.datetimeTz('deletedAt');
+  });
+  const users = db.repository('user');
+  for (const [id, username] of [
+    ['u-lin', 'lin.xiao'],
+    ['u-li', 'li.min'],
+    ['u-liu', 'liu.zong'],
+    ['u-zhao', 'zhao.lei'],
+  ])
+    await users.createOne({ values: { id, username } });
+}
+
+describe('definitions', () => {
+  beforeEach(async () => {
+    harness = await createDatabaseHarness();
+    const { builder } = harness.testDatabase.connection;
+    await builder.createCollection('purchases', (table) => {
+      table.bigInt('id').primary().autoIncrement().notNull();
+      table.string('title').notNull();
+      table.decimal('total', { precision: 12, scale: 2 });
+      table.string('supplier');
+      table.text('note');
+    });
+    await seedPeople(harness.testDatabase.connection);
+  });
+
+  afterEach(async () => {
+    await harness.destroy();
+  });
+
+  it('imports a new approval as a current version 1 that waits for an administrator, leaving its collection as it was', async () => {
+    const service = definitions();
+    const before =
+      await harness.testDatabase.connection.collections.get('purchases');
+    const result = await service.importPackage(approvalPackage(), startup);
+    expect(result).toMatchObject({
+      key: 'purchase',
+      status: 'created',
+      versionNo: 1,
+      state: 'pendingActivation',
+      activated: false,
+      unknownUsers: [],
+      missingEnv: [],
+    });
+    expect(
+      await harness.testDatabase.connection.collections.get('purchases'),
+    ).toEqual(before);
+
+    const flow = await service.flow('purchase');
+    expect(flow).toMatchObject({
+      importHash: expect.stringMatching(/^[0-9a-f]{64}$/) as unknown,
+    });
+    expect(String(flow?.currentVersionId)).toBe(result.versionId);
+    const settings = harness.testDatabase.connection.repository(
+      COLLECTIONS.settings,
+    );
+    // Not open for starting until an administrator activates it.
+    expect(
+      await settings.findOne({ filter: { key: 'purchase' } }),
+    ).toMatchObject({ enabled: false });
+    await expect(service.versionFor('purchase')).resolves.toBeUndefined();
+    await service.activate('purchase', result.versionId!);
+    expect(
+      await settings.findOne({ filter: { key: 'purchase' } }),
+    ).toMatchObject({ enabled: true });
+
+    const version = await service.version(result.versionId!);
+    // The environment file is not part of the version's files; its people are stored by id.
+    expect(Object.keys(version!.files)).not.toContain('env.json');
+    expect(version!.env).toEqual({
+      start: { users: ['u-lin'] },
+      nodes: { fin: { users: ['u-li', 'u-liu'] }, cc: { users: ['u-lin'] } },
+    });
+
+    const model = await service.versionFor('purchase');
+    expect(model).toMatchObject({
+      versionId: result.versionId,
+      key: 'purchase',
+      documentModel: { type: 'object' },
+      start: { draft: true, users: ['u-lin'] },
+      settings: {
+        withdraw: 'beforeFirstAction',
+        onApplicant: 'normal',
+      },
+    });
+    expect(model!.nodes.map((node) => node.key)).toEqual([
+      'mgr',
+      'g1',
+      'fin',
+      'office',
+      'cc',
+    ]);
+    expect(model!.places.get('ceo')).toMatchObject({
+      parent: { node: 'g1', branch: 'b1' },
+      index: 0,
+    });
+    expect(model!.places.get('fin')?.node).toMatchObject({
+      type: 'approve',
+      users: ['u-li', 'u-liu'],
+    });
+    expect(model!.access('start', 'title')).toBe('req');
+    expect(model!.access('office', 'note')).toBe('req');
+    expect(model!.access('mgr', 'note')).toBe('hide');
+    expect([...model!.columnFields('fin')]).toEqual([
+      ['title', 'read'],
+      ['total', 'read'],
+      ['supplier', 'read'],
+      ['note', 'edit'],
+    ]);
+    expect(model!.locales.get('en-US')?.['node.fin']).toBe('Finance');
+  });
+
+  it('skips content it imported last, environment files included, and keeps a locked version', async () => {
+    const service = definitions();
+    const first = await service.importPackage(approvalPackage());
+    await expect(
+      service.importPackage(approvalPackage()),
+    ).resolves.toMatchObject({ status: 'skipped', activated: false });
+    // Another environment file is not a change of content.
+    await expect(
+      service.importPackage(
+        approvalPackage({
+          'env.json': {
+            ...exampleEnv(),
+            nodes: { fin: { users: ['zhao.lei'] } },
+          },
+        }),
+      ),
+    ).resolves.toMatchObject({ status: 'skipped' });
+
+    const second = await service.importPackage(
+      approvalPackage({
+        'flow.json': changedFlow((flow) => {
+          (flow['settings'] as Record<string, unknown>)['withdraw'] = 'never';
+        }),
+        'env.json': {
+          ...exampleEnv(),
+          nodes: { fin: { users: ['zhao.lei'] }, cc: {} },
+        },
+      }),
+    );
+    expect(second).toMatchObject({
+      status: 'created',
+      versionNo: 2,
+      activated: false,
+    });
+    await service.activate('purchase', second.versionId!);
+    const current = await service.versionFor('purchase');
+    expect(current?.versionId).toBe(second.versionId);
+    expect(current?.settings.withdraw).toBe('never');
+    // The people set here stay: the file only fills what is empty.
+    expect(current?.places.get('fin')?.node).toMatchObject({
+      users: ['u-li', 'u-liu'],
+    });
+    // A document locked to version 1 still runs on version 1.
+    const locked = await service.model(first.versionId!);
+    expect(locked.settings.withdraw).toBe('beforeFirstAction');
+    const version = await service.version(second.versionId!);
+    expect(String(version?.parentId)).toBe(first.versionId);
+  });
+
+  it('never activates an imported version by itself, whether imported at startup, from the directory or as a package', async () => {
+    const service = definitions();
+    const first = await service.importPackage(approvalPackage(), startup);
+    await service.activate('purchase', first.versionId!);
+    const pending = {
+      status: 'created',
+      activated: false,
+      state: 'pendingActivation',
+    };
+    const imports = [
+      () =>
+        service.importPackage(
+          approvalPackage({ 'note.md': 'deployment two' }),
+          startup,
+        ),
+      () =>
+        service.importPackage(
+          approvalPackage({ 'note.md': 'deployment three' }),
+        ),
+      () =>
+        service.importPackage(
+          approvalPackage({ 'note.md': 'deployment four' }),
+          {
+            source: 'package',
+            origin: { file: 'purchase.zip' },
+          },
+        ),
+      () =>
+        service.importPackage(
+          approvalPackage({ 'note.md': 'deployment five' }),
+          {
+            origin: { cli: 'push' },
+          },
+        ),
+    ];
+    for (const imported of imports) {
+      await expect(imported()).resolves.toMatchObject(pending);
+      expect((await service.versionFor('purchase'))?.versionId).toBe(
+        first.versionId,
+      );
+    }
+  });
+
+  it('keeps a version that misses required people pending, and activates it once they are there', async () => {
+    const service = definitions();
+    const result = await service.importPackage(
+      approvalPackage({
+        'env.json': {
+          start: { users: ['lin.xiao'] },
+          nodes: { fin: { users: ['nobody'] }, cc: { users: ['lin.xiao'] } },
+        },
+      }),
+    );
+    expect(result).toMatchObject({
+      status: 'created',
+      state: 'pendingActivation',
+      activated: false,
+      unknownUsers: [{ node: 'fin', username: 'nobody' }],
+      missingEnv: [{ node: 'fin', field: 'users' }],
+    });
+    await expect(service.versionFor('purchase')).resolves.toBeUndefined();
+    const error = await service.activate('purchase', result.versionId!).then(
+      () => undefined,
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(ApprovalFlowsError);
+    expect(error).toMatchObject({
+      code: 'ENV_MISSING',
+      details: { missing: [{ nodeKey: 'fin', field: 'users' }] },
+    });
+  });
+
+  it('waits for an administrator to activate an import, and refuses an invalid package without writing anything', async () => {
+    const service = definitions();
+    const result = await service.importPackage(approvalPackage());
+    expect(result).toMatchObject({
+      status: 'created',
+      state: 'pendingActivation',
+      activated: false,
+    });
+    await service.activate('purchase', result.versionId!);
+    expect((await service.versionFor('purchase'))?.versionId).toBe(
+      result.versionId,
+    );
+    expect((await service.version(result.versionId!))?.state).toBe('ready');
+    expect(
+      await harness.testDatabase.connection
+        .repository(COLLECTIONS.settings)
+        .findOne({ filter: { key: 'purchase' } }),
+    ).toMatchObject({ enabled: true, revision: 1 });
+
+    const invalid = await service.importPackage(
+      approvalPackage({ 'flow.json': '{' }, 'broken'),
+    );
+    expect(invalid.status).toBe('invalid');
+    expect(invalid.problems.some((problem) => problem.level === 'error')).toBe(
+      true,
+    );
+    await expect(service.flow('broken')).resolves.toBeUndefined();
+    await expect(service.activate('purchase', '999999')).rejects.toMatchObject({
+      code: 'VERSION_NOT_FOUND',
+    });
+  });
+
+  it('keeps an online copy live and does not recreate a discarded deployment', async () => {
+    const service = definitions();
+    const original = approvalPackage();
+    const first = await service.importPackage(original, startup);
+    const version = (await service.version(first.versionId!))!;
+    const copy = await harness.testDatabase.connection.transaction((tx) =>
+      service.insertVersion(tx, {
+        ...version,
+        files: { ...version.files, 'note.md': 'Online' },
+        source: 'copy',
+        parentId: version.id,
+        state: 'pendingActivation',
+      }),
+    );
+    await service.activate('purchase', copy.id);
+    await expect(
+      service.importPackage(original, startup),
+    ).resolves.toMatchObject({ status: 'skipped' });
+    const next = approvalPackage({ 'note.md': 'New delivery' });
+    const pending = await service.importPackage(next, startup);
+    expect(pending).toMatchObject({ versionNo: 3, state: 'pendingActivation' });
+    await harness.testDatabase.connection
+      .repository(COLLECTIONS.versions)
+      .deleteMany({ filter: { id: pending.versionId! } });
+    await expect(service.importPackage(next, startup)).resolves.toMatchObject({
+      status: 'skipped',
+    });
+    expect((await service.versionFor('purchase'))?.versionId).toBe(
+      String(copy.id),
+    );
+    // An explicit import can still restore the discarded candidate.
+    await expect(
+      service.importPackage(next, { authorId: 'admin' }),
+    ).resolves.toMatchObject({ status: 'created', versionNo: 4 });
+  });
+
+  it('keeps a manually selected ZIP across repeated starts', async () => {
+    const service = definitions();
+    const original = approvalPackage();
+    const first = await service.importPackage(original, startup);
+    if (!first.activated) await service.activate('purchase', first.versionId!);
+    const zip = approvalPackage({ 'note.md': 'Selected manually' });
+    const upload = { source: 'package', activate: false } as const;
+    const candidate = await service.importPackage(zip, upload);
+    expect(candidate).toMatchObject({ versionNo: 2, activated: false });
+    await service.activate('purchase', candidate.versionId!);
+    // Reimporting the live ZIP must not rewrite the startup fingerprint either.
+    await service.importPackage(zip, upload);
+    for (let i = 0; i < 2; i++) {
+      const restarted = definitions();
+      await expect(
+        restarted.importPackage(original, startup),
+      ).resolves.toMatchObject({
+        status: 'skipped',
+        skipReason: 'unchangedDelivery',
+        activated: false,
+      });
+      expect((await restarted.versionFor('purchase'))?.versionId).toBe(
+        candidate.versionId,
+      );
+    }
+    expect((await service.flow('purchase'))?.lastVersionNo).toBe(2);
+    const history = harness.testDatabase.connection.repository(
+      COLLECTIONS.deliveries,
+    );
+    expect(
+      await history.count({
+        filter: { key: 'purchase', channel: 'startup' },
+      }),
+    ).toBe(2);
+    expect(
+      await history.count({ filter: { key: 'purchase', channel: 'zip' } }),
+    ).toBe(2);
+  });
+
+  it('protects a rollback even when the next delivery changes', async () => {
+    const service = definitions();
+    const first = await service.importPackage(approvalPackage(), startup);
+    await service.activate('purchase', first.versionId!);
+    const next = approvalPackage({ 'note.md': 'Second' });
+    const second = await service.importPackage(next, startup);
+    await service.activate('purchase', second.versionId!);
+    const changed = approvalPackage({
+      'note.md': 'Second',
+      'env.json': { nodes: { fin: { users: ['zhao.lei'] } } },
+    });
+    await expect(
+      service.importPackage(changed, startup),
+    ).resolves.toMatchObject({ status: 'skipped' });
+    await service.activate('purchase', first.versionId!);
+    await expect(
+      service.importPackage(changed, startup),
+    ).resolves.toMatchObject({ status: 'skipped' });
+    expect((await service.versionFor('purchase'))?.versionId).toBe(
+      first.versionId,
+    );
+    await expect(service.importPackage(next, startup)).resolves.toMatchObject({
+      versionNo: 3,
+      activated: false,
+      state: 'pendingActivation',
+    });
+    expect((await service.versionFor('purchase'))?.versionId).toBe(
+      first.versionId,
+    );
+  });
+
+  it('records an online version returned to Git even when the delivery makes no version', async () => {
+    const service = definitions();
+    const first = await service.importPackage(approvalPackage(), startup);
+    const online = approvalPackage({ 'note.md': 'Online' });
+    await service.importPackage(online, { source: 'package', activate: true });
+    await expect(service.importPackage(online, startup)).resolves.toMatchObject(
+      { status: 'skipped' },
+    );
+    await service.activate('purchase', first.versionId!);
+    await expect(service.importPackage(online, startup)).resolves.toMatchObject(
+      { status: 'skipped' },
+    );
+    expect((await service.versionFor('purchase'))?.versionId).toBe(
+      first.versionId,
+    );
+  });
+
+  const namedManager = changedFlow((flow) => {
+    flow.nodes[0].assignee = { type: 'env' };
+  });
+
+  it('honors discarded personnel deliveries', async () => {
+    const type = 'users';
+    const service = definitions();
+    const flow = changedFlow((f) => {
+      f.nodes[0].assignee = { type: 'env' };
+    });
+    const delivery = (person?: 'first' | 'second') =>
+      approvalPackage({
+        'flow.json': flow,
+        'env.json': {
+          start: { users: ['lin.xiao'] },
+          nodes: {
+            fin: { users: ['li.min'] },
+            cc: { users: ['lin.xiao'] },
+            ...(person
+              ? {
+                  mgr: {
+                    users: [person === 'first' ? 'li.min' : 'liu.zong'],
+                  },
+                }
+              : {}),
+          },
+        },
+      });
+    const first = await service.importPackage(delivery(), startup);
+    expect(first).toMatchObject({
+      versionNo: 1,
+      missingEnv: [{ node: 'mgr', field: type }],
+    });
+    const filled = await service.importPackage(delivery('first'), startup);
+    expect(filled).toMatchObject({
+      versionNo: 2,
+      activated: false,
+      missingEnv: [],
+    });
+    const versions = harness.testDatabase.connection.repository(
+      COLLECTIONS.versions,
+    );
+    await versions.deleteMany({ filter: { id: filled.versionId! } });
+    const before = await service.flow('purchase');
+    await expect(
+      service.importPackage(delivery('first'), startup),
+    ).resolves.toMatchObject({ status: 'skipped', activated: false });
+    expect(await service.flow('purchase')).toEqual(before);
+    expect(String(before?.currentVersionId)).toBe(first.versionId);
+    const explicit = await service.importPackage(delivery('first'));
+    expect(explicit).toMatchObject({ versionNo: 3, missingEnv: [] });
+    await versions.deleteMany({ filter: { id: explicit.versionId! } });
+    await expect(
+      service.importPackage(delivery('second'), startup),
+    ).resolves.toMatchObject({ versionNo: 4, missingEnv: [] });
+  });
+
+  it('ignores stale CC assignments on delivery and only inherits referenced slots', async () => {
+    const service = definitions();
+    const onlyApplicant = changedFlow((f) => {
+      f.nodes.at(-1).to = [{ type: 'applicant' }];
+    });
+    const original = await service.importPackage(approvalPackage(), startup);
+    const cleared = await service.importPackage(
+      approvalPackage({
+        'flow.json': onlyApplicant,
+        'env.json': undefined,
+      }),
+      { activate: true },
+    );
+    const returned = await service.importPackage(
+      approvalPackage({
+        'flow.json': onlyApplicant,
+        'env.json': {
+          ...exampleEnv(),
+        },
+      }),
+      startup,
+    );
+    expect(returned).toMatchObject({ status: 'skipped', activated: false });
+    expect(
+      returned.problems
+        .filter((p) => p.code === 'ENV_UNUSED')
+        .map((p) => p.path),
+    ).toEqual(['/nodes/cc/users']);
+    expect(
+      (await service.version(cleared.versionId!))?.env.nodes?.cc,
+    ).toBeUndefined();
+    expect(
+      (await service.model(original.versionId!)).places.get('cc')?.node,
+    ).toMatchObject({ users: ['u-lin'] });
+    const restored = await service.importPackage(
+      approvalPackage({
+        'env.json': { nodes: { cc: { users: ['zhao.lei'] } } },
+      }),
+      startup,
+    );
+    expect(restored).toMatchObject({ versionNo: 3, activated: false });
+    await service.activate('purchase', restored.versionId!);
+    expect(
+      (await service.versionFor('purchase'))?.places.get('cc')?.node,
+    ).toMatchObject({ users: ['u-zhao'] });
+  });
+
+  it('delivers a complete candidate after a missing username becomes available', async () => {
+    const service = definitions();
+    await service.importPackage(approvalPackage(), startup);
+    const missing = approvalPackage({ 'flow.json': namedManager });
+    const filled = approvalPackage({
+      'flow.json': namedManager,
+      'env.json': { nodes: { mgr: { users: ['new.manager'] } } },
+    });
+    await expect(
+      service.importPackage(missing, startup),
+    ).resolves.toMatchObject({ versionNo: 2, missingEnv: [{ node: 'mgr' }] });
+    await expect(service.importPackage(filled, startup)).resolves.toMatchObject(
+      { unknownUsers: [{ username: 'new.manager' }] },
+    );
+    await harness.testDatabase.connection
+      .repository('user')
+      .createOne({ values: { id: 'u-new', username: 'new.manager' } });
+    const result = await service.importPackage(filled, startup);
+    expect(result).toMatchObject({
+      status: 'created',
+      state: 'pendingActivation',
+      missingEnv: [],
+    });
+    expect(
+      (await service.version(result.versionId!))?.env.nodes?.['mgr'],
+    ).toEqual({ users: ['u-new'] });
+  });
+
+  it('retains people added to a pending candidate in the designer across restarts', async () => {
+    const service = definitions();
+    await service.importPackage(approvalPackage(), startup);
+    const next = approvalPackage({ 'flow.json': namedManager });
+    const candidate = await service.importPackage(next, startup);
+    const version = (await service.version(candidate.versionId!))!;
+    const env = {
+      ...version.env,
+      nodes: { ...version.env.nodes, mgr: { users: ['u-li'] } },
+    };
+    await harness.testDatabase.connection
+      .repository(COLLECTIONS.versions)
+      .updateMany({
+        filter: { id: version.id },
+        values: { env, envHash: envHash(env) },
+      });
+    await expect(service.importPackage(next, startup)).resolves.toMatchObject({
+      status: 'skipped',
+    });
+    expect((await service.flow('purchase'))?.lastVersionNo).toBe(2);
+    await service.activate('purchase', version.id);
+    const newer = approvalPackage({
+      'flow.json': namedManager,
+      'note.md': 'Next',
+    });
+    const third = await service.importPackage(newer, startup);
+    expect(third).toMatchObject({
+      versionNo: 3,
+      activated: false,
+      state: 'pendingActivation',
+    });
+    expect(
+      (await service.version(third.versionId!))?.env.nodes?.['mgr'],
+    ).toEqual({ users: ['u-li'] });
+  });
+});
+
+describe('compiler', () => {
+  it('fills the defaults of flow-json.md and caches a model by version and hashes', async () => {
+    const compiler = new FlowCompiler();
+    const files = Object.fromEntries(
+      [
+        ...approvalPackage({
+          'flow.json': {
+            nodes: [
+              {
+                key: 'a',
+                type: 'approve',
+                assignee: { type: 'role', params: { roles: ['gm'] } },
+              },
+              {
+                key: 'h',
+                type: 'handle',
+                assignee: { type: 'env' },
+                actions: { return: false },
+              },
+            ],
+          },
+        }).files,
+      ].filter(([path]) => path !== 'env.json'),
+    );
+    const version = {
+      id: 7,
+      key: 'purchase',
+      hash: 'a'.repeat(64),
+      envHash: 'b'.repeat(64),
+      files,
+      env: { nodes: { h: { users: ['u-li'] } } },
+    };
+    const model = compiler.compile(version);
+    expect(compiler.compile({ ...version })).toBe(model);
+    expect(model.start).toEqual({ draft: true, initiators: [], users: [] });
+    expect(model.settings).toEqual({
+      withdraw: 'beforeFirstAction',
+      onApplicant: 'normal',
+    });
+    expect(model.nodes[0]).toMatchObject({
+      name: 'node.a',
+      mode: 'any',
+      users: [],
+      actions: {
+        approveNeedsComment: false,
+        rejectNeedsComment: true,
+        reject: true,
+        return: ['applicant'],
+      },
+    });
+    expect(model.nodes[1]).toMatchObject({
+      mode: 'any',
+      users: ['u-li'],
+      actions: { doneNeedsComment: false, return: [] },
+    });
+  });
+});

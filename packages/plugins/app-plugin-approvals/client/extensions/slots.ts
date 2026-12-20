@@ -1,0 +1,324 @@
+import type {
+  ApprovalDocument,
+  ApprovalTaskView,
+  ApprovalEventView,
+  ApprovalTaskListItem,
+} from '../../shared/views.js';
+import type { Operation, DocumentContribution } from './operations.js';
+import type { ReactNode } from 'react';
+import { createContext, useContext } from 'react';
+import type { ComponentType, ReactElement } from 'react';
+import type { ApprovalFlowListItem } from '../../shared/management-views.js';
+
+export interface CenterNavItemExtension {
+  readonly key: import('../paths.js').CenterBox;
+  readonly path: string;
+  readonly labelKey: string;
+  /**
+   * The namespace of `labelKey` and of the source's empty list wording (`center.empty.<key>`,
+   * `center.emptyHint.<key>`); left out, they are this plugin's keys.
+   */
+  readonly namespace?: string;
+  readonly order?: number;
+  readonly icon?: import('lucide-react').LucideIcon;
+  readonly badge?: (
+    counts: Readonly<Record<string, number | undefined>>,
+  ) => number | undefined;
+}
+
+export interface AdminSectionExtension {
+  readonly key: string;
+  readonly path: string;
+  readonly labelKey: string;
+  readonly namespace?: string;
+  readonly useVisible?: () => boolean;
+}
+
+export interface VersionWorkbenchProps {
+  readonly documents: ReactElement;
+  readonly flowKey: string;
+  readonly versionParam?: string;
+  readonly tabParam?: string;
+}
+
+export interface DocumentDetailActionProps {
+  readonly document: import('../../shared/views.js').ApprovalDocument;
+  readonly loadAllEvents: () => Promise<
+    import('../../shared/views.js').ApprovalEventView[]
+  >;
+  readonly busy: string | null;
+  readonly setBusy: (busy: string | null) => void;
+  readonly toast: (message: string) => void;
+}
+
+export interface StepRendererProps {
+  readonly node: {
+    readonly key: string;
+    readonly ui: import('../../shared/views.js').ApprovalPageAssets | null;
+    readonly uiUnavailable: boolean | undefined;
+  };
+  readonly state: import('../components/form-context.js').ApprovalFormState;
+  readonly fallback: ReactElement;
+}
+
+export interface AdminFlowsHeaderActionProps {
+  readonly flows?: readonly ApprovalFlowListItem[];
+  readonly categories?: readonly string[];
+  readonly emptyState?: boolean;
+  readonly onRefresh: () => void;
+}
+
+export interface AdminFlowsRowActionProps {
+  readonly flowKey: string;
+  readonly flow?: ApprovalFlowListItem;
+  readonly onRefresh: () => void;
+  readonly onExportError?: (error: unknown) => void;
+  /**
+   * Shows a dialog for this row. A row action renders inside the row's menu, which unmounts once an item is chosen;
+   * the row keeps the dialog open until it calls `close`. One dialog shows at a time.
+   */
+  readonly openDialog: (render: (close: () => void) => ReactNode) => void;
+}
+
+export interface AdminDocumentsActionProps {
+  readonly onRefresh: () => void;
+}
+
+export interface AdminFlowStateProps {
+  readonly flow: ApprovalFlowListItem;
+  readonly canPublish: boolean;
+}
+
+export interface AdminQueueProps {
+  items: ApprovalTaskListItem[];
+  fixed: boolean;
+  mobile: boolean;
+  open: (documentId: string, op?: string) => void;
+  total: number;
+  more: ReactNode;
+  hasMore: boolean;
+  filtered: boolean;
+  /** The document's approval and applicant, as the documents list words them. */
+  subline: (
+    document: ApprovalTaskListItem['document'],
+    parts: { approval: boolean; applicant: boolean },
+  ) => string;
+  /** How long a task has waited, as the documents list words it. */
+  formatWaited: (since: string) => string;
+}
+type Tone = 'done' | 'failed' | 'active' | 'note' | 'todo';
+export interface TimelineRow {
+  readonly key: string;
+  readonly tone: Tone;
+  readonly title: ReactNode;
+  readonly action?: ReactNode;
+  readonly badge?: ReactNode;
+  readonly time?: string | null;
+  readonly sub?: ReactNode;
+  readonly comment?: string | null;
+  readonly fields?: ReactNode;
+  readonly data?: Readonly<Record<string, string>>;
+}
+
+type Person = import('../../shared/views.js').ApprovalUserRef;
+/**
+ * What an extension adds to a document's history. Each extension words its rows in its own namespace, so no method
+ * receives this plugin's translator. A method answers `undefined` (or `null`, an empty list or an empty object) for
+ * what it does not handle, and the next extension, then the plugin's own wording, answers instead.
+ */
+export interface HistoryExtension {
+  readonly pending?: (event: ApprovalEventView) => boolean;
+  seatPeople?(tasks: readonly ApprovalTaskView[]): Person[] | undefined;
+  signerName?(task: ApprovalTaskView): string | undefined;
+  vacantCaption?(tasks: readonly ApprovalTaskView[]): string | undefined;
+  seatLines?(tasks: readonly ApprovalTaskView[]): readonly {
+    readonly key: string;
+    readonly text: string;
+    readonly vacant: boolean;
+  }[];
+  readonly events?: Readonly<Partial<Record<string, Tone>>>;
+  /** The statuses an extension's actions close a task with: `done` when it reads as handled, `failed` as declined. */
+  readonly taskStatuses?: Readonly<Partial<Record<string, 'done' | 'failed'>>>;
+  readonly moves?: ReadonlySet<string>;
+  eventRow?(
+    event: ApprovalEventView,
+    document: ApprovalDocument,
+  ): TimelineRow | null;
+  taskDetails?(
+    task: ApprovalTaskView,
+    transfer: ApprovalEventView | undefined,
+    action: string,
+  ): Pick<TimelineRow, 'action' | 'badge'>;
+}
+
+type HandlingNode =
+  | import('../../shared/definition.js').ApproveNode
+  | import('../../shared/definition.js').HandleNode;
+type Flow = import('../../shared/definition.js').Flow;
+
+/** A setting an extension adds to a definition, as the read-only node panel shows it: a switch nobody can change. */
+export interface SettingView {
+  readonly key: string;
+  readonly label: string;
+  readonly hint?: string;
+  readonly checked: boolean;
+  /** Shown under the switch while it is on. */
+  readonly detail?: string;
+}
+
+/** One way an approve node's people may decide that an extension's completion policy adds. */
+export interface MethodOption {
+  readonly value: string;
+  readonly label: string;
+  readonly hint: string;
+}
+
+/**
+ * How the settings an extension adds to a definition read wherever the plugin describes a flow: the flow diagram, the
+ * node list and the version page's read-only node panel. Each method answers `undefined` (or nothing) for what the
+ * extension does not provide; without extensions only the plugin's own settings show.
+ */
+export interface FlowDescriber {
+  readonly defaultEmpty?: string;
+  readonly scopeLabel?: (type: string, params: unknown) => string | undefined;
+  /** How several people decide under a completion policy the extension provides. */
+  readonly settlement?: (node: HandlingNode) => string | undefined;
+  /** What the extension's settings allow at a step, as tags on its card and in its details. */
+  readonly tags?: (node: HandlingNode, flow: Flow) => readonly string[];
+  /** The ways of deciding an approve node may choose besides any one and everyone. */
+  readonly methods?: readonly MethodOption[];
+  /** Which of `methods` a node uses. */
+  readonly method?: (node: HandlingNode) => string | undefined;
+  /** The hint of the reject switch, when the extension's completion policy counts a rejection differently. */
+  readonly rejectHint?: (node: HandlingNode) => string | undefined;
+  /** The extension's rules of the whole approval. */
+  readonly flowSettings?: (flow: Flow) => readonly SettingView[];
+  /** The extension's settings of what a step's people can do. */
+  readonly nodeSettings?: (
+    node: HandlingNode,
+    flow: Flow,
+  ) => readonly SettingView[];
+}
+
+/** The kinds of value an extension can name (`center.event.<action>`, `center.taskStatus.<status>`, `center.auto.<reason>`). */
+export type ValueKind = 'event' | 'taskStatus' | 'auto';
+
+/** An unassigned-task queue on the documents page (ui.md 5.15): its tab, its badge on the section and its list. */
+export interface AdminQueue {
+  readonly box: import('../../shared/views.js').TaskBox;
+  readonly label: string;
+  readonly badge: (count: number) => string;
+  readonly render: ComponentType<AdminQueueProps>;
+}
+
+/** What a task card shows besides its title, from one extension. */
+export interface TaskSummary {
+  badges: ReactNode[];
+  closed?: boolean;
+  open?: { op: string; taskId: string };
+}
+
+/**
+ * The extension points of the approval pages. An extension plugin provides them with `ApprovalSlotContext`, reading
+ * the value it wraps (`useApprovalSlots()`) and appending to it, so several extensions compose: every list keeps what
+ * the previous ones contributed, and the first contribution that answers wins where only one answer can show.
+ * Contributions word themselves in their own namespace; none receives this plugin's translator.
+ */
+export interface ApprovalClientSlots {
+  readonly histories: readonly HistoryExtension[];
+  readonly adminQueues: readonly AdminQueue[];
+  readonly documentOperations: readonly ((
+    document: ApprovalDocument,
+    task: ApprovalTaskView | undefined,
+    events: readonly ApprovalEventView[],
+  ) => DocumentContribution)[];
+  /** A label for a task that has no assignee to name, such as a vacant seat. */
+  readonly taskLabels: readonly ((
+    task: ApprovalTaskView,
+  ) => string | undefined)[];
+  readonly taskSummaries: readonly ((
+    item: ApprovalTaskListItem,
+    box: string,
+  ) => TaskSummary | undefined)[];
+  /** Shown above an operation's fields; every extension's confirmation shows. */
+  readonly confirmations: readonly ((operation: Operation) => ReactNode)[];
+  /** How the action dialog names a task to choose when it has no assignee. */
+  readonly choiceLabels: readonly ((
+    task: ApprovalTaskView,
+  ) => string | undefined)[];
+  /** A value's wording for a value an extension introduced (an event, a task status, an automatic decision). */
+  readonly valueLabels: readonly ((
+    kind: ValueKind,
+    value: string,
+  ) => string | undefined)[];
+  /** How a step decides, beside its type in the path preview; the plugin joins the parts. */
+  readonly policyLabels: readonly ((
+    step: import('../../shared/views.js').ApprovalPathStepView,
+  ) => string | undefined)[];
+  /** How the settings an extension adds to a definition read on the flow diagram and the version page. */
+  readonly flowDescribers: readonly FlowDescriber[];
+  /**
+   * The people picker of the action dialog. One dialog shows one picker, so the last extension's picker applies; an
+   * operation that needs a different one names it itself (`Operation.picker`).
+   */
+  readonly picker?: ComponentType<
+    import('./operations.js').OperationPickerProps
+  >;
+  /** The requirements of the actions an extension contributes (`impliedKeysOf`), merged over `IMPLIED_KEYS`. */
+  readonly impliedKeys?: import('../../shared/access.js').ImpliedKeys;
+  /** The `useFlowAccess()` flags an extension answers with its own actions; without one they stay `false`. */
+  readonly accessKeys?: import('../hooks/use-flow-access.js').ExtensionAccessKeys;
+  readonly preload: readonly ((
+    assets: import('../../shared/views.js').ApprovalPageAssets,
+  ) => void)[];
+  readonly centerNavItems: readonly CenterNavItemExtension[];
+  readonly adminSections: readonly AdminSectionExtension[];
+  /** The version page's workbench; one page shows one, so the last extension's applies. */
+  readonly versionWorkbench?: ComponentType<VersionWorkbenchProps>;
+  readonly documentDetailActions: readonly ComponentType<DocumentDetailActionProps>[];
+  /** A step's form; one step shows one, so the last extension's applies. */
+  readonly stepRenderer?: ComponentType<StepRendererProps>;
+  readonly adminFlowsHeaderActions: readonly ComponentType<AdminFlowsHeaderActionProps>[];
+  readonly adminFlowsRowActions: readonly ComponentType<AdminFlowsRowActionProps>[];
+  readonly adminDocumentsActions: readonly ComponentType<AdminDocumentsActionProps>[];
+  /** The enable switch of a flow in the list; one row shows one, so the last extension's applies. */
+  readonly adminFlowState?: ComponentType<AdminFlowStateProps>;
+}
+
+/** The first contribution that answers. */
+export function firstAnswer<A extends readonly unknown[], R>(
+  contributions: readonly ((...args: A) => R | undefined)[],
+  ...args: A
+): R | undefined {
+  for (const contribution of contributions) {
+    const answer = contribution(...args);
+    if (answer !== undefined) return answer;
+  }
+  return undefined;
+}
+
+const defaults: ApprovalClientSlots = {
+  histories: [],
+  adminQueues: [],
+  documentOperations: [],
+  taskLabels: [],
+  taskSummaries: [],
+  confirmations: [],
+  choiceLabels: [],
+  valueLabels: [],
+  policyLabels: [],
+  flowDescribers: [],
+  preload: [],
+  centerNavItems: [],
+  adminSections: [],
+  documentDetailActions: [],
+  adminFlowsHeaderActions: [],
+  adminFlowsRowActions: [],
+  adminDocumentsActions: [],
+};
+
+export const ApprovalSlotContext: import('react').Context<ApprovalClientSlots> =
+  createContext(defaults);
+export function useApprovalSlots(): ApprovalClientSlots {
+  return useContext(ApprovalSlotContext);
+}

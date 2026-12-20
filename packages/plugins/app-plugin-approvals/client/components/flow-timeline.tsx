@@ -1,0 +1,667 @@
+/**
+ * The document's activity (ui.md 4.4): one line per thing that happened in the last run — the submission, each
+ * person's action on a node, comments — in time order and joined by a rail, then the node being handled
+ * now, the nodes still ahead and the end. Earlier runs fold into one line each.
+ */
+import {
+  useHistory,
+  useValueLabel,
+  type History,
+} from '../extensions/history.js';
+import type { TimelineRow as Row, ValueKind } from '../extensions/slots.js';
+import { cn } from 'cn';
+import { ChevronRight } from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
+
+import { asRecord, eventChanges } from '#lib/document-history';
+import { formatPeople, formatValue, formatWaited } from '#lib/format';
+import { buttons as actionRegistry, actionLabel } from '../action-buttons.js';
+import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
+import type {
+  ApprovalDocument,
+  ApprovalEventView,
+  ApprovalNodeView,
+  ApprovalTaskView,
+  ApprovalUserRef,
+} from '../../shared/views.js';
+import { FieldHistoryValue, SubtableHistory } from './field-history-value.js';
+import { People, Time } from './person-name.js';
+
+type ValueLabel = (kind: ValueKind, value: string) => string;
+
+/** Events shown on their own; node work shows through the node's tasks. */
+const LOOSE_EVENTS = new Set([
+  'submit',
+  'resubmit',
+  'extension',
+  'comment',
+  'read',
+  'unread',
+  'withdraw',
+  'cancel',
+  'terminate',
+]);
+
+const ACTED = new Set([
+  'approved',
+  'rejected',
+  'returned',
+  'done',
+  'transferred',
+]);
+
+const FAILED_TASKS = new Set(['rejected', 'returned']);
+
+/** Whether the task was handled, with the statuses an extension's actions close a task with. */
+const acted = (history: History | undefined, status: string): boolean =>
+  ACTED.has(status) || history?.taskStatuses[status] !== undefined;
+const FAILED_EVENTS = new Set([
+  'withdraw',
+  'cancel',
+  'terminate',
+  'reject',
+  'return',
+]);
+const NOTE_EVENTS = new Set(['extension', 'comment']);
+
+type Tone = 'done' | 'failed' | 'active' | 'note' | 'todo';
+
+function Dot({ tone }: { tone: Tone }): ReactElement {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'mt-1 size-3 shrink-0 rounded-full border-2',
+        tone === 'done' && 'border-(--status-success) bg-(--status-success)',
+        tone === 'failed' && 'border-destructive bg-destructive',
+        tone === 'active' &&
+          'border-(--status-warning) bg-(--status-warning) ring-4 ring-(--status-warning-background)',
+        tone === 'note' && 'border-muted-foreground/50 bg-background',
+        tone === 'todo' && 'border-muted-foreground/30 bg-background',
+      )}
+    />
+  );
+}
+
+function Rows({ rows }: { rows: readonly Row[] }): ReactElement {
+  return (
+    <ol>
+      {rows.map((row, index) => (
+        <li key={row.key} className='flex gap-3' {...row.data}>
+          <div className='flex flex-col items-center'>
+            <Dot tone={row.tone} />
+            {index < rows.length - 1 ? (
+              <span
+                aria-hidden
+                className='-mb-1 mt-1 w-px flex-1 bg-foreground/20'
+              />
+            ) : null}
+          </div>
+          <div
+            className={cn(
+              'min-w-0 flex-1 text-sm',
+              index < rows.length - 1 && 'pb-5',
+            )}
+          >
+            <div className='flex items-baseline gap-x-2'>
+              <div className='flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5'>
+                <span
+                  className={cn(
+                    'font-medium',
+                    row.tone === 'todo' && 'font-normal text-muted-foreground',
+                  )}
+                >
+                  {row.title}
+                </span>
+                {row.action ? (
+                  <span className='text-muted-foreground'>{row.action}</span>
+                ) : null}
+                {row.badge}
+              </div>
+              {row.time ? (
+                <span className='ml-auto shrink-0 text-xs text-muted-foreground'>
+                  <Time value={row.time} />
+                </span>
+              ) : null}
+            </div>
+            {row.sub ? (
+              <div className='mt-0.5 text-xs text-muted-foreground'>
+                {row.sub}
+              </div>
+            ) : null}
+            {row.fields}
+            {row.comment ? (
+              <p className='mt-1.5 rounded-md bg-muted px-2.5 py-1.5 break-words whitespace-pre-wrap'>
+                {row.comment}
+              </p>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Tag({
+  children,
+  title,
+  className,
+}: {
+  children: ReactNode;
+  title?: string;
+  className?: string;
+}): ReactElement {
+  return (
+    <span
+      title={title}
+      className={cn(
+        'rounded bg-muted px-1 text-xs text-muted-foreground',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** How long a task has waited: «3 minutes», «2 hours», «1 day». */
+function taskRow(
+  history: History | undefined,
+  t: Translate,
+  label: ValueLabel,
+  task: ApprovalTaskView,
+  transfer?: ApprovalEventView,
+): Row {
+  const status = label('taskStatus', task.status);
+  const to = userRef(transfer?.data['toUser']);
+  const byOther = Boolean(
+    transfer?.actor && task.assignee && transfer.actor.id !== task.assignee.id,
+  );
+  const action = !to
+    ? status
+    : byOther
+      ? t('center.event.transferFromTo', {
+          from: task.assignee?.nickname ?? '',
+          to: to.nickname,
+        })
+      : t('center.event.transferTo', { name: to.nickname });
+  const details = history?.taskDetails(task, transfer, action);
+  return {
+    key: `task-${task.id}`,
+    tone:
+      FAILED_TASKS.has(task.status) ||
+      history?.taskStatuses[task.status] === 'failed'
+        ? 'failed'
+        : 'done',
+    title: (
+      <People
+        people={[byOther && transfer?.actor ? transfer.actor : task.assignee]}
+      />
+    ),
+    action: details?.action ?? action,
+    badge: task.auto ? (
+      <Tag title={label('auto', task.auto)}>{t('center.auto.label')}</Tag>
+    ) : (
+      details?.badge
+    ),
+    time: task.actedAt,
+    sub: task.nodeName,
+    comment: task.comment,
+    data: { 'data-task': task.id, 'data-node': task.nodeKey },
+  };
+}
+
+function eventRow(
+  history: History | undefined,
+  t: Translate,
+  label: ValueLabel,
+  language: string,
+  event: ApprovalEventView,
+  document: ApprovalDocument,
+): Row {
+  const extra = history?.eventRow(event, document);
+  if (extra) return extra;
+  const key =
+    event.action === 'extension' && typeof event.data['key'] === 'string'
+      ? event.data['key']
+      : undefined;
+  const button = key ? actionRegistry.get(key) : undefined;
+  const Activity = button?.activity;
+  const comment =
+    typeof event.data['comment'] === 'string'
+      ? event.data['comment']
+      : typeof event.data['reason'] === 'string'
+        ? event.data['reason']
+        : null;
+  return {
+    key: `event-${event.id}`,
+    tone:
+      history?.events[event.action] ??
+      (FAILED_EVENTS.has(event.action)
+        ? 'failed'
+        : NOTE_EVENTS.has(event.action)
+          ? 'note'
+          : 'done'),
+    title: event.actor ? (
+      <People people={[event.actor]} />
+    ) : (
+      t('center.flow.system')
+    ),
+    action: key
+      ? button
+        ? actionLabel(button, language)
+        : key
+      : event.action === 'branch' && event.data['branch'] === null
+        ? t('center.event.emptyBranch')
+        : label('event', event.action),
+    time: event.at,
+    sub: Activity ? (
+      <Activity event={event} document={document} />
+    ) : (
+      event.nodeName
+    ),
+    comment,
+    data: { 'data-event': event.action },
+  };
+}
+
+function EventFields({
+  document,
+  event,
+}: {
+  document: ApprovalDocument;
+  event: ApprovalEventView;
+}): ReactElement | null {
+  const { t } = useApprovalFlowsTranslation();
+  const changes = Object.entries(eventChanges(event)).filter(
+    ([, change]) => event.action !== 'submit' || change.computed,
+  );
+  const snapshot =
+    asRecord(event.data['initialValues']) ??
+    (event.runId === document.run?.id &&
+    ['submit', 'resubmit'].includes(event.action)
+      ? document.initialValues
+      : null);
+  const format = (name: string, value: unknown) => {
+    const field = document.fields.find((field) => field.name === name);
+    return field ? (
+      <FieldHistoryValue field={field} value={value} documentId={document.id} />
+    ) : (
+      formatValue(t, value)
+    );
+  };
+  const label = (name: string) =>
+    document.fields.find((field) => field.name === name)?.title ?? name;
+  if (!changes.length && !snapshot) return null;
+  return (
+    <div className='mt-1.5 space-y-2 break-words text-xs'>
+      {snapshot && Object.keys(snapshot).length > 0 ? (
+        <details className='rounded-md border px-2 py-1.5'>
+          <summary className='cursor-pointer'>
+            {t('center.flow.initialValues')}
+          </summary>
+          <dl className='mt-1.5 grid gap-1'>
+            {Object.entries(snapshot).map(([name, value]) => (
+              <div key={name} className='flex flex-wrap gap-x-2'>
+                <dt className='text-muted-foreground'>{label(name)}</dt>
+                <dd>{format(name, value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      ) : null}
+      {changes.length ? (
+        <ul className='grid gap-1 rounded-md border px-2 py-1.5'>
+          {changes.map(([name, change]) => {
+            const field = document.fields.find((field) => field.name === name);
+            return (
+              <li
+                className='flex flex-wrap items-baseline gap-x-1.5'
+                key={name}
+              >
+                <span className='font-medium'>{label(name)}</span>
+                {field?.columns?.length ? (
+                  <SubtableHistory
+                    field={field}
+                    from={change.from}
+                    to={change.to}
+                    documentId={document.id}
+                  />
+                ) : (
+                  <>
+                    <span className='text-muted-foreground'>
+                      {format(name, change.from)}
+                    </span>
+                    <span aria-hidden>→</span>
+                    <span>{format(name, change.to)}</span>
+                  </>
+                )}
+                {change.computed ? (
+                  <Tag>{t('center.flow.computed')}</Tag>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/** A cc node is one line: whom it went to. */
+const isCc = (node: ApprovalNodeView): boolean =>
+  node.type === 'cc' ||
+  (node.tasks.length > 0 && node.tasks.every((task) => task.kind === 'cc'));
+
+function ccRow(t: Translate, node: ApprovalNodeView, at: string): Row {
+  const people = node.tasks.length
+    ? node.tasks.map((task) => task.assignee)
+    : (node.assignees ?? []);
+  return {
+    key: `cc-${node.key}`,
+    tone: 'done',
+    title: node.name,
+    action: people.length
+      ? t('center.flow.ccTo', { people: formatPeople(t, people).text })
+      : undefined,
+    time: at,
+    data: { 'data-node': node.key, 'data-node-status': node.status },
+  };
+}
+
+/** The node being handled now: whom it waits for, and since when. */
+function activeRow(
+  history: History | undefined,
+  t: Translate,
+  node: ApprovalNodeView,
+): Row {
+  const waiting = node.tasks.filter(
+    (task) =>
+      task.kind !== 'cc' &&
+      (task.status === 'pending' || task.status === 'waiting'),
+  );
+  const unassigned = node.tasks.some((task) => task.status === 'unassigned');
+  const since = waiting
+    .filter((task) => task.status === 'pending')
+    .map((task) => task.workStartedAt ?? task.createdAt)
+    .sort()[0];
+  const seats = history?.seatLines(node.tasks) ?? [];
+  const bySeat = seats.length > 0;
+  const waitingText = waiting.length
+    ? [
+        t('center.flow.waitingFor', {
+          people: formatPeople(
+            t,
+            history?.seatPeople(waiting) ??
+              waiting.map((task) => task.assignee),
+          ).text,
+        }),
+        since
+          ? t('center.wait.label', { duration: formatWaited(t, since) })
+          : '',
+      ]
+        .filter(Boolean)
+        .join(', ')
+    : '';
+  return {
+    key: `active-${node.key}`,
+    tone: 'active',
+    title: node.name,
+    badge: (
+      <Tag className='bg-(--status-warning-background) text-(--status-warning)'>
+        {t('center.flow.inProgress')}
+      </Tag>
+    ),
+    sub:
+      unassigned || waitingText ? (
+        <>
+          {unassigned ? (
+            <span className='text-destructive'>
+              {history?.vacantCaption(node.tasks) ??
+                t('center.flow.unassigned')}
+            </span>
+          ) : null}
+          {unassigned && waitingText ? ', ' : null}
+          {waitingText || null}
+        </>
+      ) : undefined,
+    ...(bySeat
+      ? {
+          fields: (
+            <ul
+              className='mt-1.5 grid gap-0.5 text-xs'
+              data-slot='approval-seats'
+            >
+              {seats.map((seat) => (
+                <li
+                  key={seat.key}
+                  data-seat={seat.key}
+                  className={seat.vacant ? 'text-destructive' : undefined}
+                >
+                  {seat.text}
+                </li>
+              ))}
+            </ul>
+          ),
+        }
+      : {}),
+    data: { 'data-node': node.key, 'data-node-status': node.status },
+  };
+}
+
+function todoRow(t: Translate, node: ApprovalNodeView): Row {
+  return {
+    key: `todo-${node.key}`,
+    tone: 'todo',
+    title: node.name,
+    sub: node.assignees?.length ? (
+      <People people={node.assignees} />
+    ) : (
+      t('center.path.later')
+    ),
+    data: { 'data-node': node.key, 'data-node-status': node.status },
+  };
+}
+
+export function FlowTimeline({
+  document,
+  events,
+}: {
+  document: ApprovalDocument;
+  events: readonly ApprovalEventView[];
+}): ReactElement {
+  const history = useHistory();
+  const label = useValueLabel();
+  const { t, i18n } = useApprovalFlowsTranslation();
+  const [openRuns, setOpenRuns] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
+  const run = document.run;
+  if (!run)
+    return (
+      <p className='text-sm text-muted-foreground'>
+        {t('center.flow.notStarted')}
+      </p>
+    );
+  const earlier = new Map<number, ApprovalEventView[]>();
+  for (const event of events)
+    if (event.runSeq < run.seq)
+      earlier.set(event.runSeq, [...(earlier.get(event.runSeq) ?? []), event]);
+
+  const decisions = new Map(
+    events.flatMap((event) =>
+      event.runSeq === run.seq &&
+      event.taskId &&
+      Object.keys(eventChanges(event)).length
+        ? [[event.taskId, event] as const]
+        : [],
+    ),
+  );
+  const shownDecisions = new Set<string>();
+  // What already happened, in time order; the submission always first.
+  const happened: { at: string; first: boolean; row: Row }[] = [];
+  let previous = run.startedAt;
+  for (const node of run.nodes) {
+    if (node.status === 'todo') continue;
+    if (isCc(node)) {
+      if (node.status === 'skipped') continue;
+      // A cc without tasks keeps its place after the node before it.
+      const at = node.tasks.map((task) => task.createdAt).sort()[0] ?? previous;
+      happened.push({ at, first: false, row: ccRow(t, node, at) });
+      continue;
+    }
+    for (const task of node.tasks) {
+      if (task.kind === 'cc' || !acted(history, task.status) || !task.actedAt)
+        continue;
+      const event = decisions.get(task.id);
+      if (event) shownDecisions.add(event.id);
+      // A move shows on the task it moved, so its event is not listed again on its own.
+      const moved =
+        task.status === 'transferred'
+          ? events.find(
+              (item) =>
+                (item.action === 'transfer' ||
+                  history?.moves.has(item.action)) &&
+                item.taskId === task.id,
+            )
+          : undefined;
+      if (moved) shownDecisions.add(moved.id);
+      happened.push({
+        at: task.actedAt,
+        first: false,
+        row: {
+          ...taskRow(history, t, label, task, moved),
+          ...(event
+            ? { fields: <EventFields document={document} event={event} /> }
+            : {}),
+        },
+      });
+      if (task.actedAt > previous) previous = task.actedAt;
+    }
+  }
+  for (const event of events)
+    if (
+      event.runSeq === run.seq &&
+      !(history?.moves.has(event.action) && shownDecisions.has(event.id)) &&
+      (history?.events[event.action] ||
+        LOOSE_EVENTS.has(event.action) ||
+        (!shownDecisions.has(event.id) &&
+          Object.keys(eventChanges(event)).length > 0))
+    )
+      happened.push({
+        at: event.at,
+        first: event.action === 'submit' || event.action === 'resubmit',
+        row: {
+          ...eventRow(history, t, label, i18n.language, event, document),
+          fields: <EventFields document={document} event={event} />,
+        },
+      });
+  happened.sort(
+    (a, b) => Number(b.first) - Number(a.first) || a.at.localeCompare(b.at),
+  );
+
+  const final = !['draft', 'running', 'returned'].includes(document.status);
+  const rows: Row[] = [
+    ...happened.map((item) => item.row),
+    ...run.nodes
+      .filter((node) => node.status === 'active' && !isCc(node))
+      .map((node) => activeRow(history, t, node)),
+    // Returned: the applicant has it now.
+    ...(document.status === 'returned'
+      ? [
+          {
+            key: 'returned',
+            tone: 'active' as const,
+            title: document.initiator ? (
+              <People people={[document.initiator]} />
+            ) : (
+              t('center.flow.applicant')
+            ),
+            badge: (
+              <Tag className='bg-(--status-warning-background) text-(--status-warning)'>
+                {t('center.flow.editing')}
+              </Tag>
+            ),
+            sub: t('center.flow.editingHint'),
+          },
+        ]
+      : []),
+    ...run.nodes
+      .filter((node) => node.status === 'todo')
+      .map((node) => todoRow(t, node)),
+    {
+      key: 'end',
+      tone: final
+        ? document.status === 'approved'
+          ? 'done'
+          : 'failed'
+        : 'todo',
+      title: t('center.flow.end'),
+      ...(final
+        ? {
+            action: t(`center.status.${document.status}`),
+            time: run.endedAt,
+          }
+        : {}),
+    },
+  ];
+
+  return (
+    <div className='space-y-4'>
+      {[...earlier.entries()]
+        .sort(([a], [b]) => a - b)
+        .map(([seq, list]) => (
+          <div key={seq} className='rounded-md border border-dashed'>
+            <button
+              type='button'
+              className='flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-muted-foreground'
+              aria-expanded={openRuns.has(seq)}
+              onClick={() =>
+                setOpenRuns((current) => {
+                  const next = new Set(current);
+                  if (next.has(seq)) next.delete(seq);
+                  else next.add(seq);
+                  return next;
+                })
+              }
+            >
+              <ChevronRight
+                aria-hidden
+                className={cn(
+                  'size-4 transition-transform',
+                  openRuns.has(seq) && 'rotate-90',
+                )}
+              />
+              {t('center.flow.earlierRun', { seq })}
+            </button>
+            {openRuns.has(seq) ? (
+              <div className='px-3 pb-3'>
+                <Rows
+                  rows={list.map((event) => ({
+                    ...eventRow(
+                      history,
+                      t,
+                      label,
+                      i18n.language,
+                      event,
+                      document,
+                    ),
+                    fields: <EventFields document={document} event={event} />,
+                  }))}
+                />
+              </div>
+            ) : null}
+          </div>
+        ))}
+      <Rows rows={rows} />
+    </div>
+  );
+}
+
+function userRef(value: unknown): ApprovalUserRef | null {
+  return value &&
+    typeof value === 'object' &&
+    typeof (value as { nickname?: unknown }).nickname === 'string'
+    ? (value as ApprovalUserRef)
+    : null;
+}

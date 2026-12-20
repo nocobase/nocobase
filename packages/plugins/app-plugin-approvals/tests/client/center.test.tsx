@@ -1,0 +1,1664 @@
+import { realtimeClientToken } from '@nocobase/app-client';
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { useEffect, type ReactElement } from 'react';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import { registerApprovalActionButton } from '../../client/index.js';
+import ApprovalDocumentPage from '../../client/pages/center/document.js';
+import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
+import ApprovalTasksPage from '../../client/pages/center/tasks.js';
+import { COUNTS_QUERY_KEY } from '../../client/hooks/use-task-counts.js';
+import { CENTER_BOXES } from '../../client/paths.js';
+import { DOCUMENT_QUERY_KEY } from '../../client/pages/center/shared.js';
+import approvalFlows from '../../client/plugin.js';
+import { PACKAGE_NAME } from '../../shared/names.js';
+import { document, summary, task } from './center-fixtures.js';
+
+/** Where the router is, and the browser's back button. */
+function History(): ReactElement {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label='Location'>
+        {location.pathname + location.search}
+      </output>
+      <button type='button' onClick={() => void navigate(-1)}>
+        Go back
+      </button>
+    </>
+  );
+}
+
+function Pages({
+  onQueryClient,
+}: {
+  readonly onQueryClient?: ((client: QueryClient) => void) | undefined;
+}): ReactElement {
+  const client = useQueryClient();
+  useEffect(() => onQueryClient?.(client), [client, onQueryClient]);
+  return (
+    <Routes>
+      {CENTER_BOXES.map((box) => (
+        <Route
+          key={box}
+          path={`/approvals/${box}`}
+          element={
+            <>
+              <ApprovalTasksPage />
+              <History />
+            </>
+          }
+        />
+      ))}
+      <Route path='/approvals/new/:key' element={<ApprovalStartFormPage />} />
+      <Route path='/approvals/:id' element={<ApprovalDocumentPage />} />
+    </Routes>
+  );
+}
+
+async function open(
+  route: string,
+  handler: (call: ApiCall) => unknown,
+  onQueryClient?: (client: QueryClient) => void,
+) {
+  return renderWithApp(<Pages onQueryClient={onQueryClient} />, {
+    route,
+    namespace: PACKAGE_NAME,
+    plugins: [approvalFlows()],
+    fetch: answerApi(handler),
+    services: (app) => {
+      const realtime = app.container.resolve(realtimeClientToken);
+      vi.spyOn(realtime, 'watch').mockImplementation(() => ({
+        state: 'subscribed',
+        error: undefined,
+        retry: () => {},
+        close: () => {},
+      }));
+    },
+  });
+}
+
+const error = (
+  status: number,
+  reason: string,
+  extra: Record<string, unknown> = {},
+) =>
+  Response.json(
+    { error: { code: status, reason, message: reason, ...extra } },
+    { status },
+  );
+
+const GROUPS = {
+  pending: [
+    { approvalKey: 'trip', name: 'Business trip', icon: 'plane', count: 2 },
+    { approvalKey: 'leave', name: 'Leave', icon: 'tree-palm', count: 1 },
+  ],
+  done: [],
+  cc: [{ approvalKey: 'trip', name: 'Business trip', icon: 'plane', count: 1 }],
+  mine: [
+    { approvalKey: 'trip', name: 'Business trip', icon: 'plane', count: 0 },
+  ],
+};
+
+describe('the todo center', () => {
+  it('groups the sources by approval, filters the list by the chosen one and searches approvals (ui.todo.list)', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/pending', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 3, ccUnread: 1 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [{ task: task(), document: summary(), ui: null }],
+          meta: {},
+        };
+      return Response.json({}, { status: 404 });
+    });
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    expect(screen.getByText('Amount')).toBeInTheDocument();
+    expect(screen.getByText('1200')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Todo sources' });
+    for (const name of [
+      'Waiting for me',
+      'Handled by me',
+      'Started by me',
+      'Copied to me',
+    ])
+      expect(
+        within(nav).getByRole('button', { name: new RegExp(`^${name}`) }),
+      ).toBeInTheDocument();
+    const pending = await within(nav).findByRole('list', {
+      name: 'Approvals in Waiting for me',
+    });
+    expect(
+      within(pending).getByRole('button', { name: /Business trip/ }),
+    ).toHaveTextContent('2');
+
+    // The list's search goes to the server.
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Search by title or number' }),
+      { target: { value: 'Berlin' } },
+    );
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
+          ?.query,
+      ).toMatchObject({ box: 'pending', q: 'Berlin' }),
+    );
+
+    // An approval narrows the list and keeps the search.
+    fireEvent.click(within(pending).getByRole('button', { name: /Leave/ }));
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
+          ?.query,
+      ).toMatchObject({ box: 'pending', q: 'Berlin', approvalKey: 'leave' }),
+    );
+
+    // The approval search unfolds every source holding a match and hides the rest.
+    fireEvent.change(within(nav).getByRole('searchbox'), {
+      target: { value: 'trip' },
+    });
+    expect(
+      await within(nav).findByRole('list', {
+        name: 'Approvals in Started by me',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).queryByRole('button', { name: /^Handled by me/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(nav).queryByRole('button', { name: /^Leave/ }),
+    ).not.toBeInTheDocument();
+
+    // Switching sources keeps the document search.
+    fireEvent.click(within(nav).getByRole('button', { name: /^Copied to me/ }));
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
+          ?.query,
+      ).toMatchObject({ box: 'cc', q: 'Berlin' }),
+    );
+    expect(await screen.findByText('No more items')).toBeInTheDocument();
+
+    // Opening a card goes to its document.
+    fireEvent.click(screen.getByRole('button', { name: 'Trip to Berlin' }));
+    await waitFor(() =>
+      expect(calls.map((call) => call.path)).toContain(
+        'approvalFlows/documents/7',
+      ),
+    );
+  });
+
+  it('restores the source, approval and status tab from a link, but no search', async () => {
+    const calls: ApiCall[] = [];
+    await open(
+      '/approvals/cc?approval=trip&status=pending&flows=tri&q=Berlin',
+      (call) => {
+        calls.push(call);
+        if (call.path === 'approvalFlows/tasks/counts')
+          return { data: { pending: 0, ccUnread: 1 } };
+        if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+        if (call.path === 'approvalFlows/tasks')
+          return {
+            data: [
+              {
+                task: task({ kind: 'cc', status: 'unread' }),
+                document: summary(),
+                ui: null,
+              },
+            ],
+            meta: {},
+          };
+        return Response.json({}, { status: 404 });
+      },
+    );
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    const list = calls.find((call) => call.path === 'approvalFlows/tasks');
+    expect(list?.query).toMatchObject({
+      box: 'cc',
+      approvalKey: 'trip',
+      read: 'false',
+    });
+    expect(list?.query).not.toHaveProperty('q');
+    expect(
+      screen.getByRole('searchbox', { name: 'Search by title or number' }),
+    ).toHaveValue('');
+    expect(screen.getByRole('tab', { name: /Unread/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const nav = screen.getByRole('navigation', { name: 'Todo sources' });
+    expect(within(nav).getByRole('searchbox')).toHaveValue('');
+    expect(screen.queryByRole('button', { name: /Mark as/ })).toBeNull();
+    expect(calls.some((call) => call.path.endsWith('/markRead'))).toBe(false);
+    const cc = within(nav).getByRole('list', {
+      name: 'Approvals in Copied to me',
+    });
+    expect(
+      within(cc).getByRole('button', { name: /Business trip/ }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('keeps the filtered copy list in sync with another window without opening the document', async () => {
+    const calls: ApiCall[] = [];
+    let read = false;
+    await open('/approvals/cc?status=pending', (call) => {
+      calls.push(call);
+      if (call.path.endsWith('/counts'))
+        return { data: { pending: 3, ccUnread: read ? 0 : 1 } };
+      if (call.path.endsWith('/groups')) return { data: GROUPS };
+      if (call.path.endsWith('/tasks'))
+        return {
+          data: read
+            ? []
+            : [
+                {
+                  task: task({ kind: 'cc', status: 'unread' }),
+                  document: summary(),
+                  copy: {
+                    taskId: '501',
+                    runSeq: 2,
+                    nodeName: 'Travel desk',
+                    createdAt: task().createdAt,
+                    status: 'unread',
+                  },
+                },
+              ],
+          meta: {},
+        };
+      if (call.path.endsWith('/markRead')) {
+        read = true;
+        return { data: {} };
+      }
+      return error(404, 'NOT_FOUND');
+    });
+    const first = await screen.findByRole('button', { name: 'Mark as read' });
+    fireEvent.mouseOver(first);
+    fireEvent.focus(first);
+    expect(calls.some((c) => c.path.endsWith('/markRead'))).toBe(false);
+    read = true;
+    fireEvent(window, new Event('focus'));
+    await waitFor(() => expect(first).not.toBeInTheDocument());
+    read = false;
+    fireEvent(window, new Event('focus'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark as read' }),
+    );
+    await waitFor(() => expect(screen.queryByText('Travel desk')).toBeNull());
+    expect(calls.filter((c) => c.path.endsWith('/markRead'))).toMatchObject([
+      { path: 'approvalFlows/tasks/501/markRead', json: { read: true } },
+    ]);
+    expect(calls.some((c) => c.path.endsWith('/documents/7'))).toBe(false);
+  });
+
+  it('opens copies without marking them and retries only an explicit change with its original id', async () => {
+    const calls: ApiCall[] = [];
+    const copy = {
+      taskId: '502',
+      runSeq: 1,
+      nodeName: 'Operations',
+      createdAt: task().createdAt,
+      status: 'unread' as const,
+    };
+    let read = false;
+    const current = () =>
+      document({
+        myTasks: [task({ kind: 'cc', status: 'unread' })],
+        myCopies: [read ? { ...copy, status: 'read' } : copy],
+      });
+    await open('/approvals/7', (call) => {
+      if (call.path.endsWith('/documents/7')) return { data: current() };
+      if (call.path.endsWith('/events')) return { data: [], meta: {} };
+      if (call.path.endsWith('/markRead')) {
+        calls.push(call);
+        if (calls.length === 1) return error(500, 'UNKNOWN');
+        read = Boolean((call.json as { read: boolean }).read);
+        return {
+          data: {
+            document: current(),
+            task: task({
+              id: '502',
+              kind: 'cc',
+              status: read ? 'read' : 'unread',
+            }),
+            next: null,
+          },
+        };
+      }
+      return error(404, 'NOT_FOUND');
+    });
+    await screen.findByText('Trip to Berlin');
+    expect(calls).toHaveLength(0);
+    const button = await screen.findByRole('button', { name: 'Mark as read' });
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark as unread' }),
+    );
+    await screen.findByRole('button', { name: 'Mark as read' });
+    expect(calls).toMatchObject([
+      {
+        path: 'approvalFlows/tasks/502/markRead',
+        json: { read: true, requestId: expect.any(String) },
+      },
+      { json: calls[0]!.json },
+      { json: { read: false, requestId: expect.any(String) } },
+    ]);
+    expect(calls[2]!.json.requestId).not.toBe(calls[0]!.json.requestId);
+  });
+
+  it('reads the open list and the navigation again when a new task arrives, once each on opening', async () => {
+    const calls: ApiCall[] = [];
+    let pending = 0;
+    let client: QueryClient | undefined;
+    await open(
+      '/approvals/pending?approval=trip',
+      (call) => {
+        calls.push(call);
+        if (call.path === 'approvalFlows/tasks/counts')
+          return { data: { pending, ccUnread: 0 } };
+        if (call.path === 'approvalFlows/tasks/groups')
+          return {
+            data: {
+              ...GROUPS,
+              pending: pending
+                ? [{ ...GROUPS.pending[0]!, count: pending }]
+                : [],
+            },
+          };
+        if (call.path === 'approvalFlows/tasks')
+          return {
+            data: pending
+              ? [{ task: task(), document: summary(), ui: null }]
+              : [],
+            meta: {},
+          };
+        return Response.json({}, { status: 404 });
+      },
+      (queryClient) => {
+        client = queryClient;
+      },
+    );
+    expect(await screen.findByText('Nothing matches the filter')).toBeVisible();
+    const paths = () => calls.map((call) => call.path);
+    expect(
+      paths().filter((path) => path === 'approvalFlows/tasks/groups'),
+    ).toHaveLength(1);
+
+    // An in-app notification refreshes the counts; the list keeps its approval.
+    pending = 1;
+    await act(() => client!.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }));
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)?.query,
+    ).toMatchObject({ box: 'pending', approvalKey: 'trip' });
+    const nav = screen.getByRole('navigation', { name: 'Todo sources' });
+    expect(
+      await within(nav).findByRole('button', { name: /^Business trip/ }),
+    ).toHaveTextContent('1');
+  });
+
+  it('keeps both searches out of the URL and the history, and the chosen approval in view', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/pending', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 3, ccUnread: 1 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks') return { data: [], meta: {} };
+      return Response.json({}, { status: 404 });
+    });
+    const nav = await screen.findByRole('navigation', {
+      name: 'Todo sources',
+    });
+    const location = screen.getByRole('status', { name: 'Location' });
+    const searchbox = within(nav).getByRole('searchbox');
+    fireEvent.change(searchbox, { target: { value: 'tri' } });
+
+    // An approval of another source, picked through the search, is a new entry in the history.
+    fireEvent.click(
+      within(
+        await within(nav).findByRole('list', {
+          name: 'Approvals in Copied to me',
+        }),
+      ).getByRole('button', { name: /^Business trip/ }),
+    );
+    await waitFor(() =>
+      expect(location).toHaveTextContent('/approvals/cc?approval=trip'),
+    );
+
+    // Both searches stay on the page: the URL does not change, the list search still reaches the server.
+    fireEvent.change(searchbox, { target: { value: 'lea' } });
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Search by title or number' }),
+      { target: { value: 'Berlin' } },
+    );
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
+          ?.query,
+      ).toMatchObject({ box: 'cc', approvalKey: 'trip', q: 'Berlin' }),
+    );
+    expect(location).toHaveTextContent(/^\/approvals\/cc\?approval=trip$/);
+
+    // Going back at once returns to the previous page as it was, and nothing pending rewrites it.
+    fireEvent.change(searchbox, { target: { value: 'exp' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    await waitFor(() =>
+      expect(location).toHaveTextContent(/^\/approvals\/pending$/),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(location).toHaveTextContent(/^\/approvals\/pending$/);
+
+    // Cleared, the search leaves the chosen approval's source unfolded.
+    fireEvent.change(searchbox, { target: { value: 'tri' } });
+    fireEvent.click(
+      within(
+        await within(nav).findByRole('list', {
+          name: 'Approvals in Copied to me',
+        }),
+      ).getByRole('button', { name: /^Business trip/ }),
+    );
+    await waitFor(() => expect(location).toHaveTextContent('approval=trip'));
+    fireEvent.change(searchbox, { target: { value: '' } });
+    expect(
+      within(
+        within(nav).getByRole('list', { name: 'Approvals in Copied to me' }),
+      ).getByRole('button', { name: /^Business trip/ }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('folds the navigation and its search behind the selection on a phone, closing it once something is chosen', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/pending', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 3, ccUnread: 1 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [{ task: task(), document: summary(), ui: null }],
+          meta: {},
+        };
+      return Response.json({}, { status: 404 });
+    });
+    const menu = await screen.findByRole('button', {
+      name: 'Waiting for me 3',
+    });
+    const panel = () =>
+      globalThis.document.getElementById(menu.getAttribute('aria-controls')!)!;
+    // Folded by default, search included: the list is what a phone shows first.
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(panel()).toHaveClass('hidden');
+    expect(
+      within(panel()).getByRole('searchbox', { name: 'Search approvals' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+
+    // Opened, an approval picked through the search filters the list and folds the menu.
+    fireEvent.click(menu);
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    expect(panel()).not.toHaveClass('hidden');
+    fireEvent.change(within(panel()).getByRole('searchbox'), {
+      target: { value: 'lea' },
+    });
+    fireEvent.click(within(panel()).getByRole('button', { name: /^Leave/ }));
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
+          ?.query,
+      ).toMatchObject({ box: 'pending', approvalKey: 'leave' }),
+    );
+    const folded = await screen.findByRole('button', {
+      name: 'Waiting for me 3 / Leave 1',
+    });
+    expect(folded).toHaveAttribute('aria-expanded', 'false');
+    expect(panel()).toHaveClass('hidden');
+
+    // A source folds it too and lists the whole source.
+    fireEvent.click(folded);
+    fireEvent.change(within(panel()).getByRole('searchbox'), {
+      target: { value: '' },
+    });
+    fireEvent.click(
+      within(panel()).getByRole('button', { name: /^Copied to me/ }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
+          ?.query,
+      ).toMatchObject({ box: 'cc' }),
+    );
+    expect(
+      calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)?.query,
+    ).not.toHaveProperty('approvalKey');
+    expect(
+      await screen.findByRole('button', { name: 'Copied to me 1' }),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(panel()).toHaveClass('hidden');
+  });
+
+  it('counts each level of the folded phone menu by itself, hiding a count that is zero or not loaded yet', async () => {
+    let groups: (value: unknown) => void = () => {};
+    const groupsLoaded = new Promise((resolve) => {
+      groups = resolve;
+    });
+    await open('/approvals/cc?approval=trip', async (call) => {
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 3, ccUnread: 4 } };
+      if (call.path === 'approvalFlows/tasks/groups') {
+        await groupsLoaded;
+        return {
+          data: {
+            ...GROUPS,
+            cc: [
+              {
+                approvalKey: 'trip',
+                name: 'Business trip',
+                icon: 'plane',
+                count: 0,
+              },
+              {
+                approvalKey: 'leave',
+                name: 'Leave',
+                icon: 'tree-palm',
+                count: 4,
+              },
+            ],
+          },
+        };
+      }
+      if (call.path === 'approvalFlows/tasks') return { data: [], meta: {} };
+      return Response.json({}, { status: 404 });
+    });
+    // Before the approvals load, the approval shows by its key and without a count.
+    const menu = await screen.findByRole('button', {
+      name: 'Copied to me 4 / trip',
+    });
+    groups(undefined);
+    // Loaded, the source keeps its total and an approval with nothing unread shows none.
+    await waitFor(() =>
+      expect(menu).toHaveAccessibleName('Copied to me 4 / Business trip'),
+    );
+    const panel = globalThis.document.getElementById(
+      menu.getAttribute('aria-controls')!,
+    )!;
+    fireEvent.click(menu);
+    fireEvent.click(within(panel).getByRole('button', { name: /^Leave/ }));
+    await waitFor(() =>
+      expect(menu).toHaveAccessibleName('Copied to me 4 / Leave 4'),
+    );
+    // Back to the whole source, only its total remains.
+    fireEvent.click(menu);
+    fireEvent.click(
+      within(panel).getByRole('button', { name: /^Copied to me/ }),
+    );
+    await waitFor(() => expect(menu).toHaveAccessibleName('Copied to me 4'));
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('pages what I started by number and filters it by the status tab', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/mine?status=closed', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 0, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/documents')
+        return {
+          data: [summary({ status: 'approved' })],
+          meta: { total: 41, page: Number(call.query['page']), pageSize: 20 },
+        };
+      return Response.json({}, { status: 404 });
+    });
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    expect(
+      calls.find((call) => call.path === 'approvalFlows/documents')?.query,
+    ).toMatchObject({
+      mine: 'true',
+      page: '1',
+      status: 'approved,rejected,withdrawn,terminated',
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'approvalFlows/documents').at(-1)
+          ?.query,
+      ).toMatchObject({ page: '2' }),
+    );
+    expect(
+      await screen.findByText('Page 2 of 3, 41 approvals'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows each list its own empty state, also behind a trailing slash', async () => {
+    await open('/approvals/mine/', (call) => {
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 0, ccUnread: 0 } };
+      if (call.path === 'approvalFlows') return { data: [] };
+      if (call.path === 'approvalFlows/documents')
+        return { data: [], meta: { total: 0, page: 1, pageSize: 20 } };
+      return Response.json({}, { status: 404 });
+    });
+    expect(
+      await screen.findByText('You have not started an approval yet'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('link', { name: 'Start an approval' }).length,
+    ).toBeGreaterThan(0);
+  });
+});
+
+describe('starting an approval', () => {
+  const form = {
+    viewerId: '11',
+    key: 'trip',
+    versionId: '3',
+    revision: 0,
+    versionNo: 2,
+    name: 'Business trip',
+    connection: 'main',
+    collection: 'trips',
+    fields: [
+      {
+        name: 'reason',
+        title: 'Reason',
+        interface: 'string',
+        permission: 'req',
+      },
+      { name: 'note', title: 'Note', interface: 'string', permission: 'edit' },
+    ],
+    icon: 'plane',
+    draftAllowed: true,
+    ui: null,
+  };
+
+  it('shows visible and concealed draft losses and retains the saved read-only date', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/7', (call) => {
+      calls.push(call);
+      if (call.path.endsWith('/startForm'))
+        return {
+          data: {
+            ...form,
+            fields: [
+              ...form.fields,
+              {
+                name: 'today',
+                title: 'Date',
+                interface: 'date',
+                permission: 'read',
+                defaultValue: '2026-02-02',
+              },
+            ],
+          },
+        };
+      if (call.path.endsWith('/documents/7'))
+        return {
+          data: document({
+            status: 'draft',
+            run: null,
+            actions: { ...document().actions, edit: true, submit: true },
+            draftLoss: {
+              fields: ['note'],
+              concealed: true,
+              labels: ['Note', 'Project number', 'Explanation'],
+            },
+            values: { today: '2026-02-01', reason: 'Trip' },
+          }),
+        };
+      return { data: [] };
+    });
+    expect(
+      await screen.findByText(/Note.*Project number.*Explanation/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh form' }));
+    await waitFor(() =>
+      expect(screen.queryByText(/Project number.*Explanation/)).toBeNull(),
+    );
+    expect(
+      calls.filter((call) => call.path.endsWith('/startForm')),
+    ).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.json).toEqual({
+        values: { reason: 'Trip' },
+      }),
+    );
+  });
+
+  it('ui.fields: refreshes translated field text without discarding typed values', async () => {
+    const { app } = await open('/approvals/new/trip', (call) => {
+      if (call.path === 'approvalFlows/trip/startForm')
+        return {
+          data:
+            call.query?.['locale'] === 'en-US'
+              ? form
+              : {
+                  ...form,
+                  fields: [
+                    { ...form.fields[0], title: '事由', help: '填写原因。' },
+                    form.fields[1],
+                  ],
+                },
+        };
+      return { data: [] };
+    });
+    const reason = await screen.findByRole('textbox', { name: /Reason/ });
+    fireEvent.change(reason, { target: { value: 'Customer visit' } });
+    await act(async () => {
+      await app.runtime.i18n.changeLanguage('zh-CN');
+    });
+    expect(await screen.findByRole('textbox', { name: /事由/ })).toHaveValue(
+      'Customer visit',
+    );
+    expect(screen.getByText('填写原因。')).toBeInTheDocument();
+  });
+
+  it('checks required fields, then submits with a request id and opens the document (ui.start.submit)', async () => {
+    const calls: ApiCall[] = [];
+    const rendered = await open('/approvals/new/trip', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/trip/startForm') return { data: form };
+      if (call.path === 'approvalFlows/trip/previewPath')
+        return {
+          data: [
+            {
+              nodeKey: 'manager',
+              name: 'Manager',
+              type: 'approve',
+              assignees: [{ id: '12', nickname: 'Bob' }],
+            },
+          ],
+        };
+      if (
+        call.path === 'approvalFlows/trip/documents' &&
+        call.method === 'POST'
+      )
+        return { data: document() };
+      if (call.path === 'approvalFlows/documents/7')
+        return { data: document() };
+      return { data: [], meta: {} };
+    });
+    const submit = await screen.findByRole('button', { name: 'Submit' });
+    fireEvent.click(submit);
+    expect(
+      await screen.findByText('This field is required'),
+    ).toBeInTheDocument();
+    expect(
+      calls.some((call) => call.path === 'approvalFlows/trip/documents'),
+    ).toBe(false);
+    fireEvent.change(screen.getByLabelText(/Reason/), {
+      target: { value: 'Customer visit' },
+    });
+    expect(await screen.findAllByText('Bob')).not.toHaveLength(0);
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(rendered.toasts().map((toast) => toast.title)).toContain(
+        'Submitted',
+      ),
+    );
+    const created = calls.find(
+      (call) => call.path === 'approvalFlows/trip/documents',
+    );
+    expect(created?.json).toMatchObject({
+      values: { reason: 'Customer visit' },
+      submit: true,
+    });
+    expect(
+      (created?.json as { requestId?: string } | undefined)?.requestId,
+    ).toMatch(/[0-9a-f-]{36}/);
+    expect(await screen.findByText('Your action')).toBeInTheDocument();
+  });
+
+  it('names the step that has no one to handle it and keeps the typed values', async () => {
+    let attempts = 0;
+    await open('/approvals/new/trip', (call) => {
+      if (call.path === 'approvalFlows/trip/startForm') return { data: form };
+      if (
+        call.path === 'approvalFlows/trip/documents' &&
+        call.method === 'POST'
+      )
+        // A server without `stepName` answers the retry: the step is named by its key.
+        return error(400, 'NO_ASSIGNEE', {
+          requestId: 'req-1',
+          metadata: {
+            nodeKey: 'mgr',
+            nodeName: 'node.mgr',
+            ...(++attempts === 1 ? { stepName: 'Department manager' } : {}),
+          },
+        });
+      return { data: [], meta: {} };
+    });
+    fireEvent.change(await screen.findByLabelText(/Reason/), {
+      target: { value: 'Customer visit' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
+    expect(
+      await screen.findByText(
+        'No one can handle the “Department manager” step, so this was not submitted. Ask an administrator to add people to this step (for example role members), then try again.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Reason/)).toHaveValue('Customer visit');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(
+      await screen.findByText(/^No one can handle the “mgr” step/),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the seconds of an existing time when the minute changes', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/new/trip', (call) => {
+      calls.push(call);
+      if (call.path.endsWith('/startForm'))
+        return {
+          data: {
+            ...form,
+            fields: [
+              {
+                name: 'arrival',
+                title: 'Arrival time',
+                interface: 'time',
+                permission: 'edit',
+                defaultValue: '09:15:30',
+              },
+            ],
+          },
+        };
+      if (call.path === 'approvalFlows/trip/documents')
+        return { data: document() };
+      return { data: [], meta: {} };
+    });
+    const time = await screen.findByRole('button', { name: 'Arrival time' });
+    fireEvent.click(time);
+    fireEvent.click(await screen.findByRole('combobox', { name: 'Minute' }));
+    const minute = await screen.findByRole('option', { name: '45' });
+    fireEvent.pointerDown(minute, { pointerType: 'mouse' });
+    fireEvent.click(minute);
+    expect(time).toHaveTextContent('09:45:30');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(
+        calls.find((call) => call.path === 'approvalFlows/trip/documents')
+          ?.json,
+      ).toMatchObject({ submit: true, values: { arrival: '09:45:30' } }),
+    );
+  });
+
+  it('refreshes a stale start form in place and keeps only compatible writable fields', async () => {
+    let revision = 0;
+    const calls: ApiCall[] = [];
+    await open('/approvals/new/trip', (call) => {
+      calls.push(call);
+      if (call.path.endsWith('/startForm'))
+        return {
+          data: {
+            ...form,
+            revision,
+            fields: revision ? [form.fields[0]] : form.fields,
+          },
+        };
+      if (call.path.endsWith('/documents')) {
+        revision = 1;
+        return error(409, 'DOCUMENT_CHANGED');
+      }
+      return { data: [] };
+    });
+    fireEvent.change(await screen.findByLabelText(/Reason/), {
+      target: { value: 'Keep this' },
+    });
+    fireEvent.change(screen.getByLabelText(/Note/), {
+      target: { value: 'Removed field' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Refresh form' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByLabelText(/Note/)).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText(/Reason/)).toHaveValue('Keep this');
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path.endsWith('/previewPath')).at(-1)?.json,
+      ).toMatchObject({
+        revision: 1,
+        versionId: '3',
+        values: { reason: 'Keep this' },
+      }),
+    );
+  });
+
+  it('retains valid selections on refresh and unlocks draft and submit before the new path preview returns', async () => {
+    let revision = 0;
+    const calls: ApiCall[] = [];
+    await open('/approvals/new/trip', (call) => {
+      calls.push(call);
+      if (call.path.endsWith('/startForm'))
+        return {
+          data: {
+            ...form,
+            revision,
+            fields: [
+              {
+                name: 'cities',
+                title: 'Cities',
+                interface: 'array',
+                permission: 'edit',
+                defaultValue: revision ? [] : ['a', 'b', 'c'],
+                options: { values: revision ? ['a', 'c'] : ['a', 'b', 'c'] },
+              },
+            ],
+          },
+        };
+      if (call.path.endsWith('/previewPath') && revision === 0) {
+        revision = 1;
+        return error(409, 'DOCUMENT_CHANGED');
+      }
+      if (call.path.endsWith('/previewPath')) return new Promise(() => {});
+      return { data: [] };
+    });
+    const refresh = await screen.findByRole(
+      'button',
+      { name: 'Refresh form' },
+      { timeout: 3000 },
+    );
+    const submit = screen.getByRole('button', { name: 'Submit' });
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    expect(submit).toBeDisabled();
+    expect(save).toBeDisabled();
+    fireEvent.click(refresh);
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(submit).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Refresh form' })).toBeNull();
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.path.endsWith('/previewPath')).at(-1)?.json,
+      ).toMatchObject({ revision: 1, values: { cities: ['a', 'c'] } }),
+    );
+  });
+
+  it.each([true, false])(
+    'keeps later edits separate from a pending start (submit=%s)',
+    async (submit) => {
+      const writes: ApiCall[] = [];
+      await open('/approvals/new/trip', (call) => {
+        if (call.path.endsWith('/startForm')) return { data: form };
+        if (call.method === 'POST' && !call.path.endsWith('/previewPath')) {
+          writes.push(call);
+          if (writes.length === 1) return error(500, 'INTERNAL');
+          return {
+            data: document({
+              status: submit || writes.length === 3 ? 'running' : 'draft',
+            }),
+          };
+        }
+        return { data: [], meta: {} };
+      });
+      const field = await screen.findByLabelText(/Reason/);
+      fireEvent.change(field, { target: { value: 'Original' } });
+      const button = screen.getByRole('button', {
+        name: submit ? 'Submit' : 'Save draft',
+      });
+      fireEvent.click(button);
+      fireEvent.click(button);
+      const retry = await screen.findByRole('button', {
+        name: submit ? 'Retry original submission' : 'Retry original save',
+      });
+      fireEvent.change(field, { target: { value: 'Updated' } });
+      expect(
+        screen.getByRole('button', { name: submit ? 'Save draft' : 'Submit' }),
+      ).toBeDisabled();
+      expect(writes).toHaveLength(1);
+      fireEvent.click(retry);
+      await waitFor(() => expect(writes).toHaveLength(2));
+      expect(writes[1]?.json).toEqual(writes[0]?.json);
+      expect(field).toHaveValue('Updated');
+      if (submit) {
+        expect(await screen.findByText(/#7/)).toBeInTheDocument();
+        expect(button).toBeDisabled();
+      } else {
+        const send = screen.getByRole('button', { name: 'Submit' });
+        await waitFor(() => expect(send).toBeEnabled());
+        fireEvent.click(send);
+        await waitFor(() => expect(writes).toHaveLength(3));
+        expect(writes[2]?.path).toBe('approvalFlows/documents/7/submit');
+        expect(writes[2]?.json).toMatchObject({
+          values: { reason: 'Updated' },
+          versionId: '3',
+          revision: 0,
+        });
+        expect((writes[2]!.json as { requestId: string }).requestId).not.toBe(
+          (writes[0]!.json as { requestId: string }).requestId,
+        );
+      }
+    },
+  );
+
+  it('restores only the pending account and accepts only the original packet after reload', async () => {
+    const writes: unknown[] = [];
+    const page = (viewerId: string) =>
+      open('/approvals/new/trip', (call) => {
+        if (call.path.endsWith('/startForm'))
+          return { data: { ...form, viewerId } };
+        if (call.path.endsWith('trip/documents')) {
+          writes.push(call.json);
+          if (writes.length === 1)
+            return new Response('truncated', { status: 201 });
+          return { data: document() };
+        }
+        if (call.path.endsWith('documents/7')) return { data: document() };
+        return { data: [], meta: {} };
+      });
+    const first = await page('12');
+    fireEvent.change(await screen.findByLabelText(/Reason/), {
+      target: { value: 'PrivateMarker' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await screen.findByText('Check status');
+    expect(JSON.stringify(sessionStorage)).not.toContain('PrivateMarker');
+    first.unmount();
+    const other = await page('13');
+    expect(await screen.findByText('Submit')).toBeEnabled();
+    other.unmount();
+    await page('12');
+    await screen.findByText('Retry original submission');
+    fireEvent.click(screen.getByText('Check status'));
+    expect(await screen.findByText(/No result yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Retry original submission'));
+    expect(await screen.findByText(/Enter the original/)).toBeInTheDocument();
+    expect(writes).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText(/Reason/), {
+      target: { value: 'PrivateMarker' },
+    });
+    fireEvent.click(screen.getByText('Retry original submission'));
+    await waitFor(() => expect(writes).toHaveLength(2));
+    expect(writes[1]).toEqual(writes[0]);
+  });
+
+  it('opens the submitted approval in place of a resumed draft at the same address', async () => {
+    let current = document({
+      status: 'draft',
+      run: null,
+      actions: { ...document().actions, edit: true, submit: true },
+      values: { reason: 'Plan' },
+    });
+    await open('/approvals/7', (call) => {
+      if (call.path.endsWith('/startForm')) return { data: form };
+      if (call.path.endsWith('/documents/7/submit')) {
+        current = document();
+        return { data: current };
+      }
+      if (call.path.endsWith('/documents/7')) return { data: current };
+      return { data: [], meta: {} };
+    });
+    fireEvent.change(await screen.findByLabelText(/Reason/), {
+      target: { value: 'Customer visit' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(await screen.findByText('Your action')).toBeInTheDocument();
+    expect(screen.queryByText('Draft')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Submit' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('reads back an uncertain patch before saving newer edits on the same draft', async () => {
+    const writes: unknown[] = [];
+    const draft = document({
+      status: 'draft',
+      run: null,
+      actions: { ...document().actions, edit: true, submit: true },
+      values: { reason: 'Plan' },
+    });
+    await open('/approvals/7', (call) => {
+      if (call.path.endsWith('/startForm')) return { data: form };
+      if (call.method === 'PATCH') {
+        writes.push(call.json);
+        if (writes.length === 1) return error(408, 'REQUEST_TIMEOUT');
+        return { data: draft };
+      }
+      if (call.path.endsWith('documents/7')) return { data: draft };
+      return { data: [], meta: {} };
+    });
+    const field = await screen.findByLabelText(/Reason/);
+    fireEvent.change(field, { target: { value: 'New' } });
+    const save = screen.getByRole('button', { name: 'Save draft' });
+    fireEvent.click(save);
+    const check = await screen.findByText('Check status');
+    expect(save).toBeDisabled();
+    fireEvent.change(field, { target: { value: 'Later' } });
+    fireEvent.click(check);
+    await screen.findByText(/Check the saved draft/);
+    expect(writes).toEqual([{ values: { reason: 'New' } }]);
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(writes[1]).toEqual({ values: { reason: 'Later' } }),
+    );
+  });
+
+  it('saves a draft without the required fields and puts server violations on the fields (ui.start.draft)', async () => {
+    const calls: ApiCall[] = [];
+    let first = true;
+    const rendered = await open('/approvals/new/trip', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/trip/startForm') return { data: form };
+      if (call.path === 'approvalFlows/trip/previewPath') return { data: [] };
+      if (call.path === 'approvalFlows/trip/documents') {
+        if (first) {
+          first = false;
+          return error(400, 'INVALID_ARGUMENT', {
+            fieldViolations: [
+              {
+                field: 'values.note',
+                description: 'Too short',
+                reason: 'MIN_LENGTH',
+              },
+            ],
+          });
+        }
+        return { data: document({ status: 'draft' }) };
+      }
+      return { data: [], meta: { total: 0, page: 1, pageSize: 20 } };
+    });
+    fireEvent.change(await screen.findByLabelText(/Note/), {
+      target: { value: 'x' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText('Too short')).toBeInTheDocument();
+    // The page points at the fields rather than reporting a request id.
+    expect(
+      screen.getByText('Correct the highlighted fields and try again.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(rendered.toasts().map((toast) => toast.title)).toContain(
+        'Draft saved',
+      ),
+    );
+    const saves = calls.filter(
+      (call) => call.path === 'approvalFlows/trip/documents',
+    );
+    expect(
+      saves.map((call) => (call.json as { submit: boolean }).submit),
+    ).toEqual([false, false]);
+    // A business error drops the request id; the retry carries a new one.
+    const [a, b] = saves.map(
+      (call) => (call.json as { requestId: string }).requestId,
+    );
+    expect(a).not.toBe(b);
+  });
+});
+
+describe("a document's page", () => {
+  it('retries a resubmission on the original run and shows a later return', async () => {
+    const returned = document({
+      status: 'returned',
+      myTasks: [],
+      actions: { ...document().actions, resubmit: true },
+      fields: [
+        {
+          name: 'reason',
+          title: 'Reason',
+          interface: 'string',
+          permission: 'edit',
+        },
+      ],
+    });
+    const writes: unknown[] = [];
+    const page = await open('/approvals/7', (call) => {
+      if (call.path.endsWith('/resubmit')) {
+        writes.push(call.json);
+        if (writes.length === 1) return error(500, 'INTERNAL');
+        return {
+          data: {
+            ...returned,
+            run: { ...returned.run, id: '91', seq: 2 },
+            values: { reason: 'Again' },
+          },
+        };
+      }
+      if (call.path.endsWith('/documents/7')) return { data: returned };
+      return { data: [], meta: {} };
+    });
+    fireEvent.change(await screen.findByLabelText(/Reason/), {
+      target: { value: 'Edited' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Resubmit' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry original submission' }),
+    );
+    expect(await screen.findByDisplayValue('Again')).toBeInTheDocument();
+    expect(writes[0]).toMatchObject({
+      runId: '90',
+      revision: 0,
+      values: { reason: 'Edited' },
+    });
+    expect(writes[1]).toEqual(writes[0]);
+    expect(page.toasts().map((toast) => toast.title)).toContain(
+      'Returned for changes',
+    );
+  });
+
+  it('submits a registered action only for the selected task and refreshes its availability', async () => {
+    const unregister = registerApprovalActionButton({
+      key: 'test.note',
+      label: { 'en-US': 'Review note' },
+      position: 'task',
+    });
+    try {
+      const calls: ApiCall[] = [];
+      await open('/approvals/7', (call) => {
+        if (call.path === 'approvalFlows/documents/7')
+          return {
+            data: document({
+              actions: {
+                ...document().actions,
+                extensions: [
+                  { key: 'test.note', taskId: '501' },
+                  { key: 'test.note', taskId: '502' },
+                  { key: 'missing.button' },
+                ],
+              },
+            }),
+          };
+        if (call.path.endsWith('/events')) return { data: [], meta: {} };
+        if (call.path.endsWith('/precheck')) {
+          calls.push(call);
+          return { data: { ok: true } };
+        }
+        if (call.path.endsWith('/executeAction')) {
+          calls.push(call);
+          return { data: document() };
+        }
+        return Response.json({}, { status: 404 });
+      });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Review note' }),
+      );
+      const modal = within(await screen.findByRole('dialog'));
+      fireEvent.change(modal.getByRole('textbox'), {
+        target: { value: 'Ready' },
+      });
+      fireEvent.click(modal.getByRole('button', { name: 'Review note' }));
+      await waitFor(() => expect(calls).toHaveLength(2));
+      const packet = {
+        key: 'test.note',
+        taskId: '501',
+        revision: 0,
+        input: { comment: 'Ready' },
+      };
+      expect(calls[0]?.json).toEqual({ ...packet, event: 'extension' });
+      expect(calls[1]?.json).toEqual({
+        ...packet,
+        requestId: expect.any(String),
+      });
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Review note' }),
+        ).toBeNull(),
+      );
+    } finally {
+      unregister();
+    }
+  });
+
+  it('shows only the buttons the server allows (ui.detail.buttons)', async () => {
+    await open('/approvals/7', (call) => {
+      if (call.path === 'approvalFlows/documents/7')
+        return {
+          data: document({
+            actions: {
+              ...document().actions,
+              withdraw: { allowed: false, reason: 'beforeFirstAction' },
+            },
+          }),
+        };
+      if (call.path.endsWith('/events')) return { data: [], meta: {} };
+      return Response.json({}, { status: 404 });
+    });
+    expect(await screen.findByText('Your action')).toBeInTheDocument();
+    for (const name of ['Approve', 'Reject', 'Return'])
+      expect(screen.getByRole('button', { name })).toBeEnabled();
+    expect(screen.getByRole('textbox', { name: 'Comment' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Transfer/ })).toBeNull();
+    // The progress names the submission, the current node and the end.
+    const steps = document_().querySelector('[data-slot="approval-steps"]');
+    expect(
+      [...(steps?.querySelectorAll('[data-step]') ?? [])].map((step) =>
+        step.getAttribute('data-tone'),
+      ),
+    ).toEqual(['done', 'active', 'todo']);
+    expect(screen.queryByRole('button', { name: 'Complete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Withdraw' })).toBeDisabled();
+    expect(
+      screen.getByText(
+        /Someone has already acted on it, so it cannot be withdrawn/,
+      ),
+    ).toBeInTheDocument();
+    // The editable field is an input, the read-only one text.
+    expect(screen.getByLabelText(/Amount/)).toHaveValue(1200);
+    expect(screen.queryByLabelText(/Reason/)).toBeNull();
+  });
+
+  it('returns to a chosen target with a required reason, and offers the next item (ui.detail.return, ui.detail.next)', async () => {
+    const calls: ApiCall[] = [];
+    let queryClient: QueryClient | undefined;
+    const rendered = await open(
+      '/approvals/7',
+      (call) => {
+        calls.push(call);
+        if (call.path === 'approvalFlows/documents/7')
+          return { data: document() };
+        if (call.path.endsWith('/events')) return { data: [], meta: {} };
+        if (call.path === 'approvalFlows/tasks/501/return')
+          return {
+            data: {
+              document: document({ status: 'returned', myTasks: [] }),
+              task: task({ status: 'returned' }),
+              next: { taskId: '502', documentId: '8' },
+            },
+          };
+        return Response.json({}, { status: 404 });
+      },
+      (client) => {
+        queryClient = client;
+      },
+    );
+    fireEvent.change(await screen.findByLabelText(/Amount/), {
+      target: { value: '1250' },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Return' }));
+    const dialog = await screen.findByRole('dialog');
+    const fresh = document();
+    await act(() => {
+      queryClient!.setQueryData([...DOCUMENT_QUERY_KEY, '7', 'en-US'], {
+        ...fresh,
+        run: { ...fresh.run!, revision: 1 },
+        values: { ...fresh.values, amount: 1800 },
+      });
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Confirm: Return' }),
+    );
+    expect(
+      await within(dialog).findByText('Choose where to return it to'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('Enter a comment')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Applicant' }));
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
+      target: { value: 'Add the hotel' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Confirm: Return' }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.find((call) => call.path === 'approvalFlows/tasks/501/return')
+          ?.json,
+      ).toMatchObject({
+        target: 'applicant',
+        comment: 'Add the hotel',
+        revision: 0,
+        values: { amount: 1250 },
+      }),
+    );
+    await waitFor(() =>
+      expect(rendered.toasts().map((toast) => toast.title)).toEqual([
+        'Return: done',
+      ]),
+    );
+    // "Next item" opens the next document of the same list.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Next item', hidden: true }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.some((call) => call.path === 'approvalFlows/documents/8'),
+      ).toBe(true),
+    );
+  });
+
+  it('sends the comment typed in the task card with the approval, and comments from the activity (ui.detail.opinion, delegation.confirm)', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/7', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/documents/7')
+        return { data: document() };
+      if (call.path.endsWith('/events')) return { data: [], meta: {} };
+      if (call.path === 'approvalFlows/documents/7/comment')
+        return { data: document() };
+      if (call.path === 'approvalFlows/tasks/501/approve')
+        return {
+          data: {
+            document: document({ status: 'approved', myTasks: [] }),
+            task: task({ status: 'approved' }),
+          },
+        };
+      return Response.json({}, { status: 404 });
+    });
+    const note = await screen.findByRole('textbox', { name: 'Comment' });
+    fireEvent.change(note, { target: { value: 'Looks fine' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await waitFor(() =>
+      expect(
+        calls.find((call) => call.path === 'approvalFlows/documents/7/comment')
+          ?.json,
+      ).toMatchObject({ comment: 'Looks fine' }),
+    );
+    await waitFor(() => expect(note).toHaveValue(''));
+    fireEvent.change(screen.getByLabelText('Comment on this step'), {
+      target: { value: 'Within budget' },
+    });
+    // Approving asks for confirmation first, with the typed opinion; cancelling sends nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Comment')).toHaveValue(
+      'Within budget',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      calls.some((call) => call.path === 'approvalFlows/tasks/501/approve'),
+    ).toBe(false);
+    expect(screen.getByLabelText('Comment on this step')).toHaveValue(
+      'Within budget',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    dialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Confirm: Approve' }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.find((call) => call.path === 'approvalFlows/tasks/501/approve')
+          ?.json,
+      ).toMatchObject({ comment: 'Within budget' }),
+    );
+  });
+
+  it('lists what happened in time order with the submission first, then the node handled now (ui.detail.activity)', async () => {
+    const event = (id: string, action: string, at: string) => ({
+      id,
+      runId: '90',
+      runSeq: 1,
+      nodeKey: null,
+      nodeName: null,
+      taskId: null,
+      actor: { id: '1', nickname: 'Alice' },
+      // Written through the agent, which the timeline does not mark.
+      viaAgent: true,
+      action,
+      data: action === 'comment' ? { comment: 'Please hurry' } : {},
+      at,
+    });
+    const earlier = task({
+      id: '400',
+      nodeKey: 'lead',
+      nodeName: 'Lead',
+      status: 'approved',
+      createdAt: '2026-11-28T01:00:00.000Z',
+      actedAt: '2026-11-28T01:30:00.000Z',
+    });
+    const base = document();
+    await open('/approvals/7', (call) => {
+      if (call.path === 'approvalFlows/documents/7')
+        return {
+          data: document({
+            run: {
+              ...base.run!,
+              nodes: [
+                {
+                  key: 'lead',
+                  name: 'Lead',
+                  type: 'approve',
+                  status: 'done',
+                  tasks: [earlier],
+                },
+                {
+                  ...base.run!.nodes[0]!,
+                  tasks: [
+                    task({
+                      workStartedAt: new Date(
+                        Date.now() - 125 * 60_000,
+                      ).toISOString(),
+                    }),
+                    task({ id: '502', status: 'waiting' }),
+                  ],
+                },
+                {
+                  key: 'finance',
+                  name: 'Finance',
+                  type: 'approve',
+                  status: 'todo',
+                  tasks: [],
+                },
+              ],
+            },
+          }),
+        };
+      if (call.path.endsWith('/events'))
+        return {
+          data: [
+            // Written a moment after the first tasks, but still the first line.
+            event('2', 'submit', '2026-11-28T01:00:00.100Z'),
+            event('3', 'comment', '2026-11-28T03:00:00.000Z'),
+          ],
+          meta: {},
+        };
+      return Response.json({}, { status: 404 });
+    });
+    await screen.findByText('Please hurry');
+    expect(screen.getByText(/waiting 2 hours/)).toBeInTheDocument();
+    expect(screen.queryByText(/Agent/)).toBeNull();
+    const lines = [
+      ...document_().querySelectorAll(
+        '[data-event], [data-task], [data-node-status]',
+      ),
+    ].map(
+      (line) =>
+        line.getAttribute('data-event') ??
+        line.getAttribute('data-task') ??
+        `${line.getAttribute('data-node')}:${line.getAttribute('data-node-status')}`,
+    );
+    expect(lines).toEqual([
+      'submit',
+      '400',
+      'comment',
+      'manager:active',
+      'finance:todo',
+    ]);
+  });
+
+  it('keeps the comment and asks to refresh when the document changed meanwhile', async () => {
+    await open('/approvals/7', (call) => {
+      if (call.path === 'approvalFlows/documents/7')
+        return { data: document() };
+      if (call.path.endsWith('/events')) return { data: [], meta: {} };
+      if (call.path === 'approvalFlows/tasks/501/reject')
+        return error(409, 'DOCUMENT_CHANGED');
+      return Response.json({}, { status: 404 });
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Reject' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText(/Reason/), {
+      target: { value: 'Too expensive' },
+    });
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Confirm: Reject' }),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Refresh', hidden: true }),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Reason/)).toHaveValue(
+      'Too expensive',
+    );
+  });
+
+  it('says so when the viewer may not see the document', async () => {
+    await open('/approvals/9', () => error(403, 'PERMISSION_DENIED'));
+    expect(
+      await screen.findByText(
+        'You do not have permission to view this approval',
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('on a phone', () => {
+  it('keeps two buttons at the bottom, the main one last, and the rest under More (ui.detail.mobile)', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      await open('/approvals/7', (call) => {
+        if (call.path === 'approvalFlows/documents/7')
+          return { data: document() };
+        if (call.path.endsWith('/events')) return { data: [], meta: {} };
+        return Response.json({}, { status: 404 });
+      });
+      await screen.findByText('Your action');
+      const bar = document_().querySelector(
+        '[data-slot="approval-action-bar"]',
+      );
+      expect(bar).not.toBeNull();
+      const visible = within(bar as HTMLElement)
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+      expect(visible).toEqual(['More', 'Approve']);
+      fireEvent.click(
+        within(bar as HTMLElement).getByRole('button', { name: 'More' }),
+      );
+      expect(
+        await screen.findByRole('menuitem', { name: 'Return' }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+const document_ = (): Document => globalThis.document;

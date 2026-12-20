@@ -1,0 +1,243 @@
+import {
+  apiClientToken,
+  PageBreadcrumbProvider,
+  realtimeClientToken,
+  usePageBreadcrumbLevels,
+} from '@nocobase/app-client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { Route, Routes } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  ApprovalSlotContext,
+  useApprovalSlots,
+  type ApprovalClientSlots,
+} from '../../client/extensions/slots.js';
+import ApprovalFlowsListPage from '../../client/pages/admin/list-content.js';
+import { AdminSections } from '../../client/pages/admin/sections.js';
+import approvalFlows from '../../client/plugin.js';
+import { PACKAGE_NAME } from '../../shared/names.js';
+
+function Breadcrumb(): ReactElement {
+  const levels = usePageBreadcrumbLevels() ?? [];
+  return (
+    <nav aria-label='Breadcrumb'>
+      {levels.map((level) => level.label).join(' / ')}
+    </nav>
+  );
+}
+
+function WithAdminSection({
+  visible,
+  children,
+}: {
+  visible: boolean;
+  children: ReactElement;
+}): ReactElement {
+  const base = useApprovalSlots();
+  const slots: ApprovalClientSlots = {
+    ...base,
+    adminSections: [
+      {
+        key: 'tools',
+        path: '/settings/approvals/tools',
+        labelKey: 'admin.sections.documents',
+        namespace: PACKAGE_NAME,
+        useVisible: () => visible,
+      },
+    ],
+  };
+  return (
+    <ApprovalSlotContext.Provider value={slots}>
+      {children}
+    </ApprovalSlotContext.Provider>
+  );
+}
+
+const grants = (flows: string[], documents: string[] = []) => ({
+  data: {
+    unrestricted: false,
+    permissions: [
+      {
+        resource: { type: 'resource', id: 'approvalFlows.flows' },
+        actions: flows,
+      },
+      {
+        resource: { type: 'resource', id: 'approvalFlows.documents' },
+        actions: documents,
+      },
+    ],
+  },
+});
+
+const pendingFlow = {
+  id: 1,
+  key: 'leave',
+  name: 'Leave request',
+  category: 'HR',
+  description: null,
+  icon: null,
+  enabled: false,
+  inFlight: 0,
+  unassigned: 0,
+  initiators: { all: true, roles: [], users: [] },
+  currentVersion: {
+    id: 11,
+    no: 1,
+    revision: 3,
+    state: 'pendingActivation',
+    current: true,
+    referenced: false,
+    inFlight: 0,
+    source: 'draft',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+  },
+  otherVersions: [],
+  problems: { errors: 0, warnings: 0 },
+};
+
+function setupApp(
+  element: ReactElement,
+  route: string,
+  handler: (call: ApiCall) => unknown,
+) {
+  return renderWithApp(element, {
+    route,
+    namespace: PACKAGE_NAME,
+    plugins: [approvalFlows()],
+    fetch: answerApi(handler),
+    services: (app) => {
+      app.container.singleton(
+        authorizationClientToken,
+        (resolver) => new AuthorizationClient(resolver.resolve(apiClientToken)),
+      );
+      const realtime = app.container.resolve(realtimeClientToken);
+      vi.spyOn(realtime, 'watch').mockImplementation(() => ({
+        state: 'subscribed',
+        error: undefined,
+        retry: () => {},
+        close: () => {},
+      }));
+    },
+  });
+}
+
+describe('admin UX fixes', () => {
+  it('activates a pendingActivation flow from the base list switch and shows 2-level breadcrumb', async () => {
+    const calls: ApiCall[] = [];
+    let activated = false;
+
+    setupApp(
+      <PageBreadcrumbProvider>
+        <Breadcrumb />
+        <Routes>
+          <Route
+            path='/settings/approvals/flows'
+            element={<ApprovalFlowsListPage />}
+          />
+        </Routes>
+      </PageBreadcrumbProvider>,
+      '/settings/approvals/flows',
+      (call) => {
+        calls.push(call);
+        if (call.path.includes('auth:me') || call.path.includes('permissions'))
+          return grants(['view', 'manage'], ['view']);
+        if (call.path === 'approvalFlows' && call.method === 'GET')
+          return {
+            meta: { editable: true },
+            data: [
+              activated
+                ? {
+                    ...pendingFlow,
+                    enabled: true,
+                    currentVersion: {
+                      ...pendingFlow.currentVersion,
+                      state: 'active',
+                    },
+                  }
+                : pendingFlow,
+            ],
+          };
+        if (
+          call.path === 'approvalFlows/leave/versions/1/activate' &&
+          call.method === 'POST'
+        ) {
+          activated = true;
+          return {
+            data: {
+              ...pendingFlow.currentVersion,
+              state: 'active',
+            },
+          };
+        }
+        return { data: {} };
+      },
+    );
+
+    const switchEl = await screen.findByRole('switch', {
+      name: /Leave request/i,
+    });
+    expect(screen.getByLabelText('Breadcrumb').textContent).toContain(' / ');
+
+    fireEvent.click(switchEl);
+
+    await waitFor(() => {
+      const activateCall = calls.find(
+        (call) =>
+          call.method === 'POST' &&
+          call.path === 'approvalFlows/leave/versions/1/activate',
+      );
+      expect(activateCall).toBeDefined();
+      expect(activateCall?.json).toMatchObject({
+        revision: 3,
+        enableFlow: true,
+      });
+    });
+  });
+
+  it('shows AdminSections when documents permission is absent but extension tab is visible', async () => {
+    setupApp(
+      <WithAdminSection visible>
+        <AdminSections value='flows' count={2} />
+      </WithAdminSection>,
+      '/settings/approvals/flows',
+      (call) => {
+        if (call.path.includes('permissions')) return grants(['view'], []);
+        return { data: {} };
+      },
+    );
+
+    await waitFor(() => {
+      expect(screen.getByRole('tablist')).toBeTruthy();
+    });
+    expect(screen.getAllByRole('tab')).toHaveLength(2);
+  });
+
+  it('hides AdminSections when only one tab is visible', async () => {
+    setupApp(
+      <WithAdminSection visible={false}>
+        <AdminSections value='flows' count={2} />
+      </WithAdminSection>,
+      '/settings/approvals/flows',
+      (call) => {
+        if (call.path.includes('permissions')) return grants(['view'], []);
+        return { data: {} };
+      },
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByRole('tablist')).toBeNull();
+    });
+  });
+});

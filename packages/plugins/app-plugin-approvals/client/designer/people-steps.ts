@@ -1,0 +1,294 @@
+import {
+  scopeValues,
+  type ApproveNode,
+  type HandleNode,
+  type UserScopeCondition,
+} from '../../shared/definition.js';
+/**
+ * The people of each step (ui.md 5.10): who starts the approval, who handles each node and who receives the CC, read
+ * from flow.json (roles, the way, several people) and env.json (the specific people), and how they are written back.
+ */
+import { columnNodes, placedNodes, type Flow } from './flow-model.js';
+import {
+  isSequential,
+  settlementMode,
+  type ApprovalMode,
+} from '../../shared/definition.js';
+import type { Translate } from '../lib/i18n.js';
+import { PACKAGE_NAME } from '../../shared/names.js';
+import type { ApprovalEnvView, EnvPatch } from '../../shared/definition.js';
+import type { ApprovalUserRef } from '../../shared/definition.js';
+import {
+  nodeName,
+  nodeUsers,
+  startUsers,
+  userConditions,
+} from '../lib/flow-describe.js';
+import type { StepType } from '../components/flow-diagram/node-visuals.js';
+import type { PackageText } from '../lib/package-text.js';
+import type { FlowRoleMembers as RoleMembers } from '../components/flow-diagram/flow-diagram.js';
+
+export type PeopleState = 'set' | 'missing' | 'role' | 'roleEmpty';
+export type Mode = ApprovalMode;
+
+export interface PeopleStep {
+  readonly key: string;
+  readonly type: Exclude<StepType, 'branch'>;
+  readonly name: string;
+  readonly branch?: string;
+  /** Start and CC take roles and people together, any of which qualifies; a handling node takes one of them. */
+  readonly anyOf: boolean;
+  readonly allUsers?: boolean;
+  readonly roles: readonly string[];
+  /** flow.json names the env slot, so env.json's people count. */
+  readonly users: boolean;
+  /** The applicant handles this node or receives a copy. */
+  readonly applicant: boolean;
+  readonly inline?: boolean;
+  /** A handling node's assignee. */
+  readonly assignee?: 'role' | 'users' | 'scope' | 'applicant';
+  readonly scope?: readonly UserScopeCondition[];
+  readonly mode?: Mode;
+  readonly sequential?: boolean;
+  /** A handling node itself, for the settings an extension adds to it, such as its completion policy's. */
+  readonly node?: ApproveNode | HandleNode;
+  readonly people: readonly ApprovalUserRef[];
+}
+
+function branchesOf(flow: Flow, text: PackageText): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const { node } of placedNodes(flow.nodes))
+    if (node.type === 'branch')
+      for (const branch of node.branches ?? [])
+        for (const inner of placedNodes(branch.nodes))
+          map.set(inner.node.key, text(branch.name));
+  return map;
+}
+
+/** Every step with people, the start first, in flow order. */
+export function peopleSteps(
+  t: Translate,
+  flow: Flow,
+  env: ApprovalEnvView | undefined,
+  text: PackageText,
+): PeopleStep[] {
+  const branches = branchesOf(flow, text);
+  const initiators = flow.start?.allUsers ? [] : (flow.start?.initiators ?? []);
+  const scopeStep = (key: string, entries: readonly UserScopeCondition[]) => {
+    const named = key === 'start' ? startUsers(env) : nodeUsers(env, key);
+    const scope = userConditions(
+      entries,
+      named.map((p) => p.id),
+      env?.scopes?.[key],
+    );
+    const roles = scopeValues(scope, 'role');
+    const people = scopeValues(scope, 'users').map(
+      (id) =>
+        named.find((p) => p.id === id) ??
+        env?.scopePeople?.find((person) => person.id === id) ?? {
+          id,
+          nickname: id,
+        },
+    );
+    return {
+      scope,
+      roles,
+      people,
+      users: people.length > 0,
+      anyOf: true,
+      inline: !entries.every((entry) => entry.type === 'envScope'),
+    };
+  };
+  const start: PeopleStep = {
+    key: 'start',
+    type: 'start',
+    ...(flow.start?.allUsers ? { allUsers: true } : {}),
+    name:
+      text(flow.start?.name) ||
+      t('admin.flowView.diagram.applicant', { ns: PACKAGE_NAME }),
+    anyOf: true,
+    roles: scopeValues(initiators, 'role'),
+    users: initiators.some((entry) => entry.type === 'env'),
+    applicant: false,
+    people: startUsers(env),
+    ...(initiators.some((entry) => !['role', 'env'].includes(entry.type))
+      ? scopeStep('start', initiators)
+      : {}),
+  };
+  const nodes = columnNodes(flow).flatMap((node): PeopleStep[] => {
+    if (node.type === 'branch') return [];
+    const branch = branches.get(node.key);
+    const common = {
+      key: node.key,
+      type: node.type,
+      name: nodeName(t, node, text),
+      ...(branch ? { branch } : {}),
+      people: nodeUsers(env, node.key),
+    };
+    if (node.type === 'cc')
+      return [
+        {
+          ...common,
+          anyOf: true,
+          roles: scopeValues(node.to, 'role'),
+          users: node.to.some((to) => to.type === 'env'),
+          ...(node.to.some(
+            (entry) => !['role', 'env', 'applicant'].includes(entry.type),
+          )
+            ? scopeStep(
+                node.key,
+                node.to.filter((entry) => entry.type !== 'applicant'),
+              )
+            : {}),
+          applicant: node.to.some((to) => to.type === 'applicant'),
+        },
+      ];
+    const entries = [node.assignee].flat();
+    const entry = entries.length === 1 ? entries[0] : { type: 'mixed' };
+    return [
+      {
+        ...common,
+        anyOf: false,
+        roles: scopeValues(entries, 'role'),
+        users: entry.type === 'env',
+        applicant: entry.type === 'applicant',
+        assignee:
+          entry.type === 'env'
+            ? 'users'
+            : entry.type === 'role' || entry.type === 'applicant'
+              ? entry.type
+              : 'scope',
+        mode: settlementMode(node),
+        sequential: isSequential(node),
+        node,
+        ...(!['env', 'role', 'applicant'].includes(entry.type)
+          ? scopeStep(node.key, entries)
+          : {}),
+      },
+    ];
+  });
+  return [start, ...nodes];
+}
+
+/** Whether the step finds anyone, as far as the designer options tell. */
+export function peopleState(
+  step: PeopleStep,
+  members: (role: string) => RoleMembers | undefined,
+): PeopleState {
+  if (step.allUsers || step.assignee === 'applicant') return 'set';
+  if (
+    step.scope?.some(
+      (condition) => condition.type !== 'role' && condition.type !== 'users',
+    )
+  )
+    return 'set';
+  const people = step.users ? step.people.length : 0;
+  const empty =
+    step.roles.length > 0 &&
+    step.roles.every((role) => members(role)?.total === 0);
+  if (step.anyOf) {
+    if (!step.roles.length && !people && !step.applicant) return 'missing';
+    if (empty && !people && !step.applicant) return 'roleEmpty';
+    return 'set';
+  }
+  if (step.assignee === 'users') return people ? 'set' : 'missing';
+  if (step.assignee === 'role' && empty) return 'roleEmpty';
+  return 'role';
+}
+
+/** The env.json change that gives the step these people. */
+export function peoplePatch(
+  key: string,
+  people: readonly ApprovalUserRef[],
+): EnvPatch {
+  const users = people.length ? people.map((person) => person.id) : null;
+  return key === 'start'
+    ? { start: { users } }
+    : { nodes: { [key]: { users } } };
+}
+
+/** Everyone a step names by person, each once, for the chooser's suggestions and the replacement. */
+export function namedPeople(steps: readonly PeopleStep[]): ApprovalUserRef[] {
+  const seen = new Map<string, ApprovalUserRef>();
+  for (const step of steps)
+    if (step.users && !step.inline)
+      for (const person of step.people)
+        if (!seen.has(person.id)) seen.set(person.id, person);
+  return [...seen.values()];
+}
+
+/** The steps that name the person specifically. */
+export const stepsWith = (
+  steps: readonly PeopleStep[],
+  id: string,
+): PeopleStep[] =>
+  steps.filter(
+    (step) =>
+      !step.inline &&
+      step.users &&
+      step.people.some((person) => person.id === id),
+  );
+
+/** One env.json change that puts `to` where `from` is, keeping the order and naming nobody twice. */
+export function replacePatch(
+  steps: readonly PeopleStep[],
+  from: string,
+  to: ApprovalUserRef,
+): EnvPatch {
+  let start: EnvPatch['start'];
+  const nodes: Record<string, { users: string[] | null }> = {};
+  const scopes: Record<string, UserScopeCondition[]> = {};
+  for (const step of stepsWith(steps, from)) {
+    if (step.scope) {
+      scopes[step.key] = step.scope.map((condition) =>
+        condition.type === 'users'
+          ? {
+              ...condition,
+              params: {
+                ...(condition.params as object),
+                userIds: [
+                  ...new Set(
+                    scopeValues([condition], 'users').map((id) =>
+                      id === from ? to.id : id,
+                    ),
+                  ),
+                ],
+              },
+            }
+          : condition,
+      );
+      continue;
+    }
+    const ids: string[] = [];
+    for (const person of step.people) {
+      const id = person.id === from ? to.id : person.id;
+      if (!ids.includes(id)) ids.push(id);
+    }
+    if (step.key === 'start') start = { users: ids };
+    else nodes[step.key] = { users: ids };
+  }
+  return {
+    ...(Object.keys(scopes).length ? { scopes } : {}),
+    ...(start ? { start } : {}),
+    ...(Object.keys(nodes).length ? { nodes } : {}),
+  };
+}
+
+export function assignmentFieldNames(
+  scopeType: string,
+  flow: Flow | undefined,
+  env: ApprovalEnvView | undefined,
+): ReadonlySet<string | undefined> {
+  return new Set(
+    (flow ? columnNodes(flow) : []).flatMap((node) => {
+      if (node.type === 'branch') return [];
+      const entries = node.type === 'cc' ? node.to : [node.assignee].flat();
+      return entries
+        .flatMap((entry) =>
+          entry.type === 'envScope' ? (env?.scopes?.[node.key] ?? []) : [entry],
+        )
+        .filter((entry) => entry.type === scopeType)
+        .map((entry) => (entry.params as { field?: string })?.field);
+    }),
+  );
+}

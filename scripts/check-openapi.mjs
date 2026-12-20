@@ -35,7 +35,13 @@ const httpMethods = [
 export function templateTargets(root = repositoryRoot) {
   const template = (name) =>
     path.join(root, 'packages/templates', `app-template-${name}`);
-  return [{ name: 'default', appDir: template('default') }];
+  return [
+    {
+      name: 'default',
+      appDir: template('default'),
+      extend: path.join(root, 'scripts/openapi-approvals.mjs'),
+    },
+  ];
 }
 
 /** Every documented operation in the document, as `{ operation, operationId, tags, summary, security, cli }`. */

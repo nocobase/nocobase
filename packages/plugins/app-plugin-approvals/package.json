@@ -1,0 +1,368 @@
+{
+  "name": "@nocobase/app-plugin-approvals",
+  "displayName": "Approvals",
+  "description": "Approval flows with their own form fields: versioned definitions, engine, todo center and repository delivery.",
+  "nocobase": {
+    "pluginPolicy": "preinstall-only",
+    "title": {
+      "en-US": "Approvals",
+      "zh-CN": "审批"
+    },
+    "description": {
+      "en-US": "Approvals with their own form fields: versioned definitions, a todo center and repository delivery.",
+      "zh-CN": "发起和处理审批：带版本的审批定义、待办中心与仓库编排交付。"
+    },
+    "ejectable": {
+      "client": {
+        "approvals": "client/pages/center/layout.tsx",
+        "approvals-pending": "client/pages/center/tasks.tsx",
+        "approvals-done": "client/pages/center/tasks.tsx",
+        "approvals-mine": "client/pages/center/tasks.tsx",
+        "approvals-cc": "client/pages/center/tasks.tsx",
+        "approvals-new": "client/pages/center/start.tsx",
+        "approvals-new-form": "client/pages/center/start-form.tsx",
+        "approvals-document": "client/pages/center/document.tsx",
+        "approvals-admin": "client/pages/admin/home.tsx",
+        "approvals-admin-list": "client/pages/admin/documents.tsx",
+        "approvals-admin-item": "client/pages/center/document.tsx",
+        "approvals-admin-flows": "client/pages/admin/list.tsx",
+        "approvals-designer-home": "client/pages/admin/version-page.tsx",
+        "approvals-designer-version": "client/pages/admin/version-page.tsx",
+        "approvals-designer": "client/pages/admin/version-page.tsx"
+      },
+      "server": {
+        "approvalFlowsListFunctions": "server/routes/center/list-functions.ts",
+        "approvalFlowsPrecheckDocument": "server/routes/center/precheck-document.ts",
+        "approvalFlowsListTasks": "server/routes/center/list-tasks.ts",
+        "approvalFlowsCountTasks": "server/routes/center/count-tasks.ts",
+        "approvalFlowsListTaskGroups": "server/routes/center/list-task-groups.ts",
+        "approvalFlowsListPeople": "server/routes/center/list-people.ts",
+        "approvalFlowsApproveTask": "server/routes/center/approve-task.ts",
+        "approvalFlowsRejectTask": "server/routes/center/reject-task.ts",
+        "approvalFlowsCompleteTask": "server/routes/center/complete-task.ts",
+        "approvalFlowsReturnTask": "server/routes/center/return-task.ts",
+        "approvalFlowsMarkReadTask": "server/routes/center/mark-read-task.ts",
+        "approvalFlowsListDocuments": "server/routes/center/list-documents.ts",
+        "approvalFlowsListRelationOptions": "server/routes/center/list-relation-options.ts",
+        "approvalFlowsUploadAttachment": "server/routes/attachments/upload-attachment.ts",
+        "approvalFlowsDownloadAttachment": "server/routes/attachments/download-attachment.ts",
+        "approvalFlowsListDocumentEvents": "server/routes/center/list-document-events.ts",
+        "approvalFlowsGetDocument": "server/routes/center/get-document.ts",
+        "approvalFlowsUpdateDocument": "server/routes/center/update-document.ts",
+        "approvalFlowsDeleteDocument": "server/routes/center/delete-document.ts",
+        "approvalFlowsSubmitDocument": "server/routes/center/submit-document.ts",
+        "approvalFlowsResubmitDocument": "server/routes/center/resubmit-document.ts",
+        "approvalFlowsWithdrawDocument": "server/routes/center/withdraw-document.ts",
+        "approvalFlowsCancelDocument": "server/routes/center/cancel-document.ts",
+        "approvalFlowsTerminateDocument": "server/routes/center/terminate-document.ts",
+        "approvalFlowsCommentDocument": "server/routes/center/comment-document.ts",
+        "approvalFlowsExecuteAction": "server/routes/center/execute-action.ts",
+        "approvalFlowsListFlows": "server/routes/center/list-flows.ts",
+        "approvalFlowsGetStartForm": "server/routes/center/get-start-form.ts",
+        "approvalFlowsPreviewPath": "server/routes/center/preview-path.ts",
+        "approvalFlowsCreateDocument": "server/routes/center/create-document.ts",
+        "approvalFlowsListFields": "server/routes/management/list-fields.ts",
+        "approvalFlowsGetFlow": "server/routes/management/get-flow.ts",
+        "approvalFlowsDeleteFlow": "server/routes/management/delete-flow.ts",
+        "approvalFlowsEditVersionEnv": "server/routes/management/edit-version-env.ts",
+        "approvalFlowsListDeliveries": "server/routes/management/list-deliveries.ts",
+        "approvalFlowsListVersions": "server/routes/management/list-versions.ts",
+        "approvalFlowsGetVersion": "server/routes/management/get-version.ts",
+        "approvalFlowsDeleteVersion": "server/routes/management/delete-version.ts",
+        "approvalFlowsActivateVersion": "server/routes/management/activate-version.ts",
+        "approvalFlowsGetSettings": "server/routes/management/get-settings.ts",
+        "approvalFlowsPatchSettings": "server/routes/management/patch-settings.ts",
+        "approvalFlowsListInitiators": "server/routes/management/list-initiators.ts",
+        "approvalFlowsListRoles": "server/routes/management/list-roles.ts",
+        "approvalFlowsListNoticeTemplates": "server/routes/management/list-notice-templates.ts"
+      }
+    }
+  },
+  "version": "3.0.0-beta.0",
+  "type": "module",
+  "prettier": "@nocobase/dev-config/prettier",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "sideEffects": false,
+  "exports": {
+    "./cli": {
+      "types": "./cli/index.ts",
+      "import": "./cli/index.ts"
+    },
+    "./cli/inspect": {
+      "types": "./cli/inspect.ts",
+      "import": "./cli/inspect.ts"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "import": "./server/index.ts"
+    },
+    "./server/tokens": {
+      "types": "./dist/server/tokens.d.ts",
+      "import": "./server/tokens.ts"
+    },
+    "./server/spi": {
+      "types": "./dist/server/spi.d.ts",
+      "import": "./server/spi.ts"
+    },
+    "./server/route-kit": {
+      "types": "./dist/server/route-kit.d.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client": {
+      "types": "./dist/client/index.d.ts",
+      "import": "./client/index.ts"
+    },
+    "./client/designer": {
+      "types": "./dist/client/designer/index.d.ts",
+      "import": "./client/designer/index.ts"
+    },
+    "./package.json": "./package.json",
+    "./hooks": {
+      "types": "./shared/hooks.ts",
+      "import": "./shared/hooks.ts"
+    },
+    "./client/pages/center/layout": {
+      "types": "./client/pages/center/layout-content.tsx",
+      "import": "./client/pages/center/layout-content.tsx"
+    },
+    "./client/pages/center/start": {
+      "types": "./client/pages/center/start-content.tsx",
+      "import": "./client/pages/center/start-content.tsx"
+    },
+    "./client/pages/center/start-form": {
+      "types": "./client/pages/center/start-form-content.tsx",
+      "import": "./client/pages/center/start-form-content.tsx"
+    },
+    "./client/pages/center/document": {
+      "types": "./client/pages/center/document-content.tsx",
+      "import": "./client/pages/center/document-content.tsx"
+    },
+    "./client/pages/admin/home": {
+      "types": "./client/pages/admin/home-content.tsx",
+      "import": "./client/pages/admin/home-content.tsx"
+    },
+    "./client/pages/admin/list": {
+      "types": "./client/pages/admin/list-content.tsx",
+      "import": "./client/pages/admin/list-content.tsx"
+    },
+    "./client/pages/admin/documents": {
+      "types": "./client/pages/admin/documents-content.tsx",
+      "import": "./client/pages/admin/documents-content.tsx"
+    },
+    "./client/pages/admin/version-page": {
+      "types": "./client/pages/admin/version-page-content.tsx",
+      "import": "./client/pages/admin/version-page-content.tsx"
+    },
+    "./definition": {
+      "types": "./dist/shared/definition.d.ts",
+      "import": "./shared/definition.ts"
+    }
+  },
+  "imports": {
+    "#components/*": {
+      "development": "./client/components/*.js",
+      "types": "./dist/client/components/*.d.ts",
+      "default": "./client/components/*.js"
+    },
+    "#hooks/*": {
+      "development": "./client/hooks/*.js",
+      "types": "./dist/client/hooks/*.d.ts",
+      "default": "./client/hooks/*.js"
+    },
+    "#lib/*": {
+      "development": "./client/lib/*.js",
+      "types": "./dist/client/lib/*.d.ts",
+      "default": "./client/lib/*.js"
+    },
+    "#extensions/*": {
+      "development": "./client/extensions/*.js",
+      "types": "./dist/client/extensions/*.d.ts",
+      "default": "./client/extensions/*.js"
+    }
+  },
+  "files": [
+    "reserved-approval-keys.json",
+    "client",
+    "server",
+    "shared",
+    "dist",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map",
+    "README.md",
+    "skills"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./cli": {
+        "types": "./dist/cli/index.d.ts",
+        "import": "./dist/cli/index.js"
+      },
+      "./cli/inspect": {
+        "types": "./dist/cli/inspect.d.ts",
+        "import": "./dist/cli/inspect.js"
+      },
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./server/tokens": {
+        "types": "./dist/server/tokens.d.ts",
+        "import": "./dist/server/tokens.js"
+      },
+      "./server/spi": {
+        "types": "./dist/server/spi.d.ts",
+        "import": "./dist/server/spi.js"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "import": "./client/index.ts"
+      },
+      "./client/designer": {
+        "types": "./dist/client/designer/index.d.ts",
+        "import": "./client/designer/index.ts"
+      },
+      "./package.json": "./package.json",
+      "./hooks": {
+        "types": "./dist/shared/hooks.d.ts",
+        "import": "./dist/shared/hooks.js"
+      },
+      "./client/pages/center/layout": {
+        "types": "./dist/client/pages/center/layout-content.d.ts",
+        "import": "./client/pages/center/layout-content.tsx"
+      },
+      "./client/pages/center/start": {
+        "types": "./dist/client/pages/center/start-content.d.ts",
+        "import": "./client/pages/center/start-content.tsx"
+      },
+      "./client/pages/center/start-form": {
+        "types": "./dist/client/pages/center/start-form-content.d.ts",
+        "import": "./client/pages/center/start-form-content.tsx"
+      },
+      "./client/pages/center/document": {
+        "types": "./dist/client/pages/center/document-content.d.ts",
+        "import": "./client/pages/center/document-content.tsx"
+      },
+      "./client/pages/admin/home": {
+        "types": "./dist/client/pages/admin/home-content.d.ts",
+        "import": "./client/pages/admin/home-content.tsx"
+      },
+      "./client/pages/admin/list": {
+        "types": "./dist/client/pages/admin/list-content.d.ts",
+        "import": "./client/pages/admin/list-content.tsx"
+      },
+      "./client/pages/admin/documents": {
+        "types": "./dist/client/pages/admin/documents-content.d.ts",
+        "import": "./client/pages/admin/documents-content.tsx"
+      },
+      "./client/pages/admin/version-page": {
+        "types": "./dist/client/pages/admin/version-page-content.d.ts",
+        "import": "./client/pages/admin/version-page-content.tsx"
+      },
+      "./definition": {
+        "types": "./dist/shared/definition.d.ts",
+        "import": "./dist/shared/definition.js"
+      }
+    },
+    "imports": {
+      "#components/*": "./client/components/*.js",
+      "#hooks/*": "./client/hooks/*.js",
+      "#lib/*": "./client/lib/*.js",
+      "#extensions/*": "./client/extensions/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && nocobase-db-manifests",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "dependencies": {
+    "ajv": "catalog:",
+    "esbuild": "catalog:",
+    "hono": "catalog:",
+    "quickjs-emscripten": "catalog:",
+    "typescript6": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "@base-ui/react": "catalog:",
+    "@nocobase/app-cli": "workspace:^",
+    "@nocobase/app-client": "workspace:^",
+    "@nocobase/app-plugin-authentication": "workspace:^",
+    "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-concurrency": "workspace:^",
+    "@nocobase/app-plugin-file": "workspace:^",
+    "@nocobase/app-plugin-notification": "workspace:^",
+    "@nocobase/app-plugin-users": "workspace:^",
+    "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
+    "@nocobase/db": "workspace:^",
+    "@nocobase/db-sqlite": "workspace:^",
+    "@nocobase/i18n": "workspace:^",
+    "@nocobase/lifecycle": "workspace:^",
+    "@nocobase/service-provider": "workspace:^",
+    "@oclif/core": "^4.14.0",
+    "@tanstack/react-query": "catalog:",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "^19.0.0",
+    "react-day-picker": "^10.0.1",
+    "react-router": "^7.0.0"
+  },
+  "devDependencies": {
+    "@base-ui/react": "catalog:",
+    "@nocobase/app-plugin-authentication": "workspace:*",
+    "@nocobase/app-plugin-notification": "workspace:*",
+    "@nocobase/app-plugin-notification-in-app": "workspace:*",
+    "@nocobase/app-plugin-notification-providers": "workspace:*",
+    "@nocobase/app-plugin-notification-web-push": "workspace:*",
+    "@nocobase/app-plugin-users": "workspace:*",
+    "@nocobase/app-testing": "workspace:*",
+    "@nocobase/db-sqlite": "workspace:*",
+    "@nocobase/dev-config": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
+    "jsdom": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "prettier": "catalog:",
+    "react-dom": "catalog:",
+    "react-router": "catalog:",
+    "shadcn": "catalog:",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@nocobase/app-plugin-concurrency": {
+      "optional": true
+    },
+    "@nocobase/app-plugin-notification": {
+      "optional": true
+    },
+    "@nocobase/db-sqlite": {
+      "optional": true
+    }
+  }
+}

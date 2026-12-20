@@ -1,0 +1,1141 @@
+import { useApprovalSlots, type AdminQueue } from '../../extensions/slots.js';
+/**
+ * The approvals table (ui.md 5.15), shared by approval management's approvals tab and an approval's documents tab
+ * (5.11). One toolbar holds the tabs with their counts (in flight, returned, finished, all and, for administrators with
+ * `documents/manage`, the queues installed extensions add at `?status=<box>`), the search
+ * over the number, the title and the applicant, the approval and version filters and the order. A desktop shows a table by
+ * page; a phone shows cards with "load more" and moves the filters into a bottom sheet. The state lives in the URL, so
+ * going back from a document's page restores the view.
+ */
+import {
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+  type UseInfiniteQueryResult,
+} from '@tanstack/react-query';
+import { cn } from 'cn';
+import { ChevronRight, Clock, ListFilter, Search } from 'lucide-react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
+
+import { ApprovalMark } from '#components/approval-mark';
+import { People } from '#components/person-name';
+import { StatusBadge } from '#components/status-badge';
+import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '#components/ui/empty';
+import { Input } from '#components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
+import {
+  Sheet,
+  SheetContent,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from '#components/ui/sheet';
+import { Skeleton } from '#components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '#components/ui/table';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { useApprovalApi } from '#hooks/use-approval-api';
+import { useFlowAccess } from '#hooks/use-flow-access';
+import { useManagementApi } from '#hooks/use-management-api';
+import { useIsMobile } from '#hooks/use-mobile';
+import { useTaskCounts } from '#hooks/use-task-counts';
+import { errorMessage } from '#lib/errors';
+import { formatTime, formatWaited, olderThan } from '#lib/format';
+import { useApprovalFlowsTranslation } from '#lib/i18n';
+import type {
+  ApprovalDocumentSummary,
+  ApprovalTaskListItem,
+  DocumentCounts,
+  DocumentPage,
+  DocumentSort,
+} from '../../../shared/views.js';
+import { adminDocumentPagePath } from './paths.js';
+import type { DocumentLinkState } from '../center/shared.js';
+import {
+  ADMIN_DOCUMENTS_QUERY_KEY,
+  DOCUMENT_TABS,
+  sortsOf,
+  statusesOf,
+  type DocumentTab,
+} from './documents-tabs.js';
+
+const ALL = '__all__';
+
+const PAGE_SIZE = 20;
+const ATTENTION_PAGE_SIZE = 5;
+/** In flight longer than this reads as late. */
+const LATE_AFTER = 3 * 24 * 60 * 60 * 1000;
+
+const LIVE = new Set(['running', 'returned']);
+
+function isPlainLeftClick(event: MouseEvent): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+type Update = (next: Record<string, string | undefined>) => void;
+
+interface View {
+  readonly tab: DocumentTab;
+  readonly sort: DocumentSort;
+  readonly approvalKey: string;
+  readonly versionNo: number | undefined;
+  readonly q: string;
+  readonly page: number;
+  /** The approval filter is fixed (an approval's documents tab). */
+  readonly fixed: boolean;
+  /** The extension queue the page shows instead of documents (`?status=<box>`). */
+  readonly queue: AdminQueue | undefined;
+}
+
+export function DocumentsTable({
+  approvalKey: fixedKey,
+  defaultVersionNo,
+  actions,
+}: {
+  /** Set on an approval's documents tab: the approval filter is fixed and the version filter always shows. */
+  approvalKey?: string;
+  /** The version filter until another is chosen, such as the version a page shows; "All" is then kept in the link. */
+  defaultVersionNo?: number;
+  /** Ends the toolbar on a desktop, such as "open in documents management". */
+  actions?: ReactNode;
+}): ReactElement {
+  const access = useFlowAccess();
+  const { adminQueues } = useApprovalSlots();
+  const api = useApprovalApi();
+  const { i18n } = useApprovalFlowsTranslation();
+  const mobile = useIsMobile();
+  const [search, setSearch] = useSearchParams();
+  const requested = search.get('state') as DocumentTab | null;
+  const tab: DocumentTab =
+    requested && DOCUMENT_TABS.includes(requested) ? requested : 'running';
+  const sorts = sortsOf(tab);
+  const requestedSort = search.get('sort') as DocumentSort | null;
+  const view: View = {
+    tab,
+    sort:
+      requestedSort && sorts.includes(requestedSort) ? requestedSort : sorts[0],
+    approvalKey: fixedKey ?? search.get('approval') ?? '',
+    versionNo:
+      search.get('docVersion') === ALL
+        ? undefined
+        : Number(search.get('docVersion')) || defaultVersionNo,
+    q: search.get('q') ?? '',
+    page: mobile ? 1 : Math.max(1, Number(search.get('page')) || 1),
+    fixed: fixedKey !== undefined,
+    queue: access.manage
+      ? adminQueues.find((queue) => queue.box === search.get('status'))
+      : undefined,
+  };
+  const update: Update = (next) => {
+    const params = new URLSearchParams(search);
+    for (const [name, value] of Object.entries(next))
+      if (value) params.set(name, value);
+      else params.delete(name);
+    // Without a version in the link the default one applies, so "All" has to be written down.
+    if ('docVersion' in next && !next.docVersion && defaultVersionNo)
+      params.set('docVersion', ALL);
+    if (!('page' in next)) params.delete('page');
+    setSearch(params, { replace: true });
+  };
+  const status = statusesOf(tab);
+  const query = useInfiniteQuery({
+    queryKey: [
+      ...ADMIN_DOCUMENTS_QUERY_KEY,
+      i18n.language,
+      tab,
+      view.sort,
+      view.approvalKey,
+      view.versionNo,
+      view.q,
+      mobile ? 'more' : view.page,
+    ],
+    initialPageParam: view.page,
+    queryFn: ({ pageParam }) =>
+      api.documents({
+        locale: i18n.language,
+        page: pageParam,
+        pageSize: PAGE_SIZE,
+        sort: view.sort,
+        ...(status ? { status } : {}),
+        ...(view.approvalKey ? { approvalKey: view.approvalKey } : {}),
+        ...(view.versionNo ? { versionNo: view.versionNo } : {}),
+        ...(view.q ? { q: view.q } : {}),
+      }),
+    getNextPageParam: (last) =>
+      last.meta.page * last.meta.pageSize < last.meta.total
+        ? last.meta.page + 1
+        : undefined,
+    placeholderData: (previous) => previous,
+  });
+  const counts = query.data?.pages[0]?.meta.counts;
+  return (
+    <div className='flex flex-col gap-3'>
+      <Toolbar
+        view={view}
+        counts={counts}
+        sorts={sorts}
+        actions={actions}
+        onChange={update}
+      />
+      {view.queue ? (
+        <QueueList
+          queue={view.queue}
+          approvalKey={view.approvalKey}
+          fixed={view.fixed}
+        />
+      ) : (
+        <DocumentList
+          view={view}
+          query={query}
+          onChange={update}
+          onPage={(next) => update({ page: next > 1 ? String(next) : '' })}
+        />
+      )}
+    </div>
+  );
+}
+
+function useOpenDocument(): (
+  documentId: string,
+  op?: DocumentLinkState['op'],
+) => void {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return (documentId, op) => {
+    const state: DocumentLinkState = {
+      from: `${location.pathname}${location.search}`,
+      ...(op ? { op } : {}),
+    };
+    void navigate(adminDocumentPagePath(documentId), { state });
+  };
+}
+
+/** "Approval, #no, applicant submitted at", without the approval on its own tab. */
+function subline(
+  t: ReturnType<typeof useApprovalFlowsTranslation>['t'],
+  document: ApprovalDocumentSummary,
+  { approval, applicant }: { approval: boolean; applicant: boolean },
+): string {
+  return [
+    approval ? document.name : null,
+    document.refKey ? document.refKey : null,
+    document.startedAt
+      ? applicant && document.initiator
+        ? t('admin.documents.submittedBy', {
+            name: document.initiator.nickname,
+            time: formatTime(document.startedAt).text,
+          })
+        : t('admin.documents.submittedAt', {
+            time: formatTime(document.startedAt).text,
+          })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+// --- Waiting for a handler -------------------------------------------------------------------------------------------
+
+function QueueList({
+  queue,
+  approvalKey,
+  fixed,
+}: {
+  approvalKey: string;
+  fixed: boolean;
+  queue: AdminQueue;
+}): ReactElement | null {
+  const { t } = useApprovalFlowsTranslation();
+  const api = useApprovalApi();
+  const counts = useTaskCounts();
+  const Queue = queue.render;
+  const mobile = useIsMobile();
+  const open = useOpenDocument();
+  const query = useInfiniteQuery({
+    queryKey: [...ADMIN_DOCUMENTS_QUERY_KEY, queue.box, approvalKey],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) =>
+      api.tasks({
+        box: queue.box,
+        pageSize: ATTENTION_PAGE_SIZE,
+        ...(pageParam ? { pageToken: pageParam } : {}),
+        ...(approvalKey ? { approvalKey } : {}),
+      }),
+    getNextPageParam: (last) => last.meta.nextPageToken,
+  });
+  const items: ApprovalTaskListItem[] =
+    query.data?.pages.flatMap((entry) => entry.data) ?? [];
+  if (query.isPending) return <Loading />;
+  if (query.isError)
+    return <Failed error={query.error} retry={() => void query.refetch()} />;
+
+  const total = approvalKey
+    ? items.length
+    : Math.max(items.length, counts?.[queue.box] ?? 0);
+  const more = query.hasNextPage ? (
+    <Button
+      variant='ghost'
+      size='sm'
+      className='self-center'
+      disabled={query.isFetchingNextPage}
+      onClick={() => void query.fetchNextPage()}
+    >
+      {t('center.list.loadMore')}
+    </Button>
+  ) : null;
+  return (
+    <Queue
+      items={items}
+      open={open}
+      fixed={fixed}
+      mobile={mobile}
+      total={total}
+      more={more}
+      hasMore={query.hasNextPage}
+      filtered={!!approvalKey}
+      subline={(document, parts) => subline(t, document, parts)}
+      formatWaited={(since) => formatWaited(t, since)}
+    />
+  );
+}
+
+// --- Toolbar ---------------------------------------------------------------------------------------------------------
+
+/**
+ * The approval and version filters. Their options are read from approval management, which needs
+ * `approvalFlows.flows/view`: without it the filters are not offered and nothing is requested.
+ */
+function useFilterOptions(view: View): {
+  /** Whether the approval and version filters are offered. */
+  filterable: boolean;
+  approvals: { value: string; label: string }[];
+  versions: { value: string; label: string }[];
+} {
+  const { t } = useApprovalFlowsTranslation();
+  const management = useManagementApi();
+  const filterable = useFlowAccess().view;
+  const flows = useQuery({
+    queryKey: ['approvalFlows', 'list'],
+    queryFn: () => management.list(),
+    enabled: filterable && !view.fixed,
+  });
+  const versions = useQuery({
+    queryKey: ['approvalFlows', 'versions', view.approvalKey, 'all'],
+    queryFn: () => management.versions(view.approvalKey, { pageSize: 100 }),
+    enabled: filterable && Boolean(view.approvalKey),
+  });
+  return useMemo(
+    () => ({
+      filterable,
+      approvals: [
+        { value: ALL, label: t('center.filters.allApprovals') },
+        ...(flows.data?.flows ?? []).map((flow) => ({
+          value: flow.key,
+          label: flow.name,
+        })),
+      ],
+      versions: [
+        { value: ALL, label: t('admin.documents.allVersions') },
+        ...(versions.data?.data ?? []).map((version) => ({
+          value: String(version.no),
+          label: `V${version.no}`,
+        })),
+      ],
+    }),
+    [filterable, flows.data, versions.data, t],
+  );
+}
+
+/** The search box: it follows the URL and writes back 300 ms after typing stops. */
+function SearchBox({
+  q,
+  onChange,
+  className,
+}: {
+  q: string;
+  onChange: Update;
+  className?: string;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const [text, setText] = useState(q);
+  const [shownQ, setShownQ] = useState(q);
+  if (shownQ !== q) {
+    setShownQ(q);
+    setText(q);
+  }
+  useEffect(() => {
+    if (text.trim() === q) return undefined;
+    const timer = setTimeout(() => onChange({ q: text.trim() }), 300);
+    return () => clearTimeout(timer);
+  }, [text, q, onChange]);
+  return (
+    <div className={cn('relative', className)}>
+      <Search
+        aria-hidden
+        className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+      />
+      <Input
+        type='search'
+        className='pl-8'
+        value={text}
+        placeholder={t('admin.documents.search')}
+        aria-label={t('admin.documents.search')}
+        onChange={(event) => setText(event.target.value)}
+      />
+    </div>
+  );
+}
+
+function Toolbar({
+  view,
+  counts,
+  sorts,
+  actions,
+  onChange,
+}: {
+  view: View;
+  counts: DocumentCounts | undefined;
+  sorts: readonly DocumentSort[];
+  actions: ReactNode;
+  onChange: Update;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const mobile = useIsMobile();
+  const options = useFilterOptions(view);
+  const access = useFlowAccess();
+  const { adminQueues } = useApprovalSlots();
+  const queues = access.manage ? adminQueues : [];
+  const taskCounts = useTaskCounts();
+  const tabs = (
+    <Tabs
+      value={view.queue ? view.queue.box : view.tab}
+      onValueChange={(value) =>
+        onChange(
+          queues.some((queue) => queue.box === value)
+            ? { status: String(value), state: undefined, sort: undefined }
+            : {
+                status: undefined,
+                state: value === 'running' ? undefined : String(value),
+                sort: undefined,
+              },
+        )
+      }
+    >
+      <TabsList>
+        {DOCUMENT_TABS.map((entry) => (
+          <TabsTrigger key={entry} value={entry} className='px-2.5'>
+            {t(`admin.documents.tabs.${entry}`)}
+            {counts ? (
+              <span className='text-xs font-normal text-muted-foreground tabular-nums'>
+                {counts[entry]}
+              </span>
+            ) : null}
+          </TabsTrigger>
+        ))}
+        {queues.map((queue) => (
+          <TabsTrigger key={queue.box} value={queue.box} className='px-2.5'>
+            {queue.label}
+            {taskCounts?.[queue.box] ? (
+              <span className='text-xs font-normal text-destructive tabular-nums'>
+                {taskCounts[queue.box]}
+              </span>
+            ) : null}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  );
+  // Queue tasks filter by approval only.
+  if (view.queue)
+    return (
+      <div className='flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between'>
+        <div className='-mx-4 overflow-x-auto px-4 xl:mx-0 xl:px-0'>{tabs}</div>
+        {(!view.fixed && options.filterable) || actions ? (
+          <div className='flex flex-wrap items-center gap-2'>
+            {view.fixed || !options.filterable ? null : (
+              <Select
+                items={options.approvals}
+                value={view.approvalKey || ALL}
+                onValueChange={(value) =>
+                  onChange({
+                    approval:
+                      value && value !== ALL ? String(value) : undefined,
+                  })
+                }
+              >
+                <SelectTrigger
+                  className='w-40'
+                  aria-label={t('center.filters.approval')}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {options.approvals.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {actions}
+          </div>
+        ) : null}
+      </div>
+    );
+  if (mobile)
+    return (
+      <>
+        <div className='-mx-4 overflow-x-auto px-4'>{tabs}</div>
+        <div className='flex gap-2'>
+          <SearchBox q={view.q} onChange={onChange} className='flex-1' />
+          <FilterSheet
+            view={view}
+            sorts={sorts}
+            options={options}
+            onChange={onChange}
+          />
+          {actions}
+        </div>
+      </>
+    );
+  const sortItems = sorts.map((sort) => ({
+    value: sort,
+    label: t(`admin.documents.sort.${sort}`),
+  }));
+  return (
+    <div className='flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between'>
+      {tabs}
+      <div className='flex flex-wrap items-center gap-2'>
+        <SearchBox
+          q={view.q}
+          onChange={onChange}
+          className='min-w-48 flex-1 sm:w-60 sm:flex-none'
+        />
+        {view.fixed || !options.filterable ? null : (
+          <Select
+            items={options.approvals}
+            value={view.approvalKey || ALL}
+            onValueChange={(value) =>
+              onChange({
+                approval: value && value !== ALL ? String(value) : undefined,
+                docVersion: undefined,
+              })
+            }
+          >
+            <SelectTrigger
+              className='w-40'
+              aria-label={t('center.filters.approval')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.approvals.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+        {view.approvalKey && options.filterable ? (
+          <Select
+            items={options.versions}
+            value={view.versionNo ? String(view.versionNo) : ALL}
+            onValueChange={(value) =>
+              onChange({
+                docVersion: value && value !== ALL ? String(value) : undefined,
+              })
+            }
+          >
+            <SelectTrigger
+              className='w-32'
+              aria-label={t('admin.documents.version')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {options.versions.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : null}
+        <Select
+          items={sortItems}
+          value={view.sort}
+          onValueChange={(value) =>
+            onChange({
+              sort: value && value !== sorts[0] ? String(value) : undefined,
+            })
+          }
+        >
+          <SelectTrigger
+            className='w-36'
+            aria-label={t('admin.documents.sort.label')}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {sortItems.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {actions}
+      </div>
+    </div>
+  );
+}
+
+/** A phone's filters (ui.md 4.5): the approval, the version and the order as chips in a bottom sheet. */
+function FilterSheet({
+  view,
+  sorts,
+  options,
+  onChange,
+}: {
+  view: View;
+  sorts: readonly DocumentSort[];
+  options: ReturnType<typeof useFilterOptions>;
+  onChange: Update;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const [open, setOpen] = useState(false);
+  const active =
+    (view.fixed || !view.approvalKey ? 0 : 1) +
+    (view.versionNo ? 1 : 0) +
+    (view.sort !== sorts[0] ? 1 : 0);
+  const chips = (
+    label: string,
+    items: readonly { value: string; label: string }[],
+    value: string,
+    pick: (value: string) => void,
+  ) => (
+    <div className='flex flex-col gap-2'>
+      <div className='text-sm font-medium'>{label}</div>
+      <div className='flex flex-wrap gap-1.5'>
+        {items.map((item) => (
+          <Button
+            key={item.value}
+            size='sm'
+            variant={item.value === value ? 'default' : 'outline'}
+            aria-pressed={item.value === value}
+            onClick={() => pick(item.value)}
+          >
+            {item.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <>
+      <Button
+        variant='outline'
+        size='icon'
+        className='relative shrink-0'
+        aria-label={t('admin.documents.filters')}
+        onClick={() => setOpen(true)}
+      >
+        <ListFilter aria-hidden />
+        {active ? (
+          <Badge className='absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 tabular-nums'>
+            {active}
+          </Badge>
+        ) : null}
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side='bottom' className='max-h-[85dvh] overflow-y-auto'>
+          <SheetHeader>
+            <SheetTitle>{t('admin.documents.filters')}</SheetTitle>
+          </SheetHeader>
+          <div className='flex flex-col gap-4 px-4'>
+            {view.fixed || !options.filterable
+              ? null
+              : chips(
+                  t('center.filters.approval'),
+                  options.approvals,
+                  view.approvalKey || ALL,
+                  (value) =>
+                    onChange({
+                      approval: value !== ALL ? value : undefined,
+                      docVersion: undefined,
+                    }),
+                )}
+            {view.approvalKey && options.filterable
+              ? chips(
+                  t('admin.documents.version'),
+                  options.versions,
+                  view.versionNo ? String(view.versionNo) : ALL,
+                  (value) =>
+                    onChange({
+                      docVersion: value !== ALL ? value : undefined,
+                    }),
+                )
+              : null}
+            {chips(
+              t('admin.documents.sort.label'),
+              sorts.map((sort) => ({
+                value: sort,
+                label: t(`admin.documents.sort.${sort}`),
+              })),
+              view.sort,
+              (value) =>
+                onChange({ sort: value !== sorts[0] ? value : undefined }),
+            )}
+          </div>
+          <SheetFooter className='flex-row'>
+            <Button
+              variant='outline'
+              className='flex-1'
+              onClick={() =>
+                onChange({
+                  ...(view.fixed ? {} : { approval: undefined }),
+                  docVersion: undefined,
+                  sort: undefined,
+                })
+              }
+            >
+              {t('admin.documents.resetFilters')}
+            </Button>
+            <Button className='flex-1' onClick={() => setOpen(false)}>
+              {t('admin.documents.done')}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
+
+// --- The list --------------------------------------------------------------------------------------------------------
+
+function Loading(): ReactElement {
+  return (
+    <div className='space-y-2' aria-busy>
+      {[0, 1, 2].map((index) => (
+        <Skeleton key={index} className='h-12' />
+      ))}
+    </div>
+  );
+}
+
+function Failed({
+  error,
+  retry,
+}: {
+  error: unknown;
+  retry: () => void;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  return (
+    <Empty className='border'>
+      <EmptyHeader>
+        <EmptyTitle>{t('center.list.failed')}</EmptyTitle>
+        <EmptyDescription>{errorMessage(t, error)}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant='outline' onClick={retry}>
+          {t('center.list.retry')}
+        </Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
+/** Where a document in flight is and who holds it; red when nobody can. */
+function Where({
+  document,
+  compact = false,
+}: {
+  document: ApprovalDocumentSummary;
+  compact?: boolean;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const node =
+    document.status === 'returned'
+      ? t('admin.documents.returnedNode')
+      : (document.currentNodeName ?? '—');
+  const people = document.unassigned ? (
+    <span className='text-destructive'>{t('admin.documents.noAssignee')}</span>
+  ) : document.status === 'returned' ? (
+    document.initiator ? (
+      <People people={[document.initiator]} />
+    ) : null
+  ) : document.assignees?.length ? (
+    <People people={document.assignees} />
+  ) : null;
+  if (compact)
+    return (
+      <span className='min-w-0 truncate'>
+        {node}
+        {people ? <>, {people}</> : null}
+      </span>
+    );
+  return (
+    <>
+      <div className='truncate'>{node}</div>
+      {people ? (
+        <div className='truncate text-xs text-muted-foreground'>{people}</div>
+      ) : null}
+    </>
+  );
+}
+
+/** How long a document in flight has waited: amber after three days, red when nobody can handle it. */
+function Waited({
+  document,
+  icon = false,
+}: {
+  document: ApprovalDocumentSummary;
+  icon?: boolean;
+}): ReactElement | null {
+  const { t } = useApprovalFlowsTranslation();
+  const since =
+    document.waitingSince ?? document.lastActionAt ?? document.startedAt;
+  if (!LIVE.has(document.status) || !since) return null;
+  const late = olderThan(since, LATE_AFTER);
+  return (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1 tabular-nums',
+        document.unassigned
+          ? 'text-destructive'
+          : late
+            ? 'text-(--status-warning)'
+            : 'text-muted-foreground',
+      )}
+      title={formatTime(since).title}
+    >
+      {icon ? <Clock aria-hidden className='size-3.5' /> : null}
+      {formatWaited(t, since)}
+    </span>
+  );
+}
+
+function DocumentList({
+  view,
+  query,
+  onChange,
+  onPage,
+}: {
+  view: View;
+  query: UseInfiniteQueryResult<InfiniteData<DocumentPage>>;
+  onChange: Update;
+  onPage: (page: number) => void;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const mobile = useIsMobile();
+  const open = useOpenDocument();
+  if (query.isPending) return <Loading />;
+  if (query.isError)
+    return <Failed error={query.error} retry={() => void query.refetch()} />;
+  const first = query.data.pages[0];
+  const data = mobile
+    ? query.data.pages.flatMap((entry) => entry.data)
+    : first.data;
+  const { meta } = first;
+  const filtered = Boolean(
+    (!view.fixed && view.approvalKey) || view.versionNo || view.q,
+  );
+  if (!data.length && view.page === 1)
+    return filtered ? (
+      <Empty className='border'>
+        <EmptyHeader>
+          <EmptyTitle>{t('admin.documents.noMatches')}</EmptyTitle>
+          <EmptyDescription>
+            {t(
+              view.tab === 'all'
+                ? 'admin.documents.noMatchesHintAll'
+                : 'admin.documents.noMatchesHint',
+              { tab: t(`admin.documents.tabs.${view.tab}`) },
+            )}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent className='flex-row justify-center'>
+          {view.tab === 'all' ? null : (
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => onChange({ state: 'all', sort: undefined })}
+            >
+              {t('admin.documents.showAll')}
+            </Button>
+          )}
+          <Button
+            size='sm'
+            variant='ghost'
+            onClick={() =>
+              onChange({
+                q: undefined,
+                docVersion: undefined,
+                ...(view.fixed ? {} : { approval: undefined }),
+              })
+            }
+          >
+            {t('admin.documents.clearFilters')}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    ) : (
+      <Empty className='border'>
+        <EmptyHeader>
+          <EmptyTitle>{t(`admin.documents.empty.${view.tab}`)}</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
+    );
+  const busy = query.isFetching && !query.isFetchingNextPage;
+  if (mobile)
+    return (
+      <div className={cn('flex flex-col gap-2', busy && 'opacity-70')}>
+        <ul className='flex flex-col gap-2'>
+          {data.map((document) => {
+            const live = LIVE.has(document.status);
+            return (
+              <li key={document.id}>
+                <button
+                  type='button'
+                  className='flex w-full flex-col gap-1 rounded-lg border bg-card p-3 text-left text-sm'
+                  onClick={() => open(document.id)}
+                >
+                  <span className='flex items-start justify-between gap-2'>
+                    <span className='min-w-0 truncate font-medium'>
+                      {document.title}
+                    </span>
+                    <StatusBadge status={document.status} />
+                  </span>
+                  <span className='truncate text-xs text-muted-foreground'>
+                    {subline(t, document, {
+                      approval: !view.fixed,
+                      applicant: true,
+                    })}
+                  </span>
+                  <span className='flex items-center gap-2 text-xs'>
+                    {live ? (
+                      <>
+                        <Where document={document} compact />
+                        <span className='flex-1' />
+                        <Waited document={document} icon />
+                      </>
+                    ) : (
+                      <span className='text-muted-foreground'>
+                        {document.endedAt
+                          ? t('admin.documents.endedAt', {
+                              time: formatTime(document.endedAt).text,
+                            })
+                          : null}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {query.hasNextPage ? (
+          <Button
+            variant='outline'
+            disabled={query.isFetchingNextPage}
+            onClick={() => void query.fetchNextPage()}
+          >
+            {t('center.list.loadMore')}
+          </Button>
+        ) : null}
+        <p className='text-center text-xs text-muted-foreground'>
+          {t('admin.documents.shown', {
+            shown: data.length,
+            total: meta.total,
+          })}
+        </p>
+      </div>
+    );
+  const finished = view.tab === 'finished';
+  const pages = Math.max(1, Math.ceil(meta.total / meta.pageSize));
+  return (
+    <div
+      className={cn(
+        'overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10',
+        busy && 'opacity-70',
+      )}
+    >
+      <Table>
+        <TableHeader>
+          <TableRow className='bg-muted/40'>
+            <TableHead className='pl-4'>
+              {t('admin.documents.columns.document')}
+            </TableHead>
+            <TableHead>{t('admin.documents.columns.applicant')}</TableHead>
+            <TableHead>
+              {finished
+                ? t('admin.documents.columns.result')
+                : t('admin.documents.columns.where')}
+            </TableHead>
+            {finished ? null : (
+              <TableHead>{t('admin.documents.columns.waited')}</TableHead>
+            )}
+            <TableHead>{t('admin.documents.columns.version')}</TableHead>
+            <TableHead>{t('admin.documents.columns.status')}</TableHead>
+            <TableHead className='w-8' />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.map((document) => {
+            const live = LIVE.has(document.status);
+            const metaText = subline(t, document, {
+              approval: !view.fixed,
+              applicant: false,
+            });
+            const href = adminDocumentPagePath(document.id);
+            return (
+              <TableRow
+                key={document.id}
+                className='group cursor-pointer'
+                onClick={() => open(document.id)}
+              >
+                <TableCell className='max-w-96 py-3 pl-4'>
+                  <div className='flex min-w-0 items-center gap-2.5'>
+                    {view.fixed ? null : (
+                      <ApprovalMark name={document.name} icon={document.icon} />
+                    )}
+                    <div className='min-w-0'>
+                      <a
+                        href={href}
+                        className='block truncate font-medium hover:underline'
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (isPlainLeftClick(event)) {
+                            event.preventDefault();
+                            open(document.id);
+                          }
+                        }}
+                      >
+                        {document.title}
+                      </a>
+                      <div
+                        title={metaText}
+                        className='truncate text-xs text-muted-foreground'
+                      >
+                        {metaText}
+                      </div>
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>
+                  {document.initiator ? (
+                    <People people={[document.initiator]} />
+                  ) : (
+                    '—'
+                  )}
+                </TableCell>
+                <TableCell className='max-w-64'>
+                  {live ? (
+                    <Where document={document} />
+                  ) : (
+                    <span className='text-xs text-muted-foreground tabular-nums'>
+                      {document.endedAt
+                        ? t('admin.documents.endedAt', {
+                            time: formatTime(document.endedAt).text,
+                          })
+                        : '—'}
+                    </span>
+                  )}
+                </TableCell>
+                {finished ? null : (
+                  <TableCell>
+                    {live ? (
+                      <Waited document={document} />
+                    ) : (
+                      <span className='text-muted-foreground'>—</span>
+                    )}
+                  </TableCell>
+                )}
+                <TableCell className='text-muted-foreground'>
+                  {document.versionNo ? `V${document.versionNo}` : '—'}
+                </TableCell>
+                <TableCell>
+                  <StatusBadge status={document.status} />
+                </TableCell>
+                <TableCell className='pr-3 text-muted-foreground'>
+                  <ChevronRight
+                    aria-hidden
+                    className='size-4 opacity-0 transition-opacity group-hover:opacity-100'
+                  />
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      <nav
+        aria-label={t('center.list.pagination')}
+        className='flex flex-wrap items-center gap-2 border-t px-4 py-2 text-xs text-muted-foreground'
+      >
+        <span className='flex-1'>
+          {t('admin.documents.footer', { count: meta.total })}
+        </span>
+        {pages > 1 ? (
+          <div className='flex items-center gap-2'>
+            <Button
+              variant='outline'
+              size='sm'
+              disabled={view.page <= 1}
+              onClick={() => onPage(view.page - 1)}
+            >
+              {t('center.list.previous')}
+            </Button>
+            <span className='tabular-nums'>
+              {t('center.list.page', { page: view.page, pages })}
+            </span>
+            <Button
+              variant='outline'
+              size='sm'
+              disabled={view.page >= pages}
+              onClick={() => onPage(view.page + 1)}
+            >
+              {t('center.list.next')}
+            </Button>
+          </div>
+        ) : null}
+      </nav>
+    </div>
+  );
+}

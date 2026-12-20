@@ -1,0 +1,142 @@
+{
+  "$schema": "./flow.schema.json",
+  "start": {
+    "draft": true,
+    "initiators": [
+      { "type": "role", "params": { "roles": ["member"] } },
+      { "type": "role", "params": { "roles": ["purchaser"] } },
+      { "type": "env" }
+    ]
+  },
+  "settings": {
+    "withdraw": "beforeFirstAction",
+    "dedupe": true,
+    "onEmpty": "admin",
+    "onApplicant": "normal"
+  },
+  "nodes": [
+    {
+      "key": "mgr",
+      "type": "approve",
+      "name": "node.mgr",
+      "assignee": {
+        "type": "role",
+        "params": { "roles": ["dept-manager"] }
+      },
+      "actions": {
+        "approveNeedsComment": false,
+        "rejectNeedsComment": true,
+        "reject": true,
+        "return": ["applicant"],
+        "transfer": true,
+        "addSigner": false
+      }
+    },
+    {
+      "key": "g1",
+      "type": "branch",
+      "name": "gate.g1",
+      "branches": [
+        {
+          "key": "b1",
+          "name": "br.g1.b1",
+          "when": "values.total > 10000",
+          "nodes": [
+            {
+              "key": "ceo",
+              "type": "approve",
+              "name": "node.ceo",
+              "assignee": {
+                "type": "role",
+                "params": { "roles": ["gm"] }
+              },
+              "actions": {
+                "approveNeedsComment": false,
+                "rejectNeedsComment": true,
+                "reject": true,
+                "return": ["applicant"],
+                "transfer": true,
+                "addSigner": false
+              }
+            }
+          ]
+        },
+        {
+          "key": "b2",
+          "name": "br.g1.b2",
+          "when": "values.supplier == \"联想直营\"",
+          "nodes": [
+            {
+              "key": "it",
+              "type": "approve",
+              "name": "node.it",
+              "assignee": {
+                "type": "role",
+                "params": { "roles": ["it"] }
+              },
+              "actions": {
+                "approveNeedsComment": false,
+                "rejectNeedsComment": true,
+                "reject": true,
+                "return": ["applicant"],
+                "transfer": true,
+                "addSigner": false
+              }
+            }
+          ]
+        },
+        {
+          "key": "else",
+          "name": "br.g1.else",
+          "else": true,
+          "nodes": []
+        }
+      ]
+    },
+    {
+      "key": "fin",
+      "type": "approve",
+      "name": "node.fin",
+      "assignee": {
+        "type": "env"
+      },
+      "mode": "seq",
+      "actions": {
+        "approveNeedsComment": false,
+        "rejectNeedsComment": true,
+        "reject": true,
+        "return": ["applicant", "visited"],
+        "transfer": true,
+        "addSigner": "next"
+      }
+    },
+    {
+      "key": "office",
+      "type": "handle",
+      "name": "node.office",
+      "assignee": {
+        "type": "role",
+        "params": { "roles": ["office"] }
+      },
+      "actions": {
+        "doneNeedsComment": false,
+        "return": ["applicant", "previous", "visited"],
+        "transfer": true,
+        "addSigner": "back"
+      }
+    },
+    {
+      "key": "cc",
+      "type": "cc",
+      "name": "node.cc",
+      "to": [
+        {
+          "type": "env"
+        },
+        {
+          "type": "applicant"
+        }
+      ]
+    }
+  ]
+}

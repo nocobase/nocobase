@@ -333,7 +333,7 @@ export default class PluginRegister extends AppCommand {
         const replacement =
           packageName === '@nocobase/app-plugin-approval' ||
           packageName === '@nocobase/app-plugin-task-center'
-            ? 'Use @nocobase/app-plugin-approvals instead.'
+            ? 'Register @nocobase/app-plugin-approvals for new approvals. The Default template preinstalls it without enabling it. Existing approval data stays in the deprecated plugin.'
             : 'Check the plugin documentation for a supported replacement.';
         throw new CommandError(
           `${packageName} is deprecated and was not registered.`,

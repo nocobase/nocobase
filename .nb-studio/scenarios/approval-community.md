@@ -1,0 +1,127 @@
+---
+function: Approval version page without Pro
+---
+
+```json
+[
+  {
+    "key": "approvals.community-version-flow",
+    "title": "An administrator reviews the read-only flow of a repository-managed approval",
+    "expected": "The version page looks like the Pro designer: the header shows the approval's mark and name with the version switcher, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."
+  },
+  {
+    "key": "approvals.community-step-settings",
+    "title": "An administrator opens a step of the read-only flow to see its settings",
+    "expected": "The applicant is chosen first. The empty assignee policy reads Fail when omitted or explicitly set to fail. Choosing an approve, handle or CC step on the diagram, or its row in the node list (including a step inside a branch, listed under its branch), shows the Pro designer's node panel beside it with every control disabled: who may start, drafts and the rules of the whole approval for the applicant; the people, the approval method, what else is allowed and comment requirements for a step, with its field permissions on the Fields tab; and the recipients of a CC step. A condition is viewed on the diagram only: choosing it there shows each branch's condition and number of steps; the node list has no row for a condition, and switching to the list with a condition chosen shows the applicant instead."
+  },
+  {
+    "key": "approvals.community-fields-overview",
+    "title": "An administrator reviews the form fields of a version",
+    "expected": "The Form fields tab lists every field of the version as the Pro designer does, under its package title with its type, how the form shows it and whether it is required, nested fields under their field; a choice field lists its options under its name in the reader's language, such as Annual leave, Personal leave and Sick leave for the leave request's Leave type. The tab headings and texts are in the reader's language in each of the ten languages. Nothing on the tab adds, edits, imports or deletes a field."
+  },
+  {
+    "key": "approvals.community-start-form",
+    "title": "An administrator previews the default start form of a version",
+    "expected": "The Start form view of the Form fields tab shows the approval's name over the default form the applicant gets: the fields the start step may see, in the start form's order, with their default values and required marks, and a note that the form is generated from the form fields and their permissions at the start step. A field the start step cannot see is not shown. Typing in the form saves nothing, and nothing on the tab adds, edits, imports or deletes a field."
+  },
+  {
+    "key": "approvals.community-notifications-overview",
+    "title": "An administrator reviews who is notified for a version",
+    "expected": "The Notifications tab shows the same table as the Pro designer: the new task, copy, approved, rejected, returned and terminated events, each with its recipients, a checked box under each channel that sends it and where its text comes from; the reminder and missing assignee events Approvals Pro adds are not listed. Opening an event shows its title and body template for each channel with a preview, so opening Terminated shows the text the applicant gets when an administrator terminates the approval; where the application has customized a template, such as the new task's title, that text is shown, marked Application default, and the preview uses it, while the parts it leaves alone stay Built-in default. A version that sets its own channels says they take effect with Approvals Pro. The boxes are disabled, the templates cannot be edited, and there is no customize, insert variable, restore or copy action."
+  },
+  {
+    "key": "approvals.community-basic-info",
+    "title": "An administrator reviews the basic information of a version",
+    "expected": "The Basic information tab shows the same sections as the Pro designer: the applicant instructions beside a preview of how the approval appears under Start an approval, who can start it with how many people can start it now, and the approval display with its title template, summary fields and todo preview. Every control is disabled and there is no Save, whatever the person's approval permissions."
+  },
+  {
+    "key": "approvals.community-basic-frozen",
+    "title": "An administrator opens a version that already has approvals",
+    "expected": "The version reads the same as one without approvals: no lock notice, no Copy as new version and no read-only label."
+  },
+  {
+    "key": "approvals.community-pro-grants",
+    "title": "An application that had Approvals Pro restarts with only the community approvals plugin",
+    "expected": "The application starts and restarts with roles still granted the Approvals Pro handover action; the role editor lists it with a note that they take effect only with Approvals Pro, and the roles keep them.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-activate",
+    "title": "An administrator activates another version",
+    "expected": "After Activate version, that version is marked Current in the header's version switcher. A person without Manage approval flows sees no Activate version button.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-version-missing",
+    "title": "An administrator opens a link to a version that does not exist",
+    "expected": "The page says the version does not exist and offers a way back to the approval flows instead of an empty or loading page."
+  },
+  {
+    "key": "approvals.community-version-delete",
+    "title": "An administrator deletes an old version that nothing uses",
+    "expected": "In Version history, Delete version on an older version that is neither current nor used by any approval asks for confirmation, and after confirming, that version is gone from the list while the others remain. A person without the delete permission sees no Delete version in the version's actions.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-version-delete-blocked",
+    "title": "An administrator tries to delete a version that is still needed",
+    "expected": "In Version history, Delete version is disabled for the current version, with the note to enable another version first, and for a version used by an approval, with the note that it is referenced; both versions stay in the list."
+  },
+  {
+    "key": "approvals.community-documents",
+    "title": "An administrator reviews the approvals of one flow",
+    "expected": "The Items tab lists the approvals submitted on the version being viewed, with the same table as approval management, and choosing All in the version filter lists those of every version. A person who may not view approvals sees no Items tab.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-manage-grant",
+    "title": "An administrator grants a role the right to manage approvals",
+    "expected": "In the role editor, Approvals lists Manage approvals next to View all approvals, marked as a decision only a person makes, and no permission of the commercial edition appears. After saving, a person with that role sees Terminate on a running approval.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-terminate",
+    "title": "An approval manager terminates a running approval",
+    "expected": "Terminate asks for a reason and cannot be confirmed without one. After confirming, the approval shows Terminated, its history records the termination with the reason, and the applicant is notified. A person who may only view all approvals sees no Terminate button and is refused if they try anyway.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-admin-action",
+    "title": "An approval manager runs an administrator action on a running approval",
+    "expected": "On an approval whose step enables a custom action for administrators, a person who may manage approvals sees the action on the approval, and after running it the activity shows the entry with what was entered. A person who may only view all approvals sees no such action, and running it anyway is refused.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-transfer-own",
+    "title": "An assignee reviews an open task in Community",
+    "expected": "The task shows the available decisions without Transfer. The transfer endpoint returns 404 for both assignees and administrators.",
+    "permission": true
+  },
+  {
+    "key": "approvals.community-transfer-history",
+    "title": "A participant reviews a previous transfer after Pro is removed",
+    "expected": "The timeline names the original assignee and recipient for the transfer."
+  },
+  {
+    "key": "approvals.community-delete-source",
+    "title": "An administrator deletes a flow managed in Git",
+    "expected": "The confirmation warns that the next startup imports the flow again if its directory remains in Git."
+  },
+  {
+    "key": "approvals.community-options",
+    "title": "A developer checks available roles and hook data with the Community CLI",
+    "expected": "The options command lists roles and members, and data:options lists available connections, operations, collections, and fields."
+  },
+  {
+    "key": "approvals.community-api-key",
+    "title": "An integration reads Community approval flows with an API key",
+    "permission": true,
+    "expected": "A key with permission to view flows returns the flow list. A key without that permission receives an access denial."
+  },
+  {
+    "key": "approvals.community-agent",
+    "title": "An administrator checks approval access for agents in Community",
+    "expected": "The Skill library has no automatically installed approval skills. The online agent offers no approval commands and cannot receive approval actions."
+  }
+]
+```

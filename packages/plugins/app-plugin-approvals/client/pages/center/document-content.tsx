@@ -1,0 +1,1605 @@
+/**
+ * A document's page (ui.md 4.4), the target of every notification and list link. What it shows and which buttons it
+ * offers come from the server (`actions`, `myTasks[].allowed`, `fields[].permission`); the page only arranges them.
+ * A draft opens as its start form.
+ */
+import {
+  copyText,
+  usePageBreadcrumb,
+  useToaster,
+  useSubmission,
+} from '@nocobase/app-client';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import {
+  CheckCircle2,
+  ChevronDown,
+  CircleSlash,
+  CornerUpLeft,
+  MoreHorizontal,
+} from 'lucide-react';
+import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+
+import { CopyStatus } from './copy-status.js';
+import {
+  actionLabel,
+  buttons as actionRegistry,
+} from '../../action-buttons.js';
+import { ActionDialog, ExtensionDialog } from '#components/action-dialog';
+import { ButtonLink } from '#components/button-link';
+import { ApprovalForm } from '#components/approval-form';
+import { DefaultForm } from '#components/default-form';
+import { ApprovalMark } from '#components/approval-mark';
+
+import { FlowSteps } from '#components/flow-steps';
+import { FlowTimeline } from '#components/flow-timeline';
+import { useLeaveGuard } from '#components/leave-guard';
+import { People } from '#components/person-name';
+import { StatusBadge } from '#components/status-badge';
+import { Alert, AlertAction, AlertDescription } from '#components/ui/alert';
+import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '#components/ui/dropdown-menu';
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyTitle,
+} from '#components/ui/empty';
+import { Field, FieldLabel } from '#components/ui/field';
+import { Input } from '#components/ui/input';
+import { Skeleton } from '#components/ui/skeleton';
+import { Spinner } from '#components/ui/spinner';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { Textarea } from '#components/ui/textarea';
+import { useApprovalApi } from '#hooks/use-approval-api';
+import { useIsMobile } from '#hooks/use-mobile';
+import { useRequestId } from '#hooks/use-request-id';
+import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
+import type { ActionResult } from '#lib/api';
+import { firstAnswer, useApprovalSlots } from '#extensions/slots';
+import { useHistory } from '#extensions/history';
+import {
+  errorMessage,
+  errorReason,
+  errorStatus,
+  throwSubmissionError,
+  fieldViolations,
+  isNetworkError,
+} from '#lib/errors';
+import { returnedChanges } from '#lib/document-history';
+import { formatTime } from '#lib/format';
+import {
+  combineContributions,
+  type Operation,
+  type OperationInput,
+  type OperationKind,
+} from '#extensions/operations';
+import {
+  isEditable,
+  requiredErrors,
+  writableValues,
+  type FormValues,
+} from '#lib/form-values';
+import { useApprovalFlowsTranslation, type Translate } from '#lib/i18n';
+import type { ApprovalFormState } from '../../components/form-context.js';
+import type {
+  ApprovalDocument,
+  ApprovalEventView,
+  ApprovalFieldView,
+  ApprovalTaskView,
+} from '../../../shared/views.js';
+import {
+  CENTER_BOXES,
+  documentPagePath,
+  tasksPath,
+  type CenterBox,
+} from '../../paths.js';
+import {
+  DOCUMENT_QUERY_KEY,
+  MINE_QUERY_KEY,
+  TASKS_QUERY_KEY,
+  useCopyFocus,
+  type DocumentLinkState,
+} from './shared.js';
+import { StartForm } from './start-form-content.js';
+
+import { ADMIN_DOCUMENTS_PATH, ADMIN_PATH, adminPath } from '../admin/paths.js';
+
+const MAX_EVENT_PAGES = 20;
+
+function linkState(
+  value: unknown,
+  boxes: readonly string[],
+): DocumentLinkState | null {
+  if (!value || typeof value !== 'object') return null;
+  const { from, box, op, taskId } = value as Record<string, unknown>;
+  if (typeof from !== 'string' || !from.startsWith('/')) return null;
+  return {
+    from,
+    ...(typeof op === 'string' ? { op } : {}),
+    ...(typeof taskId === 'string' ? { taskId } : {}),
+    ...(typeof box === 'string' && boxes.includes(box)
+      ? { box: box as CenterBox }
+      : {}),
+  };
+}
+
+export default function ApprovalDocumentPage(): ReactElement {
+  const { id = '' } = useParams();
+  return <DocumentPage key={id} id={id} />;
+}
+
+function DocumentPage({ id }: { id: string }): ReactElement {
+  const { t, i18n } = useApprovalFlowsTranslation();
+  const { t: tGlobal } = useTranslation();
+  const api = useApprovalApi();
+  const location = useLocation();
+  const { centerNavItems } = useApprovalSlots();
+  const history = useHistory();
+  const source = linkState(location.state, [
+    ...CENTER_BOXES,
+    ...centerNavItems.map((item) => item.key),
+  ]);
+  const inAdmin = location.pathname.startsWith(ADMIN_PATH);
+  const back =
+    source?.from ?? (inAdmin ? ADMIN_DOCUMENTS_PATH : tasksPath('pending'));
+  // A registered source names itself, in its own namespace when it gives one.
+  const boxLabel = (box: string): string => {
+    const extra = centerNavItems.find((item) => item.key === box);
+    if (!extra) return t(`center.tabs.${box}`);
+    return extra.namespace
+      ? tGlobal(extra.labelKey, { ns: extra.namespace })
+      : t(extra.labelKey);
+  };
+  // A document opened from approval management stays under it, rather than under the todo center.
+  const fromAdmin = inAdmin || (source?.from.startsWith(ADMIN_PATH) ?? false);
+  usePageBreadcrumb([
+    ...(fromAdmin
+      ? [
+          { label: t('nav.admin'), to: adminPath() },
+          ...(inAdmin || source?.from.startsWith(ADMIN_DOCUMENTS_PATH)
+            ? [{ label: t('admin.sections.documents'), to: back }]
+            : []),
+        ]
+      : [
+          { label: t('nav.center'), to: tasksPath('pending') },
+          ...(source?.box ? [{ label: boxLabel(source.box), to: back }] : []),
+        ]),
+    { label: t('center.detail.title') },
+  ]);
+  const document = useQuery({
+    queryKey: [...DOCUMENT_QUERY_KEY, id, i18n.language],
+    gcTime: 0,
+    placeholderData: keepPreviousData,
+    queryFn: () => api.document(id, i18n.language),
+    refetchOnWindowFocus: (query) =>
+      Boolean(query.state.data?.myCopies?.length),
+    refetchOnReconnect: 'always',
+    retry: (count, error) => isNetworkError(error) && count < 2,
+  });
+  useCopyFocus(Boolean(document.data?.myCopies?.length), id);
+  const events = useQuery({
+    // A return can revoke access to every previous snapshot and diff.
+    queryKey: [
+      ...DOCUMENT_QUERY_KEY,
+      id,
+      'events',
+      i18n.language,
+      document.data?.run?.id,
+      document.data?.status,
+      document.data?.fields.map((field) => field.name),
+    ],
+    gcTime: 0,
+    refetchOnWindowFocus: Boolean(document.data?.myCopies?.length),
+    refetchOnReconnect: 'always',
+    enabled: document.isSuccess && document.data.status !== 'draft',
+    refetchInterval: (query) =>
+      history && query.state.data?.some(history.pending) ? 2000 : false,
+    queryFn: async () => {
+      const all: ApprovalEventView[] = [];
+      let token: string | undefined;
+      for (let page = 0; page < MAX_EVENT_PAGES; page++) {
+        const result = await api.events(id, token, i18n.language);
+        all.push(...result.data);
+        token = result.meta.nextPageToken;
+        if (!token) break;
+      }
+      return all;
+    },
+  });
+  if (document.isPending)
+    return (
+      <div className='grid w-full gap-4 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_24rem]'>
+        <Skeleton className='h-80' />
+        <Skeleton className='h-80' />
+      </div>
+    );
+  if (document.isError) {
+    const status = errorStatus(document.error);
+    const title =
+      status === 403
+        ? t('center.detail.forbidden')
+        : status === 404
+          ? t('center.detail.notFound')
+          : errorMessage(t, document.error);
+    return (
+      <div className='mx-auto w-full max-w-3xl p-4 md:p-6'>
+        <Empty className='border'>
+          <EmptyHeader>
+            <EmptyTitle>{title}</EmptyTitle>
+          </EmptyHeader>
+          <EmptyContent className='flex-row justify-center'>
+            <ButtonLink variant='outline' to={back}>
+              {t('center.detail.back')}
+            </ButtonLink>
+            {status !== 403 && status !== 404 ? (
+              <Button onClick={() => void document.refetch()}>
+                {t('center.list.retry')}
+              </Button>
+            ) : null}
+          </EmptyContent>
+        </Empty>
+      </div>
+    );
+  }
+  const data = document.data;
+  if (source?.op && events.isPending && data.status !== 'draft')
+    return (
+      <div className='grid w-full gap-4 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_24rem]'>
+        <Skeleton className='h-80' />
+        <Skeleton className='h-80' />
+      </div>
+    );
+  if (
+    data.status === 'draft' &&
+    data.approvalKey &&
+    (data.actions.edit || data.actions.submit)
+  )
+    return <StartForm approvalKey={data.approvalKey} draft={data} />;
+  return (
+    <DocumentView
+      key={data.run?.id}
+      document={data}
+      events={events.data ?? []}
+      back={back}
+      source={source}
+      onReload={() => {
+        void document.refetch();
+        void events.refetch();
+      }}
+    />
+  );
+}
+
+/** Who sent the document back, and why (the main card of a returned document). */
+function returnedBy(document: ApprovalDocument): ApprovalTaskView | undefined {
+  const returned = (document.run?.nodes ?? [])
+    .flatMap((node) => node.tasks)
+    .filter((task) => task.status === 'returned');
+  return returned
+    .sort((a, b) => (a.actedAt ?? '').localeCompare(b.actedAt ?? ''))
+    .at(-1);
+}
+
+/** Where a button shows: the task card, its "More" menu, the resubmit card, or the page header. */
+type Place = 'task' | 'taskMore' | 'resubmit' | 'header';
+
+interface Button {
+  readonly id: string;
+  readonly label: string;
+  readonly place: Place;
+  readonly variant: 'default' | 'outline' | 'destructive';
+  readonly disabledReason?: string;
+}
+
+/** Terminating asks for the reason, which the applicant reads (ui.md 4.4). */
+const TERMINATE: Operation = {
+  kind: 'terminate',
+  rule: 'required',
+  reason: true,
+  destructive: true,
+};
+
+/**
+ * The buttons the server allows (ui.md 4.4): the selected task's `allowed`, then the document's `actions`, each in
+ * the place of whoever uses it. Withdraw stays visible but disabled with the reason; every other button
+ * shows only when allowed. Commenting has its own box under the activity.
+ */
+function actionButtons(
+  document: ApprovalDocument,
+  task: ApprovalTaskView | undefined,
+  t: Translate,
+): Button[] {
+  const buttons: Button[] = [];
+  const add = (
+    id: string,
+    place: Place,
+    variant: Button['variant'],
+    disabledReason?: string,
+  ) =>
+    buttons.push({
+      id,
+      label: t('center.op.' + id + '.title'),
+      place,
+      variant,
+      ...(disabledReason ? { disabledReason } : {}),
+    });
+  const allowed = new Set(task?.allowed ?? []);
+  if (allowed.has('approve')) add('approve', 'task', 'default');
+  if (allowed.has('complete')) add('complete', 'task', 'default');
+  if (allowed.has('reject')) add('reject', 'task', 'outline');
+  if (allowed.has('return')) add('return', 'task', 'outline');
+  const actions = document.actions;
+  if (actions.resubmit) add('resubmit', 'resubmit', 'default');
+  if (actions.cancel)
+    add('cancel', actions.resubmit ? 'resubmit' : 'header', 'outline');
+  if (actions.withdraw.allowed || actions.withdraw.reason)
+    add(
+      'withdraw',
+      'header',
+      'outline',
+      actions.withdraw.allowed
+        ? undefined
+        : t(`center.withdraw.${actions.withdraw.reason}`, {
+            defaultValue: actions.withdraw.reason ?? '',
+          }),
+    );
+  if (actions.terminate) add('terminate', 'header', 'destructive');
+  return buttons;
+}
+
+type OpenedDecision = {
+  readonly revision: number;
+  readonly values?: FormValues;
+};
+
+function DocumentView({
+  document,
+  events,
+  back,
+  source,
+  onReload,
+}: {
+  document: ApprovalDocument;
+  events: readonly ApprovalEventView[];
+  back: string;
+  source: DocumentLinkState | null;
+  onReload: () => void;
+}): ReactElement {
+  const approvalClientSlots = useApprovalSlots();
+  const { t, i18n } = useApprovalFlowsTranslation();
+  const { t: tGlobal } = useTranslation();
+  const language = i18n.language;
+  const api = useApprovalApi();
+  const toaster = useToaster();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const mobile = useIsMobile();
+  const direct = useRequestId();
+  const resubmission = useSubmission();
+  const resubmitPacket = useRef<{
+    runId: string;
+    revision: number;
+    values: FormValues;
+  } | null>(null);
+  const pending = document.myTasks.filter(
+    (task) => task.status === 'pending' && task.kind !== 'cc',
+  );
+  const [selectedId, setSelectedId] = useState(pending[0]?.id);
+  const task = pending.find((item) => item.id === selectedId) ?? pending[0];
+  const resubmitting = document.actions.resubmit;
+  const extra = combineContributions(
+    approvalClientSlots.documentOperations.map((contribute) =>
+      contribute(document, task, events),
+    ),
+  );
+  const extension = (id: string) =>
+    extra?.buttons.find((button) => button.id === id);
+  // What a «More» item does, in the namespace of the extension that added it.
+  const moreHint = (id: string): string => {
+    const opened = extension(id)?.dialog?.();
+    const options = { defaultValue: '', context: opened?.hintContext };
+    return opened?.namespace
+      ? tGlobal(`center.detail.moreHint.${id}`, {
+          ...options,
+          ns: opened.namespace,
+        })
+      : t(`center.detail.moreHint.${id}`, options);
+  };
+  const editing =
+    resubmitting ||
+    Boolean(
+      task?.allowed?.includes('approve') || task?.allowed?.includes('complete'),
+    );
+  const formKey = task?.id ?? 'document';
+  const initial = useMemo<FormValues>(
+    () => ({ ...document.values }),
+    [document.values],
+  );
+  // A countersigner can also hold an added task on the same node (D8).
+  const [drafts, setDrafts] = useState<Record<string, FormValues>>({});
+  const [opinions, setOpinions] = useState<Record<string, string>>({});
+  const values = drafts[formKey] ?? initial;
+  const opinion = opinions[formKey] ?? '';
+  const setOpinion = (value: string) =>
+    setOpinions((current) => ({ ...current, [formKey]: value }));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  // Status, revision or actual values reset the form. A new translation keeps unsaved edits.
+  const { status, run: currentRun } = document;
+  const snapshot = useMemo(
+    () =>
+      JSON.stringify([status, currentRun?.id, currentRun?.revision, initial]),
+    [status, currentRun?.id, currentRun?.revision, initial],
+  );
+  const [shown, setShown] = useState(snapshot);
+  if (shown !== snapshot) {
+    setShown(snapshot);
+    setDrafts({});
+    setOpinions({});
+    setErrors({});
+  }
+  const [operation, setOperation] = useState<
+    (Operation & { decision?: OpenedDecision }) | null
+  >(() =>
+    source?.op ? (extension(source.op)?.dialog?.(source.taskId) ?? null) : null,
+  );
+  const [changed, setChanged] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const editable = editing && document.fields.some(isEditable);
+  const dirty = Object.values(drafts).some(
+    (draft) => JSON.stringify(draft) !== JSON.stringify(initial),
+  );
+  const guard = useLeaveGuard(dirty);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+
+  const queryKey = [...DOCUMENT_QUERY_KEY, document.id];
+  const settle = async (next: ApprovalDocument) => {
+    queryClient.setQueryData([...queryKey, language], next);
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey,
+        predicate: (query) =>
+          query.queryKey.length !== queryKey.length + 1 ||
+          query.queryKey.at(-1) !== language,
+      }),
+      queryClient.invalidateQueries({ queryKey: COUNTS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: TASKS_QUERY_KEY }),
+      queryClient.invalidateQueries({ queryKey: MINE_QUERY_KEY }),
+    ]);
+  };
+
+  const showErrors = (error: unknown) => {
+    const reason = errorReason(error);
+    if (reason === 'DOCUMENT_CHANGED') setChanged(true);
+    const violations = fieldViolations(error);
+    if (violations.length) {
+      const next: Record<string, string> = {};
+      for (const violation of violations)
+        next[violation.field] =
+          violation.description || t('center.form.invalid');
+      setErrors(next);
+    }
+  };
+
+  const checkRequired = (): boolean => {
+    const missing = requiredErrors(
+      document.fields,
+      values,
+      t('center.form.required'),
+    );
+    setErrors(missing);
+    const first = document.fields.find((field) => missing[field.name]);
+    if (first)
+      pageRef.current
+        ?.querySelector<HTMLElement>(`[data-field="${CSS.escape(first.name)}"]`)
+        ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    return !first;
+  };
+
+  const written = () =>
+    editable ? writableValues(document.fields, values) : undefined;
+
+  const decision = (): OpenedDecision | undefined => {
+    if (!document.run) return undefined;
+    const patch = Object.fromEntries(
+      Object.entries(written() ?? {}).filter(
+        ([field, value]) =>
+          JSON.stringify(value) !== JSON.stringify(initial[field]),
+      ),
+    );
+    return {
+      revision: document.run.revision,
+      ...(Object.keys(patch).length ? { values: patch } : {}),
+    };
+  };
+
+  const opTitle = (kind: OperationKind): string => t(`center.op.${kind}.title`);
+  /** An administrator's operation on someone else's task: the page stays and shows the new state. */
+  const afterAdmin = async (action: string, result: ActionResult) => {
+    await settle(result.document);
+    toaster.show({
+      type: 'success',
+      title: t('center.done', { action }),
+    });
+  };
+
+  const afterTask = async (action: string, result: ActionResult) => {
+    guard.release();
+    setOpinion('');
+    await settle(result.document);
+    const next = result.next;
+    const done = t('center.done', { action });
+    // Several seats on this document (my own and ones I hold for others): stay and continue with the next one.
+    const remaining = result.document.myTasks.filter(
+      (item) => item.status === 'pending' && item.kind !== 'cc',
+    );
+    if (remaining.length) {
+      setSelectedId(remaining[0].id);
+      toaster.show({
+        type: 'success',
+        title: done,
+        description: t('center.event.moreSeats', {
+          count: remaining.length,
+        }),
+      });
+      return;
+    }
+    if (next && next.documentId !== document.id) {
+      const to = documentPagePath(next.documentId);
+      toaster.show({
+        type: 'success',
+        title: done,
+        action: {
+          label: t('center.detail.nextItem'),
+          onClick: () =>
+            void navigate(to, {
+              state: source
+                ? { from: source.from, box: source.box }
+                : undefined,
+            }),
+        },
+      });
+    } else {
+      toaster.show({ type: 'success', title: done });
+      void navigate(back, { replace: true });
+    }
+  };
+
+  /** Runs a confirmed operation; a thrown error stays in the dialog that asked for it. */
+  const perform = async (
+    kind: OperationKind,
+    input: OperationInput,
+    target?: ApprovalTaskView,
+    openedDecision?: OpenedDecision,
+  ) => {
+    const comment = input.comment;
+    const body = {
+      requestId: input.requestId,
+      ...(comment ? { comment } : {}),
+    };
+    try {
+      const custom = extension(kind);
+      if (custom) {
+        const command = custom.submit(input, openedDecision);
+        if ('taskId' in command) {
+          const result = await api.taskAction(
+            command.taskId,
+            command.action,
+            command.body,
+          );
+          await (command.stay ? afterAdmin : afterTask)(custom.label, result);
+        } else {
+          const next = await api.documentAction(
+            document.id,
+            command.action,
+            command.body,
+          );
+          await settle(next);
+          toaster.show({
+            type: 'success',
+            title:
+              command.message?.(next) ??
+              t('center.done', { action: custom.label }),
+          });
+        }
+        return;
+      }
+      switch (kind) {
+        case 'approve':
+        case 'reject':
+        case 'complete': {
+          await afterTask(
+            opTitle(kind),
+            await api.taskAction(target!.id, kind, {
+              ...body,
+              ...openedDecision,
+            }),
+          );
+          return;
+        }
+        case 'return':
+          await afterTask(
+            opTitle(kind),
+            await api.taskAction(target!.id, 'return', {
+              ...body,
+              target: input.target,
+              ...openedDecision,
+            }),
+          );
+          return;
+        case 'terminate': {
+          await settle(
+            await api.documentAction(document.id, 'terminate', {
+              requestId: input.requestId,
+              reason: comment ?? '',
+            }),
+          );
+          toaster.show({
+            type: 'success',
+            title: t('center.done', { action: opTitle(kind) }),
+          });
+          return;
+        }
+        case 'withdraw':
+        case 'cancel':
+        case 'comment': {
+          const payload =
+            kind === 'comment'
+              ? {
+                  ...body,
+                  ...(extra?.commentTaskId
+                    ? { taskId: extra.commentTaskId }
+                    : {}),
+                }
+              : { requestId: input.requestId };
+          const next = await api.documentAction(document.id, kind, payload);
+          await settle(next);
+          toaster.show({
+            type: 'success',
+            title: t('center.done', { action: t(`center.op.${kind}.title`) }),
+          });
+          return;
+        }
+        default:
+          return;
+      }
+    } catch (error) {
+      showErrors(error);
+      throw error;
+    }
+  };
+
+  /** An operation without a dialog: the page's own request id, kept across a network retry. */
+  const immediately = async (
+    id: string,
+    work: (requestId: string) => Promise<void>,
+  ) => {
+    setBusy(id);
+    setFailure(null);
+    try {
+      await work(direct.take());
+      direct.settle();
+    } catch (error) {
+      if (!isNetworkError(error)) direct.settle();
+      showErrors(error);
+      setFailure(errorMessage(t, error));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const open = (kind: OperationKind, target?: ApprovalTaskView) => {
+    setFailure(null);
+    if (
+      (kind === 'approve' ||
+        kind === 'complete' ||
+        extension(kind)?.needsFields) &&
+      editable &&
+      !checkRequired()
+    )
+      return;
+    const typed = target ? opinion.trim() : '';
+    const openedDecision = target ? decision() : undefined;
+    const next = {
+      kind,
+      ...(openedDecision ? { decision: openedDecision } : {}),
+      ...(target ? { task: target } : {}),
+      context: {
+        node: target?.nodeName ?? '',
+      },
+      exclude: target?.assignee ? [target.assignee.id] : [],
+      ...(typed ? { comment: typed } : {}),
+    };
+    // Every operation asks for confirmation first, the typed opinion included (ui.md 3.4).
+    const dialog = extension(kind)?.dialog?.();
+    setOperation({
+      ...next,
+      ...dialog,
+      context: { ...next.context, ...dialog?.context },
+    });
+  };
+
+  const sendNote = () => {
+    const text = note.trim();
+    if (!text) return;
+    void immediately('comment', async (requestId) => {
+      await perform('comment', { requestId, comment: text });
+      setNote('');
+    });
+  };
+
+  const resubmit = async () => {
+    if (busy || !document.run || (!resubmitPacket.current && !checkRequired()))
+      return;
+    const packet = resubmitPacket.current ?? {
+      runId: document.run.id,
+      revision: document.run.revision,
+      values: writableValues(document.fields, values),
+    };
+    setBusy('resubmit');
+    setFailure(null);
+    try {
+      const next = await resubmission.run(
+        packet,
+        async (requestId, signal, sent) => {
+          resubmitPacket.current = sent;
+          try {
+            const result = await api.documentAction(
+              document.id,
+              'resubmit',
+              { requestId, ...sent },
+              signal,
+            );
+            if (result?.id !== document.id || !result.run || !result.status)
+              throw new Error('Incomplete resubmission response.');
+            return result;
+          } catch (error) {
+            throwSubmissionError(error);
+          }
+        },
+      );
+      if (!next) return;
+      resubmitPacket.current = null;
+      guard.release();
+      void settle(next).catch(() => setFailure(t('center.list.failed')));
+      toaster.show({
+        type: next.reviewRequired ? 'warning' : 'success',
+        title: next.reviewRequired
+          ? t('center.form.reviewCurrent')
+          : t(`center.status.${next.status}`),
+      });
+    } catch (error) {
+      if (!isNetworkError(error)) {
+        resubmitPacket.current = null;
+        resubmission.acknowledgeOutcome('not-committed');
+        showErrors(error);
+        setFailure(
+          errorReason(error) === 'REQUEST_ID_REUSED'
+            ? t('center.form.reviewCurrent')
+            : errorMessage(t, error),
+        );
+      }
+    } finally {
+      setBusy(null);
+    }
+  };
+  const [selectedAction, setSelectedAction] = useState<string>();
+  const extensions = (document.actions.extensions ?? []).flatMap((action) => {
+    if (action.taskId && task?.id !== action.taskId) return [];
+    const button = actionRegistry.get(action.key);
+    return button ? [{ action, button }] : [];
+  });
+  const selected = extensions.find(
+    ({ action }) => action.key === selectedAction,
+  );
+  const buttons = actionButtons(document, task, t).map((button) =>
+    button.id === 'resubmit' && resubmission.pending
+      ? { ...button, label: t('center.form.retrySubmit') }
+      : button,
+  );
+  buttons.push(...(extra?.buttons ?? []));
+  for (const { button } of extensions)
+    buttons.push({
+      id: button.key,
+      label: actionLabel(button, language),
+      place: !task ? 'header' : button.position,
+      variant: 'outline',
+    });
+  const placed = (place: Place) =>
+    buttons.filter((button) => button.place === place);
+
+  /** What a button does; the list above only says which buttons there are. */
+  const run = (id: string) => {
+    if (extensions.some(({ action }) => action.key === id)) {
+      setSelectedAction(id);
+      return;
+    }
+    const custom = extension(id);
+    if (custom) {
+      if (custom.immediate)
+        void immediately(id, (requestId) => perform(id, { requestId }));
+      else open(id, custom.place === 'header' ? undefined : task);
+      return;
+    }
+    switch (id) {
+      case 'resubmit':
+        void resubmit();
+        return;
+      case 'cancel':
+      case 'withdraw':
+        open(id);
+        return;
+      case 'terminate':
+        setFailure(null);
+        setOperation(TERMINATE);
+        return;
+      default:
+        open(id, task);
+    }
+  };
+
+  // A seat's explanation follows the latest events, not the ones loaded when the dialog opened.
+  const loadAllEvents = async (): Promise<ApprovalEventView[]> => {
+    const all: ApprovalEventView[] = [];
+    const seen = new Set<string>();
+    let token: string | undefined;
+    do {
+      const page = await api.events(document.id, token, language);
+      all.push(...page.data);
+      token = page.meta.nextPageToken;
+      if (token && seen.has(token)) throw new Error('Repeated event cursor');
+      if (token) seen.add(token);
+    } while (token);
+    return all;
+  };
+  const liveContexts = operation
+    ? extension(operation.kind)?.dialog?.(operation.task?.id).contexts
+    : undefined;
+  const returned =
+    document.status === 'returned' ? returnedBy(document) : undefined;
+
+  const unassigned = (document.run?.nodes ?? []).some((node) =>
+    node.tasks.some((item) => item.status === 'unassigned'),
+  );
+  const nodes = document.run?.nodes ?? [];
+  const currentNode = nodes.find((node) => node.status === 'active');
+  const activeIndex = currentNode ? nodes.indexOf(currentNode) : -1;
+  const nextNode =
+    activeIndex >= 0
+      ? nodes.slice(activeIndex + 1).find((node) => node.status === 'todo')
+      : undefined;
+  const sameNodeTasks = pending.length > 1;
+
+  // Without an approval page of its own, the fields this step fills in move into the task card (ui.md 4.4).
+  const split = !document.ui && Boolean(task) && editable;
+  const ownFields = split ? document.fields.filter(isEditable) : [];
+  const otherFields = split
+    ? document.fields.filter((field) => !isEditable(field))
+    : document.fields;
+  const formState: ApprovalFormState = {
+    fields: document.fields,
+    attachmentTarget: {
+      documentId: document.id,
+      approvalKey: document.approvalKey,
+    },
+    changedFields: resubmitting
+      ? returnedChanges(events, document.run?.id)
+      : undefined,
+    values,
+    errors,
+    readOnly:
+      !editable ||
+      (resubmitting && (resubmission.pending || busy === 'resubmit')),
+    onChange: (name, value) => {
+      setDrafts((current) => ({
+        ...current,
+        [formKey]: { ...(current[formKey] ?? initial), [name]: value },
+      }));
+      if (errors[name])
+        setErrors((current) => {
+          const next = { ...current };
+          delete next[name];
+          return next;
+        });
+    },
+    task: {
+      nodeKey: resubmitting
+        ? 'start'
+        : (task?.nodeKey ?? document.run?.currentNodeKey ?? ''),
+      mode: resubmitting ? 'resubmit' : task ? 'task' : 'view',
+      task: task ?? null,
+      document: {
+        status: document.status,
+        title: document.title,
+        initiator: document.initiator,
+        version: document.version,
+      },
+    },
+  };
+  const defaultForm = (
+    fields: readonly ApprovalFieldView[],
+    readOnly: boolean,
+  ) => (
+    <DefaultForm
+      key={formKey}
+      fields={fields}
+      attachmentTarget={formState.attachmentTarget}
+      changedFields={formState.changedFields}
+      values={formState.values}
+      errors={formState.errors}
+      readOnly={readOnly}
+      onChange={formState.onChange}
+      columns={2}
+    />
+  );
+
+  const taskButtons = placed('task');
+  const moreButtons = placed('taskMore');
+  const resubmitButtons = placed('resubmit');
+  const headerButtons = placed('header');
+
+  let taskCard: ReactElement | null = null;
+  if (task) {
+    const title = extra?.title ?? t('center.detail.handle');
+    const hint =
+      extra?.hint ??
+      (split
+        ? t('center.detail.handleHintFields')
+        : t('center.detail.handleHint', { node: task.nodeName }));
+    taskCard = (
+      <Card
+        className='min-w-0 pt-0 ring-2 ring-primary/30'
+        data-slot='approval-task-card'
+      >
+        <CardHeader className='border-b bg-primary/5 pt-3'>
+          {sameNodeTasks ? (
+            <Tabs
+              value={task.id}
+              onValueChange={(value) => {
+                setSelectedId(String(value));
+                setErrors({});
+                setFailure(null);
+                direct.settle();
+              }}
+            >
+              <TabsList>
+                {pending.map((item) => (
+                  <TabsTrigger key={item.id} value={item.id}>
+                    {firstAnswer(approvalClientSlots.taskLabels, item) ??
+                      t('center.detail.myTask')}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          ) : null}
+          <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+            <CardTitle>{title}</CardTitle>
+            <Badge
+              variant='outline'
+              className='border-transparent bg-(--status-warning-background) text-(--status-warning)'
+            >
+              {task.nodeName}
+            </Badge>
+            {extra?.badge}
+            <CardDescription className='basis-full md:basis-auto'>
+              {hint}
+            </CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent className='flex flex-col gap-4 py-2'>
+          {extra?.notice}
+          {split ? defaultForm(ownFields, false) : null}
+          <Field>
+            <FieldLabel htmlFor='approval-opinion'>
+              {t('center.detail.opinionLabel')}
+            </FieldLabel>
+            <Textarea
+              id='approval-opinion'
+              value={opinion}
+              placeholder={t('center.detail.opinionPlaceholder')}
+              onChange={(event) => setOpinion(event.target.value)}
+            />
+          </Field>
+        </CardContent>
+        {!mobile && (taskButtons.length || moreButtons.length) ? (
+          <CardFooter className='flex flex-wrap gap-2'>
+            {moreButtons.length ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={<Button variant='ghost' disabled={busy !== null} />}
+                >
+                  {t('center.detail.more')}
+                  <ChevronDown aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='start' className='w-64'>
+                  {moreButtons.map((button) => (
+                    <DropdownMenuItem
+                      key={button.id}
+                      className='flex-col items-start gap-0.5'
+                      onClick={() => run(button.id)}
+                    >
+                      <span>{button.label}</span>
+                      <span className='text-xs text-muted-foreground'>
+                        {moreHint(button.id)}
+                      </span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
+            <div className='ml-auto flex flex-wrap items-center gap-2'>
+              {nextNode && task.allowed?.includes('approve') ? (
+                <span className='text-xs text-muted-foreground'>
+                  {t('center.detail.nextStep', { node: nextNode.name })}
+                </span>
+              ) : null}
+              <ActionButtons
+                buttons={[...taskButtons].reverse()}
+                busy={busy}
+                onRun={run}
+              />
+            </div>
+          </CardFooter>
+        ) : null}
+      </Card>
+    );
+  } else if (resubmitButtons.length) {
+    taskCard = (
+      <Card
+        className='min-w-0 gap-0 pt-0 ring-2 ring-primary/30'
+        data-slot='approval-task-card'
+      >
+        <CardHeader className='bg-primary/5 py-3'>
+          <CardTitle>{t('center.detail.resubmit')}</CardTitle>
+          <CardDescription>{t('center.detail.resubmitHint')}</CardDescription>
+        </CardHeader>
+        {!mobile ? (
+          <CardFooter className='flex gap-2'>
+            <ActionButtons
+              buttons={resubmitButtons.filter(
+                (button) => button.variant !== 'default',
+              )}
+              busy={busy}
+              onRun={run}
+            />
+            <div className='ml-auto'>
+              <ActionButtons
+                buttons={resubmitButtons.filter(
+                  (button) => button.variant === 'default',
+                )}
+                busy={busy}
+                onRun={run}
+              />
+            </div>
+          </CardFooter>
+        ) : null}
+      </Card>
+    );
+  }
+
+  const contentDescription =
+    !task && !resubmitting && document.actions.manage
+      ? t('center.detail.adminView')
+      : null;
+
+  return (
+    <div
+      ref={pageRef}
+      className='flex w-full flex-col gap-4 p-4 pb-28 md:p-6 md:pb-6'
+    >
+      <Link
+        to={back}
+        className='text-sm text-muted-foreground hover:underline md:hidden'
+      >
+        ← {t('center.detail.back')}
+      </Link>
+      <header className='flex items-start gap-3'>
+        <ApprovalMark name={document.name} icon={document.icon} />
+        <div className='min-w-0 flex-1'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <h1 className='min-w-0 truncate text-xl font-semibold'>
+              {document.title}
+            </h1>
+            <StatusBadge
+              status={document.status}
+              nodeName={currentNode?.name ?? null}
+              unassigned={unassigned}
+            />
+          </div>
+          <p className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground'>
+            <span>{document.name}</span>
+            {document.initiator ? (
+              <span>
+                <People people={[document.initiator]} />
+              </span>
+            ) : null}
+            {document.run ? (
+              <span>
+                {t('center.detail.submittedAt', {
+                  time: formatTime(document.run.startedAt).text,
+                })}
+              </span>
+            ) : null}
+            <span className='font-mono text-xs'>#{document.id}</span>
+          </p>
+        </div>
+        <div className='flex shrink-0 flex-wrap items-center justify-end gap-2'>
+          {!mobile ? (
+            <ActionButtons buttons={headerButtons} busy={busy} onRun={run} />
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant='outline'
+                  size='icon'
+                  aria-label={t('center.detail.moreActions')}
+                />
+              }
+            >
+              <MoreHorizontal aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end'>
+              <DropdownMenuItem
+                onClick={() => {
+                  void copyText(window.location.href).then((ok) => {
+                    if (ok)
+                      toaster.show({
+                        type: 'success',
+                        title: t('center.detail.linkCopied'),
+                      });
+                  });
+                }}
+              >
+                {t('center.detail.copyLink')}
+              </DropdownMenuItem>
+              {document.run &&
+                approvalClientSlots.documentDetailActions.map((Action) => (
+                  <Action
+                    document={document}
+                    loadAllEvents={loadAllEvents}
+                    busy={busy}
+                    setBusy={setBusy}
+                    toast={(title) => toaster.show({ type: 'error', title })}
+                    key={Action.displayName || Action.name}
+                  />
+                ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+      {!mobile ? <DisabledReasons buttons={headerButtons} align /> : null}
+      {changed ? (
+        <Alert variant='destructive'>
+          <AlertDescription>
+            {t('center.errors.DOCUMENT_CHANGED')}
+          </AlertDescription>
+          <AlertAction>
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => {
+                setChanged(false);
+                onReload();
+              }}
+            >
+              {t('center.detail.refresh')}
+            </Button>
+          </AlertAction>
+        </Alert>
+      ) : null}
+      {resubmission.pending && busy !== 'resubmit' && resubmitting ? (
+        <Alert>
+          <AlertDescription>
+            {t('center.form.uncertain')}
+            <Button
+              className='mt-2 w-fit'
+              size='sm'
+              variant='outline'
+              onClick={onReload}
+            >
+              {t('center.form.check')}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {failure && !changed ? (
+        <Alert variant='destructive' role='alert'>
+          <AlertDescription>{failure}</AlertDescription>
+        </Alert>
+      ) : null}
+      {!task ? extra?.readOnlyNotice : null}
+      <FlowSteps document={document} />
+      <Outcome document={document} returned={returned} />
+      <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_24rem]'>
+        <div className='flex min-w-0 flex-col gap-4'>
+          {taskCard}
+          {document.myCopies?.length ? (
+            <Card>
+              <CardHeader className='border-b'>
+                <CardTitle>{t('center.tabs.cc')}</CardTitle>
+              </CardHeader>
+              <CardContent className='divide-y'>
+                {document.myCopies.map((copy) => (
+                  <CopyStatus
+                    key={copy.taskId + copy.status}
+                    copy={copy}
+                    documentId={document.id}
+                  />
+                ))}
+              </CardContent>
+            </Card>
+          ) : null}
+          {!split || otherFields.length ? (
+            <Card className='min-w-0'>
+              <CardHeader className='border-b'>
+                <CardTitle>{t('center.detail.content')}</CardTitle>
+                {contentDescription ? (
+                  <CardDescription>{contentDescription}</CardDescription>
+                ) : null}
+              </CardHeader>
+              <CardContent className='overflow-x-auto'>
+                {split ? (
+                  defaultForm(otherFields, true)
+                ) : (
+                  <ApprovalForm
+                    key={formKey}
+                    ui={document.ui}
+                    uiUnavailable={document.uiUnavailable}
+                    state={formState}
+                    columns={2}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+        <ActivityCard
+          document={document}
+          events={events}
+          currentNode={currentNode?.name ?? null}
+          note={note}
+          busy={busy === 'comment'}
+          onNote={setNote}
+          onSend={sendNote}
+        />
+      </div>
+      {buttons.length && mobile ? (
+        <MobileBar buttons={buttons} busy={busy} onRun={run} />
+      ) : null}
+      {selected ? (
+        <ExtensionDialog
+          key={selected.action.key}
+          {...selected}
+          document={document}
+          onClose={() => setSelectedAction(undefined)}
+          onSuccess={settle}
+        />
+      ) : null}
+      <ActionDialog
+        operation={operation}
+        contexts={liveContexts}
+        onClose={() => setOperation(null)}
+        onConfirm={async (input) => {
+          if (!operation) return;
+          await perform(
+            operation.kind,
+            input,
+            operation.task,
+            operation.decision,
+          );
+          setOperation(null);
+        }}
+      />
+      {guard.dialog}
+    </div>
+  );
+}
+
+/** Why the document came back, or how it ended (ui.md 4.4). */
+function Outcome({
+  document,
+  returned,
+}: {
+  document: ApprovalDocument;
+  returned: ApprovalTaskView | undefined;
+}): ReactElement | null {
+  const { t } = useApprovalFlowsTranslation();
+  if (document.status === 'returned')
+    return (
+      <Alert variant='destructive' data-slot='approval-outcome'>
+        <CornerUpLeft aria-hidden />
+        <AlertDescription>
+          {t('center.detail.returnedBy', {
+            name: returned?.assignee?.nickname ?? t('center.flow.system'),
+            comment: returned?.comment ?? '',
+          })}
+          {returned?.actedAt ? `, ${formatTime(returned.actedAt).text}` : ''}
+        </AlertDescription>
+      </Alert>
+    );
+  if (['draft', 'running'].includes(document.status)) return null;
+  const approved = document.status === 'approved';
+  return (
+    <Alert
+      data-slot='approval-outcome'
+      className={cn(
+        approved &&
+          'border-transparent bg-(--status-success-background) text-(--status-success)',
+      )}
+    >
+      {approved ? <CheckCircle2 aria-hidden /> : <CircleSlash aria-hidden />}
+      <AlertDescription className={cn(approved && 'text-(--status-success)')}>
+        {t('center.detail.ended', {
+          status: t(`center.status.${document.status}`),
+          time: formatTime(document.run?.endedAt).text,
+        })}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function ActionButtons({
+  buttons,
+  busy,
+  onRun,
+}: {
+  buttons: readonly Button[];
+  busy: string | null;
+  onRun: (id: string) => void;
+}): ReactElement {
+  return (
+    <>
+      {buttons.map((button) => (
+        <Button
+          key={button.id}
+          variant={button.variant}
+          disabled={busy !== null || Boolean(button.disabledReason)}
+          title={button.disabledReason}
+          data-action={button.id}
+          onClick={() => onRun(button.id)}
+        >
+          {busy === button.id ? <Spinner /> : null}
+          {button.label}
+        </Button>
+      ))}
+    </>
+  );
+}
+
+function DisabledReasons({
+  buttons,
+  align = false,
+}: {
+  buttons: readonly Button[];
+  /** Under the header's buttons: right-aligned. */
+  align?: boolean;
+}): ReactElement | null {
+  const reasons = buttons.filter((button) => button.disabledReason);
+  if (!reasons.length) return null;
+  return (
+    <ul
+      className={cn(
+        'w-full text-xs text-muted-foreground',
+        align && '-mt-2 text-right',
+      )}
+    >
+      {reasons.map((button) => (
+        <li key={button.id}>
+          {button.label}: {button.disabledReason}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Phone (ui.md 4.5): at most two buttons at the bottom, the main one rightmost; the rest under "More". */
+function MobileBar({
+  buttons,
+  busy,
+  onRun,
+}: {
+  buttons: readonly Button[];
+  busy: string | null;
+  onRun: (id: string) => void;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const ordered = [
+    ...buttons.filter((button) => button.variant === 'default'),
+    ...buttons.filter(
+      (button) => button.variant !== 'default' && !button.disabledReason,
+    ),
+    ...buttons.filter(
+      (button) => button.variant !== 'default' && button.disabledReason,
+    ),
+  ];
+  const shown = ordered.length > 2 ? ordered.slice(0, 1) : ordered.slice(0, 2);
+  const rest = ordered.filter((button) => !shown.includes(button));
+  return (
+    <div
+      className='fixed inset-x-0 bottom-0 z-20 border-t bg-background p-3'
+      data-slot='approval-action-bar'
+    >
+      <DisabledReasons buttons={buttons} />
+      <div className='flex items-center justify-end gap-2'>
+        {rest.length ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant='outline' className='mr-auto' />}
+            >
+              <MoreHorizontal aria-hidden />
+              {t('center.detail.more')}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='start'>
+              {rest.map((button) => (
+                <DropdownMenuItem
+                  key={button.id}
+                  disabled={busy !== null || Boolean(button.disabledReason)}
+                  variant={
+                    button.variant === 'destructive' ? 'destructive' : 'default'
+                  }
+                  onClick={() => onRun(button.id)}
+                >
+                  {button.label}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+        <ActionButtons
+          buttons={[...shown].reverse()}
+          busy={busy}
+          onRun={onRun}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** The right column: the activity (flow and events in time order) with a comment box, or the document's facts. */
+function ActivityCard({
+  document,
+  events,
+  currentNode,
+  note,
+  busy,
+  onNote,
+  onSend,
+}: {
+  document: ApprovalDocument;
+  events: readonly ApprovalEventView[];
+  currentNode: string | null;
+  note: string;
+  busy: boolean;
+  onNote: (value: string) => void;
+  onSend: () => void;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const [side, setSide] = useState<'activity' | 'info'>('activity');
+  return (
+    <Card className='min-w-0'>
+      <CardHeader className='border-b'>
+        <Tabs
+          value={side}
+          onValueChange={(value) =>
+            setSide(value === 'info' ? 'info' : 'activity')
+          }
+        >
+          <TabsList>
+            <TabsTrigger value='activity'>
+              {t('center.detail.activity')}
+            </TabsTrigger>
+            <TabsTrigger value='info'>{t('center.info.title')}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </CardHeader>
+      <CardContent>
+        {side === 'activity' ? (
+          <FlowTimeline document={document} events={events} />
+        ) : (
+          <InfoList document={document} currentNode={currentNode} />
+        )}
+      </CardContent>
+      {side === 'activity' && document.actions.comment ? (
+        <CardFooter className='gap-2 bg-transparent'>
+          <Input
+            aria-label={t('center.detail.commentLabel')}
+            placeholder={t('center.detail.commentPlaceholder')}
+            value={note}
+            onChange={(event) => onNote(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                onSend();
+              }
+            }}
+          />
+          <Button
+            variant='outline'
+            disabled={busy || note.trim() === ''}
+            onClick={onSend}
+          >
+            {busy ? <Spinner /> : null}
+            {t('center.detail.send')}
+          </Button>
+        </CardFooter>
+      ) : null}
+    </Card>
+  );
+}
+
+function InfoList({
+  document,
+  currentNode,
+}: {
+  document: ApprovalDocument;
+  currentNode: string | null;
+}): ReactElement {
+  const { t } = useApprovalFlowsTranslation();
+  const rows: [string, string][] = [
+    [t('center.info.number'), document.id],
+    [t('center.info.approval'), document.name],
+    ...(document.version
+      ? ([
+          [
+            t('center.info.version'),
+            t('center.info.versionValue', { no: document.version.no }),
+          ],
+        ] as [string, string][])
+      : []),
+    ...(currentNode
+      ? ([[t('center.info.current'), currentNode]] as [string, string][])
+      : []),
+    ...(document.run
+      ? ([
+          [t('center.info.submitted'), formatTime(document.run.startedAt).text],
+        ] as [string, string][])
+      : []),
+    ...(document.run?.endedAt
+      ? ([[t('center.info.ended'), formatTime(document.run.endedAt).text]] as [
+          string,
+          string,
+        ][])
+      : []),
+    [t('center.info.record'), document.refKey ?? ''],
+    ...(document.writeBackResults ?? []).map(
+      ({ path, collection, key }): [string, string] => [
+        document.fields.find(({ name }) => name === path.split('.')[1])
+          ?.title ?? path,
+        collection + ', ' + key,
+      ],
+    ),
+  ];
+  return (
+    <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm'>
+      {rows.map(([label, value]) => (
+        <div key={label} className='contents'>
+          <dt className='text-muted-foreground'>{label}</dt>
+          <dd className='min-w-0 break-words'>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
