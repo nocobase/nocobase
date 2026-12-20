@@ -24,7 +24,7 @@ export class PathPreview {
     history: readonly NodeRunRow[] = [],
     simulate = false,
   ): Promise<PathStep[]> {
-    const people = await this.ctx.entry.snapshot(model, initiatorId, []);
+    const people = await this.ctx.data.snapshot(model, initiatorId, []);
     const applicant = await this.ctx.store.user(
       this.ctx.options.database.connection(),
       initiatorId,

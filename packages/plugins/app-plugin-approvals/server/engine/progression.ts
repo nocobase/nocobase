@@ -458,7 +458,7 @@ export class Progression {
     const input = { requestId: '', userId };
     const hookAction = change.hook;
     const set = change.before
-      ? await this.ctx.entry.beforeTaskAction(
+      ? await this.ctx.taskActions.beforeTaskAction(
           op,
           node,
           nodeRun,

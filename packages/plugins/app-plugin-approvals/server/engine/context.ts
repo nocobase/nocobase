@@ -1,14 +1,14 @@
+import { TaskActions } from './task-actions.js';
+import { Precheck } from './precheck.js';
+import { DocumentData } from './document-data.js';
+import { Documents } from './documents.js';
 import { type UsesScope } from '../../shared/user-scope.js';
 import { scopeLookup } from './assignees.js';
 
-import type { DatabaseConnection } from '@nocobase/db';
-import { type JsonObject } from '@nocobase/lifecycle';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { COLLECTIONS } from '../../shared/names.js';
 import { type HookExecutionBudget } from '../code/sandbox.js';
-import type { FlowModel } from '../compiler/index.js';
-import type { DocumentRow } from '../documents/lifecycle.js';
 
 import { type EventRow, type NodeRunRow } from './rows.js';
 
@@ -16,32 +16,11 @@ import { type ApprovalKernel } from './kernel.js';
 import { EngineStore } from './store.js';
 import { type EngineOptions, type Prepared } from './types.js';
 
-import type { ApprovalEngine } from './engine.js';
 import { EngineHooks } from './hooks.js';
 import { PathPreview } from './preview.js';
 import { Progression } from './progression.js';
 import { RunningLifecycle } from './running.js';
 import { Transitions } from './transitions.js';
-
-// Document and task operations still supplied by the public engine.
-interface EngineEntry extends Pick<ApprovalEngine, 'snapshot' | 'documentRow'> {
-  readonly onRun: Transitions['onRun'];
-  readonly beforeTaskAction: ApprovalKernel['beforeTaskAction'];
-  edits(
-    db: DatabaseConnection,
-    model: FlowModel,
-    document: DocumentRow,
-    column: string,
-    actorId: string,
-    values: JsonObject,
-    required: boolean,
-  ): Promise<{ previous: JsonObject; edited: JsonObject }>;
-  storeValues(
-    db: DatabaseConnection,
-    document: DocumentRow,
-    values: JsonObject,
-  ): Promise<DocumentRow>;
-}
 
 // One context per engine keeps transaction state and the extension kernel shared across modules.
 export class EngineContext {
@@ -55,6 +34,10 @@ export class EngineContext {
   public readonly hookBudget: AsyncLocalStorage<HookExecutionBudget> =
     new AsyncLocalStorage();
 
+  public readonly documents: Documents = new Documents(this);
+  public readonly data: DocumentData = new DocumentData(this);
+  public readonly precheck: Precheck = new Precheck(this);
+  public readonly taskActions: TaskActions = new TaskActions(this);
   public readonly running: RunningLifecycle = new RunningLifecycle(this);
   public readonly hooks: EngineHooks = new EngineHooks(this);
   public readonly progression: Progression = new Progression(this);
@@ -62,7 +45,7 @@ export class EngineContext {
   public readonly transitions: Transitions = new Transitions(this);
   public constructor(
     public readonly options: EngineOptions,
-    public readonly entry: EngineEntry,
+    public readonly onRun: Transitions['onRun'],
   ) {
     this.usesScope = scopeLookup(options.extensions?.checks());
     this.clock = options.clock ?? (() => new Date());
@@ -79,7 +62,9 @@ export class EngineContext {
       options: this.options,
       events: (db) => db.repository<EventRow>(COLLECTIONS.events),
       nodeRecords: (db) => db.repository<NodeRunRow>(COLLECTIONS.nodeRuns),
-      beforeTaskAction: this.entry.beforeTaskAction,
+      beforeTaskAction: this.taskActions.beforeTaskAction.bind(
+        this.taskActions,
+      ),
       afterAct: this.hooks.afterAct.bind(this.hooks),
       afterEnter: this.hooks.afterEnter.bind(this.hooks),
       afterLeave: this.hooks.afterLeave.bind(this.hooks),
