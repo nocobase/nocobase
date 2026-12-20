@@ -16,7 +16,7 @@ Run the offline check for file structure and the Pro online version check for re
 
 Use an `executeAction` step with the fixture alias in `as`. Set `node` to pick that person's pending task, or omit it for document actions. Input fields can resolve a fixture user via `$user` and an earlier step's saved activity ID via `$event`. A repeated `requestId` tests replay. Use `"expect": "precheck", "event": "extension"` with the same fields and `"result": { "ok": true }` for a rollback.
 
-In Pro, for `approvals simulate expense-claim 1 --file simulation.json --json`, replace the applicant ID with a real user for the path preview. Optional `actionSteps` run separately on a disposable database. The runner first submits the supplied values as the default applicant in `tests/fixtures/people.json`, then runs the steps against those fixture roles, local function stubs and simulated notifications. Read `execution.cases` and `execution.problems`. Omitting the steps only previews the path.
+In Pro, for `approvals simulate expense-claim 1 --file simulation.json --json`, replace the applicant ID with a real user for the path preview. Optional `actionSteps` run separately on a disposable database. The runner first submits the supplied values as the default applicant in `tests/fixtures/people.json`, then runs the steps against those fixture roles and simulated notifications. Read `execution.cases` and `execution.problems`. Omitting the steps only previews the path.
 
 ```json
 {

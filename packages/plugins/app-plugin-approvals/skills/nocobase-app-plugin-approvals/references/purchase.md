@@ -1,6 +1,73 @@
 # Purchase receiving
 
-Start with the [shared files](recipes.md). Replace matching files and add the files below.
+## Single delivery
+
+Start with the [shared files](recipes.md). Use the title for the purchase order number and enter the received quantity on the document. The manager reviews it against the delivery slip. This version works without an order catalog.
+
+**`approval.json`**
+
+```json
+{
+  "name": "Purchase receiving",
+  "title": "{{title}}",
+  "summary": ["receivedQuantity"]
+}
+```
+
+**`model.json`**
+
+```json
+{
+  "fields": [
+    {
+      "name": "title",
+      "type": "string",
+      "ui": { "title": "Purchase order number" }
+    },
+    {
+      "name": "receivedQuantity",
+      "type": "integer",
+      "validation": { "minimum": 1 },
+      "ui": { "title": "Quantity received" }
+    }
+  ]
+}
+```
+
+**`permissions.json`**
+
+```json
+{
+  "fields": {
+    "title": { "start": "req", "resubmit": "edit", "mgr": "read" },
+    "receivedQuantity": { "start": "req", "resubmit": "req", "mgr": "read" }
+  }
+}
+```
+
+**`tests/receiving.test.json`**
+
+```json
+{
+  "title": "The manager confirms delivery of ten items",
+  "steps": [
+    {
+      "action": "submit",
+      "values": { "title": "PO-201", "receivedQuantity": 10 }
+    },
+    { "action": "approve", "as": "manager" },
+    {
+      "expect": "document",
+      "status": "approved",
+      "data": { "title": "PO-201", "receivedQuantity": 10 }
+    }
+  ]
+}
+```
+
+## Alternative with an existing order catalog
+
+Use a separate directory for this variant. Start with the [shared files](recipes.md). Replace matching files and add the files below.
 
 > “Choose a purchase order, enter the quantity received for each of its lines, and let the applicant correct the order if the manager returns it.”
 

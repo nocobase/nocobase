@@ -1,8 +1,8 @@
 # Approval recipes
 
-Each recipe starts from the shared files below. Replace the shared files with the recipe's files of the same name and add the recipe's hooks, access declaration and tests. File bodies are complete. Use the app's actual role keys and, in Pro, a verified applicant ID when simulating. The shared roles and sample collection names match the NocoBase approval development sample. For another app, resolve the equivalent keys and check the prerequisites before building.
+Copy the shared files into a separate `approvals/<key>/` directory for each recipe. Replace matching files and add the listed tests. The examples use fixture roles. Before delivery, use `pnpm nocobase approvals options --json` to find the application's staff and manager role keys and replace them in both the flow and the people fixture.
 
-Choose [room booking](room.md), [purchase receiving](purchase.md), [annual leave](leave.md) or [budget reservation](budget.md). See the Pro skill for ERP writeback.
+Choose [room booking](room.md), [purchase receiving](purchase.md), [annual leave](leave.md) or [department budget review](budget.md). Each approval records the decision on the document. If automatic reservations or accounting updates are required, flag them separately for Professional edition review before delivery.
 
 ## Shared files
 
