@@ -1,6 +1,4 @@
 {
-  "Reference template (v1)": "参照テンプレート (v1)",
-  "Inherited template (v1)": "継承テンプレート (v1)",
   "Allow roles union": "ロールユニオンを許可",
   "Allow users to use role union, which means they can use permissions from all their roles simultaneously, or switch between individual roles.": "ユーザーにロールユニオンの使用を許可します。つまり、すべてのロールの権限を同時に使用したり、個別のロール間で切り替えたりできます。",
   "Data sources": "データソース",

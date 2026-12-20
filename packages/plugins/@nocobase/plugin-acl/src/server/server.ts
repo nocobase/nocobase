@@ -24,6 +24,7 @@ import {
 import { checkAction } from './actions/role-check';
 import { roleCollectionsResource } from './actions/role-collections';
 import { setDefaultRole } from './actions/user-setDefaultRole';
+import { UI_TEMPLATE_PERMISSION_MARKER } from './constants';
 import { setCurrentRole } from './middlewares/setCurrentRole';
 import { createWithACLMetaMiddleware } from './middlewares/with-acl-meta';
 import { RoleModel } from './model/RoleModel';
@@ -709,6 +710,9 @@ export class PluginACLServer extends Plugin {
   }
 
   async install() {
+    // A fresh install already uses the single switch. Its first upgrade must preserve explicit denials.
+    await this.db.getModel('migrations').findOrCreate({ where: { name: UI_TEMPLATE_PERMISSION_MARKER } });
+
     const repo = this.db.getRepository<any>('collections');
 
     if (repo) {

@@ -24,7 +24,6 @@ const state = vi.hoisted(() => ({
   add: vi.fn(),
   remove: vi.fn(),
   list: vi.fn(),
-  request: vi.fn(),
   success: vi.fn(),
   setSystemSnippet: vi.fn(),
 }));
@@ -81,7 +80,6 @@ vi.mock('@nocobase/flow-engine', async () => {
     ...actual,
     useFlowContext: () => ({
       api: {
-        request: state.request,
         resource: () => ({
           list: state.list,
           add: state.add,
@@ -115,7 +113,6 @@ describe('PluginPermissionsTable', () => {
     state.add.mockReset();
     state.remove.mockReset();
     state.list.mockReset();
-    state.request.mockReset().mockResolvedValue({ data: { data: [] } });
     state.success.mockReset();
     state.list.mockImplementation(async () => ({ data: { data: [...state.roleSnippets] } }));
     state.add.mockImplementation(async ({ values }: { values: string[] }) => {
@@ -134,63 +131,32 @@ describe('PluginPermissionsTable', () => {
     });
   });
 
-  it.each([true, false])(
-    'keeps Classic template exclusions in sync when the plugin is enabled = %s',
-    async (enabled) => {
-      const group = 'pm.ui-templates.templates';
-      const legacy = ['!pm.ui-templates.reference-v1', '!pm.ui-templates.inherited-v1'];
-      state.settings = [
-        {
-          key: 'ui-templates',
-          title: 'UI templates',
-          showTabs: true,
-          aclSnippet: group,
-          children: [{ key: 'ui-templates.block', title: 'Block templates', aclSnippet: group }],
-        },
-      ];
-      state.aclSnippets = [group];
-      state.roleSnippets = ['pm.*', '!' + group, ...legacy, '!pm.other'];
-      state.request.mockResolvedValue({
-        data: { data: enabled ? [{ packageName: '@nocobase/plugin-block-template' }] : [] },
-      });
-      render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: state.roleSnippets }} />);
-      const parent = within(screen.getByTestId('row-ui-templates')).getAllByRole('checkbox')[0];
-      await waitFor(() => expect(parent).toBeEnabled());
-      expect(screen.queryByText('Block templates')).toBeNull();
-      expect(!!screen.queryByText('Reference template (v1)')).toBe(enabled);
-      fireEvent.click(parent);
-      await waitFor(() => expect(parent).toBeChecked());
-      expect(state.roleSnippets).toEqual(['pm.*', ...(enabled ? [] : legacy), '!pm.other']);
-      if (enabled) {
-        fireEvent.click(within(screen.getByTestId('row-ui-templates.inherited-v1')).getByRole('checkbox'));
-        await waitFor(() => expect(state.add).toHaveBeenCalledWith({ values: [legacy[1]] }));
-      }
-      const all = screen.getByRole('checkbox', { name: 'Allow access' });
-      await waitFor(() => expect((all as HTMLInputElement).checked).toBe(!enabled));
-      fireEvent.click(all);
-      if (enabled) {
-        await waitFor(() => expect(all).toBeChecked());
-        expect(state.remove).toHaveBeenLastCalledWith({ values: ['!' + group, ...legacy] });
-      } else {
-        await waitFor(() => expect(state.add).toHaveBeenCalledWith({ values: ['!' + group] }));
-        expect(state.roleSnippets).toEqual(expect.arrayContaining(legacy));
-      }
-      expect(state.settings[0].children).toHaveLength(1);
-      expect(state.aclSnippets).toEqual([group]);
-    },
-  );
-
-  it('keeps unrelated rows editable if the Classic plugin list is unavailable', async () => {
+  it('edits UI templates as one permission for the row and bulk selection', async () => {
+    const aclSnippet = 'pm.ui-templates.templates';
     state.settings = [
-      { key: 'ui-templates', title: 'UI templates', aclSnippet: 'pm.ui-templates.templates' },
-      { key: 'routes', title: 'Routes', aclSnippet: 'pm.routes' },
+      {
+        key: 'ui-templates',
+        title: 'UI templates',
+        aclSnippet,
+        showTabs: true,
+        children: [
+          { key: 'ui-templates.block', title: 'Block templates', aclSnippet },
+          { key: 'ui-templates.popup', title: 'Popup templates', aclSnippet },
+        ],
+      },
     ];
-    state.request.mockRejectedValue(new Error('unavailable'));
-    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: ['pm.*'] }} />);
-    await waitFor(() => expect(state.request).toHaveBeenCalledWith({ url: 'pm:listEnabled' }));
-    expect(screen.getByRole('checkbox', { name: 'Allow access' })).toBeDisabled();
-    expect(within(screen.getByTestId('row-ui-templates')).getByRole('checkbox')).toBeDisabled();
-    expect(within(screen.getByTestId('row-routes')).getByRole('checkbox')).toBeEnabled();
+    state.aclSnippets = [aclSnippet, aclSnippet, aclSnippet];
+    state.roleSnippets = ['pm.*', '!pm.other'];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: state.roleSnippets }} />);
+    const row = within(screen.getByTestId('row-ui-templates')).getByRole('checkbox');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    fireEvent.click(row);
+    await waitFor(() => expect(row).not.toBeChecked());
+    expect(state.add).toHaveBeenCalledWith({ values: ['!' + aclSnippet] });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Allow access' }));
+    await waitFor(() => expect(row).toBeChecked());
+    expect(state.remove).toHaveBeenCalledWith({ values: ['!' + aclSnippet] });
+    expect(state.roleSnippets).toEqual(['pm.*', '!pm.other']);
   });
 
   it('uses the parent permission for its checkbox and toggles the whole group on a parent click', async () => {
