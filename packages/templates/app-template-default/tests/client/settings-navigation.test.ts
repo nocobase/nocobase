@@ -517,6 +517,7 @@ describe('The default System settings menu', () => {
     '@nocobase/app-plugin-authz-restriction-rules',
     '@nocobase/app-plugin-database-explorer',
     '@nocobase/app-plugin-users',
+    '@nocobase/app-plugin-department',
     '@nocobase/app-plugin-api-keys',
     '@nocobase/app-plugin-i18n',
     '@nocobase/audit',
@@ -592,6 +593,7 @@ describe('The default System settings menu', () => {
       'settingsRoles',
       'authenticationSettings',
       'apiKeysSystem',
+      'members',
       ai,
       'notificationSettings',
       'mailSettings',
@@ -604,6 +606,23 @@ describe('The default System settings menu', () => {
     expect(outline(nodes)).not.toContain('|');
     expect(defaultEntries(outline(nodes), expected)).toEqual(expected);
     expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/users');
+    const departmentPages = ['members', 'positions'].map((name) =>
+      find(routes, name),
+    );
+    expect(departmentPages.map(({ path, authz }) => [path, authz])).toEqual(
+      ['/settings/department/members', '/settings/department/positions'].map(
+        (path) => [
+          path,
+          {
+            resource: { type: 'page', id: 'settings.department' },
+            action: 'access',
+          },
+        ],
+      ),
+    );
+    expect(
+      outline(menu(routes, new Set(departmentPages.map(routeKey)))),
+    ).not.toContain('members');
     // MCP access keeps its address and page grant inside AI.
     const mcp = find(routes, 'mcp');
     expect(mcp.path).toBe('/settings/mcp');
@@ -689,6 +708,7 @@ describe('The default System settings menu', () => {
       'settingsRoles',
       'authenticationSettings',
       'apiKeysSystem',
+      'members',
       'systemSettings.organization',
       'systemSettings.ai',
       'notificationSettings',

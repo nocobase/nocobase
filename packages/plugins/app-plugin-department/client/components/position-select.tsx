@@ -1,0 +1,275 @@
+import { useToaster } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
+
+import { useIsMobile } from '../hooks/use-mobile.js';
+import { useDepartmentApi, useLoad, type Position } from '../lib/api.js';
+import { describeError } from '../lib/errors.js';
+import { DEPARTMENT_NAMESPACE } from '../namespace.js';
+import { Button } from './ui/button.js';
+import { Input } from './ui/input.js';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet.js';
+import { Spinner } from './ui/spinner.js';
+
+export interface PositionValue {
+  readonly id: string;
+  readonly name: string;
+  readonly enabled: boolean;
+}
+
+/**
+ * The position of one assignment: a clearable choice among the positions, where disabled positions are shown but
+ * cannot be chosen (an assignment that already has one keeps it), and typing a new name offers to create it.
+ */
+export function PositionSelect({
+  value,
+  onChange,
+  canCreate,
+  invalid,
+  'aria-label': label,
+}: {
+  readonly value: PositionValue | null;
+  readonly onChange: (value: PositionValue | null) => void;
+  readonly canCreate: boolean;
+  readonly invalid?: boolean;
+  readonly 'aria-label'?: string;
+}): ReactElement {
+  const { t } = useTranslation(DEPARTMENT_NAMESPACE);
+  const api = useDepartmentApi();
+  const toaster = useToaster();
+  const mobile = useIsMobile();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [creating, setCreating] = useState(false);
+  const search = text.trim();
+  const list = useLoad(
+    () => api.positions({ page: 1, pageSize: 50, search: search || undefined }),
+    `position-select#${search}`,
+    { enabled: open },
+  );
+  const positions = list.data?.data ?? [];
+  const exact = positions.find(
+    (position) => position.name.toLowerCase() === search.toLowerCase(),
+  );
+  const choose = (position: Position | PositionValue | null) => {
+    onChange(
+      position
+        ? { id: position.id, name: position.name, enabled: position.enabled }
+        : null,
+    );
+    setOpen(false);
+    setText('');
+  };
+  /** The position named `name`, read now rather than from a list that may still be loading or out of date. */
+  const findByName = async (name: string) => {
+    const found = await api.positions({ page: 1, pageSize: 50, search: name });
+    return found.data.find(
+      (position) => position.name.toLowerCase() === name.toLowerCase(),
+    );
+  };
+  /** Chooses an existing position, refusing a disabled one, which new assignments cannot use. */
+  const chooseExisting = (position: Position, announce: boolean) => {
+    if (!position.enabled) {
+      toaster.show({
+        type: 'error',
+        title: t('errors.POSITION_DISABLED', { name: position.name }),
+      });
+      return;
+    }
+    choose(position);
+    if (announce)
+      toaster.show({
+        type: 'info',
+        title: t('position.existingChosen', { name: position.name }),
+      });
+  };
+  // Enter or the create button: an existing position of that name is chosen, otherwise it is created. When someone
+  // else created it meanwhile, the name is looked up again and that position is chosen.
+  const create = async () => {
+    const name = search;
+    if (!name || creating) return;
+    if (exact && list.data && !list.loading) {
+      chooseExisting(exact, false);
+      return;
+    }
+    setCreating(true);
+    try {
+      choose(await api.createPosition(name));
+    } catch (failure) {
+      const described = describeError(failure);
+      const existing =
+        described.reason === 'POSITION_NAME_TAKEN'
+          ? await findByName(name).catch(() => undefined)
+          : undefined;
+      if (existing) chooseExisting(existing, true);
+      else
+        toaster.show({
+          type: 'error',
+          title: t(described.key, { ...described.values, name }),
+        });
+    } finally {
+      setCreating(false);
+    }
+  };
+  const field = (
+    <span className='flex min-w-0 flex-1 items-center gap-1'>
+      {value ? (
+        <span className='inline-flex min-w-0 items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-sm'>
+          <span className='truncate'>{value.name}</span>
+          {!value.enabled ? (
+            <span className='text-xs text-muted-foreground'>
+              ({t('position.disabledSuffix')})
+            </span>
+          ) : null}
+        </span>
+      ) : (
+        <span className='text-muted-foreground'>{t('position.choose')}</span>
+      )}
+    </span>
+  );
+  const options: ReactNode = (
+    <div className='flex min-h-0 flex-col gap-2'>
+      <div className='flex gap-2'>
+        <Input
+          autoFocus={!mobile}
+          className='max-md:h-11 max-md:text-base'
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || !search) return;
+            event.preventDefault();
+            if (canCreate) void create();
+            else if (exact) chooseExisting(exact, false);
+          }}
+          placeholder={
+            canCreate ? t('position.searchOrCreate') : t('position.search')
+          }
+          aria-label={t('position.search')}
+        />
+        {value ? (
+          <Button
+            variant='ghost'
+            className='max-md:h-11 shrink-0'
+            onClick={() => choose(null)}
+          >
+            {t('position.clear')}
+          </Button>
+        ) : null}
+      </div>
+      {/* ui-component-exception: listbox of a combobox popover; the UI Library has no combobox with inline create */}
+      <div
+        role='listbox'
+        aria-label={t('position.list')}
+        className='max-h-64 overflow-y-auto max-md:max-h-none'
+      >
+        {list.loading && !list.data ? (
+          <div className='flex justify-center p-3'>
+            <Spinner />
+          </div>
+        ) : null}
+        {positions.map((position) => (
+          <Button
+            variant='ghost'
+            key={position.id}
+            role='option'
+            aria-selected={value?.id === position.id}
+            aria-disabled={!position.enabled || undefined}
+            disabled={!position.enabled}
+            onClick={() => choose(position)}
+            className='flex min-h-9 w-full items-center justify-start gap-2 rounded-md px-2 text-start text-sm font-normal hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11'
+          >
+            <span className='truncate'>{position.name}</span>
+            {!position.enabled ? (
+              <span className='text-xs text-muted-foreground'>
+                {t('position.disabledSuffix')}
+              </span>
+            ) : null}
+            {value?.id === position.id ? (
+              <CheckIcon className='ms-auto size-4 text-primary' />
+            ) : null}
+          </Button>
+        ))}
+        {list.data && positions.length === 0 && !(canCreate && search) ? (
+          <p className='p-3 text-center text-sm text-muted-foreground'>
+            {t('position.noMatches')}
+          </p>
+        ) : null}
+      </div>
+      {canCreate && search && !exact ? (
+        <Button
+          variant='outline'
+          className='justify-start max-md:h-11'
+          disabled={creating}
+          onClick={() => void create()}
+        >
+          {creating ? <Spinner /> : <PlusIcon />}
+          {t('position.createInline', { name: search })}
+        </Button>
+      ) : null}
+    </div>
+  );
+  const trigger = (
+    <Button
+      type='button'
+      variant='outline'
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      className='h-9 w-full justify-between gap-2 px-2.5 font-normal max-md:h-11'
+      onClick={mobile ? () => setOpen(true) : undefined}
+    >
+      {field}
+      {value ? null : <ChevronDownIcon className='text-muted-foreground' />}
+    </Button>
+  );
+  if (mobile)
+    return (
+      <>
+        {trigger}
+        <Sheet open={open} onOpenChange={setOpen}>
+          <SheetContent side='bottom' className='max-h-[85dvh] rounded-t-xl'>
+            <SheetHeader>
+              <SheetTitle>{t('position.choose')}</SheetTitle>
+            </SheetHeader>
+            <div className='min-h-0 overflow-y-auto px-4 pb-4'>{options}</div>
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        render={
+          <Button
+            type='button'
+            variant='outline'
+            aria-label={label}
+            aria-invalid={invalid || undefined}
+            className={cn(
+              'h-9 w-full justify-between gap-2 px-2.5 font-normal',
+            )}
+          />
+        }
+      >
+        {field}
+        {value ? (
+          <XIcon
+            className='text-muted-foreground'
+            aria-hidden
+            onClick={(event) => {
+              event.stopPropagation();
+              choose(null);
+            }}
+          />
+        ) : (
+          <ChevronDownIcon className='text-muted-foreground' />
+        )}
+      </PopoverTrigger>
+      <PopoverContent align='start' className='w-72 p-2'>
+        {options}
+      </PopoverContent>
+    </Popover>
+  );
+}

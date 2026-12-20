@@ -1,0 +1,61 @@
+import { lazy, type LazyExoticComponent, type ReactElement } from 'react';
+
+export { default } from './plugin.js';
+export { departmentClientExtensionsToken } from './extensions.js';
+export type * from './extensions.js';
+export {
+  DepartmentSelect,
+  type DepartmentSelectProps,
+} from './components/department-select.js';
+export {
+  DepartmentFilterTree,
+  type DepartmentFilterTreeProps,
+  type DepartmentFilterValue,
+} from './components/department-filter-tree.js';
+export {
+  DepartmentPeoplePicker,
+  type DepartmentPeoplePickerProps,
+} from './components/department-people-picker.js';
+export {
+  DepartmentName,
+  type DepartmentNameProps,
+} from './components/department-name.js';
+export {
+  DepartmentPickerDialog,
+  type DepartmentPickerDialogProps,
+  type DepartmentPickerItem,
+} from './components/department-picker-dialog.js';
+export {
+  useMyDepartments,
+  type MyDepartmentsResult,
+} from './hooks/use-department-data.js';
+export { DepartmentDirectoryProvider } from './components/department-directory-provider.js';
+export type {
+  CandidatesPage,
+  DepartmentCandidate,
+  DepartmentDirectoryClient,
+  DepartmentNameView,
+  DepartmentOption,
+  DepartmentPerson,
+  DepartmentTreeEntry,
+  DepartmentTreeView,
+  ListCandidatesInput,
+  ListPeopleInput,
+  MyDepartment,
+  PeoplePage,
+} from './lib/directory.js';
+
+/**
+ * The Departments & members page, for a route of the application's own; render it inside a Suspense boundary, which
+ * every route of the application has. It checks `department.read` and `department.manage` itself. Declare
+ * `departmentPageChildren('members')` as the route's children so its drawers open there. Loaded on first render, so
+ * importing the components above does not load the management pages.
+ */
+export const DepartmentMembersPage: LazyExoticComponent<() => ReactElement> =
+  lazy(() => import('./pages/members/index.js'));
+
+/** The Positions page, embedded the same way as `DepartmentMembersPage`, with `departmentPageChildren('positions')`. */
+export const DepartmentPositionsPage: LazyExoticComponent<() => ReactElement> =
+  lazy(() => import('./pages/positions/index.js'));
+
+export { departmentPageChildren, type DepartmentPage } from './routes.js';

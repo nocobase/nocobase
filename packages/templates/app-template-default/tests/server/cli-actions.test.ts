@@ -58,6 +58,18 @@ test('application-owned GET routes declare their agent access', ({ app }) => {
   expect(findApiRoutesMissingAgentAccess(app)).toEqual([]);
 });
 
+test('serves the new Default department directory to administrators', async ({
+  testApp,
+}) => {
+  const anonymous = await testApp.request('/departments/tree');
+  expect(anonymous.status).toBe(401);
+
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const tree = await admin.fetch('/departments/tree');
+  expect(tree.status).toBe(200);
+  expect(await tree.json()).toMatchObject({ data: { departments: [] } });
+});
+
 test('mail and user scope commands follow the signed-in user’s resource permissions', async ({
   testApp,
   app,
