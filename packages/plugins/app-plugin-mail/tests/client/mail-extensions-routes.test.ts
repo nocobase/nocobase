@@ -113,7 +113,9 @@ describe('Mail pages', () => {
         routeId: '@nocobase/app-plugin-mail:mail',
       },
     ]);
-    expect(mail({ headerAction: true }).headerActions?.[0]?.visibility).toBeUndefined();
+    expect(
+      mail({ headerAction: true }).headerActions?.[0]?.visibility,
+    ).toBeUndefined();
     expect(mail().reactProviders).toMatchObject([
       { name: 'mailWorkspace', layer: 'extension' },
     ]);
