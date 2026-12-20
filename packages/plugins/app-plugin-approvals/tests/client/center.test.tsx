@@ -228,6 +228,10 @@ describe('the todo center', () => {
     expect(
       within(options).queryByRole('option', { name: /Business trip/ }),
     ).toBeNull();
+    // "All approvals" stays first while searching.
+    expect(within(options).getAllByRole('option')[0]).toHaveTextContent(
+      'All approvals',
+    );
     fireEvent.click(within(options).getByRole('option', { name: /Leave/ }));
 
     // An approval narrows the list, keeps the search and is a new entry in the history.
@@ -247,6 +251,34 @@ describe('the todo center', () => {
     await waitFor(() =>
       expect(location).toHaveTextContent(/^\/approvals\/pending$/),
     );
+
+    // A search that matches no approval still offers "All approvals", which clears the filter.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Approval: All approvals' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('listbox')).getByRole('option', {
+        name: /Leave/,
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Approval: Leave' }),
+    );
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Filter approvals' }),
+      { target: { value: 'nothing like it' } },
+    );
+    const unmatched = await screen.findByRole('listbox', { name: 'Approval' });
+    expect(within(unmatched).getAllByRole('option')).toHaveLength(1);
+    fireEvent.click(
+      within(unmatched).getByRole('option', { name: 'All approvals' }),
+    );
+    await waitFor(() =>
+      expect(location).toHaveTextContent(/^\/approvals\/pending$/),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Approval: All approvals' }),
+    ).toBeInTheDocument();
 
     // Opening a card goes to its document.
     fireEvent.click(screen.getByRole('button', { name: 'Trip to Berlin' }));
@@ -539,8 +571,9 @@ describe('the todo center', () => {
         />
       </Routes>
     );
+    // `status` is the host's own here: a box without status tabs leaves it alone.
     const rendered = await renderWithApp(host({}), {
-      route: '/host?tab=tasks',
+      route: '/host?tab=tasks&status=open',
       namespace: PACKAGE_NAME,
       plugins: [approvalFlows()],
       fetch: answerApi(answer),
@@ -556,9 +589,31 @@ describe('the todo center', () => {
     await waitFor(() =>
       expect(
         screen.getByRole('status', { name: 'Location' }),
-      ).toHaveTextContent(/^\/host\?tab=tasks&approval=leave$/),
+      ).toHaveTextContent(/^\/host\?tab=tasks&status=open&approval=leave$/),
     );
     rendered.unmount();
+
+    // Copied to me owns `status` (its read tabs), so another approval resets it.
+    const copies = await renderWithApp(host({ box: 'cc' }), {
+      route: '/host?tab=tasks&status=pending',
+      namespace: PACKAGE_NAME,
+      plugins: [approvalFlows()],
+      fetch: answerApi(answer),
+    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Approval: All approvals' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('listbox')).getByRole('option', {
+        name: /Business trip/,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('status', { name: 'Location' }),
+      ).toHaveTextContent(/^\/host\?tab=tasks&approval=trip$/),
+    );
+    copies.unmount();
 
     // Without the filter the view neither reads nor writes `approval`, and its search stays on the page.
     calls.length = 0;
@@ -683,11 +738,18 @@ describe('the todo center', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Approval: All approvals' }),
     );
-    expect(
-      within(await screen.findByRole('listbox')).getByRole('option', {
-        name: 'Business trip',
-      }),
-    ).not.toHaveTextContent('0');
+    const option = within(await screen.findByRole('listbox')).getByRole(
+      'option',
+      { name: 'Business trip' },
+    );
+    expect(option).not.toHaveTextContent('0');
+    // Another approval starts again from All.
+    fireEvent.click(option);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('status', { name: 'Location' }),
+      ).toHaveTextContent(/^\/approvals\/mine\?approval=trip$/),
+    );
   });
 
   it('shows each list its own empty state, also behind a trailing slash', async () => {

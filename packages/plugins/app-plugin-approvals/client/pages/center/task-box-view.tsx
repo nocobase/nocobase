@@ -166,9 +166,13 @@ export function ApprovalTaskBoxView({
             options={options}
             value={approvalKey}
             attention={box !== 'cc'}
-            // Another approval clears the status tab and is a new entry in the history.
+            // Another approval is a new entry in the history and clears the status tab where the box owns one; in
+            // other boxes `status` belongs to the host page and stays.
             onValueChange={(value) =>
-              update({ approval: value, status: '' }, false)
+              update(
+                tabbed ? { approval: value, status: '' } : { approval: value },
+                false,
+              )
             }
           />
         ) : null}

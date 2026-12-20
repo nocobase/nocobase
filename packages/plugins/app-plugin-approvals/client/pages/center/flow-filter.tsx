@@ -1,6 +1,6 @@
 /**
  * The approval filter of a list's toolbar: a button naming the chosen approval ("All approvals" when none) that opens
- * the approvals of the list with a search over their names. A count shows only where the server gives one (`count > 0`:
+ * the approvals of the list with a search over their names; "All approvals" stays first while searching. A count shows only where the server gives one (`count > 0`:
  * what waits in "Waiting for me", what is unread in "Copied to me"); handled and started lists carry no totals.
  */
 import { Check, ChevronDown, Search } from 'lucide-react';
@@ -100,13 +100,12 @@ export function ApprovalFlowFilter({
           aria-label={t('center.filters.approval')}
           className='flex max-h-72 flex-col gap-0.5 overflow-y-auto'
         >
-          {query ? null : (
-            <Option
-              label={allLabel}
-              selected={!value}
-              onSelect={() => choose('')}
-            />
-          )}
+          {/* Always first, searching or not, so a filter can be cleared from any search. */}
+          <Option
+            label={allLabel}
+            selected={!value}
+            onSelect={() => choose('')}
+          />
           {shown.map((option) => (
             <Option
               key={option.key}

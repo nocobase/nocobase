@@ -28,7 +28,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.document-keeps-list",
     "title": "A person opens an approval from a list and keeps their place",
-    "expected": "The approval's page, or a draft's form, keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. An approval opened from Approval management stays in System settings."
+    "expected": "The approval's page keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. A draft opened from Started by me keeps Started by me selected, with the breadcrumb Approval center / the approval's name. An approval opened from Approval management stays in System settings."
   },
   {
     "key": "approvals.center-without-sidebar",
