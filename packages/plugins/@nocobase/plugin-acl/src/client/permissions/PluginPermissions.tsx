@@ -48,11 +48,17 @@ export const PluginPermissions: React.FC<{
   const unmounted = useUnmountedRef();
   const api = useAPIClient();
   const compile = useCompile();
+  const { t } = useTranslation();
   const settings = app.pluginSettingsManager.getList(false);
-  const allAclSnippets = app.pluginSettingsManager.getAclSnippets();
+  const registered = app.pluginSettingsManager.getAclSnippets();
+  // V2 provides Mobile through UI layout even when Classic has no /m menu. Keep this row out of Classic navigation.
+  const mobilePermission =
+    !registered.includes('pm.mobile') && app.pm?.get('@nocobase/plugin-ui-layout')
+      ? { key: 'mobile', title: t('Mobile', { ns: '@nocobase/plugin-ui-layout' }), aclSnippet: 'pm.mobile' }
+      : null;
+  const allAclSnippets = mobilePermission ? [...registered, mobilePermission.aclSnippet] : registered;
   const snippets = role?.snippets ?? [];
   const allChecked = snippets.includes('pm.*') && allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
-  const { t } = useTranslation();
   const { loading, refresh } = useRequest(async () => onSaved?.(), { manual: true });
   if (!role) {
     return;
@@ -138,7 +144,8 @@ export const PluginPermissions: React.FC<{
             return v;
           }
           return lodash.omit(v, 'children');
-        })}
+        })
+        .concat(mobilePermission ? [mobilePermission] : [])}
     />
   );
 };
