@@ -103,7 +103,7 @@ export const InternalAdminSettingsLayout = () => {
     traverse(list);
     return list;
   }, [app.pluginSettingsManager, compile]);
-  const getFirstDeepChildPath = useCallback((settings: PluginSettingsPageType[]) => {
+  const getFirstDeepChildPath = useCallback((settings: PluginSettingsPageType[]): string => {
     if (!settings || !settings.length) {
       return '/admin';
     }
@@ -116,15 +116,11 @@ export const InternalAdminSettingsLayout = () => {
       return pluginSetting.link ? '/admin' : pluginSetting.path;
     }
 
-    function find(settings: PluginSettingsPageType[]) {
-      const first = settings.find((item) => !item.link); // 找到第一个非外链类型的
-      if (first.children?.length) {
-        return getFirstDeepChildPath(first.children);
-      }
-      return first;
+    const first = settings.find((item) => !item.link);
+    if (first?.children?.length) {
+      return getFirstDeepChildPath(first.children);
     }
-
-    return find(settings).path;
+    return first?.path ?? '/admin';
   }, []);
 
   const settingsMapByPath = useMemo<Record<string, PluginSettingsPageType>>(() => {
