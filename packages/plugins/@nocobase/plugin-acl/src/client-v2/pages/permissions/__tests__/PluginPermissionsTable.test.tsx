@@ -183,7 +183,7 @@ describe('PluginPermissionsTable', () => {
     expect(state.roleSnippets).toEqual(['pm.*', '!pm.other']);
   });
 
-  it('uses the parent permission for its checkbox and toggles the whole group on a parent click', async () => {
+  it('derives the group from its children in either click order without writing a group exclusion', async () => {
     state.settings = [
       {
         key: 'users-permissions',
@@ -196,36 +196,77 @@ describe('PluginPermissionsTable', () => {
         ],
       },
     ];
-    state.roleSnippets = ['pm.*', '!pm.acl.roles', '!pm.other-plugin'];
-    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: ['pm.*'] }} />);
+    state.aclSnippets = ['pm.users-permissions', 'pm.users', 'pm.acl.roles'];
+    const initial = ['pm.*', '!pm.user-data-sync', '!pm.other-plugin'];
+    state.roleSnippets = initial;
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: initial }} />);
 
     const [parent, users, roles] = within(await screen.findByTestId('row-users-permissions')).getAllByRole('checkbox');
-    await waitFor(() => expect(roles).not.toBeChecked());
+    const all = screen.getByRole('checkbox', { name: 'Allow access' });
+    const values = ['!pm.users', '!pm.acl.roles'];
     expect(parent).toBeChecked();
+    fireEvent.click(roles);
+    await waitFor(() => expect(parent).not.toBeChecked());
     expect(users).toBeChecked();
-    expect(state.add).not.toHaveBeenCalled();
-    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.roleSnippets).toEqual([...initial, '!pm.acl.roles']);
 
     fireEvent.click(parent);
-    await waitFor(() => expect(parent).not.toBeChecked());
-    expect(users).not.toBeChecked();
+    await waitFor(() => expect(parent).toBeChecked());
+    expect(state.remove).toHaveBeenLastCalledWith({ values });
+    expect(state.roleSnippets).toEqual(initial);
+
+    fireEvent.click(parent);
+    await waitFor(() => expect(users).not.toBeChecked());
     expect(roles).not.toBeChecked();
-    const values = ['!pm.users-permissions', '!pm.users', '!pm.acl.roles'];
-    expect(state.add).toHaveBeenCalledWith({ values });
+    expect(state.roleSnippets).toEqual([...initial, ...values]);
 
     fireEvent.click(roles);
     await waitFor(() => expect(roles).toBeChecked());
     expect(parent).not.toBeChecked();
     expect(users).not.toBeChecked();
-    expect(state.remove).toHaveBeenCalledWith({ values: ['!pm.acl.roles'] });
+    expect(state.roleSnippets).toEqual([...initial, '!pm.users']);
 
-    fireEvent.click(parent);
+    fireEvent.click(users);
     await waitFor(() => expect(parent).toBeChecked());
-    expect(users).toBeChecked();
-    expect(roles).toBeChecked();
-    expect(state.remove).toHaveBeenLastCalledWith({ values });
-    expect(state.roleSnippets).toEqual(['pm.*', '!pm.other-plugin']);
+    expect(all).toBeChecked();
+    expect(state.roleSnippets).toEqual(initial);
   });
+
+  it.each([
+    ['pm.users-permissions', 'pm.users', 'pm.user-data-sync'],
+    ['pm.auth', 'pm.auth.authenticators', 'pm.two-factor-authentication'],
+    ['pm.notification', 'pm.notification.channels', 'pm.notification.templates'],
+    ['pm.security', 'pm.security.token-policy', 'pm.password-policy.locked-users'],
+    ['pm.app-supervisor', 'pm.app-supervisor.apps', 'pm.app-supervisor.environments'],
+    ['pm.mail.setting', 'pm.email-manager.general', 'pm.email-manager.services'],
+  ])(
+    'preserves historical %s and inactive tab exclusions when toggling the only registered tab',
+    async (group, active, inactive) => {
+      state.settings = [
+        {
+          key: 'group',
+          title: 'Settings',
+          aclSnippet: group,
+          children: [{ key: 'group.tab', title: 'Tab', aclSnippet: active }],
+        },
+      ];
+      state.aclSnippets = [group, active];
+      const initial = ['pm.*', '!' + group, '!' + inactive];
+      state.roleSnippets = initial;
+      render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: initial }} />);
+      const all = screen.getByRole('checkbox', { name: 'Allow access' });
+      const [parent, tab] = within(await screen.findByTestId('row-group')).getAllByRole('checkbox');
+      expect(parent).toBeChecked();
+      expect(all).toBeChecked();
+      fireEvent.click(all);
+      await waitFor(() => expect(tab).not.toBeChecked());
+      expect(parent).not.toBeChecked();
+      expect(state.roleSnippets).toEqual([...initial, '!' + active]);
+      fireEvent.click(parent);
+      await waitFor(() => expect(all).toBeChecked());
+      expect(state.roleSnippets).toEqual(initial);
+    },
+  );
 
   it('keeps using children for groups without their own permission', async () => {
     state.settings = [

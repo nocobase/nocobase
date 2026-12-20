@@ -15,7 +15,8 @@ import type { ColumnsType } from 'antd/es/table';
 import React, { useMemo, useState } from 'react';
 import { useT } from '../../locale';
 import type { Role } from '../../registries';
-import { getSettingsChildren, toRoleSnippetsPayload, translateTitle } from './utils';
+import { getPluginPermissionSelection, isPluginPermission } from '../../../common/plugin-permission-selection';
+import { toRoleSnippetsPayload, translateTitle } from './utils';
 
 interface PluginPermissionsTableProps {
   active: boolean;
@@ -42,28 +43,11 @@ function normalizeSettingsItems(items: PluginSettingsPageType[]): PluginSettings
   return items.map((item) => normalizeSettingsItem(item));
 }
 
-function getChildrenAclSnippets(item: PluginSettingsPageType, result: string[] = []) {
-  getSettingsChildren(item).forEach((child) => {
-    if (child.aclSnippet) {
-      result.push(child.aclSnippet);
-    }
-    getChildrenAclSnippets(child, result);
-  });
-  return result;
-}
-
-function getDeniedSnippets(item: PluginSettingsPageType) {
-  const snippets = [item.aclSnippet, ...getChildrenAclSnippets(item)].filter((snippet): snippet is string =>
-    Boolean(snippet),
-  );
-  return Array.from(new Set(snippets.map((snippet) => `!${snippet}`)));
-}
-
 export default function PluginPermissionsTable(props: PluginPermissionsTableProps) {
   const ctx = useFlowContext();
   const t = useT();
   const settings = useMemo(() => normalizeSettingsItems(ctx.app.pluginSettingsManager.getList(false)), [ctx.app]);
-  const allAclSnippets = ctx.app.pluginSettingsManager.getAclSnippets().filter((snippet) => snippet !== 'pm');
+  const allAclSnippets = ctx.app.pluginSettingsManager.getAclSnippets().filter(isPluginPermission);
   const [snippets, setSnippets] = useState<string[]>(props.role.snippets ?? []);
   const resource = ctx.api.resource('roles.snippets', props.role.name);
 
@@ -116,18 +100,16 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
           </Checkbox>
         ),
         render: (_, record) => {
-          const deniedSnippets = getDeniedSnippets(record);
-          const accessible = record.aclSnippet
-            ? !snippets.includes(`!${record.aclSnippet}`)
-            : deniedSnippets.every((snippet) => !snippets.includes(snippet));
+          const { checked, values } = getPluginPermissionSelection(record, snippets);
           return (
             <Checkbox
-              checked={accessible}
+              checked={checked}
+              disabled={!values.length}
               onChange={async () => {
-                if (accessible) {
-                  await resource.add({ values: deniedSnippets });
+                if (checked) {
+                  await resource.add({ values });
                 } else {
-                  await resource.remove({ values: deniedSnippets });
+                  await resource.remove({ values });
                 }
                 await refreshAsync();
                 ctx.message.success(t('Saved successfully'));
