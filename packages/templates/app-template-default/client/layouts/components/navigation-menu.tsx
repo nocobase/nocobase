@@ -524,7 +524,7 @@ function badgeTone({
   if (live)
     return 'gap-1 rounded-full bg-primary/10 px-1.5 text-primary dark:bg-primary/20';
   if (tone === 'urgent')
-    return 'rounded-full bg-destructive px-1.5 text-white peer-hover/menu-button:text-white peer-data-active/menu-button:text-white dark:bg-destructive/80';
+    return 'rounded-full bg-destructive px-1.5 text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground';
   if (tone === 'attention')
     return 'rounded-full bg-primary px-1.5 text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground';
   return 'rounded-full bg-foreground/8 px-1.5 dark:bg-foreground/15';

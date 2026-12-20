@@ -449,7 +449,7 @@ function CornerBadge({
       className={cn(
         'pointer-events-none absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[0.6875rem] leading-none font-medium tabular-nums ring-2 ring-background',
         tone === 'urgent'
-          ? 'bg-destructive text-white'
+          ? 'bg-destructive text-primary-foreground'
           : tone === 'attention'
             ? 'bg-primary text-primary-foreground'
             : 'bg-muted-foreground text-background',
