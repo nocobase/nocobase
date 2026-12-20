@@ -176,20 +176,21 @@ export function MailWorkspaceView({
   const toaster = useToaster();
   const { can: canSendMail } = useCan(MAIL_ACCESS.send);
   const extensions = useMailExtensions();
-  // Inside the application's Mail route sidebar, the sidebar draws the navigation and the plugin's provider owns its
-  // state; anywhere else — embedded on its own, in another shell, or with that sidebar turned off — the page keeps
-  // its own navigation column and state.
+  // On the Mail pages the plugin's provider owns the navigation state and hosts the composer, whether the route
+  // sidebar draws that navigation or — with the sidebar turned off — this page draws it in its own column, so only one
+  // copy loads and follows changes. Anywhere else — embedded on its own or in another shell — the page keeps its own
+  // navigation state and composer.
   const workspace = useMailWorkspaceContext();
-  const inRouteSidebar =
-    useRouteSidebarActive() === MAIL_ROUTE_ID && workspace !== undefined;
+  const shared = workspace?.active === true;
+  const inRouteSidebar = useRouteSidebarActive() === MAIL_ROUTE_ID && shared;
   // The shared composer fills a template with this page's variables too.
   useMailWorkspaceTemplateVariables(
-    inRouteSidebar ? workspace : undefined,
+    shared ? workspace : undefined,
     templateVariables,
   );
-  const localNavigation = useMailNavigation({ enabled: !inRouteSidebar, t });
+  const localNavigation = useMailNavigation({ enabled: !shared, t });
   const navigation =
-    (inRouteSidebar ? workspace?.navigation : undefined) ?? localNavigation;
+    (shared ? workspace?.navigation : undefined) ?? localNavigation;
   const {
     accounts,
     providers,
@@ -1985,7 +1986,7 @@ export function MailWorkspaceView({
             </SheetContent>
           </Sheet>
         ) : null}
-        {inRouteSidebar ? null : (
+        {shared ? null : (
           <MailComposerHost
             navigation={navigation}
             templateVariables={templateVariables}

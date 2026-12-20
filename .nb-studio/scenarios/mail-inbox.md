@@ -160,8 +160,8 @@ function: Mailbox and message management
   },
   {
     "key": "mail-inbox.back-to-origin",
-    "title": "A user leaves Mail with Back after visiting Mail administration",
-    "expected": "Back in Mail administration returns to Mail, and Back in the Mail sidebar returns to the page Mail was opened from."
+    "title": "A user goes from a business page through Mail and Mail settings to Mail administration and leaves with Back",
+    "expected": "One click on Back in Mail administration returns to the business page Mail was opened from, such as Orders."
   },
   {
     "key": "mail-inbox.other-window-changes",

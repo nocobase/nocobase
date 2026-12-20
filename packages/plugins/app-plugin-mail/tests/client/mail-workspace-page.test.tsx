@@ -613,6 +613,67 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     expect(mail.listAccounts).toHaveBeenCalledTimes(2);
   });
 
+  it('loads one navigation when the route sidebar is turned off and the page draws its own column', async () => {
+    // Without the route sidebar, the page shows its navigation column but the provider still owns its state.
+    const earlierWatches = realtime.watch.mock.calls.length;
+    const { container } = await renderPage(
+      <MailWorkspaceProvider>
+        <MailWorkspacePage />
+      </MailWorkspaceProvider>,
+      '/mail',
+    );
+    await waitFor(() =>
+      expect(
+        container.querySelector('[data-slot=mail-navigation-pane]'),
+      ).not.toBeNull(),
+    );
+    await screen.findByRole('button', { name: 'Starred' });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    expect(mail.listAccounts).toHaveBeenCalledTimes(1);
+    expect(mail.listProviders).toHaveBeenCalledTimes(1);
+    expect(mail.listLabels).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(mail.countMessages.mock.calls.length).toBeGreaterThan(0),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    });
+    const firstCounts = mail.countMessages.mock.calls.length;
+    const watch = realtime.watch as unknown as {
+      mock: {
+        calls: [
+          string,
+          {
+            onReady?: () => void;
+            onEvent: (event: { payload: unknown }) => void;
+          },
+        ][];
+      };
+    };
+    // One change reaches every subscription the page and the provider hold; the navigation reloads once.
+    act(() => {
+      for (const [, options] of watch.mock.calls.slice(earlierWatches)) {
+        options.onReady?.();
+        options.onEvent({ payload: { kind: 'mail.changed' } });
+      }
+    });
+    await waitFor(() => expect(mail.listAccounts).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(mail.listAccounts).toHaveBeenCalledTimes(2);
+    expect(mail.listProviders).toHaveBeenCalledTimes(2);
+    expect(mail.listLabels).toHaveBeenCalledTimes(2);
+    expect(mail.countMessages.mock.calls.length).toBe(firstCounts * 2);
+    // Compose opens the one composer the Mail pages share.
+    await user.click(screen.getByRole('button', { name: 'Compose' }));
+    expect(
+      await screen.findAllByRole('dialog', { name: 'New message' }),
+    ).toHaveLength(1);
+  });
+
   it('writes a message from a template with Use now on Mail settings, keeping the signature', async () => {
     mail.listTemplates.mockResolvedValue([DEMO_TEMPLATE]);
     mail.listSignatures.mockResolvedValue([DEFAULT_SIGNATURE]);

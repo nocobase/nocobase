@@ -15,6 +15,11 @@ export const MAIL_ROUTE_ID = '@nocobase/app-plugin-mail:mail';
 
 export interface MailWorkspaceContextValue {
   /**
+   * Whether the provider owns the navigation of the open page: true on the Mail pages, whether the route sidebar
+   * draws that navigation or the page draws it in its own column, so only one copy loads and follows changes.
+   */
+  readonly active: boolean;
+  /**
    * The shared navigation, loaded and kept up to date while a Mail page is open for a person who may use Mail;
    * `undefined` otherwise.
    */

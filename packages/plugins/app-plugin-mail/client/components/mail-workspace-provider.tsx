@@ -52,6 +52,7 @@ export function MailWorkspaceProvider({
   );
   const value = useMemo(
     () => ({
+      active: wanted,
       navigation: wanted ? navigation : undefined,
       provideTemplateVariables,
     }),
