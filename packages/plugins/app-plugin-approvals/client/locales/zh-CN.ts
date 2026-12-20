@@ -14,9 +14,10 @@ const zhCN: ApprovalFlowsResource = {
     unpublished: 'V{{no}} 未发布',
   },
   nav: {
-    center: '审批中心',
+    center: '审批',
     groupApprovals: '审批',
     admin: '审批管理',
+    administration: '审批管理',
     adminDescription: '查看审批单并管理审批流程。',
   },
   center: centerZhCN,

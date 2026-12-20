@@ -12,7 +12,7 @@ import locales from './locales/index.js';
 import { mailRoutes, type MailRouteOptions } from './routes.js';
 import serviceProviders from './service-provider.js';
 
-/** The header button's name: the application hides or replaces it by this name (`headerActionOverrides`). */
+/** The optional header button's name: add it via `headerAction('mail')` in `client/config/header-menu.ts` or customize it via `headerActionOverrides`. */
 export const MAIL_HEADER_ACTION = 'mail';
 
 export interface MailClientOptions {
@@ -21,8 +21,9 @@ export interface MailClientOptions {
   /** Where the Mail entry appears in the navigation, or `false` to leave it out of it. */
   readonly routes?: MailRouteOptions;
   /**
-   * Add a Mail button with the unread count to the header, beside the account menu. Defaults to `workspaceRoutes`;
-   * without the workspace it is never added.
+   * Controls the Mail button with the unread count beside the account menu. By default (`undefined`), the button is
+   * registered with `visibility: 'optional'` so it stays out of the header until placed in `client/config/header-menu.ts`.
+   * Pass `true` to show it in the default header, or `false` to omit it completely. Never added when `workspaceRoutes` is `false`.
    */
   readonly headerAction?: boolean;
 }
@@ -55,6 +56,9 @@ const mail: AppClientPluginFactory<MailClientOptions> =
               routeId: MAIL_ROUTE_ID,
               component: MailHeaderAction,
               badge: useMailNavigationBadge,
+              ...(options?.headerAction === true
+                ? {}
+                : { visibility: 'optional' as const }),
             },
           ]),
   });

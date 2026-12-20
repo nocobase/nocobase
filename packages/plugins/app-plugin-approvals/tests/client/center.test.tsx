@@ -299,7 +299,7 @@ describe('the todo center', () => {
     };
     const rendered = await open('/approvals/done', answer);
     const nav = await screen.findByRole('navigation', {
-      name: 'Approval center',
+      name: 'Approvals',
     });
     await waitFor(() =>
       expect(
@@ -337,7 +337,7 @@ describe('the todo center', () => {
       await screen.findByRole('heading', { level: 1, name: 'Handled by me' }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('navigation', { name: 'Approval center' }),
+      screen.queryByRole('navigation', { name: 'Approvals' }),
     ).toBeNull();
     expect(
       screen.queryByRole('link', { name: 'Start an approval' }),
@@ -1232,7 +1232,7 @@ describe('starting an approval', () => {
     );
     expect(
       screen.getByRole('status', { name: 'Breadcrumb' }),
-    ).toHaveTextContent('Approval center / Business trip');
+    ).toHaveTextContent('Approvals / Business trip');
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(await screen.findByText('Your action')).toBeInTheDocument();
     expect(screen.queryByText('Draft')).not.toBeInTheDocument();
@@ -1515,7 +1515,7 @@ describe("a document's page", () => {
       expect(selection).toHaveTextContent('@example/extension:delegated'),
     );
     expect(breadcrumb).toHaveTextContent(
-      'Approval center / Delegated tasks / Approval',
+      'Approvals / Delegated tasks / Approval',
     );
     fireEvent.change(await screen.findByLabelText(/Amount/), {
       target: { value: '1250' },
@@ -1572,7 +1572,7 @@ describe("a document's page", () => {
     // The next document keeps where the list came from: its menu entry and its name.
     await waitFor(() =>
       expect(breadcrumb).toHaveTextContent(
-        'Approval center / Delegated tasks / Approval',
+        'Approvals / Delegated tasks / Approval',
       ),
     );
     expect(selection).toHaveTextContent('@example/extension:delegated');

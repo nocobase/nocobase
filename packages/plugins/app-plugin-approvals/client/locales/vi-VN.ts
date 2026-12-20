@@ -20,9 +20,10 @@ const viVN: ApprovalFlowsResource = {
     unpublished: 'V{{no}} chưa phát hành',
   },
   nav: {
-    center: 'Trung tâm phê duyệt',
+    center: 'Phê duyệt',
     groupApprovals: 'Phê duyệt',
     admin: 'Phê duyệt',
+    administration: 'Quản lý phê duyệt',
     adminDescription: 'Xem các yêu cầu đã gửi và quản lý quy trình phê duyệt.',
   },
   center: {

@@ -12,7 +12,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.center-sidebar",
     "title": "A person moves between the approval center's lists from its own sidebar",
-    "expected": "Inside /approvals the left sidebar shows only Back, Start an approval and Waiting for me, Started by me, Handled by me and Copied to me with their pending and unread counts, without a second sidebar or search in the page. Back returns to the page the person came from. Approval management appears in the sidebar footer only for people who may view it.",
+    "expected": "Inside /approvals the left sidebar shows only Back, Start an approval and Waiting for me, Started by me, Handled by me and Copied to me with their pending and unread counts, without a second sidebar or search in the page. Back returns to the page the person came from. Approval administration appears in the sidebar footer only for people who may view it.",
     "permission": true
   },
   {
@@ -28,7 +28,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.document-keeps-list",
     "title": "A person opens an approval from a list and keeps their place",
-    "expected": "The approval's page keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. A draft opened from Started by me keeps Started by me selected, with the breadcrumb Approval center / the approval's name. An approval opened from Approval management stays in System settings."
+    "expected": "The approval's page keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. A draft opened from Started by me keeps Started by me selected, with the breadcrumb Approvals / the approval's name. An approval opened from Approval management stays in System settings."
   },
   {
     "key": "approvals.center-without-sidebar",

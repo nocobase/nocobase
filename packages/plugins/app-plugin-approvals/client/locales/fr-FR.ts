@@ -21,9 +21,10 @@ const frFR: ApprovalFlowsResource = {
     unpublished: 'V{{no}} non publiée',
   },
   nav: {
-    center: 'Centre des approbations',
+    center: 'Approbations',
     groupApprovals: 'Approbations',
     admin: 'Approbations',
+    administration: 'Administration des approbations',
     adminDescription:
       'Consultez les approbations soumises et gérez les circuits d’approbation.',
   },

@@ -81,7 +81,8 @@ describe('Mail pages', () => {
     expect(routes.get('mailSettings')).toMatchObject({
       authz: MAIL_PAGES.settings,
     });
-    for (const name of ['mail', 'mailTeam', 'mailAccounts'])
+    expect(routes.get('mail')?.navigation?.visibility).toBeUndefined();
+    for (const name of ['mailTeam', 'mailAccounts'])
       expect(routes.get(name)?.navigation).toMatchObject({
         visibility: 'optional',
       });
@@ -95,14 +96,23 @@ describe('Mail pages', () => {
     expect(routesByName(mail().routes).has('mailTeam')).toBe(true);
   });
 
-  it('adds the header button beside the account menu unless turned off', () => {
+  it('registers the header button as optional by default, shows it when headerAction is true, and omits it when false', () => {
     expect(mail().headerActions).toMatchObject([
+      {
+        name: 'mail',
+        placement: 'beforeAccount',
+        routeId: '@nocobase/app-plugin-mail:mail',
+        visibility: 'optional',
+      },
+    ]);
+    expect(mail({ headerAction: true }).headerActions).toMatchObject([
       {
         name: 'mail',
         placement: 'beforeAccount',
         routeId: '@nocobase/app-plugin-mail:mail',
       },
     ]);
+    expect(mail({ headerAction: true }).headerActions?.[0]?.visibility).toBeUndefined();
     expect(mail().reactProviders).toMatchObject([
       { name: 'mailWorkspace', layer: 'extension' },
     ]);

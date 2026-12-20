@@ -21,9 +21,10 @@ const esES: ApprovalFlowsResource = {
     unpublished: 'V{{no}} sin publicar',
   },
   nav: {
-    center: 'Centro de aprobaciones',
+    center: 'Aprobaciones',
     groupApprovals: 'Aprobaciones',
     admin: 'Aprobaciones',
+    administration: 'Administración de aprobaciones',
     adminDescription:
       'Revisa las aprobaciones enviadas y gestiona los flujos de aprobación.',
   },

@@ -83,10 +83,14 @@ export function mailRoutes(
               path: 'team',
               layout: 'fullWidth',
               authz: MAIL_PAGES.team,
-              ...navigationOf(options.mailTeam, {
-                title: 'navigation.mailTeam',
-                icon: UsersRound,
-              }),
+              ...navigationOf(
+                options.mailTeam,
+                {
+                  title: 'navigation.mailTeam',
+                  icon: UsersRound,
+                },
+                'optional',
+              ),
               breadcrumb: { title: 'navigation.mailTeam' },
               componentLoader: () => import('./pages/mail-team-page.js'),
             },
@@ -151,10 +155,16 @@ function parentOf(option: false | MailNavigationOptions | undefined): {
 function navigationOf(
   option: false | MailNavigationOptions | undefined,
   navigation: AppClientRouteNavigation,
+  defaultVisibility?: 'optional',
 ): { readonly navigation?: AppClientRouteNavigation } {
   if (option === false) return {};
   if (option === undefined)
-    return { navigation: { ...navigation, visibility: 'optional' } };
+    return {
+      navigation:
+        defaultVisibility === 'optional'
+          ? { ...navigation, visibility: 'optional' }
+          : navigation,
+    };
   return {
     navigation:
       option.order === undefined
