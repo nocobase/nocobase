@@ -1,3 +1,4 @@
+import { useOverlayBackDismiss } from '@nocobase/app-client';
 import * as React from 'react';
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 import { cn } from 'cn';
@@ -7,9 +8,19 @@ import type { VariantProps } from 'class-variance-authority';
 import { Button, type buttonVariants } from '#components/ui/button';
 
 function AlertDialog({
+  backDismiss,
   ...props
-}: AlertDialogPrimitive.Root.Props): React.ReactElement {
-  return <AlertDialogPrimitive.Root data-slot='alert-dialog' {...props} />;
+}: AlertDialogPrimitive.Root.Props & {
+  backDismiss?: boolean;
+}): React.ReactElement {
+  const dismiss = useOverlayBackDismiss({ ...props, backDismiss });
+  return (
+    <AlertDialogPrimitive.Root
+      data-slot='alert-dialog'
+      {...props}
+      {...dismiss}
+    />
+  );
 }
 
 function AlertDialogTrigger({
