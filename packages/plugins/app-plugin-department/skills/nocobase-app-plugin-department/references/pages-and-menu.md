@@ -11,7 +11,7 @@ department({
 });
 ```
 
-Use a free business path and optionally a parent navigation group. Use settings: false for menu-only placement or { pages: ['members'] } for a subset. Menu copies use menuMembers and menuJobTitles with the same permissions. Embed DepartmentSelect or DepartmentPeoplePicker in a host form without mounting management pages. For app-owned pages list the installed units with `pnpm nocobase plugin eject @nocobase/app-plugin-department --list` and pass the exact page key, such as `members` or the menu copy `menuMembers`, as a separate argument. Review local overrides on upgrades.
+Use a free business path and optionally a parent navigation group. Use settings: false for menu-only placement or { pages: ['members'] } for a subset. Menu copies use menuMembers and menuJobTitles with the same permissions. Embed DepartmentSelect or DepartmentPeoplePicker in a host form without mounting management pages. For app-owned pages list the installed units with `pnpm nocobase plugin eject @nocobase/app-plugin-department --list` and pass the exact page key, such as `members` or the menu copy `menuMembers`, as a separate argument. Review local overrides on upgrades. Earlier versions named the Job titles page `positions` (`menuPositions`); an application that took it over ejects `jobTitles` or `menuJobTitles` again, carries its changes over and removes the overrides of the earlier keys, as the package README lists under upgrading from position names.
 
 ## Embed and override
 
