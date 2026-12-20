@@ -11,7 +11,7 @@ import { mergeRole } from '@nocobase/acl';
 import { createMockServer } from '@nocobase/test';
 
 describe('ai settings permission migration', () => {
-  it('preserves unrelated rules and strategies and applies each change only once', async () => {
+  it('unifies only the two employee exclusions and preserves role settings on retry', async () => {
     const app = await createMockServer({ plugins: ['nocobase'], acl: true, registerActions: true });
     try {
       await app.pm.enable('ai');
@@ -19,30 +19,36 @@ describe('ai settings permission migration', () => {
       const roles = app.db.getRepository('roles');
       const dataRoles = app.db.getRepository('dataSourcesRoles');
       const other = ['!ui.*', '!pm', '!pm.vendor.index'];
+      const custom = ['pm.ai.ai-employees', 'pm.ai.employees', 'pm.ai.e*', '!pm.ai.ai-*'];
       const cases: [string, string[], string[], boolean][] = [
+        ['legacy', ['pm.*', '!pm.ai.ai-employees'], ['pm.*', '!pm.ai.employees'], false],
         ['denied', ['pm.*', '!pm.ai.employees'], ['pm.*', '!pm.ai.employees'], false],
         ['both', ['pm.*', '!pm.ai.employees', '!pm.ai.ai-employees'], ['pm.*', '!pm.ai.employees'], false],
-        ['explicit', ['pm.*', '!pm.ai.ai-employees'], ['pm.*', '!pm.ai.employees'], false],
+        [
+          'duplicates',
+          ['pm.*', '!pm.ai.employees', '!pm.ai.employees', '!pm.vendor', '!pm.vendor'],
+          ['pm.*', '!pm.ai.employees', '!pm.vendor', '!pm.vendor'],
+          false,
+        ],
+        [
+          'mixed',
+          ['pm.*', '!pm.ai.ai-employees', '!pm.ai.settings', '!pm.ai.employees', '!pm.ai.ai-employees'],
+          ['pm.*', '!pm.ai.employees', '!pm.ai.settings'],
+          false,
+        ],
         ['disabled', ['!pm.*', '!pm.ai.ai-employees'], ['!pm.*', '!pm.ai.employees'], false],
         ['disabled_menu', ['!pm.*', '!pm.ai.employees'], ['!pm.*', '!pm.ai.employees'], false],
-        ['menu_only', ['pm.ai.employees'], [], false],
-        ['granted', ['pm.ai.ai-employees'], ['pm.ai.employees'], true],
-        ['both_grants', ['pm.ai.employees', 'pm.ai.ai-employees'], ['pm.ai.employees'], true],
-        ['conflict', ['pm.ai.ai-employees', '!pm.ai.employees'], ['!pm.ai.employees'], false],
-        ['old_deny', ['pm.ai.employees', '!pm.ai.ai-employees'], ['!pm.ai.employees'], false],
+        ['custom', [...custom, '!pm.ai.ai-employees'], [...custom, '!pm.ai.employees'], false],
         ['other_tab', ['pm.*', '!pm.ai.llm-services'], ['pm.*', '!pm.ai.llm-services'], true],
-        ['ai_group', ['pm.ai.*'], ['pm.ai.*'], true],
-        ['custom_grant', ['pm.ai.ai-*'], ['pm.ai.ai-*', 'pm.ai.employees'], true],
-        ['custom_deny', ['pm.*', '!pm.ai.ai-*'], ['pm.*', '!pm.ai.ai-*', '!pm.ai.employees'], false],
-        ['disabled_deny', ['!pm.*', '!pm.ai.ai-*'], ['!pm.*', '!pm.ai.ai-*', '!pm.ai.employees'], false],
-        ['models_only', ['pm.ai.l*'], ['pm.ai.l*'], false],
-        ['exclude_models', ['pm.*', '!pm.ai.l*'], ['pm.*', '!pm.ai.l*'], true],
-        ['other_prefix', ['pm.ai.e*'], ['pm.ai.e*', '!pm.ai.employees'], false],
         ['parent', ['pm.*', '!pm.ai'], ['pm.*', '!pm.ai'], false],
         ['enabled', ['pm.*'], ['pm.*'], true],
       ];
       for (const [name, rules] of cases) {
-        await roles.create({ values: { name, snippets: [...other, ...rules] } });
+        const role = await roles.create({ values: { name, snippets: [...other, ...rules] } });
+        if (new Set(rules).size !== rules.length) {
+          // The set field normally removes duplicates before saving.
+          await role.update({ snippets: [...other, ...rules] }, { hooks: false });
+        }
       }
       const filter = { roleName: cases[0][0], dataSourceKey: 'main' };
       const strategy = { actions: ['view:own'] };
@@ -51,15 +57,21 @@ describe('ai settings permission migration', () => {
       const migrations = afterLoad.filter((item) => item.name.startsWith('20261219174300-ai-settings-permission'));
       expect(migrations).toHaveLength(1);
       const migrator = app.db.createMigrator({ migrations });
-      for (let pass = 0; pass < 2; pass++) {
-        expect(await migrator.up()).toHaveLength(pass === 0 ? 1 : 0);
+      const checkRoles = async () => {
         for (const [name, , expected, allowed] of cases) {
           const role = await roles.findOne({ filterByTk: name });
           expect([...(role.get('snippets') as string[])].sort(), name).toEqual([...other, ...expected].sort());
           expect(!!app.acl.can({ role: name, resource: 'aiEmployees', action: 'create' }), name).toBe(allowed);
         }
         expect((await dataRoles.findOne({ filter })).get('strategy')).toEqual(strategy);
-      }
+      };
+
+      // Simulate an interruption after the role changes commit but before the migration is recorded.
+      await migrations[0].up();
+      await checkRoles();
+      expect(await migrator.up()).toHaveLength(1);
+      await checkRoles();
+      expect(await migrator.up()).toHaveLength(0);
 
       const user = await app.db.getRepository('users').create({ values: { roles: ['parent'] } });
       const agent = await app.agent().login(user, 'parent');
@@ -70,14 +82,18 @@ describe('ai settings permission migration', () => {
       const combined = (otherRole: string) => mergeRole(app.acl.getRoles(['parent', otherRole])).snippets;
       expect(combined('denied')).toContain('!pm.ai.employees');
       expect(combined('enabled')).not.toContain('!pm.ai.employees');
-      expect(app.acl.can({ role: 'granted', resource: 'roles.aiEmployees', action: 'list' })).toBeTruthy();
+      expect(app.acl.can({ role: 'enabled', resource: 'roles.aiEmployees', action: 'list' })).toBeTruthy();
       expect(app.acl.can({ role: 'denied', resource: 'roles.aiEmployees', action: 'list' })).toBeNull();
       expect(app.acl.can({ role: 'denied', resource: 'llmServices', action: 'create' })).toBeTruthy();
-      expect(app.acl.can({ role: 'models_only', resource: 'llmServices', action: 'create' })).toBeTruthy();
-      const disabled = await roles.findOne({ filterByTk: 'disabled_deny' });
-      const rules = (disabled.get('snippets') as string[]).filter((key) => key !== '!pm.*');
-      await disabled.update({ snippets: [...rules, 'pm.*'] });
-      expect(app.acl.can({ role: 'disabled_deny', resource: 'aiEmployees', action: 'list' })).toBeNull();
+      const admin = await app.db.getRepository('users').create({ values: { roles: ['admin'] } });
+      const editor = await app.agent().login(admin, 'admin');
+      const response = await editor.resource('roles').setSystemSnippet({
+        filterByTk: 'disabled',
+        values: { snippet: 'pm.*', enabled: true },
+      });
+      expect(response.status).toBe(200);
+      expect(app.acl.can({ role: 'disabled', resource: 'llmServices', action: 'create' })).toBeTruthy();
+      expect(app.acl.can({ role: 'disabled', resource: 'aiEmployees', action: 'list' })).toBeNull();
 
       await roles.update({ filterByTk: 'parent', values: { snippets: [...other, 'pm.*'] } });
       expect((await agent.resource('aiEmployees').list()).status).toBe(200);
