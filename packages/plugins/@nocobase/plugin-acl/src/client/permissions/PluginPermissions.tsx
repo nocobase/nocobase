@@ -57,9 +57,7 @@ export const PluginPermissions: React.FC<{
       }
     });
   }, [settings]);
-  // Retired or disabled plugins can leave exclusions that the current table cannot change.
-  const allChecked =
-    snippets.includes('pm.*') && allAclSnippets.every((key) => !key.startsWith('pm.') || !snippets.includes('!' + key));
+  const allChecked = snippets.includes('pm.*') && allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
   const { t } = useTranslation();
   const { loading, refresh } = useRequest(
     {
