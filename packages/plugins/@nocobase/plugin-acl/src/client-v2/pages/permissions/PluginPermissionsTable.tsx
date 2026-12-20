@@ -63,7 +63,7 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
   const ctx = useFlowContext();
   const t = useT();
   const settings = useMemo(() => normalizeSettingsItems(ctx.app.pluginSettingsManager.getList(false)), [ctx.app]);
-  const allAclSnippets = ctx.app.pluginSettingsManager.getAclSnippets();
+  const allAclSnippets = ctx.app.pluginSettingsManager.getAclSnippets().filter((snippet) => snippet !== 'pm');
   const [snippets, setSnippets] = useState<string[]>(props.role.snippets ?? []);
   const resource = ctx.api.resource('roles.snippets', props.role.name);
 
@@ -82,7 +82,11 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
     },
   );
 
-  const allChecked = snippets.includes('pm.*') && allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
+  // The installation switch owns pm, including any existing !pm exclusion.
+  const allChecked =
+    allAclSnippets.length > 0 &&
+    snippets.includes('pm.*') &&
+    allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
 
   const columns = useMemo<ColumnsType<PluginSettingsPageType>>(
     () => [
@@ -96,6 +100,7 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
         title: (
           <Checkbox
             checked={allChecked}
+            disabled={!allAclSnippets.length}
             onChange={async () => {
               const values = Array.from(new Set(allAclSnippets)).map((snippet) => `!${snippet}`);
               if (allChecked) {
@@ -136,7 +141,7 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
   );
 
   const dataSource = settings
-    .filter((item) => item.isTopLevel !== false)
+    .filter((item) => item.isTopLevel !== false && item.aclSnippet !== 'pm')
     .map((item) => {
       if (item.showTabs !== false) {
         return item;
