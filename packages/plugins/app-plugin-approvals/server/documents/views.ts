@@ -1,4 +1,3 @@
-import type { ApprovalPersonFields } from '../../shared/definition.js';
 import { chunked, QUERY_BATCH_SIZE } from '../batches.js';
 
 import { temporalDefault } from '../../shared/definition/field-model.js';
@@ -16,19 +15,9 @@ import {
  */
 import type {
   DatabaseConnection,
-  DatabaseManager,
   FilterBuilder,
   FilterNode,
 } from '@nocobase/db';
-
-export interface ApprovalUiCodeAssetsLike {
-  readonly available: boolean;
-  page(
-    key: string,
-    files: ReadonlyMap<string, string>,
-    node: string,
-  ): Promise<ApprovalPageAssets | null>;
-}
 
 import { COLLECTIONS, USER_COLLECTION } from '../../shared/names.js';
 import type {
@@ -50,7 +39,6 @@ import {
   visibleTitle,
   visibleReference,
   modelText,
-  type ApprovalEngine,
 } from '../engine/engine.js';
 import { nodeAfter } from '../engine/flow.js';
 import {
@@ -118,187 +106,40 @@ export type {
   NumberedPage,
 } from '../../shared/views.js';
 
-type Id = string | number;
-type Row = Record<string, unknown>;
-type ListDocument = Pick<DocumentFields, 'id' | 'refKey'> & { values: Row };
-type ListDraft = Pick<
-  DocumentFields,
-  | 'id'
-  | 'refKey'
-  | 'approvalKey'
-  | 'title'
-  | 'localizedTitles'
-  | 'applicantId'
-  | 'status'
-  | 'runId'
->;
+import {
+  type Id,
+  type Row,
+  type ListDocument,
+  type ListDraft,
+  LIST_RUN_FIELDS,
+  type ListRun,
+  type Viewer,
+  ACTED,
+  applicantColumns,
+  LIVE_RUN_STATUSES,
+  LIVE_RUN_STATUS_LIST,
+  type InitiatorSearch,
+  type RunQueryScope,
+  parseDocumentIdSearch,
+  bigIntParam,
+  iso,
+  idOf,
+  fail,
+  encodeToken,
+  decodeToken,
+  type ApprovalViewsOptions,
+  type ApprovalPerson,
+  maskEmail,
+  type Identity,
+} from './views/shared.js';
 
-const LIST_RUN_FIELDS = [
-  'id',
-  'approvalKey',
-  'versionId',
-  'documentId',
-  'latest',
-  'initiatorId',
-  'status',
-  'currentNodeKey',
-  'title',
-  'localizedTitles',
-  'startedAt',
-  'endedAt',
-] as const;
-type ListRun = Pick<RunRow, (typeof LIST_RUN_FIELDS)[number]>;
-
-/** Who is looking, with the business actions the route found they hold. */
-export interface Viewer {
-  readonly authorization?:
-    | import('@nocobase/app-plugin-authorization').AuthorizationContext
-    | undefined;
-  readonly id: string;
-  /** `approvalFlows.documents/view`. */
-  readonly canView?: boolean;
-  /** `approvalFlows.documents/manage`. */
-  readonly canManage?: boolean;
-  /** Whether the caller signed in themselves; read only for a running document's personal actions. */
-  readonly personalSession?: () => Promise<boolean>;
-  readonly locale?: string;
-  readonly timeZone?: string | undefined;
-}
-
-const ACTED: readonly string[] = [
-  'approved',
-  'rejected',
-  'returned',
-  'done',
-  'transferred',
-];
-
-/** Choose the applicant grant before unioning independent task and administrator grants (api.md 2.4). */
-function applicantColumns(model: FlowModel, status: DocumentState): string[] {
-  if (status === 'returned') return ['resubmit'];
-  if (status === 'draft') return ['start'];
-  const columns = ['start'];
-  for (const place of model.places.values())
-    if (place.node.type === 'cc') columns.push(place.node.key);
-  return columns;
-}
-
-/** A run in flight: someone still has to act on it. */
-const LIVE_RUN_STATUSES: ReadonlySet<string> = new Set(['running', 'returned']);
-const LIVE_RUN_STATUS_LIST: readonly string[] = ['running', 'returned'];
-const MAX_BIGINT = 9223372036854775807n;
-
-type UserDisplayField = 'nickname' | 'name' | 'username';
-
-type InitiatorSearch =
-  | { readonly mode: 'none' }
-  | { readonly mode: 'ids'; readonly ids: readonly string[] }
-  | { readonly mode: 'subquery'; readonly fields: readonly UserDisplayField[] };
-
-interface RunQueryScope {
-  readonly viewerId: string;
-  readonly mine: boolean;
-  readonly approvalKey?: string;
-  readonly versionNo?: number;
-  readonly versionIds?: readonly Id[];
-  readonly versionSubquery: boolean;
-  readonly hiddenTitles: readonly Id[];
-  readonly trimmedQ: string;
-  readonly documentIdSearch?: string;
-  readonly initiatorSearch: InitiatorSearch;
-}
-
-function parseDocumentIdSearch(value: string): string | undefined {
-  if (!/^\d{1,19}$/.test(value)) return undefined;
-  try {
-    const parsed = BigInt(value);
-    return parsed > 0n && parsed <= MAX_BIGINT ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function bigIntParam(id: Id): number | string {
-  if (typeof id === 'number') return id;
-  const numeric = Number(id);
-  return Number.isSafeInteger(numeric) && String(numeric) === id ? numeric : id;
-}
-
-const iso = (value: Date | string | null | undefined): string | null =>
-  value === null || value === undefined ? null : new Date(value).toISOString();
-
-const idOf = (value: Id | null | undefined): string | undefined =>
-  value === null || value === undefined ? undefined : String(value);
-
-function fail(
-  code: ConstructorParameters<typeof ApprovalFlowsError>[0],
-  message: string,
-  details: Record<string, unknown> = {},
-): never {
-  throw new ApprovalFlowsError(code, message, details);
-}
-
-function encodeToken(id: string): string {
-  return Buffer.from(JSON.stringify({ id }), 'utf8').toString('base64url');
-}
-
-function decodeToken(token: string | undefined): string | undefined {
-  if (!token) return undefined;
-  try {
-    const value = JSON.parse(
-      Buffer.from(token, 'base64url').toString('utf8'),
-    ) as { id?: unknown };
-    if (typeof value.id === 'string' && /^\d+$/.test(value.id)) return value.id;
-  } catch {
-    // Reported below.
-  }
-  fail('INVALID_ARGUMENT', 'The page token is not valid.', {
-    fieldViolations: [{ field: 'pageToken', description: 'Not a page token.' }],
-  });
-}
-
-export interface ApprovalViewsOptions {
-  readonly defaultLocale?: string;
-  readonly database: DatabaseManager;
-  readonly engine: ApprovalEngine;
-  readonly definitions: {
-    models(ids: readonly Id[]): Promise<Map<string, FlowModel>>;
-    hiddenTitleVersions(key?: string): Promise<Id[]>;
-    model(versionId: Id, connection?: DatabaseConnection): Promise<FlowModel>;
-    versionFor(key: string, initiator?: string): Promise<FlowModel | undefined>;
-    flow(key: string): Promise<FlowRow | undefined>;
-  };
-  /** The versions' interface code; without it every node uses the default form. */
-  readonly uiCode?: ApprovalUiCodeAssetsLike;
-  /** The roles (permission set keys) each person holds besides the built-in member set. */
-  readonly rolesOf?: (
-    ids: readonly string[],
-  ) => Promise<ReadonlyMap<string, readonly string[]>>;
-  readonly extensions?: import('../spi.js').ApprovalExtensionRegistry;
-}
-
-/** A person found by a people lookup. */
-export interface ApprovalPerson extends ApprovalUserRef, ApprovalPersonFields {
-  readonly username?: string;
-  readonly email?: string;
-  readonly roles?: readonly string[];
-  readonly ambiguous?: true;
-  readonly disabled?: true;
-}
-
-/** `wang.wei@example.com` becomes `w***@example.com`: enough to tell two people apart, not to write to them. */
-export function maskEmail(email: string): string {
-  const at = email.lastIndexOf('@');
-  if (at < 1) return '***';
-  return `${email[0]}***${email.slice(at)}`;
-}
-
-/** What one person is to one document. */
-interface Identity {
-  readonly applicant: boolean;
-  readonly tasks: readonly TaskRow[];
-  readonly admin: boolean;
-}
+export {
+  maskEmail,
+  type ApprovalUiCodeAssetsLike,
+  type ApprovalViewsOptions,
+  type Viewer,
+  type ApprovalPerson,
+} from './views/shared.js';
 
 export class ApprovalViews {
   public constructor(private readonly options: ApprovalViewsOptions) {}
