@@ -246,6 +246,46 @@ describe('PluginPermissionsTable', () => {
     expect(screen.getByText('Data sources')).toBeInTheDocument();
   });
 
+  it('keeps a same-title tab with a separate permission and includes it in group changes', async () => {
+    state.settings = [
+      {
+        key: 'ai',
+        title: 'AI employees',
+        aclSnippet: 'pm.ai',
+        showTabs: true,
+        children: [
+          { key: 'ai.employees', title: 'AI employees', aclSnippet: 'pm.ai.employees' },
+          { key: 'ai.settings', title: 'Settings', aclSnippet: 'pm.ai.settings' },
+        ],
+      },
+    ];
+    state.roleSnippets = ['pm.*', '!pm.ai.employees'];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: state.roleSnippets }} />);
+
+    const employee = within(await screen.findByTestId('row-ai.employees')).getByRole('checkbox');
+    expect(employee).not.toBeChecked();
+    fireEvent.click(employee);
+    await waitFor(() => expect(employee).toBeChecked());
+    expect(state.remove).toHaveBeenCalledWith({ values: ['!pm.ai.employees'] });
+    fireEvent.click(within(screen.getByTestId('row-ai')).getAllByRole('checkbox')[0]);
+    await waitFor(() => expect(employee).not.toBeChecked());
+    expect(state.add).toHaveBeenCalledWith({ values: ['!pm.ai', '!pm.ai.employees', '!pm.ai.settings'] });
+  });
+
+  it('still folds a same-title default page when the menu does not expose tabs', async () => {
+    state.settings = [
+      {
+        key: 'example',
+        title: 'Example',
+        aclSnippet: 'pm.example',
+        children: [{ key: 'example.index', title: 'Example', aclSnippet: 'pm.example.index' }],
+      },
+    ];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: ['pm.*'] }} />);
+    expect(await screen.findByTestId('row-example')).toBeInTheDocument();
+    expect(screen.queryByTestId('row-example.index')).not.toBeInTheDocument();
+  });
+
   it('should persist deduplicated denied snippets for parent settings', async () => {
     state.settings = [
       {
