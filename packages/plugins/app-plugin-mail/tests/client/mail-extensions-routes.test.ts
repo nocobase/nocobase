@@ -81,6 +81,7 @@ describe('Mail pages', () => {
     expect(routes.get('mailSettings')).toMatchObject({
       authz: MAIL_PAGES.settings,
     });
+    expect(routes.get('mail')?.navigation?.order).toBe(110);
     expect(routes.get('mail')?.navigation?.visibility).toBeUndefined();
     for (const name of ['mailTeam', 'mailAccounts'])
       expect(routes.get(name)?.navigation).toMatchObject({
@@ -112,7 +113,9 @@ describe('Mail pages', () => {
         routeId: '@nocobase/app-plugin-mail:mail',
       },
     ]);
-    expect(mail({ headerAction: true }).headerActions?.[0]?.visibility).toBeUndefined();
+    expect(
+      mail({ headerAction: true }).headerActions?.[0]?.visibility,
+    ).toBeUndefined();
     expect(mail().reactProviders).toMatchObject([
       { name: 'mailWorkspace', layer: 'extension' },
     ]);

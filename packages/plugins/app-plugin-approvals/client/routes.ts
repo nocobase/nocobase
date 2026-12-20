@@ -38,6 +38,7 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
     navigation: {
       title: 'nav.center',
       icon: ClipboardCheck,
+      order: 100,
       badge: useApprovalTodoBadge,
     },
     // The center's own sidebar: Back, "Start an approval", the lists below and approval management in the footer,
