@@ -126,7 +126,10 @@ function AppLayoutShell({
   const { systemSettings, brand } = useShellConfig();
   // The router already gathers settings pages under the Settings group; a layout given the registered routes does too.
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
-  const { items, catalog, denied, loading } = useRouteNavigation(routes);
+  const { items, catalog, denied, loading } = useRouteNavigation(
+    routes,
+    sidebarMenus,
+  );
   const access = useMemo(() => ({ denied, loading }), [denied, loading]);
   // System and personal settings pages replace the application's menu with their own, the way back first; elsewhere
   // the single System settings entry stands apart at the bottom of the menu or in the header, as the configuration
@@ -216,11 +219,11 @@ function AppLayoutShell({
     () =>
       activeSidebarRoute && !loading
         ? resolveAppMenu(
-            buildRouteSidebarNavigation(activeSidebarRoute, denied),
+            buildRouteSidebarNavigation(activeSidebarRoute, denied, routes),
             routeSidebarMenu(activeSidebarRoute, sidebarMenus) || undefined,
           )
         : [],
-    [activeSidebarRoute, loading, denied, sidebarMenus],
+    [activeSidebarRoute, loading, denied, routes, sidebarMenus],
   );
   const sidebarRouteItems = useMemo(
     () => collectMenuRouteItems(sidebarMenuNodes),

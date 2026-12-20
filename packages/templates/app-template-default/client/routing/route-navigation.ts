@@ -52,14 +52,18 @@ export {
 export function buildRouteNavigation(
   registered: readonly AppClientRegisteredRoute[],
   denied: ReadonlySet<string>,
+  /** Keeps the subtree of each route with an independent sidebar (`hasRouteSidebar`) out of this navigation's levels. */
+  sidebarMenus?: SidebarMenusConfig,
 ): RouteNavigationItem[] {
   const routes = withSettingsShell(registered);
   // Personal settings open from the account menu, never from the application's menu.
   return organizeNavigation(
     stripOptionalRouteItems(
-      visibleRouteNavigation(routes, denied).filter(
-        (item) => !isPersonalSettingsShell(item.route),
-      ),
+      visibleRouteNavigation(
+        routes,
+        denied,
+        sidebarBoundary(sidebarMenus),
+      ).filter((item) => !isPersonalSettingsShell(item.route)),
     ),
   );
 }
@@ -72,12 +76,16 @@ export function buildRouteNavigation(
 export function buildAppNavigationCatalog(
   registered: readonly AppClientRegisteredRoute[],
   denied: ReadonlySet<string>,
+  /** Keeps the subtree of each route with an independent sidebar (`hasRouteSidebar`) out of this navigation's levels. */
+  sidebarMenus?: SidebarMenusConfig,
 ): RouteNavigationItem[] {
   const routes = withSettingsShell(registered);
   return organizeNavigation(
-    visibleRouteNavigation(routes, denied).filter(
-      (item) => !isPersonalSettingsShell(item.route),
-    ),
+    visibleRouteNavigation(
+      routes,
+      denied,
+      sidebarBoundary(sidebarMenus),
+    ).filter((item) => !isPersonalSettingsShell(item.route)),
   ).filter(
     (item) =>
       !isSystemSettingsShell(item.route) && item.route.name !== SETTINGS_HOME,
@@ -151,20 +159,32 @@ export function firstNavigationPage(
   return undefined;
 }
 
+/**
+ * The routes the viewer may open, as navigation: a route without `navigation` lends its entries to its parent's level.
+ * A `boundary` route never does: its subtree belongs to its own sidebar, so without an entry of its own it adds nothing.
+ */
 function visibleRouteNavigation(
   routes: readonly AppClientRegisteredRoute[],
   denied: ReadonlySet<string>,
+  boundary?: (route: AppClientRegisteredRoute) => boolean,
 ): RouteNavigationItem[] {
   return routes.flatMap((route) => {
     if (denied.has(routeKey(route))) return [];
     const children = visibleRouteNavigation(
       route.children ?? EMPTY_ARRAY,
       denied,
+      boundary,
     );
-    return route.navigation && (route.componentLoader || children.length)
-      ? [{ route, children }]
-      : children;
+    if (route.navigation && (route.componentLoader || children.length))
+      return [{ route, children }];
+    return boundary?.(route) ? [] : children;
   });
+}
+
+function sidebarBoundary(
+  sidebarMenus: SidebarMenusConfig | undefined,
+): (route: AppClientRegisteredRoute) => boolean {
+  return (route) => hasRouteSidebar(route, sidebarMenus);
 }
 
 export function selectedNavigationId(
@@ -203,6 +223,8 @@ export function promotedSettingsNavigation(
 
 export function useRouteNavigation(
   routes: readonly AppClientRegisteredRoute[],
+  /** The shell's `sidebarMenus`: routes with an independent sidebar keep their subtree out of `items` and `catalog`. */
+  sidebarMenus?: SidebarMenusConfig,
 ) {
   const client = useAuthorizationClient();
   // Recheck mounted menus after session or realtime permission invalidation.
@@ -260,8 +282,10 @@ export function useRouteNavigation(
   const denied = (guards.length && result?.denied) || NONE_DENIED;
   return {
     loading,
-    items: loading ? [] : buildRouteNavigation(routes, denied),
-    catalog: loading ? [] : buildAppNavigationCatalog(routes, denied),
+    items: loading ? [] : buildRouteNavigation(routes, denied, sidebarMenus),
+    catalog: loading
+      ? []
+      : buildAppNavigationCatalog(routes, denied, sidebarMenus),
     denied,
   };
 }
@@ -338,12 +362,32 @@ export function collapseRouteSidebars(
   });
 }
 
-/** The permission-filtered entries of a route's independent sidebar: its own subtree, the route itself excluded. */
+/**
+ * The permission-filtered entries of a route's independent sidebar: its own subtree, the route itself excluded. A page
+ * hides everything below it, so the sidebar is empty when the viewer may not open the route or any of its ancestors in
+ * `routes`, even for a child that skips its own check.
+ */
 export function buildRouteSidebarNavigation(
   sidebarRoute: AppClientRegisteredRoute,
   denied: ReadonlySet<string>,
+  routes: readonly AppClientRegisteredRoute[],
 ): RouteNavigationItem[] {
+  const ancestry = findRouteAncestry(routes, sidebarRoute.id) ?? [sidebarRoute];
+  if (ancestry.some((route) => denied.has(routeKey(route)))) return [];
   return visibleRouteNavigation(sidebarRoute.children ?? EMPTY_ARRAY, denied);
+}
+
+/** A registered route by its `id` and the routes above it, outermost first. */
+function findRouteAncestry(
+  routes: readonly AppClientRegisteredRoute[],
+  id: string,
+): AppClientRegisteredRoute[] | undefined {
+  for (const route of routes) {
+    if (route.id === id) return [route];
+    const nested = findRouteAncestry(route.children ?? EMPTY_ARRAY, id);
+    if (nested) return [route, ...nested];
+  }
+  return undefined;
 }
 
 /** A registered route by its `id`, at any depth. */

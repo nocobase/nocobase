@@ -9,7 +9,9 @@ import {
 } from '@nocobase/app-client';
 import {
   defineAppRoutes,
+  definePersonalSettingsRoutes,
   defineSystemSettingsRoutes,
+  pageAccess,
   resolveAppClientContributions,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRegisteredRoute,
@@ -89,7 +91,17 @@ afterEach(() => {
 
 const stubLoader = async () => ({ default: () => null });
 
-function buildRoutes(): readonly AppClientRegisteredRoute[] {
+interface RouteOptions {
+  /** Guard the Demo root with its own page grant, which the test may deny, and let its lists skip their own check. */
+  readonly guardedDemo?: boolean;
+  /** Leave the Demo root out of every menu, so only its sidebar shows its pages. */
+  readonly demoWithoutNavigation?: boolean;
+}
+
+function buildRoutes(
+  options: RouteOptions = {},
+): readonly AppClientRegisteredRoute[] {
+  const listAuthz = options.guardedDemo ? { authz: 'skip' as const } : {};
   const resolved = resolveAppClientContributions([
     {
       packageName: APP,
@@ -116,8 +128,10 @@ function buildRoutes(): readonly AppClientRegisteredRoute[] {
             name: 'demo',
             path: '/demo',
             auth: 'required',
-            authz: 'skip',
-            navigation: { title: 'Demo', icon: FolderKanban },
+            authz: options.guardedDemo ? pageAccess('demo') : 'skip',
+            ...(options.demoWithoutNavigation
+              ? {}
+              : { navigation: { title: 'Demo', icon: FolderKanban } }),
             breadcrumb: { title: 'Demo' },
             sidebar: {
               primaryAction: { routeId: 'demo-new' },
@@ -132,6 +146,7 @@ function buildRoutes(): readonly AppClientRegisteredRoute[] {
                   {
                     name: 'demo-a',
                     path: 'a',
+                    ...listAuthz,
                     navigation: {
                       title: 'Demo A',
                       icon: List,
@@ -142,6 +157,7 @@ function buildRoutes(): readonly AppClientRegisteredRoute[] {
                   {
                     name: 'demo-b',
                     path: 'b',
+                    ...listAuthz,
                     navigation: { title: 'Demo B', icon: List },
                     componentLoader: stubLoader,
                   },
@@ -172,6 +188,16 @@ function buildRoutes(): readonly AppClientRegisteredRoute[] {
                 componentLoader: stubLoader,
               },
             ],
+          },
+        ]),
+        definePersonalSettingsRoutes([
+          {
+            name: 'profile',
+            path: '/profile',
+            auth: 'required',
+            authz: 'skip',
+            navigation: { title: 'Profile' },
+            componentLoader: async () => ({ default: ProfileSettings }),
           },
         ]),
         settingsShellRoutes,
@@ -217,6 +243,10 @@ function buildRoutes(): readonly AppClientRegisteredRoute[] {
   return withSettingsShell(resolved.routes);
 }
 
+function ProfileSettings(): ReactElement {
+  return <h2>Profile settings</h2>;
+}
+
 let navigateTo: NavigateFunction | undefined;
 function NavigateProbe(): null {
   const navigate = useNavigate();
@@ -246,7 +276,7 @@ function DemoDetail(): ReactElement {
 
 async function renderShell(
   route: string,
-  options: {
+  options: RouteOptions & {
     readonly appMenu?: AppMenuConfig;
     readonly sidebarMenus?: SidebarMenusConfig;
   } = {},
@@ -260,7 +290,7 @@ async function renderShell(
         <Route
           element={
             <AppLayout
-              routes={buildRoutes()}
+              routes={buildRoutes(options)}
               appMenu={options.appMenu}
               sidebarMenus={options.sidebarMenus}
             />
@@ -275,6 +305,7 @@ async function renderShell(
           <Route path='/demo/pro' element={<h1>Pro page</h1>} />
           <Route path='/demo/:id' element={<DemoDetail />} />
           <Route path='/settings/users' element={<h1>Users settings</h1>} />
+          <Route path='/me/profile' element={<h1>Profile page</h1>} />
         </Route>
       </Routes>
     </SidebarPreferenceProvider>,
@@ -293,6 +324,7 @@ async function renderShell(
           'New demo': 'New demo',
           'Demo admin': 'Demo admin',
           Detail: 'Detail',
+          Profile: 'Profile',
         },
         '@example/pro': { Pro: 'Pro', 'Pro page': 'Pro page' },
         '@nocobase/app-plugin-users': { Users: 'Users' },
@@ -512,16 +544,107 @@ describe('route sidebar', () => {
     expect(activeSidebar()).toBe('none');
   });
 
-  it('gives System settings precedence and keeps the sidebar for query changes on its page', async () => {
-    await renderShell('/demo/a');
+  it('gives System and Personal settings pages precedence over the route sidebar', async () => {
+    await renderShell('/orders');
+    await go('/demo/a');
     expect(await workspaceNav()).toBeVisible();
-    await go('/demo/a?personal=preferences');
-    expect(await workspaceNav()).toBeVisible();
-    expect(activeSidebar()).toBe(DEMO);
     await go('/settings/users');
     expect(
       await screen.findByRole('navigation', { name: 'Settings navigation' }),
     ).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Demo' })).toBeNull();
+    await go('/demo/a');
+    await go('/me/profile');
+    expect(
+      await screen.findByRole('heading', { name: 'Profile page' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Demo' })).toBeNull();
+    // Personal settings keep the business page the viewer left before the route sidebar.
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/orders',
+    );
+  });
+
+  it('opens the personal settings dialog over the route sidebar without remounting it or its page', async () => {
+    await renderShell('/demo/a');
+    const nav = await workspaceNav();
+    const page = screen.getByTestId('active-sidebar');
+    await go('/demo/a?personalSettings=profile');
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByRole('heading', { name: 'Profile settings' }),
+    ).toBeVisible();
+    // The same elements stay in place behind the dialog: neither the sidebar nor the page mounted again.
+    expect(screen.getByRole('navigation', { name: 'Demo', hidden: true })).toBe(
+      nav,
+    );
+    expect(screen.getByTestId('active-sidebar')).toBe(page);
+    expect(page).toHaveTextContent(DEMO);
+  });
+
+  it('shows nothing of a route sidebar whose root the viewer may not open, even pages that skip their own check', async () => {
+    const can = vi.fn((check: unknown) =>
+      Promise.resolve(
+        JSON.stringify(check) !== JSON.stringify(pageAccess('demo')),
+      ),
+    );
+    authorization.client.can = can;
+    await renderShell('/demo/a', { guardedDemo: true });
+    const sidebar = screen.getByRole('complementary', { name: 'Demo' });
+    await waitFor(() => expect(can).toHaveBeenCalled());
+    await act(async () => {});
+    expect(within(sidebar).queryByRole('link', { name: /Demo A/ })).toBeNull();
+    expect(within(sidebar).queryByRole('link', { name: 'Demo B' })).toBeNull();
+    expect(within(sidebar).queryByText('Pro page')).toBeNull();
+    expect(
+      within(sidebar).queryByRole('link', { name: 'New demo' }),
+    ).toBeNull();
+    expect(
+      within(sidebar).queryByRole('link', { name: 'Demo admin' }),
+    ).toBeNull();
+  });
+
+  it('keeps the pages of a route sidebar without a menu entry of its own out of the main menu', async () => {
+    const mainNav = () =>
+      screen.findByRole('navigation', { name: 'Application navigation' });
+    const sidebarPages = /Demo A|Demo B|Pro page/;
+
+    await renderShell('/', { demoWithoutNavigation: true });
+    const nav = await mainNav();
+    expect(within(nav).getByRole('link', { name: 'Orders' })).toBeVisible();
+    expect(within(nav).queryByRole('link', { name: sidebarPages })).toBeNull();
+    expect(within(nav).queryByText('Pro')).toBeNull();
+    // Its own sidebar still lists them.
+    await go('/demo/a');
+    expect(
+      within(await workspaceNav()).getByRole('link', { name: 'Demo A · 2' }),
+    ).toBeVisible();
+  });
+
+  it('leaves a route sidebar page out of the main menu even when appMenu names it', async () => {
+    await renderShell('/', {
+      demoWithoutNavigation: true,
+      appMenu: [item('home'), item(DEMO), item('demo-a'), remaining()],
+    });
+    const nav = await screen.findByRole('navigation', {
+      name: 'Application navigation',
+    });
+    expect(within(nav).getByRole('link', { name: 'Orders' })).toBeVisible();
+    expect(
+      within(nav).queryByRole('link', { name: /Demo A|Demo B|Pro page/ }),
+    ).toBeNull();
+  });
+
+  it('puts the pages back in the main menu when sidebarMenus turns off a sidebar without a menu entry', async () => {
+    await renderShell('/', {
+      demoWithoutNavigation: true,
+      sidebarMenus: { demo: false },
+    });
+    const nav = await screen.findByRole('navigation', {
+      name: 'Application navigation',
+    });
+    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(within(nav).getByRole('link', { name: 'Pro page' })).toBeVisible();
   });
 });
