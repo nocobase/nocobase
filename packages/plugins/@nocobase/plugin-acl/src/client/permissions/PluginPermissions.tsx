@@ -15,27 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useStyles } from './style';
 import { RolesManagerContext } from '../RolesManagerProvider';
 import lodash from 'lodash';
-
-const getParentKeys = (tree, func, path = []) => {
-  if (!tree) return [];
-  for (const data of tree) {
-    path.push(data.key);
-    if (func(data)) return path;
-    if (data.children) {
-      const findChildren = getParentKeys(data.children, func, path);
-      if (findChildren.length) return findChildren;
-    }
-    path.pop();
-  }
-  return [];
-};
-const getChildrenKeys = (data = [], arr = []) => {
-  for (const item of data) {
-    arr.push(item.aclSnippet);
-    if (item.children && item.children.length) getChildrenKeys(item.children, arr);
-  }
-  return arr;
-};
+import { getPluginPermissionSelection, isPluginPermission } from '../../common/plugin-permission-selection';
 
 export const PluginPermissions: React.FC<{
   active: boolean;
@@ -55,7 +35,7 @@ export const PluginPermissions: React.FC<{
     const children = item.children?.filter((child) => child.children?.length || child.aclSnippet !== item.aclSnippet);
     return { ...item, children: children?.length ? children : undefined };
   });
-  const registered = app.pluginSettingsManager.getAclSnippets().filter((snippet) => snippet !== 'pm');
+  const registered = app.pluginSettingsManager.getAclSnippets().filter(isPluginPermission);
   // V2 provides Mobile through UI layout even when Classic has no /m menu. Keep this row out of Classic navigation.
   const mobilePermission =
     !registered.includes('pm.mobile') && app.pm?.get('@nocobase/plugin-ui-layout')
@@ -77,17 +57,11 @@ export const PluginPermissions: React.FC<{
     if (unmounted.current || currentRoleName.current !== role.name) return;
     refresh();
   };
-  const handleChange = async (checked, record) => {
-    const childrenKeys = getChildrenKeys(record?.children, []);
-    const totalKeys = childrenKeys.concat(record.aclSnippet);
-    if (!checked) {
-      await resource.remove({
-        values: totalKeys.map((v) => '!' + v),
-      });
+  const handleChange = async (checked: boolean, values: string[]) => {
+    if (checked) {
+      await resource.add({ values });
     } else {
-      await resource.add({
-        values: totalKeys.map((v) => '!' + v),
-      });
+      await resource.remove({ values });
     }
     afterSave();
   };
@@ -116,26 +90,21 @@ export const PluginPermissions: React.FC<{
                 <Checkbox
                   checked={allChecked}
                   disabled={!allAclSnippets.length}
-                  onChange={async () => {
-                    const values = Array.from(new Set(allAclSnippets)).map((v) => '!' + v);
-                    if (!allChecked) {
-                      await resource.remove({
-                        values,
-                      });
-                    } else {
-                      await resource.add({
-                        values,
-                      });
-                    }
-                    afterSave();
-                  }}
+                  onChange={() =>
+                    handleChange(
+                      allChecked,
+                      Array.from(new Set(allAclSnippets), (key) => '!' + key),
+                    )
+                  }
                 />
                 {t('Accessible')}
               </>
             ),
             render: (_, record) => {
-              const checked = !snippets.includes('!' + record.aclSnippet);
-              return <Checkbox checked={checked} onChange={() => handleChange(checked, record)} />;
+              const { checked, values } = getPluginPermissionSelection(record, snippets);
+              return (
+                <Checkbox checked={checked} disabled={!values.length} onChange={() => handleChange(checked, values)} />
+              );
             },
           },
         ] as TableProps['columns']
