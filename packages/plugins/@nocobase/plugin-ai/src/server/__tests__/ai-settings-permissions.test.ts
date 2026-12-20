@@ -50,6 +50,19 @@ describe('AI settings permissions', () => {
     return app.agent().login(user, name);
   }
 
+  it('retires the data source settings without changing employee access or recreating the exclusion', async () => {
+    expect(app.db.getCollection('aiContextDatasources')).toBeUndefined();
+    const agent = await login('employeeAccess', '!pm.ai.settings');
+    expect((await agent.resource('aiEmployees').list()).status).toBe(200);
+    expect((await agent.resource('aiContextDatasources').list()).status).toBe(404);
+    expect((await agent.resource('aiContextDatasources').preview()).status).toBe(404);
+
+    await login('aiOff', '!pm.ai');
+    const snippets = app.acl.getRole('aiOff').snippets;
+    expect(snippets.has('!pm.ai.employees')).toBe(true);
+    expect(snippets.has('!pm.ai.datasource')).toBe(false);
+  });
+
   it('uses the settings checkbox for reading and saving settings independently of other AI tabs', async () => {
     const agent = await login('settings', '!pm.ai.employees', '!pm.ai.knowledgeBase');
     const settings = agent.resource('aiSettings');
