@@ -206,6 +206,41 @@ Write `navigation` on the route. The application sidebar reads its menu entries 
 - Do not change the shell (`client/layouts/`), the route renderer or the ServiceProvider to add a menu entry; the home page entry is declared in the routes as well.
 - A new page with a menu entry usually touches four places: `client/routes.ts`, the page component, `client/locales/` and, for an App page that requires sign-in, the page grant list in `tests/client/client-routes.test.ts` ([section 12](#12-update-the-route-test)).
 
+### A module with its own sidebar
+
+Choose how a module's pages are navigated before adding a second menu:
+
+| Need                                                                                                        | Use                                                                |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| A few pages that sit among the application's other entries                                                  | Ordinary `navigation` in the main sidebar, arranged with `appMenu` |
+| A module with a menu of its own, entered from one main entry or a header action, keeping the shell's header | `sidebar` on the module's root route in `defineAppRoutes()`        |
+| A full-screen surface without the header and sidebar, such as a kiosk or an editor                          | `layout: 'none'`                                                   |
+
+A route declaring `sidebar: true` or `sidebar: { primaryAction, footerItems, backLabel }` works like System settings: on any of its descendants the shell replaces the main menu with a menu built from the route's children (permission-filtered, with their groups, order, icons and badges), Back above it returns to the page the viewer left, and the main menu keeps the route as one entry without its children. Never nest a second sidebar inside the module or build one on the page. `primaryAction` is a full-width button under Back and `footerItems` are shortcuts above the sidebar footer, such as the module's System settings page; each names a page by `routeId` (a bare route name of the same package, `<package>:<name>`, or `app:<name>`), shows only to viewers the target page admits, and takes the target's `navigation.title` and `icon` unless it gives `title` and `icon`. Mark the primary action's own route `visibility: 'optional'` so it is not also listed in the menu. A route of another package joins the module with `parent: '<package>:<root>'`; a pathless group adds a heading without changing URLs. `sidebar` is rejected on settings routes, inside another sidebar, on a route that is not `auth: 'required'` and on `layout: 'none'`.
+
+```ts
+// client/routes.ts
+{
+  name: 'projects',
+  path: '/projects',
+  auth: 'required',
+  authz: 'skip',
+  navigation: { title: 'navigation.projects', icon: FolderKanban },
+  sidebar: { primaryAction: { routeId: 'projects-new' } },
+  componentLoader: () => import('./pages/projects/index.js'),
+  children: [
+    { name: 'projects-list', path: 'list', navigation: { title: 'navigation.allProjects', icon: List }, componentLoader: list },
+    { name: 'projects-mine', path: 'mine', navigation: { title: 'navigation.myProjects', icon: User }, componentLoader: mine },
+    { name: 'projects-new', path: 'new', navigation: { title: 'navigation.newProject', icon: Plus, visibility: 'optional' }, componentLoader: create },
+    { name: 'projects-detail', path: ':projectId', breadcrumb: { title: 'navigation.project' }, componentLoader: detail },
+  ],
+}
+```
+
+- Arrange or turn off a module's sidebar in `client/config/app-menu.ts` with `sidebarMenus`, keyed by the route ID (an application route may use its name): the same `item`, `submenu`, `group`, `divider`, `hide` and `remaining` primitives as `appMenu`, applied to that route's own subtree, or `false` to keep the route with its children in the main sidebar. Put the module's entry into the main sidebar with `item('<route-id>')` in `appMenu`; its pages stay in its own sidebar.
+- A page whose route has no menu entry, such as a record detail, declares the entry to highlight with `useNavigationSelection('<route name or ID>')` from `@nocobase/app-client`, the way `usePageBreadcrumb` declares its trail; it clears itself when the page closes and works in every menu.
+- `useRouteSidebarActive()` returns the ID of the route whose sidebar the shell shows, or `undefined` outside it, in a shell without route sidebars or where `sidebarMenus` turns it off; a plugin page can use it to show compact navigation of its own only then.
+
 ### A count beside an entry
 
 An entry can show how many things wait on the viewer behind it, such as unread messages or requests to decide. The route declares it with `navigation.badge`, a hook returning `{ count, tone? }` or `undefined` that the menu calls while it renders the entry; `tone: 'attention'` draws the count on the primary color. The hook runs inside the signed-in session, starts over when the person changes, and owns its data: it reads a query kept current by a realtime topic or a write's invalidation, and never starts a request on each render.
