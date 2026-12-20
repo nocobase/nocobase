@@ -158,7 +158,10 @@ export const PluginPermissions: React.FC<{
           return v.isTopLevel !== false;
         })
         .map((v) => {
-          if (v.showTabs !== false) {
+          // A shared permission needs one checkbox even when the settings page has several tabs.
+          const shared =
+            v.aclSnippet && v.children?.every((child) => !child.children?.length && child.aclSnippet === v.aclSnippet);
+          if (v.showTabs !== false && !shared) {
             return v;
           }
           return lodash.omit(v, 'children');

@@ -24,7 +24,7 @@ class PluginClient extends Plugin {
     this.app.pluginSettingsManager.add(`routes.desktop`, {
       title: t('Desktop routes'),
       Component: DesktopRoutesManager,
-      aclSnippet: 'pm.routes.desktop',
+      aclSnippet: 'pm.routes',
       sort: 1,
     });
 
@@ -54,7 +54,7 @@ class PluginClient extends Plugin {
       this.app.pluginSettingsManager.add(`routes.mobile`, {
         title: t('Mobile routes'),
         Component: MobileRoutesManager,
-        aclSnippet: 'pm.routes.mobile',
+        aclSnippet: 'pm.routes',
         sort: 2,
       });
     }
