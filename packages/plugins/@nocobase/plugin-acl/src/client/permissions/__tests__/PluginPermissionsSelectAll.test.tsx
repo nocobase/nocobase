@@ -71,6 +71,47 @@ it('requires the system permission even if no registered entry is excluded', () 
   expect(renderTable(['!pm.*', 'pm'])).toHaveProperty('checked', false);
 });
 
+describe('Settings groups', () => {
+  function renderGroup(snippets: string[]) {
+    const children = [
+      { key: 'users-permissions.users', title: 'Users', aclSnippet: 'pm.users' },
+      { key: 'users-permissions.roles', title: 'Roles', aclSnippet: 'pm.acl.roles' },
+    ];
+    settings.getList.mockReturnValue([
+      { key: 'users-permissions', title: 'Group', aclSnippet: 'pm.users-permissions', children },
+    ]);
+    settings.getAclSnippets.mockReturnValue(['pm', 'pm.users-permissions', 'pm.users', 'pm.acl.roles']);
+    const role = { name: 'editor', snippets } as Role;
+    render(
+      <RolesManagerContext.Provider value={{ role, setRole: vi.fn() }}>
+        <PluginPermissions active />
+      </RolesManagerContext.Provider>,
+    );
+    const checkbox = (name: string) => within(screen.getByText(name).closest('tr')).getByRole('checkbox');
+    return { parent: checkbox('Group'), all: checkbox('Accessible'), users: checkbox('Users') };
+  }
+
+  it.each([[], ['!pm.users-permissions']].map((extra) => ({ extra })))(
+    'selects only registered children from a partial group with $extra',
+    ({ extra }) => {
+      const { parent, all, users } = renderGroup(['pm.*', ...extra, '!pm.acl.roles', '!pm.user-data-sync']);
+      expect(parent).not.toBeChecked();
+      expect(all).not.toBeChecked();
+      expect(users).toBeChecked();
+      fireEvent.click(parent);
+      expect(api.remove).toHaveBeenCalledWith({ values: ['!pm.users', '!pm.acl.roles'] });
+    },
+  );
+
+  it('ignores an old group exclusion when all children are enabled, including in the header', () => {
+    const { parent, all } = renderGroup(['pm.*', '!pm.users-permissions', '!pm.user-data-sync']);
+    expect(parent).toBeChecked();
+    expect(all).toBeChecked();
+    fireEvent.click(all);
+    expect(api.add).toHaveBeenCalledWith({ values: ['!pm.users', '!pm.acl.roles'] });
+  });
+});
+
 describe('Mobile permission in Classic', () => {
   beforeEach(() => {
     getPlugin.mockImplementation((name: string) => name === '@nocobase/plugin-ui-layout' && {});
