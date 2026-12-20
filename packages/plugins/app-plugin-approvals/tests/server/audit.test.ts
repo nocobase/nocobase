@@ -11,12 +11,17 @@ import { createAppTest } from '@nocobase/app-testing/server';
 import { databaseManagerToken } from '@nocobase/db';
 import { z } from 'zod';
 import { registerApprovalAction } from '../../server/index.js';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import { approvalDefinitionsServiceToken } from '../../server/tokens.js';
 import { COLLECTIONS } from '../../shared/names.js';
 import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
 import { request } from '../helpers/http.js';
+
+// Oracle DDL and requests are slow; the scenario makes many of them.
+if (process.env.NOCOBASE_TEST_DB_DIALECT === 'oracle')
+  vi.setConfig({ testTimeout: 300_000 });
+else vi.setConfig({ testTimeout: 60_000 });
 
 const test = createAppTest({
   createServer: createApprovalFlowsTestServer().create,
