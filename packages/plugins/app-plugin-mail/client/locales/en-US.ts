@@ -307,6 +307,7 @@ const ownEnUS = {
     new: 'New template',
     edit: 'Edit template',
     name: 'Template name',
+    useNow: 'Use now',
     delete: 'Delete template',
     deleteTitle: 'Delete template?',
     deleteDescription:

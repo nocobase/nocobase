@@ -310,6 +310,7 @@ const idID: LocaleResource<typeof enUS> = {
     new: 'Templat baru',
     edit: 'Edit templat',
     name: 'Nama templat',
+    useNow: 'Gunakan sekarang',
     delete: 'Hapus templat',
     deleteTitle: 'Hapus templat?',
     deleteDescription:

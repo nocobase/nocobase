@@ -109,19 +109,24 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.legacy-address",
     "title": "A user opens the former My mailboxes address from an old link or OAuth return",
-    "expected": "/me/mail?mailAuthorization=success&mailAccountId=… opens Mail settings at /mail/accounts with the same query and hash, without a full page reload, and the authorization result is shown as usual.",
+    "expected": "/me/mail with either mailAuthorization=success&mailAccountId=… or an older link's status=success&accountId=… opens Mail settings at /mail/accounts with the other query parameters and the hash kept, without a full page reload, and shows that the account was connected.",
     "permission": true
   },
   {
     "key": "mail-accounts.reauthorization-mark",
     "title": "A user whose mail account must be reconnected opens Mail",
-    "expected": "Mail settings in the Mail sidebar's footer carries a mark, and the reconnect notice above the list opens Mail settings without reloading the page.",
+    "expected": "Mail settings in the Mail sidebar's footer carries a red count, the reconnect notice above the list opens Mail settings without reloading the page, and the count disappears once the account is reconnected.",
     "permission": true
   },
   {
     "key": "mail-accounts.sidebar-follows-changes",
     "title": "A user changes accounts or labels in Mail settings",
     "expected": "After connecting, reconnecting or removing an account, or creating, renaming or deleting a label, the Mail sidebar beside the page shows the change at once."
+  },
+  {
+    "key": "mail-accounts.template-use-now",
+    "title": "A user writes a message from a saved template on Mail settings",
+    "expected": "Use now on the template opens the composer with the template's subject and body and the default signature, without leaving Mail settings."
   }
 ]
 ```

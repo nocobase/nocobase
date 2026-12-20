@@ -1,6 +1,6 @@
 # Client integration
 
-Set `workspaceRoutes: false` to omit the Mail workspace and the pages inside it (`/mail`, `/mail/team`, `/mail/accounts`), the former `/me/mail` address and the header button. `headerAction: false` keeps the workspace but leaves out the Mail button with the unread count beside the account menu.
+Set `workspaceRoutes: false` to omit the Mail workspace and the pages inside it (`/mail`, `/mail/team`, `/mail/accounts`), the former `/me/mail` address, the header button and the shared provider. Mail administration (`/settings/mail`) stays registered: an application that owns that address too turns off the system settings routes it replaces or ejects the page. `headerAction: false` keeps the workspace but leaves out the Mail button with the unread count beside the account menu.
 
 See the [public API inventory](public-api.md) for the exact package entries, exported Client methods, component props and Server extension contracts.
 

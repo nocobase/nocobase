@@ -318,6 +318,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     new: 'Novo modelo',
     edit: 'Editar modelo',
     name: 'Nome do modelo',
+    useNow: 'Usar agora',
     delete: 'Excluir modelo',
     deleteTitle: 'Excluir modelo?',
     deleteDescription:

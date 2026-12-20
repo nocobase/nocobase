@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react';
-import { useLocation } from 'react-router';
+import { Route, Routes, useLocation } from 'react-router';
 import { renderWithApp, type RenderedApp } from '@nocobase/app-testing/client';
 import {
   realtimeClientToken,
@@ -84,6 +84,7 @@ const mail = vi.hoisted(() => ({
 vi.mock('../../client/runtime.js', () => ({ useMailClient: () => mail }));
 
 import MailAccountsPage from '../../client/pages/mail-accounts-page.js';
+import MailAccountsLegacyPage from '../../client/pages/mail-accounts-legacy-page.js';
 
 describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
   beforeEach(() => {
@@ -1816,16 +1817,27 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
         <>
           <MailAccountsSettingsView t={t} state={state} />
           <output data-testid='search'>{location.search}</output>
+          <output data-testid='hash'>{location.hash}</output>
         </>
       );
     }
+    // An older link to the former address, with its own names for the result, reaches Mail settings.
     await renderPage(
-      <AccountsSettingsWithAddress />,
-      '/?source=link&mailAuthorization=success&mailAccountId=account-b',
+      <Routes>
+        <Route element={<MailAccountsLegacyPage />} path='/me/mail' />
+        <Route
+          element={<AccountsSettingsWithAddress />}
+          path='/mail/accounts'
+        />
+      </Routes>,
+      '/me/mail?source=link&status=success&accountId=account-b#activity',
     );
     const dialog = await screen.findByRole('dialog', {
       name: 'Confirm sync scope',
     });
+    expect(
+      screen.getByText(/^Account connected\. Choose the folders to sync/),
+    ).toBeVisible();
     expect(within(dialog).getByText('b@example.com')).toBeVisible();
     await waitFor(() =>
       expect(mail.listFolderChoices).toHaveBeenCalledWith('account-b'),
@@ -1835,6 +1847,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
     await waitFor(() =>
       expect(screen.getByTestId('search')).toHaveTextContent(/^\?source=link$/),
     );
+    expect(screen.getByTestId('hash')).toHaveTextContent('#activity');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),

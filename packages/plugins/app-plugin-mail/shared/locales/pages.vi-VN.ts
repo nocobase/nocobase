@@ -483,7 +483,8 @@ const pagesViVN: MailPagesResource = {
           positiveInteger: 'Nhập số nguyên lớn hơn 0.',
           range: 'Nhập số nguyên từ {{min}} đến {{max}}.',
           https: 'Nhập địa chỉ công khai bắt đầu bằng https://.',
-          returnPage: 'Nhập đường dẫn như /main/mail/accounts hoặc địa chỉ đầy đủ.',
+          returnPage:
+            'Nhập đường dẫn như /main/mail/accounts hoặc địa chỉ đầy đủ.',
           tooLong: 'Nhập tối đa {{max}} ký tự.',
           secretMissing:
             'Chưa lưu Client Secret nên thành viên không thể kết nối. Hãy nhập một giá trị.',

@@ -494,7 +494,8 @@ const pagesEnUS = {
           positiveInteger: 'Enter a whole number above 0.',
           range: 'Enter a whole number from {{min}} to {{max}}.',
           https: 'Enter a public address starting with https://.',
-          returnPage: 'Enter a path such as /main/mail/accounts, or a full address.',
+          returnPage:
+            'Enter a path such as /main/mail/accounts, or a full address.',
           tooLong: 'Enter at most {{max}} characters.',
           secretMissing:
             'No Client Secret is saved, so members cannot connect. Enter one.',

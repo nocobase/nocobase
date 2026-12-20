@@ -25,6 +25,7 @@ import { cn } from '../lib/utils.js';
 import { MAIL_VIRTUAL_FOLDER_IDS } from '../../shared/mail.js';
 import {
   getMailFolderDisplayItems,
+  getMailFolderSections,
   type MailDefaultFolderNames,
   type MailSystemFolderNames,
 } from '../lib/mail-folders.js';
@@ -153,6 +154,22 @@ export function MailboxSidebar({
     (group) => !accountId || group.accountId === accountId,
   );
 
+  // Each account's own folders, as icons named with their account, where the icon mode has no room for the account tree.
+  const accountFolderIcons =
+    iconOnly && !accountId
+      ? visibleAccountFolderGroups.flatMap((group) =>
+          getMailFolderDisplayItems(
+            getMailFolderSections(
+              group.accountId,
+              group.folders,
+              labels.folderNames,
+            ).other,
+            labels.folderNames,
+            labels.systemFolderNames,
+          ).map((item) => ({ ...item, group })),
+        )
+      : [];
+
   const renderFolderButton = (
     folder: MailFolder,
     ownerAccountId?: string,
@@ -173,6 +190,7 @@ export function MailboxSidebar({
         accountLabel={ownerAccountLabel}
         active={showSelection && selected}
         count={count}
+        countTone={folder.type === 'inbox' ? 'danger' : 'muted'}
         iconOnly={iconOnly}
         route={route}
         icon={Icon}
@@ -320,8 +338,7 @@ export function MailboxSidebar({
                   folder.type === 'drafts' ? counts?.drafts : undefined,
                 ),
               )}
-              {/* The icon mode keeps the account's standard folders only. */}
-              {(iconOnly ? [] : visibleAccountFolderGroups).flatMap((group) =>
+              {visibleAccountFolderGroups.flatMap((group) =>
                 getMailFolderDisplayItems(
                   group.folders,
                   labels.folderNames,
@@ -349,6 +366,18 @@ export function MailboxSidebar({
                   undefined,
                   name,
                   folder.type === 'drafts' ? counts?.drafts : undefined,
+                ),
+              )}
+            </nav>
+          ) : null}
+          {iconOnly && accountFolderIcons.length > 0 ? (
+            <nav aria-label={labels.accounts} className='mt-1 space-y-1'>
+              {accountFolderIcons.map(({ group, folder, name }) =>
+                renderFolderButton(
+                  folder,
+                  group.accountId,
+                  group.accountLabel,
+                  name,
                 ),
               )}
             </nav>
@@ -469,6 +498,8 @@ interface SidebarButtonProps {
   readonly route?: boolean;
   /** Only the icon, with the name as a tooltip; a count becomes a dot. */
   readonly iconOnly?: boolean;
+  /** `danger` draws the count in red, for unread mail waiting in the inbox; otherwise it is muted. */
+  readonly countTone?: 'danger' | 'muted';
 }
 
 function SidebarButton({
@@ -481,6 +512,7 @@ function SidebarButton({
   onClick,
   route = false,
   iconOnly = false,
+  countTone = 'muted',
 }: SidebarButtonProps): ReactElement {
   const name = accountLabel ? `${label} — ${accountLabel}` : label;
   const button = (
@@ -522,8 +554,14 @@ function SidebarButton({
           <span className='min-w-0 flex-1 truncate'>{label}</span>
           {count ? (
             <span
-              className='shrink-0 text-xs font-normal text-muted-foreground tabular-nums'
+              className={cn(
+                'flex h-4 min-w-4.5 shrink-0 items-center justify-center rounded-full px-1.5 text-[0.6875rem] font-semibold tabular-nums',
+                countTone === 'danger'
+                  ? 'bg-destructive/10 text-destructive dark:bg-destructive/20'
+                  : 'bg-muted text-muted-foreground',
+              )}
               data-slot='mail-folder-count'
+              data-tone={countTone}
             >
               {count > 999 ? '999+' : count}
             </span>

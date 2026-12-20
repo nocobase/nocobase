@@ -316,6 +316,7 @@ const deDE: LocaleResource<typeof enUS> = {
     new: 'Neue Vorlage',
     edit: 'Vorlage bearbeiten',
     name: 'Vorlagenname',
+    useNow: 'Jetzt verwenden',
     delete: 'Vorlage löschen',
     deleteTitle: 'Vorlage löschen?',
     deleteDescription:

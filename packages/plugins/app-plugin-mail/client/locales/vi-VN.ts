@@ -308,6 +308,7 @@ const viVN: LocaleResource<typeof enUS> = {
     new: 'Mẫu mới',
     edit: 'Chỉnh sửa mẫu',
     name: 'Tên mẫu',
+    useNow: 'Dùng ngay',
     delete: 'Xóa mẫu',
     deleteTitle: 'Xóa mẫu?',
     deleteDescription:

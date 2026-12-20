@@ -300,11 +300,17 @@ function MoreActions({
     (sum, action) => sum + badgeCount(badges[action.name]),
     0,
   );
-  const attention = actions.some(
-    (action) =>
-      badgeCount(badges[action.name]) > 0 &&
-      badges[action.name]?.tone === 'attention',
+  const tones = new Set(
+    actions
+      .filter((action) => badgeCount(badges[action.name]) > 0)
+      .map((action) => badges[action.name]?.tone),
   );
+  // The most urgent tone among the actions it holds.
+  const tone = tones.has('danger')
+    ? 'danger'
+    : tones.has('attention')
+      ? 'attention'
+      : 'default';
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
@@ -320,7 +326,7 @@ function MoreActions({
         }
       >
         <Ellipsis />
-        {count > 0 ? <CornerBadge count={count} attention={attention} /> : null}
+        {count > 0 ? <CornerBadge count={count} tone={tone} /> : null}
       </PopoverTrigger>
       <PopoverContent
         align='end'
@@ -416,7 +422,7 @@ function HeaderActionSlot({
     <div className='relative flex shrink-0' data-header-action={name}>
       <div ref={anchorRef} className='contents' />
       {count > 0 ? (
-        <CornerBadge count={count} attention={badge?.tone === 'attention'} />
+        <CornerBadge count={count} tone={badge?.tone ?? 'default'} />
       ) : null}
     </div>
   );
@@ -428,22 +434,24 @@ function HeaderActionSlot({
  */
 function CornerBadge({
   count,
-  attention,
+  tone,
 }: {
   readonly count: number;
-  readonly attention: boolean;
+  readonly tone: NonNullable<AppClientBadge['tone']>;
 }): ReactElement {
   return (
     // ui-component-exception: an 11 px count badge on an icon button; text-xs would overflow its 18 px circle
     <span
       aria-hidden
       data-slot='header-action-badge'
-      data-tone={attention ? 'attention' : 'default'}
+      data-tone={tone}
       className={cn(
         'pointer-events-none absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[0.6875rem] leading-none font-medium tabular-nums ring-2 ring-background',
-        attention
-          ? 'bg-primary text-primary-foreground'
-          : 'bg-muted-foreground text-background',
+        tone === 'danger'
+          ? 'bg-destructive text-background'
+          : tone === 'attention'
+            ? 'bg-primary text-primary-foreground'
+            : 'bg-muted-foreground text-background',
       )}
     >
       {count > 99 ? '99+' : count}

@@ -310,6 +310,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     new: '新しいテンプレート',
     edit: 'テンプレートの編集',
     name: 'テンプレート名',
+    useNow: '今すぐ使う',
     delete: 'テンプレートの削除',
     deleteTitle: 'テンプレートを削除しますか?',
     deleteDescription:

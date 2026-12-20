@@ -317,6 +317,7 @@ const frFR: LocaleResource<typeof enUS> = {
     new: 'Nouveau modèle',
     edit: 'Modifier le modèle',
     name: 'Nom du modèle',
+    useNow: 'Utiliser maintenant',
     delete: 'Supprimer le modèle',
     deleteTitle: 'Supprimer le modèle ?',
     deleteDescription:

@@ -1,5 +1,12 @@
-import { createContext, useContext, useEffect, type Context } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type Context,
+} from 'react';
 
+import type { MailTemplateVariables } from '../contracts/composer.js';
 import { MAIL_PAGE_PATH } from '../../shared/paths.js';
 import type { MailNavigationState } from './use-mail-navigation.js';
 
@@ -8,12 +15,17 @@ export const MAIL_ROUTE_ID = '@nocobase/app-plugin-mail:mail';
 
 export interface MailWorkspaceContextValue {
   /**
-   * The shared navigation, loaded and kept up to date while a Mail page draws it for a person who may use Mail;
+   * The shared navigation, loaded and kept up to date while a Mail page is open for a person who may use Mail;
    * `undefined` otherwise.
    */
   readonly navigation: MailNavigationState | undefined;
-  /** Called by what draws the navigation; the returned function stops using it. */
-  readonly subscribe: () => () => void;
+  /**
+   * Gives the shared composer the template variables of the page that opens it, such as the Mail page's
+   * `templateVariables`; the returned function takes them back.
+   */
+  readonly provideTemplateVariables: (
+    variables: MailTemplateVariables,
+  ) => () => void;
 }
 
 export const MailWorkspaceContext: Context<
@@ -26,22 +38,34 @@ export function useMailWorkspaceContext():
   return useContext(MailWorkspaceContext);
 }
 
-/** Keeps the shared navigation loaded while the calling component draws it. */
-export function useMailWorkspaceSubscription(
-  workspace: MailWorkspaceContextValue | undefined,
-): void {
-  const subscribe = workspace?.subscribe;
-  useEffect(() => subscribe?.(), [subscribe]);
-}
-
 /**
  * The shared navigation for what draws it, such as the route sidebar: `undefined` outside the Mail pages, for people
  * who may not use Mail, and without the provider.
  */
 export function useMailWorkspaceState(): MailNavigationState | undefined {
-  const workspace = useMailWorkspaceContext();
-  useMailWorkspaceSubscription(workspace);
-  return workspace?.navigation;
+  return useMailWorkspaceContext()?.navigation;
+}
+
+/** Hands the page's template variables to the shared composer while `workspace` is given. */
+export function useMailWorkspaceTemplateVariables(
+  workspace: MailWorkspaceContextValue | undefined,
+  variables: MailTemplateVariables,
+): void {
+  const provide = workspace?.provideTemplateVariables;
+  // Kept while their content stays the same, so variables written as an object literal in the page's render are
+  // handed over once.
+  const [stable, setStable] = useState(variables);
+  if (stable !== variables && !sameContent(stable, variables))
+    setStable(variables);
+  useEffect(() => provide?.(stable), [provide, stable]);
+}
+
+function sameContent(left: unknown, right: unknown): boolean {
+  try {
+    return JSON.stringify(left) === JSON.stringify(right);
+  } catch {
+    return false;
+  }
 }
 
 /** Whether a router path is one of the Mail pages, `/mail` or below it. */

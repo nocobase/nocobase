@@ -295,6 +295,7 @@ const zhCN: MailResource = {
     new: '新建模板',
     edit: '编辑模板',
     name: '模板名称',
+    useNow: '立即使用',
     delete: '删除模板',
     deleteTitle: '确认删除模板？',
     deleteDescription: '此操作将永久删除该模板，且无法撤销。',

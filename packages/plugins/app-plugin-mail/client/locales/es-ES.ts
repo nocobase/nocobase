@@ -317,6 +317,7 @@ const esES: LocaleResource<typeof enUS> = {
     new: 'Nueva plantilla',
     edit: 'Editar plantilla',
     name: 'Nombre de la plantilla',
+    useNow: 'Usar ahora',
     delete: 'Eliminar plantilla',
     deleteTitle: '¿Eliminar plantilla?',
     deleteDescription:

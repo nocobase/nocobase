@@ -61,7 +61,7 @@ import { MailComposerHost } from '../components/mail-composer-host.js';
 import {
   MAIL_ROUTE_ID,
   useMailWorkspaceContext,
-  useMailWorkspaceSubscription,
+  useMailWorkspaceTemplateVariables,
 } from '../hooks/use-mail-workspace.js';
 import { mailboxSidebarLabels } from '../lib/mailbox-sidebar-labels.js';
 import { useMailNavigation } from '../hooks/use-mail-navigation.js';
@@ -157,6 +157,9 @@ export interface MailWorkspacePageProps {
 }
 
 /** Renders the Mail workspace, with optional actions and template variables from the host. */
+const noop = (): void => {};
+const NO_TEMPLATE_VARIABLES: MailTemplateVariables = {};
+
 export function MailWorkspaceView({
   t,
   search,
@@ -164,7 +167,7 @@ export function MailWorkspaceView({
   description,
   accountsHref,
   headerActions,
-  templateVariables = {},
+  templateVariables = NO_TEMPLATE_VARIABLES,
 }: MailWorkspacePageProps & {
   readonly t: ReturnType<typeof useTranslation>['t'];
   readonly search: MailWorkspaceSearch;
@@ -179,7 +182,11 @@ export function MailWorkspaceView({
   const workspace = useMailWorkspaceContext();
   const inRouteSidebar =
     useRouteSidebarActive() === MAIL_ROUTE_ID && workspace !== undefined;
-  useMailWorkspaceSubscription(inRouteSidebar ? workspace : undefined);
+  // The shared composer fills a template with this page's variables too.
+  useMailWorkspaceTemplateVariables(
+    inRouteSidebar ? workspace : undefined,
+    templateVariables,
+  );
   const localNavigation = useMailNavigation({ enabled: !inRouteSidebar, t });
   const navigation =
     (inRouteSidebar ? workspace?.navigation : undefined) ?? localNavigation;
@@ -319,7 +326,8 @@ export function MailWorkspaceView({
     reloadVersion: reloadVersion + navigation.completedVersion,
     requestError,
     setError,
-    onFocus: () => navigation.reload(false),
+    // The navigation follows focus and changes made elsewhere itself.
+    onFocus: noop,
   });
   // Folders and counts follow the list when it reloads, as after a synchronization.
   const refreshNavigation = navigation.refresh;

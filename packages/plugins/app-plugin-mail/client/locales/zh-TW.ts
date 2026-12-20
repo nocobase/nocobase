@@ -295,6 +295,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     new: '新模板',
     edit: '編輯模板',
     name: '模板名稱',
+    useNow: '立即使用',
     delete: '刪除模板',
     deleteTitle: '刪除模板？',
     deleteDescription: '這將永久刪除模板。此操作無法撤銷。',

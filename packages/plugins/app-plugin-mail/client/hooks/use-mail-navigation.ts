@@ -1,3 +1,4 @@
+import { realtimeClientToken, useService } from '@nocobase/app-client';
 import type { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -24,7 +25,10 @@ import {
   type MailProviderView,
 } from '../mail-client.js';
 import { useMailClient } from '../runtime.js';
-import { MAIL_UNREAD_COUNT_CHANGED_EVENT } from '../subscription.js';
+import {
+  MAIL_UNREAD_COUNT_CHANGED_EVENT,
+  subscribeToMailInvalidations,
+} from '../subscription.js';
 import { MAIL_VIRTUAL_FOLDER_IDS } from '../../shared/mail.js';
 
 /** Dispatched on `window` after accounts or labels change elsewhere, such as on Mail settings, so Mail's navigation reloads them. */
@@ -84,12 +88,16 @@ export interface MailNavigationState {
   /** Whether the account Compose starts from can send. */
   readonly canSend: boolean;
   readonly composerRequest: MailComposerRequest | undefined;
-  /** Opens the composer unless one is open; does nothing for an account that is not connected. */
+  /**
+   * Opens the composer unless one is open; does nothing for an account that is not connected. `template` fills it
+   * with a saved template, as Use now on Mail settings does.
+   */
   readonly openComposer: (
     value: ComposerState,
     attachments?: MailMessage['attachments'],
     preferredAccountId?: string,
     uploads?: MailComposerRequest['uploads'],
+    template?: MailComposerRequest['template'],
   ) => void;
   readonly closeComposer: () => void;
   /** Counts the composer's completions, so the page that shows mail reloads its list after a send. */
@@ -242,6 +250,40 @@ export function useMailNavigation({
       window.removeEventListener(MAIL_NAVIGATION_CHANGED_EVENT, onChange);
     };
   }, [enabled, reload]);
+
+  // Changes made elsewhere, such as mail arriving or an account losing its authorization in another window, reach the
+  // accounts and the counts. A burst of changes reloads them once.
+  const realtime = useService(realtimeClientToken);
+  useEffect(() => {
+    if (!enabled) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleReload = (): void => {
+      if (timer !== undefined) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        reload(false);
+        setCountVersion((current) => current + 1);
+      }, 100);
+    };
+    let ready = false;
+    const unsubscribe = subscribeToMailInvalidations(
+      realtime,
+      window,
+      () => {
+        // Mounting has just loaded everything; only what follows is a change.
+        if (!ready) {
+          ready = true;
+          return;
+        }
+        scheduleReload();
+      },
+      () => reload(false),
+    );
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [enabled, realtime, reload]);
 
   const folderNames = useMemo<MailDefaultFolderNames>(
     () => ({
@@ -431,6 +473,7 @@ export function useMailNavigation({
       attachments: MailMessage['attachments'] = [],
       preferredAccountId?: string,
       uploads?: MailComposerRequest['uploads'],
+      template?: MailComposerRequest['template'],
     ): void => {
       const targetAccountId = preferredAccountId ?? composeAccountId;
       if (
@@ -444,6 +487,7 @@ export function useMailNavigation({
         attachments,
         accountId: targetAccountId,
         uploads,
+        template,
       };
       composerRequestRef.current = request;
       setComposerRequest(request);

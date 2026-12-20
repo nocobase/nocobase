@@ -12,7 +12,7 @@ import {
   Tag,
 } from 'lucide-react';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -135,27 +135,27 @@ export function MailAccountsView({
   const [connectFooter, setConnectFooter] = useState<HTMLElement | null>(null);
   // What an OAuth Provider's return address says, read once: the address is cleaned at once, so a reload or a shared
   // link does not tell of the connection again.
-  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [authorizationReturn] = useState(() =>
-    readAuthorizationReturn(searchParams),
+    readAuthorizationReturn(new URLSearchParams(location.search)),
   );
   const [authorizationNotice, setAuthorizationNotice] = useState(
     authorizationReturn.notice,
   );
-  // Through the router, so a later change of its query, such as switching tabs, cannot copy the parameters back.
-  const returnedFromAuthorization = authorizationReturn.present;
+  // Through the router, so a later change of its query, such as switching tabs, cannot copy the parameters back. The
+  // other parameters and the hash stay.
   useEffect(() => {
-    if (!returnedFromAuthorization) return;
-    setSearchParams(
-      (current) => {
-        const next = new URLSearchParams(current);
-        for (const name of AUTHORIZATION_RETURN_PARAMS) next.delete(name);
-        return next;
-      },
+    const current = new URLSearchParams(location.search);
+    if (!AUTHORIZATION_RETURN_PARAMS.some((name) => current.has(name))) return;
+    for (const name of AUTHORIZATION_RETURN_PARAMS) current.delete(name);
+    const search = current.toString();
+    void navigate(
+      { search: search ? `?${search}` : '', hash: location.hash },
       { replace: true },
     );
-  }, [returnedFromAuthorization, setSearchParams]);
+  }, [location.hash, location.search, navigate]);
   const mailHref = useMailPageHref('mail');
   const settingsHref = useMailPageHref('mailSettings');
   const { can: canReadSettings } = useCan(MAIL_ACCESS.settingsRead);
@@ -1327,13 +1327,11 @@ const AUTHORIZATION_RETURN_PARAMS = ['mailAuthorization', 'mailAccountId'];
 
 /** Whether the OAuth Provider connected an account, and which one, as its return address tells. */
 function readAuthorizationReturn(params: URLSearchParams): {
-  readonly present: boolean;
   readonly notice?: 'success' | 'failure';
   readonly accountId?: string;
 } {
   const value = params.get('mailAuthorization');
   return {
-    present: AUTHORIZATION_RETURN_PARAMS.some((name) => params.has(name)),
     notice: value === 'success' || value === 'failure' ? value : undefined,
     accountId: params.get('mailAccountId') ?? undefined,
   };

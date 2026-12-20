@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { renderWithApp, type RenderedApp } from '@nocobase/app-testing/client';
 import {
   realtimeClientToken,
@@ -6,11 +6,14 @@ import {
   toasterToken,
   type RealtimeWatchOptions,
 } from '@nocobase/app-client';
-import { Route, Routes, useLocation } from 'react-router';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { I18nRuntime } from '@nocobase/i18n';
 import { I18nProvider } from '@nocobase/i18n/client';
 import locales from '../../client/locales/index.js';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
+import { useTranslation } from '@nocobase/i18n/client';
+import { MailAccountsSettingsView } from '../../client/features/mail-accounts-settings.js';
+import { useMailAccountsSettings } from '../../client/hooks/use-mail-accounts-settings.js';
 import {
   MailExtensions,
   mailExtensionsToken,
@@ -470,6 +473,204 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     });
     expect(mail.listAccounts).not.toHaveBeenCalled();
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('keeps the composer and the chosen view while the phone drawer closes and Mail pages change', async () => {
+    function Shell(): ReactElement {
+      // The phone drawer: the route sidebar's content leaves the page while it is closed.
+      const [drawer, setDrawer] = useState(true);
+      const navigate = useNavigate();
+      const { pathname } = useLocation();
+      return (
+        <>
+          {drawer ? (
+            <MailRouteSidebar
+              closeMobile={() => setDrawer(false)}
+              collapsed={false}
+              routeId={MAIL_ROUTE_ID}
+            />
+          ) : null}
+          <button onClick={() => setDrawer(true)} type='button'>
+            Open drawer
+          </button>
+          {['/mail', '/mail/team', '/mail/accounts'].map((path) => (
+            <button
+              key={path}
+              onClick={() => void navigate(path)}
+              type='button'
+            >
+              {`Go to ${path}`}
+            </button>
+          ))}
+          <output data-testid='path'>{pathname}</output>
+        </>
+      );
+    }
+    await renderPage(
+      <MailWorkspaceProvider>
+        <Shell />
+      </MailWorkspaceProvider>,
+      '/mail/team',
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Compose' })).toBeEnabled(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Compose' }));
+    const composer = await screen.findByRole('dialog', { name: 'New message' });
+    expect(
+      screen.queryByRole('button', { name: 'Starred' }),
+    ).not.toBeInTheDocument();
+    await setFormValue(
+      within(composer).getByLabelText('To'),
+      'kept@example.com',
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Go to /mail/accounts' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent('/mail/accounts'),
+    );
+    expect(
+      within(
+        screen.getByRole('dialog', { name: 'New message' }),
+      ).getByLabelText('To'),
+    ).toHaveValue('kept@example.com');
+
+    // A view picked from another Mail page shows on the Mail page and stays chosen across the pages.
+    fireEvent.click(screen.getByRole('button', { name: 'Open drawer' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Starred' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent(/^\/mail$/),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Starred' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to /mail/team' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent('/mail/team'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Go to /mail' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent(/^\/mail$/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open drawer' }));
+    expect(
+      await screen.findByRole('button', { name: 'Starred' }),
+    ).toHaveAttribute('aria-current', 'page');
+    expect(mail.listAccounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('follows mail and account changes made in other windows while another Mail page is open', async () => {
+    await renderPage(
+      <MailWorkspaceProvider>
+        <MailRouteSidebar
+          closeMobile={() => undefined}
+          collapsed={false}
+          routeId={MAIL_ROUTE_ID}
+        />
+      </MailWorkspaceProvider>,
+      '/mail/accounts',
+    );
+    await screen.findByRole('button', { name: 'Starred' });
+    expect(mail.listAccounts).toHaveBeenCalledTimes(1);
+    const countCalls = mail.countMessages.mock.calls.length;
+    const watch = realtime.watch as unknown as {
+      mock: {
+        calls: [
+          string,
+          {
+            onReady?: () => void;
+            onEvent: (event: { payload: unknown }) => void;
+          },
+        ][];
+      };
+    };
+    const options = watch.mock.calls.at(-1)![1];
+    // The subscription becoming ready right after loading changes nothing.
+    act(() => options.onReady?.());
+    mail.listAccounts.mockResolvedValue([
+      {
+        id: 'account-1',
+        userId: 'user-1',
+        provider: { type: 'gmail', name: 'google' },
+        address: 'user@example.com',
+        scopes: [],
+        status: 'reauthorizationRequired',
+      },
+    ]);
+    // A burst of changes reloads the accounts and the counts once.
+    act(() => {
+      options.onEvent({ payload: { kind: 'mail.changed' } });
+      options.onEvent({ payload: { kind: 'mail.changed' } });
+    });
+    await waitFor(() => expect(mail.listAccounts).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(mail.countMessages.mock.calls.length).toBeGreaterThan(countCalls),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    });
+    expect(mail.listAccounts).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes a message from a template with Use now on Mail settings, keeping the signature', async () => {
+    mail.listTemplates.mockResolvedValue([DEMO_TEMPLATE]);
+    mail.listSignatures.mockResolvedValue([DEFAULT_SIGNATURE]);
+    function Settings(): ReactElement {
+      const { t } = useTranslation(MAIL_PLUGIN_NS);
+      const state = useMailAccountsSettings();
+      return <MailAccountsSettingsView state={state} t={t} />;
+    }
+    await renderPage(
+      <MailWorkspaceProvider>
+        <Settings />
+      </MailWorkspaceProvider>,
+      '/mail/accounts?tab=templates',
+    );
+    await user.click(
+      await screen.findByRole('button', { name: /^Demo reply/ }),
+    );
+    const useNow = await screen.findByRole('button', { name: 'Use now' });
+    await waitFor(() => expect(useNow).toBeEnabled());
+    await user.click(useNow);
+    const composer = await screen.findByRole('dialog', { name: 'New message' });
+    await waitFor(() =>
+      expect(within(composer).getByLabelText('Subject')).toHaveValue(
+        'Demo for {{customer.name}}',
+      ),
+    );
+    const body = within(composer).getByLabelText('Message body');
+    await waitFor(() => expect(body).toHaveTextContent('Regards, Sales'));
+    expect(body).toHaveTextContent('We booked your demo');
+  });
+
+  it('fills a template with the Mail page variables in the composer the Mail pages share', async () => {
+    mail.listTemplates.mockResolvedValue([DEMO_TEMPLATE]);
+    await renderPage(
+      <RouteSidebarContext.Provider value={MAIL_ROUTE_ID}>
+        <MailWorkspaceProvider>
+          <MailRouteSidebar
+            closeMobile={() => undefined}
+            collapsed={false}
+            routeId={MAIL_ROUTE_ID}
+          />
+          <MailWorkspacePage
+            templateVariables={{ customer: { name: 'Ada' } }}
+          />
+        </MailWorkspaceProvider>
+      </RouteSidebarContext.Provider>,
+      '/mail',
+    );
+    const [compose] = await screen.findAllByRole('button', { name: 'Compose' });
+    await waitFor(() => expect(compose).toBeEnabled());
+    await user.click(compose!);
+    await user.click(await screen.findByRole('button', { name: 'Template' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Demo reply' }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText('Subject')).toHaveValue('Demo for Ada'),
+    );
   });
 
   it('sends the former personal settings address to Mail settings with its query and hash', async () => {
@@ -1932,7 +2133,17 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       within(folders)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Sent', 'Drafts']);
+    ).toEqual(['Sent', 'Drafts', 'Archive', 'Spam', 'Trash']);
+    // Archive lists the archive of every account.
+    fireEvent.click(within(folders).getByRole('button', { name: 'Archive' }));
+    await waitFor(() =>
+      expect(mail.listConversations).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          accountId: undefined,
+          folderId: MAIL_VIRTUAL_FOLDER_IDS.archive,
+        }),
+      ),
+    );
   });
 
   it('lists account-specific folders in collapsible groups without changing account scope', async () => {
@@ -4605,3 +4816,22 @@ async function renderPage(
 vi.mock('@nocobase/app-plugin-authorization/client', () => ({
   useCan: () => ({ can: true }),
 }));
+
+const DEMO_TEMPLATE = {
+  id: 'template-demo',
+  name: 'Demo reply',
+  subject: 'Demo for {{customer.name}}',
+  text: 'We booked your demo',
+  html: '<p>We booked your demo</p>',
+};
+
+const DEFAULT_SIGNATURE = {
+  id: 'signature-default',
+  accountId: 'account-1',
+  name: 'Default',
+  text: 'Regards, Sales',
+  html: '<p>Regards, Sales</p>',
+  isDefault: true,
+  createdAt: '2026-09-08T00:00:00.000Z',
+  updatedAt: '2026-09-08T00:00:00.000Z',
+};

@@ -19,5 +19,5 @@ export function useMailNavigationBadge(): AppClientBadge | undefined {
 export function useMailReauthBadge(): AppClientBadge | undefined {
   const workspace = useMailWorkspaceContext();
   const count = workspace?.navigation?.reauthorizationAccounts.length ?? 0;
-  return count ? { count, tone: 'attention' } : undefined;
+  return count ? { count, tone: 'danger' } : undefined;
 }
