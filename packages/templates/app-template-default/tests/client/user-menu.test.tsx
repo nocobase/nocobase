@@ -235,3 +235,50 @@ it('composes the account menu from configuration, hiding empty groups, stray div
     menu.querySelectorAll('[data-user-menu-divider]:not([hidden])'),
   ).toHaveLength(4);
 });
+
+it('hides a divider left directly below a group title once the entry above it renders nothing', async () => {
+  const plugin = defineClientPlugin({
+    packageName: '@test/user-menu-group-divider',
+    userMenuItems: [
+      { name: 'test.empty', component: () => null },
+      {
+        name: 'test.docs',
+        component: () => <DropdownMenuItem>Docs</DropdownMenuItem>,
+      },
+    ],
+  });
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu
+        menu={[
+          userMenuGroup({
+            id: 'help',
+            title: { 'en-US': 'Help' },
+            children: [
+              userMenuItem('test.empty'),
+              divider(),
+              userMenuItem('test.docs'),
+            ],
+          }),
+          divider(),
+          userMenuItem('signOut'),
+        ]}
+      />
+    </AppThemeProvider>,
+    { extraPlugins: [plugin()] },
+  );
+  const user = userEvent.setup();
+  screen.getByRole('button', { name: 'Open account menu' }).focus();
+  await user.keyboard('{Enter}');
+  const menu = await screen.findByRole('menu');
+  const group = menu.querySelector('[data-user-menu-group="help"]');
+  expect(group).not.toBeNull();
+  expect(within(menu).getByText('Help')).toBeVisible();
+  expect(
+    group!.querySelectorAll('[data-user-menu-divider]:not([hidden])'),
+  ).toHaveLength(0);
+  // The line under the name and email and the one between the group and Sign out stay.
+  expect(
+    menu.querySelectorAll('[data-user-menu-divider]:not([hidden])'),
+  ).toHaveLength(2);
+});

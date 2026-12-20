@@ -16,8 +16,11 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { LogOut, UserCog, UserRound } from 'lucide-react';
 import {
+  createContext,
+  useContext,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -71,55 +74,78 @@ function ThemeMenuItem(): ReactElement {
   return <ThemeSettings />;
 }
 
-function SignOutMenuItem(): ReactElement {
+interface SignOutState {
+  readonly isSigningOut: boolean;
+  readonly signOut: () => void;
+}
+
+/**
+ * Sign out lives in UserMenu, which stays mounted, rather than in the entry, which unmounts with the popup: reopening
+ * the menu while the request is pending still shows Signing out… and cannot start a second request.
+ */
+const SignOutContext = createContext<SignOutState | null>(null);
+
+function useSignOut(): SignOutState {
   const { client, signedOut } = useAuthentication();
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const pending = useRef(false);
   const { t } = useTranslation();
   const toaster = useToaster();
   const resolveError = useAuthenticationErrorResolver();
   const forgetPushDevice = useForgetPushDevice();
+  const signOut = (): void => {
+    if (pending.current) return;
+    pending.current = true;
+    setIsSigningOut(true);
+    void (async () => {
+      try {
+        await forgetPushDevice();
+        // Better Auth returns API failures as data rather than throwing.
+        const result = await client.signOut();
+        if (result.error) {
+          toaster.show({
+            type: 'error',
+            title:
+              resolveError(result.error)?.message ??
+              t('account.signOutFailed', {
+                defaultValue: 'Unable to sign out. Please try again.',
+              }),
+          });
+          return;
+        }
+        // The server confirmed it: nobody is signed in here any more, even if reading the session
+        // again would fail.
+        signedOut();
+      } catch (error) {
+        toaster.show({
+          type: 'error',
+          title:
+            resolveError(error)?.message ??
+            t('account.signOutFailed', {
+              defaultValue: 'Unable to sign out. Please try again.',
+            }),
+        });
+      } finally {
+        pending.current = false;
+        setIsSigningOut(false);
+      }
+    })();
+  };
+  return { isSigningOut, signOut };
+}
+
+function SignOutMenuItem(): ReactElement | null {
+  const state = useContext(SignOutContext);
+  const { t } = useTranslation();
+  if (!state) return null;
   return (
     <DropdownMenuItem
-      disabled={isLoggingOut}
-      onClick={() => {
-        void (async () => {
-          setIsLoggingOut(true);
-          try {
-            await forgetPushDevice();
-            // Better Auth returns API failures as data rather than throwing.
-            const result = await client.signOut();
-            if (result.error) {
-              toaster.show({
-                type: 'error',
-                title:
-                  resolveError(result.error)?.message ??
-                  t('account.signOutFailed', {
-                    defaultValue: 'Unable to sign out. Please try again.',
-                  }),
-              });
-              return;
-            }
-            // The server confirmed it: nobody is signed in here any more, even if reading the session
-            // again would fail.
-            signedOut();
-          } catch (error) {
-            toaster.show({
-              type: 'error',
-              title:
-                resolveError(error)?.message ??
-                t('account.signOutFailed', {
-                  defaultValue: 'Unable to sign out. Please try again.',
-                }),
-            });
-          } finally {
-            setIsLoggingOut(false);
-          }
-        })();
-      }}
+      disabled={state.isSigningOut}
+      onClick={state.signOut}
       className='gap-2'
     >
       <LogOut className='size-4' />
-      {isLoggingOut
+      {state.isSigningOut
         ? t('account.signingOut', { defaultValue: 'Signing out…' })
         : t('account.signOut', { defaultValue: 'Sign out' })}
     </DropdownMenuItem>
@@ -200,6 +226,7 @@ export function UserMenu({
     [nodes],
   );
   const closeMenu = (): void => setMenuOpen(false);
+  const signOut = useSignOut();
   // The popup mounts while the menu is open; tidy it whenever an entry renders or stops rendering something.
   const [popup, setPopup] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -240,7 +267,7 @@ export function UserMenu({
   };
 
   return (
-    <>
+    <SignOutContext.Provider value={signOut}>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
           openOnHover
@@ -278,7 +305,7 @@ export function UserMenu({
       {overlays.map(({ name: itemName, overlay: Overlay }) =>
         Overlay ? <Overlay key={itemName} /> : null,
       )}
-    </>
+    </SignOutContext.Provider>
   );
 }
 
@@ -297,11 +324,18 @@ function hideEmptySections(container: Element): void {
   for (const group of container.querySelectorAll<HTMLElement>(
     '[data-user-menu-group]',
   ))
-    trimDividers(group);
+    trimDividers(group, { skipLabels: true });
   trimDividers(container);
 }
 
-function trimDividers(parent: Element): void {
+/**
+ * Inside a group the title is not an entry, so a divider right below it is stray; at the top level the identity heading
+ * does count, keeping the line under the name and email.
+ */
+function trimDividers(
+  parent: Element,
+  { skipLabels = false }: { readonly skipLabels?: boolean } = {},
+): void {
   const isDivider = (element: Element) =>
     element.hasAttribute('data-user-menu-divider');
   let previous: Element | undefined;
@@ -315,7 +349,7 @@ function trimDividers(parent: Element): void {
       continue;
     }
     if (child.hidden) continue;
-    // Elements other than menu content (a label) still count as content, like the identity heading.
+    if (skipLabels && child.dataset.slot === 'dropdown-menu-label') continue;
     if (pendingDivider && pendingDivider.hidden) pendingDivider.hidden = false;
     pendingDivider = undefined;
     previous = child;
