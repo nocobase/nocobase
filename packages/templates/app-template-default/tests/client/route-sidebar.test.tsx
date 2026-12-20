@@ -388,10 +388,9 @@ describe('route sidebar', () => {
       name: 'Application navigation',
     });
     expect(nav).toHaveAttribute('data-navigation', 'app');
-    expect(within(nav).getByRole('link', { name: 'Demo' })).toHaveAttribute(
-      'href',
-      '/demo',
-    );
+    expect(
+      await within(nav).findByRole('link', { name: 'Demo' }),
+    ).toHaveAttribute('href', '/demo');
     expect(within(nav).queryByRole('link', { name: /Demo A/ })).toBeNull();
     expect(activeSidebar()).toBe('none');
     expect(document.querySelector('[data-workspace-sidebar]')).toBeNull();
@@ -405,7 +404,7 @@ describe('route sidebar', () => {
     expect(
       document.querySelector(`[data-workspace-sidebar="${DEMO}"]`),
     ).not.toBeNull();
-    expect(within(nav).getByText('Lists')).toBeVisible();
+    expect(await within(nav).findByText('Lists')).toBeVisible();
     expect(
       within(nav).getByRole('link', { name: 'Demo A · 2' }),
     ).toHaveAttribute('aria-current', 'page');
@@ -476,9 +475,7 @@ describe('route sidebar', () => {
     });
     const nav = await workspaceNav();
     expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
+      (await within(nav).findAllByRole('link')).map((link) => link.textContent),
     ).toEqual(['Pro page', 'Second']);
   });
 
@@ -487,7 +484,9 @@ describe('route sidebar', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Application navigation',
     });
-    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Demo A · 2' }),
+    ).toBeVisible();
     expect(activeSidebar()).toBe('none');
     expect(screen.queryByRole('link', { name: 'Back' })).toBeNull();
   });
@@ -573,7 +572,7 @@ describe('route sidebar', () => {
     ] as const) {
       await user.click(screen.getByRole('button', { name: 'Open navigation' }));
       const sheet = await screen.findByRole('dialog', { name: 'Demo' });
-      await user.click(within(sheet).getByRole('link', { name }));
+      await user.click(await within(sheet).findByRole('link', { name }));
       expect(
         await screen.findByRole('heading', { name: heading }),
       ).toBeVisible();
@@ -656,13 +655,17 @@ describe('route sidebar', () => {
 
     await renderShell('/', { demoWithoutNavigation: true });
     const nav = await mainNav();
-    expect(within(nav).getByRole('link', { name: 'Orders' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Orders' }),
+    ).toBeVisible();
     expect(within(nav).queryByRole('link', { name: sidebarPages })).toBeNull();
     expect(within(nav).queryByText('Pro')).toBeNull();
     // Its own sidebar still lists them.
     await go('/demo/a');
     expect(
-      within(await workspaceNav()).getByRole('link', { name: 'Demo A · 2' }),
+      await within(await workspaceNav()).findByRole('link', {
+        name: 'Demo A · 2',
+      }),
     ).toBeVisible();
   });
 
@@ -674,7 +677,9 @@ describe('route sidebar', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Application navigation',
     });
-    expect(within(nav).getByRole('link', { name: 'Orders' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Orders' }),
+    ).toBeVisible();
     expect(
       within(nav).queryByRole('link', { name: /Demo A|Demo B|Pro page/ }),
     ).toBeNull();
@@ -688,7 +693,9 @@ describe('route sidebar', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Application navigation',
     });
-    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Demo A · 2' }),
+    ).toBeVisible();
     expect(within(nav).getByRole('link', { name: 'Pro page' })).toBeVisible();
   });
 });
@@ -796,7 +803,9 @@ describe('route sidebar content', () => {
     const nav = await screen.findByRole('navigation', {
       name: 'Application navigation',
     });
-    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(
+      await within(nav).findByRole('link', { name: 'Demo A · 2' }),
+    ).toBeVisible();
     expect(activeSidebar()).toBe('none');
     expect(document.querySelector('[data-route-sidebar-content]')).toBeNull();
     expect(demo.stats.loads).toBe(0);
