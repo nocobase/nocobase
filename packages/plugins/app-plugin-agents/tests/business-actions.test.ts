@@ -38,6 +38,7 @@ const resources = [
     id: 'reports.sales',
     surface: 'settings',
     title: 'Sales',
+    usedOn: ['reports.page', { page: 'reports.archive', linkPage: false }],
     actions: { read: { agentDefault: true } },
   },
   {
@@ -109,6 +110,11 @@ describe('business actions from the authorization plugin', () => {
         .filter((option) => option.grantable === false)
         .map((option) => option.key),
     ).toEqual(['crm.deals/delete', 'secrets/read']);
+    // The pages a resource is used on travel with its actions, so the editor lists them under the page that uses them.
+    expect(
+      catalog.list().find((option) => option.key === 'reports.sales/read')
+        ?.pages,
+    ).toEqual(['reports.page', 'reports.archive']);
   });
 
   it('intersects saved actions with the user and key, never granting human-only operations to a run', async () => {

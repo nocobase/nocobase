@@ -4,7 +4,10 @@ import type {
   PermissionSettingsPage,
   PermissionValue,
 } from '@nocobase/app-plugin-authorization/client/permission-editor';
-import type { PermissionSettingsMenuSlot } from '@nocobase/app-plugin-authorization/client/settings';
+import type {
+  PermissionSettingsMenuSlot,
+  SettingsMenuResource,
+} from '@nocobase/app-plugin-authorization/client/settings';
 
 import type { AgentActionOption } from '../../../shared/agents.js';
 import type { I18nText } from '../../../shared/i18n.js';
@@ -152,6 +155,26 @@ function arrangeSettings(
       objects: [object],
     })),
   ];
+}
+
+/** The settings resources the catalog lists, with their actions and the pages that use them, to place in the menu. */
+export function settingsMenuResources(
+  options: readonly AgentActionOption[],
+): SettingsMenuResource[] {
+  const resources = new Map<string, { actions: string[]; pages: string[] }>();
+  for (const item of options) {
+    if (surfaceOf(item) !== 'settings') continue;
+    const resource = resources.get(item.group) ?? { actions: [], pages: [] };
+    resource.actions.push(item.key.slice(item.key.lastIndexOf('/') + 1));
+    for (const page of item.pages ?? [])
+      if (!resource.pages.includes(page)) resource.pages.push(page);
+    resources.set(item.group, resource);
+  }
+  return [...resources].map(([id, { actions, pages }]) => ({
+    id,
+    actions,
+    ...(pages.length ? { pages } : {}),
+  }));
 }
 
 /** Projects the plugin's `AgentActionOption[]` catalog into the shape `PermissionEditor` expects. */

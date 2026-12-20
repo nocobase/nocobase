@@ -11,7 +11,7 @@ import type {
   PermissionScopeOption,
   PermissionScopeSlot,
   PermissionSettingsPage,
-} from '#components/permission-editor';
+} from '../components/permission-editor-model.js';
 import { resolveMenuTitle } from '@nocobase/app-client';
 import {
   settingsMenuEntries,

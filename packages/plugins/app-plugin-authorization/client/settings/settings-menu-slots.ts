@@ -12,7 +12,6 @@ import type {
   LocalizedText,
 } from '../authorization-client.js';
 import { authorizationSettingsToken } from '../tokens.js';
-import { useSettingsData } from './hooks.js';
 import type { PermissionWorkspace } from './permissions-model.js';
 import { permissionWorkspace } from './permission-workspace.js';
 
@@ -49,23 +48,63 @@ export function settingsMenuSlots(
     }));
 }
 
+/** A settings resource an editor lists by its own catalog, such as an agent's, with the pages that use it. */
+export interface SettingsMenuResource {
+  readonly id: string;
+  readonly actions: readonly string[];
+  /** The ids of the pages the resource is used on, as its definition declares with `usedOn`. */
+  readonly pages?: readonly string[];
+}
+
 /**
- * The role editor's System settings rows for the signed-in person, read from what they may grant. Undefined while it
- * loads, and when the application has no Roles and permissions settings to read the menu from.
+ * The resources an editor lists as a catalog the role editor's workspace places, so their rows follow the application's
+ * settings menu whatever the signed-in person may grant.
  */
-export function useSettingsMenuSlots():
-  readonly PermissionSettingsMenuSlot[] | undefined {
+export function settingsMenuCatalog(
+  resources: readonly SettingsMenuResource[],
+): AuthorizationOptionsResponse {
+  return {
+    sections: [
+      {
+        name: 'settings',
+        title: 'settings',
+        order: 0,
+        subsections: [
+          {
+            name: 'settings',
+            title: 'settings',
+            resources: resources.map((resource) => ({
+              type: 'resource',
+              id: resource.id,
+              title: resource.id,
+              surface: 'settings',
+              ...(resource.pages?.length ? { pageLinks: resource.pages } : {}),
+              actions: resource.actions.map((name) => ({ name, title: name })),
+            })),
+          },
+        ],
+      },
+    ],
+    subjectTypes: [],
+    recordAccess: [],
+    collections: [],
+  };
+}
+
+/**
+ * The role editor's System settings rows that set these resources, read from the application's routes and settings
+ * menu alone. Undefined when the application has no Roles and permissions settings to read the menu from.
+ */
+export function useSettingsMenuSlots(
+  resources: readonly SettingsMenuResource[],
+): readonly PermissionSettingsMenuSlot[] | undefined {
   const { t, i18n } = useTranslation(AUTHORIZATION_NAMESPACE);
   const app = useClientApplication();
   const settings = app.services.has(authorizationSettingsToken)
     ? app.services.resolve(authorizationSettingsToken)
     : undefined;
-  const options = useSettingsData<{ data: AuthorizationOptionsResponse }>(
-    'authorization/permissionSets/grantableOptions',
-    { active: Boolean(settings) },
-  );
   return useMemo(() => {
-    if (!settings || !options.data) return undefined;
+    if (!settings) return undefined;
     const text = (item: LocalizedText): string =>
       typeof item === 'string'
         ? item
@@ -75,7 +114,7 @@ export function useSettingsMenuSlots():
           });
     return settingsMenuSlots(
       permissionWorkspace(
-        options.data.data,
+        settingsMenuCatalog(resources),
         settings.pageCatalog(app.runtime.routes),
         settings.pageTitles,
         { text, t: (key, values) => t(key, values), language: i18n.language },
@@ -83,5 +122,5 @@ export function useSettingsMenuSlots():
         'apiKey',
       ),
     );
-  }, [settings, options.data, app, t, i18n.language]);
+  }, [settings, resources, app, t, i18n.language]);
 }

@@ -23,7 +23,10 @@ import {
   permissionSettingsMenu,
 } from '../../../client/settings/page-catalog.js';
 import { permissionWorkspace } from '../../../client/settings/permission-workspace.js';
-import { settingsMenuSlots } from '../../../client/settings/settings-menu-slots.js';
+import {
+  settingsMenuCatalog,
+  settingsMenuSlots,
+} from '../../../client/settings/settings-menu-slots.js';
 import type { PermissionWorkspaceSelection } from '../../../client/settings/workspace-selection.js';
 import {
   CUSTOM_FILTER,
@@ -394,6 +397,7 @@ function menuWorkspace(
     catalog: ReturnType<typeof defaultPermissionPageCatalog>,
   ) => Parameters<typeof permissionWorkspace>[1],
   extra: readonly (typeof integrations)[] = [],
+  options: AuthorizationOptionsResponse = source,
 ) {
   const { routes } = resolveAppClientContributions([
     {
@@ -409,7 +413,7 @@ function menuWorkspace(
   ]);
   const catalog = defaultPermissionPageCatalog(routes);
   return permissionWorkspace(
-    source,
+    options,
     arrange ? arrange(catalog) : catalog,
     {},
     words,
@@ -752,6 +756,32 @@ describe('role permission workspace', () => {
       ],
       ['Fixture providers', ['AI'], []],
       ['Fixture guide', undefined, []],
+    ]);
+  });
+
+  it('places an editor’s own settings catalog by the menu, whatever the signed-in person may grant', () => {
+    // An agent's catalog lists every settings action, including those of pages its editor may not open, such as a
+    // provider page linked only through `usedOn`: the rows come from the routes and the links, never from grants.
+    const ws = menuWorkspace(
+      undefined,
+      [],
+      settingsMenuCatalog([
+        { id: 'users', actions: ['view'], pages: ['settings.users'] },
+        {
+          id: 'fixture.providers',
+          actions: ['view', 'manage'],
+          pages: ['fixture-providers'],
+        },
+        { id: 'fixture.unplaced', actions: ['read'] },
+      ]),
+    );
+    expect(
+      settingsMenuSlots(ws).flatMap(({ label, parentPath, resources }) =>
+        resources.length ? [[label, parentPath, resources]] : [],
+      ),
+    ).toEqual([
+      [enUS.settings.users, undefined, ['users']],
+      ['Fixture providers', ['AI'], ['fixture.providers']],
     ]);
   });
 

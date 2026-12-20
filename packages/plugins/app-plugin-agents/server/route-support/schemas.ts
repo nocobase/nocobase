@@ -1398,6 +1398,7 @@ export const AgentActionOptionSchema: z.ZodType<AgentActionOption> = z.object({
   defaultOn: z.boolean().optional(),
   grantable: z.boolean().optional(),
   reason: I18nTextSchema.optional(),
+  pages: z.array(z.string()).optional(),
 });
 
 export const AgentReachQuery: z.ZodObject<

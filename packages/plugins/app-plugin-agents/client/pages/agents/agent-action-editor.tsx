@@ -31,6 +31,7 @@ import {
   applyAgentActionTemplate,
   buildAgentPermissionModel,
   permissionValueFromActions,
+  settingsMenuResources,
   type AgentActionTemplateId,
 } from './agent-action-model.js';
 
@@ -69,8 +70,14 @@ const SharedActionMatrix = lazy(async () => {
       const { t } = useTranslation('@nocobase/app-plugin-agents');
       const text = useText();
       const labels = usePermissionEditorLabels();
-      // The role editor's System settings rows, so settings follow the settings menu and are found by their parents.
-      const menu = useSettingsMenuSlots();
+      // The role editor's System settings rows for every settings action the agent catalog lists, placed by the pages
+      // that use them rather than by what the signed-in person may grant, so settings follow the settings menu and are
+      // found by their parents.
+      const menuResources = useMemo(
+        () => settingsMenuResources(options),
+        [options],
+      );
+      const menu = useSettingsMenuSlots(menuResources);
       const [template, setTemplate] = useState<string>('');
       const [activePortal, setActivePortal] = useState<string>('');
 

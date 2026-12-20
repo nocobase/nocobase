@@ -52,6 +52,14 @@ const settingsMenu = vi.hoisted(() => ({
         readonly resources: readonly string[];
       }[]
     | undefined,
+  /** The settings resources the editor last asked to place. */
+  resources: undefined as
+    | readonly {
+        readonly id: string;
+        readonly actions: readonly string[];
+        readonly pages?: readonly string[];
+      }[]
+    | undefined,
 }));
 vi.mock(
   '@nocobase/app-plugin-authorization/client/settings',
@@ -64,7 +72,10 @@ vi.mock(
       ...actual,
       loadSettingsMenuSlots: async () => ({
         ...(await actual.loadSettingsMenuSlots()),
-        useSettingsMenuSlots: () => settingsMenu.slots,
+        useSettingsMenuSlots: (resources: typeof settingsMenu.resources) => {
+          settingsMenu.resources = resources;
+          return settingsMenu.slots;
+        },
       }),
     };
   },
@@ -131,6 +142,7 @@ describe('the Agent page', () => {
   });
   beforeEach(() => {
     settingsMenu.slots = undefined;
+    settingsMenu.resources = undefined;
     agents = [
       agent('sonnet', {
         name: 'Claude · Sonnet 5',
@@ -2270,7 +2282,12 @@ describe('the Agent page', () => {
         reason: { key: 'Only people manage the system' },
       },
       { key: 'models/view', group: 'models', surface: 'settings' },
-      { key: 'skills/view', group: 'skills', surface: 'settings' },
+      {
+        key: 'skills/view',
+        group: 'skills',
+        surface: 'settings',
+        pages: ['settings.skills'],
+      },
       { key: 'users/view', group: 'users', surface: 'settings' },
     ];
     api.routes['agents/chatRoles'] = () => [];
@@ -2324,6 +2341,14 @@ describe('the Agent page', () => {
       'aria-disabled',
       'true',
     );
+    // Every settings action the agent catalog lists is placed, with the pages that use it, whatever the person may grant.
+    expect(settingsMenu.resources).toEqual([
+      { id: 'logs', actions: ['read'] },
+      { id: 'system', actions: ['manage'] },
+      { id: 'models', actions: ['view'] },
+      { id: 'skills', actions: ['view'], pages: ['settings.skills'] },
+      { id: 'users', actions: ['view'] },
+    ]);
     await userEvent.type(matrix.getAllByRole('textbox').at(-1)!, 'AI');
     expect(rows()).toEqual([
       ['AI', 'Model services'],

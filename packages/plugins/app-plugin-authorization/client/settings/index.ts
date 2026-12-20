@@ -31,7 +31,10 @@ export {
   type PagePermissionTitles,
 } from './page-permissions.js';
 export type { PermissionWorkspaceSelection } from './workspace-selection.js';
-export type { PermissionSettingsMenuSlot } from './settings-menu-slots.js';
+export type {
+  PermissionSettingsMenuSlot,
+  SettingsMenuResource,
+} from './settings-menu-slots.js';
 export { DATA_RULES_TAB, PERMISSION_CHECK_TAB, ROLES_TAB } from './tab-keys.js';
 export { authorizationSettingsToken } from '../tokens.js';
 
