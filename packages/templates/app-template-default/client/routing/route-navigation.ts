@@ -10,6 +10,7 @@ import {
   type AppMenuConfig,
   type MatchedAppClientRoute,
   type RouteNavigationItem,
+  type SidebarMenusConfig,
 } from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import {
@@ -263,6 +264,127 @@ export function useRouteNavigation(
     catalog: loading ? [] : buildAppNavigationCatalog(routes, denied),
     denied,
   };
+}
+
+/**
+ * The menu `sidebarMenus` gives a route's independent sidebar: by the route's `id`, or by its `name` for an application
+ * route. `false` turns the sidebar off; `undefined` keeps the default menu.
+ */
+export function routeSidebarMenu(
+  route: AppClientRegisteredRoute,
+  sidebarMenus: SidebarMenusConfig | undefined,
+): AppMenuConfig | false | undefined {
+  if (!sidebarMenus) return undefined;
+  if (route.id in sidebarMenus) return sidebarMenus[route.id];
+  return route.source === 'application' ? sidebarMenus[route.name] : undefined;
+}
+
+/** Whether a route shows its subtree in an independent sidebar: it declares `sidebar` and `sidebarMenus` keeps it. */
+export function hasRouteSidebar(
+  route: AppClientRegisteredRoute,
+  sidebarMenus: SidebarMenusConfig | undefined,
+): boolean {
+  return (
+    route.sidebar !== undefined &&
+    routeSidebarMenu(route, sidebarMenus) !== false
+  );
+}
+
+/** The route whose independent sidebar the location is inside, the way `layout: 'fullWidth'` is found. */
+export function findActiveRouteSidebar(
+  routes: readonly AppClientRegisteredRoute[],
+  pathname: string,
+  sidebarMenus: SidebarMenusConfig | undefined,
+): AppClientRegisteredRoute | undefined {
+  const candidate = matchRouteTree(routes, pathname)?.find(
+    ({ route }) => route.sidebar,
+  )?.route;
+  return candidate && hasRouteSidebar(candidate, sidebarMenus)
+    ? candidate
+    : undefined;
+}
+
+/**
+ * The main menu's view of routes with an independent sidebar: each stays one entry without its children, which live in
+ * its own sidebar. A group, having no page of its own, leads to the first page of its subtree the viewer may open.
+ */
+export function collapseRouteSidebars(
+  items: readonly RouteNavigationItem[],
+  sidebarMenus: SidebarMenusConfig | undefined,
+): RouteNavigationItem[] {
+  return items.flatMap((item) => {
+    if (!hasRouteSidebar(item.route, sidebarMenus)) {
+      const children = collapseRouteSidebars(item.children, sidebarMenus);
+      return [
+        children.every((child, index) => child === item.children[index])
+          ? item
+          : { ...item, children },
+      ];
+    }
+    if (item.route.componentLoader) return [{ ...item, children: [] }];
+    const target = firstNavigationPage(item.children);
+    if (!target) return [];
+    return [
+      {
+        ...item,
+        route: Object.freeze({
+          ...item.route,
+          path: target.path,
+          componentLoader: target.componentLoader,
+        }),
+        children: [],
+      },
+    ];
+  });
+}
+
+/** The permission-filtered entries of a route's independent sidebar: its own subtree, the route itself excluded. */
+export function buildRouteSidebarNavigation(
+  sidebarRoute: AppClientRegisteredRoute,
+  denied: ReadonlySet<string>,
+): RouteNavigationItem[] {
+  return visibleRouteNavigation(sidebarRoute.children ?? EMPTY_ARRAY, denied);
+}
+
+/** A registered route by its `id`, at any depth. */
+export function findRouteById(
+  routes: readonly AppClientRegisteredRoute[],
+  id: string,
+): AppClientRegisteredRoute | undefined {
+  for (const route of routes) {
+    if (route.id === id) return route;
+    const nested = findRouteById(route.children ?? EMPTY_ARRAY, id);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
+/**
+ * The route key of the menu entry a page declared with `useNavigationSelection`: a full route ID, or a route name of
+ * the menu, which may also be completed with `packageName`. Undefined when the menu holds no such entry.
+ */
+export function declaredNavigationKey(
+  items: readonly RouteNavigationItem[],
+  declared: string | undefined,
+  packageName?: string,
+): string | undefined {
+  if (!declared) return undefined;
+  const qualified = packageName ? `${packageName}:${declared}` : undefined;
+  let byName: RouteNavigationItem | undefined;
+  const visit = (
+    nodes: readonly RouteNavigationItem[],
+  ): RouteNavigationItem | undefined => {
+    for (const item of nodes) {
+      if (item.route.id === declared || item.route.id === qualified)
+        return item;
+      if (!byName && item.route.name === declared) byName = item;
+      const nested = visit(item.children);
+      if (nested) return nested;
+    }
+    return undefined;
+  };
+  const found = visit(items) ?? byName;
+  return found ? routeKey(found.route) : undefined;
 }
 
 /** Pure groups can span shells; a page and its descendants always share their shell. */

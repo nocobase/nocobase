@@ -62,8 +62,8 @@ export interface ComposedNavigationProps {
   readonly nodes: readonly MenuNode[];
   readonly label: string;
   readonly selectedKey: string | undefined;
-  /** Identifies the menu surface on the `<nav>` element (`app` or `settings`). */
-  readonly surface?: 'app' | 'settings';
+  /** Identifies the menu surface on the `<nav>` element: `app`, `settings`, or `workspace` for a route sidebar. */
+  readonly surface?: 'app' | 'settings' | 'workspace';
   /** Optional search query; empty shows every entry. */
   readonly query?: string;
   /** Optional message rendered when `query` matches no entries. */
