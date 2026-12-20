@@ -35,13 +35,13 @@ const viVN: LocaleResource<typeof enUS> = {
     page: 'Trang {{page}} · {{pageSize}} mỗi trang',
   },
   nav: {
-    myAccounts: 'Hộp thư của tôi',
+    myAccounts: 'Cài đặt thư',
     mail: 'Hộp thư',
     unread_one: '{{count}} thư chưa đọc',
     unread_other: '{{count}} thư chưa đọc',
     syncLogs: 'Nhật ký đồng bộ hóa',
     sendLogs: 'Gửi nhật ký',
-    devAccounts: 'Hộp thư của tôi',
+    devAccounts: 'Cài đặt thư',
   },
   actions: {
     refresh: 'Làm mới',
@@ -160,8 +160,7 @@ const viVN: LocaleResource<typeof enUS> = {
       updates: 'Cập nhật',
       forums: 'Diễn đàn',
     },
-    noAccounts:
-      'Kết nối hộp thư trong Hộp thư của tôi để xem các thư đã đồng bộ.',
+    noAccounts: 'Kết nối hộp thư trong Cài đặt thư để xem các thư đã đồng bộ.',
     empty: 'Không có tin nhắn nào phù hợp với chế độ xem hộp thư này.',
     emptyFolder: 'Không có thư nào trong thư mục này.',
     selectMessage: 'Chọn tin nhắn để đọc.',
@@ -309,6 +308,7 @@ const viVN: LocaleResource<typeof enUS> = {
     new: 'Mẫu mới',
     edit: 'Chỉnh sửa mẫu',
     name: 'Tên mẫu',
+    useNow: 'Dùng ngay',
     delete: 'Xóa mẫu',
     deleteTitle: 'Xóa mẫu?',
     deleteDescription:

@@ -8,6 +8,7 @@ import type {
   MailProviderView,
   MailPublicError,
   MailSubmissionView,
+  MailTemplate,
 } from '../../shared/mail.js';
 
 /** Safe variables available when a saved mail template is applied. */
@@ -63,6 +64,11 @@ export interface MailComposerRequest {
   readonly value: MailComposerState;
   readonly attachments: MailMessage['attachments'];
   readonly uploads?: readonly MailOutboundAttachmentView[];
+  /**
+   * A saved template the composer opens with, as Use now on Mail settings asks: it is filled with the template
+   * variables like one chosen in the composer, and keeps the signature.
+   */
+  readonly template?: MailTemplate;
 }
 
 export type MailComposerCompletionResult =

@@ -47,8 +47,9 @@ export const DEFAULT_GMAIL_QUOTA_UNITS_PER_USER_PER_MINUTE = 6_000;
 export const DEFAULT_GMAIL_QUOTA_UNITS_PER_PROJECT_PER_MINUTE = 1_200_000;
 export const DEFAULT_MAIL_OAUTH_CALLBACK_PATH = '/mail/oauth/callback';
 /**
- * The plugin's own Mail accounts page in personal settings (route `mailAccounts`), which reads the `mailAuthorization`
- * result. An application that removes or replaces that page sets `mail.oauthReturnUrl` to its own.
+ * The plugin's own Mail settings page in the Mail workspace (route `mailAccounts`), which reads the `mailAuthorization`
+ * result. A deployment that still returns to the former `/me/mail` keeps working: that address redirects here with
+ * its query. An application that removes or replaces that page sets `mail.oauthReturnUrl` to its own.
  */
 export const DEFAULT_MAIL_OAUTH_RETURN_PATH: string = MAIL_ACCOUNTS_PAGE_PATH;
 /** How long finished sync runs and submissions are kept; `0` keeps them forever. */

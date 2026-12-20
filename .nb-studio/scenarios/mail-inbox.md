@@ -125,6 +125,64 @@ function: Mailbox and message management
     "expected": "Team mailboxes lists and opens the member's synchronized mail without the unsent draft or its attachments, and shows none of the member's notes, to-dos or labels.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-inbox.route-sidebar",
+    "title": "A user opens Mail from another page",
+    "expected": "The application's sidebar turns into the Mail navigation with Back, Compose, the account picker, Inbox, Unread, Starred, Sent, Drafts, Archive, Spam and Trash, the accounts' own folders and the labels, with unread inbox mail counted in red; its footer shows Team mailboxes, Mail settings and Mail administration to the people allowed to open them, and the page shows only the message list and the conversation.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.all-accounts-folders",
+    "title": "A user with several accounts opens Archive under All accounts",
+    "expected": "The list shows the archived mail of every connected account, and Spam and Trash do the same for their folders."
+  },
+  {
+    "key": "mail-inbox.pick-from-page",
+    "title": "A user picks a folder in the Mail sidebar while Team mailboxes is open",
+    "expected": "The Mail page shows that folder's messages without a full page reload, and the sidebar marks the folder as chosen; coming back from Team mailboxes or Mail settings keeps the same folder chosen."
+  },
+  {
+    "key": "mail-inbox.collapsed-sidebar",
+    "title": "A user collapses the Mail sidebar to icons",
+    "expected": "Every folder, each account's own folders and every label remain as icons whose tooltips name them, and unread inbox mail shows as a red dot on the Inbox icon."
+  },
+  {
+    "key": "mail-inbox.phone-drawer",
+    "title": "A phone user picks a folder from the Mail drawer",
+    "expected": "The drawer closes and the Mail page lists the picked folder's messages."
+  },
+  {
+    "key": "mail-inbox.compose-from-page",
+    "title": "A phone user writes a message from Team mailboxes",
+    "expected": "Compose in the drawer opens the composer, which stays open with what was typed when the drawer closes and when the user moves to Mail settings, and the sent message appears in Sent.",
+    "requires": ["mail"]
+  },
+  {
+    "key": "mail-inbox.back-to-origin",
+    "title": "A user goes from a business page through Mail and Mail settings to Mail administration and leaves with Back",
+    "expected": "One click on Back in Mail administration returns to the business page Mail was opened from, such as Orders."
+  },
+  {
+    "key": "mail-inbox.other-window-changes",
+    "title": "A user keeps Team mailboxes open while mail arrives or an account loses its authorization in another window",
+    "expected": "The unread counts in the Mail sidebar and the red mark beside Mail settings update without reloading the page."
+  },
+  {
+    "key": "mail-inbox.team-only-landing",
+    "title": "A compliance reviewer who may only read Team mailboxes opens Mail",
+    "expected": "Mail opens on Team mailboxes; the sidebar shows no Compose, folders, labels or Mail settings.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.header-button",
+    "title": "A user opens Mail from the header button",
+    "expected": "The Mail button beside the account menu shows the unread count and opens Mail; an application that turns it off or leaves out the Mail workspace shows no button."
+  },
+  {
+    "key": "mail-inbox.lazy-navigation",
+    "title": "A user works on other pages without opening Mail",
+    "expected": "No mailbox list, folder or label request is sent until the user opens a Mail page."
   }
 ]
 ```

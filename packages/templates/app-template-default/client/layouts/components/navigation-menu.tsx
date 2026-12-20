@@ -107,6 +107,8 @@ export function NavigationBadgesProvider({
 
 const noBadge = (): AppClientBadge | undefined => undefined;
 
+type DeclaredTone = NonNullable<AppClientBadge['tone']>;
+
 /**
  * The entry's count: the one the layout passes for it, else the one its route declares. The declared hook is called on
  * every render either way, so the hooks of an entry stay the same while the layout's counts come and go.
@@ -114,7 +116,7 @@ const noBadge = (): AppClientBadge | undefined => undefined;
 function useNavigationBadge(item: RouteNavigationItem): {
   readonly count: number;
   readonly live: boolean;
-  readonly attention: boolean;
+  readonly tone: DeclaredTone;
   readonly text: string;
 } {
   const useDeclaredBadge = item.route.navigation?.badge ?? noBadge;
@@ -124,14 +126,14 @@ function useNavigationBadge(item: RouteNavigationItem): {
     return {
       count: badge.count,
       live: true,
-      attention: false,
+      tone: 'default',
       text: badge.hint,
     };
   const count = badge ?? badgeCount(declared);
   return {
     count,
     live: false,
-    attention: badge === undefined && declared?.tone === 'attention',
+    tone: (badge === undefined && declared?.tone) || 'default',
     text: String(count),
   };
 }
@@ -449,15 +451,15 @@ export function NavigationItem({
 function EntryBadge({
   count,
   live,
-  attention,
+  tone,
   text,
   dot,
   beside = false,
 }: {
   readonly count: number;
   readonly live: boolean;
-  /** A declared badge's `attention` tone: the count on the primary color. */
-  readonly attention: boolean;
+  /** A declared badge's tone: `attention` on the primary color, `danger` in red. */
+  readonly tone: DeclaredTone;
   readonly text: string;
   readonly dot: boolean;
   /** The row also has a disclosure arrow at its end, so the count sits left of it. */
@@ -468,7 +470,7 @@ function EntryBadge({
       <SidebarMenuBadge
         aria-hidden
         title={live ? text : undefined}
-        className={`${badgeTone({ live, attention })}${beside ? ' right-8' : ''}`}
+        className={`${badgeTone({ live, tone })}${beside ? ' right-8' : ''}`}
       >
         <BadgeCount count={count} live={live} />
       </SidebarMenuBadge>
@@ -476,7 +478,7 @@ function EntryBadge({
         <span
           aria-hidden
           data-slot='navigation-badge-dot'
-          className={`pointer-events-none absolute top-1 right-1 size-2 rounded-full bg-primary ${live ? PULSE : ''}`}
+          className={`pointer-events-none absolute top-1 right-1 size-2 rounded-full ${tone === 'danger' && !live ? 'bg-destructive' : 'bg-primary'} ${live ? PULSE : ''}`}
         />
       )}
     </>
@@ -490,12 +492,12 @@ function EntryBadge({
 function SubEntryBadge({
   count,
   live,
-  attention,
+  tone,
   text,
 }: {
   readonly count: number;
   readonly live: boolean;
-  readonly attention: boolean;
+  readonly tone: DeclaredTone;
   readonly text: string;
 }): ReactElement {
   return (
@@ -503,7 +505,7 @@ function SubEntryBadge({
       aria-hidden
       data-slot='navigation-sub-badge'
       title={live ? text : undefined}
-      className={`ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums ${badgeTone({ live, attention })}`}
+      className={`ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center px-1 text-xs font-medium tabular-nums ${badgeTone({ live, tone })}`}
     >
       <BadgeCount count={count} live={live} />
     </span>
@@ -512,17 +514,19 @@ function SubEntryBadge({
 
 const PULSE = 'animate-pulse motion-reduce:animate-none';
 
-/** The colors of an entry's count: work under way, a declared `attention` tone, or a neutral count. */
+/** The colors of an entry's count: work under way, a declared `attention` or `danger` tone, or a neutral count. */
 function badgeTone({
   live,
-  attention,
+  tone,
 }: {
   readonly live: boolean;
-  readonly attention: boolean;
+  readonly tone: DeclaredTone;
 }): string {
   if (live)
     return 'gap-1 rounded-full bg-primary/10 px-1.5 text-primary dark:bg-primary/20';
-  if (attention)
+  if (tone === 'danger')
+    return 'rounded-full bg-destructive/10 px-1.5 text-destructive peer-hover/menu-button:text-destructive peer-data-active/menu-button:text-destructive dark:bg-destructive/20';
+  if (tone === 'attention')
     return 'rounded-full bg-primary px-1.5 text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground';
   return 'rounded-full bg-foreground/8 px-1.5 dark:bg-foreground/15';
 }

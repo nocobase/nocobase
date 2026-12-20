@@ -35,13 +35,13 @@ const jaJP: LocaleResource<typeof enUS> = {
     page: 'ページあたり {{page}} · {{pageSize}}',
   },
   nav: {
-    myAccounts: 'マイメールボックス',
+    myAccounts: 'メール設定',
     mail: 'メールボックス',
     unread_one: '未読メール {{count}} 件',
     unread_other: '未読メール {{count}} 件',
     syncLogs: 'ログを同期する',
     sendLogs: 'ログを送信する',
-    devAccounts: 'マイメールボックス',
+    devAccounts: 'メール設定',
   },
   actions: {
     refresh: '更新',
@@ -162,7 +162,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       forums: 'フォーラム',
     },
     noAccounts:
-      '同期されたメッセージを表示するには、マイメールボックスでメールボックスを接続してください。',
+      '同期されたメッセージを表示するには、メール設定でメールボックスを接続してください。',
     empty: 'このメールボックス ビューに一致するメッセージはありません。',
     emptyFolder: 'このフォルダーにメールはありません。',
     selectMessage: 'メッセージを選択して読みます。',
@@ -310,6 +310,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     new: '新しいテンプレート',
     edit: 'テンプレートの編集',
     name: 'テンプレート名',
+    useNow: '今すぐ使う',
     delete: 'テンプレートの削除',
     deleteTitle: 'テンプレートを削除しますか?',
     deleteDescription:

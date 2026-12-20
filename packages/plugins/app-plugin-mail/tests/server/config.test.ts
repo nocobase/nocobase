@@ -187,7 +187,7 @@ describe('mail OAuth callback configuration', () => {
         '/main',
         'success',
       ),
-    ).toBe('/main/me/mail?mailAuthorization=success');
+    ).toBe('/main/mail/accounts?mailAuthorization=success');
   });
 
   it('resolves a configured return path and preserves its query parameters', () => {

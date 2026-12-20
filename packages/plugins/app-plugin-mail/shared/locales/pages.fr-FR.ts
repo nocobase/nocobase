@@ -4,10 +4,11 @@ const pagesFrFR: MailPagesResource = {
   navigation: {
     mail: 'Boîtes mail',
     mailTeam: "Boîtes mail de l'équipe",
-    mailAccounts: 'Mes boîtes mail',
+    mailAccounts: 'Paramètres de messagerie',
     mailAccountsDescription:
       'Connectez vos boîtes aux lettres et gérez signatures, modèles et étiquettes.',
     mailSettings: 'Boîtes mail',
+    mailAdministration: 'Administration de la messagerie',
     mailSettingsDescription:
       "Fournisseurs de messagerie, état de chaque compte, journaux de synchronisation et d'envoi.",
   },
@@ -53,11 +54,11 @@ const pagesFrFR: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         "{{addresses}} doit être reconnecté : d'ici là, aucune synchronisation ni aucun envoi n'a lieu.",
-      reauthorize: 'Reconnecter dans Mes boîtes mail',
+      reauthorize: 'Reconnecter dans Paramètres de messagerie',
       needsReauthorization: 'Réautorisation requise',
     },
     accounts: {
-      title: 'Mes boîtes mail',
+      title: 'Paramètres de messagerie',
       description:
         "Connectez vos boîtes mail pour envoyer et recevoir des messages. Vous seul voyez votre courrier ; les personnes ayant accès aux Boîtes mail de l'équipe peuvent le lire sans le modifier.",
       reauthorizationNotice:
@@ -336,7 +337,7 @@ const pagesFrFR: MailPagesResource = {
           step2:
             "Ajoutez une instance sous mail.providers dans config.yml comme ci-dessous, puis redémarrez l'application.",
           step3:
-            "Les membres se connectent avec leur propre adresse et mot de passe dans Paramètres personnels › Mes boîtes mail ; aucun secret partagé n'est stocké ici.",
+            "Les membres se connectent avec leur propre adresse et mot de passe dans Boîtes mail › Paramètres de messagerie ; aucun secret partagé n'est stocké ici.",
           prompt:
             'Ajoute un fournisseur de messagerie IMAP / SMTP à cette application NocoBase 3 :\n- Ajoute une instance sous mail.providers dans config.yml avec type: imap-smtp\n- Renseigne host, port et secure pour imap et smtp selon notre service de messagerie, et laisse la vérification des certificats activée\n- Si le serveur SMTP ne conserve pas les messages envoyés, définis sentCopyMode: client et sentFolder\nVérifie ensuite que la configuration passe la validation au démarrage.',
         },
@@ -401,7 +402,7 @@ const pagesFrFR: MailPagesResource = {
         showRunsOf: 'Journaux de synchronisation de {{address}}',
         noMatches: 'Aucun compte ne correspond à ces filtres.',
         empty: "Aucun membre n'a encore connecté de compte.",
-        note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Paramètres personnels › Mes boîtes mail.',
+        note: 'Les administrateurs ne peuvent ni autoriser ni supprimer les comptes des membres. Chaque membre reconnecte son compte dans Boîtes mail › Paramètres de messagerie.',
       },
       logs: {
         accountFilter: 'Compte : {{address}}',
@@ -519,7 +520,7 @@ const pagesFrFR: MailPagesResource = {
           range: 'Saisissez un nombre entier de {{min}} à {{max}}.',
           https: 'Saisissez une adresse publique commençant par https://.',
           returnPage:
-            'Saisissez un chemin tel que /main/me/mail ou une adresse complète.',
+            'Saisissez un chemin tel que /main/mail/accounts ou une adresse complète.',
           tooLong: 'Saisissez au plus {{max}} caractères.',
           secretMissing:
             "Aucun secret client n'est enregistré : les membres ne peuvent pas se connecter. Saisissez-en un.",

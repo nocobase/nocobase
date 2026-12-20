@@ -4,9 +4,10 @@ const pagesZhTW: MailPagesResource = {
   navigation: {
     mail: '信箱',
     mailTeam: '團隊信箱',
-    mailAccounts: '我的信箱',
+    mailAccounts: '郵件設定',
     mailAccountsDescription: '連線你的信箱，管理簽名、模板和標籤。',
     mailSettings: '信箱',
+    mailAdministration: '信箱管理',
     mailSettingsDescription: '郵件提供者、各帳號狀態、同步日誌和傳送日誌。',
   },
   access: {
@@ -48,11 +49,11 @@ const pagesZhTW: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} 需要重新連線，在此之前不會同步或傳送郵件。',
-      reauthorize: '前往我的信箱重新連線',
+      reauthorize: '前往郵件設定重新連線',
       needsReauthorization: '需要重新授權',
     },
     accounts: {
-      title: '我的信箱',
+      title: '郵件設定',
       description:
         '連線你的信箱，即可收發郵件。你的郵件只有你能看到；擁有團隊信箱權限的人可以閱讀，但無法變更。',
       reauthorizationNotice:
@@ -297,7 +298,7 @@ const pagesZhTW: MailPagesResource = {
           step2:
             '依下方範例在 config.yml 的 mail.providers 下新增執行個體，重新啟動應用程式。',
           step3:
-            '成員在 個人設定 › 我的信箱 中以自己的信箱位址和密碼連線，這裡不保存共用密鑰。',
+            '成員在 信箱 › 郵件設定 中以自己的信箱位址和密碼連線，這裡不保存共用密鑰。',
           prompt:
             '在這個 NocoBase 3 應用程式中接入 IMAP / SMTP 郵件提供者：\n- 在 config.yml 的 mail.providers 下新增執行個體，type: imap-smtp\n- 依我們郵件服務的實際情況填寫 imap、smtp 的 host、port、secure，保持憑證驗證開啟\n- 如果 SMTP 伺服器不保存寄件備份，設定 sentCopyMode: client 和 sentFolder\n修改後檢查設定能通過啟動驗證。',
         },
@@ -357,7 +358,7 @@ const pagesZhTW: MailPagesResource = {
         showRunsOf: '{{address}} 的同步日誌',
         noMatches: '沒有符合篩選條件的帳號。',
         empty: '尚無成員連線帳號。',
-        note: '管理員無法授權或移除成員的帳號。成員需在 個人設定 › 我的信箱 中自行重新連線。',
+        note: '管理員無法授權或移除成員的帳號。成員需在 信箱 › 郵件設定 中自行重新連線。',
       },
       logs: {
         accountFilter: '帳號：{{address}}',
@@ -462,7 +463,7 @@ const pagesZhTW: MailPagesResource = {
           positiveInteger: '請輸入大於 0 的整數。',
           range: '請輸入 {{min}} 到 {{max}} 的整數。',
           https: '請輸入以 https:// 開頭的公開位址。',
-          returnPage: '請輸入路徑，如 /main/me/mail，或完整位址。',
+          returnPage: '請輸入路徑，如 /main/mail/accounts，或完整位址。',
           tooLong: '最多輸入 {{max}} 個字元。',
           secretMissing: '尚未儲存 Client Secret，成員無法連線。請填寫。',
         },

@@ -117,6 +117,7 @@
         "mail": "client/pages/mail-page.tsx",
         "mailTeam": "client/pages/mail-team-page.tsx",
         "mailAccounts": "client/pages/mail-accounts-settings-page.tsx",
+        "mailAccountsLegacy": "client/pages/mail-accounts-legacy-page.tsx",
         "mailSettings": "client/pages/mail-settings-page.tsx"
       },
       "server": {

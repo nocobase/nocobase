@@ -327,7 +327,7 @@ export function AccountsTab({
       <p className='text-xs text-muted-foreground'>
         {t('pages.settings.accounts.note', {
           defaultValue:
-            'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Personal settings › My mailboxes.',
+            'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Mailboxes › Mail settings.',
         })}
       </p>
     </div>

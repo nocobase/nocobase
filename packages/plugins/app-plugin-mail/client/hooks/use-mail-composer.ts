@@ -162,6 +162,8 @@ export function useMailComposer({
     Boolean(request.value.scheduledAt),
   );
   const [signatures, setSignatures] = useState<readonly MailSignature[]>([]);
+  // Whether the account's signatures have loaded, or failed to, so a template the composer opens with keeps one.
+  const [signaturesLoaded, setSignaturesLoaded] = useState(false);
   const [signatureId, setSignatureId] = useState(
     initialRecovery?.signatureId ?? '',
   );
@@ -327,11 +329,14 @@ export function useMailComposer({
     [discardUploads, inlineBodyImages],
   );
   const templateChoiceRef = useRef(0);
-  const applyTemplate = (rendered: {
-    readonly subject: string;
-    readonly text: string;
-    readonly html: string;
-  }): void => {
+  const applyTemplate = (
+    rendered: {
+      readonly subject: string;
+      readonly text: string;
+      readonly html: string;
+    },
+    keepSignature = false,
+  ): void => {
     const choice = ++templateChoiceRef.current;
     void inlineBodyImages(rendered.html).then(({ html, uploads }) => {
       // A later template wins over this one when its images finish uploading first.
@@ -344,6 +349,7 @@ export function useMailComposer({
           ? { ...current, subject: rendered.subject, text: rendered.text, html }
           : current,
       );
+      if (keepSignature) selectSignature(signatures, signatureId);
     });
   };
   // An inline image's attachment goes with the message only while the body or the quote shows the image. One the body
@@ -446,6 +452,7 @@ export function useMailComposer({
       (items) => {
         if (!active) return;
         setSignatures(items);
+        setSignaturesLoaded(true);
         const nextSignatureId = resolveSignatureSelection(
           recovery?.signatureId,
           items,
@@ -455,7 +462,9 @@ export function useMailComposer({
         else setSignatureId(nextSignatureId);
       },
       (cause: unknown) => {
-        if (active) requestError(cause);
+        if (!active) return;
+        setSignaturesLoaded(true);
+        requestError(cause);
       },
     );
     void mail.listIdentities(targetAccountId).then(
@@ -1226,6 +1235,7 @@ export function useMailComposer({
     scheduleEnabled,
     setScheduleEnabled,
     signatures,
+    signaturesLoaded,
     signatureId,
     selectSignature,
     applyTemplate,
@@ -1317,12 +1327,17 @@ export interface MailComposerController {
     signatures: readonly MailSignature[],
     signatureId: string,
   ) => void;
-  /** Replaces the subject and body with a rendered template. */
-  readonly applyTemplate: (rendered: {
-    readonly subject: string;
-    readonly text: string;
-    readonly html: string;
-  }) => void;
+  /** Whether the account's signatures have loaded, or failed to. */
+  readonly signaturesLoaded: boolean;
+  /** Replaces the subject and body with a rendered template; `keepSignature` puts the chosen signature back after it. */
+  readonly applyTemplate: (
+    rendered: {
+      readonly subject: string;
+      readonly text: string;
+      readonly html: string;
+    },
+    keepSignature?: boolean,
+  ) => void;
   readonly sending: boolean;
   readonly autoSaving: boolean;
   readonly draftSaveStatus: 'idle' | 'saving' | 'saved' | 'failed';

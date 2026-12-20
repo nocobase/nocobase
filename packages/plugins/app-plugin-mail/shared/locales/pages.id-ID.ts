@@ -4,10 +4,11 @@ const pagesIdID: MailPagesResource = {
   navigation: {
     mail: 'Kotak surat',
     mailTeam: 'Kotak surat tim',
-    mailAccounts: 'Kotak surat saya',
+    mailAccounts: 'Pengaturan email',
     mailAccountsDescription:
       'Hubungkan kotak surat Anda dan kelola tanda tangan, templat, dan label.',
     mailSettings: 'Kotak surat',
+    mailAdministration: 'Administrasi email',
     mailSettingsDescription:
       'Penyedia surat, status setiap akun, log sinkronisasi dan log pengiriman.',
   },
@@ -52,11 +53,11 @@ const pagesIdID: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} harus dihubungkan kembali: sampai saat itu, tidak ada sinkronisasi atau pengiriman.',
-      reauthorize: 'Hubungkan kembali di Kotak surat saya',
+      reauthorize: 'Hubungkan kembali di Pengaturan email',
       needsReauthorization: 'Perlu otorisasi ulang',
     },
     accounts: {
-      title: 'Kotak surat saya',
+      title: 'Pengaturan email',
       description:
         'Hubungkan kotak surat Anda untuk mengirim dan menerima surat. Hanya Anda yang dapat melihat surat Anda; orang dengan akses Kotak surat tim dapat membacanya tanpa mengubahnya.',
       reauthorizationNotice:
@@ -312,7 +313,7 @@ const pagesIdID: MailPagesResource = {
           step2:
             'Tambahkan instans di mail.providers pada config.yml seperti contoh di bawah lalu mulai ulang aplikasi.',
           step3:
-            'Anggota terhubung dengan alamat dan kata sandi mereka sendiri di Pengaturan pribadi › Kotak surat saya; tidak ada rahasia bersama yang disimpan di sini.',
+            'Anggota terhubung dengan alamat dan kata sandi mereka sendiri di Kotak surat › Pengaturan email; tidak ada rahasia bersama yang disimpan di sini.',
           prompt:
             'Tambahkan penyedia surel IMAP / SMTP ke aplikasi NocoBase 3 ini:\n- Tambahkan instans di mail.providers pada config.yml dengan type: imap-smtp\n- Isi host, port, dan secure untuk imap dan smtp sesuai layanan surel kami, dan biarkan verifikasi sertifikat aktif\n- Jika server SMTP tidak menyimpan surel terkirim, atur sentCopyMode: client dan sentFolder\nSetelah itu, pastikan konfigurasi lolos validasi saat mulai.',
         },
@@ -376,7 +377,7 @@ const pagesIdID: MailPagesResource = {
         showRunsOf: 'Log sinkronisasi {{address}}',
         noMatches: 'Tidak ada akun yang cocok dengan filter ini.',
         empty: 'Belum ada anggota yang menghubungkan akun.',
-        note: 'Administrator tidak dapat mengotorisasi atau menghapus akun anggota. Anggota menghubungkan ulang akunnya sendiri di Pengaturan pribadi › Kotak surat saya.',
+        note: 'Administrator tidak dapat mengotorisasi atau menghapus akun anggota. Anggota menghubungkan ulang akunnya sendiri di Kotak surat › Pengaturan email.',
       },
       logs: {
         accountFilter: 'Akun: {{address}}',
@@ -491,7 +492,7 @@ const pagesIdID: MailPagesResource = {
           range: 'Masukkan bilangan bulat dari {{min}} hingga {{max}}.',
           https: 'Masukkan alamat publik yang diawali https://.',
           returnPage:
-            'Masukkan path seperti /main/me/mail atau alamat lengkap.',
+            'Masukkan path seperti /main/mail/accounts atau alamat lengkap.',
           tooLong: 'Masukkan paling banyak {{max}} karakter.',
           secretMissing:
             'Belum ada Client Secret yang disimpan, sehingga anggota tidak dapat terhubung. Masukkan satu.',

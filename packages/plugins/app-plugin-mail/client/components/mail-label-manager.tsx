@@ -9,6 +9,7 @@ import {
   type MailLabel,
   type MailLabelColor,
 } from '../mail-client.js';
+import { notifyMailNavigationChanged } from '../hooks/use-mail-navigation.js';
 import { useMailClient } from '../runtime.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { MAIL_LABEL_COLORS, mailLabelColorSwatch } from '../lib/mail-label.js';
@@ -131,6 +132,7 @@ export function MailLabelManager({
             compareLabels,
           ),
         );
+        notifyMailNavigationChanged();
         // The saved label stays open, ready for another change.
         setEditingId(label.id);
         setDraft({ name: label.name, color: label.color });
@@ -152,6 +154,7 @@ export function MailLabelManager({
       .deleteLabel(label.id)
       .then(() => {
         setLabels((current) => current.filter((item) => item.id !== label.id));
+        notifyMailNavigationChanged();
         if (editingId === label.id) resetDraft();
         setLabelToDelete(undefined);
       })

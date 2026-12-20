@@ -37,14 +37,14 @@ const ptBR: LocaleResource<typeof enUS> = {
     page: 'Página {{page}} · {{pageSize}} por página',
   },
   nav: {
-    myAccounts: 'Minhas caixas de correio',
+    myAccounts: 'Configurações de e-mail',
     mail: 'Caixas de correio',
     unread_one: '{{count}} mensagem não lida',
     unread_other: '{{count}} mensagens não lidas',
     unread_many: '{{count}} mensagens não lidas',
     syncLogs: 'Sincronizar registros',
     sendLogs: 'Enviar registros',
-    devAccounts: 'Minhas caixas de correio',
+    devAccounts: 'Configurações de e-mail',
   },
   actions: {
     refresh: 'Atualizar',
@@ -166,7 +166,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       forums: 'Fóruns',
     },
     noAccounts:
-      'Conecte uma caixa em Minhas caixas de correio para ver as mensagens sincronizadas.',
+      'Conecte uma caixa em Configurações de e-mail para ver as mensagens sincronizadas.',
     empty:
       'Nenhuma mensagem corresponde a esta visualização de caixa de correio.',
     emptyFolder: 'Não há mensagens nesta pasta.',
@@ -318,6 +318,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     new: 'Novo modelo',
     edit: 'Editar modelo',
     name: 'Nome do modelo',
+    useNow: 'Usar agora',
     delete: 'Excluir modelo',
     deleteTitle: 'Excluir modelo?',
     deleteDescription:
