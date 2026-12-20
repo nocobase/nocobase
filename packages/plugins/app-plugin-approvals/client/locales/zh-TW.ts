@@ -20,9 +20,10 @@ const zhTW: ApprovalFlowsResource = {
     unpublished: 'V{{no}} 未發佈',
   },
   nav: {
-    center: '審批中心',
+    center: '審批',
     groupApprovals: '審批',
     admin: '審批管理',
+    administration: '審批管理',
     adminDescription: '查看審批單並管理審批流程。',
   },
   center: {

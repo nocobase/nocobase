@@ -21,9 +21,10 @@ const ptBR: ApprovalFlowsResource = {
     unpublished: 'V{{no}} não publicada',
   },
   nav: {
-    center: 'Central de aprovações',
+    center: 'Aprovações',
     groupApprovals: 'Aprovações',
     admin: 'Aprovações',
+    administration: 'Administração de aprovações',
     adminDescription:
       'Revise as aprovações enviadas e gerencie os fluxos de aprovação.',
   },

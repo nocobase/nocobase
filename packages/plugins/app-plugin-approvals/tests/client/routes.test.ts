@@ -57,7 +57,9 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
       },
       sidebar: {
         primaryAction: { routeId: 'approvals-new' },
-        footerItems: [{ routeId: 'approvals-admin' }],
+        footerItems: [
+          { routeId: 'approvals-admin', title: 'nav.administration' },
+        ],
       },
     });
     expect(center.navigation?.visibility).toBeUndefined();

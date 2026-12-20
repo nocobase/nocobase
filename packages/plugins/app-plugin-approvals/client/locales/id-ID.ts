@@ -20,9 +20,10 @@ const idID: ApprovalFlowsResource = {
     unpublished: 'V{{no}} belum diterbitkan',
   },
   nav: {
-    center: 'Pusat persetujuan',
+    center: 'Persetujuan',
     groupApprovals: 'Persetujuan',
     admin: 'Persetujuan',
+    administration: 'Administrasi persetujuan',
     adminDescription:
       'Tinjau persetujuan yang diajukan dan kelola alur persetujuan.',
   },

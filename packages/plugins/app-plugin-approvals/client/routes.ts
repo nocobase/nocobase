@@ -44,7 +44,9 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
     // which shows only to people its `authz` admits.
     sidebar: {
       primaryAction: { routeId: 'approvals-new' },
-      footerItems: [{ routeId: 'approvals-admin' }],
+      footerItems: [
+        { routeId: 'approvals-admin', title: 'nav.administration' },
+      ],
     },
     componentLoader: () => import('./pages/center/layout.js'),
     // Fixed segments, so they rank before the approval's page at `/approvals/:id`.

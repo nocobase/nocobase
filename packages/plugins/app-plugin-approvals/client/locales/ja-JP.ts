@@ -20,9 +20,10 @@ const jaJP: ApprovalFlowsResource = {
     unpublished: 'V{{no}} 未公開',
   },
   nav: {
-    center: '承認センター',
+    center: '承認',
     groupApprovals: '承認',
     admin: '承認管理',
+    administration: '承認管理',
     adminDescription: '申請内容を確認し、承認フローを管理します。',
   },
   center: {

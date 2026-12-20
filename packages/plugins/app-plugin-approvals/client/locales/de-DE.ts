@@ -20,9 +20,10 @@ const deDE: ApprovalFlowsResource = {
     unpublished: 'V{{no}} unveröffentlicht',
   },
   nav: {
-    center: 'Genehmigungscenter',
+    center: 'Genehmigungen',
     groupApprovals: 'Genehmigungen',
     admin: 'Genehmigungen',
+    administration: 'Genehmigungsverwaltung',
     adminDescription:
       'Eingereichte Genehmigungen prüfen und Genehmigungsabläufe verwalten.',
   },
