@@ -9,6 +9,7 @@
   },
   "include": [
     "package.ts",
+    "reserved-approval-keys.json",
     "vite.ts",
     "database/**/*.ts",
     "shared/**/*.ts",
