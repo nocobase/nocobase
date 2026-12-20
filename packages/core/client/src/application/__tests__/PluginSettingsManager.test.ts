@@ -156,6 +156,62 @@ describe('PluginSettingsManager', () => {
     });
   });
 
+  it.each([
+    ['users-permissions', 'pm.users-permissions'],
+    ['auth', 'pm.auth'],
+    ['notification-manager', 'pm.notification'],
+    ['security', 'pm.security'],
+    ['app-supervisor', 'pm.app-supervisor'],
+    ['email-manager', 'pm.mail.setting'],
+  ])('shows %s only when a visible tab is allowed', (name, aclSnippet) => {
+    const manager = app.pluginSettingsManager;
+    manager.add(name, { title: name, aclSnippet });
+    manager.add(name + '.first', { ...test1, aclSnippet: 'pm.first' });
+    manager.add(name + '.second', { ...test2, aclSnippet: 'pm.second' });
+
+    manager.setAclSnippets(['pm.*', '!' + aclSnippet, '!pm.first']);
+    expect(manager.has(name)).toBe(true);
+    expect(manager.getList()[0].children.map((child) => child.name)).toEqual([name + '.second']);
+    expect(manager.get(name + '.first')).toBeNull();
+
+    manager.setAclSnippets(['pm.*', '!pm.first', '!pm.second']);
+    expect(manager.has(name)).toBe(false);
+    expect(manager.getList()).toEqual([]);
+    expect(manager.get(name, false).children).toHaveLength(2);
+
+    manager.setAclSnippets(['!pm.*']);
+    expect(manager.getList()).toEqual([]);
+  });
+
+  it('handles unavailable and hidden children without leaving a blank menu', () => {
+    const manager = app.pluginSettingsManager;
+    manager.add('security', { title: 'Security' });
+    manager.add('security.hidden', { ...test1, hidden: true });
+    expect(manager.getList()).toEqual([]);
+    manager.add('security.visible', test2);
+    expect(manager.has('security')).toBe(true);
+    manager.remove('security.visible');
+    expect(manager.getList()).toEqual([]);
+    manager.add('security.visible', test2);
+    expect(manager.getList()).toHaveLength(1);
+  });
+
+  it.each(['ai', 'backups', 'version-control', 'custom'])('respects an independent %s group permission', (name) => {
+    const manager = app.pluginSettingsManager;
+    manager.add(name, { title: name });
+    manager.add(name + '.tab', test1);
+    manager.setAclSnippets(['pm.*', '!pm.' + name]);
+    expect(manager.getList()).toEqual([]);
+  });
+
+  it('keeps the permission of a menu with its own page', () => {
+    const manager = app.pluginSettingsManager;
+    manager.add('security', test);
+    manager.add('security.tab', test1);
+    manager.setAclSnippets(['pm.*', '!pm.security']);
+    expect(manager.has('security')).toBe(false);
+  });
+
   it('no acl', () => {
     app.pluginSettingsManager.setAclSnippets(['!pm.*']);
 
