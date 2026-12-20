@@ -17,6 +17,11 @@ import { useT } from '../../locale';
 import type { Role } from '../../registries';
 import { getSettingsChildren, toRoleSnippetsPayload, translateTitle } from './utils';
 
+const classicTemplatePermissions = [
+  { key: 'ui-templates.reference-v1', title: 'Reference template (v1)' },
+  { key: 'ui-templates.inherited-v1', title: 'Inherited template (v1)' },
+];
+
 interface PluginPermissionsTableProps {
   active: boolean;
   role: Role;
@@ -63,7 +68,27 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
   const ctx = useFlowContext();
   const t = useT();
   const settings = useMemo(() => normalizeSettingsItems(ctx.app.pluginSettingsManager.getList(false)), [ctx.app]);
-  const allAclSnippets = ctx.app.pluginSettingsManager.getAclSnippets();
+  const templates = settings.find(
+    (item) => item.key === 'ui-templates' && item.aclSnippet === 'pm.ui-templates.templates',
+  );
+  // Block templates have a Classic client only, so they are absent from the V2 plugin manager.
+  const classic = useRequest(
+    async () => {
+      const response = await ctx.api.request({ url: 'pm:listEnabled' });
+      return response.data.data.some(
+        (plugin: { packageName: string }) => plugin.packageName === '@nocobase/plugin-block-template',
+      );
+    },
+    { ready: props.active && !!templates },
+  );
+  const { extraTemplates, allAclSnippets } = useMemo(() => {
+    const registered = ctx.app.pluginSettingsManager.getAclSnippets();
+    const extraTemplates =
+      templates && classic.data
+        ? classicTemplatePermissions.filter(({ key }) => !registered.includes('pm.' + key))
+        : [];
+    return { extraTemplates, allAclSnippets: [...registered, ...extraTemplates.map(({ key }) => 'pm.' + key)] };
+  }, [ctx.app, templates, classic.data]);
   const [snippets, setSnippets] = useState<string[]>(props.role.snippets ?? []);
   const resource = ctx.api.resource('roles.snippets', props.role.name);
 
@@ -95,6 +120,7 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
         dataIndex: 'accessible',
         title: (
           <Checkbox
+            disabled={classic.loading || !!classic.error}
             checked={allChecked}
             onChange={async () => {
               const values = allAclSnippets.map((snippet) => `!${snippet}`);
@@ -117,6 +143,7 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
             : deniedSnippets.every((snippet) => !snippets.includes(snippet));
           return (
             <Checkbox
+              disabled={record.key === 'ui-templates' && (classic.loading || !!classic.error)}
               checked={accessible}
               onChange={async () => {
                 if (accessible) {
@@ -132,12 +159,24 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
         },
       },
     ],
-    [allAclSnippets, allChecked, ctx.message, refreshAsync, resource, snippets, t],
+    [allAclSnippets, allChecked, classic.loading, classic.error, ctx.message, refreshAsync, resource, snippets, t],
   );
 
   const dataSource = settings
     .filter((item) => item.isTopLevel !== false)
     .map((item) => {
+      if (item === templates && extraTemplates.length) {
+        const children = extraTemplates.map(({ key, title }) => ({
+          ...item,
+          key,
+          name: key,
+          title,
+          aclSnippet: 'pm.' + key,
+          isTopLevel: false,
+          children: undefined,
+        }));
+        return { ...item, children: [...(item.children ?? []), ...children] };
+      }
       if (item.showTabs !== false) {
         return item;
       }

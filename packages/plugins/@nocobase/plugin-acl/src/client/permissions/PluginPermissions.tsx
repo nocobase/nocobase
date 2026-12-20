@@ -49,7 +49,12 @@ export const PluginPermissions: React.FC<{
   const api = useAPIClient();
   const compile = useCompile();
   const { t } = useTranslation();
-  const settings = app.pluginSettingsManager.getList(false);
+  const settings = app.pluginSettingsManager.getList(false).map((item) => {
+    if (item.key !== 'ui-templates' || item.aclSnippet !== 'pm.ui-templates.templates') return item;
+    // Block and popup templates share the group permission. Classic templates have separate switches.
+    const children = item.children?.filter((child) => child.children?.length || child.aclSnippet !== item.aclSnippet);
+    return { ...item, children: children?.length ? children : undefined };
+  });
   const registered = app.pluginSettingsManager.getAclSnippets();
   // V2 provides Mobile through UI layout even when Classic has no /m menu. Keep this row out of Classic navigation.
   const mobilePermission =
