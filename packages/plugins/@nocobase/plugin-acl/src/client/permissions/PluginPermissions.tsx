@@ -57,10 +57,9 @@ export const PluginPermissions: React.FC<{
       }
     });
   }, [settings]);
-  const allChecked = useMemo(
-    () => snippets.includes('pm.*') && snippets.every((item) => !item.startsWith('!pm.')),
-    [snippets],
-  );
+  // Retired or disabled plugins can leave exclusions that the current table cannot change.
+  const allChecked =
+    snippets.includes('pm.*') && allAclSnippets.every((key) => !key.startsWith('pm.') || !snippets.includes('!' + key));
   const { t } = useTranslation();
   const { loading, refresh } = useRequest(
     {
