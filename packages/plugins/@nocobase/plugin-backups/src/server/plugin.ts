@@ -50,13 +50,23 @@ export class PluginBackupsServer extends Plugin {
       this.#autoBackupTimer = await this.#createBackupTimer(model);
     });
 
+    // Apply the group switch to each role before merging, keeping its saved tab choices intact.
+    this.app.acl.on('role:snippets', (snippets: Set<string>) => {
+      if (snippets.has('!pm.backups')) {
+        snippets.add('!pm.backups.list');
+        snippets.add('!pm.backups.settings');
+      } else if (snippets.has('!pm.backups.list') && snippets.has('!pm.backups.settings')) {
+        snippets.add('!pm.backups');
+      }
+    });
+
     this.app.acl.registerSnippet({
       name: `pm.${this.name}.settings`,
       actions: [`${SETTINGS}:get`, `${SETTINGS}:update`],
     });
 
     this.app.acl.registerSnippet({
-      name: `pm.${this.name}`,
+      name: `pm.${this.name}.list`,
       actions: ['backups:*', 'backup:*'],
     });
   }

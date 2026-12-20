@@ -40,7 +40,7 @@ export class PluginBackupsClientV2 extends Plugin<Record<string, never>, Applica
       key: 'list',
       title: this.t('Backup list') as unknown as string,
       icon: 'CloudServerOutlined',
-      aclSnippet: `pm.${NAMESPACE}`,
+      aclSnippet: `pm.${NAMESPACE}.list`,
       componentLoader: () => import('./pages/BackupsManagement'),
     });
 

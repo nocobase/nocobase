@@ -1,3 +1,12 @@
+/**
+ * This file is part of the NocoBase (R) project.
+ * Copyright (c) 2020-2024 NocoBase Co., Ltd.
+ * Authors: NocoBase Team.
+ *
+ * This project is dual-licensed under AGPL-3.0 and NocoBase Commercial License.
+ * For more information, please refer to: https://www.nocobase.com/agreement.
+ */
+
 import { Plugin } from '@nocobase/client';
 import { BackupSettings } from './components/BackupSettings';
 import { BackupsManagement } from './components/BackupsManagement';
@@ -17,7 +26,7 @@ export class PluginBackupsClient extends Plugin {
       title: this.t('Backup list'),
       icon: 'CloudServerOutlined',
       Component: BackupsManagement,
-      aclSnippet: `pm.${NAMESPACE}`,
+      aclSnippet: `pm.${NAMESPACE}.list`,
     });
     this.app.pluginSettingsManager.add(`${NAMESPACE}.settings`, {
       title: this.t('Settings'),
