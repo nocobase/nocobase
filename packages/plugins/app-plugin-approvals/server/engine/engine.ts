@@ -1,172 +1,75 @@
-import {
-  corePolicies,
-  nodePolicy,
-  seatsOf,
-  type Seat as PolicySeat,
-  type Verdict,
-} from './policies.js';
 import type { AvailableAction, ExtensionInput } from '../../shared/actions.js';
-import { matchActions } from './actions.js';
-import type { ApprovalExtensionRegistry } from '../spi.js';
-import { markWriteBackRows } from '../documents/write-back.js';
+import { flowCondition, userConditions } from '../../shared/user-scope.js';
 import {
-  compatibleDraft,
   checkPersonFields,
+  compatibleDraft,
   prepareRelationValues,
   stampDraftRelations,
 } from '../documents/relations.js';
-import { noticePerson } from '../notifications/people.js';
-import {
-  isNodeEvent,
-  deliveryChannels,
-  type NoticeExtension,
-  defaultNoticeRule,
-} from '../../shared/notifications/templates.js';
-import { isSequential } from '../../shared/definition/approval-mode.js';
-import { applicant, scopeLookup } from './assignees.js';
-import {
-  flowCondition,
-  userConditions,
-  type UsesScope,
-} from '../../shared/user-scope.js';
+import { markWriteBackRows } from '../documents/write-back.js';
+import type { ApprovalExtensionRegistry } from '../spi.js';
+import { matchActions } from './actions.js';
+import { applicant } from './assignees.js';
 import { resolveApprovalScope } from './people.js';
-import { lockFlow } from '../definitions/service.js';
 
-/**
- * The approval engine (`docs/approval/spec/engine.md`): the second layer of an approval lifecycle. While a document is
- * `running` it walks the locked version's flow, creates and settles tasks, writes the timeline, and fires the
- * conclusion (`approve`, `reject`, `return`) on the document's lifecycle when it reaches one.
- *
- * Every operation is one `runtime.transaction()`: it deduplicates by run and `requestId`. Changes to the run take
- * its `revision` with a conditional update, while comments lock the run without advancing it.
- * The engine fires the conclusion expecting the record version the run entered with (section 6), and checks who may do
- * what inside an approval (applicant, assignee); business actions such as `documents/manage` are checked by the
- * routes, which tell the engine with `admin`.
- */
-import { AsyncLocalStorage } from 'node:async_hooks';
-import type {
-  DatabaseConnection,
-  DatabaseDriverRuntimeContext,
-} from '@nocobase/db';
-import {
-  type EnterStateHookContext,
-  type JsonObject,
-  type LifecycleTransaction,
-  type StateHookContext,
-} from '@nocobase/lifecycle';
+import type { DatabaseConnection } from '@nocobase/db';
+import { type JsonObject } from '@nocobase/lifecycle';
 
+import type { NodeContext } from '../../shared/hooks.js';
 import { COLLECTIONS, lifecycleDefinitionName } from '../../shared/names.js';
-import type {
-  ApprovalLifecycleHooks,
-  ApprovalLifecycleTypes,
-  DocumentFields,
-  DocumentRow,
-  DocumentState,
-} from '../documents/lifecycle.js';
-import type {
-  ActContext,
-  AutoAction,
-  BaseContext,
-  LeaveContext,
-  NodeContext,
-  UserRef,
-} from '../../shared/hooks.js';
-import { hasHook, isHookFile } from '../code/hooks.js';
 import type { HookViolation } from '../code/hook-runtime.js';
-import {
-  HOOK_OPERATION_BUDGET_MS,
-  type HookExecutionBudget,
-} from '../code/sandbox.js';
-import { actionAllowsSet, hookCanSetField } from '../code/hook-set.js';
-import { fieldChanges } from '../documents/changes.js';
+import { actionAllowsSet } from '../code/hook-set.js';
+import type { CompiledNode, FlowModel } from '../compiler/index.js';
 import {
   bindAttachments,
   type AttachmentRow,
 } from '../documents/attachments.js';
-import { userRefs } from '../documents/users.js';
+import { fieldChanges } from '../documents/changes.js';
 import {
   checkValues,
   checkWritable,
   storedDocumentValues,
-  numericDocumentValues,
 } from '../documents/fields.js';
 import type {
-  CompiledCcNode,
-  CompiledNode,
-  FlowModel,
-} from '../compiler/index.js';
+  ApprovalLifecycleHooks,
+  DocumentFields,
+  DocumentRow,
+} from '../documents/lifecycle.js';
 import { ApprovalFlowsError } from '../errors.js';
 
-import { chooseBranch, nodeAfter, pathOf } from './flow.js';
 import { activePeople } from './people.js';
 import {
-  OPEN_TASK_STATUSES,
   sameId,
   type EventAction,
   type EventRow,
   type NodeRunRow,
   type RequestRow,
   type RunRow,
-  type RunStatus,
   type TaskRow,
-  type TaskStatus,
 } from './rows.js';
 
+import { fail, reused } from './errors.js';
+import { type ApprovalKernel } from './kernel.js';
+import { newDocument, requestDigest } from './store.js';
+import { jsonObject, titleSnapshots } from './titles.js';
 import {
-  type Id,
-  type WorkNode,
-  type HookAction,
-  type AutoDecision,
-  type Seat,
-  type EngineActor,
-  type RecordValues,
-  type EngineResult,
-  type EngineOptions,
-  type ApprovalNoticeType,
-  type TaskAction,
-  type TaskActionInput,
   type ApprovalPrecheckInput,
   type ApprovalPrecheckResult,
-  type Conclusion,
-  type PlanItem,
-  type PeopleSnapshot,
-  type Prepared,
+  type EngineActor,
+  type EngineOptions,
+  type EngineResult,
+  type HookAction,
   type Operation,
   type PathStep,
+  type PeopleSnapshot,
+  type PlanItem,
+  type RecordValues,
+  type TaskAction,
+  type TaskActionInput,
+  type WorkNode,
 } from './types.js';
-import { type ApprovalKernel } from './kernel.js';
-import { fail, translate, reused } from './errors.js';
-import {
-  templateReference,
-  readableStepName,
-  modelText,
-  text,
-  titleSnapshots,
-  jsonObject,
-} from './titles.js';
-import { newDocument, requestDigest, isOpen, EngineStore } from './store.js';
 
-const HOOK_ACTIONS: Readonly<Record<string, string>> = {
-  approved: 'approve',
-  rejected: 'reject',
-  done: 'done',
-  returned: 'return',
-  transferred: 'transfer',
-};
-
-function hookTaskStatus(
-  task: TaskRow,
-  extensions: ApprovalExtensionRegistry | undefined,
-): string {
-  if (task.auto) return 'autoApprove';
-  if (Object.hasOwn(HOOK_ACTIONS, task.status))
-    return HOOK_ACTIONS[task.status];
-  for (const handler of extensions?.taskActions.values() ?? [])
-    for (const [action, status] of Object.entries(handler.hookActions ?? {}))
-      if (status === task.status) return action;
-  return task.status;
-}
-
+import { EngineContext } from './context.js';
 class PrecheckRollback extends Error {
   public constructor(public readonly set: JsonObject) {
     super('Precheck rollback');
@@ -180,20 +83,6 @@ const PROCESSING_ACTIONS: readonly EventAction[] = [
   'return',
   'transfer',
 ];
-
-const RUN_STATUS: Partial<Record<DocumentState, RunStatus>> = {
-  approved: 'approved',
-  rejected: 'rejected',
-  returned: 'returned',
-  withdrawn: 'withdrawn',
-  terminated: 'terminated',
-};
-
-const CONCLUSION_NOTICES: Readonly<Record<Conclusion, ApprovalNoticeType>> = {
-  approve: 'approved',
-  reject: 'rejected',
-  return: 'returned',
-};
 
 const CORE_SETTINGS: ReadonlySet<string> = new Set([
   'withdraw',
@@ -226,70 +115,34 @@ function unprovidedSetting(
   )?.[0];
 }
 
-const ballotStatus: Partial<Record<HookAction, TaskStatus>> = {
-  done: 'done',
-  approve: 'approved',
-  autoApprove: 'approved',
-  reject: 'rejected',
-};
-
+/**
+ * The approval engine (`docs/approval/spec/engine.md`): the second layer of an approval lifecycle. While a document is
+ * `running` it walks the locked version's flow, creates and settles tasks, writes the timeline, and fires the
+ * conclusion (`approve`, `reject`, `return`) on the document's lifecycle when it reaches one.
+ *
+ * Every operation is one `runtime.transaction()`: it deduplicates by run and `requestId`. Changes to the run take
+ * its `revision` with a conditional update, while comments lock the run without advancing it.
+ * The engine fires the conclusion expecting the record version the run entered with (section 6), and checks who may do
+ * what inside an approval (applicant, assignee); business actions such as `documents/manage` are checked by the
+ * routes, which tell the engine with `admin`.
+ */
 export class ApprovalEngine {
-  private readonly store: EngineStore;
-  private readonly usesScope: UsesScope;
-  protected readonly clock: () => Date;
-  private readonly prepared = new AsyncLocalStorage<{
-    documentId: string;
-    data: Prepared;
-  }>();
-  private readonly hookBudget = new AsyncLocalStorage<HookExecutionBudget>();
-
-  public constructor(private readonly options: EngineOptions) {
-    this.usesScope = scopeLookup(options.extensions?.checks());
-    this.clock = options.clock ?? (() => new Date());
-    this.store = new EngineStore(options, this.notice.bind(this));
-    this.kernel = this.createKernel();
-  }
-
+  private readonly ctx: EngineContext;
   public readonly kernel: ApprovalKernel;
-  private createKernel(): ApprovalKernel {
-    return {
-      options: this.options,
-      events: (db) => db.repository<EventRow>(COLLECTIONS.events),
-      nodeRecords: (db) => db.repository<NodeRunRow>(COLLECTIONS.nodeRuns),
+  public constructor(options: EngineOptions) {
+    this.ctx = new EngineContext(options, {
+      snapshot: this.snapshot.bind(this),
+      documentRow: this.documentRow.bind(this),
       beforeTaskAction: this.beforeTaskAction.bind(this),
-      afterAct: this.afterAct.bind(this),
-      afterEnter: this.afterEnter.bind(this),
-      afterLeave: this.afterLeave.bind(this),
-      bump: this.bump.bind(this),
-      clock: this.clock.bind(this),
-      closeTask: this.store.closeTask.bind(this.store),
-      confirmAfterRollback: this.confirmAfterRollback.bind(this),
-      createTask: this.store.createTask.bind(this.store),
-      documentTransition: this.documentTransition.bind(this),
-      event: this.store.event.bind(this.store),
-      finishNodeRun: this.store.finishNodeRun.bind(this.store),
-      notice: this.notice.bind(this),
-      onDocument: this.onDocument.bind(this),
-      operation: this.operation.bind(this),
-      nodeTasks: this.store.nodeTasks.bind(this.store),
-      person: this.person.bind(this),
-      request: this.request.bind(this),
-      requireApplicant: this.requireApplicant.bind(this),
-      run: this.store.run.bind(this.store),
-      saveRequest: this.saveRequest.bind(this),
-      setRun: this.store.setRun.bind(this.store),
-      settleNode: this.settleNode.bind(this),
-      task: this.store.task.bind(this.store),
-      tasks: this.store.tasks.bind(this.store),
-      transaction: this.transaction.bind(this),
-      replaceTask: this.replaceTask.bind(this),
-      updateTask: this.store.updateTask.bind(this.store),
-    };
+      edits: this.edits.bind(this),
+      storeValues: this.storeValues.bind(this),
+    });
+    this.kernel = this.ctx.kernel;
   }
   public hooks(): ApprovalLifecycleHooks {
     return {
-      enterRunning: (context) => this.enterRunning(context),
-      leaveRunning: (context) => this.leaveRunning(context),
+      enterRunning: (context) => this.ctx.running.enterRunning(context),
+      leaveRunning: (context) => this.ctx.running.leaveRunning(context),
     };
   }
 
@@ -306,7 +159,7 @@ export class ApprovalEngine {
     readonly values?: RecordValues;
   }): Promise<EngineResult> {
     const { documentId, actor } = input;
-    const outside = this.options.database.connection();
+    const outside = this.ctx.options.database.connection();
     const before = await this.documentRow(outside, documentId);
     if (before.applicantId !== actor.id)
       fail('NOT_PARTICIPANT', 'Only the applicant can submit this draft.');
@@ -316,8 +169,15 @@ export class ApprovalEngine {
       values: input.values ?? {},
     });
     const replay = (db: DatabaseConnection) =>
-      this.lifecycleReplay(db, before, input.requestId, 'submit', digest);
-    if (await replay(outside)) return this.result(documentId, true);
+      this.ctx.transitions.lifecycleReplay(
+        db,
+        before,
+        input.requestId,
+        'submit',
+        digest,
+      );
+    if (await replay(outside))
+      return this.ctx.transitions.result(documentId, true);
     if (before.status !== 'draft')
       fail('INVALID_DOCUMENT_STATE', 'Only a draft can be submitted.', {
         status: before.status,
@@ -346,19 +206,24 @@ export class ApprovalEngine {
       JSON.parse(before.data) as JsonObject,
       true,
     );
-    const prepared = await this.prepare(model, actor, actor.id);
-    const replayed = await this.confirmAfterRollback(
+    const prepared = await this.ctx.transitions.prepare(model, actor, actor.id);
+    const replayed = await this.ctx.transitions.confirmAfterRollback(
       () => replay(outside),
       () =>
-        this.transaction(async (tx) => {
+        this.ctx.transitions.transaction(async (tx) => {
           const db = tx.handle as DatabaseConnection;
           if (await replay(db)) return true;
-          await this.lockStartVersion(db, model);
+          await this.ctx.running.lockStartVersion(db, model);
           await this.claimDocument(db, before);
           const current = await this.documentRow(db, documentId);
           this.checkPreparedDocument(current, before);
-          const changes = await this.startValues(tx, prepared, current, values);
-          const result = await this.firing(
+          const changes = await this.ctx.hooks.startValues(
+            tx,
+            prepared,
+            current,
+            values,
+          );
+          const result = await this.ctx.transitions.firing(
             documentId,
             { ...prepared, changes },
             () =>
@@ -379,7 +244,7 @@ export class ApprovalEngine {
           return false;
         }),
     );
-    return this.result(documentId, replayed === true);
+    return this.ctx.transitions.result(documentId, replayed === true);
   }
 
   /**
@@ -399,7 +264,7 @@ export class ApprovalEngine {
   }): Promise<EngineResult> {
     const { actor } = input;
     const operation = `start:${input.key}:${actor.id}`;
-    const outside = this.options.database.connection();
+    const outside = this.ctx.options.database.connection();
     const action = input.submit ? 'submit' : 'draft';
     const digest = requestDigest({
       versionId: input.versionId,
@@ -408,7 +273,12 @@ export class ApprovalEngine {
       refKey: input.refKey,
     });
     const receipt = async (db: DatabaseConnection) => {
-      const seen = await this.request(db, '0', input.requestId, operation);
+      const seen = await this.ctx.transitions.request(
+        db,
+        '0',
+        input.requestId,
+        operation,
+      );
       if (!seen) return;
       const { documentId } = seen.response;
       if (
@@ -420,7 +290,7 @@ export class ApprovalEngine {
       return { documentId, replayed: true };
     };
     const seen = await receipt(outside);
-    if (seen) return this.result(seen.documentId, true);
+    if (seen) return this.ctx.transitions.result(seen.documentId, true);
     const model = await this.startable(input.key, actor.id);
     if (
       (input.versionId !== undefined && input.versionId !== model.versionId) ||
@@ -441,16 +311,16 @@ export class ApprovalEngine {
       jsonObject(input.values),
       {},
     );
-    const prepared = await this.prepare(model, actor, actor.id);
-    const outcome = await this.confirmAfterRollback(
+    const prepared = await this.ctx.transitions.prepare(model, actor, actor.id);
+    const outcome = await this.ctx.transitions.confirmAfterRollback(
       () => receipt(outside),
       () =>
-        this.transaction(async (tx) => {
+        this.ctx.transitions.transaction(async (tx) => {
           const db = tx.handle as DatabaseConnection;
           const existing = await receipt(db);
           if (existing) return existing;
-          if (input.submit) await this.lockStartVersion(db, model);
-          const now = this.clock();
+          if (input.submit) await this.ctx.running.lockStartVersion(db, model);
+          const now = this.ctx.clock();
           const documents = db.repository<DocumentFields>(
             COLLECTIONS.documents,
           );
@@ -466,7 +336,7 @@ export class ApprovalEngine {
           });
           const id = String(created.id);
           // Reserve the unique key before any hook, task or write-back. A losing insert rolls back the new document.
-          await this.saveRequest(
+          await this.ctx.transitions.saveRequest(
             db,
             '0',
             input.requestId,
@@ -476,23 +346,26 @@ export class ApprovalEngine {
           );
           const document = created as DocumentRow;
           if (input.submit) {
-            const changes = await this.startValues(
+            const changes = await this.ctx.hooks.startValues(
               tx,
               prepared,
               document,
               values,
             );
-            await this.firing(id, { ...prepared, changes }, () =>
-              tx.fire(lifecycleDefinitionName(), id, 'submit', {
-                manual: true,
-                actor: { id: actor.id },
-                requestId: input.requestId,
-                input: {
-                  approvalKey: input.key,
-                  versionId: model.versionId,
-                  viaAgent: actor.viaAgent === true,
-                },
-              }),
+            await this.ctx.transitions.firing(
+              id,
+              { ...prepared, changes },
+              () =>
+                tx.fire(lifecycleDefinitionName(), id, 'submit', {
+                  manual: true,
+                  actor: { id: actor.id },
+                  requestId: input.requestId,
+                  input: {
+                    approvalKey: input.key,
+                    versionId: model.versionId,
+                    viaAgent: actor.viaAgent === true,
+                  },
+                }),
             );
           } else {
             await this.saveValues(
@@ -510,7 +383,7 @@ export class ApprovalEngine {
           return { documentId: id, replayed: false };
         }),
     );
-    return this.result(outcome.documentId, outcome.replayed);
+    return this.ctx.transitions.result(outcome.documentId, outcome.replayed);
   }
 
   /** Changes a draft (`start` fields) or a returned document (`resubmit` fields) of its applicant (api.md section 3). */
@@ -520,7 +393,7 @@ export class ApprovalEngine {
     readonly values: RecordValues;
   }): Promise<EngineResult> {
     const { documentId, actor } = input;
-    const outside = this.options.database.connection();
+    const outside = this.ctx.options.database.connection();
     const before = await this.documentRow(outside, documentId);
     const { status } = before;
     if (before.applicantId !== actor.id)
@@ -542,7 +415,7 @@ export class ApprovalEngine {
       JSON.parse(before.data) as JsonObject,
       status === 'draft',
     );
-    await this.transaction(async (tx) => {
+    await this.ctx.transitions.transaction(async (tx) => {
       const db = tx.handle as DatabaseConnection;
       await this.claimDocument(db, before);
       const document = await this.saveValues(
@@ -556,7 +429,7 @@ export class ApprovalEngine {
       );
       if (status === 'draft') await this.updateTitle(db, model, document);
     });
-    return this.result(documentId, false);
+    return this.ctx.transitions.result(documentId, false);
   }
 
   /** Deletes an applicant’s draft (api.md section 3). */
@@ -564,7 +437,7 @@ export class ApprovalEngine {
     readonly documentId: string;
     readonly actor: EngineActor;
   }): Promise<undefined> {
-    const outside = this.options.database.connection();
+    const outside = this.ctx.options.database.connection();
     const before = await this.documentRow(outside, input.documentId);
     if (before.applicantId !== input.actor.id)
       fail('NOT_PARTICIPANT', 'Only the applicant can change this document.');
@@ -572,7 +445,7 @@ export class ApprovalEngine {
       fail('INVALID_DOCUMENT_STATE', 'Only a draft can be deleted.', {
         status: before.status,
       });
-    await this.transaction(async (tx) => {
+    await this.ctx.transitions.transaction(async (tx) => {
       const db = tx.handle as DatabaseConnection;
       const { deletedCount } = await db
         .repository<DocumentFields>(COLLECTIONS.documents)
@@ -588,9 +461,9 @@ export class ApprovalEngine {
           for (const file of files) {
             if (file.sourceCollection) continue;
             try {
-              await this.options.deleteAttachment?.(file);
+              await this.ctx.options.deleteAttachment?.(file);
             } catch (error) {
-              this.options.logger?.error(
+              this.ctx.options.logger?.error(
                 'Could not delete a draft attachment.',
                 {
                   fileId: file.id,
@@ -609,8 +482,8 @@ export class ApprovalEngine {
   private async documentModel(document: DocumentRow): Promise<FlowModel> {
     const model =
       document.versionId !== null
-        ? await this.options.definitions.model(document.versionId)
-        : await this.options.definitions.versionFor(document.approvalKey);
+        ? await this.ctx.options.definitions.model(document.versionId)
+        : await this.ctx.options.definitions.versionFor(document.approvalKey);
     if (!model)
       fail('APPROVAL_DISABLED', 'The approval has no current version.', {
         key: document.approvalKey,
@@ -633,7 +506,7 @@ export class ApprovalEngine {
           data: before.data,
           lifecycleVersion: before.lifecycleVersion,
         },
-        values: { updatedAt: this.clock() },
+        values: { updatedAt: this.ctx.clock() },
       });
     if (updatedCount === 0)
       fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
@@ -730,22 +603,11 @@ export class ApprovalEngine {
             f.date('updatedAt').notBefore(document.updatedAt),
             f.date('updatedAt').notAfter(document.updatedAt),
           ]),
-        values: { data, updatedAt: this.clock() },
+        values: { data, updatedAt: this.ctx.clock() },
       });
     if (updatedCount !== 1)
       fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
     return { ...document, data };
-  }
-
-  protected transaction<T>(
-    work: (tx: LifecycleTransaction) => Promise<T>,
-  ): Promise<T> {
-    return this.hookBudget.run(
-      this.options.hookRuntime?.createBudget() ?? {
-        remainingMs: HOOK_OPERATION_BUDGET_MS,
-      },
-      () => this.options.runtime.transaction(work),
-    );
   }
 
   private async updateTitle(
@@ -753,42 +615,19 @@ export class ApprovalEngine {
     model: FlowModel,
     document: DocumentRow,
   ): Promise<Pick<DocumentFields, 'title' | 'localizedTitles'>> {
-    const applicant = await this.store.user(db, document.applicantId);
+    const applicant = await this.ctx.store.user(db, document.applicantId);
     const titles = titleSnapshots(
       model,
       JSON.parse(document.data) as JsonObject,
       applicant,
       String(document.id),
-      this.options.defaultLocale,
+      this.ctx.options.defaultLocale,
     );
     await db.repository<DocumentFields>(COLLECTIONS.documents).updateMany({
       filter: { id: document.id },
-      values: { ...titles, updatedAt: this.clock() },
+      values: { ...titles, updatedAt: this.ctx.clock() },
     });
     return titles;
-  }
-
-  /** Runs a fire whose entry into `running` takes `prepared` (enterRunning reads it). */
-  private async firing<T>(
-    documentId: string,
-    prepared: Prepared,
-    fire: () => Promise<T>,
-  ): Promise<T> {
-    return this.prepared.run({ documentId, data: prepared }, fire);
-  }
-
-  /** The people `model` may involve for a run of `initiatorId`, and `extra` people an operation names. */
-  private async prepare(
-    model: FlowModel,
-    actor: EngineActor,
-    initiator: string,
-    people: readonly string[] = [],
-  ): Promise<Prepared> {
-    return {
-      model,
-      people: await this.snapshot(model, initiator, people),
-      actor,
-    };
   }
 
   public async snapshot(
@@ -796,9 +635,9 @@ export class ApprovalEngine {
     initiatorId: string,
     extra: readonly string[],
   ): Promise<PeopleSnapshot> {
-    const { people } = this.options;
+    const { people } = this.ctx.options;
     const users = new Set([initiatorId, ...extra]);
-    const setting = unprovidedSetting(model, this.options.extensions);
+    const setting = unprovidedSetting(model, this.ctx.options.extensions);
     if (setting)
       fail('FEATURE_UNAVAILABLE', 'Missing provider for setting ' + setting);
     const plans = new Map<string, PlanItem[]>();
@@ -815,7 +654,7 @@ export class ApprovalEngine {
             entries,
             node.users,
             node.type === 'cc' ? undefined : node.scope,
-            this.usesScope,
+            this.ctx.usesScope,
           )
         : entries) {
         const service = people.scopes;
@@ -854,7 +693,7 @@ export class ApprovalEngine {
               enabled.add(id);
             }
           } catch (error) {
-            this.unavailable(node.key, plan.length, error);
+            this.ctx.progression.unavailable(node.key, plan.length, error);
           }
           continue;
         }
@@ -866,7 +705,7 @@ export class ApprovalEngine {
           continue;
         }
         const resolver =
-          this.options.extensions?.assignees.get(condition.type) ??
+          this.ctx.options.extensions?.assignees.get(condition.type) ??
           (condition.type === applicant.key ? applicant : undefined);
         if (resolver) {
           const resolved = await resolver.resolve(
@@ -922,15 +761,22 @@ export class ApprovalEngine {
     readonly values?: RecordValues;
   }): Promise<EngineResult> {
     const { documentId, actor, requestId } = input;
-    const outside = this.options.database.connection();
+    const outside = this.ctx.options.database.connection();
     const before = await this.documentRow(outside, documentId);
     if (before.applicantId !== actor.id)
       fail('NOT_INITIATOR', 'Only the applicant can resubmit.');
     const digest = requestDigest({ values: input.values ?? {} });
     const replay = (db: DatabaseConnection) =>
-      this.lifecycleReplay(db, before, requestId, 'resubmit', digest, input);
+      this.ctx.transitions.lifecycleReplay(
+        db,
+        before,
+        requestId,
+        'resubmit',
+        digest,
+        input,
+      );
     const result = async (outcome: boolean | 'legacy') => ({
-      ...(await this.result(documentId, Boolean(outcome))),
+      ...(await this.ctx.transitions.result(documentId, Boolean(outcome))),
       ...(outcome === 'legacy' ? { reviewRequired: true } : {}),
     });
     const seen = await replay(outside);
@@ -945,11 +791,11 @@ export class ApprovalEngine {
       );
 
     // Bind this attempt to the returned run, even if another round starts and returns during preparation.
-    const outcome = await this.confirmAfterRollback(
+    const outcome = await this.ctx.transitions.confirmAfterRollback(
       () => replay(outside),
       async () => {
         const runId = String(before.runId);
-        const source = await this.store.run(outside, runId);
+        const source = await this.ctx.store.run(outside, runId);
         const revision = source.revision;
         const legacy =
           input.runId === undefined && input.revision === undefined;
@@ -971,12 +817,16 @@ export class ApprovalEngine {
           jsonObject(input.values),
           JSON.parse(before.data) as JsonObject,
         );
-        const prepared = await this.prepare(model, actor, actor.id);
-        return this.transaction(async (tx) => {
+        const prepared = await this.ctx.transitions.prepare(
+          model,
+          actor,
+          actor.id,
+        );
+        return this.ctx.transitions.transaction(async (tx) => {
           const db = tx.handle as DatabaseConnection;
           const prior = await replay(db);
           if (prior) return prior;
-          const run = await this.store.run(db, runId);
+          const run = await this.ctx.store.run(db, runId);
           if (
             !run.latest ||
             run.status !== 'returned' ||
@@ -986,19 +836,22 @@ export class ApprovalEngine {
             !sameId(run.documentId, before.id)
           )
             fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-          if (await this.request(db, runId, requestId, 'resubmit')) reused();
-          const claimed = await this.bump(db, run, revision);
+          if (
+            await this.ctx.transitions.request(db, runId, requestId, 'resubmit')
+          )
+            reused();
+          const claimed = await this.ctx.transitions.bump(db, run, revision);
           await this.claimDocument(db, before);
           const current = await this.documentRow(db, documentId);
           this.checkPreparedDocument(current, before);
-          const changes = await this.startValues(
+          const changes = await this.ctx.hooks.startValues(
             tx,
             prepared,
             current,
             values,
             claimed,
           );
-          const fired = await this.firing(
+          const fired = await this.ctx.transitions.firing(
             documentId,
             { ...prepared, changes },
             () =>
@@ -1018,13 +871,13 @@ export class ApprovalEngine {
           // A replay here would otherwise commit the draft edits and revision claim above.
           if (fired.replayed)
             fail('DOCUMENT_CHANGED', 'Confirm the original resubmission.');
-          await this.saveRequest(
+          await this.ctx.transitions.saveRequest(
             db,
             runId,
             requestId,
             'resubmit',
             {},
-            this.clock(),
+            this.ctx.clock(),
           );
           return false;
         });
@@ -1049,12 +902,12 @@ export class ApprovalEngine {
       }
       throw new Error('Precheck must roll back.');
     }
-    const db = this.options.database.connection();
+    const db = this.ctx.options.database.connection();
     const document = await this.documentRow(db, documentId);
     const run =
       document.runId === null
         ? undefined
-        : await this.store.run(db, String(document.runId));
+        : await this.ctx.store.run(db, String(document.runId));
     if (input.event === 'start' && document.applicantId !== actor.id)
       fail('NOT_PARTICIPANT', 'Only the applicant can submit this document.');
     let candidate: TaskRow | undefined;
@@ -1072,7 +925,7 @@ export class ApprovalEngine {
           },
           limit: 2,
         });
-      const tasks = await this.store.hydrateTasks(db, rawTasks);
+      const tasks = await this.ctx.store.hydrateTasks(db, rawTasks);
       candidate = tasks[0];
       if (!candidate)
         fail('NOT_ASSIGNEE', 'No open task on this document belongs to you.');
@@ -1093,10 +946,10 @@ export class ApprovalEngine {
         'Only drafts and returned documents can be submitted.',
       );
     const model = run
-      ? await this.options.definitions.model(run.versionId)
+      ? await this.ctx.options.definitions.model(run.versionId)
       : await this.startable(document.approvalKey, actor.id);
     const named = input.event === 'act' ? this.named(input.action, input) : [];
-    const prepared = await this.prepare(
+    const prepared = await this.ctx.transitions.prepare(
       model,
       actor,
       document.applicantId,
@@ -1115,7 +968,7 @@ export class ApprovalEngine {
       document.status === 'draft',
     );
     try {
-      await this.transaction(async (tx) => {
+      await this.ctx.transitions.transaction(async (tx) => {
         const currentDb = tx.handle as DatabaseConnection;
         const current = await this.documentRow(currentDb, documentId);
         if (
@@ -1126,23 +979,33 @@ export class ApprovalEngine {
         this.checkPreparedDocument(current, document);
         if (input.event === 'start')
           throw new PrecheckRollback(
-            await this.startValues(tx, prepared, current, values, run, true),
+            await this.ctx.hooks.startValues(
+              tx,
+              prepared,
+              current,
+              values,
+              run,
+              true,
+            ),
           );
 
-        const currentRun = await this.store.run(currentDb, String(run!.id));
+        const currentRun = await this.ctx.store.run(currentDb, String(run!.id));
         if (
           !currentRun.latest ||
           (input.revision !== undefined &&
             input.revision !== currentRun.revision)
         )
           fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-        const task = await this.store.task(currentDb, String(candidate!.id));
-        const op = this.operation(
+        const task = await this.ctx.store.task(
+          currentDb,
+          String(candidate!.id),
+        );
+        const op = this.ctx.transitions.operation(
           currentDb,
           tx,
           currentRun,
           actor,
-          this.clock(),
+          this.ctx.clock(),
           prepared,
         );
         op.document = current;
@@ -1175,23 +1038,27 @@ export class ApprovalEngine {
     readonly actor: EngineActor;
     readonly requestId: string;
   }): Promise<EngineResult> {
-    return this.documentTransition(input, 'withdraw', async (op) => {
-      if (op.run.status !== 'running')
-        fail(
-          'INVALID_DOCUMENT_STATE',
-          'Only a running document can be withdrawn.',
-          {
-            status: op.run.status,
-          },
-        );
-      this.requireApplicant(op);
-      const reason = await this.withdrawBlocker(op.db, op.run, op.model);
-      if (reason)
-        fail('WITHDRAW_NOT_ALLOWED', 'The document cannot be withdrawn.', {
-          rule: reason,
-        });
-      await this.store.event(op, 'withdraw', {});
-    });
+    return this.ctx.transitions.documentTransition(
+      input,
+      'withdraw',
+      async (op) => {
+        if (op.run.status !== 'running')
+          fail(
+            'INVALID_DOCUMENT_STATE',
+            'Only a running document can be withdrawn.',
+            {
+              status: op.run.status,
+            },
+          );
+        this.ctx.transitions.requireApplicant(op);
+        const reason = await this.withdrawBlocker(op.db, op.run, op.model);
+        if (reason)
+          fail('WITHDRAW_NOT_ALLOWED', 'The document cannot be withdrawn.', {
+            rule: reason,
+          });
+        await this.ctx.store.event(op, 'withdraw', {});
+      },
+    );
   }
 
   /** Why the applicant cannot withdraw now: the rule that stops it, or undefined. */
@@ -1210,7 +1077,7 @@ export class ApprovalEngine {
           f.or(
             [
               ...PROCESSING_ACTIONS,
-              ...(this.options.extensions?.processingEvents ?? []),
+              ...(this.ctx.options.extensions?.processingEvents ?? []),
             ].map((action) => f.string('action').eq(action)),
           ),
         ]),
@@ -1224,19 +1091,23 @@ export class ApprovalEngine {
     readonly actor: EngineActor;
     readonly requestId: string;
   }): Promise<EngineResult> {
-    return this.documentTransition(input, 'cancel', async (op) => {
-      if (op.run.status !== 'returned')
-        fail(
-          'INVALID_DOCUMENT_STATE',
-          'Only a returned document can be cancelled.',
-          {
-            status: op.run.status,
-          },
-        );
-      this.requireApplicant(op);
-      await this.store.event(op, 'cancel', {});
-      await this.store.setRun(op, { status: 'withdrawn' });
-    });
+    return this.ctx.transitions.documentTransition(
+      input,
+      'cancel',
+      async (op) => {
+        if (op.run.status !== 'returned')
+          fail(
+            'INVALID_DOCUMENT_STATE',
+            'Only a returned document can be cancelled.',
+            {
+              status: op.run.status,
+            },
+          );
+        this.ctx.transitions.requireApplicant(op);
+        await this.ctx.store.event(op, 'cancel', {});
+        await this.ctx.store.setRun(op, { status: 'withdrawn' });
+      },
+    );
   }
 
   /**
@@ -1249,7 +1120,7 @@ export class ApprovalEngine {
     readonly requestId: string;
     readonly reason: string;
   }): Promise<EngineResult> {
-    return this.documentTransition(
+    return this.ctx.transitions.documentTransition(
       input,
       'terminate',
       async (op) => {
@@ -1270,15 +1141,15 @@ export class ApprovalEngine {
           comment: input.reason,
           actorId: op.actor.id,
         };
-        await this.store.event(op, 'terminate', { reason: input.reason });
+        await this.ctx.store.event(op, 'terminate', { reason: input.reason });
         if (op.run.status === 'returned')
-          await this.store.setRun(op, { status: 'terminated' });
+          await this.ctx.store.setRun(op, { status: 'terminated' });
       },
       {
         status: 'terminated',
         reason: input.reason,
         notify: (op) =>
-          this.notice(
+          this.ctx.transitions.notice(
             op,
             'terminated',
             [op.run.initiatorId],
@@ -1293,7 +1164,7 @@ export class ApprovalEngine {
     input: unknown,
   ): Promise<Result> {
     const handler =
-      this.options.extensions?.commands.get(name) ??
+      this.ctx.options.extensions?.commands.get(name) ??
       // Terminating is this engine's own; callers that ran it as an extension command keep working.
       (name === 'terminate'
         ? (_kernel: ApprovalKernel, value: unknown) =>
@@ -1312,7 +1183,7 @@ export class ApprovalEngine {
     tasks: readonly TaskRow[],
   ): Promise<AvailableAction[]> {
     return (
-      await matchActions(this.options.actions, db, run, model, actor, tasks)
+      await matchActions(this.ctx.options.actions, db, run, model, actor, tasks)
     ).map((m) => m.view);
   }
 
@@ -1323,11 +1194,11 @@ export class ApprovalEngine {
     input: ExtensionInput,
     requestId?: string,
   ): Promise<EngineResult & { readonly response: JsonObject }> {
-    const registry = this.options.actions;
+    const registry = this.ctx.options.actions;
     const action = registry?.entries.get(input.key);
     if (!registry || !action)
       fail('ACTION_NOT_ALLOWED', 'Unknown approval action.');
-    const before = await this.options.database
+    const before = await this.ctx.options.database
       .connection()
       .repository<RunRow>(COLLECTIONS.runs)
       .findOne({ filter: { documentId, latest: true } });
@@ -1342,7 +1213,7 @@ export class ApprovalEngine {
         task: input.taskId ?? null,
         input: input.input,
       });
-    return this.onRun(
+    return this.ctx.transitions.onRun(
       before,
       operation,
       requestId ?? '',
@@ -1350,7 +1221,7 @@ export class ApprovalEngine {
       [],
       async (op) => {
         if (!op.run.latest) fail('DOCUMENT_CHANGED', 'This round has ended.');
-        const tasks = await this.store.tasks(op.db, { runId: op.run.id });
+        const tasks = await this.ctx.store.tasks(op.db, { runId: op.run.id });
         const owns = tasks.some((t) => t.assigneeId === actor.id);
         if (!owns && !actor.admin && actor.id !== op.run.initiatorId)
           fail('NOT_PARTICIPANT', 'You do not take part in this round.');
@@ -1387,7 +1258,7 @@ export class ApprovalEngine {
           parsed.data,
         );
         const eventId = String(
-          await this.store.event(
+          await this.ctx.store.event(
             op,
             'extension',
             { ...data, key: action.key },
@@ -1409,7 +1280,7 @@ export class ApprovalEngine {
             actorId: actor.id,
             comment: notify.comment ?? null,
           };
-          await this.notice(
+          await this.ctx.transitions.notice(
             op,
             extension.context,
             recipients,
@@ -1436,16 +1307,21 @@ export class ApprovalEngine {
   }): Promise<EngineResult> {
     if (!input.comment.trim())
       fail('COMMENT_REQUIRED', 'A comment is required.', { field: 'comment' });
-    return this.onDocument(input, 'comment', async (op) => {
+    return this.ctx.transitions.onDocument(input, 'comment', async (op) => {
       const task = input.taskId
-        ? await this.store.task(op.db, input.taskId)
+        ? await this.ctx.store.task(op.db, input.taskId)
         : undefined;
       if (task) {
-        this.requireAssignee(op, task);
+        this.ctx.transitions.requireAssignee(op, task);
         if (!sameId(task.runId, op.run.id) || task.status !== 'pending')
           fail('TASK_NOT_PENDING', 'This task is not pending on this run.');
       }
-      await this.store.event(op, 'comment', { comment: input.comment }, task);
+      await this.ctx.store.event(
+        op,
+        'comment',
+        { comment: input.comment },
+        task,
+      );
       return {};
     });
   }
@@ -1457,8 +1333,9 @@ export class ApprovalEngine {
   ): string[] {
     return [
       ...(input.userId ? [input.userId] : []),
-      ...(this.options.extensions?.taskActions.get(action)?.people?.(input) ??
-        []),
+      ...(this.ctx.options.extensions?.taskActions
+        .get(action)
+        ?.people?.(input) ?? []),
     ];
   }
 
@@ -1466,7 +1343,7 @@ export class ApprovalEngine {
     action: TaskAction,
     node: CompiledNode | undefined,
   ): boolean {
-    const handler = this.options.extensions?.taskActions.get(action);
+    const handler = this.ctx.options.extensions?.taskActions.get(action);
     if (handler)
       return (
         !!node &&
@@ -1487,20 +1364,20 @@ export class ApprovalEngine {
     actor: EngineActor,
     input: TaskActionInput,
   ): Promise<EngineResult> {
-    const outside = this.options.database.connection();
+    const outside = this.ctx.options.database.connection();
     const rawTask = await outside
       .repository<TaskRow>(COLLECTIONS.tasks)
       .findOne({ filter: { id: taskId } });
     if (!rawTask)
       fail('TASK_NOT_FOUND', `There is no task ${taskId}.`, { taskId });
-    const [task] = await this.store.hydrateTasks(outside, [rawTask]);
+    const [task] = await this.ctx.store.hydrateTasks(outside, [rawTask]);
     const run = await outside
       .repository<RunRow>(COLLECTIONS.runs)
       .findOne({ filter: { id: task.runId } });
     if (!run) fail('TASK_NOT_FOUND', `There is no task ${taskId}.`, { taskId });
     // Permission comes before any receipt, revision or state, so a stranger neither probes
     // other documents' tasks nor contends for their write lock.
-    const handler = this.options.extensions?.taskActions.get(action);
+    const handler = this.ctx.options.extensions?.taskActions.get(action);
     handler?.authorize?.(task, actor);
     if (action === 'markRead') return this.markCopy(run, task, actor, input);
     const named = this.named(action, input);
@@ -1511,9 +1388,14 @@ export class ApprovalEngine {
       task.status === 'pending' &&
       run.status === 'running' &&
       Object.keys(input.values ?? {}).length &&
-      !(await this.request(outside, String(run.id), input.requestId, action))
+      !(await this.ctx.transitions.request(
+        outside,
+        String(run.id),
+        input.requestId,
+        action,
+      ))
     ) {
-      const model = await this.options.definitions.model(run.versionId);
+      const model = await this.ctx.options.definitions.model(run.versionId);
       if (
         this.isDecision(action, model.places.get(task.nodeKey)?.node) &&
         input.revision === run.revision
@@ -1530,16 +1412,19 @@ export class ApprovalEngine {
         draft = { before, values };
       }
     }
-    const result = await this.onRun(
+    const result = await this.ctx.transitions.onRun(
       run,
       handler?.receipt?.(taskId, actor.id) ?? action,
       input.requestId,
       actor,
       named,
       async (op) => {
-        const current = await this.store.task(op.db, taskId);
+        const current = await this.ctx.store.task(op.db, taskId);
         if (draft)
-          this.checkPreparedDocument(await this.documentOf(op), draft.before);
+          this.checkPreparedDocument(
+            await this.ctx.transitions.documentOf(op),
+            draft.before,
+          );
         else if (
           Object.keys(input.values ?? {}).length &&
           current.assigneeId === actor.id &&
@@ -1581,7 +1466,7 @@ export class ApprovalEngine {
     precheck = false,
   ): Promise<JsonObject | void> {
     // Checked again inside the transaction: the seat may have changed hands since the first read.
-    const handler = this.options.extensions?.taskActions.get(action);
+    const handler = this.ctx.options.extensions?.taskActions.get(action);
     handler?.authorize?.(task, op.actor);
     if (op.run.status !== 'running')
       fail('INVALID_DOCUMENT_STATE', 'The document is not running.', {
@@ -1590,7 +1475,7 @@ export class ApprovalEngine {
     const node = op.model.places.get(task.nodeKey)?.node;
     if (node?.type !== 'approve' && node?.type !== 'handle')
       fail('ACTION_NOT_ALLOWED', `Node "${task.nodeKey}" has no such action.`);
-    const nodeRun = await this.store.nodeRun(op.db, task.nodeRunId);
+    const nodeRun = await this.ctx.store.nodeRun(op.db, task.nodeRunId);
     if (nodeRun.status !== 'active')
       fail('TASK_NOT_PENDING', 'The task is no longer open.');
 
@@ -1605,7 +1490,7 @@ export class ApprovalEngine {
     if (!this.isDecision(action, node) && Object.keys(values).length)
       fail('FIELD_NOT_WRITABLE', 'Only decisions can write fields.');
     if (handler?.requirePending) {
-      this.requireAssignee(op, task);
+      this.ctx.transitions.requireAssignee(op, task);
       if (task.status !== 'pending')
         fail('TASK_NOT_PENDING', 'The task is not pending.', {
           status: task.status,
@@ -1630,9 +1515,9 @@ export class ApprovalEngine {
       action !== 'return'
     )
       fail('FEATURE_UNAVAILABLE', 'Missing task action ' + action);
-    this.options.extensions?.taskGuard?.(task, action, op.actor);
+    this.ctx.options.extensions?.taskGuard?.(task, action, op.actor);
 
-    this.requireAssignee(op, task);
+    this.ctx.transitions.requireAssignee(op, task);
     if (task.status !== 'pending')
       fail('TASK_NOT_PENDING', 'The task is not pending.', {
         status: task.status,
@@ -1709,19 +1594,19 @@ export class ApprovalEngine {
     switch (action) {
       case 'approve':
       case 'complete':
-        await this.store.closeTask(
+        await this.ctx.store.closeTask(
           op,
           task,
           action === 'approve' ? 'approved' : 'done',
           comment,
         );
-        await this.store.event(
+        await this.ctx.store.event(
           op,
           hookAction === 'done' ? 'done' : 'approve',
           { comment, ...diff },
           task,
         );
-        await this.afterAct(
+        await this.ctx.hooks.afterAct(
           op,
           node,
           nodeRun,
@@ -1730,11 +1615,11 @@ export class ApprovalEngine {
           comment,
           input,
         );
-        return this.settleNode(op, nodeRun, node);
+        return this.ctx.progression.settleNode(op, nodeRun, node);
       case 'reject':
-        await this.store.closeTask(op, task, 'rejected', comment);
-        await this.store.event(op, 'reject', { comment, ...diff }, task);
-        await this.afterAct(
+        await this.ctx.store.closeTask(op, task, 'rejected', comment);
+        await this.ctx.store.event(op, 'reject', { comment, ...diff }, task);
+        await this.ctx.hooks.afterAct(
           op,
           node,
           nodeRun,
@@ -1743,18 +1628,18 @@ export class ApprovalEngine {
           comment,
           input,
         );
-        return this.settleNode(op, nodeRun, node, comment);
+        return this.ctx.progression.settleNode(op, nodeRun, node, comment);
       case 'return': {
         const target = input.target!;
-        await this.store.closeTask(op, task, 'returned', comment);
-        await this.store.cancelOpen(op, nodeRun);
-        await this.store.event(
+        await this.ctx.store.closeTask(op, task, 'returned', comment);
+        await this.ctx.store.cancelOpen(op, nodeRun);
+        await this.ctx.store.event(
           op,
           'return',
           { comment, target, ...diff },
           task,
         );
-        await this.afterAct(
+        await this.ctx.hooks.afterAct(
           op,
           node,
           nodeRun,
@@ -1763,13 +1648,13 @@ export class ApprovalEngine {
           comment,
           input,
         );
-        await this.store.finishNodeRun(op, nodeRun, 'cancelled', null);
-        await this.afterLeave(op, node, nodeRun, 'returned', target);
+        await this.ctx.store.finishNodeRun(op, nodeRun, 'cancelled', null);
+        await this.ctx.hooks.afterLeave(op, node, nodeRun, 'returned', target);
         if (target === 'applicant') {
           op.conclusion = 'return';
           return;
         }
-        return this.walk(op, op.model.places.get(target)!.node);
+        return this.ctx.progression.walk(op, op.model.places.get(target)!.node);
       }
     }
   }
@@ -1786,10 +1671,14 @@ export class ApprovalEngine {
     decision: boolean = actionAllowsSet(action),
     required: boolean = action === 'approve' || action === 'done',
   ): Promise<JsonObject> {
-    const enabled = await this.hasNodeHook(op.model, node.key, 'beforeAct');
+    const enabled = await this.ctx.hooks.hasNodeHook(
+      op.model,
+      node.key,
+      'beforeAct',
+    );
     const values = (input.values ?? {}) as JsonObject;
     if (!enabled && !decision) return {};
-    const document = await this.documentOf(op);
+    const document = await this.ctx.transitions.documentOf(op);
     const previous = JSON.parse(document.data) as JsonObject;
     const { edited } =
       decision && (required || Object.keys(values).length > 0)
@@ -1804,7 +1693,7 @@ export class ApprovalEngine {
           )
         : { edited: previous };
     const set = enabled
-      ? await this.intercept(op.tx, op, document, {
+      ? await this.ctx.hooks.intercept(op.tx, op, document, {
           key: node.key,
           moment: 'beforeAct',
           column: node.key,
@@ -1813,7 +1702,7 @@ export class ApprovalEngine {
           initialValues: JSON.parse(op.run.initialData) as JsonObject,
           run: op.run.seq,
           now: op.now,
-          extra: await this.actContext(
+          extra: await this.ctx.hooks.actContext(
             op,
             node,
             nodeRun,
@@ -1833,14 +1722,14 @@ export class ApprovalEngine {
           required,
         })
       : {};
-    if (precheck) return this.visibleSet(op.model, node.key, set);
+    if (precheck) return this.ctx.hooks.visibleSet(op.model, node.key, set);
     const after = { ...edited, ...set };
     await checkPersonFields(op.db, op.model, after);
     op.changes = fieldChanges(previous, edited, after);
     op.document = await this.storeValues(op.db, document, after);
     if (op.document.data !== document.data) {
       const titles = await this.updateTitle(op.db, op.model, op.document);
-      await this.store.setRun(op, titles);
+      await this.ctx.store.setRun(op, titles);
       op.document = { ...op.document, ...titles };
     }
     return set;
@@ -1904,9 +1793,14 @@ export class ApprovalEngine {
     };
     check(task);
     const replay = async (db: DatabaseConnection) => {
-      const current = await this.store.task(db, taskId);
+      const current = await this.ctx.store.task(db, taskId);
       check(current);
-      const seen = await this.request(db, runId, requestId, 'markRead');
+      const seen = await this.ctx.transitions.request(
+        db,
+        runId,
+        requestId,
+        'markRead',
+      );
       if (seen) {
         // Legacy receipts only stored taskId. A copy cannot be reassigned and the only old target was read.
         const response = seen.response;
@@ -1920,19 +1814,19 @@ export class ApprovalEngine {
       }
       return { current, seen };
     };
-    const lock = await this.runLock(runId);
-    const result = await this.confirmAfterRollback(
+    const lock = await this.ctx.transitions.runLock(runId);
+    const result = await this.ctx.transitions.confirmAfterRollback(
       async () =>
-        (await replay(this.options.database.connection())).seen
+        (await replay(this.ctx.options.database.connection())).seen
           ? { replayed: true }
           : undefined,
       () =>
-        this.transaction(async (tx) => {
+        this.ctx.transitions.transaction(async (tx) => {
           const db = tx.handle as DatabaseConnection;
           await lock(db);
           const { current, seen } = await replay(db);
           if (seen) return { replayed: true };
-          const now = this.clock();
+          const now = this.ctx.clock();
           if (current.status !== status) {
             const { updatedCount } = await db
               .repository<TaskRow>(COLLECTIONS.tasks)
@@ -1947,14 +1841,14 @@ export class ApprovalEngine {
               });
             if (updatedCount !== 1)
               fail('DOCUMENT_CHANGED', 'The copy changed. Refresh it.');
-            await this.store.event(
+            await this.ctx.store.event(
               { db, run, actor, now },
               status,
               {},
               current,
             );
           }
-          await this.saveRequest(
+          await this.ctx.transitions.saveRequest(
             db,
             runId,
             requestId,
@@ -1966,1411 +1860,26 @@ export class ApprovalEngine {
         }),
     );
     return {
-      ...(await this.result(String(run.documentId), result.replayed)),
+      ...(await this.ctx.transitions.result(
+        String(run.documentId),
+        result.replayed,
+      )),
       taskId,
     };
-  }
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // Lifecycle hooks (section 6).
-
-  private async lockStartVersion(
-    db: DatabaseConnection,
-    model: FlowModel,
-  ): Promise<void> {
-    if (!model.frozen) return lockFlow(db, model.key);
-    // Concurrent starts share the pointer lock. An activation or deletion waits for the readers.
-    if (db.dialect === 'sqlite') return;
-    if (db.dialect !== 'postgres' && db.dialect !== 'mysql')
-      return lockFlow(db, model.key);
-    const table = await db.collections.getPhysical(COLLECTIONS.flows);
-    if (!table) throw new Error('Missing approval flows collection.');
-    const client =
-      await db.client<ReturnType<DatabaseDriverRuntimeContext['getClient']>>();
-    const query = client(table.tableName).where('key', model.key).select('id');
-    if (table.schema) query.withSchema(table.schema);
-    await query.forShare();
-  }
-
-  private async enterRunning(
-    context: EnterStateHookContext<ApprovalLifecycleTypes>,
-  ): Promise<void> {
-    const db = context.tx.handle as DatabaseConnection;
-    const document = context.record;
-    const documentId = String(document.id);
-    const runs = db.repository<RunRow>(COLLECTIONS.runs);
-    const [previous] = await runs.findMany({
-      filter: { documentId },
-      sort: (s) => s.field('seq').desc(),
-      limit: 1,
-    });
-    const resubmit = context.transition === 'resubmit';
-    const input = context.input;
-    const approvalKey = resubmit ? previous.approvalKey : document.approvalKey;
-    const versionId = resubmit
-      ? String(previous.versionId)
-      : (input['versionId'] as string);
-    const initiatorId = resubmit ? previous.initiatorId : document.applicantId;
-    // Prepared by the operation firing the transition; read here in the transaction otherwise.
-    const inScope = this.prepared.getStore();
-    const prepared: Prepared = (inScope?.documentId === documentId
-      ? inScope.data
-      : undefined) ?? {
-      model: await this.options.definitions.model(versionId, db),
-      people: {
-        scopes: new Map(),
-        active: new Set<string>(),
-      },
-    };
-    const { model } = prepared;
-    if (!resubmit) {
-      if (inScope?.documentId !== documentId)
-        await this.lockStartVersion(db, model);
-      const current = await db
-        .repository(COLLECTIONS.flows)
-        .findOne({ filter: { key: approvalKey, currentVersionId: versionId } });
-      if (
-        !(await db.repository(COLLECTIONS.settings).exists({
-          filter: { key: approvalKey, enabled: true },
-        }))
-      )
-        fail('APPROVAL_DISABLED', 'This approval is disabled.', {
-          key: approvalKey,
-        });
-      const versions = db.repository(COLLECTIONS.versions);
-      const stored = await versions.findOne({
-        select: (s) => s.fields('firstUsedAt'),
-        filter: {
-          key: approvalKey,
-          id: versionId,
-          revision: model.revision,
-          hash: model.hash,
-          envHash: model.envHash,
-        },
-      });
-      if (!current || !stored)
-        fail(
-          'DOCUMENT_CHANGED',
-          'The approval definition changed. Refresh the form.',
-        );
-      if (!stored.firstUsedAt) {
-        const frozen = await versions.updateMany({
-          filter: (f) =>
-            f.and([
-              f.string('key').eq(approvalKey),
-              f.number('id').eq(versionId),
-              f.number('revision').eq(model.revision),
-              f.date('firstUsedAt').empty(),
-            ]),
-          values: { firstUsedAt: context.now },
-        });
-        this.options.definitions.announce?.(
-          db,
-          {
-            key: approvalKey,
-            id: versionId,
-            no: model.versionNo,
-            revision: model.revision,
-          },
-          'frozen',
-        );
-        if (frozen.updatedCount !== 1)
-          fail(
-            'DOCUMENT_CHANGED',
-            'The approval definition changed. Refresh the form.',
-          );
-      }
-    }
-
-    const record = JSON.parse(document.data) as JsonObject;
-    const previousStart =
-      resubmit && document.refKey !== null && model.approval.refKey
-        ? await db.repository<EventRow>(COLLECTIONS.events).findOne({
-            filter: {
-              runId: previous.id,
-              action: previous.seq === 1 ? 'submit' : 'resubmit',
-            },
-          })
-        : undefined;
-    // Keep explicit references stable, including older runs without template provenance.
-    const templateRef =
-      previousStart &&
-      (JSON.parse(previousStart.data) as JsonObject)['templateRef'];
-    const useTemplate =
-      document.refKey === null || templateRef === document.refKey;
-    const refKey = useTemplate
-      ? templateReference(model, record)
-      : document.refKey;
-    if (refKey && refKey.length > 255)
-      fail(
-        'INVALID_ARGUMENT',
-        'The document reference is longer than 255 characters.',
-        { field: 'refKey' },
-      );
-    const applicant = await this.store.user(db, initiatorId);
-    if (previous)
-      await runs.updateMany({
-        filter: { documentId },
-        values: { latest: false },
-      });
-    const titles = titleSnapshots(
-      model,
-      record,
-      applicant,
-      documentId,
-      this.options.defaultLocale,
-    );
-    const large = Buffer.byteLength(document.data) > 4000;
-    const { record: created } = await runs.createOne({
-      values: {
-        approvalKey,
-        versionId,
-        documentId,
-        recordVersion: Number(document.lifecycleVersion),
-        seq: (previous?.seq ?? 0) + 1,
-        latest: true,
-        initiatorId,
-        status: 'running',
-        cursor: [],
-        currentNodeKey: null,
-        ...titles,
-        initialData: large ? '{}' : document.data,
-        // Approval parameters are not part of the first phase's flow format; the snapshot stays empty.
-        params: previous?.params ?? {},
-        revision: 0,
-        startedAt: context.now,
-        endedAt: null,
-      },
-    });
-    if (large)
-      await runs.updateMany({
-        filter: { id: created.id },
-        values: { initialData: document.data },
-      });
-    const run = { ...created, initialData: document.data };
-    await db.repository<DocumentFields>(COLLECTIONS.documents).updateMany({
-      filter: { id: document.id },
-      values: {
-        versionId,
-        runId: String(run.id),
-        refKey,
-        ...titles,
-        updatedAt: context.now,
-      },
-    });
-    const actor: EngineActor = prepared.actor ?? {
-      id: context.actor.id,
-      viaAgent: input['viaAgent'] === true,
-    };
-    const op = this.operation(
-      db,
-      context.tx,
-      run,
-      actor,
-      context.now,
-      prepared,
-    );
-    op.document = {
-      ...document,
-      versionId,
-      refKey,
-      ...titles,
-      runId: String(run.id),
-    };
-    op.action = {
-      type: resubmit ? 'resubmit' : 'submit',
-      comment: null,
-      actorId: op.actor.id,
-    };
-    op.changes = prepared.changes;
-    await this.store.event(op, resubmit ? 'resubmit' : 'submit', {
-      ...(useTemplate && refKey ? { templateRef: refKey } : {}),
-      ...(op.changes && Object.keys(op.changes).length
-        ? { changes: op.changes }
-        : {}),
-    });
-    context.afterEntry(async () => {
-      await this.post(op, null, 'afterStart', { resubmit });
-      await this.walk(op, model.nodes[0]);
-      await this.finish(op);
-    });
-  }
-
-  private async leaveRunning(
-    context: StateHookContext<ApprovalLifecycleTypes>,
-  ): Promise<void> {
-    const db = context.tx.handle as DatabaseConnection;
-    const runId = context.record.runId ?? context.previous?.runId;
-    if (runId === null || runId === undefined) return;
-    const status = RUN_STATUS[context.to];
-    await db.repository<RunRow>(COLLECTIONS.runs).updateMany({
-      filter: { id: runId },
-      values: {
-        ...(status ? { status } : {}),
-        currentNodeKey: null,
-        endedAt: context.now,
-      },
-    });
-    await db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).updateMany({
-      filter: { runId, status: 'active' },
-      values: { status: 'cancelled', endedAt: context.now },
-    });
-    await db.repository<TaskRow>(COLLECTIONS.tasks).updateMany({
-      filter: (f) =>
-        f.and([
-          f.number('runId').eq(runId),
-          f.or(OPEN_TASK_STATUSES.map((value) => f.string('status').eq(value))),
-        ]),
-      values: { status: 'cancelled', updatedAt: context.now },
-    });
-  }
-
-  private hooksEnabled(model: FlowModel): boolean {
-    return (
-      this.options.hookRuntime !== undefined &&
-      [...model.files.keys()].some(isHookFile)
-    );
-  }
-
-  private async hookContext(
-    db: DatabaseConnection,
-    document: DocumentRow,
-    model: FlowModel,
-    actor: EngineActor,
-    now: Date,
-    run: number,
-    system = false,
-  ): Promise<
-    Pick<
-      BaseContext<object>,
-      'document' | 'actor' | 'now' | 'locale' | 'idempotencyKey'
-    >
-  > {
-    const refs = await userRefs(
-      db,
-      system ? [document.applicantId] : [document.applicantId, actor.id],
-    );
-    const applicant = refs.get(document.applicantId)!;
-    const actorRef = system ? { system: true as const } : refs.get(actor.id)!;
-    return {
-      document: {
-        id: String(document.id),
-        title: document.title,
-        refKey: document.refKey,
-        applicant,
-        status: document.status,
-        version: model.versionNo,
-        run,
-      },
-      actor: actorRef,
-      locale: actor.locale ?? 'en-US',
-      now: now.toISOString(),
-      idempotencyKey: '',
-    };
-  }
-
-  private async intercept(
-    tx: LifecycleTransaction,
-    prepared: Prepared,
-    document: DocumentRow,
-    options: {
-      key: string | null;
-      moment: 'beforeStart' | 'beforeAct';
-      column: string;
-      previous: JsonObject;
-      edited: JsonObject;
-      initialValues: JsonObject;
-      run: number;
-      now: Date;
-      extra: object;
-      suffix?: readonly (string | number | null)[];
-      canSet: boolean;
-      required: boolean;
-    },
-  ): Promise<JsonObject> {
-    const runtime = this.options.hookRuntime;
-    const { model } = prepared;
-    if (!runtime || !this.hooksEnabled(model)) return {};
-    const db = tx.handle as DatabaseConnection;
-    const actor = prepared.actor!;
-    const { moment, previous, edited, initialValues, run, extra, column } =
-      options;
-    const key = options.key;
-    const event = key === null ? moment : `node.${key}.${moment}`;
-    if (!(await hasHook(model.files, event))) return {};
-    const base = await this.hookContext(
-      db,
-      document,
-      model,
-      actor,
-      options.now,
-      run,
-    );
-    const patch = await runtime.run({
-      model,
-      db,
-      tx,
-      budget: this.hookBudget.getStore(),
-      name: event,
-      before: true,
-      event,
-      context: {
-        ...base,
-        ...extra,
-        previous: numericDocumentValues(model, previous),
-        values: numericDocumentValues(model, edited),
-        initialValues: numericDocumentValues(model, initialValues),
-        changes: fieldChanges(previous, edited),
-        idempotencyKey: JSON.stringify([
-          String(document.id),
-          run,
-          event,
-          key,
-          ...(options.suffix ?? []),
-        ]),
-      },
-      async setRefKey() {
-        throw new Error('A before hook cannot set a reference.');
-      },
-      async audit() {
-        throw new Error('A before hook cannot write records.');
-      },
-    });
-    if (Object.keys(patch).length === 0) return {};
-    try {
-      for (const field of Object.keys(patch)) {
-        const access = model.access(column, field);
-        if (
-          !options.canSet ||
-          !hookCanSetField(model.documentModel, field, access)
-        )
-          throw new Error(`A hook cannot set "${field}" in "${column}".`);
-      }
-      checkValues(model, column, patch, {
-        current: edited,
-        required: options.required,
-      });
-    } catch (error) {
-      throw runtime.failed(
-        { event, approvalKey: model.key, documentId: String(document.id) },
-        'set',
-        error,
-      );
-    }
-    return storedDocumentValues(model, patch);
-  }
-
-  private async startValues(
-    tx: LifecycleTransaction,
-    prepared: Prepared,
-    document: DocumentRow,
-    values: JsonObject,
-    run?: RunRow,
-    preview = false,
-  ): Promise<JsonObject> {
-    const db = tx.handle as DatabaseConnection;
-    const { model } = prepared;
-    const actor = prepared.actor!;
-    const resubmit = document.status === 'returned';
-    const column = resubmit ? 'resubmit' : 'start';
-    const { previous, edited } = await this.edits(
-      db,
-      model,
-      document,
-      column,
-      actor.id,
-      values,
-      true,
-    );
-    const set = await this.intercept(tx, prepared, document, {
-      key: null,
-      moment: 'beforeStart',
-      column,
-      previous,
-      edited,
-      initialValues: run ? (JSON.parse(run.initialData) as JsonObject) : {},
-      run: (run?.seq ?? 0) + 1,
-      now: this.clock(),
-      extra: { resubmit },
-      canSet: true,
-      required: true,
-    });
-    if (preview) return this.visibleSet(model, column, set);
-    const after = { ...edited, ...set };
-    await checkPersonFields(db, model, after);
-    await this.storeValues(db, document, after);
-    return fieldChanges(previous, edited, after);
-  }
-
-  private visibleSet(
-    model: FlowModel,
-    column: string,
-    set: JsonObject,
-  ): JsonObject {
-    return Object.fromEntries(
-      Object.entries(set).filter(
-        ([field]) => model.access(column, field) !== 'hide',
-      ),
-    );
-  }
-
-  private async post(
-    op: Operation,
-    nodeKey: string | null,
-    moment:
-      'afterStart' | 'afterEnter' | 'afterAct' | 'afterLeave' | 'afterEnd',
-    extra: object,
-    identity: readonly (string | number | null)[] = [],
-    system = false,
-  ): Promise<void> {
-    const runtime = this.options.hookRuntime;
-    if (!runtime || !this.hooksEnabled(op.model)) return;
-    const event = nodeKey === null ? moment : `node.${nodeKey}.${moment}`;
-    if (!(await hasHook(op.model.files, event))) return;
-    const document = await this.documentOf(op);
-    const base = await this.hookContext(
-      op.db,
-      document,
-      op.model,
-      op.actor,
-      op.now,
-      op.run.seq,
-      system,
-    );
-    await runtime.run({
-      model: op.model,
-      db: op.db,
-      tx: op.tx,
-      budget: this.hookBudget.getStore(),
-      name: event,
-      before: false,
-      event,
-      context: {
-        ...base,
-        ...extra,
-        document: { ...base.document, refKey: op.document!.refKey },
-        idempotencyKey: JSON.stringify([
-          String(document.id),
-          op.run.seq,
-          event,
-          nodeKey,
-          ...identity,
-        ]),
-        values: numericDocumentValues(
-          op.model,
-          JSON.parse(document.data) as JsonObject,
-        ),
-        initialValues: numericDocumentValues(
-          op.model,
-          JSON.parse(op.run.initialData) as JsonObject,
-        ),
-        changes: op.changes ?? {},
-      },
-      writeBackValues: JSON.parse(document.data) as JsonObject,
-      recordWriteBack: async (results) => {
-        if (!results.length) return;
-        const writeBackResults = [
-          ...(op.document?.writeBackResults ?? []),
-          ...results,
-        ];
-        await op.db
-          .repository<DocumentFields>(COLLECTIONS.documents)
-          .updateMany({
-            filter: { id: document.id },
-            values: { writeBackResults },
-          });
-        op.document = { ...op.document!, writeBackResults };
-      },
-      setRefKey: async (refKey) => {
-        await op.db
-          .repository<DocumentFields>(COLLECTIONS.documents)
-          .updateMany({
-            filter: { id: document.id },
-            values: { refKey },
-          });
-        op.document = { ...op.document!, refKey };
-        // Tasks are created before node hooks run. Keep that node's pending
-        // notices in step with its writes, preserving earlier nodes' snapshots.
-        for (const [index, notice] of op.notices.entries())
-          if (notice.nodeKey === nodeKey)
-            op.notices[index] = {
-              ...notice,
-              document: { ...notice.document, refKey },
-            };
-      },
-      audit: async (data, action = 'hook_write') => {
-        await this.store.event(
-          op,
-          action,
-          { ...data, event },
-          undefined,
-          nodeKey ?? undefined,
-          undefined,
-          op.actor.id,
-        );
-      },
-    });
-  }
-
-  private nodeContext(
-    op: Operation,
-    node: WorkNode | CompiledCcNode,
-    nodeRun: NodeRunRow,
-    tasks: readonly TaskRow[],
-    refs: ReadonlyMap<string, UserRef>,
-    vacant: Map<string, string> = new Map<string, string>(),
-  ): Pick<NodeContext<object>, 'node' | 'round' | 'assignees'> {
-    const replaced = new Set(
-      tasks.flatMap((task) =>
-        task.fromTaskId == null ? [] : [String(task.fromTaskId)],
-      ),
-    );
-    const assignees = tasks.flatMap((task) => {
-      const attempted = vacant.get(String(task.id));
-      const id = task.assigneeId ?? attempted;
-      if (!id || replaced.has(String(task.id))) return [];
-      return [
-        {
-          ...refs.get(id)!,
-          ...this.options.extensions?.seatResolver?.hookFields?.(
-            task.seat ? refs.get(task.seat.ownerId)! : null,
-          ),
-          vacant: attempted !== undefined,
-        },
-      ];
-    });
-    return {
-      node: {
-        key: node.key,
-        type: node.type,
-        name: modelText(op.model, node.name, op.actor.locale),
-        ...this.completion(node, tasks),
-      },
-      round: nodeRun.attempt,
-      assignees,
-    };
-  }
-
-  private async hasNodeHook(
-    model: FlowModel,
-    key: string,
-    moment: string,
-  ): Promise<boolean> {
-    return (
-      this.hooksEnabled(model) &&
-      (await hasHook(model.files, `node.${key}.${moment}`))
-    );
-  }
-
-  protected async afterEnter(
-    op: Operation,
-    node: WorkNode | CompiledCcNode,
-    nodeRun: NodeRunRow,
-    vacant: Map<string, string> = new Map<string, string>(),
-  ): Promise<void> {
-    if (!(await this.hasNodeHook(op.model, node.key, 'afterEnter'))) return;
-    const tasks = await this.store.nodeTasks(op.db, nodeRun);
-    const refs = await userRefs(op.db, [
-      ...tasks.flatMap((task) => [task.assigneeId, task.seat?.ownerId]),
-      ...vacant.values(),
-    ]);
-    await this.post(
-      op,
-      node.key,
-      'afterEnter',
-      this.nodeContext(op, node, nodeRun, tasks, refs, vacant),
-      [nodeRun.attempt],
-    );
-  }
-
-  protected async afterLeave(
-    op: Operation,
-    node: WorkNode | CompiledCcNode,
-    nodeRun: NodeRunRow,
-    outcome: LeaveContext<object>['outcome'],
-    target?: string,
-  ): Promise<void> {
-    if (!(await this.hasNodeHook(op.model, node.key, 'afterLeave'))) return;
-    const tasks = await this.store.nodeTasks(op.db, nodeRun);
-    const refs = await userRefs(
-      op.db,
-      tasks.flatMap((task) => [task.assigneeId, task.seat?.ownerId]),
-    );
-    const actions: LeaveContext<object>['actions'] = tasks
-      .filter((task) => task.kind !== 'cc')
-      .map((task) => ({
-        user: task.assigneeId === null ? null : refs.get(task.assigneeId)!,
-        action: hookTaskStatus(task, this.options.extensions),
-        comment: task.comment,
-        at: task.actedAt === null ? null : new Date(task.actedAt).toISOString(),
-        auto: (task.auto ?? false) as AutoAction,
-        status: task.status === 'cancelled' ? 'cancelled' : 'done',
-      }));
-    await this.post(
-      op,
-      node.key,
-      'afterLeave',
-      {
-        ...this.nodeContext(op, node, nodeRun, tasks, refs),
-        outcome,
-        actions,
-        ...(target === undefined ? {} : { target: { node: target } }),
-      },
-      [nodeRun.attempt],
-    );
-  }
-
-  /** The task status an extension's hook action closes a task with. */
-  private extensionStatus(action: HookAction): TaskStatus | undefined {
-    for (const handler of this.options.extensions?.taskActions.values() ?? []) {
-      const status = handler.hookActions?.[action];
-      if (status) return status;
-    }
-    return undefined;
-  }
-
-  private async actContext(
-    op: Operation,
-    node: WorkNode,
-    nodeRun: NodeRunRow,
-    task: TaskRow | undefined,
-    action: HookAction,
-    comment: string | null,
-    input: TaskActionInput,
-    auto: ActContext<object>['auto'] = false,
-  ): Promise<object> {
-    const named =
-      op.taskAction === undefined
-        ? undefined
-        : this.options.extensions?.taskActions
-            .get(op.taskAction)
-            ?.people?.(input);
-    const tasks = await this.store.nodeTasks(op.db, nodeRun);
-    const replaced = new Set(
-      tasks.flatMap((item) =>
-        item.fromTaskId == null ? [] : [String(item.fromTaskId)],
-      ),
-    );
-    const active = tasks.filter((item) => !replaced.has(String(item.id)));
-    const refs = await userRefs(op.db, [
-      ...tasks.flatMap((item) => [item.assigneeId, item.seat?.ownerId]),
-      input.userId,
-      ...(named ?? []),
-    ]);
-    const user = (id: string | null) => (id === null ? null : refs.get(id)!);
-    const current = task && active.find((item) => sameId(task.id, item.id));
-    const status = ballotStatus[action] ?? this.extensionStatus(action);
-    const verdict = this.evaluate(
-      node,
-      seatsOf(
-        active.map((item) =>
-          task && status && sameId(item.id, task.id)
-            ? { ...item, status }
-            : item,
-        ),
-      ),
-    );
-    const completes =
-      action === 'return' ||
-      (!task && auto === 'empty') ||
-      verdict.kind !== 'continue';
-    const parent =
-      task?.parentTaskId == null
-        ? undefined
-        : tasks.find((item) => sameId(item.id, task.parentTaskId));
-    const context = this.nodeContext(op, node, nodeRun, tasks, refs);
-    return {
-      ...context,
-      node: { ...context.node, verdict },
-      task: {
-        id: task === undefined ? '' : String(task.id),
-        user: user(task?.assigneeId ?? null),
-        ...this.options.extensions?.seatResolver?.hookFields?.(
-          user(task?.seat?.ownerId ?? null),
-        ),
-        kind: task?.kind ?? 'main',
-        ...(task?.seq == null ? {} : { order: task.seq }),
-        ...(parent?.assigneeId ? { addedBy: user(parent.assigneeId) } : {}),
-      },
-      action,
-      comment,
-      ...(input.target === undefined &&
-      input.userId === undefined &&
-      named === undefined
-        ? {}
-        : {
-            target: {
-              ...(input.target === undefined ? {} : { node: input.target }),
-              ...(input.userId === undefined
-                ? {}
-                : { user: user(input.userId) }),
-              ...(named === undefined
-                ? {}
-                : { users: [...new Set(named)].map(user) }),
-            },
-          }),
-      progress: {
-        total: active.length,
-        approved: active.filter(
-          (item) => item.status === 'approved' || item.status === 'done',
-        ).length,
-        pending: active.filter(isOpen).length,
-      },
-      completes,
-      ...this.options.extensions?.actionViews.hookFields?.(task, active, refs),
-      auto: current?.auto ?? auto,
-    };
-  }
-
-  protected async afterAct(
-    op: Operation,
-    node: WorkNode,
-    nodeRun: NodeRunRow,
-    task: TaskRow | undefined,
-    action: HookAction,
-    comment: string | null,
-    input: TaskActionInput,
-    auto: ActContext<object>['auto'] = false,
-  ): Promise<void> {
-    if (!(await this.hasNodeHook(op.model, node.key, 'afterAct'))) return;
-    await this.post(
-      op,
-      node.key,
-      'afterAct',
-      await this.actContext(
-        op,
-        node,
-        nodeRun,
-        task,
-        action,
-        comment,
-        input,
-        auto,
-      ),
-      [nodeRun.attempt, task ? String(task.id) : null, action, op.run.revision],
-      auto !== false,
-    );
-  }
-
-  private async endHooks(
-    op: Operation,
-    outcome: 'approved' | 'rejected' | 'withdrawn' | 'terminated',
-    comment: string | null,
-  ): Promise<void> {
-    if (!this.hooksEnabled(op.model)) return;
-    op.document = await this.documentRow(op.db, String(op.run.documentId));
-    await this.post(op, null, 'afterEnd', { outcome, comment });
-  }
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // Advancing (sections 3.3–3.5, 4.1).
-
-  /** Enters `node` and goes on until a node waits for someone or the flow ends. */
-  private async walk(
-    op: Operation,
-    start: CompiledNode | undefined,
-  ): Promise<void> {
-    let node = start;
-    for (;;) {
-      if (!node) {
-        op.conclusion = 'approve';
-        return;
-      }
-      const next = await this.enter(op, node);
-      if (op.conclusion) return;
-      if (next === 'wait') {
-        op.position = node.key;
-        return;
-      }
-      node = next.next;
-    }
-  }
-
-  private async enter(
-    op: Operation,
-    node: CompiledNode,
-  ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
-    switch (node.type) {
-      case 'branch': {
-        const record = JSON.parse(
-          (await this.documentOf(op)).data,
-        ) as JsonObject;
-        const applicant = await this.store.user(op.db, op.run.initiatorId);
-        const results = node.stepKeys.length
-          ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
-              filter: (f) =>
-                f.and([
-                  f.number('runId').eq(op.run.id),
-                  f.string('status').eq('completed'),
-                  f.or(node.stepKeys.map((key) => f.string('nodeKey').eq(key))),
-                ]),
-              select: (s) => s.fields('nodeKey', 'outcome'),
-              sort: (s) => s.field('id').asc(),
-            })
-          : [];
-        const choice = chooseBranch(node, {
-          values: numericDocumentValues(op.model, record),
-          relationKey: (field) =>
-            op.model.documentModel.properties[field]?.source?.targetKey,
-          steps: new Map(
-            results.map(({ nodeKey, outcome }) => [nodeKey, { outcome }]),
-          ),
-          ...(applicant ? { applicant } : {}),
-        });
-        const nodeRun = await this.store.createNodeRun(
-          op,
-          node,
-          'completed',
-          choice.branch?.key ?? null,
-        );
-        await this.store.event(
-          op,
-          'branch',
-          {
-            branch: choice.branch?.key ?? null,
-            ...(choice.errors.length
-              ? { errors: choice.errors as unknown as JsonObject[string] }
-              : {}),
-          },
-          undefined,
-          node.key,
-          nodeRun,
-        );
-        return {
-          next: choice.branch?.nodes[0] ?? nodeAfter(op.model, node.key),
-        };
-      }
-      case 'cc': {
-        const nodeRun = await this.store.createNodeRun(
-          op,
-          node,
-          'completed',
-          null,
-        );
-        const users = await this.arriving(op, node, nodeRun);
-        for (const userId of users)
-          await this.store.createTask(op, nodeRun, node.key, {
-            kind: 'cc',
-            assigneeId: userId,
-            status: 'unread',
-          });
-        await this.store.event(op, 'cc', { users }, undefined, node.key);
-        await this.afterEnter(op, node, nodeRun);
-        await this.afterLeave(op, node, nodeRun, 'approved');
-        return { next: nodeAfter(op.model, node.key) };
-      }
-      default:
-        return this.enterWork(op, node);
-    }
-  }
-
-  private emptyPolicy(model: FlowModel): string {
-    return (
-      model.settings.onEmpty ?? this.options.extensions?.defaultEmpty ?? 'fail'
-    );
-  }
-  private async enterWork(
-    op: Operation,
-    node: WorkNode,
-  ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
-    const nodeRun = await this.store.createNodeRun(op, node, 'active', null);
-    const people = await this.arriving(op, node, nodeRun);
-    if (people.length === 0) {
-      const policy = this.options.extensions?.empty.get(
-        this.emptyPolicy(op.model),
-      );
-      if (policy) return policy(this.kernel, op, node, nodeRun);
-      if (this.emptyPolicy(op.model) !== 'fail')
-        fail('FEATURE_UNAVAILABLE', 'Missing empty assignee policy.');
-      // `nodeName` is the version's message key; `stepName` is what a person reads, in the requester's language.
-      const stepName = readableStepName(op.model, node, op.actor.locale);
-      fail(
-        'NO_ASSIGNEE',
-        `Step "${stepName}" has no active assignees. Check role members or copy the version to configure people.`,
-        { nodeKey: node.key, nodeName: node.name ?? node.key, stepName },
-      );
-    }
-    const entry = this.evaluate(
-      node,
-      people.map((userId, i) => ({
-        id: String(i + 1),
-        userId,
-        order: i + 1,
-        state: 'inactive',
-      })),
-    );
-    const activate = new Set(entry.kind === 'continue' ? entry.activate : []);
-    const initial = people.filter((_, i) => activate.has(String(i + 1)));
-    const auto = new Map<string, AutoDecision | undefined>();
-    for (const id of initial) auto.set(id, await this.autoReason(op, node, id));
-    const rules = await this.seatRules(
-      op.db,
-      initial.filter((id) => !auto.get(id)),
-      op.now,
-    );
-    const vacant = new Map<string, string>();
-    for (const [index, userId] of people.entries()) {
-      const pending = auto.has(userId);
-      const seat =
-        pending && !auto.get(userId)
-          ? await this.resolveSeat(op, node, userId, rules.get(userId))
-          : { assigneeId: userId };
-      const task = await this.store.createTask(op, nodeRun, node.key, {
-        ...seat,
-        kind: 'main',
-        status: !pending
-          ? 'waiting'
-          : seat.assigneeId === null
-            ? 'unassigned'
-            : 'pending',
-        ...(isSequential(node) ? { seq: index + 1 } : {}),
-      });
-      await this.recordSeat(op, task, userId, seat);
-      if (seat.assigneeId === null && seat.attemptedUserId)
-        vacant.set(String(task.id), seat.attemptedUserId);
-    }
-    await this.afterEnter(op, node, nodeRun, vacant);
-    return (await this.autoProcess(op, nodeRun, node, null, auto))
-      ? { next: nodeAfter(op.model, node.key) }
-      : 'wait';
-  }
-
-  protected async resolveSeat(
-    op: Operation,
-    node: WorkNode,
-    owner: string,
-    rule?: unknown,
-  ): Promise<Seat> {
-    const handler = this.options.extensions?.seatResolver?.resolveSeat;
-    if (!handler) {
-      return { assigneeId: owner };
-    }
-    return handler(this.kernel, op, node, owner, rule);
-  }
-
-  protected async recordSeat(
-    op: Operation,
-    task: TaskRow,
-    owner: string,
-    seat: Seat,
-  ): Promise<void> {
-    const handler = this.options.extensions?.seatResolver?.recordSeat;
-    if (!handler) {
-      return;
-    }
-    return handler(this.kernel, op, task, owner, seat);
-  }
-
-  /**
-   * Settles the pending tasks that need nobody (section 3.4 step 4), activates the next person in a sequential countersign, and
-   * completes the node when its rule is met. Returns whether the node completed.
-   */
-  private async autoProcess(
-    op: Operation,
-    nodeRun: NodeRunRow,
-    node: WorkNode,
-    rejectionComment: string | null = null,
-    initialAuto?: ReadonlyMap<string, AutoDecision | undefined>,
-  ): Promise<boolean> {
-    for (;;) {
-      const tasks = await this.store.nodeTasks(op.db, nodeRun);
-      const verdict = this.evaluate(node, seatsOf(tasks));
-      if (verdict.kind === 'pass') {
-        await this.completeNode(op, nodeRun, node);
-        return true;
-      }
-      if (verdict.kind === 'fail') {
-        op.conclusion = 'reject';
-        op.conclusionComment = rejectionComment;
-        op.leaving = { node, run: nodeRun };
-        return false;
-      }
-      let changed = false;
-      for (const task of tasks) {
-        if (
-          task.kind !== 'main' ||
-          task.status !== 'pending' ||
-          !task.assigneeId ||
-          this.options.extensions?.seatResolver?.independent?.(task)
-        )
-          continue;
-        const auto = initialAuto?.has(task.assigneeId)
-          ? initialAuto.get(task.assigneeId)
-          : await this.autoReason(op, node, task.assigneeId);
-        if (!auto) continue;
-        await this.store.updateTask(op, task, {
-          status: node.type === 'approve' ? 'approved' : 'done',
-          auto: auto.reason,
-          comment: auto.comment,
-          actedAt: op.now,
-        });
-        op.action = {
-          type: 'auto_approve',
-          comment: auto.comment,
-          actorId: null,
-        };
-        await this.store.event(
-          op,
-          'auto_approve',
-          {
-            reason: auto.reason,
-            ...(auto.from ? { from: auto.from } : {}),
-          },
-          task,
-          undefined,
-          undefined,
-          null,
-        );
-        await this.afterAct(
-          op,
-          node,
-          nodeRun,
-          task,
-          'autoApprove',
-          auto.comment,
-          { requestId: '' },
-          auto.reason as AutoAction,
-        );
-        changed = true;
-        break;
-      }
-      initialAuto = undefined;
-      if (changed) continue;
-      const ids = new Set(verdict.activate);
-      const next = tasks.filter(
-        (task) => task.status === 'waiting' && ids.has(String(task.id)),
-      );
-      if (!next.length) return false;
-      for (const task of next) await this.activate(op, node, task);
-    }
   }
 
   public completion(
     node: CompiledNode | undefined,
     tasks: readonly TaskRow[],
   ): Pick<NodeContext<object>['node'], 'policy' | 'verdict'> {
-    if (node?.type !== 'approve' && node?.type !== 'handle') return {};
-    return {
-      policy: this.policy(node),
-      verdict: this.evaluate(node, seatsOf(tasks)),
-    };
+    return this.ctx.progression.completion(node, tasks);
   }
-  private policy(node: WorkNode) {
-    return nodePolicy(
-      node,
-      this.options.extensions ? [this.options.extensions.policies] : [],
-    );
-  }
-
-  private evaluate(node: WorkNode, seats: readonly PolicySeat[]): Verdict {
-    const { name, settings } = this.policy(node);
-    const policy =
-      this.options.extensions?.policies.get(name) ??
-      corePolicies.find((p) => p.name === name);
-    if (!policy)
-      fail('FEATURE_UNAVAILABLE', 'Missing completion policy ' + name);
-    return policy.evaluate(seats, settings);
-  }
-
-  private async autoReason(
-    op: Operation,
-    node: WorkNode,
-    userId: string,
-  ): Promise<AutoDecision | undefined> {
-    const { settings } = op.model;
-    if (settings.onApplicant === 'autoApprove' && userId === op.run.initiatorId)
-      return { reason: 'applicant', comment: null };
-    for (const { run: decide } of this.options.extensions?.decisions.values() ??
-      []) {
-      const result = await decide(this.kernel, op, node, userId);
-      if (result) return result;
-    }
-    return undefined;
-  }
-
-  private async activate(
-    op: Operation,
-    node: WorkNode,
-    next: TaskRow,
-  ): Promise<void> {
-    const userId = next.assigneeId;
-    if (
-      !userId ||
-      next.fromTaskId != null ||
-      (await this.autoReason(op, node, userId)) ||
-      // A person deactivated after the node was entered is no longer resolved as an approver, so their rules do not
-      // apply: the seat stays theirs, for an administrator to hand over.
-      !(await this.options.people.isActive(userId, op.db))
-    ) {
-      await this.store.updateTask(op, next, { status: 'pending' });
-    } else {
-      const seat = await this.resolveSeat(
-        op,
-        node,
-        userId,
-        (await this.seatRules(op.db, [userId], op.now)).get(userId),
-      );
-      await this.store.updateTask(op, next, {
-        assigneeId: seat.assigneeId,
-        seat: seat.seat ?? null,
-        status: seat.assigneeId === null ? 'unassigned' : 'pending',
-      });
-      await this.recordSeat(op, next, userId, seat);
-    }
-  }
-
-  private async completeNode(
-    op: Operation,
-    nodeRun: NodeRunRow,
-    node: WorkNode,
-  ): Promise<void> {
-    await this.store.cancelOpen(op, nodeRun);
-    await this.store.finishNodeRun(
-      op,
-      nodeRun,
-      'completed',
-      node.type === 'approve' ? 'approved' : 'done',
-    );
-    await this.afterLeave(op, node, nodeRun, 'approved');
-  }
-
-  protected async settleNode(
-    op: Operation,
-    nodeRun: NodeRunRow,
-    node: WorkNode,
-    rejectionComment: string | null = null,
-  ): Promise<void> {
-    if (await this.autoProcess(op, nodeRun, node, rejectionComment))
-      return this.walk(op, nodeAfter(op.model, node.key));
-    op.position = node.key;
-  }
-
-  /** Replace the holder of a seat, retaining its position and reparenting dependent tasks atomically. */
-  protected async replaceTask(
-    op: Operation,
-    task: TaskRow,
-    userId: string,
-    comment: string | null,
-    nodeRun: NodeRunRow,
-    change: {
-      event: EventAction;
-      hook: HookAction;
-      status: 'transferred' | 'cancelled';
-      before: boolean;
-      precheck?: boolean;
-      replacements?: Map<string, Id>;
-      data?: JsonObject;
-      notify?: () => void;
-    },
-  ): Promise<JsonObject | void> {
-    if (userId === task.assigneeId)
-      fail('INVALID_ASSIGNEE', 'The task is already theirs.');
-    const node = op.model.places.get(task.nodeKey)?.node;
-    if (node?.type !== 'approve' && node?.type !== 'handle')
-      fail('ACTION_NOT_ALLOWED', 'This node does not allow transfer.');
-    const input = { requestId: '', userId };
-    const hookAction = change.hook;
-    const set = change.before
-      ? await this.beforeTaskAction(
-          op,
-          node,
-          nodeRun,
-          task,
-          hookAction,
-          comment,
-          input,
-          !!change.precheck,
-        )
-      : {};
-    if (change.precheck) return set;
-    op.action = {
-      type: change.status === 'cancelled' ? change.hook : change.event,
-      comment,
-      actorId: op.actor.id,
-    };
-    await this.store.updateTask(op, task, {
-      status: change.status,
-      comment,
-      actedAt: op.now,
-    });
-    const created = await this.store.createTask(op, nodeRun, task.nodeKey, {
-      kind: task.kind,
-      assigneeId: userId,
-      status: task.status,
-      seq: task.seq,
-      parentTaskId: task.parentTaskId,
-      completionMode: task.completionMode,
-      fromTaskId: task.id,
-    });
-    change.replacements?.set(String(task.id), created.id);
-    await op.db.repository<TaskRow>(COLLECTIONS.tasks).updateMany({
-      filter: { parentTaskId: task.id },
-      values: { parentTaskId: created.id },
-    });
-    await this.store.event(
-      op,
-      change.event,
-      {
-        from: task.assigneeId,
-        ...change.data,
-        to: userId,
-        comment,
-        newTaskId: String(created.id),
-      },
-      task,
-    );
-    change.notify?.();
-    await this.afterAct(op, node, nodeRun, task, hookAction, comment, input);
-  }
-
-  private unavailable(nodeKey: string, index: number, error: unknown): never {
-    throw new ApprovalFlowsError(
-      'ASSIGNEE_UNAVAILABLE',
-      'Could not resolve condition ' + (index + 1),
-      {
-        nodeKey,
-        index,
-        code:
-          error instanceof Error && 'code' in error
-            ? String(error.code)
-            : 'RESOLUTION_FAILED',
-      },
-    );
-  }
-  private async arriving(
-    op: Operation,
-    node: WorkNode | CompiledCcNode,
-    run: NodeRunRow,
-  ): Promise<string[]> {
-    const plan = op.people.plans?.get(node.key);
-    if (!plan) return this.limit(this.assigneesOf(op.people, node));
-    const values = JSON.parse((await this.documentOf(op)).data) as JsonObject;
-    const subjectId = op.run.initiatorId;
-    const applicant = plan.some((item) =>
-      item.needs?.variables?.some((path) => path.startsWith('applicant.')),
-    )
-      ? await this.store.user(op.db, subjectId)
-      : undefined;
-    const { inputs, assignees } = await this.evaluatePlan(
-      plan,
-      node.key,
-      op.db,
-      op.people.active,
-      values,
-      subjectId,
-      applicant,
-    );
-    // Persist only identifiers for people fields, never cached display names.
-    for (const [path, value] of Object.entries(inputs)) {
-      const [root, field, ...rest] = path.split('.');
-      if (
-        root === 'values' &&
-        !rest.length &&
-        op.model.documentModel.properties[field]?.source?.target === 'users'
-      ) {
-        inputs[path] = (Array.isArray(value) ? value : [value]).flatMap(
-          (person: unknown) => {
-            const id =
-              person && typeof person === 'object' && 'id' in person
-                ? person.id
-                : person;
-            return typeof id === 'number' || typeof id === 'string'
-              ? [String(id)]
-              : [];
-          },
-        );
-      }
-    }
-    await this.store.event(
-      op,
-      'resolve',
-      {
-        attempt: run.attempt,
-        conditions: plan.map((item) => item.condition),
-        variables: inputs,
-        assignees,
-        ...(plan.some((item) => item.needs?.subject) ? { subjectId } : {}),
-        ...(!assignees.length && node.type !== 'cc'
-          ? { empty: this.emptyPolicy(op.model) }
-          : {}),
-      } as unknown as JsonObject,
-      undefined,
-      node.key,
-      run,
-      null,
-    );
-    return assignees;
-  }
-  private async evaluatePlan(
-    plan: PlanItem[],
-    nodeKey: string,
-    db: DatabaseConnection,
-    active: ReadonlySet<string>,
-    values: Readonly<Record<string, unknown>>,
-    subjectId: string,
-    applicant: Record<string, unknown> | undefined,
-  ) {
-    const inputs: Record<string, unknown> = {};
-    const ids = new Set<string>();
-    for (const [index, { condition, needs, ids: fixed }] of plan.entries()) {
-      try {
-        const variables: Record<string, unknown> = {};
-        for (const path of needs?.variables ?? []) {
-          const parts = path.split('.');
-          let source: unknown = { values, applicant };
-          let target = variables;
-          for (const [i, key] of parts.entries()) {
-            if (
-              !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(key) ||
-              key === 'constructor' ||
-              key === 'prototype'
-            )
-              throw new Error('Invalid path');
-            source =
-              source && typeof source === 'object' && Object.hasOwn(source, key)
-                ? Reflect.get(source, key)
-                : null;
-            if (i === parts.length - 1) {
-              target[key] = structuredClone(source);
-              inputs[path] = source;
-            } else target = (target[key] ??= {}) as Record<string, unknown>;
-          }
-        }
-        const resolved =
-          fixed ??
-          (await this.options.people.scopes!.resolve([condition], {
-            connection: db,
-            subjectId,
-            variables,
-          }));
-        for (const id of resolved) if (!fixed || active.has(id)) ids.add(id);
-      } catch (error) {
-        this.unavailable(nodeKey, index, error);
-      }
-    }
-    const assignees = this.limit([...ids]);
-    return { inputs, assignees };
-  }
-  private limit(ids: string[]): string[] {
-    if (ids.length > 500)
-      fail('ASSIGNEE_LIMIT', 'A step cannot have more than 500 people.');
-    return ids;
-  }
-  private assigneesOf(
-    people: PeopleSnapshot,
-    node: WorkNode | CompiledCcNode,
-  ): string[] {
-    return (people.scopes.get(node.key) ?? []).filter((id) =>
-      people.active.has(id),
-    );
-  }
-
   /**
    * The path a document of `initiatorId` with `record` would take from `from` (the first node when left out):
    * branches chosen on the values as they are, the people each node would get now (api.md section 3, `previewPath`).
    * Nothing is written. A node whose people cannot be resolved has none.
    */
-  public async previewPath(
+  public previewPath(
     model: FlowModel,
     record: Readonly<Record<string, unknown>>,
     initiatorId: string,
@@ -3378,490 +1887,27 @@ export class ApprovalEngine {
     history: readonly NodeRunRow[] = [],
     simulate = false,
   ): Promise<PathStep[]> {
-    const people = await this.snapshot(model, initiatorId, []);
-    const applicant = await this.store.user(
-      this.options.database.connection(),
-      initiatorId,
-    );
-    // History is ordered by execution. Preview assumes each remaining work step succeeds.
-    const outputs = new Map<string, { outcome: string | null }>();
-    for (const row of history) {
-      if (row.status === 'completed')
-        outputs.set(row.nodeKey, { outcome: row.outcome });
-      else if (
-        row.status === 'active' &&
-        (row.nodeType === 'approve' || row.nodeType === 'handle')
-      )
-        outputs.set(row.nodeKey, {
-          outcome: row.nodeType === 'approve' ? 'approved' : 'done',
-        });
-    }
-    const steps: PathStep[] = [];
-    let node: CompiledNode | undefined = from ?? model.nodes[0];
-    for (let guard = 0; node && guard < model.places.size + 1; guard++) {
-      if (node.type === 'branch') {
-        const { branch } = chooseBranch(node, {
-          values: numericDocumentValues(model, record),
-          relationKey: (field) =>
-            model.documentModel.properties[field]?.source?.targetKey,
-          steps: outputs,
-          ...(applicant ? { applicant } : {}),
-        });
-        outputs.set(node.key, { outcome: branch?.key ?? null });
-        node = branch?.nodes[0] ?? nodeAfter(model, node.key);
-        continue;
-      }
-      const plan = people.plans?.get(node.key);
-      if (plan && simulate) {
-        const { assignees } = await this.evaluatePlan(
-          plan,
-          node.key,
-          this.options.database.connection(),
-          people.active,
-          record,
-          initiatorId,
-          applicant,
-        );
-        steps.push({
-          nodeKey: node.key,
-          name: text(model, node.name),
-          type: node.type,
-          assignees,
-          ...(!assignees.length && node.type !== 'cc'
-            ? { empty: this.emptyPolicy(model) }
-            : {}),
-        });
-        if (node.type !== 'cc')
-          outputs.set(node.key, {
-            outcome: node.type === 'approve' ? 'approved' : 'done',
-          });
-      } else if (plan) {
-        steps.push({
-          nodeKey: node.key,
-          name: text(model, node.name),
-          type: node.type,
-          assignees: [],
-          deferred: true,
-        });
-        if (node.type !== 'cc')
-          outputs.set(node.key, {
-            outcome: node.type === 'approve' ? 'approved' : 'done',
-          });
-      } else if (node.type === 'cc')
-        steps.push({
-          nodeKey: node.key,
-          name: text(model, node.name),
-          type: 'cc',
-          assignees: this.assigneesOf(people, node),
-        });
-      else {
-        outputs.set(node.key, {
-          outcome: node.type === 'approve' ? 'approved' : 'done',
-        });
-        let assignees: string[];
-        try {
-          assignees = this.assigneesOf(people, node);
-        } catch (error) {
-          if (
-            !(error instanceof ApprovalFlowsError) ||
-            error.code !== 'ASSIGNEE_UNAVAILABLE'
-          )
-            throw error;
-          assignees = [];
-        }
-        steps.push({
-          nodeKey: node.key,
-          name: text(model, node.name),
-          type: node.type,
-          assignees,
-          policy: this.policy(node),
-          ...(assignees.length
-            ? {
-                verdict: this.evaluate(
-                  node,
-                  assignees.map((userId, i) => ({
-                    id: String(i + 1),
-                    order: i + 1,
-                    state: 'inactive',
-                    userId,
-                  })),
-                ),
-              }
-            : {}),
-          ...(assignees.length === 0 ? { empty: this.emptyPolicy(model) } : {}),
-          ...(model.settings.onApplicant === 'autoApprove' &&
-          assignees.includes(initiatorId)
-            ? { auto: 'applicant' as const }
-            : {}),
-        });
-      }
-      node = nodeAfter(model, node.key);
-    }
-    return steps;
-  }
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // Transactions, idempotency and concurrency (section 6).
-
-  /** A document operation that fires a transition people fire: withdraw, cancel, terminate. */
-  protected async documentTransition(
-    input: {
-      readonly documentId: string;
-      readonly actor: EngineActor;
-      readonly requestId: string;
-    },
-    transition: 'withdraw' | 'cancel' | 'terminate',
-    check: (op: Operation) => Promise<void>,
-    end?: {
-      status: 'terminated' | 'withdrawn';
-      reason: string;
-      notify: (op: Operation) => Promise<void>;
-    },
-  ): Promise<EngineResult> {
-    return this.onDocument(input, transition, async (op) => {
-      await check(op);
-      const previousKey = op.run.currentNodeKey;
-      const activeNode = previousKey && op.model.places.get(previousKey)?.node;
-      const active =
-        this.hooksEnabled(op.model) &&
-        activeNode &&
-        (activeNode.type === 'approve' || activeNode.type === 'handle')
-          ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findOne({
-              filter: {
-                runId: op.run.id,
-                nodeKey: activeNode.key,
-                status: 'active',
-              },
-            })
-          : undefined;
-
-      await this.firing(String(op.run.documentId), op, () =>
-        op.tx.fire(
-          lifecycleDefinitionName(),
-          String(op.run.documentId),
-          transition,
-          {
-            manual: true,
-            actor: { id: op.actor.id },
-            requestId: input.requestId,
-            input: { viaAgent: op.actor.viaAgent === true },
-          },
-        ),
-      );
-      if (this.hooksEnabled(op.model)) {
-        op.document = await this.documentRow(op.db, String(op.run.documentId));
-        if (
-          active &&
-          activeNode &&
-          (activeNode.type === 'approve' || activeNode.type === 'handle')
-        )
-          await this.afterLeave(op, activeNode, active, 'cancelled');
-        await this.endHooks(
-          op,
-          end?.status ?? 'withdrawn',
-          end?.reason ?? null,
-        );
-      }
-      await end?.notify(op);
-      return {};
-    });
-  }
-
-  /** An operation on the last run of a document. */
-  protected async onDocument(
-    input: {
-      readonly documentId: string;
-      readonly actor: EngineActor;
-      readonly requestId: string;
-    },
-    operation: string,
-    work: (op: Operation) => Promise<JsonObject>,
-    effect?: 'timeline',
-  ): Promise<EngineResult & { readonly response: JsonObject }> {
-    const outside = this.options.database.connection();
-    const run = await outside.repository<RunRow>(COLLECTIONS.runs).findOne({
-      filter: { documentId: input.documentId, latest: true },
-    });
-    if (!run) {
-      await this.documentRow(outside, input.documentId);
-      fail('INVALID_DOCUMENT_STATE', 'The document has not been submitted.', {
-        status: 'draft',
-      });
-    }
-    // Keep the revision selected with the latest run across model and people loading.
-    return this.onRun(
-      run,
-      operation,
-      input.requestId,
-      input.actor,
-      [],
-      work,
-      () => run.revision,
-      effect === 'timeline' ? { bump: false, preview: false } : undefined,
-    );
-  }
-
-  /**
-   * One operation on `run` in one transaction, deduplicated by `requestId`. The version's model and the people
-   * are prepared before the transaction opens.
-   */
-  private async onRun(
-    before: RunRow,
-    operation: string,
-    requestId: string,
-    actor: EngineActor,
-    named: readonly string[],
-    work: (op: Operation) => Promise<JsonObject>,
-    openedRevision?: (model: FlowModel) => number | undefined,
-    extension?: { bump: boolean; preview: boolean },
-  ): Promise<EngineResult & { readonly response: JsonObject }> {
-    const runId = String(before.id);
-    const model = await this.options.definitions.model(before.versionId);
-    const prepared = await this.prepare(
+    return this.ctx.preview.previewPath(
       model,
-      actor,
-      before.initiatorId,
-      named,
+      record,
+      initiatorId,
+      from,
+      history,
+      simulate,
     );
-    const timelineOnly = extension ? !extension.bump : operation === 'comment';
-    const lock =
-      timelineOnly || extension ? await this.runLock(runId) : undefined;
-    const outcome = await this.guarded(() =>
-      this.transaction(async (tx) => {
-        const db = tx.handle as DatabaseConnection;
-        await lock?.(db);
-        const run = await this.store.run(db, runId);
-        const seen = extension?.preview
-          ? undefined
-          : await this.request(db, runId, requestId, operation);
-        if (seen) return { response: seen.response, replayed: true };
-        const opened = openedRevision?.(model);
-        if (extension?.bump && opened === undefined)
-          fail('INVALID_ARGUMENT', 'A revision is required.', {
-            field: 'revision',
-          });
-        const revision = opened ?? run.revision;
-        if (!run.latest || revision !== run.revision)
-          fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-        const now = this.clock();
-        const op = this.operation(
-          db,
-          tx,
-          timelineOnly ? run : await this.bump(db, run, revision),
-          actor,
-          now,
-          prepared,
-        );
-        const response = await work(op);
-        await this.finish(op);
-        await this.saveRequest(db, runId, requestId, operation, response, now);
-        return { response, replayed: false };
-      }),
-    );
-    const result = await this.result(
-      String(before.documentId),
-      outcome.replayed,
-    );
-    return { ...result, response: outcome.response };
   }
-
-  /** Writes where the run stopped, or fires its conclusion expecting the version it entered with. */
-  private async finish(op: Operation): Promise<void> {
-    if (op.conclusion) {
-      // Tasks opened and closed within this operation were never actionable.
-      for (let i = op.notices.length - 1; i >= 0; i--)
-        if (op.notices[i]?.type === 'todo') op.notices.splice(i, 1);
-      await op.tx.fire(
-        lifecycleDefinitionName(),
-        String(op.run.documentId),
-        op.conclusion,
-        {
-          actor: { id: op.actor.id },
-          expect: { version: op.run.recordVersion },
-        },
-      );
-      if (op.leaving && this.hooksEnabled(op.model)) {
-        op.document = await this.documentRow(op.db, String(op.run.documentId));
-        await this.afterLeave(op, op.leaving.node, op.leaving.run, 'rejected');
-      }
-      if (op.conclusion === 'approve' || op.conclusion === 'reject')
-        await this.endHooks(
-          op,
-          op.conclusion === 'approve' ? 'approved' : 'rejected',
-          op.conclusionComment ?? null,
-        );
-      await this.notice(
-        op,
-        CONCLUSION_NOTICES[op.conclusion],
-        [op.run.initiatorId],
-        String(op.run.revision),
-      );
-      return;
-    }
-    if (op.position && op.position !== op.run.currentNodeKey)
-      await this.store.setRun(op, {
-        cursor: pathOf(op.model, op.position),
-        currentNodeKey: op.position,
-      });
-  }
-
-  /** Resolve metadata outside the transaction, then serialize non-decision writes before reading receipts. */
-  private async runLock(runId: string) {
-    const table = await this.options.database
-      .connection()
-      .collections.getPhysical(COLLECTIONS.runs);
-    if (!table) throw new Error('The approval runs collection is missing.');
-    return async (db: DatabaseConnection) => {
-      const client =
-        await db.client<
-          ReturnType<DatabaseDriverRuntimeContext['getClient']>
-        >();
-      const query = client(table.tableName).where('id', runId).select('id');
-      if (table.schema) query.withSchema(table.schema);
-      await query.forUpdate();
-    };
-  }
-
-  /** Takes the run: a conditional update of its revision; a concurrent operation finds it changed. */
-  protected async bump(
-    db: DatabaseConnection,
-    run: RunRow,
-    revision: number = run.revision,
-  ): Promise<RunRow> {
-    const { updatedCount } = await db
-      .repository<RunRow>(COLLECTIONS.runs)
-      .updateMany({
-        filter: { id: run.id, latest: true, revision },
-        values: { revision: run.revision + 1 },
-      });
-    if (updatedCount !== 1)
-      fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-    return { ...run, revision: run.revision + 1 };
-  }
-
-  protected async request(
-    db: DatabaseConnection,
-    runId: string,
-    requestId: string,
-    operation: string,
-  ): Promise<RequestRow | undefined> {
-    if (!requestId) fail('REQUEST_ID_REUSED', 'A requestId is required.');
-    const seen = await db
-      .repository<RequestRow>(COLLECTIONS.requests)
-      .findOne({ filter: { runId, requestId } });
-    if (seen && seen.operation !== operation)
-      fail(
-        'REQUEST_ID_REUSED',
-        'The requestId was used for another operation.',
-      );
-    return seen;
-  }
-
-  protected async saveRequest(
-    db: DatabaseConnection,
-    runId: string,
-    requestId: string,
-    operation: string,
-    response: JsonObject,
-    now: Date,
-  ): Promise<void> {
-    await db.repository(COLLECTIONS.requests).createOne({
-      values: { runId, requestId, operation, response, createdAt: now },
-    });
-  }
-
-  private async guarded<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (error) {
-      translate(error);
-    }
-  }
-
-  /** A competing transaction may have committed while this one lost its claim. Never repeat its work. */
-  protected async confirmAfterRollback<T>(
-    read: () => Promise<T | undefined>,
-    write: () => Promise<T>,
-  ): Promise<T> {
-    try {
-      return await write();
-    } catch (error) {
-      const confirmed = await read();
-      if (confirmed) return confirmed;
-      translate(error);
-    }
-  }
-
-  private async lifecycleReplay(
-    db: DatabaseConnection,
-    document: DocumentRow,
-    requestId: string,
-    transition: 'submit' | 'resubmit',
-    digest: string,
-    source?: { runId?: string | undefined; revision?: number | undefined },
-  ): Promise<boolean | 'legacy'> {
-    const entry = await db
-      .repository<{
-        lifecycle: string;
-        recordId: string;
-        requestKey: string;
-        requestId: string;
-        actorId: string;
-        transition: string;
-        input: JsonObject;
-      }>(COLLECTIONS.transitions)
-      .findOne({
-        filter: {
-          lifecycle: document.lifecycle,
-          recordId: String(document.id),
-          requestKey: requestId,
-        },
-      });
-    if (!entry) return false;
-    if (
-      entry.requestId !== requestId ||
-      entry.transition !== transition ||
-      entry.actorId !== document.applicantId
-    )
-      reused();
-    if (transition === 'resubmit' && entry.input.digest === undefined)
-      return 'legacy';
-    if (
-      entry.input.digest !== digest ||
-      (source?.runId !== undefined && source.runId !== entry.input.runId) ||
-      (source?.revision !== undefined &&
-        source.revision !== entry.input.revision)
-    )
-      reused();
-    return true;
-  }
-
-  private async result(
-    documentId: string,
-    replayed: boolean,
-  ): Promise<EngineResult> {
-    const db = this.options.database.connection();
-    const document = await this.documentRow(db, documentId);
-    return {
-      documentId,
-      runId: document.runId === null ? null : String(document.runId),
-      status: document.status,
-      replayed,
-    };
-  }
-
   // ---------------------------------------------------------------------------------------------------------------
   // Checks.
 
   /** The model a new document of `key` starts on, when `userId` may start it (api.md section 2.3). */
   public async startable(key: string, userId: string): Promise<FlowModel> {
-    const db = this.options.database.connection();
+    const db = this.ctx.options.database.connection();
     const settings = await db
       .repository<{ key: string; enabled: boolean }>(COLLECTIONS.settings)
       .findOne({ filter: { key } });
     const model =
       settings?.enabled === true
-        ? await this.options.definitions.versionFor(key, userId)
+        ? await this.ctx.options.definitions.versionFor(key, userId)
         : undefined;
     if (!model)
       fail(
@@ -3875,168 +1921,22 @@ export class ApprovalEngine {
   }
 
   public async isInitiator(model: FlowModel, userId: string): Promise<boolean> {
-    if (!(await this.options.people.isActive(userId))) return false;
+    if (!(await this.ctx.options.people.isActive(userId))) return false;
     if (model.start.allUsers) return true;
     const conditions = userConditions(
       model.start.initiators,
       model.start.users,
       model.start.scope,
-      this.usesScope,
+      this.ctx.usesScope,
     );
     return (
       await resolveApprovalScope(
-        this.options.people,
+        this.ctx.options.people,
         conditions,
         userId,
         'start',
       )
     ).includes(userId);
-  }
-
-  protected requireApplicant(op: Operation): void {
-    if (op.actor.id !== op.run.initiatorId)
-      fail('NOT_INITIATOR', 'Only the applicant can do this.');
-  }
-
-  private requireAssignee(op: Operation, task: TaskRow): void {
-    if (task.assigneeId !== op.actor.id)
-      fail('NOT_ASSIGNEE', 'The task is not yours.');
-  }
-
-  /** A person an operation names, checked against the snapshot taken before its transaction. */
-  protected person(op: Operation, userId: string | undefined): string {
-    if (!userId || !op.people.active.has(userId))
-      fail('INVALID_ASSIGNEE', 'The person does not exist or is disabled.', {
-        userId: userId ?? null,
-      });
-    return userId;
-  }
-
-  // ---------------------------------------------------------------------------------------------------------------
-  // Rows.
-
-  protected operation(
-    db: DatabaseConnection,
-    tx: LifecycleTransaction,
-    run: RunRow,
-    actor: EngineActor,
-    now: Date,
-    prepared: Prepared,
-  ): Operation {
-    const op: Operation = {
-      db,
-      tx,
-      run,
-      model: prepared.model,
-      people: prepared.people,
-      now,
-      actor,
-      notices: [],
-      vacancyNotices: new Map(),
-      noticePeople: new Map(),
-    };
-    tx.afterCommit(async () => {
-      for (const send of op.vacancyNotices.values()) await send();
-    });
-    const notifier = this.options.notifier?.();
-    if (notifier) {
-      op.notify = notifier;
-      tx.afterCommit(async () => {
-        if (op.notices.length === 0) return;
-        // A notice that cannot be sent never undoes the operation that committed.
-        try {
-          await notifier.send(op.notices);
-        } catch {
-          for (const { key, userIds } of op.notices)
-            this.options.logger?.error(
-              'Approval notification delivery failed.',
-              { key, userIds },
-            );
-        }
-      });
-    }
-    return op;
-  }
-
-  private async seatRules(
-    db: DatabaseConnection,
-    owners: readonly string[],
-    now: Date,
-  ): Promise<ReadonlyMap<string, unknown>> {
-    const lookup = this.options.extensions?.seatResolver?.rules;
-    if (!lookup || owners.length === 0) return new Map();
-    return lookup(db, owners, now);
-  }
-
-  /** Plans a notice; the key names the fact, so a retried send is deduplicated by the notification service. */
-  protected async notice(
-    op: Operation,
-    type: ApprovalNoticeType,
-    userIds: readonly string[],
-    fact: string,
-    task?: Pick<TaskRow, 'id' | 'nodeKey' | 'seat'>,
-    extension?: NoticeExtension,
-  ): Promise<void> {
-    const nodeKey = task?.nodeKey ?? (extension ? op.run.currentNodeKey : null);
-    const resolve = this.options.extensions?.noticeResolver;
-    const rule = resolve
-      ? resolve(
-          op.model.notifications ?? {},
-          extension?.event ?? type,
-          nodeKey
-            ? op.model.places.get(nodeKey)?.node.notifications
-            : undefined,
-          type,
-        )
-      : defaultNoticeRule(type);
-    if (!op.notify || (type !== 'unassigned' && !userIds.length)) return;
-    const channels = deliveryChannels(rule, op.notify.channelTypes);
-    if (!channels.length) return;
-    // A live application template can reference either person, even when the version has no overrides.
-    const person = async (id: string | null | undefined) => {
-      if (!id) return undefined;
-      if (!op.noticePeople.has(id))
-        op.noticePeople.set(id, await noticePerson(op.db, id));
-      return op.noticePeople.get(id);
-    };
-    const applicant = await person(op.run.initiatorId);
-    const actor = await person(op.action?.actorId);
-    const { id, title, localizedTitles, refKey, data } =
-      await this.documentOf(op);
-    const owner =
-      !extension && type === 'todo'
-        ? await person(task?.seat?.ownerId)
-        : undefined;
-    op.notices.push({
-      rule,
-      ...(extension ? { extension, direct: true } : {}),
-      type,
-      ...this.options.extensions?.seatNotice?.(
-        type,
-        owner?.nickname ?? owner?.id,
-      ),
-      channelTypes: channels,
-      key: `approvalFlows:${String(op.run.id)}:${extension?.event ?? type}:${fact}`,
-      userIds,
-      applicant,
-      actor,
-      model: op.model,
-      document: {
-        id,
-        title,
-        ...(localizedTitles ? { localizedTitles } : {}),
-        refKey,
-        data,
-      },
-      status: extension ? op.run.status : isNodeEvent(type) ? 'running' : type,
-      action: op.action ?? {
-        type: 'auto_approve',
-        comment: null,
-        actorId: null,
-      },
-      nodeKey,
-      taskId: task ? String(task.id) : null,
-    });
   }
 
   /** The document `documentId`, or `DOCUMENT_NOT_FOUND`. */
@@ -4053,47 +1953,41 @@ export class ApprovalEngine {
       fail('DOCUMENT_NOT_FOUND', 'There is no such document.', { documentId });
     return document as DocumentRow;
   }
-
-  /** The document of the operation's run. */
-  private async documentOf(op: Operation): Promise<DocumentRow> {
-    op.document ??= await this.documentRow(op.db, String(op.run.documentId));
-    return op.document;
-  }
 }
 
-export {
-  type EngineActor,
-  type RecordValues,
-  type EngineResult,
-  type EngineOptions,
-  type ApprovalNoticeType,
-  type ApprovalNotice,
-  type ApprovalNotifier,
-  type TaskAction,
-  type TaskActionInput,
-  type ApprovalPrecheckInput,
-  type ApprovalPrecheckResult,
-  type PeopleSnapshot,
-  type PathStep,
-} from './types.js';
-export {
-  type ApprovalKernel,
-  type TaskExecutor,
-  type EmptyAssigneePolicy,
-  type AutoDecisionProvider,
-  type TaskActionHandler,
-  type ActionViews,
-  type SeatOperations,
-} from './kernel.js';
+export type { AssigneeResolver } from './assignees.js';
 export { fail } from './errors.js';
 export {
-  jsonValue,
-  modelText,
-  localizedNodeName,
-  documentTitle,
-  visibleTitle,
-  visibleReference,
-  documentSummary,
-} from './titles.js';
+  type ActionViews,
+  type ApprovalKernel,
+  type AutoDecisionProvider,
+  type EmptyAssigneePolicy,
+  type SeatOperations,
+  type TaskActionHandler,
+  type TaskExecutor,
+} from './kernel.js';
 export { requestDigest } from './store.js';
-export type { AssigneeResolver } from './assignees.js';
+export {
+  documentSummary,
+  documentTitle,
+  jsonValue,
+  localizedNodeName,
+  modelText,
+  visibleReference,
+  visibleTitle,
+} from './titles.js';
+export {
+  type ApprovalNotice,
+  type ApprovalNoticeType,
+  type ApprovalNotifier,
+  type ApprovalPrecheckInput,
+  type ApprovalPrecheckResult,
+  type EngineActor,
+  type EngineOptions,
+  type EngineResult,
+  type PathStep,
+  type PeopleSnapshot,
+  type RecordValues,
+  type TaskAction,
+  type TaskActionInput,
+} from './types.js';
