@@ -1,3 +1,4 @@
+import { packagePath } from './compile.js';
 import { visitSource } from './syntax.js';
 
 import {
@@ -19,48 +20,90 @@ export function legacySources(
     const functions = new Set<string>();
     let setsRefKey = false;
 
-    visitSource(files.get(file)!, (node, parent) => {
-      if (
-        node.type === 'CallExpression' &&
-        node.callee.type === 'MemberExpression' &&
-        node.callee.property.type === 'Identifier'
-      ) {
-        const method = node.callee.property.name;
-        const first = node.arguments[0];
-        if (method === 'fn' && first?.type === 'StringLiteral')
-          functions.add(first.value);
-        if (method === 'setRefKey') setsRefKey = true;
-        if (method === 'repository' || method === 'outbox') {
-          const owner = node.callee.object;
-          const connection =
-            owner.type === 'CallExpression'
-              ? owner.arguments[0]?.type === 'StringLiteral'
-                ? owner.arguments[0].value
-                : '*'
-              : MAIN_CONNECTION;
-          const collection =
-            first?.type === 'StringLiteral' ? first.value : '*';
-          const operation =
-            parent?.type === 'MemberExpression' &&
-            parent.property.type === 'Identifier'
-              ? operations.get(parent.property.name)
-              : undefined;
-          const loc = node.loc!.start;
-          calls.push({
-            node: { file, line: loc.line, column: loc.column + 1 },
-            access: {
-              collection,
-              connection,
-              operations: operation ?? dataOperations,
-              ...(!operation || collection === '*' || connection === '*'
-                ? { dynamic: true }
-                : {}),
-              ...(method === 'outbox' ? { viaOutbox: true } : {}),
-            },
-          });
+    const visited = new Set<string>();
+    function inspect(path: string) {
+      if (visited.has(path)) return;
+      visited.add(path);
+      visitSource(files.get(path)!, (node, parent) => {
+        if (
+          (node.type === 'ImportDeclaration' ||
+            node.type === 'ExportNamedDeclaration' ||
+            node.type === 'ExportAllDeclaration') &&
+          node.source
+        ) {
+          const dependency = packagePath(node.source.value, path, files);
+          if (dependency) inspect(dependency);
         }
-      }
-    });
+        if (
+          node.type === 'CallExpression' &&
+          node.callee.type === 'MemberExpression' &&
+          node.callee.property.type === 'Identifier'
+        ) {
+          const method = node.callee.property.name;
+          const first = node.arguments[0];
+          if (method === 'fn' && first?.type === 'StringLiteral')
+            functions.add(first.value);
+          if (method === 'setRefKey') setsRefKey = true;
+          if (method === 'writeBack') {
+            const options = node.arguments[1];
+            const target =
+              options?.type === 'ObjectExpression'
+                ? options.properties.find(
+                    (prop) =>
+                      prop.type === 'ObjectProperty' &&
+                      prop.key.type === 'Identifier' &&
+                      prop.key.name === 'to',
+                  )
+                : undefined;
+            const collection =
+              target?.type === 'ObjectProperty' &&
+              target.value.type === 'StringLiteral'
+                ? target.value.value
+                : '*';
+            const loc = node.loc!.start;
+            calls.push({
+              node: { file: path, line: loc.line, column: loc.column + 1 },
+              access: {
+                connection: MAIN_CONNECTION,
+                collection,
+                operations: ['create', 'update', 'delete'],
+                dynamic: true,
+              },
+            });
+          }
+          if (method === 'repository' || method === 'outbox') {
+            const owner = node.callee.object;
+            const connection =
+              owner.type === 'CallExpression'
+                ? owner.arguments[0]?.type === 'StringLiteral'
+                  ? owner.arguments[0].value
+                  : '*'
+                : MAIN_CONNECTION;
+            const collection =
+              first?.type === 'StringLiteral' ? first.value : '*';
+            const operation =
+              parent?.type === 'MemberExpression' &&
+              parent.property.type === 'Identifier'
+                ? operations.get(parent.property.name)
+                : undefined;
+            const loc = node.loc!.start;
+            calls.push({
+              node: { file: path, line: loc.line, column: loc.column + 1 },
+              access: {
+                collection,
+                connection,
+                operations: operation ?? dataOperations,
+                ...(!operation || collection === '*' || connection === '*'
+                  ? { dynamic: true }
+                  : {}),
+                ...(method === 'outbox' ? { viaOutbox: true } : {}),
+              },
+            });
+          }
+        }
+      });
+    }
+    inspect(file);
     const dataAccess = mergeAccess(calls.map((item) => item.access));
     sources.set(moment, {
       file,

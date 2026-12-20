@@ -5,6 +5,16 @@ function: Community approval management
 ```json
 [
   {
+    "key": "approvals.community-rebuild-version",
+    "title": "An administrator tries to enable a historical approval without a matching build",
+    "expected": "The version stays disabled and the administrator sees instructions to restore the approval to the repository and rebuild the application."
+  },
+  {
+    "key": "approvals.community-running-upgrade",
+    "title": "An approver completes a pending request after a Community upgrade",
+    "expected": "The request follows its original approval rules and shows the final decision after the server restarts."
+  },
+  {
     "key": "approvals.community-version-flow",
     "title": "An administrator reviews the read-only flow of a repository-managed approval",
     "expected": "The version page looks like the Pro designer: the header shows the approval's mark and name with the version switcher, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."

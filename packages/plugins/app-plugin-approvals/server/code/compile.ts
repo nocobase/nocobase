@@ -87,7 +87,7 @@ const ROOT = '/approval';
 const ENTRY = '#entry';
 
 /** The package file a relative import of `importer` names, with or without its `.ts`; undefined outside the package. */
-function packagePath(
+export function packagePath(
   specifier: string,
   importer: string,
   files: ReadonlyMap<string, string>,

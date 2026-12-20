@@ -103,7 +103,7 @@ describe('definitions', () => {
     const pkg = approvalPackage({
       'hooks/beforeStart.ts': `import {defineHook} from '@nocobase/app-plugin-approvals/hooks';
       import type {Values} from '../approval-env';
-      export default defineHook<Values,'beforeStart'>({id:'check',title:'Check',description:'Check title',kind:'custom',run(ctx){return {set:{}};}});`,
+      export default defineHook<Values,'beforeStart'>({id:'check',title:'Check',description:'Check title',kind:'custom',async run(ctx){await ctx.db.repository('purchases').count({});return {set:{}};}});`,
     });
     const service = definitions();
     const result = await service.importPackage(pkg, startup);
@@ -130,7 +130,7 @@ describe('definitions', () => {
           versionMap(legacy.files, legacy.compiledHooks),
           undefined,
         ),
-      ).toEqual([]);
+      ).toMatchObject([{ collection: 'purchases', operations: ['read'] }]);
       await expect(definitions().activate(pkg.key, id)).rejects.toMatchObject({
         code: 'DEFINITION_INVALID',
       });

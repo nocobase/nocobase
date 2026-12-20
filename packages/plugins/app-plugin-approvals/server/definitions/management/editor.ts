@@ -172,6 +172,9 @@ export async function validateExecutable(
       {
         key,
         problems,
+        ...(problems.some((p) => p.params?.['rebuild'] === 'required')
+          ? { rebuild: true }
+          : {}),
         missing: problems
           .filter((p) => p.code === 'ENV_MISSING')
           .map((p) => ({ nodeKey: p.params?.node, field: p.params?.field })),

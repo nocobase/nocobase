@@ -453,7 +453,10 @@ export class ApprovalDefinitionsService {
         const current = flowRow?.currentVersionId
           ? await this.version(flowRow.currentVersionId, tx)
           : undefined;
-        if (artifact) {
+        if (
+          artifact &&
+          (!repeatedStartup || current?.compiledHooks !== artifact)
+        ) {
           // Also refresh unchanged deliveries after upgrading or changing the registered signatures.
           await tx
             .repository<StoredVersionRow>(COLLECTIONS.versions)

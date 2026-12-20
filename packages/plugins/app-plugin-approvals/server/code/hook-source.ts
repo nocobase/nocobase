@@ -131,7 +131,7 @@ export function hookSources(
     });
   const program = ts.createProgram([entryPath], options, host);
   const checker = program.getTypeChecker();
-  // Follow repository and connection aliases passed to helpers in lib/*.TS.
+  // Follow repository and connection aliases passed to helpers in lib/*.ts.
   const argumentsByParameter = new Map<TS.ParameterDeclaration, TS.Node>();
   function binding(id: TS.Identifier): TS.Node | undefined {
     let symbol = ts.isShorthandPropertyAssignment(id.parent)

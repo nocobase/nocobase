@@ -278,7 +278,8 @@ async function analyze(
   source: HookModules,
 ) {
   const artifact = artifacts.get(files);
-  if (artifact) return new Map(artifact.analysis);
+  if (artifact && (artifact.checked || !hasCompiler()))
+    return new Map(artifact.analysis);
   if (!hasCompiler())
     return (await import('./legacy-hooks.js')).legacySources(
       source.files,
@@ -477,6 +478,7 @@ export async function checkApprovalHooks(
         'HOOKS_TYPE',
         'Put this approval back in the repository and rebuild the application before activating it.',
         { file: 'flow.json' },
+        { rebuild: 'required' },
       ),
     ];
   const source = hooksSource(pkg.files);
