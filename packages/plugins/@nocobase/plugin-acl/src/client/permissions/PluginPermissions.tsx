@@ -140,12 +140,12 @@ export const PluginPermissions: React.FC<{
           return v.isTopLevel !== false;
         })
         .map((v) => {
-          // Keep route extensions visible if they have their own permissions.
-          const sharedRouteTabs =
-            v.key === 'routes' &&
-            v.aclSnippet === 'pm.routes' &&
+          // Older migration plugins and extensions can still have independent tab permissions.
+          const sharedTabs =
+            ((v.key === 'routes' && v.aclSnippet === 'pm.routes') ||
+              (v.key === 'migration-manager' && v.aclSnippet === 'pm.migration-manager')) &&
             v.children?.every((child) => !child.children?.length && child.aclSnippet === v.aclSnippet);
-          if (v.showTabs !== false && !sharedRouteTabs) {
+          if (v.showTabs !== false && !sharedTabs) {
             return v;
           }
           return lodash.omit(v, 'children');
