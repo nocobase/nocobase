@@ -63,26 +63,32 @@ it.each([true, false])('uses one Routes switch with mobile enabled = %s', async 
   await waitFor(() => expect(api.add).toHaveBeenCalledWith({ values: ['!pm.routes'] }));
 });
 
-it.each([true, false])('preserves UI template rows with legacy templates enabled = %s', async (enabled) => {
+it.each([true, false])('uses one UI templates switch with Classic templates enabled = %s', async (enabled) => {
   const legacy = [
-    { key: 'ui-templates.reference-v1', title: 'Reference template (v1)', aclSnippet: 'pm.ui-templates.reference-v1' },
-    { key: 'ui-templates.inherited-v1', title: 'Inherited template (v1)', aclSnippet: 'pm.ui-templates.inherited-v1' },
+    { key: 'ui-templates.reference-v1', title: 'Reference template (v1)', aclSnippet: 'pm.ui-templates.templates' },
+    { key: 'ui-templates.inherited-v1', title: 'Inherited template (v1)', aclSnippet: 'pm.ui-templates.templates' },
   ];
   renderPermissions([desktop, mobile], enabled ? [...templates, ...legacy] : templates, [
     'pm.*',
     '!pm.routes',
     '!pm.ui-templates.templates',
   ]);
-  for (const title of ['UI templates', 'Block templates', 'Popup templates']) {
-    expect(checkbox(title)).toHaveProperty('checked', false);
-  }
-  if (enabled) {
-    for (const tab of legacy) expect(checkbox(tab.title)).toHaveProperty('checked', true);
-  }
-  fireEvent.click(checkbox('Routes'));
-  await waitFor(() => expect(api.remove).toHaveBeenCalledWith({ values: ['!pm.routes'] }));
-  fireEvent.click(checkbox('Popup templates'));
-  await waitFor(() => expect(api.remove).toHaveBeenLastCalledWith({ values: ['!pm.ui-templates.templates'] }));
+  expect(checkbox('UI templates')).not.toBeChecked();
+  for (const tab of [...templates, ...legacy]) expect(screen.queryByText(tab.title)).toBeNull();
+  fireEvent.click(checkbox('UI templates'));
+  await waitFor(() => expect(api.remove).toHaveBeenCalledWith({ values: ['!pm.ui-templates.templates'] }));
+  fireEvent.click(checkbox('Accessible'));
+  await waitFor(() =>
+    expect(api.remove).toHaveBeenLastCalledWith({ values: ['!pm.routes', '!pm.ui-templates.templates'] }),
+  );
+});
+
+it('keeps separately authorized template extensions visible', async () => {
+  const extra = { key: 'ui-templates.extra', title: 'Custom templates', aclSnippet: 'pm.ui-templates.extra' };
+  renderPermissions([desktop, mobile], [...templates, extra]);
+  expect(screen.queryByText('Block templates')).toBeNull();
+  fireEvent.click(checkbox(extra.title));
+  await waitFor(() => expect(api.add).toHaveBeenCalledWith({ values: ['!pm.ui-templates.extra'] }));
 });
 
 it('keeps an independently authorized route tab editable', async () => {

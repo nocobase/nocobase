@@ -61,7 +61,7 @@ export class PluginUISchemaStorageServer extends Plugin {
     this.registerRepository();
 
     this.app.acl.registerSnippet({
-      name: 'pm.ui-templates.reference-v1',
+      name: 'pm.ui-templates.templates',
       actions: ['uiSchemaTemplates:*'],
     });
 
