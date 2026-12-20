@@ -336,9 +336,7 @@ describe('the todo center', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Handled by me' }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('navigation', { name: 'Approvals' }),
-    ).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Approvals' })).toBeNull();
     expect(
       screen.queryByRole('link', { name: 'Start an approval' }),
     ).toBeNull();
@@ -1793,6 +1791,44 @@ describe('on a phone', () => {
       );
       expect(
         await screen.findByRole('menuitem', { name: 'Return' }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps Terminate under More even beside a single other button', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      await open('/approvals/7', (call) => {
+        if (call.path === 'approvalFlows/documents/7')
+          return {
+            data: document({
+              myTasks: [task({ allowed: ['approve'] })],
+              actions: { ...document().actions, terminate: true, manage: true },
+            }),
+          };
+        if (call.path.endsWith('/events')) return { data: [], meta: {} };
+        return Response.json({}, { status: 404 });
+      });
+      await screen.findByText('Your action');
+      const bar = document_().querySelector(
+        '[data-slot="approval-action-bar"]',
+      ) as HTMLElement;
+      expect(
+        within(bar)
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['More', 'Approve']);
+      expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
+      fireEvent.click(within(bar).getByRole('button', { name: 'More' }));
+      expect(
+        await screen.findByRole('menuitem', { name: 'Terminate' }),
       ).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();

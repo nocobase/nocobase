@@ -311,7 +311,11 @@ describe('an administrator on a document', () => {
         return { data: document({ status: 'terminated' }) };
       return Response.json({}, { status: 404 });
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Terminate' }));
+    // Terminate is never shown directly: it waits behind the header's More actions.
+    await screen.findByText('#7');
+    expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Terminate' }));
     expect(screen.queryByRole('button', { name: /Transfer/ })).toBeNull();
     const dialog = await screen.findByRole('dialog');
     const confirm = within(dialog).getByRole('button', {

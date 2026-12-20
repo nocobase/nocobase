@@ -58,6 +58,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
 import {
@@ -318,8 +319,12 @@ function returnedBy(document: ApprovalDocument): ApprovalTaskView | undefined {
     .at(-1);
 }
 
-/** Where a button shows: the task card, its "More" menu, the resubmit card, or the page header. */
-type Place = 'task' | 'taskMore' | 'resubmit' | 'header';
+/**
+ * Where a button shows: the task card, its "More" menu, the resubmit card, the page header, or only behind a
+ * "More" menu (the header's on a desktop, the bottom bar's on a phone), so a destructive action is never one
+ * click away.
+ */
+type Place = 'task' | 'taskMore' | 'resubmit' | 'header' | 'more';
 
 interface Button {
   readonly id: string;
@@ -381,7 +386,7 @@ function actionButtons(
             defaultValue: actions.withdraw.reason ?? '',
           }),
     );
-  if (actions.terminate) add('terminate', 'header', 'destructive');
+  if (actions.terminate) add('terminate', 'more', 'destructive');
   return buttons;
 }
 
@@ -981,6 +986,7 @@ function DocumentView({
   const moreButtons = placed('taskMore');
   const resubmitButtons = placed('resubmit');
   const headerButtons = placed('header');
+  const tuckedButtons = placed('more');
 
   let taskCard: ReactElement | null = null;
   if (task) {
@@ -1197,6 +1203,25 @@ function DocumentView({
               >
                 {t('center.detail.copyLink')}
               </DropdownMenuItem>
+              {!mobile && tuckedButtons.length ? (
+                <>
+                  <DropdownMenuSeparator />
+                  {tuckedButtons.map((button) => (
+                    <DropdownMenuItem
+                      key={button.id}
+                      disabled={busy !== null}
+                      variant={
+                        button.variant === 'destructive'
+                          ? 'destructive'
+                          : 'default'
+                      }
+                      onClick={() => run(button.id)}
+                    >
+                      {button.label}
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              ) : null}
               {document.run &&
                 approvalClientSlots.documentDetailActions.map((Action) => (
                   <Action
@@ -1437,7 +1462,10 @@ function DisabledReasons({
   );
 }
 
-/** Phone (ui.md 4.5): at most two buttons at the bottom, the main one rightmost; the rest under "More". */
+/**
+ * Phone (ui.md 4.5): at most two buttons at the bottom, the main one rightmost; the rest under "More". A button
+ * placed only behind "More" (terminate) is never one of the two, however few buttons there are.
+ */
 function MobileBar({
   buttons,
   busy,
@@ -1448,17 +1476,23 @@ function MobileBar({
   onRun: (id: string) => void;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
+  const tucked = buttons.filter((button) => button.place === 'more');
+  const candidates = buttons.filter((button) => button.place !== 'more');
   const ordered = [
-    ...buttons.filter((button) => button.variant === 'default'),
-    ...buttons.filter(
+    ...candidates.filter((button) => button.variant === 'default'),
+    ...candidates.filter(
       (button) => button.variant !== 'default' && !button.disabledReason,
     ),
-    ...buttons.filter(
+    ...candidates.filter(
       (button) => button.variant !== 'default' && button.disabledReason,
     ),
   ];
-  const shown = ordered.length > 2 ? ordered.slice(0, 1) : ordered.slice(0, 2);
-  const rest = ordered.filter((button) => !shown.includes(button));
+  const room = ordered.length + tucked.length > 2 ? 1 : 2;
+  const shown = ordered.slice(0, room);
+  const rest = [
+    ...ordered.filter((button) => !shown.includes(button)),
+    ...tucked,
+  ];
   return (
     <div
       className='fixed inset-x-0 bottom-0 z-20 border-t bg-background p-3'
