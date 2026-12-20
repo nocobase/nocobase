@@ -43,6 +43,11 @@ const frFR: DepartmentClientResource = {
     denied:
       'Vous n’avez pas l’autorisation de consulter les départements. Demandez l’accès à un administrateur.',
   },
+  notFound: {
+    title: 'Page introuvable',
+    description: 'Cette page n’existe pas dans Départements.',
+    back: 'Retour à Départements et membres',
+  },
   actions: {
     close: 'Fermer',
     panel: 'Action sur le membre',

@@ -185,6 +185,7 @@
         "positions": "client/pages/positions/index.tsx",
         "positionsCreate": "client/pages/positions/position-form.tsx",
         "positionsEdit": "client/pages/positions/position-form.tsx",
+        "notFound": "client/pages/not-found/index.tsx",
         "menuMembers": "client/pages/members/index.tsx",
         "menuMembersDepartmentCreate": "client/pages/members/department-form.tsx",
         "menuMembersDepartmentRemove": "client/pages/members/remove-department.tsx",
@@ -194,7 +195,8 @@
         "menuMembersAction": "client/pages/members/action-panel.tsx",
         "menuPositions": "client/pages/positions/index.tsx",
         "menuPositionsCreate": "client/pages/positions/position-form.tsx",
-        "menuPositionsEdit": "client/pages/positions/position-form.tsx"
+        "menuPositionsEdit": "client/pages/positions/position-form.tsx",
+        "menuNotFound": "client/pages/not-found/index.tsx"
       },
       "server": {
         "departmentGetTree": "server/routes/get-tree.ts",

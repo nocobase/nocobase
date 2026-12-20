@@ -37,12 +37,30 @@ export function remove(
     }
   }
   const history = group(plan.rows);
+  const removal = {
+    records:
+      records.mode === 'transfer'
+        ? { mode: 'transfer' as const, departmentId: records.departmentId }
+        : { mode: 'archive' as const },
+    members: [] as {
+      userId: string;
+      assignmentId: string;
+      to: string;
+      wasPrimary: boolean;
+    }[],
+  };
   for (const r of rows) {
     const to = overrides.get(r.id) ?? members.default;
     if (!to)
       fail('MEMBER_DISPOSITION_REQUIRED', {
         count: rows.length - overrides.size,
       });
+    removal.members.push({
+      userId: r.userId,
+      assignmentId: r.id,
+      to: to === 'leave' ? 'leave' : to.departmentId,
+      wasPrimary: r.isPrimary,
+    });
     const rest = plan.assignments
       .get(r.userId)!
       .filter((a) => a.departmentId !== id);
@@ -79,4 +97,5 @@ export function remove(
   row.recordsTransferredToId =
     records.mode === 'transfer' ? records.departmentId : null;
   plan.departments.delete(id);
+  plan.removals.set(id, removal);
 }

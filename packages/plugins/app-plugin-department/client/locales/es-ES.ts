@@ -43,6 +43,11 @@ const esES: DepartmentClientResource = {
     denied:
       'No tienes permiso para ver los departamentos. Solicita acceso a un administrador.',
   },
+  notFound: {
+    title: 'Página no encontrada',
+    description: 'Esta página no existe en Departamentos.',
+    back: 'Volver a Departamentos y miembros',
+  },
   actions: {
     close: 'Cerrar',
     panel: 'Acción de miembro',

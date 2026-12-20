@@ -20,6 +20,8 @@ import {
 } from '@nocobase/app-client/plugins';
 import { BriefcaseBusinessIcon, Building2Icon, UsersIcon } from 'lucide-react';
 
+import type { AccessCheck } from '@nocobase/authorization/core/access';
+
 import { DEPARTMENT_ACCESS, DEPARTMENT_PAGE } from '../shared/access.js';
 import type { DepartmentRoutes } from './extensions.js';
 
@@ -48,8 +50,8 @@ export const DEPARTMENT_ROUTES: {
 });
 
 /**
- * The tab ids of the module, in order, for each entry. Enterprise adds `chart` and `reporting` with the same naming;
- * the tab bar shows whichever of them the application registered and the viewer may open.
+ * The tab ids of the module, in order, for each entry. Enterprise adds `chart`, `reporting` and `changes` with the same
+ * naming; the tab bar shows whichever of them the application registered and the viewer may open.
  */
 export const DEPARTMENT_TABS: {
   readonly settings: readonly string[];
@@ -60,14 +62,26 @@ export const DEPARTMENT_TABS: {
     DEPARTMENT_ROUTES.positions,
     '@nocobase/app-plugin-department-pro:chart',
     '@nocobase/app-plugin-department-pro:reporting',
+    '@nocobase/app-plugin-department-pro:changes',
   ],
   menu: [
     DEPARTMENT_ROUTES.menuMembers,
     DEPARTMENT_ROUTES.menuPositions,
     '@nocobase/app-plugin-department-pro:menuChart',
     '@nocobase/app-plugin-department-pro:menuReporting',
+    '@nocobase/app-plugin-department-pro:menuChanges',
   ],
 });
+
+/**
+ * Tabs that need more than their route's own check: the tab shows only when the viewer passes both. A tab missing here
+ * needs only its route's check.
+ */
+export const DEPARTMENT_TAB_ACCESS: Readonly<Record<string, AccessCheck>> =
+  Object.freeze({
+    '@nocobase/app-plugin-department-pro:changes': DEPARTMENT_ACCESS.manage,
+    '@nocobase/app-plugin-department-pro:menuChanges': DEPARTMENT_ACCESS.manage,
+  });
 
 /** Paths the server answers itself or the shell owns; a business menu entry cannot open there. */
 const RESERVED = ['/', '/settings', '/me', '/api', '/assets'];
@@ -268,7 +282,7 @@ export function departmentRoutes(
     defineSystemSettingsRoutes(
       [
         {
-          // With the people and access settings, last among them, so it sits right above AI.
+          // Place Departments after User management (100) and before Roles and permissions (200).
           parent: SYSTEM_SETTINGS_CATEGORIES.account,
           name: 'department',
           kind: 'module',
@@ -276,7 +290,7 @@ export function departmentRoutes(
             title: 'navigation.department',
             description: 'page.description',
             icon: Building2Icon,
-            order: 500,
+            order: 150,
           },
           breadcrumb: { title: 'navigation.department' },
           children: [],
@@ -326,5 +340,37 @@ export function departmentRoutes(
         { disabled: !inMenu.has(page.key) },
       ),
     ]),
+    // A dynamic segment ranks below every static page, so this answers only addresses nothing else in the entry
+    // claims, a disabled page's path included unless the application reuses it. Not registered without the entry.
+    defineSystemSettingsRoutes(
+      [
+        {
+          parent: DEPARTMENT_MODULE_ROUTE,
+          name: 'notFound',
+          path: '/department/:page',
+          auth: 'required',
+          authz: DEPARTMENT_PAGE,
+          componentLoader: NOT_FOUND,
+        },
+      ],
+      { disabled: inSettings.size === 0 },
+    ),
+    defineAppRoutes(
+      [
+        {
+          ...(menu?.parent ? { parent: menu.parent } : {}),
+          name: 'menuNotFound',
+          path: `${prefix}/:page`,
+          auth: 'required',
+          authz: DEPARTMENT_PAGE,
+          componentLoader: NOT_FOUND,
+        },
+      ],
+      { disabled: inMenu.size === 0 },
+    ),
   ];
 }
+
+const NOT_FOUND: NonNullable<
+  AppClientRouteDefinition['componentLoader']
+> = () => import('./pages/not-found/index.js');

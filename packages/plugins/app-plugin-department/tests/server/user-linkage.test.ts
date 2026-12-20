@@ -9,7 +9,10 @@ import {
   generateApiDocument,
 } from '@nocobase/app-server/router';
 import { expect } from 'vitest';
-import { departmentExtensionsToken } from '../../server/tokens.js';
+import {
+  departmentExtensionsToken,
+  type DirectoryChange,
+} from '../../server/tokens.js';
 import { startDay } from '../../server/storage.js';
 import { departmentServer } from './app.js';
 const test = createAppTest({ createServer: departmentServer() });
@@ -66,6 +69,16 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
   const admin = await account(testApp, 'Owner', ['read', 'manage']);
   const member = await account(testApp, 'Member');
   const id = member.user.id;
+  const extensions = testApp.application.container.resolve(
+    departmentExtensionsToken,
+  );
+  const changes: DirectoryChange[] = [];
+  const stopListening = extensions.changeListeners.add(async (change) => {
+    changes.push(change);
+  });
+  expect(() =>
+    extensions.changeListeners.add(extensions.changeListeners.list()[0]!),
+  ).toThrow(/Duplicate/);
   const call = async (
     path: string,
     method = 'GET',
@@ -172,6 +185,24 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
   );
   await call('/' + c + '/remove', 'POST', transfer, 204);
   expect(await getPrimary()).toBe(b);
+  const removal = changes.at(-1)!;
+  expect(removal).toMatchObject({
+    operation: 'extension',
+    actorId: admin.user.id,
+  });
+  expect(removal.before.departments.has(c)).toBe(true);
+  expect(removal.after.departments.has(c)).toBe(false);
+  expect(removal.removedDepartments.get(c)).toMatchObject({
+    records: { mode: 'transfer', departmentId: b },
+    members: [{ userId: id, to: b, wasPrimary: true }],
+  });
+  // A listener that throws rolls the whole write back.
+  const refuse = extensions.changeListeners.add(async () => {
+    throw new Error('listener refused');
+  });
+  await call('/positions', 'POST', { name: 'Refused' }, 500);
+  refuse();
+  expect((await call('/positions?search=Refused')).data).toEqual([]);
   const rows = await testApp.connection
     .repository('departmentScopeEntries')
     .findMany({ filter: { departmentId: c } });
@@ -199,6 +230,9 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
   expect((await call('/users/' + id)).data.assignments).toHaveLength(1);
   await api.remove(id, admin.user.id);
   expect(await getPrimary()).toBeNull();
+  expect(changes.at(-1)).toMatchObject({ operation: 'userRemoval' });
+  expect(changes.at(-1)!.before.assignments.get(id)).toHaveLength(1);
+  stopListening();
   expect((await getExpected(b)).count).toBe(0);
   await call(
     '/' + b + '/remove',

@@ -1,10 +1,35 @@
-import type { AppClientRouteContribution } from '@nocobase/app-client/plugins';
+import {
+  defineAppRoutes,
+  resolveAppClientContributions,
+  type AppClientRegisteredRoute,
+  type AppClientRouteContribution,
+} from '@nocobase/app-client/plugins';
+import { matchRoutes, type RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import {
   departmentPageChildren,
   departmentRoutes,
 } from '../../client/routes.js';
+
+/** The route id React Router renders for `url`, ranking routes the way the shell's `<Routes>` does. */
+function matcher(contributions: readonly AppClientRouteContribution[][]) {
+  const { routes } = resolveAppClientContributions(
+    contributions.map((routes, index) => ({
+      packageName: index ? 'app' : '@nocobase/app-plugin-department',
+      routes,
+    })),
+    { systemSettingsRoutes: true },
+  );
+  const tree = (list: readonly AppClientRegisteredRoute[]): RouteObject[] =>
+    list.map((r) => ({
+      id: r.id,
+      path: r.path,
+      children: r.children ? tree(r.children) : undefined,
+    }));
+  const objects = tree(routes);
+  return (url: string) => matchRoutes(objects, url)?.at(-1)?.route.id;
+}
 
 /** Each contribution's routes, with whether the entry is mounted. */
 function entries(contributions: readonly AppClientRouteContribution[]) {
@@ -30,6 +55,7 @@ describe('department routes', () => {
       ['systemSettings', 'department', undefined],
       ['systemSettings', 'members', '/department/members'],
       ['systemSettings', 'positions', '/department/positions'],
+      ['systemSettings', 'notFound', '/department/:page'],
     ]);
     expect(mounted[1]?.children).toEqual([
       'membersDepartmentCreate',
@@ -54,6 +80,8 @@ describe('department routes', () => {
       ['department', undefined],
       ['menuMembers', '/hr/members'],
       ['positions', '/department/positions'],
+      ['notFound', '/department/:page'],
+      ['menuNotFound', '/hr/:page'],
     ]);
     expect(mounted[1]?.children).toContain('menuMembersAdd');
   });
@@ -79,5 +107,46 @@ describe('department routes', () => {
       expect(() =>
         departmentRoutes({ routes: { menu: { path, pages: ['members'] } } }),
       ).toThrow(/Department menu path/);
+  });
+
+  it('answer unknown addresses inside each mounted entry with the module not-found page, below every real page', () => {
+    const page = async () => ({ default: () => null });
+    const at = matcher([
+      [
+        ...departmentRoutes({
+          routes: {
+            settings: { pages: ['members'] },
+            menu: { path: '/hr/', pages: ['members'] },
+          },
+        }),
+      ],
+      // The application reuses the path of the page it left out of the menu.
+      [
+        defineAppRoutes([
+          {
+            name: 'hrPositions',
+            path: '/hr/positions',
+            auth: 'required',
+            authz: 'skip',
+            componentLoader: page,
+          },
+        ]),
+      ],
+    ]);
+    const ns = '@nocobase/app-plugin-department';
+    expect(at('/settings/department/members')).toBe(`${ns}:members`);
+    expect(at('/settings/department/members/add')).toBe(`${ns}:membersAdd`);
+    expect(at('/settings/department/changes')).toBe(`${ns}:notFound`);
+    expect(at('/settings/department/positions')).toBe(`${ns}:notFound`);
+    expect(at('/hr/members')).toBe(`${ns}:menuMembers`);
+    expect(at('/hr/positions')).toBe('app:hrPositions');
+    expect(at('/hr/changes')).toBe(`${ns}:menuNotFound`);
+    expect(at('/department/changes')).toBeUndefined();
+
+    const unmounted = matcher([
+      [...departmentRoutes({ routes: { settings: false } })],
+    ]);
+    expect(unmounted('/settings/department/changes')).toBeUndefined();
+    expect(unmounted('/department/changes')).toBeUndefined();
   });
 });

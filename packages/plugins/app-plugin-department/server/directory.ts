@@ -22,12 +22,18 @@ import {
   departmentExtensionsToken,
   type DirectoryDraft,
   type AssignmentInput,
+  type RemovedDepartment,
 } from './tokens.js';
 
 export interface Plan extends DirectoryDraft {
   rows: Assignment[];
   tree: Map<string, NodeRow>;
   transferred: Set<string>;
+  /** What each department removed in this write did with its members and records. */
+  removals: Map<
+    string,
+    RemovedDepartment & { members: RemovedDepartment['members'][number][] }
+  >;
 }
 type Db = DatabaseConnection;
 async function snapshot(
@@ -112,6 +118,7 @@ async function snapshot(
     positions,
     superiorEdges,
     transferred: new Set(),
+    removals: new Map(),
   };
 }
 function normalize(plan: Plan, tree: Map<string, NodeRow>, now: Date) {
@@ -314,6 +321,8 @@ export async function mutate<T>(
     connection?: Db;
     removed?: string;
     notify?: Set<string>;
+    /** Passed to change listeners; `extension` when omitted. */
+    operation?: string;
   } = {},
 ): Promise<T> {
   if (!container.has(concurrencyServiceToken))
@@ -382,6 +391,20 @@ export async function mutate<T>(
     else
       for (const id of changed)
         await sets.notifyAssignmentsChanged({ type: 'user', id });
+    const listeners = container
+      .resolve(departmentExtensionsToken)
+      .changeListeners.list();
+    if (listeners.length) {
+      const change = {
+        operation: options.operation ?? 'extension',
+        actorId: actor,
+        now,
+        before: old,
+        after: plan,
+        removedDepartments: plan.removals,
+      };
+      for (const listener of listeners) await listener(change, db);
+    }
     return result;
   }
   const outcome = await lock.tryRun(

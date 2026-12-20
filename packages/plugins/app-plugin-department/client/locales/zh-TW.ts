@@ -41,6 +41,11 @@ const zhTW: DepartmentClientResource = {
     deniedTitle: '沒有權限',
     denied: '你沒有查看部門的權限，請聯系管理員開通。',
   },
+  notFound: {
+    title: '頁面不存在',
+    description: '部門管理中沒有這個頁面。',
+    back: '返回部門與成員',
+  },
   actions: {
     close: '關閉',
     panel: '成員操作',

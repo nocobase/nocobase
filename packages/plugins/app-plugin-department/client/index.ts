@@ -59,3 +59,10 @@ export const DepartmentPositionsPage: LazyExoticComponent<() => ReactElement> =
   lazy(() => import('./pages/positions/index.js'));
 
 export { departmentPageChildren, type DepartmentPage } from './routes.js';
+export {
+  DEPARTMENT_TAB_ACCESS,
+  DEPARTMENT_TABS,
+  DEPARTMENT_MODULE_ROUTE,
+} from './routes.js';
+export { DepartmentTabGate } from './components/department-frame.js';
+export { useDepartmentTabAllowed } from './hooks/use-module-tabs.js';

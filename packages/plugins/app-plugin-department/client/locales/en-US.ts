@@ -20,6 +20,11 @@ const pages = {
     denied:
       'You do not have permission to view departments. Ask an administrator for access.',
   },
+  notFound: {
+    title: 'Page not found',
+    description: 'This page does not exist in Departments.',
+    back: 'Back to Departments & members',
+  },
   actions: {
     close: 'Close',
     panel: 'Member action',

@@ -12,6 +12,7 @@ export { MemberEditor } from './views/members/member-editor.js';
 export { ActionPanel } from './views/members/action-panel.js';
 export { PositionsView } from './views/positions/index.js';
 export { PositionForm } from './views/positions/position-form.js';
+export { NotFoundView } from './views/not-found/index.js';
 export {
   useDepartmentApi,
   type DepartmentApi,

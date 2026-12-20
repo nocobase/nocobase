@@ -20,6 +20,11 @@ const zhCN: DepartmentClientResource = {
     deniedTitle: '没有权限',
     denied: '你没有查看部门的权限，请联系管理员开通。',
   },
+  notFound: {
+    title: '页面不存在',
+    description: '部门管理中没有这个页面。',
+    back: '返回部门与成员',
+  },
   actions: {
     close: '关闭',
     panel: '成员操作',

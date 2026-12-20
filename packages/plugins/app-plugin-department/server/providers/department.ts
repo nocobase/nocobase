@@ -12,11 +12,13 @@ import { registry } from '../../shared/contracts.js';
 import {
   departmentExtensionsToken,
   type DepartmentExtensions,
+  type DirectoryChangeListener,
   type RemovalHook,
 } from '../tokens.js';
 
 function createExtensions(container: ServiceContainer): DepartmentExtensions {
   const hooks = new Set<RemovalHook>();
+  const listeners = new Set<DirectoryChangeListener>();
   return {
     superiorEdges: registry(),
     memberEditor: registry(),
@@ -31,7 +33,19 @@ function createExtensions(container: ServiceContainer): DepartmentExtensions {
       },
       list: () => Array.from(hooks),
     },
-    mutate: (actor, fn) => mutate(container, actor, fn),
+    changeListeners: {
+      add(listener) {
+        if (listeners.has(listener))
+          throw new Error('Duplicate department change listener');
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      list: () => Array.from(listeners),
+    },
+    mutate: (actor, fn, options) =>
+      mutate(container, actor, fn, { operation: options?.operation }),
   };
 }
 
@@ -93,7 +107,12 @@ export class DepartmentProvider extends ServiceProvider<{
             .onUserRemoved.list())
             await remove(user.id, db);
         },
-        { connection, users: [user.id], removed: user.id },
+        {
+          connection,
+          users: [user.id],
+          removed: user.id,
+          operation: 'userRemoval',
+        },
       );
     };
     hooks.add(hook);

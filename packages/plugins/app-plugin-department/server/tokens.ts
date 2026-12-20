@@ -117,6 +117,35 @@ export type RemovalHook = (
   userId: string,
   connection: DatabaseConnection,
 ) => Promise<void>;
+/** What one department removal did with its members and records, as `remove()` actually applied it. */
+export interface RemovedDepartment {
+  records: { mode: 'transfer'; departmentId: string } | { mode: 'archive' };
+  members: readonly {
+    userId: string;
+    assignmentId: string;
+    /** The receiving department's id, or `'leave'` when the assignment simply ended. */
+    to: string;
+    wasPrimary: boolean;
+  }[];
+}
+/** One committed-to-be directory write, handed to change listeners inside its transaction. */
+export interface DirectoryChange {
+  /** The caller's label, such as `userRemoval`; `extension` when none was given. */
+  operation: string;
+  actorId: string;
+  now: Date;
+  before: Readonly<DirectoryDraft>;
+  after: Readonly<DirectoryDraft>;
+  removedDepartments: ReadonlyMap<string, RemovedDepartment>;
+}
+/** Runs inside the directory lock and transaction; throwing rolls the write back. */
+export type DirectoryChangeListener = (
+  change: DirectoryChange,
+  connection: DatabaseConnection,
+) => Promise<void>;
+export interface MutateOptions {
+  operation?: string;
+}
 export interface DepartmentExtensions {
   superiorEdges: Registration<SuperiorEdges>;
   memberEditor: Registration<MemberEditor>;
@@ -124,9 +153,14 @@ export interface DepartmentExtensions {
     add(hook: RemovalHook): () => void;
     list(): readonly RemovalHook[];
   };
+  changeListeners: {
+    add(listener: DirectoryChangeListener): () => void;
+    list(): readonly DirectoryChangeListener[];
+  };
   mutate<T>(
     actorId: string,
     fn: (draft: DirectoryDraft, connection: DatabaseConnection) => Promise<T>,
+    options?: MutateOptions,
   ): Promise<T>;
 }
 export const departmentExtensionsToken: ServiceToken<DepartmentExtensions> =

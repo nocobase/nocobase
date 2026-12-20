@@ -41,6 +41,11 @@ const jaJP: DepartmentClientResource = {
     deniedTitle: 'アクセス権がありません',
     denied: '部門を閲覧する権限がありません。管理者に依頼してください。',
   },
+  notFound: {
+    title: 'ページが見つかりません',
+    description: '部門管理にこのページはありません。',
+    back: '部門とメンバーに戻る',
+  },
   actions: {
     close: '閉じる',
     panel: 'メンバー操作',

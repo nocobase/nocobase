@@ -43,6 +43,11 @@ const deDE: DepartmentClientResource = {
     denied:
       'Sie haben keine Berechtigung, Abteilungen anzuzeigen. Bitten Sie einen Administrator um Zugriff.',
   },
+  notFound: {
+    title: 'Seite nicht gefunden',
+    description: 'Diese Seite gibt es in Abteilungen nicht.',
+    back: 'Zurück zu Abteilungen & Mitglieder',
+  },
   actions: {
     close: 'Schließen',
     panel: 'Mitgliederaktion',

@@ -584,16 +584,16 @@ describe('The default System settings menu', () => {
     return actual.filter((node) => keys.has(key(node)));
   };
 
-  it('orders the default menu without dividers and opens User management first', () => {
+  it('opens User management first and places Departments immediately after it', () => {
     const routes = resolveAppClientContributions(contributions()).routes;
     const nodes = menu(routes);
     const expected = [
       'settingsUsers',
+      'members',
       // Roles and permissions, opening on its first tab.
       'settingsRoles',
       'authenticationSettings',
       'apiKeysSystem',
-      'members',
       ai,
       'notificationSettings',
       'mailSettings',
@@ -705,10 +705,10 @@ describe('The default System settings menu', () => {
     const top = outline(menu(routes)).map(key);
     const expected = [
       'settingsUsers',
+      'members',
       'settingsRoles',
       'authenticationSettings',
       'apiKeysSystem',
-      'members',
       'systemSettings.organization',
       'systemSettings.ai',
       'notificationSettings',

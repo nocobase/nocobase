@@ -44,6 +44,11 @@ const ptBR: DepartmentClientResource = {
     denied:
       'Você não tem permissão para ver os departamentos. Peça acesso a um administrador.',
   },
+  notFound: {
+    title: 'Página não encontrada',
+    description: 'Esta página não existe em Departamentos.',
+    back: 'Voltar para Departamentos e membros',
+  },
   actions: {
     close: 'Fechar',
     panel: 'Ação do membro',

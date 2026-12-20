@@ -42,6 +42,11 @@ const viVN: DepartmentClientResource = {
     denied:
       'Bạn không có quyền xem phòng ban. Hãy liên hệ quản trị viên để được cấp quyền.',
   },
+  notFound: {
+    title: 'Không tìm thấy trang',
+    description: 'Trang này không có trong Phòng ban.',
+    back: 'Quay lại Phòng ban & thành viên',
+  },
   actions: {
     close: 'Đóng',
     panel: 'Thao tác thành viên',

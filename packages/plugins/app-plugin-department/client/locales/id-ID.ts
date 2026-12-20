@@ -42,6 +42,11 @@ const idID: DepartmentClientResource = {
     denied:
       'Anda tidak memiliki izin untuk melihat departemen. Mintalah akses kepada administrator.',
   },
+  notFound: {
+    title: 'Halaman tidak ditemukan',
+    description: 'Halaman ini tidak ada di Departemen.',
+    back: 'Kembali ke Departemen & anggota',
+  },
   actions: {
     close: 'Tutup',
     panel: 'Tindakan anggota',
