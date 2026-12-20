@@ -7,7 +7,7 @@ import {
 /** The plugin's package name, which is also the namespace of its translations. */
 export const CONFIG_PACKAGE = '@nocobase/app-plugin-config';
 
-/** The page grant and the permission resource of Interface and appearance. */
+/** The page grant and the permission resource of Appearance. */
 export const APPEARANCE_PAGE = 'settings.appearance';
 export const APPEARANCE_RESOURCE = 'config.appearance';
 

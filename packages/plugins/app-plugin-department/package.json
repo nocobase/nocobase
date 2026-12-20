@@ -1,0 +1,229 @@
+{
+  "name": "@nocobase/app-plugin-department",
+  "displayName": "Departments",
+  "description": "Provide shared department directory services and extension points",
+  "version": "0.0.1",
+  "type": "module",
+  "prettier": "@nocobase/dev-config/prettier",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nocobase/nocobase.git",
+    "directory": "packages/plugins/app-plugin-department"
+  },
+  "sideEffects": false,
+  "exports": {
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
+    "./server/tokens": {
+      "types": "./server/tokens.ts",
+      "import": "./server/tokens.ts"
+    },
+    "./client": {
+      "types": "./client/index.ts",
+      "import": "./client/index.ts"
+    },
+    "./client/plugin": {
+      "types": "./client/plugin.ts",
+      "import": "./client/plugin.ts"
+    },
+    "./client/providers": {
+      "types": "./client/providers/index.ts",
+      "import": "./client/providers/index.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
+    },
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./server/picker-kit": {
+      "types": "./server/picker-kit.ts",
+      "import": "./server/picker-kit.ts"
+    }
+  },
+  "imports": {
+    "#components/*": "./client/components/*.js",
+    "#hooks/*": "./client/hooks/*.js",
+    "#lib/*": "./client/lib/*.js",
+    "#extensions/*": "./client/extensions/*.js"
+  },
+  "files": [
+    "client",
+    "skills",
+    "dist",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map",
+    "server",
+    "shared",
+    "README.md",
+    "DIRECTORY.md"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./server/tokens": {
+        "types": "./dist/server/tokens.d.ts",
+        "import": "./dist/server/tokens.js"
+      },
+      "./client": {
+        "types": "./dist/client/index.d.ts",
+        "import": "./client/index.ts"
+      },
+      "./client/plugin": {
+        "types": "./dist/client/plugin.d.ts",
+        "import": "./client/plugin.ts"
+      },
+      "./client/providers": {
+        "types": "./dist/client/providers/index.d.ts",
+        "import": "./client/providers/index.ts"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
+      },
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./server/picker-kit": {
+        "types": "./dist/server/picker-kit.d.ts",
+        "import": "./dist/server/picker-kit.js"
+      }
+    },
+    "imports": {
+      "#components/*": "./client/components/*.js",
+      "#hooks/*": "./client/hooks/*.js",
+      "#lib/*": "./client/lib/*.js",
+      "#extensions/*": "./client/extensions/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && nocobase-db-manifests",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --passWithNoTests",
+    "lint": "oxlint --type-aware --deny-warnings && node ./node_modules/@nocobase/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "peerDependencies": {
+    "@base-ui/react": "catalog:",
+    "@nocobase/app-client": "workspace:^",
+    "@nocobase/app-plugin-authentication": "workspace:^",
+    "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-concurrency": "workspace:^",
+    "@nocobase/app-plugin-users": "workspace:^",
+    "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
+    "@nocobase/authorization": "workspace:^",
+    "@nocobase/db": "workspace:^",
+    "@nocobase/i18n": "workspace:^",
+    "@nocobase/service-provider": "workspace:^",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-router": "catalog:"
+  },
+  "devDependencies": {
+    "@nocobase/app-plugin-api-keys": "workspace:*",
+    "@nocobase/app-skills": "workspace:*",
+    "@nocobase/app-testing": "workspace:*",
+    "@nocobase/dev-config": "workspace:*",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "prettier": "catalog:",
+    "shadcn": "catalog:",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
+    "title": {
+      "en-US": "Departments",
+      "zh-CN": "部门"
+    },
+    "description": {
+      "en-US": "Provide shared department directory services and extension points",
+      "zh-CN": "提供部门目录服务和扩展入口"
+    },
+    "ejectable": {
+      "client": {
+        "members": "client/pages/members/index.tsx",
+        "membersDepartmentCreate": "client/pages/members/department-form.tsx",
+        "membersDepartmentRemove": "client/pages/members/remove-department.tsx",
+        "membersDepartment": "client/pages/members/department-form.tsx",
+        "membersAdd": "client/pages/members/add-members.tsx",
+        "membersEdit": "client/pages/members/member-editor.tsx",
+        "membersAction": "client/pages/members/action-panel.tsx",
+        "positions": "client/pages/positions/index.tsx",
+        "positionsCreate": "client/pages/positions/position-form.tsx",
+        "positionsEdit": "client/pages/positions/position-form.tsx",
+        "notFound": "client/pages/not-found/index.tsx",
+        "menuMembers": "client/pages/members/index.tsx",
+        "menuMembersDepartmentCreate": "client/pages/members/department-form.tsx",
+        "menuMembersDepartmentRemove": "client/pages/members/remove-department.tsx",
+        "menuMembersDepartment": "client/pages/members/department-form.tsx",
+        "menuMembersAdd": "client/pages/members/add-members.tsx",
+        "menuMembersEdit": "client/pages/members/member-editor.tsx",
+        "menuMembersAction": "client/pages/members/action-panel.tsx",
+        "menuPositions": "client/pages/positions/index.tsx",
+        "menuPositionsCreate": "client/pages/positions/position-form.tsx",
+        "menuPositionsEdit": "client/pages/positions/position-form.tsx",
+        "menuNotFound": "client/pages/not-found/index.tsx"
+      },
+      "server": {
+        "departmentGetTree": "server/routes/get-tree.ts",
+        "departmentSearchDirectory": "server/routes/search-directory.ts",
+        "departmentListMembers": "server/routes/list-members.ts",
+        "departmentGetMember": "server/routes/get-member.ts",
+        "departmentListPeople": "server/routes/list-people.ts",
+        "departmentGetDepartment": "server/routes/get-department.ts",
+        "departmentListPositions": "server/routes/list-positions.ts",
+        "departmentCreateDepartment": "server/routes/create-department.ts",
+        "departmentUpdateDepartment": "server/routes/update-department.ts",
+        "departmentRemoveDepartment": "server/routes/remove-department.ts",
+        "departmentAddMembers": "server/routes/add-members.ts",
+        "departmentReplaceAssignments": "server/routes/replace-assignments.ts",
+        "departmentCreatePosition": "server/routes/create-position.ts",
+        "departmentUpdatePosition": "server/routes/update-position.ts",
+        "departmentDeletePosition": "server/routes/delete-position.ts",
+        "departmentSyncPrimaryDepartments": "server/routes/sync-primary-departments.ts",
+        "departmentGetMyDepartments": "server/routes/picker/me.ts",
+        "departmentListDepartmentOptions": "server/routes/picker/options.ts",
+        "departmentListDepartmentNames": "server/routes/picker/names.ts",
+        "departmentListPeopleCandidates": "server/routes/picker/candidates.ts"
+      }
+    }
+  },
+  "dependencies": {
+    "hono": "catalog:",
+    "zod": "catalog:"
+  }
+}

@@ -4,10 +4,11 @@ const pagesViVN: MailPagesResource = {
   navigation: {
     mail: 'Hộp thư',
     mailTeam: 'Hộp thư nhóm',
-    mailAccounts: 'Hộp thư của tôi',
+    mailAccounts: 'Cài đặt thư',
     mailAccountsDescription:
       'Kết nối hộp thư của bạn và quản lý chữ ký, mẫu và nhãn.',
     mailSettings: 'Hộp thư',
+    mailAdministration: 'Quản lý thư',
     mailSettingsDescription:
       'Nhà cung cấp thư, trạng thái của từng tài khoản, nhật ký đồng bộ và nhật ký gửi.',
   },
@@ -50,11 +51,11 @@ const pagesViVN: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} cần được kết nối lại: cho đến lúc đó sẽ không đồng bộ hay gửi thư.',
-      reauthorize: 'Kết nối lại trong Hộp thư của tôi',
+      reauthorize: 'Kết nối lại trong Cài đặt thư',
       needsReauthorization: 'Cần ủy quyền lại',
     },
     accounts: {
-      title: 'Hộp thư của tôi',
+      title: 'Cài đặt thư',
       description:
         'Kết nối hộp thư để gửi và nhận thư. Chỉ bạn mới xem được thư của mình; những người có quyền truy cập Hộp thư nhóm có thể đọc nhưng không thể thay đổi.',
       reauthorizationNotice:
@@ -307,7 +308,7 @@ const pagesViVN: MailPagesResource = {
           step2:
             'Thêm một phiên bản trong mail.providers của config.yml như ví dụ dưới đây rồi khởi động lại ứng dụng.',
           step3:
-            'Thành viên kết nối bằng địa chỉ và mật khẩu của chính họ trong Cài đặt cá nhân › Hộp thư của tôi; không lưu bí mật dùng chung ở đây.',
+            'Thành viên kết nối bằng địa chỉ và mật khẩu của chính họ trong Hộp thư › Cài đặt thư; không lưu bí mật dùng chung ở đây.',
           prompt:
             'Thêm nhà cung cấp thư IMAP / SMTP vào ứng dụng NocoBase 3 này:\n- Thêm một phiên bản trong mail.providers của config.yml với type: imap-smtp\n- Điền host, port, secure của imap và smtp theo dịch vụ thư của chúng tôi, giữ bật xác minh chứng chỉ\n- Nếu máy chủ SMTP không lưu thư đã gửi, đặt sentCopyMode: client và sentFolder\nSau đó kiểm tra cấu hình vượt qua kiểm tra khi khởi động.',
         },
@@ -371,7 +372,7 @@ const pagesViVN: MailPagesResource = {
         showRunsOf: 'Nhật ký đồng bộ của {{address}}',
         noMatches: 'Không có tài khoản nào khớp bộ lọc.',
         empty: 'Chưa có thành viên nào kết nối tài khoản.',
-        note: 'Quản trị viên không thể ủy quyền hay xóa tài khoản của thành viên. Thành viên tự kết nối lại tài khoản trong Cài đặt cá nhân › Hộp thư của tôi.',
+        note: 'Quản trị viên không thể ủy quyền hay xóa tài khoản của thành viên. Thành viên tự kết nối lại tài khoản trong Hộp thư › Cài đặt thư.',
       },
       logs: {
         accountFilter: 'Tài khoản: {{address}}',
@@ -482,7 +483,8 @@ const pagesViVN: MailPagesResource = {
           positiveInteger: 'Nhập số nguyên lớn hơn 0.',
           range: 'Nhập số nguyên từ {{min}} đến {{max}}.',
           https: 'Nhập địa chỉ công khai bắt đầu bằng https://.',
-          returnPage: 'Nhập đường dẫn như /main/me/mail hoặc địa chỉ đầy đủ.',
+          returnPage:
+            'Nhập đường dẫn như /main/mail/accounts hoặc địa chỉ đầy đủ.',
           tooLong: 'Nhập tối đa {{max}} ký tự.',
           secretMissing:
             'Chưa lưu Client Secret nên thành viên không thể kết nối. Hãy nhập một giá trị.',

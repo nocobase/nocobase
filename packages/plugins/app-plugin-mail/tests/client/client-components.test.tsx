@@ -21,6 +21,8 @@ import {
   MailSyncPolicyFields,
 } from '../../client/components/index.js';
 import { formatMailListTime } from '../../client/lib/mail-format.js';
+import { getVirtualMailFolders } from '../../client/lib/mail-folders.js';
+import { TooltipProvider } from '../../client/components/ui/tooltip.js';
 import { mailMessageListRow } from '../../shared/message-rows.js';
 import type {
   MailAccountView,
@@ -1011,6 +1013,95 @@ describe('[UI][SEC] mail client components and capability states', () => {
     expect(within(expired).getByText('Needs reauthorization')).toHaveClass(
       'text-muted-foreground',
     );
+  });
+
+  it('keeps every folder in the route sidebar, as icons too, and shows unread inbox mail in red', () => {
+    const names = {
+      inbox: 'Inbox',
+      sent: 'Sent',
+      drafts: 'Drafts',
+      trash: 'Trash',
+      junk: 'Spam',
+      archive: 'Archive',
+    };
+    const sidebar = (collapsed: boolean) => (
+      <MailboxSidebar
+        accountId=''
+        accounts={[
+          {
+            id: 'account-1',
+            userId: 'user-1',
+            provider: { type: 'gmail', name: 'google' },
+            address: 'user@example.com',
+            scopes: [],
+            status: 'active',
+          },
+        ]}
+        folders={getVirtualMailFolders(names)}
+        accountFolderGroups={[
+          {
+            accountId: 'account-1',
+            accountLabel: 'user@example.com',
+            folders: [
+              {
+                id: 'folder-projects',
+                accountId: 'account-1',
+                providerFolderId: 'Projects',
+                type: 'custom',
+                name: 'Projects',
+                kind: 'folder',
+              },
+            ],
+          },
+        ]}
+        collapsed={collapsed}
+        counts={{ inbox: 3, drafts: 2 }}
+        customLabels={[]}
+        labels={{
+          account: 'Account',
+          allAccounts: 'All accounts',
+          unread: 'Unread',
+          starred: 'Starred',
+          folders: 'Folders',
+          accounts: 'Accounts',
+          labels: 'Labels',
+          folderNames: names,
+          systemFolderNames: {
+            allMail: 'All Mail',
+            chat: 'Chats',
+            important: 'Important',
+            starred: 'Starred',
+            unread: 'Unread',
+            personal: 'Personal',
+            social: 'Social',
+            promotions: 'Promotions',
+            updates: 'Updates',
+            forums: 'Forums',
+          },
+        }}
+        onAccountChange={vi.fn()}
+        onFolderChange={vi.fn()}
+        onLabelChange={vi.fn()}
+        onSmartViewChange={vi.fn()}
+        smartView='all'
+        variant='route'
+      />
+    );
+    const { rerender } = render(
+      <TooltipProvider>{sidebar(false)}</TooltipProvider>,
+    );
+    const counts = document.querySelectorAll('[data-slot=mail-folder-count]');
+    expect([...counts].map((count) => count.getAttribute('data-tone'))).toEqual(
+      ['danger', 'muted'],
+    );
+
+    rerender(<TooltipProvider>{sidebar(true)}</TooltipProvider>);
+    for (const name of ['Inbox', 'Sent', 'Drafts', 'Archive', 'Spam', 'Trash'])
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    // An account's own folder keeps its place, named with its account.
+    expect(
+      screen.getByRole('button', { name: 'Projects — user@example.com' }),
+    ).toBeInTheDocument();
   });
 
   it.each([

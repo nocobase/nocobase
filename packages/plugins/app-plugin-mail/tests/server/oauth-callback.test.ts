@@ -47,7 +47,7 @@ describe('Mail OAuth callback route', () => {
     );
     expect(completed.status).toBe(302);
     expect(completed.headers.get('location')).toBe(
-      '/test/me/mail?mailAuthorization=success&mailAccountId=account-1',
+      '/test/mail/accounts?mailAuthorization=success&mailAccountId=account-1',
     );
     expect(completeAuthorization).toHaveBeenCalledWith({
       state: 'state-1',
@@ -76,7 +76,7 @@ describe('Mail OAuth callback route', () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get('location')).toBe(
-        '/test/me/mail?mailAuthorization=failure',
+        '/test/mail/accounts?mailAuthorization=failure',
       );
       expect(completeAuthorization).not.toHaveBeenCalled();
     },
@@ -132,7 +132,7 @@ describe('Mail OAuth callback route', () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(
-      '/test/me/mail?mailAuthorization=failure',
+      '/test/mail/accounts?mailAuthorization=failure',
     );
   });
 
@@ -247,7 +247,7 @@ describe('Mail OAuth callback session', () => {
     );
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(
-      '/test/me/mail?mailAuthorization=failure',
+      '/test/mail/accounts?mailAuthorization=failure',
     );
     // The state is neither consumed nor its code exchanged: both happen only in completeAuthorization.
     expect(completeAuthorization).not.toHaveBeenCalled();

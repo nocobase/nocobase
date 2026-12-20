@@ -10,7 +10,7 @@ export interface MailSettingsTab<TKey extends string> {
 
 /**
  * The tab the page shows, kept in the address's `tab` parameter through the router so a reload or a shared link opens
- * the same tab, such as the personal My mailboxes page returning from an OAuth Provider. Changing tabs replaces the
+ * the same tab, such as Mail settings returning from an OAuth Provider. Changing tabs replaces the
  * history entry instead of adding one, and keeps every other parameter.
  */
 export function useMailPageTab<TKey extends string>(

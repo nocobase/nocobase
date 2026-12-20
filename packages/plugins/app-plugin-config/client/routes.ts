@@ -8,7 +8,7 @@ import { Palette } from 'lucide-react';
 import { APPEARANCE_PAGE_ACCESS } from '../shared/access.js';
 
 /**
- * Interface and appearance, in the Application & appearance category of System settings: what everyone sees of the application, changed
+ * Appearance, in the Application & appearance category of System settings: what everyone sees of the application, changed
  * through `/api/config/appearance`.
  */
 export const appearanceRoutes: AppClientSystemSettingsRoutesContribution =

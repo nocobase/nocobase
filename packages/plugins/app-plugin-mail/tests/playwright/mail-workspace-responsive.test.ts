@@ -756,7 +756,7 @@ test('wide three-column layout retains built-in compose, sync, links and applica
     0,
   );
   await expect(
-    page.getByRole('link', { name: 'My mailboxes', exact: true }),
+    page.getByRole('link', { name: 'Mail settings', exact: true }),
   ).toHaveAttribute('href', '/main/mail/accounts');
   await page
     .getByRole('button', { name: 'Application action', exact: true })

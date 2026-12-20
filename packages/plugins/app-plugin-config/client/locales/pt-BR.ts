@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const ptBR: ConfigClientResource = {
   access: {
-    settings: { appearance: 'Interface e aparência' },
+    settings: { appearance: 'Aparência' },
     actions: { read: 'Ver', manage: 'Alterar' },
   },
   common: { loading: 'Carregando' },
@@ -45,7 +45,7 @@ const ptBR: ConfigClientResource = {
   },
   sections: {
     client: {
-      title: 'Interface e aparência',
+      title: 'Aparência',
       description:
         'Defina o nome do aplicativo, as imagens da marca, a aparência padrão e o layout de navegação.',
     },

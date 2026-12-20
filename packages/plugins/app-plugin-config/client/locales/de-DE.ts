@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const deDE: ConfigClientResource = {
   access: {
-    settings: { appearance: 'Oberfläche und Erscheinungsbild' },
+    settings: { appearance: 'Erscheinungsbild' },
     actions: { read: 'Ansehen', manage: 'Ändern' },
   },
   common: { loading: 'Wird geladen' },
@@ -46,7 +46,7 @@ const deDE: ConfigClientResource = {
   },
   sections: {
     client: {
-      title: 'Oberfläche und Erscheinungsbild',
+      title: 'Erscheinungsbild',
       description:
         'Legen Sie Anwendungsname, Markenbilder, Standarddarstellung und Navigationslayout fest.',
     },

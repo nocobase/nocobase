@@ -4,9 +4,10 @@ const pagesZhCN: MailPagesResource = {
   navigation: {
     mail: '邮箱',
     mailTeam: '团队邮箱',
-    mailAccounts: '我的邮箱',
+    mailAccounts: '邮箱设置',
     mailAccountsDescription: '连接你的邮箱，管理签名、模板和标签。',
     mailSettings: '邮箱',
+    mailAdministration: '邮箱管理',
     mailSettingsDescription: '邮件服务商、各账号状态、同步日志和发送日志。',
   },
   access: {
@@ -48,11 +49,11 @@ const pagesZhCN: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} 需要重新连接，在此之前不会同步或发送邮件。',
-      reauthorize: '前往我的邮箱重新连接',
+      reauthorize: '前往邮箱设置重新连接',
       needsReauthorization: '需要重新授权',
     },
     accounts: {
-      title: '我的邮箱',
+      title: '邮箱设置',
       description:
         '连接邮箱即可收发邮件。拥有团队邮箱查看权限的成员可以阅读你的邮件；拥有处理权限的成员还可以将其标记已读、星标或归档。',
       reauthorizationNotice:
@@ -296,7 +297,7 @@ const pagesZhCN: MailPagesResource = {
           step2:
             '按下方示例在 config.yml 的 mail.providers 下新增实例，重启应用。',
           step3:
-            '成员在 个人设置 › 我的邮箱 中用自己的邮箱地址和密码连接，这里不保存共享密钥。',
+            '成员在 邮箱 › 邮箱设置 中用自己的邮箱地址和密码连接，这里不保存共享密钥。',
           prompt:
             '在这个 NocoBase 3 应用中接入 IMAP / SMTP 邮件服务商：\n- 在 config.yml 的 mail.providers 下新增实例，type: imap-smtp\n- 按我们邮件服务的实际情况填写 imap、smtp 的 host、port、secure，保持证书校验开启\n- 如果 SMTP 服务器不保存已发送邮件，设置 sentCopyMode: client 和 sentFolder\n改完后检查配置能通过启动校验。',
         },
@@ -356,7 +357,7 @@ const pagesZhCN: MailPagesResource = {
         showRunsOf: '{{address}} 的同步日志',
         noMatches: '没有符合筛选条件的账号。',
         empty: '还没有成员连接账号。',
-        note: '管理员无法授权或移除成员的账号。成员需在 个人设置 › 我的邮箱 中自行重新连接。',
+        note: '管理员无法授权或移除成员的账号。成员需在 邮箱 › 邮箱设置 中自行重新连接。',
       },
       logs: {
         accountFilter: '账号：{{address}}',
@@ -461,7 +462,7 @@ const pagesZhCN: MailPagesResource = {
           positiveInteger: '请输入大于 0 的整数。',
           range: '请输入 {{min}} 到 {{max}} 的整数。',
           https: '请输入以 https:// 开头的公网地址。',
-          returnPage: '请输入路径，如 /main/me/mail，或完整地址。',
+          returnPage: '请输入路径，如 /main/mail/accounts，或完整地址。',
           tooLong: '最多输入 {{max}} 个字符。',
           secretMissing: '尚未保存 Client Secret，成员无法连接。请填写。',
         },

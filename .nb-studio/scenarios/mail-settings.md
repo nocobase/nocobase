@@ -148,7 +148,7 @@ function: Mail settings and operations
   {
     "key": "mail-settings.empty-providers",
     "title": "An administrator adds the first mail Provider",
-    "expected": "Before any Provider exists the table says there is none yet. Add Provider opens a dialog for IMAP / SMTP, Gmail or Microsoft 365; after Save the Provider is listed and members can choose it in Personal settings › My mailboxes without a restart. A name in use and missing fields are refused below their field."
+    "expected": "Before any Provider exists the table says there is none yet. Add Provider opens a dialog for IMAP / SMTP, Gmail or Microsoft 365; after Save the Provider is listed and members can choose it in Mailboxes › Mail settings without a restart. A name in use and missing fields are refused below their field."
   },
   {
     "key": "mail-settings.filter-accounts",

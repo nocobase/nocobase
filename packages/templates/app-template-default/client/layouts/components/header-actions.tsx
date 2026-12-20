@@ -4,7 +4,6 @@ import {
   resolveHeaderActionsMenu,
   useHeaderActions,
   type AppClientBadge,
-  type AppClientBadgeTone,
   type AppClientBadgeHook,
   type AppClientNavigationVisibility,
   type AppClientRegisteredHeaderAction,
@@ -301,15 +300,15 @@ function MoreActions({
     (sum, action) => sum + badgeCount(badges[action.name]),
     0,
   );
-  // The strongest tone among the hidden actions' counts.
-  const shown = actions
-    .map((action) => badges[action.name])
-    .filter((badge) => badgeCount(badge) > 0);
-  const tone: AppClientBadgeTone = shown.some(
-    (badge) => badge?.tone === 'urgent',
-  )
-    ? 'urgent'
-    : shown.some((badge) => badge?.tone === 'attention')
+  const tones = new Set(
+    actions
+      .filter((action) => badgeCount(badges[action.name]) > 0)
+      .map((action) => badges[action.name]?.tone),
+  );
+  // The most urgent tone among the actions it holds.
+  const tone = tones.has('danger')
+    ? 'danger'
+    : tones.has('attention')
       ? 'attention'
       : 'default';
   return (
@@ -438,7 +437,7 @@ function CornerBadge({
   tone,
 }: {
   readonly count: number;
-  readonly tone: AppClientBadgeTone;
+  readonly tone: NonNullable<AppClientBadge['tone']>;
 }): ReactElement {
   return (
     // ui-component-exception: an 11 px count badge on an icon button; text-xs would overflow its 18 px circle
@@ -448,8 +447,8 @@ function CornerBadge({
       data-tone={tone}
       className={cn(
         'pointer-events-none absolute -top-1.5 -right-1.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full px-1 text-[0.6875rem] leading-none font-medium tabular-nums ring-2 ring-background',
-        tone === 'urgent'
-          ? 'bg-destructive text-primary-foreground'
+        tone === 'danger'
+          ? 'bg-destructive text-background'
           : tone === 'attention'
             ? 'bg-primary text-primary-foreground'
             : 'bg-muted-foreground text-background',

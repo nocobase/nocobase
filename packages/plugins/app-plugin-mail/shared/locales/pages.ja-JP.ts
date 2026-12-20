@@ -4,10 +4,11 @@ const pagesJaJP: MailPagesResource = {
   navigation: {
     mail: 'メールボックス',
     mailTeam: 'チームメールボックス',
-    mailAccounts: 'マイメールボックス',
+    mailAccounts: 'メール設定',
     mailAccountsDescription:
       'メールボックスを接続し、署名、テンプレート、ラベルを管理します。',
     mailSettings: 'メールボックス',
+    mailAdministration: 'メール管理',
     mailSettingsDescription:
       'メールプロバイダー、各アカウントの状態、同期ログと送信ログ。',
   },
@@ -50,11 +51,11 @@ const pagesJaJP: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} を再接続する必要があります。再接続するまで同期も送信も行われません。',
-      reauthorize: 'マイメールボックスで再接続',
+      reauthorize: 'メール設定で再接続',
       needsReauthorization: '再認証が必要',
     },
     accounts: {
-      title: 'マイメールボックス',
+      title: 'メール設定',
       description:
         'メールボックスを接続すると、メールを送受信できます。あなたのメールはあなただけが見られます。チームメールボックスの権限を持つ人は変更せずに閲覧できます。',
       reauthorizationNotice:
@@ -308,7 +309,7 @@ const pagesJaJP: MailPagesResource = {
           step2:
             '下の例のように config.yml の mail.providers にインスタンスを追加し、アプリケーションを再起動します。',
           step3:
-            'メンバーは 個人設定 › マイメールボックス で自分のメールアドレスとパスワードを使って接続します。共有シークレットはここに保存されません。',
+            'メンバーは メールボックス › メール設定 で自分のメールアドレスとパスワードを使って接続します。共有シークレットはここに保存されません。',
           prompt:
             'この NocoBase 3 アプリケーションに IMAP / SMTP メールプロバイダーを追加してください：\n- config.yml の mail.providers に type: imap-smtp のインスタンスを追加する\n- 当社のメールサービスに合わせて imap と smtp の host、port、secure を設定し、証明書の検証はオンのままにする\n- SMTP サーバーが送信済みメールを保存しない場合は sentCopyMode: client と sentFolder を設定する\n変更後、設定が起動時の検証を通ることを確認してください。',
         },
@@ -372,7 +373,7 @@ const pagesJaJP: MailPagesResource = {
         showRunsOf: '{{address}} の同期ログ',
         noMatches: '条件に一致するアカウントはありません。',
         empty: 'まだアカウントを接続したメンバーはいません。',
-        note: '管理者はメンバーのアカウントを認証または削除できません。メンバーは 個人設定 › マイメールボックス で自分のアカウントを再接続します。',
+        note: '管理者はメンバーのアカウントを認証または削除できません。メンバーは メールボックス › メール設定 で自分のアカウントを再接続します。',
       },
       logs: {
         accountFilter: 'アカウント：{{address}}',
@@ -485,7 +486,7 @@ const pagesJaJP: MailPagesResource = {
           range: '{{min}}～{{max}} の整数を入力してください。',
           https: 'https:// で始まる公開アドレスを入力してください。',
           returnPage:
-            '/main/me/mail のようなパス、または完全なアドレスを入力してください。',
+            '/main/mail/accounts のようなパス、または完全なアドレスを入力してください。',
           tooLong: '{{max}} 文字以内で入力してください。',
           secretMissing:
             'Client Secret が保存されていないため、メンバーは接続できません。入力してください。',

@@ -1,7 +1,6 @@
 import {
   badgeCount,
   type AppClientBadge,
-  type AppClientBadgeTone,
   type AppClientRouteIcon,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -108,6 +107,8 @@ export function NavigationBadgesProvider({
 
 const noBadge = (): AppClientBadge | undefined => undefined;
 
+type DeclaredTone = NonNullable<AppClientBadge['tone']>;
+
 /**
  * The entry's count: the one the layout passes for it, else the one its route declares. The declared hook is called on
  * every render either way, so the hooks of an entry stay the same while the layout's counts come and go.
@@ -115,7 +116,7 @@ const noBadge = (): AppClientBadge | undefined => undefined;
 function useNavigationBadge(item: RouteNavigationItem): {
   readonly count: number;
   readonly live: boolean;
-  readonly tone: AppClientBadgeTone;
+  readonly tone: DeclaredTone;
   readonly text: string;
 } {
   const useDeclaredBadge = item.route.navigation?.badge ?? noBadge;
@@ -457,8 +458,8 @@ function EntryBadge({
 }: {
   readonly count: number;
   readonly live: boolean;
-  /** A declared badge's tone: `attention` on the primary color, `urgent` on the destructive one. */
-  readonly tone: AppClientBadgeTone;
+  /** A declared badge's tone: `attention` on the primary color, `danger` in red. */
+  readonly tone: DeclaredTone;
   readonly text: string;
   readonly dot: boolean;
   /** The row also has a disclosure arrow at its end, so the count sits left of it. */
@@ -477,7 +478,7 @@ function EntryBadge({
         <span
           aria-hidden
           data-slot='navigation-badge-dot'
-          className={`pointer-events-none absolute top-1 right-1 size-2 rounded-full ${tone === 'urgent' ? 'bg-destructive' : 'bg-primary'} ${live ? PULSE : ''}`}
+          className={`pointer-events-none absolute top-1 right-1 size-2 rounded-full ${tone === 'danger' && !live ? 'bg-destructive' : 'bg-primary'} ${live ? PULSE : ''}`}
         />
       )}
     </>
@@ -496,7 +497,7 @@ function SubEntryBadge({
 }: {
   readonly count: number;
   readonly live: boolean;
-  readonly tone: AppClientBadgeTone;
+  readonly tone: DeclaredTone;
   readonly text: string;
 }): ReactElement {
   return (
@@ -513,18 +514,18 @@ function SubEntryBadge({
 
 const PULSE = 'animate-pulse motion-reduce:animate-none';
 
-/** The colors of an entry's count: work under way, a declared `attention` or `urgent` tone, or a neutral count. */
+/** The colors of an entry's count: work under way, a declared `attention` or `danger` tone, or a neutral count. */
 function badgeTone({
   live,
   tone,
 }: {
   readonly live: boolean;
-  readonly tone: AppClientBadgeTone;
+  readonly tone: DeclaredTone;
 }): string {
   if (live)
     return 'gap-1 rounded-full bg-primary/10 px-1.5 text-primary dark:bg-primary/20';
-  if (tone === 'urgent')
-    return 'rounded-full bg-destructive px-1.5 text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground';
+  if (tone === 'danger')
+    return 'rounded-full bg-destructive/10 px-1.5 text-destructive peer-hover/menu-button:text-destructive peer-data-active/menu-button:text-destructive dark:bg-destructive/20';
   if (tone === 'attention')
     return 'rounded-full bg-primary px-1.5 text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground';
   return 'rounded-full bg-foreground/8 px-1.5 dark:bg-foreground/15';

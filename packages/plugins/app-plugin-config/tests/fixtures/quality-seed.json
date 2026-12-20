@@ -43,7 +43,7 @@
     {
       "on": ["POST /api/config/appearance/assets"],
       "access": "resource:config.appearance manage",
-      "reason": "Uploading a brand image changes nothing until the settings are saved, but only people who may change Interface and appearance may store one; a caller without a session is refused before the body is read."
+      "reason": "Uploading a brand image changes nothing until the settings are saved, but only people who may change Appearance may store one; a caller without a session is refused before the body is read."
     },
     {
       "on": ["GET /api/config/appearance/assets/{file}"],

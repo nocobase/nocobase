@@ -1,0 +1,1466 @@
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { DirectoryDouble } from '../fixtures/api-double/directory.js';
+import { demoSeed } from '../fixtures/api-double/seed.js';
+
+import {
+  answerDirectory,
+  MEMBERS,
+  refusal,
+  renderDepartmentPage,
+} from '../helpers/client.js';
+
+/** Opens a department field and picks `name` from the dialog. */
+async function chooseDepartment(field: HTMLElement, name: string) {
+  await userEvent.click(field);
+  await userEvent.click(await screen.findByRole('option', { name }));
+}
+
+/** Sends every member of the department being deleted out of the organization by default. */
+async function leaveAll(drawer: HTMLElement) {
+  await chooseDepartment(
+    within(drawer).getByRole('button', { name: 'Set for all' }),
+    'Leave the organization',
+  );
+}
+
+/** Opens the people picker of a field named `label`. */
+async function openPeople(drawer: HTMLElement, label: RegExp) {
+  await userEvent.click(within(drawer).getByRole('button', { name: label }));
+  return screen.findByRole('dialog', { name: 'Choose people' });
+}
+
+const table = () => screen.findByRole('table');
+const rowOf = async (name: string) =>
+  waitFor(() =>
+    within(screen.getByRole('table')).getByText(name).closest('tr')!,
+  );
+const dialog = () => screen.findByRole('dialog');
+/** The drawer once its data loaded: it replaces its loading state with a new panel, so look it up by its content. */
+const drawerWith = (text: string) =>
+  waitFor(() => {
+    const found = screen
+      .getAllByRole('dialog')
+      .find((panel) => within(panel).queryByText(text));
+    if (!found) throw new Error(`No panel shows ${text}`);
+    return found;
+  });
+
+describe('Departments & members', () => {
+  // A mouse close of a panel holds the still pointer until it moves; the next test starts with a pointer that moved.
+  afterEach(() =>
+    document
+      .querySelectorAll('[data-slot="route-overlay-pointer-hold"]')
+      .forEach((hold) => hold.remove()),
+  );
+
+  it('lists everyone with the three counts, filters the unassigned and narrows to a department', async () => {
+    await renderDepartmentPage(MEMBERS);
+    await rowOf('Avery Collins');
+    expect(screen.getByRole('link', { name: 'Job titles' })).toBeTruthy();
+    const riley = await rowOf('Riley Parker');
+    // Several assignments are listed in one row, the primary first.
+    expect(within(riley).getByText('Operations/Legal Affairs')).toBeTruthy();
+    expect(screen.getByText('People: 60')).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Unassigned/ }));
+    await waitFor(() => expect(screen.getByText('People: 2')).toBeTruthy());
+    expect(within(await table()).getByText('Yael Boyd')).toBeTruthy();
+
+    await userEvent.click(
+      screen.getByRole('treeitem', { name: 'Research & Development' }),
+    );
+    const head = await rowOf('Morgan Reed');
+    expect(within(head).getByText('Head')).toBeTruthy();
+    await waitFor(() => expect(screen.getByText('People: 19')).toBeTruthy());
+    await userEvent.click(screen.getByRole('switch'));
+    await waitFor(() => expect(screen.getByText('People: 1')).toBeTruthy());
+  });
+
+  it('reads twenty members a page by default and keeps a page size the address asks for', async () => {
+    const { calls } = await renderDepartmentPage(MEMBERS);
+    await rowOf('Avery Collins');
+    expect(within(await table()).getAllByRole('row')).toHaveLength(21);
+    expect(screen.getByText('Page 1 of 3')).toBeTruthy();
+    expect(
+      (screen.getByLabelText('Rows per page') as HTMLSelectElement).value,
+    ).toBe('20');
+    expect(
+      screen.getByRole('button', { name: 'Go to first page' }),
+    ).toHaveProperty('disabled', true);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Go to last page' }),
+    );
+    await waitFor(() => expect(screen.getByText('Page 3 of 3')).toBeTruthy());
+    expect(
+      calls.filter((call) => call.path === 'departments/members').at(-1)?.query,
+    ).toMatchObject({ page: '3', pageSize: '20' });
+  });
+
+  it('keeps ten members a page when the address asks for it', async () => {
+    const { calls } = await renderDepartmentPage(`${MEMBERS}?pageSize=10`);
+    await rowOf('Avery Collins');
+    expect(within(await table()).getAllByRole('row')).toHaveLength(11);
+    expect(screen.getByText('Page 1 of 6')).toBeTruthy();
+    expect(
+      (screen.getByLabelText('Rows per page') as HTMLSelectElement).value,
+    ).toBe('10');
+    expect(
+      calls.filter((call) => call.path === 'departments/members').at(-1)?.query,
+    ).toMatchObject({ pageSize: '10' });
+  });
+
+  it('finds people by name and shows only the chosen person', async () => {
+    await renderDepartmentPage(MEMBERS);
+    await rowOf('Avery Collins');
+    await userEvent.type(
+      screen.getByLabelText('Search departments, names or usernames'),
+      'riley',
+    );
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /^Riley Parker riley\.parker/,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Showing Riley Parker')).toBeTruthy(),
+    );
+    expect(within(await table()).getAllByRole('row')).toHaveLength(2);
+  });
+
+  it('is read-only without department.manage and refuses without department.read', async () => {
+    const reader = await renderDepartmentPage(MEMBERS, { actions: ['read'] });
+    await rowOf('Avery Collins');
+    expect(screen.queryByRole('button', { name: 'Add department' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();
+    expect(screen.queryByLabelText(/More actions for/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'View Avery Collins' }),
+    ).toBeTruthy();
+    reader.rendered.unmount();
+
+    await renderDepartmentPage(MEMBERS, { actions: [] });
+    expect(await screen.findByText('No access')).toBeTruthy();
+  });
+
+  it('adds a department under the selected one after checking its name', async () => {
+    const { rendered, calls } = await renderDepartmentPage(
+      `${MEMBERS}/departments/new?department=d-rd`,
+    );
+    const drawer = await drawerWith('Research & Development');
+    const name = within(drawer).getByLabelText(/Name/);
+    await userEvent.type(name, 'Ops/Support');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    expect(
+      within(drawer).getByText('Department names cannot contain "/"'),
+    ).toBeTruthy();
+
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Platform Engineering');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(drawer).findByText(
+        'A department named "Platform Engineering" already exists under this parent',
+      ),
+    ).toBeTruthy();
+
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Robotics');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(rendered.toasts().map((toast) => toast.title)).toContain(
+      'Department added',
+    );
+    expect(
+      calls.findLast(
+        (call) => call.method === 'POST' && call.path === 'departments',
+      )?.json,
+    ).toEqual({ name: 'Robotics', parentId: 'd-rd' });
+    // The new department is selected in the tree.
+    expect(
+      await screen.findByRole('treeitem', {
+        name: 'Research & Development/Robotics',
+        selected: true,
+      }),
+    ).toBeTruthy();
+  });
+
+  it('shows the reporting loop a new head would create', async () => {
+    await renderDepartmentPage(`${MEMBERS}/departments/d-ops-legal`, {
+      answer: (call) =>
+        call.method === 'PATCH'
+          ? refusal(400, 'REPORTING_CYCLE', {
+              chain: ['Riley Parker', 'Elliot Flores', 'Riley Parker'],
+            })
+          : undefined,
+    });
+    await screen.findByDisplayValue('Legal Affairs');
+    const drawer = await dialog();
+    await userEvent.type(within(drawer).getByLabelText(/Name/), ' Office');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    expect(
+      await within(drawer).findByText(
+        'This would create a reporting loop: Riley Parker → Elliot Flores → Riley Parker',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('does not open Delete for a department with sub-departments', async () => {
+    const { rendered } = await renderDepartmentPage(
+      `${MEMBERS}?department=d-rd`,
+    );
+    await rowOf('Morgan Reed');
+    await userEvent.click(
+      screen.getAllByLabelText('More actions for Research & Development')[0]!,
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Delete' }),
+    );
+    expect(rendered.toasts().map((toast) => toast.title)).toContain(
+      'Move or delete the sub-departments first',
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens Edit and Delete of the department whose tree menu was used, on the first click', async () => {
+    await renderDepartmentPage(MEMBERS);
+    await rowOf('Avery Collins');
+    for (const [action, title] of [
+      ['Edit', 'Department details'],
+      ['Delete', 'Delete "Human Resources"'],
+    ] as const) {
+      await userEvent.click(
+        screen.getByLabelText('More actions for Human Resources'),
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: action }),
+      );
+      // The panel is about Human Resources once its data arrives, not about the department the row would select.
+      const panel = await waitFor(() => {
+        const found = screen.getByRole('dialog', { name: title });
+        // Edit shows the name in its field, Delete in its title.
+        expect(
+          within(found).queryByDisplayValue('Human Resources') ??
+            within(found).queryByText('Delete "Human Resources"'),
+        ).not.toBeNull();
+        return found;
+      });
+      await userEvent.click(
+        await within(panel).findByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+  });
+
+  it('deletes a department once every member has somewhere to go, and reloads when members changed', async () => {
+    let changed = true;
+    const { rendered, directory } = await renderDepartmentPage(
+      `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`,
+      {
+        answer: (call) => {
+          if (call.path.endsWith('/remove') && changed) {
+            changed = false;
+            return refusal(409, 'MEMBERS_CHANGED');
+          }
+          return undefined;
+        },
+      },
+    );
+    const drawer = await drawerWith('Devon McDonald');
+    const remove = within(drawer).getByRole('button', { name: 'Delete' });
+    expect(remove.hasAttribute('disabled')).toBe(true);
+    expect(
+      within(drawer).getByText('Choose where the remaining 3 go'),
+    ).toBeTruthy();
+
+    // Everyone leaves by default; one person moves to Finance instead.
+    await leaveAll(drawer);
+    await chooseDepartment(
+      within(drawer).getByRole('button', { name: 'Where Ellis Cruz goes' }),
+      'Finance',
+    );
+    expect(
+      within(drawer).getByText('Total 3, 1 set individually'),
+    ).toBeTruthy();
+
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Delete' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    // The first attempt finds the members changed: the panel reloads and asks again.
+    await waitFor(() =>
+      expect(rendered.toasts().map((toast) => toast.title)).toContain(
+        'Members have changed. Review where they go again',
+      ),
+    );
+    const again = await drawerWith('Devon McDonald');
+    await leaveAll(again);
+    await userEvent.click(
+      within(again).getByRole('button', { name: 'Delete' }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Delete',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(rendered.toasts().map((toast) => toast.title)).toContain(
+      'Department deleted',
+    );
+    expect(directory.recordDispositions.get('d-ops-hr')).toEqual({
+      mode: 'transfer',
+      departmentId: 'd-ops',
+    });
+    expect(
+      screen.queryByRole('treeitem', { name: 'Operations/Human Resources' }),
+    ).toBeNull();
+  });
+
+  it('adds people who are not yet in the department with a position and head mark', async () => {
+    const { rendered, calls } = await renderDepartmentPage(
+      `${MEMBERS}/add?department=d-ops-it`,
+    );
+    const drawer = await drawerWith('IT');
+    const picker = await openPeople(drawer, /People/);
+    await userEvent.click(
+      within(picker).getByRole('button', { name: /^Unassigned/ }),
+    );
+    await userEvent.click(
+      await within(picker).findByRole('checkbox', { name: /^Yael Boyd/ }),
+    );
+    await userEvent.click(
+      within(picker).getByRole('button', { name: 'Confirm' }),
+    );
+    await userEvent.click(
+      within(drawer).getByRole('checkbox', { name: 'Yael Boyd is a head' }),
+    );
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(rendered.toasts().map((toast) => toast.title)).toContain(
+      'Members added: 1',
+    );
+    expect(
+      calls.find((call) => call.path.endsWith('/addMembers'))?.json,
+    ).toEqual({
+      members: [{ userId: 'u-59', positionId: null, isLeader: true }],
+    });
+  });
+
+  it('blocks people already in the target department whatever scope the picker browses', async () => {
+    const { calls } = await renderDepartmentPage(
+      `${MEMBERS}/add?department=d-ops-it`,
+    );
+    const drawer = await drawerWith('IT');
+    const picker = await openPeople(drawer, /People/);
+    // Browsing IT itself: its three members are all marked and disabled, so Select all has nothing left to take.
+    await userEvent.click(within(picker).getByRole('button', { name: /^IT/ }));
+    for (const name of ['Noel Webb', 'Oakley Simpson', 'Phoenix Stevens']) {
+      const box = await within(picker).findByRole('checkbox', {
+        name: new RegExp(`^${name}`),
+      });
+      expect(box.closest('label')?.textContent).toContain(
+        'Already in this department',
+      );
+    }
+    expect(
+      within(picker).queryByRole('button', { name: /^Select all/ }),
+    ).toBeNull();
+    expect(within(picker).getByText('Selected: 0')).toBeTruthy();
+    // Browsing another department marks only the people who are in IT too.
+    await userEvent.click(
+      within(picker).getByRole('button', { name: /^Finance/ }),
+    );
+    await userEvent.click(
+      await within(picker).findByRole('checkbox', { name: /^Jules Gomez/ }),
+    );
+    await userEvent.click(
+      within(picker).getByRole('button', { name: 'Confirm' }),
+    );
+    // The browsing scope never decides which department the people join.
+    expect(
+      calls.some(
+        (call) =>
+          call.path === 'departments/people' &&
+          call.query?.scope === 'department' &&
+          call.query?.departmentId === 'd-ops-finance',
+      ),
+    ).toBe(true);
+
+    // Switching the target to Finance, where Jules already is, flags the row and holds the request back.
+    await chooseDepartment(
+      within(drawer).getByRole('button', { name: 'Department' }),
+      'Finance',
+    );
+    expect(
+      await within(drawer).findByText(
+        'Remove the people already in this department before adding (1)',
+      ),
+    ).toBeTruthy();
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Add' }));
+    expect(calls.some((call) => call.path.endsWith('/addMembers'))).toBe(false);
+  });
+
+  it('reads further pages of people and keeps the selection', async () => {
+    await renderDepartmentPage(`${MEMBERS}/add?department=d-ops-it`);
+    const drawer = await drawerWith('IT');
+    const picker = await openPeople(drawer, /People/);
+    await userEvent.click(
+      await within(picker).findByRole('checkbox', { name: /^Alex Myers/ }),
+    );
+    expect(
+      within(picker).queryByRole('checkbox', { name: /^Zion Mason/ }),
+    ).toBeNull();
+    await userEvent.click(
+      within(picker).getByRole('button', { name: 'Load more' }),
+    );
+    await userEvent.click(
+      await within(picker).findByRole('checkbox', { name: /^Zion Mason/ }),
+    );
+    expect(within(picker).getByText('Selected: 2')).toBeTruthy();
+    expect(
+      within(picker).queryByRole('button', { name: 'Load more' }),
+    ).toBeNull();
+  });
+
+  it('names at most ten chosen people, applies the rest, and clears them all', async () => {
+    const { calls } = await renderDepartmentPage(
+      `${MEMBERS}/add?department=d-ops-it`,
+    );
+    const drawer = await drawerWith('IT');
+    const picker = await openPeople(drawer, /People/);
+    await userEvent.click(
+      await within(picker).findByRole('button', { name: /^Select all/ }),
+    );
+    const chosen = Number(
+      /Selected: (\d+)/.exec(picker.textContent ?? '')?.[1] ?? 0,
+    );
+    expect(chosen).toBeGreaterThan(10);
+    expect(
+      within(picker).getAllByRole('button', { name: /^Remove / }),
+    ).toHaveLength(10);
+    expect(within(picker).getByText(`and ${chosen - 10} more`)).toBeTruthy();
+    // Clearing empties hidden choices too, and the checkboxes follow.
+    await userEvent.click(
+      within(picker).getByRole('button', { name: 'Clear all' }),
+    );
+    expect(within(picker).getByText('Selected: 0')).toBeTruthy();
+    expect(
+      within(picker)
+        .getAllByRole('checkbox')
+        .some((box) => box.getAttribute('aria-checked') === 'true'),
+    ).toBe(false);
+    expect(
+      within(picker).getByRole('button', { name: 'Clear all' }),
+    ).toHaveProperty('disabled', true);
+    // Choosing again after clearing works, and every chosen person is applied, named or not.
+    await userEvent.click(
+      within(picker).getByRole('button', { name: /^Select all/ }),
+    );
+    await userEvent.click(
+      within(picker).getByRole('button', { name: 'Confirm' }),
+    );
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Add' }));
+    await waitFor(() =>
+      expect(
+        calls.find((call) => call.path.endsWith('/addMembers'))?.json,
+      ).toBeTruthy(),
+    );
+    const sent = calls.find((call) => call.path.endsWith('/addMembers'))
+      ?.json as { members: unknown[] };
+    expect(sent.members).toHaveLength(chosen);
+  });
+
+  it('edits a member: removing the primary department makes the next one primary', async () => {
+    const { calls } = await renderDepartmentPage(`${MEMBERS}/users/u-06`);
+    const drawer = await drawerWith('riley.parker');
+    await userEvent.click(
+      await within(drawer).findByRole('button', { name: 'Remove Operations' }),
+    );
+    expect(
+      within(drawer)
+        .getByRole('radio', { name: 'Legal Affairs is the primary department' })
+        .getAttribute('aria-checked'),
+    ).toBe('true');
+    await userEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      calls.find((call) => call.path.endsWith('/replaceAssignments'))?.json,
+    ).toEqual({
+      assignments: [
+        {
+          departmentId: 'd-ops-legal',
+          positionId: 'p-19',
+          isPrimary: true,
+          isLeader: true,
+        },
+      ],
+    });
+  });
+
+  it('asks before discarding unsaved member changes', async () => {
+    await renderDepartmentPage(`${MEMBERS}/users/u-06`);
+    const drawer = await drawerWith('riley.parker');
+    await userEvent.click(
+      await within(drawer).findByRole('checkbox', {
+        name: 'Head of Legal Affairs',
+      }),
+    );
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: 'Cancel' }),
+    );
+    const question = await screen.findByRole('alertdialog');
+    expect(within(question).getByText('Discard unsaved changes?')).toBeTruthy();
+    await userEvent.click(
+      within(question).getByRole('button', { name: 'Cancel' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Edit "Riley Parker"' }),
+    ).toBeTruthy();
+  });
+
+  describe('on a phone', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('switches departments from the bar and shows people as cards', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      await renderDepartmentPage(MEMBERS);
+      const cards = await screen.findByRole('list', { name: 'Members' });
+      expect(
+        within(cards).getAllByText('Executive Office').length,
+      ).toBeGreaterThan(0);
+      expect(screen.queryByRole('table')).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Switch department' }),
+      );
+      const sheet = await screen.findByRole('dialog');
+      await userEvent.click(
+        within(sheet).getByRole('treeitem', {
+          name: 'Operations/Legal Affairs',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() =>
+        expect(screen.getAllByText('People: 1').length).toBe(2),
+      );
+      expect(
+        within(screen.getByRole('list', { name: 'Members' })).getByText(
+          'Additional',
+        ),
+      ).toBeTruthy();
+    });
+    it('opens Edit and Delete from the department menu in the switcher, on the first tap', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      await renderDepartmentPage(MEMBERS);
+      await screen.findByRole('list', { name: 'Members' });
+      for (const [action, title] of [
+        ['Edit', 'Department details'],
+        ['Delete', 'Delete "Human Resources"'],
+      ] as const) {
+        await userEvent.click(
+          screen.getByRole('button', { name: 'Switch department' }),
+        );
+        const sheet = await screen.findByRole('dialog');
+        await userEvent.click(
+          within(sheet).getByLabelText('More actions for Human Resources'),
+        );
+        await userEvent.click(
+          await screen.findByRole('button', { name: action }),
+        );
+        expect(await screen.findByRole('dialog', { name: title })).toBeTruthy();
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      }
+    });
+    it('closes the department menu, then the switcher, with two presses of Escape', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      await renderDepartmentPage(MEMBERS);
+      await screen.findByRole('list', { name: 'Members' });
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Switch department' }),
+      );
+      const sheet = await screen.findByRole('dialog', { name: 'Departments' });
+      within(sheet).getByLabelText('More actions for Human Resources').focus();
+      await userEvent.keyboard('{Enter}');
+      expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull(),
+      );
+      expect(screen.getByRole('dialog', { name: 'Departments' })).toBeTruthy();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+  });
+
+  describe('review regressions', () => {
+    it('waits for typing to pause before searching and never shows results for older words', async () => {
+      const { calls } = await renderDepartmentPage(MEMBERS);
+      await rowOf('Avery Collins');
+      const box = screen.getByLabelText(
+        'Search departments, names or usernames',
+      );
+      await userEvent.type(box, 'r');
+      // The first character alone sends nothing yet.
+      expect(calls.some((call) => call.path === 'departments/search')).toBe(
+        false,
+      );
+      await userEvent.type(box, 'iley');
+      await screen.findByRole('button', {
+        name: /^Riley Parker riley\.parker/,
+      });
+      expect(
+        calls
+          .filter((call) => call.path === 'departments/search')
+          .map((call) => call.query?.q),
+      ).toEqual(['riley']);
+      // Changing the words hides the old results at once, before the new search answers.
+      await userEvent.type(box, 'x');
+      expect(
+        screen.queryByRole('button', { name: /^Riley Parker riley\.parker/ }),
+      ).toBeNull();
+      expect(await screen.findAllByText('No matches')).toHaveLength(2);
+    });
+
+    it('keeps Include sub-departments off and explained for a department without any', async () => {
+      await renderDepartmentPage(`${MEMBERS}?department=d-ops-legal`);
+      await rowOf('Riley Parker');
+      const toggle = screen.getByRole('switch');
+      expect(toggle.hasAttribute('data-disabled')).toBe(true);
+      expect(screen.getByText('No sub-departments')).toBeTruthy();
+      await userEvent.click(
+        screen.getByRole('treeitem', { name: 'Research & Development' }),
+      );
+      await rowOf('Morgan Reed');
+      expect(screen.getByRole('switch').hasAttribute('data-disabled')).toBe(
+        false,
+      );
+    });
+
+    it('loads the members of a large department once per page and retries a failed page without losing choices', async () => {
+      const seed = demoSeed();
+      const extra = Array.from({ length: 70 }, (_, index) => ({
+        id: `x-${index + 10}`,
+        name: `Temp Worker ${index + 10}`,
+        username: `temp.${index + 10}`,
+        disabled: false,
+      }));
+      const directory = new DirectoryDouble({
+        ...seed,
+        people: [...seed.people, ...extra],
+        assignments: [
+          ...seed.assignments,
+          ...extra.map((person, index) => ({
+            id: `xa-${index + 10}`,
+            userId: person.id,
+            departmentId: 'd-ops-hr',
+            positionId: null,
+            isPrimary: true,
+            isLeader: false,
+          })),
+        ],
+      });
+      let failFirst = true;
+      let failSecond = true;
+      const { calls } = await renderDepartmentPage(
+        `${MEMBERS}/departments/d-ops-hr/remove?department=d-ops-hr`,
+        {
+          directory,
+          answer: (call) => {
+            if (call.path !== 'departments/members') return undefined;
+            if (call.query?.page === '1' && failFirst) {
+              failFirst = false;
+              return new Response(null, { status: 500 });
+            }
+            if (call.query?.page === '2' && failSecond) {
+              failSecond = false;
+              return new Response(null, { status: 500 });
+            }
+            // The retried page answers slowly, so a second click arrives while it loads.
+            if (call.query?.page === '2')
+              return new Promise((resolve) => {
+                setTimeout(() => resolve(undefined), 200);
+              }).then(() => answerDirectory(directory, call));
+            return undefined;
+          },
+        },
+      );
+      // The first page failed: no destinations can be chosen until it loads.
+      const failed = await drawerWith(
+        'The members of this department could not be loaded',
+      );
+      expect(
+        within(failed).queryByRole('button', { name: 'Set for all' }),
+      ).toBeNull();
+      await userEvent.click(
+        within(failed).getByRole('button', { name: 'Retry' }),
+      );
+      const drawer = await drawerWith('Devon McDonald');
+      await chooseDepartment(
+        within(drawer).getByRole('button', {
+          name: 'Where Devon McDonald goes',
+        }),
+        'Finance',
+      );
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Load more (50 of 73)' }),
+      );
+      const retry = await within(drawer).findByRole('button', {
+        name: 'Could not load more members. Try again',
+      });
+      // A double click on the retry asks for the page once more, not twice.
+      await userEvent.dblClick(retry);
+      await within(drawer).findByText('Temp Worker 79');
+      expect(
+        calls.filter(
+          (call) =>
+            call.path === 'departments/members' && call.query?.page === '2',
+        ),
+      ).toHaveLength(2);
+      expect(within(drawer).getAllByText('Temp Worker 30')).toHaveLength(1);
+      expect(
+        within(drawer).getByText('Total 73, 1 set individually'),
+      ).toBeTruthy();
+    });
+
+    it('chooses the position someone else created meanwhile instead of failing', async () => {
+      const directory = new DirectoryDouble(demoSeed());
+      const { rendered } = await renderDepartmentPage(`${MEMBERS}/users/u-06`, {
+        directory,
+        answer: (call) => {
+          // Another administrator creates "Auditor" between this person's search and their Enter.
+          if (call.method === 'POST' && call.path === 'departments/positions') {
+            directory.createPosition('Auditor');
+            return refusal(409, 'POSITION_NAME_TAKEN', { name: 'Auditor' });
+          }
+          return undefined;
+        },
+      });
+      const drawer = await drawerWith('riley.parker');
+      await userEvent.click(
+        await within(drawer).findByRole('button', {
+          name: 'Job title in Operations',
+        }),
+      );
+      const search = await screen.findByLabelText('Search job titles');
+      await userEvent.type(search, 'Auditor{Enter}');
+      await waitFor(() =>
+        expect(rendered.toasts().map((toast) => toast.title)).toContain(
+          '"Auditor" already exists and was chosen',
+        ),
+      );
+      expect(
+        within(drawer).getByRole('button', { name: 'Job title in Operations' })
+          .textContent,
+      ).toContain('Auditor');
+
+      // A disabled position of that name is not chosen.
+      await userEvent.click(
+        within(drawer).getByRole('button', {
+          name: 'Job title in Legal Affairs',
+        }),
+      );
+      await userEvent.type(
+        await screen.findByLabelText('Search job titles'),
+        'Intern',
+      );
+      await screen.findByRole('option', { name: /Intern/ });
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(rendered.toasts().map((toast) => toast.title)).toContain(
+          'The job title "Intern" is disabled',
+        ),
+      );
+    });
+
+    it('returns to the list under a business menu path and from an unknown action', async () => {
+      const path = '/hr/departments/members';
+      await renderDepartmentPage(`${path}/users/u-06?department=d-ops`, {
+        membersPath: path,
+      });
+      const drawer = await drawerWith('riley.parker');
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      // Still on the list, with the selected department kept.
+      expect(
+        await screen.findByRole('treeitem', {
+          name: 'Operations',
+          selected: true,
+        }),
+      ).toBeTruthy();
+
+      await renderDepartmentPage(`${path}/actions/unknown`, {
+        membersPath: path,
+      });
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect((await screen.findAllByRole('table')).length).toBeGreaterThan(0);
+    });
+
+    it('opens its drawers when an application embeds it on a route of its own from the public entry', async () => {
+      const path = '/team';
+      await renderDepartmentPage(path, { membersPath: path, embedded: true });
+      await rowOf('Avery Collins');
+      // The module's tabs belong to System settings, not to the application's page.
+      expect(screen.queryByRole('link', { name: 'Job titles' })).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add members' }),
+      );
+      expect(await screen.findByRole('dialog')).toBeTruthy();
+
+      await renderDepartmentPage(path, {
+        membersPath: path,
+        embedded: true,
+        actions: [],
+      });
+      expect(await screen.findByText('No access')).toBeTruthy();
+    });
+  });
+
+  describe('actions other plugins add', () => {
+    it('titles the drawer with the action and gives it one close button that returns to the list', async () => {
+      const panel = (name: string) => () => <p>{name} body</p>;
+      for (const [key, title] of [
+        ['titled', 'Import people'],
+        ['plain', 'Member action'],
+      ]) {
+        await renderDepartmentPage(`${MEMBERS}/actions/${key}`, {
+          memberListActions: [
+            {
+              key: 'titled',
+              order: 1,
+              render: () => null,
+              Title: () => 'Import people',
+              Panel: panel('titled'),
+            },
+            {
+              key: 'plain',
+              order: 2,
+              render: () => null,
+              Panel: panel('plain'),
+            },
+          ],
+        });
+        const drawer = await screen.findByRole('dialog', { name: title });
+        expect(within(drawer).getByText(`${key} body`)).toBeTruthy();
+        expect(within(drawer).getAllByRole('heading')).toHaveLength(1);
+        const close = within(drawer).getAllByRole('button', { name: 'Close' });
+        expect(close).toHaveLength(1);
+        await userEvent.click(close[0]);
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        cleanup();
+      }
+    });
+
+    it('returns focus to the entry after a mouse closes the panel, without hovering what the panel uncovered', async () => {
+      await renderDepartmentPage(MEMBERS, {
+        memberListActions: [
+          {
+            key: 'import',
+            order: 1,
+            render: ({ open }) => (
+              <button type='button' onClick={open}>
+                Import people
+              </button>
+            ),
+            Title: () => 'Import people',
+            Panel: () => <p>import body</p>,
+          },
+        ],
+      });
+      await rowOf('Avery Collins');
+      const entry = screen.getByRole('button', { name: 'Import people' });
+      const held = () =>
+        document.querySelector('[data-slot="route-overlay-pointer-hold"]');
+
+      // A browser reports a mouse click as a pointer event of type `mouse`; user-event leaves the type empty.
+      const mouseClose = async () => {
+        const drawer = await screen.findByRole('dialog', {
+          name: 'Import people',
+        });
+        fireEvent(
+          within(drawer).getByRole('button', { name: 'Close' }),
+          new PointerEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            detail: 1,
+            pointerType: 'mouse',
+          }),
+        );
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(entry));
+      };
+
+      await userEvent.click(entry);
+      await mouseClose();
+      // The still pointer hovers nothing until it moves.
+      expect(held()).not.toBeNull();
+      await userEvent.pointer({
+        target: held()!,
+        coords: { clientX: 400, clientY: 400 },
+      });
+      expect(held()).toBeNull();
+
+      // A click before the pointer moves reaches what the hold covers.
+      await userEvent.click(entry);
+      await mouseClose();
+      document.elementFromPoint = () => entry;
+      try {
+        fireEvent.click(held()!);
+      } finally {
+        Reflect.deleteProperty(document, 'elementFromPoint');
+      }
+      expect(held()).toBeNull();
+      await screen.findByRole('dialog', { name: 'Import people' });
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+      // A click the browser does not report as a mouse, such as a tap, gets no hold.
+      await userEvent.click(entry);
+      await userEvent.click(
+        within(
+          await screen.findByRole('dialog', { name: 'Import people' }),
+        ).getByRole('button', { name: 'Close' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(held()).toBeNull();
+
+      // Escape needs no hold.
+      await userEvent.click(entry);
+      const drawer = await screen.findByRole('dialog', {
+        name: 'Import people',
+      });
+      expect(within(drawer).getByText('import body')).toBeTruthy();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(entry));
+      expect(held()).toBeNull();
+    });
+
+    /** Lets a test move the window across the phone width; `resize` waits for the list drawn for that width. */
+    const stubWindowWidth = () => {
+      let phone = false;
+      const listeners = new Set<() => void>();
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        get matches() {
+          return phone && query.includes('max-width');
+        },
+        media: query,
+        addEventListener: (_: string, listener: () => void) =>
+          listeners.add(listener),
+        removeEventListener: (_: string, listener: () => void) =>
+          listeners.delete(listener),
+      }));
+      return async (toPhone: boolean, list = true) => {
+        phone = toPhone;
+        act(() => listeners.forEach((listener) => listener()));
+        if (!list) return;
+        // The list sits behind the open panel, hidden from the accessibility tree.
+        await (toPhone
+          ? screen.findByRole('list', { name: 'Members', hidden: true })
+          : screen.findByRole('table', { hidden: true }));
+      };
+    };
+
+    it('keeps an open panel and its focus while the window switches between the desktop and the phone layout', async () => {
+      const resize = stubWindowWidth();
+      try {
+        await renderDepartmentPage(MEMBERS, {
+          memberListActions: [
+            {
+              key: 'import',
+              order: 1,
+              render: ({ open }) => (
+                <button type='button' onClick={open}>
+                  Import
+                </button>
+              ),
+              Title: () => 'Import people',
+              Panel: () => <input aria-label='Chosen file' />,
+            },
+          ],
+        });
+        await rowOf('Avery Collins');
+        await userEvent.click(screen.getByRole('button', { name: 'Import' }));
+        const drawer = await screen.findByRole('dialog', {
+          name: 'Import people',
+        });
+        const field = within(drawer).getByLabelText('Chosen file');
+        await userEvent.type(field, 'people.xlsx');
+        for (const toPhone of [true, false]) {
+          await resize(toPhone);
+          const current = screen.getByLabelText('Chosen file');
+          expect(current).toBe(field);
+          expect((current as HTMLInputElement).value).toBe('people.xlsx');
+          expect(document.activeElement).toBe(current);
+        }
+        // The list drew its entry again for each width; closing returns to the one shown now.
+        await resize(true);
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() =>
+          expect(document.activeElement).toBe(
+            screen.getByRole('button', { name: 'Import' }),
+          ),
+        );
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+    it('returns focus to the search box, keeping the query, when a phone search hid the entry the panel opened from', async () => {
+      const resize = stubWindowWidth();
+      try {
+        await renderDepartmentPage(MEMBERS, {
+          memberListActions: [
+            {
+              key: 'import',
+              order: 1,
+              render: ({ open }) => (
+                <button type='button' onClick={open}>
+                  Import
+                </button>
+              ),
+              Title: () => 'Import people',
+              Panel: ({ close }) => (
+                <button type='button' onClick={close}>
+                  Cancel
+                </button>
+              ),
+            },
+          ],
+        });
+        await rowOf('Avery Collins');
+        await userEvent.type(
+          screen.getByRole('searchbox', {
+            name: 'Search departments, names or usernames',
+          }),
+          'Human',
+        );
+        const closes: Record<string, (drawer: HTMLElement) => void> = {
+          mouse: (drawer) =>
+            fireEvent(
+              within(drawer).getByRole('button', { name: 'Close' }),
+              new PointerEvent('click', {
+                bubbles: true,
+                cancelable: true,
+                detail: 1,
+                pointerType: 'mouse',
+              }),
+            ),
+          cancel: (drawer) =>
+            fireEvent.click(
+              within(drawer).getByRole('button', { name: 'Cancel' }),
+            ),
+          escape: () =>
+            fireEvent.keyDown(document.activeElement!, { key: 'Escape' }),
+        };
+        for (const [way, close] of Object.entries(closes)) {
+          // The desktop keeps the entry beside the search results; the phone shows the results in place of the toolbar.
+          await resize(false, false);
+          await userEvent.click(
+            await screen.findByRole('button', { name: 'Import' }),
+          );
+          const drawer = await screen.findByRole('dialog', {
+            name: 'Import people',
+          });
+          await resize(true, false);
+          await waitFor(() =>
+            expect(
+              screen.queryByRole('button', { name: 'Import', hidden: true }),
+            ).toBeNull(),
+          );
+          close(drawer);
+          await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+          const search = screen.getByRole('searchbox', {
+            name: 'Search departments, names or usernames',
+          });
+          await waitFor(() =>
+            expect({ way, focus: document.activeElement }).toEqual({
+              way,
+              focus: search,
+            }),
+          );
+          expect((search as HTMLInputElement).value).toBe('Human');
+          document
+            .querySelector('[data-slot="route-overlay-pointer-hold"]')
+            ?.remove();
+        }
+
+        // Back on the desktop the entry is shown again, and closing returns to it.
+        await resize(false, false);
+        const entry = await screen.findByRole('button', { name: 'Import' });
+        await userEvent.click(entry);
+        await screen.findByRole('dialog', { name: 'Import people' });
+        await userEvent.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(entry));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
+  describe('choosing departments and people', () => {
+    it('adds a department to a member only after one is chosen, and cancelling changes nothing', async () => {
+      const { calls } = await renderDepartmentPage(`${MEMBERS}/users/u-06`);
+      const drawer = await drawerWith('riley.parker');
+      await within(drawer).findByRole('button', { name: 'Remove Operations' });
+      const rows = () =>
+        within(drawer).getAllByRole('button', { name: /^Remove / });
+      expect(rows()).toHaveLength(2);
+
+      // The dialog opens at once; Cancel leaves the form untouched.
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Add department' }),
+      );
+      let picker = await screen.findByRole('dialog', {
+        name: 'Choose a department',
+      });
+      // A department the person is already in stays listed, dimmed with its reason, and cannot be chosen.
+      const legal = await within(picker).findByRole('option', {
+        name: /^Legal Affairs/,
+      });
+      expect(legal.getAttribute('aria-disabled')).toBe('true');
+      expect(legal.textContent).toContain('Already in this department');
+      await userEvent.click(legal);
+      expect(
+        screen.getByRole('dialog', { name: 'Choose a department' }),
+      ).toBeTruthy();
+      await userEvent.click(
+        within(picker).getByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Choose a department' }),
+        ).toBeNull(),
+      );
+      expect(rows()).toHaveLength(2);
+
+      // Choosing one adds its row, ready to save.
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Add department' }),
+      );
+      picker = await screen.findByRole('dialog', {
+        name: 'Choose a department',
+      });
+      await userEvent.click(
+        await within(picker).findByRole('option', { name: /^Finance/ }),
+      );
+      await waitFor(() => expect(rows()).toHaveLength(3));
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const saved = calls.find((call) =>
+        call.path.endsWith('/replaceAssignments'),
+      )!.json as { assignments: { departmentId: string }[] };
+      expect(saved.assignments.map((row) => row.departmentId)).toEqual([
+        'd-ops',
+        'd-ops-legal',
+        'd-ops-finance',
+      ]);
+    });
+
+    it('dims the department itself and its sub-departments as a parent, with the reason, and keeps the parent on Cancel', async () => {
+      await renderDepartmentPage(`${MEMBERS}/departments/d-rd?department=d-rd`);
+      const drawer = (
+        await screen.findByDisplayValue('Research & Development')
+      ).closest<HTMLElement>('[role=dialog]')!;
+      const parent = within(drawer).getByRole('button', {
+        name: 'Parent department',
+      });
+      expect(parent.textContent).toContain('No parent department');
+      await userEvent.click(parent);
+      const picker = await screen.findByRole('dialog', {
+        name: 'Choose a department',
+      });
+      for (const name of ['Research & Development', 'Platform Engineering']) {
+        const option = await within(picker).findByRole('option', {
+          name: new RegExp(`^${name}`),
+        });
+        expect(option.getAttribute('aria-disabled')).toBe('true');
+        expect(option.textContent).toContain(
+          'Cannot choose this department or its sub-departments',
+        );
+      }
+      await userEvent.click(
+        within(picker).getByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', { name: 'Choose a department' }),
+        ).toBeNull(),
+      );
+      expect(parent.textContent).toContain('No parent department');
+      await chooseDepartment(parent, 'Operations');
+      expect(parent.textContent).toContain('Operations');
+    });
+
+    it('shows the names of people it only knows by ID, reading them with an accepted page size', async () => {
+      // A head no list or picker has shown yet: only the department details name the ID.
+      const seed = demoSeed();
+      const directory = new DirectoryDouble({
+        ...seed,
+        people: [
+          ...seed.people,
+          {
+            id: 'u-quiet',
+            name: 'Quinn Archer',
+            username: 'quinn.archer',
+            disabled: false,
+          },
+        ],
+        assignments: [
+          ...seed.assignments,
+          {
+            id: 'a-quiet',
+            userId: 'u-quiet',
+            departmentId: 'd-ops-it',
+            positionId: null,
+            isPrimary: true,
+            isLeader: true,
+          },
+        ],
+      });
+      const { calls } = await renderDepartmentPage(
+        `${MEMBERS}/departments/d-ops-it`,
+        {
+          directory,
+          // The details answer with the head's ID but without a name the page could remember.
+          answer: (call) =>
+            call.method === 'GET' && call.path === 'departments/d-ops-it'
+              ? {
+                  data: {
+                    ...directory.department('d-ops-it'),
+                    leaders: [{ id: 'u-quiet', name: '', disabled: false }],
+                  },
+                }
+              : undefined,
+        },
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Heads' }).textContent,
+        ).toContain('Quinn Archer'),
+      );
+      const lookups = calls.filter(
+        (call) =>
+          call.path === 'departments/members' &&
+          call.query?.userId === 'u-quiet',
+      );
+      expect(lookups.length).toBeGreaterThan(0);
+      expect(lookups.every((call) => call.query?.pageSize === '10')).toBe(true);
+    });
+  });
+
+  describe('when the organization has no department', () => {
+    const noDepartments = () =>
+      new DirectoryDouble({
+        ...demoSeed(),
+        departments: [],
+        assignments: [],
+      });
+    const emptyHeading = () =>
+      screen.findByRole('heading', { name: 'No departments yet' });
+    /** The department form once it shows its fields. */
+    const formDrawer = () =>
+      waitFor(() => {
+        const found = screen.getByRole('dialog');
+        within(found).getByRole('button', { name: 'Cancel' });
+        return found;
+      });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('offers the first department in place of the tree and the list, and comes back when it is deleted', async () => {
+      const { calls } = await renderDepartmentPage(MEMBERS, {
+        directory: noDepartments(),
+        answer: (call) =>
+          call.method === 'POST' &&
+          call.path === 'departments' &&
+          (call.json as { name?: string }).name === 'Broken'
+            ? refusal(500, 'INTERNAL')
+            : undefined,
+      });
+      await emptyHeading();
+      expect(
+        screen.getByText('Add the first department, then add people to it.'),
+      ).toBeTruthy();
+      // The header and the tabs stay; the tree, the filters and the member list give way to the box.
+      expect(screen.getByRole('link', { name: 'Job titles' })).toBeTruthy();
+      expect(screen.queryByRole('tree')).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();
+
+      // Cancelling leaves the box as it was.
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add department' }),
+      );
+      let drawer = await formDrawer();
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Cancel' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(await emptyHeading()).toBeTruthy();
+
+      // A save that fails keeps the drawer open over the box.
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add department' }),
+      );
+      drawer = await formDrawer();
+      const name = within(drawer).getByLabelText(/Name/);
+      await userEvent.type(name, 'Broken');
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      );
+      await waitFor(() =>
+        expect(
+          calls.some(
+            (call) => call.method === 'POST' && call.path === 'departments',
+          ),
+        ).toBe(true),
+      );
+      expect(screen.getByRole('dialog')).toBe(drawer);
+      // The page under the open drawer is hidden from assistive technology, so look past that.
+      expect(
+        screen.getByRole('heading', {
+          name: 'No departments yet',
+          hidden: true,
+        }),
+      ).toBeTruthy();
+
+      // The first department is a top-level one; once saved the page is the usual tree and list.
+      await userEvent.clear(name);
+      await userEvent.type(name, 'Head Office');
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(
+        calls.findLast(
+          (call) => call.method === 'POST' && call.path === 'departments',
+        )?.json,
+      ).toEqual({ name: 'Head Office', parentId: null });
+      expect(
+        await screen.findByRole('treeitem', { name: 'Head Office' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('heading', { name: 'No departments yet' }),
+      ).toBeNull();
+
+      // Deleting that only department brings the box back.
+      await userEvent.click(
+        screen.getAllByLabelText('More actions for Head Office')[0]!,
+      );
+      await userEvent.click(
+        await screen.findByRole('menuitem', { name: 'Delete' }),
+      );
+      const remove = await drawerWith(
+        'There are no members in this department',
+      );
+      // The only department has no other to take its records, so they are archived.
+      await userEvent.click(
+        within(remove).getByRole('button', { name: 'Archive as read-only' }),
+      );
+      await userEvent.click(
+        await within(remove).findByRole('button', { name: 'Delete' }),
+      );
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', {
+          name: 'Delete',
+        }),
+      );
+      expect(await emptyHeading()).toBeTruthy();
+    });
+
+    it('shows the box without the action to a reader, and keeps a phone layout without overflow', async () => {
+      const reader = await renderDepartmentPage(MEMBERS, {
+        directory: noDepartments(),
+        actions: ['read'],
+      });
+      await emptyHeading();
+      expect(
+        screen.getByText(
+          'No departments have been added yet. Ask someone who manages departments to add them.',
+        ),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Add department' }),
+      ).toBeNull();
+      reader.rendered.unmount();
+
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      await renderDepartmentPage(MEMBERS, { directory: noDepartments() });
+      await emptyHeading();
+      expect(
+        screen.queryByRole('button', { name: 'Switch department' }),
+      ).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add department' }),
+      );
+      expect(await formDrawer()).toBeTruthy();
+    });
+
+    it('keeps the usual page for departments without people, a failed load and an empty filter', async () => {
+      const unstaffed = await renderDepartmentPage(MEMBERS, {
+        directory: new DirectoryDouble({ ...demoSeed(), assignments: [] }),
+      });
+      expect(
+        await screen.findByRole('treeitem', { name: 'Executive Office' }),
+      ).toBeTruthy();
+      await userEvent.click(screen.getByRole('button', { name: /^Assigned/ }));
+      expect(await screen.findByText('No members here yet')).toBeTruthy();
+      expect(
+        screen.queryByRole('heading', { name: 'No departments yet' }),
+      ).toBeNull();
+      unstaffed.rendered.unmount();
+
+      await renderDepartmentPage(MEMBERS, {
+        directory: noDepartments(),
+        answer: (call) =>
+          call.path === 'departments/tree'
+            ? new Response(null, { status: 500 })
+            : undefined,
+      });
+      expect(
+        (await screen.findAllByText('Failed to load')).length,
+      ).toBeGreaterThan(0);
+      expect(
+        screen.queryByRole('heading', { name: 'No departments yet' }),
+      ).toBeNull();
+    });
+  });
+});

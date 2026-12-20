@@ -69,7 +69,7 @@ NocoBase packages may publish Skills under `.agents/skills/`. Current applicatio
 | File storage, disk configuration, or custom drivers            | `@nocobase/drive`                                       |
 | Translated text and language switching                         | `@nocobase/app-plugin-i18n`                             |
 | User administration and application-owned role assignment      | `@nocobase/app-plugin-users`                            |
-| Departments, members, department roles and record scopes       | `@nocobase/app-plugin-organization` (install on demand) |
+| Departments, members, job titles and record scopes             | `@nocobase/app-plugin-department`                       |
 | Live updates, snapshot recovery and replacing business polling | `@nocobase/realtime` (`nocobase-realtime`)              |
 | Reading or writing data, schema changes, migrations            | `@nocobase/db`                                          |
 

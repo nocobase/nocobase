@@ -8,10 +8,10 @@ import type {
 const HEADER_ACTION_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
 
 /**
- * How a badge asks for attention: `default` is a neutral count, `attention` something waiting on the viewer, and
- * `urgent` something that is stuck until the viewer acts, drawn in the destructive color.
+ * How a badge asks for attention: `default` is a neutral count, `attention` something waiting on the viewer, `danger`
+ * something that stops working until the viewer acts, such as an account to reconnect; it is drawn in red.
  */
-export type AppClientBadgeTone = 'default' | 'attention' | 'urgent';
+export type AppClientBadgeTone = 'default' | 'attention' | 'danger';
 
 /** A count shown beside a navigation entry or on a header action. A count of 0 shows nothing. */
 export interface AppClientBadge {

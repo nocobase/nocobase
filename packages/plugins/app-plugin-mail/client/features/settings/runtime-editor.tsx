@@ -365,7 +365,7 @@ export function RuntimeEditor({
                   ? tooLongMessage
                   : t('pages.settings.form.errors.returnPage', {
                       defaultValue:
-                        'Enter a path such as /main/me/mail, or a full address.',
+                        'Enter a path such as /main/mail/accounts, or a full address.',
                     })}
               </FieldError>
             ) : null}
