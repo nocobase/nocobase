@@ -1,5 +1,23 @@
 # @nocobase/app-plugin-routes-example
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 59fc924: Let a route sidebar draw its own content from data with `sidebar.contentLoader`. `@nocobase/app-client` adds the optional `contentLoader` to `route.sidebar`, a lazy loader shaped like `componentLoader` and validated at runtime setup, with the `AppClientRouteSidebarContentProps` and `AppClientRouteSidebarContentLoader` types. The Default template renders the loaded component in place of the menu of the route's children, only once the viewer enters the route and without remounting it across its pages, passing whether the desktop sidebar is collapsed and a callback that closes the phone drawer, showing a Retry when it fails to load, while Back, the primary action, the footer shortcuts and the sidebar footer stay; the footer shortcuts now also follow the entry a page selects with `useNavigationSelection`. The Routes example adds a document library whose sidebar shows a folder tree and labels from its data.
+- e95ecfd: Give a business module its own left sidebar by declaring `sidebar` on its root route in `defineAppRoutes()`. `@nocobase/app-client` adds the `sidebar` route property (`true` or `{ primaryAction, footerItems, backLabel }`, with `routeId` qualified like header actions and validated at runtime setup; rejected on settings routes and inside another sidebar), the `SidebarMenusConfig` type, `useNavigationSelection` for a detail page to name the menu entry to highlight, and `useRouteSidebarActive` for a page to know whether the shell shows its module's sidebar. Inside such a route the Default template swaps the main menu for the route's permission-filtered subtree with Back, the primary action and the footer shortcuts, keeps the route as a single entry in the main menu, remembers the page Back returns to across route sidebars and settings, and adds `sidebarMenus` to `client/config/app-menu.ts` to arrange a route sidebar with the `appMenu` primitives or turn it off. The Routes example adds a request desk that shows the route sidebar in use.
+- Updated dependencies [5178479]
+- Updated dependencies [482bff9]
+- Updated dependencies [98d78bc]
+- Updated dependencies [ccb5801]
+- Updated dependencies [59fc924]
+- Updated dependencies [e95ecfd]
+- Updated dependencies [f45dcee]
+- Updated dependencies [33b859f]
+  - @nocobase/app-client@4.0.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.25
+  - @nocobase/app-plugin-authentication@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

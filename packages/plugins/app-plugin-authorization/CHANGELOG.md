@@ -1,5 +1,29 @@
 # @nocobase/app-plugin-authorization
 
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 2ffe2ab: List System settings permissions in one flat table that follows the settings menu's order, showing the submenu or module above a page as a short path such as `AI › Providers`, searchable by it, and following an application's `systemSettingsMenu` through the new `settingsMenu` field of the page catalog. A submenu a plugin declares at the root with `kind: 'submenu'` is listed with its pages, and an agent's custom actions list System settings in the same order and under the same paths, placed by the new `useSettingsMenuSlots` hook from the settings menu and each action's new `pages` field in `GET /api/agents/actions`, so a member who may not grant a settings page still sees its actions under that page. Operations in every permission editor now wrap by their own width instead of a fixed four-column grid, risk and status tags no longer break inside, the Enter page column keeps its title on one line, and the role list gives the role name its own line.
+
+### Patch Changes
+
+- 4e41770: Let a host show a row of the API key permission table on request: `KeyPermissionEditor` takes `reveal` and `PermissionEditor` takes `revealObjects`, which open Business operations, clear the search or reset the filter only when it hides the row, and unfold its group, keeping what is set.
+- 27f5398: Pickers for users, role members, data rule subjects, system key owners and the keys checked in Permission check now list 20 at a time and load more on request, and a new system key names its default owner instead of showing a user ID.
+- Updated dependencies [5964de1]
+- Updated dependencies [5178479]
+- Updated dependencies [482bff9]
+- Updated dependencies [98d78bc]
+- Updated dependencies [ccb5801]
+- Updated dependencies [59fc924]
+- Updated dependencies [e95ecfd]
+- Updated dependencies [f45dcee]
+- Updated dependencies [33b859f]
+  - @nocobase/audit@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.25
+  - @nocobase/app-plugin-authentication@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

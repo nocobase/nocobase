@@ -1,5 +1,17 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.25
+
+### Minor Changes
+
+- 98d78bc: A configuration validator can read what the deployment alone sets with `context.deployed(path)`, the value from `config.yml` and the environment before a store override or a code default applies, so it can check the deployment's own settings even where a value saved at runtime replaces them.
+- f45dcee: Support one-off schedule runs, overlap protection, queue counts and optional schedule management through the shared jobs service.
+
+### Patch Changes
+
+- Updated dependencies [f45dcee]
+  - @nocobase/jobs@3.0.0-beta.2
+
 ## 5.0.0-beta.24
 
 ### Minor Changes
