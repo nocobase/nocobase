@@ -22,7 +22,7 @@ export interface DepartmentPerson {
 }
 export interface UserDepartment extends DepartmentSummary, AssignmentInput {
   assignmentId: string;
-  position: { id: string; name: string } | null;
+  jobTitle: { id: string; name: string } | null;
 }
 export interface ReadOptions {
   connection?: DatabaseConnection;
@@ -99,7 +99,7 @@ export interface SuperiorEdges {
 export interface DirectoryDraft {
   assignments: Map<string, readonly AssignmentInput[]>;
   departments: Map<string, DepartmentSummary>;
-  positions: Map<string, { name: string; enabled: boolean }>;
+  jobTitles: Map<string, { name: string; enabled: boolean }>;
   superiorEdges: Map<string, Map<string, readonly string[]>>;
 }
 export interface MemberEditor {

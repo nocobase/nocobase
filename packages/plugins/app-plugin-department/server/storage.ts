@@ -32,7 +32,7 @@ function dayStart(day: string): Date {
   if (startDay(start) !== day) fail('INVALID_INPUT', { startedAt: day });
   return start;
 }
-export interface Position {
+export interface JobTitle {
   id: string;
   name: string;
   enabled: boolean;
@@ -208,7 +208,7 @@ export async function saveAssignments(
   for (const userId of new Set([...old.keys(), ...draft.assignments.keys()])) {
     const previous = new Map(old.get(userId)?.map((r) => [r.departmentId, r]));
     for (const row of draft.assignments.get(userId) ?? []) {
-      const { departmentId, isLeader, isPrimary, positionId } = row;
+      const { departmentId, isLeader, isPrimary, jobTitleId } = row;
       const prior = previous.get(departmentId);
       previous.delete(departmentId);
       // A start is compared and written by day; an existing assignment without one keeps its stored start.
@@ -221,11 +221,11 @@ export async function saveAssignments(
         !restart &&
         prior.isLeader === isLeader &&
         prior.isPrimary === isPrimary &&
-        prior.positionId === positionId
+        prior.jobTitleId === jobTitleId
       )
         continue;
       changed.add(userId);
-      const values = { departmentId, isLeader, isPrimary, positionId };
+      const values = { departmentId, isLeader, isPrimary, jobTitleId };
       if (!prior)
         insert.push({
           ...values,

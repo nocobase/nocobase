@@ -24,7 +24,7 @@ export interface MyDepartment {
   path: string;
   isPrimary: boolean;
   isLeader: boolean;
-  positionName: string | null;
+  jobTitleName: string | null;
 }
 export interface DepartmentOption {
   id: string;
@@ -50,7 +50,7 @@ export async function myDepartments(
     ...summary(job, nodes),
     isPrimary: job.isPrimary,
     isLeader: job.isLeader,
-    positionName: job.position?.name ?? null,
+    jobTitleName: job.jobTitle?.name ?? null,
   }));
 }
 

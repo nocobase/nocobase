@@ -12,9 +12,9 @@ import {
   DepartmentField,
 } from '../../components/fields.js';
 import {
-  PositionSelect,
-  type PositionValue,
-} from '../../components/position-select.js';
+  JobTitleSelect,
+  type JobTitleValue,
+} from '../../components/job-title-select.js';
 import { RouteDrawer } from '../../components/route-drawer.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
@@ -30,17 +30,17 @@ import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import { ErrorBar, OverlayFooter } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
 
-/** One row of the editor: a department of the person, with its position and marks. */
+/** One row of the editor: a department of the person, with its job title and marks. */
 interface Row {
   readonly key: string;
   readonly departmentId: string;
-  readonly position: PositionValue | null;
+  readonly jobTitle: JobTitleValue | null;
   readonly isPrimary: boolean;
   readonly isLeader: boolean;
 }
 
 /**
- * Edit "<person>" (`users/:userId`): every current department of one person, with position, primary department and
+ * Edit "<person>" (`users/:userId`): every current department of one person, with job title, primary department and
  * head, saved as a whole. Sections other plugins register (`memberEditorSections`) render below, such as Enterprise's
  * reporting line. A viewer without `department.manage` sees the same read-only.
  */
@@ -95,11 +95,11 @@ function Editor({
       member.assignments.map((assignment) => ({
         key: assignment.id,
         departmentId: assignment.departmentId,
-        position: assignment.positionId
+        jobTitle: assignment.jobTitleId
           ? {
-              id: assignment.positionId,
-              name: assignment.positionName ?? '',
-              enabled: assignment.positionEnabled,
+              id: assignment.jobTitleId,
+              name: assignment.jobTitleName ?? '',
+              enabled: assignment.jobTitleEnabled,
             }
           : null,
         isPrimary: assignment.isPrimary,
@@ -113,7 +113,7 @@ function Editor({
   }));
   const [extensionsDirty, setExtensionsDirty] = useState(false);
   const [error, setError] = useState<DepartmentError>();
-  const [failedPosition, setFailedPosition] = useState<string>();
+  const [failedJobTitle, setFailedJobTitle] = useState<string>();
   const [pending, setPending] = useState(false);
   const keyRef = useRef(0);
   const dirty =
@@ -140,9 +140,9 @@ function Editor({
       const rest = current.filter((row) => row.key !== key);
       // Removing the primary department makes the first remaining one primary.
       if (rest.length && !rest.some((row) => row.isPrimary))
-        return rest.map((row, position) => ({
+        return rest.map((row, jobTitle) => ({
           ...row,
-          isPrimary: position === 0,
+          isPrimary: jobTitle === 0,
         }));
       return rest;
     });
@@ -154,7 +154,7 @@ function Editor({
       {
         key: `new-${keyRef.current}`,
         departmentId,
-        position: null,
+        jobTitle: null,
         isPrimary: current.length === 0,
         isLeader: false,
       },
@@ -162,13 +162,13 @@ function Editor({
   };
   const submit = async () => {
     setError(undefined);
-    setFailedPosition(undefined);
+    setFailedJobTitle(undefined);
     setPending(true);
     try {
       await api.replaceAssignments(member.user.id, {
         assignments: rows.map((row) => ({
           departmentId: row.departmentId,
-          positionId: row.position?.id ?? null,
+          jobTitleId: row.jobTitle?.id ?? null,
           isPrimary: row.isPrimary,
           isLeader: row.isLeader,
         })),
@@ -179,9 +179,9 @@ function Editor({
       back();
     } catch (failure) {
       const described = describeError(failure);
-      // The service names the disabled position; the rows that chose it are the ones to fix.
-      setFailedPosition(
-        described.reason === 'POSITION_DISABLED' &&
+      // The service names the disabled job title; the rows that chose it are the ones to fix.
+      setFailedJobTitle(
+        described.reason === 'JOB_TITLE_DISABLED' &&
           typeof described.metadata.name === 'string'
           ? described.metadata.name
           : undefined,
@@ -206,23 +206,23 @@ function Editor({
         }}
       />
     );
-  const positionCell = (row: Row) =>
+  const jobTitleCell = (row: Row) =>
     readOnly ? (
       <span>
-        {row.position?.name ?? '—'}
-        {row.position && !row.position.enabled ? (
+        {row.jobTitle?.name ?? '—'}
+        {row.jobTitle && !row.jobTitle.enabled ? (
           <span className='ms-1 text-xs text-muted-foreground'>
-            ({t('position.disabledSuffix')})
+            ({t('jobTitle.disabledSuffix')})
           </span>
         ) : null}
       </span>
     ) : (
-      <PositionSelect
-        aria-label={t('member.positionOf', { name: name(row.departmentId) })}
-        value={row.position}
+      <JobTitleSelect
+        aria-label={t('member.jobTitleOf', { name: name(row.departmentId) })}
+        value={row.jobTitle}
         canCreate
-        invalid={!!failedPosition && row.position?.name === failedPosition}
-        onChange={(position) => change(row.key, { position })}
+        invalid={!!failedJobTitle && row.jobTitle?.name === failedJobTitle}
+        onChange={(jobTitle) => change(row.key, { jobTitle })}
       />
     );
   const leaderCell = (row: Row) => (
@@ -298,7 +298,7 @@ function Editor({
                 {!mobile ? (
                   <li className='grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.5rem_4.5rem_2rem] items-center gap-3 bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                     <span>{t('members.columns.department')}</span>
-                    <span>{t('members.columns.position')}</span>
+                    <span>{t('members.columns.jobTitle')}</span>
                     <span>{t('member.primary')}</span>
                     <span>{t('member.leader')}</span>
                     <span className='sr-only'>{t('common.actions')}</span>
@@ -311,15 +311,15 @@ function Editor({
                       key={row.key}
                       className={cn(
                         'space-y-2 p-3',
-                        !!failedPosition &&
-                          row.position?.name === failedPosition &&
+                        !!failedJobTitle &&
+                          row.jobTitle?.name === failedJobTitle &&
                           'bg-destructive/5',
                       )}
                     >
                       {departmentCell(row)}
                       <div className='flex items-center gap-3'>
                         <div className='min-w-0 flex-1'>
-                          {positionCell(row)}
+                          {jobTitleCell(row)}
                         </div>
                         <label className='flex min-h-11 items-center gap-1 text-sm'>
                           <RadioGroupItem
@@ -343,13 +343,13 @@ function Editor({
                       key={row.key}
                       className={cn(
                         'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_4.5rem_4.5rem_2rem] items-center gap-3 px-3 py-2',
-                        !!failedPosition &&
-                          row.position?.name === failedPosition &&
+                        !!failedJobTitle &&
+                          row.jobTitle?.name === failedJobTitle &&
                           'bg-destructive/5',
                       )}
                     >
                       {departmentCell(row)}
-                      {positionCell(row)}
+                      {jobTitleCell(row)}
                       <RadioGroupItem
                         value={row.key}
                         aria-label={t('member.primaryOf', {
@@ -371,7 +371,7 @@ function Editor({
             userId={member.user.id}
             assignments={rows.map((row) => ({
               departmentId: row.departmentId,
-              positionId: row.position?.id ?? null,
+              jobTitleId: row.jobTitle?.id ?? null,
               isPrimary: row.isPrimary,
               isLeader: row.isLeader,
             }))}

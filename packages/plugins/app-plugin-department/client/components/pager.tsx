@@ -15,7 +15,7 @@ import { NativeSelect } from './ui/native-select.js';
 
 /**
  * The footer of a list: the total, the page size, the page and the page buttons; on a phone "N items · Previous / X/Y / Next".
- * `unit` names what is counted ("people" or "positions").
+ * `unit` names what is counted ("people" or "jobTitles").
  */
 export function Pager({
   total,
@@ -30,7 +30,7 @@ export function Pager({
   readonly pageSize: number;
   readonly onPage: (page: number) => void;
   readonly onPageSize: (pageSize: number) => void;
-  readonly unit: 'people' | 'positions';
+  readonly unit: 'people' | 'jobTitles';
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const mobile = useIsMobile();

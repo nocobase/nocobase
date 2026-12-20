@@ -5,7 +5,7 @@ import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { useIsMobile } from '../hooks/use-mobile.js';
-import { useDepartmentApi, useLoad, type Position } from '../lib/api.js';
+import { useDepartmentApi, useLoad, type JobTitle } from '../lib/api.js';
 import { describeError } from '../lib/errors.js';
 import { DEPARTMENT_NAMESPACE } from '../namespace.js';
 import { Button } from './ui/button.js';
@@ -14,25 +14,25 @@ import { Popover, PopoverContent, PopoverTrigger } from './ui/popover.js';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet.js';
 import { Spinner } from './ui/spinner.js';
 
-export interface PositionValue {
+export interface JobTitleValue {
   readonly id: string;
   readonly name: string;
   readonly enabled: boolean;
 }
 
 /**
- * The position of one assignment: a clearable choice among the positions, where disabled positions are shown but
+ * The job title of one assignment: a clearable choice among the job titles, where disabled job titles are shown but
  * cannot be chosen (an assignment that already has one keeps it), and typing a new name offers to create it.
  */
-export function PositionSelect({
+export function JobTitleSelect({
   value,
   onChange,
   canCreate,
   invalid,
   'aria-label': label,
 }: {
-  readonly value: PositionValue | null;
-  readonly onChange: (value: PositionValue | null) => void;
+  readonly value: JobTitleValue | null;
+  readonly onChange: (value: JobTitleValue | null) => void;
   readonly canCreate: boolean;
   readonly invalid?: boolean;
   readonly 'aria-label'?: string;
@@ -46,48 +46,48 @@ export function PositionSelect({
   const [creating, setCreating] = useState(false);
   const search = text.trim();
   const list = useLoad(
-    () => api.positions({ page: 1, pageSize: 50, search: search || undefined }),
-    `position-select#${search}`,
+    () => api.jobTitles({ page: 1, pageSize: 50, search: search || undefined }),
+    `job-title-select#${search}`,
     { enabled: open },
   );
-  const positions = list.data?.data ?? [];
-  const exact = positions.find(
-    (position) => position.name.toLowerCase() === search.toLowerCase(),
+  const jobTitles = list.data?.data ?? [];
+  const exact = jobTitles.find(
+    (jobTitle) => jobTitle.name.toLowerCase() === search.toLowerCase(),
   );
-  const choose = (position: Position | PositionValue | null) => {
+  const choose = (jobTitle: JobTitle | JobTitleValue | null) => {
     onChange(
-      position
-        ? { id: position.id, name: position.name, enabled: position.enabled }
+      jobTitle
+        ? { id: jobTitle.id, name: jobTitle.name, enabled: jobTitle.enabled }
         : null,
     );
     setOpen(false);
     setText('');
   };
-  /** The position named `name`, read now rather than from a list that may still be loading or out of date. */
+  /** The job title named `name`, read now rather than from a list that may still be loading or out of date. */
   const findByName = async (name: string) => {
-    const found = await api.positions({ page: 1, pageSize: 50, search: name });
+    const found = await api.jobTitles({ page: 1, pageSize: 50, search: name });
     return found.data.find(
-      (position) => position.name.toLowerCase() === name.toLowerCase(),
+      (jobTitle) => jobTitle.name.toLowerCase() === name.toLowerCase(),
     );
   };
-  /** Chooses an existing position, refusing a disabled one, which new assignments cannot use. */
-  const chooseExisting = (position: Position, announce: boolean) => {
-    if (!position.enabled) {
+  /** Chooses an existing job title, refusing a disabled one, which new assignments cannot use. */
+  const chooseExisting = (jobTitle: JobTitle, announce: boolean) => {
+    if (!jobTitle.enabled) {
       toaster.show({
         type: 'error',
-        title: t('errors.POSITION_DISABLED', { name: position.name }),
+        title: t('errors.JOB_TITLE_DISABLED', { name: jobTitle.name }),
       });
       return;
     }
-    choose(position);
+    choose(jobTitle);
     if (announce)
       toaster.show({
         type: 'info',
-        title: t('position.existingChosen', { name: position.name }),
+        title: t('jobTitle.existingChosen', { name: jobTitle.name }),
       });
   };
-  // Enter or the create button: an existing position of that name is chosen, otherwise it is created. When someone
-  // else created it meanwhile, the name is looked up again and that position is chosen.
+  // Enter or the create button: an existing job title of that name is chosen, otherwise it is created. When someone
+  // else created it meanwhile, the name is looked up again and that job title is chosen.
   const create = async () => {
     const name = search;
     if (!name || creating) return;
@@ -97,11 +97,11 @@ export function PositionSelect({
     }
     setCreating(true);
     try {
-      choose(await api.createPosition(name));
+      choose(await api.createJobTitle(name));
     } catch (failure) {
       const described = describeError(failure);
       const existing =
-        described.reason === 'POSITION_NAME_TAKEN'
+        described.reason === 'JOB_TITLE_NAME_TAKEN'
           ? await findByName(name).catch(() => undefined)
           : undefined;
       if (existing) chooseExisting(existing, true);
@@ -121,12 +121,12 @@ export function PositionSelect({
           <span className='truncate'>{value.name}</span>
           {!value.enabled ? (
             <span className='text-xs text-muted-foreground'>
-              ({t('position.disabledSuffix')})
+              ({t('jobTitle.disabledSuffix')})
             </span>
           ) : null}
         </span>
       ) : (
-        <span className='text-muted-foreground'>{t('position.choose')}</span>
+        <span className='text-muted-foreground'>{t('jobTitle.choose')}</span>
       )}
     </span>
   );
@@ -145,9 +145,9 @@ export function PositionSelect({
             else if (exact) chooseExisting(exact, false);
           }}
           placeholder={
-            canCreate ? t('position.searchOrCreate') : t('position.search')
+            canCreate ? t('jobTitle.searchOrCreate') : t('jobTitle.search')
           }
-          aria-label={t('position.search')}
+          aria-label={t('jobTitle.search')}
         />
         {value ? (
           <Button
@@ -155,14 +155,14 @@ export function PositionSelect({
             className='max-md:h-11 shrink-0'
             onClick={() => choose(null)}
           >
-            {t('position.clear')}
+            {t('jobTitle.clear')}
           </Button>
         ) : null}
       </div>
       {/* ui-component-exception: listbox of a combobox popover; the UI Library has no combobox with inline create */}
       <div
         role='listbox'
-        aria-label={t('position.list')}
+        aria-label={t('jobTitle.list')}
         className='max-h-64 overflow-y-auto max-md:max-h-none'
       >
         {list.loading && !list.data ? (
@@ -170,31 +170,31 @@ export function PositionSelect({
             <Spinner />
           </div>
         ) : null}
-        {positions.map((position) => (
+        {jobTitles.map((jobTitle) => (
           <Button
             variant='ghost'
-            key={position.id}
+            key={jobTitle.id}
             role='option'
-            aria-selected={value?.id === position.id}
-            aria-disabled={!position.enabled || undefined}
-            disabled={!position.enabled}
-            onClick={() => choose(position)}
+            aria-selected={value?.id === jobTitle.id}
+            aria-disabled={!jobTitle.enabled || undefined}
+            disabled={!jobTitle.enabled}
+            onClick={() => choose(jobTitle)}
             className='flex min-h-9 w-full items-center justify-start gap-2 rounded-md px-2 text-start text-sm font-normal hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11'
           >
-            <span className='truncate'>{position.name}</span>
-            {!position.enabled ? (
+            <span className='truncate'>{jobTitle.name}</span>
+            {!jobTitle.enabled ? (
               <span className='text-xs text-muted-foreground'>
-                {t('position.disabledSuffix')}
+                {t('jobTitle.disabledSuffix')}
               </span>
             ) : null}
-            {value?.id === position.id ? (
+            {value?.id === jobTitle.id ? (
               <CheckIcon className='ms-auto size-4 text-primary' />
             ) : null}
           </Button>
         ))}
-        {list.data && positions.length === 0 && !(canCreate && search) ? (
+        {list.data && jobTitles.length === 0 && !(canCreate && search) ? (
           <p className='p-3 text-center text-sm text-muted-foreground'>
-            {t('position.noMatches')}
+            {t('jobTitle.noMatches')}
           </p>
         ) : null}
       </div>
@@ -206,7 +206,7 @@ export function PositionSelect({
           onClick={() => void create()}
         >
           {creating ? <Spinner /> : <PlusIcon />}
-          {t('position.createInline', { name: search })}
+          {t('jobTitle.createInline', { name: search })}
         </Button>
       ) : null}
     </div>
@@ -231,7 +231,7 @@ export function PositionSelect({
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent side='bottom' className='max-h-[85dvh] rounded-t-xl'>
             <SheetHeader>
-              <SheetTitle>{t('position.choose')}</SheetTitle>
+              <SheetTitle>{t('jobTitle.choose')}</SheetTitle>
             </SheetHeader>
             <div className='min-h-0 overflow-y-auto px-4 pb-4'>{options}</div>
           </SheetContent>

@@ -39,7 +39,7 @@ export const mine: MyDepartment[] = [
     path: 'R&D/Platform',
     isPrimary: true,
     isLeader: false,
-    positionName: 'Engineer',
+    jobTitleName: 'Engineer',
   },
   {
     id: 'testing',
@@ -47,7 +47,7 @@ export const mine: MyDepartment[] = [
     path: 'R&D/Testing',
     isPrimary: false,
     isLeader: true,
-    positionName: null,
+    jobTitleName: null,
   },
 ];
 
@@ -72,7 +72,7 @@ export const people: DepartmentPerson[] = [
     username: 'alice',
     disabled: false,
     primaryDepartmentPath: 'R&D/Platform',
-    positionName: 'Engineer',
+    jobTitleName: 'Engineer',
     inDepartment: true,
   },
   {
@@ -81,7 +81,7 @@ export const people: DepartmentPerson[] = [
     username: 'bob',
     disabled: true,
     primaryDepartmentPath: 'R&D/Testing',
-    positionName: null,
+    jobTitleName: null,
     inDepartment: false,
   },
   {
@@ -90,7 +90,7 @@ export const people: DepartmentPerson[] = [
     username: 'carol',
     disabled: false,
     primaryDepartmentPath: null,
-    positionName: null,
+    jobTitleName: null,
     inDepartment: false,
   },
 ];

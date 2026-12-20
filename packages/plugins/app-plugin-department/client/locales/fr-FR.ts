@@ -36,7 +36,7 @@ const frFR: DepartmentClientResource = {
   },
   tabs: {
     members: 'Départements et membres',
-    positions: 'Postes',
+    jobTitles: 'Postes',
   },
   access: {
     deniedTitle: 'Accès refusé',
@@ -81,17 +81,17 @@ const frFR: DepartmentClientResource = {
     noDepartments: 'Aucun département pour l’instant. Ajoutez-en un',
     allAssigned: 'Tout le monde a un département',
     noMembers: 'Aucun membre pour l’instant',
-    noPositions: 'Aucun poste pour l’instant',
+    noJobTitles: 'Aucun poste pour l’instant',
     departmentsTitle: 'Aucun département pour l’instant',
     departmentsHint:
       'Ajoutez le premier département, puis ajoutez-y des personnes.',
     departmentsReadOnly:
       'Aucun département n’a encore été ajouté. Demandez à une personne qui gère les départements de les ajouter.',
-    positionsHint:
+    jobTitlesHint:
       'Ajoutez le premier poste, puis attribuez-le aux personnes de leurs départements.',
-    positionsReadOnly:
+    jobTitlesReadOnly:
       'Aucun poste n’a encore été ajouté. Demandez à une personne qui gère les départements de les ajouter.',
-    addPosition: 'Ajouter un poste',
+    addJobTitle: 'Ajouter un poste',
   },
   tree: {
     title: 'Départements',
@@ -127,7 +127,7 @@ const frFR: DepartmentClientResource = {
       name: 'Nom',
       username: 'Identifiant',
       department: 'Département',
-      position: 'Poste',
+      jobTitle: 'Poste',
     },
     editOf: 'Modifier {{name}}',
     viewOf: 'Afficher {{name}}',
@@ -136,7 +136,7 @@ const frFR: DepartmentClientResource = {
   pager: {
     total: {
       people: '{{count}} personnes',
-      positions: '{{count}} postes',
+      jobTitles: '{{count}} postes',
     },
     pageSize: 'Lignes par page',
     pages: 'Pages',
@@ -198,7 +198,7 @@ const frFR: DepartmentClientResource = {
       'Choisissez des personnes ; sélection multiple possible…',
     hint: 'Après votre choix, définissez ci-dessous le poste de chaque personne et indiquez si elle est responsable.',
     rows: 'Personnes à ajouter',
-    positionOf: 'Poste de {{name}}',
+    jobTitleOf: 'Poste de {{name}}',
     leaderOf: '{{name}} est responsable',
     submit: 'Ajouter',
     membersFailed: 'Impossible de vérifier qui est déjà dans ce département',
@@ -229,11 +229,11 @@ const frFR: DepartmentClientResource = {
     primary: 'Principal',
     leader: 'Responsable',
     departmentOf: 'Département {{name}}',
-    positionOf: 'Poste dans {{name}}',
+    jobTitleOf: 'Poste dans {{name}}',
     primaryOf: '{{name}} est le département principal',
     leaderOf: 'Responsable de {{name}}',
   },
-  position: {
+  jobTitle: {
     add: 'Ajouter un poste',
     edit: 'Modifier le poste',
     editTitle: 'Modifier le poste « {{name}} »',
@@ -297,7 +297,7 @@ const frFR: DepartmentClientResource = {
   validation: {
     nameRequired: 'Saisissez un nom',
     nameTooLong: '100 caractères maximum',
-    positionNameTooLong: '50 caractères maximum',
+    jobTitleNameTooLong: '50 caractères maximum',
     departmentRequired: 'Choisissez un département',
     peopleRequired: 'Choisissez au moins une personne',
   },
@@ -312,9 +312,9 @@ const frFR: DepartmentClientResource = {
       'Le parent ne peut pas être ce département ni l’un de ses sous-départements',
     ASSIGNMENT_DUPLICATED: 'Une personne choisie est déjà dans ce département',
     PRIMARY_DEPARTMENT_REQUIRED: 'Un seul département principal est requis',
-    POSITION_NAME_TAKEN: 'Un poste nommé « {{name}} » existe déjà',
-    POSITION_DISABLED: 'Le poste « {{name}} » est désactivé',
-    POSITION_IN_USE: 'Déjà utilisé ; vous pouvez seulement le désactiver',
+    JOB_TITLE_NAME_TAKEN: 'Un poste nommé « {{name}} » existe déjà',
+    JOB_TITLE_DISABLED: 'Le poste « {{name}} » est désactivé',
+    JOB_TITLE_IN_USE: 'Déjà utilisé ; vous pouvez seulement le désactiver',
     USER_NOT_ELIGIBLE:
       'Une personne choisie ne peut pas être ajoutée à un département',
     MEMBER_DISPOSITION_REQUIRED:

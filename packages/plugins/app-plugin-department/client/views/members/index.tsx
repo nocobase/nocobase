@@ -363,18 +363,18 @@ export function MembersView(): ReactElement {
                   {t('people.noDepartment')}
                 </p>
               ) : (
-                row.assignments.map((item, position) => (
+                row.assignments.map((item, jobTitle) => (
                   <p
                     key={item.id}
                     className={cn(
                       'flex flex-wrap items-center gap-1 text-sm',
-                      position > 0 && 'text-muted-foreground',
+                      jobTitle > 0 && 'text-muted-foreground',
                     )}
                   >
                     <span>{item.departmentPath}</span>
-                    {item.positionName ? (
+                    {item.jobTitleName ? (
                       <span className='text-muted-foreground'>
-                        · {item.positionName}
+                        · {item.jobTitleName}
                       </span>
                     ) : null}
                     {!item.isPrimary ? (
@@ -411,7 +411,7 @@ export function MembersView(): ReactElement {
             {t('members.columns.username')}
           </TableHead>
           <TableHead>{t('members.columns.department')}</TableHead>
-          <TableHead>{t('members.columns.position')}</TableHead>
+          <TableHead>{t('members.columns.jobTitle')}</TableHead>
           <TableHead className='w-20'>
             <span className='sr-only'>{t('common.actions')}</span>
           </TableHead>
@@ -440,11 +440,11 @@ export function MembersView(): ReactElement {
                   {t('people.noDepartment')}
                 </span>
               ) : (
-                row.assignments.map((item, position) => (
+                row.assignments.map((item, jobTitle) => (
                   // ui-component-exception: lines of one cell, one per assignment
                   <div
                     key={item.id}
-                    className={cn(position > 0 && 'text-muted-foreground')}
+                    className={cn(jobTitle > 0 && 'text-muted-foreground')}
                   >
                     {item.departmentPath}
                   </div>
@@ -452,16 +452,16 @@ export function MembersView(): ReactElement {
               )}
             </TableCell>
             <TableCell className='whitespace-normal'>
-              {row.assignments.map((item, position) => (
+              {row.assignments.map((item, jobTitle) => (
                 // ui-component-exception: lines of one cell, one per assignment
                 <div
                   key={item.id}
-                  className={cn(position > 0 && 'text-muted-foreground')}
+                  className={cn(jobTitle > 0 && 'text-muted-foreground')}
                 >
-                  {item.positionName ?? '—'}
-                  {item.positionName && !item.positionEnabled ? (
+                  {item.jobTitleName ?? '—'}
+                  {item.jobTitleName && !item.jobTitleEnabled ? (
                     <span className='ms-1 text-xs text-muted-foreground'>
-                      ({t('position.disabledSuffix')})
+                      ({t('jobTitle.disabledSuffix')})
                     </span>
                   ) : null}
                 </div>

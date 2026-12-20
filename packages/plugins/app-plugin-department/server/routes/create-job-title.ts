@@ -2,9 +2,9 @@ import { managementRoute } from '@nocobase/app-plugin-department/server/route-ki
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 const route: AppApiRouteContribution<AppPluginApplication> = managementRoute(
-  'DeletePosition',
-  'delete',
-  '/positions/:positionId',
-  'Delete position',
+  'CreateJobTitle',
+  'post',
+  '/job-titles',
+  'Create job title',
 );
 export default route;

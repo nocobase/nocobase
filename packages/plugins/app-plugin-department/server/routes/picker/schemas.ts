@@ -19,10 +19,10 @@ export const MyDepartmentSchema: z.ZodType<MyDepartment> = z.object({
   ...label,
   isPrimary: z.boolean().describe('Whether this is your primary department.'),
   isLeader: z.boolean().describe('Whether you lead this department.'),
-  positionName: z
+  jobTitleName: z
     .string()
     .nullable()
-    .describe('Your position in this department, if assigned.'),
+    .describe('Your job title in this department, if assigned.'),
 });
 export const DepartmentOptionSchema: z.ZodType<DepartmentOption> = z.object({
   ...label,

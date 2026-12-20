@@ -37,7 +37,7 @@ const ptBR: DepartmentClientResource = {
   },
   tabs: {
     members: 'Departamentos e membros',
-    positions: 'Cargos',
+    jobTitles: 'Cargos',
   },
   access: {
     deniedTitle: 'Sem acesso',
@@ -82,17 +82,17 @@ const ptBR: DepartmentClientResource = {
     noDepartments: 'Ainda não há departamentos. Adicione um',
     allAssigned: 'Todos têm um departamento',
     noMembers: 'Ainda não há membros aqui',
-    noPositions: 'Ainda não há cargos',
+    noJobTitles: 'Ainda não há cargos',
     departmentsTitle: 'Ainda não há departamentos',
     departmentsHint:
       'Adicione o primeiro departamento e depois adicione pessoas a ele.',
     departmentsReadOnly:
       'Nenhum departamento foi adicionado ainda. Peça a quem gerencia os departamentos para adicioná-los.',
-    positionsHint:
+    jobTitlesHint:
       'Adicione o primeiro cargo e depois atribua-o às pessoas dos departamentos.',
-    positionsReadOnly:
+    jobTitlesReadOnly:
       'Nenhum cargo foi adicionado ainda. Peça a quem gerencia os departamentos para adicioná-los.',
-    addPosition: 'Adicionar cargo',
+    addJobTitle: 'Adicionar cargo',
   },
   tree: {
     title: 'Departamentos',
@@ -128,7 +128,7 @@ const ptBR: DepartmentClientResource = {
       name: 'Nome',
       username: 'Usuário',
       department: 'Departamento',
-      position: 'Cargo',
+      jobTitle: 'Cargo',
     },
     editOf: 'Editar {{name}}',
     viewOf: 'Ver {{name}}',
@@ -137,7 +137,7 @@ const ptBR: DepartmentClientResource = {
   pager: {
     total: {
       people: '{{count}} pessoas',
-      positions: '{{count}} cargos',
+      jobTitles: '{{count}} cargos',
     },
     pageSize: 'Linhas por página',
     pages: 'Páginas',
@@ -198,7 +198,7 @@ const ptBR: DepartmentClientResource = {
     peoplePlaceholder: 'Escolha pessoas; você pode selecionar várias…',
     hint: 'Depois de escolher, defina abaixo o cargo de cada pessoa e se ela é responsável.',
     rows: 'Pessoas a adicionar',
-    positionOf: 'Cargo de {{name}}',
+    jobTitleOf: 'Cargo de {{name}}',
     leaderOf: '{{name}} é responsável',
     submit: 'Adicionar',
     membersFailed: 'Não foi possível verificar quem já está neste departamento',
@@ -229,11 +229,11 @@ const ptBR: DepartmentClientResource = {
     primary: 'Principal',
     leader: 'Responsável',
     departmentOf: 'Departamento {{name}}',
-    positionOf: 'Cargo em {{name}}',
+    jobTitleOf: 'Cargo em {{name}}',
     primaryOf: '{{name}} é o departamento principal',
     leaderOf: 'Responsável por {{name}}',
   },
-  position: {
+  jobTitle: {
     add: 'Adicionar cargo',
     edit: 'Editar cargo',
     editTitle: 'Editar cargo "{{name}}"',
@@ -296,7 +296,7 @@ const ptBR: DepartmentClientResource = {
   validation: {
     nameRequired: 'Informe um nome',
     nameTooLong: 'Use no máximo 100 caracteres',
-    positionNameTooLong: 'Use no máximo 50 caracteres',
+    jobTitleNameTooLong: 'Use no máximo 50 caracteres',
     departmentRequired: 'Escolha um departamento',
     peopleRequired: 'Escolha pelo menos uma pessoa',
   },
@@ -311,9 +311,9 @@ const ptBR: DepartmentClientResource = {
       'Alguém que você escolheu já está neste departamento',
     PRIMARY_DEPARTMENT_REQUIRED:
       'É necessário exatamente um departamento principal',
-    POSITION_NAME_TAKEN: 'Já existe um cargo chamado "{{name}}"',
-    POSITION_DISABLED: 'O cargo "{{name}}" está desativado',
-    POSITION_IN_USE: 'Já foi usado; só pode ser desativado',
+    JOB_TITLE_NAME_TAKEN: 'Já existe um cargo chamado "{{name}}"',
+    JOB_TITLE_DISABLED: 'O cargo "{{name}}" está desativado',
+    JOB_TITLE_IN_USE: 'Já foi usado; só pode ser desativado',
     USER_NOT_ELIGIBLE:
       'Alguém que você escolheu não pode ser adicionado a um departamento',
     MEMBER_DISPOSITION_REQUIRED: 'Escolha o destino de mais {{count}} pessoas',

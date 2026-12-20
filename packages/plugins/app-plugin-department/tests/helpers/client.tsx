@@ -47,11 +47,12 @@ import DepartmentForm from '../../client/pages/members/department-form.js';
 
 import MemberEditor from '../../client/pages/members/member-editor.js';
 import RemoveDepartment from '../../client/pages/members/remove-department.js';
-import PositionForm from '../../client/pages/positions/position-form.js';
-import PositionsPage from '../../client/pages/positions/index.js';
+import JobTitleForm from '../../client/pages/job-titles/job-title-form.js';
+import JobTitlesPage from '../../client/pages/job-titles/index.js';
+import LegacyJobTitlesRedirect from '../../client/pages/job-titles/legacy-redirect.js';
 
 export const MEMBERS = '/settings/department/members';
-export const POSITIONS = '/settings/department/positions';
+export const JOB_TITLES = '/settings/department/job-titles';
 
 const query = (call: ApiCall, name: string): string | undefined => {
   const value = call.query?.[name];
@@ -97,20 +98,20 @@ export function answerDirectory(
         page: Number(query(call, 'page') ?? 1),
         pageSize: Number(query(call, 'pageSize') ?? 20),
       });
-    if (first === 'positions') {
+    if (first === 'job-titles') {
       if (get)
-        return directory.positionsList({
+        return directory.jobTitlesList({
           page: Number(query(call, 'page') ?? 1),
           pageSize: Number(query(call, 'pageSize') ?? 10),
           status: query(call, 'status') as never,
           search: query(call, 'search'),
         });
       if (call.method === 'POST')
-        return { data: directory.createPosition(json(call).name) };
+        return { data: directory.createJobTitle(json(call).name) };
       if (call.method === 'PATCH')
-        return { data: directory.updatePosition(second!, json(call)) };
+        return { data: directory.updateJobTitle(second!, json(call)) };
       if (call.method === 'DELETE') {
-        directory.deletePosition(second!);
+        directory.deleteJobTitle(second!);
         return new Response(null, { status: 204 });
       }
     }
@@ -263,10 +264,18 @@ export async function renderDepartmentPage(
           <Route path='actions/:actionKey' element={<ActionPanel />} />
         </Route>
       )}
-      <Route path={POSITIONS} element={<PositionsPage />}>
-        <Route path='new' element={<PositionForm />} />
-        <Route path=':positionId' element={<PositionForm />} />
+      <Route path={JOB_TITLES} element={<JobTitlesPage />}>
+        <Route path='new' element={<JobTitleForm />} />
+        <Route path=':jobTitleId' element={<JobTitleForm />} />
       </Route>
+      <Route
+        path='/settings/department/positions'
+        element={<LegacyJobTitlesRedirect />}
+      />
+      <Route
+        path='/settings/department/positions/:legacyJobTitleId'
+        element={<LegacyJobTitlesRedirect />}
+      />
     </Routes>,
     {
       plugins: [department(), memberActions(memberListActions)()],

@@ -8,7 +8,7 @@ import serviceProviders from './providers/index.js';
 import { departmentRoutes, type DepartmentClientOptions } from './routes.js';
 
 /**
- * Departments & members and Positions, as tabs of System settings › Departments by default; `routes.settings` and
+ * Departments & members and Job titles, as tabs of System settings › Departments by default; `routes.settings` and
  * `routes.menu` choose the entries (see `client/routes.ts`).
  */
 const department: AppClientPluginFactory<DepartmentClientOptions> =

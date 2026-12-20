@@ -8,7 +8,7 @@ import {
   department,
   directory,
   editor,
-  positions,
+  jobTitles,
   search,
   list,
 } from './reads.js';
@@ -34,7 +34,7 @@ export const actions: Actions = {
   ListPeople: (c, _, _id, q) => list(connection(c), q, true),
   ListMembers: (c, _, _id, q) => list(connection(c), q, false),
   SearchDirectory: (c, _, _id, q) => search(connection(c), q),
-  ListPositions: (c, _, _id, q) => positions(connection(c), q),
+  ListJobTitles: (c, _, _id, q) => jobTitles(connection(c), q),
   async CreateDepartment(c, actor, _, input) {
     const id = randomUUID();
     await mutate(
@@ -73,7 +73,7 @@ export const actions: Actions = {
               ...rows,
               {
                 departmentId: id,
-                positionId: null,
+                jobTitleId: null,
                 isPrimary: !rows.length,
                 isLeader: true,
               },
@@ -96,11 +96,11 @@ export const actions: Actions = {
       actor,
       async (plan) => {
         if (!plan.departments.has(id)) fail('NOT_FOUND');
-        for (const { userId, positionId, isLeader } of input.members) {
+        for (const { userId, jobTitleId, isLeader } of input.members) {
           const rows = plan.assignments.get(userId) ?? [];
           plan.assignments.set(userId, [
             ...rows,
-            { departmentId: id, positionId, isLeader, isPrimary: !rows.length },
+            { departmentId: id, jobTitleId, isLeader, isPrimary: !rows.length },
           ]);
         }
         return { data: { added: input.members.length } };
@@ -127,44 +127,44 @@ export const actions: Actions = {
     );
     return editor(connection(c), id, ext);
   },
-  CreatePosition: (c, actor, _, input) =>
+  CreateJobTitle: (c, actor, _, input) =>
     mutate(
       c,
       actor,
       async (plan) => {
         const id = randomUUID(),
           p = { name: input.name, enabled: true };
-        plan.positions.set(id, p);
+        plan.jobTitles.set(id, p);
         return { data: { id, ...p } };
       },
       { users: [] },
     ),
-  UpdatePosition: (c, actor, id, input) =>
+  UpdateJobTitle: (c, actor, id, input) =>
     mutate(
       c,
       actor,
       async (plan) => {
-        const p = plan.positions.get(id);
+        const p = plan.jobTitles.get(id);
         if (!p) fail('NOT_FOUND');
         Object.assign(p, input);
         return { data: { id, ...p } };
       },
       { users: [] },
     ),
-  DeletePosition: (c, actor, id) =>
+  DeleteJobTitle: (c, actor, id) =>
     mutate(
       c,
       actor,
       async (plan, db) => {
-        if (!plan.positions.has(id)) fail('NOT_FOUND');
+        if (!plan.jobTitles.has(id)) fail('NOT_FOUND');
         if (
           await db.query
             .selectFrom('departmentAssignments')
-            .where('positionId', '=', id)
+            .where('jobTitleId', '=', id)
             .exists()
         )
-          fail('POSITION_IN_USE');
-        plan.positions.delete(id);
+          fail('JOB_TITLE_IN_USE');
+        plan.jobTitles.delete(id);
       },
       { users: [] },
     ),

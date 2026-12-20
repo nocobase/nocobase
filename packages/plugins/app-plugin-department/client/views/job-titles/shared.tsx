@@ -4,20 +4,20 @@ import { useCallback, type ReactElement } from 'react';
 import { useOutletContext } from 'react-router';
 
 import { useConfirm } from '../../components/confirm.js';
-import { useDepartmentApi, type Position } from '../../lib/api.js';
+import { useDepartmentApi, type JobTitle } from '../../lib/api.js';
 import { describeError } from '../../lib/errors.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 
-/** What the Positions page hands its dialogs through `<Outlet context>`. */
-export interface PositionsOutletContext {
+/** What the Job titles page hands its dialogs through `<Outlet context>`. */
+export interface JobTitlesOutletContext {
   readonly reload: () => void;
-  /** The positions of the shown page, so a dialog opens at once with the row's numbers. */
-  readonly rows: readonly Position[];
+  /** The job titles of the shown page, so a dialog opens at once with the row's numbers. */
+  readonly rows: readonly JobTitle[];
 }
 
-export function usePositionsContext(): PositionsOutletContext {
+export function useJobTitlesContext(): JobTitlesOutletContext {
   return (
-    useOutletContext<PositionsOutletContext | undefined>() ?? {
+    useOutletContext<JobTitlesOutletContext | undefined>() ?? {
       reload: () => {},
       rows: [],
     }
@@ -27,28 +27,28 @@ export function usePositionsContext(): PositionsOutletContext {
 /** "Current: 3 people · 2 departments", "No current holders · used before" or "No current holders". */
 export function holdersText(
   t: (key: string, values?: Record<string, unknown>) => string,
-  position: Position,
+  jobTitle: JobTitle,
 ): string {
-  if (position.activeCount > 0)
-    return t('position.holders', {
-      count: position.activeCount,
-      departments: position.departmentCount,
+  if (jobTitle.activeCount > 0)
+    return t('jobTitle.holders', {
+      count: jobTitle.activeCount,
+      departments: jobTitle.departmentCount,
     });
-  return position.everUsed
-    ? t('position.noHoldersUsed')
-    : t('position.noHolders');
+  return jobTitle.everUsed
+    ? t('jobTitle.noHoldersUsed')
+    : t('jobTitle.noHolders');
 }
 
 /**
- * Enables or disables a position, asking first when disabling one people currently hold (they keep it), and deletes a
- * position nobody ever held after asking. Both refresh the list and report the result.
+ * Enables or disables a job title, asking first when disabling one people currently hold (they keep it), and deletes a
+ * job title nobody ever held after asking. Both refresh the list and report the result.
  */
-export function usePositionActions(reload: () => void): {
+export function useJobTitleActions(reload: () => void): {
   readonly setEnabled: (
-    position: Position,
+    jobTitle: JobTitle,
     enabled: boolean,
   ) => Promise<boolean>;
-  readonly remove: (position: Position) => Promise<boolean>;
+  readonly remove: (jobTitle: JobTitle) => Promise<boolean>;
   readonly element: ReactElement;
 } {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
@@ -67,61 +67,61 @@ export function usePositionActions(reload: () => void): {
     [t, toaster],
   );
   const setEnabled = useCallback(
-    async (position: Position, enabled: boolean) => {
+    async (jobTitle: JobTitle, enabled: boolean) => {
       if (
         !enabled &&
-        position.activeCount > 0 &&
+        jobTitle.activeCount > 0 &&
         !(await confirm({
-          title: t('position.disableTitle', { name: position.name }),
-          description: t('position.disableConfirm', {
-            count: position.activeCount,
+          title: t('jobTitle.disableTitle', { name: jobTitle.name }),
+          description: t('jobTitle.disableConfirm', {
+            count: jobTitle.activeCount,
           }),
-          confirmLabel: t('position.disable'),
+          confirmLabel: t('jobTitle.disable'),
         }))
       )
         return false;
       try {
-        await api.updatePosition(position.id, { enabled });
+        await api.updateJobTitle(jobTitle.id, { enabled });
         toaster.show({
           type: 'success',
           title: t(
-            enabled ? 'position.enabledToast' : 'position.disabledToast',
+            enabled ? 'jobTitle.enabledToast' : 'jobTitle.disabledToast',
             {
-              name: position.name,
+              name: jobTitle.name,
             },
           ),
         });
         reload();
         return true;
       } catch (failure) {
-        fail(failure, position.name);
+        fail(failure, jobTitle.name);
         return false;
       }
     },
     [api, confirm, fail, reload, t, toaster],
   );
   const remove = useCallback(
-    async (position: Position) => {
+    async (jobTitle: JobTitle) => {
       if (
         !(await confirm({
           bottomOnMobile: true,
-          title: t('position.deleteConfirm', { name: position.name }),
-          description: t('position.deleteHint'),
+          title: t('jobTitle.deleteConfirm', { name: jobTitle.name }),
+          description: t('jobTitle.deleteHint'),
           confirmLabel: t('common.delete'),
           destructive: true,
         }))
       )
         return false;
       try {
-        await api.deletePosition(position.id);
+        await api.deleteJobTitle(jobTitle.id);
         toaster.show({
           type: 'success',
-          title: t('position.deleted', { name: position.name }),
+          title: t('jobTitle.deleted', { name: jobTitle.name }),
         });
         reload();
         return true;
       } catch (failure) {
-        fail(failure, position.name);
+        fail(failure, jobTitle.name);
         reload();
         return false;
       }

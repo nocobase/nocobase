@@ -3,7 +3,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { DEPARTMENT_ACCESS } from '../../shared/access.js';
 
 export interface DepartmentAccess {
-  /** The viewer may read departments, members and positions (`department.read`). */
+  /** The viewer may read departments, members and job titles (`department.read`). */
   readonly read: boolean;
   /** The viewer may change them (`department.manage`); without it the pages are read-only. */
   readonly manage: boolean;
