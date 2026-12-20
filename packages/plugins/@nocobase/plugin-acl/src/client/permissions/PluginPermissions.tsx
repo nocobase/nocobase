@@ -55,7 +55,7 @@ export const PluginPermissions: React.FC<{
     const children = item.children?.filter((child) => child.children?.length || child.aclSnippet !== item.aclSnippet);
     return { ...item, children: children?.length ? children : undefined };
   });
-  const registered = app.pluginSettingsManager.getAclSnippets();
+  const registered = app.pluginSettingsManager.getAclSnippets().filter((snippet) => snippet !== 'pm');
   // V2 provides Mobile through UI layout even when Classic has no /m menu. Keep this row out of Classic navigation.
   const mobilePermission =
     !registered.includes('pm.mobile') && app.pm?.get('@nocobase/plugin-ui-layout')
@@ -63,7 +63,11 @@ export const PluginPermissions: React.FC<{
       : null;
   const allAclSnippets = mobilePermission ? [...registered, mobilePermission.aclSnippet] : registered;
   const snippets = role?.snippets ?? [];
-  const allChecked = snippets.includes('pm.*') && allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
+  // The installation switch owns pm, including any existing !pm exclusion.
+  const allChecked =
+    allAclSnippets.length > 0 &&
+    snippets.includes('pm.*') &&
+    allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
   const { loading, refresh } = useRequest(async () => onSaved?.(), { manual: true });
   if (!role) {
     return;
@@ -111,6 +115,7 @@ export const PluginPermissions: React.FC<{
               <>
                 <Checkbox
                   checked={allChecked}
+                  disabled={!allAclSnippets.length}
                   onChange={async () => {
                     const values = Array.from(new Set(allAclSnippets)).map((v) => '!' + v);
                     if (!allChecked) {
@@ -137,7 +142,7 @@ export const PluginPermissions: React.FC<{
       }
       dataSource={settings
         .filter((v) => {
-          return v.isTopLevel !== false;
+          return v.isTopLevel !== false && v.aclSnippet !== 'pm';
         })
         .map((v) => {
           // Older migration plugins and extensions can still have independent tab permissions.
