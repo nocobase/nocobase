@@ -119,33 +119,58 @@ it('preserves the visible UI templates switch independently of the Classic tabs'
   }
 });
 
-it('recognizes a fully unchecked early Classic group and removes retired entries only once', async () => {
+it('uses the main switch of the installed version even when Classic tabs are missing or stale', async () => {
   const app = await createMockServer({ plugins: ['nocobase'], acl: true, registerActions: true });
   try {
-    const roles = app.db.getRepository('roles');
-    const old = ['!pm.ui-templates', '!pm.ui-templates.block', '!pm.ui-templates.popup'];
+    const parent = '!pm.ui-templates';
+    const old = [parent, '!pm.ui-templates.block', '!pm.ui-templates.popup'];
+    const group = ['pm.*', ...old, reference, inherited];
+    const blocks = ['pm.*', '!pm.block-templates', '!pm.block-templates.reference', '!pm.block-templates.inherited'];
     const editor = '!pm.ui-templates/inherited-v1/:key';
     const keep = ['!pm.ui-templates.extension', '!pm.ui-templates.block.extra', '!ui.*'];
-    const cases: [string, string[], string[]][] = [
-      ['group', ['pm.*', ...old, reference, inherited], ['pm.*', templates]],
-      ['all', ['!pm.*', ...old, reference, inherited, editor], ['!pm.*', templates]],
-      ['both', ['pm.*', ...old, templates, reference, inherited], ['pm.*', templates]],
-      ['previousReference', ['pm.*', ...old, legacy, inherited], ['pm.*', templates]],
-      ['reselected', ['pm.*', ...old], ['pm.*']],
-      ['partial', ['pm.*', ...old, reference], ['pm.*']],
-      ['hidden', ['pm.*', editor], ['pm.*']],
-      ['v2', ['pm.*', templates], ['pm.*', templates]],
+    const denied = ['pm.*', templates];
+    const cases: [string, string, string[], string[]][] = [
+      // V2 can re-enable the main switch without removing any of the old Classic exclusions.
+      ['group', '2.0.62', group, denied],
+      ['reselected', '2.2.62', group, ['pm.*']],
+      ['disabledPlugin', '2.0.62', ['pm.*', ...old], denied],
+      ['partial', '2.0.62', ['pm.*', parent, '!pm.ui-templates.popup', reference, inherited], denied],
+      ['parentOnly', '2.0.62', ['pm.*', parent], denied],
+      ['tabsOnly', '2.0.62', ['pm.*', reference, inherited], ['pm.*']],
+      ['all', '2.0.62', ['!pm.*', ...old, reference, inherited, editor], ['!pm.*', templates]],
+      ['both', '2.2.62', [...group, templates], denied],
+      ['previousReference', '2.0.62', ['pm.*', ...old, legacy, inherited], denied],
+      ['hidden', '2.2.62', ['pm.*', editor], ['pm.*']],
+      ['v2', '2.2.62', denied, denied],
+      ['beforeAlpha', '2.1.0-alpha.46', group, denied],
+      ['afterAlpha', '2.1.0-alpha.47', group, ['pm.*']],
+      ['beforeBeta', '2.1.0-beta.44', group, denied],
+      ['afterBeta', '2.1.0-beta.45', group, ['pm.*']],
+      ['stable', '2.1.0', group, ['pm.*']],
+      ['oldBlocks', '1.9.74', blocks, denied],
+      ['beforeMove', '2.0.0-alpha.56', blocks, denied],
+      ['afterMove', '2.0.0-alpha.57', blocks, ['pm.*']],
+      ['newParent', '2.0.0-alpha.57', group, denied],
+      ['original', '1.6.38', ['pm.*', legacy], denied],
+      ['bothEntries', '1.6.0-alpha.30', blocks, denied],
+      ['hiddenOriginal', '1.6.0-alpha.31', ['pm.*', legacy], ['pm.*']],
+      ['originalBeta', '1.7.0-beta.8', ['pm.*', legacy], denied],
+      ['replacementBeta', '1.7.0-beta.9', ['pm.*', legacy], ['pm.*']],
     ];
-    for (const [name, before] of cases) {
-      await roles.create({ values: { name, snippets: [...before, ...keep] } });
-    }
     await app.pm.disable('block-template');
     const { afterLoad } = await app.pm.get('acl').loadMigrations();
+    const previous = afterLoad.find((item) => item.name.startsWith('20261220185100-reference-template-permission'));
     const migration = afterLoad.find((item) => item.name.startsWith(migrationName));
-    await migration.up();
+    for (const [name, version, before] of cases) {
+      await app.version.update(version);
+      await app.db.getRepository('roles').create({ values: { name, snippets: [...before, ...keep] } });
+      await previous.up();
+      await migration.up();
+    }
+    await app.version.update();
     await migration.up();
     await app.pm.enable('block-template');
-    for (const [name, , expected] of cases) {
+    for (const [name, , , expected] of cases) {
       const saved = (await app.db.getRepository('roles').findOne({ filterByTk: name })).get('snippets') as string[];
       expect([...saved].sort(), name).toEqual([...expected, ...keep].sort());
       for (const resource of ['flowModelTemplates', 'uiSchemaTemplates', 'blockTemplates']) {
