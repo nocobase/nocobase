@@ -59,6 +59,7 @@ export function mailRoutes(
           ...navigationOf(options.mail, {
             title: 'navigation.mail',
             icon: Mail,
+            order: 110,
             badge: useMailNavigationBadge,
           }),
           breadcrumb: { title: 'navigation.mail' },

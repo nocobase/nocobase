@@ -53,6 +53,7 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
     expect(center).toMatchObject({
       navigation: {
         title: 'nav.center',
+        order: 100,
         badge: useApprovalTodoBadge,
       },
       sidebar: {

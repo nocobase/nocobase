@@ -81,6 +81,7 @@ describe('Mail pages', () => {
     expect(routes.get('mailSettings')).toMatchObject({
       authz: MAIL_PAGES.settings,
     });
+    expect(routes.get('mail')?.navigation?.order).toBe(110);
     expect(routes.get('mail')?.navigation?.visibility).toBeUndefined();
     for (const name of ['mailTeam', 'mailAccounts'])
       expect(routes.get(name)?.navigation).toMatchObject({
