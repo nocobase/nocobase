@@ -6,7 +6,11 @@ import { ClientApplicationContext } from '../src/application-context.js';
 import type { ClientApplication } from '../src/application.js';
 import { createAppClientConfig } from '../src/config.js';
 import { useUserMenuItems } from '../src/hooks.js';
-import { defineClientPlugin, defineClientPlugins } from '../src/plugins.js';
+import {
+  defineAppRoutes,
+  defineClientPlugin,
+  defineClientPlugins,
+} from '../src/plugins.js';
 import { defineAppRuntime, resolveAppRuntime } from '../src/runtime/index.js';
 import {
   defineUserMenuItemOverrides,
@@ -113,5 +117,83 @@ describe('user menu items', () => {
         { name: 'agents.cli', hidden: true, order: 2 },
       ]),
     ).toThrow('cannot both hide the item and replace it');
+    expect(() =>
+      defineUserMenuItems([
+        { name: 'docs', component: CustomEntry, visibility: 'hidden' as never },
+      ]),
+    ).toThrow(
+      'User menu item "docs" visibility must be "default" or "optional".',
+    );
+    expect(() =>
+      defineUserMenuItems([
+        { name: 'docs', component: CustomEntry, routeId: ' ' },
+      ]),
+    ).toThrow('User menu item "docs" routeId must not be empty.');
+  });
+
+  it('keeps an optional visibility and resolves page targets against the host, dropping excluded ones', async () => {
+    const page = async () => ({ default: CustomEntry });
+    const routes = defineAppRoutes([
+      { name: 'docs', path: '/docs', authz: 'skip', componentLoader: page },
+      { name: 'help', path: '/help', authz: 'skip', componentLoader: page },
+    ]);
+    const runtime = await runtimeWith({
+      routes,
+      userMenuItems: [
+        {
+          name: 'host.docs',
+          component: CustomEntry,
+          routeId: ' app:docs ',
+          visibility: 'optional',
+        },
+        { name: 'host.help', component: CustomEntry, routeId: 'app:help' },
+      ],
+    });
+    expect(
+      runtime.userMenuItems?.map(({ name, routeId, visibility }) => [
+        name,
+        routeId,
+        visibility,
+      ]),
+    ).toEqual([
+      ['host.docs', '@example/app:docs', 'optional'],
+      ['host.help', '@example/app:help', undefined],
+      ['agents.cli', undefined, undefined],
+    ]);
+    const excluded = await runtimeWith({
+      routes,
+      excludedRouteIds: ['@example/app:docs'],
+      userMenuItems: [
+        { name: 'host.docs', component: CustomEntry, routeId: 'app:docs' },
+      ],
+    });
+    expect(excluded.userMenuItems?.map(({ name }) => name)).toEqual([
+      'agents.cli',
+    ]);
+  });
+
+  it.each([
+    ['app:typo', 'references missing route "@example/app:typo"'],
+    ['app:group', 'cannot target route group "@example/app:group"'],
+  ])('rejects the page target %s', async (routeId, error) => {
+    await expect(
+      runtimeWith({
+        routes: defineAppRoutes([
+          {
+            name: 'group',
+            navigation: { title: 'Group' },
+            children: [
+              {
+                name: 'page',
+                path: '/page',
+                authz: 'skip',
+                componentLoader: async () => ({ default: CustomEntry }),
+              },
+            ],
+          },
+        ]),
+        userMenuItems: [{ name: 'host.link', component: CustomEntry, routeId }],
+      }),
+    ).rejects.toThrow(`User menu item "host.link" ${error}.`);
   });
 });
