@@ -138,8 +138,8 @@ function: Application shell and plugin inventory
   },
   {
     "key": "application.optional-pages-hidden",
-    "title": "An administrator of a new Default application finds Mail, Agent conversations and Inbox out of the sidebar but still reachable",
-    "expected": "With no appMenu configured, the main sidebar lists the application's own pages but not Mail, Agent conversations or Inbox; opening /mail, /chat or /inbox directly still shows that page, and the header's existing entries such as the notification bell still lead there."
+    "title": "An administrator of a new Default application finds Agent conversations and Inbox out of the sidebar while Mail appears by default",
+    "expected": "With no appMenu configured, the main sidebar lists the application's own pages and Mail (when permitted), but not Agent conversations or Inbox; opening /chat or /inbox directly still shows that page, and the header's existing entries such as the notification bell and Agent button still lead there."
   },
   {
     "key": "application.app-menu-composition",

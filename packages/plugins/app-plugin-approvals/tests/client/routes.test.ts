@@ -7,6 +7,7 @@ import {
   useCcUnreadBadge,
   usePendingBadge,
 } from '../../client/hooks/use-task-counts.js';
+import approvals from '../../client/plugin.js';
 import routes, { adminRoutes, centerRoutes } from '../../client/routes.js';
 
 const DOCUMENTS_VIEW = {
@@ -47,19 +48,27 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
     });
   });
 
-  it('gives the approval center its own sidebar, the lists under one heading and the document inside it', () => {
+  it('gives the approval center its own sidebar, shows it in the main menu by default and keeps its header button optional', () => {
     const center = centerRoutes.routes[0]!;
     expect(center).toMatchObject({
       navigation: {
         title: 'nav.center',
         badge: useApprovalTodoBadge,
-        visibility: 'optional',
       },
       sidebar: {
         primaryAction: { routeId: 'approvals-new' },
         footerItems: [{ routeId: 'approvals-admin' }],
       },
     });
+    expect(center.navigation?.visibility).toBeUndefined();
+    expect(approvals().headerActions).toMatchObject([
+      {
+        name: 'approval-flows-todo',
+        placement: 'beforeAccount',
+        routeId: '@nocobase/app-plugin-approvals:approvals',
+        visibility: 'optional',
+      },
+    ]);
     // One root: the document page joined the center, so its URL and route name stay.
     expect(centerRoutes.routes).toHaveLength(1);
     const children = center.children ?? [];

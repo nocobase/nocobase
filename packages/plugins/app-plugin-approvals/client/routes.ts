@@ -33,13 +33,12 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     authz: 'skip',
     breadcrumb: { title: 'nav.center' },
-    // Optional: the main menu lists the center only where the application's `appMenu` names it; the header action is
-    // its usual entry.
+    // Shown in the main sidebar by default once registered; hide with `hide('@nocobase/app-plugin-approvals:approvals')`
+    // in `client/config/app-menu.ts`.
     navigation: {
       title: 'nav.center',
       icon: ClipboardCheck,
       badge: useApprovalTodoBadge,
-      visibility: 'optional',
     },
     // The center's own sidebar: Back, "Start an approval", the lists below and approval management in the footer,
     // which shows only to people its `authz` admits.

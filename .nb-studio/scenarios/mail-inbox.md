@@ -176,8 +176,8 @@ function: Mailbox and message management
   },
   {
     "key": "mail-inbox.header-button",
-    "title": "A user opens Mail from the header button",
-    "expected": "The Mail button beside the account menu shows the unread count and opens Mail; an application that turns it off or leaves out the Mail workspace shows no button."
+    "title": "A user sees Mail in the main sidebar by default and only in the header when an application enables the optional header button",
+    "expected": "With no headerActionsMenu configured, Mail appears in the main sidebar with its unread count and does not appear beside the account menu; when an application adds headerAction('mail') in client/config/header-menu.ts or passes mail({ headerAction: true }), the Mail button beside the account menu shows the unread count and opens Mail, and turning it off or leaving out the Mail workspace shows no button."
   },
   {
     "key": "mail-inbox.lazy-navigation",

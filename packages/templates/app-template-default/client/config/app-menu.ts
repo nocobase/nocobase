@@ -4,10 +4,10 @@ import type { AppMenuConfig, SidebarMenusConfig } from '@nocobase/app-client';
  * Custom layout for the main application sidebar menu. Leave `undefined` to use the default navigation built from
  * registered application routes (omitting routes marked `navigation.visibility: 'optional'`).
  *
- * Built-in optional pages (such as Mail, Team mailboxes, Agent conversations, or Inbox) and System settings pages
- * (such as Schedules or Organization) can be freely composed here alongside application business pages. A System
- * settings page placed in `appMenu` opens inside the main application sidebar without switching into the Settings
- * sidebar.
+ * Built-in optional pages (such as Agent conversations or Inbox), workspace pages (such as Mail or Approvals), and
+ * System settings pages (such as Schedules or Organization) can be freely composed here alongside application business
+ * pages. A System settings page placed in `appMenu` opens inside the main application sidebar without switching into
+ * the Settings sidebar.
  *
  * Example:
  * ```ts

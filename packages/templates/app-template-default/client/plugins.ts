@@ -63,7 +63,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // System settings › Appearance.
   config(),
   scheduler(),
-  // Mail and Team mailboxes stay optional until included in `client/config/app-menu.ts`.
+  // Mail appears in the main sidebar by default; its header button is optional in `client/config/header-menu.ts`.
   mail(),
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
