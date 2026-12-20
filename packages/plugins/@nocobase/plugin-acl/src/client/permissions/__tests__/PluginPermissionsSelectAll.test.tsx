@@ -13,9 +13,10 @@ import { RolesManagerContext, type Role } from '../../RolesManagerProvider';
 import { PluginPermissions } from '../PluginPermissions';
 
 const api = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
+const getPlugin = vi.hoisted(() => vi.fn());
 const settings = vi.hoisted(() => ({ getList: vi.fn(), getAclSnippets: vi.fn() }));
 vi.mock('@nocobase/client', () => ({
-  useApp: () => ({ pluginSettingsManager: settings }),
+  useApp: () => ({ pluginSettingsManager: settings, pm: { get: getPlugin } }),
   useAPIClient: () => ({ resource: () => api }),
   useRequest: () => ({ refresh: vi.fn() }),
   useCompile: () => (value: string) => value,
@@ -24,6 +25,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 
 afterEach(() => {
   cleanup();
+  getPlugin.mockReset();
   vi.clearAllMocks();
 });
 
@@ -62,4 +64,46 @@ it('counts a saved exclusion again when its plugin is registered', async () => {
 
 it('requires the system permission even if no registered entry is excluded', () => {
   expect(renderTable(['!pm.*', 'pm'])).toHaveProperty('checked', false);
+});
+
+describe('Mobile permission in Classic', () => {
+  beforeEach(() => {
+    getPlugin.mockImplementation((name: string) => name === '@nocobase/plugin-ui-layout' && {});
+  });
+
+  it('includes the V2 mobile permission when clearing all without a classic mobile entry', async () => {
+    const registered = ['pm.routes'];
+    const all = renderTable(['pm.*', '!pm.vendor'], registered);
+    expect(all).toHaveProperty('checked', true);
+    expect(screen.getByText('Mobile')).toBeTruthy();
+    fireEvent.click(all);
+    await waitFor(() => expect(api.add).toHaveBeenCalledWith({ values: ['!pm.routes', '!pm.mobile'] }));
+    expect(registered).toEqual(['pm.routes']);
+  });
+
+  it('reflects a saved V2 exclusion and restores only mobile from its row', async () => {
+    const all = renderTable(['pm.*', '!pm.mobile', '!pm.vendor'], ['pm.routes']);
+    const mobile = within(screen.getByText('Mobile').closest('tr')).getByRole('checkbox');
+    expect(all).toHaveProperty('checked', false);
+    expect(mobile).toHaveProperty('checked', false);
+    fireEvent.click(mobile);
+    await waitFor(() => expect(api.remove).toHaveBeenCalledWith({ values: ['!pm.mobile'] }));
+  });
+
+  it('keeps a single permission when classic mobile is registered', async () => {
+    const all = renderTable(['pm.*', '!pm.mobile'], ['pm.mobile']);
+    expect(screen.queryByText('Mobile')).toBeNull();
+    expect(screen.getByText('pm.mobile')).toBeTruthy();
+    fireEvent.click(all);
+    await waitFor(() => expect(api.remove).toHaveBeenCalledWith({ values: ['!pm.mobile'] }));
+  });
+
+  it('leaves stored exclusions alone when neither mobile entry is available', async () => {
+    getPlugin.mockReturnValue(undefined);
+    const all = renderTable(['pm.*', '!pm.mobile'], ['pm.routes']);
+    expect(screen.queryByText('Mobile')).toBeNull();
+    expect(all).toHaveProperty('checked', true);
+    fireEvent.click(all);
+    await waitFor(() => expect(api.add).toHaveBeenCalledWith({ values: ['!pm.routes'] }));
+  });
 });
