@@ -9,7 +9,7 @@
 
 import { useAPIClient, useApp, useCompile, useRequest } from '@nocobase/client';
 import { useLatest, useUnmountedRef } from 'ahooks';
-import { Checkbox, message, Table, TableProps } from 'antd';
+import { Checkbox, Table, TableProps } from 'antd';
 import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStyles } from './style';
@@ -39,10 +39,11 @@ const getChildrenKeys = (data = [], arr = []) => {
 
 export const PluginPermissions: React.FC<{
   active: boolean;
-}> = ({ active }) => {
+  onSaved?: () => Promise<void>;
+}> = ({ onSaved }) => {
   const app = useApp();
   const { styles } = useStyles();
-  const { role, setRole } = useContext(RolesManagerContext);
+  const { role } = useContext(RolesManagerContext);
   const currentRoleName = useLatest(role?.name);
   const unmounted = useUnmountedRef();
   const api = useAPIClient();
@@ -52,23 +53,7 @@ export const PluginPermissions: React.FC<{
   const snippets = role?.snippets ?? [];
   const allChecked = snippets.includes('pm.*') && allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
   const { t } = useTranslation();
-  const { loading, refresh } = useRequest(
-    async () => {
-      const { data } = await api.resource('roles.snippets', role.name).list({ paginate: false });
-      return { name: role.name, snippets: data.data };
-    },
-    {
-      ready: !!role && active,
-      refreshDeps: [role?.name],
-      manual: true,
-      onSuccess({ name, snippets }) {
-        // The system switches and the table share the full role, including exclusions for disabled plugins.
-        if (role?.name === name && Array.isArray(snippets)) {
-          setRole({ ...role, snippets });
-        }
-      },
-    },
-  );
+  const { loading, refresh } = useRequest(async () => onSaved?.(), { manual: true });
   if (!role) {
     return;
   }
@@ -76,7 +61,6 @@ export const PluginPermissions: React.FC<{
   const afterSave = () => {
     if (unmounted.current || currentRoleName.current !== role.name) return;
     refresh();
-    message.success(t('Saved successfully'));
   };
   const handleChange = async (checked, record) => {
     const childrenKeys = getChildrenKeys(record?.children, []);

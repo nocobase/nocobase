@@ -11,7 +11,7 @@ import { createForm, onFormValuesChange } from '@formily/core';
 import { connect } from '@formily/react';
 import { uid } from '@formily/shared';
 import { SchemaComponent, useAPIClient } from '@nocobase/client';
-import { useLatest, useMemoizedFn } from 'ahooks';
+import { useLatest, useMemoizedFn, useUnmountedRef } from 'ahooks';
 import { Checkbox, message } from 'antd';
 import React, { useContext, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -49,40 +49,51 @@ const SnippetCheckboxGroup = connect((props) => {
 });
 
 export const GeneralPermissions: React.FC = () => {
-  const { role, setRole } = useContext(RolesManagerContext);
+  const context = useContext(RolesManagerContext);
+  // A different role owns a separate save queue and table.
+  return <RolePermissions key={context.role?.name} {...context} />;
+};
+
+const RolePermissions: React.FC<React.ContextType<typeof RolesManagerContext>> = ({ role, setRole }) => {
   const { t } = useACLTranslation();
   const api = useAPIClient();
   const enabled = enabledSystemSnippets(role?.snippets);
   const pm = enabled.includes('pm.*');
 
+  // Keep the table mounted for the same role. Only the switches need a new FormV2 when snippets change.
+  const { schemaName, scope } = useMemo(() => ({ schemaName: uid(), scope: { pm } }), [pm]);
   const currentRole = useLatest(role);
+  const unmounted = useUnmountedRef();
+  // Order table reloads with switch saves so an earlier response cannot overwrite a later edit.
   const pending = useRef(Promise.resolve());
-  const update = useMemoizedFn((snippet: string, enabled: boolean) => {
+  const update = useMemoizedFn((change?: { snippet: string; enabled: boolean }) => {
     const name = role.name;
+    const reload = () => api.resource('roles.snippets', name).list({ paginate: false });
     const save = pending.current.then(async () => {
+      if (!change && unmounted.current) return;
       let snippets: string[];
       try {
-        const response = await api.resource('roles').setSystemSnippet({
-          filterByTk: name,
-          values: { snippet, enabled },
-        });
+        const response = change
+          ? await api.resource('roles').setSystemSnippet({ filterByTk: name, values: change })
+          : await reload();
         snippets = response.data.data;
-        if (currentRole.current?.name === name) message.success(t('Saved successfully'));
+        if (!unmounted.current) message.success(t('Saved successfully'));
       } catch {
         // The API client reports the error. Restore the persisted switches.
-        if (currentRole.current?.name !== name) return;
+        if (!change || unmounted.current) return;
         try {
-          const response = await api.resource('roles.snippets', name).list({ paginate: false });
+          const response = await reload();
           snippets = response.data.data;
         } catch {
-          snippets = role.snippets;
+          snippets = currentRole.current.snippets;
         }
       }
-      if (currentRole.current?.name === name && pending.current === save) {
+      if (!unmounted.current && pending.current === save && Array.isArray(snippets)) {
         setRole({ ...currentRole.current, snippets });
       }
     });
     pending.current = save;
+    return save;
   });
   const form = useMemo(() => {
     // Compare consecutive form events, since a second click can precede the first response.
@@ -94,7 +105,7 @@ export const GeneralPermissions: React.FC = () => {
           const next = enabledSystemSnippets(form.values.snippets);
           const snippet = systemSnippets.find((key) => previous.includes(key) !== next.includes(key));
           previous = next;
-          if (snippet) update(snippet, next.includes(snippet));
+          if (snippet) update({ snippet, enabled: next.includes(snippet) });
         });
       },
     });
@@ -103,13 +114,13 @@ export const GeneralPermissions: React.FC = () => {
   return (
     <SchemaComponent
       components={{ SnippetCheckboxGroup, StrategyActions, PluginPermissions }}
-      scope={{ pm }}
+      scope={scope}
       schema={{
         type: 'void',
-        name: uid(),
+        name: schemaName,
         'x-component': 'div',
         properties: {
-          general: {
+          [form.id]: {
             'x-component': 'FormV2',
             'x-component-props': {
               form,
@@ -130,6 +141,7 @@ export const GeneralPermissions: React.FC = () => {
                 title: t('Plugin settings'),
                 'x-decorator': 'FormItem',
                 'x-component': 'PluginPermissions',
+                'x-component-props': { onSaved: update },
                 'x-visible': '{{pm}}',
               },
             },
