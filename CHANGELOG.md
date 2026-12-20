@@ -2,6 +2,48 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-20.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-20.1)
+
+### 🎉 New Features
+
+- **[Scheduler]** Schedules now lists every scheduled job a plugin shows to administrators, keeps a job that does not allow overlap to one run across instances, records every run with its trigger and duration, keeps history within configurable limits, and lets managers run or retry jobs whose code allows it. ([#12326](https://github.com/nocobase/nocobase/pull/12326))
+- **[Client]**
+  - Support composing the main application sidebar menu with shared primitives in `@nocobase/app-client`, optional built-in workspace pages, and cross-surface promotion of System settings pages. ([#12329](https://github.com/nocobase/nocobase/pull/12329))
+  - Applications can rearrange, group, separate and hide the header's buttons and the account menu's entries with a plain JSON configuration, and add their own account menu entries. ([#12332](https://github.com/nocobase/nocobase/pull/12332))
+  - A business module can declare its own left sidebar on its route, with Back to the previous page, a primary action and footer shortcuts, instead of nesting a second sidebar in its page. ([#12334](https://github.com/nocobase/nocobase/pull/12334))
+  - A module with its own sidebar can now fill it with navigation built from its data, such as folders, labels or a conversation history, while keeping Back, its primary action and footer shortcuts. ([#12337](https://github.com/nocobase/nocobase/pull/12337))
+- **[Approvals]** Register the preinstalled Approvals plugin to create versioned request forms and review requests in the approval center. ([#12331](https://github.com/nocobase/nocobase/pull/12331))
+- **[Mailboxes]** Mail now has its own sidebar with Compose, accounts, folders, labels and links to Team mailboxes, Mail settings and Mail administration, and My mailboxes moves from personal settings to Mail settings. ([#12344](https://github.com/nocobase/nocobase/pull/12344))
+- **[Departments]** New Default applications place Departments below User management and include member and job title management and an Edit action in the department tree. ([#12346](https://github.com/nocobase/nocobase/pull/12346))
+
+### 🚀 Improvements
+
+- **[Interface]**
+  - Clarify the Chinese copy of the invitation dialog, Account and security, Notifications and My mailboxes, and show a pointer cursor on the "Go to Preferences" and "Show runs" links. ([#12300](https://github.com/nocobase/nocobase/pull/12300))
+  - Show Approvals (renamed from Approval center) and Mail in the main sidebar menu by default and make their top-right header buttons optional. ([#12360](https://github.com/nocobase/nocobase/pull/12360))
+  - Order built-in workspace menu items consistently (Approvals, Mailboxes, Knowledge) after application pages and platform entry pages. ([#12361](https://github.com/nocobase/nocobase/pull/12361))
+- **[Permissions]**
+  - User, member, data rule and API key pickers now list 20 at a time with a Load more button, and New system key shows the default owner's name instead of a user ID. ([#12302](https://github.com/nocobase/nocobase/pull/12302))
+  - The role permission editor lists System settings in the same order as the settings menu, shows each page's parent menu, and wraps operations without cutting them off. ([#12354](https://github.com/nocobase/nocobase/pull/12354))
+- **[API keys]** API key rules can be set in config.yml or environment variables and managed with `nocobase config`; the Key rules page shows where each rule comes from and can restore it. ([#12308](https://github.com/nocobase/nocobase/pull/12308))
+- **[Audit]** Set and lock a default audit log retention period that file destinations inherit at startup unless they have their own setting. ([#12310](https://github.com/nocobase/nocobase/pull/12310))
+- **[Background jobs]** Developers can trigger a scheduled job once without changing its schedule, and overlapping runs are skipped by default. ([#12324](https://github.com/nocobase/nocobase/pull/12324))
+- **[Scheduler]** Administrators can view built-in maintenance schedules and change run history limits in the default application. ([#12330](https://github.com/nocobase/nocobase/pull/12330))
+- **[Approvals]**
+  - The approval center has its own sidebar with counts, each list filters by approval and searches by title in one row, Started by me adds a Drafts tab, and an opened approval keeps its list selected. ([#12338](https://github.com/nocobase/nocobase/pull/12338))
+  - Deployments with Approvals enabled use about 12 MB less disk space. ([#12373](https://github.com/nocobase/nocobase/pull/12373))
+  - On an approval's page, Terminate now appears only after opening the More menu, on desktops and phones, so approval managers no longer hit it by accident. ([#12378](https://github.com/nocobase/nocobase/pull/12378))
+- **[Organization]** Mark `@nocobase/app-plugin-organization` as deprecated and guide new applications to use `@nocobase/app-plugin-department`. ([#12359](https://github.com/nocobase/nocobase/pull/12359))
+- **[Departments]** Job titles use the Job Title name throughout the department API, pages and extension points, such as `/api/departments/job-titles` and `jobTitleId`; the page moves to `…/department/job-titles`. ([#12368](https://github.com/nocobase/nocobase/pull/12368))
+
+### 🐛 Bug Fixes
+
+- **[API keys]** When creating a personal or system API key, errors now appear right under the field they concern and the first one is focused, instead of at the bottom of the page. ([#12298](https://github.com/nocobase/nocobase/pull/12298))
+- **[CLI]**
+  - Registering a deprecated plugin for the first time now requires --allow-deprecated, while existing registrations continue to work. ([#12327](https://github.com/nocobase/nocobase/pull/12327))
+  - Fixed deployment installs that failed when dependency overrides referenced local workspace packages or directories. ([#12348](https://github.com/nocobase/nocobase/pull/12348))
+- **[Configuration]** Shorten the Appearance settings page name from Interface and appearance to Appearance across English and remaining locales. ([#12345](https://github.com/nocobase/nocobase/pull/12345))
+
 ## [nocobase-v3-beta/2026-12-19.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-19.1)
 
 ### 🎉 New Features

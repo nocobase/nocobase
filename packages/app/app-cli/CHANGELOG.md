@@ -1,5 +1,17 @@
 # @nocobase/app-cli
 
+## 3.0.0-beta.2
+
+### Patch Changes
+
+- 9f3a395: Create versioned approval forms, route requests to reviewers in sequence or in parallel, and track progress in the approval center. Reviewers receive notifications when a request needs their attention.
+- dacd417: Mark `@nocobase/app-plugin-organization` as `deprecated` (`nocobase.pluginPolicy: "deprecated"`) in its package manifest, README, and Agent Skill, update application development and upgrade Skills to recommend `@nocobase/app-plugin-department` for new applications, and add a Department replacement hint when `nocobase plugin register` rejects first-time registration of `@nocobase/app-plugin-organization` or `@nocobase/app-plugin-organization-pro`.
+- 1ae63e1: Exclude local link: and workspace: overrides from standalone deployments so dependencies can install outside the source workspace.
+- 3dac135: Require --allow-deprecated to register a deprecated plugin for the first time and suggest a supported replacement.
+- Updated dependencies [98d78bc]
+- Updated dependencies [f45dcee]
+  - @nocobase/app-server@5.0.0-beta.25
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

@@ -1,5 +1,39 @@
 # @nocobase/app-plugin-api-keys
 
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 98d78bc: API key rules now live in the application configuration as `apiKeys.allowSameAsMe`, `apiKeys.personalMaxDays`, `apiKeys.personalDefaultDays` and `apiKeys.idleDisableDays`. System settings › API keys › Key rules saves them to the configuration store over `config.yml`, shows where each rule comes from, restores a `config.yml` value, refuses a stale save and becomes read-only without a store; `API_KEYS_*` environment variables and `config.locked` fix them for a deployment, and `pnpm nocobase config` manages them. In the configuration `0` means no limit or off. `PATCH /api/apiKeys/rules` replaces `PUT` and takes the configuration revision and only the rules that change. Rules saved in `apiKeyRules` move into the store on upgrade, and `apiKeys.maxScopedKeyDays` is read as the former name of `personalMaxDays`. `@nocobase/app-plugin-config` adds `seedConfigStoreEntries` for migrations that move a plugin's settings into the store, and a `@nocobase/app-plugin-config/server/migration` entry that loads its migration helpers without the rest of the plugin, and the Default template registers the `apiKeys` section.
+
+### Patch Changes
+
+- 4e41770: Show validation errors on New personal key and New system key under the field they concern, mark the field invalid and focus the first one; errors not tied to a field appear at the top of the form. Labels now sit above their fields with a required mark on Name. When a submission misses records for permission rows the table does not show, it shows the first of them and focuses its picker; a shown one is focused first, keeping the current view.
+- 27f5398: Pickers for users, role members, data rule subjects, system key owners and the keys checked in Permission check now list 20 at a time and load more on request, and a new system key names its default owner instead of showing a user ID.
+- bae9564: Show built-in maintenance schedules as read-only tasks, keep API key maintenance running without the Scheduler plugin, and enable run history settings in the default template.
+- Updated dependencies [98d78bc]
+- Updated dependencies [5964de1]
+- Updated dependencies [2ffe2ab]
+- Updated dependencies [4e41770]
+- Updated dependencies [5178479]
+- Updated dependencies [482bff9]
+- Updated dependencies [98d78bc]
+- Updated dependencies [ccb5801]
+- Updated dependencies [27f5398]
+- Updated dependencies [59fc924]
+- Updated dependencies [e95ecfd]
+- Updated dependencies [f45dcee]
+- Updated dependencies [33b859f]
+- Updated dependencies [5a91d3f]
+  - @nocobase/app-plugin-config@3.0.0-beta.2
+  - @nocobase/audit@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.25
+  - @nocobase/jobs@3.0.0-beta.2
+  - @nocobase/app-plugin-authentication@3.0.0-beta.2
+  - @nocobase/app-plugin-notification@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

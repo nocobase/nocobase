@@ -1,5 +1,38 @@
 # @nocobase/app-plugin-scheduler
 
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 7ef9a0a: Rebuild the Scheduler as the control plane of `@nocobase/jobs`: it records every job registered with `meta.visibility`, keeps an overlap-free job to one run across instances with a renewable lease, records each run with its trigger, duration and redacted summary, prunes history by age and per-job count, and adds routes to run a job now, retry a failed run and change the history settings. The Schedules page is read-only unless a job's code allows pausing or manual runs. `schedulerServiceToken.defineSchedule()`, `registerTarget()` and the `scheduler sync` command are deprecated and kept as compatibility shims: a former key keeps its definition and history under a job name with `%` and `:` percent-encoded, and an `accepted` target answer leaves its run waiting until `reportCompletion()` reports the result for the reference it answered with. A retry reopens its run by the attempt it records, runs are counted under a row lock, and the Configuration tab and `schedulerReadinessToken` say whether the jobs backend answered, marking it not verified when nothing could ask it.
+
+### Patch Changes
+
+- 33b859f: Clarify the Chinese copy of the invitation dialog, Account and security, Notifications and My mailboxes, and show a pointer cursor on the "Go to Preferences" and "Show runs" links.
+- Updated dependencies [5964de1]
+- Updated dependencies [2ffe2ab]
+- Updated dependencies [4e41770]
+- Updated dependencies [9f3a395]
+- Updated dependencies [5178479]
+- Updated dependencies [482bff9]
+- Updated dependencies [98d78bc]
+- Updated dependencies [dacd417]
+- Updated dependencies [ccb5801]
+- Updated dependencies [27f5398]
+- Updated dependencies [1ae63e1]
+- Updated dependencies [3dac135]
+- Updated dependencies [59fc924]
+- Updated dependencies [e95ecfd]
+- Updated dependencies [f45dcee]
+- Updated dependencies [33b859f]
+  - @nocobase/audit@3.0.0-beta.2
+  - @nocobase/app-plugin-authorization@3.0.0-beta.2
+  - @nocobase/app-cli@3.0.0-beta.2
+  - @nocobase/app-client@4.0.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.25
+  - @nocobase/jobs@3.0.0-beta.2
+  - @nocobase/app-plugin-authentication@3.0.0-beta.2
+
 ## 3.0.0-beta.1
 
 ### Patch Changes
