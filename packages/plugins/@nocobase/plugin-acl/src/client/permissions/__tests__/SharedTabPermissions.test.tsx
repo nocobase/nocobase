@@ -12,48 +12,82 @@ import React from 'react';
 import { RolesManagerContext, type Role } from '../../RolesManagerProvider';
 import { PluginPermissions } from '../PluginPermissions';
 
-const api = vi.hoisted(() => ({ add: vi.fn() }));
+const api = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
+const settings = vi.hoisted(() => ({ getList: vi.fn(), getAclSnippets: vi.fn() }));
 vi.mock('@nocobase/client', () => ({
-  useApp: () => ({
-    pluginSettingsManager: {
-      getAclSnippets: () => ['pm.routes', 'pm.other', 'pm.other.tab'],
-      getList: () => [
-        {
-          key: 'routes',
-          title: 'Routes',
-          aclSnippet: 'pm.routes',
-          children: [
-            { key: 'routes.desktop', title: 'Desktop routes', aclSnippet: 'pm.routes' },
-            { key: 'routes.mobile', title: 'Mobile routes', aclSnippet: 'pm.routes' },
-          ],
-        },
-        {
-          key: 'other',
-          title: 'Other',
-          aclSnippet: 'pm.other',
-          children: [{ key: 'other.tab', title: 'Separate tab', aclSnippet: 'pm.other.tab' }],
-        },
-      ],
-    },
-  }),
+  useApp: () => ({ pluginSettingsManager: settings }),
   useAPIClient: () => ({ resource: () => api }),
   useRequest: () => ({ refresh: vi.fn() }),
   useCompile: () => (value: string) => value,
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
-afterEach(cleanup);
-it('shows one switch for tabs that all share the group permission, keeping independent tabs', async () => {
-  const role = { name: 'editor', snippets: ['pm.*'] } as Role;
+const desktop = { key: 'routes.desktop', title: 'Desktop routes', aclSnippet: 'pm.routes' };
+const mobile = { key: 'routes.mobile', title: 'Mobile routes', aclSnippet: 'pm.routes' };
+const templates = [
+  { key: 'ui-templates.block', title: 'Block templates', aclSnippet: 'pm.ui-templates.templates' },
+  { key: 'ui-templates.popup', title: 'Popup templates', aclSnippet: 'pm.ui-templates.templates' },
+];
+
+function renderPermissions(routeTabs = [desktop, mobile], templateTabs = templates, snippets = ['pm.*']) {
+  const groups = [
+    { key: 'routes', title: 'Routes', aclSnippet: 'pm.routes', children: routeTabs },
+    { key: 'ui-templates', title: 'UI templates', aclSnippet: 'pm.ui-templates.templates', children: templateTabs },
+  ];
+  settings.getList.mockReturnValue(groups);
+  settings.getAclSnippets.mockReturnValue(
+    groups.flatMap((group) => [group.aclSnippet, ...group.children.map((tab) => tab.aclSnippet)]),
+  );
+  const role = { name: 'editor', snippets } as Role;
   render(
     <RolesManagerContext.Provider value={{ role, setRole: vi.fn() }}>
       <PluginPermissions active />
     </RolesManagerContext.Provider>,
   );
+}
+
+function checkbox(title: string) {
+  return within(screen.getByText(title).closest('tr')).getByRole('checkbox');
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+it.each([true, false])('uses one Routes switch with mobile enabled = %s', async (enabled) => {
+  renderPermissions(enabled ? [desktop, mobile] : [desktop]);
   expect(screen.queryByText('Desktop routes')).toBeNull();
   expect(screen.queryByText('Mobile routes')).toBeNull();
-  expect(screen.queryByText('Separate tab')).not.toBeNull();
-  const row = screen.getByText('Routes').closest('tr');
-  fireEvent.click(within(row).getByRole('checkbox'));
+  fireEvent.click(checkbox('Routes'));
   await waitFor(() => expect(api.add).toHaveBeenCalledWith({ values: ['!pm.routes'] }));
+});
+
+it.each([true, false])('preserves UI template rows with legacy templates enabled = %s', async (enabled) => {
+  const legacy = [
+    { key: 'ui-templates.reference-v1', title: 'Reference template (v1)', aclSnippet: 'pm.ui-templates.reference-v1' },
+    { key: 'ui-templates.inherited-v1', title: 'Inherited template (v1)', aclSnippet: 'pm.ui-templates.inherited-v1' },
+  ];
+  renderPermissions([desktop, mobile], enabled ? [...templates, ...legacy] : templates, [
+    'pm.*',
+    '!pm.routes',
+    '!pm.ui-templates.templates',
+  ]);
+  for (const title of ['UI templates', 'Block templates', 'Popup templates']) {
+    expect(checkbox(title)).toHaveProperty('checked', false);
+  }
+  if (enabled) {
+    for (const tab of legacy) expect(checkbox(tab.title)).toHaveProperty('checked', true);
+  }
+  fireEvent.click(checkbox('Routes'));
+  await waitFor(() => expect(api.remove).toHaveBeenCalledWith({ values: ['!pm.routes'] }));
+  fireEvent.click(checkbox('Popup templates'));
+  await waitFor(() => expect(api.remove).toHaveBeenLastCalledWith({ values: ['!pm.ui-templates.templates'] }));
+});
+
+it('keeps an independently authorized route tab editable', async () => {
+  const extra = { key: 'routes.extra', title: 'Extra routes', aclSnippet: 'pm.routes.extra' };
+  renderPermissions([desktop, extra]);
+  fireEvent.click(checkbox(extra.title));
+  await waitFor(() => expect(api.add).toHaveBeenCalledWith({ values: ['!pm.routes.extra'] }));
 });

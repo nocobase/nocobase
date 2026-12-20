@@ -19,7 +19,12 @@ it('keeps the route group and mobile permissions independent when retiring the c
     const cases = [
       { name: 'desktop', old: [desktop], keep: ['pm.*'], allowed: true },
       { name: 'mobile', old: [mobile], keep: ['pm.*', '!pm.mobile'], allowed: true },
-      { name: 'tabs', old: [desktop, mobile], keep: ['pm.*', '!pm.routes.mobile.extra'], allowed: true },
+      {
+        name: 'tabs',
+        old: [desktop, mobile],
+        keep: ['pm.*', '!pm.routes.mobile.extra', '!pm.ui-templates.templates', '!pm.ui-templates.reference-v1'],
+        allowed: true,
+      },
       { name: 'group', old: [mobile], keep: ['pm.*', '!pm.routes'], allowed: false },
       { name: 'off', old: [desktop, mobile], keep: ['!pm.*', '!pm.routes', '!ui.*'], allowed: false },
     ];
