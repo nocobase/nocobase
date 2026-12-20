@@ -2348,3 +2348,14 @@ export {
   type AppClientHeaderActions,
   type AppClientRegisteredHeaderAction,
 } from './header-actions.js';
+export {
+  applyUserMenuItemOverrides,
+  defineUserMenuItemOverrides,
+  defineUserMenuItems,
+  resolveUserMenuItems,
+  type AppClientRegisteredUserMenuItem,
+  type AppClientUserMenuItemDefinition,
+  type AppClientUserMenuItemOverride,
+  type AppClientUserMenuItemProps,
+  type AppClientUserMenuItems,
+} from './user-menu-items.js';

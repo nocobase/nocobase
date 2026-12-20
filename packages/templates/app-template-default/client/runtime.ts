@@ -9,6 +9,7 @@ import plugins from './plugins.js';
 import reactProviders from './react-providers.js';
 import { createApplicationRoutes } from './routes.js';
 import serviceProviders from './service-provider.js';
+import { userMenuItemOverrides, userMenuItems } from './user-menu.js';
 
 const appRuntime = defineAppRuntime({
   packageName: '@nocobase/app-template-default',
@@ -21,6 +22,8 @@ const appRuntime = defineAppRuntime({
   plugins,
   headerActions,
   headerActionOverrides,
+  userMenuItems,
+  userMenuItemOverrides,
   // Plugin pages this application took over with `nocobase plugin eject`; the module is generated.
   routeComponentOverrides,
 });
