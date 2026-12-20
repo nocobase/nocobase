@@ -8,9 +8,9 @@ const KNOWN_REASONS = new Set([
   'DEPARTMENT_PARENT_INVALID',
   'ASSIGNMENT_DUPLICATED',
   'PRIMARY_DEPARTMENT_REQUIRED',
-  'POSITION_NAME_TAKEN',
-  'POSITION_DISABLED',
-  'POSITION_IN_USE',
+  'JOB_TITLE_NAME_TAKEN',
+  'JOB_TITLE_DISABLED',
+  'JOB_TITLE_IN_USE',
   'USER_NOT_ELIGIBLE',
   'MEMBER_DISPOSITION_REQUIRED',
   'MEMBERS_CHANGED',
@@ -27,7 +27,7 @@ export interface DepartmentError {
   readonly reason?: string;
   readonly status?: number;
   readonly requestId?: string;
-  /** The standard error body's `metadata`, such as the user or position a failed row names. */
+  /** The standard error body's `metadata`, such as the user or job title a failed row names. */
   readonly metadata: Readonly<Record<string, unknown>>;
 }
 

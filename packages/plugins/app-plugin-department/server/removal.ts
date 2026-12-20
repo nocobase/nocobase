@@ -81,11 +81,11 @@ export function remove(
       const existing = rest.find((a) => a.departmentId === to.departmentId);
       if (existing) {
         existing.isPrimary ||= r.isPrimary;
-        existing.positionId ??= r.positionId;
+        existing.jobTitleId ??= r.jobTitleId;
       } else
         rest.push({
           departmentId: to.departmentId,
-          positionId: r.positionId,
+          jobTitleId: r.jobTitleId,
           isPrimary: r.isPrimary,
           isLeader: false,
         });

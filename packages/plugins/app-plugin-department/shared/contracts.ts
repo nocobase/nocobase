@@ -1,6 +1,6 @@
 export interface AssignmentInput {
   departmentId: string;
-  positionId: string | null;
+  jobTitleId: string | null;
   isPrimary: boolean;
   isLeader: boolean;
   /**

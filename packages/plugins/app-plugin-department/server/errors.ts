@@ -31,9 +31,9 @@ const messages: Record<string, [string, string]> = {
     'Choose exactly one primary department.',
     '需要且只能有一个主部门。',
   ],
-  POSITION_NAME_TAKEN: ['This job title already exists.', '已有同名职位。'],
-  POSITION_DISABLED: ['Choose an enabled job title.', '不能选择停用的职位。'],
-  POSITION_IN_USE: [
+  JOB_TITLE_NAME_TAKEN: ['This job title already exists.', '已有同名职位。'],
+  JOB_TITLE_DISABLED: ['Choose an enabled job title.', '不能选择停用的职位。'],
+  JOB_TITLE_IN_USE: [
     'This job title has been used. You can only disable it.',
     '职位已被使用过，只能停用。',
   ],

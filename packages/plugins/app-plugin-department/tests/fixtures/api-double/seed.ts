@@ -2,14 +2,14 @@ import type {
   DirectoryAssignment,
   DirectoryDepartment,
   DirectoryPerson,
-  DirectoryPosition,
+  DirectoryJobTitle,
   DirectorySeed,
 } from './directory.js';
 
 /**
  * A fictional company with stable ids, mirroring the prototype's organization: four top-level divisions plus the
  * executive office, 60 people (two of them unassigned, one disabled), people with additional departments, several
- * heads and positions both in use and never used. Every name is invented.
+ * heads and job titles both in use and never used. Every name is invented.
  */
 const DEPARTMENTS: readonly [string, string, string | null][] = [
   ['d-exec', 'Executive Office', null],
@@ -32,7 +32,7 @@ const DEPARTMENTS: readonly [string, string, string | null][] = [
   ['d-ops-compliance', 'Compliance', 'd-ops'],
 ];
 
-const POSITIONS: readonly string[] = [
+const JOB_TITLES: readonly string[] = [
   'Chief Executive Officer',
   'Executive Assistant',
   'VP of Engineering',
@@ -125,7 +125,7 @@ const NAMES: readonly string[] = [
 const usernameOf = (name: string) =>
   name.toLowerCase().replace(/[^a-z]+/g, '.');
 
-/** [person index, department, position, isPrimary, isLeader] */
+/** [person index, department, job title, isPrimary, isLeader] */
 const ASSIGNMENTS: readonly [
   number,
   string,
@@ -218,26 +218,26 @@ export function demoSeed(): DirectorySeed {
       sort,
     }),
   );
-  const positions: DirectoryPosition[] = POSITIONS.map((name, index) => ({
+  const jobTitles: DirectoryJobTitle[] = JOB_TITLES.map((name, index) => ({
     id: `p-${String(index + 1).padStart(2, '0')}`,
     name,
-    // Interns are no longer hired: the position stays for history but cannot be chosen.
+    // Interns are no longer hired: the job title stays for history but cannot be chosen.
     enabled: name !== 'Intern',
   }));
-  const positionId = (name: string | null) =>
+  const jobTitleId = (name: string | null) =>
     name
-      ? (positions.find((position) => position.name === name)?.id ?? null)
+      ? (jobTitles.find((jobTitle) => jobTitle.name === name)?.id ?? null)
       : null;
   const assignments: Omit<DirectoryAssignment, 'endedAt' | 'startedAt'>[] =
     ASSIGNMENTS.map(
-      ([person, departmentId, position, isPrimary, isLeader], index) => ({
+      ([person, departmentId, jobTitle, isPrimary, isLeader], index) => ({
         id: `a-${String(index + 1).padStart(3, '0')}`,
         userId: people[person].id,
         departmentId,
-        positionId: positionId(position),
+        jobTitleId: jobTitleId(jobTitle),
         isPrimary,
         isLeader,
       }),
     );
-  return { people, departments, positions, assignments };
+  return { people, departments, jobTitles, assignments };
 }

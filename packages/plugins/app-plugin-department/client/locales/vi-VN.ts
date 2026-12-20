@@ -35,7 +35,7 @@ const viVN: DepartmentClientResource = {
   },
   tabs: {
     members: 'Phòng ban & thành viên',
-    positions: 'Chức vụ',
+    jobTitles: 'Chức vụ',
   },
   access: {
     deniedTitle: 'Không có quyền truy cập',
@@ -80,17 +80,17 @@ const viVN: DepartmentClientResource = {
     noDepartments: 'Chưa có phòng ban nào. Hãy thêm một phòng ban',
     allAssigned: 'Mọi người đều đã có phòng ban',
     noMembers: 'Chưa có thành viên nào ở đây',
-    noPositions: 'Chưa có chức vụ nào',
+    noJobTitles: 'Chưa có chức vụ nào',
     departmentsTitle: 'Chưa có phòng ban nào',
     departmentsHint:
       'Thêm phòng ban đầu tiên, sau đó thêm người vào phòng ban.',
     departmentsReadOnly:
       'Chưa có phòng ban nào được thêm. Hãy nhờ người quản lý phòng ban thêm vào.',
-    positionsHint:
+    jobTitlesHint:
       'Thêm chức vụ đầu tiên, sau đó gán cho mọi người trong phòng ban của họ.',
-    positionsReadOnly:
+    jobTitlesReadOnly:
       'Chưa có chức vụ nào được thêm. Hãy nhờ người quản lý phòng ban thêm vào.',
-    addPosition: 'Thêm chức vụ',
+    addJobTitle: 'Thêm chức vụ',
   },
   tree: {
     title: 'Phòng ban',
@@ -126,7 +126,7 @@ const viVN: DepartmentClientResource = {
       name: 'Họ tên',
       username: 'Tên đăng nhập',
       department: 'Phòng ban',
-      position: 'Chức vụ',
+      jobTitle: 'Chức vụ',
     },
     editOf: 'Sửa {{name}}',
     viewOf: 'Xem {{name}}',
@@ -135,7 +135,7 @@ const viVN: DepartmentClientResource = {
   pager: {
     total: {
       people: '{{count}} người',
-      positions: '{{count}} chức vụ',
+      jobTitles: '{{count}} chức vụ',
     },
     pageSize: 'Số dòng mỗi trang',
     pages: 'Trang',
@@ -196,7 +196,7 @@ const viVN: DepartmentClientResource = {
     peoplePlaceholder: 'Chọn người; có thể chọn nhiều…',
     hint: 'Sau khi chọn, hãy đặt chức vụ cho từng người và cho biết họ có phải trưởng phòng ban hay không ở bên dưới.',
     rows: 'Người sẽ được thêm',
-    positionOf: 'Chức vụ của {{name}}',
+    jobTitleOf: 'Chức vụ của {{name}}',
     leaderOf: '{{name}} là trưởng phòng ban',
     submit: 'Thêm',
     membersFailed: 'Không kiểm tra được ai đã ở phòng ban này',
@@ -227,11 +227,11 @@ const viVN: DepartmentClientResource = {
     primary: 'Chính',
     leader: 'Trưởng',
     departmentOf: 'Phòng ban {{name}}',
-    positionOf: 'Chức vụ tại {{name}}',
+    jobTitleOf: 'Chức vụ tại {{name}}',
     primaryOf: '{{name}} là phòng ban chính',
     leaderOf: 'Trưởng của {{name}}',
   },
-  position: {
+  jobTitle: {
     add: 'Thêm chức vụ',
     edit: 'Sửa chức vụ',
     editTitle: 'Sửa chức vụ "{{name}}"',
@@ -293,7 +293,7 @@ const viVN: DepartmentClientResource = {
   validation: {
     nameRequired: 'Nhập tên',
     nameTooLong: 'Tối đa 100 ký tự',
-    positionNameTooLong: 'Tối đa 50 ký tự',
+    jobTitleNameTooLong: 'Tối đa 50 ký tự',
     departmentRequired: 'Chọn một phòng ban',
     peopleRequired: 'Chọn ít nhất một người',
   },
@@ -306,9 +306,9 @@ const viVN: DepartmentClientResource = {
       'Phòng ban cấp trên không thể là chính phòng ban này hoặc một phòng ban con của nó',
     ASSIGNMENT_DUPLICATED: 'Có người bạn chọn đã ở phòng ban này',
     PRIMARY_DEPARTMENT_REQUIRED: 'Cần có đúng một phòng ban chính',
-    POSITION_NAME_TAKEN: 'Đã có chức vụ tên "{{name}}"',
-    POSITION_DISABLED: 'Chức vụ "{{name}}" đã bị tắt',
-    POSITION_IN_USE: 'Đã được sử dụng; chỉ có thể tắt',
+    JOB_TITLE_NAME_TAKEN: 'Đã có chức vụ tên "{{name}}"',
+    JOB_TITLE_DISABLED: 'Chức vụ "{{name}}" đã bị tắt',
+    JOB_TITLE_IN_USE: 'Đã được sử dụng; chỉ có thể tắt',
     USER_NOT_ELIGIBLE: 'Có người bạn chọn không thể thêm vào phòng ban',
     MEMBER_DISPOSITION_REQUIRED:
       'Hãy chọn nơi chuyển cho {{count}} người còn lại',

@@ -112,7 +112,7 @@ test('picker routes authenticate before validation and refuse restricted credent
     path: 'Operations/Engineering/Quality',
     isLeader: false,
     isPrimary: true,
-    positionName: 'Engineer',
+    jobTitleName: 'Engineer',
   });
   const names = await (await admin.fetch(paths[2])).json();
   expect(names.data[1]).toEqual({
@@ -496,7 +496,7 @@ test('candidates page members by name under one condition and refuse what they c
     departmentId: 'bulk',
     isPrimary: true,
     isLeader: false,
-    positionId: null,
+    jobTitleId: null,
     endedAt: null,
   }));
   // SQLite limits the rows of one insert.

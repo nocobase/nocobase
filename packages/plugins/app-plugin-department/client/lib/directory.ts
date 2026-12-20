@@ -26,7 +26,7 @@ export interface MyDepartment {
   readonly path: string;
   readonly isPrimary: boolean;
   readonly isLeader: boolean;
-  readonly positionName?: string | null;
+  readonly jobTitleName?: string | null;
 }
 
 /** A department of the directory tree (`GET /departments/tree`). */
@@ -55,7 +55,7 @@ export interface DepartmentPerson {
   readonly username: string;
   readonly disabled: boolean;
   readonly primaryDepartmentPath?: string | null;
-  readonly positionName?: string | null;
+  readonly jobTitleName?: string | null;
   /** Whether the person already works in the `departmentId` the query named. */
   readonly inDepartment?: boolean;
 }

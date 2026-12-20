@@ -372,9 +372,9 @@ export function MembersView(): ReactElement {
                     )}
                   >
                     <span>{item.departmentPath}</span>
-                    {item.positionName ? (
+                    {item.jobTitleName ? (
                       <span className='text-muted-foreground'>
-                        · {item.positionName}
+                        · {item.jobTitleName}
                       </span>
                     ) : null}
                     {!item.isPrimary ? (
@@ -411,7 +411,7 @@ export function MembersView(): ReactElement {
             {t('members.columns.username')}
           </TableHead>
           <TableHead>{t('members.columns.department')}</TableHead>
-          <TableHead>{t('members.columns.position')}</TableHead>
+          <TableHead>{t('members.columns.jobTitle')}</TableHead>
           <TableHead className='w-20'>
             <span className='sr-only'>{t('common.actions')}</span>
           </TableHead>
@@ -458,10 +458,10 @@ export function MembersView(): ReactElement {
                   key={item.id}
                   className={cn(position > 0 && 'text-muted-foreground')}
                 >
-                  {item.positionName ?? '—'}
-                  {item.positionName && !item.positionEnabled ? (
+                  {item.jobTitleName ?? '—'}
+                  {item.jobTitleName && !item.jobTitleEnabled ? (
                     <span className='ms-1 text-xs text-muted-foreground'>
-                      ({t('position.disabledSuffix')})
+                      ({t('jobTitle.disabledSuffix')})
                     </span>
                   ) : null}
                 </div>

@@ -46,7 +46,7 @@ export function useDepartmentTabAllowed(
 }
 
 /**
- * The tabs of the Departments module that this application registered, in order: Departments & members and Positions,
+ * The tabs of the Departments module that this application registered, in order: Departments & members and Job titles,
  * plus Organization chart and Reporting lines when Enterprise is installed. The entry (System settings or the business
  * menu) is the one the current address belongs to, so links stay in the entry the viewer opened; a page embedded on an
  * application's own route belongs to neither and has no tabs.

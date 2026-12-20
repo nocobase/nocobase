@@ -99,13 +99,13 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
   const a = await create('Sales'),
     b = await create('Engineering'),
     c = await create('East', a);
-  const p = (await call('/positions', 'POST', { name: 'Director' }, 201)).data
+  const p = (await call('/job-titles', 'POST', { name: 'Director' }, 201)).data
     .id;
   const add = (dep: string, status = 200) =>
     call(
       '/' + dep + '/addMembers',
       'POST',
-      { members: [{ userId: id, positionId: p, isLeader: true }] },
+      { members: [{ userId: id, jobTitleId: p, isLeader: true }] },
       status,
     );
   await add(c);
@@ -120,13 +120,13 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
   await call('/' + a, 'PATCH', { parentId: c }, 400);
   await call('', 'POST', { name: 'Bad/Path', parentId: null }, 400);
   await call('', 'POST', { name: 'Sales', parentId: null }, 409);
-  await call('/positions/' + p, 'PATCH', { enabled: false });
-  expect((await call('/positions?status=disabled')).data[0]).toMatchObject({
+  await call('/job-titles/' + p, 'PATCH', { enabled: false });
+  expect((await call('/job-titles?status=disabled')).data[0]).toMatchObject({
     activeCount: 1,
     departmentCount: 2,
     everUsed: true,
   });
-  await call('/positions/' + p, 'DELETE', undefined, 400);
+  await call('/job-titles/' + p, 'DELETE', undefined, 400);
   const api = testApp.application.container.resolve(
     userAdministrationServiceToken,
   );
@@ -143,7 +143,7 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
     departmentId,
     isPrimary,
     isLeader: true,
-    positionId: p,
+    jobTitleId: p,
   });
   const replace = '/users/' + id + '/replaceAssignments';
   await call(
@@ -200,9 +200,9 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
   const refuse = extensions.changeListeners.add(async () => {
     throw new Error('listener refused');
   });
-  await call('/positions', 'POST', { name: 'Refused' }, 500);
+  await call('/job-titles', 'POST', { name: 'Refused' }, 500);
   refuse();
-  expect((await call('/positions?search=Refused')).data).toEqual([]);
+  expect((await call('/job-titles?search=Refused')).data).toEqual([]);
   const rows = await testApp.connection
     .repository('departmentScopeEntries')
     .findMany({ filter: { departmentId: c } });
@@ -294,7 +294,7 @@ test('rejects a mixed reporting cycle and rolls back the proposed leader', async
         url + '/addMembers',
         json('POST', {
           members: [
-            { userId: staff.user.id, isLeader: false, positionId: null },
+            { userId: staff.user.id, isLeader: false, jobTitleId: null },
           ],
         }),
       )
@@ -366,7 +366,7 @@ test('keeps each assignment start day through a directory draft', async ({
       draft.assignments.set(userId, [
         {
           departmentId,
-          positionId: null,
+          jobTitleId: null,
           isPrimary: true,
           isLeader: false,
           ...(startedAt ? { startedAt } : {}),
@@ -410,7 +410,7 @@ test('keeps each assignment start day through a directory draft', async ({
         '/departments/users/' + userId + '/replaceAssignments',
         json('POST', {
           assignments: [
-            { departmentId, isPrimary: true, isLeader: true, positionId: null },
+            { departmentId, isPrimary: true, isLeader: true, jobTitleId: null },
           ],
         }),
       )
@@ -425,7 +425,7 @@ test('keeps each assignment start day through a directory draft', async ({
         url + '/addMembers',
         json('POST', {
           members: [
-            { userId: other.user.id, isLeader: false, positionId: null },
+            { userId: other.user.id, isLeader: false, jobTitleId: null },
           ],
         }),
       )

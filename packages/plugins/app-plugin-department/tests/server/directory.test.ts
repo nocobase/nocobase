@@ -47,7 +47,7 @@ test('resolves batches, alternate assignments and direct fallback in the supplie
     ],
   });
   expect((await q.departmentsOf(['a'])).a).toMatchObject([
-    { id: 'leaf', ancestorIds: ['top', 'mid'], position: { name: 'Engineer' } },
+    { id: 'leaf', ancestorIds: ['top', 'mid'], jobTitle: { name: 'Engineer' } },
     { id: 'mid' },
   ]);
   expect(
@@ -162,7 +162,7 @@ test('returns only personal fields and preserves unavailable ancestors and histo
       path: 'top/mid/leaf',
       isPrimary: true,
       isLeader: false,
-      positionName: 'Engineer',
+      jobTitleName: 'Engineer',
     },
     {
       id: 'mid',
@@ -170,7 +170,7 @@ test('returns only personal fields and preserves unavailable ancestors and histo
       path: 'top/mid',
       isPrimary: false,
       isLeader: false,
-      positionName: null,
+      jobTitleName: null,
     },
   ]);
   expect(await myDepartments(connection, 'gone')).toEqual([]);

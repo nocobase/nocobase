@@ -35,7 +35,7 @@ const jaJP: DepartmentClientResource = {
   },
   tabs: {
     members: '部門とメンバー',
-    positions: '役職',
+    jobTitles: '役職',
   },
   access: {
     deniedTitle: 'アクセス権がありません',
@@ -79,16 +79,16 @@ const jaJP: DepartmentClientResource = {
     noDepartments: '部門がまだありません。追加してください',
     allAssigned: '全員が部門に所属しています',
     noMembers: 'まだメンバーがいません',
-    noPositions: '役職がまだありません',
+    noJobTitles: '役職がまだありません',
     departmentsTitle: '部門がまだありません',
     departmentsHint: '最初の部門を追加してから、メンバーを追加してください。',
     departmentsReadOnly:
       'まだ部門が追加されていません。部門の管理者に追加を依頼してください。',
-    positionsHint:
+    jobTitlesHint:
       '最初の役職を追加してから、部門のメンバーに割り当ててください。',
-    positionsReadOnly:
+    jobTitlesReadOnly:
       'まだ役職が追加されていません。部門の管理者に追加を依頼してください。',
-    addPosition: '役職を追加',
+    addJobTitle: '役職を追加',
   },
   tree: {
     title: '部門',
@@ -124,7 +124,7 @@ const jaJP: DepartmentClientResource = {
       name: '氏名',
       username: 'ユーザー名',
       department: '部門',
-      position: '役職',
+      jobTitle: '役職',
     },
     editOf: '{{name}} を編集',
     viewOf: '{{name}} を表示',
@@ -133,7 +133,7 @@ const jaJP: DepartmentClientResource = {
   pager: {
     total: {
       people: '全 {{count}} 人',
-      positions: '全 {{count}} 件',
+      jobTitles: '全 {{count}} 件',
     },
     pageSize: '1 ページの件数',
     pages: 'ページ',
@@ -193,7 +193,7 @@ const jaJP: DepartmentClientResource = {
     peoplePlaceholder: 'メンバーを選択（複数選択可）…',
     hint: '選択後、下で各メンバーの役職と責任者かどうかを設定します。',
     rows: '追加するメンバー',
-    positionOf: '{{name}} の役職',
+    jobTitleOf: '{{name}} の役職',
     leaderOf: '{{name}} は責任者',
     submit: '追加',
     membersFailed: 'この部門に所属済みの人を確認できませんでした',
@@ -223,11 +223,11 @@ const jaJP: DepartmentClientResource = {
     primary: '主所属',
     leader: '責任者',
     departmentOf: '部門 {{name}}',
-    positionOf: '{{name}} での役職',
+    jobTitleOf: '{{name}} での役職',
     primaryOf: '{{name}} を主所属にする',
     leaderOf: '{{name}} の責任者',
   },
-  position: {
+  jobTitle: {
     add: '役職を追加',
     edit: '役職を編集',
     editTitle: '役職「{{name}}」を編集',
@@ -290,7 +290,7 @@ const jaJP: DepartmentClientResource = {
   validation: {
     nameRequired: '名前を入力してください',
     nameTooLong: '100 文字以内で入力してください',
-    positionNameTooLong: '50 文字以内で入力してください',
+    jobTitleNameTooLong: '50 文字以内で入力してください',
     departmentRequired: '部門を選択してください',
     peopleRequired: '少なくとも 1 人選択してください',
   },
@@ -302,9 +302,9 @@ const jaJP: DepartmentClientResource = {
       'この部門またはその下位部門を上位部門にはできません',
     ASSIGNMENT_DUPLICATED: '選んだ人の中にこの部門に所属済みの人がいます',
     PRIMARY_DEPARTMENT_REQUIRED: '主所属はちょうど 1 つ必要です',
-    POSITION_NAME_TAKEN: '「{{name}}」という役職は既にあります',
-    POSITION_DISABLED: '役職「{{name}}」は無効のため選択できません',
-    POSITION_IN_USE: '使用済みのため、無効化のみ可能です',
+    JOB_TITLE_NAME_TAKEN: '「{{name}}」という役職は既にあります',
+    JOB_TITLE_DISABLED: '役職「{{name}}」は無効のため選択できません',
+    JOB_TITLE_IN_USE: '使用済みのため、無効化のみ可能です',
     USER_NOT_ELIGIBLE: '選んだ人の中に部門に追加できないアカウントがあります',
     MEMBER_DISPOSITION_REQUIRED: 'あと {{count}} 人の移動先を選択してください',
     MEMBERS_CHANGED: 'メンバーが変わりました。移動先を確認し直してください',

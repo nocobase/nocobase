@@ -54,7 +54,7 @@ describe('department routes', () => {
     ).toEqual([
       ['systemSettings', 'department', undefined],
       ['systemSettings', 'members', '/department/members'],
-      ['systemSettings', 'positions', '/department/positions'],
+      ['systemSettings', 'jobTitles', '/department/job-titles'],
       ['systemSettings', 'notFound', '/department/:page'],
     ]);
     expect(mounted[1]?.children).toEqual([
@@ -71,7 +71,7 @@ describe('department routes', () => {
     const mounted = entries(
       departmentRoutes({
         routes: {
-          settings: { pages: ['positions'] },
+          settings: { pages: ['jobTitles'] },
           menu: { path: '/hr/', pages: ['members'] },
         },
       }),
@@ -79,7 +79,7 @@ describe('department routes', () => {
     expect(mounted.map((entry) => [entry.name, entry.path])).toEqual([
       ['department', undefined],
       ['menuMembers', '/hr/members'],
-      ['positions', '/department/positions'],
+      ['jobTitles', '/department/job-titles'],
       ['notFound', '/department/:page'],
       ['menuNotFound', '/hr/:page'],
     ]);
@@ -87,18 +87,18 @@ describe('department routes', () => {
   });
 
   it('give an application route the page drawers with their titles in this plugin', () => {
-    const children = departmentPageChildren('positions');
+    const children = departmentPageChildren('jobTitles');
     expect(children.map((child) => child.name)).toEqual([
-      'positionsCreate',
-      'positionsEdit',
+      'jobTitlesCreate',
+      'jobTitlesEdit',
     ]);
     expect(children[0]?.presentation).toEqual({
       kind: 'dialog',
-      title: 'position.add',
+      title: 'jobTitle.add',
       namespace: '@nocobase/app-plugin-department',
     });
     expect(() => departmentPageChildren('chart' as never)).toThrow(
-      /choose "members" or "positions"/,
+      /choose "members" or "jobTitles"/,
     );
   });
 
@@ -124,8 +124,8 @@ describe('department routes', () => {
       [
         defineAppRoutes([
           {
-            name: 'hrPositions',
-            path: '/hr/positions',
+            name: 'hrJobTitles',
+            path: '/hr/job-titles',
             auth: 'required',
             authz: 'skip',
             componentLoader: page,
@@ -137,9 +137,9 @@ describe('department routes', () => {
     expect(at('/settings/department/members')).toBe(`${ns}:members`);
     expect(at('/settings/department/members/add')).toBe(`${ns}:membersAdd`);
     expect(at('/settings/department/changes')).toBe(`${ns}:notFound`);
-    expect(at('/settings/department/positions')).toBe(`${ns}:notFound`);
+    expect(at('/settings/department/job-titles')).toBe(`${ns}:notFound`);
     expect(at('/hr/members')).toBe(`${ns}:menuMembers`);
-    expect(at('/hr/positions')).toBe('app:hrPositions');
+    expect(at('/hr/job-titles')).toBe('app:hrJobTitles');
     expect(at('/hr/changes')).toBe(`${ns}:menuNotFound`);
     expect(at('/department/changes')).toBeUndefined();
 

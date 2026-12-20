@@ -37,11 +37,11 @@ export async function fixture(db: DatabaseConnection): Promise<void> {
   const tables = {
     user: ['id', 'name', 'username', 'kind', 'disabledAt', 'deletedAt'],
     departments: ['id', 'parentId', 'name', 'deletedAt', 'sort'],
-    departmentPositions: ['id', 'name'],
+    departmentJobTitles: ['id', 'name'],
     departmentAssignments: [
       'id',
       'departmentId',
-      'positionId',
+      'jobTitleId',
       'userId',
       'endedAt',
     ],
@@ -81,7 +81,7 @@ export async function fixture(db: DatabaseConnection): Promise<void> {
     )
     .execute();
   await db.query
-    .insertInto('departmentPositions')
+    .insertInto('departmentJobTitles')
     .values({ id: 'pos', name: 'Engineer' })
     .execute();
   await db.query
@@ -101,7 +101,7 @@ export async function fixture(db: DatabaseConnection): Promise<void> {
         departmentId,
         isPrimary: i !== 0,
         isLeader: i > 1,
-        positionId: i === 1 ? 'pos' : null,
+        jobTitleId: i === 1 ? 'pos' : null,
         endedAt: i === 6 ? 'yes' : null,
       })),
     )

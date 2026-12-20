@@ -330,7 +330,7 @@ function RemovePanel({
                 </li>
                 {leaving.map(({ assignment, name }) => {
                   const tags = [
-                    assignment.positionName,
+                    assignment.jobTitleName,
                     assignment.isLeader ? t('members.leaderTag') : null,
                     assignment.isPrimary ? t('member.primary') : null,
                   ].filter(Boolean);

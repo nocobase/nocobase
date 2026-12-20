@@ -11,7 +11,7 @@ interface Requests {
   GetTree: object;
   GetMember: object;
   GetDepartment: object;
-  DeletePosition: object;
+  DeleteJobTitle: object;
   SearchDirectory: { q: string; limit: number };
   ListMembers: Page & {
     userId?: string;
@@ -21,7 +21,7 @@ interface Requests {
     search?: string;
     scope?: 'all' | 'department' | 'unassigned';
   };
-  ListPositions: Pick<Page, 'page' | 'pageSize'> & {
+  ListJobTitles: Pick<Page, 'page' | 'pageSize'> & {
     search?: string;
     status?: 'enabled' | 'disabled';
   };
@@ -40,14 +40,14 @@ interface Requests {
     records: { mode: 'archive' } | { mode: 'transfer'; departmentId: string };
   };
   AddMembers: {
-    members: { userId: string; positionId: string | null; isLeader: boolean }[];
+    members: { userId: string; jobTitleId: string | null; isLeader: boolean }[];
   };
   ReplaceAssignments: {
     assignments: AssignmentInput[];
     extensions?: Record<string, unknown>;
   };
-  CreatePosition: { name: string };
-  UpdatePosition: { enabled?: boolean; name?: string };
+  CreateJobTitle: { name: string };
+  UpdateJobTitle: { enabled?: boolean; name?: string };
   SyncPrimaryDepartments: { dryRun?: boolean };
 }
 export type Operation = keyof Requests;
@@ -59,19 +59,19 @@ const name = z
   .min(1)
   .max(100)
   .meta({ description: 'Department name.' });
-const positionName = z
+const jobTitleName = z
   .string()
   .trim()
   .min(1)
   .max(50)
-  .meta({ description: 'Position name.' });
+  .meta({ description: 'Job title name.' });
 const departmentId = id.meta({ description: 'Department ID.' });
 const userId = id.meta({ description: 'User ID.' });
-const positionId = id.meta({ description: 'Position ID.' });
+const jobTitleId = id.meta({ description: 'Job title ID.' });
 const target = z.union([z.literal('leave'), z.strictObject({ departmentId })]);
 const assignment = z.strictObject({
   departmentId,
-  positionId: positionId.nullable(),
+  jobTitleId: jobTitleId.nullable(),
   isLeader: z.boolean(),
   isPrimary: z.boolean(),
 });
@@ -83,7 +83,7 @@ const person = z.object({
 });
 const candidate = person.extend({
   primaryDepartmentPath: z.string().nullable(),
-  positionName: z.string().nullable(),
+  jobTitleName: z.string().nullable(),
   inDepartment: z.boolean().optional(),
 });
 const member = z.object({
@@ -92,8 +92,8 @@ const member = z.object({
     assignment.extend({
       id,
       departmentPath: z.string(),
-      positionName: z.string().nullable(),
-      positionEnabled: z.boolean().nullable(),
+      jobTitleName: z.string().nullable(),
+      jobTitleEnabled: z.boolean().nullable(),
     }),
   ),
 });
@@ -106,7 +106,7 @@ const department = z.object({
   memberCount: z.number(),
   membersVersion: z.string(),
 });
-const position = z.object({ id, name: positionName, enabled: z.boolean() });
+const jobTitle = z.object({ id, name: jobTitleName, enabled: z.boolean() });
 const paging = {
   page: z.coerce
     .number()
@@ -136,7 +136,7 @@ const search = z
 export const params: Record<string, z.ZodString> = {
   departmentId,
   userId,
-  positionId,
+  jobTitleId,
 };
 export const input: { [K in Operation]: z.ZodType<Requests[K]> } = {
   GetTree: z.object({}),
@@ -181,13 +181,13 @@ export const input: { [K in Operation]: z.ZodType<Requests[K]> } = {
       .optional()
       .meta({ description: 'Candidate group.' }),
   }),
-  ListPositions: z.object({
+  ListJobTitles: z.object({
     ...paging,
     search,
     status: z
       .enum(['enabled', 'disabled'])
       .optional()
-      .meta({ description: 'Position availability.' }),
+      .meta({ description: 'Job title availability.' }),
   }),
   CreateDepartment: z.strictObject({ name, parentId: id.nullable() }),
   UpdateDepartment: z.strictObject({
@@ -222,7 +222,7 @@ export const input: { [K in Operation]: z.ZodType<Requests[K]> } = {
       .array(
         z.strictObject({
           userId,
-          positionId: id.nullable(),
+          jobTitleId: id.nullable(),
           isLeader: z.boolean(),
         }),
       )
@@ -233,12 +233,12 @@ export const input: { [K in Operation]: z.ZodType<Requests[K]> } = {
     assignments: z.array(assignment).max(100),
     extensions: z.record(z.string(), z.unknown()).optional(),
   }),
-  CreatePosition: z.strictObject({ name: positionName }),
-  UpdatePosition: z.strictObject({
-    name: positionName.optional(),
+  CreateJobTitle: z.strictObject({ name: jobTitleName }),
+  UpdateJobTitle: z.strictObject({
+    name: jobTitleName.optional(),
     enabled: z.boolean().optional(),
   }),
-  DeletePosition: z.object({}),
+  DeleteJobTitle: z.object({}),
   SyncPrimaryDepartments: z.strictObject({ dryRun: z.boolean().optional() }),
 };
 export const pageMeta: z.ZodObject = z.object({
@@ -246,7 +246,7 @@ export const pageMeta: z.ZodObject = z.object({
   page: z.number(),
   pageSize: z.number(),
 });
-export const positionMeta: z.ZodObject = pageMeta.extend({
+export const jobTitleMeta: z.ZodObject = pageMeta.extend({
   counts: z.object({
     all: z.number(),
     enabled: z.number(),
@@ -278,7 +278,7 @@ export const output: Record<Operation, z.ZodType | null> = {
   GetDepartment: department,
   ListMembers: member,
   ListPeople: candidate,
-  ListPositions: position.extend({
+  ListJobTitles: jobTitle.extend({
     activeCount: z.number(),
     departmentCount: z.number(),
     everUsed: z.boolean(),
@@ -288,9 +288,9 @@ export const output: Record<Operation, z.ZodType | null> = {
   RemoveDepartment: null,
   AddMembers: z.object({ added: z.number() }),
   ReplaceAssignments: editor,
-  CreatePosition: position,
-  UpdatePosition: position,
-  DeletePosition: null,
+  CreateJobTitle: jobTitle,
+  UpdateJobTitle: jobTitle,
+  DeleteJobTitle: null,
   SyncPrimaryDepartments: z.object({
     updated: z.number(),
     samples: z.array(

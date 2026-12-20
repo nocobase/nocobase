@@ -54,9 +54,9 @@ export type {
 export const DepartmentMembersPage: LazyExoticComponent<() => ReactElement> =
   lazy(() => import('./pages/members/index.js'));
 
-/** The Positions page, embedded the same way as `DepartmentMembersPage`, with `departmentPageChildren('positions')`. */
-export const DepartmentPositionsPage: LazyExoticComponent<() => ReactElement> =
-  lazy(() => import('./pages/positions/index.js'));
+/** The Job titles page, embedded the same way as `DepartmentMembersPage`, with `departmentPageChildren('jobTitles')`. */
+export const DepartmentJobTitlesPage: LazyExoticComponent<() => ReactElement> =
+  lazy(() => import('./pages/job-titles/index.js'));
 
 export { departmentPageChildren, type DepartmentPage } from './routes.js';
 export {

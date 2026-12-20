@@ -1,14 +1,14 @@
 import type { ReactElement } from 'react';
 import {
   DepartmentFrame,
-  PositionsView,
+  JobTitlesView,
 } from '@nocobase/app-plugin-department/client/page-kit';
 
-/** Positions: every position with its current holders, enabled or not. */
-export default function DepartmentPositionsPage(): ReactElement {
+/** Job titles: every job title with its current holders, enabled or not. */
+export default function DepartmentJobTitlesPage(): ReactElement {
   return (
     <DepartmentFrame>
-      <PositionsView />
+      <JobTitlesView />
     </DepartmentFrame>
   );
 }

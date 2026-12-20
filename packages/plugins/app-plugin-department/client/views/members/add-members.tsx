@@ -7,9 +7,9 @@ import { useMemo, useState, type ReactElement } from 'react';
 import { useDiscardGuard } from '../../components/confirm.js';
 import { DepartmentField, PeopleField } from '../../components/fields.js';
 import {
-  PositionSelect,
-  type PositionValue,
-} from '../../components/position-select.js';
+  JobTitleSelect,
+  type JobTitleValue,
+} from '../../components/job-title-select.js';
 import { RouteDrawer } from '../../components/route-drawer.js';
 import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
@@ -25,13 +25,13 @@ import { useBackToList, useMembersContext } from './context.js';
 
 interface NewMember {
   readonly userId: string;
-  readonly position: PositionValue | null;
+  readonly jobTitle: JobTitleValue | null;
   readonly isLeader: boolean;
 }
 
 /**
  * Add members (`add`): a department (the selected one by default), people picked from everyone, and per person a
- * position and whether they head the department. People already in the department cannot be picked again.
+ * job title and whether they head the department. People already in the department cannot be picked again.
  */
 export function AddMembers(): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
@@ -45,7 +45,7 @@ export function AddMembers(): ReactElement {
   );
   const [members, setMembers] = useState<readonly NewMember[]>([]);
   const [error, setError] = useState<DepartmentError>();
-  const [failedPosition, setFailedPosition] = useState<string>();
+  const [failedJobTitle, setFailedJobTitle] = useState<string>();
   const current = useDepartmentMemberIds(departmentId);
   const names = usePersonNames(members.map((member) => member.userId));
   const alreadyIn = useMemo(
@@ -72,7 +72,7 @@ export function AddMembers(): ReactElement {
   const submit = async () => {
     setTouched(true);
     setError(undefined);
-    setFailedPosition(undefined);
+    setFailedJobTitle(undefined);
     if (
       !departmentId ||
       members.length === 0 ||
@@ -86,7 +86,7 @@ export function AddMembers(): ReactElement {
         departmentId,
         members.map((member) => ({
           userId: member.userId,
-          positionId: member.position?.id ?? null,
+          jobTitleId: member.jobTitle?.id ?? null,
           isLeader: member.isLeader,
         })),
       );
@@ -98,9 +98,9 @@ export function AddMembers(): ReactElement {
       back();
     } catch (failure) {
       const described = describeError(failure);
-      // The service names the disabled position; the rows that chose it are the ones to fix.
-      setFailedPosition(
-        described.reason === 'POSITION_DISABLED' &&
+      // The service names the disabled job title; the rows that chose it are the ones to fix.
+      setFailedJobTitle(
+        described.reason === 'JOB_TITLE_DISABLED' &&
           typeof described.metadata.name === 'string'
           ? described.metadata.name
           : undefined,
@@ -169,7 +169,7 @@ export function AddMembers(): ReactElement {
                   (userId) =>
                     existing.find((member) => member.userId === userId) ?? {
                       userId,
-                      position: null,
+                      jobTitle: null,
                       isLeader: false,
                     },
                 ),
@@ -193,7 +193,7 @@ export function AddMembers(): ReactElement {
             {!mobile ? (
               <li className='grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto_auto] items-center gap-3 bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                 <span>{t('members.columns.name')}</span>
-                <span>{t('members.columns.position')}</span>
+                <span>{t('members.columns.jobTitle')}</span>
                 <span>{t('member.leader')}</span>
                 <span className='sr-only'>{t('common.actions')}</span>
               </li>
@@ -201,7 +201,7 @@ export function AddMembers(): ReactElement {
             {members.map((member) => {
               const name = names[member.userId] ?? member.userId;
               const failed =
-                !!failedPosition && member.position?.name === failedPosition;
+                !!failedJobTitle && member.jobTitle?.name === failedJobTitle;
               return (
                 <li
                   key={member.userId}
@@ -234,13 +234,13 @@ export function AddMembers(): ReactElement {
                     />
                   ) : null}
                   <div className={cn(mobile && 'col-span-2')}>
-                    <PositionSelect
-                      aria-label={t('addMembers.positionOf', { name })}
-                      value={member.position}
+                    <JobTitleSelect
+                      aria-label={t('addMembers.jobTitleOf', { name })}
+                      value={member.jobTitle}
                       canCreate={context.canManage}
                       invalid={failed}
-                      onChange={(position) =>
-                        update(member.userId, { position })
+                      onChange={(jobTitle) =>
+                        update(member.userId, { jobTitle })
                       }
                     />
                   </div>

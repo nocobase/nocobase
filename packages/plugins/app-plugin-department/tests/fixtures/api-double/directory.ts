@@ -1,8 +1,8 @@
 /**
  * An in-memory stand-in for the community department directory behind `/api/departments`, answering the request and
- * response shapes of the design's section 7 (`departmentGetTree` ... `departmentDeletePosition`). The management
+ * response shapes of the design's section 7 (`departmentGetTree` ... `departmentDeleteJobTitle`). The management
  * pages are developed and verified against it until the transactional directory service is integrated; it keeps the
- * observable rules the pages depend on (multi-root tree, unique names, one primary department, enabled positions,
+ * observable rules the pages depend on (multi-root tree, unique names, one primary department, enabled job titles,
  * member dispositions with an expected version, cycle refusal) and nothing more: no persistence, locks or permissions.
  */
 
@@ -23,7 +23,7 @@ export interface DirectoryDepartment {
   deleted?: boolean;
 }
 
-export interface DirectoryPosition {
+export interface DirectoryJobTitle {
   readonly id: string;
   name: string;
   enabled: boolean;
@@ -33,7 +33,7 @@ export interface DirectoryAssignment {
   readonly id: string;
   readonly userId: string;
   departmentId: string;
-  positionId: string | null;
+  jobTitleId: string | null;
   isPrimary: boolean;
   isLeader: boolean;
   readonly startedAt: number;
@@ -43,7 +43,7 @@ export interface DirectoryAssignment {
 export interface DirectorySeed {
   readonly people: readonly DirectoryPerson[];
   readonly departments: readonly DirectoryDepartment[];
-  readonly positions: readonly DirectoryPosition[];
+  readonly jobTitles: readonly DirectoryJobTitle[];
   readonly assignments: readonly Omit<
     DirectoryAssignment,
     'endedAt' | 'startedAt'
@@ -52,7 +52,7 @@ export interface DirectorySeed {
 
 /**
  * A refusal with the standard error body's status, reason and metadata. The metadata matches the directory service:
- * `name` (the position) for POSITION_DISABLED, `chain` for REPORTING_CYCLE, `count` for MEMBER_DISPOSITION_REQUIRED.
+ * `name` (the job title) for JOB_TITLE_DISABLED, `chain` for REPORTING_CYCLE, `count` for MEMBER_DISPOSITION_REQUIRED.
  */
 export class DirectoryError extends Error {
   public readonly status: number;
@@ -92,9 +92,9 @@ export interface AssignmentView {
   readonly id: string;
   readonly departmentId: string;
   readonly departmentPath: string;
-  readonly positionId: string | null;
-  readonly positionName: string | null;
-  readonly positionEnabled: boolean;
+  readonly jobTitleId: string | null;
+  readonly jobTitleName: string | null;
+  readonly jobTitleEnabled: boolean;
   readonly isPrimary: boolean;
   readonly isLeader: boolean;
 }
@@ -171,7 +171,7 @@ export interface DepartmentView {
 
 export interface PersonOptionView extends UserView {
   readonly primaryDepartmentPath: string | null;
-  readonly positionName: string | null;
+  readonly jobTitleName: string | null;
   readonly inDepartment?: boolean;
 }
 
@@ -181,7 +181,7 @@ export interface MemberView {
   readonly extensions: Readonly<Record<string, unknown>>;
 }
 
-export interface PositionView {
+export interface JobTitleView {
   readonly id: string;
   readonly name: string;
   readonly enabled: boolean;
@@ -190,8 +190,8 @@ export interface PositionView {
   readonly everUsed: boolean;
 }
 
-export interface PositionPageView {
-  readonly data: readonly PositionView[];
+export interface JobTitlePageView {
+  readonly data: readonly JobTitleView[];
   readonly meta: ListMeta & {
     readonly counts: {
       readonly all: number;
@@ -220,7 +220,7 @@ function version(ids: readonly string[]): string {
 export class DirectoryDouble {
   private readonly persons = new Map<string, DirectoryPerson>();
   private readonly departments = new Map<string, DirectoryDepartment>();
-  private readonly positions = new Map<string, DirectoryPosition>();
+  private readonly jobTitles = new Map<string, DirectoryJobTitle>();
   private assignments: DirectoryAssignment[] = [];
   private sequence = 0;
   private clock = 1;
@@ -233,8 +233,8 @@ export class DirectoryDouble {
       this.persons.set(person.id, { ...person });
     for (const department of seed.departments)
       this.departments.set(department.id, { ...department });
-    for (const position of seed.positions)
-      this.positions.set(position.id, { ...position });
+    for (const jobTitle of seed.jobTitles)
+      this.jobTitles.set(jobTitle.id, { ...jobTitle });
     this.assignments = seed.assignments.map((assignment) => ({
       ...assignment,
       startedAt: this.clock++,
@@ -328,16 +328,16 @@ export class DirectoryDouble {
   }
 
   private assignmentView(assignment: DirectoryAssignment): AssignmentView {
-    const position = assignment.positionId
-      ? this.positions.get(assignment.positionId)
+    const jobTitle = assignment.jobTitleId
+      ? this.jobTitles.get(assignment.jobTitleId)
       : undefined;
     return {
       id: assignment.id,
       departmentId: assignment.departmentId,
       departmentPath: this.path(assignment.departmentId),
-      positionId: assignment.positionId,
-      positionName: position?.name ?? null,
-      positionEnabled: position?.enabled ?? true,
+      jobTitleId: assignment.jobTitleId,
+      jobTitleName: jobTitle?.name ?? null,
+      jobTitleEnabled: jobTitle?.enabled ?? true,
       isPrimary: assignment.isPrimary,
       isLeader: assignment.isLeader,
     };
@@ -420,8 +420,8 @@ export class DirectoryDouble {
       departments: new Map(
         [...this.departments].map(([key, value]) => [key, { ...value }]),
       ),
-      positions: new Map(
-        [...this.positions].map(([key, value]) => [key, { ...value }]),
+      jobTitles: new Map(
+        [...this.jobTitles].map(([key, value]) => [key, { ...value }]),
       ),
       assignments: this.assignments.map((assignment) => ({ ...assignment })),
     };
@@ -433,9 +433,9 @@ export class DirectoryDouble {
       this.departments.clear();
       for (const [key, value] of before.departments)
         this.departments.set(key, value);
-      this.positions.clear();
-      for (const [key, value] of before.positions)
-        this.positions.set(key, value);
+      this.jobTitles.clear();
+      for (const [key, value] of before.jobTitles)
+        this.jobTitles.set(key, value);
       this.assignments = before.assignments;
       throw error;
     }
@@ -648,15 +648,15 @@ export class DirectoryDouble {
         const primary = active.find(
           (a) => a.userId === person.id && a.isPrimary,
         );
-        const position = primary?.positionId
-          ? this.positions.get(primary.positionId)
+        const jobTitle = primary?.jobTitleId
+          ? this.jobTitles.get(primary.jobTitleId)
           : undefined;
         return {
           ...this.userView(person),
           primaryDepartmentPath: primary
             ? this.path(primary.departmentId)
             : null,
-          positionName: position?.name ?? null,
+          jobTitleName: jobTitle?.name ?? null,
           ...(query.departmentId
             ? {
                 inDepartment: active.some(
@@ -738,45 +738,45 @@ export class DirectoryDouble {
     };
   }
 
-  public positionsList(query: {
+  public jobTitlesList(query: {
     page: number;
     pageSize: number;
     status?: 'enabled' | 'disabled';
     search?: string;
-  }): PositionPageView {
-    const all = [...this.positions.values()];
+  }): JobTitlePageView {
+    const all = [...this.jobTitles.values()];
     const needle = query.search?.trim().toLowerCase() ?? '';
     const matching = all.filter(
-      (position) => !needle || position.name.toLowerCase().includes(needle),
+      (jobTitle) => !needle || jobTitle.name.toLowerCase().includes(needle),
     );
     const filtered = matching.filter(
-      (position) =>
-        !query.status || position.enabled === (query.status === 'enabled'),
+      (jobTitle) =>
+        !query.status || jobTitle.enabled === (query.status === 'enabled'),
     );
     const page = this.paginate(filtered, query.page, query.pageSize);
-    // The counts cover every position whatever the search, as the directory service's do.
+    // The counts cover every job title whatever the search, as the directory service's do.
     return {
-      data: page.data.map((position) => this.positionView(position)),
+      data: page.data.map((jobTitle) => this.jobTitleView(jobTitle)),
       meta: {
         ...page.meta,
         counts: {
           all: all.length,
-          enabled: all.filter((position) => position.enabled).length,
-          disabled: all.filter((position) => !position.enabled).length,
+          enabled: all.filter((jobTitle) => jobTitle.enabled).length,
+          disabled: all.filter((jobTitle) => !jobTitle.enabled).length,
         },
       },
     };
   }
 
-  private positionView(position: DirectoryPosition): PositionView {
-    const holders = this.active().filter((a) => a.positionId === position.id);
+  private jobTitleView(jobTitle: DirectoryJobTitle): JobTitleView {
+    const holders = this.active().filter((a) => a.jobTitleId === jobTitle.id);
     return {
-      id: position.id,
-      name: position.name,
-      enabled: position.enabled,
+      id: jobTitle.id,
+      name: jobTitle.name,
+      enabled: jobTitle.enabled,
       activeCount: new Set(holders.map((a) => a.userId)).size,
       departmentCount: new Set(holders.map((a) => a.departmentId)).size,
-      everUsed: this.assignments.some((a) => a.positionId === position.id),
+      everUsed: this.assignments.some((a) => a.jobTitleId === jobTitle.id),
     };
   }
 
@@ -878,7 +878,7 @@ export class DirectoryDouble {
               id: this.id('a'),
               userId,
               departmentId: id,
-              positionId: null,
+              jobTitleId: null,
               isPrimary: !hasAny,
               isLeader: true,
               startedAt: this.clock++,
@@ -967,13 +967,13 @@ export class DirectoryDouble {
         );
         if (existing) {
           if (wasPrimary) existing.isPrimary = true;
-          existing.positionId ??= assignment.positionId;
+          existing.jobTitleId ??= assignment.jobTitleId;
         } else
           this.assignments.push({
             id: this.id('a'),
             userId: assignment.userId,
             departmentId: target.departmentId,
-            positionId: assignment.positionId,
+            jobTitleId: assignment.jobTitleId,
             isPrimary: wasPrimary,
             isLeader: false,
             startedAt: now,
@@ -989,7 +989,7 @@ export class DirectoryDouble {
     departmentId: string,
     members: readonly {
       userId: string;
-      positionId: string | null;
+      jobTitleId: string | null;
       isLeader: boolean;
     }[],
   ): { readonly added: number } {
@@ -1009,13 +1009,13 @@ export class DirectoryDouble {
           )
         )
           throw bad('ASSIGNMENT_DUPLICATED', 'Already in this department.');
-        if (member.positionId) {
-          const position = this.positions.get(member.positionId);
-          if (!position)
-            throw bad('REFERENCED_RESOURCE_NOT_FOUND', 'Position not found.');
-          if (!position.enabled)
-            throw bad('POSITION_DISABLED', 'The position is disabled.', {
-              name: position.name,
+        if (member.jobTitleId) {
+          const jobTitle = this.jobTitles.get(member.jobTitleId);
+          if (!jobTitle)
+            throw bad('REFERENCED_RESOURCE_NOT_FOUND', 'Job title not found.');
+          if (!jobTitle.enabled)
+            throw bad('JOB_TITLE_DISABLED', 'The job title is disabled.', {
+              name: jobTitle.name,
             });
         }
         const hasAny = this.active().some((a) => a.userId === member.userId);
@@ -1023,7 +1023,7 @@ export class DirectoryDouble {
           id: this.id('a'),
           userId: member.userId,
           departmentId,
-          positionId: member.positionId,
+          jobTitleId: member.jobTitleId,
           isPrimary: !hasAny,
           isLeader: member.isLeader,
           startedAt: this.clock++,
@@ -1039,7 +1039,7 @@ export class DirectoryDouble {
     input: {
       assignments: readonly {
         departmentId: string;
-        positionId: string | null;
+        jobTitleId: string | null;
         isPrimary: boolean;
         isLeader: boolean;
       }[];
@@ -1062,17 +1062,17 @@ export class DirectoryDouble {
         const existing = current.find(
           (a) => a.departmentId === row.departmentId,
         );
-        if (row.positionId && row.positionId !== existing?.positionId) {
-          const position = this.positions.get(row.positionId);
-          if (!position)
-            throw bad('REFERENCED_RESOURCE_NOT_FOUND', 'Position not found.');
-          if (!position.enabled)
-            throw bad('POSITION_DISABLED', 'The position is disabled.', {
-              name: position.name,
+        if (row.jobTitleId && row.jobTitleId !== existing?.jobTitleId) {
+          const jobTitle = this.jobTitles.get(row.jobTitleId);
+          if (!jobTitle)
+            throw bad('REFERENCED_RESOURCE_NOT_FOUND', 'Job title not found.');
+          if (!jobTitle.enabled)
+            throw bad('JOB_TITLE_DISABLED', 'The job title is disabled.', {
+              name: jobTitle.name,
             });
         }
         if (existing) {
-          existing.positionId = row.positionId;
+          existing.jobTitleId = row.jobTitleId;
           existing.isPrimary = row.isPrimary;
           existing.isLeader = row.isLeader;
         } else
@@ -1080,7 +1080,7 @@ export class DirectoryDouble {
             id: this.id('a'),
             userId,
             departmentId: row.departmentId,
-            positionId: row.positionId,
+            jobTitleId: row.jobTitleId,
             isPrimary: row.isPrimary,
             isLeader: row.isLeader,
             startedAt: now,
@@ -1097,58 +1097,58 @@ export class DirectoryDouble {
     });
   }
 
-  private assertPositionName(name: string, except?: string): string {
+  private assertJobTitleName(name: string, except?: string): string {
     const trimmed = name.trim();
     if (!trimmed || trimmed.length > 50)
       throw bad('INVALID_INPUT', 'Name is required (1-50 characters).');
     if (
-      [...this.positions.values()].some(
-        (position) => position.id !== except && position.name === trimmed,
+      [...this.jobTitles.values()].some(
+        (jobTitle) => jobTitle.id !== except && jobTitle.name === trimmed,
       )
     )
       throw new DirectoryError(
         409,
-        'POSITION_NAME_TAKEN',
-        'A position with this name exists.',
+        'JOB_TITLE_NAME_TAKEN',
+        'A job title with this name exists.',
         { name: trimmed },
       );
     return trimmed;
   }
 
-  public createPosition(name: string): PositionView {
+  public createJobTitle(name: string): JobTitleView {
     return this.write(() => {
-      const position: DirectoryPosition = {
+      const jobTitle: DirectoryJobTitle = {
         id: this.id('p'),
-        name: this.assertPositionName(name),
+        name: this.assertJobTitleName(name),
         enabled: true,
       };
-      this.positions.set(position.id, position);
-      return this.positionView(position);
+      this.jobTitles.set(jobTitle.id, jobTitle);
+      return this.jobTitleView(jobTitle);
     });
   }
 
-  public updatePosition(
+  public updateJobTitle(
     id: string,
     input: { name?: string; enabled?: boolean },
-  ): PositionView {
+  ): JobTitleView {
     return this.write(() => {
-      const position = this.positions.get(id);
-      if (!position)
-        throw new DirectoryError(404, 'NOT_FOUND', 'Position not found.');
+      const jobTitle = this.jobTitles.get(id);
+      if (!jobTitle)
+        throw new DirectoryError(404, 'NOT_FOUND', 'Job title not found.');
       if (input.name !== undefined)
-        position.name = this.assertPositionName(input.name, id);
-      if (input.enabled !== undefined) position.enabled = input.enabled;
-      return this.positionView(position);
+        jobTitle.name = this.assertJobTitleName(input.name, id);
+      if (input.enabled !== undefined) jobTitle.enabled = input.enabled;
+      return this.jobTitleView(jobTitle);
     });
   }
 
-  public deletePosition(id: string): void {
+  public deleteJobTitle(id: string): void {
     this.write(() => {
-      if (!this.positions.has(id))
-        throw new DirectoryError(404, 'NOT_FOUND', 'Position not found.');
-      if (this.assignments.some((a) => a.positionId === id))
-        throw bad('POSITION_IN_USE', 'Already used; you can only disable it.');
-      this.positions.delete(id);
+      if (!this.jobTitles.has(id))
+        throw new DirectoryError(404, 'NOT_FOUND', 'Job title not found.');
+      if (this.assignments.some((a) => a.jobTitleId === id))
+        throw bad('JOB_TITLE_IN_USE', 'Already used; you can only disable it.');
+      this.jobTitles.delete(id);
     });
   }
 }

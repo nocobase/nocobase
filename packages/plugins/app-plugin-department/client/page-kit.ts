@@ -10,12 +10,12 @@ export { RemoveDepartment } from './views/members/remove-department.js';
 export { AddMembers } from './views/members/add-members.js';
 export { MemberEditor } from './views/members/member-editor.js';
 export { ActionPanel } from './views/members/action-panel.js';
-export { PositionsView } from './views/positions/index.js';
-export { PositionForm } from './views/positions/position-form.js';
+export { JobTitlesView } from './views/job-titles/index.js';
+export { JobTitleForm } from './views/job-titles/job-title-form.js';
 export { NotFoundView } from './views/not-found/index.js';
 export {
   useDepartmentApi,
   type DepartmentApi,
   type MemberRow,
-  type Position,
+  type JobTitle,
 } from './lib/api.js';

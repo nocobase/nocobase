@@ -6,7 +6,7 @@ import { DirectoryDouble } from '../fixtures/api-double/directory.js';
 import { demoSeed } from '../fixtures/api-double/seed.js';
 
 import { pageSizeParam, parsePageSize } from '../../client/lib/pagination.js';
-import { POSITIONS, renderDepartmentPage } from '../helpers/client.js';
+import { JOB_TITLES, renderDepartmentPage } from '../helpers/client.js';
 
 const rowOf = (name: string) =>
   waitFor(() =>
@@ -14,7 +14,7 @@ const rowOf = (name: string) =>
   );
 
 describe('Job titles', () => {
-  it('lets a phone user dismiss the deletion of an unused position without removing it', async () => {
+  it('lets a phone user dismiss the deletion of an unused job title without removing it', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('max-width'),
       media: query,
@@ -23,8 +23,8 @@ describe('Job titles', () => {
     }));
     try {
       const directory = new DirectoryDouble(demoSeed());
-      directory.createPosition('Robot Wrangler');
-      await renderDepartmentPage(`${POSITIONS}?pageSize=50`, { directory });
+      directory.createJobTitle('Robot Wrangler');
+      await renderDepartmentPage(`${JOB_TITLES}?pageSize=50`, { directory });
       await userEvent.click(
         await screen.findByRole('button', {
           name: 'More actions for Robot Wrangler',
@@ -48,11 +48,11 @@ describe('Job titles', () => {
     }
   });
 
-  it('disables a held position after saying its holders are not affected, and deletes only unused ones', async () => {
+  it('disables a held job title after saying its holders are not affected, and deletes only unused ones', async () => {
     const directory = new DirectoryDouble(demoSeed());
-    const created = directory.createPosition('Robot Wrangler');
+    const created = directory.createJobTitle('Robot Wrangler');
     const { rendered } = await renderDepartmentPage(
-      `${POSITIONS}?pageSize=50`,
+      `${JOB_TITLES}?pageSize=50`,
       { directory },
     );
     const manager = await rowOf('Department Manager');
@@ -72,7 +72,7 @@ describe('Job titles', () => {
     expect(
       within(await rowOf('Department Manager')).getByText('Disabled'),
     ).toBeTruthy();
-    // A used position can only be disabled.
+    // A used job title can only be disabled.
     expect(
       within(await rowOf('Department Manager'))
         .getByRole('button', { name: 'Delete Department Manager' })
@@ -95,7 +95,7 @@ describe('Job titles', () => {
     );
     expect(
       directory
-        .positionsList({ page: 1, pageSize: 50 })
+        .jobTitlesList({ page: 1, pageSize: 50 })
         .data.some((p) => p.id === created.id),
     ).toBe(false);
   });
@@ -110,9 +110,9 @@ describe('Job titles', () => {
 
     const listed = (calls: readonly { path: string; query?: unknown }[]) =>
       calls
-        .filter((call) => call.path === 'departments/positions')
+        .filter((call) => call.path === 'departments/job-titles')
         .map((call) => (call.query as Record<string, string>).pageSize);
-    const first = await renderDepartmentPage(POSITIONS);
+    const first = await renderDepartmentPage(JOB_TITLES);
     const size = await screen.findByRole('combobox', { name: 'Rows per page' });
     expect((size as HTMLSelectElement).value).toBe('20');
     expect(listed(first.calls).at(-1)).toBe('20');
@@ -120,7 +120,7 @@ describe('Job titles', () => {
     await waitFor(() => expect(listed(first.calls).at(-1)).toBe('10'));
     first.rendered.unmount();
 
-    const reopened = await renderDepartmentPage(`${POSITIONS}?pageSize=10`);
+    const reopened = await renderDepartmentPage(`${JOB_TITLES}?pageSize=10`);
     expect(
       (
         (await screen.findByRole('combobox', {
@@ -131,8 +131,8 @@ describe('Job titles', () => {
     expect(listed(reopened.calls).at(-1)).toBe('10');
   });
 
-  it('adds a position and refuses a name already taken', async () => {
-    const { rendered } = await renderDepartmentPage(`${POSITIONS}/new`);
+  it('adds a job title and refuses a name already taken', async () => {
+    const { rendered } = await renderDepartmentPage(`${JOB_TITLES}/new`);
     const name = await screen.findByRole('textbox', { name: /Job title$/ });
     const dialog = screen.getByRole('dialog', { name: 'Add job title' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -153,8 +153,8 @@ describe('Job titles', () => {
     );
   });
 
-  it('shows positions read-only without department.manage', async () => {
-    await renderDepartmentPage(POSITIONS, { actions: ['read'] });
+  it('shows job titles read-only without department.manage', async () => {
+    await renderDepartmentPage(JOB_TITLES, { actions: ['read'] });
     const ceo = await rowOf('Chief Executive Officer');
     expect(screen.queryByRole('button', { name: 'Add job title' })).toBeNull();
     expect(within(ceo).getByRole('switch').hasAttribute('data-disabled')).toBe(
@@ -166,9 +166,9 @@ describe('Job titles', () => {
     expect(within(ceo).queryByRole('button', { name: /Delete/ })).toBeNull();
   });
 
-  it('renames a position people hold, and its holders show the new name', async () => {
+  it('renames a job title people hold, and its holders show the new name', async () => {
     const directory = new DirectoryDouble(demoSeed());
-    await renderDepartmentPage(`${POSITIONS}/p-07`, { directory });
+    await renderDepartmentPage(`${JOB_TITLES}/p-07`, { directory });
     const name = await screen.findByDisplayValue('Department Manager');
     const dialog = name.closest<HTMLElement>('[role=dialog]')!;
     await userEvent.clear(name);
@@ -178,25 +178,25 @@ describe('Job titles', () => {
     expect(within(await rowOf('Team Lead')).getByText('11')).toBeTruthy();
     // A holder's assignment reads the new name.
     expect(
-      directory.member('u-07').assignments.map((item) => item.positionName),
+      directory.member('u-07').assignments.map((item) => item.jobTitleName),
     ).toContain('Team Lead');
   });
 
-  describe('when the organization has no position', () => {
-    const noPositions = () => {
+  describe('when the organization has no job title', () => {
+    const noJobTitles = () => {
       const seed = demoSeed();
       return new DirectoryDouble({
         ...seed,
-        positions: [],
+        jobTitles: [],
         assignments: seed.assignments.map((item) => ({
           ...item,
-          positionId: null,
+          jobTitleId: null,
         })),
       });
     };
 
-    it('offers the first position in place of the search, the filter and the table', async () => {
-      await renderDepartmentPage(POSITIONS, { directory: noPositions() });
+    it('offers the first job title in place of the search, the filter and the table', async () => {
+      await renderDepartmentPage(JOB_TITLES, { directory: noJobTitles() });
       await screen.findByRole('heading', { name: 'No job titles yet' });
       expect(screen.queryByRole('table')).toBeNull();
       expect(screen.queryByLabelText('Search job titles')).toBeNull();
@@ -218,8 +218,8 @@ describe('Job titles', () => {
     });
 
     it('shows the box without the action to a reader', async () => {
-      await renderDepartmentPage(POSITIONS, {
-        directory: noPositions(),
+      await renderDepartmentPage(JOB_TITLES, {
+        directory: noJobTitles(),
         actions: ['read'],
       });
       await screen.findByRole('heading', { name: 'No job titles yet' });
@@ -234,7 +234,7 @@ describe('Job titles', () => {
     });
 
     it('keeps the table message when only the search finds nothing', async () => {
-      await renderDepartmentPage(`${POSITIONS}?q=zzz`);
+      await renderDepartmentPage(`${JOB_TITLES}?q=zzz`);
       expect(await screen.findByText('No matching job titles')).toBeTruthy();
       expect(
         screen.queryByRole('heading', { name: 'No job titles yet' }),

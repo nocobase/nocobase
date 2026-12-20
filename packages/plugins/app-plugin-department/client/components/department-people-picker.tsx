@@ -9,7 +9,7 @@
  * By default it serves business forms: it reads the departments every signed-in person sees and the enabled people
  * the caller's `users.view` shows, by name and username, so it needs no department permission. The department
  * management pages pass `data='management'` for the management directory: head counts, Unassigned, disabled people
- * and each person's primary department and position.
+ * and each person's primary department and job title.
  */
 import { ApiClientError } from '@nocobase/app-client';
 import { cn } from 'cn';
@@ -94,7 +94,7 @@ export interface DepartmentPeoplePickerProps {
    * Which directory the dialog reads. `business`, the default, needs only `users.view`: enabled people by name and
    * username, without head counts or Unassigned. `management` is for the department management pages, which already
    * require department read access: the management tree with head counts, Unassigned, disabled people and each
-   * person's primary department and position. Supply a candidate loader for a management flow with its own eligibility checks.
+   * person's primary department and job title. Supply a candidate loader for a management flow with its own eligibility checks.
    */
   readonly data?: 'business' | 'management' | ManagementCandidates;
 }
@@ -681,11 +681,11 @@ function PeopleDialog({
             (!isChosen &&
               candidates !== undefined &&
               chosen.length >= candidates.limit);
-          // Business rows name the person only; management rows add the primary department and position.
+          // Business rows name the person only; management rows add the primary department and job title.
           const detail = business
             ? reason
             : (reason ??
-              ([person.primaryDepartmentPath, person.positionName]
+              ([person.primaryDepartmentPath, person.jobTitleName]
                 .filter(Boolean)
                 .join(' · ') ||
                 t('peoplePicker.noDepartment')));

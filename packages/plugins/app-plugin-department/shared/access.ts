@@ -4,10 +4,10 @@ import {
   type AccessCheck,
 } from '@nocobase/authorization/core/access';
 
-/** The authorization resource of departments, members and positions (`department.read`, `department.manage`). */
+/** The authorization resource of departments, members and job titles (`department.read`, `department.manage`). */
 export const DEPARTMENT_RESOURCE = 'department';
 
-/** Page access of Departments & members and Positions, in System settings and in the business menu alike. */
+/** Page access of Departments & members and Job titles, in System settings and in the business menu alike. */
 export const DEPARTMENT_PAGE: AccessCheck<'page'> = pageAccess(
   'settings.department',
 );
