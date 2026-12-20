@@ -1,0 +1,79 @@
+import { Hono } from 'hono';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  apiErrorResponses,
+  apiValidator,
+  defineApiRoutes,
+  describeRoute,
+  listResponse,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { z } from 'zod';
+import {
+  approvalManagementToken,
+  approvalViewsToken,
+} from '@nocobase/app-plugin-approvals/server/tokens';
+import {
+  FlowListItemSchema,
+  approvalRouter,
+  requireAction,
+  tags,
+  viewerOf,
+  FlowCardSchema,
+  FlowListQuery,
+  TotalMeta,
+  approvalRouteMiddleware,
+  noStore,
+} from '@nocobase/app-plugin-approvals/server/route-kit';
+
+const approvalFlowsListFlows: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes((app) => {
+    const { container } = app;
+    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const views = () => container.resolve(approvalViewsToken);
+    const router = approvalRouter();
+    router.get(
+      '/approvalFlows',
+      auth,
+      authz,
+      noStore,
+      async (c, next) => {
+        if (c.req.query('startable') !== 'true')
+          await requireAction(c, 'approvalFlows.flows/view');
+        await next();
+      },
+      describeRoute({
+        tags,
+        ...operation('approvalFlowsListFlows'),
+        summary: 'List approvals',
+        description:
+          '`startable=true`: the approvals the caller may start now (cards), which needs no business action. Otherwise approval management’s list with versions, draft, documents in flight and initiators, which needs `approvalFlows.flows/view`.',
+        responses: {
+          200: listResponse(
+            z.union([FlowCardSchema, FlowListItemSchema]),
+            TotalMeta,
+          ),
+          ...apiErrorResponses,
+        },
+      }),
+      apiValidator('query', FlowListQuery),
+      async (c) => {
+        const viewer = await viewerOf(c, app);
+        if (c.req.valid('query').startable === true) {
+          const data = await views().startable(viewer);
+          return c.json({ data, meta: { total: data.length } });
+        }
+        const { category, q } = c.req.valid('query');
+        const data = await container
+          .resolve(approvalManagementToken)
+          .list(viewer.locale, {
+            ...(category ? { category } : {}),
+            ...(q ? { q } : {}),
+          });
+        return c.json({ data, meta: { total: data.length } });
+      },
+    );
+    return new Hono().route('/', router);
+  });
+
+export default approvalFlowsListFlows;

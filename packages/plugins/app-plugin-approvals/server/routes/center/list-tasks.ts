@@ -1,0 +1,62 @@
+import { Hono } from 'hono';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  apiErrorResponses,
+  apiValidator,
+  defineApiRoutes,
+  describeRoute,
+  listResponse,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { approvalViewsToken } from '@nocobase/app-plugin-approvals/server/tokens';
+import {
+  approvalRouter,
+  centerSchemas,
+  tags,
+  viewerOf,
+  CursorMeta,
+  approvalRouteMiddleware,
+  noStore,
+  PARTICIPANTS,
+} from '@nocobase/app-plugin-approvals/server/route-kit';
+
+const approvalFlowsListTasks: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes((app) => {
+    const { container } = app;
+    const { auth, authz, operation } = approvalRouteMiddleware(app);
+    const views = () => container.resolve(approvalViewsToken);
+    const { TaskListQuery, TaskListItemSchema } = centerSchemas(app);
+    const router = approvalRouter();
+    router.get(
+      '/approvalFlows/tasks',
+      auth,
+      authz,
+      noStore,
+      describeRoute({
+        tags,
+        ...operation('approvalFlowsListTasks'),
+        summary: 'List my tasks',
+        description: `${PARTICIPANTS} \`box=pending\` my open tasks, added signers included; \`done\` what I handled; \`cc\` the copies sent to me. Newest first.`,
+        responses: {
+          200: listResponse(TaskListItemSchema, CursorMeta),
+          ...apiErrorResponses,
+        },
+      }),
+      apiValidator('query', TaskListQuery),
+      async (c) => {
+        const query = c.req.valid('query');
+        const page = await views().tasks(await viewerOf(c, app, query.locale), {
+          box: query.box,
+          pageSize: query.pageSize,
+          ...(query.pageToken ? { pageToken: query.pageToken } : {}),
+          ...(query.approvalKey ? { approvalKey: query.approvalKey } : {}),
+          ...(query.q ? { q: query.q } : {}),
+          ...(query.read !== undefined ? { read: query.read } : {}),
+        });
+        return c.json(page);
+      },
+    );
+    return new Hono().route('/', router);
+  });
+
+export default approvalFlowsListTasks;

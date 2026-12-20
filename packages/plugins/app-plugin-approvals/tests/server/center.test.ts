@@ -1,0 +1,3307 @@
+import { loggingToken } from '@nocobase/app-server/logging';
+import * as templates from '../../server/notifications/application-templates.js';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
+// The approval center's routes in a running application: who may start, read and handle a document, what each
+// identity sees, and how errors answer (docs/approval/spec/api.md sections 2–8).
+import { randomUUID } from 'node:crypto';
+
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { driveManagerToken } from '@nocobase/app-server/drive';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  apiDocsToken,
+  findApiDocumentSchemaProblems,
+  findUndeclaredApiRoutes,
+} from '@nocobase/app-server/router';
+import { SmtpChannel } from '@nocobase/app-plugin-notification-providers/server';
+import { WebPushChannel } from '@nocobase/app-plugin-notification-web-push/server';
+import { inAppNotificationStoreToken } from '@nocobase/app-plugin-notification-in-app/server';
+import {
+  userPreferencesServiceToken,
+  USER_LOCALE_PREFERENCE_KEY,
+} from '@nocobase/app-plugin-users/server';
+import {
+  cleanOrphanAttachments,
+  type AttachmentRow,
+} from '../../server/documents/attachments.js';
+import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  databaseManagerToken,
+  type DatabaseDriverRuntimeContext,
+} from '@nocobase/db';
+import { describe, expect, vi } from 'vitest';
+import { z } from 'zod';
+import { registerApprovalAction } from '../../server/index.js';
+import type { ApprovalNotice } from '../../server/engine/engine.js';
+import { createApprovalNotifier } from '../../server/notifications/index.js';
+import {
+  notificationServiceToken,
+  notificationUserLocalesToken,
+  resolveNotificationTargetUrl,
+} from '@nocobase/app-plugin-notification/server';
+
+import {
+  approvalDefinitionsServiceToken,
+  approvalViewsToken,
+} from '../../server/tokens.js';
+import { COLLECTIONS } from '../../shared/names.js';
+import type { ApprovalStartForm } from '../../shared/views.js';
+import { createApprovalFlowsTestServer, testConfig } from '../fixtures/app.js';
+import { account, request } from '../helpers/http.js';
+
+const test = createAppTest({
+  createServer: createApprovalFlowsTestServer().create,
+  config: testConfig,
+  scope: 'test',
+});
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+
+const requestId = () => randomUUID();
+const get = (session: Session, path: string) =>
+  session.fetch(path, { headers: { 'Accept-Language': 'en-US' } });
+async function data<T = any>(response: Response, status = 200): Promise<T> {
+  const body = (await response.json()) as { data: T; error?: unknown };
+  expect({ status: response.status, error: body.error ?? null }).toEqual({
+    status,
+    error: null,
+  });
+  return body.data;
+}
+
+const connection = (app: AppPluginApplication) =>
+  app.container.resolve(databaseManagerToken).connection();
+
+async function role(admin: Session, key: string, grants: unknown[] = []) {
+  expect(
+    (
+      await admin.fetch(
+        '/authorization/permissionSets',
+        request({ key, title: key, grants }),
+      )
+    ).status,
+  ).toBe(201);
+}
+
+async function person(
+  admin: Session,
+  testApp: Parameters<typeof signIn>[0],
+  username: string,
+  roleKey: string,
+) {
+  const user = account(username, roleKey);
+  const created = await data<{ id: string }>(
+    await admin.fetch('/users', request(user)),
+    201,
+  );
+  return {
+    id: String(created.id),
+    session: await signIn(testApp, {
+      username: user.username,
+      password: user.password,
+    }),
+  };
+}
+
+const leaveFlow = {
+  start: {
+    draft: true,
+    initiators: [{ type: 'role', params: { roles: ['staff'] } }],
+  },
+  nodes: [
+    {
+      key: 'lead',
+      type: 'approve',
+      name: 'Team lead',
+      assignee: { type: 'role', params: { roles: ['leads'] } },
+    },
+  ],
+};
+
+/** A leave approval: staff start it, a lead approves (and fills `decision`), the applicant is copied. */
+async function setUp(
+  app: AppPluginApplication,
+  testApp: any,
+  overrides: Record<string, unknown> = {},
+  grants: { staff?: unknown[]; lead?: unknown[] } = {},
+) {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  await role(admin, 'staff', grants.staff);
+  await role(admin, 'leads', grants.lead);
+  await role(admin, 'outsiders');
+  await role(admin, 'auditors', [
+    {
+      resource: { type: 'approvalFlows', id: 'approvalFlows.documents' },
+      actions: [{ action: 'view' }],
+    },
+  ]);
+  const staff = await person(admin, testApp, 'stafftest', 'staff');
+  const lead = await person(admin, testApp, 'leadtest', 'leads');
+  const outsider = await person(admin, testApp, 'outsidertest', 'outsiders');
+  const auditor = await person(admin, testApp, 'auditortest', 'auditors');
+
+  const connection = app.container.resolve(databaseManagerToken).connection();
+  await connection.builder.createCollection('leaveRequests', (table) => {
+    table.bigInt('id').primary().autoIncrement().notNull();
+    table.string('reason');
+    table.integer('days');
+    table.string('decision');
+    table.string('secret');
+  });
+  const files = new Map(
+    Object.entries({
+      'approval.json': {
+        name: 'Leave',
+
+        title: '{{reason}}',
+        summary: ['days', 'secret'],
+      },
+      'model.json': {
+        fields: [
+          { name: 'reason', type: 'string' },
+          { name: 'days', type: 'integer' },
+          { name: 'decision', type: 'string' },
+          { name: 'secret', type: 'string' },
+          {
+            name: 'attachment',
+            type: 'belongsTo',
+            target: 'files',
+            ui: { widget: 'file' },
+          },
+        ],
+      },
+      'flow.json': leaveFlow,
+      'permissions.json': {
+        fields: {
+          reason: { start: 'req', resubmit: 'edit', lead: 'read' },
+          days: { start: 'edit', resubmit: 'edit', lead: 'read' },
+          decision: { lead: 'req' },
+          attachment: { start: 'edit', resubmit: 'edit', lead: 'edit' },
+        },
+      },
+      ...overrides,
+    }).map(([file, value]) => [file, JSON.stringify(value)]),
+  );
+  const imported = await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .importPackage({ key: 'leave', files }, { activate: true });
+  expect(imported.problems.filter(({ level }) => level === 'error')).toEqual(
+    [],
+  );
+  await connection
+    .repository(COLLECTIONS.settings)
+    .updateMany({ filter: { key: 'leave' }, values: { enabled: true } });
+  const { versionId, revision } = await data(
+    await get(staff.session, '/approvalFlows/leave/startForm'),
+  );
+  return {
+    admin,
+    staff,
+    lead,
+    outsider,
+    auditor,
+    files,
+    stamp: { versionId, revision },
+  };
+}
+
+test('writes required start defaults without giving the applicant permission to set them', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave', title: '{{reason}}' },
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string', nullable: false },
+        { name: 'balance', type: 'integer', nullable: false, defaultValue: 0 },
+        {
+          name: 'today',
+          type: 'date',
+          defaultValue: '{{today}}',
+        },
+        { name: 'localTime', type: 'time', defaultValue: '{{now}}' },
+        { name: 'localDateTime', type: 'datetime', defaultValue: '{{now}}' },
+        { name: 'instant', type: 'datetimeTz', defaultValue: '{{now}}' },
+        {
+          name: 'owner',
+          type: 'belongsTo',
+          target: 'users',
+          nullable: false,
+          defaultValue: '{{actor.id}}',
+        },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'edit', resubmit: 'edit', lead: 'read' },
+        balance: { lead: 'read' },
+        today: { start: 'read', lead: 'read' },
+        localTime: { start: 'edit', lead: 'read' },
+        localDateTime: { start: 'edit', lead: 'read' },
+        instant: { start: 'edit', lead: 'read' },
+        owner: { start: 'read', lead: 'read' },
+      },
+    },
+  });
+  const create = (values: object, submit: boolean) => {
+    const init = request({ values, submit, ...stamp, requestId: requestId() });
+    const headers = new Headers(init.headers);
+    headers.set('x-timezone', 'Asia/Shanghai');
+    return staff.session.fetch('/approvalFlows/leave/documents', {
+      ...init,
+      headers,
+    });
+  };
+  const incomplete = await create({}, false);
+  expect(incomplete.status).toBe(400);
+  expect(await incomplete.json()).toMatchObject({
+    error: { reason: 'INVALID_ARGUMENT' },
+  });
+  const forged = await create({ reason: 'Holiday', balance: 0 }, true);
+  expect(forged.status).toBe(400);
+  expect(await forged.json()).toMatchObject({
+    error: { reason: 'FIELD_NOT_WRITABLE' },
+  });
+
+  const documents = connection(app).repository<{ id: string; data: string }>(
+    COLLECTIONS.documents,
+  );
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(new Date('2026-01-15T23:30:45.123Z'));
+    expect(
+      (await create({ reason: 'Holiday', today: '2026-01-01' }, true)).status,
+    ).toBe(400);
+    const expected = {
+      today: '2026-01-16',
+      localTime: '07:30:45',
+      localDateTime: '2026-01-16T07:30:45.123',
+      instant: '2026-01-15T23:30:45.123Z',
+    };
+    const formDefaults = async (timeZone: string) => {
+      const form = await data<ApprovalStartForm>(
+        await staff.session.fetch('/approvalFlows/leave/startForm', {
+          headers: { 'x-timezone': timeZone },
+        }),
+      );
+      return Object.fromEntries(
+        form.fields.map(({ name, defaultValue }) => [name, defaultValue]),
+      );
+    };
+    expect(await formDefaults('Asia/Shanghai')).toMatchObject(expected);
+    expect(await formDefaults('Not/AZone')).toMatchObject({
+      today: '2026-01-15',
+      localTime: '23:30:45',
+      localDateTime: '2026-01-15T23:30:45.123',
+      instant: expected.instant,
+    });
+
+    for (const submit of [false, true]) {
+      const result = await data<{ id: string }>(
+        await create({ reason: '' }, submit),
+        201,
+      );
+      expect(result).toHaveProperty('actions');
+      expect(result).not.toHaveProperty('actions.urge');
+      const stored = await documents.findOne({ filter: { id: result.id } });
+      expect(JSON.parse(stored!.data)).toMatchObject({
+        reason: '',
+        balance: 0,
+        ...expected,
+        owner: { id: staff.id },
+      });
+      if (!submit) {
+        vi.setSystemTime(new Date('2026-01-18T01:00:00Z'));
+        const path = `/approvalFlows/documents/${result.id}`;
+        expect(await data(await get(staff.session, path))).toMatchObject({
+          values: { today: expected.today },
+        });
+        expect(
+          await data(
+            await staff.session.fetch(
+              path + '/submit',
+              request({ ...stamp, requestId: requestId() }),
+            ),
+          ),
+        ).toMatchObject({
+          values: { today: expected.today },
+          initialValues: { today: expected.today },
+        });
+        vi.setSystemTime(new Date('2026-01-15T23:30:45.123Z'));
+      }
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('shows snapshotted translated titles in detail, documents and tasks across a version change', async ({
+  app,
+  testApp,
+}) => {
+  // A single-select field reads as its option's label in each language, never as its stored value.
+  const approval = {
+    name: 'Leave',
+    title: 'Original {{reason}}',
+    localizedTitles: {
+      'en-US': 'Leave for {{reason}} ({{kind}})',
+      'zh-CN': '请假：{{reason}}（{{kind}}）',
+    },
+  };
+  const { files, staff, lead, stamp } = await setUp(app, testApp, {
+    'approval.json': approval,
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string', validation: { maxLength: 8 } },
+        { name: 'kind', type: 'enum', values: ['annual', 'sick'] },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'req', resubmit: 'edit', lead: 'read' },
+        kind: { start: 'edit', resubmit: 'edit', lead: 'read' },
+      },
+    },
+    'locales/en-US.json': { option: { kind: { annual: 'Annual leave' } } },
+    'locales/zh-CN.json': { option: { kind: { annual: '年假' } } },
+  });
+  // A value the model refuses is explained in the reader's language.
+  const tooLong = await staff.session.fetch(
+    '/approvalFlows/leave/documents',
+    request(
+      {
+        ...stamp,
+        requestId: requestId(),
+        submit: true,
+        values: { reason: 'A long holiday', kind: 'annual' },
+      },
+      { locale: 'zh-CN' },
+    ),
+  );
+  expect(tooLong.status).toBe(400);
+  expect(await tooLong.json()).toMatchObject({
+    error: {
+      fieldViolations: [
+        {
+          field: 'values.reason',
+          reason: 'MAX_LENGTH',
+          description: '最多输入 8 个字符。',
+        },
+      ],
+    },
+  });
+  // So is a required field left empty, without naming the field's stored name.
+  const empty = await staff.session.fetch(
+    '/approvalFlows/leave/documents',
+    request(
+      {
+        ...stamp,
+        requestId: requestId(),
+        submit: true,
+        values: { kind: 'annual' },
+      },
+      { locale: 'zh-CN' },
+    ),
+  );
+  expect(await empty.json()).toMatchObject({
+    error: {
+      reason: 'FIELD_REQUIRED',
+      fieldViolations: [
+        {
+          field: 'values.reason',
+          reason: 'REQUIRED',
+          description: '此字段必填。',
+        },
+      ],
+    },
+  });
+  const created = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        requestId: requestId(),
+        submit: true,
+        values: { reason: 'Holiday', kind: 'annual' },
+      }),
+    ),
+    201,
+  );
+  const next = new Map(files);
+  next.set(
+    'approval.json',
+    JSON.stringify({
+      ...approval,
+      localizedTitles: { 'zh-CN': '新版 {{reason}}' },
+    }),
+  );
+  await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .importPackage({ key: 'leave', files: next }, { activate: true });
+  for (const [locale, title] of [
+    ['en-US', 'Leave for Holiday (Annual leave)'],
+    ['zh-CN', '请假：Holiday（年假）'],
+    ['fr-FR', 'Leave for Holiday (Annual leave)'],
+  ]) {
+    expect(
+      await data(
+        await get(
+          staff.session,
+          `/approvalFlows/documents/${created.id}?locale=${locale}`,
+        ),
+      ),
+    ).toMatchObject({ title });
+    expect(
+      await data(
+        await get(
+          staff.session,
+          `/approvalFlows/documents?mine=true&locale=${locale}`,
+        ),
+      ),
+    ).toMatchObject([{ title }]);
+    expect(
+      await data(
+        await get(
+          lead.session,
+          `/approvalFlows/tasks?box=pending&locale=${locale}`,
+        ),
+      ),
+    ).toMatchObject([{ document: { title } }]);
+  }
+});
+
+test('shows an option labelled in Chinese only in the title of one untranslated template', async ({
+  app,
+  testApp,
+}) => {
+  // The application speaks English and the package names the option only in Chinese: the title still reads as the
+  // label a Chinese reader and assignee already have, as the summary does, rather than as the stored value.
+  const { staff, lead, stamp } = await setUp(app, testApp, {
+    'approval.json': {
+      name: 'Leave',
+      title: '报销 · {{expenseType}}',
+      summary: ['expenseType'],
+    },
+    'model.json': {
+      fields: [
+        { name: 'reason', type: 'string' },
+        { name: 'expenseType', type: 'enum', values: ['travel', 'meal'] },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'edit', resubmit: 'edit', lead: 'read' },
+        expenseType: { start: 'edit', resubmit: 'edit', lead: 'read' },
+      },
+    },
+    'locales/zh-CN.json': {
+      option: { expenseType: { travel: '差旅' } },
+    },
+  });
+  await app.container
+    .resolve(userPreferencesServiceToken)
+    .set(lead.id, USER_LOCALE_PREFERENCE_KEY, 'zh-CN');
+  const created = await data<{ id: string }>(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request(
+        {
+          ...stamp,
+          requestId: requestId(),
+          submit: true,
+          values: { expenseType: 'travel' },
+        },
+        { locale: 'zh-CN' },
+      ),
+    ),
+    201,
+  );
+  const title = '报销 · 差旅';
+  const zh = '?locale=zh-CN';
+  expect(
+    await data(
+      await get(staff.session, `/approvalFlows/documents/${created.id}${zh}`),
+    ),
+  ).toMatchObject({ title });
+  expect(
+    await data(
+      await get(
+        staff.session,
+        `/approvalFlows/documents?mine=true&locale=zh-CN`,
+      ),
+    ),
+  ).toMatchObject([{ title }]);
+  expect(
+    await data(
+      await get(lead.session, `/approvalFlows/tasks?box=pending&locale=zh-CN`),
+    ),
+  ).toMatchObject([{ document: { title } }]);
+  expect((await inbox(app, lead.id, 1))[0]?.title).toContain(title);
+});
+
+test('ui.document.submit data.document: existing drafts can be saved and submitted after a field is removed', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, files, stamp } = await setUp(app, testApp, {
+    'locales/en-US.json': {
+      'field.privateNote': 'Project number',
+      'field.days': 'Duration',
+      'field.changedType': 'Explanation',
+    },
+    'model.json': {
+      fields: ['reason', 'decision', 'privateNote', 'changedType']
+        .map((name) => ({ name, type: 'string' }))
+        .concat([{ name: 'days', type: 'integer' }]),
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'req', lead: 'read' },
+        days: { start: 'edit' },
+        privateNote: { start: 'edit', resubmit: 'read', lead: 'read' },
+        changedType: { start: 'edit' },
+        decision: { lead: 'req' },
+      },
+    },
+    'approval.json': { name: 'Leave', title: '{{privateNote}}' },
+  });
+  const createDraft = (reason: string) =>
+    staff.session
+      .fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          values: {
+            reason,
+            days: 3,
+            privateNote: 'confidential memo',
+            changedType: 'incompatible',
+          },
+          ...stamp,
+          submit: false,
+          requestId: requestId(),
+        }),
+      )
+      .then((response) => data<{ id: string }>(response, 201));
+  const edited = await createDraft('Edit me');
+  const untouched = await createDraft('Submit me');
+
+  const next = new Map(files);
+  next.set(
+    'approval.json',
+    JSON.stringify({ name: 'Leave', title: '{{reason}}' }),
+  );
+  next.set(
+    'model.json',
+    JSON.stringify({
+      fields: [
+        { name: 'reason', type: 'string' },
+        { name: 'decision', type: 'string' },
+        { name: 'privateNote', type: 'string' },
+        { name: 'changedType', type: 'integer' },
+      ],
+    }),
+  );
+  next.set(
+    'permissions.json',
+    JSON.stringify({
+      fields: {
+        reason: { start: 'req', resubmit: 'edit', lead: 'read' },
+        decision: { lead: 'req' },
+        changedType: { start: 'edit' },
+        privateNote: { lead: 'read' },
+      },
+    }),
+  );
+  const version = await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .importPackage({ key: 'leave', files: next }, { activate: true });
+  expect(version).toMatchObject({ activated: true, versionNo: 2 });
+
+  const editPath = `/approvalFlows/documents/${edited.id}`;
+  const searched = await get(
+    staff.session,
+    '/approvalFlows/documents?mine=true&q=confidential',
+  );
+  expect(await searched.json()).toMatchObject({ data: [], meta: { total: 0 } });
+  const reopened = await data(await get(staff.session, editPath));
+  expect(reopened).toMatchObject({
+    title: 'Edit me',
+    values: { reason: 'Edit me', changedType: null },
+    draftLoss: { fields: ['changedType'], concealed: true },
+  });
+  expect(reopened.draftLoss.labels.sort()).toEqual([
+    'Duration',
+    'Explanation',
+    'Project number',
+  ]);
+  expect(JSON.stringify(reopened)).not.toMatch(
+    /confidential memo|privateNote|incompatible/,
+  );
+  expect(
+    JSON.parse(
+      (await connection(app)
+        .repository(COLLECTIONS.documents)
+        .findOne({ filter: { id: edited.id } }))!.data as string,
+    ),
+  ).toMatchObject({ privateNote: 'confidential memo', days: 3 });
+  const forbidden = await staff.session.fetch(
+    editPath,
+    request({ values: { days: 10 } }, { method: 'PATCH' }),
+  );
+  expect(forbidden.status).toBe(400);
+  expect(await forbidden.json()).toMatchObject({
+    error: { reason: 'FIELD_NOT_WRITABLE' },
+  });
+  expect(
+    await data(
+      await staff.session.fetch(
+        editPath,
+        request(
+          { values: { reason: 'Saved after publishing' } },
+          { method: 'PATCH' },
+        ),
+      ),
+    ),
+  ).toMatchObject({ status: 'draft' });
+
+  const submitPath = `/approvalFlows/documents/${untouched.id}`;
+  expect(
+    await data(
+      await staff.session.fetch(
+        `${submitPath}/submit`,
+        request({
+          versionId: version.versionId,
+          revision: 0,
+          requestId: requestId(),
+        }),
+      ),
+    ),
+  ).toMatchObject({ status: 'running' });
+
+  const db = connection(app);
+  const documents = db.repository<{ id: string; data: string }>(
+    COLLECTIONS.documents,
+  );
+  expect(
+    JSON.parse((await documents.findOne({ filter: { id: edited.id } }))!.data),
+  ).toEqual({ reason: 'Saved after publishing' });
+  expect(
+    JSON.parse(
+      (await documents.findOne({ filter: { id: untouched.id } }))!.data,
+    ),
+  ).toEqual({ reason: 'Submit me' });
+  const run = await db
+    .repository<{ documentId: string; initialData: string }>(COLLECTIONS.runs)
+    .findOne({ filter: { documentId: untouched.id } });
+  expect(JSON.parse(run!.initialData)).toEqual({ reason: 'Submit me' });
+});
+
+test('ui.admin.documents ui.todo.list: document and pending task pages each read their snapshots in one query', async ({
+  app,
+  testApp,
+}) => {
+  const { auditor, lead, staff, stamp } = await setUp(app, testApp);
+  const daysById = new Map<string, number>();
+  for (const days of [1, 2, 3]) {
+    const created = await data<{ id: string }>(
+      await staff.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          values: { reason: `Leave ${days}`, days },
+          ...stamp,
+          submit: true,
+          requestId: requestId(),
+        }),
+      ),
+      201,
+    );
+    daysById.set(created.id, days);
+  }
+
+  const db = connection(app);
+  const table = COLLECTIONS.documents.toLowerCase();
+  type Statement = { sql: string; bindings: readonly unknown[] };
+  type QueryListener = (query: Statement) => void;
+  const client = await db.client<{
+    on(event: 'query', listener: QueryListener): void;
+    removeListener(event: 'query', listener: QueryListener): void;
+  }>();
+  const statements: Statement[] = [];
+  const listener: QueryListener = (query) => {
+    if (
+      /^\s*select\b/i.test(query.sql) &&
+      query.sql.replaceAll('_', '').toLowerCase().includes(table)
+    )
+      statements.push(query);
+  };
+  client.on('query', listener);
+  try {
+    type Summary = { id: string; summary: Record<string, unknown> };
+    const documents = await get(
+      auditor.session,
+      '/approvalFlows/documents?pageSize=2',
+    );
+    expect(documents.status).toBe(200);
+    const page = (await documents.json()) as {
+      data: Summary[];
+      meta: { total: number };
+    };
+    expect(page.meta.total).toBe(3);
+    expect(page.data).toHaveLength(2);
+    for (const document of page.data) {
+      expect(document.summary).toEqual({ days: daysById.get(document.id) });
+    }
+    const documentReads = statements.splice(0);
+    const tasks = await data<{ document: Summary }[]>(
+      await get(lead.session, '/approvalFlows/tasks?box=pending&pageSize=2'),
+    );
+    expect(tasks).toHaveLength(2);
+    for (const { document } of tasks) {
+      expect(document.summary).toEqual({ days: daysById.get(document.id) });
+    }
+    expect({
+      documents: documentReads.map(({ bindings }) =>
+        bindings.map(String).sort(),
+      ),
+      tasks: statements.map(({ bindings }) => bindings.map(String).sort()),
+    }).toEqual({
+      documents: [page.data.map(({ id }) => id).sort()],
+      tasks: [tasks.map(({ document }) => document.id).sort()],
+    });
+  } finally {
+    client.removeListener('query', listener);
+  }
+});
+
+test('ui.detail.diff data.document data.document.diffFilter data.document.blindCheck ui.start.list ui.document.submit ui.todo.approve: each identity sees its own fields and the assignee can approve after a comment and reminder', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, staff, lead, outsider, auditor, stamp } = await setUp(
+    app,
+    testApp,
+  );
+
+  // Starting: only the approval's initiators see it.
+  const cards = await data<{ key: string }[]>(
+    await get(staff.session, '/approvalFlows?startable=true'),
+  );
+  expect(cards.map((card) => card.key)).toEqual(['leave']);
+  expect(
+    await data(await get(outsider.session, '/approvalFlows?startable=true')),
+  ).toEqual([]);
+  expect((await get(outsider.session, '/approvalFlows')).status).toBe(403);
+  const form = await data(
+    await get(staff.session, '/approvalFlows/leave/startForm'),
+  );
+  expect(form).toMatchObject({ key: 'leave' });
+  expect(form.fields).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ name: 'reason', permission: 'req' }),
+    ]),
+  );
+  expect(JSON.stringify(form.fields)).not.toContain('secret');
+
+  const path = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/previewPath',
+      request({ values: { reason: 'Trip', days: 2 } }),
+    ),
+  );
+  expect(path).toMatchObject([
+    { nodeKey: 'lead', assignees: [expect.objectContaining({ id: lead.id })] },
+  ]);
+
+  // A required start field is missing.
+  const missing = await staff.session.fetch(
+    '/approvalFlows/leave/documents',
+    request({
+      values: { days: 2 },
+      ...stamp,
+      submit: true,
+      requestId: requestId(),
+    }),
+  );
+  expect(missing.status).toBe(400);
+  expect(await missing.json()).toMatchObject({
+    error: {
+      reason: 'FIELD_REQUIRED',
+      fieldViolations: [expect.objectContaining({ field: 'values.reason' })],
+    },
+  });
+  // A field the start node cannot write.
+  const forbidden = await staff.session.fetch(
+    '/approvalFlows/leave/documents',
+    request({
+      values: { reason: 'Trip', secret: 'x' },
+      ...stamp,
+      submit: true,
+      requestId: requestId(),
+    }),
+  );
+  expect(forbidden.status).toBe(400);
+  expect(await forbidden.json()).toMatchObject({
+    error: { reason: 'FIELD_NOT_WRITABLE' },
+  });
+  // Someone who is not an initiator.
+  expect(
+    (
+      await outsider.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          values: { reason: 'Trip' },
+          ...stamp,
+          submit: true,
+          requestId: requestId(),
+        }),
+      )
+    ).status,
+  ).toBe(403);
+
+  // A draft, changed, then submitted; the same requestId answers the same.
+  const draft = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Trip' },
+        ...stamp,
+        submit: false,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  expect(draft).toMatchObject({ status: 'draft', initialValues: null });
+  const documentPath = `/approvalFlows/documents/${draft.id}`;
+  expect(
+    await data(
+      await staff.session.fetch(
+        documentPath,
+        request({ values: { days: 3 } }, { method: 'PATCH' }),
+      ),
+    ),
+  ).toMatchObject({ status: 'draft' });
+  expect((await get(lead.session, documentPath)).status).toBe(403);
+  const mine = await data<{ id: string; status: string }[]>(
+    await get(staff.session, '/approvalFlows/documents?mine=true'),
+  );
+  expect(mine).toEqual([
+    expect.objectContaining({ id: draft.id, status: 'draft' }),
+  ]);
+
+  const submitId = requestId();
+  const submitted = await data(
+    await staff.session.fetch(
+      `${documentPath}/submit`,
+      request({ ...stamp, requestId: submitId }),
+    ),
+  );
+  expect(submitted).toMatchObject({ status: 'running' });
+  const replay = await data(
+    await staff.session.fetch(
+      `${documentPath}/submit`,
+      request({ ...stamp, requestId: submitId }),
+    ),
+  );
+  expect(replay).toMatchObject({ status: 'running' });
+
+  // The assignee's todo list and badge.
+  const counts = await data(
+    await get(lead.session, '/approvalFlows/tasks/counts'),
+  );
+  expect(counts).toMatchObject({ pending: 1 });
+  // The todo center's navigation: the approval under each source that holds it.
+  const leave = { approvalKey: 'leave', name: expect.any(String) };
+  expect(
+    await data(await get(lead.session, '/approvalFlows/tasks/groups')),
+  ).toEqual({
+    pending: [expect.objectContaining({ ...leave, count: 1 })],
+    done: [],
+    cc: [],
+    mine: [],
+  });
+  expect(
+    await data(await get(staff.session, '/approvalFlows/tasks/groups')),
+  ).toMatchObject({
+    pending: [],
+    mine: [expect.objectContaining({ ...leave, count: 0 })],
+  });
+  const tasks = await data<{ task: { id: string } }[]>(
+    await get(lead.session, '/approvalFlows/tasks?box=pending'),
+  );
+  expect(tasks).toHaveLength(1);
+  const taskId = tasks[0]!.task.id;
+  expect(
+    await data(await get(staff.session, '/approvalFlows/tasks?box=pending')),
+  ).toEqual([]);
+
+  // Each identity reads its own fields and buttons.
+  const asLead = await data(await get(lead.session, documentPath));
+  expect(asLead.initialValues).toMatchObject({
+    reason: 'Trip',
+    days: 3,
+    decision: null,
+  });
+  expect(asLead.myTasks).toEqual([
+    expect.objectContaining({
+      id: taskId,
+      allowed: expect.arrayContaining(['approve', 'reject']),
+    }),
+  ]);
+  expect(
+    Object.fromEntries(
+      asLead.fields.map((f: { name: string; permission: string }) => [
+        f.name,
+        f.permission,
+      ]),
+    ),
+  ).toMatchObject({ reason: 'read', decision: 'req' });
+  const asAuditor = await data(await get(auditor.session, documentPath));
+  expect(asAuditor.myTasks).toEqual([]);
+  expect(asAuditor.actions).toMatchObject({
+    withdraw: { allowed: false },
+    terminate: false,
+    manage: false,
+  });
+  expect((await get(outsider.session, documentPath)).status).toBe(403);
+  expect((await get(outsider.session, '/approvalFlows/documents')).status).toBe(
+    403,
+  );
+  expect(
+    (await data(await get(auditor.session, '/approvalFlows/documents'))).length,
+  ).toBe(1);
+
+  // Only the assignee handles the task, with the node's required field.
+  expect(
+    (
+      await staff.session.fetch(
+        `/approvalFlows/tasks/${taskId}/approve`,
+        request({ requestId: requestId(), revision: asLead.run.revision }),
+      )
+    ).status,
+  ).toBe(403);
+  const noDecision = await lead.session.fetch(
+    `/approvalFlows/tasks/${taskId}/approve`,
+    request({ requestId: requestId(), revision: asLead.run.revision }),
+  );
+  expect(noDecision.status).toBe(400);
+  expect(await noDecision.json()).toMatchObject({
+    error: { reason: 'FIELD_REQUIRED' },
+  });
+  const commented = await data(
+    await staff.session.fetch(
+      `${documentPath}/comment`,
+      request({ requestId: requestId(), comment: 'Please review this week' }),
+    ),
+  );
+  expect(commented.run.revision).toBe(asLead.run.revision);
+  const approved = await data(
+    await lead.session.fetch(
+      `/approvalFlows/tasks/${taskId}/approve`,
+      request({
+        requestId: requestId(),
+        revision: asLead.run.revision,
+        values: { decision: 'ok' },
+      }),
+    ),
+  );
+  expect(approved).toMatchObject({
+    document: {
+      status: 'approved',
+      values: { decision: 'ok' },
+      initialValues: asLead.initialValues,
+    },
+    task: { id: taskId, status: 'approved' },
+    next: null,
+  });
+  const stale = await lead.session.fetch(
+    `/approvalFlows/tasks/${taskId}/approve`,
+    request({
+      requestId: requestId(),
+      revision: asLead.run.revision,
+    }),
+  );
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({
+    error: { reason: 'DOCUMENT_CHANGED' },
+  });
+  const done = await data(
+    await get(lead.session, '/approvalFlows/tasks?box=done'),
+  );
+  expect(done).toHaveLength(1);
+  const asApplicant = await data(await get(staff.session, documentPath));
+  expect(asApplicant.initialValues).toMatchObject({ reason: 'Trip', days: 3 });
+  expect(asApplicant.initialValues).not.toHaveProperty('decision');
+  // A disabled extension can leave a restricted event in the database.
+  await connection(app)
+    .repository(COLLECTIONS.events)
+    .createOne({
+      values: {
+        runId: asLead.run.id,
+        action: 'former_extension',
+        at: new Date(),
+        data: '{}',
+        automated: false,
+      },
+    });
+  const events = await data<
+    { action: string; data: Record<string, unknown> }[]
+  >(await get(staff.session, `${documentPath}/events`));
+  expect(events.map((event) => event.action)).toEqual([
+    'submit',
+    'comment',
+    'approve',
+  ]);
+  expect(events[0]?.data['initialValues']).toMatchObject({
+    reason: 'Trip',
+    days: 3,
+  });
+  expect(events[0]?.data['initialValues']).not.toHaveProperty('decision');
+  expect(
+    events.find((event) => event.action === 'approve')?.data['changes'],
+  ).toEqual({});
+  const leadEvents = await data(
+    await get(lead.session, `${documentPath}/events`),
+  );
+  expect(
+    leadEvents.find((event: { action: string }) => event.action === 'approve')
+      .data.changes,
+  ).toEqual({
+    decision: { from: null, to: 'ok' },
+  });
+
+  expect((await admin.fetch('/approvalFlows', { headers: {} })).status).toBe(
+    200,
+  );
+});
+
+test('ui.document.withdraw ui.document.delete: the applicant withdraws a running document and deletes a draft', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, staff, lead, stamp } = await setUp(app, testApp);
+  const start = (submit: boolean) =>
+    staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Trip' },
+        ...stamp,
+        submit,
+        requestId: requestId(),
+      }),
+    );
+  const running = await data(await start(true), 201);
+  const runningPath = `/approvalFlows/documents/${running.id}`;
+  expect(running.actions).toMatchObject({ withdraw: { allowed: true } });
+  expect(
+    (
+      await lead.session.fetch(
+        `${runningPath}/withdraw`,
+        request({ requestId: requestId() }),
+      )
+    ).status,
+  ).toBe(403);
+  expect(
+    await data(
+      await staff.session.fetch(
+        `${runningPath}/withdraw`,
+        request({ requestId: requestId() }),
+      ),
+    ),
+  ).toMatchObject({ status: 'withdrawn' });
+  // The step it waited at was not skipped: the run ended while it was in progress.
+  const withdrawn = await data(await staff.session.fetch(runningPath));
+  expect(withdrawn.run.nodes[0]).toMatchObject({ status: 'stopped' });
+  expect(
+    (
+      await staff.session.fetch(runningPath, {
+        method: 'DELETE',
+        headers: { Origin: 'http://localhost' },
+      })
+    ).status,
+  ).toBe(400);
+
+  const draft = await data(await start(false), 201);
+  const draftPath = `/approvalFlows/documents/${draft.id}`;
+  expect(
+    (
+      await staff.session.fetch(draftPath, {
+        method: 'DELETE',
+        headers: { Origin: 'http://localhost' },
+      })
+    ).status,
+  ).toBe(204);
+  // Identity comes before existence: nobody is a participant of a missing record, only an administrator learns it.
+  expect((await get(staff.session, draftPath)).status).toBe(403);
+  expect((await get(admin, draftPath)).status).toBe(404);
+  // Document routes take numeric ids only; another segment is no document route.
+  expect(
+    (await get(staff.session, '/approvalFlows/documents/unbound')).status,
+  ).toBe(404);
+});
+
+test('documents.manage: an approval manager terminates and takes administrator actions without transfer', async ({
+  app,
+  testApp,
+}) => {
+  registerApprovalAction(app, {
+    key: 'manage.note',
+    nodes: ['approve'],
+    label: { 'en-US': 'Manager note' },
+    target: 'document',
+    roles: ['admin'],
+    statuses: ['running'],
+    bumpRevision: false,
+    schema: z.strictObject({ comment: z.string().min(1) }),
+    execute: (_context, { comment }) => ({ data: { comment } }),
+  });
+  const { admin, staff, lead, auditor, stamp } = await setUp(app, testApp, {
+    'flow.json': {
+      ...leaveFlow,
+      nodes: [
+        {
+          ...leaveFlow.nodes[0],
+          actions: { extensions: { 'manage.note': true } },
+        },
+      ],
+    },
+  });
+  await role(admin, 'managers', [
+    {
+      resource: { type: 'approvalFlows', id: 'approvalFlows.documents' },
+      actions: [{ action: 'view' }, { action: 'manage' }],
+    },
+  ]);
+  const manager = await person(admin, testApp, 'managertest', 'managers');
+  const start = async () =>
+    data(
+      await staff.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          values: { reason: 'Trip' },
+          ...stamp,
+          submit: true,
+          requestId: requestId(),
+        }),
+      ),
+      201,
+    );
+  const document = await start();
+  const path = `/approvalFlows/documents/${document.id}`;
+  const terminate = (session: Session, reason = 'Duplicate request') =>
+    session.fetch(
+      `${path}/terminate`,
+      request({ requestId: requestId(), reason }),
+    );
+
+  // Only a holder of documents/manage is offered terminating and the administrator's custom action.
+  const asManager = await data(await get(manager.session, path));
+  expect(asManager.actions).toMatchObject({ terminate: true, manage: true });
+  expect(asManager.actions.extensions).toEqual([
+    expect.objectContaining({ key: 'manage.note' }),
+  ]);
+  const asAuditor = await data(await get(auditor.session, path));
+  expect(asAuditor.actions).toMatchObject({ terminate: false, manage: false });
+  expect(asAuditor.actions.extensions).toEqual([]);
+  const denied = await terminate(auditor.session);
+  expect(denied.status).toBe(403);
+  expect(JSON.stringify(await denied.json())).toContain(
+    'approvalFlows.documents/manage',
+  );
+  const note = (session: Session) =>
+    session.fetch(
+      `${path}/executeAction`,
+      request({
+        key: 'manage.note',
+        revision: asManager.run.revision,
+        input: { comment: 'Checked' },
+        requestId: requestId(),
+      }),
+    );
+  expect((await note(auditor.session)).status).toBe(403);
+  await data(await note(manager.session));
+
+  const [task] = asManager.run.nodes[0].tasks;
+  const transfer = (session: Session, userId: string) =>
+    session.fetch(
+      `/approvalFlows/tasks/${task.id}/transfer`,
+      request({ requestId: requestId(), userId }),
+    );
+  for (const session of [manager.session, admin, lead.session])
+    expect((await transfer(session, manager.id)).status).toBe(404);
+  // A terminated document stays terminated, with the reason in its history.
+  expect((await terminate(manager.session, ' ')).status).toBe(400);
+  expect(await data(await terminate(manager.session))).toMatchObject({
+    status: 'terminated',
+    actions: { terminate: false },
+  });
+  const events = await data<{ action: string }[]>(
+    await get(manager.session, `${path}/events`),
+  );
+  expect(events).toContainEqual(
+    expect.objectContaining({ action: 'terminate' }),
+  );
+  expect((await terminate(manager.session)).status).toBe(400);
+});
+
+test('ui.todo.list: list summaries keep only what the list may see, with titles; people search is for participants', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, outsider, admin, stamp } = await setUp(app, testApp);
+  const created = await data<{ id: string }>(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Trip', days: 2 },
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  // The summary is projected from stored data: store a field the approvers' columns do not show.
+  await connection(app)
+    .repository(COLLECTIONS.documents)
+    .updateMany({
+      filter: { id: created.id },
+      values: {
+        data: JSON.stringify({ reason: 'Trip', days: 2, secret: 'hidden' }),
+      },
+    });
+
+  const [item] = await data<
+    {
+      document: {
+        summary: Record<string, unknown>;
+        summaryTitles: Record<string, string>;
+      };
+    }[]
+  >(await get(lead.session, '/approvalFlows/tasks?box=pending'));
+  expect(item?.document.summary).toEqual({ days: 2 });
+  expect(Object.keys(item?.document.summaryTitles ?? {})).toEqual(['days']);
+  const [mine] = await data<{ summary: Record<string, unknown> }[]>(
+    await get(staff.session, '/approvalFlows/documents?mine=true'),
+  );
+  expect(mine?.summary).toEqual({ days: 2 });
+  const [managed] = await data<{ summary: Record<string, unknown> }[]>(
+    await get(admin, '/approvalFlows/documents'),
+  );
+  // A field no column shows stays out of every summary, management's included.
+  expect(managed?.summary).toEqual({ days: 2 });
+  // Management's list says who holds the open tasks and when the document last changed (ui.md 5.15).
+  expect(managed).toMatchObject({
+    assignees: [{ id: lead.id }],
+    lastActionAt: expect.any(String),
+  });
+
+  // People: whoever has an open task may search; nobody else.
+  const found = await data<{ id: string; nickname: string }[]>(
+    await get(lead.session, '/approvalFlows/people?q=stafftest'),
+  );
+  expect(found.map((person) => person.id)).toContain(staff.id);
+  // A task holder sees names only; whoever configures or manages also sees what tells namesakes apart.
+  expect(found.find((person) => person.id === staff.id)).toEqual({
+    id: staff.id,
+    nickname: 'stafftest',
+  });
+  const namesake = await data<{ id: string }>(
+    await admin.fetch(
+      '/users',
+      request({ ...account('stafftwin', 'leads'), name: 'stafftest' }),
+    ),
+    201,
+  );
+  const twins = await data<Record<string, unknown>[]>(
+    await get(admin, '/approvalFlows/people?q=stafft'),
+  );
+  expect(twins).toEqual([
+    {
+      id: staff.id,
+      nickname: 'stafftest',
+      username: 'stafftest',
+      email: 's***@example.test',
+      roles: ['staff'],
+      ambiguous: true,
+    },
+    {
+      id: String(namesake.id),
+      nickname: 'stafftest',
+      username: 'stafftwin',
+      email: 's***@example.test',
+      roles: ['leads'],
+      ambiguous: true,
+    },
+  ]);
+  const refused = await get(outsider.session, '/approvalFlows/people?q=staff');
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({
+    error: { reason: 'PERMISSION_DENIED' },
+  });
+  // The search over the whole list matches the applicant's name and the record's number.
+  const applicant = found.find((person) => person.id === staff.id)!;
+  const byApplicant = await data<{ id: string }[]>(
+    await get(
+      admin,
+      `/approvalFlows/documents?q=${encodeURIComponent(applicant.nickname)}`,
+    ),
+  );
+  expect(byApplicant.map((entry) => entry.id)).toEqual([String(created.id)]);
+  const byNumber = await data<{ id: string }[]>(
+    await get(admin, `/approvalFlows/documents?q=${created.id}`),
+  );
+  expect(byNumber).toHaveLength(1);
+  // Disabled people are listed only to someone who holds the handover permission.
+  expect(
+    (await get(lead.session, '/approvalFlows/people?disabled=true')).status,
+  ).toBe(403);
+});
+
+test('ui.admin.documents: the whole list counts its tabs, orders by waiting and marks the tasks nobody holds', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, admin, stamp } = await setUp(app, testApp);
+  const submit = async (reason: string) =>
+    data<{ id: string }>(
+      await staff.session.fetch(
+        '/approvalFlows/leave/documents',
+        request({
+          values: { reason, days: 1 },
+          ...stamp,
+          submit: true,
+          requestId: requestId(),
+        }),
+      ),
+      201,
+    );
+  const older = await submit('First');
+  const newer = await submit('Second');
+  // The older document's step lost its people.
+  const db = connection(app);
+  const run = await db
+    .repository<{ id: string }>(COLLECTIONS.runs)
+    .findOne({ filter: { documentId: older.id, latest: true } });
+  await db.repository(COLLECTIONS.tasks).updateMany({
+    filter: { runId: run!.id },
+    values: { status: 'unassigned', assigneeId: null },
+  });
+
+  const list = async (query: string) =>
+    (await get(admin, `/approvalFlows/documents?${query}`)).json() as Promise<{
+      data: {
+        id: string;
+        waitingSince?: string | null;
+        unassigned?: boolean;
+      }[];
+      meta: { counts?: Record<string, number> };
+    }>;
+  const submitted = await list('status=running,returned');
+  expect(submitted.data.map((item) => item.id)).toEqual([newer.id, older.id]);
+  expect(submitted.meta.counts).toEqual({
+    running: 2,
+    returned: 0,
+    finished: 0,
+    all: 2,
+  });
+  expect(submitted.data[0]).toMatchObject({
+    waitingSince: expect.any(String),
+    unassigned: false,
+  });
+  expect(submitted.data[1]).toMatchObject({ unassigned: true });
+  const waiting = await list('status=running,returned&sort=waiting');
+  expect(waiting.data.map((item) => item.id)).toEqual([older.id, newer.id]);
+  // The counts follow the search and the approval, not the tab.
+  const returned = await list('status=returned');
+  expect(returned.data).toEqual([]);
+  expect(returned.meta.counts?.running).toBe(2);
+  expect((await list('q=Nothing-like-this')).meta.counts?.all).toBe(0);
+  // An applicant's own list has no counts.
+  const mine = await (
+    await get(staff.session, '/approvalFlows/documents?mine=true')
+  ).json();
+  expect(mine.meta.counts).toBeUndefined();
+});
+
+test('every approval center route is declared in the API document', async ({
+  app,
+}) => {
+  expect(findUndeclaredApiRoutes(app)).toEqual([]);
+  const document = await app.container.resolve(apiDocsToken).getDocument();
+  expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+  const paths = Object.entries(document.paths ?? {}).filter(([path]) =>
+    path.startsWith('/api/approvalFlows'),
+  );
+  const schemas = Object.entries(document.components?.schemas ?? {}).filter(
+    ([key]) => key.startsWith('ApprovalFlows'),
+  );
+  expect(JSON.stringify([paths, schemas])).not.toMatch(
+    /delegat|vacantSince|recall|assignVacant|giveBack|\burge\b/i,
+  );
+  expect(
+    document.paths?.['/api/approvalFlows/tasks']?.get?.parameters,
+  ).toContainEqual(
+    expect.objectContaining({
+      name: 'box',
+      schema: expect.objectContaining({ enum: ['pending', 'done', 'cc'] }),
+    }),
+  );
+  expect(
+    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}/copy'],
+  ).toBeUndefined();
+  expect(document.paths?.['/api/approvalFlows/{key}']?.delete).toBeDefined();
+  expect(
+    document.paths?.['/api/approvalFlows/{key}/versions/{versionNo}']?.delete,
+  ).toBeDefined();
+  expect(
+    document.paths?.['/api/approvalFlows/documents/{id}/terminate']?.post,
+  ).toMatchObject({
+    operationId: 'approvalFlowsTerminateDocument',
+    'x-cli': { identities: ['person'] },
+  });
+  expect(JSON.stringify(document.paths?.['/api/approvalFlows'])).not.toContain(
+    'runToken',
+  );
+  expect(JSON.stringify(document.paths?.['/api/approvalFlows'])).not.toContain(
+    'approvals list',
+  );
+  // Without the commercial extension the document names none of its permissions.
+  expect(JSON.stringify(document)).not.toMatch(
+    /flows\/(create|design|code)|documents\/handover|approvalFlows\.delegations/,
+  );
+  const ids = JSON.stringify(document);
+  for (const id of [
+    'approvalFlowsListFlows',
+    'approvalFlowsCreateDocument',
+    'approvalFlowsGetDocument',
+    'approvalFlowsListTasks',
+    'approvalFlowsApproveTask',
+  ])
+    expect(ids).toContain(id);
+});
+
+async function inbox(app: AppPluginApplication, userId: string, count: number) {
+  const store = app.container.resolve(inAppNotificationStoreToken);
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const items = await store.list({ userId });
+    if (items.length >= count || Date.now() >= deadline) return items;
+    await new Promise<void>((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+test('engine.notify: the assignee is told of a new task, the applicant of the result, once each', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, stamp } = await setUp(app, testApp);
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Moving house' },
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  const [todo] = await inbox(app, lead.id, 1);
+  expect(todo).toMatchObject({
+    kind: 'approvalFlows.todo',
+    title: 'Leave: “Moving house” is waiting for you',
+    body: '“Moving house” is at step “Team lead” and waiting for your action.',
+    target: {
+      type: 'route',
+      path: `/approvals/${started.id}`,
+    },
+  });
+  const [task] = await data<{ task: { id: string } }[]>(
+    await get(lead.session, '/approvalFlows/tasks?box=pending'),
+  );
+  const approve = request({
+    revision: started.run.revision,
+    requestId: requestId(),
+    values: { decision: 'ok' },
+  });
+  await data(
+    await lead.session.fetch(
+      `/approvalFlows/tasks/${task!.task.id}/approve`,
+      approve,
+    ),
+  );
+  const [result] = await inbox(app, staff.id, 1);
+  expect(result).toMatchObject({
+    kind: 'approvalFlows.approved',
+    title: 'Your Leave “Moving house” was approved',
+  });
+  // A replayed request sends nothing again.
+  await lead.session.fetch(
+    `/approvalFlows/tasks/${task!.task.id}/approve`,
+    approve,
+  );
+  // Nothing more arrives: give a stray notification a second, then count without waiting for more (waiting for a
+  // second item would sit out the whole deadline and push the test past its timeout).
+  await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+  expect(await inbox(app, staff.id, 0)).toHaveLength(1);
+  expect(await inbox(app, lead.id, 0)).toHaveLength(1);
+});
+
+describe('notice.channels', () => {
+  const it = createAppTest({
+    scope: 'test',
+    createServer: createApprovalFlowsTestServer().create,
+    config: {
+      ...testConfig,
+      auth: { ...testConfig.auth, trustedOrigins: ['http://localhost'] },
+      app: {
+        publicOrigin: 'https://app.example.test',
+        publicBasePath: '/team',
+      },
+      notification: {
+        channels: {
+          ...testConfig.notification.channels,
+          mail: {
+            type: 'smtp',
+            host: '127.0.0.1',
+            port: 25,
+            secure: false,
+            from: 'team@example.test',
+          },
+        },
+      },
+    },
+  });
+  it('stores one notification with separate inbox, email and browser deliveries', async ({
+    app,
+    testApp,
+  }) => {
+    const { staff, lead, stamp, admin } = await setUp(app, testApp);
+    const mail = vi
+      .spyOn(SmtpChannel.prototype, 'send')
+      .mockResolvedValue({ status: 'accepted' });
+    const push = vi
+      .spyOn(WebPushChannel.prototype, 'send')
+      .mockResolvedValue({ status: 'accepted' });
+    const devices = vi
+      .spyOn(WebPushChannel.prototype, 'resolveUsers')
+      .mockResolvedValue(
+        new Map([[lead.id, [{ id: 'browser', userId: lead.id }]]]),
+      );
+    const service = app.container.resolve(notificationServiceToken);
+    const send = vi.spyOn(service, 'notify');
+    try {
+      const submit = () =>
+        staff.session
+          .fetch(
+            '/approvalFlows/leave/documents',
+            request({
+              values: { reason: 'Trip' },
+              ...stamp,
+              submit: true,
+              requestId: requestId(),
+            }),
+          )
+          .then((r) => data(r, 201));
+      const doc = await submit();
+      expect(send).toHaveBeenCalledTimes(1);
+      const sent = await service.getByIdempotencyKey(
+        send.mock.calls[0]![1].idempotencyKey!,
+      );
+      expect(sent?.deliveries).toHaveLength(3);
+      const [item] = await inbox(app, lead.id, 1);
+      expect(item).toMatchObject({
+        notificationId: sent!.notificationId,
+        body: '“Trip” is at step “Team lead” and waiting for your action.',
+        target: { type: 'route', path: '/approvals/' + doc.id },
+      });
+      await vi.waitFor(() => {
+        expect(mail).toHaveBeenCalledTimes(1);
+        expect(push).toHaveBeenCalledTimes(1);
+      });
+      expect(mail.mock.calls[0]![0].message.content.text).toBe(
+        '“Trip” is at step “Team lead” and waiting for your action.\n\nhttps://app.example.test/team/approvals/' +
+          doc.id,
+      );
+      expect(push.mock.calls[0]![0].message.message).toMatchObject({
+        body: '“Trip” is at step “Team lead” and waiting for your action.',
+        url: expect.stringMatching('/approvals/' + doc.id + '$'),
+      });
+      await data(
+        await admin.fetch(
+          '/notifications/kinds/approvalFlows.todo/template',
+          request(
+            {
+              locale: 'en-US',
+              channelType: 'email',
+              revision: 0,
+              overrides: { body: 'Review {{document.title}}' },
+            },
+            { method: 'PUT' },
+          ),
+        ),
+      );
+      await submit();
+      await vi.waitFor(() => expect(mail).toHaveBeenCalledTimes(2));
+      expect(mail.mock.calls[1]![0].message.content.text).toBe('Review Trip');
+    } finally {
+      devices.mockRestore();
+      mail.mockRestore();
+      push.mockRestore();
+      send.mockRestore();
+    }
+  });
+});
+
+test('notice.applicationDefaults: live application templates resolve per part', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, staff, lead, stamp } = await setUp(app, testApp);
+  const update = (
+    session: Session,
+    event: string,
+    revision: number,
+    overrides: Record<string, string>,
+    locale = 'en-US',
+  ) =>
+    session.fetch(
+      '/notifications/kinds/approvalFlows.' + event + '/template',
+      request(
+        { locale, channelType: 'in-app', revision, overrides },
+        { method: 'PUT' },
+      ),
+    );
+  const preview = (event: string, locale = 'en-US') =>
+    admin
+      .fetch(
+        '/notifications/kinds/approvalFlows.' + event + '/preview',
+        request({ locale, channelType: 'in-app' }),
+      )
+      .then((r) => data(r));
+
+  const kinds = await data(await get(admin, '/notifications/kinds'));
+  expect(
+    kinds
+      .map((kind: { id: string }) => kind.id)
+      .filter((id: string) => id.startsWith('approvalFlows.'))
+      .sort(),
+  ).toEqual(
+    // Reminders and vacant steps take their texts from Approvals Pro and are not offered without it.
+    ['approved', 'cc', 'rejected', 'returned', 'terminated', 'todo'].map(
+      (event) => 'approvalFlows.' + event,
+    ),
+  );
+  const initial = await preview('todo');
+  const pushPreview = async () =>
+    data(
+      await admin.fetch(
+        '/notifications/kinds/approvalFlows.todo/preview',
+        request({ locale: 'en-US', channelType: 'web-push' }),
+      ),
+    );
+  await data(
+    await admin.fetch(
+      '/notifications/kinds/approvalFlows.todo/template',
+      request(
+        {
+          locale: 'en-US',
+          channelType: 'web-push',
+          revision: 0,
+          overrides: { body: 'Open {{document.url}}' },
+        },
+        { method: 'PUT' },
+      ),
+    ),
+  );
+  expect((await pushPreview()).content.body).toBe(
+    'Open https://app.example.test/approvals/123',
+  );
+  expect(initial.definition.title).toContain('{{document.title}}');
+  expect(initial.content.title).toContain('Moving house');
+  expect(
+    (await update(staff.session, 'todo', 0, { title: 'Denied' })).status,
+  ).toBe(403);
+  expect(
+    (await update(admin, 'todo', 0, { title: '{{values.secret}}' })).status,
+  ).toBe(400);
+  await data(
+    await update(admin, 'todo', 0, {
+      title: 'Global {{document.title}}',
+      body: 'Global body',
+    }),
+  );
+  expect((await update(admin, 'todo', 0, {})).status).toBe(409);
+  expect((await preview('todo', 'zh-CN')).edition.overrides).toEqual({});
+  await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Travel' },
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  expect(await inbox(app, lead.id, 1)).toContainEqual(
+    expect.objectContaining({
+      title: 'Global Travel',
+      body: 'Global body',
+    }),
+  );
+  await data(await update(admin, 'todo', 1, {}));
+  expect((await preview('todo')).definition).toEqual(initial.definition);
+  expect((await pushPreview()).edition.overrides.body).toBe(
+    'Open {{document.url}}',
+  );
+});
+
+test('notice.delivery: a failed recipient leaves the document committed and the next assignee is notified', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, admin, stamp, outsider } = await setUp(app, testApp);
+  const other = await person(admin, testApp, 'nextlead', 'leads');
+  const service = app.container.resolve(notificationServiceToken);
+  const logger = app.container
+    .resolve(loggingToken)
+    .getLogger('approval-flows');
+  const warn = vi.spyOn(logger, 'warn');
+  const notify = service.notify.bind(service);
+  const send = vi
+    .spyOn(service, 'notify')
+    .mockRejectedValueOnce(new Error('Sensitive body'))
+    .mockImplementationOnce(async (kind, input) => {
+      await notify(kind, input);
+      throw new Error('Lost acknowledgement');
+    });
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Trip' },
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  expect(started.status).toBe('running');
+  const sends = send.mock.calls
+    .filter(([kind]) => kind === 'approvalFlows.todo')
+    .map(([, input]) => input);
+  expect(sends).toHaveLength(2);
+  expect(sends.map((input) => input.to[0]).sort()).toEqual(
+    [lead.id, other.id].sort(),
+  );
+  for (const input of sends) {
+    expect([...(input.channelTypes ?? [])].sort()).toEqual([
+      'in-app',
+      'web-push',
+    ]);
+    expect(input.idempotencyKey).toMatch(
+      new RegExp(':user:' + input.to[0] + '$'),
+    );
+    expect(Object.keys(input.data ?? {}).sort()).toEqual([
+      'in-app',
+      'web-push',
+    ]);
+  }
+  const [missing, delivered] = sends;
+  expect(
+    await service.getByIdempotencyKey(missing.idempotencyKey!),
+  ).toBeUndefined();
+  const accepted = await service.getByIdempotencyKey(delivered.idempotencyKey!);
+  expect(accepted?.notificationId).toBeTruthy();
+  for (const input of sends) {
+    expect(warn).toHaveBeenCalledWith(
+      { key: input.idempotencyKey!.split(':user:')[0], userId: input.to[0] },
+      expect.any(String),
+    );
+  }
+  const repeated = await service.notify('approvalFlows.todo', delivered);
+  expect(repeated.send).toMatchObject({
+    notificationId: accepted!.notificationId,
+    deduplicated: true,
+  });
+  await expect(
+    service.notify('approvalFlows.todo', {
+      ...delivered,
+      data: {
+        ...delivered.data,
+        'in-app': { title: 'Changed', body: 'Different' },
+      },
+    }),
+  ).rejects.toMatchObject({ code: 'IDEMPOTENCY_KEY_CONFLICT' });
+  expect(await inbox(app, delivered.to[0]!, 1)).toHaveLength(1);
+  expect(await inbox(app, missing.to[0]!, 0)).toHaveLength(0);
+  // The operator still has the exact safe request. Recheck access before replaying it.
+  const recipient = missing.to[0] === lead.id ? lead : other;
+  expect(
+    (await get(outsider.session, '/approvalFlows/documents/' + started.id))
+      .status,
+  ).toBe(403);
+  expect(
+    (await get(recipient.session, '/approvalFlows/documents/' + started.id))
+      .status,
+  ).toBe(200);
+  const store = app.container.resolve(inAppNotificationStoreToken);
+  const offline = vi
+    .spyOn(store, 'deliver')
+    .mockRejectedValueOnce(new Error('Inbox unavailable'));
+  const recovery = await service.notify('approvalFlows.todo', missing);
+  const deliveryId = recovery.send!.deliveries[0]!.id;
+  await vi.waitFor(async () =>
+    expect(
+      (await service.getByIdempotencyKey(missing.idempotencyKey!))?.summary
+        .failed,
+    ).toBe(1),
+  );
+  offline.mockRestore();
+  await service.retryDelivery({ deliveryId, reason: 'Inbox restored' });
+  expect(await inbox(app, recipient.id, 1)).toMatchObject([{ deliveryId }]);
+  await vi.waitFor(async () =>
+    expect(
+      (await service.getByIdempotencyKey(missing.idempotencyKey!))?.summary
+        .accepted,
+    ).toBe(1),
+  );
+});
+
+test('notice.delivery: preparation failures identify affected recipients without logging content and disabled users are skipped', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, stamp, outsider } = await setUp(app, testApp);
+  const warn = vi.spyOn(
+    app.container.resolve(loggingToken).getLogger('approval-flows'),
+    'warn',
+  );
+  const prepare = vi
+    .spyOn(templates, 'applicationTemplates')
+    .mockRejectedValueOnce(new Error('Sensitive values'));
+  const service = app.container.resolve(notificationServiceToken);
+  const send = vi.spyOn(service, 'notify');
+  const created = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Trip' },
+        ...stamp,
+        submit: true,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  prepare.mockRestore();
+  expect(created.status).toBe('running');
+  expect(send).not.toHaveBeenCalled();
+  expect(warn).toHaveBeenCalledWith(
+    { key: expect.stringMatching(/^approvalFlows:.*:todo:/), userId: lead.id },
+    expect.any(String),
+  );
+  const db = connection(app);
+  const document = await db
+    .repository<ApprovalNotice['document']>(COLLECTIONS.documents)
+    .findOne({ filter: { id: created.id } });
+  const model = await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .model(stamp.versionId);
+  await db.repository('user').updateMany({
+    filter: { id: outsider.id },
+    values: { disabledAt: new Date() },
+  });
+  const notifier = createApprovalNotifier(
+    app,
+    {
+      notificationServiceToken,
+      notificationUserLocalesToken,
+      resolveNotificationTargetUrl,
+    },
+    () => ['in-app'],
+  )!;
+  const notice: ApprovalNotice = {
+    type: 'todo',
+    channelTypes: ['in-app'],
+    userIds: [outsider.id, lead.id, lead.id],
+    model,
+    key: requestId(),
+    status: 'running',
+    document: document!,
+    nodeKey: 'lead',
+    taskId: null,
+    action: { type: 'submit', comment: null, actorId: staff.id },
+  };
+  warn.mockClear();
+  // Without Approvals Pro a vacant step has no texts and is not sent.
+  await notifier.send([
+    { ...notice, channelTypes: [] },
+    { ...notice, type: 'unassigned', key: requestId() },
+    notice,
+  ]);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith(
+    'approvalFlows.todo',
+    expect.objectContaining({ to: [lead.id] }),
+  );
+  expect(warn).not.toHaveBeenCalled();
+  const [item] = await inbox(app, lead.id, 1);
+  expect(item.target).toMatchObject({
+    path: '/approvals/' + created.id,
+  });
+  expect(await inbox(app, outsider.id, 0)).toEqual([]);
+});
+
+test('engine.cc: only the recipient may mark one copy, including previous rounds', async ({
+  app,
+  testApp,
+}) => {
+  const copy = (key: string) => ({
+    key,
+    name: key,
+    type: 'cc',
+    to: [{ type: 'applicant' }],
+  });
+  const { admin, staff, lead, outsider, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave' },
+    'flow.json': {
+      ...leaveFlow,
+      nodes: [copy('first'), copy('second'), ...leaveFlow.nodes],
+    },
+  });
+  const created = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        requestId: requestId(),
+        values: { reason: 'Trip' },
+        submit: true,
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents/' + created.id;
+  const detail = async (session: Session) => data(await get(session, path));
+  expect(created.myTasks).toEqual([]);
+  expect(created.myCopies).toMatchObject([
+    { nodeName: 'first', runSeq: 1, status: 'unread' },
+    { nodeName: 'second', runSeq: 1, status: 'unread' },
+  ]);
+  const [first, second] = created.myCopies;
+  expect((await detail(admin)).myCopies).toEqual([]);
+  const opened = await detail(lead.session);
+  const mark = (session: Session, id: string, body: object) =>
+    session.fetch('/approvalFlows/tasks/' + id + '/markRead', request(body));
+  const legacy = { requestId: requestId() };
+  const marked = await data(await mark(staff.session, first.taskId, legacy));
+  expect(marked.task).toMatchObject({ id: first.taskId, status: 'read' });
+  for (const session of [outsider.session, admin, lead.session])
+    expect((await mark(session, first.taskId, legacy)).status).toBe(403);
+  expect((await mark(lead.session, opened.myTasks[0].id, legacy)).status).toBe(
+    400,
+  );
+  expect((await mark(staff.session, second.taskId, legacy)).status).toBe(409);
+  expect(
+    (
+      await mark(staff.session, first.taskId, {
+        requestId: requestId(),
+        read: 'false',
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    await data(
+      await get(staff.session, '/approvalFlows/tasks?box=cc&read=false'),
+    ),
+  ).toMatchObject([{ copy: second }]);
+  expect(
+    await data(await get(staff.session, '/approvalFlows/tasks/counts')),
+  ).toMatchObject({ ccUnread: 1 });
+  await data(
+    await lead.session.fetch(
+      '/approvalFlows/tasks/' + opened.myTasks[0].id + '/return',
+      request({
+        requestId: requestId(),
+        revision: opened.run.revision,
+        target: 'applicant',
+        comment: 'Revise',
+      }),
+    ),
+  );
+  const returned = await data(
+    await mark(staff.session, first.taskId, {
+      requestId: requestId(),
+      read: false,
+    }),
+  );
+  expect(returned.document.status).toBe('returned');
+  expect(
+    (await data(await mark(staff.session, first.taskId, legacy))).task.status,
+  ).toBe('unread');
+  const next = await data(
+    await staff.session.fetch(
+      path + '/resubmit',
+      request({
+        requestId: requestId(),
+        runId: returned.document.run.id,
+        revision: returned.document.run.revision,
+        values: { reason: 'New trip' },
+      }),
+    ),
+  );
+  const old = await data(
+    await mark(staff.session, second.taskId, {
+      requestId: requestId(),
+      read: true,
+    }),
+  );
+  expect(old.document.myCopies).toMatchObject([
+    first,
+    { ...second, status: 'read' },
+    { runSeq: 2, status: 'unread' },
+    { runSeq: 2, status: 'unread' },
+  ]);
+  expect(old.document.run.revision).toBe(next.run.revision);
+  expect(
+    await data(await get(staff.session, '/approvalFlows/tasks/counts')),
+  ).toMatchObject({ ccUnread: 3 });
+});
+
+test('data.document.diffFilter data.document.resubmit: a return narrows every applicant read until resubmission', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, outsider, auditor, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Leave', summary: ['reason', 'decision', 'days'] },
+    'flow.json': {
+      ...leaveFlow,
+      start: {
+        ...leaveFlow.start,
+        initiators: [
+          ...leaveFlow.start.initiators,
+          { type: 'role', params: { roles: ['leads'] } },
+        ],
+      },
+      nodes: [
+        ...leaveFlow.nodes,
+        { key: 'copy', name: 'Copy', type: 'cc', to: [{ type: 'applicant' }] },
+      ],
+    },
+    'permissions.json': {
+      fields: {
+        reason: { start: 'edit', lead: 'edit' },
+        decision: { lead: 'edit', copy: 'read' },
+        days: { resubmit: 'req', lead: 'read' },
+      },
+    },
+  });
+  const start = {
+    ...stamp,
+    requestId: requestId(),
+    values: { reason: 'StartMarker' },
+    submit: true,
+    refKey: 'leave:42',
+  };
+  const create = () =>
+    staff.session.fetch('/approvalFlows/leave/documents', request(start));
+  const created = await data(await create(), 201);
+  const lookup = '/approvalFlows/leave/startForm?requestId=' + start.requestId;
+  expect(await data(await get(staff.session, lookup))).toMatchObject({
+    createdDocumentId: created.id,
+  });
+  expect(await data(await get(lead.session, lookup))).not.toHaveProperty(
+    'createdDocumentId',
+  );
+  const path = '/approvalFlows/documents/' + created.id;
+  const act = async (action: string, values: object) => {
+    const task = await data(await get(lead.session, path));
+    return data(
+      await lead.session.fetch(
+        '/approvalFlows/tasks/' + task.myTasks[0].id + '/' + action,
+        request({
+          revision: task.run.revision,
+          requestId: requestId(),
+          values,
+          ...(action === 'return'
+            ? { target: 'applicant', comment: 'Revise' }
+            : {}),
+        }),
+      ),
+    );
+  };
+  await act('return', { reason: 'LeadMarker', decision: 'CopyMarker' });
+  const hidden = /StartMarker|LeadMarker|CopyMarker|"reason"|"decision"/;
+  const checkReturned = async () => {
+    const replay = await data(await create(), 201);
+    expect(replay).toMatchObject({ id: created.id, status: 'returned' });
+    expect(JSON.stringify(replay)).not.toMatch(hidden);
+    const detail = await data(await get(staff.session, path));
+    expect(detail.status).toBe('returned');
+    expect(JSON.stringify(detail)).not.toMatch(hidden);
+    expect(detail.fields).toMatchObject([{ name: 'days', permission: 'req' }]);
+    for (const query of ['mine=true', 'refKey=leave:42']) {
+      const list = await data(
+        await get(staff.session, '/approvalFlows/documents?' + query),
+      );
+      expect(list).toHaveLength(1);
+      expect(JSON.stringify(list)).not.toMatch(hidden);
+    }
+    let token = '';
+    do {
+      const response = await get(
+        staff.session,
+        path +
+          '/events?pageSize=1' +
+          (token ? '&pageToken=' + encodeURIComponent(token) : ''),
+      );
+      const page = (await response.json()) as {
+        meta: { nextPageToken?: string };
+      };
+      expect(response.status).toBe(200);
+      expect(JSON.stringify(page)).not.toMatch(hidden);
+      token = page.meta.nextPageToken ?? '';
+    } while (token);
+  };
+  await checkReturned();
+  for (const { session } of [lead, auditor]) {
+    expect((await data(await get(session, path))).values).toMatchObject({
+      reason: 'LeadMarker',
+      decision: 'CopyMarker',
+    });
+  }
+  expect((await get(outsider.session, path)).status).toBe(403);
+  const first = (await data(await get(staff.session, path))).run;
+  const packet = {
+    requestId: requestId(),
+    runId: first.id,
+    revision: first.revision,
+    values: { days: 3 },
+  };
+  const retry = (body: object) =>
+    staff.session.fetch(path + '/resubmit', request(body));
+  expect(
+    (await retry({ ...packet, values: { reason: 'forged', days: 3 } })).status,
+  ).toBe(400);
+  const running = await data(await retry(packet));
+  expect(running).toMatchObject({
+    status: 'running',
+    values: { reason: 'LeadMarker', decision: 'CopyMarker' },
+    run: { seq: 2 },
+  });
+  await act('return', { reason: 'LeadMarker2' });
+  await checkReturned();
+  const replay = await data(await retry(packet));
+  expect(replay.status).toBe('returned');
+  expect(JSON.stringify(replay)).not.toMatch(hidden);
+  expect((await retry({ ...packet, values: { days: 4 } })).status).toBe(409);
+  expect((await retry({ requestId: requestId() })).status).toBe(409);
+  await data(
+    await retry({
+      requestId: requestId(),
+      runId: replay.run.id,
+      revision: replay.run.revision,
+      values: { days: 4 },
+    }),
+  );
+  await act('approve', {});
+  expect(await data(await get(staff.session, path))).toMatchObject({
+    status: 'approved',
+    values: { reason: 'LeadMarker2', decision: 'CopyMarker' },
+  });
+});
+
+test('notice.permission notice.version: unsafe frozen templates and unverified keys cannot be read or searched', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, auditor, stamp, files } = await setUp(app, testApp);
+  // Simulate a previously accepted version without passing it through today's activation checks.
+  const legacy = Object.fromEntries(files);
+  legacy['approval.json'] = JSON.stringify({
+    name: 'Leave',
+    title: '{{decision}}',
+    localizedTitles: {
+      'en-US': 'Secret {{decision}}',
+      'zh-CN': '{{decision}}',
+    },
+    refKey: 'leave:{{decision}}',
+  });
+  const db = connection(app);
+  await db.repository(COLLECTIONS.versions).updateMany({
+    filter: { id: stamp.versionId },
+    values: { files: JSON.stringify(legacy), hash: randomUUID() },
+  });
+  await expect(
+    app.container
+      .resolve(approvalDefinitionsServiceToken)
+      .activate('leave', stamp.versionId),
+  ).rejects.toMatchObject({ code: 'DEFINITION_INVALID' });
+  const send = vi.spyOn(
+    app.container.resolve(notificationServiceToken),
+    'notify',
+  );
+  const created = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        requestId: requestId(),
+        values: { reason: 'Trip' },
+        submit: true,
+        refKey: 'leave:HiddenMarker',
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents/' + created.id;
+  const task = await data(await get(lead.session, path));
+  await data(
+    await lead.session.fetch(
+      '/approvalFlows/tasks/' + task.myTasks[0].id + '/return',
+      request({
+        revision: task.run.revision,
+        requestId: requestId(),
+        target: 'applicant',
+        comment: 'Revise',
+        values: { decision: 'HiddenMarker' },
+      }),
+    ),
+  );
+  for (const locale of ['en-US', 'zh-CN', 'fr-FR']) {
+    expect(
+      await data(await get(staff.session, path + '?locale=' + locale)),
+    ).toMatchObject({ title: 'Leave #' + created.id, refKey: null });
+  }
+  for (const query of [
+    'mine=true&q=HiddenMarker',
+    'refKey=leave:HiddenMarker',
+  ]) {
+    const response = await get(
+      staff.session,
+      '/approvalFlows/documents?' + query,
+    );
+    expect(await response.json()).toMatchObject({
+      data: [],
+      meta: { total: 0 },
+    });
+  }
+  expect(
+    await (
+      await get(auditor.session, '/approvalFlows/documents?q=HiddenMarker')
+    ).json(),
+  ).toMatchObject({ data: [], meta: { total: 0, counts: { all: 0 } } });
+  expect(
+    await data(
+      await get(lead.session, '/approvalFlows/tasks?box=done&q=HiddenMarker'),
+    ),
+  ).toEqual([]);
+  expect(
+    await app.container
+      .resolve(approvalViewsToken)
+      .listSummaryByRefKey('leave:HiddenMarker'),
+  ).toEqual([]);
+  expect(JSON.stringify(await inbox(app, staff.id, 1))).not.toContain(
+    'HiddenMarker',
+  );
+  expect(
+    send.mock.calls.some(([key]) => key === 'approvalFlows.returned'),
+  ).toBe(true);
+  expect(JSON.stringify(send.mock.calls)).not.toContain('HiddenMarker');
+  const stored = await db
+    .repository<ApprovalNotice['document']>(COLLECTIONS.documents)
+    .findOne({ filter: { id: created.id } });
+  expect(stored).toMatchObject({
+    title: 'HiddenMarker',
+    refKey: 'leave:HiddenMarker',
+  });
+  // Exercise the outbound payload without requiring an SMTP or Web Push server.
+  const channels = ['email', 'web-push'];
+  const notifier = createApprovalNotifier(
+    app,
+    {
+      notificationServiceToken,
+      notificationUserLocalesToken,
+      resolveNotificationTargetUrl,
+    },
+    () => channels,
+  )!;
+  const model = await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .model(stamp.versionId);
+  send.mockClear();
+  send.mockResolvedValueOnce({ kind: 'approvalFlows.returned', skipped: [] });
+  await notifier.send([
+    {
+      type: 'returned',
+      channelTypes: channels,
+      userIds: [staff.id],
+      model,
+      key: requestId(),
+      status: 'returned',
+      document: stored!,
+      nodeKey: null,
+      taskId: null,
+      action: { type: 'return', comment: null, actorId: lead.id },
+    },
+  ]);
+  expect(send).toHaveBeenCalledWith(
+    'approvalFlows.returned',
+    expect.objectContaining({
+      channelTypes: channels,
+      data: expect.objectContaining({
+        email: expect.objectContaining({
+          title: expect.stringContaining('Leave #' + created.id),
+        }),
+      }),
+    }),
+  );
+  expect(JSON.stringify(send.mock.calls)).not.toContain('HiddenMarker');
+});
+
+test('data.document.refKey: reference lookups keep participant visibility and list summaries', async ({
+  app,
+  testApp,
+}) => {
+  const { staff, lead, auditor, outsider, stamp } = await setUp(app, testApp);
+  const unknown = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Vacation' },
+        ...stamp,
+        submit: true,
+        refKey: 'leave:PrivateExplicitMarker',
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  expect(unknown.refKey).toBeNull();
+  expect(
+    await app.container
+      .resolve(approvalViewsToken)
+      .listSummaryByRefKey('leave:PrivateExplicitMarker'),
+  ).toEqual([]);
+  const refKey = 'leave:42';
+  const started = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Vacation', days: 5 },
+        ...stamp,
+        submit: true,
+        refKey,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  const path = '/approvalFlows/documents?refKey=' + encodeURIComponent(refKey);
+  for (const { session } of [staff, lead, auditor]) {
+    expect(await data(await get(session, path))).toMatchObject([
+      { id: started.id, refKey, summary: { days: 5 } },
+    ]);
+  }
+  const unlisted = await get(outsider.session, path);
+  expect(await unlisted.json()).toMatchObject({ data: [], meta: { total: 0 } });
+  const draft = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Private draft' },
+        ...stamp,
+        submit: false,
+        refKey,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  expect(await data(await get(staff.session, path))).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: draft.id })]),
+  );
+  const progress = await app.container
+    .resolve(approvalViewsToken)
+    .listSummaryByRefKey(refKey);
+  expect(progress).toMatchObject([
+    { id: started.id, status: 'running', currentNodeKey: 'lead' },
+  ]);
+  expect(progress[0]).not.toHaveProperty('values');
+  expect(progress[0]).not.toHaveProperty('initialValues');
+  expect(progress[0]).not.toHaveProperty('summary');
+});
+
+test('ui.detail.attachments data.document.attachment data.document.draftClean: authorize uploads and downloads and preserve submitted history', async ({
+  app,
+  testApp,
+}) => {
+  const { admin, staff, lead, outsider, auditor, stamp } = await setUp(
+    app,
+    testApp,
+    {
+      'approval.json': { name: 'Leave' },
+      'flow.json': {
+        ...leaveFlow,
+        nodes: [
+          {
+            key: 'copy',
+            name: 'Copy',
+            type: 'cc',
+            to: [{ type: 'role', params: { roles: ['staff'] } }],
+          },
+          ...leaveFlow.nodes,
+        ],
+      },
+      'permissions.json': {
+        fields: {
+          reason: { start: 'req', lead: 'read', copy: 'read' },
+          decision: { lead: 'req' },
+          attachment: { start: 'edit', lead: 'edit' },
+        },
+      },
+    },
+  );
+  const { session: copy } = await person(admin, testApp, 'copytest', 'staff');
+  const upload = (session: Session, query = '?approvalKey=leave') => {
+    const body = new FormData();
+    body.set(
+      'file',
+      new File(['quoted price'], 'quote.txt', { type: 'text/plain' }),
+    );
+    return session.fetch('/approvalFlows/attachments' + query, {
+      method: 'POST',
+      headers: { Origin: 'http://localhost' },
+      body,
+    });
+  };
+  expect((await upload(staff.session, '')).status).toBe(400);
+  expect((await upload(outsider.session)).status).toBe(403);
+  const attachment = await data(await upload(staff.session), 201);
+  const create = (submit: boolean, attachment: unknown) =>
+    staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        values: { reason: 'Vacation', attachment },
+        ...stamp,
+        submit,
+        requestId: requestId(),
+      }),
+    );
+  const started = await data(
+    await create(true, {
+      ...attachment,
+      filename: 'forged',
+      contentUrl: '/unused',
+    }),
+    201,
+  );
+  expect(started.values.attachment).toEqual(attachment);
+  const path = `/approvalFlows/documents/${started.id}`;
+  const download = `${path}/files/${attachment.fileId}`;
+  expect((await get(outsider.session, download)).status).toBe(403);
+  expect((await testApp.request(download)).status).toBe(401);
+  expect((await data(await get(copy, path))).values).not.toHaveProperty(
+    'attachment',
+  );
+  expect(await (await get(copy, download)).text()).toBe('quoted price');
+  const leadView = await data(await get(lead.session, path));
+  await data(
+    await lead.session.fetch(
+      `/approvalFlows/tasks/${leadView.myTasks[0].id}/approve`,
+      request({
+        revision: leadView.run.revision,
+        requestId: requestId(),
+        values: { decision: 'ok', attachment: null },
+      }),
+    ),
+  );
+  const history = await data(await get(staff.session, `${path}/events`));
+  expect(
+    history.find((event: { action: string }) => event.action === 'approve').data
+      .changes.attachment,
+  ).toEqual({
+    from: attachment,
+    to: null,
+  });
+  expect(await (await get(staff.session, download)).text()).toBe(
+    'quoted price',
+  );
+  expect((await create(false, attachment)).status).toBe(400);
+
+  const exclusive = await data(await upload(staff.session), 201);
+  const draft = await data(await create(false, exclusive), 201);
+  const draftPath = `/approvalFlows/documents/${draft.id}`;
+  expect(
+    (await get(staff.session, draftPath + '/files/' + attachment.fileId))
+      .status,
+  ).toBe(404);
+  for (const session of [copy, auditor.session]) {
+    expect(await (await get(session, download)).text()).toBe('quoted price');
+  }
+  const rows = connection(app).repository<{
+    id: string;
+    disk: string;
+    key: string;
+  }>(COLLECTIONS.attachments);
+  const file = await rows.findOne({ filter: { id: exclusive.fileId } });
+  const disk = app.container.resolve(driveManagerToken).use(file!.disk);
+  const expired = await data(
+    await upload(staff.session, '?documentId=' + draft.id),
+    201,
+  );
+  const recent = await data(await upload(staff.session), 201);
+  const db = connection(app);
+  const attachments = db.repository<AttachmentRow>(COLLECTIONS.attachments);
+  const orphan = await attachments.findOne({ filter: { id: expired.fileId } });
+  const now = new Date();
+  for (const id of [expired.fileId, attachment.fileId, exclusive.fileId])
+    await attachments.updateMany({
+      filter: { id },
+      values: { createdAt: new Date(now.getTime() - 25 * 3600000) },
+    });
+  const removed: string[] = [];
+  const sweep = () =>
+    cleanOrphanAttachments(
+      db,
+      async (row) => {
+        removed.push(row.id);
+        await disk.delete(row.key);
+      },
+      now,
+    );
+  await Promise.all([sweep(), sweep()]);
+  expect(removed).toEqual([expired.fileId]);
+  expect(await disk.exists(orphan!.key)).toBe(false);
+  expect(await rows.exists({ filter: { id: expired.fileId } })).toBe(false);
+  expect(await rows.exists({ filter: { id: recent.fileId } })).toBe(true);
+  expect(await disk.exists(file!.key)).toBe(true);
+  const pending = await attachments.findOne({ filter: { id: recent.fileId } });
+  const pendingRow = () => ({
+    ...pending!,
+    id: randomUUID(),
+    key: randomUUID(),
+  });
+  await attachments.createMany({
+    values: [pendingRow(), ...Array.from({ length: 47 }, pendingRow)],
+  });
+  expect((await upload(staff.session)).status).toBe(201);
+  const blocked = await upload(staff.session);
+  expect(blocked.status).toBe(409);
+  expect(await blocked.text()).toContain('ATTACHMENT_LIMIT');
+  expect(
+    (
+      await staff.session.fetch(draftPath, {
+        method: 'DELETE',
+        headers: { Origin: 'http://localhost' },
+      })
+    ).ok,
+  ).toBe(true);
+  expect(await disk.exists(file!.key)).toBe(false);
+  expect(await rows.exists({ filter: { id: exclusive.fileId } })).toBe(false);
+  expect(await rows.exists({ filter: { id: attachment.fileId } })).toBe(true);
+});
+
+test('resolves changed relations with the acting person’s grants and keeps existing snapshots', async ({
+  app,
+  testApp,
+}) => {
+  const db = connection(app);
+  const target = 'relationCustomers';
+  const applicantName = 'Applicant customer';
+  const caseFilterName =
+    db.dialect === 'sqlite' ? applicantName.toUpperCase() : applicantName;
+  if (db.dialect === 'sqlite') {
+    const knex =
+      await db.client<ReturnType<DatabaseDriverRuntimeContext['getClient']>>();
+    await db.notifySchemaChange(() =>
+      knex.schema.createTable('relation_customers', (table) => {
+        table.string('id').primary().notNullable();
+        table.string('code').unique();
+        table.string('owner_id').notNullable();
+        table.specificType('name', 'varchar(255) collate nocase').notNullable();
+        table.boolean('active').notNullable();
+        table.string('private_note');
+      }),
+    );
+  } else {
+    await db.builder.createCollection(target, (table) => {
+      table.string('id').primary().notNull();
+      table.string('code').unique();
+      table.string('ownerId').notNull();
+      table.string('name').notNull();
+      table.boolean('active').notNull();
+      table.string('privateNote');
+    });
+  }
+  app.container
+    .resolve(authorizationToken)
+    .database.collections.add({ name: target, title: 'Customers' });
+  const fields = ['id', 'code', 'name', 'active'];
+  const read = (recordAccess: string[]) => [
+    {
+      resource: { type: 'database.collection', id: target },
+      actions: [
+        { action: 'read', policy: { type: 'database', fields, recordAccess } },
+      ],
+    },
+  ];
+  const reference = {
+    type: 'belongsTo',
+    target,
+    targetKey: 'id',
+    snapshot: [{ name: 'name', type: 'string', nullable: false }],
+    filter: { $and: [{ active: { $eq: true } }] },
+  };
+  const permissions = { start: 'edit', resubmit: 'edit', lead: 'edit' };
+  const { staff, lead, stamp, files } = await setUp(
+    app,
+    testApp,
+    {
+      'approval.json': { name: 'Purchase' },
+      'model.json': {
+        fields: [
+          { name: 'reason', type: 'string' },
+          { name: 'scopeActive', type: 'boolean' },
+          { name: 'customer', ...reference },
+          {
+            name: 'customerChange',
+            ...reference,
+            fields: [
+              {
+                name: 'newName',
+                type: 'string',
+                from: 'name',
+                nullable: false,
+              },
+            ],
+          },
+          {
+            ...reference,
+            name: 'paymentRecords',
+            type: 'hasMany',
+            fields: [
+              {
+                name: 'paymentAmount',
+                type: 'decimal',
+                interface: 'money',
+                scale: 2,
+                nullable: false,
+              },
+            ],
+          },
+          {
+            ...reference,
+            name: 'receivingRows',
+            type: 'hasMany',
+            filter: {
+              $and: [
+                { id: { $eq: '{{values.customer.id}}' } },
+                {
+                  $or: [
+                    { name: { $eq: '{{values.customer.name}}' } },
+                    {
+                      $and: [
+                        { code: { $eq: 'unknown' } },
+                        { active: { $eq: true } },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+            fields: [{ name: 'received', type: 'integer', nullable: false }],
+          },
+          {
+            ...reference,
+            name: 'customers',
+            type: 'hasMany',
+            target: `main.${target}`,
+            targetKey: 'code',
+            snapshot: [{ name: 'active', type: 'boolean' }],
+          },
+          {
+            ...reference,
+            name: 'archivedCustomer',
+            filter: { $or: [{ active: { $eq: false } }] },
+          },
+          {
+            ...reference,
+            name: 'scopeCustomers',
+            type: 'hasMany',
+            filter: {
+              $or: [
+                { active: { $eq: true } },
+                {
+                  $and: [
+                    { active: { $eq: '{{values.scopeActive}}' } },
+                    { $or: [{ id: { $eq: 'inactive' } }] },
+                  ],
+                },
+              ],
+            },
+          },
+          {
+            ...reference,
+            name: 'caseCustomer',
+            filter: {
+              $and: [
+                { active: { $eq: true } },
+                {
+                  $or: [
+                    { name: { $eq: caseFilterName } },
+                    { $and: [{ code: { $in: ['unknown'] } }] },
+                  ],
+                },
+              ],
+            },
+          },
+          {
+            name: 'privateCustomer',
+            ...reference,
+            snapshot: [{ name: 'privateNote', type: 'string' }],
+          },
+          {
+            name: 'buyer',
+            type: 'belongsTo',
+            target: 'users',
+            defaultValue: '{{actor.id}}',
+          },
+          {
+            name: 'items',
+            type: 'hasMany',
+            fields: [
+              { name: 'price', type: 'decimal', nullable: false },
+              { name: 'customer', ...reference },
+              {
+                name: 'scopedRecord',
+                ...reference,
+                filter: {
+                  $and: [{ active: { $eq: '{{values.scopeActive}}' } }],
+                },
+              },
+            ],
+          },
+        ],
+      },
+      'permissions.json': {
+        fields: {
+          reason: { start: 'req', resubmit: 'edit', lead: 'read' },
+          scopeActive: permissions,
+          customer: permissions,
+          customerChange: permissions,
+          paymentRecords: permissions,
+          receivingRows: permissions,
+          customers: permissions,
+          archivedCustomer: permissions,
+          caseCustomer: permissions,
+          scopeCustomers: permissions,
+          privateCustomer: permissions,
+          buyer: permissions,
+          items: permissions,
+        },
+      },
+      'flow.json': {
+        ...leaveFlow,
+        nodes: [{ ...leaveFlow.nodes[0], actions: { return: ['applicant'] } }],
+      },
+    },
+    { staff: read(['recordsIOwn']), lead: read(['recordsIOwn']) },
+  );
+  const repo = db.repository(target);
+  for (const values of [
+    {
+      id: 'staff-customer',
+      code: 'customer-code',
+      ownerId: staff.id,
+      name: applicantName,
+      active: true,
+    },
+    {
+      id: 'lead-customer',
+      ownerId: lead.id,
+      name: 'Approver customer',
+      active: true,
+    },
+    {
+      id: 'inactive',
+      ownerId: staff.id,
+      name: 'Inactive customer',
+      active: false,
+    },
+  ])
+    await repo.createOne({ values });
+
+  for (const field of ['customer', 'caseCustomer']) {
+    const optionsPath = `/approvalFlows/leave/relationOptions?field=${field}`;
+    expect(await data(await get(staff.session, optionsPath))).toEqual([
+      { id: 'staff-customer', name: applicantName },
+    ]);
+  }
+  const create = (values: Record<string, unknown>, locale?: string) =>
+    staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request(
+        {
+          ...stamp,
+          values: { reason: 'Purchase', ...values },
+          submit: true,
+          requestId: requestId(),
+        },
+        { ...(locale ? { locale } : {}) },
+      ),
+    );
+  for (const [field, id] of [
+    ['customer', 'unreal'],
+    ['customer', 'lead-customer'],
+    ['customer', 'inactive'],
+    ['caseCustomer', 'inactive'],
+    ['privateCustomer', 'staff-customer'],
+  ]) {
+    const response = await create({ [field]: id });
+    expect(response.status).toBe(400);
+    expect(await response.text()).toContain(`values.${field}`);
+  }
+  const scopeOptions =
+    '/approvalFlows/leave/relationOptions?field=scopeCustomers';
+  for (const optionsPath of [scopeOptions, scopeOptions + '&all=true']) {
+    expect(await data(await get(staff.session, optionsPath))).toEqual([
+      { id: 'staff-customer', name: applicantName },
+    ]);
+    expect(
+      await data(
+        await get(
+          staff.session,
+          optionsPath +
+            '&bindings=' +
+            encodeURIComponent(JSON.stringify({ scopeActive: false })),
+        ),
+      ),
+    ).toEqual([
+      { id: 'inactive', name: 'Inactive customer' },
+      { id: 'staff-customer', name: applicantName },
+    ]);
+  }
+  for (const id of ['inactive', 'lead-customer']) {
+    const denied = await create({ scopeCustomers: [id] });
+    expect(denied.status).toBe(400);
+    expect(await denied.text()).toContain('values.scopeCustomers.0');
+  }
+  expect(
+    (await data(await create({ scopeCustomers: ['staff-customer'] }), 201))
+      .values.scopeCustomers,
+  ).toEqual([{ id: 'staff-customer', name: applicantName }]);
+  expect(
+    (
+      await data(
+        await create({ scopeActive: false, scopeCustomers: ['inactive'] }),
+        201,
+      )
+    ).values.scopeCustomers,
+  ).toEqual([{ id: 'inactive', name: 'Inactive customer' }]);
+
+  const receivingOptions =
+    '/approvalFlows/leave/relationOptions?field=receivingRows&all=true';
+  expect(await data(await get(staff.session, receivingOptions))).toEqual([]);
+  const bindings = encodeURIComponent(
+    JSON.stringify({
+      'customer.id': 'staff-customer',
+      'customer.name': applicantName,
+    }),
+  );
+  expect(
+    await data(
+      await get(staff.session, receivingOptions + '&bindings=' + bindings),
+    ),
+  ).toEqual([{ id: 'staff-customer', name: applicantName }]);
+  for (const id of ['inactive', 'forged']) {
+    const denied = await create({
+      customer: 'staff-customer',
+      receivingRows: [{ id, received: 2 }],
+    });
+    expect(denied.status).toBe(400);
+    expect(await denied.text()).toContain('values.receivingRows.0');
+  }
+  const invalidEditable = await create({
+    paymentRecords: [{ id: 'staff-customer', paymentAmount: 'invalid' }],
+  });
+  expect(invalidEditable.status).toBe(400);
+  expect(await invalidEditable.text()).toContain(
+    'values.paymentRecords.0.paymentAmount',
+  );
+
+  const wrongFilter = await create({
+    customer: 'inactive',
+    archivedCustomer: 'inactive',
+  });
+  expect(wrongFilter.status).toBe(400);
+  const { error: filterError } = await wrongFilter.json();
+  expect(
+    filterError.fieldViolations.map(({ field }: { field: string }) => field),
+  ).toEqual(['values.customer']);
+  const unavailable = await create(
+    { customer: 'lead-customer', archivedCustomer: 'unreal' },
+    'zh-CN',
+  );
+  expect(unavailable.status).toBe(400);
+  const { error: unavailableError } = await unavailable.json();
+  // A record that cannot be read is a rule the reader is told about in their language.
+  expect(unavailableError.fieldViolations).toEqual(
+    ['values.customer', 'values.archivedCustomer'].map((field) => ({
+      field,
+      reason: 'UNAVAILABLE',
+      description: '关联记录不存在或你无权查看。',
+    })),
+  );
+
+  // A relation needing a column the applicant cannot read is explained in their language.
+  const forbiddenColumn = await create(
+    { customer: 'staff-customer', privateCustomer: 'staff-customer' },
+    'zh-CN',
+  );
+  expect(forbiddenColumn.status).toBe(400);
+  expect((await forbiddenColumn.json()).error.fieldViolations).toEqual([
+    {
+      field: 'values.privateCustomer',
+      reason: 'COLUMNS_UNREADABLE',
+      description: '你无权查看这个字段需要的全部列。',
+    },
+  ]);
+
+  type QueryListener = (query: { sql: string }) => void;
+  const client = await db.client<{
+    on(event: 'query', listener: QueryListener): void;
+    removeListener(event: 'query', listener: QueryListener): void;
+  }>();
+  const physical = await db.collections.getPhysical(target);
+  const statements: string[] = [];
+  const listener: QueryListener = ({ sql }) => {
+    if (/^\s*select\b/i.test(sql) && sql.includes(physical!.tableName))
+      statements.push(sql);
+  };
+  client.on('query', listener);
+  const started = await data(
+    await create({
+      customer: {
+        id: 'staff-customer',
+        name: 'Provided by client',
+        privateNote: 'Forged',
+      },
+      customerChange: { id: 'staff-customer', name: 'Forged' },
+      paymentRecords: [
+        { id: 'staff-customer', paymentAmount: '12.34', name: 'Forged' },
+      ],
+      receivingRows: [{ id: 'staff-customer', received: 2 }],
+      customers: [{ code: 'customer-code', active: false, name: 'Forged' }],
+      archivedCustomer: 'inactive',
+      caseCustomer: 'staff-customer',
+      scopeActive: true,
+      items: [
+        {
+          customer: 'staff-customer',
+          scopedRecord: 'staff-customer',
+          price: 4,
+        },
+      ],
+    }).finally(() => client.removeListener('query', listener)),
+    201,
+  );
+  expect(statements).toHaveLength(4);
+  const snapshot = { id: 'staff-customer', name: applicantName };
+  const codeSnapshot = { code: 'customer-code', active: true };
+  expect(started.values).toMatchObject({
+    buyer: { id: staff.id },
+    customerChange: { ...snapshot, newName: applicantName },
+    paymentRecords: [{ ...snapshot, paymentAmount: '12.34' }],
+    receivingRows: [{ ...snapshot, received: 2 }],
+    items: [{ customer: snapshot, scopedRecord: snapshot, price: '4' }],
+  });
+  expect(started.values.customer).toEqual(snapshot);
+  expect(started.values.caseCustomer).toEqual(snapshot);
+  expect(started.values.customers).toEqual([codeSnapshot]);
+  expect(started.values.archivedCustomer).toEqual({
+    id: 'inactive',
+    name: 'Inactive customer',
+  });
+  const rowId = started.values.items[0].id;
+  expect(rowId).toEqual(expect.any(String));
+  await repo.updateMany({
+    filter: { id: 'staff-customer' },
+    values: { active: false, name: 'Changed name' },
+  });
+
+  const [firstTask] = await data(
+    await get(lead.session, '/approvalFlows/tasks?box=pending'),
+  );
+  await data(
+    await lead.session.fetch(
+      `/approvalFlows/tasks/${firstTask.task.id}/return`,
+      request({
+        target: 'applicant',
+        comment: 'Revise',
+        revision: started.run.revision,
+        requestId: requestId(),
+      }),
+    ),
+  );
+  const documentPath = `/approvalFlows/documents/${started.id}`;
+  await repo.createOne({
+    values: {
+      id: 'other-staff-customer',
+      ownerId: staff.id,
+      name: 'Another customer',
+      active: true,
+    },
+  });
+  // The applicant can choose the new customer. The omitted receiving
+  // rows still belong to the old scope and must block resubmission.
+  const wrongResubmit = await staff.session.fetch(
+    documentPath + '/resubmit',
+    request({
+      values: { customer: 'other-staff-customer' },
+      requestId: requestId(),
+    }),
+  );
+  expect(wrongResubmit.status).toBe(400);
+  expect(await wrongResubmit.text()).toContain('values.receivingRows.0');
+
+  statements.length = 0;
+  client.on('query', listener);
+  const resubmitted = await data(
+    await staff.session
+      .fetch(
+        documentPath + '/resubmit',
+        request({
+          values: {
+            reason: 'Revised',
+            scopeActive: false,
+            customer: { id: 'staff-customer', name: 'Forged again' },
+          },
+          requestId: requestId(),
+        }),
+      )
+      .finally(() => client.removeListener('query', listener)),
+  );
+  expect(statements).toHaveLength(1);
+  expect(resubmitted.values.customer).toEqual(snapshot);
+  expect(resubmitted.values.receivingRows).toEqual([
+    { ...snapshot, received: 2 },
+  ]);
+  // The record now matches the changed scope, but its saved name remains frozen.
+  expect(resubmitted.values.items[0].scopedRecord).toEqual(snapshot);
+
+  const [task] = await data(
+    await get(lead.session, '/approvalFlows/tasks?box=pending'),
+  );
+  const approve = (values: Record<string, unknown>) =>
+    lead.session.fetch(
+      `/approvalFlows/tasks/${task.task.id}/approve`,
+      request({
+        values,
+        revision: resubmitted.run.revision,
+        requestId: requestId(),
+      }),
+    );
+  const inaccessible = await approve({ customer: 'inactive' });
+  expect(inaccessible.status).toBe(400);
+  for (const rows of [
+    {},
+    { receivingRows: [{ id: 'staff-customer', received: 2 }] },
+  ]) {
+    const wrongApproval = await approve({ customer: 'lead-customer', ...rows });
+    expect(wrongApproval.status).toBe(400);
+    expect(await wrongApproval.text()).toContain('values.receivingRows.0');
+  }
+
+  await repo.updateMany({
+    filter: { id: 'staff-customer' },
+    values: { active: true },
+  });
+  // The old nested key matches the new scope in the database, but the
+  // approver cannot read the applicant's record under their system policy.
+  const scopeDenied = await approve({ scopeActive: true });
+  expect(scopeDenied.status).toBe(400);
+  expect(await scopeDenied.text()).toContain('values.items.0.scopedRecord');
+
+  const approved = await data(
+    await approve({
+      customer: 'lead-customer',
+      receivingRows: [{ id: 'lead-customer', received: 3 }],
+      customerChange: { id: 'staff-customer', newName: 'Requested name' },
+      paymentRecords: [{ id: 'staff-customer', paymentAmount: '19.50' }],
+      items: [
+        {
+          id: rowId,
+          price: 5,
+        },
+      ],
+    }),
+  );
+  expect(approved.document.values).toMatchObject({
+    customer: { id: 'lead-customer', name: 'Approver customer' },
+    customerChange: { ...snapshot, newName: 'Requested name' },
+    paymentRecords: [{ ...snapshot, paymentAmount: '19.50' }],
+    customers: [codeSnapshot],
+    receivingRows: [
+      { id: 'lead-customer', name: 'Approver customer', received: 3 },
+    ],
+    items: [
+      { id: rowId, customer: snapshot, scopedRecord: snapshot, price: '5' },
+    ],
+  });
+  // An unlocked draft must not carry authorization across a changed relation contract.
+  await repo.createOne({
+    values: {
+      id: 'draft-customer',
+      ownerId: staff.id,
+      name: 'Draft customer',
+      active: true,
+    },
+  });
+  const draft = await data(
+    await staff.session.fetch(
+      '/approvalFlows/leave/documents',
+      request({
+        ...stamp,
+        values: { reason: 'Switch model', customer: 'draft-customer' },
+        submit: false,
+        requestId: requestId(),
+      }),
+    ),
+    201,
+  );
+  const next = new Map(files);
+  const model = JSON.parse(next.get('model.json')!) as {
+    fields: {
+      name: string;
+      filter?: { $and: { active: { $eq: boolean } }[] };
+    }[];
+  };
+  model.fields.find(({ name }) => name === 'customer')!.filter = {
+    $and: [{ active: { $eq: false } }],
+  };
+  next.set('model.json', JSON.stringify(model));
+  const imported = await app.container
+    .resolve(approvalDefinitionsServiceToken)
+    .importPackage({ key: 'leave', files: next }, { activate: true });
+  expect(imported.activated).toBe(true);
+  const { versionId, revision } = await data(
+    await get(staff.session, '/approvalFlows/leave/startForm'),
+  );
+  expect(
+    await data(
+      await get(staff.session, `/approvalFlows/documents/${draft.id}`),
+    ),
+  ).toMatchObject({
+    draftLoss: { fields: ['customer'], concealed: false },
+    values: { customer: null },
+  });
+  const stale = await staff.session.fetch(
+    `/approvalFlows/documents/${draft.id}/submit`,
+    request({ versionId, revision, requestId: requestId() }),
+  );
+  expect(await data(stale)).toMatchObject({
+    status: 'running',
+    initialValues: { customer: null },
+  });
+});
+
+test('the former import path returns a JSON error without a designer', async ({
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const response = await admin.fetch('/approvalFlows/options/fields');
+  expect(response.status).toBe(404);
+  expect(await response.json()).toMatchObject({
+    error: { reason: 'APPROVAL_FLOW_NOT_FOUND' },
+  });
+});
+
+test('rebuilds nested to-one snapshots before choosing a branch', async ({
+  app,
+  testApp,
+}) => {
+  const db = connection(app);
+  await db.builder.createCollection('approvalSuppliers', (table) => {
+    table.string('id').primary().notNull();
+    table.string('category').notNull();
+  });
+  await db.builder.createCollection('approvalPurchaseOrders', (table) => {
+    table.string('id').primary().notNull();
+    table.belongsTo('supplier', 'approvalSuppliers', {
+      foreignKey: 'supplierId',
+      foreignKeyType: 'string',
+      targetKey: 'id',
+      constraints: false,
+    });
+  });
+  await db
+    .repository('approvalSuppliers')
+    .createOne({ values: { id: 's', category: 'restricted' } });
+  await db
+    .repository('approvalPurchaseOrders')
+    .createOne({ values: { id: 'o', supplierId: 's' } });
+  for (const name of ['approvalSuppliers', 'approvalPurchaseOrders'])
+    app.container
+      .resolve(authorizationToken)
+      .database.collections.add({ name, title: name });
+  const { admin, stamp } = await setUp(app, testApp, {
+    'approval.json': { name: 'Order' },
+    'model.json': {
+      fields: [
+        {
+          name: 'order',
+          type: 'belongsTo',
+          target: 'approvalPurchaseOrders',
+          targetKey: 'id',
+          snapshot: [
+            {
+              name: 'supplier',
+              type: 'belongsTo',
+              snapshot: [{ name: 'category', type: 'string' }],
+            },
+          ],
+        },
+      ],
+    },
+    'permissions.json': { fields: { order: { start: 'edit', lead: 'read' } } },
+    'flow.json': {
+      start: { allUsers: true },
+      nodes: [
+        {
+          key: 'gate',
+          type: 'branch',
+          branches: [
+            {
+              key: 'restricted',
+              when: 'values.order.supplier.category == "restricted"',
+              nodes: leaveFlow.nodes,
+            },
+            { key: 'other', else: true, nodes: [] },
+          ],
+        },
+      ],
+    },
+  });
+  const response = await admin.fetch(
+    '/approvalFlows/leave/documents',
+    request({
+      ...stamp,
+      values: { order: { id: 'o', supplier: { category: 'public' } } },
+      submit: true,
+      requestId: requestId(),
+    }),
+  );
+  const created = await data(response, 201);
+  expect(created.status).toBe('running');
+});

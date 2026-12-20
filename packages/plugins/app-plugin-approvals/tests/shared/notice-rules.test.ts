@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import {
+  builtinTemplate,
+  defaultNoticeRule,
+  hasBuiltinDefaults,
+  noticeTemplate,
+  sortNoticeChannels,
+} from '../../shared/notifications/templates.js';
+
+describe('notice channels', () => {
+  it('uses the application channels and templates without an override provider', () => {
+    expect(defaultNoticeRule('cc').channels).toEqual(['in-app', 'web-push']);
+    expect(defaultNoticeRule('todo').channels).toEqual([
+      'in-app',
+      'email',
+      'web-push',
+    ]);
+    const body = (type: string) =>
+      noticeTemplate(
+        'todo',
+        'body',
+        undefined,
+        new Map(),
+        'en-US',
+        'en-US',
+        undefined,
+        undefined,
+        type,
+      );
+    expect(body('sms')).toBe(body('in-app'));
+    expect(body('web-push')).not.toContain('document.url');
+    expect(body('email')).toBe(body('sms') + '\n\n{{document.url}}');
+  });
+
+  it('has no texts of its own for unassigned and renders registered ones', () => {
+    const registered = {
+      unassigned: {
+        'en-US': { title: 'Assign {{document.title}}', body: 'Assign body' },
+        'zh-CN': { title: '指派', body: '指派正文' },
+      },
+    };
+    expect(hasBuiltinDefaults('unassigned', undefined)).toBe(false);
+    for (const part of ['title', 'body'] as const)
+      expect(
+        builtinTemplate('unassigned', part, 'en-US', 'en-US', 'email'),
+      ).toBe('');
+    for (const event of ['todo', 'terminated'] as const)
+      expect(hasBuiltinDefaults(event, undefined)).toBe(true);
+    expect(builtinTemplate('terminated', 'title', 'en-US', 'en-US')).toBe(
+      'Your {{approval.name}} “{{document.title}}” was terminated',
+    );
+    expect(hasBuiltinDefaults('unassigned', registered)).toBe(true);
+    const unassigned = (
+      part: 'title' | 'body',
+      locale: string,
+      channel?: string,
+    ) =>
+      noticeTemplate(
+        'unassigned',
+        part,
+        undefined,
+        new Map(),
+        locale,
+        'en-US',
+        undefined,
+        undefined,
+        channel,
+        registered,
+      );
+    expect(unassigned('title', 'zh-CN')).toBe('指派');
+    expect(unassigned('title', 'fr-FR')).toBe('Assign {{document.title}}');
+    expect(unassigned('body', 'en-US', 'email')).toBe(
+      'Assign body\n\n{{document.url}}',
+    );
+  });
+
+  it('removes duplicates and orders known types first, then others alphabetically', () => {
+    expect(
+      sortNoticeChannels([
+        'team',
+        'web-push',
+        'email',
+        'in-app',
+        'email',
+        'pager',
+      ]),
+    ).toEqual(['in-app', 'email', 'web-push', 'pager', 'team']);
+  });
+});

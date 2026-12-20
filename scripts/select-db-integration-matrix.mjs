@@ -29,6 +29,16 @@ const sharedFiles = new Set([
 // matrix above runs the dialect packages' own suites; these run a package's named tests on that dialect through
 // `pnpm test:db`, in the Database tests workflow, when a path they guard changes.
 export const packageSuites = [
+  ...['postgres', 'mysql', 'oracle', 'mssql'].map((dialect) => ({
+    paths: [
+      'packages/plugins/app-plugin-approvals/database/',
+      'packages/plugins/app-plugin-approvals/tests/database/migrations.test.ts',
+      'packages/plugins/app-plugin-approvals/shared/names.ts',
+    ],
+    dialect,
+    filter: '@nocobase/app-plugin-approvals',
+    tests: ['tests/database/migrations.test.ts'],
+  })),
   ...['postgres', 'mysql'].map((dialect) => ({
     paths: ['packages/libs/backup/'],
     dialect,

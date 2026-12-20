@@ -1,0 +1,26 @@
+import type admin from './admin.en-US.js';
+
+const versionPage: (typeof admin)['versionPage'] = {
+  tabs: {
+    flow: 'Flux',
+  },
+  enable: 'Activer',
+  flowSwitch: 'Activer le circuit d’approbation',
+  invalidVersion: 'La version « {{version}} » n’existe pas',
+  versionFailed: 'Impossible de charger cette version',
+  noVersion: 'Cette approbation n’a pas encore de version',
+  noVersionHint:
+    'Importez sa définition depuis le dépôt pour créer la première version.',
+  versions: {
+    activate: 'Activer la version',
+    activated: 'Version activée',
+    history: 'Historique des versions',
+    viewing: 'Consultée',
+    view: 'Voir',
+    actionsOf: 'Actions de V{{no}}',
+    remove: 'Supprimer la version',
+    deleteCurrent: 'Activez une autre version avant de supprimer celle-ci.',
+  },
+};
+
+export default versionPage;

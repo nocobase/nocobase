@@ -1606,7 +1606,7 @@ describe('app plugin register command', () => {
             suggestions: [
               {
                 message: expect.stringContaining(
-                  '@nocobase/app-plugin-approvals',
+                  'Register @nocobase/app-plugin-approvals for new approvals.',
                 ),
               },
               { message: expect.stringContaining('--allow-deprecated') },

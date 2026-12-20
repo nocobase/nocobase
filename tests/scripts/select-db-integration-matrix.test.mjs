@@ -447,6 +447,23 @@ test('PR selection excludes target-branch changes already present in the base', 
   ]);
 });
 
+const approvalMigrations = ['postgres', 'mysql', 'oracle', 'mssql'].map(
+  (dialect) => ({
+    dialect,
+    filter: '@nocobase/app-plugin-approvals',
+    tests: 'tests/database/migrations.test.ts',
+  }),
+);
+
+test('approval migrations select the server databases without selecting client changes', () => {
+  const plugin = 'packages/plugins/app-plugin-approvals/';
+  assert.deepEqual(
+    selectPackageSuites([plugin + 'database/migrations/create.ts']),
+    approvalMigrations,
+  );
+  assert.deepEqual(selectPackageSuites([plugin + 'client/index.ts']), []);
+});
+
 const serverBackups = ['postgres', 'mysql'].map((dialect) => ({
   dialect,
   filter: '@nocobase/backup',
@@ -467,6 +484,7 @@ test('missing or unavailable comparison commits conservatively select every data
     const plan = planDbIntegration({ ...repo, baseSha, headSha });
     assert.deepEqual(plan.databases, databases);
     assert.deepEqual(plan.suites, [
+      ...approvalMigrations,
       ...serverBackups,
       ...receiptConcurrency,
       ...authTransaction,

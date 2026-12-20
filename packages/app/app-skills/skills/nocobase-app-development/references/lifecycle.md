@@ -8,7 +8,7 @@ Administrators can adjust code-declared business parameters without editing work
 
 `@nocobase/app-plugin-approval` and `@nocobase/app-plugin-task-center` are **deprecated**. Existing applications that already depend on them can continue using and maintaining them (follow their synchronized Skills in those applications), but they are not recommended for new applications or features—do not proactively probe `pkg-v3`, recommend, or install either plugin for new work.
 
-For new approval flows and personal task lists, implement them directly in the application with `@nocobase/lifecycle` together with application-owned collections, authorized routes and pages, reusing presentational UI Library blocks such as `@nocobase/approval-ui` and `@nocobase/task-center-ui` when helpful. Keep business record progression and post-approval execution distinct from approval decisions, and never assume that an approved request means payment or another external effect succeeded.
+For new request forms with approvals and personal task lists, follow the `nocobase-app-plugin-approvals` Skill. Default preinstalls `@nocobase/app-plugin-approvals`. Register it explicitly with `pnpm nocobase plugin register approvals`. Existing records in deprecated plugins stay there. For transitions on an application-owned record, use `@nocobase/lifecycle`. Keep business record progression and post-approval execution distinct from approval decisions, and never assume that an approved request means payment or another external effect succeeded.
 
 ## Deliver workflow management by default
 
@@ -16,14 +16,14 @@ Whenever application requirements include a process to develop, include workflow
 
 ## Choose it or something else
 
-| The requirement                                                                                   | Use                                                                                                                                                                                                                                               |
-| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A record has clear stages, developers own the rules, and someone will ask who changed it and when | A lifecycle, this page                                                                                                                                                                                                                            |
-| Approval stages, review decisions or personal task lists                                          | `@nocobase/lifecycle` plus application-owned tables, routes and pages ([approval processes](#approval-processes)); `@nocobase/app-plugin-approval` and `@nocobase/app-plugin-task-center` are deprecated and not recommended for new applications |
-| Administrators draw or change the process in the UI                                               | The DAG flow plugin and its Skill, when it is installed                                                                                                                                                                                           |
-| A process that pauses for an external decision and is resumed by an id                            | The workflow plugin's `wait` node, as the main Skill describes                                                                                                                                                                                    |
-| A notification when a field changes, with no stages                                               | An ordinary service call or event listener                                                                                                                                                                                                        |
-| Work that runs once in the background, or on a schedule, with no record state                     | [services and jobs](services-and-jobs.md)                                                                                                                                                                                                         |
+| The requirement                                                                                   | Use                                                                          |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| A record has clear stages, developers own the rules, and someone will ask who changed it and when | A lifecycle, this page                                                       |
+| Approval stages, review decisions or personal task lists                                          | `@nocobase/app-plugin-approvals` ([approval processes](#approval-processes)) |
+| Administrators draw or change the process in the UI                                               | The DAG flow plugin and its Skill, when it is installed                      |
+| A process that pauses for an external decision and is resumed by an id                            | The workflow plugin's `wait` node, as the main Skill describes               |
+| A notification when a field changes, with no stages                                               | An ordinary service call or event listener                                   |
+| Work that runs once in the background, or on a schedule, with no record state                     | [services and jobs](services-and-jobs.md)                                    |
 
 A parent and its children can each have a lifecycle and point at each other by foreign key, such as a document and the tasks it distributes; a child's last transition can move the parent on in the same transaction.
 

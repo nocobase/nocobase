@@ -1,0 +1,26 @@
+import type admin from './admin.en-US.js';
+
+const versionPage: (typeof admin)['versionPage'] = {
+  tabs: {
+    flow: 'Alur',
+  },
+  enable: 'Aktifkan',
+  flowSwitch: 'Aktifkan alur persetujuan',
+  invalidVersion: 'Versi “{{version}}” tidak ada',
+  versionFailed: 'Versi ini tidak dapat dimuat',
+  noVersion: 'Persetujuan ini belum memiliki versi',
+  noVersionHint:
+    'Impor definisinya dari repositori untuk membuat versi pertama.',
+  versions: {
+    activate: 'Aktifkan versi',
+    activated: 'Versi diaktifkan',
+    history: 'Riwayat versi',
+    viewing: 'Sedang dilihat',
+    view: 'Lihat',
+    actionsOf: 'Tindakan V{{no}}',
+    remove: 'Hapus versi',
+    deleteCurrent: 'Aktifkan versi lain sebelum menghapus versi ini.',
+  },
+};
+
+export default versionPage;
