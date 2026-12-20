@@ -128,6 +128,30 @@ export default function OrdersPage(): ReactElement {
 }
 ```
 
+A pathless group never matches its parent's address on its own: under a page, the parent address still renders that page with an empty `Outlet`, so a heading group in a page's sidebar does not hide the page. When a page or a group with a path of its own should open one of its pages instead, declare `defaultChild` with that page's route name (`<packageName>:<name>` or `app:<name>` for another package). The application replaces the address with the page's, so Back skips the parent address; do not write a `<Navigate>` that depends on `useOutlet()` for this. The target must be a descendant page with a static path other than the parent's, which start-up checks. The redirect does not check permissions: the target applies its own `authz` like any link to it and shows its denied state to a viewer it does not admit, so name a page everyone who opens the parent may open. For a default that depends on data or keeps the query, such as the first report, keep the redirect in the page as [child routes](client-child-routes.md) shows.
+
+```ts
+export default defineAppRoutes([
+  {
+    name: 'center',
+    path: '/center',
+    authz: 'skip',
+    defaultChild: 'center-pending',
+    componentLoader: () => import('./pages/center/layout.js'),
+    children: [
+      {
+        name: 'center-lists',
+        navigation: { title: 'center.lists' },
+        children: [
+          { name: 'center-pending', path: 'pending', componentLoader: () => import('./pages/center/pending.js') },
+          { name: 'center-done', path: 'done', componentLoader: () => import('./pages/center/done.js') },
+        ],
+      },
+    ],
+  },
+]);
+```
+
 ### Badges on navigation entries
 
 `navigation.badge` puts a count beside a menu entry, such as unread messages. It is a React hook returning `{ count, tone? }` (`tone` is `default` or `attention`) or `undefined`; the menu calls it while it renders the entry, and `undefined` or `0` shows nothing. The hook runs inside the signed-in session, and the shell remounts when the person changes, so it starts over for each person. The hook owns its data: read it with a query and refresh it from a realtime topic or a write's invalidation; never start a request from the hook's body on each render. The templates show it on every page entry, including a page that has a sub-menu of its own, inside sub-menus, sections and the collapsed sidebar's popover too; a layout may pass its own count for an entry through `NavigationMenu`'s `badges`, which replaces the declared one.
