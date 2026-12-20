@@ -5,7 +5,7 @@
 import type {
   QuickJSAsyncWASMModule,
   QuickJSWASMModule,
-} from 'quickjs-emscripten';
+} from 'quickjs-emscripten-core';
 
 export interface SandboxLimits {
   readonly timeoutMs: number;
@@ -58,8 +58,12 @@ export class SandboxError extends Error {
 // The WASM modules are loaded once per process; each evaluation still creates and disposes its own runtime/context.
 let modulePromise: Promise<QuickJSWASMModule> | undefined;
 const quickjs = (): Promise<QuickJSWASMModule> =>
-  (modulePromise ??= import('quickjs-emscripten')
-    .then((m) => m.newQuickJSWASMModule())
+  (modulePromise ??= import('quickjs-emscripten-core')
+    .then((m) =>
+      m.newQuickJSWASMModuleFromVariant(
+        import('@jitl/quickjs-wasmfile-release-sync'),
+      ),
+    )
     .catch((error) => {
       modulePromise = undefined;
       throw error;
@@ -67,8 +71,12 @@ const quickjs = (): Promise<QuickJSWASMModule> =>
 
 let asyncModulePromise: Promise<QuickJSAsyncWASMModule> | undefined;
 const asyncQuickjs = (): Promise<QuickJSAsyncWASMModule> =>
-  (asyncModulePromise ??= import('quickjs-emscripten')
-    .then((m) => m.newQuickJSAsyncWASMModule())
+  (asyncModulePromise ??= import('quickjs-emscripten-core')
+    .then((m) =>
+      m.newQuickJSAsyncWASMModuleFromVariant(
+        import('@jitl/quickjs-wasmfile-release-asyncify'),
+      ),
+    )
     .catch((error) => {
       asyncModulePromise = undefined;
       throw error;
