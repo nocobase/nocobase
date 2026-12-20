@@ -17,8 +17,9 @@ function: Agent configuration and runs
   },
   {
     "key": "agents.action-settings-menu-order",
-    "title": "An administrator finds an agent's System settings action where the settings menu puts it",
-    "expected": "In the agent's custom actions, System settings lists modules in the order of the System settings menu, the same as the role editor: AI pages show AI in small grey text above their names, the Roles & permissions pages show Roles & permissions above theirs, and searching AI lists every AI page. Actions only people may take stay listed and disabled."
+    "title": "A person who manages agents finds an agent's System settings action where the settings menu puts it",
+    "expected": "In the agent's custom actions, System settings lists modules in the order of the System settings menu, the same as the role editor: AI pages show AI in small grey text above their names, the Roles & permissions pages show Roles & permissions above theirs, and searching AI lists every AI page. An administrator and a member who may manage agents but not Skills see the same rows, Skills included under AI. Actions only people may take stay listed and disabled.",
+    "permission": true
   },
   {
     "key": "agents.mail-access",
