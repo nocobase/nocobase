@@ -1,3 +1,6 @@
+import { hasCompiler } from './typescript.js';
+import { mergeAccess } from './hook-access.js';
+import type { HookSource } from './hook-source.js';
 import { checkWriteBackCalls } from './write-back-check.js';
 import type { HookAccess } from '../../shared/definition/access.js';
 /**
@@ -214,6 +217,95 @@ function hooksSource(files: ReadonlyMap<string, string>): HookModules {
   };
 }
 
+interface Artifact {
+  source: string;
+  script: string;
+  analysis: [string, HookSource][];
+  checked?: string;
+}
+const restored = new WeakMap<ReadonlyMap<string, string>, string>();
+const artifacts = new WeakMap<ReadonlyMap<string, string>, Artifact>();
+const digest = (text: string) =>
+  createHash('sha256').update(text).digest('hex');
+const runtime = digest('1:' + ENTRY);
+function fingerprint(files: ReadonlyMap<string, string>) {
+  return digest(
+    runtime +
+      JSON.stringify(
+        [...files]
+          .filter(([path]) => isHookFile(path) || isHooksLibFile(path))
+          .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+      ),
+  );
+}
+
+export function compiledHooks(
+  files: ReadonlyMap<string, string>,
+): string | null {
+  const artifact = artifacts.get(files);
+  if (!artifact) return null;
+  const body = JSON.stringify(artifact);
+  return digest(body) + body;
+}
+
+/** Only restore artifacts from the deployment manifest or the version store, never an uploaded package. */
+export function restoreHooks(
+  files: ReadonlyMap<string, string>,
+  stored?: string | null,
+): boolean {
+  if (!stored) return false;
+  if (restored.get(files) === stored) return true;
+  if (digest(stored.slice(64)) !== stored.slice(0, 64)) return false;
+  const artifact = JSON.parse(stored.slice(64)) as Artifact;
+  if (artifact.source !== fingerprint(files)) return false;
+  restored.set(files, stored);
+  artifacts.set(files, artifact);
+  scripts.set(files, Promise.resolve(artifact.script));
+  return true;
+}
+
+export function versionMap(
+  files: Readonly<Record<string, string>>,
+  stored?: string | null,
+): Map<string, string> {
+  const map = new Map(Object.entries(files));
+  restoreHooks(map, stored);
+  return map;
+}
+
+async function analyze(
+  files: ReadonlyMap<string, string>,
+  source: HookModules,
+) {
+  const artifact = artifacts.get(files);
+  if (artifact) return new Map(artifact.analysis);
+  if (!hasCompiler())
+    return (await import('./legacy-hooks.js')).legacySources(
+      source.files,
+      source.eventFiles,
+    );
+  return (await import('./hook-source.js')).hookSources(
+    source.files,
+    source.entry,
+    source.eventFiles,
+  );
+}
+
+/** A running historical version can execute again, but compilation alone never authorizes activation. */
+export async function legacyHooks(
+  files: ReadonlyMap<string, string>,
+): Promise<string | null> {
+  if (![...files.keys()].some(isHookFile)) return null;
+  const script = await compileHooks(files);
+  const analysis = await analyze(files, hooksSource(files));
+  artifacts.set(files, {
+    source: fingerprint(files),
+    script,
+    analysis: [...analysis],
+  });
+  return compiledHooks(files);
+}
+
 const compiled = new Map<string, Promise<string>>();
 const scripts = new WeakMap<ReadonlyMap<string, string>, Promise<string>>();
 
@@ -223,15 +315,7 @@ export function compileHooks(
 ): Promise<string> {
   const cached = scripts.get(files);
   if (cached) return cached;
-  const key = createHash('sha256')
-    .update(
-      JSON.stringify(
-        [...files]
-          .filter(([path]) => isHookFile(path) || isHooksLibFile(path))
-          .sort(([a], [b]) => a.localeCompare(b)),
-      ),
-    )
-    .digest('hex');
+  const key = fingerprint(files);
   let script = compiled.get(key);
   if (!script) {
     script = compileCode(hooksSource(files), ENTRY, HOOKS_GLOBAL);
@@ -270,17 +354,9 @@ export async function hookManifest(
   try {
     const outline = await outlineOf(files);
     const source = hooksSource(files);
-    return projectHooks(
-      outline.entries,
-      (await import('./hook-source.js')).hookSources(
-        source.files,
-        source.entry,
-        source.eventFiles,
-      ),
-      {
-        eventFiles: source.eventFiles,
-      },
-    ).items;
+    return projectHooks(outline.entries, await analyze(files, source), {
+      eventFiles: source.eventFiles,
+    }).items;
   } catch (error) {
     if (error instanceof CodeCompileError || error instanceof SandboxError)
       return [];
@@ -350,8 +426,7 @@ export async function hookDataAccess(
 ): Promise<HookAccess[]> {
   if (![...files.keys()].some(isHookFile)) return [];
   const source = hooksSource(files);
-  const { hookSources, mergeAccess } = await import('./hook-source.js');
-  const sources = hookSources(source.files, source.entry, source.eventFiles);
+  const sources = await analyze(files, source);
   const access = [...sources.values()].flatMap((entry) =>
     entry.calls.map((call) => call.access),
   );
@@ -379,21 +454,6 @@ export async function checkApprovalHooks(
     );
   if (problems.length) return problems;
   if (![...pkg.files.keys()].some(isHookFile)) return problems;
-  let script: string;
-  let source: HookModules;
-  try {
-    source = hooksSource(pkg.files);
-    script = await compileHooks(pkg.files);
-  } catch (error) {
-    if (!(error instanceof CodeCompileError)) throw error;
-    return [
-      ...problems,
-      ...error.diagnostics.map((diagnostic) =>
-        problem('HOOKS_COMPILE', diagnostic.message, diagnostic),
-      ),
-    ];
-  }
-
   const flow = parse<Flow>(pkg.files.get('flow.json'));
   const sites = hookSites(flow?.nodes);
   const nodes = new Map(sites.map(({ node }) => [node.key, node.type]));
@@ -408,19 +468,44 @@ export async function checkApprovalHooks(
     context.extensions
       ?.flatMap(({ runtime }) => runtime.hookTypes)
       .join('\n') ?? '';
-  for (const diagnostic of await typecheckCode(source, env + extensionTypes)) {
-    const file =
-      diagnostic.file === HOOK_ENTRY && diagnostic.line
-        ? source.entryLines.get(diagnostic.line)
-        : undefined;
-    problems.push(
+  const checked = digest(env + extensionTypes);
+  const artifact = artifacts.get(pkg.files);
+  const compiler = hasCompiler();
+  if (!compiler && artifact?.checked !== checked)
+    return [
       problem(
         'HOOKS_TYPE',
-        diagnostic.message,
-        file ? { file, line: 1 } : diagnostic,
+        'Put this approval back in the repository and rebuild the application before activating it.',
+        { file: 'flow.json' },
       ),
+    ];
+  const source = hooksSource(pkg.files);
+  let script: string;
+  try {
+    script = await compileHooks(pkg.files);
+  } catch (error) {
+    if (!(error instanceof CodeCompileError)) throw error;
+    return error.diagnostics.map((diagnostic) =>
+      problem('HOOKS_COMPILE', diagnostic.message, diagnostic),
     );
   }
+  if (compiler)
+    for (const diagnostic of await typecheckCode(
+      source,
+      env + extensionTypes,
+    )) {
+      const file =
+        diagnostic.file === HOOK_ENTRY && diagnostic.line
+          ? source.entryLines.get(diagnostic.line)
+          : undefined;
+      problems.push(
+        problem(
+          'HOOKS_TYPE',
+          diagnostic.message,
+          file ? { file, line: 1 } : diagnostic,
+        ),
+      );
+    }
 
   let outline: HooksOutline;
   try {
@@ -475,11 +560,14 @@ export async function checkApprovalHooks(
   }
   const locale = context.defaultLocale ?? 'en-US';
   const messages = parse<object>(pkg.files.get(`locales/${locale}.json`)) ?? {};
-  const sources = (await import('./hook-source.js')).hookSources(
-    source.files,
-    source.entry,
-    source.eventFiles,
-  );
+  const sources = await analyze(pkg.files, source);
+  if (compiler && !problems.length)
+    artifacts.set(pkg.files, {
+      source: fingerprint(pkg.files),
+      script,
+      analysis: [...sources],
+      checked,
+    });
   const projection = projectHooks(outline.entries, sources, {
     messages: flattenMessages(messages),
     nodes,

@@ -1,4 +1,4 @@
-import { hookManifest } from '../../code/hooks.js';
+import { hookManifest, versionMap, compiledHooks } from '../../code/hooks.js';
 import { isCodeFile } from '../../../shared/definition/code-files.js';
 import { envFileName } from '../../settings/config.js';
 import { resolveApprovalScope } from '../../engine/people.js';
@@ -64,7 +64,7 @@ export async function editorView(
     hash: version.hash,
     files,
 
-    hookManifest: await hookManifest(new Map(Object.entries(files))),
+    hookManifest: await hookManifest(versionMap(files, version.compiledHooks)),
     nodeWrites: meta['flow.json']?.nodes ?? {},
     fileList: Object.entries(files).map(([path, content]) => {
       const entry = meta[path];
@@ -108,6 +108,7 @@ export async function checkDirectory(
     Object.fromEntries(pkg.files),
     versionEnv(version, ctx.usesScope),
     'directory',
+    compiledHooks(pkg.files),
   );
 }
 
@@ -120,6 +121,8 @@ async function checkVersion(
     version.key,
     version.files,
     version.env,
+    'version',
+    version.compiledHooks,
   );
   if (version.legacyConflicts)
     problems.push({
@@ -155,10 +158,11 @@ export async function validateExecutable(
   key: string,
   files: Readonly<Record<string, string>>,
   env: StoredEnv,
+  artifact?: string | null,
 ): Promise<void> {
-  const problems = (await collectProblems(ctx, key, files, env)).filter(
-    (p) => p.level === 'error' && !isTestProblem(p),
-  );
+  const problems = (
+    await collectProblems(ctx, key, files, env, 'version', artifact)
+  ).filter((p) => p.level === 'error' && !isTestProblem(p));
   if (problems.length)
     throw new ApprovalFlowsError(
       problems.every((p) => p.code === 'ENV_MISSING')
@@ -212,6 +216,10 @@ export async function saveVersion(
       );
     return live;
   };
+  const artifact =
+    definitionHash(files) === version.hash
+      ? (version.compiledHooks ?? null)
+      : null;
   const active = await isLive(ctx.db());
   if (active) {
     if (!actor.canActivate)
@@ -219,7 +227,7 @@ export async function saveVersion(
         'PERMISSION_DENIED',
         'Changing the active version requires activation permission.',
       );
-    await validateExecutable(ctx, key, files, env);
+    await validateExecutable(ctx, key, files, env, artifact);
   }
   const now = ctx.clock();
   if (envHash(env) !== version.envHash) paths.push('env');
@@ -241,6 +249,7 @@ export async function saveVersion(
   const saved = {
     ...version,
     ...resolution,
+    compiledHooks: artifact,
     files,
     hash: definitionHash(files),
     env,
@@ -266,6 +275,7 @@ export async function saveVersion(
           ? { origin: { ...version.origin, unresolvedConflicts: false } }
           : {}),
         files: JSON.stringify(files),
+        compiledHooks: artifact,
         hash: saved.hash,
         needsPeople: needsPeople(files, env, ctx.usesScope),
         env: { ...env },
@@ -438,9 +448,10 @@ async function collectProblems(
   files: Readonly<Record<string, string>>,
   storedEnv: StoredEnv,
   source: 'version' | 'directory' = 'version',
+  artifact?: string | null,
 ): Promise<ApprovalProblem[]> {
   const context = await ctx.options.checkContext();
-  const pkg = { key, files: new Map(Object.entries(files)) };
+  const pkg = { key, files: versionMap(files, artifact) };
   const checked = await checkApprovalPackageFully(
     pkg,
     source === 'version' ? { ...context, storedEnv } : context,

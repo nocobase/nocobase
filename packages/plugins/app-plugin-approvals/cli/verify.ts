@@ -55,6 +55,16 @@ export default class ApprovalFlowsVerify extends AppCommand {
       const pkg = await readApprovalPackage(directory);
       const { key } = pkg;
       const hash = packageHash(pkg);
+      const { isHookFile, restoreHooks } =
+        await import('../server/code/hooks.js');
+      if (
+        [...pkg.files.keys()].some(isHookFile) &&
+        !restoreHooks(
+          pkg.files,
+          manifest.approvals.find((entry) => entry.key === key)?.compiledHooks,
+        )
+      )
+        problems.push(key + ': missing or invalid compiled hooks.');
       approvals.push({ key, hash });
       if (declared.get(key) !== hash)
         problems.push(

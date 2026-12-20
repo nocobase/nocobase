@@ -22,6 +22,7 @@ import type {
 
 import type * as esbuild from 'esbuild';
 import type ts from 'typescript6';
+import { requireCompiler } from './typescript.js';
 
 /** The generated declarations the code imports its types from. */
 export const ENV_FILE = 'approval-env.d.ts';
@@ -118,7 +119,7 @@ export async function compileCode(
   globalName: string,
 ): Promise<string> {
   // Loaded on first use so that importing the server entry, for example from a jsdom test, never starts esbuild.
-  const { default: ts } = await import('typescript6');
+  const { visitSource } = await import('./syntax.js');
   const { build: bundle } = await import('esbuild');
   const { source: libraryPath } = libraryFiles(source.library);
   const allowed = (path: string) =>
@@ -149,51 +150,41 @@ export async function compileCode(
       build.onLoad({ filter: /.*/, namespace: 'approval' }, (args) => {
         const file = fileOf(args.path) ?? source.entry;
         const contents = source.files.get(file) ?? '';
-        const tree = ts.createSourceFile(
-          file,
-          contents,
-          ts.ScriptTarget.Latest,
-          true,
-        );
         const errors: esbuild.PartialMessage[] = [];
-        const visit = (node: ts.Node): void => {
-          let specifier: ts.Node | undefined;
+        visitSource(contents, (node) => {
+          let specifier: import('@babel/types').Node | null | undefined;
           let typeOnly = false;
-          if (ts.isImportDeclaration(node)) {
-            specifier = node.moduleSpecifier;
-            const clause = node.importClause;
-            const bindings = clause?.namedBindings;
-            typeOnly =
-              clause?.isTypeOnly === true ||
-              !!(
-                clause &&
-                !clause.name &&
-                bindings &&
-                ts.isNamedImports(bindings) &&
-                bindings.elements.length &&
-                bindings.elements.every((element) => element.isTypeOnly)
-              );
-          } else if (ts.isExportDeclaration(node)) {
-            specifier = node.moduleSpecifier;
-            typeOnly = node.isTypeOnly;
-          } else if (
-            ts.isImportTypeNode(node) &&
-            ts.isLiteralTypeNode(node.argument)
-          ) {
-            specifier = node.argument.literal;
-            typeOnly = true;
-          } else if (ts.isExternalModuleReference(node)) {
-            specifier = node.expression;
-          } else if (
-            ts.isCallExpression(node) &&
-            node.expression.kind === ts.SyntaxKind.ImportKeyword
-          ) {
-            specifier = node.arguments[0] ?? node;
+          switch (node.type) {
+            case 'ImportDeclaration':
+              specifier = node.source;
+              typeOnly =
+                node.importKind === 'type' ||
+                (node.specifiers.length > 0 &&
+                  node.specifiers.every(
+                    (item) =>
+                      item.type === 'ImportSpecifier' &&
+                      item.importKind === 'type',
+                  ));
+              break;
+            case 'ExportNamedDeclaration':
+            case 'ExportAllDeclaration':
+              specifier = node.source;
+              typeOnly = node.exportKind === 'type';
+              break;
+            case 'TSImportType':
+              specifier = node.argument;
+              typeOnly = true;
+              break;
+            case 'TSExternalModuleReference':
+              specifier = node.expression;
+              break;
+            case 'ImportExpression':
+              specifier = node.source;
+              break;
           }
           if (specifier) {
-            const name = ts.isStringLiteralLike(specifier)
-              ? specifier.text
-              : '';
+            const name =
+              specifier.type === 'StringLiteral' ? specifier.value : '';
             const path = packagePath(name, file, source.files);
             if (
               name !== source.library &&
@@ -206,23 +197,19 @@ export async function compileCode(
                 name.startsWith('.')
               )
             ) {
-              const { line, character } = tree.getLineAndCharacterOfPosition(
-                specifier.getStart(tree),
-              );
+              const { line, column } = specifier.loc!.start;
               errors.push({
                 text: `${file} may only import ${source.library}, the types from ./approval-env and ${source.importsLabel}`,
                 location: {
                   file: args.path,
                   namespace: 'approval',
-                  line: line + 1,
-                  column: character,
+                  line,
+                  column,
                 },
               });
             }
           }
-          ts.forEachChild(node, visit);
-        };
-        visit(tree);
+        });
         return {
           contents,
           loader: 'ts',
@@ -400,7 +387,7 @@ export async function typecheckCode(
   source: CodeSource,
   env: string,
 ): Promise<CodeDiagnostic[]> {
-  const { default: ts } = await import('typescript6');
+  const ts = requireCompiler();
   const OPTIONS: ts.CompilerOptions = {
     strict: true,
     noEmit: true,

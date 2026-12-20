@@ -294,11 +294,12 @@
     "esbuild": "catalog:",
     "hono": "catalog:",
     "quickjs-emscripten": "catalog:",
-    "typescript6": "npm:typescript@6.0.3",
+    "@babel/parser": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/dev-config": "workspace:*",
     "@base-ui/react": "catalog:",
     "@nocobase/app-cli": "workspace:^",
     "@nocobase/app-client": "workspace:^",
@@ -325,6 +326,8 @@
     "react-router": "^7.0.0"
   },
   "devDependencies": {
+    "@babel/types": "catalog:",
+    "typescript6": "catalog:",
     "@base-ui/react": "catalog:",
     "@nocobase/app-plugin-authentication": "workspace:*",
     "@nocobase/app-plugin-notification": "workspace:*",
@@ -356,6 +359,9 @@
     "vitest": "catalog:"
   },
   "peerDependenciesMeta": {
+    "@nocobase/dev-config": {
+      "optional": true
+    },
     "@nocobase/app-plugin-concurrency": {
       "optional": true
     },

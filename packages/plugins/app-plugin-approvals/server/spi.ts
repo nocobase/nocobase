@@ -282,6 +282,8 @@ export interface ApprovalViewSchemas {
   readonly allowed?: readonly string[];
 }
 
+export { registerTypeScript } from './code/typescript.js';
+
 export class ApprovalExtensionRegistry {
   public readonly reservedHookCollections: Set<string> = new Set();
   constructor() {

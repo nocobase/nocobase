@@ -95,6 +95,53 @@ async function seedPeople(db: DatabaseConnection) {
 }
 
 describe('definitions', () => {
+  it('restores checked scripts and keeps execution-only legacy scripts ineligible for activation', async () => {
+    const { compileHooks, hookDataAccess, versionMap } =
+      await import('../../server/code/hooks.js');
+    const compiler = await import('../../server/code/typescript.js');
+    const bundle = await import('../../server/code/compile.js');
+    const pkg = approvalPackage({
+      'hooks/beforeStart.ts': `import {defineHook} from '@nocobase/app-plugin-approvals/hooks';
+      import type {Values} from '../approval-env';
+      export default defineHook<Values,'beforeStart'>({id:'check',title:'Check',description:'Check title',kind:'custom',run(ctx){return {set:{}};}});`,
+    });
+    const service = definitions();
+    const result = await service.importPackage(pkg, startup);
+    expect(result.problems.filter((p) => p.level === 'error')).toEqual([]);
+    const id = result.versionId!;
+    const row = (await service.version(id))!;
+    expect(row.compiledHooks).toBeTruthy();
+    const available = vi.spyOn(compiler, 'hasCompiler').mockReturnValue(false);
+    const build = vi.spyOn(bundle, 'compileCode');
+    try {
+      const fresh = definitions();
+      await fresh.activate(pkg.key, id);
+      const model = await fresh.model(id);
+      expect(await compileHooks(model.files)).toContain('__approvalHooks');
+      expect(build).not.toHaveBeenCalled();
+      await harness.testDatabase.connection
+        .repository(COLLECTIONS.versions)
+        .updateMany({ filter: { id }, values: { compiledHooks: null } });
+      await definitions().model(id);
+      const legacy = (await service.version(id))!;
+      expect(legacy.compiledHooks).toBeTruthy();
+      expect(
+        await hookDataAccess(
+          versionMap(legacy.files, legacy.compiledHooks),
+          undefined,
+        ),
+      ).toEqual([]);
+      await expect(definitions().activate(pkg.key, id)).rejects.toMatchObject({
+        code: 'DEFINITION_INVALID',
+      });
+      await definitions().model(id);
+      await definitions().importPackage(pkg, startup);
+      await definitions().activate(pkg.key, id);
+    } finally {
+      available.mockRestore();
+      build.mockRestore();
+    }
+  });
   beforeEach(async () => {
     harness = await createDatabaseHarness();
     const { builder } = harness.testDatabase.connection;
