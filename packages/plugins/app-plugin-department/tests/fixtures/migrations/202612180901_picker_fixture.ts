@@ -7,11 +7,11 @@ const tables = {
     'id',
     'userId',
     'departmentId',
-    'positionId',
+    'jobTitleId',
     'endedAt',
   ],
   departmentScopeEntries: ['id', 'departmentId', 'ancestorId', 'mode'],
-  departmentPositions: ['id', 'name'],
+  departmentJobTitles: ['id', 'name'],
 };
 const migration: MigrationDefinition = defineMigration({
   name: '202612180901_picker_fixture',

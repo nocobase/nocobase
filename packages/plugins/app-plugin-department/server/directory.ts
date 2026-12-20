@@ -14,7 +14,7 @@ import {
   group,
   fail,
   type Assignment,
-  type Position,
+  type JobTitle,
   batches,
   startDay,
 } from './storage.js';
@@ -51,8 +51,8 @@ async function snapshot(
         name: row.name,
         ancestorIds: ancestors(tree, id),
       });
-  const positions = new Map(
-    (await db.repository<Position>('departmentPositions').findMany()).map(
+  const jobTitles = new Map(
+    (await db.repository<JobTitle>('departmentJobTitles').findMany()).map(
       ({ id, name, enabled }) => [id, { name, enabled }],
     ),
   );
@@ -101,9 +101,9 @@ async function snapshot(
     assignments.set(
       id,
       list.map(
-        ({ departmentId, positionId, isPrimary, isLeader, startedAt }) => ({
+        ({ departmentId, jobTitleId, isPrimary, isLeader, startedAt }) => ({
           departmentId,
-          positionId,
+          jobTitleId,
           isPrimary,
           isLeader,
           startedAt: startDay(startedAt),
@@ -115,7 +115,7 @@ async function snapshot(
     rows,
     assignments,
     departments,
-    positions,
+    jobTitles,
     superiorEdges,
     transferred: new Set(),
     removals: new Map(),
@@ -167,10 +167,10 @@ function normalize(plan: Plan, tree: Map<string, NodeRow>, now: Date) {
 }
 function validate(plan: Plan, previous: Map<string, Assignment[]>) {
   const names = new Set<string>();
-  for (const p of plan.positions.values()) {
+  for (const p of plan.jobTitles.values()) {
     p.name = p.name.trim();
     if (!p.name || p.name.length > 50) fail('INVALID_INPUT');
-    if (names.has(p.name)) fail('POSITION_NAME_TAKEN', { name: p.name });
+    if (names.has(p.name)) fail('JOB_TITLE_NAME_TAKEN', { name: p.name });
     names.add(p.name);
   }
   for (const [user, rows] of plan.assignments) {
@@ -180,8 +180,8 @@ function validate(plan: Plan, previous: Map<string, Assignment[]>) {
         fail('REFERENCED_RESOURCE_NOT_FOUND');
       if (ids.has(r.departmentId)) fail('ASSIGNMENT_DUPLICATED');
       ids.add(r.departmentId);
-      if (r.positionId !== null) {
-        const p = plan.positions.get(r.positionId);
+      if (r.jobTitleId !== null) {
+        const p = plan.jobTitles.get(r.jobTitleId);
         if (!p) fail('REFERENCED_RESOURCE_NOT_FOUND');
         if (
           !p.enabled &&
@@ -191,10 +191,10 @@ function validate(plan: Plan, previous: Map<string, Assignment[]>) {
             ?.some(
               (old) =>
                 old.departmentId === r.departmentId &&
-                old.positionId === r.positionId,
+                old.jobTitleId === r.jobTitleId,
             )
         )
-          fail('POSITION_DISABLED', { name: p.name });
+          fail('JOB_TITLE_DISABLED', { name: p.name });
       }
     }
     if (rows.length && rows.filter((r) => r.isPrimary).length !== 1)
@@ -244,33 +244,33 @@ async function persist(
       .values(batch.map((row) => ({ ...row, createdAt: now, updatedAt: now })))
       .execute();
   await saveScope(db, plan.tree, structure);
-  for (const [id, p] of plan.positions) {
-    const prior = old.positions.get(id);
+  for (const [id, p] of plan.jobTitles) {
+    const prior = old.jobTitles.get(id);
     if (!prior)
       await db.query
-        .insertInto('departmentPositions')
+        .insertInto('departmentJobTitles')
         .values({ id, ...p, createdAt: now, updatedAt: now })
         .execute();
     else if (prior.name !== p.name || prior.enabled !== p.enabled)
       await db.query
-        .updateTable('departmentPositions')
+        .updateTable('departmentJobTitles')
         .set({ ...p, updatedAt: now })
         .where('id', '=', id)
         .execute();
   }
-  for (const id of old.positions.keys())
-    if (!plan.positions.has(id)) {
+  for (const id of old.jobTitles.keys())
+    if (!plan.jobTitles.has(id)) {
       if (
         await db.query
           .selectFrom('departmentAssignments')
           .select('id')
-          .where('positionId', '=', id)
+          .where('jobTitleId', '=', id)
           .limit(1)
           .executeTakeFirst()
       )
-        fail('POSITION_IN_USE');
+        fail('JOB_TITLE_IN_USE');
       await db.query
-        .deleteFrom('departmentPositions')
+        .deleteFrom('departmentJobTitles')
         .where('id', '=', id)
         .execute();
     }

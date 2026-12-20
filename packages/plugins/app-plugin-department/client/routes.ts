@@ -1,14 +1,14 @@
 /**
  * Where the department pages open. By default they are the tabs of one System settings module, Departments, in the
  * Accounts and permissions category: Departments & members at `/settings/department/members` and Job titles at
- * `/settings/department/positions`. An application can also, or instead, put them in its business menu under a path
+ * `/settings/department/job-titles`. An application can also, or instead, put them in its business menu under a path
  * of its choosing, such as `/hr/members`, through `department({ routes: { menu } })`. Both entries open the same page
  * with the same page access (`settings.department`); the data needs `department.read`, and without `department.manage`
  * the pages are read-only.
  *
  * Route ids are a public contract for `routeComponentOverrides` and for the Enterprise pages that join the module:
- * `@nocobase/app-plugin-department:department` (the module), `:members` and `:positions` in System settings,
- * `:menuMembers` and `:menuPositions` in the business menu. Dialogs and drawers are child routes, so they can be linked,
+ * `@nocobase/app-plugin-department:department` (the module), `:members` and `:jobTitles` in System settings,
+ * `:menuMembers` and `:menuJobTitles` in the business menu. Dialogs and drawers are child routes, so they can be linked,
  * refreshed and closed with Back.
  */
 import {
@@ -28,7 +28,7 @@ import type { DepartmentRoutes } from './extensions.js';
 const PACKAGE = '@nocobase/app-plugin-department';
 
 /** The two pages this plugin registers. */
-export type DepartmentPage = 'members' | 'positions';
+export type DepartmentPage = 'members' | 'jobTitles';
 
 export type DepartmentClientOptions = DepartmentRoutes<DepartmentPage>;
 
@@ -39,14 +39,14 @@ export const DEPARTMENT_MODULE_ROUTE =
 /** Route ids of the pages, in System settings and in the business menu. */
 export const DEPARTMENT_ROUTES: {
   readonly members: '@nocobase/app-plugin-department:members';
-  readonly positions: '@nocobase/app-plugin-department:positions';
+  readonly jobTitles: '@nocobase/app-plugin-department:jobTitles';
   readonly menuMembers: '@nocobase/app-plugin-department:menuMembers';
-  readonly menuPositions: '@nocobase/app-plugin-department:menuPositions';
+  readonly menuJobTitles: '@nocobase/app-plugin-department:menuJobTitles';
 } = Object.freeze({
   members: `${PACKAGE}:members`,
-  positions: `${PACKAGE}:positions`,
+  jobTitles: `${PACKAGE}:jobTitles`,
   menuMembers: `${PACKAGE}:menuMembers`,
-  menuPositions: `${PACKAGE}:menuPositions`,
+  menuJobTitles: `${PACKAGE}:menuJobTitles`,
 });
 
 /**
@@ -59,14 +59,14 @@ export const DEPARTMENT_TABS: {
 } = Object.freeze({
   settings: [
     DEPARTMENT_ROUTES.members,
-    DEPARTMENT_ROUTES.positions,
+    DEPARTMENT_ROUTES.jobTitles,
     '@nocobase/app-plugin-department-pro:chart',
     '@nocobase/app-plugin-department-pro:reporting',
     '@nocobase/app-plugin-department-pro:changes',
   ],
   menu: [
     DEPARTMENT_ROUTES.menuMembers,
-    DEPARTMENT_ROUTES.menuPositions,
+    DEPARTMENT_ROUTES.menuJobTitles,
     '@nocobase/app-plugin-department-pro:menuChart',
     '@nocobase/app-plugin-department-pro:menuReporting',
     '@nocobase/app-plugin-department-pro:menuChanges',
@@ -183,30 +183,30 @@ const MEMBER_CHILDREN: readonly AppClientRouteDefinition[] = [
   },
 ];
 
-const POSITION_CHILDREN: readonly AppClientRouteDefinition[] = [
+const JOB_TITLE_CHILDREN: readonly AppClientRouteDefinition[] = [
   {
-    name: 'positionsCreate',
+    name: 'jobTitlesCreate',
     path: 'new',
     authz: DEPARTMENT_ACCESS.manage,
-    presentation: { kind: 'dialog', title: 'position.add', namespace: PACKAGE },
-    componentLoader: () => import('./pages/positions/position-form.js'),
+    presentation: { kind: 'dialog', title: 'jobTitle.add', namespace: PACKAGE },
+    componentLoader: () => import('./pages/job-titles/job-title-form.js'),
   },
   {
-    name: 'positionsEdit',
-    path: ':positionId',
+    name: 'jobTitlesEdit',
+    path: ':jobTitleId',
     authz: DEPARTMENT_ACCESS.read,
     presentation: {
       kind: 'dialog',
-      title: 'position.edit',
+      title: 'jobTitle.edit',
       namespace: PACKAGE,
     },
-    componentLoader: () => import('./pages/positions/position-form.js'),
+    componentLoader: () => import('./pages/job-titles/job-title-form.js'),
   },
 ];
 
 /**
  * The drawers and dialogs of a page, for an application that renders `DepartmentMembersPage` or
- * `DepartmentPositionsPage` on a route of its own: declare them as that route's `children`, so adding, editing and
+ * `DepartmentJobTitlesPage` on a route of its own: declare them as that route's `children`, so adding, editing and
  * deleting open there the way they do in System settings. Their titles keep this plugin's translations, and each child
  * checks `department.read` or `department.manage` as it does here.
  */
@@ -214,9 +214,9 @@ export function departmentPageChildren(
   page: DepartmentPage,
 ): readonly AppClientRouteDefinition[] {
   if (page === 'members') return MEMBER_CHILDREN;
-  if (page === 'positions') return POSITION_CHILDREN;
+  if (page === 'jobTitles') return JOB_TITLE_CHILDREN;
   throw new Error(
-    `Department page ${JSON.stringify(page)} has no child routes; choose "members" or "positions".`,
+    `Department page ${JSON.stringify(page)} has no child routes; choose "members" or "jobTitles".`,
   );
 }
 
@@ -239,13 +239,13 @@ const PAGES: readonly {
     componentLoader: () => import('./pages/members/index.js'),
   },
   {
-    key: 'positions',
-    path: 'positions',
-    title: 'tabs.positions',
+    key: 'jobTitles',
+    path: 'job-titles',
+    title: 'tabs.jobTitles',
     icon: BriefcaseBusinessIcon,
     order: 20,
-    children: POSITION_CHILDREN,
-    componentLoader: () => import('./pages/positions/index.js'),
+    children: JOB_TITLE_CHILDREN,
+    componentLoader: () => import('./pages/job-titles/index.js'),
   },
 ];
 
@@ -257,7 +257,7 @@ function selected(
   for (const key of pages)
     if (!PAGES.some((page) => page.key === key))
       throw new Error(
-        `Department ${entry} pages list ${JSON.stringify(key)}; choose "members" or "positions".`,
+        `Department ${entry} pages list ${JSON.stringify(key)}; choose "members" or "jobTitles".`,
       );
   return new Set(pages);
 }

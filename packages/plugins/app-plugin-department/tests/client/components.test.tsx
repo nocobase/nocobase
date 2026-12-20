@@ -781,7 +781,7 @@ it('chooses people for a business form from what users.view shows, without the m
   expect(
     within(dialog).queryByRole('button', { name: /Unassigned/ }),
   ).not.toBeInTheDocument();
-  // Enabled people only, by name and username, without anyone's department or position.
+  // Enabled people only, by name and username, without anyone's department or job title.
   expect(
     await within(dialog).findByRole('checkbox', { name: /Alice/ }),
   ).toBeVisible();

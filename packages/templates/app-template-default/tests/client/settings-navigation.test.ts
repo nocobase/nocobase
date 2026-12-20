@@ -607,11 +607,11 @@ describe('The default System settings menu', () => {
     expect(outline(nodes)).not.toContain('|');
     expect(defaultEntries(outline(nodes), expected)).toEqual(expected);
     expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/users');
-    const departmentPages = ['members', 'positions'].map((name) =>
+    const departmentPages = ['members', 'jobTitles'].map((name) =>
       find(routes, name),
     );
     expect(departmentPages.map(({ path, authz }) => [path, authz])).toEqual(
-      ['/settings/department/members', '/settings/department/positions'].map(
+      ['/settings/department/members', '/settings/department/job-titles'].map(
         (path) => [
           path,
           {

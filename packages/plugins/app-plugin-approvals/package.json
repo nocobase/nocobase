@@ -290,11 +290,13 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
+    "@babel/parser": "catalog:",
+    "@jitl/quickjs-wasmfile-release-asyncify": "catalog:",
+    "@jitl/quickjs-wasmfile-release-sync": "catalog:",
     "ajv": "catalog:",
     "esbuild": "catalog:",
     "hono": "catalog:",
-    "quickjs-emscripten": "catalog:",
-    "@babel/parser": "catalog:",
+    "quickjs-emscripten-core": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
   },

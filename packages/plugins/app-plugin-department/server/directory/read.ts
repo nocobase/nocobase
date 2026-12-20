@@ -132,8 +132,8 @@ interface Assignment {
   userId: string;
   assignmentId: string;
   departmentId: string;
-  positionId: string | null;
-  positionName: string | null;
+  jobTitleId: string | null;
+  jobTitleName: string | null;
   isPrimary: boolean | number;
   isLeader: boolean | number;
 }
@@ -144,15 +144,15 @@ export async function assignments(
 ): Promise<Record<string, UserDepartment[]>> {
   const rows = await batches(ids, (part) =>
     active(db)
-      .leftJoin('departmentPositions as p', 'p.id', 'a.positionId')
+      .leftJoin('departmentJobTitles as p', 'p.id', 'a.jobTitleId')
       .select([
         'a.id as assignmentId',
         'a.departmentId',
         'a.userId',
         'a.isPrimary',
         'a.isLeader',
-        'a.positionId',
-        'p.name as positionName',
+        'a.jobTitleId',
+        'p.name as jobTitleName',
       ])
       .where('a.userId', 'in', part)
       .orderBy('a.isPrimary', 'desc')
@@ -166,8 +166,8 @@ export async function assignments(
     userId,
     assignmentId,
     departmentId,
-    positionId,
-    positionName,
+    jobTitleId,
+    jobTitleName,
     isPrimary,
     isLeader,
   } of rows) {
@@ -177,10 +177,10 @@ export async function assignments(
         ...node,
         assignmentId,
         departmentId,
-        positionId,
-        position:
-          positionId && positionName
-            ? { id: positionId, name: positionName }
+        jobTitleId,
+        jobTitle:
+          jobTitleId && jobTitleName
+            ? { id: jobTitleId, name: jobTitleName }
             : null,
         isLeader: Boolean(isLeader),
         isPrimary: Boolean(isPrimary),

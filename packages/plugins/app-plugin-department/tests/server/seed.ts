@@ -27,7 +27,7 @@ export async function seedDirectory(app: TestApp, mode: 'quality' | 'perf') {
     recordsTransferredToId: perf && i >= 1800 && i % 2 ? 'dept-0' : null,
     ...stamp,
   }));
-  const positions = [
+  const jobTitles = [
     { id: 'pos-0', name: 'Quality Director', enabled: true, ...stamp },
   ];
   const users = Array.from({ length: perf ? 20000 : 6 }, (_, i) => ({
@@ -46,7 +46,7 @@ export async function seedDirectory(app: TestApp, mode: 'quality' | 'perf') {
       departmentId: p.departmentId,
       isPrimary: true,
       isLeader: i < (perf ? 2500 : 4),
-      positionId: 'pos-0',
+      jobTitleId: 'pos-0',
       startedAt: now,
       ...stamp,
     };
@@ -69,12 +69,12 @@ export async function seedDirectory(app: TestApp, mode: 'quality' | 'perf') {
   await app.connection.transaction(async (db) => {
     if (
       (await db.query.selectFrom('departments').exists()) ||
-      (await db.query.selectFrom('departmentPositions').exists())
+      (await db.query.selectFrom('departmentJobTitles').exists())
     )
       throw new Error('Expected an empty test directory');
     for (const [table, rows] of Object.entries({
       departments,
-      departmentPositions: positions,
+      departmentJobTitles: jobTitles,
       user: users,
       departmentAssignments: assignments,
       departmentScopeEntries: entries,
@@ -86,19 +86,19 @@ export async function seedDirectory(app: TestApp, mode: 'quality' | 'perf') {
   return {
     mode,
     departments: departments.map(({ id, parentId }) => ({ id, parentId })),
-    positions: positions.map((p) => p.id),
+    jobTitles: jobTitles.map((p) => p.id),
     assignments: assignments.map(
-      ({ id, userId, departmentId, positionId }) => ({
+      ({ id, userId, departmentId, jobTitleId }) => ({
         id,
         userId,
         departmentId,
-        positionId,
+        jobTitleId,
       }),
     ),
     scopeEntries: entries,
     protectedRecords: [
       ['departments', 'dept-0', 'Quality Engineering'],
-      ['departmentPositions', 'pos-0', 'Quality Director'],
+      ['departmentJobTitles', 'pos-0', 'Quality Director'],
       ['departmentAssignments', 'assignment-0', 'Quality Person 0'],
     ].map(([collection, id, marker]) => ({
       collection,
@@ -112,7 +112,7 @@ export async function seedDirectory(app: TestApp, mode: 'quality' | 'perf') {
         '/api/departments/*': {
           departmentId: 'dept-0',
           userId: 'person-0',
-          positionId: 'pos-0',
+          jobTitleId: 'pos-0',
           assignmentId: 'assignment-0',
         },
       },

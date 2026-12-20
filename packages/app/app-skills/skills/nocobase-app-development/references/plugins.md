@@ -69,7 +69,7 @@ To update a registered plugin, use `pnpm nocobase plugin update @nocobase/app-pl
 
 ## Commercial package access
 
-Apply this workflow to every required NocoBase Pro package, including Redis backend plugins, commercial database drivers and commercial packages introduced later. It applies to installation and updates; do not probe or install unrelated or deprecated commercial packages. First inspect the application's installed packages, registrations and synchronized Skills. A missing runtime registration does not require downloading an already compatible installed package again.
+Apply this workflow to every required NocoBase Pro package, including `@nocobase/app-plugin-approvals-pro`, Redis backend plugins, commercial database drivers and commercial packages introduced later. It applies to installation and updates; do not probe or install unrelated or deprecated commercial packages. First inspect the application's installed packages, registrations and synchronized Skills. A missing runtime registration does not require downloading an already compatible installed package again.
 
 Automatically request the required package's metadata from `https://pkg-v3.nocobase.com/` in the application directory using existing npm/pnpm credentials. Registry health, access to a public package or access to another commercial package does not establish authorization for this package. For example, replace `<package>` with the actual package name:
 

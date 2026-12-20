@@ -329,7 +329,7 @@ describe('Departments & members', () => {
     ).toBeNull();
   });
 
-  it('adds people who are not yet in the department with a position and head mark', async () => {
+  it('adds people who are not yet in the department with a job title and head mark', async () => {
     const { rendered, calls } = await renderDepartmentPage(
       `${MEMBERS}/add?department=d-ops-it`,
     );
@@ -355,7 +355,7 @@ describe('Departments & members', () => {
     expect(
       calls.find((call) => call.path.endsWith('/addMembers'))?.json,
     ).toEqual({
-      members: [{ userId: 'u-59', positionId: null, isLeader: true }],
+      members: [{ userId: 'u-59', jobTitleId: null, isLeader: true }],
     });
   });
 
@@ -502,7 +502,7 @@ describe('Departments & members', () => {
       assignments: [
         {
           departmentId: 'd-ops-legal',
-          positionId: 'p-19',
+          jobTitleId: 'p-19',
           isPrimary: true,
           isLeader: true,
         },
@@ -681,7 +681,7 @@ describe('Departments & members', () => {
             id: `xa-${index + 10}`,
             userId: person.id,
             departmentId: 'd-ops-hr',
-            positionId: null,
+            jobTitleId: null,
             isPrimary: true,
             isLeader: false,
           })),
@@ -750,15 +750,18 @@ describe('Departments & members', () => {
       ).toBeTruthy();
     });
 
-    it('chooses the position someone else created meanwhile instead of failing', async () => {
+    it('chooses the job title someone else created meanwhile instead of failing', async () => {
       const directory = new DirectoryDouble(demoSeed());
       const { rendered } = await renderDepartmentPage(`${MEMBERS}/users/u-06`, {
         directory,
         answer: (call) => {
           // Another administrator creates "Auditor" between this person's search and their Enter.
-          if (call.method === 'POST' && call.path === 'departments/positions') {
-            directory.createPosition('Auditor');
-            return refusal(409, 'POSITION_NAME_TAKEN', { name: 'Auditor' });
+          if (
+            call.method === 'POST' &&
+            call.path === 'departments/job-titles'
+          ) {
+            directory.createJobTitle('Auditor');
+            return refusal(409, 'JOB_TITLE_NAME_TAKEN', { name: 'Auditor' });
           }
           return undefined;
         },
@@ -781,7 +784,7 @@ describe('Departments & members', () => {
           .textContent,
       ).toContain('Auditor');
 
-      // A disabled position of that name is not chosen.
+      // A disabled job title of that name is not chosen.
       await userEvent.click(
         within(drawer).getByRole('button', {
           name: 'Job title in Legal Affairs',
@@ -1244,7 +1247,7 @@ describe('Departments & members', () => {
             id: 'a-quiet',
             userId: 'u-quiet',
             departmentId: 'd-ops-it',
-            positionId: null,
+            jobTitleId: null,
             isPrimary: true,
             isLeader: true,
           },

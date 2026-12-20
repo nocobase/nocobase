@@ -42,9 +42,9 @@ export interface Assignment {
   readonly id: string;
   readonly departmentId: string;
   readonly departmentPath: string;
-  readonly positionId: string | null;
-  readonly positionName: string | null;
-  readonly positionEnabled: boolean;
+  readonly jobTitleId: string | null;
+  readonly jobTitleName: string | null;
+  readonly jobTitleEnabled: boolean;
   readonly isPrimary: boolean;
   readonly isLeader: boolean;
 }
@@ -124,7 +124,7 @@ export interface PersonOption {
   readonly username: string;
   readonly disabled: boolean;
   readonly primaryDepartmentPath?: string | null;
-  readonly positionName?: string | null;
+  readonly jobTitleName?: string | null;
   readonly inDepartment?: boolean;
 }
 
@@ -137,7 +137,7 @@ export interface PeopleQuery {
   readonly pageSize: number;
 }
 
-export interface Position {
+export interface JobTitle {
   readonly id: string;
   readonly name: string;
   readonly enabled: boolean;
@@ -146,10 +146,10 @@ export interface Position {
   readonly everUsed: boolean;
 }
 
-export type PositionStatus = 'enabled' | 'disabled';
+export type JobTitleStatus = 'enabled' | 'disabled';
 
-export interface PositionPage {
-  readonly data: readonly Position[];
+export interface JobTitlePage {
+  readonly data: readonly JobTitle[];
   readonly meta: ListMeta & {
     readonly counts: {
       readonly all: number;
@@ -167,7 +167,7 @@ export interface MemberDetail {
 
 export interface AssignmentDraft {
   readonly departmentId: string;
-  readonly positionId: string | null;
+  readonly jobTitleId: string | null;
   readonly isPrimary: boolean;
   readonly isLeader: boolean;
 }
@@ -211,7 +211,7 @@ export interface DepartmentApi {
     departmentId: string,
     members: readonly {
       userId: string;
-      positionId: string | null;
+      jobTitleId: string | null;
       isLeader: boolean;
     }[],
   ): Promise<{ added: number }>;
@@ -223,18 +223,18 @@ export interface DepartmentApi {
       extensions?: Record<string, unknown>;
     },
   ): Promise<MemberDetail>;
-  positions(query: {
+  jobTitles(query: {
     page: number;
     pageSize: number;
-    status?: PositionStatus;
+    status?: JobTitleStatus;
     search?: string;
-  }): Promise<PositionPage>;
-  createPosition(name: string): Promise<Position>;
-  updatePosition(
+  }): Promise<JobTitlePage>;
+  createJobTitle(name: string): Promise<JobTitle>;
+  updateJobTitle(
     id: string,
     input: { name?: string; enabled?: boolean },
-  ): Promise<Position>;
-  deletePosition(id: string): Promise<void>;
+  ): Promise<JobTitle>;
+  deleteJobTitle(id: string): Promise<void>;
 }
 
 const enc = encodeURIComponent;
@@ -319,9 +319,9 @@ export function createDepartmentApi(api: ApiClient): DepartmentApi {
         method: 'POST',
         json: input,
       }),
-    positions: (input) =>
-      api.request<PositionPage>({
-        path: 'departments/positions',
+    jobTitles: (input) =>
+      api.request<JobTitlePage>({
+        path: 'departments/job-titles',
         query: query({
           page: str(input.page),
           pageSize: str(input.pageSize),
@@ -329,17 +329,17 @@ export function createDepartmentApi(api: ApiClient): DepartmentApi {
           search: input.search || undefined,
         }),
       }),
-    createPosition: (name) =>
-      data({ path: 'departments/positions', method: 'POST', json: { name } }),
-    updatePosition: (id, input) =>
+    createJobTitle: (name) =>
+      data({ path: 'departments/job-titles', method: 'POST', json: { name } }),
+    updateJobTitle: (id, input) =>
       data({
-        path: `departments/positions/${enc(id)}`,
+        path: `departments/job-titles/${enc(id)}`,
         method: 'PATCH',
         json: input,
       }),
-    deletePosition: async (id) => {
+    deleteJobTitle: async (id) => {
       await api.request({
-        path: `departments/positions/${enc(id)}`,
+        path: `departments/job-titles/${enc(id)}`,
         method: 'DELETE',
       });
     },

@@ -11,7 +11,7 @@ import {
   fail,
   type Person,
   type Assignment,
-  type Position,
+  type JobTitle,
 } from './storage.js';
 import type { DepartmentExtensions } from './tokens.js';
 
@@ -127,8 +127,8 @@ async function memberViews(
   const assignments = group(
     scope ? rows.filter((r) => scope.has(r.departmentId)) : rows,
   );
-  const positions = new Map(
-    (await db.repository<Position>('departmentPositions').findMany()).map(
+  const jobTitles = new Map(
+    (await db.repository<JobTitle>('departmentJobTitles').findMany()).map(
       (p) => [p.id, p],
     ),
   );
@@ -136,14 +136,14 @@ async function memberViews(
     user: person(p),
     assignments: (assignments.get(p.id) ?? [])
       .map((r) => {
-        const pos = positions.get(r.positionId ?? '');
+        const pos = jobTitles.get(r.jobTitleId ?? '');
         return {
           id: r.id,
           departmentId: r.departmentId,
           departmentPath: path(tree, r.departmentId),
-          positionId: r.positionId,
-          positionName: pos?.name ?? null,
-          positionEnabled: pos?.enabled ?? null,
+          jobTitleId: r.jobTitleId,
+          jobTitleName: pos?.name ?? null,
+          jobTitleEnabled: pos?.enabled ?? null,
           isPrimary: !!r.isPrimary,
           isLeader: !!r.isLeader,
         };
@@ -286,7 +286,7 @@ async function page(
           return {
             ...user,
             primaryDepartmentPath: primary?.departmentPath ?? null,
-            positionName: primary?.positionName ?? null,
+            jobTitleName: primary?.jobTitleName ?? null,
             ...(departmentId
               ? {
                   inDepartment: assignments.some(
@@ -333,11 +333,11 @@ export async function search(
     },
   };
 }
-export async function positions(
+export async function jobTitles(
   db: Db,
-  q: Input<'ListPositions'>,
+  q: Input<'ListJobTitles'>,
 ): Promise<unknown> {
-  const all = await db.repository<Position>('departmentPositions').findMany();
+  const all = await db.repository<JobTitle>('departmentJobTitles').findMany();
   const enabled = all.filter((r) => r.enabled).length;
   const rows = all
     .filter(
@@ -361,17 +361,17 @@ export async function positions(
   if (items.length) {
     const usage = db.query
       .selectFrom('departmentAssignments')
-      .where('positionId', 'in', [...stats.keys()]);
+      .where('jobTitleId', 'in', [...stats.keys()]);
     for (const r of await usage
-      .select('positionId')
-      .groupBy('positionId')
-      .execute<{ positionId: string }>())
-      stats.get(r.positionId)!.everUsed = true;
+      .select('jobTitleId')
+      .groupBy('jobTitleId')
+      .execute<{ jobTitleId: string }>())
+      stats.get(r.jobTitleId)!.everUsed = true;
     for (const r of await usage
-      .select(['positionId', 'userId', 'departmentId'])
+      .select(['jobTitleId', 'userId', 'departmentId'])
       .where('endedAt', 'is', null)
       .execute<Assignment>()) {
-      const s = stats.get(r.positionId!)!;
+      const s = stats.get(r.jobTitleId!)!;
       s.users.add(r.userId);
       s.departments.add(r.departmentId);
     }

@@ -52,17 +52,17 @@ import {
 } from '../../components/ui/tooltip.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import { useDepartmentAccess } from '../../lib/access.js';
-import { useDepartmentApi, useLoad, type Position } from '../../lib/api.js';
+import { useDepartmentApi, useLoad, type JobTitle } from '../../lib/api.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import {
   holdersText,
-  usePositionActions,
-  type PositionsOutletContext,
+  useJobTitleActions,
+  type JobTitlesOutletContext,
 } from './shared.js';
 
 const STATUSES = ['all', 'enabled', 'disabled'] as const;
 
-export function PositionsView(): ReactElement {
+export function JobTitlesView(): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const access = useDepartmentAccess();
   const api = useDepartmentApi();
@@ -96,7 +96,7 @@ export function PositionsView(): ReactElement {
   );
   const list = useLoad(
     () =>
-      api.positions({
+      api.jobTitles({
         page,
         pageSize,
         status: status === 'all' ? undefined : status,
@@ -109,11 +109,11 @@ export function PositionsView(): ReactElement {
     () => setVersion((value) => value + 1),
     [setVersion],
   );
-  const actions = usePositionActions(reload);
-  const [sheetFor, setSheetFor] = useState<Position | null>(null);
+  const actions = useJobTitleActions(reload);
+  const [sheetFor, setSheetFor] = useState<JobTitle | null>(null);
   if (!access.loading && !access.read) return <NoAccess />;
   const rows = list.data?.data ?? [];
-  const outlet: PositionsOutletContext = { reload, rows };
+  const outlet: JobTitlesOutletContext = { reload, rows };
   const open = (pathname: string) =>
     void navigate({ pathname, search: location.search });
   const add = access.manage ? (
@@ -122,7 +122,7 @@ export function PositionsView(): ReactElement {
       className={cn(mobile && 'h-11 shrink-0')}
     >
       <PlusIcon />
-      {t('position.add')}
+      {t('jobTitle.add')}
     </Button>
   ) : null;
   const searching = search.length > 0 || status !== 'all';
@@ -130,13 +130,13 @@ export function PositionsView(): ReactElement {
     <Empty>
       <EmptyHeader>
         <EmptyTitle>
-          {searching ? t('position.noMatches') : t('empty.noPositions')}
+          {searching ? t('jobTitle.noMatches') : t('empty.noJobTitles')}
         </EmptyTitle>
       </EmptyHeader>
     </Empty>
   );
-  const deleteButton = (position: Position) =>
-    position.everUsed ? (
+  const deleteButton = (jobTitle: JobTitle) =>
+    jobTitle.everUsed ? (
       <Tooltip>
         <TooltipTrigger
           render={
@@ -145,29 +145,29 @@ export function PositionsView(): ReactElement {
                 variant='ghost'
                 size='sm'
                 disabled
-                aria-label={t('position.deleteOf', { name: position.name })}
+                aria-label={t('jobTitle.deleteOf', { name: jobTitle.name })}
               >
                 {t('common.delete')}
               </Button>
             </span>
           }
         />
-        <TooltipContent>{t('position.inUse')}</TooltipContent>
+        <TooltipContent>{t('jobTitle.inUse')}</TooltipContent>
       </Tooltip>
     ) : (
       <Button
         variant='ghost'
         size='sm'
         className='text-destructive'
-        aria-label={t('position.deleteOf', { name: position.name })}
-        onClick={() => void actions.remove(position)}
+        aria-label={t('jobTitle.deleteOf', { name: jobTitle.name })}
+        onClick={() => void actions.remove(jobTitle)}
       >
         {t('common.delete')}
       </Button>
     );
   const pager = list.data ? (
     <Pager
-      unit='positions'
+      unit='jobTitles'
       total={list.data.meta.total}
       page={page}
       pageSize={pageSize}
@@ -179,16 +179,16 @@ export function PositionsView(): ReactElement {
   ) : null;
   const counts = list.data?.meta.counts;
 
-  // No position exists at all, whatever the search and status filter: one box offering the first position replaces the
+  // No job title exists at all, whatever the search and status filter: one box offering the first job title replaces the
   // search, the filter and the table. A search or filter without matches keeps the table's own message.
   if (counts && counts.all === 0)
     return (
       <div className='space-y-4'>
         <DirectoryEmpty
           icon={<BriefcaseBusinessIcon className='size-5' />}
-          title={t('empty.noPositions')}
+          title={t('empty.noJobTitles')}
           description={t(
-            access.manage ? 'empty.positionsHint' : 'empty.positionsReadOnly',
+            access.manage ? 'empty.jobTitlesHint' : 'empty.jobTitlesReadOnly',
           )}
           action={
             access.manage ? (
@@ -197,7 +197,7 @@ export function PositionsView(): ReactElement {
                 className={cn(mobile && 'h-11 px-5')}
               >
                 <PlusIcon />
-                {t('empty.addPosition')}
+                {t('empty.addJobTitle')}
               </Button>
             ) : undefined
           }
@@ -223,14 +223,14 @@ export function PositionsView(): ReactElement {
                 setSearchText(event.target.value);
                 update({ page: null });
               }}
-              placeholder={t('position.searchName')}
-              aria-label={t('position.searchName')}
+              placeholder={t('jobTitle.searchName')}
+              aria-label={t('jobTitle.searchName')}
             />
           </InputGroup>
           {add}
         </div>
         <ToggleGroup
-          aria-label={t('position.statusFilter')}
+          aria-label={t('jobTitle.statusFilter')}
           value={[status]}
           onValueChange={(next: string[]) => {
             if (next[0])
@@ -248,7 +248,7 @@ export function PositionsView(): ReactElement {
               value={key}
               className='h-10 flex-1 border-0 data-pressed:bg-background data-pressed:shadow-sm'
             >
-              {t(`position.filter.${key}`)}
+              {t(`jobTitle.filter.${key}`)}
               <span className='ms-1 text-xs text-muted-foreground'>
                 {counts?.[key] ?? ''}
               </span>
@@ -262,34 +262,34 @@ export function PositionsView(): ReactElement {
             empty
           ) : (
             <ul
-              aria-label={t('tabs.positions')}
+              aria-label={t('tabs.jobTitles')}
               className={cn('divide-y', list.loading && 'opacity-60')}
             >
-              {rows.map((position) => (
-                // ui-component-exception: phone card list of positions with inline switches, as the design asks; the plugin has no DataTable dependency
-                <li key={position.id}>
+              {rows.map((jobTitle) => (
+                // ui-component-exception: phone card list of job titles with inline switches, as the design asks; the plugin has no DataTable dependency
+                <li key={jobTitle.id}>
                   {/* ui-component-exception: a whole card opens the editor on a phone, as the design asks */}
                   <div
                     role='button'
                     tabIndex={0}
-                    onClick={() => open(encodeURIComponent(position.id))}
+                    onClick={() => open(encodeURIComponent(jobTitle.id))}
                     onKeyDown={(event) => {
                       if (event.key === 'Enter')
-                        open(encodeURIComponent(position.id));
+                        open(encodeURIComponent(jobTitle.id));
                     }}
                     className='flex items-center gap-2 px-4 py-3 active:bg-muted'
                   >
                     <div className='min-w-0 flex-1'>
                       <p className='flex items-center gap-2 text-base'>
-                        <span className='truncate'>{position.name}</span>
-                        {!position.enabled ? (
+                        <span className='truncate'>{jobTitle.name}</span>
+                        {!jobTitle.enabled ? (
                           <StatusBadge>
-                            {t('position.disabledSuffix')}
+                            {t('jobTitle.disabledSuffix')}
                           </StatusBadge>
                         ) : null}
                       </p>
                       <p className='text-sm text-muted-foreground'>
-                        {holdersText(t, position)}
+                        {holdersText(t, jobTitle)}
                       </p>
                     </div>
                     {access.manage ? (
@@ -299,22 +299,22 @@ export function PositionsView(): ReactElement {
                         className='flex items-center'
                       >
                         <Switch
-                          checked={position.enabled}
-                          aria-label={t('position.enabledOf', {
-                            name: position.name,
+                          checked={jobTitle.enabled}
+                          aria-label={t('jobTitle.enabledOf', {
+                            name: jobTitle.name,
                           })}
                           onCheckedChange={(checked) =>
-                            void actions.setEnabled(position, checked)
+                            void actions.setEnabled(jobTitle, checked)
                           }
                         />
                         <Button
                           variant='ghost'
                           size='icon'
                           className='size-11 text-muted-foreground'
-                          aria-label={t('position.moreOf', {
-                            name: position.name,
+                          aria-label={t('jobTitle.moreOf', {
+                            name: jobTitle.name,
                           })}
-                          onClick={() => setSheetFor(position)}
+                          onClick={() => setSheetFor(jobTitle)}
                         >
                           <EllipsisIcon />
                         </Button>
@@ -359,7 +359,7 @@ export function PositionsView(): ReactElement {
                     {t('common.delete')}
                   </Button>
                   <p className='text-sm text-muted-foreground'>
-                    {t('position.inUseDetail')}
+                    {t('jobTitle.inUseDetail')}
                   </p>
                 </div>
               ) : (
@@ -396,7 +396,7 @@ export function PositionsView(): ReactElement {
     <div className='space-y-4'>
       <div className='flex items-center justify-end gap-2'>{add}</div>
       {/* Framed like the Users list: the table in its own bordered box, the pager below it. */}
-      <section aria-label={t('tabs.positions')} className='flex flex-col gap-4'>
+      <section aria-label={t('tabs.jobTitles')} className='flex flex-col gap-4'>
         <div className='overflow-hidden rounded-lg border'>
           {list.error ? (
             <Empty>
@@ -415,12 +415,12 @@ export function PositionsView(): ReactElement {
             <Table className={cn(list.loading && 'opacity-60')}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t('position.columns.name')}</TableHead>
+                  <TableHead>{t('jobTitle.columns.name')}</TableHead>
                   <TableHead className='w-40'>
-                    {t('position.activeCount')}
+                    {t('jobTitle.activeCount')}
                   </TableHead>
                   <TableHead className='w-48'>
-                    {t('position.columns.status')}
+                    {t('jobTitle.columns.status')}
                   </TableHead>
                   <TableHead className='w-40 text-end'>
                     <span className='sr-only'>{t('common.actions')}</span>
@@ -428,30 +428,30 @@ export function PositionsView(): ReactElement {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((position) => (
+                {rows.map((jobTitle) => (
                   // ui-component-exception: server-paged table whose pager the page owns; the plugin has no DataTable dependency
-                  <TableRow key={position.id}>
-                    <TableCell>{position.name}</TableCell>
+                  <TableRow key={jobTitle.id}>
+                    <TableCell>{jobTitle.name}</TableCell>
                     <TableCell>
-                      {t('position.peopleCount', {
-                        count: position.activeCount,
+                      {t('jobTitle.peopleCount', {
+                        count: jobTitle.activeCount,
                       })}
                     </TableCell>
                     <TableCell>
                       <label className='inline-flex items-center gap-2'>
                         <Switch
-                          checked={position.enabled}
+                          checked={jobTitle.enabled}
                           disabled={!access.manage}
-                          aria-label={t('position.enabledOf', {
-                            name: position.name,
+                          aria-label={t('jobTitle.enabledOf', {
+                            name: jobTitle.name,
                           })}
                           onCheckedChange={(checked) =>
-                            void actions.setEnabled(position, checked)
+                            void actions.setEnabled(jobTitle, checked)
                           }
                         />
-                        {position.enabled
-                          ? t('position.status.enabled')
-                          : t('position.status.disabled')}
+                        {jobTitle.enabled
+                          ? t('jobTitle.status.enabled')
+                          : t('jobTitle.status.disabled')}
                       </label>
                     </TableCell>
                     <TableCell className='text-end'>
@@ -459,14 +459,14 @@ export function PositionsView(): ReactElement {
                         variant='ghost'
                         size='sm'
                         aria-label={t(
-                          access.manage ? 'position.editOf' : 'position.viewOf',
-                          { name: position.name },
+                          access.manage ? 'jobTitle.editOf' : 'jobTitle.viewOf',
+                          { name: jobTitle.name },
                         )}
-                        onClick={() => open(encodeURIComponent(position.id))}
+                        onClick={() => open(encodeURIComponent(jobTitle.id))}
                       >
                         {access.manage ? t('common.edit') : t('common.view')}
                       </Button>
-                      {access.manage ? deleteButton(position) : null}
+                      {access.manage ? deleteButton(jobTitle) : null}
                     </TableCell>
                   </TableRow>
                 ))}

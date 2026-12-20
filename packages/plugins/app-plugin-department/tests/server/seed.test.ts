@@ -50,7 +50,7 @@ describeMigration('202612180001_department_directory', {
   up: async ({ connection }) => {
     for (const table of [
       'departments',
-      'departmentPositions',
+      'departmentJobTitles',
       'departmentAssignments',
       'departmentScopeEntries',
     ])

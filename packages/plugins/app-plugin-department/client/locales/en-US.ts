@@ -13,7 +13,7 @@ const pages = {
   },
   tabs: {
     members: 'Departments & members',
-    positions: 'Job titles',
+    jobTitles: 'Job titles',
   },
   access: {
     deniedTitle: 'No access',
@@ -58,16 +58,16 @@ const pages = {
     noDepartments: 'No departments yet. Add one',
     allAssigned: 'Everyone has a department',
     noMembers: 'No members here yet',
-    noPositions: 'No job titles yet',
+    noJobTitles: 'No job titles yet',
     departmentsTitle: 'No departments yet',
     departmentsHint: 'Add the first department, then add people to it.',
     departmentsReadOnly:
       'No departments have been added yet. Ask someone who manages departments to add them.',
-    positionsHint:
+    jobTitlesHint:
       'Add the first job title, then give it to people in their departments.',
-    positionsReadOnly:
+    jobTitlesReadOnly:
       'No job titles have been added yet. Ask someone who manages departments to add them.',
-    addPosition: 'Add job title',
+    addJobTitle: 'Add job title',
   },
   tree: {
     title: 'Departments',
@@ -103,7 +103,7 @@ const pages = {
       name: 'Name',
       username: 'Username',
       department: 'Department',
-      position: 'Job title',
+      jobTitle: 'Job title',
     },
     editOf: 'Edit {{name}}',
     viewOf: 'View {{name}}',
@@ -112,7 +112,7 @@ const pages = {
   pager: {
     total: {
       people: 'People: {{count}}',
-      positions: 'Job titles: {{count}}',
+      jobTitles: 'Job titles: {{count}}',
     },
     pageSize: 'Rows per page',
     pages: 'Pages',
@@ -172,7 +172,7 @@ const pages = {
     peoplePlaceholder: 'Choose people; you can pick several…',
     hint: 'After choosing, set each person’s job title and whether they are a head below.',
     rows: 'People to add',
-    positionOf: 'Job title of {{name}}',
+    jobTitleOf: 'Job title of {{name}}',
     leaderOf: '{{name}} is a head',
     submit: 'Add',
     membersFailed: 'Could not check who is already in this department',
@@ -203,11 +203,11 @@ const pages = {
     primary: 'Primary',
     leader: 'Head',
     departmentOf: 'Department {{name}}',
-    positionOf: 'Job title in {{name}}',
+    jobTitleOf: 'Job title in {{name}}',
     primaryOf: '{{name}} is the primary department',
     leaderOf: 'Head of {{name}}',
   },
-  position: {
+  jobTitle: {
     add: 'Add job title',
     edit: 'Edit job title',
     editTitle: 'Edit job title "{{name}}"',
@@ -269,7 +269,7 @@ const pages = {
   validation: {
     nameRequired: 'Enter a name',
     nameTooLong: 'Use at most 100 characters',
-    positionNameTooLong: 'Use at most 50 characters',
+    jobTitleNameTooLong: 'Use at most 50 characters',
     departmentRequired: 'Choose a department',
     peopleRequired: 'Choose at least one person',
   },
@@ -282,9 +282,9 @@ const pages = {
       'The parent cannot be this department or one of its sub-departments',
     ASSIGNMENT_DUPLICATED: 'Someone you chose is already in this department',
     PRIMARY_DEPARTMENT_REQUIRED: 'Exactly one primary department is required',
-    POSITION_NAME_TAKEN: 'The job title "{{name}}" already exists',
-    POSITION_DISABLED: 'The job title "{{name}}" is disabled',
-    POSITION_IN_USE: 'Already used; you can only disable it',
+    JOB_TITLE_NAME_TAKEN: 'The job title "{{name}}" already exists',
+    JOB_TITLE_DISABLED: 'The job title "{{name}}" is disabled',
+    JOB_TITLE_IN_USE: 'Already used; you can only disable it',
     USER_NOT_ELIGIBLE: 'Someone you chose cannot be added to a department',
     MEMBER_DISPOSITION_REQUIRED: 'Choose where the remaining {{count}} go',
     MEMBERS_CHANGED: 'Members have changed. Review where they go again',

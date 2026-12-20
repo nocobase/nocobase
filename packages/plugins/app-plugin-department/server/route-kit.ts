@@ -32,7 +32,7 @@ import {
   input,
   output,
   pageMeta,
-  positionMeta,
+  jobTitleMeta,
   type Operation,
   type Input,
 } from './routes/schemas.js';
@@ -51,8 +51,8 @@ export function managementRoute<K extends Operation>(
     const response = output[name];
     const status = !response ? 204 : name.startsWith('Create') ? 201 : 200;
     const authz = container.resolve(authorizationToken);
-    const collection = name.endsWith('Position')
-      ? 'departmentPositions'
+    const collection = name.endsWith('JobTitle')
+      ? 'departmentJobTitles'
       : param === 'userId'
         ? 'user'
         : 'departments';
@@ -117,7 +117,7 @@ export function managementRoute<K extends Operation>(
             : name.startsWith('List')
               ? listResponse(
                   response,
-                  name === 'ListPositions' ? positionMeta : pageMeta,
+                  name === 'ListJobTitles' ? jobTitleMeta : pageMeta,
                 )
               : dataResponse(response),
           ...apiErrorResponses,

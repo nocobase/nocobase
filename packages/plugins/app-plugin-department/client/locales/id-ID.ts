@@ -35,7 +35,7 @@ const idID: DepartmentClientResource = {
   },
   tabs: {
     members: 'Departemen & anggota',
-    positions: 'Jabatan',
+    jobTitles: 'Jabatan',
   },
   access: {
     deniedTitle: 'Tidak ada akses',
@@ -80,17 +80,17 @@ const idID: DepartmentClientResource = {
     noDepartments: 'Belum ada departemen. Tambahkan satu',
     allAssigned: 'Semua orang sudah memiliki departemen',
     noMembers: 'Belum ada anggota di sini',
-    noPositions: 'Belum ada jabatan',
+    noJobTitles: 'Belum ada jabatan',
     departmentsTitle: 'Belum ada departemen',
     departmentsHint:
       'Tambahkan departemen pertama, lalu tambahkan orang ke dalamnya.',
     departmentsReadOnly:
       'Belum ada departemen yang ditambahkan. Minta orang yang mengelola departemen untuk menambahkannya.',
-    positionsHint:
+    jobTitlesHint:
       'Tambahkan jabatan pertama, lalu berikan kepada orang di departemen mereka.',
-    positionsReadOnly:
+    jobTitlesReadOnly:
       'Belum ada jabatan yang ditambahkan. Minta orang yang mengelola departemen untuk menambahkannya.',
-    addPosition: 'Tambah jabatan',
+    addJobTitle: 'Tambah jabatan',
   },
   tree: {
     title: 'Departemen',
@@ -126,7 +126,7 @@ const idID: DepartmentClientResource = {
       name: 'Nama',
       username: 'Nama pengguna',
       department: 'Departemen',
-      position: 'Jabatan',
+      jobTitle: 'Jabatan',
     },
     editOf: 'Edit {{name}}',
     viewOf: 'Lihat {{name}}',
@@ -135,7 +135,7 @@ const idID: DepartmentClientResource = {
   pager: {
     total: {
       people: '{{count}} orang',
-      positions: '{{count}} jabatan',
+      jobTitles: '{{count}} jabatan',
     },
     pageSize: 'Baris per halaman',
     pages: 'Halaman',
@@ -196,7 +196,7 @@ const idID: DepartmentClientResource = {
     peoplePlaceholder: 'Pilih orang; dapat memilih lebih dari satu…',
     hint: 'Setelah memilih, atur jabatan setiap orang dan apakah mereka kepala di bawah ini.',
     rows: 'Orang yang akan ditambahkan',
-    positionOf: 'Jabatan {{name}}',
+    jobTitleOf: 'Jabatan {{name}}',
     leaderOf: '{{name}} adalah kepala',
     submit: 'Tambah',
     membersFailed:
@@ -228,11 +228,11 @@ const idID: DepartmentClientResource = {
     primary: 'Utama',
     leader: 'Kepala',
     departmentOf: 'Departemen {{name}}',
-    positionOf: 'Jabatan di {{name}}',
+    jobTitleOf: 'Jabatan di {{name}}',
     primaryOf: '{{name}} adalah departemen utama',
     leaderOf: 'Kepala {{name}}',
   },
-  position: {
+  jobTitle: {
     add: 'Tambah jabatan',
     edit: 'Edit jabatan',
     editTitle: 'Edit jabatan "{{name}}"',
@@ -295,7 +295,7 @@ const idID: DepartmentClientResource = {
   validation: {
     nameRequired: 'Masukkan nama',
     nameTooLong: 'Maksimal 100 karakter',
-    positionNameTooLong: 'Maksimal 50 karakter',
+    jobTitleNameTooLong: 'Maksimal 50 karakter',
     departmentRequired: 'Pilih departemen',
     peopleRequired: 'Pilih minimal satu orang',
   },
@@ -310,9 +310,9 @@ const idID: DepartmentClientResource = {
     ASSIGNMENT_DUPLICATED:
       'Seseorang yang Anda pilih sudah ada di departemen ini',
     PRIMARY_DEPARTMENT_REQUIRED: 'Harus ada tepat satu departemen utama',
-    POSITION_NAME_TAKEN: 'Jabatan bernama "{{name}}" sudah ada',
-    POSITION_DISABLED: 'Jabatan "{{name}}" dinonaktifkan',
-    POSITION_IN_USE: 'Sudah digunakan; hanya dapat dinonaktifkan',
+    JOB_TITLE_NAME_TAKEN: 'Jabatan bernama "{{name}}" sudah ada',
+    JOB_TITLE_DISABLED: 'Jabatan "{{name}}" dinonaktifkan',
+    JOB_TITLE_IN_USE: 'Sudah digunakan; hanya dapat dinonaktifkan',
     USER_NOT_ELIGIBLE:
       'Seseorang yang Anda pilih tidak dapat ditambahkan ke departemen',
     MEMBER_DISPOSITION_REQUIRED: 'Pilih tujuan untuk {{count}} orang lagi',

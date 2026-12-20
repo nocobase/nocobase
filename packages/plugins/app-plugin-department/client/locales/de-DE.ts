@@ -36,7 +36,7 @@ const deDE: DepartmentClientResource = {
   },
   tabs: {
     members: 'Abteilungen & Mitglieder',
-    positions: 'Positionen',
+    jobTitles: 'Positionen',
   },
   access: {
     deniedTitle: 'Kein Zugriff',
@@ -81,17 +81,17 @@ const deDE: DepartmentClientResource = {
     noDepartments: 'Noch keine Abteilungen. Fügen Sie eine hinzu',
     allAssigned: 'Alle sind einer Abteilung zugeordnet',
     noMembers: 'Hier gibt es noch keine Mitglieder',
-    noPositions: 'Noch keine Positionen',
+    noJobTitles: 'Noch keine Positionen',
     departmentsTitle: 'Noch keine Abteilungen',
     departmentsHint:
       'Fügen Sie die erste Abteilung hinzu und ordnen Sie ihr dann Personen zu.',
     departmentsReadOnly:
       'Es wurden noch keine Abteilungen angelegt. Bitten Sie eine Person, die Abteilungen verwaltet, sie anzulegen.',
-    positionsHint:
+    jobTitlesHint:
       'Fügen Sie die erste Position hinzu und weisen Sie sie dann Personen in ihren Abteilungen zu.',
-    positionsReadOnly:
+    jobTitlesReadOnly:
       'Es wurden noch keine Positionen angelegt. Bitten Sie eine Person, die Abteilungen verwaltet, sie anzulegen.',
-    addPosition: 'Position hinzufügen',
+    addJobTitle: 'Position hinzufügen',
   },
   tree: {
     title: 'Abteilungen',
@@ -127,7 +127,7 @@ const deDE: DepartmentClientResource = {
       name: 'Name',
       username: 'Benutzername',
       department: 'Abteilung',
-      position: 'Position',
+      jobTitle: 'Position',
     },
     editOf: '{{name}} bearbeiten',
     viewOf: '{{name}} anzeigen',
@@ -136,7 +136,7 @@ const deDE: DepartmentClientResource = {
   pager: {
     total: {
       people: '{{count}} Personen',
-      positions: '{{count}} Positionen',
+      jobTitles: '{{count}} Positionen',
     },
     pageSize: 'Zeilen pro Seite',
     pages: 'Seiten',
@@ -199,7 +199,7 @@ const deDE: DepartmentClientResource = {
     peoplePlaceholder: 'Personen wählen; Mehrfachauswahl möglich…',
     hint: 'Legen Sie nach der Auswahl unten für jede Person die Position fest und ob sie zur Leitung gehört.',
     rows: 'Hinzuzufügende Personen',
-    positionOf: 'Position von {{name}}',
+    jobTitleOf: 'Position von {{name}}',
     leaderOf: '{{name}} gehört zur Leitung',
     submit: 'Hinzufügen',
     membersFailed:
@@ -231,11 +231,11 @@ const deDE: DepartmentClientResource = {
     primary: 'Hauptabteilung',
     leader: 'Leitung',
     departmentOf: 'Abteilung {{name}}',
-    positionOf: 'Position in {{name}}',
+    jobTitleOf: 'Position in {{name}}',
     primaryOf: '{{name}} ist die Hauptabteilung',
     leaderOf: 'Leitung von {{name}}',
   },
-  position: {
+  jobTitle: {
     add: 'Position hinzufügen',
     edit: 'Position bearbeiten',
     editTitle: 'Position „{{name}}“ bearbeiten',
@@ -298,7 +298,7 @@ const deDE: DepartmentClientResource = {
   validation: {
     nameRequired: 'Geben Sie einen Namen ein',
     nameTooLong: 'Höchstens 100 Zeichen',
-    positionNameTooLong: 'Höchstens 50 Zeichen',
+    jobTitleNameTooLong: 'Höchstens 50 Zeichen',
     departmentRequired: 'Wählen Sie eine Abteilung',
     peopleRequired: 'Wählen Sie mindestens eine Person',
   },
@@ -313,9 +313,9 @@ const deDE: DepartmentClientResource = {
     ASSIGNMENT_DUPLICATED:
       'Eine ausgewählte Person ist bereits in dieser Abteilung',
     PRIMARY_DEPARTMENT_REQUIRED: 'Genau eine Hauptabteilung ist erforderlich',
-    POSITION_NAME_TAKEN: 'Eine Position namens „{{name}}“ existiert bereits',
-    POSITION_DISABLED: 'Die Position „{{name}}“ ist deaktiviert',
-    POSITION_IN_USE: 'Bereits verwendet; kann nur deaktiviert werden',
+    JOB_TITLE_NAME_TAKEN: 'Eine Position namens „{{name}}“ existiert bereits',
+    JOB_TITLE_DISABLED: 'Die Position „{{name}}“ ist deaktiviert',
+    JOB_TITLE_IN_USE: 'Bereits verwendet; kann nur deaktiviert werden',
     USER_NOT_ELIGIBLE:
       'Eine ausgewählte Person kann keiner Abteilung hinzugefügt werden',
     MEMBER_DISPOSITION_REQUIRED:

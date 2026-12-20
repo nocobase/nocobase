@@ -50,7 +50,7 @@ const seed: SeedDefinition = defineSeed({
       )
       .execute();
     await query
-      .insertInto('departmentPositions')
+      .insertInto('departmentJobTitles')
       .values({ id: 'engineer', name: 'Engineer' })
       .execute();
     await query
@@ -70,7 +70,7 @@ const seed: SeedDefinition = defineSeed({
           departmentId,
           isPrimary: i !== 1 && i !== 6,
           isLeader: i >= 2 && i !== 5,
-          positionId: i === 0 ? 'engineer' : null,
+          jobTitleId: i === 0 ? 'engineer' : null,
           endedAt: null,
         })),
       )
