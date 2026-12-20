@@ -47,6 +47,7 @@ import {
   useSidebar,
 } from '#components/ui/sidebar';
 
+import { menuIcons } from '../../config/menu-icons.js';
 import {
   NavigationBadgesProvider,
   NavigationItem,
@@ -71,7 +72,7 @@ export interface ComposedNavigationProps {
   readonly folds?: MenuFolds;
   /** Optional badge counts overriding route-declared `navigation.badge` hooks, keyed by route name. */
   readonly badges?: NavigationBadges;
-  /** Optional icon registry mapping string icon names to icon components for serialized menu specs. */
+  /** Maps icon names in the menu configuration to components; defaults to `client/config/menu-icons.ts`. */
   readonly iconRegistry?: Readonly<Record<string, AppClientRouteIcon>>;
 }
 
@@ -89,7 +90,7 @@ export function ComposedNavigation({
   emptySearchMessage,
   folds,
   badges = {},
-  iconRegistry,
+  iconRegistry = menuIcons,
 }: ComposedNavigationProps): ReactElement {
   const { t, i18n } = useTranslation();
   const { state, isMobile } = useSidebar();

@@ -22,11 +22,12 @@ import {
   AppAsideOutlet,
   AppLayoutProviders,
   collectMenuRouteItems,
-  isPromotedSettingsPath,
   PageBreadcrumbProvider,
   PersonalSettingsBackground,
   resolveAppMenu,
   resolveSettingsMenu,
+  routeKey,
+  selectNavigationId,
   useMenuFolds,
   type AppMenuConfig,
 } from '@nocobase/app-client';
@@ -56,6 +57,7 @@ import {
   buildPersonalSettingsNavigation,
   buildSettingsNavigation,
   matchRouteTree,
+  promotedSettingsNavigation,
   useRouteNavigation,
   selectedNavigationId,
 } from '../routing/route-navigation.js';
@@ -136,13 +138,30 @@ export function AppLayout({
     () => collectMenuRouteItems(appMenuNodes),
     [appMenuNodes],
   );
+  // Which settings pages live in the main sidebar follows `appMenu` alone, not the permission check, so a promoted page
+  // keeps the main sidebar while that check loads after a reload or reruns after a permission change.
+  const promotedSettings = useMemo(
+    () =>
+      hasSystemSettings ? promotedSettingsNavigation(routes, appMenu) : [],
+    [hasSystemSettings, routes, appMenu],
+  );
+  const promotedSettingsKeys = useMemo(
+    () =>
+      new Set(
+        promotedSettings.flatMap((entry) => [
+          routeKey(entry.route),
+          ...(entry.activeRouteKeys ?? []),
+        ]),
+      ),
+    [promotedSettings],
+  );
   const promotedToAppMenu = useMemo(
     () =>
       !inPersonalSettings &&
-      hasSystemSettings &&
+      promotedSettings.length > 0 &&
       isSettingsPath(pathname) &&
-      isPromotedSettingsPath(appMenuNodes, routes, pathname),
-    [inPersonalSettings, hasSystemSettings, pathname, appMenuNodes, routes],
+      selectNavigationId(routes, pathname, promotedSettings) !== undefined,
+    [inPersonalSettings, promotedSettings, pathname, routes],
   );
   const inSystemSettings =
     !inPersonalSettings &&
@@ -222,7 +241,11 @@ export function AppLayout({
     <AppLayoutProviders>
       {/* The signed-in person's saved color mode and preset; choices made in the shell are saved to their account. */}
       <ThemeAccountSync />
-      <RouteTreeProvider routes={routes} access={access}>
+      <RouteTreeProvider
+        routes={routes}
+        access={access}
+        promotedSettings={promotedSettingsKeys}
+      >
         <PageBreadcrumbProvider>
           <AppSidebarProvider>
             <AppSidebar

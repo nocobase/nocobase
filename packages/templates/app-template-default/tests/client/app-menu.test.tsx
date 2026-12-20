@@ -69,11 +69,15 @@ vi.mock('@nocobase/app-plugin-authentication/client', async (original) => ({
 vi.mock('@nocobase/app-plugin-i18n/client', () => ({
   useSyncServerLocale: () => {},
 }));
+// One stable client, so the shell's permission check runs once; a test may hold its answer back to keep it loading.
+const authorization = vi.hoisted(() => ({
+  client: { can: (): Promise<boolean> => Promise.resolve(true) },
+}));
 vi.mock('@nocobase/app-plugin-authorization/client', async (original) => ({
   ...(await original<
     typeof import('@nocobase/app-plugin-authorization/client')
   >()),
-  useAuthorizationClient: () => ({ can: async () => true }),
+  useAuthorizationClient: () => authorization.client,
   useAuthorizationRevision: () => 0,
   useCan: () => ({ can: true, isPending: false }),
 }));
@@ -94,7 +98,10 @@ beforeEach(() =>
     removeEventListener: vi.fn(),
   })),
 );
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  authorization.client.can = () => Promise.resolve(true);
+});
 
 const stubLoader = async () => ({ default: () => null });
 
@@ -209,7 +216,8 @@ function buildSampleRoutes(): readonly AppClientRegisteredRoute[] {
           name: 'settingsUsers',
           path: '/users',
           auth: 'required',
-          authz: 'skip',
+          // Guarded, so the shell runs a permission check a test can hold back.
+          authz: 'unrestricted',
           navigation: { title: 'Users', icon: Users, order: 100 },
           breadcrumb: { title: 'Users' },
           componentLoader: stubLoader,
@@ -630,6 +638,80 @@ describe('AppLayout with composable appMenu', () => {
         screen.getByRole('link', { name: 'Executive Reports' }),
       ).toBeVisible();
     });
+  });
+
+  it('keeps a promoted System settings page in the main sidebar while the permission check is still running', async () => {
+    authorization.client.can = () => new Promise<boolean>(() => {});
+    await renderShell('/settings/schedules', [
+      item('home'),
+      item('@nocobase/app-plugin-scheduler:schedules'),
+    ]);
+    expect(
+      await screen.findByRole('navigation', { name: 'Application navigation' }),
+    ).toHaveAttribute('data-navigation', 'app');
+    expect(
+      screen.queryByRole('navigation', { name: 'Settings navigation' }),
+    ).toBeNull();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(breadcrumb).queryByText('System settings')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('resolves icon names through the menu icon registry, expanded and icon-only', async () => {
+    const user = userEvent.setup();
+    const routes = buildSampleRoutes();
+    const nodes = resolveAppMenu(buildAppNavigationCatalog(routes, new Set()), [
+      item('home', { icon: 'chart-column' }),
+      submenu({
+        id: 'ops',
+        title: { 'en-US': 'Operations Hub' },
+        icon: 'briefcase',
+        children: [item('reports', { icon: 'file-text' })],
+      }),
+    ]);
+    const renderMenu = (open: boolean) =>
+      renderWithApp(
+        <SidebarProvider defaultOpen={open}>
+          <ComposedNavigation
+            nodes={nodes}
+            label='Application navigation'
+            selectedKey={undefined}
+          />
+        </SidebarProvider>,
+        {
+          route: '/',
+          namespace: packageMetadata.name,
+          namespaces: {
+            [packageMetadata.name]: {
+              ...enUS,
+              Home: 'Home',
+              Reports: 'Reports',
+            },
+          },
+          fetch: answerApi(() => ({ data: {} })),
+        },
+      );
+    const icon = (element: HTMLElement, name: string) =>
+      element.querySelector(`svg.lucide-${name}`);
+
+    const expanded = await renderMenu(true);
+    const home = screen.getByRole('link', { name: 'Home' });
+    expect(icon(home, 'chart-column')).not.toBeNull();
+    // The route's own icon gives way to the named one.
+    expect(icon(home, 'house')).toBeNull();
+    const hub = screen.getByRole('button', { name: 'Operations Hub' });
+    expect(icon(hub, 'briefcase')).not.toBeNull();
+    expanded.unmount();
+
+    await renderMenu(false);
+    expect(
+      icon(screen.getByRole('link', { name: 'Home' }), 'chart-column'),
+    ).not.toBeNull();
+    const trigger = screen.getByRole('button', { name: 'Operations Hub' });
+    expect(icon(trigger, 'briefcase')).not.toBeNull();
+    await user.hover(trigger);
+    const reports = await screen.findByRole('link', { name: 'Reports' });
+    expect(icon(reports, 'file-text')).not.toBeNull();
   });
 
   it('still enters the System settings sidebar for non-promoted settings pages', async () => {

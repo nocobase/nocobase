@@ -1,10 +1,13 @@
 import {
   childRouteParentPath,
   matchRouteTree,
+  promotedSettingsItems,
+  resolveAppMenu,
   relativeRoutePath,
   routeKey,
   selectNavigationId,
   stripOptionalRouteItems,
+  type AppMenuConfig,
   type MatchedAppClientRoute,
   type RouteNavigationItem,
 } from '@nocobase/app-client';
@@ -177,6 +180,25 @@ export function selectedNavigationId(
 }
 
 const NONE_DENIED: ReadonlySet<string> = new Set();
+
+/**
+ * The System settings pages `appMenu` places in the main sidebar, resolved against every registered route rather than
+ * the permitted ones: whether a page belongs to the main sidebar is configuration, so it holds while the permission
+ * check loads or reruns, and a page the viewer may not open is refused by its own guard.
+ */
+export function promotedSettingsNavigation(
+  registered: readonly AppClientRegisteredRoute[],
+  appMenu: AppMenuConfig | undefined,
+): RouteNavigationItem[] {
+  if (!appMenu) return [];
+  return promotedSettingsItems(
+    resolveAppMenu(
+      buildAppNavigationCatalog(registered, NONE_DENIED),
+      appMenu,
+      buildSettingsNavigation(registered, NONE_DENIED),
+    ),
+  );
+}
 
 export function useRouteNavigation(
   routes: readonly AppClientRegisteredRoute[],

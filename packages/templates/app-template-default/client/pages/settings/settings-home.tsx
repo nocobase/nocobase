@@ -1,7 +1,5 @@
 import {
   firstSettingsMenuPage,
-  promotedSettingsRouteKeys,
-  resolveAppMenu,
   resolveSettingsMenu,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -13,12 +11,14 @@ import { PageContainer } from '#components/page-container';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { useSidebar } from '#components/ui/sidebar';
 
-import { appMenu } from '../../config/app-menu.js';
 import { systemSettingsMenu } from '../../config/settings-menu.js';
 import { SettingsDirectory } from '../../layouts/components/settings-directory.js';
-import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {
-  buildAppNavigationCatalog,
+  usePromotedSettings,
+  useRouteAccess,
+  useRouteTree,
+} from '../../routing/route-context.js';
+import {
   buildSettingsNavigation,
   routeKey,
   selectedNavigationId,
@@ -44,19 +44,14 @@ export default function SettingsHomePage(): ReactElement {
     () => resolveSettingsMenu(items, systemSettingsMenu),
     [items],
   );
-  const promotedKeys = useMemo(() => {
-    if (!appMenu) return undefined;
-    const appCatalog = buildAppNavigationCatalog(routes, denied);
-    const appNodes = resolveAppMenu(appCatalog, appMenu, items);
-    const keys = promotedSettingsRouteKeys(appNodes);
-    return keys.size > 0 ? keys : undefined;
-  }, [routes, denied, items]);
-  // Prefer the first settings page not promoted into `appMenu`, so opening `/settings` enters the settings sidebar.
+  // The shell's `appMenu` may hold some settings pages in the main sidebar; prefer the first page it does not, so opening
+  // `/settings` enters the settings sidebar.
+  const promoted = usePromotedSettings();
   const target =
-    (promotedKeys
+    (promoted.size > 0
       ? firstSettingsMenuPage(
           menuNodes,
-          (route) => !promotedKeys.has(routeKey(route)),
+          (route) => !promoted.has(routeKey(route)),
         )
       : undefined) ?? firstSettingsMenuPage(menuNodes);
   if (loading) return <Loading />;
