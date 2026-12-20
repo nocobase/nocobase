@@ -348,6 +348,7 @@ const messages = {
       KEY_ACTION_HUMAN_ONLY: 'Only a person may take one of these actions.',
       EXPIRY_REQUIRED: 'Choose when the key expires.',
       INVALID_EXPIRY: 'Choose an expiry your administrator allows.',
+      NAME_REQUIRED: 'Enter a name.',
       INVALID_NAME: 'Give the key a name of at most 100 characters.',
       EMPTY_SCOPE: 'Choose at least one permission.',
       SYSTEM_KEY_SCOPE:

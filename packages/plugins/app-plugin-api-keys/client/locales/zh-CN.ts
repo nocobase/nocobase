@@ -341,6 +341,7 @@ const zhCN: LocaleResource<typeof enUS> = {
       KEY_ACTION_HUMAN_ONLY: '其中有只能由人来做的操作。',
       EXPIRY_REQUIRED: '请选择有效期。',
       INVALID_EXPIRY: '请选择管理员允许的有效期。',
+      NAME_REQUIRED: '请输入名称。',
       INVALID_NAME: '名称不能为空，最多 100 个字符。',
       EMPTY_SCOPE: '请至少选择一项权限。',
       SYSTEM_KEY_SCOPE:

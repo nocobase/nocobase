@@ -6,8 +6,8 @@ import { ArrowUpRightIcon, InfoIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { Button } from '#components/ui/button';
-import { Label } from '#components/ui/label';
 import type { CreatedApiKey } from '../../shared/scopes.js';
+import { KeyFormField } from '../components/key-form-errors.js';
 import { KeySecret } from '../components/key-secret.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
 
@@ -91,29 +91,8 @@ export function SameAsMeOffNotice(): ReactElement | null {
   );
 }
 
-/** Groups a key form field with its label and help text. */
-export function Field({
-  label,
-  htmlFor,
-  children,
-}: {
-  readonly label: string;
-  readonly htmlFor?: string;
-  readonly children: ReactElement;
-}): ReactElement {
-  return (
-    <div className='grid min-w-0 gap-1.5 md:grid-cols-[8rem_1fr] md:gap-4'>
-      {htmlFor ? (
-        <Label htmlFor={htmlFor} className='md:pt-2'>
-          {label}
-        </Label>
-      ) : (
-        <span className='text-sm font-medium md:pt-2'>{label}</span>
-      )}
-      <div className='min-w-0'>{children}</div>
-    </div>
-  );
-}
+/** Groups a key form field with its label above, an optional required mark and its error below; see `KeyFormField`. */
+export const Field: typeof KeyFormField = KeyFormField;
 
 /** A selectable personal key scope with its description. */
 export function Choice({

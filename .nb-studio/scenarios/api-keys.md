@@ -135,6 +135,11 @@ function: Personal and system API keys
     "permission": true
   },
   {
+    "key": "api-keys.create-validation",
+    "title": "A user fixes a key form submitted with missing details",
+    "expected": "On New personal key and New system key, Name is labeled above its input with a red asterisk. Submitting with an empty or blank name, or with Custom permissions and nothing selected, creates no key: each problem shows in red right below its own field, the first one is focused and fully visible, and nothing appears above the Create key bar. A refusal not tied to a field shows at the top of the form and is focused. Editing a field removes its message at once."
+  },
+  {
     "key": "api-keys.key-rules-config-override",
     "title": "An administrator lifts a config.yml key limit on Key rules and restores it",
     "expected": "With config.yml limiting personal keys to 90 days and disabling idle keys after 60, Key rules shows both rows from config.yml. After choosing No limit and Off and saving, both rows show Saved here, a new key with permissions may never expire, and each row offers Restore the config.yml value. Restoring brings back 90 days and 60 days from config.yml at once, and a new key longer than 90 days is refused again."

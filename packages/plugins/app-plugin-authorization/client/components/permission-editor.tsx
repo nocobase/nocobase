@@ -329,6 +329,12 @@ export interface PermissionEditorProps {
     Readonly<Record<string, readonly string[]>> | undefined;
   /** The object opened first; defaults to the first one. */
   readonly defaultObjectId?: string | undefined;
+  /**
+   * Shows the first of these objects, in the table's order, each time a new request is passed: opens Business
+   * operations, clears the search and filter and unfolds its group. The host moves the focus, such as to a control
+   * of its own in that object's row.
+   */
+  readonly revealObjects?: { readonly ids: readonly string[] } | undefined;
   readonly labels?: Partial<PermissionEditorLabels> | undefined;
   readonly className?: string | undefined;
   /**
@@ -1540,6 +1546,7 @@ export function PermissionEditor({
   tabVariant = 'line',
   framed = true,
   defaultObjectId,
+  revealObjects,
   labels,
   className,
   tabs: extraTabs = NO_TABS,
@@ -1656,10 +1663,24 @@ export function PermissionEditor({
       .size > 1;
   const groupOf = (object: PermissionObject): string =>
     grouped ? (object.group ?? words.otherGroup) : '';
-  /** Shows an object in Business operations, clearing what would hide it and unfolding its group, before the focus moves to it. */
+  const objectRisky = (object: PermissionObject): boolean =>
+    object.actions.some((action) => action.risk);
+  const objectWarned = (object: PermissionObject): boolean =>
+    gaps.some((gap) => gap.object.id === object.id) ||
+    warnings.some((warning) => warning.object.id === object.id) ||
+    warnedObject(object.id);
+  /** Whether an object passes the filter pill of Business operations. */
+  const passesFilter = (object: PermissionObject): boolean =>
+    (filter !== 'enabled' || objectStatus(object, value.grants).enabled > 0) &&
+    (filter !== 'risky' || objectRisky(object)) &&
+    (filter !== 'warnings' || objectWarned(object));
+  /**
+   * Shows an object in Business operations, before the focus moves to it: clears the search only when it hides the
+   * object, resets the filter only when the object does not pass it, and unfolds its group.
+   */
   const reveal = (object: PermissionObject): void => {
-    setQuery('');
-    setFilter('all');
+    if (!filterObjects([object], query).length) setQuery('');
+    if (!passesFilter(object)) setFilter('all');
     setToast(undefined);
     setPending(undefined);
     setCollapsedGroups((current) => {
@@ -1670,6 +1691,27 @@ export function PermissionEditor({
       return next;
     });
   };
+  // A host's request to show an object applies once, while rendering, so the object is in the page it commits.
+  const [revealed, setRevealed] = useState(revealObjects);
+  if (revealed !== revealObjects) {
+    setRevealed(revealObjects);
+    // Groups list in the order they first appear, with Other last, as the table shows them.
+    const groupOrder = [...new Set(objects.map(groupOf))].sort(
+      (left, right) =>
+        Number(left === words.otherGroup) - Number(right === words.otherGroup),
+    );
+    const object = objects
+      .filter((item) => revealObjects?.ids.includes(item.id))
+      .sort(
+        (left, right) =>
+          groupOrder.indexOf(groupOf(left)) -
+          groupOrder.indexOf(groupOf(right)),
+      )[0];
+    if (object) {
+      reveal(object);
+      setRequestedTab('objects');
+    }
+  }
   const focusObject = (objectId: string): void => {
     requestAnimationFrame(() => {
       const title = document.getElementById(`${id}-object-${objectId}`);
@@ -2748,19 +2790,7 @@ export function PermissionEditor({
     </div>
   );
 
-  const objectRisky = (object: PermissionObject): boolean =>
-    object.actions.some((action) => action.risk);
-  const objectWarned = (object: PermissionObject): boolean =>
-    gaps.some((gap) => gap.object.id === object.id) ||
-    warnings.some((warning) => warning.object.id === object.id) ||
-    warnedObject(object.id);
-  const shownObjects = filterObjects(objects, query).filter(
-    (object) =>
-      (filter !== 'enabled' ||
-        objectStatus(object, value.grants).enabled > 0) &&
-      (filter !== 'risky' || objectRisky(object)) &&
-      (filter !== 'warnings' || objectWarned(object)),
-  );
+  const shownObjects = filterObjects(objects, query).filter(passesFilter);
   const groups = [...new Set(shownObjects.map(groupOf))].sort(
     (left, right) =>
       Number(left === words.otherGroup) - Number(right === words.otherGroup),

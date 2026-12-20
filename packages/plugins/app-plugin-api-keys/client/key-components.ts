@@ -11,6 +11,13 @@ export {
   ApiKeysSettingsFrame,
   type ApiKeysSettingsTab,
 } from './components/settings-frame.js';
+export { KeyFormAlert, KeyFormField } from './components/key-form-errors.js';
+export {
+  errorId,
+  focusFirst,
+  invalidProps,
+  type KeyFieldErrors,
+} from './lib/key-form-errors.js';
 export { KeyCreateActions } from './components/key-create-actions.js';
 export { KeyOptionPicker } from './components/key-option-picker.js';
 export { KeySecret } from './components/key-secret.js';
