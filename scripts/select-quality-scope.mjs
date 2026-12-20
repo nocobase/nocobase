@@ -38,10 +38,6 @@ export const fullDirectories = [
 // that exemption no longer exists.
 export const pathDependencies = [
   {
-    path: 'packages/templates/app-template-default/server/',
-    consumers: ['@nocobase/app-plugin-approvals'],
-  },
-  {
     // File's integration test builds a receiving application and app-skills's testing-example verifier borrows the template's dependencies and DataTable; the template depends on both.
     path: 'packages/templates/app-template-default/',
     consumers: ['@nocobase/app-plugin-file', '@nocobase/app-skills'],

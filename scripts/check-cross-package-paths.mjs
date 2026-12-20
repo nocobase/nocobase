@@ -57,12 +57,6 @@ const SCRIPT_EXTENSIONS = new Set([
  */
 export const EXEMPTIONS = [
   {
-    packageName: '@nocobase/app-plugin-approvals',
-    path: 'tests/fixtures/app.ts',
-    reason:
-      'The integration tests start Default with approvals registered. Default preinstalls approvals, so select-quality-scope.mjs tracks its server files without a dependency cycle.',
-  },
-  {
     packageName: '@nocobase/app-skills',
     path: 'tests/testing-example.test.mjs',
     reason:
