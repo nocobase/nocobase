@@ -19,6 +19,16 @@ export const ADMIN_SETTINGS_KEY = 'admin.settings.';
 export const ADMIN_SETTINGS_PATH = '/admin/settings/';
 export const SNIPPET_PREFIX = 'pm.';
 
+// These settings menus only group tabs. Other parents can have their own page or enforce a group permission.
+const tabOnlyMenus = new Set([
+  'pm.users-permissions',
+  'pm.auth',
+  'pm.notification',
+  'pm.security',
+  'pm.app-supervisor',
+  'pm.mail.setting',
+]);
+
 export interface PluginSettingOptions {
   title: any;
   /**
@@ -195,9 +205,18 @@ export class PluginSettingsManager {
    * @param {string} name settings 名称
    * @returns {boolean} 是否允许
    */
-  hasAuth(name: string) {
+  hasAuth(name: string): boolean {
     if (this.aclSnippets.includes(`!${this.getAclSnippet('*')}`)) return false;
-    return this.aclSnippets.includes(`!${this.getAclSnippet(name)}`) === false;
+    const snippet = this.getAclSnippet(name);
+    const menu = this.getSetting(name);
+    if (snippet && tabOnlyMenus.has(snippet) && menu?.Component === Outlet && !menu.componentLoader && !menu.link) {
+      // A historical menu exclusion must not hide an accessible tab. Empty menus have no destination.
+      return Object.keys(menu.children ?? {}).some((key) => {
+        const child = menu.children[key];
+        return !child.hidden && this.has(child.name);
+      });
+    }
+    return !this.aclSnippets.includes(`!${snippet}`);
   }
 
   /**
