@@ -227,7 +227,7 @@ export function HeaderActionBar({
   if (overflow.length)
     place(
       'more',
-      dividerBefore.has(overflow[0]!.name),
+      dividerBefore.has(overflow[0].name),
       <MoreActions
         key='more'
         actions={overflow}

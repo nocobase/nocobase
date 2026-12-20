@@ -9,7 +9,6 @@ import {
   useToaster,
   useUserMenuItems,
   type AppClientRegisteredUserMenuItem,
-  type AppClientUserMenuItemProps,
   type UserMenuConfig,
   type UserMenuNode,
 } from '@nocobase/app-client';
@@ -17,7 +16,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { LogOut, UserCog, UserRound } from 'lucide-react';
 import {
-  useCallback,
   useLayoutEffect,
   useMemo,
   useState,
@@ -201,7 +199,7 @@ export function UserMenu({
     () => collectUserMenuItems(nodes).filter(({ overlay }) => overlay),
     [nodes],
   );
-  const closeMenu = useCallback((): void => setMenuOpen(false), []);
+  const closeMenu = (): void => setMenuOpen(false);
   // The popup mounts while the menu is open; tidy it whenever an entry renders or stops rendering something.
   const [popup, setPopup] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {

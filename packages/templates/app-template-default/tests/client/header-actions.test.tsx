@@ -1,5 +1,10 @@
 import {
   ClientApplicationContext,
+  divider,
+  headerAction,
+  hideItems,
+  remaining,
+  resolveHeaderActionsMenu,
   type AppClientBadge,
   type AppClientRegisteredHeaderAction,
   type ClientApplication,
@@ -474,6 +479,142 @@ describe('signed-in state', () => {
     expect(
       slotOf('inbox').querySelector('[data-slot="header-action-badge"]'),
     ).toHaveTextContent('4');
+  });
+});
+
+/** The bar's visible sequence: action names, `|` for a divider, `More` and the account button. */
+function barSequence(): string[] {
+  return [...screen.getByTestId('header-actions').children].map((child) =>
+    child.getAttribute('data-slot') === 'header-action-divider'
+      ? '|'
+      : (child.getAttribute('data-header-action') ??
+        (child.getAttribute('data-testid') === 'header-actions-more'
+          ? 'More'
+          : (child.textContent ?? ''))),
+  );
+}
+
+describe('composed header actions', () => {
+  const catalog = [
+    action('assistant'),
+    nothing('unavailable'),
+    action('inbox'),
+    { ...action('agent'), placement: 'beforeAccount' as const },
+    action('tasks'),
+    action('help'),
+  ];
+  const menu = resolveHeaderActionsMenu(catalog, [
+    divider(),
+    headerAction('assistant'),
+    divider(),
+    headerAction('unavailable'),
+    divider(),
+    headerAction('inbox'),
+    headerAction('agent'),
+    divider(),
+    headerAction('tasks'),
+    headerAction('help', { placement: 'beforeAccount' }),
+    hideItems('help'),
+    divider(),
+  ]);
+
+  it('draws dividers only between shown actions on a desktop', () => {
+    setWidth(1440);
+    render(
+      <HeaderActionBar menu={menu}>
+        <button type='button'>Account</button>
+      </HeaderActionBar>,
+      { wrapper: I18n },
+    );
+    expect(barSequence()).toEqual([
+      'assistant',
+      '|',
+      'inbox',
+      '|',
+      'tasks',
+      'agent',
+      'Account',
+    ]);
+  });
+
+  it('keeps dividers out of the phone More popover', async () => {
+    setWidth(390);
+    render(
+      <HeaderActionBar menu={menu}>
+        <button type='button'>Account</button>
+      </HeaderActionBar>,
+      { wrapper: I18n },
+    );
+    expect(barSequence()).toEqual([
+      'assistant',
+      '|',
+      'More',
+      'agent',
+      'Account',
+    ]);
+    await userEvent.setup().click(screen.getByTestId('header-actions-more'));
+    const popover = await screen.findByRole('dialog', { name: 'More actions' });
+    expect(
+      within(popover)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['inbox', 'tasks']);
+    expect(
+      popover.querySelector('[data-slot="header-action-divider"]'),
+    ).toBeNull();
+  });
+
+  it('shows System settings as an optional header action only where the menu names it', () => {
+    setWidth(1440);
+    authentication.session = { user: { id: '1' } };
+    const app = {
+      runtime: {
+        headerActions: [
+          action('inbox'),
+          { ...action('tasks'), visibility: 'optional' as const },
+        ],
+      },
+    } as unknown as ClientApplication;
+    const view = render(
+      <MemoryRouter>
+        <ClientApplicationContext value={app}>
+          <HeaderActions systemSettings='optional' />
+        </ClientApplicationContext>
+      </MemoryRouter>,
+      { wrapper: I18n },
+    );
+    expect(barSequence()).toEqual(['inbox', 'Account']);
+    view.rerender(
+      <MemoryRouter>
+        <ClientApplicationContext value={app}>
+          <HeaderActions
+            systemSettings='optional'
+            menu={[
+              headerAction('systemSettings'),
+              divider(),
+              headerAction('tasks'),
+              remaining(),
+            ]}
+          />
+        </ClientApplicationContext>
+      </MemoryRouter>,
+    );
+    expect(barSequence()).toEqual([
+      'systemSettings',
+      '|',
+      'tasks',
+      'inbox',
+      'Account',
+    ]);
+    view.rerender(
+      <MemoryRouter>
+        <ClientApplicationContext value={app}>
+          <HeaderActions systemSettings='default' />
+        </ClientApplicationContext>
+      </MemoryRouter>,
+    );
+    expect(barSequence()).toEqual(['inbox', 'systemSettings', 'Account']);
+    authentication.session = null;
   });
 });
 
