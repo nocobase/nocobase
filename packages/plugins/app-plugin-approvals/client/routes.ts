@@ -49,6 +49,8 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
         { routeId: 'approvals-admin', title: 'nav.administration' },
       ],
     },
+    // `/approvals` opens "Waiting for me", replacing the address so Back does not return to it.
+    defaultChild: 'approvals-pending',
     componentLoader: () => import('./pages/center/layout.js'),
     // Fixed segments, so they rank before the approval's page at `/approvals/:id`.
     children: [

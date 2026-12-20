@@ -31,19 +31,24 @@ export function routeKey(route: AppClientRegisteredRoute): string {
 }
 
 /**
- * A registered route's path relative to its parent's, as the router nests it. Registered paths are absolute; a route at
- * its parent's own path (a group's home page, a pathless group) nests with an empty path.
+ * A registered route's path relative to its parent's, as the router nests it. Registered paths are absolute; a page at
+ * its parent's own path (a group's home page) nests with an empty path, so it renders at that address. A group whose
+ * address is its parent's (one declared without a path of its own) has no path at all: it is a layout route that only
+ * matches through its children, so it never takes its parent's address away from the parent page.
  */
 export function relativeRoutePath(
   route: AppClientRegisteredRoute,
   parentPath: string,
-): string {
-  if (!parentPath) return route.path;
+): string | undefined {
+  if (!parentPath)
+    return !route.componentLoader && route.path === '/'
+      ? undefined
+      : route.path;
   if (
     route.path === parentPath ||
     parentPath.startsWith(`${route.path.replace(/\/$/, '')}/`)
   )
-    return '';
+    return route.componentLoader ? '' : undefined;
   return route.path.slice(parentPath === '/' ? 1 : parentPath.length + 1);
 }
 

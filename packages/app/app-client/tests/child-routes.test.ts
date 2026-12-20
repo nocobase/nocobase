@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { matchRouteTree } from '../src/menu/route-match.js';
 import {
   defineAppRoutes,
   resolveAppClientContributions,
@@ -356,4 +357,125 @@ it('rejects an empty breadcrumb title', () => {
       },
     ]),
   ).toThrow(/must define a non-empty title/);
+});
+
+/** A center page with a pathless heading group over its lists, a detail page and an optional default child. */
+function center(extra: { readonly defaultChild?: string } = {}) {
+  return resolveAppClientContributions([
+    {
+      packageName: 'example',
+      routes: defineAppRoutes([
+        {
+          name: 'center',
+          path: '/center',
+          authz: 'skip',
+          ...extra,
+          componentLoader,
+          children: [
+            {
+              name: 'lists',
+              navigation: { title: 'Lists' },
+              children: [
+                { name: 'pending', path: 'pending', componentLoader },
+                { name: 'done', path: 'done', componentLoader },
+              ],
+            },
+            { name: 'item', path: ':id', componentLoader },
+          ],
+        },
+      ]),
+    },
+  ]).routes;
+}
+it('matches a pathless group only through its children, never at its parent address alone', () => {
+  const ids = (pathname: string) =>
+    matchRouteTree(center(), pathname)?.map(({ route }) => route.id);
+  expect(ids('/center')).toEqual(['example:center']);
+  expect(ids('/center/pending')).toEqual([
+    'example:center',
+    'example:lists',
+    'example:pending',
+  ]);
+  expect(ids('/center/7')).toEqual(['example:center', 'example:item']);
+});
+it('resolves a default child to a descendant page and rejects any other target', () => {
+  expect(center({ defaultChild: 'pending' })[0]?.defaultChild).toEqual({
+    routeId: 'example:pending',
+    path: '/center/pending',
+  });
+  expect(center()[0]).not.toHaveProperty('defaultChild');
+  expect(() => center({ defaultChild: 'missing' })).toThrow(
+    'Client route "example:center" defaultChild "example:missing" must name a descendant of the route.',
+  );
+  expect(() =>
+    resolveAppClientContributions([
+      {
+        packageName: 'example',
+        routes: defineAppRoutes([
+          { name: 'home', path: '/home', authz: 'skip', componentLoader },
+          {
+            name: 'center',
+            path: '/center',
+            authz: 'skip',
+            defaultChild: 'home',
+            componentLoader,
+            children: [{ name: 'pending', path: 'pending', componentLoader }],
+          },
+        ]),
+      },
+    ]),
+  ).toThrow('defaultChild "example:home" must name a descendant of the route.');
+  expect(() => center({ defaultChild: 'item' })).toThrow(
+    'defaultChild "example:item" must be a page with a static path other than "/center".',
+  );
+  expect(() => center({ defaultChild: 'lists' })).toThrow(
+    'defaultChild "example:lists" must be a page',
+  );
+  expect(() =>
+    resolveAppClientContributions([
+      {
+        packageName: 'example',
+        routes: defineAppRoutes([
+          {
+            name: 'section',
+            navigation: { title: 'Section' },
+            defaultChild: 'pending',
+            children: [
+              {
+                name: 'pending',
+                path: '/pending',
+                authz: 'skip',
+                componentLoader,
+              },
+            ],
+          },
+        ]),
+      },
+    ]),
+  ).toThrow(
+    'Client route group "example:section" cannot declare defaultChild without a path of its own.',
+  );
+  // A group with an address of its own may send it to a page below.
+  const [section] = resolveAppClientContributions([
+    {
+      packageName: 'example',
+      routes: defineAppRoutes([
+        {
+          name: 'section',
+          path: '/section',
+          navigation: { title: 'Section' },
+          defaultChild: 'overview',
+          children: [
+            {
+              name: 'overview',
+              path: 'overview',
+              authz: 'skip',
+              componentLoader,
+            },
+          ],
+        },
+      ]),
+    },
+  ]).routes;
+  expect(section?.defaultChild?.path).toBe('/section/overview');
 });
