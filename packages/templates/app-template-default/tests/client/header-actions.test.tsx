@@ -173,6 +173,11 @@ describe('header actions', () => {
     const moreBadge = more.querySelector('[data-slot="header-action-badge"]');
     expect(moreBadge).toHaveTextContent('5');
     expect(moreBadge).toHaveAttribute('data-tone', 'attention');
+    // An urgent count among the hidden actions makes More's count urgent.
+    act(() => mail.set({ count: 2, tone: 'urgent' }));
+    expect(moreBadge).toHaveAttribute('data-tone', 'urgent');
+    expect(moreBadge).toHaveClass('bg-destructive');
+    act(() => mail.set({ count: 2 }));
 
     await user.click(more);
     const popup = await screen.findByRole('dialog', { name: 'More actions' });
