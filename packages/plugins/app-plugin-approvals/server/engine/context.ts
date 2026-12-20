@@ -25,6 +25,7 @@ import { Transitions } from './transitions.js';
 
 // Document and task operations still supplied by the public engine.
 interface EngineEntry extends Pick<ApprovalEngine, 'snapshot' | 'documentRow'> {
+  readonly onRun: Transitions['onRun'];
   readonly beforeTaskAction: ApprovalKernel['beforeTaskAction'];
   edits(
     db: DatabaseConnection,

@@ -70,6 +70,7 @@ import {
 } from './types.js';
 
 import { EngineContext } from './context.js';
+import type { Transitions } from './transitions.js';
 class PrecheckRollback extends Error {
   public constructor(public readonly set: JsonObject) {
     super('Precheck rollback');
@@ -128,15 +129,19 @@ function unprovidedSetting(
  */
 export class ApprovalEngine {
   private readonly ctx: EngineContext;
+  // Keep one instance entry point for both document and task run operations.
+  private readonly onRun: Transitions['onRun'];
   public readonly kernel: ApprovalKernel;
   public constructor(options: EngineOptions) {
     this.ctx = new EngineContext(options, {
       snapshot: this.snapshot.bind(this),
+      onRun: (...args) => this.onRun(...args),
       documentRow: this.documentRow.bind(this),
       beforeTaskAction: this.beforeTaskAction.bind(this),
       edits: this.edits.bind(this),
       storeValues: this.storeValues.bind(this),
     });
+    this.onRun = this.ctx.transitions.onRun.bind(this.ctx.transitions);
     this.kernel = this.ctx.kernel;
   }
   public hooks(): ApprovalLifecycleHooks {
@@ -1213,7 +1218,7 @@ export class ApprovalEngine {
         task: input.taskId ?? null,
         input: input.input,
       });
-    return this.ctx.transitions.onRun(
+    return this.onRun(
       before,
       operation,
       requestId ?? '',
@@ -1412,7 +1417,7 @@ export class ApprovalEngine {
         draft = { before, values };
       }
     }
-    const result = await this.ctx.transitions.onRun(
+    const result = await this.onRun(
       run,
       handler?.receipt?.(taskId, actor.id) ?? action,
       input.requestId,

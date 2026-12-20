@@ -173,7 +173,7 @@ export class Transitions {
       });
     }
     // Keep the revision selected with the latest run across model and people loading.
-    return this.onRun(
+    return this.ctx.entry.onRun(
       run,
       operation,
       input.requestId,
