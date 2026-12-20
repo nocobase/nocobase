@@ -43,6 +43,7 @@ import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Skeleton } from '../components/ui/skeleton.js';
 import { MAIL_ACCESS } from '../../shared/access.js';
 import { useMailPageHref } from '../hooks/use-mail-accounts-href.js';
+import { notifyMailNavigationChanged } from '../hooks/use-mail-navigation.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import {
   Sheet,
@@ -80,7 +81,7 @@ export interface MailAccountsPageProps {
   >;
   /**
    * Renders the accounts inside a page that has its own title and its own tabs for templates, signatures and labels,
-   * such as the plugin's personal My mailboxes page: no page title and no buttons opening those managers.
+   * such as the plugin's Mail settings page: no page title and no buttons opening those managers.
    */
   readonly embedded?: boolean;
 }
@@ -191,6 +192,11 @@ export function MailAccountsView({
   useEffect(() => {
     void Promise.resolve().then(refresh);
   }, [refresh]);
+  // A connected, changed or removed account also changes the Mail navigation beside this page.
+  const refreshAndNotify = (): void => {
+    refresh();
+    notifyMailNavigationChanged();
+  };
 
   // Returning from an OAuth Provider: continue with the folder selection of the account it connected.
   const [offerFolderSelection, setOfferFolderSelection] = useState(
@@ -353,7 +359,7 @@ export function MailAccountsView({
         setConnectingProviderName(undefined);
         setShowConnector(false);
         setFolderAccount(account);
-        refresh();
+        refreshAndNotify();
       })
       .catch((cause: unknown) => {
         setConnectError(
@@ -387,7 +393,7 @@ export function MailAccountsView({
       .then(
         () => {
           setAccountToDeactivate(undefined);
-          refresh();
+          refreshAndNotify();
         },
         (cause: unknown) => {
           setError(
@@ -429,7 +435,7 @@ export function MailAccountsView({
           return next;
         });
         setSyncing((current) => (current === account.id ? undefined : current));
-        refresh();
+        refreshAndNotify();
       },
       (cause: unknown) => {
         setRemovingAccountId(undefined);
@@ -535,7 +541,7 @@ export function MailAccountsView({
             defaultValue:
               'Connect and manage your mail accounts and choose when to start synchronizing messages.',
           })}
-          title={t('nav.devAccounts', { defaultValue: 'My mailboxes' })}
+          title={t('nav.devAccounts', { defaultValue: 'Mail settings' })}
         />
       )}
       {reauthorizationAccounts.length > 0 ? (
@@ -921,7 +927,7 @@ export function MailAccountsView({
                 onConnectCredentials={connectWithCredentials}
                 onConnected={() => {
                   setShowConnector(false);
-                  refresh();
+                  refreshAndNotify();
                 }}
                 receivedAfter={toSyncDay(policy.receivedAfter)}
                 providers={providers}
@@ -1065,7 +1071,7 @@ export function MailAccountsView({
           setAccounts((current) =>
             current.map((item) => (item.id === account.id ? account : item)),
           );
-          refresh();
+          refreshAndNotify();
         }}
       />
 

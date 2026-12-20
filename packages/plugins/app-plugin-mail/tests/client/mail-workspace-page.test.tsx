@@ -389,7 +389,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         screen.queryByRole('link', { name: 'Connect mail account' }),
       ).not.toBeInTheDocument();
       expect(
-        screen.queryByRole('link', { name: 'My mailboxes' }),
+        screen.queryByRole('link', { name: 'Mail settings' }),
       ).not.toBeInTheDocument();
       expect(
         document.querySelector('a[href*="/dev/mail/accounts"]'),
@@ -407,7 +407,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       expect(screen.getByRole('button', { name: 'Compose' })).toBeEnabled(),
     );
     expect(
-      screen.queryByRole('link', { name: 'My mailboxes' }),
+      screen.queryByRole('link', { name: 'Mail settings' }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Connect mail account' }),
@@ -436,7 +436,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     const sync = screen.getByRole('button', { name: 'Sync all mailboxes' });
     await waitFor(() => expect(compose).toBeEnabled());
     expect(
-      await screen.findByRole('link', { name: 'My mailboxes' }),
+      await screen.findByRole('link', { name: 'Mail settings' }),
     ).toHaveAttribute('href', '/mail/accounts');
     expect(
       screen.queryByRole('link', { name: 'Connect mail account' }),

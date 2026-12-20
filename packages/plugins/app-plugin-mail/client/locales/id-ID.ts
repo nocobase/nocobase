@@ -35,13 +35,13 @@ const idID: LocaleResource<typeof enUS> = {
     page: 'Halaman {{page}} · {{pageSize}} per halaman',
   },
   nav: {
-    myAccounts: 'Kotak surat saya',
+    myAccounts: 'Pengaturan email',
     mail: 'Kotak surat',
     unread_one: '{{count}} pesan belum dibaca',
     unread_other: '{{count}} pesan belum dibaca',
     syncLogs: 'Sinkronisasi log',
     sendLogs: 'Kirim log',
-    devAccounts: 'Kotak surat saya',
+    devAccounts: 'Pengaturan email',
   },
   actions: {
     refresh: 'Segarkan',
@@ -162,7 +162,7 @@ const idID: LocaleResource<typeof enUS> = {
       forums: 'Forum',
     },
     noAccounts:
-      'Hubungkan kotak surat di Kotak surat saya untuk melihat pesan yang disinkronkan.',
+      'Hubungkan kotak surat di Pengaturan email untuk melihat pesan yang disinkronkan.',
     empty: 'Tidak ada pesan yang cocok dengan tampilan kotak surat ini.',
     emptyFolder: 'Tidak ada pesan di folder ini.',
     selectMessage: 'Pilih pesan untuk membacanya.',

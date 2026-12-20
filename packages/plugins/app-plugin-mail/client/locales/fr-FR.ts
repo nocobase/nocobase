@@ -36,14 +36,14 @@ const frFR: LocaleResource<typeof enUS> = {
     page: 'Page {{page}} · {{pageSize}} par page',
   },
   nav: {
-    myAccounts: 'Mes boîtes mail',
+    myAccounts: 'Paramètres de messagerie',
     mail: 'Boîtes mail',
     unread_one: '{{count}} message non lu',
     unread_other: '{{count}} messages non lus',
     unread_many: '{{count}} messages non lus',
     syncLogs: 'Journaux de synchronisation',
     sendLogs: 'Envoyer les journaux',
-    devAccounts: 'Mes boîtes mail',
+    devAccounts: 'Paramètres de messagerie',
   },
   actions: {
     refresh: 'Actualiser',
@@ -164,7 +164,7 @@ const frFR: LocaleResource<typeof enUS> = {
       forums: 'Forums',
     },
     noAccounts:
-      'Connectez une boîte mail dans Mes boîtes mail pour afficher les messages synchronisés.',
+      'Connectez une boîte mail dans Paramètres de messagerie pour afficher les messages synchronisés.',
     empty: 'Aucun message ne correspond à cette vue de boîte aux lettres.',
     emptyFolder: 'Aucun message dans ce dossier.',
     selectMessage: 'Sélectionnez un message pour le lire.',

@@ -4,10 +4,11 @@ const pagesEsES: MailPagesResource = {
   navigation: {
     mail: 'Buzones',
     mailTeam: 'Buzones del equipo',
-    mailAccounts: 'Mis buzones',
+    mailAccounts: 'Configuración de correo',
     mailAccountsDescription:
       'Conecta tus buzones y gestiona firmas, plantillas y etiquetas.',
     mailSettings: 'Buzones',
+    mailAdministration: 'Administración de correo',
     mailSettingsDescription:
       'Proveedores de correo, el estado de cada cuenta y los registros de sincronización y envío.',
   },
@@ -53,11 +54,11 @@ const pagesEsES: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} debe volver a conectarse: hasta entonces no sincroniza ni envía.',
-      reauthorize: 'Volver a conectar en Mis buzones',
+      reauthorize: 'Volver a conectar en Configuración de correo',
       needsReauthorization: 'Requiere reautorización',
     },
     accounts: {
-      title: 'Mis buzones',
+      title: 'Configuración de correo',
       description:
         'Conecta tus buzones para enviar y recibir correo. Solo tú puedes ver tu correo; las personas con acceso a Buzones del equipo pueden leerlo sin modificarlo.',
       reauthorizationNotice:
@@ -333,7 +334,7 @@ const pagesEsES: MailPagesResource = {
           step2:
             'Añade una instancia en mail.providers de config.yml como en el ejemplo y reinicia la aplicación.',
           step3:
-            'Los miembros se conectan con su propia dirección y contraseña en Configuración personal › Mis buzones; aquí no se guarda ningún secreto compartido.',
+            'Los miembros se conectan con su propia dirección y contraseña en Buzones › Configuración de correo; aquí no se guarda ningún secreto compartido.',
           prompt:
             'Añade un proveedor de correo IMAP / SMTP a esta aplicación de NocoBase 3:\n- Añade una instancia en mail.providers de config.yml con type: imap-smtp\n- Rellena host, port y secure de imap y smtp de nuestro servicio de correo y mantén activada la verificación de certificados\n- Si el servidor SMTP no guarda el correo enviado, configura sentCopyMode: client y sentFolder\nDespués comprueba que la configuración supera la validación de inicio.',
         },
@@ -397,7 +398,7 @@ const pagesEsES: MailPagesResource = {
         showRunsOf: 'Registros de sincronización de {{address}}',
         noMatches: 'Ninguna cuenta coincide con estos filtros.',
         empty: 'Ningún miembro ha conectado una cuenta todavía.',
-        note: 'Los administradores no pueden autorizar ni eliminar las cuentas de los miembros. Cada miembro vuelve a conectar su cuenta en Configuración personal › Mis buzones.',
+        note: 'Los administradores no pueden autorizar ni eliminar las cuentas de los miembros. Cada miembro vuelve a conectar su cuenta en Buzones › Configuración de correo.',
       },
       logs: {
         accountFilter: 'Cuenta: {{address}}',
@@ -515,7 +516,7 @@ const pagesEsES: MailPagesResource = {
           range: 'Introduce un número entero de {{min}} a {{max}}.',
           https: 'Introduce una dirección pública que empiece por https://.',
           returnPage:
-            'Introduce una ruta como /main/me/mail o una dirección completa.',
+            'Introduce una ruta como /main/mail/accounts o una dirección completa.',
           tooLong: 'Introduce como máximo {{max}} caracteres.',
           secretMissing:
             'No hay ningún secreto de cliente guardado, así que los miembros no pueden conectarse. Introduce uno.',

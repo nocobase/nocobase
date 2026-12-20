@@ -36,14 +36,14 @@ const esES: LocaleResource<typeof enUS> = {
     page: 'Página {{page}} · {{pageSize}} por página',
   },
   nav: {
-    myAccounts: 'Mis buzones',
+    myAccounts: 'Configuración de correo',
     mail: 'Buzones',
     unread_one: '{{count}} mensaje no leído',
     unread_other: '{{count}} mensajes no leídos',
     unread_many: '{{count}} mensajes no leídos',
     syncLogs: 'Registros de sincronización',
     sendLogs: 'Enviar registros',
-    devAccounts: 'Mis buzones',
+    devAccounts: 'Configuración de correo',
   },
   actions: {
     refresh: 'Actualizar',
@@ -166,7 +166,7 @@ const esES: LocaleResource<typeof enUS> = {
       forums: 'Foros',
     },
     noAccounts:
-      'Conecta un buzón en Mis buzones para ver los mensajes sincronizados.',
+      'Conecta un buzón en Configuración de correo para ver los mensajes sincronizados.',
     empty: 'Ningún mensaje coincide con esta vista de buzón.',
     emptyFolder: 'No hay mensajes en esta carpeta.',
     selectMessage: 'Seleccione un mensaje para leerlo.',

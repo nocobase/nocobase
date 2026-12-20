@@ -383,7 +383,7 @@ export function MailTeamView({
   ];
 
   return (
-    <PageContainer>
+    <PageContainer className='h-full overflow-y-auto'>
       <PageHeader
         actions={headerActions}
         title={t('pages.team.title', { defaultValue: 'Team mailboxes' })}

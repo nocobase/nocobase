@@ -1,17 +1,30 @@
 import {
   defineClientPlugin,
+  defineHeaderActions,
   type AppClientPluginFactory,
 } from '@nocobase/app-client/plugins';
 
+import { MailHeaderAction } from './components/mail-header-action.js';
+import { MailWorkspaceProvider } from './components/mail-workspace-provider.js';
+import { MAIL_ROUTE_ID } from './hooks/use-mail-workspace.js';
+import { useMailNavigationBadge } from './hooks/use-mail-navigation-badge.js';
 import locales from './locales/index.js';
 import { mailRoutes, type MailRouteOptions } from './routes.js';
 import serviceProviders from './service-provider.js';
 
+/** The header button's name: the application hides or replaces it by this name (`headerActionOverrides`). */
+export const MAIL_HEADER_ACTION = 'mail';
+
 export interface MailClientOptions {
-  /** Register both mail workspace pages. Defaults to true. */
+  /** Register the Mail workspace and the pages inside it (`/mail`, `/mail/team`, `/mail/accounts`). Defaults to true. */
   readonly workspaceRoutes?: boolean;
-  /** Where the Mailboxes and Team mailboxes pages appear in the navigation, or `false` to leave one out of it. */
+  /** Where the Mail entry appears in the navigation, or `false` to leave it out of it. */
   readonly routes?: MailRouteOptions;
+  /**
+   * Add a Mail button with the unread count to the header, beside the account menu. Defaults to `workspaceRoutes`;
+   * without the workspace it is never added.
+   */
+  readonly headerAction?: boolean;
 }
 
 const mail: AppClientPluginFactory<MailClientOptions> =
@@ -20,6 +33,30 @@ const mail: AppClientPluginFactory<MailClientOptions> =
     locales,
     serviceProviders,
     routes: (options) => mailRoutes(options?.routes, options?.workspaceRoutes),
+    // The Mail navigation the route sidebar and the Mail pages share; it loads nothing outside them.
+    reactProviders: (options) =>
+      options?.workspaceRoutes === false
+        ? []
+        : [
+            {
+              name: 'mailWorkspace',
+              component: MailWorkspaceProvider,
+              layer: 'extension',
+            },
+          ],
+    headerActions: (options) =>
+      options?.workspaceRoutes === false || options?.headerAction === false
+        ? []
+        : defineHeaderActions([
+            {
+              name: MAIL_HEADER_ACTION,
+              order: 80,
+              placement: 'beforeAccount',
+              routeId: MAIL_ROUTE_ID,
+              component: MailHeaderAction,
+              badge: useMailNavigationBadge,
+            },
+          ]),
   });
 
 export default mail;

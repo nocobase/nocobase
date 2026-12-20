@@ -4,10 +4,11 @@ const pagesPtBR: MailPagesResource = {
   navigation: {
     mail: 'Caixas de correio',
     mailTeam: 'Caixas de correio da equipe',
-    mailAccounts: 'Minhas caixas de correio',
+    mailAccounts: 'Configurações de e-mail',
     mailAccountsDescription:
       'Conecte suas caixas de correio e gerencie assinaturas, modelos e etiquetas.',
     mailSettings: 'Caixas de correio',
+    mailAdministration: 'Administração de e-mail',
     mailSettingsDescription:
       'Provedores de e-mail, o status de cada conta e os registros de sincronização e envio.',
   },
@@ -53,11 +54,11 @@ const pagesPtBR: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} precisa ser reconectado: até lá, não sincroniza nem envia.',
-      reauthorize: 'Reconectar em Minhas caixas de correio',
+      reauthorize: 'Reconectar em Configurações de e-mail',
       needsReauthorization: 'Precisa de reautorização',
     },
     accounts: {
-      title: 'Minhas caixas de correio',
+      title: 'Configurações de e-mail',
       description:
         'Conecte suas caixas de correio para enviar e receber e-mails. Só você vê seus e-mails; pessoas com acesso às Caixas de correio da equipe podem lê-los sem alterá-los.',
       reauthorizationNotice:
@@ -332,7 +333,7 @@ const pagesPtBR: MailPagesResource = {
           step2:
             'Adicione uma instância em mail.providers no config.yml como no exemplo abaixo e reinicie o aplicativo.',
           step3:
-            'Os membros se conectam com o próprio endereço e senha em Configurações pessoais › Minhas caixas de correio; nenhum segredo compartilhado é armazenado aqui.',
+            'Os membros se conectam com o próprio endereço e senha em Caixas de correio › Configurações de e-mail; nenhum segredo compartilhado é armazenado aqui.',
           prompt:
             'Adicione um provedor de e-mail IMAP / SMTP a este aplicativo NocoBase 3:\n- Adicione uma instância em mail.providers no config.yml com type: imap-smtp\n- Preencha host, port e secure de imap e smtp do nosso serviço de e-mail e mantenha a verificação de certificados ativada\n- Se o servidor SMTP não guardar os e-mails enviados, defina sentCopyMode: client e sentFolder\nDepois, verifique se a configuração passa na validação de inicialização.',
         },
@@ -397,7 +398,7 @@ const pagesPtBR: MailPagesResource = {
         showRunsOf: 'Registros de sincronização de {{address}}',
         noMatches: 'Nenhuma conta corresponde a estes filtros.',
         empty: 'Nenhum membro conectou uma conta ainda.',
-        note: 'Administradores não podem autorizar nem remover contas de membros. Cada membro reconecta a própria conta em Configurações pessoais › Minhas caixas de correio.',
+        note: 'Administradores não podem autorizar nem remover contas de membros. Cada membro reconecta a própria conta em Caixas de correio › Configurações de e-mail.',
       },
       logs: {
         accountFilter: 'Conta: {{address}}',
@@ -514,7 +515,7 @@ const pagesPtBR: MailPagesResource = {
           range: 'Informe um número inteiro de {{min}} a {{max}}.',
           https: 'Informe um endereço público que comece com https://.',
           returnPage:
-            'Informe um caminho como /main/me/mail ou um endereço completo.',
+            'Informe um caminho como /main/mail/accounts ou um endereço completo.',
           tooLong: 'Informe no máximo {{max}} caracteres.',
           secretMissing:
             'Nenhum segredo do cliente está salvo, então os membros não conseguem se conectar. Informe um.',

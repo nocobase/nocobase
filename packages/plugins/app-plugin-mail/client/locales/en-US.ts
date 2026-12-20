@@ -32,13 +32,13 @@ const ownEnUS = {
     page: 'Page {{page}} · {{pageSize}} per page',
   },
   nav: {
-    myAccounts: 'My mailboxes',
+    myAccounts: 'Mail settings',
     mail: 'Mailboxes',
     unread_one: '{{count}} unread message',
     unread_other: '{{count}} unread messages',
     syncLogs: 'Sync logs',
     sendLogs: 'Send logs',
-    devAccounts: 'My mailboxes',
+    devAccounts: 'Mail settings',
   },
   actions: {
     refresh: 'Refresh',
@@ -159,7 +159,7 @@ const ownEnUS = {
       forums: 'Forums',
     },
     noAccounts:
-      'Connect a mailbox in My mailboxes to view synchronized messages.',
+      'Connect a mailbox in Mail settings to view synchronized messages.',
     empty: 'No messages match this mailbox view.',
     emptyFolder: 'No messages in this folder.',
     selectMessage: 'Select a message to read it.',

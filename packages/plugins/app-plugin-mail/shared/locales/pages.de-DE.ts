@@ -4,10 +4,11 @@ const pagesDeDE: MailPagesResource = {
   navigation: {
     mail: 'Postfächer',
     mailTeam: 'Team-Postfächer',
-    mailAccounts: 'Meine Postfächer',
+    mailAccounts: 'E-Mail-Einstellungen',
     mailAccountsDescription:
       'Verbinden Sie Ihre Postfächer und verwalten Sie Signaturen, Vorlagen und Etiketten.',
     mailSettings: 'Postfächer',
+    mailAdministration: 'E-Mail-Verwaltung',
     mailSettingsDescription:
       'E-Mail-Anbieter, der Status jedes Kontos sowie Synchronisierungs- und Sendeprotokolle.',
   },
@@ -53,11 +54,11 @@ const pagesDeDE: MailPagesResource = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} muss neu verbunden werden: Bis dahin wird nichts synchronisiert oder gesendet.',
-      reauthorize: 'In „Meine Postfächer“ neu verbinden',
+      reauthorize: 'In „E-Mail-Einstellungen“ neu verbinden',
       needsReauthorization: 'Erneute Autorisierung erforderlich',
     },
     accounts: {
-      title: 'Meine Postfächer',
+      title: 'E-Mail-Einstellungen',
       description:
         'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-Postfächer können sie lesen, ohne sie zu ändern.',
       reauthorizationNotice:
@@ -317,7 +318,7 @@ const pagesDeDE: MailPagesResource = {
           step2:
             'Fügen Sie wie unten gezeigt eine Instanz unter mail.providers in config.yml hinzu und starten Sie die Anwendung neu.',
           step3:
-            'Mitglieder verbinden sich unter Persönliche Einstellungen › Meine Postfächer mit ihrer eigenen Adresse und ihrem Passwort; hier wird kein gemeinsames Secret gespeichert.',
+            'Mitglieder verbinden sich unter Postfächer › E-Mail-Einstellungen mit ihrer eigenen Adresse und ihrem Passwort; hier wird kein gemeinsames Secret gespeichert.',
           prompt:
             'Füge dieser NocoBase-3-Anwendung einen IMAP-/SMTP-E-Mail-Anbieter hinzu:\n- Lege unter mail.providers in config.yml eine Instanz mit type: imap-smtp an\n- Trage host, port und secure für imap und smtp unseres Maildienstes ein und lass die Zertifikatsprüfung eingeschaltet\n- Wenn der SMTP-Server gesendete E-Mails nicht speichert, setze sentCopyMode: client und sentFolder\nPrüfe anschließend, dass die Konfiguration die Startvalidierung besteht.',
         },
@@ -382,7 +383,7 @@ const pagesDeDE: MailPagesResource = {
         showRunsOf: 'Synchronisierungsprotokolle von {{address}}',
         noMatches: 'Keine Konten entsprechen diesen Filtern.',
         empty: 'Noch hat kein Mitglied ein Konto verbunden.',
-        note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Persönliche Einstellungen › Meine Postfächer selbst neu.',
+        note: 'Administratoren können Konten von Mitgliedern weder autorisieren noch entfernen. Ein Mitglied verbindet sein Konto unter Postfächer › E-Mail-Einstellungen selbst neu.',
       },
       logs: {
         accountFilter: 'Konto: {{address}}',
@@ -500,7 +501,7 @@ const pagesDeDE: MailPagesResource = {
           https:
             'Geben Sie eine öffentliche Adresse ein, die mit https:// beginnt.',
           returnPage:
-            'Geben Sie einen Pfad wie /main/me/mail oder eine vollständige Adresse ein.',
+            'Geben Sie einen Pfad wie /main/mail/accounts oder eine vollständige Adresse ein.',
           tooLong: 'Geben Sie höchstens {{max}} Zeichen ein.',
           secretMissing:
             'Es ist kein Client-Secret gespeichert, daher können Mitglieder keine Verbindung herstellen. Geben Sie eines ein.',

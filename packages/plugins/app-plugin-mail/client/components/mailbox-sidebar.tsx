@@ -13,7 +13,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { useId, useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import type {
   KnownMailFolderType,
@@ -31,6 +31,7 @@ import {
 import { Button } from './ui/button.js';
 import { MailLabelColorDot } from './mail-label-tag.js';
 import { MailSelect } from './mail-select.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 export type MailboxSmartView = 'all' | 'unread' | 'starred';
 
@@ -87,6 +88,13 @@ export interface MailboxSidebarProps {
   /** Shows the Compose button at the top of the sidebar. */
   readonly onCompose?: () => void;
   readonly composeDisabled?: boolean;
+  /**
+   * `pane` (the default) draws the workspace's own navigation column; `route` draws it in the application's route
+   * sidebar, on the sidebar's colors and without a frame of its own.
+   */
+  readonly variant?: 'pane' | 'route';
+  /** In the route sidebar's desktop icon mode: icons with their names as tooltips, without the account picker or headings. */
+  readonly collapsed?: boolean;
 }
 
 const folderIcons: Readonly<Record<KnownMailFolderType, LucideIcon>> = {
@@ -117,7 +125,12 @@ export function MailboxSidebar({
   counts,
   onCompose,
   composeDisabled,
+  variant = 'pane',
+  collapsed = false,
 }: MailboxSidebarProps): ReactElement {
+  const route = variant === 'route';
+  // Icons only, in the desktop icon mode of the route sidebar.
+  const iconOnly = route && collapsed;
   const accountLabelId = useId();
   const [collapsedAccountIds, setCollapsedAccountIds] = useState<
     ReadonlySet<string>
@@ -157,6 +170,8 @@ export function MailboxSidebar({
         accountLabel={ownerAccountLabel}
         active={selected}
         count={count}
+        iconOnly={iconOnly}
+        route={route}
         icon={Icon}
         key={`${ownerAccountId ?? accountId}:${folder.id}`}
         label={displayName ?? folder.name}
@@ -170,24 +185,54 @@ export function MailboxSidebar({
   };
 
   return (
-    <aside className='flex h-full min-h-0 flex-col overflow-y-auto border-r bg-muted/20 p-3'>
+    <aside
+      data-slot='mailbox-sidebar'
+      data-variant={variant}
+      className={cn(
+        'flex min-h-0 flex-col',
+        route
+          ? cn('p-2', iconOnly && 'items-stretch px-2')
+          : 'h-full overflow-y-auto border-r bg-muted/20 p-3',
+      )}
+    >
       {onCompose ? (
-        <Button
-          className='mb-4 w-full'
-          data-slot='mail-compose'
-          disabled={composeDisabled}
-          onClick={onCompose}
-          type='button'
-        >
-          <PenLine aria-hidden='true' />
-          {labels.compose ?? 'Compose'}
-        </Button>
+        iconOnly ? (
+          <WithTooltip label={labels.compose ?? 'Compose'}>
+            <Button
+              aria-label={labels.compose ?? 'Compose'}
+              className='mb-3 w-full'
+              data-slot='mail-compose'
+              disabled={composeDisabled}
+              onClick={onCompose}
+              size='icon'
+              type='button'
+            >
+              <PenLine aria-hidden='true' />
+            </Button>
+          </WithTooltip>
+        ) : (
+          <Button
+            className={cn('w-full', route ? 'mb-3' : 'mb-4')}
+            data-slot='mail-compose'
+            disabled={composeDisabled}
+            onClick={onCompose}
+            type='button'
+          >
+            <PenLine aria-hidden='true' />
+            {labels.compose ?? 'Compose'}
+          </Button>
+        )
       ) : null}
-      <div className='grid gap-2 text-xs font-medium text-muted-foreground'>
+      <div
+        className={cn(
+          'grid gap-2 text-xs font-medium text-muted-foreground',
+          iconOnly && 'hidden',
+        )}
+      >
         <span id={accountLabelId}>{labels.account}</span>
         <MailSelect
           aria-labelledby={accountLabelId}
-          className='bg-background text-foreground'
+          className={cn('bg-background text-foreground')}
           emptyText={labels.noMatches}
           onValueChange={onAccountChange}
           options={[
@@ -207,7 +252,10 @@ export function MailboxSidebar({
         />
       </div>
 
-      <nav aria-label={labels.folders} className='mt-4 space-y-1'>
+      <nav
+        aria-label={labels.folders}
+        className={cn('space-y-1', iconOnly ? 'mt-0' : route ? 'mt-3' : 'mt-4')}
+      >
         {inboxFolderItem
           ? renderFolderButton(
               inboxFolderItem.folder,
@@ -220,6 +268,8 @@ export function MailboxSidebar({
         <SidebarButton
           active={!folderId && !labelId && smartView === 'unread'}
           count={counts?.unread}
+          iconOnly={iconOnly}
+          route={route}
           icon={MailOpen}
           label={labels.unread}
           onClick={() => {
@@ -230,6 +280,8 @@ export function MailboxSidebar({
         />
         <SidebarButton
           active={!folderId && !labelId && smartView === 'starred'}
+          iconOnly={iconOnly}
+          route={route}
           icon={Star}
           label={labels.starred}
           onClick={() => {
@@ -243,7 +295,12 @@ export function MailboxSidebar({
       {accountId ? (
         accounts.length > 0 ? (
           <>
-            <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
+            <p
+              className={cn(
+                'mt-6 px-2.5 text-xs font-medium text-muted-foreground',
+                iconOnly && 'sr-only',
+              )}
+            >
               {labels.folders}
             </p>
             <nav aria-label={labels.folders} className='mt-2 space-y-1'>
@@ -256,7 +313,8 @@ export function MailboxSidebar({
                   folder.type === 'drafts' ? counts?.drafts : undefined,
                 ),
               )}
-              {visibleAccountFolderGroups.flatMap((group) =>
+              {/* The icon mode keeps the account's standard folders only. */}
+              {(iconOnly ? [] : visibleAccountFolderGroups).flatMap((group) =>
                 getMailFolderDisplayItems(
                   group.folders,
                   labels.folderNames,
@@ -288,9 +346,14 @@ export function MailboxSidebar({
               )}
             </nav>
           ) : null}
-          {accounts.length > 0 ? (
+          {accounts.length > 0 && !iconOnly ? (
             <>
-              <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
+              <p
+                className={cn(
+                  'mt-6 px-2.5 text-xs font-medium text-muted-foreground',
+                  iconOnly && 'sr-only',
+                )}
+              >
                 {labels.accounts}
               </p>
               <nav aria-label={labels.accounts} className='mt-2 space-y-1'>
@@ -357,13 +420,20 @@ export function MailboxSidebar({
       )}
       {customLabels.length > 0 ? (
         <>
-          <p className='mt-6 px-2.5 text-xs font-medium text-muted-foreground'>
+          <p
+            className={cn(
+              'mt-6 px-2.5 text-xs font-medium text-muted-foreground',
+              iconOnly && 'sr-only',
+            )}
+          >
             {labels.labels}
           </p>
           <nav aria-label={labels.labels} className='mt-2 space-y-1'>
             {customLabels.map((label) => (
               <SidebarButton
                 active={labelId === label.id}
+                iconOnly={iconOnly}
+                route={route}
                 color={label.color}
                 key={label.id}
                 label={label.name}
@@ -388,6 +458,10 @@ interface SidebarButtonProps {
   readonly icon?: LucideIcon;
   readonly label: string;
   readonly onClick: () => void;
+  /** Drawn on the route sidebar's colors. */
+  readonly route?: boolean;
+  /** Only the icon, with the name as a tooltip; a count becomes a dot. */
+  readonly iconOnly?: boolean;
 }
 
 function SidebarButton({
@@ -398,15 +472,23 @@ function SidebarButton({
   icon: Icon,
   label,
   onClick,
+  route = false,
+  iconOnly = false,
 }: SidebarButtonProps): ReactElement {
-  return (
+  const name = accountLabel ? `${label} — ${accountLabel}` : label;
+  const button = (
     <Button
-      aria-label={accountLabel ? `${label} — ${accountLabel}` : undefined}
+      aria-label={accountLabel || iconOnly ? name : undefined}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'w-full justify-start gap-2 text-left [&_svg]:text-muted-foreground',
+        route &&
+          'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:text-sidebar-foreground/70',
+        iconOnly && 'relative justify-center px-0',
         active
-          ? 'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent'
+          ? route
+            ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground hover:bg-sidebar-accent'
+            : 'bg-accent text-accent-foreground hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent'
           : 'font-normal',
       )}
       onClick={onClick}
@@ -420,15 +502,44 @@ function SidebarButton({
       ) : Icon ? (
         <Icon aria-hidden='true' />
       ) : null}
-      <span className='min-w-0 flex-1 truncate'>{label}</span>
-      {count ? (
-        <span
-          className='shrink-0 text-xs font-normal text-muted-foreground tabular-nums'
-          data-slot='mail-folder-count'
-        >
-          {count > 999 ? '999+' : count}
-        </span>
-      ) : null}
+      {iconOnly ? (
+        count ? (
+          <span
+            aria-hidden='true'
+            className='absolute top-1.5 right-1.5 size-1.5 rounded-full bg-destructive'
+            data-slot='mail-folder-dot'
+          />
+        ) : null
+      ) : (
+        <>
+          <span className='min-w-0 flex-1 truncate'>{label}</span>
+          {count ? (
+            <span
+              className='shrink-0 text-xs font-normal text-muted-foreground tabular-nums'
+              data-slot='mail-folder-count'
+            >
+              {count > 999 ? '999+' : count}
+            </span>
+          ) : null}
+        </>
+      )}
     </Button>
+  );
+  return iconOnly ? <WithTooltip label={name}>{button}</WithTooltip> : button;
+}
+
+/** Names an icon-only control beside it on hover and focus. */
+function WithTooltip({
+  label,
+  children,
+}: {
+  readonly label: string;
+  readonly children: ReactElement;
+}): ReactNode {
+  return (
+    <Tooltip>
+      <TooltipTrigger render={children} />
+      <TooltipContent side='right'>{label}</TooltipContent>
+    </Tooltip>
   );
 }

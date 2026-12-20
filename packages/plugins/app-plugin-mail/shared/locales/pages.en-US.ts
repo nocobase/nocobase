@@ -9,10 +9,11 @@ const pagesEnUS = {
   navigation: {
     mail: 'Mailboxes',
     mailTeam: 'Team mailboxes',
-    mailAccounts: 'My mailboxes',
+    mailAccounts: 'Mail settings',
     mailAccountsDescription:
       'Connect your mailboxes and manage signatures, templates and labels.',
     mailSettings: 'Mailboxes',
+    mailAdministration: 'Mail administration',
     mailSettingsDescription:
       'Mail Providers, every account’s status, sync and send logs.',
   },
@@ -56,11 +57,11 @@ const pagesEnUS = {
     workspace: {
       reauthorizationNotice:
         '{{addresses}} must be reconnected: it does not synchronize or send until then.',
-      reauthorize: 'Reconnect in My mailboxes',
+      reauthorize: 'Reconnect in Mail settings',
       needsReauthorization: 'Needs reauthorization',
     },
     accounts: {
-      title: 'My mailboxes',
+      title: 'Mail settings',
       description:
         'Connect your mailboxes to send and receive mail. Only you can see your mail; people with access to Team mailboxes can read it without changing it.',
       reauthorizationNotice:
@@ -315,7 +316,7 @@ const pagesEnUS = {
           step2:
             'Add an instance under mail.providers in config.yml as below and restart the application.',
           step3:
-            'Members connect with their own mailbox address and password in Personal settings › My mailboxes; no shared secret is stored here.',
+            'Members connect with their own mailbox address and password in Mailboxes › Mail settings; no shared secret is stored here.',
           prompt:
             'Add an IMAP / SMTP mail Provider to this NocoBase 3 application:\n- Add an instance under mail.providers in config.yml with type: imap-smtp\n- Fill in the imap and smtp host, port and secure settings of our mail service; keep certificate verification on\n- If the SMTP server does not keep sent mail, set sentCopyMode: client and sentFolder\nCheck that the configuration passes startup validation afterwards.',
         },
@@ -380,7 +381,7 @@ const pagesEnUS = {
         showRunsOf: 'Sync logs of {{address}}',
         noMatches: 'No accounts match these filters.',
         empty: 'No member has connected an account yet.',
-        note: 'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Personal settings › My mailboxes.',
+        note: 'Administrators cannot authorize or remove members’ accounts. A member reconnects their own account in Mailboxes › Mail settings.',
       },
       logs: {
         accountFilter: 'Account: {{address}}',
@@ -493,7 +494,7 @@ const pagesEnUS = {
           positiveInteger: 'Enter a whole number above 0.',
           range: 'Enter a whole number from {{min}} to {{max}}.',
           https: 'Enter a public address starting with https://.',
-          returnPage: 'Enter a path such as /main/me/mail, or a full address.',
+          returnPage: 'Enter a path such as /main/mail/accounts, or a full address.',
           tooLong: 'Enter at most {{max}} characters.',
           secretMissing:
             'No Client Secret is saved, so members cannot connect. Enter one.',

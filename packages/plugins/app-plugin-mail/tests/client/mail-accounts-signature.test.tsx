@@ -1963,7 +1963,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
   });
 });
 
-/** The personal My mailboxes page as an application composes it. */
+/** The Mail settings page as an application composes it. */
 function SettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-mail');
   const state = useMailAccountsSettings();

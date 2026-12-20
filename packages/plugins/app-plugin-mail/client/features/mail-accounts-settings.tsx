@@ -76,17 +76,17 @@ export function MailAccountsSettingsView<TExtra extends string>({
   const leaveDialog = useMailLeaveGuard(dirty);
 
   return (
-    <PageContainer>
+    <PageContainer className='h-full overflow-y-auto'>
       <PageHeader
         actions={headerActions}
-        title={t('pages.accounts.title', { defaultValue: 'My mailboxes' })}
+        title={t('pages.accounts.title', { defaultValue: 'Mail settings' })}
         description={t('pages.accounts.description', {
           defaultValue:
             'Connect your mailboxes to send and receive mail. Only you can see your mail; people with access to Team mailboxes can read it without changing it.',
         })}
       />
       <MailPageTabs
-        label={t('pages.accounts.title', { defaultValue: 'My mailboxes' })}
+        label={t('pages.accounts.title', { defaultValue: 'Mail settings' })}
         onChange={setTab}
         tabs={[
           ...MAIL_ACCOUNTS_TABS.filter(

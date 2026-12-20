@@ -36,13 +36,13 @@ const deDE: LocaleResource<typeof enUS> = {
     page: 'Seite {{page}} · {{pageSize}} pro Seite',
   },
   nav: {
-    myAccounts: 'Meine Postfächer',
+    myAccounts: 'E-Mail-Einstellungen',
     mail: 'Postfächer',
     unread_one: '{{count}} ungelesene Nachricht',
     unread_other: '{{count}} ungelesene Nachrichten',
     syncLogs: 'Protokolle synchronisieren',
     sendLogs: 'Protokolle senden',
-    devAccounts: 'Meine Postfächer',
+    devAccounts: 'E-Mail-Einstellungen',
   },
   actions: {
     refresh: 'Aktualisieren',
@@ -165,7 +165,7 @@ const deDE: LocaleResource<typeof enUS> = {
       forums: 'Foren',
     },
     noAccounts:
-      'Verbinden Sie unter „Meine Postfächer“ ein Postfach, um synchronisierte Nachrichten anzuzeigen.',
+      'Verbinden Sie unter „E-Mail-Einstellungen“ ein Postfach, um synchronisierte Nachrichten anzuzeigen.',
     empty: 'Keine Nachrichten stimmen mit dieser Postfachansicht überein.',
     emptyFolder: 'Keine Nachrichten in diesem Ordner.',
     selectMessage: 'Wählen Sie eine Nachricht aus, um sie zu lesen.',
