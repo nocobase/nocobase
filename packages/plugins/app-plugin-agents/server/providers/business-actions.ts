@@ -47,6 +47,9 @@ export function businessActions(
   for (const item of authz.resources.list()) {
     const resource = { type: 'resource', id: item.id };
     const surface = item.surface ?? 'app';
+    const pages = (item.usedOn ?? []).map((page) =>
+      typeof page === 'string' ? page : page.page,
+    );
     for (const [name, action] of Object.entries(item.actions)) {
       const reason = i18n(item.humanOnly ?? action.humanOnly);
       const title = i18n(action.title);
@@ -62,6 +65,7 @@ export function businessActions(
           ...(title ? { title } : {}),
           ...(description ? { description } : {}),
           ...(action.risk ? { risk: action.risk } : {}),
+          ...(pages.length ? { pages } : {}),
           ...(reason
             ? { grantable: false, reason }
             : surface !== 'settings' && action.agentDefault

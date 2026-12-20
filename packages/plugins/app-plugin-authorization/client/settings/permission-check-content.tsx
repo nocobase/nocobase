@@ -71,6 +71,7 @@ const SURFACE = 'inspector';
 export function PermissionCheckContent({
   t,
 }: Pick<ReturnType<typeof useTranslation>, 't'>): ReactElement {
+  const { i18n } = useTranslation();
   const authz = useAuthorizationClient();
   const api = useApiClient();
   const app = useClientApplication();
@@ -140,6 +141,7 @@ export function PermissionCheckContent({
               defaultValue: value.defaultValue ?? value.key,
             }),
       t: (key: string, values?: Record<string, unknown>) => t(key, values),
+      language: i18n.language,
     };
     return permissionWorkspace(
       catalog.data,
@@ -150,7 +152,7 @@ export function PermissionCheckContent({
       target,
       (surface) => tabs.some((tab) => tabOwnsSurface(tab.surfaces, surface)),
     );
-  }, [catalog.data, settings, app, t, target, tabs]);
+  }, [catalog.data, settings, app, t, i18n.language, target, tabs]);
   const extensionTabs = useMemo<readonly CheckExtensionTab[]>(() => {
     if (!catalog.data) return [];
     const resources = catalog.data.sections.flatMap((section) =>

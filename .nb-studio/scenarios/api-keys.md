@@ -77,7 +77,12 @@ function: Personal and system API keys
   {
     "key": "api-keys.system-key-users-summary",
     "title": "An administrator lets a system key view users",
-    "expected": "In the system key's System settings, selecting View users, the only operation Users offers a key, shows Users and Accounts & permissions as fully checked rather than partly, and no warning about assigning roles appears."
+    "expected": "In the system key's System settings, selecting View users, the only operation Users offers a key, shows Users as fully checked rather than partly, and no warning about assigning roles appears."
+  },
+  {
+    "key": "api-keys.permission-tags-wrap",
+    "title": "An owner reads a personal key's permissions on a phone",
+    "expected": "In Create and in the key's details at 390 px, Business operations and System settings list each module above its operations, which wrap by their own width; Human-only and Lapsed tags stay on one line beside their operation names, and the lapsed name stays struck through."
   },
   {
     "key": "api-keys.same-as-me-boundary",

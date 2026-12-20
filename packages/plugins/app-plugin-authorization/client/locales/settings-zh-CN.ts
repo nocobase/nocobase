@@ -585,7 +585,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     searchTab: '搜索当前选项卡',
     undo: '撤销',
     showIds: '显示权限 ID',
-    noSettingsPage: '无独立设置页的系统能力',
     noSettingsPageEntry: '无独立页面',
     pageNotOpen: '已开启操作，但该角色无法进入此页面。',
     openPage: '开启页面',

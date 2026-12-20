@@ -27,6 +27,7 @@ import {
   type SettingsMenuNode,
 } from '@nocobase/app-client';
 import { systemSettingsMenu } from '../../client/config/settings-menu.js';
+import { permissionPageCatalog } from '../../client/pages/settings/permission-catalog.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
@@ -630,6 +631,32 @@ describe('The default System settings menu', () => {
       resource: { type: 'page', id: 'settings.mcp' },
       action: 'access',
     });
+  });
+
+  it('lists System settings in the role editor in this menu’s order, the AI pages under AI', () => {
+    const routes = resolveAppClientContributions(contributions()).routes;
+    const leaves = (
+      nodes: readonly SettingsMenuNode[],
+    ): AppClientRegisteredRoute[] =>
+      nodes.flatMap((node) =>
+        node.kind === 'item'
+          ? [node.item.moduleRoute ?? node.item.route]
+          : node.kind === 'divider'
+            ? []
+            : leaves(node.children),
+      );
+    const entries = permissionPageCatalog(routes).settingsMenu ?? [];
+    expect(entries.map(({ route }) => route.id)).toEqual(
+      leaves(menu(routes)).map((route) => route.id),
+    );
+    const titled = (name: string) =>
+      entries
+        .find(({ route }) => route.name === name)
+        ?.parents?.map(({ title }) => title);
+    expect(titled('mcp')).toEqual([
+      find(routes, 'systemSettings.ai').navigation?.title,
+    ]);
+    expect(titled('settingsUsers')).toBeUndefined();
   });
 
   it('orders optional and custom categories by navigation.order without dividers', () => {

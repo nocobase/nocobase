@@ -313,7 +313,7 @@ Verify the rendered directory/detail/history pages and parameter read/save behav
 
 ## Page permission label upgrades
 
-Merge the application's route-name mappings in `client/pages/settings/page-permission-titles.ts` and the navigation adapter in `client/pages/settings/permission-catalog.ts`. Preserve the `pageTitles` and `pageCatalog` options passed to the authorization plugin in `client/plugins.ts`. The plugin resolves labels for the role editor. Keep custom fallback labels for pages without navigation or breadcrumb titles, including overlays. Add missing English and Chinese translations under the existing keys. Keep route names, page IDs, grants and policies unchanged.
+Merge the application's route-name mappings in `client/pages/settings/page-permission-titles.ts` and the navigation adapter in `client/pages/settings/permission-catalog.ts`, including its `settingsMenu`, which keeps the role editor's System settings in the order and submenus of `client/config/settings-menu.ts`. Preserve the `pageTitles` and `pageCatalog` options passed to the authorization plugin in `client/plugins.ts`. The plugin resolves labels for the role editor. Keep custom fallback labels for pages without navigation or breadcrumb titles, including overlays. Add missing English and Chinese translations under the existing keys. Keep route names, page IDs, grants and policies unchanged.
 
 Reconcile `tests/client/page-permission-titles.test.ts` and check the application's resolved routes in both languages. Verify the role editor shows the intended labels and Permission check reports no untitled pages. Follow [the authorization upgrade](authorization-upgrade.md#3-preserve-editor-customizations) for action descriptions and scope labels.
 

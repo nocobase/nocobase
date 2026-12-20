@@ -1335,7 +1335,7 @@ describe('the role permission editor', () => {
     ).toBeVisible();
   });
 
-  it('aligns Business operations in the same four-column grid as System settings and spans wide labels across two columns', () => {
+  it('wraps operations by their own width and keeps each tag on one line', () => {
     const mail: PermissionObject = {
       id: 'mail',
       label: 'Team mail',
@@ -1344,6 +1344,7 @@ describe('the role permission editor', () => {
         {
           id: 'mail/process',
           label: 'Process (mark read, star, archive)',
+          risk: 'sensitive',
         },
       ],
     };
@@ -1359,14 +1360,81 @@ describe('the role permission editor', () => {
       />,
     );
     const list = document.querySelector('[data-slot="permission-actions"]');
-    expect(list).toHaveClass(
-      'grid',
-      'grid-cols-2',
-      '@min-[30rem]/list:grid-cols-4',
+    expect(list).toHaveClass('flex', 'flex-wrap');
+    expect(list).not.toHaveClass('grid');
+    expect(list?.querySelectorAll(':scope > li')).toHaveLength(2);
+    expect(screen.getByText('Sensitive')).toHaveClass(
+      'shrink-0',
+      'whitespace-nowrap',
     );
-    const items = list?.querySelectorAll(':scope > li');
-    expect(items).toHaveLength(2);
-    expect(items?.[0]).not.toHaveClass('@min-[30rem]/list:col-span-2');
-    expect(items?.[1]).toHaveClass('@min-[30rem]/list:col-span-2');
+  });
+
+  it('lists settings pages flat, each under its submenu or module, and finds them by it', async () => {
+    const user = userEvent.setup();
+    const page = (
+      id: string,
+      label: string,
+      parentPath?: readonly string[],
+    ): PermissionSettingsPage => ({
+      id,
+      label,
+      ...(parentPath ? { parentPath } : {}),
+      objects: [
+        {
+          id: `page:${id}`,
+          label,
+          actions: [{ id: `${id}/open`, label: 'Open page', view: true }],
+        },
+      ],
+    });
+    render(
+      <Editor
+        initial={{ menus: [], grants: {} }}
+        settings={[
+          page('users', 'Users'),
+          page('roles', 'Roles', ['Roles & permissions']),
+          page('providers', 'Providers', ['AI']),
+          page('mcp', 'MCP', ['AI']),
+        ]}
+      />,
+    );
+    // No category bars: one table, its head filled, in the order given.
+    expect(
+      screen.queryByRole('checkbox', { name: /^All operations in / }),
+    ).toBeNull();
+    const head = document.querySelector(
+      '[data-slot="permission-settings-table"] > [aria-hidden]',
+    );
+    expect(head).not.toHaveClass('bg-transparent');
+    const rows = [
+      ...document.querySelectorAll('[data-slot="permission-settings-page"]'),
+    ];
+    expect(rows.map((row) => row.querySelector('h3')?.textContent)).toEqual([
+      'Users',
+      'Roles',
+      'Providers',
+      'MCP',
+    ]);
+    // The line above it repeats the frame's while the head is hidden.
+    expect(rows[0]).toHaveClass('border-t-0');
+    expect(rows[1]).not.toHaveClass('border-t-0');
+    const parents = (row: Element) =>
+      row.querySelector('[data-slot="permission-settings-parent"]')
+        ?.textContent;
+    expect(rows.map(parents)).toEqual([
+      undefined,
+      'Roles & permissions',
+      'AI',
+      'AI',
+    ]);
+    await user.type(
+      screen.getByRole('textbox', { name: 'Search this tab' }),
+      'AI',
+    );
+    expect(
+      [
+        ...document.querySelectorAll('[data-slot="permission-settings-page"]'),
+      ].map((row) => row.querySelector('h3')?.textContent),
+    ).toEqual(['Providers', 'MCP']);
   });
 });

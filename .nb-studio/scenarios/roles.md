@@ -30,8 +30,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.settings-group-toggle",
-    "title": "An administrator turns a whole settings group on and then off again",
-    "expected": "Clicking the Accounts & permissions group checkbox turns on every operation except sensitive and high-risk ones, which still need their own confirmation, and the group then shows as fully checked; clicking it again clears every operation in the group. A read-only System administrator holding every permission sees Restriction rules and Accounts & permissions fully checked, not partly.",
+    "title": "An administrator turns all of a settings module's operations on and then off again",
+    "expected": "In System settings, clicking the checkbox beside Users turns on every Users operation except sensitive and high-risk ones, which still need their own confirmation, and the module then shows as fully checked; clicking it again clears every Users operation. A read-only System administrator holding every permission sees Restriction rules and every other module fully checked, not partly.",
     "permission": true
   },
   {
@@ -175,7 +175,7 @@ function: Roles and permission inspection
   {
     "key": "roles.editor-layout",
     "title": "An administrator scans a role's permissions on a desktop and on a phone",
-    "expected": "No tab, module, group or save bar shows a count. Page access lists Menu pages and Other pages, both unfolded, each folding with its chevron; Home is checked, cannot be changed and is tagged Everyone, and each page whose objects have operations links to Adjust operations, which opens Business operations at that module with its group unfolded. Business operations lists each module beside its operations at 1440 px, with View first and its data scope right beside it. System settings shows Module, Enter page and Operations columns at 1440 px, with an Enter page switch for each module that has a page of its own and a dash for one that has none, and its actions in four aligned columns; at 390 px each module stacks with its switch beside its title and its actions in two columns. Selecting a whole module whose operations need a sensitive View says once that they stay off, with one button that turns that View on. Show permission IDs adds each ID under its title in all three tabs."
+    "expected": "No tab, module, group or save bar shows a count. Page access lists Menu pages and Other pages, both unfolded, each folding with its chevron; Home is checked, cannot be changed and is tagged Everyone, and each page whose objects have operations links to Adjust operations, which opens Business operations at that module with its group unfolded. Business operations lists each module beside its operations at 1440 px, with View first and its data scope right beside it. System settings shows Module, Enter page and Operations columns at 1440 px, with an Enter page switch for each module that has a page of its own and a dash for one that has none, the Enter page title on one line, and each module's actions side by side, wrapping onto the next line only when the row is full, with no action name or Sensitive or High risk tag broken across lines; at 390 px each module stacks with its switch beside its title and its actions wrapping below it. Selecting a whole module whose operations need a sensitive View says once that they stay off, with one button that turns that View on. Show permission IDs adds each ID under its title in all three tabs."
   },
   {
     "key": "roles.blocked-requirement-visible",
@@ -185,7 +185,7 @@ function: Roles and permission inspection
   {
     "key": "roles.checkbox-states",
     "title": "An administrator tells checked, partly checked and locked permissions apart",
-    "expected": "In System settings, a fully selected module shows a check, a partly selected module or group shows a dash, and boxes that cannot be changed, such as every box of the read-only System administrator, are grey with a grey check and a not-allowed cursor. Group bars read as small muted capitals above bold module names, both left-aligned, with each group's chevron right after its title."
+    "expected": "In System settings, a fully selected module shows a check, a partly selected module shows a dash, and boxes that cannot be changed, such as every box of the read-only System administrator, are grey with a grey check and a not-allowed cursor. In Business operations, group bars read as small muted capitals above bold module names, both left-aligned, with each group's chevron right after its title."
   },
   {
     "key": "roles.unrestricted-description",
@@ -207,8 +207,13 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-page-access",
     "title": "An administrator grants System settings actions without the page",
-    "expected": "A settings module whose actions are on while its Enter page switch is off shows a warning under its actions with Open the page, which turns the switch on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only.",
+    "expected": "A settings module whose actions are on while its Enter page switch is off shows a warning under its actions with Open the page, which turns the switch on and clears the warning; a resource that works without its page shows No page needed instead of a warning; Data rules is its own row, so granting only data rules never asks to open Roles; capabilities without a settings page are listed last with actions only and a dash in Enter page, which reads No page of its own on a phone.",
     "permission": true
+  },
+  {
+    "key": "roles.settings-flat-list",
+    "title": "An administrator finds a System settings permission where the settings menu puts it",
+    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default Data Scope, Sharing Rules and Restriction Rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
   },
   {
     "key": "roles.data-rule-hints",
@@ -233,6 +238,11 @@ function: Roles and permission inspection
     "title": "Only an unrestricted administrator is offered Permission check from Members",
     "expected": "The root administrator sees Check permissions beside each member and it opens Permission check with that user picked; an administrator who may assign the role but is not unrestricted sees no such link.",
     "permission": true
+  },
+  {
+    "key": "roles.list-full-names",
+    "title": "An administrator reads full role names in the role list",
+    "expected": "At 1440 px the role list shows System administrator in full on its first line, with its key and the All permissions badge together on the line below; a protected role shows its Protected badge there too."
   },
   {
     "key": "roles.phone-list",

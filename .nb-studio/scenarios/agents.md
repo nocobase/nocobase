@@ -11,6 +11,17 @@ function: Agent configuration and runs
     "permission": true
   },
   {
+    "key": "agents.action-editor-layout",
+    "title": "An administrator reviews an agent's custom actions in its panel",
+    "expected": "In the agent's action settings, Business operations, System settings and each portal tab list modules with their operations wrapping by their own width inside the panel, without cut-off names or tags broken across lines."
+  },
+  {
+    "key": "agents.action-settings-menu-order",
+    "title": "A person who manages agents finds an agent's System settings action where the settings menu puts it",
+    "expected": "In the agent's custom actions, System settings lists modules in the order of the System settings menu, the same as the role editor: AI pages show AI in small grey text above their names, the Roles & permissions pages show Roles & permissions above theirs, and searching AI lists every AI page. An administrator and a member who may manage agents but not Skills see the same rows, Skills included under AI. Actions only people may take stay listed and disabled.",
+    "permission": true
+  },
+  {
     "key": "agents.mail-access",
     "title": "An operator lets an agent inspect mail settings",
     "expected": "The agent can list and read the mail settings overview only while both the agent and the operator have read access. Removing the grant blocks a previously available command. The agent cannot retry an administrator’s mail job.",

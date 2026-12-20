@@ -97,8 +97,16 @@ export interface PermissionSettingsPage {
   /** The internal ids shown with "Show permission IDs", such as the page id it opens. */
   readonly code?: string | undefined;
   readonly description?: string | undefined;
-  /** The settings category it is listed under, such as Account and permissions. */
+  /**
+   * A heading row to list it under. System settings lists its pages flat, in menu order, so only an editor that groups
+   * its pages itself sets one.
+   */
   readonly group?: string | undefined;
+  /**
+   * Where the page sits in the settings menu: the submenus above it, such as `AI`, and the module whose tab it is, such as
+   * `Roles & permissions`, outermost first. A top-level page has none.
+   */
+  readonly parentPath?: readonly string[] | undefined;
   /** The settings objects the page uses; several are listed under their own labels. */
   readonly objects: readonly PermissionObject[];
   /**

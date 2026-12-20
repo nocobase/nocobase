@@ -7,7 +7,7 @@ import {
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
-import type { useTranslation } from '@nocobase/i18n/client';
+import { useTranslation } from '@nocobase/i18n/client';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import {
   type AuthorizationOptionsResponse,
@@ -180,6 +180,7 @@ export function useRoleForm(
   { validate }: RoleFormOptions = {},
 ): RoleFormModel {
   const { key } = useParams();
+  const { i18n } = useTranslation();
   const app = useClientApplication();
   const authz = useAuthorizationClient();
   const toaster = useToaster();
@@ -295,13 +296,14 @@ export function useRoleForm(
                       defaultValue: value.defaultValue ?? value.key,
                     }),
               t: (key, values) => t(key, values),
+              language: i18n.language,
             },
             settings.workspace,
             'role',
             ownedSurface,
           )
         : undefined,
-    [options.data, app, settings, t, ownedSurface],
+    [options.data, app, settings, t, i18n.language, ownedSurface],
   );
   const loaded = useMemo(
     () => (workspace ? draftFromGrants(originalGrants, workspace) : undefined),
