@@ -10,7 +10,7 @@ permissions.json     field × column → hide / read / edit / req
 locales/<lang>.json  texts: node.<key>, field.<name>, option.<name>.<value>, help.<name>…
 ```
 
-Keep Markdown notes at the package root or under `docs/` and supporting assets under `assets/`. Directory checks read text files only. A root image such as `diagram.png` is also ignored when supplied directly. Additional definition files and extension directories require a registered handler. If one is missing, `FEATURE_UNAVAILABLE` identifies the file at line 1, column 1 with an empty JSON Pointer.
+Keep Markdown notes at the package root or under `docs/` and supporting assets under `assets/`. Directory checks read text files only. A root image such as `diagram.png` is also ignored when supplied directly. The checker recognizes built-in files even when they are not listed above. For files it cannot match to a built-in format or a registered extension, `FEATURE_UNAVAILABLE` identifies the file at line 1, column 1 with an empty JSON Pointer.
 
 > Note: `notifications.json`, custom step pages (`steps/<key>.tsx`), `components/ui/*.tsx`, and commercial `flow.json` options such as `onEmpty: "admin"` require the commercial extension (see its companion Skill).
 

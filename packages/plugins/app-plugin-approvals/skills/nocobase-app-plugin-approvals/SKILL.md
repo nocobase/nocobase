@@ -22,6 +22,8 @@ Each approval lives in `approvals/<key>/`:
 - `locales/*.json`: localized names and labels.
 - `tests/**/*.test.json`: offline package tests executed via `nocobase approvals test`.
 
+When updating an existing flow, leave its extensions unchanged.
+
 ## Community vs Pro boundaries
 
 Community definitions come from imports. Editing a definition in the designer, through an agent or with `push` requires Pro; the `flows/manage` permission decides who may. Reserve this high-risk permission for system administrators because imported code can access business data with system privileges. In either edition, imports only create candidates that an administrator activates, and developers can assign people on an unfrozen version.

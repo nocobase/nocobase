@@ -2,4 +2,4 @@
 '@nocobase/app-plugin-approvals': patch
 ---
 
-Use document-based examples for Community approvals and clarify how existing approval packages remain compatible.
+Remove hook authoring guidance from the Community approvals Skill and make its examples work without hooks.
