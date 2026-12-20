@@ -6,6 +6,12 @@ Start with the [shared files](recipes.md). Replace matching files and add the fi
 
 The shared title field holds the room and time as a short description. Add separate date fields if the request calls for them.
 
+**`approval.json`**
+
+```json
+{ "name": "Room booking", "title": "{{title}}", "summary": ["title"] }
+```
+
 **`tests/room.test.json`**
 
 ```json
