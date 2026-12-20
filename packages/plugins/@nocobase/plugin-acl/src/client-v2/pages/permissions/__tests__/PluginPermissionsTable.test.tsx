@@ -131,6 +131,30 @@ describe('PluginPermissionsTable', () => {
     });
   });
 
+  it.each([['pm'], ['!pm'], ['pm', '!pm'], []].map((rules) => ({ rules })))(
+    'excludes the install permission from the table and preserves $rules on bulk edits',
+    async ({ rules }) => {
+      state.settings = [
+        { key: 'plugin-manager', title: 'Plugin manager', aclSnippet: 'pm' },
+        { key: 'logger', title: 'Logger', aclSnippet: 'pm.logger' },
+      ];
+      state.aclSnippets = ['pm', 'pm.logger', 'pm'];
+      const initial = ['pm.*', '!pm.offline', ...rules];
+      state.roleSnippets = initial;
+      render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: initial }} />);
+      expect(screen.queryByTestId('row-plugin-manager')).toBeNull();
+      const all = screen.getByRole('checkbox', { name: 'Allow access' });
+      expect(all).toBeChecked();
+      fireEvent.click(all);
+      await waitFor(() => expect(all).not.toBeChecked());
+      expect(state.roleSnippets).toEqual([...initial, '!pm.logger']);
+      fireEvent.click(all);
+      await waitFor(() => expect(all).toBeChecked());
+      expect(state.roleSnippets).toEqual(initial);
+      expect(state.setSystemSnippet).not.toHaveBeenCalled();
+    },
+  );
+
   it('edits UI templates as one permission for the row and bulk selection', async () => {
     const aclSnippet = 'pm.ui-templates.templates';
     state.settings = [

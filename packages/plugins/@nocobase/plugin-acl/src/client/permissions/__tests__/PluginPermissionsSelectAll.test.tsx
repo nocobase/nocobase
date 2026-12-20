@@ -45,21 +45,26 @@ const savedExclusions = ['!pm.mobile-client', '!pm.mobile-client.interface', '!p
 
 it.each([
   { name: 'only unregistered exclusions', rules: ['pm', ...savedExclusions], checked: true },
-  { name: 'plugin manager disabled', rules: ['!pm'], checked: false },
-  { name: 'plugin manager excluded by its row', rules: ['pm', '!pm', ...savedExclusions], checked: false },
+  { name: 'plugin manager disabled', rules: ['!pm'], checked: true },
+  { name: 'plugin manager excluded by its row', rules: ['pm', '!pm', ...savedExclusions], checked: true },
   { name: 'mobile disabled', rules: ['pm', '!pm.mobile', ...savedExclusions], checked: false },
 ])('uses registered permissions for Select all with $name', async ({ rules, checked }) => {
   const all = renderTable(['pm.*', ...rules]);
   expect(all).toHaveProperty('checked', checked);
   fireEvent.click(all);
-  await waitFor(() => expect(checked ? api.add : api.remove).toHaveBeenCalledWith({ values: ['!pm', '!pm.mobile'] }));
+  await waitFor(() => expect(checked ? api.add : api.remove).toHaveBeenCalledWith({ values: ['!pm.mobile'] }));
+});
+
+it('disables bulk selection when only the install permission is registered', () => {
+  expect(renderTable(['pm.*', 'pm'], ['pm'])).toBeDisabled();
+  expect(screen.queryByText('pm')).toBeNull();
 });
 
 it('counts a saved exclusion again when its plugin is registered', async () => {
   const all = renderTable(['pm.*', 'pm', ...savedExclusions], ['pm', 'pm.mobile', 'pm.mobile-client']);
   expect(all).toHaveProperty('checked', false);
   fireEvent.click(all);
-  await waitFor(() => expect(api.remove).toHaveBeenCalledWith({ values: ['!pm', '!pm.mobile', '!pm.mobile-client'] }));
+  await waitFor(() => expect(api.remove).toHaveBeenCalledWith({ values: ['!pm.mobile', '!pm.mobile-client'] }));
 });
 
 it('requires the system permission even if no registered entry is excluded', () => {
