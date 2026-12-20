@@ -7,7 +7,9 @@ import {
 } from '@nocobase/app-client/plugins';
 import {
   CircleCheckBig,
+  FilePlus,
   FolderKanban,
+  Library,
   Inbox,
   Plus,
   Send,
@@ -15,6 +17,7 @@ import {
 } from 'lucide-react';
 
 const workspaceList = () => import('./pages/workspace/workspace-list.js');
+const libraryDocuments = () => import('./pages/library/library-documents.js');
 
 const routes: AppClientRouteContribution = defineAppRoutes([
   {
@@ -90,6 +93,47 @@ const routes: AppClientRouteContribution = defineAppRoutes([
         path: ':requestId',
         breadcrumb: { title: 'workspaceRequestTitle' },
         componentLoader: () => import('./pages/workspace/workspace-request.js'),
+      },
+    ],
+  },
+  {
+    // A module whose sidebar draws navigation from its data (`sidebar.contentLoader`): a folder tree and labels take the
+    // place of the menu built from its children, while Back, the primary action and the footer shortcut stay the
+    // shell's. The shell loads the content only once the viewer enters the library.
+    name: 'library',
+    path: '/routes-library',
+    auth: 'required',
+    authz: pageAccess('library'),
+    navigation: { title: 'libraryTitle', icon: Library },
+    breadcrumb: { title: 'libraryTitle' },
+    sidebar: {
+      primaryAction: { routeId: 'library-new' },
+      footerItems: [{ routeId: 'exampleSettings', icon: Settings2 }],
+      contentLoader: () => import('./pages/library/library-sidebar.js'),
+    },
+    componentLoader: () => import('./pages/library/library-layout.js'),
+    children: [
+      {
+        name: 'library-new',
+        path: 'new',
+        navigation: {
+          title: 'libraryNew',
+          icon: FilePlus,
+          visibility: 'optional',
+        },
+        componentLoader: () => import('./pages/library/library-new.js'),
+      },
+      {
+        name: 'library-folder',
+        path: 'folders/:folderId',
+        breadcrumb: { title: 'libraryFolder' },
+        componentLoader: libraryDocuments,
+      },
+      {
+        name: 'library-label',
+        path: 'labels/:labelId',
+        breadcrumb: { title: 'libraryLabel' },
+        componentLoader: libraryDocuments,
       },
     ],
   },

@@ -36,6 +36,28 @@ const frFR: LocaleResource<typeof enUS> = {
   workspaceNew: 'Nouvelle demande',
   workspaceNewDescription:
     "L'action principale de la barre latérale du bureau des demandes ouvre cette page.",
+  libraryTitle: 'Bibliothèque de documents',
+  libraryNavigation: 'Dossiers et étiquettes de la bibliothèque',
+  libraryFolders: 'Dossiers',
+  libraryLabels: 'Étiquettes',
+  libraryFolderProjects: 'Projets',
+  libraryFolderWebsite: 'Site web',
+  libraryFolderMobile: 'Application mobile',
+  libraryFolderContracts: 'Contrats',
+  libraryFolderArchive: 'Archives',
+  libraryLabelUrgent: 'Urgent',
+  libraryLabelReview: 'En relecture',
+  libraryLabelFinance: 'Finances',
+  libraryFolder: 'Dossier',
+  libraryLabel: 'Étiquette',
+  libraryDescription:
+    'Documents d’exemple. Les dossiers et étiquettes de la barre latérale proviennent des données de la bibliothèque, pas des routes.',
+  libraryDocument: 'Document n° {{id}}',
+  libraryEmpty: 'Aucun document ici pour le moment.',
+  libraryMissing: 'Ce dossier ou cette étiquette n’existe pas.',
+  libraryNew: 'Nouveau document',
+  libraryNewDescription:
+    'L’action principale de la barre latérale de la bibliothèque de documents ouvre cette page.',
 };
 
 export default frFR;

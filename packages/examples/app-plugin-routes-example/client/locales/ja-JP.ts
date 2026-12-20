@@ -36,6 +36,28 @@ const jaJP: LocaleResource<typeof enUS> = {
   workspaceNew: '新規リクエスト',
   workspaceNewDescription:
     'リクエストデスクのサイドバーのメインアクションでこのページが開きます。',
+  libraryTitle: 'ドキュメントライブラリ',
+  libraryNavigation: 'ライブラリのフォルダとラベル',
+  libraryFolders: 'フォルダ',
+  libraryLabels: 'ラベル',
+  libraryFolderProjects: 'プロジェクト',
+  libraryFolderWebsite: 'ウェブサイト',
+  libraryFolderMobile: 'モバイルアプリ',
+  libraryFolderContracts: '契約',
+  libraryFolderArchive: 'アーカイブ',
+  libraryLabelUrgent: '緊急',
+  libraryLabelReview: 'レビュー中',
+  libraryLabelFinance: '経理',
+  libraryFolder: 'フォルダ',
+  libraryLabel: 'ラベル',
+  libraryDescription:
+    'サンプルのドキュメントです。サイドバーのフォルダとラベルはルートではなくライブラリのデータから表示されます。',
+  libraryDocument: 'ドキュメント #{{id}}',
+  libraryEmpty: 'まだドキュメントはありません。',
+  libraryMissing: 'このフォルダまたはラベルは存在しません。',
+  libraryNew: '新規ドキュメント',
+  libraryNewDescription:
+    'ドキュメントライブラリのサイドバーのメインアクションでこのページが開きます。',
 };
 
 export default jaJP;

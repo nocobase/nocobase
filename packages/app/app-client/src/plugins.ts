@@ -287,6 +287,21 @@ export interface AppClientRouteSidebarLink {
   readonly icon?: MenuIcon;
 }
 
+/** What the shell passes to the component a route sidebar's `contentLoader` loads. */
+export interface AppClientRouteSidebarContentProps {
+  /** The id of the route whose sidebar is showing, such as `@nocobase/app-plugin-mail:mail`. */
+  readonly routeId: string;
+  /** Whether the desktop sidebar is collapsed to icons; always `false` in the mobile drawer. */
+  readonly collapsed: boolean;
+  /** Closes the mobile drawer, for example after the viewer picks an entry; does nothing on desktop. */
+  readonly closeMobile: () => void;
+}
+
+/** Lazily loads a route sidebar's content component, like a route's `componentLoader`. */
+export type AppClientRouteSidebarContentLoader = () => Promise<{
+  readonly default: ComponentType<AppClientRouteSidebarContentProps>;
+}>;
+
 /**
  * An independent left sidebar for a route subtree, like System settings: inside it the shell swaps the main menu for a
  * menu built from the route's children, with the way back above it. Declare `sidebar: true` for the menu alone.
@@ -298,6 +313,13 @@ export interface AppClientRouteSidebar {
   readonly footerItems?: readonly AppClientRouteSidebarLink[];
   /** Replaces the way back's label, which defaults to the shell's "Back". */
   readonly backLabel?: MenuTitle;
+  /**
+   * Lazily loads a component that replaces the menu built from the route's children, for navigation drawn from data,
+   * such as mail folders and labels, a conversation history or a document tree. The way back, `primaryAction`,
+   * `footerItems`, the collapsed state and the mobile drawer stay the shell's. The shell calls it only once the viewer
+   * enters the route's subtree.
+   */
+  readonly contentLoader?: AppClientRouteSidebarContentLoader;
 }
 
 export interface AppClientRoutePageDefinition {
@@ -2008,6 +2030,12 @@ function normalizeRouteSidebar(
     value.footerItems;
   if (footerItems !== undefined && !Array.isArray(footerItems))
     throw new Error(`Client route "${id}" sidebar footerItems must be a list.`);
+  const contentLoader: AppClientRouteSidebarContentLoader | undefined =
+    value.contentLoader;
+  if (contentLoader !== undefined && typeof contentLoader !== 'function')
+    throw new Error(
+      `Client route "${id}" sidebar contentLoader must be a function.`,
+    );
   return Object.freeze({
     ...(value.primaryAction !== undefined
       ? { primaryAction: link(value.primaryAction, 'primaryAction') }
@@ -2022,6 +2050,7 @@ function normalizeRouteSidebar(
         }
       : {}),
     ...(value.backLabel !== undefined ? { backLabel: value.backLabel } : {}),
+    ...(contentLoader !== undefined ? { contentLoader } : {}),
   });
 }
 

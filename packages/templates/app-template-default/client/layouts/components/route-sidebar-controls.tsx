@@ -1,12 +1,26 @@
-import { resolveMenuIcon, resolveMenuTitle } from '@nocobase/app-client';
+import {
+  resolveMenuIcon,
+  resolveMenuTitle,
+  useNavigationSelectionValue,
+} from '@nocobase/app-client';
 import type {
   AppClientRegisteredRoute,
   AppClientRouteIcon,
+  AppClientRouteSidebarContentLoader,
+  AppClientRouteSidebarContentProps,
   AppClientRouteSidebarLink,
 } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Plus } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import { Plus, RefreshCw, RotateCw } from 'lucide-react';
+import {
+  Suspense,
+  use,
+  useCallback,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 import { Link, matchPath, useLocation } from 'react-router';
 
 import {
@@ -15,6 +29,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSkeleton,
   useSidebar,
 } from '#components/ui/sidebar';
 
@@ -24,6 +39,7 @@ import {
   useRouteTree,
 } from '../../routing/route-context.js';
 import {
+  declaredNavigationKey,
   findRouteById,
   routeKey,
   selectedNavigationId,
@@ -149,8 +165,12 @@ export function RouteSidebarFooterItems({
     () => resolved.map(({ target }) => ({ route: target, children: [] })),
     [resolved],
   );
+  // A page may name the entry to highlight (`useNavigationSelection`), as the menu above does.
+  const declaredSelection = useNavigationSelectionValue();
   if (resolved.length === 0) return null;
-  const selectedKey = selectedNavigationId(routes, pathname, undefined, items);
+  const selectedKey =
+    declaredNavigationKey(items, declaredSelection, sidebarRoute.packageName) ??
+    selectedNavigationId(routes, pathname, undefined, items);
   return (
     <div
       className='app-navigation shrink-0 border-t border-sidebar-border'
@@ -171,6 +191,172 @@ export function RouteSidebarFooterItems({
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>
+    </div>
+  );
+}
+
+type RouteSidebarContentModule = Awaited<
+  ReturnType<AppClientRouteSidebarContentLoader>
+>;
+
+// One successful load per loader for the page's lifetime: re-rendering the layout or coming back to the route reuses the
+// module, so its component keeps its identity and the content is never remounted.
+const contentModules = new WeakMap<
+  AppClientRouteSidebarContentLoader,
+  Promise<RouteSidebarContentModule>
+>();
+
+function loadContentModule(
+  loader: AppClientRouteSidebarContentLoader,
+): Promise<RouteSidebarContentModule> {
+  let module = contentModules.get(loader);
+  if (!module) {
+    // Through a promise, so a loader that throws instead of rejecting fails the same way.
+    module = Promise.resolve().then(loader);
+    contentModules.set(loader, module);
+  }
+  return module;
+}
+
+/**
+ * Drops a failed load once the error boundary has caught it, so the next attempt loads again. Dropping it as soon as it
+ * rejects would let Suspense's re-render start a new load before the boundary sees the failure, retrying forever.
+ */
+function forgetContentModule(
+  loader: AppClientRouteSidebarContentLoader,
+  module: Promise<RouteSidebarContentModule>,
+): void {
+  if (contentModules.get(loader) === module) contentModules.delete(loader);
+}
+
+/** Suspends until the content's module has loaded, then renders its component. */
+function LoadedRouteSidebarContent({
+  module,
+  ...props
+}: AppClientRouteSidebarContentProps & {
+  readonly module: Promise<RouteSidebarContentModule>;
+}): ReactElement {
+  const { default: Content } = use(module);
+  return <Content {...props} />;
+}
+
+/**
+ * In place of content that failed to load or render: what happened, and a way to try again without leaving. Once a
+ * retry failed too it also offers a full reload, because a browser may keep answering a failed module import from its
+ * module map without fetching it again, as the page's own load error does.
+ */
+function RouteSidebarContentError({
+  onRetry,
+  retried,
+}: {
+  readonly onRetry: () => void;
+  readonly retried: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const retry = t('status.retry', { defaultValue: 'Retry' });
+  const reload = t('status.reloadPage', { defaultValue: 'Reload page' });
+  return (
+    <SidebarGroup role='alert'>
+      <p className='px-2 pb-2 text-sm text-muted-foreground group-data-[collapsible=icon]:hidden'>
+        {retried
+          ? t('status.retryFailedDescription', {
+              defaultValue:
+                'It still could not be loaded. Reloading the whole page may help; unsaved changes on this page may be lost.',
+            })
+          : t('navigation.contentFailed', {
+              defaultValue: 'Unable to load this navigation.',
+            })}
+      </p>
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            onClick={onRetry}
+            tooltip={{ children: retry, role: 'tooltip', sideOffset: 8 }}
+          >
+            <RotateCw />
+            <span>{retry}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+        {retried ? (
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={() => window.location.reload()}
+              tooltip={{ children: reload, role: 'tooltip', sideOffset: 8 }}
+            >
+              <RefreshCw />
+              <span>{reload}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ) : null}
+      </SidebarMenu>
+    </SidebarGroup>
+  );
+}
+
+function RouteSidebarContentSkeleton(): ReactElement {
+  return (
+    <SidebarGroup aria-busy='true'>
+      <SidebarMenu>
+        {Array.from({ length: 4 }, (_, index) => (
+          <SidebarMenuItem key={index}>
+            <SidebarMenuSkeleton showIcon />
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
+    </SidebarGroup>
+  );
+}
+
+/**
+ * The route sidebar's own content (`sidebar.contentLoader`) in place of the menu built from the route's children: the
+ * module draws navigation from its data, and learns whether the desktop sidebar is collapsed and how to close the
+ * phone's drawer.
+ */
+export function RouteSidebarContent({
+  sidebarRoute,
+  contentLoader,
+}: {
+  readonly sidebarRoute: AppClientRegisteredRoute;
+  readonly contentLoader: AppClientRouteSidebarContentLoader;
+}): ReactElement {
+  const { state, isMobile, setOpenMobile } = useSidebar();
+  // This mount's load, held outside the Suspense boundary: re-rendering after it settles reuses it, so a failure reaches
+  // the error boundary instead of starting another load. The layout keys this component by route, so leaving and
+  // entering the route again starts from the cache.
+  const [module, setModule] = useState(() => loadContentModule(contentLoader));
+  const [retried, setRetried] = useState(false);
+  const collapsed = state === 'collapsed' && !isMobile;
+  const closeMobile = useCallback(() => {
+    if (isMobile) setOpenMobile(false);
+  }, [isMobile, setOpenMobile]);
+  return (
+    <div
+      className='flex min-h-0 flex-1 flex-col'
+      data-route-sidebar-content={sidebarRoute.id}
+    >
+      {/* A content that fails to load or render leaves Back, the primary action and the footer usable. */}
+      <ErrorBoundary
+        resetKeys={[module]}
+        onError={() => forgetContentModule(contentLoader, module)}
+        fallbackRender={() => (
+          <RouteSidebarContentError
+            retried={retried}
+            onRetry={() => {
+              setRetried(true);
+              setModule(loadContentModule(contentLoader));
+            }}
+          />
+        )}
+      >
+        <Suspense fallback={<RouteSidebarContentSkeleton />}>
+          <LoadedRouteSidebarContent
+            module={module}
+            routeId={sidebarRoute.id}
+            collapsed={collapsed}
+            closeMobile={closeMobile}
+          />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

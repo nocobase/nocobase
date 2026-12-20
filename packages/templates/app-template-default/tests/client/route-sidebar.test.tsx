@@ -15,6 +15,8 @@ import {
   resolveAppClientContributions,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRegisteredRoute,
+  type AppClientRouteSidebarContentLoader,
+  type AppClientRouteSidebarContentProps,
 } from '@nocobase/app-client/plugins';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -96,6 +98,8 @@ interface RouteOptions {
   readonly guardedDemo?: boolean;
   /** Leave the Demo root out of every menu, so only its sidebar shows its pages. */
   readonly demoWithoutNavigation?: boolean;
+  /** Let the Demo sidebar draw its own content (`sidebar.contentLoader`) in place of the menu of its children. */
+  readonly demoContent?: AppClientRouteSidebarContentLoader;
 }
 
 function buildRoutes(
@@ -136,6 +140,9 @@ function buildRoutes(
             sidebar: {
               primaryAction: { routeId: 'demo-new' },
               footerItems: [{ routeId: 'demo-admin' }],
+              ...(options.demoContent
+                ? { contentLoader: options.demoContent }
+                : {}),
             },
             componentLoader: stubLoader,
             children: [
@@ -243,6 +250,42 @@ function buildRoutes(
   return withSettingsShell(resolved.routes);
 }
 
+/**
+ * A fresh Demo sidebar content for one test, so no load is cached from another: its loader fails the first `failures`
+ * times, and `stats` counts how often the shell loaded and mounted it.
+ */
+function createDemoContent(failures = 0) {
+  const stats = { loads: 0, mounts: 0 };
+  function DemoContent({
+    routeId,
+    collapsed,
+    closeMobile,
+  }: AppClientRouteSidebarContentProps): ReactElement {
+    useEffect(() => {
+      stats.mounts += 1;
+    }, []);
+    return (
+      <nav aria-label='Folders'>
+        <output data-testid='demo-content'>{`${routeId} collapsed=${collapsed}`}</output>
+        <button type='button' onClick={closeMobile}>
+          Pick folder
+        </button>
+      </nav>
+    );
+  }
+  const load: AppClientRouteSidebarContentLoader = async () => {
+    stats.loads += 1;
+    if (stats.loads <= failures) throw new Error('Network unavailable');
+    return { default: DemoContent };
+  };
+  return { load, stats };
+}
+
+function AdminDetail(): ReactElement {
+  useNavigationSelection('demo-admin');
+  return <h1>Admin detail</h1>;
+}
+
 function ProfileSettings(): ReactElement {
   return <h2>Profile settings</h2>;
 }
@@ -303,6 +346,7 @@ async function renderShell(
           <Route path='/demo/new' element={<h1>New demo page</h1>} />
           <Route path='/demo/admin' element={<h1>Demo admin page</h1>} />
           <Route path='/demo/pro' element={<h1>Pro page</h1>} />
+          <Route path='/demo/admin-detail' element={<AdminDetail />} />
           <Route path='/demo/:id' element={<DemoDetail />} />
           <Route path='/settings/users' element={<h1>Users settings</h1>} />
           <Route path='/me/profile' element={<h1>Profile page</h1>} />
@@ -646,5 +690,184 @@ describe('route sidebar', () => {
     });
     expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
     expect(within(nav).getByRole('link', { name: 'Pro page' })).toBeVisible();
+  });
+});
+
+describe('route sidebar content', () => {
+  const content = () => screen.findByTestId('demo-content');
+  const failure = () => screen.findByRole('alert');
+  // The content suspends while it loads; rendering inside an awaited act lets React retry it once the load settles,
+  // as it does in the browser (a render in a synchronous act leaves that retry queued).
+  const renderContentShell = (
+    route: string,
+    options: Parameters<typeof renderShell>[1],
+  ): Promise<void> => act(() => renderShell(route, options));
+
+  it('loads the content only inside the subtree and keeps it mounted across its pages', async () => {
+    const demo = createDemoContent();
+    await renderContentShell('/orders', { demoContent: demo.load });
+    await screen.findByRole('navigation', { name: 'Application navigation' });
+    expect(demo.stats.loads).toBe(0);
+
+    await go('/demo/a');
+    expect(await content()).toHaveTextContent(`${DEMO} collapsed=false`);
+    const element = screen.getByTestId('demo-content');
+    expect(
+      document.querySelector(`[data-route-sidebar-content="${DEMO}"]`),
+    ).not.toBeNull();
+    // The content replaces the menu of the route's children, so none of them shows.
+    expect(screen.queryByRole('navigation', { name: 'Demo' })).toBeNull();
+    const sidebar = screen.getByRole('complementary', { name: 'Demo' });
+    expect(within(sidebar).queryByRole('link', { name: /Demo A/ })).toBeNull();
+    expect(activeSidebar()).toBe(DEMO);
+
+    await go('/demo/b');
+    expect(
+      await screen.findByRole('heading', { name: 'Demo B page' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('demo-content')).toBe(element);
+    expect(demo.stats.loads).toBe(1);
+    expect(demo.stats.mounts).toBe(1);
+  });
+
+  it('keeps the way back, the primary action and the footer items around the content', async () => {
+    await renderContentShell('/orders', {
+      demoContent: createDemoContent().load,
+    });
+    await go('/demo/admin-detail');
+    await content();
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/orders',
+    );
+    expect(
+      await screen.findByRole('link', { name: 'New demo' }),
+    ).toHaveAttribute('href', '/demo/new');
+    // A page's declared selection highlights the footer item it names.
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Demo admin' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
+  });
+
+  it('tells the content when the desktop sidebar collapses', async () => {
+    const user = userEvent.setup();
+    await renderContentShell('/demo/a', {
+      demoContent: createDemoContent().load,
+    });
+    expect(await content()).toHaveTextContent('collapsed=false');
+    await user.click(
+      screen.getByRole('button', { name: 'Collapse navigation' }),
+    );
+    expect(screen.getByTestId('demo-content')).toHaveTextContent(
+      'collapsed=true',
+    );
+  });
+
+  it('closes the phone drawer from the content, keeping the page behind it', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const user = userEvent.setup();
+    await renderContentShell('/demo/a', {
+      demoContent: createDemoContent().load,
+    });
+    const page = screen.getByTestId('active-sidebar');
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Demo' });
+    expect(await within(sheet).findByTestId('demo-content')).toHaveTextContent(
+      'collapsed=false',
+    );
+    await user.click(
+      within(sheet).getByRole('button', { name: 'Pick folder' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Demo' })).toBeNull(),
+    );
+    expect(screen.getByTestId('active-sidebar')).toBe(page);
+  });
+
+  it('neither loads nor mounts the content when sidebarMenus turns the sidebar off', async () => {
+    const demo = createDemoContent();
+    await renderContentShell('/demo/a', {
+      demoContent: demo.load,
+      sidebarMenus: { demo: false },
+    });
+    const nav = await screen.findByRole('navigation', {
+      name: 'Application navigation',
+    });
+    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(activeSidebar()).toBe('none');
+    expect(document.querySelector('[data-route-sidebar-content]')).toBeNull();
+    expect(demo.stats.loads).toBe(0);
+  });
+
+  it('stops loading after a failure and keeps the rest of the sidebar usable', async () => {
+    const demo = createDemoContent(Infinity);
+    await renderContentShell('/orders', { demoContent: demo.load });
+    await go('/demo/a');
+    expect(await failure()).toHaveTextContent(
+      'Unable to load this navigation.',
+    );
+    expect(screen.queryByTestId('demo-content')).toBeNull();
+    // Moving between the route's pages re-renders the shell without loading again.
+    await go('/demo/b');
+    expect(
+      await screen.findByRole('heading', { name: 'Demo B page' }),
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toBeVisible();
+    expect(demo.stats.loads).toBe(1);
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/orders',
+    );
+    expect(
+      await screen.findByRole('link', { name: 'New demo' }),
+    ).toHaveAttribute('href', '/demo/new');
+    expect(
+      await screen.findByRole('link', { name: 'Demo admin' }),
+    ).toHaveAttribute('href', '/demo/admin');
+  });
+
+  it('loads the content again when the viewer retries', async () => {
+    const user = userEvent.setup();
+    const demo = createDemoContent(1);
+    await renderContentShell('/demo/a', { demoContent: demo.load });
+    await failure();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await act(() => user.click(retry));
+    expect(await content()).toHaveTextContent(`${DEMO} collapsed=false`);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(demo.stats.loads).toBe(2);
+  });
+
+  it('offers a full reload once a retry fails too', async () => {
+    const user = userEvent.setup();
+    const demo = createDemoContent(2);
+    await renderContentShell('/demo/a', { demoContent: demo.load });
+    await failure();
+    expect(screen.queryByRole('button', { name: 'Reload page' })).toBeNull();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    await act(() => user.click(retry));
+    expect(
+      await screen.findByRole('button', { name: 'Reload page' }),
+    ).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'It still could not be loaded.',
+    );
+    expect(demo.stats.loads).toBe(2);
+  });
+
+  it('loads the content again when the viewer leaves the route and comes back', async () => {
+    const demo = createDemoContent(1);
+    await renderContentShell('/demo/a', { demoContent: demo.load });
+    await failure();
+    await go('/orders');
+    expect(
+      await screen.findByRole('navigation', { name: 'Application navigation' }),
+    ).toBeVisible();
+    await go('/demo/a');
+    expect(await content()).toHaveTextContent(`${DEMO} collapsed=false`);
+    expect(demo.stats.loads).toBe(2);
   });
 });

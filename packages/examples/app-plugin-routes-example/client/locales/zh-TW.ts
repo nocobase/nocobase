@@ -32,6 +32,27 @@ const zhTW: LocaleResource<typeof enUS> = {
   workspaceRequestMissing: '此請求不存在。',
   workspaceNew: '新增請求',
   workspaceNewDescription: '請求工作台側邊欄的主要操作開啟此頁面。',
+  libraryTitle: '文件庫',
+  libraryNavigation: '文件庫資料夾與標籤',
+  libraryFolders: '資料夾',
+  libraryLabels: '標籤',
+  libraryFolderProjects: '專案',
+  libraryFolderWebsite: '網站',
+  libraryFolderMobile: '行動應用程式',
+  libraryFolderContracts: '合約',
+  libraryFolderArchive: '封存',
+  libraryLabelUrgent: '緊急',
+  libraryLabelReview: '審閱中',
+  libraryLabelFinance: '財務',
+  libraryFolder: '資料夾',
+  libraryLabel: '標籤',
+  libraryDescription:
+    '範例文件。側邊欄中的資料夾與標籤來自文件庫的資料，而非路由。',
+  libraryDocument: '文件 #{{id}}',
+  libraryEmpty: '這裡還沒有文件。',
+  libraryMissing: '此資料夾或標籤不存在。',
+  libraryNew: '新增文件',
+  libraryNewDescription: '文件庫側邊欄的主要操作會開啟此頁面。',
 };
 
 export default zhTW;

@@ -217,6 +217,31 @@ function: Application shell and plugin inventory
     "key": "application.route-sidebar-detail",
     "title": "A user opens a record detail from a module list",
     "expected": "On the detail page the module's sidebar keeps the list the user came from highlighted, and the highlight follows the URL again after leaving the detail."
+  },
+  {
+    "key": "application.route-sidebar-content",
+    "title": "A user browses a module whose sidebar is drawn from its data",
+    "expected": "Entering a module that declares sidebar content shows its folders, labels or other entries from the module's data in the sidebar, below Back and the primary action and above the footer shortcuts, and moving between the module's pages keeps the sidebar in place without reloading it."
+  },
+  {
+    "key": "application.route-sidebar-content-collapse",
+    "title": "A user collapses a data-driven module sidebar",
+    "expected": "Collapsing the desktop sidebar turns the module's entries into icons with their names as tooltips, and expanding it shows the full entries again."
+  },
+  {
+    "key": "application.route-sidebar-content-phone",
+    "title": "A user picks an entry of a data-driven module sidebar on a phone",
+    "expected": "On a phone, the navigation sheet shows the module's entries; picking one closes the sheet and shows the chosen page."
+  },
+  {
+    "key": "application.route-sidebar-content-off",
+    "title": "A user opens a module whose data-driven sidebar the application turned off",
+    "expected": "When sidebarMenus turns the module's sidebar off, the main menu stays, without Back or the module's shortcuts, and the module shows its own navigation on the page instead."
+  },
+  {
+    "key": "application.route-sidebar-content-retry",
+    "title": "A user recovers when a data-driven module sidebar fails to load",
+    "expected": "When the module's sidebar content cannot load, the sidebar says it is unable to load this navigation and offers Retry while Back, the primary action and the footer shortcuts keep working; Retry, or leaving the module and coming back, shows the entries once loading succeeds."
   }
 ]
 ```

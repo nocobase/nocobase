@@ -36,6 +36,28 @@ const esES: LocaleResource<typeof enUS> = {
   workspaceNew: 'Nueva solicitud',
   workspaceNewDescription:
     'La acción principal de la barra lateral de la mesa de solicitudes abre esta página.',
+  libraryTitle: 'Biblioteca de documentos',
+  libraryNavigation: 'Carpetas y etiquetas de la biblioteca',
+  libraryFolders: 'Carpetas',
+  libraryLabels: 'Etiquetas',
+  libraryFolderProjects: 'Proyectos',
+  libraryFolderWebsite: 'Sitio web',
+  libraryFolderMobile: 'Aplicación móvil',
+  libraryFolderContracts: 'Contratos',
+  libraryFolderArchive: 'Archivo',
+  libraryLabelUrgent: 'Urgente',
+  libraryLabelReview: 'En revisión',
+  libraryLabelFinance: 'Finanzas',
+  libraryFolder: 'Carpeta',
+  libraryLabel: 'Etiqueta',
+  libraryDescription:
+    'Documentos de ejemplo. Las carpetas y etiquetas de la barra lateral provienen de los datos de la biblioteca, no de las rutas.',
+  libraryDocument: 'Documento #{{id}}',
+  libraryEmpty: 'Todavía no hay documentos aquí.',
+  libraryMissing: 'Esta carpeta o etiqueta no existe.',
+  libraryNew: 'Nuevo documento',
+  libraryNewDescription:
+    'La acción principal de la barra lateral de la biblioteca de documentos abre esta página.',
 };
 
 export default esES;

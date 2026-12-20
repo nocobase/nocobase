@@ -36,6 +36,28 @@ const viVN: LocaleResource<typeof enUS> = {
   workspaceNew: 'Yêu cầu mới',
   workspaceNewDescription:
     'Thao tác chính trên thanh bên của bàn yêu cầu mở trang này.',
+  libraryTitle: 'Thư viện tài liệu',
+  libraryNavigation: 'Thư mục và nhãn của thư viện',
+  libraryFolders: 'Thư mục',
+  libraryLabels: 'Nhãn',
+  libraryFolderProjects: 'Dự án',
+  libraryFolderWebsite: 'Trang web',
+  libraryFolderMobile: 'Ứng dụng di động',
+  libraryFolderContracts: 'Hợp đồng',
+  libraryFolderArchive: 'Lưu trữ',
+  libraryLabelUrgent: 'Khẩn cấp',
+  libraryLabelReview: 'Đang xem xét',
+  libraryLabelFinance: 'Tài chính',
+  libraryFolder: 'Thư mục',
+  libraryLabel: 'Nhãn',
+  libraryDescription:
+    'Tài liệu mẫu. Thư mục và nhãn trên thanh bên lấy từ dữ liệu của thư viện, không phải từ các tuyến.',
+  libraryDocument: 'Tài liệu #{{id}}',
+  libraryEmpty: 'Chưa có tài liệu nào ở đây.',
+  libraryMissing: 'Thư mục hoặc nhãn này không tồn tại.',
+  libraryNew: 'Tài liệu mới',
+  libraryNewDescription:
+    'Thao tác chính trên thanh bên của thư viện tài liệu mở trang này.',
 };
 
 export default viVN;

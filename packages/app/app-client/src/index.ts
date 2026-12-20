@@ -209,6 +209,8 @@ export type {
   AppClientRoutePresentation,
   AppClientRoutePresentationKind,
   AppClientRouteSidebar,
+  AppClientRouteSidebarContentLoader,
+  AppClientRouteSidebarContentProps,
   AppClientRouteSidebarLink,
   ClientServiceProviderConstructor,
   ClientServiceProviderContext,

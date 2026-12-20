@@ -158,6 +158,7 @@ const systemEnUS = {
   'status.loadingPage': 'Loading page',
   'status.denied': 'Access denied',
   'status.pageFailed': 'Unable to load page',
+  'navigation.contentFailed': 'Unable to load this navigation.',
   'status.retry': 'Retry',
   'status.reloadPage': 'Reload page',
   'status.retryFailedDescription':

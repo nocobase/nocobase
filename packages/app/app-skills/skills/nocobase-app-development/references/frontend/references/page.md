@@ -210,11 +210,12 @@ Write `navigation` on the route. The application sidebar reads its menu entries 
 
 Choose how a module's pages are navigated before adding a second menu:
 
-| Need                                                                                                        | Use                                                                |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| A few pages that sit among the application's other entries                                                  | Ordinary `navigation` in the main sidebar, arranged with `appMenu` |
-| A module with a menu of its own, entered from one main entry or a header action, keeping the shell's header | `sidebar` on the module's root route in `defineAppRoutes()`        |
-| A full-screen surface without the header and sidebar, such as a kiosk or an editor                          | `layout: 'none'`                                                   |
+| Need                                                                                                                           | Use                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| A few pages that sit among the application's other entries                                                                     | Ordinary `navigation` in the main sidebar, arranged with `appMenu` |
+| A module with a menu of its own, entered from one main entry or a header action, keeping the shell's header                    | `sidebar` on the module's root route in `defineAppRoutes()`        |
+| Such a module whose navigation comes from its data, such as mail folders and labels, a conversation history or a document tree | `sidebar.contentLoader` on that root route                         |
+| A full-screen surface without the header and sidebar, such as a kiosk or an editor                                             | `layout: 'none'`                                                   |
 
 A route declaring `sidebar: true` or `sidebar: { primaryAction, footerItems, backLabel }` works like System settings: on any of its descendants the shell replaces the main menu with a menu built from the route's children (permission-filtered, with their groups, order, icons and badges), Back above it returns to the page the viewer left, and the main menu keeps the route as one entry without its children; a route without `navigation` has no main-menu entry, and its pages stay out of the main menu, even when `appMenu` names them. Its pages show only to viewers the route and its ancestors admit. Never nest a second sidebar inside the module or build one on the page. `primaryAction` is a full-width button under Back and `footerItems` are shortcuts above the sidebar footer, such as the module's System settings page; each names a page by `routeId` (a bare route name of the same package, `<package>:<name>`, or `app:<name>`), shows only to viewers the target page admits, and takes the target's `navigation.title` and `icon` unless it gives `title` and `icon`. Mark the primary action's own route `visibility: 'optional'` so it is not also listed in the menu. A route of another package joins the module with `parent: '<package>:<root>'`; a pathless group adds a heading without changing URLs. `sidebar` is rejected on settings routes, inside another sidebar, on a route that is not `auth: 'required'` and on `layout: 'none'`.
 
@@ -240,6 +241,38 @@ A route declaring `sidebar: true` or `sidebar: { primaryAction, footerItems, bac
 - Arrange or turn off a module's sidebar in `client/config/app-menu.ts` with `sidebarMenus`, keyed by the route ID (an application route may use its name): the same `item`, `submenu`, `group`, `divider`, `hide` and `remaining` primitives as `appMenu`, applied to that route's own subtree, or `false` to keep the route with its children in the main sidebar. Put the module's entry into the main sidebar with `item('<route-id>')` in `appMenu`; its pages stay in its own sidebar.
 - A page whose route has no menu entry, such as a record detail, declares the entry to highlight with `useNavigationSelection('<route name or ID>')` from `@nocobase/app-client`, the way `usePageBreadcrumb` declares its trail; it clears itself when the page closes and works in every menu.
 - `useRouteSidebarActive()` returns the ID of the route whose sidebar the shell shows, or `undefined` outside it, in a shell without route sidebars or where `sidebarMenus` turns it off; a plugin page can use it to show compact navigation of its own only then.
+
+#### Sidebar content drawn from data
+
+Keep the default `sidebar` while the module's navigation is a fixed set of pages: the shell builds it from the route's children, with permissions, badges, `sidebarMenus` and the icon mode. When the navigation is data, such as an account's mail folders and labels, a conversation history or a document tree, add `contentLoader` to `sidebar` instead of a second sidebar on the page. It lazily loads a component (`AppClientRouteSidebarContentLoader`, shaped like `componentLoader`) that the shell renders in place of the menu of children; Back, `primaryAction`, `footerItems`, the sidebar footer, the icon mode and the phone drawer stay the shell's. The shell calls the loader only once the viewer enters the route's subtree, keeps the component mounted while they move between its pages, and shows a skeleton while it loads. If the module fails to load or the component throws, the content area says so and offers Retry, and a full page reload once that retry fails too, while Back, the primary action and the footer stay usable; leaving the route and coming back also loads again. The component receives `AppClientRouteSidebarContentProps`:
+
+| Prop          | Meaning                                                                                                                    |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `routeId`     | The ID of the route whose sidebar shows                                                                                    |
+| `collapsed`   | Whether the desktop sidebar is collapsed to icons; draw icons with their names as tooltips then. Always `false` on a phone |
+| `closeMobile` | Closes the phone drawer; call it after the viewer picks an entry that does not follow a link. Does nothing on desktop      |
+
+```ts
+// client/routes.ts
+{
+  name: 'library',
+  path: '/library',
+  auth: 'required',
+  authz: pageAccess('library'),
+  navigation: { title: 'navigation.library', icon: Library },
+  sidebar: {
+    primaryAction: { routeId: 'library-new' },
+    contentLoader: () => import('./pages/library/library-sidebar.js'),
+  },
+  componentLoader: () => import('./pages/library/index.js'),
+  children: [
+    { name: 'library-new', path: 'new', navigation: { title: 'navigation.newDocument', icon: FilePlus, visibility: 'optional' }, componentLoader: create },
+    { name: 'library-folder', path: 'folders/:folderId', breadcrumb: { title: 'navigation.folder' }, componentLoader: folder },
+  ],
+}
+```
+
+The content owns its data, permission filtering, highlighting and links; a link inside the phone drawer closes it on its own. `sidebarMenus` cannot arrange it, but `sidebarMenus['<route-id>'] = false` still turns the whole sidebar off: the loader is not called and `useRouteSidebarActive()` returns `undefined`, so the root page renders the same component beside its pages itself (`collapsed: false`, a no-op `closeMobile`). `@nocobase/app-plugin-routes-example`'s document library at `/routes-library` is a complete example.
 
 ### A count beside an entry
 

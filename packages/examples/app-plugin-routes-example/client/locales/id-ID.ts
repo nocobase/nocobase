@@ -36,6 +36,28 @@ const idID: LocaleResource<typeof enUS> = {
   workspaceNew: 'Permintaan baru',
   workspaceNewDescription:
     'Aksi utama di bilah sisi meja permintaan membuka halaman ini.',
+  libraryTitle: 'Pustaka dokumen',
+  libraryNavigation: 'Folder dan label pustaka',
+  libraryFolders: 'Folder',
+  libraryLabels: 'Label',
+  libraryFolderProjects: 'Proyek',
+  libraryFolderWebsite: 'Situs web',
+  libraryFolderMobile: 'Aplikasi seluler',
+  libraryFolderContracts: 'Kontrak',
+  libraryFolderArchive: 'Arsip',
+  libraryLabelUrgent: 'Mendesak',
+  libraryLabelReview: 'Sedang ditinjau',
+  libraryLabelFinance: 'Keuangan',
+  libraryFolder: 'Folder',
+  libraryLabel: 'Label',
+  libraryDescription:
+    'Dokumen contoh. Folder dan label di bilah samping berasal dari data pustaka, bukan dari rute.',
+  libraryDocument: 'Dokumen #{{id}}',
+  libraryEmpty: 'Belum ada dokumen di sini.',
+  libraryMissing: 'Folder atau label ini tidak ada.',
+  libraryNew: 'Dokumen baru',
+  libraryNewDescription:
+    'Aksi utama bilah samping pustaka dokumen membuka halaman ini.',
 };
 
 export default idID;
