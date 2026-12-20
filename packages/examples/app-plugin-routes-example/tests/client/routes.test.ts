@@ -20,6 +20,33 @@ describe('client routes', () => {
       'default',
     );
   }, 30_000);
+
+  it('declares the request desk with its own sidebar', async () => {
+    const workspace = routes.routes.find((route) => route.name === 'workspace');
+    expect(workspace).toMatchObject({
+      path: '/routes-workspace',
+      authz: { resource: { type: 'page', id: 'workspace' }, action: 'access' },
+      sidebar: {
+        primaryAction: { routeId: 'workspace-new' },
+        footerItems: [{ routeId: 'exampleSettings' }],
+      },
+    });
+    const names = (workspace?.children ?? []).flatMap((child) => [
+      child.name,
+      ...(child.children ?? []).map((grandchild) => grandchild.name),
+    ]);
+    expect(names).toEqual([
+      'workspace-requests',
+      'workspace-inbox',
+      'workspace-mine',
+      'workspace-done',
+      'workspace-new',
+      'workspace-request',
+    ]);
+    await expect(workspace?.componentLoader?.()).resolves.toHaveProperty(
+      'default',
+    );
+  }, 30_000);
 });
 
 describe('client settings routes', () => {

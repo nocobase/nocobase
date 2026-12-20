@@ -112,6 +112,8 @@
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "react": "^19.0.0",
-    "@nocobase/i18n": "workspace:^"
+    "@nocobase/i18n": "workspace:^",
+    "lucide-react": "catalog:",
+    "react-router": "catalog:"
   }
 }

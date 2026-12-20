@@ -8,6 +8,7 @@ contributed by an application plugin:
 - `server/routes/api.ts` contributes authenticated
   `GET /api/routesExample`, answering `{ data }`, with `defineApiRoutes()`;
 - `client/routes.ts` declares the business page with `defineAppRoutes()` and an independent settings entry with `defineSystemSettingsRoutes()` and `pageAccess('settings.routesExample')`.
+- `client/routes.ts` also declares the request desk at `/routes-workspace`, a module with its own sidebar (`sidebar`): inside it the Default shell replaces the main menu with the desk's pages, Back, the `New request` primary action and a footer shortcut to the settings page; `client/pages/workspace/` holds its pages, and the request detail keeps the box it was opened from selected with `useNavigationSelection`.
 - `client/react-providers.ts` contributes a synchronous React Provider with
   `defineClientReactProviders`;
 - `client/components/` contains React Provider component implementations;

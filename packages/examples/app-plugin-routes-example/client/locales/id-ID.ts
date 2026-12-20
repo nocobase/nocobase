@@ -20,6 +20,22 @@ const idID: LocaleResource<typeof enUS> = {
     'Dideklarasikan oleh plugin contoh rute dengan defineSystemSettingsRoutes().',
   settingsBody:
     'Halaman pengaturan ini berasal dari plugin. Halaman ini dideklarasikan dengan defineSystemSettingsRoutes(), masuk ke kategori Sistem, dan dipasang di bawah /settings.',
+  workspaceTitle: 'Meja permintaan',
+  workspaceSections: 'Bagian meja permintaan',
+  workspaceGroup: 'Permintaan',
+  workspaceInbox: 'Kotak masuk',
+  workspaceMine: 'Milik saya',
+  workspaceDone: 'Selesai',
+  workspaceListDescription:
+    'Contoh permintaan di kotak ini. Buka salah satunya dan kotak tetap terpilih di bilah sisi.',
+  workspaceRequest: 'Permintaan #{{id}}',
+  workspaceRequestTitle: 'Permintaan',
+  workspaceRequestDescription:
+    'Halaman detail ini tidak memiliki entri menu sendiri; halaman ini membuat kotak asalnya tetap terpilih.',
+  workspaceRequestMissing: 'Permintaan ini tidak ada.',
+  workspaceNew: 'Permintaan baru',
+  workspaceNewDescription:
+    'Aksi utama di bilah sisi meja permintaan membuka halaman ini.',
 };
 
 export default idID;

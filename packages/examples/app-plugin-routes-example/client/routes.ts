@@ -5,6 +5,9 @@ import {
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
+import { CircleCheckBig, FolderKanban, Inbox, Plus, Send } from 'lucide-react';
+
+const workspaceList = () => import('./pages/workspace/workspace-list.js');
 
 const routes: AppClientRouteContribution = defineAppRoutes([
   {
@@ -13,6 +16,75 @@ const routes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     authz: pageAccess('index'),
     componentLoader: () => import('./pages/routes-example-page.js'),
+  },
+  {
+    // A module with its own sidebar (`sidebar`): inside it the shell replaces the main menu with the children below,
+    // Back above them, the primary action under Back and the settings page as a footer shortcut. The main menu keeps
+    // this route as one entry.
+    name: 'workspace',
+    path: '/routes-workspace',
+    auth: 'required',
+    authz: pageAccess('workspace'),
+    navigation: { title: 'workspaceTitle', icon: FolderKanban },
+    breadcrumb: { title: 'workspaceTitle' },
+    sidebar: {
+      primaryAction: { routeId: 'workspace-new' },
+      footerItems: [{ routeId: 'exampleSettings' }],
+    },
+    componentLoader: () => import('./pages/workspace/workspace-layout.js'),
+    children: [
+      {
+        // A group without a path: a heading in the sidebar that adds no URL segment.
+        name: 'workspace-requests',
+        navigation: { title: 'workspaceGroup', order: 10 },
+        children: [
+          {
+            name: 'workspace-inbox',
+            path: 'inbox',
+            navigation: {
+              title: 'workspaceInbox',
+              icon: Inbox,
+              order: 10,
+              badge: () => ({ count: 3 }),
+            },
+            componentLoader: workspaceList,
+          },
+          {
+            name: 'workspace-mine',
+            path: 'mine',
+            navigation: { title: 'workspaceMine', icon: Send, order: 20 },
+            componentLoader: workspaceList,
+          },
+          {
+            name: 'workspace-done',
+            path: 'done',
+            navigation: {
+              title: 'workspaceDone',
+              icon: CircleCheckBig,
+              order: 30,
+            },
+            componentLoader: workspaceList,
+          },
+        ],
+      },
+      {
+        name: 'workspace-new',
+        path: 'new',
+        // Optional, so the primary action is not listed in the menu as well.
+        navigation: {
+          title: 'workspaceNew',
+          icon: Plus,
+          visibility: 'optional',
+        },
+        componentLoader: () => import('./pages/workspace/workspace-new.js'),
+      },
+      {
+        name: 'workspace-request',
+        path: ':requestId',
+        breadcrumb: { title: 'workspaceRequestTitle' },
+        componentLoader: () => import('./pages/workspace/workspace-request.js'),
+      },
+    ],
   },
 ]);
 
