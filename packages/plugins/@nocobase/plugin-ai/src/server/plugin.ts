@@ -288,8 +288,6 @@ export class PluginAIServer extends Plugin {
       for (const name of this.app.acl.snippetManager.snippets.keys()) {
         if (name.startsWith('pm.ai.')) snippets.add('!' + name);
       }
-      // The settings page key differs from the registered action snippet.
-      snippets.add('!pm.ai.settings');
     });
 
     this.app.acl.registerSnippet({
@@ -302,11 +300,18 @@ export class PluginAIServer extends Plugin {
     });
     this.app.acl.registerSnippet({
       name: `pm.${this.name}.employees`,
-      actions: ['aiEmployees:*', 'aiTools:*', 'aiSkills:*', 'roles.aiEmployees:*'],
+      actions: ['aiEmployees:*', 'aiTools:*', 'aiSkills:*', 'roles.aiEmployees:*', 'aiSettings:isKnowledgeBaseEnabled'],
     });
     this.app.acl.registerSnippet({
-      name: `pm.${this.name}.ai-settings`,
+      name: `pm.${this.name}.settings`,
       actions: ['aiSettings:*'],
+    });
+    // The optional knowledge base plugin registers its own permission during load.
+    this.app.on('afterLoad', () => {
+      const knowledgeBase = this.app.acl.snippetManager.snippets.get('pm.ai.knowledgeBase');
+      if (knowledgeBase && !knowledgeBase.actions.includes('aiSettings:listStorages')) {
+        knowledgeBase.actions.push('aiSettings:listStorages');
+      }
     });
     this.app.acl.allow('aiConversations', '*', 'loggedIn');
     this.app.acl.allow('aiWorkflowTasks', '*', 'loggedIn');
