@@ -6,11 +6,8 @@ import {
   type Verdict,
 } from './policies.js';
 import type { AvailableAction, ExtensionInput } from '../../shared/actions.js';
-import { matchActions, type ApprovalActions } from './actions.js';
-import type {
-  ApprovalExtensionRegistry,
-  TaskActionInputFields,
-} from '../spi.js';
+import { matchActions } from './actions.js';
+import type { ApprovalExtensionRegistry } from '../spi.js';
 import { markWriteBackRows } from '../documents/write-back.js';
 import {
   compatibleDraft,
@@ -18,13 +15,12 @@ import {
   prepareRelationValues,
   stampDraftRelations,
 } from '../documents/relations.js';
-import { noticePerson, type NoticePerson } from '../notifications/people.js';
+import { noticePerson } from '../notifications/people.js';
 import {
   isNodeEvent,
   deliveryChannels,
   type NoticeExtension,
   defaultNoticeRule,
-  type NoticeEvent,
 } from '../../shared/notifications/templates.js';
 import { isSequential } from '../../shared/definition/approval-mode.js';
 import { applicant, scopeLookup } from './assignees.js';
@@ -47,29 +43,19 @@ import { lockFlow } from '../definitions/service.js';
  * what inside an approval (applicant, assignee); business actions such as `documents/manage` are checked by the
  * routes, which tell the engine with `admin`.
  */
-import { createHash } from 'node:crypto';
-import { fieldOptionKey } from '../../shared/field-display.js';
-import { canonical } from '../../shared/definition/canonical.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type {
   DatabaseConnection,
   DatabaseDriverRuntimeContext,
-  DatabaseManager,
-  RepositoryFilter,
 } from '@nocobase/db';
 import {
-  LifecycleError,
   type EnterStateHookContext,
   type JsonObject,
   type LifecycleTransaction,
   type StateHookContext,
 } from '@nocobase/lifecycle';
 
-import {
-  COLLECTIONS,
-  lifecycleDefinitionName,
-  USER_COLLECTION,
-} from '../../shared/names.js';
+import { COLLECTIONS, lifecycleDefinitionName } from '../../shared/names.js';
 import type {
   ApprovalLifecycleHooks,
   ApprovalLifecycleTypes,
@@ -86,10 +72,7 @@ import type {
   UserRef,
 } from '../../shared/hooks.js';
 import { hasHook, isHookFile } from '../code/hooks.js';
-import type {
-  ApprovalHookRuntime,
-  HookViolation,
-} from '../code/hook-runtime.js';
+import type { HookViolation } from '../code/hook-runtime.js';
 import {
   HOOK_OPERATION_BUDGET_MS,
   type HookExecutionBudget,
@@ -108,44 +91,60 @@ import {
   numericDocumentValues,
 } from '../documents/fields.js';
 import type {
-  CompiledApproveNode,
   CompiledCcNode,
-  CompiledHandleNode,
   CompiledNode,
   FlowModel,
 } from '../compiler/index.js';
 import { ApprovalFlowsError } from '../errors.js';
 
 import { chooseBranch, nodeAfter, pathOf } from './flow.js';
-import { activePeople, type ApprovalPeopleDirectory } from './people.js';
+import { activePeople } from './people.js';
 import {
   OPEN_TASK_STATUSES,
   sameId,
-  type AutoReason,
   type EventAction,
   type EventRow,
   type NodeRunRow,
   type RequestRow,
   type RunRow,
   type RunStatus,
-  type TaskKind,
   type TaskRow,
   type TaskStatus,
 } from './rows.js';
 
-type Id = string | number;
-type WorkNode = CompiledApproveNode | CompiledHandleNode;
-type HookAction = ActContext<object>['action'] | (string & {});
-type AutoDecision = {
-  reason: AutoReason;
-  comment: string | null;
-  from?: string;
-};
-type Seat = Pick<TaskRow, 'assigneeId' | 'seat'> & {
-  readonly attemptedUserId?: string;
-  readonly rule?: unknown;
-  readonly reason?: string;
-};
+import {
+  type Id,
+  type WorkNode,
+  type HookAction,
+  type AutoDecision,
+  type Seat,
+  type EngineActor,
+  type RecordValues,
+  type EngineResult,
+  type EngineOptions,
+  type ApprovalNoticeType,
+  type TaskAction,
+  type TaskActionInput,
+  type ApprovalPrecheckInput,
+  type ApprovalPrecheckResult,
+  type Conclusion,
+  type PlanItem,
+  type PeopleSnapshot,
+  type Prepared,
+  type Operation,
+  type PathStep,
+} from './types.js';
+import { type ApprovalKernel } from './kernel.js';
+import { fail, translate, reused } from './errors.js';
+import {
+  templateReference,
+  readableStepName,
+  modelText,
+  text,
+  titleSnapshots,
+  jsonObject,
+} from './titles.js';
+import { newDocument, requestDigest, isOpen, EngineStore } from './store.js';
 
 const HOOK_ACTIONS: Readonly<Record<string, string>> = {
   approved: 'approve',
@@ -166,131 +165,6 @@ function hookTaskStatus(
     for (const [action, status] of Object.entries(handler.hookActions ?? {}))
       if (status === task.status) return action;
   return task.status;
-}
-
-/** Who acts. `admin` is set by a route that checked `approvalFlows.documents/manage` or an extension's administrator action. */
-export interface EngineActor {
-  readonly authorization?:
-    | import('@nocobase/app-plugin-authorization').AuthorizationContext
-    | undefined;
-  readonly id: string;
-  readonly viaAgent?: boolean;
-  readonly admin?: boolean;
-  /** The actor's language, for messages. */
-  readonly locale?: string;
-  readonly timeZone?: string | undefined;
-}
-
-/** Document values submitted under the current operation's field permissions. */
-export type RecordValues = Readonly<Record<string, unknown>>;
-
-export interface EngineResult {
-  readonly documentId: string;
-  readonly runId: string | null;
-  readonly taskId?: string;
-  readonly status: DocumentState;
-  /** Whether the same `requestId` had done this already. */
-  readonly replayed: boolean;
-  readonly reviewRequired?: boolean;
-}
-
-export interface EngineOptions {
-  readonly extensions?: ApprovalExtensionRegistry | undefined;
-  readonly actions?: ApprovalActions | undefined;
-  readonly database: DatabaseManager;
-  readonly runtime: {
-    transaction<R>(work: (tx: LifecycleTransaction) => Promise<R>): Promise<R>;
-  };
-  readonly definitions: {
-    announce?: import('../definitions/service.js').ApprovalDefinitionsService['announce'];
-    models?: import('../definitions/service.js').ApprovalDefinitionsService['models'];
-    model(versionId: Id, connection?: DatabaseConnection): Promise<FlowModel>;
-    versionFor(key: string, initiator?: string): Promise<FlowModel | undefined>;
-  };
-  readonly people: ApprovalPeopleDirectory;
-  readonly clock?: () => Date;
-  readonly hookRuntime?: ApprovalHookRuntime;
-  /** The application's language, for what the engine writes once for every reader, such as a document's title. */
-  readonly defaultLocale?: string;
-  readonly deleteAttachment?: (file: AttachmentRow) => Promise<void>;
-  /** Where notices go after each commit (section 9); none are sent without one. */
-  readonly notifier?: () => ApprovalNotifier | undefined;
-  readonly logger?: {
-    error(message: string, details: Record<string, unknown>): void;
-  };
-}
-
-/**
- * What the engine tells people (section 9): `todo` a new open task to its assignee, `cc` a copy, `unassigned` a task
- * nobody was found for (to the administrators, whom the notifier finds), `approved` / `rejected` / `returned` the
- * conclusion to the applicant.
- */
-export type ApprovalNoticeType = NoticeEvent;
-
-export interface ApprovalNotice {
-  readonly direct?: boolean;
-  readonly extension?: NoticeExtension;
-  readonly bodySuffix?: (locale: string) => string;
-  readonly rule?: ReturnType<typeof defaultNoticeRule>;
-  readonly variables?: Readonly<Record<string, string>>;
-  readonly applicant?: NoticePerson | undefined;
-  readonly actor?: NoticePerson | undefined;
-  readonly type: NoticeEvent;
-  readonly channelTypes: readonly string[];
-  readonly key: string;
-  readonly userIds: readonly string[];
-  readonly model: FlowModel;
-  readonly document: Pick<
-    DocumentRow,
-    'id' | 'refKey' | 'title' | 'localizedTitles' | 'data'
-  >;
-  readonly status: RunStatus;
-  readonly action: {
-    type: string;
-    comment: string | null;
-    actorId: string | null;
-  };
-  readonly nodeKey: string | null;
-  readonly taskId: string | null;
-}
-
-export interface ApprovalNotifier {
-  readonly channelTypes: readonly string[];
-  send(notices: readonly ApprovalNotice[]): Promise<void>;
-}
-
-export type TaskAction = BaseTaskAction | (string & {});
-type BaseTaskAction = 'approve' | 'reject' | 'complete' | 'return' | 'markRead';
-
-/** The input of a task action; an extension's actions add their own fields to `TaskActionInputFields`. */
-export interface TaskActionInput extends TaskActionInputFields {
-  readonly requestId: string;
-  /** Only for markRead. Older callers omit it to mark a copy read. */
-  readonly read?: boolean;
-  /** Required for decisions (D22). */
-  readonly revision?: number;
-  readonly comment?: string | null;
-  /** `return`: `applicant` or a node key. */
-  readonly target?: string;
-  /** The person a task goes to, such as by `transfer`. */
-  readonly userId?: string;
-  /** Dirty top-level fields on a decision. */
-  readonly values?: RecordValues;
-}
-
-export type ApprovalPrecheckInput =
-  | (ExtensionInput & { readonly event: 'extension' })
-  | { readonly event: 'start'; readonly values?: RecordValues }
-  | (Omit<TaskActionInput, 'requestId'> & {
-      readonly event: 'act';
-      readonly action: Exclude<BaseTaskAction, 'markRead'> | (string & {});
-      readonly taskId?: string;
-    });
-
-export interface ApprovalPrecheckResult {
-  readonly ok: boolean;
-  readonly fieldViolations: readonly HookViolation[];
-  readonly set: JsonObject;
 }
 
 class PrecheckRollback extends Error {
@@ -315,106 +189,11 @@ const RUN_STATUS: Partial<Record<DocumentState, RunStatus>> = {
   terminated: 'terminated',
 };
 
-type Conclusion = 'approve' | 'reject' | 'return';
-
 const CONCLUSION_NOTICES: Readonly<Record<Conclusion, ApprovalNoticeType>> = {
   approve: 'approved',
   reject: 'rejected',
   return: 'returned',
 };
-
-/**
- * The people an operation may involve: role members, who is active. They are read before
- * the operation's transaction opens, from stores outside it (the authorization plugin, the users collection); reading
- * them inside would wait on a second connection, which a one-connection SQLite pool never gives.
- */
-interface PlanItem {
-  condition: import('../../shared/user-scope.js').UserScopeCondition;
-  needs?: import('@nocobase/app-plugin-users/server/tokens').UserScopeNeeds;
-  ids?: readonly string[];
-}
-export interface PeopleSnapshot {
-  readonly plans?: ReadonlyMap<string, PlanItem[]>;
-  readonly scopes: ReadonlyMap<string, readonly string[]>;
-  readonly active: ReadonlySet<string>;
-}
-
-/** What an operation runs on, prepared before its transaction. */
-interface Prepared {
-  readonly model: FlowModel;
-  readonly people: PeopleSnapshot;
-  readonly actor?: EngineActor;
-  readonly changes?: JsonObject;
-}
-
-/** One operation on one run, inside its transaction. */
-interface Operation {
-  readonly db: DatabaseConnection;
-  readonly tx: LifecycleTransaction;
-  run: RunRow;
-  /** The document of the run, read on first use. */
-  document?: DocumentRow;
-  readonly model: FlowModel;
-  readonly now: Date;
-  readonly actor: EngineActor;
-  /** Who the operation may involve, read before its transaction opened. */
-  readonly people: PeopleSnapshot;
-  changes?: JsonObject | undefined;
-  conclusion?: Conclusion;
-  conclusionComment?: string | null;
-  leaving?: { node: WorkNode; run: NodeRunRow };
-  /** Where the run stops when the operation ends without a conclusion. */
-  position?: string;
-  /** Sent after the commit; dropped with a rollback. */
-  readonly notices: ApprovalNotice[];
-  /** A vacancy may close again during the same transaction. Only notify for seats still vacant at commit. */
-  readonly vacancyNotices: Map<string, () => Promise<void>>;
-  readonly noticePeople: Map<string, NoticePerson | undefined>;
-  notify?: ApprovalNotifier;
-  action?: ApprovalNotice['action'];
-  /** The task action the operation performs, whose handler names the people its hooks see as `target.users`. */
-  taskAction?: TaskAction;
-}
-
-export function fail(
-  code: ConstructorParameters<typeof ApprovalFlowsError>[0],
-  message: string,
-  details: Record<string, unknown> = {},
-): never {
-  throw new ApprovalFlowsError(code, message, details);
-}
-
-/** The lifecycle errors an operation may meet, as this plugin's reasons (api.md section 1). */
-const LIFECYCLE_REASONS: Readonly<
-  Partial<
-    Record<
-      LifecycleError['code'],
-      ConstructorParameters<typeof ApprovalFlowsError>[0]
-    >
-  >
-> = {
-  CONFLICT: 'DOCUMENT_CHANGED',
-  INVALID_STATE: 'INVALID_DOCUMENT_STATE',
-  REQUEST_REUSED: 'REQUEST_ID_REUSED',
-  RECORD_NOT_FOUND: 'DOCUMENT_NOT_FOUND',
-};
-
-function translate(error: unknown): never {
-  if (error instanceof LifecycleError) {
-    const reason = LIFECYCLE_REASONS[error.code];
-    if (reason)
-      fail(
-        reason,
-        reason === 'DOCUMENT_CHANGED'
-          ? 'The document changed; refresh it.'
-          : error.message,
-      );
-  }
-  throw error;
-}
-
-const isOpen = (task: TaskRow): boolean =>
-  OPEN_TASK_STATUSES.includes(task.status);
 
 const CORE_SETTINGS: ReadonlySet<string> = new Set([
   'withdraw',
@@ -454,297 +233,8 @@ const ballotStatus: Partial<Record<HookAction, TaskStatus>> = {
   reject: 'rejected',
 };
 
-export function jsonValue(value: unknown): JsonObject[string] {
-  if (value === undefined || value === null) return null;
-  if (value instanceof Date) return value.toISOString();
-  if (typeof value === 'bigint') return value.toString();
-  if (
-    typeof value === 'string' ||
-    typeof value === 'number' ||
-    typeof value === 'boolean'
-  )
-    return value;
-  return JSON.parse(JSON.stringify(value)) as JsonObject[string];
-}
-
-function printable(value: JsonObject[string]): string {
-  return typeof value === 'object' && value !== null
-    ? JSON.stringify(value)
-    : String(value);
-}
-
-/**
- * The message of `key` in `locale`, else in English, else `key` itself (a literal name): the same rule the designer's
- * canvas (`packageText`) and the version comparison (`textOf`) follow, so every page names a node alike.
- */
-export function modelText(
-  model: FlowModel,
-  key: string,
-  locale?: string,
-): string {
-  for (const candidate of [locale, 'en-US']) {
-    const text = candidate ? model.locales.get(candidate)?.[key] : undefined;
-    if (typeof text === 'string') return text;
-  }
-  return key;
-}
-
-const text = (model: FlowModel, key: string): string => modelText(model, key);
-
-/**
- * The label of an option in `locale`, else in English, else in the first other locale by name that has it. Unlike a
- * node's name (`modelText`), a title made from one untranslated template is a single snapshot shared by every reader,
- * so it keeps the only label the package gives rather than showing the stored value.
- */
-function optionLabel(
-  model: FlowModel,
-  key: string,
-  locale?: string,
-): string | undefined {
-  const others = [...model.locales.keys()].sort();
-  for (const candidate of [locale, 'en-US', ...others]) {
-    const text = candidate ? model.locales.get(candidate)?.[key] : undefined;
-    if (typeof text === 'string') return text;
-  }
-  return undefined;
-}
-
-/**
- * What a person reads as a step's name when it cannot be entered: the first non-blank translation in `locale`, in
- * English, then in any other locale by name; else the name itself when it is a literal; else the step's key. Unlike
- * `modelText`, it never shows a message key, such as the `node.<key>` the compiler gives an unnamed step.
- */
-function readableStepName(
-  model: FlowModel,
-  node: { readonly key: string; readonly name?: string },
-  locale?: string,
-): string {
-  const name = node.name ?? '';
-  const others = [...model.locales.keys()].sort();
-  for (const candidate of [locale, 'en-US', ...others]) {
-    const text = candidate ? model.locales.get(candidate)?.[name] : undefined;
-    if (typeof text === 'string' && text.trim()) return text;
-  }
-  const isKey =
-    name === `node.${node.key}` ||
-    [...model.locales.values()].some((messages) => name in messages);
-  return isKey || !name.trim() ? node.key : name;
-}
-
-/** The name of node `key` in `locale`, else `fallback` (a key the model no longer places). */
-export function localizedNodeName(
-  model: FlowModel,
-  key: string,
-  fallback: string,
-  locale?: string,
-): string {
-  const node = model.places.get(key)?.node;
-  return node ? modelText(model, node.name, locale) : fallback;
-}
-
-/** One step of the path a document is expected to take (api.md section 3, `ApprovalPathStep`). */
-export interface PathStep {
-  readonly deferred?: boolean;
-  readonly verdict?: Verdict;
-  readonly policy?: {
-    readonly name: string;
-    readonly settings: Readonly<Record<string, unknown>>;
-  };
-  readonly nodeKey: string;
-  readonly name: string;
-  readonly type: 'approve' | 'handle' | 'cc';
-  /** User ids, in the order tasks would be created. */
-  readonly assignees: readonly string[];
-  /** What happens when nobody is found. */
-  readonly empty?: string;
-  readonly auto?: 'applicant';
-}
-
-/** `{{field}}` and `{{applicant.field}}` filled in; the approval's name and the record id without a template. */
-export function documentTitle(
-  model: FlowModel,
-  record: Readonly<Record<string, unknown>>,
-  applicant: Readonly<Record<string, unknown>> | undefined,
-  documentId: string,
-  template: string | undefined = model.approval.title,
-  /** The language of the template, for the labels of the options it shows. */
-  locale?: string,
-): string {
-  const fallback = `${modelText(model, model.approval.name, locale)} #${documentId}`;
-  if (!template) return fallback;
-  // An option reads as its label, as the summary and the form show it, rather than its stored value.
-  const label = (path: string, value: unknown): string | undefined => {
-    if (typeof value !== 'string') return undefined;
-    return optionLabel(model, fieldOptionKey(path, value), locale);
-  };
-  return (
-    template
-      .replace(/\{\{\s*([A-Za-z0-9_.]+)\s*\}\}/g, (_match, path: string) => {
-        const [head, field] = path.split('.', 2);
-        if (head === 'applicant' && field !== undefined) {
-          const value = applicant?.[field];
-          return value === null || value === undefined
-            ? ''
-            : printable(jsonValue(value));
-        }
-        const value = Object.hasOwn(record, path) ? record[path] : undefined;
-        if (value === null || value === undefined) return '';
-        if (Array.isArray(value) && value.some((item) => label(path, item)))
-          return value
-            .map((item) => label(path, item) ?? printable(jsonValue(item)))
-            .join(', ');
-        return label(path, value) ?? printable(jsonValue(value));
-      })
-      .trim() || fallback
-  );
-}
-
-/** Never weaken a frozen version's field boundary through a stored title, including a locale fallback. */
-export function visibleTitle(
-  model: FlowModel,
-  row: Pick<DocumentFields, 'title' | 'localizedTitles'>,
-  id: Id,
-  locale?: string,
-  fallback?: string,
-): string {
-  const language = [locale, fallback].find(
-    (lang) => lang && Object.hasOwn(row.localizedTitles ?? {}, lang),
-  );
-  const member = language ? 'localizedTitles/' + language : 'title';
-  if (
-    model.unsafeReferences.has(member) ||
-    (language && !Object.hasOwn(model.approval.localizedTitles ?? {}, language))
-  )
-    return `${modelText(model, model.approval.name, locale)} #${String(id)}`;
-  return language ? row.localizedTitles![language] : row.title;
-}
-
-function templateReference(
-  model: FlowModel,
-  record: Readonly<Record<string, unknown>>,
-): string | null {
-  return (
-    model.approval.refKey?.replace(
-      /\{\{\s*([^}]*?)\s*\}\}/g,
-      (_match, field: string) => {
-        const value = Object.hasOwn(record, field) ? record[field] : undefined;
-        return value == null ? '' : printable(jsonValue(value));
-      },
-    ) || null
-  );
-}
-
-/** D21. Keep opaque keys for internal write-back. Publish only proven template values or numbered business IDs. */
-export function visibleReference(
-  model: FlowModel,
-  refKey: string | null,
-  record: Readonly<Record<string, unknown>>,
-): string | null {
-  if (!refKey || model.unsafeReferences.has('refKey')) return null;
-  if (model.approval.refKey)
-    return templateReference(model, record) === refKey ? refKey : null;
-  if (!/^(?:[a-zA-Z][\w-]*:){1,2}[0-9]+$/.test(refKey)) return null;
-  // Reject private text copied as a key or segment, including digit strings.
-  // Numeric measures (e.g. two leave days) can coincide with unrelated record IDs.
-  const parts = refKey.split(':');
-  for (const [field, value] of Object.entries(record)) {
-    if (
-      !model.sharedFields.has(field) &&
-      typeof value === 'string' &&
-      (value === refKey || parts.includes(value))
-    )
-      return null;
-  }
-  return refKey;
-}
-
-function titleSnapshots(
-  model: FlowModel,
-  record: JsonObject,
-  applicant: Readonly<Record<string, unknown>> | undefined,
-  id: string,
-  defaultLocale: string | undefined,
-) {
-  const templates = Object.entries(model.approval.localizedTitles ?? {});
-  return {
-    title: documentTitle(
-      model,
-      record,
-      applicant,
-      id,
-      model.approval.title,
-      defaultLocale,
-    ),
-    localizedTitles: templates.length
-      ? Object.fromEntries(
-          templates.map(([locale, template]) => [
-            locale,
-            documentTitle(model, record, applicant, id, template, locale),
-          ]),
-        )
-      : null,
-  };
-}
-
-export function documentSummary(
-  model: FlowModel,
-  record: Readonly<Record<string, unknown>>,
-): JsonObject {
-  return Object.fromEntries(
-    (model.approval.summary ?? []).map((field) => [
-      field,
-      jsonValue(record[field]),
-    ]),
-  );
-}
-
-/** Values from a request, as the JSON an operation keeps. */
-function jsonObject(
-  values: Readonly<Record<string, unknown>> | undefined,
-): JsonObject {
-  return values ? (JSON.parse(JSON.stringify(values)) as JsonObject) : {};
-}
-
-/** A new document's row. */
-function newDocument(input: {
-  readonly approvalKey: string;
-  readonly data: string;
-  readonly title: string;
-  readonly refKey: string | null;
-  readonly applicantId: string;
-  readonly now: Date;
-}) {
-  return {
-    approvalKey: input.approvalKey,
-    data: input.data,
-    refKey: input.refKey,
-    applicantId: input.applicantId,
-    versionId: null,
-    runId: null,
-    status: 'draft' as const,
-    statusChangedAt: null,
-    lifecycleVersion: 0,
-    lifecycle: lifecycleDefinitionName(),
-    title: input.title,
-    createdAt: input.now,
-    updatedAt: input.now,
-  };
-}
-
-export function requestDigest(intent: object): string {
-  return createHash('sha256')
-    .update(JSON.stringify(canonical(intent)))
-    .digest('hex');
-}
-
-function reused(): never {
-  fail(
-    'REQUEST_ID_REUSED',
-    'This request cannot be confirmed. Check your documents before trying again.',
-  );
-}
-
 export class ApprovalEngine {
+  private readonly store: EngineStore;
   private readonly usesScope: UsesScope;
   protected readonly clock: () => Date;
   private readonly prepared = new AsyncLocalStorage<{
@@ -756,6 +246,7 @@ export class ApprovalEngine {
   public constructor(private readonly options: EngineOptions) {
     this.usesScope = scopeLookup(options.extensions?.checks());
     this.clock = options.clock ?? (() => new Date());
+    this.store = new EngineStore(options, this.notice.bind(this));
     this.kernel = this.createKernel();
   }
 
@@ -771,28 +262,28 @@ export class ApprovalEngine {
       afterLeave: this.afterLeave.bind(this),
       bump: this.bump.bind(this),
       clock: this.clock.bind(this),
-      closeTask: this.closeTask.bind(this),
+      closeTask: this.store.closeTask.bind(this.store),
       confirmAfterRollback: this.confirmAfterRollback.bind(this),
-      createTask: this.createTask.bind(this),
+      createTask: this.store.createTask.bind(this.store),
       documentTransition: this.documentTransition.bind(this),
-      event: this.event.bind(this),
-      finishNodeRun: this.finishNodeRun.bind(this),
+      event: this.store.event.bind(this.store),
+      finishNodeRun: this.store.finishNodeRun.bind(this.store),
       notice: this.notice.bind(this),
       onDocument: this.onDocument.bind(this),
       operation: this.operation.bind(this),
-      nodeTasks: this.nodeTasks.bind(this),
+      nodeTasks: this.store.nodeTasks.bind(this.store),
       person: this.person.bind(this),
       request: this.request.bind(this),
       requireApplicant: this.requireApplicant.bind(this),
-      run: this.run.bind(this),
+      run: this.store.run.bind(this.store),
       saveRequest: this.saveRequest.bind(this),
-      setRun: this.setRun.bind(this),
+      setRun: this.store.setRun.bind(this.store),
       settleNode: this.settleNode.bind(this),
-      task: this.task.bind(this),
-      tasks: this.tasks.bind(this),
+      task: this.store.task.bind(this.store),
+      tasks: this.store.tasks.bind(this.store),
       transaction: this.transaction.bind(this),
       replaceTask: this.replaceTask.bind(this),
-      updateTask: this.updateTask.bind(this),
+      updateTask: this.store.updateTask.bind(this.store),
     };
   }
   public hooks(): ApprovalLifecycleHooks {
@@ -1262,7 +753,7 @@ export class ApprovalEngine {
     model: FlowModel,
     document: DocumentRow,
   ): Promise<Pick<DocumentFields, 'title' | 'localizedTitles'>> {
-    const applicant = await this.user(db, document.applicantId);
+    const applicant = await this.store.user(db, document.applicantId);
     const titles = titleSnapshots(
       model,
       JSON.parse(document.data) as JsonObject,
@@ -1458,7 +949,7 @@ export class ApprovalEngine {
       () => replay(outside),
       async () => {
         const runId = String(before.runId);
-        const source = await this.run(outside, runId);
+        const source = await this.store.run(outside, runId);
         const revision = source.revision;
         const legacy =
           input.runId === undefined && input.revision === undefined;
@@ -1485,7 +976,7 @@ export class ApprovalEngine {
           const db = tx.handle as DatabaseConnection;
           const prior = await replay(db);
           if (prior) return prior;
-          const run = await this.run(db, runId);
+          const run = await this.store.run(db, runId);
           if (
             !run.latest ||
             run.status !== 'returned' ||
@@ -1563,7 +1054,7 @@ export class ApprovalEngine {
     const run =
       document.runId === null
         ? undefined
-        : await this.run(db, String(document.runId));
+        : await this.store.run(db, String(document.runId));
     if (input.event === 'start' && document.applicantId !== actor.id)
       fail('NOT_PARTICIPANT', 'Only the applicant can submit this document.');
     let candidate: TaskRow | undefined;
@@ -1581,7 +1072,7 @@ export class ApprovalEngine {
           },
           limit: 2,
         });
-      const tasks = await this.hydrateTasks(db, rawTasks);
+      const tasks = await this.store.hydrateTasks(db, rawTasks);
       candidate = tasks[0];
       if (!candidate)
         fail('NOT_ASSIGNEE', 'No open task on this document belongs to you.');
@@ -1638,14 +1129,14 @@ export class ApprovalEngine {
             await this.startValues(tx, prepared, current, values, run, true),
           );
 
-        const currentRun = await this.run(currentDb, String(run!.id));
+        const currentRun = await this.store.run(currentDb, String(run!.id));
         if (
           !currentRun.latest ||
           (input.revision !== undefined &&
             input.revision !== currentRun.revision)
         )
           fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
-        const task = await this.task(currentDb, String(candidate!.id));
+        const task = await this.store.task(currentDb, String(candidate!.id));
         const op = this.operation(
           currentDb,
           tx,
@@ -1699,7 +1190,7 @@ export class ApprovalEngine {
         fail('WITHDRAW_NOT_ALLOWED', 'The document cannot be withdrawn.', {
           rule: reason,
         });
-      await this.event(op, 'withdraw', {});
+      await this.store.event(op, 'withdraw', {});
     });
   }
 
@@ -1743,8 +1234,8 @@ export class ApprovalEngine {
           },
         );
       this.requireApplicant(op);
-      await this.event(op, 'cancel', {});
-      await this.setRun(op, { status: 'withdrawn' });
+      await this.store.event(op, 'cancel', {});
+      await this.store.setRun(op, { status: 'withdrawn' });
     });
   }
 
@@ -1779,9 +1270,9 @@ export class ApprovalEngine {
           comment: input.reason,
           actorId: op.actor.id,
         };
-        await this.event(op, 'terminate', { reason: input.reason });
+        await this.store.event(op, 'terminate', { reason: input.reason });
         if (op.run.status === 'returned')
-          await this.setRun(op, { status: 'terminated' });
+          await this.store.setRun(op, { status: 'terminated' });
       },
       {
         status: 'terminated',
@@ -1859,7 +1350,7 @@ export class ApprovalEngine {
       [],
       async (op) => {
         if (!op.run.latest) fail('DOCUMENT_CHANGED', 'This round has ended.');
-        const tasks = await this.tasks(op.db, { runId: op.run.id });
+        const tasks = await this.store.tasks(op.db, { runId: op.run.id });
         const owns = tasks.some((t) => t.assigneeId === actor.id);
         if (!owns && !actor.admin && actor.id !== op.run.initiatorId)
           fail('NOT_PARTICIPANT', 'You do not take part in this round.');
@@ -1896,7 +1387,7 @@ export class ApprovalEngine {
           parsed.data,
         );
         const eventId = String(
-          await this.event(
+          await this.store.event(
             op,
             'extension',
             { ...data, key: action.key },
@@ -1947,14 +1438,14 @@ export class ApprovalEngine {
       fail('COMMENT_REQUIRED', 'A comment is required.', { field: 'comment' });
     return this.onDocument(input, 'comment', async (op) => {
       const task = input.taskId
-        ? await this.task(op.db, input.taskId)
+        ? await this.store.task(op.db, input.taskId)
         : undefined;
       if (task) {
         this.requireAssignee(op, task);
         if (!sameId(task.runId, op.run.id) || task.status !== 'pending')
           fail('TASK_NOT_PENDING', 'This task is not pending on this run.');
       }
-      await this.event(op, 'comment', { comment: input.comment }, task);
+      await this.store.event(op, 'comment', { comment: input.comment }, task);
       return {};
     });
   }
@@ -2002,7 +1493,7 @@ export class ApprovalEngine {
       .findOne({ filter: { id: taskId } });
     if (!rawTask)
       fail('TASK_NOT_FOUND', `There is no task ${taskId}.`, { taskId });
-    const [task] = await this.hydrateTasks(outside, [rawTask]);
+    const [task] = await this.store.hydrateTasks(outside, [rawTask]);
     const run = await outside
       .repository<RunRow>(COLLECTIONS.runs)
       .findOne({ filter: { id: task.runId } });
@@ -2046,7 +1537,7 @@ export class ApprovalEngine {
       actor,
       named,
       async (op) => {
-        const current = await this.task(op.db, taskId);
+        const current = await this.store.task(op.db, taskId);
         if (draft)
           this.checkPreparedDocument(await this.documentOf(op), draft.before);
         else if (
@@ -2099,7 +1590,7 @@ export class ApprovalEngine {
     const node = op.model.places.get(task.nodeKey)?.node;
     if (node?.type !== 'approve' && node?.type !== 'handle')
       fail('ACTION_NOT_ALLOWED', `Node "${task.nodeKey}" has no such action.`);
-    const nodeRun = await this.nodeRun(op.db, task.nodeRunId);
+    const nodeRun = await this.store.nodeRun(op.db, task.nodeRunId);
     if (nodeRun.status !== 'active')
       fail('TASK_NOT_PENDING', 'The task is no longer open.');
 
@@ -2218,13 +1709,13 @@ export class ApprovalEngine {
     switch (action) {
       case 'approve':
       case 'complete':
-        await this.closeTask(
+        await this.store.closeTask(
           op,
           task,
           action === 'approve' ? 'approved' : 'done',
           comment,
         );
-        await this.event(
+        await this.store.event(
           op,
           hookAction === 'done' ? 'done' : 'approve',
           { comment, ...diff },
@@ -2241,8 +1732,8 @@ export class ApprovalEngine {
         );
         return this.settleNode(op, nodeRun, node);
       case 'reject':
-        await this.closeTask(op, task, 'rejected', comment);
-        await this.event(op, 'reject', { comment, ...diff }, task);
+        await this.store.closeTask(op, task, 'rejected', comment);
+        await this.store.event(op, 'reject', { comment, ...diff }, task);
         await this.afterAct(
           op,
           node,
@@ -2255,9 +1746,14 @@ export class ApprovalEngine {
         return this.settleNode(op, nodeRun, node, comment);
       case 'return': {
         const target = input.target!;
-        await this.closeTask(op, task, 'returned', comment);
-        await this.cancelOpen(op, nodeRun);
-        await this.event(op, 'return', { comment, target, ...diff }, task);
+        await this.store.closeTask(op, task, 'returned', comment);
+        await this.store.cancelOpen(op, nodeRun);
+        await this.store.event(
+          op,
+          'return',
+          { comment, target, ...diff },
+          task,
+        );
         await this.afterAct(
           op,
           node,
@@ -2267,7 +1763,7 @@ export class ApprovalEngine {
           comment,
           input,
         );
-        await this.finishNodeRun(op, nodeRun, 'cancelled', null);
+        await this.store.finishNodeRun(op, nodeRun, 'cancelled', null);
         await this.afterLeave(op, node, nodeRun, 'returned', target);
         if (target === 'applicant') {
           op.conclusion = 'return';
@@ -2344,7 +1840,7 @@ export class ApprovalEngine {
     op.document = await this.storeValues(op.db, document, after);
     if (op.document.data !== document.data) {
       const titles = await this.updateTitle(op.db, op.model, op.document);
-      await this.setRun(op, titles);
+      await this.store.setRun(op, titles);
       op.document = { ...op.document, ...titles };
     }
     return set;
@@ -2408,7 +1904,7 @@ export class ApprovalEngine {
     };
     check(task);
     const replay = async (db: DatabaseConnection) => {
-      const current = await this.task(db, taskId);
+      const current = await this.store.task(db, taskId);
       check(current);
       const seen = await this.request(db, runId, requestId, 'markRead');
       if (seen) {
@@ -2451,7 +1947,12 @@ export class ApprovalEngine {
               });
             if (updatedCount !== 1)
               fail('DOCUMENT_CHANGED', 'The copy changed. Refresh it.');
-            await this.event({ db, run, actor, now }, status, {}, current);
+            await this.store.event(
+              { db, run, actor, now },
+              status,
+              {},
+              current,
+            );
           }
           await this.saveRequest(
             db,
@@ -2606,7 +2107,7 @@ export class ApprovalEngine {
         'The document reference is longer than 255 characters.',
         { field: 'refKey' },
       );
-    const applicant = await this.user(db, initiatorId);
+    const applicant = await this.store.user(db, initiatorId);
     if (previous)
       await runs.updateMany({
         filter: { documentId },
@@ -2682,7 +2183,7 @@ export class ApprovalEngine {
       actorId: op.actor.id,
     };
     op.changes = prepared.changes;
-    await this.event(op, resubmit ? 'resubmit' : 'submit', {
+    await this.store.event(op, resubmit ? 'resubmit' : 'submit', {
       ...(useTemplate && refKey ? { templateRef: refKey } : {}),
       ...(op.changes && Object.keys(op.changes).length
         ? { changes: op.changes }
@@ -2998,7 +2499,7 @@ export class ApprovalEngine {
             };
       },
       audit: async (data, action = 'hook_write') => {
-        await this.event(
+        await this.store.event(
           op,
           action,
           { ...data, event },
@@ -3068,7 +2569,7 @@ export class ApprovalEngine {
     vacant: Map<string, string> = new Map<string, string>(),
   ): Promise<void> {
     if (!(await this.hasNodeHook(op.model, node.key, 'afterEnter'))) return;
-    const tasks = await this.nodeTasks(op.db, nodeRun);
+    const tasks = await this.store.nodeTasks(op.db, nodeRun);
     const refs = await userRefs(op.db, [
       ...tasks.flatMap((task) => [task.assigneeId, task.seat?.ownerId]),
       ...vacant.values(),
@@ -3090,7 +2591,7 @@ export class ApprovalEngine {
     target?: string,
   ): Promise<void> {
     if (!(await this.hasNodeHook(op.model, node.key, 'afterLeave'))) return;
-    const tasks = await this.nodeTasks(op.db, nodeRun);
+    const tasks = await this.store.nodeTasks(op.db, nodeRun);
     const refs = await userRefs(
       op.db,
       tasks.flatMap((task) => [task.assigneeId, task.seat?.ownerId]),
@@ -3144,7 +2645,7 @@ export class ApprovalEngine {
         : this.options.extensions?.taskActions
             .get(op.taskAction)
             ?.people?.(input);
-    const tasks = await this.nodeTasks(op.db, nodeRun);
+    const tasks = await this.store.nodeTasks(op.db, nodeRun);
     const replaced = new Set(
       tasks.flatMap((item) =>
         item.fromTaskId == null ? [] : [String(item.fromTaskId)],
@@ -3294,7 +2795,7 @@ export class ApprovalEngine {
         const record = JSON.parse(
           (await this.documentOf(op)).data,
         ) as JsonObject;
-        const applicant = await this.user(op.db, op.run.initiatorId);
+        const applicant = await this.store.user(op.db, op.run.initiatorId);
         const results = node.stepKeys.length
           ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
               filter: (f) =>
@@ -3316,13 +2817,13 @@ export class ApprovalEngine {
           ),
           ...(applicant ? { applicant } : {}),
         });
-        const nodeRun = await this.createNodeRun(
+        const nodeRun = await this.store.createNodeRun(
           op,
           node,
           'completed',
           choice.branch?.key ?? null,
         );
-        await this.event(
+        await this.store.event(
           op,
           'branch',
           {
@@ -3340,15 +2841,20 @@ export class ApprovalEngine {
         };
       }
       case 'cc': {
-        const nodeRun = await this.createNodeRun(op, node, 'completed', null);
+        const nodeRun = await this.store.createNodeRun(
+          op,
+          node,
+          'completed',
+          null,
+        );
         const users = await this.arriving(op, node, nodeRun);
         for (const userId of users)
-          await this.createTask(op, nodeRun, node.key, {
+          await this.store.createTask(op, nodeRun, node.key, {
             kind: 'cc',
             assigneeId: userId,
             status: 'unread',
           });
-        await this.event(op, 'cc', { users }, undefined, node.key);
+        await this.store.event(op, 'cc', { users }, undefined, node.key);
         await this.afterEnter(op, node, nodeRun);
         await this.afterLeave(op, node, nodeRun, 'approved');
         return { next: nodeAfter(op.model, node.key) };
@@ -3367,7 +2873,7 @@ export class ApprovalEngine {
     op: Operation,
     node: WorkNode,
   ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
-    const nodeRun = await this.createNodeRun(op, node, 'active', null);
+    const nodeRun = await this.store.createNodeRun(op, node, 'active', null);
     const people = await this.arriving(op, node, nodeRun);
     if (people.length === 0) {
       const policy = this.options.extensions?.empty.get(
@@ -3409,7 +2915,7 @@ export class ApprovalEngine {
         pending && !auto.get(userId)
           ? await this.resolveSeat(op, node, userId, rules.get(userId))
           : { assigneeId: userId };
-      const task = await this.createTask(op, nodeRun, node.key, {
+      const task = await this.store.createTask(op, nodeRun, node.key, {
         ...seat,
         kind: 'main',
         status: !pending
@@ -3467,7 +2973,7 @@ export class ApprovalEngine {
     initialAuto?: ReadonlyMap<string, AutoDecision | undefined>,
   ): Promise<boolean> {
     for (;;) {
-      const tasks = await this.nodeTasks(op.db, nodeRun);
+      const tasks = await this.store.nodeTasks(op.db, nodeRun);
       const verdict = this.evaluate(node, seatsOf(tasks));
       if (verdict.kind === 'pass') {
         await this.completeNode(op, nodeRun, node);
@@ -3492,7 +2998,7 @@ export class ApprovalEngine {
           ? initialAuto.get(task.assigneeId)
           : await this.autoReason(op, node, task.assigneeId);
         if (!auto) continue;
-        await this.updateTask(op, task, {
+        await this.store.updateTask(op, task, {
           status: node.type === 'approve' ? 'approved' : 'done',
           auto: auto.reason,
           comment: auto.comment,
@@ -3503,7 +3009,7 @@ export class ApprovalEngine {
           comment: auto.comment,
           actorId: null,
         };
-        await this.event(
+        await this.store.event(
           op,
           'auto_approve',
           {
@@ -3596,7 +3102,7 @@ export class ApprovalEngine {
       // apply: the seat stays theirs, for an administrator to hand over.
       !(await this.options.people.isActive(userId, op.db))
     ) {
-      await this.updateTask(op, next, { status: 'pending' });
+      await this.store.updateTask(op, next, { status: 'pending' });
     } else {
       const seat = await this.resolveSeat(
         op,
@@ -3604,7 +3110,7 @@ export class ApprovalEngine {
         userId,
         (await this.seatRules(op.db, [userId], op.now)).get(userId),
       );
-      await this.updateTask(op, next, {
+      await this.store.updateTask(op, next, {
         assigneeId: seat.assigneeId,
         seat: seat.seat ?? null,
         status: seat.assigneeId === null ? 'unassigned' : 'pending',
@@ -3618,8 +3124,8 @@ export class ApprovalEngine {
     nodeRun: NodeRunRow,
     node: WorkNode,
   ): Promise<void> {
-    await this.cancelOpen(op, nodeRun);
-    await this.finishNodeRun(
+    await this.store.cancelOpen(op, nodeRun);
+    await this.store.finishNodeRun(
       op,
       nodeRun,
       'completed',
@@ -3682,12 +3188,12 @@ export class ApprovalEngine {
       comment,
       actorId: op.actor.id,
     };
-    await this.updateTask(op, task, {
+    await this.store.updateTask(op, task, {
       status: change.status,
       comment,
       actedAt: op.now,
     });
-    const created = await this.createTask(op, nodeRun, task.nodeKey, {
+    const created = await this.store.createTask(op, nodeRun, task.nodeKey, {
       kind: task.kind,
       assigneeId: userId,
       status: task.status,
@@ -3701,7 +3207,7 @@ export class ApprovalEngine {
       filter: { parentTaskId: task.id },
       values: { parentTaskId: created.id },
     });
-    await this.event(
+    await this.store.event(
       op,
       change.event,
       {
@@ -3743,7 +3249,7 @@ export class ApprovalEngine {
     const applicant = plan.some((item) =>
       item.needs?.variables?.some((path) => path.startsWith('applicant.')),
     )
-      ? await this.user(op.db, subjectId)
+      ? await this.store.user(op.db, subjectId)
       : undefined;
     const { inputs, assignees } = await this.evaluatePlan(
       plan,
@@ -3775,7 +3281,7 @@ export class ApprovalEngine {
         );
       }
     }
-    await this.event(
+    await this.store.event(
       op,
       'resolve',
       {
@@ -3873,7 +3379,7 @@ export class ApprovalEngine {
     simulate = false,
   ): Promise<PathStep[]> {
     const people = await this.snapshot(model, initiatorId, []);
-    const applicant = await this.user(
+    const applicant = await this.store.user(
       this.options.database.connection(),
       initiatorId,
     );
@@ -4124,7 +3630,7 @@ export class ApprovalEngine {
       this.transaction(async (tx) => {
         const db = tx.handle as DatabaseConnection;
         await lock?.(db);
-        const run = await this.run(db, runId);
+        const run = await this.store.run(db, runId);
         const seen = extension?.preview
           ? undefined
           : await this.request(db, runId, requestId, operation);
@@ -4193,7 +3699,7 @@ export class ApprovalEngine {
       return;
     }
     if (op.position && op.position !== op.run.currentNodeKey)
-      await this.setRun(op, {
+      await this.store.setRun(op, {
         cursor: pathOf(op.model, op.position),
         currentNodeKey: op.position,
       });
@@ -4462,23 +3968,6 @@ export class ApprovalEngine {
     return lookup(db, owners, now);
   }
 
-  protected async hydrateTasks<T extends Pick<TaskRow, 'id'>>(
-    db: DatabaseConnection,
-    tasks: readonly T[],
-  ): Promise<Array<T & Pick<TaskRow, 'seat'>>> {
-    return this.options.extensions?.seats?.hydrate(db, tasks) ?? [...tasks];
-  }
-
-  private async notifyVacancy(
-    op: Operation,
-    task: TaskRow,
-    fact: string,
-  ): Promise<void> {
-    const recipients = this.options.extensions?.seatResolver?.vacancyRecipients;
-    const userIds = recipients ? recipients(task) : [];
-    if (userIds) await this.notice(op, 'unassigned', userIds, fact, task);
-  }
-
   /** Plans a notice; the key names the fact, so a retried send is deduplicated by the notification service. */
   protected async notice(
     op: Operation,
@@ -4570,414 +4059,41 @@ export class ApprovalEngine {
     op.document ??= await this.documentRow(op.db, String(op.run.documentId));
     return op.document;
   }
-
-  private async user(
-    db: DatabaseConnection,
-    userId: string,
-  ): Promise<Record<string, unknown> | undefined> {
-    return db
-      .repository<Record<string, unknown>>(USER_COLLECTION)
-      .findOne({ filter: { id: userId } });
-  }
-
-  protected async run(db: DatabaseConnection, runId: string): Promise<RunRow> {
-    const run = await db
-      .repository<RunRow>(COLLECTIONS.runs)
-      .findOne({ filter: { id: runId } });
-    if (!run) fail('DOCUMENT_NOT_FOUND', `There is no run ${runId}.`);
-    return run;
-  }
-
-  protected async task(
-    db: DatabaseConnection,
-    taskId: string,
-  ): Promise<TaskRow> {
-    const task = await db
-      .repository<TaskRow>(COLLECTIONS.tasks)
-      .findOne({ filter: { id: taskId } });
-    if (!task)
-      fail('TASK_NOT_FOUND', `There is no task ${taskId}.`, { taskId });
-    const [hydrated] = await this.hydrateTasks(db, [task]);
-    return hydrated;
-  }
-
-  private async nodeRun(db: DatabaseConnection, id: Id): Promise<NodeRunRow> {
-    const row = await db
-      .repository<NodeRunRow>(COLLECTIONS.nodeRuns)
-      .findOne({ filter: { id } });
-    if (!row) throw new Error(`There is no node run ${String(id)}.`);
-    return row;
-  }
-
-  protected async tasks(
-    db: DatabaseConnection,
-    filter: RepositoryFilter<TaskRow>,
-  ): Promise<TaskRow[]> {
-    const rows = await db
-      .repository<TaskRow>(COLLECTIONS.tasks)
-      .findMany({ filter });
-    return this.hydrateTasks(db, rows);
-  }
-
-  protected async nodeTasks(
-    db: DatabaseConnection,
-    nodeRun: NodeRunRow,
-  ): Promise<TaskRow[]> {
-    const rows = await db.repository<TaskRow>(COLLECTIONS.tasks).findMany({
-      filter: { runId: nodeRun.runId, nodeRunId: nodeRun.id },
-      sort: (s) => s.field('id').asc(),
-    });
-    return this.hydrateTasks(db, rows);
-  }
-
-  private async createNodeRun(
-    op: Operation,
-    node: CompiledNode,
-    status: 'active' | 'completed',
-    outcome: string | null,
-  ): Promise<NodeRunRow> {
-    const repository = op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns);
-    const attempt =
-      (await repository.count({
-        filter: { runId: op.run.id, nodeKey: node.key },
-      })) + 1;
-    const values = {
-      runId: op.run.id,
-      nodeKey: node.key,
-      nodeType: node.type,
-      attempt,
-      status,
-      outcome,
-      auto: null,
-      startedAt: op.now,
-      endedAt: status === 'completed' ? op.now : null,
-    };
-    const { record } = await repository.createOne({ values });
-    return { ...values, id: record.id };
-  }
-
-  protected async finishNodeRun(
-    op: Operation,
-    nodeRun: NodeRunRow,
-    status: 'completed' | 'cancelled',
-    outcome: string | null,
-    auto: AutoReason | null = null,
-  ): Promise<void> {
-    await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).updateMany({
-      filter: { id: nodeRun.id },
-      values: { status, outcome, auto, endedAt: op.now },
-    });
-  }
-
-  protected async createTask(
-    op: Operation,
-    nodeRun: NodeRunRow,
-    nodeKey: string,
-    task: {
-      readonly kind: TaskKind;
-      readonly assigneeId: string | null;
-      readonly status: TaskStatus;
-      readonly seat?: TaskRow['seat'];
-      readonly seq?: number | null;
-      readonly parentTaskId?: Id | null;
-      readonly completionMode?: 'decision' | 'opinion' | null;
-      readonly fromTaskId?: Id | null;
-    },
-  ): Promise<TaskRow> {
-    const dbValues = {
-      runId: op.run.id,
-      nodeRunId: nodeRun.id,
-      approvalKey: op.run.approvalKey,
-      nodeKey,
-      kind: task.kind,
-      assigneeId: task.assigneeId,
-      workStartedAt: task.status === 'pending' ? op.now : null,
-      status: task.status,
-      auto: null,
-      seq: task.seq ?? null,
-      parentTaskId: task.parentTaskId ?? null,
-      completionMode: task.completionMode ?? null,
-      fromTaskId: task.fromTaskId ?? null,
-      comment: null,
-      actedAt: null,
-      createdAt: op.now,
-      updatedAt: op.now,
-    };
-    const { record } = await op.db
-      .repository<TaskRow>(COLLECTIONS.tasks)
-      .createOne({ values: dbValues });
-    const created: TaskRow = {
-      ...dbValues,
-      seat: task.seat,
-      id: record.id,
-    };
-    await this.options.extensions?.seats?.persist(op.db, created, task, op.now);
-    const fact = `${String(record.id)}:${op.run.revision}`;
-    if (task.kind === 'cc')
-      await this.notice(
-        op,
-        'cc',
-        [task.assigneeId ?? ''].filter(Boolean),
-        fact,
-        created,
-      );
-    else if (task.status === 'unassigned')
-      await this.notifyVacancy(op, created, fact);
-    else if (task.status === 'pending' && task.assigneeId)
-      await this.notice(op, 'todo', [task.assigneeId], fact, created);
-    return created;
-  }
-
-  protected async updateTask(
-    op: Operation,
-    task: TaskRow,
-    values: Partial<TaskRow>,
-  ): Promise<void> {
-    const { seat: _seat, ...dbValues } = values;
-    await op.db.repository<TaskRow>(COLLECTIONS.tasks).updateMany({
-      filter: { id: task.id },
-      values: {
-        ...dbValues,
-        ...(values.status === 'pending' && task.status !== 'pending'
-          ? { workStartedAt: op.now }
-          : {}),
-        updatedAt: op.now,
-      },
-    });
-    await this.options.extensions?.seats?.persist(op.db, task, values, op.now);
-    if (values.status && values.status !== 'pending') {
-      const index = op.notices.findIndex(
-        (n) =>
-          (n.type === 'todo' || n.type === 'unassigned') &&
-          n.taskId === String(task.id),
-      );
-      if (index >= 0) op.notices.splice(index, 1);
-    }
-    // A seat filled or closed later in the same operation is no longer vacant.
-    if (values.status && values.status !== 'unassigned')
-      op.vacancyNotices.delete(String(task.id));
-    const assignee =
-      values.assigneeId === undefined ? task.assigneeId : values.assigneeId;
-    if (values.status === 'unassigned' && task.status !== 'unassigned')
-      await this.notifyVacancy(
-        op,
-        { ...task, ...values },
-        `${String(task.id)}:${op.run.revision}`,
-      );
-    if (values.status === 'pending' && task.status !== 'pending' && assignee)
-      await this.notice(
-        op,
-        'todo',
-        [assignee],
-        `${String(task.id)}:${op.run.revision}`,
-        { ...task, ...values },
-      );
-  }
-
-  protected async closeTask(
-    op: Operation,
-    task: TaskRow,
-    status: TaskStatus,
-    comment: string | null,
-  ): Promise<void> {
-    await this.updateTask(op, task, { status, comment, actedAt: op.now });
-  }
-
-  /** Cancels the open tasks of a node run, added signers' included. */
-  private async cancelOpen(op: Operation, nodeRun: NodeRunRow): Promise<void> {
-    for (const task of await this.nodeTasks(op.db, nodeRun))
-      if (isOpen(task))
-        await this.updateTask(op, task, { status: 'cancelled' });
-  }
-
-  protected async setRun(
-    op: Operation,
-    values: Partial<RunRow>,
-  ): Promise<void> {
-    await op.db
-      .repository<RunRow>(COLLECTIONS.runs)
-      .updateMany({ filter: { id: op.run.id }, values });
-    op.run = { ...op.run, ...values };
-  }
-
-  protected async event(
-    op: Pick<Operation, 'db' | 'run' | 'actor' | 'now'>,
-    action: EventAction,
-    data: JsonObject,
-    task?: TaskRow,
-    nodeKey?: string,
-    _nodeRun?: NodeRunRow,
-    actorId: string | null = op.actor.id,
-  ): Promise<EventRow['id']> {
-    const events = op.db.repository<EventRow>(COLLECTIONS.events);
-    const extra =
-      task && this.options.extensions?.seats?.eventData(task, actorId, action);
-    const encoded = JSON.stringify(extra ? { ...data, ...extra } : data);
-    const large = Buffer.byteLength(encoded) > 4000;
-    const { record } = await events.createOne({
-      values: {
-        runId: op.run.id,
-        nodeKey: nodeKey ?? task?.nodeKey ?? null,
-        taskId: task?.id ?? null,
-        actorId,
-        automated: actorId !== null && op.actor.viaAgent === true,
-        action,
-        data: large ? '{}' : encoded,
-        at: op.now,
-      },
-    });
-    if (large)
-      await events.updateMany({
-        filter: { id: record.id },
-        values: { data: encoded },
-      });
-    return record.id;
-  }
 }
 
-export interface ApprovalKernel {
-  readonly options: Pick<
-    EngineOptions,
-    'people' | 'extensions' | 'definitions' | 'database' | 'notifier'
-  >;
-  events(
-    db: DatabaseConnection,
-  ): Pick<import('@nocobase/db').Repository<EventRow>, 'findMany'>;
-  nodeRecords(
-    db: DatabaseConnection,
-  ): Pick<import('@nocobase/db').Repository<NodeRunRow>, 'findMany'>;
-  readonly beforeTaskAction: ApprovalEngine['beforeTaskAction'];
-  readonly afterAct: ApprovalEngine['afterAct'];
-  readonly afterEnter: ApprovalEngine['afterEnter'];
-  readonly afterLeave: ApprovalEngine['afterLeave'];
-  readonly bump: ApprovalEngine['bump'];
-  readonly clock: ApprovalEngine['clock'];
-  readonly closeTask: ApprovalEngine['closeTask'];
-  readonly confirmAfterRollback: ApprovalEngine['confirmAfterRollback'];
-  readonly createTask: ApprovalEngine['createTask'];
-  readonly documentTransition: ApprovalEngine['documentTransition'];
-  readonly event: ApprovalEngine['event'];
-  readonly finishNodeRun: ApprovalEngine['finishNodeRun'];
-  readonly notice: ApprovalEngine['notice'];
-  readonly onDocument: ApprovalEngine['onDocument'];
-  readonly operation: ApprovalEngine['operation'];
-  readonly nodeTasks: ApprovalEngine['nodeTasks'];
-  readonly person: ApprovalEngine['person'];
-  readonly request: ApprovalEngine['request'];
-  readonly requireApplicant: ApprovalEngine['requireApplicant'];
-  readonly run: ApprovalEngine['run'];
-  readonly saveRequest: ApprovalEngine['saveRequest'];
-  readonly setRun: ApprovalEngine['setRun'];
-  readonly settleNode: ApprovalEngine['settleNode'];
-  readonly task: ApprovalEngine['task'];
-  readonly tasks: ApprovalEngine['tasks'];
-  readonly transaction: ApprovalEngine['transaction'];
-  readonly replaceTask: ApprovalEngine['replaceTask'];
-  readonly updateTask: ApprovalEngine['updateTask'];
-}
-export type TaskExecutor = (
-  kernel: ApprovalKernel,
-  op: Operation,
-  task: TaskRow,
-  nodeRun: NodeRunRow,
-  node: WorkNode,
-  input: TaskActionInput,
-  comment: string | null,
-  precheck: boolean,
-  action: TaskAction,
-) => Promise<JsonObject | void>;
-export type EmptyAssigneePolicy = (
-  kernel: ApprovalKernel,
-  op: Operation,
-  node: WorkNode,
-  nodeRun: NodeRunRow,
-) => Promise<'wait' | { readonly next: CompiledNode | undefined }>;
-export type AutoDecisionProvider = (
-  kernel: ApprovalKernel,
-  op: Operation,
-  node: WorkNode,
-  userId: string,
-) => Promise<AutoDecision | undefined>;
+export {
+  type EngineActor,
+  type RecordValues,
+  type EngineResult,
+  type EngineOptions,
+  type ApprovalNoticeType,
+  type ApprovalNotice,
+  type ApprovalNotifier,
+  type TaskAction,
+  type TaskActionInput,
+  type ApprovalPrecheckInput,
+  type ApprovalPrecheckResult,
+  type PeopleSnapshot,
+  type PathStep,
+} from './types.js';
+export {
+  type ApprovalKernel,
+  type TaskExecutor,
+  type EmptyAssigneePolicy,
+  type AutoDecisionProvider,
+  type TaskActionHandler,
+  type ActionViews,
+  type SeatOperations,
+} from './kernel.js';
+export { fail } from './errors.js';
+export {
+  jsonValue,
+  modelText,
+  localizedNodeName,
+  documentTitle,
+  visibleTitle,
+  visibleReference,
+  documentSummary,
+} from './titles.js';
+export { requestDigest } from './store.js';
 export type { AssigneeResolver } from './assignees.js';
-export interface TaskActionHandler {
-  readonly fields?: import('../../shared/schemas/flow.js').DefinitionFields;
-  readonly run: TaskExecutor;
-  readonly requirePending?: boolean;
-  readonly event?: EventAction;
-  readonly authorize?: (task: TaskRow, actor: EngineActor) => void;
-  readonly receipt?: (taskId: string, actorId: string) => string;
-  readonly decision?: (node: WorkNode) => boolean;
-  /** Whether a precheck may try the action. */
-  readonly precheck?: boolean;
-  /** Other names a precheck or a package test step may give the action, each with the input it implies. */
-  readonly aliases?: Readonly<Record<string, Partial<TaskActionInput>>>;
-  /** The input standing for the people a precheck's `target` or a package test step's `userIds` names. */
-  readonly target?: (people: readonly string[]) => Partial<TaskActionInput>;
-  /** Fields of the action's own input that a precheck body or a package test step passes on. */
-  readonly input?: import('zod').ZodRawShape;
-  /** The people the input names besides `userId`: read before the operation, and shown to hooks as `target.users`. */
-  readonly people?: (
-    input: Omit<TaskActionInput, 'requestId'>,
-  ) => readonly string[] | undefined;
-  /**
-   * The hook `action`s the task action reports, each with the status it closes the task with (`null` for none). They
-   * are `when.action` conditions of `beforeAct` and `afterAct` hooks, or of `afterAct` only with `afterActOnly`.
-   */
-  readonly hookActions?: Readonly<Record<string, TaskStatus | null>>;
-  readonly afterActOnly?: boolean;
-  /** Representative calls the hook check makes `beforeAct` hooks answer. */
-  readonly probes?: (
-    node:
-      | import('../../shared/definition/types.js').ApproveNode
-      | import('../../shared/definition/types.js').HandleNode,
-    actor: { readonly id: string },
-    other: { readonly id: string },
-  ) => readonly import('../code/hook-probe.js').HookProbe[];
-}
-export interface ActionViews {
-  readonly hookFields?: (
-    parent: TaskRow | undefined,
-    tasks: readonly TaskRow[],
-    people: ReadonlyMap<
-      string,
-      import('../../shared/views.js').ApprovalUserRef
-    >,
-  ) => object;
-  readonly task?: (
-    task: TaskRow,
-    node: WorkNode,
-    canExit: boolean,
-  ) => Pick<import('../../shared/views.js').ApprovalTaskView, 'allowed'> & {
-    exclusive?: boolean;
-    fields?: object;
-  };
-  readonly seatActions?: (
-    tasks: readonly TaskRow[],
-    viewerId: string,
-    personalSession: boolean,
-    exits: ReadonlySet<string>,
-  ) => object;
-  readonly documentActions?: (
-    kernel: ApprovalKernel,
-    db: DatabaseConnection,
-    tasks: readonly TaskRow[],
-    run: RunRow | undefined,
-    model: FlowModel | undefined,
-    viewer: import('../documents/views.js').Viewer,
-    applicant: boolean,
-    status: string,
-  ) => Promise<object>;
-}
-export interface SeatOperations {
-  /** An independently represented seat can coexist with another for its holder and requires their explicit decision. */
-  readonly independent?: (task: TaskRow) => boolean;
-  readonly vacancyRecipients?: (task: TaskRow) => readonly string[] | null;
-  readonly resolveSeat?: (
-    kernel: ApprovalKernel,
-    ...args: Parameters<ApprovalEngine['resolveSeat']>
-  ) => ReturnType<ApprovalEngine['resolveSeat']>;
-  readonly recordSeat?: (
-    kernel: ApprovalKernel,
-    ...args: Parameters<ApprovalEngine['recordSeat']>
-  ) => ReturnType<ApprovalEngine['recordSeat']>;
-}
