@@ -4057,7 +4057,7 @@ importers:
         specifier: ^10.0.1
         version: 10.0.1(@types/react@19.2.18)(react@19.2.8)
       typescript6:
-        specifier: 'catalog:'
+        specifier: npm:typescript@6.0.3
         version: typescript@6.0.3
       yaml:
         specifier: 'catalog:'

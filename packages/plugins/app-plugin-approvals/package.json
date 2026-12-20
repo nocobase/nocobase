@@ -294,7 +294,7 @@
     "esbuild": "catalog:",
     "hono": "catalog:",
     "quickjs-emscripten": "catalog:",
-    "typescript6": "catalog:",
+    "typescript6": "npm:typescript@6.0.3",
     "yaml": "catalog:",
     "zod": "catalog:"
   },
