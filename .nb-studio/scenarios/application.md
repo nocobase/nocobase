@@ -191,6 +191,32 @@ function: Application shell and plugin inventory
     "title": "Users with and without access to a page see its header button and account menu entry accordingly",
     "expected": "For a header button and an account menu entry linked to the same page, a user allowed to open that page sees both and reaches the page from each, while a user without access sees neither, and the dividers around them close up so no line is left at either end or twice in a row.",
     "permission": true
+  },
+  {
+    "key": "application.route-sidebar-enter",
+    "title": "A user enters a module that has its own sidebar",
+    "expected": "Opening a page of a route that declares sidebar replaces the main menu with that module's menu, with Back, the module's primary action and its footer shortcuts; the header, breadcrumb and account menu stay, the main menu shows the module as one entry without its pages, and the same menu opens from the navigation sheet on a phone."
+  },
+  {
+    "key": "application.route-sidebar-back",
+    "title": "A user leaves a module sidebar with Back",
+    "expected": "Back returns to the last main-menu page the user left, with its query, even after moving between the module's pages and System settings; on a module page opened directly in a new tab, Back leads to the home page."
+  },
+  {
+    "key": "application.route-sidebar-permissions",
+    "title": "A user without the administration page opens a module sidebar",
+    "expected": "The module's menu, primary action and footer shortcuts list only pages the user may open; an administrator sees the administration shortcut, and while permissions load no shortcut appears.",
+    "permission": true
+  },
+  {
+    "key": "application.route-sidebar-menu",
+    "title": "A developer arranges or turns off a module sidebar in sidebarMenus",
+    "expected": "Entries reordered, renamed or hidden in sidebarMenus appear that way in the module's sidebar; with false for the module, its pages stay in the main sidebar and no Back appears."
+  },
+  {
+    "key": "application.route-sidebar-detail",
+    "title": "A user opens a record detail from a module list",
+    "expected": "On the detail page the module's sidebar keeps the list the user came from highlighted, and the highlight follows the URL again after leaving the detail."
   }
 ]
 ```

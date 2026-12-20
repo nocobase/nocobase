@@ -61,6 +61,15 @@ export type AppMenuBuilder = (
 export type AppMenuConfig = AppMenuBuilder | readonly MenuEntry[];
 
 /**
+ * Menus of independent route sidebars (`route.sidebar`), keyed by the sidebar route's `id` (or an application route's
+ * `name`): an `AppMenuConfig` arranges that route's own subtree with the same primitives as the main menu, and `false`
+ * turns the sidebar off so the route stays in the main sidebar with its children.
+ */
+export type SidebarMenusConfig = Readonly<
+  Record<string, AppMenuConfig | false | undefined>
+>;
+
+/**
  * Default main application menu from permission-filtered application navigation items: drops `visibility: 'optional'`
  * routes, converts top-level page-less groups without `section` children into static `group` headings, keeps nested
  * page-less groups and section-divided groups as collapsible `submenu` nodes, and preserves clickable parent pages and

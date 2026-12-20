@@ -20,6 +20,22 @@ const deDE: LocaleResource<typeof enUS> = {
     'Vom Routenbeispiel-Plugin mit defineSystemSettingsRoutes() deklariert.',
   settingsBody:
     'Diese Einstellungsseite stammt aus einem Plugin. Sie wird mit defineSystemSettingsRoutes() deklariert, gehört zur Kategorie „System“ und liegt unter /settings.',
+  workspaceTitle: 'Anfragedesk',
+  workspaceSections: 'Bereiche des Anfragedesks',
+  workspaceGroup: 'Anfragen',
+  workspaceInbox: 'Posteingang',
+  workspaceMine: 'Meine',
+  workspaceDone: 'Erledigt',
+  workspaceListDescription:
+    'Beispielanfragen in diesem Bereich. Öffnen Sie eine, der Bereich bleibt in der Seitenleiste ausgewählt.',
+  workspaceRequest: 'Anfrage Nr. {{id}}',
+  workspaceRequestTitle: 'Anfrage',
+  workspaceRequestDescription:
+    'Diese Detailseite hat keinen eigenen Menüeintrag; der Bereich, aus dem sie geöffnet wurde, bleibt ausgewählt.',
+  workspaceRequestMissing: 'Diese Anfrage existiert nicht.',
+  workspaceNew: 'Neue Anfrage',
+  workspaceNewDescription:
+    'Die Hauptaktion der Seitenleiste des Anfragedesks öffnet diese Seite.',
 };
 
 export default deDE;

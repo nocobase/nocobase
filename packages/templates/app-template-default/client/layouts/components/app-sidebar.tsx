@@ -102,8 +102,11 @@ export function AppSidebar({
   top,
   footer,
   label,
+  workspace,
 }: {
   readonly children: ReactNode;
+  /** The id of the route whose independent sidebar this shows, marked as `data-workspace-sidebar`. */
+  readonly workspace?: string;
   /** Rows kept in view above the scrolling navigation, such as the settings' way back and search, set off by a line. */
   readonly top?: ReactNode;
   readonly footer?: ReactNode;
@@ -207,6 +210,7 @@ export function AppSidebar({
           data-sidebar='sidebar'
           data-slot='sidebar'
           data-mobile='true'
+          data-workspace-sidebar={workspace}
           className='w-(--sidebar-width) gap-0 bg-sidebar p-0 text-sidebar-foreground'
           showCloseButton={false}
           side='left'
@@ -233,6 +237,7 @@ export function AppSidebar({
       variant={sidebarVariant}
       role='complementary'
       aria-label={label}
+      data-workspace-sidebar={workspace}
     >
       {content}
       {/* The primitive's edge handle; its built-in label is untranslated, and the props given here replace it. */}

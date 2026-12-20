@@ -20,6 +20,22 @@ const viVN: LocaleResource<typeof enUS> = {
     'Được plugin ví dụ định tuyến khai báo bằng defineSystemSettingsRoutes().',
   settingsBody:
     'Trang cài đặt này đến từ một plugin. Trang được khai báo bằng defineSystemSettingsRoutes(), thuộc danh mục Hệ thống và nằm dưới /settings.',
+  workspaceTitle: 'Bàn yêu cầu',
+  workspaceSections: 'Các mục của bàn yêu cầu',
+  workspaceGroup: 'Yêu cầu',
+  workspaceInbox: 'Hộp thư đến',
+  workspaceMine: 'Của tôi',
+  workspaceDone: 'Đã xong',
+  workspaceListDescription:
+    'Các yêu cầu mẫu trong hộp này. Mở một yêu cầu, hộp vẫn được chọn trên thanh bên.',
+  workspaceRequest: 'Yêu cầu #{{id}}',
+  workspaceRequestTitle: 'Yêu cầu',
+  workspaceRequestDescription:
+    'Trang chi tiết này không có mục menu riêng; nó giữ hộp đã mở nó ở trạng thái được chọn.',
+  workspaceRequestMissing: 'Yêu cầu này không tồn tại.',
+  workspaceNew: 'Yêu cầu mới',
+  workspaceNewDescription:
+    'Thao tác chính trên thanh bên của bàn yêu cầu mở trang này.',
 };
 
 export default viVN;

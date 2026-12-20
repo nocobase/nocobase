@@ -21,6 +21,7 @@ export {
   type AppMenuRemainingSpec,
   type AppMenuSubmenuNode,
   type AppMenuSubmenuSpec,
+  type SidebarMenusConfig,
 } from './app-menu.js';
 export {
   buildDefaultHeaderActionsMenu,

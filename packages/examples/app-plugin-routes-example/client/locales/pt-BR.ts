@@ -20,6 +20,22 @@ const ptBR: LocaleResource<typeof enUS> = {
     'Declarado pelo plugin de exemplo de rotas com defineSystemSettingsRoutes().',
   settingsBody:
     'Esta página de configurações vem de um plugin. Ela é declarada com defineSystemSettingsRoutes(), entra na categoria Sistema e fica em /settings.',
+  workspaceTitle: 'Central de solicitações',
+  workspaceSections: 'Seções da central de solicitações',
+  workspaceGroup: 'Solicitações',
+  workspaceInbox: 'Caixa de entrada',
+  workspaceMine: 'Minhas',
+  workspaceDone: 'Concluídas',
+  workspaceListDescription:
+    'Solicitações de exemplo desta caixa. Abra uma e a caixa continua selecionada na barra lateral.',
+  workspaceRequest: 'Solicitação nº {{id}}',
+  workspaceRequestTitle: 'Solicitação',
+  workspaceRequestDescription:
+    'Esta página de detalhes não tem item de menu próprio; ela mantém selecionada a caixa de onde foi aberta.',
+  workspaceRequestMissing: 'Esta solicitação não existe.',
+  workspaceNew: 'Nova solicitação',
+  workspaceNewDescription:
+    'A ação principal da barra lateral da central de solicitações abre esta página.',
 };
 
 export default ptBR;

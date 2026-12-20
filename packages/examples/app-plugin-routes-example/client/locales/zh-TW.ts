@@ -17,6 +17,21 @@ const zhTW: LocaleResource<typeof enUS> = {
   settingsDescription: '由路由範例外掛透過 defineSystemSettingsRoutes() 宣告。',
   settingsBody:
     '這個設定頁來自外掛：它以 defineSystemSettingsRoutes() 宣告，加入「系統」分類，掛在 /settings 下。',
+  workspaceTitle: '請求工作台',
+  workspaceSections: '請求工作台分區',
+  workspaceGroup: '請求',
+  workspaceInbox: '收件匣',
+  workspaceMine: '我的',
+  workspaceDone: '已完成',
+  workspaceListDescription:
+    '此分類下的範例請求。開啟一筆，側邊欄中的分類仍保持選取。',
+  workspaceRequest: '請求 #{{id}}',
+  workspaceRequestTitle: '請求',
+  workspaceRequestDescription:
+    '此詳情頁沒有自己的選單項目，它讓開啟它的分類保持選取。',
+  workspaceRequestMissing: '此請求不存在。',
+  workspaceNew: '新增請求',
+  workspaceNewDescription: '請求工作台側邊欄的主要操作開啟此頁面。',
 };
 
 export default zhTW;

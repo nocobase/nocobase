@@ -16,16 +16,28 @@ import {
   readSettingsReturn,
 } from '../../routing/settings-shell.js';
 
-/** The first row above the system and personal settings menus: back to where the viewer came from. */
-export function SettingsBack(): ReactElement {
+/**
+ * The first row above the system and personal settings menus and a route's independent sidebar (`route.sidebar`): back
+ * to where the viewer came from.
+ */
+export function SettingsBack({
+  active,
+  label: labelOverride,
+}: {
+  /** Whether the location is inside a sidebar that replaces the main menu; defaults to whether it is a settings page. */
+  readonly active?: boolean;
+  /** Replaces the translated "Back". */
+  readonly label?: string;
+} = {}): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const { isMobile, setOpenMobile } = useSidebar();
-  const label = t('settings.back', { defaultValue: 'Back' });
-  // Read on every settings location, after the layout stored the page the viewer left (`useRememberSettingsReturn`); the
-  // settings page the document opened on leads home.
+  const label = labelOverride ?? t('settings.back', { defaultValue: 'Back' });
+  // Read on every location of such a sidebar, after the layout stored the page the viewer left
+  // (`useRememberSettingsReturn`); the page the document opened on leads home.
+  const inAlternateSidebar = active ?? isAnySettingsPath(location.pathname);
   const to =
-    isAnySettingsPath(location.pathname) && !isOpeningLocation(location)
+    inAlternateSidebar && !isOpeningLocation(location)
       ? readSettingsReturn()
       : '/';
   return (

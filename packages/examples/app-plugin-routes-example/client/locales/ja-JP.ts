@@ -20,6 +20,22 @@ const jaJP: LocaleResource<typeof enUS> = {
     'ルート例プラグインが defineSystemSettingsRoutes() で宣言しています。',
   settingsBody:
     'この設定ページはプラグインから提供されます。defineSystemSettingsRoutes() で宣言され、「システム」カテゴリに加わり、/settings の下に配置されます。',
+  workspaceTitle: 'リクエストデスク',
+  workspaceSections: 'リクエストデスクのセクション',
+  workspaceGroup: 'リクエスト',
+  workspaceInbox: '受信トレイ',
+  workspaceMine: '自分',
+  workspaceDone: '完了',
+  workspaceListDescription:
+    'このボックスのサンプルリクエストです。開いてもサイドバーのボックスは選択されたままです。',
+  workspaceRequest: 'リクエスト #{{id}}',
+  workspaceRequestTitle: 'リクエスト',
+  workspaceRequestDescription:
+    'この詳細ページには独自のメニュー項目がなく、開いたボックスが選択されたままになります。',
+  workspaceRequestMissing: 'このリクエストは存在しません。',
+  workspaceNew: '新規リクエスト',
+  workspaceNewDescription:
+    'リクエストデスクのサイドバーのメインアクションでこのページが開きます。',
 };
 
 export default jaJP;
