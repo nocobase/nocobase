@@ -158,7 +158,12 @@ export const PluginPermissions: React.FC<{
           return v.isTopLevel !== false;
         })
         .map((v) => {
-          if (v.showTabs !== false) {
+          // Keep route extensions visible if they have their own permissions.
+          const sharedRouteTabs =
+            v.key === 'routes' &&
+            v.aclSnippet === 'pm.routes' &&
+            v.children?.every((child) => !child.children?.length && child.aclSnippet === v.aclSnippet);
+          if (v.showTabs !== false && !sharedRouteTabs) {
             return v;
           }
           return lodash.omit(v, 'children');
