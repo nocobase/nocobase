@@ -1,0 +1,243 @@
+import type {
+  DirectoryAssignment,
+  DirectoryDepartment,
+  DirectoryPerson,
+  DirectoryPosition,
+  DirectorySeed,
+} from './directory.js';
+
+/**
+ * A fictional company with stable ids, mirroring the prototype's organization: four top-level divisions plus the
+ * executive office, 60 people (two of them unassigned, one disabled), people with additional departments, several
+ * heads and positions both in use and never used. Every name is invented.
+ */
+const DEPARTMENTS: readonly [string, string, string | null][] = [
+  ['d-exec', 'Executive Office', null],
+  ['d-rd', 'Research & Development', null],
+  ['d-rd-platform', 'Platform Engineering', 'd-rd'],
+  ['d-rd-hardware', 'Hardware Engineering', 'd-rd'],
+  ['d-rd-qa', 'Quality Assurance', 'd-rd'],
+  ['d-mfg', 'Manufacturing', null],
+  ['d-mfg-austin', 'Austin Plant', 'd-mfg'],
+  ['d-sales', 'Sales & Marketing', null],
+  ['d-sales-east', 'East Region Sales', 'd-sales'],
+  ['d-sales-west', 'West Region Sales', 'd-sales'],
+  ['d-sales-brand', 'Brand Marketing', 'd-sales'],
+  ['d-ops', 'Operations', null],
+  ['d-ops-hr', 'Human Resources', 'd-ops'],
+  ['d-ops-finance', 'Finance', 'd-ops'],
+  ['d-ops-it', 'IT', 'd-ops'],
+  ['d-ops-legal', 'Legal Affairs', 'd-ops'],
+  ['d-ops-procurement', 'Procurement', 'd-ops'],
+  ['d-ops-compliance', 'Compliance', 'd-ops'],
+];
+
+const POSITIONS: readonly string[] = [
+  'Chief Executive Officer',
+  'Executive Assistant',
+  'VP of Engineering',
+  'VP of Manufacturing',
+  'VP of Sales',
+  'VP of Operations',
+  'Department Manager',
+  'Backend Engineer',
+  'QA Engineer',
+  'Frontend Engineer',
+  'Hardware Engineer',
+  'Production Supervisor',
+  'Production Technician',
+  'Account Executive',
+  'Marketing Specialist',
+  'HR Business Partner',
+  'Accountant',
+  'IT Support Specialist',
+  'Legal Counsel',
+  'Buyer',
+  'Compliance Officer',
+  'Product Designer',
+  'Data Analyst',
+  'Intern',
+];
+
+const NAMES: readonly string[] = [
+  'Avery Collins',
+  'Jordan Hayes',
+  'Morgan Reed',
+  'Taylor Brooks',
+  'Casey Morgan',
+  'Riley Parker',
+  'Quinn Foster',
+  'Drew Bennett',
+  'Jamie Sullivan',
+  'Cameron Price',
+  'Skyler Ward',
+  'Rowan Hughes',
+  'Emerson Gray',
+  'Hayden Russell',
+  'Finley Coleman',
+  'Reese Jenkins',
+  'Logan Perry',
+  'Sawyer Powell',
+  'Parker Long',
+  'Dakota Patterson',
+  'Elliot Flores',
+  'Kendall Butler',
+  'Harper Simmons',
+  'Blake Bryant',
+  'Peyton Alexander',
+  'Sydney Griffin',
+  'Charlie Diaz',
+  'Alex Myers',
+  'Jesse Ford',
+  'Robin Hamilton',
+  'Shawn Graham',
+  'Frankie Wallace',
+  'Marley West',
+  'Rory Cole',
+  'Hollis Jordan',
+  'Sage Owens',
+  'Tatum Reynolds',
+  'Lennon Fisher',
+  'Arden Ellis',
+  'Brett Harrison',
+  'Corey Gibson',
+  'Devon McDonald',
+  'Ellis Cruz',
+  'Gray Marshall',
+  'Indy Ortiz',
+  'Jules Gomez',
+  'Kai Murray',
+  'Lane Freeman',
+  'Micah Wells',
+  'Noel Webb',
+  'Oakley Simpson',
+  'Phoenix Stevens',
+  'Remy Tucker',
+  'Shiloh Porter',
+  'Toby Hunter',
+  'Val Hicks',
+  'Wren Crawford',
+  'Ximena Henry',
+  'Yael Boyd',
+  'Zion Mason',
+];
+
+const usernameOf = (name: string) =>
+  name.toLowerCase().replace(/[^a-z]+/g, '.');
+
+/** [person index, department, position, isPrimary, isLeader] */
+const ASSIGNMENTS: readonly [
+  number,
+  string,
+  string | null,
+  boolean,
+  boolean,
+][] = [
+  [0, 'd-exec', 'Chief Executive Officer', true, true],
+  [1, 'd-exec', 'Executive Assistant', true, false],
+  [2, 'd-rd', 'VP of Engineering', true, true],
+  [3, 'd-mfg', 'VP of Manufacturing', true, true],
+  [4, 'd-sales', 'VP of Sales', true, true],
+  [5, 'd-ops', 'VP of Operations', true, true],
+  [5, 'd-ops-legal', 'Legal Counsel', false, true],
+  [6, 'd-rd-platform', 'Department Manager', true, true],
+  [7, 'd-rd-platform', 'Backend Engineer', true, false],
+  [7, 'd-rd-qa', 'QA Engineer', false, false],
+  [8, 'd-rd-platform', 'Backend Engineer', true, false],
+  [9, 'd-rd-platform', 'Backend Engineer', true, false],
+  [10, 'd-rd-qa', 'QA Engineer', true, false],
+  [11, 'd-rd-platform', 'Backend Engineer', true, false],
+  [12, 'd-rd-platform', 'Frontend Engineer', true, false],
+  [13, 'd-rd-platform', 'Frontend Engineer', true, false],
+  [14, 'd-rd-platform', 'Frontend Engineer', true, false],
+  [15, 'd-rd-hardware', 'Department Manager', true, true],
+  [16, 'd-rd-hardware', 'Hardware Engineer', true, false],
+  [17, 'd-rd-hardware', 'Hardware Engineer', true, false],
+  [18, 'd-rd-hardware', 'Hardware Engineer', true, false],
+  [19, 'd-rd-hardware', 'Product Designer', true, false],
+  [20, 'd-rd-qa', 'Department Manager', true, true],
+  [21, 'd-rd-qa', 'QA Engineer', true, false],
+  [22, 'd-rd-qa', 'QA Engineer', true, false],
+  [23, 'd-rd-qa', 'QA Engineer', true, false],
+  [24, 'd-mfg-austin', 'Department Manager', true, true],
+  [25, 'd-mfg-austin', 'Production Supervisor', true, false],
+  [26, 'd-mfg-austin', 'Production Technician', true, false],
+  [27, 'd-mfg-austin', 'Production Technician', true, false],
+  [28, 'd-mfg-austin', 'Production Technician', true, false],
+  [29, 'd-mfg-austin', 'Production Technician', true, false],
+  [30, 'd-sales-east', 'Department Manager', true, true],
+  [31, 'd-sales-east', 'Account Executive', true, false],
+  [32, 'd-sales-east', 'Account Executive', true, false],
+  [33, 'd-sales-east', 'Account Executive', true, false],
+  [34, 'd-sales-west', 'Department Manager', true, true],
+  [35, 'd-sales-west', 'Account Executive', true, false],
+  [36, 'd-sales-west', 'Account Executive', true, false],
+  [37, 'd-sales-west', 'Account Executive', true, false],
+  [38, 'd-sales-brand', 'Department Manager', true, true],
+  [39, 'd-sales-brand', 'Marketing Specialist', true, false],
+  [40, 'd-sales-brand', 'Marketing Specialist', true, false],
+  [41, 'd-ops-hr', 'Department Manager', true, true],
+  [42, 'd-ops-hr', 'HR Business Partner', true, false],
+  [43, 'd-ops-hr', 'HR Business Partner', true, false],
+  [44, 'd-ops-finance', 'Department Manager', true, true],
+  [45, 'd-ops-finance', 'Accountant', true, false],
+  [46, 'd-ops-finance', 'Accountant', true, false],
+  [47, 'd-ops-finance', 'Data Analyst', true, false],
+  [48, 'd-ops-finance', 'Accountant', true, false],
+  [49, 'd-ops-it', 'Department Manager', true, true],
+  [50, 'd-ops-it', 'IT Support Specialist', true, false],
+  [51, 'd-ops-it', 'IT Support Specialist', true, false],
+  [52, 'd-ops-procurement', 'Department Manager', true, true],
+  [53, 'd-ops-procurement', 'Buyer', true, false],
+  [54, 'd-ops-compliance', 'Compliance Officer', true, true],
+  [55, 'd-exec', 'Executive Assistant', true, false],
+  [56, 'd-exec', 'Data Analyst', true, false],
+  [57, 'd-exec', 'Data Analyst', true, false],
+];
+
+export function demoSeed(): DirectorySeed {
+  const people: DirectoryPerson[] = NAMES.map((name, index) => ({
+    id: `u-${String(index + 1).padStart(2, '0')}`,
+    name,
+    username: usernameOf(name),
+    // One former employee keeps their account disabled; the last two people have no department yet.
+    disabled: index === 57,
+  }));
+  people.push({
+    id: 'u-service',
+    name: 'Sync Service',
+    username: 'sync.service',
+    disabled: false,
+    kind: 'service',
+  });
+  const departments: DirectoryDepartment[] = DEPARTMENTS.map(
+    ([id, name, parentId], sort) => ({
+      id,
+      name,
+      parentId,
+      sort,
+    }),
+  );
+  const positions: DirectoryPosition[] = POSITIONS.map((name, index) => ({
+    id: `p-${String(index + 1).padStart(2, '0')}`,
+    name,
+    // Interns are no longer hired: the position stays for history but cannot be chosen.
+    enabled: name !== 'Intern',
+  }));
+  const positionId = (name: string | null) =>
+    name
+      ? (positions.find((position) => position.name === name)?.id ?? null)
+      : null;
+  const assignments: Omit<DirectoryAssignment, 'endedAt' | 'startedAt'>[] =
+    ASSIGNMENTS.map(
+      ([person, departmentId, position, isPrimary, isLeader], index) => ({
+        id: `a-${String(index + 1).padStart(3, '0')}`,
+        userId: people[person].id,
+        departmentId,
+        positionId: positionId(position),
+        isPrimary,
+        isLeader,
+      }),
+    );
+  return { people, departments, positions, assignments };
+}

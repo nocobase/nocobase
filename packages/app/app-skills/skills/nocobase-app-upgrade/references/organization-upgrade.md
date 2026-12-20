@@ -1,6 +1,6 @@
 # Organization first install
 
-Use this reference when an application adopts `@nocobase/app-plugin-organization` on demand or upgrades across a version that registered it in the Default template. The Default template does not preinstall or enable `@nocobase/app-plugin-organization` in new applications; an existing application that already uses it keeps the dependency and registrations in its own source across template upgrades.
+New Default applications register `@nocobase/app-plugin-department`. An existing application with Organization keeps its Organization dependency and both registrations when upgrading. Omit the template’s Department dependency and both registrations if you keep Organization. Both plugins own `/api/departments`, and Department refuses to start beside Organization. A switch to Department requires an explicit mapping of the existing tree, assignments, and permissions. Preserve the old tables and verify the mapping in a separate database before cutover. No migration transfers Organization records automatically.
 
 ## Register the plugin
 

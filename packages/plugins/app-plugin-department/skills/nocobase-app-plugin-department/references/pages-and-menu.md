@@ -1,0 +1,113 @@
+# Place Department pages
+
+Grant settings.department for the page, department.read for management reads and department.manage for writes. Settings default to /settings/department with members and positions under the module `@nocobase/app-plugin-department:department`. Example client registration options:
+
+```ts
+department({
+  routes: {
+    settings: true,
+    menu: { path: 'directory', order: 20, pages: ['members', 'positions'] },
+  },
+});
+```
+
+Use a free business path and optionally a parent navigation group. Use settings: false for menu-only placement or { pages: ['members'] } for a subset. Menu copies use menuMembers and menuPositions with the same permissions. Embed DepartmentSelect or DepartmentPeoplePicker in a host form without mounting management pages. For app-owned pages list the installed units with `pnpm nocobase plugin eject @nocobase/app-plugin-department --list` and pass the exact page key, such as `members` or the menu copy `menuMembers`, as a separate argument. Review local overrides on upgrades.
+
+## Embed and override
+
+For a custom route, declare the host page permission. Import DepartmentMembersPage or DepartmentPositionsPage from `@nocobase/app-plugin-department/client`, render `<DepartmentMembersPage />` or `<DepartmentPositionsPage />` in the route's page, and declare `departmentPageChildren('members')` or `departmentPageChildren('positions')` from the same entry as the route's `children`, so adding, editing and deleting open their drawers on that route. The pages load on first render and keep their internal permission checks: without `department.read` they show the no-access state, and without `department.manage` they are read-only. An embedded page shows no module tabs. Use `const { data, loading } = useMyDepartments()` from the same entry for the signed-in person's assignments, primary first.
+
+```tsx
+// client/routes.ts of the business plugin
+import { departmentPageChildren } from '@nocobase/app-plugin-department/client';
+import { defineAppRoutes } from '@nocobase/app-client/plugins';
+import { pageAccess } from '@nocobase/authorization/core/access';
+
+defineAppRoutes([
+  {
+    name: 'team',
+    path: '/team',
+    auth: 'required',
+    authz: pageAccess('team'), // the business page's own permission
+    navigation: { title: 'navigation.team' },
+    componentLoader: () => import('./pages/team.js'),
+    children: departmentPageChildren('members'),
+  },
+]);
+
+// client/pages/team.tsx
+import { DepartmentMembersPage } from '@nocobase/app-plugin-department/client';
+
+export default function TeamPage() {
+  return <DepartmentMembersPage />;
+}
+```
+
+The full page ID is the package name followed by a colon and the page key, for example `@nocobase/app-plugin-department:members`. Keep menu paths outside /, /settings, /me, /api and /assets. Ejected client pages and server handlers are app-owned copies. Merge upstream changes manually on each upgrade. For server overrides match the operation ID to the installed nocobase.ejectable.server manifest.
+
+## Reuse the components in an ejected copy
+
+First check that `pnpm nocobase plugin eject @nocobase/app-plugin-department --list` shows `members`; an installed version that does not declare its pages yet answers `EJECT_MANIFEST_MISSING`. Then `pnpm nocobase plugin eject @nocobase/app-plugin-department members` copies the page into `client/overrides/@nocobase/app-plugin-department/` and registers the copy in place of the plugin's; add `--dry-run` to see the change first. Keep the copy on the public entry: take the pickers from `@nocobase/app-plugin-department/client`, never from the plugin's internal files, so they keep the directory, the permissions and the server's checks. For example, an application that adds a department filter and a reviewer column to its copy:
+
+```tsx
+import {
+  DepartmentFilterTree,
+  DepartmentName,
+  DepartmentPeoplePicker,
+  type DepartmentFilterValue,
+} from '@nocobase/app-plugin-department/client';
+import { useState } from 'react';
+
+export default function MembersPage() {
+  const [filter, setFilter] = useState<DepartmentFilterValue>({
+    departmentIds: [],
+    includeDescendants: true,
+  });
+  const [reviewers, setReviewers] = useState<string[]>([]);
+  return (
+    <div className='flex gap-4 max-sm:flex-col'>
+      <DepartmentFilterTree value={filter} onChange={setFilter} />
+      <section className='min-w-0 flex-1'>
+        <DepartmentPeoplePicker
+          value={reviewers}
+          departmentId={filter.departmentIds[0]}
+          onChange={setReviewers}
+        />
+        {filter.departmentIds.map((id) => (
+          <DepartmentName key={id} id={id} mode='path' />
+        ))}
+        {/* The rest of the ejected page, reading its list with `filter`. */}
+      </section>
+    </div>
+  );
+}
+```
+
+`departmentId` marks the people who already work in that department and keeps them out of the choice. By default the picker reads `GET /api/departments/candidates` with the signed-in person's `users.view`: enabled people by name and username, without head counts or Unassigned. A copy of a management page that needs head counts, Unassigned and disabled people passes `data='management'`, which reads the management directory and requires `department.read`. `DepartmentFilterTree` only proposes a filter: the list endpoint applies it inside the reader's own access, as in [filter-lists.md](filter-lists.md). Run `pnpm nocobase plugin eject --check` after upgrading the plugin and merge its changes into the copy by hand.
+
+## Expected operations
+
+Compare these operation IDs with the signed-in app's /api/swagger before integrating. The three self-service lookups (me, options and names) require sign-in; candidates requires sign-in and `users.view`. Other management reads require department.read and writes require department.manage.
+
+| Method | Route                                                | Operation ID                       |
+| ------ | ---------------------------------------------------- | ---------------------------------- |
+| GET    | `/api/departments/tree`                              | `departmentGetTree`                |
+| GET    | `/api/departments/search`                            | `departmentSearchDirectory`        |
+| GET    | `/api/departments/members`                           | `departmentListMembers`            |
+| GET    | `/api/departments/users/{userId}`                    | `departmentGetMember`              |
+| GET    | `/api/departments/people`                            | `departmentListPeople`             |
+| GET    | `/api/departments/{departmentId}`                    | `departmentGetDepartment`          |
+| GET    | `/api/departments/positions`                         | `departmentListPositions`          |
+| GET    | `/api/departments/me`                                | `departmentGetMyDepartments`       |
+| GET    | `/api/departments/options`                           | `departmentListDepartmentOptions`  |
+| GET    | `/api/departments/names`                             | `departmentListDepartmentNames`    |
+| GET    | `/api/departments/candidates`                        | `departmentListPeopleCandidates`   |
+| POST   | `/api/departments`                                   | `departmentCreateDepartment`       |
+| PATCH  | `/api/departments/{departmentId}`                    | `departmentUpdateDepartment`       |
+| POST   | `/api/departments/{departmentId}/remove`             | `departmentRemoveDepartment`       |
+| POST   | `/api/departments/{departmentId}/addMembers`         | `departmentAddMembers`             |
+| POST   | `/api/departments/users/{userId}/replaceAssignments` | `departmentReplaceAssignments`     |
+| POST   | `/api/departments/positions`                         | `departmentCreatePosition`         |
+| PATCH  | `/api/departments/positions/{positionId}`            | `departmentUpdatePosition`         |
+| DELETE | `/api/departments/positions/{positionId}`            | `departmentDeletePosition`         |
+| POST   | `/api/departments/users/syncPrimaryDepartments`      | `departmentSyncPrimaryDepartments` |

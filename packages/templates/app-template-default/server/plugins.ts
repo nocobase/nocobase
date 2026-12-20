@@ -11,6 +11,7 @@ import authentication from '@nocobase/app-plugin-authentication/server';
 import authorization from '@nocobase/app-plugin-authorization/server';
 import databaseExplorer from '@nocobase/app-plugin-database-explorer/server';
 import users from '@nocobase/app-plugin-users/server';
+import department from '@nocobase/app-plugin-department/server';
 import i18n from '@nocobase/app-plugin-i18n/server';
 import notification from '@nocobase/app-plugin-notification/server';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/server';
@@ -35,6 +36,7 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   restrictionRules,
   databaseExplorer,
   users,
+  department,
   apiKeys,
   i18n,
   notification,

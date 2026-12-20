@@ -1,0 +1,483 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
+import {
+  BriefcaseBusinessIcon,
+  EllipsisIcon,
+  PlusIcon,
+  SearchIcon,
+} from 'lucide-react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import {
+  Outlet,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router';
+
+import { LoadingRows, NoAccess } from '../../components/department-frame.js';
+import { DirectoryEmpty } from '../../components/directory-empty.js';
+import { Pager } from '../../components/pager.js';
+import { pageSizeParam, parsePageSize } from '../../lib/pagination.js';
+import { StatusBadge } from '../../components/status-badge.js';
+import { Button } from '../../components/ui/button.js';
+import { Empty, EmptyHeader, EmptyTitle } from '../../components/ui/empty.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '../../components/ui/input-group.js';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '../../components/ui/sheet.js';
+import { Switch } from '../../components/ui/switch.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table.js';
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from '../../components/ui/toggle-group.js';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../components/ui/tooltip.js';
+import { useIsMobile } from '../../hooks/use-mobile.js';
+import { useDepartmentAccess } from '../../lib/access.js';
+import { useDepartmentApi, useLoad, type Position } from '../../lib/api.js';
+import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
+import {
+  holdersText,
+  usePositionActions,
+  type PositionsOutletContext,
+} from './shared.js';
+
+const STATUSES = ['all', 'enabled', 'disabled'] as const;
+
+export function PositionsView(): ReactElement {
+  const { t } = useTranslation(DEPARTMENT_NAMESPACE);
+  const access = useDepartmentAccess();
+  const api = useDepartmentApi();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const mobile = useIsMobile();
+  const [params, setParams] = useSearchParams();
+  const statusParam = params.get('status');
+  const status = STATUSES.includes(statusParam as (typeof STATUSES)[number])
+    ? (statusParam as (typeof STATUSES)[number])
+    : 'all';
+  const page = Math.max(1, Number(params.get('page')) || 1);
+  const pageSize = parsePageSize(params.get('pageSize'));
+  const [searchText, setSearchText] = useState(params.get('q') ?? '');
+  const [search, setSearch] = useState(searchText.trim());
+  useEffect(() => {
+    const timer = setTimeout(() => setSearch(searchText.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchText]);
+  const [version, setVersion] = useState(0);
+  const update = useCallback(
+    (changes: Record<string, string | null>) =>
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        for (const [key, value] of Object.entries(changes))
+          if (value === null) next.delete(key);
+          else next.set(key, value);
+        return next;
+      }),
+    [setParams],
+  );
+  const list = useLoad(
+    () =>
+      api.positions({
+        page,
+        pageSize,
+        status: status === 'all' ? undefined : status,
+        search: search || undefined,
+      }),
+    JSON.stringify([page, pageSize, status, search, version]),
+    { enabled: access.read },
+  );
+  const reload = useCallback(
+    () => setVersion((value) => value + 1),
+    [setVersion],
+  );
+  const actions = usePositionActions(reload);
+  const [sheetFor, setSheetFor] = useState<Position | null>(null);
+  if (!access.loading && !access.read) return <NoAccess />;
+  const rows = list.data?.data ?? [];
+  const outlet: PositionsOutletContext = { reload, rows };
+  const open = (pathname: string) =>
+    void navigate({ pathname, search: location.search });
+  const add = access.manage ? (
+    <Button
+      onClick={() => open('new')}
+      className={cn(mobile && 'h-11 shrink-0')}
+    >
+      <PlusIcon />
+      {t('position.add')}
+    </Button>
+  ) : null;
+  const searching = search.length > 0 || status !== 'all';
+  const empty = (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>
+          {searching ? t('position.noMatches') : t('empty.noPositions')}
+        </EmptyTitle>
+      </EmptyHeader>
+    </Empty>
+  );
+  const deleteButton = (position: Position) =>
+    position.everUsed ? (
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <span tabIndex={0} className='inline-flex'>
+              <Button
+                variant='ghost'
+                size='sm'
+                disabled
+                aria-label={t('position.deleteOf', { name: position.name })}
+              >
+                {t('common.delete')}
+              </Button>
+            </span>
+          }
+        />
+        <TooltipContent>{t('position.inUse')}</TooltipContent>
+      </Tooltip>
+    ) : (
+      <Button
+        variant='ghost'
+        size='sm'
+        className='text-destructive'
+        aria-label={t('position.deleteOf', { name: position.name })}
+        onClick={() => void actions.remove(position)}
+      >
+        {t('common.delete')}
+      </Button>
+    );
+  const pager = list.data ? (
+    <Pager
+      unit='positions'
+      total={list.data.meta.total}
+      page={page}
+      pageSize={pageSize}
+      onPage={(next) => update({ page: next === 1 ? null : String(next) })}
+      onPageSize={(size) =>
+        update({ pageSize: pageSizeParam(size), page: null })
+      }
+    />
+  ) : null;
+  const counts = list.data?.meta.counts;
+
+  // No position exists at all, whatever the search and status filter: one box offering the first position replaces the
+  // search, the filter and the table. A search or filter without matches keeps the table's own message.
+  if (counts && counts.all === 0)
+    return (
+      <div className='space-y-4'>
+        <DirectoryEmpty
+          icon={<BriefcaseBusinessIcon className='size-5' />}
+          title={t('empty.noPositions')}
+          description={t(
+            access.manage ? 'empty.positionsHint' : 'empty.positionsReadOnly',
+          )}
+          action={
+            access.manage ? (
+              <Button
+                onClick={() => open('new')}
+                className={cn(mobile && 'h-11 px-5')}
+              >
+                <PlusIcon />
+                {t('empty.addPosition')}
+              </Button>
+            ) : undefined
+          }
+        />
+        {actions.element}
+        <Outlet context={outlet} />
+      </div>
+    );
+
+  if (mobile)
+    return (
+      <div className='space-y-3'>
+        <div className='flex gap-2'>
+          <InputGroup className='h-11 flex-1'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              className='text-base'
+              type='search'
+              value={searchText}
+              onChange={(event) => {
+                setSearchText(event.target.value);
+                update({ page: null });
+              }}
+              placeholder={t('position.searchName')}
+              aria-label={t('position.searchName')}
+            />
+          </InputGroup>
+          {add}
+        </div>
+        <ToggleGroup
+          aria-label={t('position.statusFilter')}
+          value={[status]}
+          onValueChange={(next: string[]) => {
+            if (next[0])
+              update({
+                status: next[0] === 'all' ? null : next[0],
+                page: null,
+              });
+          }}
+          variant='outline'
+          className='w-full rounded-lg bg-muted p-0.5'
+        >
+          {STATUSES.map((key) => (
+            <ToggleGroupItem
+              key={key}
+              value={key}
+              className='h-10 flex-1 border-0 data-pressed:bg-background data-pressed:shadow-sm'
+            >
+              {t(`position.filter.${key}`)}
+              <span className='ms-1 text-xs text-muted-foreground'>
+                {counts?.[key] ?? ''}
+              </span>
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+        <div className='overflow-hidden rounded-xl border bg-card'>
+          {!list.data ? (
+            <LoadingRows />
+          ) : rows.length === 0 ? (
+            empty
+          ) : (
+            <ul
+              aria-label={t('tabs.positions')}
+              className={cn('divide-y', list.loading && 'opacity-60')}
+            >
+              {rows.map((position) => (
+                // ui-component-exception: phone card list of positions with inline switches, as the design asks; the plugin has no DataTable dependency
+                <li key={position.id}>
+                  {/* ui-component-exception: a whole card opens the editor on a phone, as the design asks */}
+                  <div
+                    role='button'
+                    tabIndex={0}
+                    onClick={() => open(encodeURIComponent(position.id))}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter')
+                        open(encodeURIComponent(position.id));
+                    }}
+                    className='flex items-center gap-2 px-4 py-3 active:bg-muted'
+                  >
+                    <div className='min-w-0 flex-1'>
+                      <p className='flex items-center gap-2 text-base'>
+                        <span className='truncate'>{position.name}</span>
+                        {!position.enabled ? (
+                          <StatusBadge>
+                            {t('position.disabledSuffix')}
+                          </StatusBadge>
+                        ) : null}
+                      </p>
+                      <p className='text-sm text-muted-foreground'>
+                        {holdersText(t, position)}
+                      </p>
+                    </div>
+                    {access.manage ? (
+                      <span
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                        className='flex items-center'
+                      >
+                        <Switch
+                          checked={position.enabled}
+                          aria-label={t('position.enabledOf', {
+                            name: position.name,
+                          })}
+                          onCheckedChange={(checked) =>
+                            void actions.setEnabled(position, checked)
+                          }
+                        />
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          className='size-11 text-muted-foreground'
+                          aria-label={t('position.moreOf', {
+                            name: position.name,
+                          })}
+                          onClick={() => setSheetFor(position)}
+                        >
+                          <EllipsisIcon />
+                        </Button>
+                      </span>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {pager}
+        </div>
+        <Sheet
+          open={sheetFor !== null}
+          onOpenChange={(value) => {
+            if (!value) setSheetFor(null);
+          }}
+        >
+          <SheetContent
+            side='bottom'
+            showCloseButton={false}
+            className='gap-0 rounded-t-xl p-0'
+          >
+            <SheetHeader className='border-b px-4 py-3'>
+              <SheetTitle className='text-center'>{sheetFor?.name}</SheetTitle>
+            </SheetHeader>
+            <div className='flex flex-col p-2'>
+              <Button
+                variant='ghost'
+                className='h-11 text-base'
+                onClick={() => {
+                  const target = sheetFor;
+                  setSheetFor(null);
+                  if (target) open(encodeURIComponent(target.id));
+                }}
+              >
+                {t('common.edit')}
+              </Button>
+              {sheetFor?.everUsed ? (
+                <div className='px-4 py-2 text-center'>
+                  <Button variant='ghost' className='h-11 text-base' disabled>
+                    {t('common.delete')}
+                  </Button>
+                  <p className='text-sm text-muted-foreground'>
+                    {t('position.inUseDetail')}
+                  </p>
+                </div>
+              ) : (
+                <Button
+                  variant='ghost'
+                  className='h-11 text-base text-destructive'
+                  onClick={() => {
+                    const target = sheetFor;
+                    setSheetFor(null);
+                    if (target) void actions.remove(target);
+                  }}
+                >
+                  {t('common.delete')}
+                </Button>
+              )}
+            </div>
+            <div className='border-t p-2'>
+              <Button
+                variant='ghost'
+                className='h-11 w-full text-base'
+                onClick={() => setSheetFor(null)}
+              >
+                {t('common.cancel')}
+              </Button>
+            </div>
+          </SheetContent>
+        </Sheet>
+        {actions.element}
+        <Outlet context={outlet} />
+      </div>
+    );
+
+  return (
+    <div className='space-y-4'>
+      <div className='flex items-center justify-end gap-2'>{add}</div>
+      {/* Framed like the Users list: the table in its own bordered box, the pager below it. */}
+      <section aria-label={t('tabs.positions')} className='flex flex-col gap-4'>
+        <div className='overflow-hidden rounded-lg border'>
+          {list.error ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t('common.loadFailed')}</EmptyTitle>
+                <Button variant='outline' onClick={list.reload}>
+                  {t('common.retry')}
+                </Button>
+              </EmptyHeader>
+            </Empty>
+          ) : !list.data ? (
+            <LoadingRows />
+          ) : rows.length === 0 ? (
+            empty
+          ) : (
+            <Table className={cn(list.loading && 'opacity-60')}>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('position.columns.name')}</TableHead>
+                  <TableHead className='w-40'>
+                    {t('position.activeCount')}
+                  </TableHead>
+                  <TableHead className='w-48'>
+                    {t('position.columns.status')}
+                  </TableHead>
+                  <TableHead className='w-40 text-end'>
+                    <span className='sr-only'>{t('common.actions')}</span>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((position) => (
+                  // ui-component-exception: server-paged table whose pager the page owns; the plugin has no DataTable dependency
+                  <TableRow key={position.id}>
+                    <TableCell>{position.name}</TableCell>
+                    <TableCell>
+                      {t('position.peopleCount', {
+                        count: position.activeCount,
+                      })}
+                    </TableCell>
+                    <TableCell>
+                      <label className='inline-flex items-center gap-2'>
+                        <Switch
+                          checked={position.enabled}
+                          disabled={!access.manage}
+                          aria-label={t('position.enabledOf', {
+                            name: position.name,
+                          })}
+                          onCheckedChange={(checked) =>
+                            void actions.setEnabled(position, checked)
+                          }
+                        />
+                        {position.enabled
+                          ? t('position.status.enabled')
+                          : t('position.status.disabled')}
+                      </label>
+                    </TableCell>
+                    <TableCell className='text-end'>
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        aria-label={t(
+                          access.manage ? 'position.editOf' : 'position.viewOf',
+                          { name: position.name },
+                        )}
+                        onClick={() => open(encodeURIComponent(position.id))}
+                      >
+                        {access.manage ? t('common.edit') : t('common.view')}
+                      </Button>
+                      {access.manage ? deleteButton(position) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+        {pager}
+      </section>
+      {actions.element}
+      <Outlet context={outlet} />
+    </div>
+  );
+}
