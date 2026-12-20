@@ -40,6 +40,28 @@ import {
 import type { ACL } from '@nocobase/acl';
 import { checkQueryPermission } from './middlewares/check-query-permission';
 
+// These settings groups span plugins, so their tabs do not necessarily share a snippet prefix.
+// AI, backups and version control already enforce their own groups.
+const settingsGroups = {
+  'pm.users-permissions': [
+    'pm.users',
+    'pm.acl.roles',
+    'pm.departments',
+    'pm.spaces.configuration',
+    'pm.user-data-sync',
+  ],
+  'pm.auth': ['pm.auth.authenticators', 'pm.two-factor-authentication'],
+  'pm.notification': ['pm.notification.channels', 'pm.notification.logs', 'pm.notification.templates'],
+  'pm.security': [
+    'pm.security.token-policy',
+    'pm.ip-restriction.ip-restriction-config',
+    'pm.password-policy.password-policy',
+    'pm.password-policy.locked-users',
+  ],
+  'pm.app-supervisor': ['pm.app-supervisor.apps', 'pm.app-supervisor.environments'],
+  'pm.mail.setting': ['pm.email-manager.general', 'pm.email-manager.services'],
+};
+
 export class PluginACLServer extends Plugin {
   get acl() {
     return this.app.acl;
@@ -132,6 +154,14 @@ export class PluginACLServer extends Plugin {
       RoleResourceActionModel,
       RoleResourceModel,
       RoleModel,
+    });
+
+    // Apply the parent to each role before merging. Keep the stored child choices for the editor.
+    this.app.acl.on('role:snippets', (snippets: Set<string>) => {
+      for (const [group, tabs] of Object.entries(settingsGroups)) {
+        if (!snippets.has(`!${group}`)) continue;
+        for (const tab of tabs) snippets.add(`!${tab}`);
+      }
     });
 
     this.app.acl.registerSnippet({
