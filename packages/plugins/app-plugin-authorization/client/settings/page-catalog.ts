@@ -76,8 +76,11 @@ export const defaultPermissionPageCatalog: PermissionPageCatalogSource = (
       .sort(compareNavigationOrder)
       .map((route) => ({ route, children: menu(route.children ?? []) }));
   const settings: PermissionSettingsCategory[] = routes
+    // A root submenu group, such as one a plugin declares with `kind: 'submenu'`, holds its pages as a category does.
     .filter(
-      (route) => isSystemSettingsRoute(route) && route.kind === 'category',
+      (route) =>
+        isSystemSettingsRoute(route) &&
+        (route.kind === 'category' || route.kind === 'submenu'),
     )
     .slice()
     .sort(compareNavigationOrder)

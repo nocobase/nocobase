@@ -42,6 +42,33 @@ vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
 vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
+// The role editor's System settings rows the Agent's editor arranges its settings by; none unless a test sets them.
+const settingsMenu = vi.hoisted(() => ({
+  slots: undefined as
+    | readonly {
+        readonly id: string;
+        readonly label: string;
+        readonly parentPath?: readonly string[];
+        readonly resources: readonly string[];
+      }[]
+    | undefined,
+}));
+vi.mock(
+  '@nocobase/app-plugin-authorization/client/settings',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@nocobase/app-plugin-authorization/client/settings')
+      >();
+    return {
+      ...actual,
+      loadSettingsMenuSlots: async () => ({
+        ...(await actual.loadSettingsMenuSlots()),
+        useSettingsMenuSlots: () => settingsMenu.slots,
+      }),
+    };
+  },
+);
 
 const { NavigationGuardProvider, PageBreadcrumbProvider } =
   await import('@nocobase/app-client');
@@ -103,6 +130,7 @@ describe('the Agent page', () => {
     expect(toasts.at(-1)).not.toHaveProperty('requestId');
   });
   beforeEach(() => {
+    settingsMenu.slots = undefined;
     agents = [
       agent('sonnet', {
         name: 'Claude · Sonnet 5',
@@ -2227,6 +2255,87 @@ describe('the Agent page', () => {
     await waitFor(() =>
       expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
         actions: ['site/view', 'logs/read'],
+      }),
+    );
+  });
+
+  it('lists System settings in the settings menu’s order and under its parents, found by them, the rest after', async () => {
+    api.routes['agents/actions'] = () => [
+      { key: 'logs/read', group: 'logs', surface: 'settings' },
+      {
+        key: 'system/manage',
+        group: 'system',
+        surface: 'settings',
+        grantable: false,
+        reason: { key: 'Only people manage the system' },
+      },
+      { key: 'models/view', group: 'models', surface: 'settings' },
+      { key: 'skills/view', group: 'skills', surface: 'settings' },
+      { key: 'users/view', group: 'users', surface: 'settings' },
+    ];
+    api.routes['agents/chatRoles'] = () => [];
+    settingsMenu.slots = [
+      { id: 'admin:users', label: 'Users', resources: ['users'] },
+      {
+        id: 'admin:roles',
+        label: 'Roles',
+        parentPath: ['Roles & permissions'],
+        resources: ['system'],
+      },
+      {
+        id: 'admin:models',
+        label: 'Model services',
+        parentPath: ['AI'],
+        resources: ['models'],
+      },
+      {
+        id: 'admin:skills',
+        label: 'Skills',
+        parentPath: ['AI'],
+        resources: ['skills'],
+      },
+    ];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const form = within(await screen.findByTestId('agent-detail-page'));
+    await userEvent.click(form.getByTestId('agent-tab-permissions'));
+    const matrix = within(await form.findByTestId('agent-action-matrix'));
+    await userEvent.click(
+      matrix.getByRole('tab', {
+        name: 'settings.permissionEditor.settingsTab',
+      }),
+    );
+    const rows = () =>
+      matrix
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => [
+          heading.previousElementSibling?.textContent ?? null,
+          heading.textContent,
+        ]);
+    // A row the menu has keeps its place even with nothing an agent may set; a group no row sets follows.
+    expect(rows()).toEqual([
+      [null, 'Users'],
+      ['Roles & permissions', 'Roles'],
+      ['AI', 'Model services'],
+      ['AI', 'Skills'],
+      [null, 'logs'],
+    ]);
+    expect(matrix.getByRole('checkbox', { name: 'manage' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await userEvent.type(matrix.getAllByRole('textbox').at(-1)!, 'AI');
+    expect(rows()).toEqual([
+      ['AI', 'Model services'],
+      ['AI', 'Skills'],
+    ]);
+    await userEvent.click(
+      matrix.getAllByRole('checkbox', { name: 'view' })[0]!,
+    );
+    await userEvent.click(form.getByTestId('agent-detail-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        actions: ['models/view'],
       }),
     );
   });

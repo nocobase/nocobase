@@ -23,6 +23,7 @@ import {
   permissionSettingsMenu,
 } from '../../../client/settings/page-catalog.js';
 import { permissionWorkspace } from '../../../client/settings/permission-workspace.js';
+import { settingsMenuSlots } from '../../../client/settings/settings-menu-slots.js';
 import type { PermissionWorkspaceSelection } from '../../../client/settings/workspace-selection.js';
 import {
   CUSTOM_FILTER,
@@ -364,17 +365,41 @@ const providers = defineSystemSettingsRoutes([
   },
 ]);
 
+/** A submenu a plugin declares at the root with `kind: 'submenu'`, with a page guarded by a page grant. */
+const WEBHOOKS_ACCESS = {
+  resource: { type: 'page', id: 'fixture-webhooks' },
+  action: 'access',
+} as const;
+const integrations = defineSystemSettingsRoutes([
+  {
+    name: 'fixtureIntegrations',
+    kind: 'submenu',
+    navigation: { title: 'Integrations', order: 100000 },
+    children: [
+      {
+        name: 'fixtureWebhooks',
+        path: '/integrations/webhooks',
+        auth: 'required',
+        authz: WEBHOOKS_ACCESS,
+        navigation: { title: 'Fixture webhooks' },
+        componentLoader: async () => ({ default: () => null }),
+      },
+    ],
+  },
+]);
+
 /** The workspace of an application that adds an AI page, with the System settings menu it arranges, if any. */
 function menuWorkspace(
   arrange?: (
     catalog: ReturnType<typeof defaultPermissionPageCatalog>,
   ) => Parameters<typeof permissionWorkspace>[1],
+  extra: readonly typeof integrations[] = [],
 ) {
   const { routes } = resolveAppClientContributions([
     {
       packageName: '@nocobase/app-testing',
       source: 'application',
-      routes: [home, ...settingsRoutes, business, providers],
+      routes: [home, ...settingsRoutes, business, providers, ...extra],
     },
     {
       packageName: '@nocobase/app-plugin-authorization',
@@ -711,6 +736,42 @@ describe('role permission workspace', () => {
     expect(
       ws.settings.slice(pages.length).every((page) => page.standalone),
     ).toBe(true);
+    // Editors that list settings by resource, such as an agent's, read the same rows.
+    expect(
+      settingsMenuSlots(ws).map(({ label, parentPath, resources }) => [
+        label,
+        parentPath,
+        resources,
+      ]),
+    ).toEqual([
+      [enUS.settings.users, undefined, ['users']],
+      [
+        enUS.settings.roles,
+        [enUS.settings.permissionManagement],
+        ['authorization.roles'],
+      ],
+      ['Fixture providers', ['AI'], []],
+      ['Fixture guide', undefined, []],
+    ]);
+  });
+
+  it('lists the pages of a root submenu group under it, each with its own Enter page', () => {
+    const ws = menuWorkspace(undefined, [integrations]);
+    const pages = ws.settings.filter((page) => !page.standalone);
+    const webhooks = pages.find((page) => page.label === 'Fixture webhooks');
+    // The submenu follows the categories in the menu's order, its page under its title.
+    expect(pages.at(-1)).toBe(webhooks);
+    expect(webhooks?.parentPath).toEqual(['Integrations']);
+    const open = webhooks!.objects[0]!.actions[0]!;
+    expect(open).toMatchObject({ label: enUS.settings.openPage, view: true });
+    expect(
+      grantsFromDraft({ menus: [], grants: { [open.id]: {} } }, {}, [], ws),
+    ).toEqual([
+      {
+        resource: WEBHOOKS_ACCESS.resource,
+        actions: [{ action: 'access' }],
+      },
+    ]);
   });
 
   it('follows the order and nested submenus of an application-arranged settings menu', () => {

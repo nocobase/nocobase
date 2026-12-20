@@ -213,7 +213,7 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-flat-list",
     "title": "An administrator finds a System settings permission where the settings menu puts it",
-    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names, Roles, Data rules and Permission check show Roles & permissions above theirs, and top-level pages such as Users and Plugins show only their names. Searching AI leaves only the AI pages."
+    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default Data Scope, Sharing Rules and Restriction Rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
   },
   {
     "key": "roles.data-rule-hints",

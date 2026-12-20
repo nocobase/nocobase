@@ -31,6 +31,7 @@ export {
   type PagePermissionTitles,
 } from './page-permissions.js';
 export type { PermissionWorkspaceSelection } from './workspace-selection.js';
+export type { PermissionSettingsMenuSlot } from './settings-menu-slots.js';
 export { DATA_RULES_TAB, PERMISSION_CHECK_TAB, ROLES_TAB } from './tab-keys.js';
 export { authorizationSettingsToken } from '../tokens.js';
 
@@ -68,6 +69,11 @@ export const loadKeyPermissionEditor = (): Promise<
 export const loadKeyPermissionParts = (): Promise<
   typeof import('./key-permission-parts.js')
 > => import('./key-permission-parts.js');
+
+/** The role editor's System settings rows (`useSettingsMenuSlots`), for an editor that lists settings by resource. */
+export const loadSettingsMenuSlots = (): Promise<
+  typeof import('./settings-menu-slots.js')
+> => import('./settings-menu-slots.js');
 
 /** Localized labels hook for `PermissionEditor`, loaded lazily by host plugins. */
 export const loadPermissionEditorLabels = (): Promise<
