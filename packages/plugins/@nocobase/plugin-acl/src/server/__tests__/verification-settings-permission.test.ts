@@ -10,30 +10,46 @@
 import { mergeRole } from '@nocobase/acl';
 import { createMockServer } from '@nocobase/test';
 
-it('cleans up the old verification menu exclusion without changing verifier access', async () => {
+it('removes obsolete verification exclusions without changing verifier access', async () => {
   const app = await createMockServer({ plugins: ['nocobase'], acl: true, registerActions: true });
   try {
     if (app.pm.get('verification')?.enabled) await app.pm.disable('verification');
     const roles = app.db.getRepository('roles');
     const dataRoles = app.db.getRepository('dataSourcesRoles');
     const menu = '!pm.verification';
+    const providers = '!pm.verification.providers';
+    const verificators = '!pm.verification.verificators';
     const page = '!pm.verification.verifiers';
+    const unrelated = ['!pm.verification.providers.custom', '!pm.vendor'];
     const cases = [
-      { name: 'allowed', snippets: ['pm.*'], allowed: true },
-      { name: 'menuOnly', snippets: ['pm.*', menu], allowed: true },
-      { name: 'pageOnly', snippets: ['pm.*', page], allowed: false },
-      { name: 'both', snippets: ['pm.*', menu, page], allowed: false },
-      { name: 'disabled', snippets: ['!pm.*', '!ui.*', menu, page], allowed: false },
+      { name: 'allowed', snippets: ['pm.*'], expected: ['pm.*'], allowed: true },
+      { name: 'menuOnly', snippets: ['pm.*', menu], expected: ['pm.*'], allowed: true },
+      { name: 'providersOnly', snippets: ['pm.*', providers], expected: ['pm.*'], allowed: true },
+      { name: 'verificatorsOnly', snippets: ['pm.*', verificators], expected: ['pm.*'], allowed: true },
+      { name: 'pageOnly', snippets: ['pm.*', page], expected: ['pm.*', page], allowed: false },
       {
-        name: 'other',
-        snippets: ['pm.*', menu, '!pm.verification.providers', '!pm.verification.verificators', '!pm.vendor'],
+        name: 'obsolete',
+        snippets: ['pm.*', menu, providers, verificators, ...unrelated],
+        expected: ['pm.*', ...unrelated],
         allowed: true,
+      },
+      {
+        name: 'denied',
+        snippets: ['pm.*', menu, providers, verificators, page, ...unrelated],
+        expected: ['pm.*', page, ...unrelated],
+        allowed: false,
+      },
+      {
+        name: 'disabled',
+        snippets: ['!pm.*', '!ui.*', providers, verificators, page],
+        expected: ['!pm.*', '!ui.*', page],
+        allowed: false,
       },
     ];
     for (const { name, snippets } of cases) {
       await roles.create({ values: { name, snippets } });
     }
-    const filter = { roleName: 'both', dataSourceKey: 'main' };
+    const filter = { roleName: 'denied', dataSourceKey: 'main' };
     const strategy = { actions: ['view:own'] };
     await dataRoles.update({ filter, values: { strategy } });
 
@@ -45,8 +61,7 @@ it('cleans up the old verification menu exclusion without changing verifier acce
     await migrations[0].up();
     await migrations[0].up();
 
-    for (const { name, snippets } of cases) {
-      const expected = snippets.filter((key) => key !== menu);
+    for (const { name, expected } of cases) {
       const role = await roles.findOne({ filterByTk: name });
       expect(role.get('snippets'), name).toEqual(expected.sort());
       expect(app.acl.getRole(name).snippets, name).toEqual(new Set(expected));
@@ -61,8 +76,8 @@ it('cleans up the old verification menu exclusion without changing verifier acce
       expect(can('smsOTPProviders', 'list'), name).toBe(allowed);
     }
     const combined = (names: string[]) => mergeRole(app.acl.getRoles(names)).snippets;
-    expect(combined(['menuOnly', 'both'])).not.toContain(page);
-    expect(combined(['pageOnly', 'both'])).toContain(page);
+    expect(combined(['obsolete', 'denied'])).not.toContain(page);
+    expect(combined(['pageOnly', 'denied'])).toContain(page);
   } finally {
     await app.destroy();
   }
