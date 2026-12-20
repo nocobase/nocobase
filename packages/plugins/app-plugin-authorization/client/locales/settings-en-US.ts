@@ -611,7 +611,6 @@ const settings = {
     searchTab: 'Search this tab',
     undo: 'Undo',
     showIds: 'Show permission IDs',
-    noSettingsPage: 'Capabilities without a settings page',
     noSettingsPageEntry: 'No page of its own',
     pageNotOpen: 'Actions are on, but this role cannot open the page.',
     openPage: 'Open the page',

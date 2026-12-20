@@ -16,10 +16,13 @@ export {
 } from './extensions.js';
 export {
   defaultPermissionPageCatalog,
+  permissionSettingsMenu,
+  type PermissionMenuTitle,
   type PermissionNavigationItem,
   type PermissionPageCatalog,
   type PermissionPageCatalogSource,
   type PermissionSettingsCategory,
+  type PermissionSettingsMenuEntry,
 } from './page-catalog.js';
 // What the role editor lists as page permissions, for an application's check that every page is named.
 export {

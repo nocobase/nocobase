@@ -183,29 +183,32 @@ export default function RolesPage(): ReactElement {
                         selected === role.key && 'font-medium',
                       )}
                     >
-                      <span className='min-w-0 flex-1'>
+                      {/* The name has the first line to itself; its key and badge share the second. */}
+                      <span className='grid min-w-0 flex-1 gap-0.5'>
                         <span
                           className='block truncate'
                           title={text(role.title ?? role.key)}
                         >
                           {text(role.title ?? role.key)}
                         </span>
-                        <span
-                          className='block truncate font-mono text-xs text-muted-foreground'
-                          title={role.key}
-                        >
-                          {role.key}
+                        <span className='flex min-w-0 items-center gap-2'>
+                          <span
+                            className='min-w-0 truncate font-mono text-xs text-muted-foreground'
+                            title={role.key}
+                          >
+                            {role.key}
+                          </span>
+                          {role.unrestricted ? (
+                            <Badge variant='secondary' className='shrink-0'>
+                              {t('settings.unrestrictedRole')}
+                            </Badge>
+                          ) : role.protection ? (
+                            <Badge variant='outline' className='shrink-0'>
+                              {t('settings.protected')}
+                            </Badge>
+                          ) : null}
                         </span>
                       </span>
-                      {role.unrestricted ? (
-                        <Badge variant='secondary'>
-                          {t('settings.unrestrictedRole')}
-                        </Badge>
-                      ) : role.protection ? (
-                        <Badge variant='outline'>
-                          {t('settings.protected')}
-                        </Badge>
-                      ) : null}
                     </NavLink>
                     {rowActions(role)}
                   </div>

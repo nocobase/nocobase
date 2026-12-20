@@ -265,8 +265,7 @@ export interface PermissionEditorLabels {
   readonly undo: string;
   /** Shows internal page and resource ids beside their titles. */
   readonly showIds: string;
-  /** The heading of settings capabilities without a page of their own, and their Page access cell. */
-  readonly noSettingsPage: string;
+  /** The Enter page cell of a settings capability without a page of its own, on a narrow list. */
   readonly noSettingsPageEntry: string;
   /** A settings module whose actions are on while its page is not open. */
   readonly pageNotOpen: string;
@@ -477,7 +476,6 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   searchTab: 'Search this tab',
   undo: 'Undo',
   showIds: 'Show permission IDs',
-  noSettingsPage: 'Capabilities without a settings page',
   noSettingsPageEntry: 'No page of its own',
   pageNotOpen: 'Actions are on, but this role cannot open the page.',
   openPage: 'Open the page',
@@ -695,13 +693,12 @@ const OBJECT_ROW =
  * module, page and actions, once its list is wide.
  */
 const SETTINGS_ROW =
-  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[8rem_3.5rem_minmax(0,1fr)] @min-[40rem]/list:gap-x-3 @min-[50rem]/list:grid-cols-[11rem_4rem_minmax(0,1fr)] @min-[50rem]/list:gap-x-4';
+  'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 border-t px-3.5 py-2.5 @min-[40rem]/list:grid-cols-[9rem_5.5rem_minmax(0,1fr)] @min-[40rem]/list:gap-x-3 @min-[50rem]/list:grid-cols-[10rem_5.5rem_minmax(0,1fr)] @min-[50rem]/list:gap-x-4';
 /**
- * The operations of a business or settings module: four aligned columns from a list as wide as a tablet, three-column
- * rows included, two on a phone.
+ * The operations of a business or settings module: each as wide as its name and tags, wrapping to the next line when
+ * the row is full, so a long name or a risk tag never breaks inside a narrow column.
  */
-const OPERATION_GRID =
-  'grid min-w-0 grid-cols-2 items-start gap-x-3 gap-y-1.5 @min-[30rem]/list:grid-cols-4';
+const OPERATION_LIST = 'flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2';
 /** The cell under or beside a module: its operations and the lines about them, aligned with the module's title. */
 const ROW_BODY =
   'col-span-full grid min-w-0 content-start gap-2 pl-6.5 @min-[40rem]/list:col-span-1 @min-[40rem]/list:pl-0';
@@ -713,6 +710,12 @@ const COLUMN_HEAD =
  * and without a fill, so the group bars below read as the next level.
  */
 const COLUMN_HEAD_PLAIN = 'hidden bg-transparent @min-[40rem]/list:grid';
+/** The column titles of a flat list: shown, filled, only once the columns are. */
+const COLUMN_HEAD_WIDE = 'hidden @min-[40rem]/list:grid';
+/**
+ * The first row of a list whose head is hidden while the list is narrow: the frame already draws the line above it.
+ */
+const FIRST_ROW_UNDER_HIDDEN_HEAD = 'border-t-0 @min-[40rem]/list:border-t';
 /**
  * The boxes of the editor. One that can be changed is white even on a grey group bar; one that cannot is grey and fully
  * opaque, so a locked checked box never looks like a lighter checked or partly selected one.
@@ -977,7 +980,7 @@ function OperationItem({
         {action.lapsed && (
           <span
             data-slot='permission-lapsed'
-            className='inline-flex rounded bg-amber-500/10 px-1.5 text-xs leading-5 text-amber-800 dark:text-amber-300'
+            className='inline-flex shrink-0 rounded bg-amber-500/10 px-1.5 text-xs leading-5 whitespace-nowrap text-amber-800 dark:text-amber-300'
           >
             {labels.lapsed}
           </span>
@@ -986,7 +989,7 @@ function OperationItem({
           <span
             data-slot='permission-risk'
             className={cn(
-              'inline-flex rounded px-1.5 text-[11px] leading-[1.125rem] font-medium',
+              'inline-flex shrink-0 rounded px-1.5 text-[11px] leading-[1.125rem] font-medium whitespace-nowrap',
               action.risk === 'high'
                 ? 'bg-destructive/10 text-destructive'
                 : 'bg-amber-500/10 text-amber-800 dark:text-amber-300',
@@ -1142,17 +1145,6 @@ function GroupHeader({
       </h2>
     </div>
   );
-}
-
-/**
- * An action whose name would not fit one column of the four-column operations grid takes two: five or more CJK
- * characters, or more than sixteen Latin ones. A risk tag wraps under a short name rather than widening it.
- */
-function wideAction(action: PermissionAction): boolean {
-  let cjk = 0;
-  for (const char of action.label)
-    if ((char.codePointAt(0) ?? 0) >= 0x2e80) cjk += 1;
-  return cjk >= 5 || action.label.length - cjk > 16;
 }
 
 /** The order of actions in a settings row: View, then ordinary, sensitive and high-risk ones, each as declared. */
@@ -2395,16 +2387,9 @@ export function PermissionEditor({
         </div>
         <div className={ROW_BODY}>
           {actions.length > 0 && (
-            <ul data-slot='permission-actions' className={OPERATION_GRID}>
+            <ul data-slot='permission-actions' className={OPERATION_LIST}>
               {actions.map((action) => (
-                <li
-                  key={action.id}
-                  className={cn(
-                    'min-w-0',
-                    // Two columns on a phone already give each operation half a row.
-                    wideAction(action) && '@min-[30rem]/list:col-span-2',
-                  )}
-                >
+                <li key={action.id} className='max-w-full min-w-0'>
                   {operationItem(object, action)}
                 </li>
               ))}
@@ -2473,7 +2458,7 @@ export function PermissionEditor({
     page.objects.some((object) => warnedObject(object.id));
   const shownSettings = settings.filter(
     (page) =>
-      (matches(page.label, page.code) ||
+      (matches(page.label, page.code, ...(page.parentPath ?? [])) ||
         page.objects.some((object) =>
           object.actions.some((action) => matches(action.label)),
         )) &&
@@ -2500,7 +2485,10 @@ export function PermissionEditor({
     });
   const isFolded = (key: string): boolean =>
     !filtering && collapsedGroups.has(key);
-  const settingsRow = (page: PermissionSettingsPage): ReactElement => {
+  const settingsRow = (
+    page: PermissionSettingsPage,
+    first = false,
+  ): ReactElement => {
     const titleId = `${id}-settings-${page.id}`;
     const entry = entryOf(page);
     const entryObject = page.objects[0];
@@ -2551,7 +2539,10 @@ export function PermissionEditor({
         aria-labelledby={titleId}
         data-slot='permission-settings-page'
         data-state={status.state}
-        className={settingsRowClass}
+        className={cn(
+          settingsRowClass,
+          first && !settingsGrouped && FIRST_ROW_UNDER_HIDDEN_HEAD,
+        )}
       >
         <div className='flex min-w-0 items-start gap-2.5'>
           <Checkbox
@@ -2570,6 +2561,14 @@ export function PermissionEditor({
             }
           />
           <div className='grid min-w-0 content-start gap-0.5'>
+            {page.parentPath?.length ? (
+              <p
+                data-slot='permission-settings-parent'
+                className='text-xs leading-4 break-words text-muted-foreground'
+              >
+                {page.parentPath.join(' › ')}
+              </p>
+            ) : null}
             <h3
               id={titleId}
               title={page.description}
@@ -2630,16 +2629,9 @@ export function PermissionEditor({
         )}
         <div className={ROW_BODY}>
           {named.length > 0 && (
-            <ul data-slot='permission-actions' className={OPERATION_GRID}>
+            <ul data-slot='permission-actions' className={OPERATION_LIST}>
               {named.map(({ object, action }) => (
-                <li
-                  key={action.id}
-                  className={cn(
-                    'min-w-0',
-                    // Two columns on a phone already give each operation half a row.
-                    wideAction(action) && '@min-[30rem]/list:col-span-2',
-                  )}
-                >
+                <li key={action.id} className='max-w-full min-w-0'>
                   {operationItem(object, action)}
                 </li>
               ))}
@@ -2720,11 +2712,16 @@ export function PermissionEditor({
         <div data-slot='permission-settings-table' className={LIST_FRAME}>
           <div
             aria-hidden
-            className={cn(settingsRowClass, COLUMN_HEAD, COLUMN_HEAD_PLAIN)}
+            className={cn(
+              settingsRowClass,
+              COLUMN_HEAD,
+              // Group bars read as the next level under a plain head; a flat list keeps the head's fill.
+              settingsGrouped ? COLUMN_HEAD_PLAIN : COLUMN_HEAD_WIDE,
+            )}
           >
             <span className='pl-6.5'>{words.settingsPageColumn}</span>
             {!credential && (
-              <span className='hidden text-center @min-[40rem]/list:inline'>
+              <span className='hidden text-center whitespace-nowrap @min-[40rem]/list:inline'>
                 {words.settingsEntryColumn}
               </span>
             )}
@@ -2777,7 +2774,12 @@ export function PermissionEditor({
                 {!folded &&
                   shownSettings
                     .filter((page) => (page.group ?? '') === group)
-                    .map(settingsRow)}
+                    .map((page, index) =>
+                      settingsRow(
+                        page,
+                        index === 0 && group === settingsGroups[0],
+                      ),
+                    )}
               </div>
             );
           })}

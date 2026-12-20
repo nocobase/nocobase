@@ -1,5 +1,10 @@
 // @vitest-environment node
-import { appClientLocales } from '@nocobase/app-client';
+import {
+  appClientLocales,
+  item,
+  resolveSettingsMenu,
+  submenu,
+} from '@nocobase/app-client';
 import { describe, expect, it } from 'vitest';
 import {
   defineAppRoutes,
@@ -13,7 +18,10 @@ import type {
   PermissionGrant,
 } from '../../../client/index.js';
 import { authorizationSettingsRoutes } from '../../../client/routes.js';
-import { defaultPermissionPageCatalog } from '../../../client/settings/page-catalog.js';
+import {
+  defaultPermissionPageCatalog,
+  permissionSettingsMenu,
+} from '../../../client/settings/page-catalog.js';
 import { permissionWorkspace } from '../../../client/settings/permission-workspace.js';
 import type { PermissionWorkspaceSelection } from '../../../client/settings/workspace-selection.js';
 import {
@@ -340,6 +348,50 @@ const selection: PermissionWorkspaceSelection = {
   },
 };
 
+/** A page of the built-in AI category, which the settings menu shows as a submenu. */
+const providers = defineSystemSettingsRoutes([
+  {
+    parent: SYSTEM_SETTINGS_CATEGORIES.ai,
+    name: 'fixtureProviders',
+    path: '/providers',
+    auth: 'required',
+    authz: {
+      resource: { type: 'page', id: 'fixture-providers' },
+      action: 'access',
+    },
+    navigation: { title: 'Fixture providers' },
+    componentLoader: async () => ({ default: () => null }),
+  },
+]);
+
+/** The workspace of an application that adds an AI page, with the System settings menu it arranges, if any. */
+function menuWorkspace(
+  arrange?: (
+    catalog: ReturnType<typeof defaultPermissionPageCatalog>,
+  ) => Parameters<typeof permissionWorkspace>[1],
+) {
+  const { routes } = resolveAppClientContributions([
+    {
+      packageName: '@nocobase/app-testing',
+      source: 'application',
+      routes: [home, ...settingsRoutes, business, providers],
+    },
+    {
+      packageName: '@nocobase/app-plugin-authorization',
+      source: 'plugin',
+      routes: [authorizationSettingsRoutes(), guide],
+    },
+  ]);
+  const catalog = defaultPermissionPageCatalog(routes);
+  return permissionWorkspace(
+    source,
+    arrange ? arrange(catalog) : catalog,
+    {},
+    words,
+    selection,
+  );
+}
+
 async function workspace(
   chosen: PermissionWorkspaceSelection = selection,
   options: AuthorizationOptionsResponse = source,
@@ -639,6 +691,70 @@ describe('role permission workspace', () => {
     },
   );
 
+  it('lists system settings in the order of the settings menu, a submenu page under its submenu', () => {
+    const ws = menuWorkspace();
+    const pages = ws.settings.filter((page) => !page.standalone);
+    // Accounts first, then the AI submenu, then System, as the default settings menu lists them.
+    expect(pages.map((page) => page.label)).toEqual([
+      enUS.settings.users,
+      enUS.settings.roles,
+      'Fixture providers',
+      'Fixture guide',
+    ]);
+    expect(pages.map((page) => page.parentPath)).toEqual([
+      undefined,
+      [enUS.settings.permissionManagement],
+      ['AI'],
+      undefined,
+    ]);
+    // Capabilities without a page of their own follow every page.
+    expect(
+      ws.settings.slice(pages.length).every((page) => page.standalone),
+    ).toBe(true);
+  });
+
+  it('follows the order and nested submenus of an application-arranged settings menu', () => {
+    const ws = menuWorkspace((catalog) => ({
+      ...catalog,
+      settingsMenu: permissionSettingsMenu(
+        resolveSettingsMenu(
+          catalog.settings.map((category) => ({
+            route: category.route,
+            children: category.modules.map(({ route }) => ({
+              route,
+              children: [],
+            })),
+          })),
+          [
+            item('fixtureGuide'),
+            submenu({
+              id: 'access',
+              title: 'Access',
+              children: [
+                submenu({
+                  id: 'people',
+                  title: { 'en-US': 'People', 'zh-CN': '人员' },
+                  children: [item('settingsUsers')],
+                }),
+              ],
+            }),
+            item('fixtureProviders'),
+          ],
+        ),
+      ),
+    }));
+    const pages = ws.settings.filter((page) => !page.standalone);
+    // Roles & permissions, which the menu leaves out, still follows, so it can be granted.
+    expect(
+      pages.map((page) => [page.label, page.parentPath?.join(' › ')]),
+    ).toEqual([
+      ['Fixture guide', undefined],
+      [enUS.settings.users, 'Access › People'],
+      ['Fixture providers', undefined],
+      [enUS.settings.roles, enUS.settings.permissionManagement],
+    ]);
+  });
+
   it('sets system settings in their own tab, one page per settings module', async () => {
     const { workspace: ws } = await workspace();
     const page = (label: string) =>
@@ -676,8 +792,10 @@ describe('role permission workspace', () => {
     expect(ws.objects.some((object) => object.id.startsWith('resource:'))).toBe(
       false,
     );
-    // Grouped by the settings home's categories; no data scopes.
-    expect(roles.group).toBe('Accounts & permissions');
+    // Listed flat, without the settings home's categories; a tab names the module it belongs to. No data scopes.
+    expect(roles).not.toHaveProperty('group');
+    expect(roles.parentPath).toEqual([enUS.settings.permissionManagement]);
+    expect(page(enUS.settings.users)).not.toHaveProperty('parentPath');
     expect(
       ws.settings.flatMap((item) =>
         item.objects.flatMap((object) =>
@@ -742,10 +860,8 @@ describe('role permission workspace', () => {
     const personal = ws.settings.find(
       (item) => item.id === 'standalone:settings:fixture-personal',
     )!;
-    expect(personal).toMatchObject({
-      standalone: true,
-      group: enUS.settings.permissionEditor.noSettingsPage,
-    });
+    expect(personal).toMatchObject({ standalone: true });
+    expect(personal).not.toHaveProperty('group');
     const firstStandalone = ws.settings.findIndex((item) => item.standalone);
     expect(
       ws.settings.slice(firstStandalone).every((item) => item.standalone),

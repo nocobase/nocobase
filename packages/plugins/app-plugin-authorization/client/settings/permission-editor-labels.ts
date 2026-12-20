@@ -96,7 +96,6 @@ export function usePermissionEditorLabels(): PermissionEditorLabels {
       searchTab: k('searchTab'),
       undo: k('undo'),
       showIds: k('showIds'),
-      noSettingsPage: k('noSettingsPage'),
       noSettingsPageEntry: k('noSettingsPageEntry'),
       pageNotOpen: k('pageNotOpen'),
       openPage: k('openPage'),

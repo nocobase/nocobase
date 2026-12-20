@@ -318,13 +318,17 @@ function KeyPermissionTable({
             options.data.data,
             settings.pageCatalog(app.runtime.routes),
             settings.pageTitles,
-            { text, t: (key, values) => t(key, values) },
+            {
+              text,
+              t: (key, values) => t(key, values),
+              language: i18n.language,
+            },
             settings.workspace,
             'apiKey',
             ownedSurface,
           )
         : undefined,
-    [options.data, app, settings, t, text, ownedSurface],
+    [options.data, app, settings, t, text, i18n.language, ownedSurface],
   );
   const shownKeys = useMemo(
     () => (readOnly ? grantKeys([...value, ...(lapsed ?? [])]) : undefined),
