@@ -371,7 +371,10 @@ export interface AppClientRouteGroupDefinition {
   readonly navigation: AppClientRouteNavigation;
   /** As on a page: an independent sidebar for the group's subtree, in `defineAppRoutes()` only. */
   readonly sidebar?: true | AppClientRouteSidebar;
-  /** As on a page, for a group with a `path` of its own; a group without one has no address of its own to replace. */
+  /**
+   * As on a page, for a group whose `path` gives it an address of its own, other than its parent's. The group then
+   * serves that address, so no page may share it; a group at its parent's address has nothing of its own to replace.
+   */
   readonly defaultChild?: string;
   readonly children: readonly AppClientRouteDefinition[];
   readonly componentLoader?: never;
@@ -1914,7 +1917,21 @@ function resolveRouteTree(
           title: normalizeTitle(route.breadcrumb.title, id, packageName),
         })
       : undefined;
-    if (isPage) {
+    // A group owns an address only when its resolved path differs from its parent's, as the router nests it
+    // (`relativeRoutePath`); one declaring `defaultChild` serves that address and claims it like a page.
+    const parentAddress = parentPath || '/';
+    const ownsAddress =
+      isPage ||
+      !(
+        path === parentAddress ||
+        parentAddress.startsWith(`${path.replace(/\/$/, '')}/`)
+      );
+    if (
+      isPage ||
+      (ownsAddress &&
+        'defaultChild' in route &&
+        route.defaultChild !== undefined)
+    ) {
       const signature = createRoutePathSignature(path);
       const previous = claimed.get(signature);
       if (previous)
@@ -1954,7 +1971,7 @@ function resolveRouteTree(
       'defaultChild' in route ? route.defaultChild : undefined,
       id,
       path,
-      isPage || rawPath !== undefined,
+      ownsAddress,
       packageName,
       context,
       children,
@@ -2037,7 +2054,7 @@ function resolveDefaultChild(
     throw new Error(`Client route "${id}" defaultChild must name a route.`);
   if (!ownPath)
     throw new Error(
-      `Client route group "${id}" cannot declare defaultChild without a path of its own.`,
+      `Client route group "${id}" cannot declare defaultChild without an address of its own.`,
     );
   const routeId = qualifyRouteId(raw, packageName, context);
   const find = (
