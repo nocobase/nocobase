@@ -147,6 +147,7 @@ const systemZhCN: SystemResource = {
   'status.loadingPage': '正在加载页面',
   'status.denied': '无权访问',
   'status.pageFailed': '无法加载页面',
+  'navigation.contentFailed': '无法加载此导航。',
   'status.retry': '重试',
   'status.reloadPage': '重新加载页面',
   'status.retryFailedDescription':

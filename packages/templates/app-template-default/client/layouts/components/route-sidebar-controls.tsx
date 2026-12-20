@@ -11,8 +11,15 @@ import type {
   AppClientRouteSidebarLink,
 } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Plus } from 'lucide-react';
-import { Suspense, use, useCallback, useMemo, type ReactElement } from 'react';
+import { Plus, RotateCw } from 'lucide-react';
+import {
+  Suspense,
+  use,
+  useCallback,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { Link, matchPath, useLocation } from 'react-router';
 
@@ -192,8 +199,8 @@ type RouteSidebarContentModule = Awaited<
   ReturnType<AppClientRouteSidebarContentLoader>
 >;
 
-// One load per loader for the page's lifetime: re-rendering the layout or coming back to the route reuses the module,
-// so its component keeps its identity and the content is never remounted.
+// One successful load per loader for the page's lifetime: re-rendering the layout or coming back to the route reuses the
+// module, so its component keeps its identity and the content is never remounted.
 const contentModules = new WeakMap<
   AppClientRouteSidebarContentLoader,
   Promise<RouteSidebarContentModule>
@@ -204,23 +211,63 @@ function loadContentModule(
 ): Promise<RouteSidebarContentModule> {
   let module = contentModules.get(loader);
   if (!module) {
-    module = loader();
+    // Through a promise, so a loader that throws instead of rejecting fails the same way.
+    module = Promise.resolve().then(loader);
     contentModules.set(loader, module);
-    // A failed load is tried again the next time the viewer enters the route.
-    module.catch(() => contentModules.delete(loader));
   }
   return module;
 }
 
+/**
+ * Drops a failed load once the error boundary has caught it, so the next attempt loads again. Dropping it as soon as it
+ * rejects would let Suspense's re-render start a new load before the boundary sees the failure, retrying forever.
+ */
+function forgetContentModule(
+  loader: AppClientRouteSidebarContentLoader,
+  module: Promise<RouteSidebarContentModule>,
+): void {
+  if (contentModules.get(loader) === module) contentModules.delete(loader);
+}
+
 /** Suspends until the content's module has loaded, then renders its component. */
 function LoadedRouteSidebarContent({
-  contentLoader,
+  module,
   ...props
 }: AppClientRouteSidebarContentProps & {
-  readonly contentLoader: AppClientRouteSidebarContentLoader;
+  readonly module: Promise<RouteSidebarContentModule>;
 }): ReactElement {
-  const { default: Content } = use(loadContentModule(contentLoader));
+  const { default: Content } = use(module);
   return <Content {...props} />;
+}
+
+/** In place of content that failed to load or render: what happened, and a way to try again without leaving. */
+function RouteSidebarContentError({
+  onRetry,
+}: {
+  readonly onRetry: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const retry = t('status.retry', { defaultValue: 'Retry' });
+  return (
+    <SidebarGroup role='alert'>
+      <p className='px-2 pb-2 text-sm text-muted-foreground group-data-[collapsible=icon]:hidden'>
+        {t('navigation.contentFailed', {
+          defaultValue: 'Unable to load this navigation.',
+        })}
+      </p>
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            onClick={onRetry}
+            tooltip={{ children: retry, role: 'tooltip', sideOffset: 8 }}
+          >
+            <RotateCw />
+            <span>{retry}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    </SidebarGroup>
+  );
 }
 
 function RouteSidebarContentSkeleton(): ReactElement {
@@ -250,6 +297,10 @@ export function RouteSidebarContent({
   readonly contentLoader: AppClientRouteSidebarContentLoader;
 }): ReactElement {
   const { state, isMobile, setOpenMobile } = useSidebar();
+  // This mount's load, held outside the Suspense boundary: re-rendering after it settles reuses it, so a failure reaches
+  // the error boundary instead of starting another load. The layout keys this component by route, so leaving and
+  // entering the route again starts from the cache.
+  const [module, setModule] = useState(() => loadContentModule(contentLoader));
   const collapsed = state === 'collapsed' && !isMobile;
   const closeMobile = useCallback(() => {
     if (isMobile) setOpenMobile(false);
@@ -260,10 +311,18 @@ export function RouteSidebarContent({
       data-route-sidebar-content={sidebarRoute.id}
     >
       {/* A content that fails to load or render leaves Back, the primary action and the footer usable. */}
-      <ErrorBoundary fallback={null}>
+      <ErrorBoundary
+        resetKeys={[module]}
+        onError={() => forgetContentModule(contentLoader, module)}
+        fallbackRender={() => (
+          <RouteSidebarContentError
+            onRetry={() => setModule(loadContentModule(contentLoader))}
+          />
+        )}
+      >
         <Suspense fallback={<RouteSidebarContentSkeleton />}>
           <LoadedRouteSidebarContent
-            contentLoader={contentLoader}
+            module={module}
             routeId={sidebarRoute.id}
             collapsed={collapsed}
             closeMobile={closeMobile}
