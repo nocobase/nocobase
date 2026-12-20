@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/app-plugin-approvals",
   "displayName": "Approvals",
-  "description": "Approval flows with their own form fields: versioned definitions, engine, todo center and repository delivery.",
+  "description": "Approval flows with their own form fields: versioned definitions, engine, approval center and repository delivery.",
   "nocobase": {
     "pluginPolicy": "preinstall-only",
     "title": {
@@ -9,8 +9,8 @@
       "zh-CN": "审批"
     },
     "description": {
-      "en-US": "Approvals with their own form fields: versioned definitions, a todo center and repository delivery.",
-      "zh-CN": "发起和处理审批：带版本的审批定义、待办中心与仓库编排交付。"
+      "en-US": "Approvals with their own form fields: versioned definitions, an approval center and repository delivery.",
+      "zh-CN": "发起和处理审批：带版本的审批定义、审批中心与仓库编排交付。"
     },
     "ejectable": {
       "client": {

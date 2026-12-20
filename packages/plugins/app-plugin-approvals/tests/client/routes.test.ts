@@ -1,6 +1,12 @@
 import { Stamp } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
+import {
+  todoCount,
+  useApprovalTodoBadge,
+  useCcUnreadBadge,
+  usePendingBadge,
+} from '../../client/hooks/use-task-counts.js';
 import routes, { adminRoutes, centerRoutes } from '../../client/routes.js';
 
 const DOCUMENTS_VIEW = {
@@ -39,5 +45,55 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
       path: 'items/:id',
       authz: DOCUMENTS_VIEW,
     });
+  });
+
+  it('gives the approval center its own sidebar, the lists under one heading and the document inside it', () => {
+    const center = centerRoutes.routes[0]!;
+    expect(center).toMatchObject({
+      navigation: {
+        title: 'nav.center',
+        badge: useApprovalTodoBadge,
+        visibility: 'optional',
+      },
+      sidebar: {
+        primaryAction: { routeId: 'approvals-new' },
+        footerItems: [{ routeId: 'approvals-admin' }],
+      },
+    });
+    // One root: the document page joined the center, so its URL and route name stay.
+    expect(centerRoutes.routes).toHaveLength(1);
+    const children = center.children ?? [];
+    expect(children.map((child) => [child.name, child.path])).toEqual([
+      ['approvals-tasks', undefined],
+      ['approvals-new', 'new'],
+      ['approvals-new-form', 'new/:key'],
+      ['approvals-document', ':id'],
+    ]);
+    const group = children[0]!;
+    expect(group.navigation?.title).toBe('nav.groupApprovals');
+    expect(
+      group.children?.map((child) => [
+        child.name,
+        child.path,
+        child.navigation?.order,
+        child.navigation?.badge,
+      ]),
+    ).toEqual([
+      ['approvals-pending', 'pending', 10, usePendingBadge],
+      ['approvals-mine', 'mine', 20, undefined],
+      ['approvals-done', 'done', 30, undefined],
+      ['approvals-cc', 'cc', 40, useCcUnreadBadge],
+    ]);
+    expect(children[1]?.navigation).toMatchObject({
+      title: 'center.start.action',
+      visibility: 'optional',
+    });
+  });
+
+  it('counts vacant seats an extension reports into what waits on the viewer', () => {
+    expect(todoCount(undefined)).toBeUndefined();
+    expect(todoCount({ pending: 2, ccUnread: 5 })).toBe(2);
+    expect(todoCount({ pending: 0, ccUnread: 0, delegatedVacant: 3 })).toBe(3);
+    expect(todoCount({ pending: 2, ccUnread: 0, delegatedVacant: 1 })).toBe(3);
   });
 });

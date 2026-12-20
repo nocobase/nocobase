@@ -36,6 +36,10 @@ When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Poin
 
 If the commercial extension is installed, see the companion skill for commercial approvals for online designer workflows, custom step UI, external connections, personal delegation, handover, and online CLI sync (`pull` / `push` / `status` / `diff` / `simulate`).
 
+## Approval center
+
+People start and handle approvals at `/approvals`, which has its own sidebar in the application shell: Back, Start an approval, Waiting for me, Started by me, Handled by me and Copied to me, and Approval management for those who may view it. Each list filters by approval from its toolbar and searches by title or number; Started by me has a Drafts tab (`/approvals/mine?status=draft`). Link to the center's pages by path (`/approvals/pending`, `/approvals/new/<key>`, `/approvals/<id>`). To list the center in the main sidebar as well, add `item('@nocobase/app-plugin-approvals:approvals')` to `appMenu`; to rearrange or turn off its sidebar, use `sidebarMenus['@nocobase/app-plugin-approvals:approvals']`. An extension adds a box as a page under that route and renders it with `ApprovalTaskBoxView` from `@nocobase/app-plugin-approvals/client`.
+
 ## Local CLI workflow
 
 1. Default preinstalls `@nocobase/app-plugin-approvals` without enabling it. Install it if missing. Run `pnpm nocobase plugin register approvals`. Confirm server, client and CLI registration in their respective `plugins.ts` files.
