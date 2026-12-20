@@ -6,6 +6,14 @@ import {
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
+import {
+  buildDefaultSettingsMenu,
+  firstSettingsMenuPage,
+  item,
+  remaining,
+  resolveSettingsMenu,
+  type SettingsMenuNode,
+} from '@nocobase/app-client';
 import personal from '../../client/pages/me/routes.js';
 import shell from '../../client/pages/settings/shell-routes.js';
 import {
@@ -114,5 +122,63 @@ describe('Personal settings navigation', () => {
     expect(isPersonalSettingsPath('/members')).toBe(false);
     expect(isAnySettingsPath('/me/preferences')).toBe(true);
     expect(isAnySettingsPath('/orders')).toBe(false);
+  });
+
+  it('omits navigation.visibility: optional personal settings pages from defaults and remaining(), and includes them when explicitly placed', () => {
+    const routes = resolve(
+      definePersonalSettingsRoutes([
+        {
+          parent: 'account',
+          name: 'developerTokens',
+          path: '/developer-tokens',
+          navigation: {
+            title: 'Developer tokens',
+            order: 50,
+            visibility: 'optional',
+          },
+          componentLoader,
+        },
+        {
+          parent: 'integrations',
+          name: 'apiKeys',
+          path: '/api-keys',
+          navigation: { title: 'API keys' },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildPersonalSettingsNavigation(routes, new Set());
+    const flatNames = (nodes: readonly SettingsMenuNode[]): string[] =>
+      nodes.flatMap((node) =>
+        node.kind === 'item'
+          ? [node.item.route.name]
+          : node.kind === 'divider'
+            ? []
+            : flatNames(node.children),
+      );
+
+    const defaults = buildDefaultSettingsMenu(categories);
+    expect(flatNames(defaults)).toEqual(['personalAppearance', 'apiKeys']);
+    expect(firstSettingsMenuPage(defaults)?.path).toBe('/me/preferences');
+
+    const byCategory = resolveSettingsMenu(categories, [item('account')]);
+    expect(flatNames(byCategory)).toEqual(['personalAppearance']);
+
+    const withRemaining = resolveSettingsMenu(categories, [
+      item('apiKeys'),
+      remaining(),
+    ]);
+    expect(flatNames(withRemaining)).toEqual(['apiKeys', 'personalAppearance']);
+
+    const explicit = resolveSettingsMenu(categories, [
+      item('developerTokens'),
+      remaining(),
+    ]);
+    expect(flatNames(explicit)).toEqual([
+      'developerTokens',
+      'personalAppearance',
+      'apiKeys',
+    ]);
+    expect(firstSettingsMenuPage(explicit)?.path).toBe('/me/developer-tokens');
   });
 });

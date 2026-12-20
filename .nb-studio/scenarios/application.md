@@ -135,6 +135,31 @@ function: Application shell and plugin inventory
     "key": "application.network-notice-expand",
     "title": "A phone user reads the full network notice and folds it again",
     "expected": "On a 390px-wide phone the network notice shows on one line ending in an ellipsis with Retry now beside it; tapping the expand toggle or the message shows the whole message, and tapping again folds it back to one line. On a 1440px-wide desktop the full message shows on one line with no expand toggle."
+  },
+  {
+    "key": "application.optional-pages-hidden",
+    "title": "An administrator of a new Default application finds Mail, Agent conversations and Inbox out of the sidebar but still reachable",
+    "expected": "With no appMenu configured, the main sidebar lists the application's own pages but not Mail, Agent conversations or Inbox; opening /mail, /chat or /inbox directly still shows that page, and the header's existing entries such as the notification bell still lead there."
+  },
+  {
+    "key": "application.app-menu-composition",
+    "title": "An application composes its main sidebar with menu primitives",
+    "expected": "With appMenu set in client/config/app-menu.ts, the sidebar shows the configured items, submenus, titled groups and dividers in order, hides the entries named by hide, adds the remaining default pages where remaining() sits, lists an optional page such as Mail only when an item names it, and shows a child page pulled out of its parent once, outside the parent; custom titles follow the interface language and custom icons, given by name or as a component, replace the route's own, with badges such as Mail's unread count kept."
+  },
+  {
+    "key": "application.app-menu-viewports",
+    "title": "A user uses the composed main sidebar expanded, collapsed to icons and on a phone",
+    "expected": "On a 1440px desktop the expanded sidebar shows the composed titles, icons and badges; collapsed to icons, each entry keeps its custom icon with its title in a tooltip and a submenu opens its children in a popover; on a 390px phone the same menu opens as a drawer that closes once a page is picked, and submenus the user folded stay folded after reopening the drawer or reloading the page."
+  },
+  {
+    "key": "application.app-menu-promoted-settings",
+    "title": "A user opens a System settings page placed in the main sidebar",
+    "expected": "When appMenu names a System settings page, such as Schedules, with its own title and icon, clicking it opens the page inside the main sidebar with that entry highlighted, also after a reload; the breadcrumb has no System settings level, and opening /settings goes to the first settings page not placed in the main sidebar, inside the settings sidebar."
+  },
+  {
+    "key": "application.optional-pages-all-menus",
+    "title": "An application shows an optional page only where a menu names it",
+    "expected": "A page declared as optional stays out of the main sidebar, the System settings menu and the personal settings menu, even where remaining() fills in the other pages, and appears in each of them as soon as that menu names it with item."
   }
 ]
 ```

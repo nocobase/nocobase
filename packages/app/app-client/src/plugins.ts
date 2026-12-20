@@ -378,6 +378,12 @@ export function compareNavigationOrder(
   return (left.navigation?.order ?? 0) - (right.navigation?.order ?? 0);
 }
 
+/**
+ * Whether a route with navigation metadata appears in the default menu (`default`, when omitted) or stays hidden from
+ * the default menu and `remaining()` until an application menu explicitly includes it (`optional`).
+ */
+export type AppClientNavigationVisibility = 'default' | 'optional';
+
 /** Navigation metadata of a route: declaring it puts the route in the application's menu. */
 export interface AppClientRouteNavigation {
   /** Lower values appear first among siblings; defaults to 0, with ties in registration order. */
@@ -399,6 +405,11 @@ export interface AppClientRouteNavigation {
    * (`AppClientBadgeHook`). A layout may still pass a count of its own for the entry, which wins.
    */
   readonly badge?: AppClientBadgeHook;
+  /**
+   * Controls whether the route appears automatically in the default menu (`'default'`, omitted) or stays out of the
+   * default menu and `remaining()` until explicitly referenced in the application's menu configuration (`'optional'`).
+   */
+  readonly visibility?: AppClientNavigationVisibility;
 }
 
 /**
@@ -1660,6 +1671,14 @@ function normalizeNavigation(
   if (navigation.badge !== undefined && typeof navigation.badge !== 'function')
     throw new Error(
       `Client route "${id}" from plugin "${packageName}" navigation badge must be a hook function.`,
+    );
+  if (
+    navigation.visibility !== undefined &&
+    navigation.visibility !== 'default' &&
+    navigation.visibility !== 'optional'
+  )
+    throw new Error(
+      `Client route "${id}" from plugin "${packageName}" navigation visibility must be "default" or "optional".`,
     );
   return Object.freeze({
     ...rest,

@@ -5,10 +5,12 @@ import {
   type AppClientPluginFactory,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
+import { Bell } from 'lucide-react';
 
 import {
   createInboxBadge,
   createInboxButton,
+  useInboxBadge,
 } from './components/inbox-badge.js';
 import locales from './locales/index.js';
 import serviceProviders from './service-provider.js';
@@ -54,6 +56,12 @@ const notificationInApp: AppClientPluginFactory<InAppNotificationClientOptions> 
             // Each person's own messages only: the API answers nobody else's, so the page needs no grant of its own.
             auth: 'required',
             authz: 'skip',
+            navigation: {
+              title: 'inbox.title',
+              icon: Bell,
+              badge: useInboxBadge,
+              visibility: 'optional',
+            },
             breadcrumb: { title: 'inbox.title' },
             // A workspace: the list and the detail take the whole content area, however wide.
             layout: 'fullWidth',

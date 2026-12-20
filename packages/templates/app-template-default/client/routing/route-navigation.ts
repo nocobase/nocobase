@@ -1,3 +1,16 @@
+import {
+  childRouteParentPath,
+  matchRouteTree,
+  promotedSettingsItems,
+  resolveAppMenu,
+  relativeRoutePath,
+  routeKey,
+  selectNavigationId,
+  stripOptionalRouteItems,
+  type AppMenuConfig,
+  type MatchedAppClientRoute,
+  type RouteNavigationItem,
+} from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import {
   useAuthorizationRevision,
@@ -5,36 +18,35 @@ import {
   type AuthorizationRequirement,
 } from '@nocobase/app-plugin-authorization/client';
 import { useEffect, useMemo, useState } from 'react';
-import { matchPath, matchRoutes, type RouteObject } from 'react-router';
 
 import { EMPTY_ARRAY } from '#lib/constants';
 import {
   isPersonalSettingsShell,
+  isSystemSettingsShell,
   withSettingsShell,
 } from './settings-shell.js';
 import {
   organizeNavigation,
+  SETTINGS_HOME,
   settingsCatalog,
   settingsNavigation,
   type SettingsCategory,
   type SettingsModule,
 } from '#lib/navigation-transform';
 
-export interface RouteNavigationItem {
-  /** Begin a separate sidebar group before this entry. */
-  readonly startGroup?: boolean;
-  /** Route keys represented by a single sidebar entry whose content uses tabs. */
-  readonly activeRouteKeys?: readonly string[];
-  /** Original `kind: 'module'` group route when `route` points to its first readable tab page. */
-  readonly moduleRoute?: AppClientRegisteredRoute;
-  readonly section?: boolean;
-  readonly route: AppClientRegisteredRoute;
-  readonly children: readonly RouteNavigationItem[];
-}
+export {
+  childRouteParentPath,
+  matchRouteTree,
+  relativeRoutePath,
+  routeKey,
+  type MatchedAppClientRoute,
+  type RouteNavigationItem,
+};
 
 /**
  * Navigation helpers take the registered routes as they are or already gathered (`withSettingsShell`): settings pages
- * always appear under the application's Settings group.
+ * always appear under the application's Settings group. Routes declared with `navigation.visibility: 'optional'` are
+ * left out of the default navigation and can be included explicitly through `client/config/app-menu.ts`.
  */
 export function buildRouteNavigation(
   registered: readonly AppClientRegisteredRoute[],
@@ -43,9 +55,31 @@ export function buildRouteNavigation(
   const routes = withSettingsShell(registered);
   // Personal settings open from the account menu, never from the application's menu.
   return organizeNavigation(
+    stripOptionalRouteItems(
+      visibleRouteNavigation(routes, denied).filter(
+        (item) => !isPersonalSettingsShell(item.route),
+      ),
+    ),
+  );
+}
+
+/**
+ * Full permission-filtered application navigation catalog, including `navigation.visibility: 'optional'` routes and
+ * excluding the System and Personal settings shells. Passed into `resolveAppMenu()` so `client/config/app-menu.ts` can
+ * explicitly pull in optional built-in pages (such as Mail, Agent conversations, or Inbox).
+ */
+export function buildAppNavigationCatalog(
+  registered: readonly AppClientRegisteredRoute[],
+  denied: ReadonlySet<string>,
+): RouteNavigationItem[] {
+  const routes = withSettingsShell(registered);
+  return organizeNavigation(
     visibleRouteNavigation(routes, denied).filter(
       (item) => !isPersonalSettingsShell(item.route),
     ),
+  ).filter(
+    (item) =>
+      !isSystemSettingsShell(item.route) && item.route.name !== SETTINGS_HOME,
   );
 }
 
@@ -142,57 +176,29 @@ export function selectedNavigationId(
     denied,
   ),
 ): string | undefined {
-  const routes = withSettingsShell(registered);
-  const matches = matchRouteTree(routes, pathname);
-  const represented = (
-    nodes: readonly RouteNavigationItem[],
-  ): AppClientRegisteredRoute | undefined => {
-    for (const item of nodes) {
-      if (
-        item.activeRouteKeys?.some((key) =>
-          matches?.some(({ route }) => routeKey(route) === key),
-        )
-      )
-        return item.route;
-      const child = represented(item.children);
-      if (child) return child;
-    }
-    return undefined;
-  };
-  const active = represented(items);
-  if (active) return routeKey(active);
-  const pages = navigationPages(items);
-  const visible = new Set(pages.map(routeKey));
-  const selected =
-    matches
-      ?.map(({ route }) => route)
-      .reverse()
-      .find(
-        (route) =>
-          route.componentLoader &&
-          route.navigation &&
-          visible.has(routeKey(route)),
-      ) ??
-    (matches
-      ? undefined
-      : pages
-          .filter((route) =>
-            matchPath({ path: route.path, end: false }, pathname),
-          )
-          .sort((a, b) => b.path.length - a.path.length)[0]);
-  return selected ? routeKey(selected) : undefined;
-}
-
-function navigationPages(
-  items: readonly RouteNavigationItem[],
-): AppClientRegisteredRoute[] {
-  return items.flatMap(({ route, children }) => [
-    ...(route.componentLoader ? [route] : []),
-    ...navigationPages(children),
-  ]);
+  return selectNavigationId(withSettingsShell(registered), pathname, items);
 }
 
 const NONE_DENIED: ReadonlySet<string> = new Set();
+
+/**
+ * The System settings pages `appMenu` places in the main sidebar, resolved against every registered route rather than
+ * the permitted ones: whether a page belongs to the main sidebar is configuration, so it holds while the permission
+ * check loads or reruns, and a page the viewer may not open is refused by its own guard.
+ */
+export function promotedSettingsNavigation(
+  registered: readonly AppClientRegisteredRoute[],
+  appMenu: AppMenuConfig | undefined,
+): RouteNavigationItem[] {
+  if (!appMenu) return [];
+  return promotedSettingsItems(
+    resolveAppMenu(
+      buildAppNavigationCatalog(registered, NONE_DENIED),
+      appMenu,
+      buildSettingsNavigation(registered, NONE_DENIED),
+    ),
+  );
+}
 
 export function useRouteNavigation(
   routes: readonly AppClientRegisteredRoute[],
@@ -254,61 +260,9 @@ export function useRouteNavigation(
   return {
     loading,
     items: loading ? [] : buildRouteNavigation(routes, denied),
+    catalog: loading ? [] : buildAppNavigationCatalog(routes, denied),
     denied,
   };
-}
-
-export function matchRouteTree(
-  routes: readonly AppClientRegisteredRoute[],
-  pathname: string,
-) {
-  const toMatch = (
-    nodes: readonly AppClientRegisteredRoute[],
-    parentPath = '',
-  ): RouteObject[] =>
-    nodes.map((route) => ({
-      path: relativeRoutePath(route, parentPath),
-      handle: route,
-      children: toMatch(
-        route.children ?? EMPTY_ARRAY,
-        childRouteParentPath(route, parentPath),
-      ),
-    }));
-  return matchRoutes(toMatch(routes), pathname)?.map((match) => ({
-    ...match,
-    route: match.route.handle as AppClientRegisteredRoute,
-  }));
-}
-
-/**
- * A registered route's path relative to its parent's, as the router nests it. Registered paths are absolute; a route at
- * its parent's own path (a group's home page, a pathless group) nests with an empty path.
- */
-export function relativeRoutePath(
-  route: AppClientRegisteredRoute,
-  parentPath: string,
-): string {
-  if (!parentPath) return route.path;
-  if (
-    route.path === parentPath ||
-    parentPath.startsWith(`${route.path.replace(/\/$/, '')}/`)
-  )
-    return '';
-  return route.path.slice(parentPath === '/' ? 1 : parentPath.length + 1);
-}
-
-/** The path a route's children are relative to. */
-export function childRouteParentPath(
-  route: AppClientRegisteredRoute,
-  parentPath: string,
-): string {
-  return parentPath.startsWith(`${route.path.replace(/\/$/, '')}/`)
-    ? parentPath
-    : route.path;
-}
-
-export function routeKey(route: AppClientRegisteredRoute): string {
-  return `${route.packageName}:${route.path}:${route.id}`;
 }
 
 /** Pure groups can span shells; a page and its descendants always share their shell. */

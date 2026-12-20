@@ -1,7 +1,30 @@
+import {
+  buildDefaultSettingsMenu,
+  normalizeMenu,
+  resolveMenuIcon,
+  resolveMenuTitle,
+  routeKey,
+  useMenuFolds,
+  type AppClientRouteIcon,
+  type MenuFolds,
+  type MenuGroupNode,
+  type MenuIcon,
+  type MenuItemNode,
+  type MenuNode,
+  type MenuSubmenuNode,
+  type RouteNavigationItem,
+} from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight, Search, X } from 'lucide-react';
-import { Fragment, useId, useMemo, useRef, type ReactElement } from 'react';
+import {
+  createElement,
+  Fragment,
+  useId,
+  useMemo,
+  useRef,
+  type ReactElement,
+} from 'react';
 
 import { Button } from '#components/ui/button';
 import {
@@ -24,31 +47,130 @@ import {
   useSidebar,
 } from '#components/ui/sidebar';
 
+import { menuIcons } from '../../config/menu-icons.js';
 import {
-  buildDefaultSettingsMenu,
-  normalizeSettingsMenu,
-  type SettingsMenuGroupNode,
-  type SettingsMenuNode,
-  type SettingsMenuSubmenuNode,
-} from '../../config/settings-menu.js';
-import type { RouteNavigationItem } from '../../routing/route-navigation.js';
-import { NavigationItem, NavigationSubItem } from './navigation-menu.js';
-import { useSettingsFolds, type SettingsFolds } from './settings-folds.js';
+  NavigationBadgesProvider,
+  NavigationItem,
+  NavigationItemOverridesProvider,
+  NavigationSubItem,
+  type NavigationBadges,
+  type NavigationItemOverride,
+} from './navigation-menu.js';
+
+export interface ComposedNavigationProps {
+  /** Composed menu nodes (`resolveAppMenu` or `resolveSettingsMenu`). */
+  readonly nodes: readonly MenuNode[];
+  readonly label: string;
+  readonly selectedKey: string | undefined;
+  /** Identifies the menu surface on the `<nav>` element (`app` or `settings`). */
+  readonly surface?: 'app' | 'settings';
+  /** Optional search query; empty shows every entry. */
+  readonly query?: string;
+  /** Optional message rendered when `query` matches no entries. */
+  readonly emptySearchMessage?: string;
+  /** The folded containers, when they must outlive the menu, as in the phone's sheet; otherwise the menu keeps its own. */
+  readonly folds?: MenuFolds;
+  /** Optional badge counts overriding route-declared `navigation.badge` hooks, keyed by route name. */
+  readonly badges?: NavigationBadges;
+  /** Maps icon names in the menu configuration to components; defaults to `client/config/menu-icons.ts`. */
+  readonly iconRegistry?: Readonly<Record<string, AppClientRouteIcon>>;
+}
 
 /**
- * The system and personal settings menus, in the page's sidebar and in the personal settings dialog alike. Renders
- * composable menu primitives (`item`, `submenu`, `group`, `divider`) freely:
- *
- * - `item`: a direct link row at the current level.
- * - `submenu`: a collapsible row with its icon and an indented list of children (`defaultOpen` defaults to `false`).
- * - `group`: a titled section, static by default or collapsible when `collapsible: true` (`defaultOpen` defaults to `true`).
- * - `divider`: a visual separator line; leading, trailing, and duplicate dividers are stripped automatically.
- *
- * Collapsible containers keep what the viewer toggled across settings pages, and opening a page inside a folded
- * container opens its ancestors automatically. A search (`query`) keeps entries matching by their own or any ancestor
- * container's name, holds matching containers open while active, and restores the prior fold state when cleared. In
- * desktop icon-only mode, `item`s render as icons with tooltips, `submenu`s open their children in a popover, `group`
- * headings hide behind separators, and `divider`s stay as separators.
+ * Shared renderer for composed sidebar menus (main application navigation, System settings, and Personal settings).
+ * Renders `item`, `submenu`, `group`, and `divider` nodes, preserves route badges and clickable parent links, supports
+ * desktop icon-only mode (tooltips and popovers), mobile sheet dismissal, fold persistence, and optional search.
+ */
+export function ComposedNavigation({
+  nodes,
+  label,
+  selectedKey,
+  surface = 'app',
+  query = '',
+  emptySearchMessage,
+  folds,
+  badges = {},
+  iconRegistry = menuIcons,
+}: ComposedNavigationProps): ReactElement {
+  const { t, i18n } = useTranslation();
+  const { state, isMobile } = useSidebar();
+  const iconOnly = state === 'collapsed' && !isMobile;
+  const own = useMenuFolds(nodes, selectedKey);
+  const folded = folds ?? own;
+  const needle = iconOnly ? '' : query.trim().toLocaleLowerCase();
+  const searching = Boolean(needle);
+
+  const resolveTitle: TitleResolver = (node) => {
+    if (node.kind === 'item') {
+      if (node.title !== undefined)
+        return resolveMenuTitle(node.title, t, i18n.language);
+      const key = node.item.route.navigation?.title ?? '';
+      return t(key, { ns: node.item.route.packageName, defaultValue: key });
+    }
+    return resolveMenuTitle(node.title, t, i18n.language, node.titleNamespace);
+  };
+
+  const resolveIcon: IconResolver = (icon) =>
+    resolveMenuIcon(icon, iconRegistry);
+
+  const visibleNodes = searching
+    ? filterComposedMenu(nodes, needle, resolveTitle)
+    : nodes;
+
+  const isExpanded = (id: string, defaultOpen: boolean): boolean =>
+    searching || !folded.isFolded(id, defaultOpen);
+
+  const onExpandedChange = (id: string, open: boolean): void => {
+    if (!searching) folded.set(id, !open);
+  };
+
+  let content: ReactElement | ReactElement[] | null;
+  let iconOverrides: ReadonlyMap<string, NavigationItemOverride> | undefined;
+  if (visibleNodes.length === 0) {
+    content = searching ? (
+      <p
+        className='px-4 py-3 text-center text-xs text-muted-foreground'
+        role='status'
+      >
+        {emptySearchMessage ??
+          t('settings.noMatches', { defaultValue: 'No matching settings' })}
+      </p>
+    ) : null;
+  } else if (iconOnly) {
+    const collected = new Map<string, NavigationItemOverride>();
+    content = renderIconOnly(
+      visibleNodes,
+      selectedKey,
+      resolveTitle,
+      resolveIcon,
+      collected,
+    );
+    iconOverrides = collected.size > 0 ? collected : undefined;
+  } else {
+    content = renderExpandedTopLevel(
+      visibleNodes,
+      selectedKey,
+      searching,
+      resolveTitle,
+      resolveIcon,
+      isExpanded,
+      onExpandedChange,
+    );
+  }
+
+  return (
+    <NavigationBadgesProvider value={badges}>
+      <NavigationItemOverridesProvider value={iconOverrides}>
+        <nav aria-label={label} data-navigation={surface}>
+          {content}
+        </nav>
+      </NavigationItemOverridesProvider>
+    </NavigationBadgesProvider>
+  );
+}
+
+/**
+ * The system and personal settings menus, in the page's sidebar and in the personal settings dialog alike.
  */
 export function SettingsNavigation({
   nodes: providedNodes,
@@ -59,7 +181,7 @@ export function SettingsNavigation({
   folds,
 }: {
   /** Composed settings menu nodes (`resolveSettingsMenu`). When omitted, derived from `items`. */
-  readonly nodes?: readonly SettingsMenuNode[];
+  readonly nodes?: readonly MenuNode[];
   /** Convenience fallback: categories from `buildSettingsNavigation` or `buildPersonalSettingsNavigation`. */
   readonly items?: readonly RouteNavigationItem[];
   readonly label: string;
@@ -67,83 +189,42 @@ export function SettingsNavigation({
   /** What `SettingsSearch` holds; empty shows every entry. */
   readonly query?: string;
   /** The folded containers, when they must outlive the menu, as in the phone's sheet; otherwise the menu keeps its own. */
-  readonly folds?: SettingsFolds;
+  readonly folds?: MenuFolds;
 }): ReactElement {
   const { t } = useTranslation();
-  const { state, isMobile } = useSidebar();
-  const iconOnly = state === 'collapsed' && !isMobile;
   const resolvedNodes = useMemo(
     () => providedNodes ?? buildDefaultSettingsMenu(items ?? []),
     [providedNodes, items],
   );
-  const own = useSettingsFolds(resolvedNodes, selectedKey);
-  const folded = folds ?? own;
-  const needle = iconOnly ? '' : query.trim().toLocaleLowerCase();
-  const searching = Boolean(needle);
-
-  const resolveTitle = (
-    node: Exclude<SettingsMenuNode, { readonly kind: 'divider' }>,
-  ): string => {
-    if (node.kind === 'item') {
-      const key = node.item.route.navigation?.title ?? '';
-      return t(key, { ns: node.item.route.packageName, defaultValue: key });
-    }
-    return node.titleNamespace
-      ? t(node.title, { ns: node.titleNamespace, defaultValue: node.title })
-      : t(node.title, { defaultValue: node.title });
-  };
-
-  const visibleNodes = searching
-    ? filterSettingsMenu(resolvedNodes, needle, resolveTitle)
-    : resolvedNodes;
-
-  const isExpanded = (id: string, defaultOpen: boolean): boolean =>
-    searching || !folded.isFolded(id, defaultOpen);
-
-  const onExpandedChange = (id: string, open: boolean): void => {
-    if (!searching) folded.set(id, !open);
-  };
-
-  let content: ReactElement | ReactElement[];
-  if (visibleNodes.length === 0) {
-    content = (
-      <p
-        className='px-4 py-3 text-center text-xs text-muted-foreground'
-        role='status'
-      >
-        {t('settings.noMatches', { defaultValue: 'No matching settings' })}
-      </p>
-    );
-  } else if (iconOnly) {
-    content = renderIconOnly(visibleNodes, selectedKey, resolveTitle);
-  } else {
-    content = renderExpandedTopLevel(
-      visibleNodes,
-      selectedKey,
-      searching,
-      resolveTitle,
-      isExpanded,
-      onExpandedChange,
-    );
-  }
-
   return (
-    <nav aria-label={label} data-navigation='settings'>
-      {content}
-    </nav>
+    <ComposedNavigation
+      nodes={resolvedNodes}
+      label={label}
+      selectedKey={selectedKey}
+      surface='settings'
+      query={query}
+      emptySearchMessage={t('settings.noMatches', {
+        defaultValue: 'No matching settings',
+      })}
+      folds={folds}
+    />
   );
 }
 
 type TitleResolver = (
-  node: Exclude<SettingsMenuNode, { readonly kind: 'divider' }>,
+  node: Exclude<MenuNode, { readonly kind: 'divider' }>,
 ) => string;
 
-function filterSettingsMenu(
-  nodes: readonly SettingsMenuNode[],
+type IconResolver = (
+  icon: MenuIcon | undefined,
+) => AppClientRouteIcon | undefined;
+
+function filterComposedMenu(
+  nodes: readonly MenuNode[],
   needle: string,
   resolveTitle: TitleResolver,
-): SettingsMenuNode[] {
-  const matched: SettingsMenuNode[] = [];
+): MenuNode[] {
+  const matched: MenuNode[] = [];
   for (const node of nodes) {
     if (node.kind === 'divider') {
       matched.push(node);
@@ -158,20 +239,18 @@ function filterSettingsMenu(
       matched.push(node);
       continue;
     }
-    const children = filterSettingsMenu(node.children, needle, resolveTitle);
+    const children = filterComposedMenu(node.children, needle, resolveTitle);
     if (children.length > 0) matched.push({ ...node, children });
   }
-  return normalizeSettingsMenu(matched);
+  return normalizeMenu(matched);
 }
 
 type TopLevelBlock =
-  | { readonly kind: 'run'; readonly nodes: SettingsMenuNode[] }
-  | { readonly kind: 'group'; readonly node: SettingsMenuGroupNode }
+  | { readonly kind: 'run'; readonly nodes: MenuNode[] }
+  | { readonly kind: 'group'; readonly node: MenuGroupNode }
   | { readonly kind: 'divider'; readonly id: string };
 
-function groupTopLevelBlocks(
-  nodes: readonly SettingsMenuNode[],
-): TopLevelBlock[] {
+function groupTopLevelBlocks(nodes: readonly MenuNode[]): TopLevelBlock[] {
   const blocks: TopLevelBlock[] = [];
   for (const node of nodes) {
     if (node.kind === 'group') {
@@ -188,10 +267,11 @@ function groupTopLevelBlocks(
 }
 
 function renderExpandedTopLevel(
-  nodes: readonly SettingsMenuNode[],
+  nodes: readonly MenuNode[],
   selectedKey: string | undefined,
   searching: boolean,
   resolveTitle: TitleResolver,
+  resolveIcon: IconResolver,
   isExpanded: (id: string, defaultOpen: boolean) => boolean,
   onExpandedChange: (id: string, open: boolean) => void,
 ): ReactElement[] {
@@ -209,6 +289,7 @@ function renderExpandedTopLevel(
           selectedKey={selectedKey}
           searching={searching}
           resolveTitle={resolveTitle}
+          resolveIcon={resolveIcon}
           isExpanded={isExpanded}
           onExpandedChange={onExpandedChange}
         />
@@ -224,6 +305,7 @@ function renderExpandedTopLevel(
                 selectedKey={selectedKey}
                 searching={searching}
                 resolveTitle={resolveTitle}
+                resolveIcon={resolveIcon}
                 isExpanded={isExpanded}
                 onExpandedChange={onExpandedChange}
               />
@@ -236,9 +318,11 @@ function renderExpandedTopLevel(
 }
 
 function renderIconOnly(
-  nodes: readonly SettingsMenuNode[],
+  nodes: readonly MenuNode[],
   selectedKey: string | undefined,
   resolveTitle: TitleResolver,
+  resolveIcon: IconResolver,
+  overridesOut: Map<string, NavigationItemOverride>,
 ): ReactElement[] {
   const blocks = groupTopLevelBlocks(nodes);
   const elements: ReactElement[] = [];
@@ -259,7 +343,12 @@ function renderIconOnly(
     }
     if (block.kind === 'group') {
       pushSeparator(`sep-before:${block.node.id}`);
-      const iconEntries = collectIconEntries(block.node.children);
+      const iconEntries = collectIconEntries(
+        block.node.children,
+        resolveTitle,
+        resolveIcon,
+        overridesOut,
+      );
       if (iconEntries.length > 0) {
         elements.push(
           <SidebarGroup
@@ -272,6 +361,8 @@ function renderIconOnly(
                   <NavigationItem
                     key={entry.key}
                     item={entry.item}
+                    labelOverride={entry.labelOverride}
+                    iconOverride={entry.iconOverride}
                     selectedKey={selectedKey}
                   />
                 ))}
@@ -286,7 +377,12 @@ function renderIconOnly(
     // If preceded by a group without an explicit divider, separate the run cleanly.
     if (elements.length > 0 && !lastWasDivider)
       pushSeparator(`sep-before:${block.nodes[0].id}`);
-    const iconEntries = collectIconEntries(block.nodes);
+    const iconEntries = collectIconEntries(
+      block.nodes,
+      resolveTitle,
+      resolveIcon,
+      overridesOut,
+    );
     if (iconEntries.length > 0) {
       elements.push(
         <SidebarGroup key={block.nodes[0].id}>
@@ -296,6 +392,8 @@ function renderIconOnly(
                 <NavigationItem
                   key={entry.key}
                   item={entry.item}
+                  labelOverride={entry.labelOverride}
+                  iconOverride={entry.iconOverride}
                   selectedKey={selectedKey}
                 />
               ))}
@@ -309,63 +407,146 @@ function renderIconOnly(
   return elements;
 }
 
+interface IconEntry {
+  readonly key: string;
+  readonly item: RouteNavigationItem;
+  readonly labelOverride?: string;
+  readonly iconOverride?: AppClientRouteIcon;
+}
+
+function itemOverrides(
+  node: MenuItemNode,
+  resolveTitle: TitleResolver,
+  resolveIcon: IconResolver,
+): Pick<IconEntry, 'labelOverride' | 'iconOverride'> {
+  return {
+    ...(node.title !== undefined ? { labelOverride: resolveTitle(node) } : {}),
+    ...(node.icon !== undefined
+      ? { iconOverride: resolveIcon(node.icon) }
+      : {}),
+  };
+}
+
 function collectIconEntries(
-  nodes: readonly SettingsMenuNode[],
-): { readonly key: string; readonly item: RouteNavigationItem }[] {
-  const entries: {
-    readonly key: string;
-    readonly item: RouteNavigationItem;
-  }[] = [];
+  nodes: readonly MenuNode[],
+  resolveTitle: TitleResolver,
+  resolveIcon: IconResolver,
+  overridesOut: Map<string, NavigationItemOverride>,
+): IconEntry[] {
+  const entries: IconEntry[] = [];
   for (const node of nodes) {
     if (node.kind === 'item') {
-      entries.push({ key: node.id, item: node.item });
-    } else if (node.kind === 'submenu') {
+      const overrides = itemOverrides(node, resolveTitle, resolveIcon);
+      if (
+        overrides.labelOverride !== undefined ||
+        overrides.iconOverride !== undefined
+      ) {
+        overridesOut.set(node.id, {
+          ...(overrides.labelOverride !== undefined
+            ? { label: overrides.labelOverride }
+            : {}),
+          ...(overrides.iconOverride !== undefined
+            ? { icon: overrides.iconOverride }
+            : {}),
+        });
+      }
       entries.push({
         key: node.id,
-        item: toSubmenuRouteItem(node),
+        item: node.item,
+        ...overrides,
+      });
+    } else if (node.kind === 'submenu') {
+      const submenuItem = toSubmenuRouteItem(
+        node,
+        resolveTitle,
+        resolveIcon,
+        overridesOut,
+      );
+      const labelOverride = resolveTitle(node);
+      const iconOverride = resolveIcon(node.icon);
+      entries.push({
+        key: node.id,
+        item: submenuItem,
+        labelOverride,
+        ...(iconOverride ? { iconOverride } : {}),
       });
     } else if (node.kind === 'group') {
-      entries.push(...collectIconEntries(node.children));
+      entries.push(
+        ...collectIconEntries(
+          node.children,
+          resolveTitle,
+          resolveIcon,
+          overridesOut,
+        ),
+      );
     }
   }
   return entries;
 }
 
 function toSubmenuRouteItem(
-  node: SettingsMenuSubmenuNode,
+  node: MenuSubmenuNode,
+  resolveTitle: TitleResolver,
+  resolveIcon: IconResolver,
+  overridesOut: Map<string, NavigationItemOverride>,
 ): RouteNavigationItem {
   const children: RouteNavigationItem[] = [];
   for (const child of node.children) {
     if (child.kind === 'item') {
+      const overrides = itemOverrides(child, resolveTitle, resolveIcon);
+      if (
+        overrides.labelOverride !== undefined ||
+        overrides.iconOverride !== undefined
+      ) {
+        overridesOut.set(child.id, {
+          ...(overrides.labelOverride !== undefined
+            ? { label: overrides.labelOverride }
+            : {}),
+          ...(overrides.iconOverride !== undefined
+            ? { icon: overrides.iconOverride }
+            : {}),
+        });
+      }
       children.push(child.item);
     } else if (child.kind === 'submenu') {
-      children.push(toSubmenuRouteItem(child));
-    } else if (child.kind === 'group') {
-      const sectionChildren = collectIconEntries(child.children).map(
-        ({ item }) => item,
+      children.push(
+        toSubmenuRouteItem(child, resolveTitle, resolveIcon, overridesOut),
       );
+    } else if (child.kind === 'group') {
+      const sectionChildren = collectIconEntries(
+        child.children,
+        resolveTitle,
+        resolveIcon,
+        overridesOut,
+      ).map(({ item }) => item);
       if (sectionChildren.length > 0) {
+        const sectionRoute = syntheticRoute(child.id, resolveTitle(child));
+        overridesOut.set(routeKey(sectionRoute), {
+          label: resolveTitle(child),
+        });
         children.push({
-          route: syntheticRoute(child.id, child.title, child.titleNamespace),
+          route: sectionRoute,
           section: true,
           children: sectionChildren,
         });
       }
     }
   }
-  return {
-    route:
-      node.route ??
-      syntheticRoute(node.id, node.title, node.titleNamespace, node.icon),
-    children,
-  };
+  const icon = resolveIcon(node.icon);
+  const label = resolveTitle(node);
+  const route = node.route ?? syntheticRoute(node.id, label, undefined, icon);
+  overridesOut.set(routeKey(route), {
+    label,
+    ...(icon ? { icon } : {}),
+  });
+  return { route, children };
 }
 
 function syntheticRoute(
   id: string,
   title: string,
   titleNamespace?: string,
-  icon?: SettingsMenuSubmenuNode['icon'],
+  icon?: AppClientRouteIcon,
 ): AppClientRegisteredRoute {
   return {
     name: id,
@@ -386,6 +567,7 @@ interface SharedNodeProps {
   readonly selectedKey: string | undefined;
   readonly searching: boolean;
   readonly resolveTitle: TitleResolver;
+  readonly resolveIcon: IconResolver;
   readonly isExpanded: (id: string, defaultOpen: boolean) => boolean;
   readonly onExpandedChange: (id: string, open: boolean) => void;
 }
@@ -395,17 +577,27 @@ function MenuLevelNode({
   selectedKey,
   searching,
   resolveTitle,
+  resolveIcon,
   isExpanded,
   onExpandedChange,
-}: SharedNodeProps & { readonly node: SettingsMenuNode }): ReactElement | null {
+}: SharedNodeProps & { readonly node: MenuNode }): ReactElement | null {
   if (node.kind === 'divider')
     return (
       <li role='presentation'>
         <SidebarSeparator className='my-1 data-horizontal:w-auto' />
       </li>
     );
-  if (node.kind === 'item')
-    return <NavigationItem item={node.item} selectedKey={selectedKey} />;
+  if (node.kind === 'item') {
+    const overrides = itemOverrides(node, resolveTitle, resolveIcon);
+    return (
+      <NavigationItem
+        item={node.item}
+        labelOverride={overrides.labelOverride}
+        iconOverride={overrides.iconOverride}
+        selectedKey={selectedKey}
+      />
+    );
+  }
   if (node.kind === 'submenu')
     return (
       <SubmenuItem
@@ -413,6 +605,7 @@ function MenuLevelNode({
         selectedKey={selectedKey}
         searching={searching}
         resolveTitle={resolveTitle}
+        resolveIcon={resolveIcon}
         isExpanded={isExpanded}
         onExpandedChange={onExpandedChange}
       />
@@ -425,6 +618,7 @@ function MenuLevelNode({
         selectedKey={selectedKey}
         searching={searching}
         resolveTitle={resolveTitle}
+        resolveIcon={resolveIcon}
         isExpanded={isExpanded}
         onExpandedChange={onExpandedChange}
       />
@@ -438,10 +632,11 @@ function GroupSection({
   selectedKey,
   searching,
   resolveTitle,
+  resolveIcon,
   isExpanded,
   onExpandedChange,
 }: SharedNodeProps & {
-  readonly node: SettingsMenuGroupNode;
+  readonly node: MenuGroupNode;
   readonly nested?: boolean;
 }): ReactElement {
   const label = resolveTitle(node);
@@ -455,6 +650,7 @@ function GroupSection({
             selectedKey={selectedKey}
             searching={searching}
             resolveTitle={resolveTitle}
+            resolveIcon={resolveIcon}
             isExpanded={isExpanded}
             onExpandedChange={onExpandedChange}
           />
@@ -498,13 +694,14 @@ function SubmenuItem({
   selectedKey,
   searching,
   resolveTitle,
+  resolveIcon,
   isExpanded,
   onExpandedChange,
 }: SharedNodeProps & {
-  readonly node: SettingsMenuSubmenuNode;
+  readonly node: MenuSubmenuNode;
 }): ReactElement {
   const label = resolveTitle(node);
-  const Icon = node.icon;
+  const Icon = resolveIcon(node.icon);
   const expanded = isExpanded(node.id, node.defaultOpen ?? false);
   const { isMobile, setOpenMobile } = useSidebar();
   const onNavigate = () => {
@@ -521,7 +718,7 @@ function SubmenuItem({
         render={<CollapsibleTrigger />}
         className='data-disabled:cursor-default data-disabled:hover:bg-transparent'
       >
-        {Icon ? <Icon /> : null}
+        {Icon ? createElement(Icon) : null}
         {/* The primitive truncates only its last child, which here is the arrow: cut a long name short itself. */}
         <span className='min-w-0 flex-1 truncate' title={label}>
           {label}
@@ -540,6 +737,7 @@ function SubmenuItem({
               selectedKey={selectedKey}
               searching={searching}
               resolveTitle={resolveTitle}
+              resolveIcon={resolveIcon}
               isExpanded={isExpanded}
               onExpandedChange={onExpandedChange}
               onNavigate={onNavigate}
@@ -556,11 +754,12 @@ function SubmenuChildNode({
   selectedKey,
   searching,
   resolveTitle,
+  resolveIcon,
   isExpanded,
   onExpandedChange,
   onNavigate,
 }: SharedNodeProps & {
-  readonly node: SettingsMenuNode;
+  readonly node: MenuNode;
   readonly onNavigate: () => void;
 }): ReactElement | null {
   if (node.kind === 'divider')
@@ -569,17 +768,21 @@ function SubmenuChildNode({
         <SidebarSeparator className='my-1 data-horizontal:w-auto' />
       </li>
     );
-  if (node.kind === 'item')
+  if (node.kind === 'item') {
+    const overrides = itemOverrides(node, resolveTitle, resolveIcon);
     return (
       <NavigationSubItem
         item={node.item}
+        labelOverride={overrides.labelOverride}
+        iconOverride={overrides.iconOverride}
         selectedKey={selectedKey}
         onNavigate={onNavigate}
       />
     );
+  }
   if (node.kind === 'submenu') {
     const label = resolveTitle(node);
-    const Icon = node.icon;
+    const Icon = resolveIcon(node.icon);
     const expanded = isExpanded(node.id, node.defaultOpen ?? false);
     return (
       <Collapsible
@@ -592,7 +795,7 @@ function SubmenuChildNode({
           render={<CollapsibleTrigger />}
           className='w-full data-disabled:cursor-default data-disabled:hover:bg-transparent'
         >
-          {Icon ? <Icon /> : null}
+          {Icon ? createElement(Icon) : null}
           <span className='min-w-0 flex-1 truncate' title={label}>
             {label}
           </span>
@@ -610,6 +813,7 @@ function SubmenuChildNode({
                 selectedKey={selectedKey}
                 searching={searching}
                 resolveTitle={resolveTitle}
+                resolveIcon={resolveIcon}
                 isExpanded={isExpanded}
                 onExpandedChange={onExpandedChange}
                 onNavigate={onNavigate}
@@ -651,6 +855,7 @@ function SubmenuChildNode({
                 selectedKey={selectedKey}
                 searching={searching}
                 resolveTitle={resolveTitle}
+                resolveIcon={resolveIcon}
                 isExpanded={isExpanded}
                 onExpandedChange={onExpandedChange}
                 onNavigate={onNavigate}
@@ -676,6 +881,7 @@ function SubmenuChildNode({
           selectedKey={selectedKey}
           searching={searching}
           resolveTitle={resolveTitle}
+          resolveIcon={resolveIcon}
           isExpanded={isExpanded}
           onExpandedChange={onExpandedChange}
           onNavigate={onNavigate}

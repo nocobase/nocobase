@@ -61,7 +61,8 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // System settings › Interface and appearance.
   config(),
   scheduler(),
-  mail({ routes: { mail: false, mailTeam: false } }),
+  // Mail and Team mailboxes stay optional until included in `client/config/app-menu.ts`.
+  mail(),
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
   foundation(),

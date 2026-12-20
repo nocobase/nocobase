@@ -3,7 +3,13 @@ import {
   APP_CLIENT_NAMESPACE,
   ClientApplicationContext,
   createAppI18nRuntime,
+  divider,
+  group,
+  item,
   NavigationGuardProvider,
+  remaining,
+  resolveSettingsMenu,
+  submenu,
   usePageBreadcrumb,
   type ClientApplication,
   createAppClientConfig,
@@ -30,14 +36,6 @@ import {
   AppSidebarProvider,
 } from '../../client/layouts/components/app-sidebar.js';
 import { SettingsNavigation } from '../../client/layouts/components/settings-navigation.js';
-import {
-  divider,
-  group,
-  item,
-  remaining,
-  resolveSettingsMenu,
-  submenu,
-} from '../../client/config/settings-menu.js';
 import { buildSettingsNavigation } from '../../client/routing/route-navigation.js';
 import {
   allowsCustomSidebarFooter,

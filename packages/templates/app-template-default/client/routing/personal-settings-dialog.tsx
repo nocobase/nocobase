@@ -1,6 +1,7 @@
 import {
   PageBreadcrumbProvider,
   PersonalSettingsDialogRoutes,
+  resolveSettingsMenu,
   usePersonalSettingsNavigation,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -13,10 +14,7 @@ import {
   SidebarHeader,
   SidebarSeparator,
 } from '#components/ui/sidebar';
-import {
-  personalSettingsMenu,
-  resolveSettingsMenu,
-} from '../config/settings-menu.js';
+import { personalSettingsMenu } from '../config/settings-menu.js';
 import PersonalSettingsHomePage from '../pages/me/personal-settings-home.js';
 import { PersonalSettingsDialogScope } from './personal-settings-dialog-scope.js';
 import { PersonalSettingsIdentity } from '../layouts/components/personal-settings-identity.js';

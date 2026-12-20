@@ -1,3 +1,7 @@
+import {
+  firstSettingsMenuPage,
+  type SettingsMenuNode,
+} from '@nocobase/app-client';
 import { useState, type ReactElement } from 'react';
 
 import { PageContainer } from '#components/page-container';
@@ -5,10 +9,6 @@ import { PageHeader } from '#components/page-header';
 import { Empty, EmptyHeader, EmptyTitle } from '#components/ui/empty';
 import { SidebarSeparator } from '#components/ui/sidebar';
 
-import {
-  firstSettingsMenuPage,
-  type SettingsMenuNode,
-} from '../../config/settings-menu.js';
 import { SettingsBack } from './settings-back.js';
 import { SettingsNavigation, SettingsSearch } from './settings-navigation.js';
 

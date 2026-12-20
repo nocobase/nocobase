@@ -24,9 +24,9 @@ import {
   remaining,
   resolveSettingsMenu,
   submenu,
-  systemSettingsMenu,
   type SettingsMenuNode,
-} from '../../client/config/settings-menu.js';
+} from '@nocobase/app-client';
+import { systemSettingsMenu } from '../../client/config/settings-menu.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
@@ -730,5 +730,64 @@ describe('The default System settings menu', () => {
       'appearance',
     ]);
     expect(firstSettingsMenuPage(nodes)?.path).toBe('/settings/notifications');
+  });
+
+  it('omits navigation.visibility: optional settings pages from defaults, categories and remaining(), and includes them when explicitly placed', () => {
+    const routes = resolve(
+      defineSystemSettingsRoutes([
+        {
+          parent: 'system',
+          name: 'advancedDiagnostics',
+          path: '/diagnostics',
+          authz: 'skip',
+          navigation: {
+            title: 'Diagnostics',
+            order: 10,
+            visibility: 'optional',
+          },
+          componentLoader,
+        },
+        {
+          parent: 'system',
+          name: 'systemOverview',
+          path: '/system-overview',
+          authz: 'skip',
+          navigation: { title: 'System overview', order: 20 },
+          componentLoader,
+        },
+      ]),
+    );
+    const categories = buildSettingsNavigation(routes, new Set());
+    const defaults = buildDefaultSettingsMenu(categories);
+    const flatNames = (nodes: readonly SettingsMenuNode[]): string[] =>
+      nodes.flatMap((node) =>
+        node.kind === 'item'
+          ? [node.item.route.name]
+          : node.kind === 'divider'
+            ? []
+            : flatNames(node.children),
+      );
+
+    expect(flatNames(defaults)).not.toContain('advancedDiagnostics');
+    expect(flatNames(defaults)).toContain('systemOverview');
+    expect(firstSettingsMenuPage(defaults)?.name).not.toBe(
+      'advancedDiagnostics',
+    );
+
+    const byCategory = resolveSettingsMenu(categories, [item('system')]);
+    expect(flatNames(byCategory)).toEqual(['systemOverview']);
+
+    const withRemaining = resolveSettingsMenu(categories, [
+      item('systemOverview'),
+      remaining(),
+    ]);
+    expect(flatNames(withRemaining)).not.toContain('advancedDiagnostics');
+
+    const explicit = resolveSettingsMenu(categories, [
+      item('advancedDiagnostics'),
+      remaining(),
+    ]);
+    expect(flatNames(explicit)[0]).toBe('advancedDiagnostics');
+    expect(firstSettingsMenuPage(explicit)?.path).toBe('/settings/diagnostics');
   });
 });

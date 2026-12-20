@@ -21,8 +21,15 @@ import { RouteLeaveBoundary } from '../routing/route-leave-boundary.js';
 import {
   AppAsideOutlet,
   AppLayoutProviders,
+  collectMenuRouteItems,
   PageBreadcrumbProvider,
   PersonalSettingsBackground,
+  resolveAppMenu,
+  resolveSettingsMenu,
+  routeKey,
+  selectNavigationId,
+  useMenuFolds,
+  type AppMenuConfig,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { LayoutHeader } from './components/layout-header.js';
@@ -36,20 +43,21 @@ import { HeaderActions } from './components/header-actions.js';
 import { AppSidebarFooter } from './components/sidebar-footer.js';
 import { SettingsBack } from './components/settings-back.js';
 import {
+  ComposedNavigation,
   SettingsNavigation,
   SettingsSearch,
 } from './components/settings-navigation.js';
-import { useSettingsFolds } from './components/settings-folds.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
+import { appMenu as defaultAppMenu } from '../config/app-menu.js';
 import {
   personalSettingsMenu,
-  resolveSettingsMenu,
   systemSettingsMenu,
 } from '../config/settings-menu.js';
 import {
   buildPersonalSettingsNavigation,
   buildSettingsNavigation,
   matchRouteTree,
+  promotedSettingsNavigation,
   useRouteNavigation,
   selectedNavigationId,
 } from '../routing/route-navigation.js';
@@ -72,10 +80,13 @@ const FULL_WIDTH = { '--app-layout-content-width': 'none' } as CSSProperties;
 
 export interface AppLayoutProps {
   readonly routes: readonly AppClientRegisteredRoute[];
+  /** Optional override for `client/config/app-menu.ts`'s `appMenu` (used by tests or custom shells). */
+  readonly appMenu?: AppMenuConfig;
 }
 
 export function AppLayout({
   routes: registered,
+  appMenu = defaultAppMenu,
 }: AppLayoutProps): ReactElement {
   // The browser decides what it renders; this tells the server the same language so its messages match.
   useSyncServerLocale();
@@ -86,31 +97,93 @@ export function AppLayout({
   const { systemSettings, brand } = useShellConfig();
   // The router already gathers settings pages under the Settings group; a layout given the registered routes does too.
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
-  const { items, denied, loading } = useRouteNavigation(routes);
+  const { items, catalog, denied, loading } = useRouteNavigation(routes);
   const access = useMemo(() => ({ denied, loading }), [denied, loading]);
   // System and personal settings pages replace the application's menu with their own, the way back first; elsewhere
   // the single System settings entry stands apart at the bottom of the menu or in the header, as the configuration
-  // places it, and personal settings open from the account menu.
+  // places it, and personal settings open from the account menu. A System settings page explicitly placed in `appMenu`
+  // stays inside the main application sidebar instead of switching into the settings sidebar.
   const hasPersonalSettings = routes.some(
     (route) => route.surface === 'personalSettings',
+  );
+  const hasSystemSettings = routes.some(
+    (route) => route.surface === 'systemSettings',
   );
   const Background = hasPersonalSettings
     ? PersonalSettingsBackground
     : Fragment;
   const inPersonalSettings =
     hasPersonalSettings && isPersonalSettingsPath(pathname);
-  const inSettings =
-    (routes.some((route) => route.surface === 'systemSettings') &&
-      isSettingsPath(pathname)) ||
-    inPersonalSettings;
+  const systemSettingsItems = useMemo(
+    () =>
+      !hasSystemSettings || loading
+        ? []
+        : buildSettingsNavigation(routes, denied),
+    [hasSystemSettings, loading, routes, denied],
+  );
+  const appCatalog = useMemo(
+    () =>
+      catalog ??
+      (loading
+        ? []
+        : items.filter((item) => item.route.name !== SETTINGS_HOME)),
+    [catalog, loading, items],
+  );
+  const appMenuNodes = useMemo(
+    () =>
+      loading ? [] : resolveAppMenu(appCatalog, appMenu, systemSettingsItems),
+    [loading, appCatalog, appMenu, systemSettingsItems],
+  );
+  const appMenuRouteItems = useMemo(
+    () => collectMenuRouteItems(appMenuNodes),
+    [appMenuNodes],
+  );
+  // Which settings pages live in the main sidebar follows `appMenu` alone, not the permission check, so a promoted page
+  // keeps the main sidebar while that check loads after a reload or reruns after a permission change.
+  const promotedSettings = useMemo(
+    () =>
+      hasSystemSettings ? promotedSettingsNavigation(routes, appMenu) : [],
+    [hasSystemSettings, routes, appMenu],
+  );
+  const promotedSettingsKeys = useMemo(
+    () =>
+      new Set(
+        promotedSettings.flatMap((entry) => [
+          routeKey(entry.route),
+          ...(entry.activeRouteKeys ?? []),
+        ]),
+      ),
+    [promotedSettings],
+  );
+  const promotedToAppMenu = useMemo(
+    () =>
+      !inPersonalSettings &&
+      promotedSettings.length > 0 &&
+      isSettingsPath(pathname) &&
+      selectNavigationId(routes, pathname, promotedSettings) !== undefined,
+    [inPersonalSettings, promotedSettings, pathname, routes],
+  );
+  const inSystemSettings =
+    !inPersonalSettings &&
+    hasSystemSettings &&
+    isSettingsPath(pathname) &&
+    !promotedToAppMenu;
+  const inSettings = inSystemSettings || inPersonalSettings;
   const settingsItems = useMemo(
     () =>
       !inSettings || loading
         ? []
         : inPersonalSettings
           ? buildPersonalSettingsNavigation(routes, denied)
-          : buildSettingsNavigation(routes, denied),
-    [inSettings, inPersonalSettings, loading, routes, denied],
+          : systemSettingsItems,
+    [
+      inSettings,
+      inPersonalSettings,
+      loading,
+      routes,
+      denied,
+      systemSettingsItems,
+    ],
   );
   const settingsMenuNodes = useMemo(
     () =>
@@ -125,14 +198,11 @@ export function AppLayout({
   const settingsEntry = items.filter(
     (item) => item.route.name === SETTINGS_HOME,
   );
-  const menuItems = inSettings
-    ? settingsItems
-    : items.filter((item) => item.route.name !== SETTINGS_HOME);
   const selectedKey = selectedNavigationId(
     routes,
     pathname,
     denied,
-    inSettings ? settingsItems : undefined,
+    inSettings ? settingsItems : appMenuRouteItems,
   );
   // A page within the theme's maximum content width unless its route spans the whole column (`layout: 'fullWidth'`).
   const fullWidth = useMemo(
@@ -144,15 +214,18 @@ export function AppLayout({
   );
   // The System settings search lives above the menu, outside its scrolling; leaving System settings clears it.
   const [settingsQuery, setSettingsQuery] = useState('');
-  const inSystemSettings = inSettings && !inPersonalSettings;
   if (!inSystemSettings && settingsQuery) setSettingsQuery('');
-  // What the viewer folded, held here because the phone's sheet unmounts its menu each time it closes; each settings
-  // area keeps its own.
-  const systemFolds = useSettingsFolds(
+  // What the viewer folded, held here because the phone's sheet unmounts its menu each time it closes; each menu area
+  // keeps its own.
+  const appFolds = useMenuFolds(
+    !inSettings ? appMenuNodes : [],
+    !inSettings ? selectedKey : undefined,
+  );
+  const systemFolds = useMenuFolds(
     inSystemSettings ? settingsMenuNodes : [],
     inSystemSettings ? selectedKey : undefined,
   );
-  const personalFolds = useSettingsFolds(
+  const personalFolds = useMenuFolds(
     inPersonalSettings ? settingsMenuNodes : [],
     inPersonalSettings ? selectedKey : undefined,
   );
@@ -168,7 +241,11 @@ export function AppLayout({
     <AppLayoutProviders>
       {/* The signed-in person's saved color mode and preset; choices made in the shell are saved to their account. */}
       <ThemeAccountSync />
-      <RouteTreeProvider routes={routes} access={access}>
+      <RouteTreeProvider
+        routes={routes}
+        access={access}
+        promotedSettings={promotedSettingsKeys}
+      >
         <PageBreadcrumbProvider>
           <AppSidebarProvider>
             <AppSidebar
@@ -218,10 +295,13 @@ export function AppLayout({
                   folds={inPersonalSettings ? personalFolds : systemFolds}
                 />
               ) : (
-                <NavigationMenu
-                  items={menuItems}
+                <ComposedNavigation
+                  key='app'
+                  surface='app'
+                  nodes={appMenuNodes}
                   label={navigationLabel}
                   selectedKey={selectedKey}
+                  folds={appFolds}
                 />
               )}
             </AppSidebar>
@@ -239,7 +319,10 @@ export function AppLayout({
                   <AppSidebarToggle />
                   <div className='h-5 w-px shrink-0 bg-border' />
                   {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`). */}
-                  <Breadcrumbs denied={denied} />
+                  <Breadcrumbs
+                    denied={denied}
+                    suppressSettingsArea={promotedToAppMenu}
+                  />
                 </div>
                 <HeaderActions
                   systemSettings={

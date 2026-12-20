@@ -118,9 +118,11 @@ function navigationOf(
   navigation: AppClientRouteNavigation,
 ): { readonly navigation?: AppClientRouteNavigation } {
   if (option === false) return {};
+  if (option === undefined)
+    return { navigation: { ...navigation, visibility: 'optional' } };
   return {
     navigation:
-      option?.order === undefined
+      option.order === undefined
         ? navigation
         : { ...navigation, order: option.order },
   };

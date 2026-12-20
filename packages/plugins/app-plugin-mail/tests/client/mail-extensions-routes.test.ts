@@ -12,7 +12,10 @@ interface RouteLike {
   readonly name?: string;
   readonly path?: string;
   readonly authz?: unknown;
-  readonly navigation?: { readonly order?: number };
+  readonly navigation?: {
+    readonly order?: number;
+    readonly visibility?: 'default' | 'optional';
+  };
   readonly parent?: string;
 }
 
@@ -56,7 +59,12 @@ describe('Mail pages', () => {
       path: '/mail',
       authz: MAIL_ACCESS.workspace,
     });
-    expect(routes.get('mail')?.navigation).toBeDefined();
+    expect(routes.get('mail')?.navigation).toMatchObject({
+      visibility: 'optional',
+    });
+    expect(routes.get('mailTeam')?.navigation).toMatchObject({
+      visibility: 'optional',
+    });
   });
 
   it('keeps settings pages when the application owns the workspace paths', () => {
@@ -78,6 +86,7 @@ describe('Mail pages', () => {
       parent: 'crm',
       navigation: { order: 5 },
     });
+    expect(routes.get('mail')?.navigation?.visibility).toBeUndefined();
     expect(routes.get('mailTeam')).toMatchObject({ path: '/mail/team' });
     expect(routes.get('mailTeam')?.navigation).toBeUndefined();
   });

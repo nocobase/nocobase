@@ -102,6 +102,13 @@ function isShell(route: AppClientRegisteredRoute, spec: ShellSpec): boolean {
   );
 }
 
+/** Whether a route is the application's system settings group (`withSettingsShell`). */
+export function isSystemSettingsShell(
+  route: AppClientRegisteredRoute,
+): boolean {
+  return isShell(route, SHELLS[0]);
+}
+
 /** Whether a route is the application's personal settings group (`withSettingsShell`). */
 export function isPersonalSettingsShell(
   route: AppClientRegisteredRoute,

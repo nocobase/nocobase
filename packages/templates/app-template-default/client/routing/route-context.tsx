@@ -74,10 +74,16 @@ export interface RouteAccess {
 const DEFAULT_ACCESS: RouteAccess = { denied: new Set(), loading: false };
 const RouteAccessContext = createContext<RouteAccess>(DEFAULT_ACCESS);
 
+const NO_PROMOTED_SETTINGS: ReadonlySet<string> = new Set();
+const PromotedSettingsContext =
+  createContext<ReadonlySet<string>>(NO_PROMOTED_SETTINGS);
+
 export interface RouteTreeProviderProps extends PropsWithChildren {
   readonly routes: readonly AppClientRegisteredRoute[];
   /** The shell's page permission result; without it every route counts as open. */
   readonly access?: RouteAccess;
+  /** Route keys of the System settings pages the shell's `appMenu` places in the main sidebar. */
+  readonly promotedSettings?: ReadonlySet<string>;
 }
 
 /** The registered business route tree the shell renders. */
@@ -88,6 +94,11 @@ export function useRouteTree(): readonly AppClientRegisteredRoute[] {
 /** Which routes the viewer may open, from the shell's single permission check. */
 export function useRouteAccess(): RouteAccess {
   return useContext(RouteAccessContext);
+}
+
+/** Route keys of the System settings pages the main sidebar holds, so `/settings` can skip them. */
+export function usePromotedSettings(): ReadonlySet<string> {
+  return useContext(PromotedSettingsContext);
 }
 
 /**
@@ -101,6 +112,7 @@ export function RouteTreeProvider({
   children,
   routes: registered,
   access,
+  promotedSettings,
 }: RouteTreeProviderProps): ReactElement {
   // Settings pages always sit under the Settings group, whether given registered or already gathered.
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
@@ -127,9 +139,13 @@ export function RouteTreeProvider({
   return (
     <RouteTreeContext.Provider value={routes}>
       <RouteAccessContext.Provider value={access ?? DEFAULT_ACCESS}>
-        <RouteSearchContext.Provider value={queries}>
-          {children}
-        </RouteSearchContext.Provider>
+        <PromotedSettingsContext.Provider
+          value={promotedSettings ?? NO_PROMOTED_SETTINGS}
+        >
+          <RouteSearchContext.Provider value={queries}>
+            {children}
+          </RouteSearchContext.Provider>
+        </PromotedSettingsContext.Provider>
       </RouteAccessContext.Provider>
     </RouteTreeContext.Provider>
   );

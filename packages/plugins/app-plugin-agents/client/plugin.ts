@@ -93,6 +93,11 @@ const factory = defineClientPlugin<AgentsClientOptions>({
             authz: 'skip',
             // The list, the conversation and its details use the whole content column.
             layout: 'fullWidth',
+            navigation: {
+              title: 'myConversations',
+              icon: Bot,
+              visibility: 'optional',
+            },
             breadcrumb: { title: 'myConversations' },
             componentLoader: () => import('./pages/chat/sessions.js'),
           },

@@ -8,6 +8,7 @@ import {
   defineSystemSettingsRoutes,
   resolveAppClientContributions,
   SYSTEM_SETTINGS_CATEGORIES,
+  type AppClientRegisteredRoute,
 } from '@nocobase/app-client/plugins';
 import { screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -21,7 +22,11 @@ import { ListFeedback } from '../../client/components/list-feedback.js';
 import { SettingsModulePage } from '../../client/pages/settings/settings-module-page.js';
 import shellRoutes from '../../client/pages/settings/shell-routes.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
-import { useRouteNavigation } from '../../client/routing/route-navigation.js';
+import {
+  routeKey,
+  useRouteNavigation,
+} from '../../client/routing/route-navigation.js';
+import { withSettingsShell } from '../../client/routing/settings-shell.js';
 
 const renderAuthenticatedClient = createAuthenticatedClientRenderer();
 
@@ -68,11 +73,21 @@ const { routes } = resolveAppClientContributions([
   ...authorizationPages(),
 ]);
 
-function Shell({ children }: { children: ReactNode }) {
+function Shell({
+  children,
+  promotedSettings,
+}: {
+  children: ReactNode;
+  promotedSettings?: ReadonlySet<string>;
+}) {
   const { denied, loading } = useRouteNavigation(routes);
   return (
     <SidebarProvider>
-      <RouteTreeProvider routes={routes} access={{ denied, loading }}>
+      <RouteTreeProvider
+        routes={routes}
+        access={{ denied, loading }}
+        promotedSettings={promotedSettings}
+      >
         <Breadcrumbs denied={denied} />
         {children}
       </RouteTreeProvider>
@@ -102,9 +117,10 @@ function Where() {
 function mount(
   options: Parameters<typeof renderAuthenticatedClient>[1] = {},
   route = '/settings',
+  promotedSettings?: ReadonlySet<string>,
 ) {
   return renderAuthenticatedClient(
-    <Shell>
+    <Shell promotedSettings={promotedSettings}>
       <Routes>
         <Route path='/settings' element={<SettingsHomePage />} />
         <Route
@@ -124,6 +140,48 @@ function mount(
 
 it('opens the first system settings page an administrator may open', async () => {
   await mount();
+  await waitFor(() =>
+    expect(screen.getByRole('status', { name: 'Route' })).toHaveTextContent(
+      '/settings/users',
+    ),
+  );
+});
+
+/** Route keys of the settings pages `promoted` accepts, as the shell publishes the ones `appMenu` promotes. */
+function settingsKeys(
+  promoted: (path: string) => boolean,
+): ReadonlySet<string> {
+  const keys = new Set<string>();
+  const visit = (nodes: readonly AppClientRegisteredRoute[]) => {
+    for (const route of nodes) {
+      if (route.surface === 'systemSettings' && promoted(route.path))
+        keys.add(routeKey(route));
+      visit(route.children ?? []);
+    }
+  };
+  visit(withSettingsShell(routes));
+  return keys;
+}
+
+it('skips the settings pages the main sidebar holds', async () => {
+  await mount(
+    {},
+    '/settings',
+    settingsKeys((path) => path === '/settings/users'),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole('status', { name: 'Route' })).toHaveTextContent(
+      '/settings/roles',
+    ),
+  );
+});
+
+it('opens the first settings page when the main sidebar holds them all', async () => {
+  await mount(
+    {},
+    '/settings',
+    settingsKeys(() => true),
+  );
   await waitFor(() =>
     expect(screen.getByRole('status', { name: 'Route' })).toHaveTextContent(
       '/settings/users',
