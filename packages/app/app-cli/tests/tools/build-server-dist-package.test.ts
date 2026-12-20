@@ -149,7 +149,12 @@ describe('server package generation', () => {
       stringify({
         packages: ['packages/*/*'],
         catalog: { hono: '^4.5.0' },
-        overrides: { hono: 'catalog:', example: 'link:./dev' },
+        overrides: {
+          hono: 'catalog:',
+          undici: '^7.30.1',
+          example: 'link:./dev',
+          '@fixture/driver': 'workspace:*',
+        },
         patchedDependencies: { hono: 'fix.patch' },
       }),
     );
@@ -183,10 +188,13 @@ describe('server package generation', () => {
       path.join(dist, 'pnpm-workspace.yaml'),
       'utf8',
     );
-    expect(settings).not.toContain('link:');
-    expect(parse(settings)).toMatchObject({
+    const workspace = parse(settings);
+    expect(workspace.overrides).toEqual({
+      hono: 'catalog:',
+      undici: '^7.30.1',
+    });
+    expect(workspace).toMatchObject({
       catalog: { hono: '^4.5.0' },
-      overrides: { hono: 'catalog:' },
       patchedDependencies: { hono: 'patches/0-fix.patch' },
     });
     expect(readFileSync(path.join(dist, 'patches/0-fix.patch'), 'utf8')).toBe(
@@ -568,12 +576,23 @@ it('carries security resolution rules and their catalogs into a standalone deplo
   };
   writeFileSync(
     path.resolve(root, '../../../pnpm-workspace.yaml'),
-    stringify({ packages: ['packages/*/*'], ...settings }),
+    stringify({
+      packages: ['packages/*/*'],
+      ...settings,
+      overrides: {
+        ...settings.overrides,
+        driver: 'workspace:^',
+        example: 'link:./dev',
+      },
+    }),
   );
   expect(generate(root).status).toBe(0);
-  expect(
-    parse(readFileSync(path.join(root, 'dist/pnpm-workspace.yaml'), 'utf8')),
-  ).toMatchObject(settings);
+  const deployed = parse(
+    readFileSync(path.join(root, 'dist/pnpm-workspace.yaml'), 'utf8'),
+  );
+  expect(deployed.overrides).toEqual(settings.overrides);
+  expect(deployed.catalog).toEqual(settings.catalog);
+  expect(deployed.catalogs).toEqual(settings.catalogs);
 });
 
 it('carries dependency patches from the enclosing workspace into a standalone deployment', () => {

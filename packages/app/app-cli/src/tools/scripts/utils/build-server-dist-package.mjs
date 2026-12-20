@@ -244,8 +244,7 @@ const writeDistWorkspace = () => {
     : {};
   const overrides = Object.fromEntries(
     Object.entries(workspaceSettings.overrides ?? {}).filter(
-      ([, value]) =>
-        !workspace.isLocalApp || !String(value).startsWith('link:'),
+      ([, value]) => !/^(?:link|workspace):/.test(String(value)),
     ),
   );
   if (Object.keys(overrides).length)
