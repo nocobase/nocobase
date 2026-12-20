@@ -44,7 +44,7 @@ export class PluginVerificationClientV2 extends Plugin {
       key: NAMESPACE,
       title: t('Verification'),
       icon: 'CheckCircleOutlined',
-      aclSnippet: 'pm.verification',
+      aclSnippet: 'pm.verification.verifiers',
     });
     this.pluginSettingsManager.addPageTabItem({
       menuKey: NAMESPACE,
