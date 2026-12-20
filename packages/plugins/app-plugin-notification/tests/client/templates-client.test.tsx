@@ -292,6 +292,7 @@ describe('notification template directory', () => {
     fireEvent.click(
       within(confirm).getByRole('button', { name: 'Keep editing' }),
     );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     fireEvent.click(within(drawer).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(calls.bodies).toContainEqual({
@@ -325,7 +326,10 @@ describe('notification template directory', () => {
     const calls = await renderPage({ initial: editable.id, byChannel: true });
     const drawer = within(await screen.findByRole('dialog'));
     const body = await drawer.findByRole('textbox', { name: 'Body' });
-    const channel = drawer.getByRole('combobox', { name: 'Channel' });
+    const channel = await drawer.findByRole('combobox', {
+      name: 'Channel',
+      expanded: false,
+    });
     expect(channel).toHaveTextContent('In-app messages');
     fireEvent.change(body, { target: { value: 'Inbox draft' } });
     fireEvent.click(channel);
@@ -334,6 +338,7 @@ describe('notification template directory', () => {
     fireEvent.click(option);
     const confirm = within(await screen.findByRole('alertdialog'));
     fireEvent.click(confirm.getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(await drawer.findByDisplayValue('Email title')).toBeVisible();
     const email = drawer.getByRole<HTMLTextAreaElement>('textbox', {
       name: 'Body',
@@ -344,29 +349,42 @@ describe('notification template directory', () => {
     });
     expect(drawer.queryByText('{{document.title}}')).toBeNull();
     expect(drawer.queryByText('Document title')).toBeNull();
+    const insertTitle = await drawer.findByRole('button', {
+      name: 'Insert variable (Title)',
+      expanded: false,
+    });
     title.focus();
     title.setSelectionRange(6, 11);
     email.focus();
-    fireEvent.click(
-      drawer.getByRole('button', { name: 'Insert variable (Title)' }),
-    );
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Document' }));
+    fireEvent.click(insertTitle);
+    const documentSubmenu = await within(
+      await screen.findByRole('menu'),
+    ).findByRole('menuitem', {
+      name: 'Document',
+      expanded: false,
+    });
+    fireEvent.click(documentSubmenu);
     fireEvent.click(
       await screen.findByRole('menuitem', { name: 'Document title' }),
     );
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(title).toHaveValue('Email {{document.title}}');
     expect(email).toHaveValue('');
     await waitFor(() => expect(title).toHaveFocus());
     expect(title.selectionStart).toBe(title.value.length);
     fireEvent.change(email, { target: { value: 'Read !' } });
+    const insertBody = await drawer.findByRole('button', {
+      name: 'Insert variable (Body)',
+      expanded: false,
+    });
     email.focus();
     email.setSelectionRange(5, 5);
     title.focus();
+    fireEvent.click(insertBody);
     fireEvent.click(
-      drawer.getByRole('button', { name: 'Insert variable (Body)' }),
-    );
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Task title' }),
+      await within(await screen.findByRole('menu')).findByRole('menuitem', {
+        name: 'Task title',
+      }),
     );
     await waitFor(() => expect(email).toHaveFocus());
     expect(email.selectionStart).toBe(14);
