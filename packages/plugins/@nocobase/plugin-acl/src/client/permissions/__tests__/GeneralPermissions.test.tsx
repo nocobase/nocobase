@@ -103,6 +103,16 @@ function rowCheckbox(name: string) {
   return within(screen.getByRole('row', { name })).getByRole('checkbox');
 }
 
+function delayResponse(method: typeof api.list, snippets: string[]) {
+  let release: () => void;
+  method.mockReturnValueOnce(
+    new Promise((resolve) => {
+      release = () => resolve({ data: { data: snippets } });
+    }),
+  );
+  return () => release();
+}
+
 describe('classic system permissions', () => {
   afterEach(() => {
     cleanup();
@@ -274,6 +284,77 @@ describe('classic system permissions', () => {
       { snippet: 'ui.*', enabled: false },
       { snippet: 'pm', enabled: false },
     ]);
+  });
+
+  it.each([true, false])(
+    'keeps the last pm choice (%s) after reopening a role during a table read',
+    async (enabled) => {
+      const saved = (allowed: boolean) => ['ui.*', 'pm.*', '!pm.custom', '!pm.ai.employees', allowed ? 'pm' : '!pm'];
+      let stored = saved(enabled);
+      const release = delayResponse(api.list, stored);
+      api.setSystemSnippet.mockImplementation(async ({ values }) => {
+        stored = saved(values.enabled);
+        return { data: { data: stored } };
+      });
+      const setRole = vi.fn();
+      const { rerender } = render(view(setRole, { ...role, snippets: stored.filter((s) => s !== '!pm.ai.employees') }));
+      fireEvent.click(rowCheckbox('AI employees'));
+      await waitFor(() => expect(api.list).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        fireEvent.click(installSwitch());
+      });
+      expect(stored).toEqual(saved(!enabled));
+
+      rerender(view(setRole, { ...role, name: 'other' }));
+      rerender(view(setRole, { ...role, snippets: stored }));
+      fireEvent.click(installSwitch());
+      await waitFor(() => expect(stored).toEqual(saved(enabled)));
+      await act(async () => release());
+      expect(api.setSystemSnippet).toHaveBeenCalledTimes(2);
+      expect(setRole).toHaveBeenLastCalledWith({ ...role, snippets: saved(enabled) });
+    },
+  );
+
+  it.each([true, false])('keeps pending switches in order across role changes (edit on return = %s)', async (edit) => {
+    const first = ['!ui.*', 'pm', 'pm.*', '!pm.custom'];
+    const second = ['!ui.*', '!pm', 'pm.*', '!pm.custom'];
+    const release = delayResponse(api.setSystemSnippet, first);
+    api.setSystemSnippet.mockImplementation(async ({ values }) => ({
+      data: { data: values.enabled ? first : second },
+    }));
+    api.list.mockResolvedValue({ data: { data: second } });
+    const setRole = vi.fn();
+    const { rerender } = render(view(setRole));
+    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    fireEvent.click(installSwitch());
+    rerender(view(setRole, { ...role, name: 'other', snippets: first }));
+    fireEvent.click(installSwitch());
+    await waitFor(() => expect(setRole).toHaveBeenCalledWith({ ...role, name: 'other', snippets: second }));
+
+    rerender(view(setRole, { ...role, snippets: first }));
+    if (edit) {
+      fireEvent.click(installSwitch());
+      await waitFor(() => expect(installSwitch()).not.toBeChecked());
+      fireEvent.click(installSwitch());
+      await waitFor(() => expect(installSwitch()).toBeChecked());
+      expect(api.setSystemSnippet).toHaveBeenCalledTimes(2);
+    }
+    await act(async () => release());
+    const switches = api.setSystemSnippet.mock.calls.map(([p]) => [p.filterByTk, p.values.snippet, p.values.enabled]);
+    expect(switches.slice(0, 3)).toEqual([
+      ['editor', 'ui.*', false],
+      ['other', 'pm', false],
+      ['editor', 'pm', false],
+    ]);
+    expect(switches.slice(3)).toEqual(
+      edit
+        ? [
+            ['editor', 'pm', false],
+            ['editor', 'pm', true],
+          ]
+        : [],
+    );
+    expect(setRole).toHaveBeenLastCalledWith({ ...role, snippets: edit ? first : second });
   });
 
   it('does not apply a delayed response to another role', async () => {
