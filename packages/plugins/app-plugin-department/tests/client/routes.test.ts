@@ -55,12 +55,6 @@ describe('department routes', () => {
       ['systemSettings', 'department', undefined],
       ['systemSettings', 'members', '/department/members'],
       ['systemSettings', 'jobTitles', '/department/job-titles'],
-      ['systemSettings', 'legacyPositions', '/department/positions'],
-      [
-        'systemSettings',
-        'legacyPositionsItem',
-        '/department/positions/:legacyJobTitleId',
-      ],
       ['systemSettings', 'notFound', '/department/:page'],
     ]);
     expect(mounted[1]?.children).toEqual([
@@ -86,8 +80,6 @@ describe('department routes', () => {
       ['department', undefined],
       ['menuMembers', '/hr/members'],
       ['jobTitles', '/department/job-titles'],
-      ['legacyPositions', '/department/positions'],
-      ['legacyPositionsItem', '/department/positions/:legacyJobTitleId'],
       ['notFound', '/department/:page'],
       ['menuNotFound', '/hr/:page'],
     ]);
@@ -149,19 +141,6 @@ describe('department routes', () => {
     expect(at('/hr/members')).toBe(`${ns}:menuMembers`);
     expect(at('/hr/job-titles')).toBe('app:hrJobTitles');
     expect(at('/hr/changes')).toBe(`${ns}:menuNotFound`);
-    // Earlier Job titles addresses redirect only in an entry that shows the page.
-    expect(at('/settings/department/positions')).toBe(`${ns}:notFound`);
-    expect(at('/hr/positions')).toBe(`${ns}:menuNotFound`);
-    const legacy = matcher([
-      [...departmentRoutes({ routes: { menu: { path: '/hr' } } })],
-    ]);
-    expect(legacy('/settings/department/positions')).toBe(
-      `${ns}:legacyPositions`,
-    );
-    expect(legacy('/settings/department/positions/new')).toBe(
-      `${ns}:legacyPositionsItem`,
-    );
-    expect(legacy('/hr/positions/p-1')).toBe(`${ns}:menuLegacyPositionsItem`);
     expect(at('/department/changes')).toBeUndefined();
 
     const unmounted = matcher([

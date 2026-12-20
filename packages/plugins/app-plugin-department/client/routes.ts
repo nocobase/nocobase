@@ -340,31 +340,6 @@ export function departmentRoutes(
         { disabled: !inMenu.has(page.key) },
       ),
     ]),
-    // Job titles used to open at `…/positions`; earlier links open the same page or dialog at its current address.
-    ...(['settings', 'menu'] as const).map((entry) =>
-      (entry === 'settings' ? defineSystemSettingsRoutes : defineAppRoutes)(
-        LEGACY_JOB_TITLE_PATHS.map(([name, path]) => ({
-          ...(entry === 'settings'
-            ? { parent: DEPARTMENT_MODULE_ROUTE }
-            : menu?.parent
-              ? { parent: menu.parent }
-              : {}),
-          name:
-            entry === 'settings'
-              ? name
-              : `menu${name.charAt(0).toUpperCase()}${name.slice(1)}`,
-          path: `${entry === 'settings' ? '/department' : prefix}${path}`,
-          auth: 'required' as const,
-          authz: DEPARTMENT_PAGE,
-          componentLoader: LEGACY_JOB_TITLES,
-        })),
-        {
-          disabled: !(entry === 'settings' ? inSettings : inMenu).has(
-            'jobTitles',
-          ),
-        },
-      ),
-    ),
     // A dynamic segment ranks below every static page, so this answers only addresses nothing else in the entry
     // claims, a disabled page's path included unless the application reuses it. Not registered without the entry.
     defineSystemSettingsRoutes(
@@ -395,16 +370,6 @@ export function departmentRoutes(
     ),
   ];
 }
-
-/** The addresses Job titles had before, as `[route name, path below the entry]`. */
-const LEGACY_JOB_TITLE_PATHS = [
-  ['legacyPositions', '/positions'],
-  ['legacyPositionsItem', '/positions/:legacyJobTitleId'],
-] as const;
-
-const LEGACY_JOB_TITLES: NonNullable<
-  AppClientRouteDefinition['componentLoader']
-> = () => import('./pages/job-titles/legacy-redirect.js');
 
 const NOT_FOUND: NonNullable<
   AppClientRouteDefinition['componentLoader']

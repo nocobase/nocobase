@@ -185,8 +185,6 @@
         "jobTitles": "client/pages/job-titles/index.tsx",
         "jobTitlesCreate": "client/pages/job-titles/job-title-form.tsx",
         "jobTitlesEdit": "client/pages/job-titles/job-title-form.tsx",
-        "legacyPositions": "client/pages/job-titles/legacy-redirect.tsx",
-        "legacyPositionsItem": "client/pages/job-titles/legacy-redirect.tsx",
         "notFound": "client/pages/not-found/index.tsx",
         "menuMembers": "client/pages/members/index.tsx",
         "menuMembersDepartmentCreate": "client/pages/members/department-form.tsx",
@@ -198,8 +196,6 @@
         "menuJobTitles": "client/pages/job-titles/index.tsx",
         "menuJobTitlesCreate": "client/pages/job-titles/job-title-form.tsx",
         "menuJobTitlesEdit": "client/pages/job-titles/job-title-form.tsx",
-        "menuLegacyPositions": "client/pages/job-titles/legacy-redirect.tsx",
-        "menuLegacyPositionsItem": "client/pages/job-titles/legacy-redirect.tsx",
         "menuNotFound": "client/pages/not-found/index.tsx"
       },
       "server": {

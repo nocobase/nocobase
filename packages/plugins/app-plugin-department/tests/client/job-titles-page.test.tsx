@@ -166,20 +166,6 @@ describe('Job titles', () => {
     expect(within(ceo).queryByRole('button', { name: /Delete/ })).toBeNull();
   });
 
-  it('opens a link saved before the page moved at the same job title, keeping its query', async () => {
-    const { calls } = await renderDepartmentPage(
-      '/settings/department/positions/p-07?pageSize=50',
-    );
-    expect(await screen.findByDisplayValue('Department Manager')).toBeTruthy();
-    expect(
-      calls.some(
-        (call) =>
-          call.path === 'departments/job-titles' &&
-          (call.query as Record<string, string>).pageSize === '50',
-      ),
-    ).toBe(true);
-  });
-
   it('renames a job title people hold, and its holders show the new name', async () => {
     const directory = new DirectoryDouble(demoSeed());
     await renderDepartmentPage(`${JOB_TITLES}/p-07`, { directory });

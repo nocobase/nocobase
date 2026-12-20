@@ -34,28 +34,6 @@ See the [integration guide](skills/nocobase-app-plugin-department/SKILL.md) for 
 
 Enable Authentication, Authorization, Concurrency and Users before Departments. Disable Organization and Organization Pro first. Their data remains in place. This plugin creates four tables in the main database, with no initial job titles or automatic account updates. For multiple server processes configure a shared concurrency backend. After first activation, review and apply primary department reconciliation before relying on account department fields.
 
-## Upgrading from position names
-
-Job titles were called positions in earlier versions. Upgrading runs the migration `202612200001_department_job_titles`, which moves the `departmentPositions` table to `departmentJobTitles` and `departmentAssignments.positionId` to `jobTitleId` with every ID, name, status and assignment kept; rolling the migration back restores the earlier names. The old names are not served alongside the new ones, so update every caller in the same upgrade:
-
-| Area                   | Earlier name                                                                                                      | Current name                                                                                                      |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| HTTP paths             | `/api/departments/positions`, `/api/departments/positions/{positionId}`                                           | `/api/departments/job-titles`, `/api/departments/job-titles/{jobTitleId}`                                         |
-| Operation IDs          | `departmentListPositions`, `departmentCreatePosition`, `departmentUpdatePosition`, `departmentDeletePosition`     | `departmentListJobTitles`, `departmentCreateJobTitle`, `departmentUpdateJobTitle`, `departmentDeleteJobTitle`     |
-| Request and response   | `positionId`, `positionName`, `positionEnabled`                                                                   | `jobTitleId`, `jobTitleName`, `jobTitleEnabled`                                                                   |
-| Error reasons          | `POSITION_NAME_TAKEN`, `POSITION_DISABLED`, `POSITION_IN_USE`                                                     | `JOB_TITLE_NAME_TAKEN`, `JOB_TITLE_DISABLED`, `JOB_TITLE_IN_USE`                                                  |
-| Page key and route ids | `'positions'`, `:positions`, `:menuPositions`                                                                     | `'jobTitles'`, `:jobTitles`, `:menuJobTitles`                                                                     |
-| Ejectable pages        | `positions`, `positionsCreate`, `positionsEdit` and their `menu` copies                                           | `jobTitles`, `jobTitlesCreate`, `jobTitlesEdit` and their `menu` copies                                           |
-| Client exports         | `DepartmentPositionsPage`, `PositionsView`, `PositionForm`, `Position`, `DepartmentApi.positions` and its writers | `DepartmentJobTitlesPage`, `JobTitlesView`, `JobTitleForm`, `JobTitle`, `DepartmentApi.jobTitles` and its writers |
-| Server types           | `AssignmentInput.positionId`, `UserDepartment.position`, `DirectoryDraft.positions`, `MyDepartment.positionName`  | `AssignmentInput.jobTitleId`, `UserDepartment.jobTitle`, `DirectoryDraft.jobTitles`, `MyDepartment.jobTitleName`  |
-| Page addresses         | `…/department/positions`, `…/positions/new`, `…/positions/{id}`                                                   | `…/department/job-titles`, `…/job-titles/new`, `…/job-titles/{id}`                                                |
-
-1. Replace the earlier names in code, scripts and API clients that call these routes, and in `department({ routes })` page lists.
-2. If the application took over a Job titles page with `nocobase plugin eject`, take over the current keys again (`pnpm nocobase plugin eject @nocobase/app-plugin-department jobTitles`), carry your changes over, and remove the overrides of the earlier keys.
-3. Run `pnpm nocobase db apply`, then check the Job titles page and a person's departments.
-
-Saved links to the earlier page addresses keep opening the same page or dialog; nothing else answers to the earlier names.
-
 ## Management API
 
 All paths are relative to `/api/departments`. Read operations require `department/read` and accept sessions, API keys and authorized runs. Writes require `department/manage` and a session or API key. The generated OpenAPI document lists input fields and response formats. The login-only selection, name and personal lookup routes are separate contributions and must be registered before the parameterized detail route.

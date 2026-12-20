@@ -49,7 +49,6 @@ import MemberEditor from '../../client/pages/members/member-editor.js';
 import RemoveDepartment from '../../client/pages/members/remove-department.js';
 import JobTitleForm from '../../client/pages/job-titles/job-title-form.js';
 import JobTitlesPage from '../../client/pages/job-titles/index.js';
-import LegacyJobTitlesRedirect from '../../client/pages/job-titles/legacy-redirect.js';
 
 export const MEMBERS = '/settings/department/members';
 export const JOB_TITLES = '/settings/department/job-titles';
@@ -268,14 +267,6 @@ export async function renderDepartmentPage(
         <Route path='new' element={<JobTitleForm />} />
         <Route path=':jobTitleId' element={<JobTitleForm />} />
       </Route>
-      <Route
-        path='/settings/department/positions'
-        element={<LegacyJobTitlesRedirect />}
-      />
-      <Route
-        path='/settings/department/positions/:legacyJobTitleId'
-        element={<LegacyJobTitlesRedirect />}
-      />
     </Routes>,
     {
       plugins: [department(), memberActions(memberListActions)()],

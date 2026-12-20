@@ -25,16 +25,6 @@ function: Department job titles
     "title": "A reader without department management opens Job titles",
     "expected": "The reader sees every job title and its holders without add, edit, enable or delete actions.",
     "permission": true
-  },
-  {
-    "key": "department-job-titles.legacy-link",
-    "title": "Someone opens a link saved before Job titles moved",
-    "expected": "An address under /settings/department/positions, including one naming a job title's dialog, opens the same page or dialog under /settings/department/job-titles with its query kept."
-  },
-  {
-    "key": "department-job-titles.upgrade",
-    "title": "An administrator upgrades an application that already has job titles",
-    "expected": "After the upgrade, Job titles lists the same titles with the same status and holder counts, and every member keeps the job title of each department they belong to, including ended assignments shown in history."
   }
 ]
 ```

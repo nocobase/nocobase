@@ -15,19 +15,19 @@ const migration: MigrationDefinition = defineMigration({
       t.datetimeTz('updatedAt', { nullable: false });
       t.index('parentId', { name: 'idx_departments_parent' });
     });
-    await builder.createCollection('departmentPositions', (t) => {
+    await builder.createCollection('departmentJobTitles', (t) => {
       t.string('id', { length: 64 }).primary();
       t.string('name', { length: 50 }).notNull();
       t.boolean('enabled').notNull().defaultTo(true);
       t.datetimeTz('createdAt', { nullable: false });
       t.datetimeTz('updatedAt', { nullable: false });
-      t.unique('name', { name: 'uq_department_positions_name' });
+      t.unique('name', { name: 'uq_department_job_titles_name' });
     });
     await builder.createCollection('departmentAssignments', (t) => {
       t.string('id', { length: 64 }).primary();
       t.string('userId', { length: 64 }).notNull();
       t.string('departmentId', { length: 64 }).notNull();
-      t.string('positionId', { length: 64 }).nullable();
+      t.string('jobTitleId', { length: 64 }).nullable();
       t.boolean('isPrimary').notNull().defaultTo(false);
       t.boolean('isLeader').notNull().defaultTo(false);
       t.datetimeTz('startedAt', { nullable: false });
@@ -38,7 +38,7 @@ const migration: MigrationDefinition = defineMigration({
         t.index([key, 'endedAt'], {
           name: 'idx_department_assignments_' + key,
         });
-      t.index('positionId', { name: 'idx_department_assignments_position' });
+      t.index('jobTitleId', { name: 'idx_department_assignments_job_title' });
     });
     await builder.createCollection('departmentScopeEntries', (t) => {
       t.string('id', { length: 64 }).primary();
@@ -60,7 +60,7 @@ const migration: MigrationDefinition = defineMigration({
     for (const name of [
       'departmentScopeEntries',
       'departmentAssignments',
-      'departmentPositions',
+      'departmentJobTitles',
       'departments',
     ])
       await builder.dropCollection(name);

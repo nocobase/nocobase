@@ -363,12 +363,12 @@ export function MembersView(): ReactElement {
                   {t('people.noDepartment')}
                 </p>
               ) : (
-                row.assignments.map((item, jobTitle) => (
+                row.assignments.map((item, position) => (
                   <p
                     key={item.id}
                     className={cn(
                       'flex flex-wrap items-center gap-1 text-sm',
-                      jobTitle > 0 && 'text-muted-foreground',
+                      position > 0 && 'text-muted-foreground',
                     )}
                   >
                     <span>{item.departmentPath}</span>
@@ -440,11 +440,11 @@ export function MembersView(): ReactElement {
                   {t('people.noDepartment')}
                 </span>
               ) : (
-                row.assignments.map((item, jobTitle) => (
+                row.assignments.map((item, position) => (
                   // ui-component-exception: lines of one cell, one per assignment
                   <div
                     key={item.id}
-                    className={cn(jobTitle > 0 && 'text-muted-foreground')}
+                    className={cn(position > 0 && 'text-muted-foreground')}
                   >
                     {item.departmentPath}
                   </div>
@@ -452,11 +452,11 @@ export function MembersView(): ReactElement {
               )}
             </TableCell>
             <TableCell className='whitespace-normal'>
-              {row.assignments.map((item, jobTitle) => (
+              {row.assignments.map((item, position) => (
                 // ui-component-exception: lines of one cell, one per assignment
                 <div
                   key={item.id}
-                  className={cn(jobTitle > 0 && 'text-muted-foreground')}
+                  className={cn(position > 0 && 'text-muted-foreground')}
                 >
                   {item.jobTitleName ?? '—'}
                   {item.jobTitleName && !item.jobTitleEnabled ? (

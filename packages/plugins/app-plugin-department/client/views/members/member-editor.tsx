@@ -140,9 +140,9 @@ function Editor({
       const rest = current.filter((row) => row.key !== key);
       // Removing the primary department makes the first remaining one primary.
       if (rest.length && !rest.some((row) => row.isPrimary))
-        return rest.map((row, jobTitle) => ({
+        return rest.map((row, position) => ({
           ...row,
-          isPrimary: jobTitle === 0,
+          isPrimary: position === 0,
         }));
       return rest;
     });
