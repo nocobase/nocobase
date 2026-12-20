@@ -393,7 +393,7 @@ function menuWorkspace(
   arrange?: (
     catalog: ReturnType<typeof defaultPermissionPageCatalog>,
   ) => Parameters<typeof permissionWorkspace>[1],
-  extra: readonly typeof integrations[] = [],
+  extra: readonly (typeof integrations)[] = [],
 ) {
   const { routes } = resolveAppClientContributions([
     {
