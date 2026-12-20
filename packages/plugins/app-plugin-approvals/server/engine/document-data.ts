@@ -1,0 +1,391 @@
+import { flowCondition, userConditions } from '../../shared/user-scope.js';
+import {
+  checkPersonFields,
+  compatibleDraft,
+  stampDraftRelations,
+} from '../documents/relations.js';
+import { markWriteBackRows } from '../documents/write-back.js';
+import type { ApprovalExtensionRegistry } from '../spi.js';
+import { applicant } from './assignees.js';
+import { resolveApprovalScope } from './people.js';
+import type { DatabaseConnection } from '@nocobase/db';
+import { type JsonObject } from '@nocobase/lifecycle';
+import { COLLECTIONS } from '../../shared/names.js';
+import type { FlowModel } from '../compiler/index.js';
+import { bindAttachments } from '../documents/attachments.js';
+import {
+  checkValues,
+  checkWritable,
+  storedDocumentValues,
+} from '../documents/fields.js';
+import type { DocumentFields, DocumentRow } from '../documents/lifecycle.js';
+import { activePeople } from './people.js';
+import { fail } from './errors.js';
+import { titleSnapshots } from './titles.js';
+import { type PeopleSnapshot, type PlanItem } from './types.js';
+import type { EngineContext } from './context.js';
+
+const CORE_SETTINGS: ReadonlySet<string> = new Set([
+  'withdraw',
+  'onEmpty',
+  'onApplicant',
+]);
+
+/** A setting a version turns on that no installed extension provides, such as after the extension was removed. */
+function unprovidedSetting(
+  model: FlowModel,
+  extensions: ApprovalExtensionRegistry | undefined,
+): string | undefined {
+  const provided = new Set(
+    [
+      ...(extensions?.fields ?? []),
+      ...[...(extensions?.decisions.values() ?? [])].map(
+        ({ fields }) => fields,
+      ),
+      ...[...(extensions?.taskActions.values() ?? [])].map(
+        ({ fields }) => fields,
+      ),
+    ].flatMap((fields) => Object.keys(fields?.settings ?? {})),
+  );
+  return Object.entries(model.settings).find(
+    ([key, value]) =>
+      !CORE_SETTINGS.has(key) &&
+      value !== undefined &&
+      value !== false &&
+      !provided.has(key),
+  )?.[0];
+}
+
+export class DocumentData {
+  public constructor(private readonly ctx: EngineContext) {}
+  /** The version a document's fields follow: the one it is locked to, or the current one for a draft. */
+  public async documentModel(document: DocumentRow): Promise<FlowModel> {
+    const model =
+      document.versionId !== null
+        ? await this.ctx.options.definitions.model(document.versionId)
+        : await this.ctx.options.definitions.versionFor(document.approvalKey);
+    if (!model)
+      fail('APPROVAL_DISABLED', 'The approval has no current version.', {
+        key: document.approvalKey,
+      });
+    return model;
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  public async claimDocument(
+    db: DatabaseConnection,
+    before: DocumentRow,
+  ): Promise<void> {
+    // The document is still in the state the values were checked against.
+    const { updatedCount } = await db
+      .repository<DocumentFields>(COLLECTIONS.documents)
+      .updateMany({
+        filter: {
+          id: before.id,
+          status: before.status,
+          data: before.data,
+          lifecycleVersion: before.lifecycleVersion,
+        },
+        values: { updatedAt: this.ctx.clock() },
+      });
+    if (updatedCount === 0)
+      fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
+  }
+
+  public checkPreparedDocument(
+    current: DocumentRow,
+    before: DocumentRow,
+  ): void {
+    if (
+      current.status !== before.status ||
+      current.versionId !== before.versionId ||
+      current.runId !== before.runId ||
+      current.data !== before.data ||
+      current.lifecycleVersion !== before.lifecycleVersion
+    )
+      fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
+  }
+
+  /** All document values are stored in the approval transaction (D21). */
+  public async saveValues(
+    db: DatabaseConnection,
+    model: FlowModel,
+    documentId: string,
+    column: string,
+    actorId: string,
+    values: JsonObject,
+    required: boolean,
+    document?: DocumentRow,
+  ): Promise<DocumentRow> {
+    document ??= await this.documentRow(db, documentId);
+    const { edited } = await this.edits(
+      db,
+      model,
+      document,
+      column,
+      actorId,
+      values,
+      required,
+    );
+    await checkPersonFields(db, model, edited);
+    return this.storeValues(
+      db,
+      document,
+      document.status === 'draft' ? stampDraftRelations(model, edited) : edited,
+    );
+  }
+
+  public async edits(
+    db: DatabaseConnection,
+    model: FlowModel,
+    document: DocumentRow,
+    column: string,
+    actorId: string,
+    values: JsonObject,
+    required: boolean,
+  ): Promise<{ previous: JsonObject; edited: JsonObject }> {
+    const stored = JSON.parse(document.data) as JsonObject;
+    const current =
+      document.status === 'draft'
+        ? compatibleDraft(model, stored).values
+        : stored;
+    // The start paths check applicant input in prepareRelationValues before
+    // adding server-owned defaults, including values hidden from the applicant.
+    if (column !== 'start') checkWritable(model, column, values);
+    const patch = await bindAttachments(
+      db,
+      model,
+      String(document.id),
+      actorId,
+      values,
+    );
+    checkValues(model, column, patch, { current, required });
+    const normalized = storedDocumentValues(model, patch);
+    markWriteBackRows(model, normalized);
+    return { previous: current, edited: { ...current, ...normalized } };
+  }
+
+  public async storeValues(
+    db: DatabaseConnection,
+    document: DocumentRow,
+    values: JsonObject,
+  ): Promise<DocumentRow> {
+    const data = JSON.stringify(values);
+    if (data === document.data) return document;
+    const documentId = String(document.id);
+    const { updatedCount } = await db
+      .repository<DocumentFields>(COLLECTIONS.documents)
+      .updateMany({
+        filter: (f) =>
+          f.and([
+            f.number('id').eq(documentId),
+            f.string('status').eq(document.status),
+            f.date('updatedAt').notBefore(document.updatedAt),
+            f.date('updatedAt').notAfter(document.updatedAt),
+          ]),
+        values: { data, updatedAt: this.ctx.clock() },
+      });
+    if (updatedCount !== 1)
+      fail('DOCUMENT_CHANGED', 'The document changed; refresh it.');
+    return { ...document, data };
+  }
+
+  public async updateTitle(
+    db: DatabaseConnection,
+    model: FlowModel,
+    document: DocumentRow,
+  ): Promise<Pick<DocumentFields, 'title' | 'localizedTitles'>> {
+    const applicant = await this.ctx.store.user(db, document.applicantId);
+    const titles = titleSnapshots(
+      model,
+      JSON.parse(document.data) as JsonObject,
+      applicant,
+      String(document.id),
+      this.ctx.options.defaultLocale,
+    );
+    await db.repository<DocumentFields>(COLLECTIONS.documents).updateMany({
+      filter: { id: document.id },
+      values: { ...titles, updatedAt: this.ctx.clock() },
+    });
+    return titles;
+  }
+
+  public async snapshot(
+    model: FlowModel,
+    initiatorId: string,
+    extra: readonly string[],
+  ): Promise<PeopleSnapshot> {
+    const { people } = this.ctx.options;
+    const users = new Set([initiatorId, ...extra]);
+    const setting = unprovidedSetting(model, this.ctx.options.extensions);
+    if (setting)
+      fail('FEATURE_UNAVAILABLE', 'Missing provider for setting ' + setting);
+    const plans = new Map<string, PlanItem[]>();
+    const scopes = new Map<string, readonly string[]>();
+    const cache = new Map<string, readonly string[]>();
+    const enabled = new Set<string>();
+    for (const { node } of model.places.values()) {
+      if (node.type === 'branch') continue;
+      const ids = new Set<string>();
+      const plan: PlanItem[] = [];
+      const entries = node.type === 'cc' ? node.to : [node.assignee].flat();
+      for (const condition of people.scopes
+        ? userConditions(
+            entries,
+            node.users,
+            node.type === 'cc' ? undefined : node.scope,
+            this.ctx.usesScope,
+          )
+        : entries) {
+        const service = people.scopes;
+        if (service?.has(condition.type)) {
+          const entry = flowCondition(condition);
+          try {
+            const [needs] = service.validate([entry], {
+              subject: true,
+              variables: true,
+            });
+            if (needs.subject || needs.variables?.length) {
+              plan.push({ condition: entry, needs });
+              continue;
+            }
+            const key = JSON.stringify([
+              entry,
+              node.type !== 'cc' && Array.isArray(node.assignee),
+            ]);
+            let result = cache.get(key);
+            if (!result) {
+              result =
+                entry.type === 'role' &&
+                (node.type === 'cc' || !Array.isArray(node.assignee))
+                  ? await resolveApprovalScope(
+                      people,
+                      [entry],
+                      initiatorId,
+                      node.key,
+                    )
+                  : await service.resolve([entry]);
+              cache.set(key, result);
+            }
+            plan.push({ condition: entry, ids: result });
+            for (const id of result) {
+              ids.add(id);
+              enabled.add(id);
+            }
+          } catch (error) {
+            this.ctx.progression.unavailable(node.key, plan.length, error);
+          }
+          continue;
+        }
+        if (condition.type === 'env') {
+          for (const id of node.users) {
+            users.add(id);
+            ids.add(id);
+          }
+          continue;
+        }
+        const resolver =
+          this.ctx.options.extensions?.assignees.get(condition.type) ??
+          (condition.type === applicant.key ? applicant : undefined);
+        if (resolver) {
+          const resolved = await resolver.resolve(
+            resolver.params.parse(condition.params),
+            {
+              people,
+              nodeKey: node.key,
+              initiatorId,
+              scope: node.type === 'cc' ? [] : (node.scope ?? []),
+            },
+          );
+          plan.push({ condition, ids: resolved });
+          for (const id of resolved) {
+            ids.add(id);
+            users.add(id);
+          }
+          continue;
+        }
+        const entry = flowCondition(condition);
+        const key = JSON.stringify(entry);
+        let resolved = cache.get(key);
+        if (!resolved) {
+          resolved = await resolveApprovalScope(
+            people,
+            [entry],
+            initiatorId,
+            node.key,
+          );
+          cache.set(key, resolved);
+        }
+        for (const id of resolved) {
+          ids.add(id);
+          enabled.add(id);
+        }
+      }
+      if (plan.some((item) => item.needs)) plans.set(node.key, plan);
+      scopes.set(node.key, [...ids]);
+    }
+    const active = new Set(
+      await activePeople(people, [...users].filter(Boolean)),
+    );
+    for (const id of enabled) active.add(id);
+    return { plans, scopes, active };
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // Checks.
+
+  /** The model a new document of `key` starts on, when `userId` may start it (api.md section 2.3). */
+  public async startable(key: string, userId: string): Promise<FlowModel> {
+    const db = this.ctx.options.database.connection();
+    const settings = await db
+      .repository<{ key: string; enabled: boolean }>(COLLECTIONS.settings)
+      .findOne({ filter: { key } });
+    const model =
+      settings?.enabled === true
+        ? await this.ctx.options.definitions.versionFor(key, userId)
+        : undefined;
+    if (!model)
+      fail(
+        'APPROVAL_DISABLED',
+        `Approval "${key}" is disabled or has no current version.`,
+        { key },
+      );
+    if (!(await this.isInitiator(model, userId)))
+      fail('NOT_INITIATOR', `You cannot start approval "${key}".`, { key });
+    return model;
+  }
+
+  public async isInitiator(model: FlowModel, userId: string): Promise<boolean> {
+    if (!(await this.ctx.options.people.isActive(userId))) return false;
+    if (model.start.allUsers) return true;
+    const conditions = userConditions(
+      model.start.initiators,
+      model.start.users,
+      model.start.scope,
+      this.ctx.usesScope,
+    );
+    return (
+      await resolveApprovalScope(
+        this.ctx.options.people,
+        conditions,
+        userId,
+        'start',
+      )
+    ).includes(userId);
+  }
+
+  /** The document `documentId`, or `DOCUMENT_NOT_FOUND`. */
+  public async documentRow(
+    db: DatabaseConnection,
+    documentId: string,
+  ): Promise<DocumentRow> {
+    const document = /^\d+$/.test(documentId)
+      ? await db
+          .repository<DocumentFields>(COLLECTIONS.documents)
+          .findOne({ filter: { id: documentId } })
+      : undefined;
+    if (!document)
+      fail('DOCUMENT_NOT_FOUND', 'There is no such document.', { documentId });
+    return document as DocumentRow;
+  }
+}
