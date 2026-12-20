@@ -1,0 +1,664 @@
+import { isSequential } from '../../shared/definition/approval-mode.js';
+import {
+  corePolicies,
+  nodePolicy,
+  seatsOf,
+  type Seat as PolicySeat,
+  type Verdict,
+} from './policies.js';
+
+import type { DatabaseConnection } from '@nocobase/db';
+import { type JsonObject } from '@nocobase/lifecycle';
+
+import type { AutoAction, NodeContext } from '../../shared/hooks.js';
+import { COLLECTIONS } from '../../shared/names.js';
+import type {
+  CompiledCcNode,
+  CompiledNode,
+  FlowModel,
+} from '../compiler/index.js';
+import { numericDocumentValues } from '../documents/fields.js';
+import { ApprovalFlowsError } from '../errors.js';
+
+import { chooseBranch, nodeAfter } from './flow.js';
+import { type EventAction, type NodeRunRow, type TaskRow } from './rows.js';
+
+import { fail } from './errors.js';
+import { readableStepName } from './titles.js';
+import {
+  type AutoDecision,
+  type HookAction,
+  type Id,
+  type Operation,
+  type PeopleSnapshot,
+  type PlanItem,
+  type Seat,
+  type WorkNode,
+} from './types.js';
+
+import type { EngineContext } from './context.js';
+export class Progression {
+  public constructor(private readonly ctx: EngineContext) {}
+  // ---------------------------------------------------------------------------------------------------------------
+  // Advancing (sections 3.3–3.5, 4.1).
+
+  /** Enters `node` and goes on until a node waits for someone or the flow ends. */
+  public async walk(
+    op: Operation,
+    start: CompiledNode | undefined,
+  ): Promise<void> {
+    let node = start;
+    for (;;) {
+      if (!node) {
+        op.conclusion = 'approve';
+        return;
+      }
+      const next = await this.enter(op, node);
+      if (op.conclusion) return;
+      if (next === 'wait') {
+        op.position = node.key;
+        return;
+      }
+      node = next.next;
+    }
+  }
+
+  private async enter(
+    op: Operation,
+    node: CompiledNode,
+  ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
+    switch (node.type) {
+      case 'branch': {
+        const record = JSON.parse(
+          (await this.ctx.transitions.documentOf(op)).data,
+        ) as JsonObject;
+        const applicant = await this.ctx.store.user(op.db, op.run.initiatorId);
+        const results = node.stepKeys.length
+          ? await op.db.repository<NodeRunRow>(COLLECTIONS.nodeRuns).findMany({
+              filter: (f) =>
+                f.and([
+                  f.number('runId').eq(op.run.id),
+                  f.string('status').eq('completed'),
+                  f.or(node.stepKeys.map((key) => f.string('nodeKey').eq(key))),
+                ]),
+              select: (s) => s.fields('nodeKey', 'outcome'),
+              sort: (s) => s.field('id').asc(),
+            })
+          : [];
+        const choice = chooseBranch(node, {
+          values: numericDocumentValues(op.model, record),
+          relationKey: (field) =>
+            op.model.documentModel.properties[field]?.source?.targetKey,
+          steps: new Map(
+            results.map(({ nodeKey, outcome }) => [nodeKey, { outcome }]),
+          ),
+          ...(applicant ? { applicant } : {}),
+        });
+        const nodeRun = await this.ctx.store.createNodeRun(
+          op,
+          node,
+          'completed',
+          choice.branch?.key ?? null,
+        );
+        await this.ctx.store.event(
+          op,
+          'branch',
+          {
+            branch: choice.branch?.key ?? null,
+            ...(choice.errors.length
+              ? { errors: choice.errors as unknown as JsonObject[string] }
+              : {}),
+          },
+          undefined,
+          node.key,
+          nodeRun,
+        );
+        return {
+          next: choice.branch?.nodes[0] ?? nodeAfter(op.model, node.key),
+        };
+      }
+      case 'cc': {
+        const nodeRun = await this.ctx.store.createNodeRun(
+          op,
+          node,
+          'completed',
+          null,
+        );
+        const users = await this.arriving(op, node, nodeRun);
+        for (const userId of users)
+          await this.ctx.store.createTask(op, nodeRun, node.key, {
+            kind: 'cc',
+            assigneeId: userId,
+            status: 'unread',
+          });
+        await this.ctx.store.event(op, 'cc', { users }, undefined, node.key);
+        await this.ctx.hooks.afterEnter(op, node, nodeRun);
+        await this.ctx.hooks.afterLeave(op, node, nodeRun, 'approved');
+        return { next: nodeAfter(op.model, node.key) };
+      }
+      default:
+        return this.enterWork(op, node);
+    }
+  }
+
+  public emptyPolicy(model: FlowModel): string {
+    return (
+      model.settings.onEmpty ??
+      this.ctx.options.extensions?.defaultEmpty ??
+      'fail'
+    );
+  }
+  private async enterWork(
+    op: Operation,
+    node: WorkNode,
+  ): Promise<'wait' | { readonly next: CompiledNode | undefined }> {
+    const nodeRun = await this.ctx.store.createNodeRun(
+      op,
+      node,
+      'active',
+      null,
+    );
+    const people = await this.arriving(op, node, nodeRun);
+    if (people.length === 0) {
+      const policy = this.ctx.options.extensions?.empty.get(
+        this.emptyPolicy(op.model),
+      );
+      if (policy) return policy(this.ctx.kernel, op, node, nodeRun);
+      if (this.emptyPolicy(op.model) !== 'fail')
+        fail('FEATURE_UNAVAILABLE', 'Missing empty assignee policy.');
+      // `nodeName` is the version's message key; `stepName` is what a person reads, in the requester's language.
+      const stepName = readableStepName(op.model, node, op.actor.locale);
+      fail(
+        'NO_ASSIGNEE',
+        `Step "${stepName}" has no active assignees. Check role members or copy the version to configure people.`,
+        { nodeKey: node.key, nodeName: node.name ?? node.key, stepName },
+      );
+    }
+    const entry = this.evaluate(
+      node,
+      people.map((userId, i) => ({
+        id: String(i + 1),
+        userId,
+        order: i + 1,
+        state: 'inactive',
+      })),
+    );
+    const activate = new Set(entry.kind === 'continue' ? entry.activate : []);
+    const initial = people.filter((_, i) => activate.has(String(i + 1)));
+    const auto = new Map<string, AutoDecision | undefined>();
+    for (const id of initial) auto.set(id, await this.autoReason(op, node, id));
+    const rules = await this.ctx.transitions.seatRules(
+      op.db,
+      initial.filter((id) => !auto.get(id)),
+      op.now,
+    );
+    const vacant = new Map<string, string>();
+    for (const [index, userId] of people.entries()) {
+      const pending = auto.has(userId);
+      const seat =
+        pending && !auto.get(userId)
+          ? await this.resolveSeat(op, node, userId, rules.get(userId))
+          : { assigneeId: userId };
+      const task = await this.ctx.store.createTask(op, nodeRun, node.key, {
+        ...seat,
+        kind: 'main',
+        status: !pending
+          ? 'waiting'
+          : seat.assigneeId === null
+            ? 'unassigned'
+            : 'pending',
+        ...(isSequential(node) ? { seq: index + 1 } : {}),
+      });
+      await this.recordSeat(op, task, userId, seat);
+      if (seat.assigneeId === null && seat.attemptedUserId)
+        vacant.set(String(task.id), seat.attemptedUserId);
+    }
+    await this.ctx.hooks.afterEnter(op, node, nodeRun, vacant);
+    return (await this.autoProcess(op, nodeRun, node, null, auto))
+      ? { next: nodeAfter(op.model, node.key) }
+      : 'wait';
+  }
+
+  private async resolveSeat(
+    op: Operation,
+    node: WorkNode,
+    owner: string,
+    rule?: unknown,
+  ): Promise<Seat> {
+    const handler = this.ctx.options.extensions?.seatResolver?.resolveSeat;
+    if (!handler) {
+      return { assigneeId: owner };
+    }
+    return handler(this.ctx.kernel, op, node, owner, rule);
+  }
+
+  private async recordSeat(
+    op: Operation,
+    task: TaskRow,
+    owner: string,
+    seat: Seat,
+  ): Promise<void> {
+    const handler = this.ctx.options.extensions?.seatResolver?.recordSeat;
+    if (!handler) {
+      return;
+    }
+    return handler(this.ctx.kernel, op, task, owner, seat);
+  }
+
+  /**
+   * Settles the pending tasks that need nobody (section 3.4 step 4), activates the next person in a sequential countersign, and
+   * completes the node when its rule is met. Returns whether the node completed.
+   */
+  private async autoProcess(
+    op: Operation,
+    nodeRun: NodeRunRow,
+    node: WorkNode,
+    rejectionComment: string | null = null,
+    initialAuto?: ReadonlyMap<string, AutoDecision | undefined>,
+  ): Promise<boolean> {
+    for (;;) {
+      const tasks = await this.ctx.store.nodeTasks(op.db, nodeRun);
+      const verdict = this.evaluate(node, seatsOf(tasks));
+      if (verdict.kind === 'pass') {
+        await this.completeNode(op, nodeRun, node);
+        return true;
+      }
+      if (verdict.kind === 'fail') {
+        op.conclusion = 'reject';
+        op.conclusionComment = rejectionComment;
+        op.leaving = { node, run: nodeRun };
+        return false;
+      }
+      let changed = false;
+      for (const task of tasks) {
+        if (
+          task.kind !== 'main' ||
+          task.status !== 'pending' ||
+          !task.assigneeId ||
+          this.ctx.options.extensions?.seatResolver?.independent?.(task)
+        )
+          continue;
+        const auto = initialAuto?.has(task.assigneeId)
+          ? initialAuto.get(task.assigneeId)
+          : await this.autoReason(op, node, task.assigneeId);
+        if (!auto) continue;
+        await this.ctx.store.updateTask(op, task, {
+          status: node.type === 'approve' ? 'approved' : 'done',
+          auto: auto.reason,
+          comment: auto.comment,
+          actedAt: op.now,
+        });
+        op.action = {
+          type: 'auto_approve',
+          comment: auto.comment,
+          actorId: null,
+        };
+        await this.ctx.store.event(
+          op,
+          'auto_approve',
+          {
+            reason: auto.reason,
+            ...(auto.from ? { from: auto.from } : {}),
+          },
+          task,
+          undefined,
+          undefined,
+          null,
+        );
+        await this.ctx.hooks.afterAct(
+          op,
+          node,
+          nodeRun,
+          task,
+          'autoApprove',
+          auto.comment,
+          { requestId: '' },
+          auto.reason as AutoAction,
+        );
+        changed = true;
+        break;
+      }
+      initialAuto = undefined;
+      if (changed) continue;
+      const ids = new Set(verdict.activate);
+      const next = tasks.filter(
+        (task) => task.status === 'waiting' && ids.has(String(task.id)),
+      );
+      if (!next.length) return false;
+      for (const task of next) await this.activate(op, node, task);
+    }
+  }
+
+  public completion(
+    node: CompiledNode | undefined,
+    tasks: readonly TaskRow[],
+  ): Pick<NodeContext<object>['node'], 'policy' | 'verdict'> {
+    if (node?.type !== 'approve' && node?.type !== 'handle') return {};
+    return {
+      policy: this.policy(node),
+      verdict: this.evaluate(node, seatsOf(tasks)),
+    };
+  }
+  public policy(node: WorkNode): ReturnType<typeof nodePolicy> {
+    return nodePolicy(
+      node,
+      this.ctx.options.extensions ? [this.ctx.options.extensions.policies] : [],
+    );
+  }
+
+  public evaluate(node: WorkNode, seats: readonly PolicySeat[]): Verdict {
+    const { name, settings } = this.policy(node);
+    const policy =
+      this.ctx.options.extensions?.policies.get(name) ??
+      corePolicies.find((p) => p.name === name);
+    if (!policy)
+      fail('FEATURE_UNAVAILABLE', 'Missing completion policy ' + name);
+    return policy.evaluate(seats, settings);
+  }
+
+  private async autoReason(
+    op: Operation,
+    node: WorkNode,
+    userId: string,
+  ): Promise<AutoDecision | undefined> {
+    const { settings } = op.model;
+    if (settings.onApplicant === 'autoApprove' && userId === op.run.initiatorId)
+      return { reason: 'applicant', comment: null };
+    for (const {
+      run: decide,
+    } of this.ctx.options.extensions?.decisions.values() ?? []) {
+      const result = await decide(this.ctx.kernel, op, node, userId);
+      if (result) return result;
+    }
+    return undefined;
+  }
+
+  private async activate(
+    op: Operation,
+    node: WorkNode,
+    next: TaskRow,
+  ): Promise<void> {
+    const userId = next.assigneeId;
+    if (
+      !userId ||
+      next.fromTaskId != null ||
+      (await this.autoReason(op, node, userId)) ||
+      // A person deactivated after the node was entered is no longer resolved as an approver, so their rules do not
+      // apply: the seat stays theirs, for an administrator to hand over.
+      !(await this.ctx.options.people.isActive(userId, op.db))
+    ) {
+      await this.ctx.store.updateTask(op, next, { status: 'pending' });
+    } else {
+      const seat = await this.resolveSeat(
+        op,
+        node,
+        userId,
+        (await this.ctx.transitions.seatRules(op.db, [userId], op.now)).get(
+          userId,
+        ),
+      );
+      await this.ctx.store.updateTask(op, next, {
+        assigneeId: seat.assigneeId,
+        seat: seat.seat ?? null,
+        status: seat.assigneeId === null ? 'unassigned' : 'pending',
+      });
+      await this.recordSeat(op, next, userId, seat);
+    }
+  }
+
+  private async completeNode(
+    op: Operation,
+    nodeRun: NodeRunRow,
+    node: WorkNode,
+  ): Promise<void> {
+    await this.ctx.store.cancelOpen(op, nodeRun);
+    await this.ctx.store.finishNodeRun(
+      op,
+      nodeRun,
+      'completed',
+      node.type === 'approve' ? 'approved' : 'done',
+    );
+    await this.ctx.hooks.afterLeave(op, node, nodeRun, 'approved');
+  }
+
+  public async settleNode(
+    op: Operation,
+    nodeRun: NodeRunRow,
+    node: WorkNode,
+    rejectionComment: string | null = null,
+  ): Promise<void> {
+    if (await this.autoProcess(op, nodeRun, node, rejectionComment))
+      return this.walk(op, nodeAfter(op.model, node.key));
+    op.position = node.key;
+  }
+
+  /** Replace the holder of a seat, retaining its position and reparenting dependent tasks atomically. */
+  public async replaceTask(
+    op: Operation,
+    task: TaskRow,
+    userId: string,
+    comment: string | null,
+    nodeRun: NodeRunRow,
+    change: {
+      event: EventAction;
+      hook: HookAction;
+      status: 'transferred' | 'cancelled';
+      before: boolean;
+      precheck?: boolean;
+      replacements?: Map<string, Id>;
+      data?: JsonObject;
+      notify?: () => void;
+    },
+  ): Promise<JsonObject | void> {
+    if (userId === task.assigneeId)
+      fail('INVALID_ASSIGNEE', 'The task is already theirs.');
+    const node = op.model.places.get(task.nodeKey)?.node;
+    if (node?.type !== 'approve' && node?.type !== 'handle')
+      fail('ACTION_NOT_ALLOWED', 'This node does not allow transfer.');
+    const input = { requestId: '', userId };
+    const hookAction = change.hook;
+    const set = change.before
+      ? await this.ctx.entry.beforeTaskAction(
+          op,
+          node,
+          nodeRun,
+          task,
+          hookAction,
+          comment,
+          input,
+          !!change.precheck,
+        )
+      : {};
+    if (change.precheck) return set;
+    op.action = {
+      type: change.status === 'cancelled' ? change.hook : change.event,
+      comment,
+      actorId: op.actor.id,
+    };
+    await this.ctx.store.updateTask(op, task, {
+      status: change.status,
+      comment,
+      actedAt: op.now,
+    });
+    const created = await this.ctx.store.createTask(op, nodeRun, task.nodeKey, {
+      kind: task.kind,
+      assigneeId: userId,
+      status: task.status,
+      seq: task.seq,
+      parentTaskId: task.parentTaskId,
+      completionMode: task.completionMode,
+      fromTaskId: task.id,
+    });
+    change.replacements?.set(String(task.id), created.id);
+    await op.db.repository<TaskRow>(COLLECTIONS.tasks).updateMany({
+      filter: { parentTaskId: task.id },
+      values: { parentTaskId: created.id },
+    });
+    await this.ctx.store.event(
+      op,
+      change.event,
+      {
+        from: task.assigneeId,
+        ...change.data,
+        to: userId,
+        comment,
+        newTaskId: String(created.id),
+      },
+      task,
+    );
+    change.notify?.();
+    await this.ctx.hooks.afterAct(
+      op,
+      node,
+      nodeRun,
+      task,
+      hookAction,
+      comment,
+      input,
+    );
+  }
+
+  public unavailable(nodeKey: string, index: number, error: unknown): never {
+    throw new ApprovalFlowsError(
+      'ASSIGNEE_UNAVAILABLE',
+      'Could not resolve condition ' + (index + 1),
+      {
+        nodeKey,
+        index,
+        code:
+          error instanceof Error && 'code' in error
+            ? String(error.code)
+            : 'RESOLUTION_FAILED',
+      },
+    );
+  }
+  private async arriving(
+    op: Operation,
+    node: WorkNode | CompiledCcNode,
+    run: NodeRunRow,
+  ): Promise<string[]> {
+    const plan = op.people.plans?.get(node.key);
+    if (!plan) return this.limit(this.assigneesOf(op.people, node));
+    const values = JSON.parse(
+      (await this.ctx.transitions.documentOf(op)).data,
+    ) as JsonObject;
+    const subjectId = op.run.initiatorId;
+    const applicant = plan.some((item) =>
+      item.needs?.variables?.some((path) => path.startsWith('applicant.')),
+    )
+      ? await this.ctx.store.user(op.db, subjectId)
+      : undefined;
+    const { inputs, assignees } = await this.evaluatePlan(
+      plan,
+      node.key,
+      op.db,
+      op.people.active,
+      values,
+      subjectId,
+      applicant,
+    );
+    // Persist only identifiers for people fields, never cached display names.
+    for (const [path, value] of Object.entries(inputs)) {
+      const [root, field, ...rest] = path.split('.');
+      if (
+        root === 'values' &&
+        !rest.length &&
+        op.model.documentModel.properties[field]?.source?.target === 'users'
+      ) {
+        inputs[path] = (Array.isArray(value) ? value : [value]).flatMap(
+          (person: unknown) => {
+            const id =
+              person && typeof person === 'object' && 'id' in person
+                ? person.id
+                : person;
+            return typeof id === 'number' || typeof id === 'string'
+              ? [String(id)]
+              : [];
+          },
+        );
+      }
+    }
+    await this.ctx.store.event(
+      op,
+      'resolve',
+      {
+        attempt: run.attempt,
+        conditions: plan.map((item) => item.condition),
+        variables: inputs,
+        assignees,
+        ...(plan.some((item) => item.needs?.subject) ? { subjectId } : {}),
+        ...(!assignees.length && node.type !== 'cc'
+          ? { empty: this.emptyPolicy(op.model) }
+          : {}),
+      } as unknown as JsonObject,
+      undefined,
+      node.key,
+      run,
+      null,
+    );
+    return assignees;
+  }
+  public async evaluatePlan(
+    plan: PlanItem[],
+    nodeKey: string,
+    db: DatabaseConnection,
+    active: ReadonlySet<string>,
+    values: Readonly<Record<string, unknown>>,
+    subjectId: string,
+    applicant: Record<string, unknown> | undefined,
+  ): Promise<{ inputs: Record<string, unknown>; assignees: string[] }> {
+    const inputs: Record<string, unknown> = {};
+    const ids = new Set<string>();
+    for (const [index, { condition, needs, ids: fixed }] of plan.entries()) {
+      try {
+        const variables: Record<string, unknown> = {};
+        for (const path of needs?.variables ?? []) {
+          const parts = path.split('.');
+          let source: unknown = { values, applicant };
+          let target = variables;
+          for (const [i, key] of parts.entries()) {
+            if (
+              !/^[a-zA-Z][a-zA-Z0-9_]*$/.test(key) ||
+              key === 'constructor' ||
+              key === 'prototype'
+            )
+              throw new Error('Invalid path');
+            source =
+              source && typeof source === 'object' && Object.hasOwn(source, key)
+                ? Reflect.get(source, key)
+                : null;
+            if (i === parts.length - 1) {
+              target[key] = structuredClone(source);
+              inputs[path] = source;
+            } else target = (target[key] ??= {}) as Record<string, unknown>;
+          }
+        }
+        const resolved =
+          fixed ??
+          (await this.ctx.options.people.scopes!.resolve([condition], {
+            connection: db,
+            subjectId,
+            variables,
+          }));
+        for (const id of resolved) if (!fixed || active.has(id)) ids.add(id);
+      } catch (error) {
+        this.unavailable(nodeKey, index, error);
+      }
+    }
+    const assignees = this.limit([...ids]);
+    return { inputs, assignees };
+  }
+  private limit(ids: string[]): string[] {
+    if (ids.length > 500)
+      fail('ASSIGNEE_LIMIT', 'A step cannot have more than 500 people.');
+    return ids;
+  }
+  public assigneesOf(
+    people: PeopleSnapshot,
+    node: WorkNode | CompiledCcNode,
+  ): string[] {
+    return (people.scopes.get(node.key) ?? []).filter((id) =>
+      people.active.has(id),
+    );
+  }
+}
