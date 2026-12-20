@@ -92,12 +92,14 @@ export class PluginBlockTemplateClient extends Plugin {
     // 注入到 ui-templates 下作为 v1 版本，sort 值较大排在后面
     this.app.pluginSettingsManager.add(`ui-templates.reference-v1`, {
       title: `{{t("Reference template (v1)", { ns: "${NAMESPACE}" })}}`,
+      aclSnippet: 'pm.ui-templates.templates',
       Component: BlockTemplatesPane,
       sort: 100,
     });
 
     this.app.pluginSettingsManager.add(`ui-templates.inherited-v1`, {
       title: `{{t("Inherited template (v1)", { ns: "${NAMESPACE}" })}}`,
+      aclSnippet: 'pm.ui-templates.templates',
       Component: BlockTemplateList,
       sort: 101,
     });
