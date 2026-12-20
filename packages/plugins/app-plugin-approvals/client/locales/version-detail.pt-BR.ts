@@ -123,12 +123,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     documentDisplay: 'Exibição da aprovação',
     entry: 'Entrada de início',
     initiatorsDescription:
-      'Escolha quem pode enviar esta aprovação pela central de tarefas.',
+      'Escolha quem pode enviar esta aprovação pela central de aprovações.',
     initiatorsEmpty:
       'Ainda não há solicitantes. Ninguém pode enviar esta aprovação.',
     initiatorsTitle: 'Quem pode iniciar',
     noDescription: 'Sem descrição',
-    preview: 'Na central de tarefas, em “Iniciar uma aprovação”',
+    preview: 'Na central de aprovações, em “Iniciar uma aprovação”',
     previewCategory: 'Exibida no grupo “{{category}}”',
     previewUncategorized: 'Exibida em Outros, sem categoria',
     unreadable: 'Não é possível ler approval.json.',

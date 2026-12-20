@@ -21,13 +21,16 @@ const ptBR: ApprovalFlowsResource = {
     unpublished: 'V{{no}} não publicada',
   },
   nav: {
-    center: 'Central de tarefas',
+    center: 'Central de aprovações',
+    groupApprovals: 'Aprovações',
     admin: 'Aprovações',
     adminDescription:
       'Revise as aprovações enviadas e gerencie os fluxos de aprovação.',
   },
   center: {
     ...withManyForms(center),
+    filters: { ...center.filters, searchApprovals: 'Filtrar aprovações' },
+    statusTabs: { ...center.statusTabs, draft: 'Rascunhos' },
     list: { ...center.list, retry: 'Tentar novamente' },
     dialog: { ...center.dialog, cancel: 'Cancelar' },
     errors: {

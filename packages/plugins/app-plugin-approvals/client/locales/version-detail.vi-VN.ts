@@ -121,12 +121,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     documentDisplay: 'Hiển thị phê duyệt',
     entry: 'Lối vào khởi tạo',
     initiatorsDescription:
-      'Chọn ai có thể gửi phê duyệt này từ trung tâm việc cần làm.',
+      'Chọn ai có thể gửi phê duyệt này từ trung tâm phê duyệt.',
     initiatorsEmpty:
       'Chưa đặt người khởi tạo. Không ai có thể gửi phê duyệt này.',
     initiatorsTitle: 'Ai có thể khởi tạo',
     noDescription: 'Không có mô tả',
-    preview: 'Trong trung tâm việc cần làm, mục “Khởi tạo phê duyệt”',
+    preview: 'Trong trung tâm phê duyệt, mục “Khởi tạo phê duyệt”',
     previewCategory: 'Hiển thị trong nhóm “{{category}}”',
     previewUncategorized: 'Hiển thị trong Khác, không có danh mục',
     unreadable: 'Không thể đọc approval.json.',

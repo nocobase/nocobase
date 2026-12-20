@@ -6,8 +6,34 @@ function: Approval requests and tasks
 [
   {
     "key": "approvals.todo-boxes",
-    "title": "A person browses their approvals in the todo center",
-    "expected": "The Todo center opens Waiting for me. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies."
+    "title": "A person browses their approvals in the approval center",
+    "expected": "The Approval center opens Waiting for me. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; each page's heading and breadcrumb name the list."
+  },
+  {
+    "key": "approvals.center-sidebar",
+    "title": "A person moves between the approval center's lists from its own sidebar",
+    "expected": "Inside /approvals the left sidebar shows only Back, Start an approval and Waiting for me, Started by me, Handled by me and Copied to me with their pending and unread counts, without a second sidebar or search in the page. Back returns to the page the person came from. Approval management appears in the sidebar footer only for people who may view it.",
+    "permission": true
+  },
+  {
+    "key": "approvals.filter-by-approval",
+    "title": "A person narrows a list to one approval and searches it",
+    "expected": "The All approvals menu lists the list's approvals, finds them by name and shows counts only on Waiting for me and Copied to me. Choosing one shows only its approvals and keeps it after a reload; the title or number search narrows the list without changing the address."
+  },
+  {
+    "key": "approvals.drafts-tab",
+    "title": "An applicant finds their drafts under Started by me",
+    "expected": "Started by me has All, In progress, Drafts and Finished tabs. Drafts lists only unsubmitted drafts, In progress leaves them out, and a reload of the Drafts tab shows the drafts again."
+  },
+  {
+    "key": "approvals.document-keeps-list",
+    "title": "A person opens an approval from a list and keeps their place",
+    "expected": "The approval's page keeps the list it came from selected in the center's sidebar and names it in the breadcrumb, and Next item keeps both. A draft opened from Started by me keeps Started by me selected, with the breadcrumb Approval center / the approval's name. An approval opened from Approval management stays in System settings."
+  },
+  {
+    "key": "approvals.center-without-sidebar",
+    "title": "A person switches lists where the application turns off the center's sidebar",
+    "expected": "With the center's sidebar turned off in sidebarMenus, each list page shows links to the four lists with their counts and a Start an approval button under its heading."
   },
   {
     "key": "approvals.start-form",

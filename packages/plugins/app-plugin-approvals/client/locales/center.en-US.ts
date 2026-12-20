@@ -22,6 +22,7 @@ const messages = {
     search: 'Search by title or number',
     approval: 'Approval',
     allApprovals: 'All approvals',
+    searchApprovals: 'Filter approvals',
   },
   emptyHint: {
     pending: 'Approvals appear here when they reach you.',
@@ -35,6 +36,7 @@ const messages = {
     read: 'Read',
     inProgress: 'In progress',
     finished: 'Finished',
+    draft: 'Drafts',
   },
   list: {
     view: 'View',

@@ -119,13 +119,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     descriptionPlaceholder: 'この承認の用途（申請する人に表示されます）',
     documentDisplay: '承認の表示',
     entry: '申請の入口',
-    initiatorsDescription:
-      'タスクセンターからこの承認を提出できる人を選びます。',
+    initiatorsDescription: '承認センターからこの承認を提出できる人を選びます。',
     initiatorsEmpty:
       '申請者が設定されていないため、誰もこの承認を提出できません。',
     initiatorsTitle: '申請できる人',
     noDescription: '説明はありません',
-    preview: 'タスクセンターの「承認を申請」での表示',
+    preview: '承認センターの「承認を申請」での表示',
     previewCategory: '「{{category}}」グループに表示',
     previewUncategorized: '分類がないため「その他」に表示',
     unreadable: 'approval.json を読み込めません。',

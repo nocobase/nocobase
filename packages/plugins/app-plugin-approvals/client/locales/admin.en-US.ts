@@ -567,7 +567,7 @@ const admin = {
     descriptionPlaceholder:
       'What this approval is for, shown to the people starting it',
     noDescription: 'No description',
-    preview: 'In the todo center under “Start an approval”',
+    preview: 'In the approval center under “Start an approval”',
     previewCategory: 'Shown in the “{{category}}” group',
     previewUncategorized: 'Shown under Other, without a category',
     iconHint:
@@ -590,7 +590,7 @@ const admin = {
     on: 'Enabled',
     off: 'Disabled',
     cannotEnable: 'Not enabled',
-    onHint: 'People can start it in the todo center.',
+    onHint: 'People can start it in the approval center.',
     offHint:
       'Nobody can start it; approvals in progress are handled to the end.',
     version: 'Version',

@@ -21,13 +21,16 @@ const frFR: ApprovalFlowsResource = {
     unpublished: 'V{{no}} non publiée',
   },
   nav: {
-    center: 'Centre des tâches',
+    center: 'Centre des approbations',
+    groupApprovals: 'Approbations',
     admin: 'Approbations',
     adminDescription:
       'Consultez les approbations soumises et gérez les circuits d’approbation.',
   },
   center: {
     ...withManyForms(center),
+    filters: { ...center.filters, searchApprovals: 'Filtrer les approbations' },
+    statusTabs: { ...center.statusTabs, draft: 'Brouillons' },
     list: { ...center.list, retry: 'Réessayer' },
     dialog: { ...center.dialog, cancel: 'Annuler' },
     errors: {

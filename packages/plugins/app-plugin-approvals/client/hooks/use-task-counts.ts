@@ -8,6 +8,8 @@ import { useRealtimeTopic, type AppClientBadge } from '@nocobase/app-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { TaskCounts } from '../lib/api.js';
+
+export type { TaskCounts };
 import { useApprovalApi } from './use-approval-api.js';
 
 const IN_APP_TOPIC = 'notifications:in-app';
@@ -31,9 +33,33 @@ export function useTaskCounts(): TaskCounts | undefined {
   return isError ? undefined : data;
 }
 
+/**
+ * Everything waiting on the viewer: their pending tasks plus, where an extension reports them, the vacant seats they
+ * may fill (`delegatedVacant`). Without the extension the total is the pending tasks.
+ */
+export function todoCount(counts: TaskCounts | undefined): number | undefined {
+  if (!counts) return undefined;
+  return (counts.pending ?? 0) + (counts['delegatedVacant'] ?? 0);
+}
+
+/** The header action's and the center's main-menu badge: everything waiting on the viewer. */
 export function useApprovalTodoBadge(): AppClientBadge | undefined {
+  const total = todoCount(useTaskCounts());
+  return total ? { count: total, tone: 'attention' } : undefined;
+}
+
+/** "Waiting for me" in the center's sidebar: the viewer's own pending tasks. */
+export function usePendingBadge(): AppClientBadge | undefined {
   const counts = useTaskCounts();
   return counts?.pending
     ? { count: counts.pending, tone: 'attention' }
+    : undefined;
+}
+
+/** "Copied to me" in the center's sidebar: the unread copies, as a neutral count. */
+export function useCcUnreadBadge(): AppClientBadge | undefined {
+  const counts = useTaskCounts();
+  return counts?.ccUnread
+    ? { count: counts.ccUnread, tone: 'default' }
     : undefined;
 }

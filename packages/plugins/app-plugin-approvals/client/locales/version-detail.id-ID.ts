@@ -123,12 +123,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     documentDisplay: 'Tampilan persetujuan',
     entry: 'Pintu masuk',
     initiatorsDescription:
-      'Pilih siapa yang dapat mengirim persetujuan ini dari pusat tugas.',
+      'Pilih siapa yang dapat mengirim persetujuan ini dari pusat persetujuan.',
     initiatorsEmpty:
       'Belum ada pemohon. Tidak ada yang dapat mengirim persetujuan ini.',
     initiatorsTitle: 'Siapa yang dapat memulai',
     noDescription: 'Tidak ada deskripsi',
-    preview: 'Di pusat tugas, pada “Mulai persetujuan”',
+    preview: 'Di pusat persetujuan, pada “Mulai persetujuan”',
     previewCategory: 'Ditampilkan di grup “{{category}}”',
     previewUncategorized: 'Ditampilkan di Lainnya, tanpa kategori',
     unreadable: 'approval.json tidak dapat dibaca.',

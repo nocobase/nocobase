@@ -20,12 +20,15 @@ const jaJP: ApprovalFlowsResource = {
     unpublished: 'V{{no}} 未公開',
   },
   nav: {
-    center: 'ToDo センター',
+    center: '承認センター',
+    groupApprovals: '承認',
     admin: '承認管理',
     adminDescription: '申請内容を確認し、承認フローを管理します。',
   },
   center: {
     ...center,
+    filters: { ...center.filters, searchApprovals: '承認を絞り込む' },
+    statusTabs: { ...center.statusTabs, draft: '下書き' },
     list: { ...center.list, retry: '再試行' },
     dialog: { ...center.dialog, cancel: 'キャンセル' },
     errors: {

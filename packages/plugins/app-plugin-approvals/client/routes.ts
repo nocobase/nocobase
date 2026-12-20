@@ -4,9 +4,22 @@ import {
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
-import { Stamp } from 'lucide-react';
+import {
+  CircleCheckBig,
+  ClipboardCheck,
+  Inbox,
+  Mail,
+  Plus,
+  Send,
+  Stamp,
+} from 'lucide-react';
 
 import { businessResource } from '../shared/access.js';
+import {
+  useApprovalTodoBadge,
+  useCcUnreadBadge,
+  usePendingBadge,
+} from './hooks/use-task-counts.js';
 
 const view = (business: 'approvalFlows.flows' | 'approvalFlows.documents') =>
   ({ resource: businessResource(business), action: 'view' }) as const;
@@ -20,16 +33,77 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     authz: 'skip',
     breadcrumb: { title: 'nav.center' },
+    // Optional: the main menu lists the center only where the application's `appMenu` names it; the header action is
+    // its usual entry.
+    navigation: {
+      title: 'nav.center',
+      icon: ClipboardCheck,
+      badge: useApprovalTodoBadge,
+      visibility: 'optional',
+    },
+    // The center's own sidebar: Back, "Start an approval", the lists below and approval management in the footer,
+    // which shows only to people its `authz` admits.
+    sidebar: {
+      primaryAction: { routeId: 'approvals-new' },
+      footerItems: [{ routeId: 'approvals-admin' }],
+    },
     componentLoader: () => import('./pages/center/layout.js'),
     // Fixed segments, so they rank before the approval's page at `/approvals/:id`.
     children: [
-      { name: 'approvals-pending', path: 'pending', componentLoader: tasks },
-      { name: 'approvals-done', path: 'done', componentLoader: tasks },
-      { name: 'approvals-mine', path: 'mine', componentLoader: tasks },
-      { name: 'approvals-cc', path: 'cc', componentLoader: tasks },
+      {
+        // A heading in the sidebar without a path of its own: the lists keep `/approvals/<box>`.
+        name: 'approvals-tasks',
+        navigation: { title: 'nav.groupApprovals', order: 10 },
+        children: [
+          {
+            name: 'approvals-pending',
+            path: 'pending',
+            navigation: {
+              title: 'center.tabs.pending',
+              icon: Inbox,
+              order: 10,
+              badge: usePendingBadge,
+            },
+            componentLoader: tasks,
+          },
+          {
+            name: 'approvals-mine',
+            path: 'mine',
+            navigation: { title: 'center.tabs.mine', icon: Send, order: 20 },
+            componentLoader: tasks,
+          },
+          {
+            name: 'approvals-done',
+            path: 'done',
+            navigation: {
+              title: 'center.tabs.done',
+              icon: CircleCheckBig,
+              order: 30,
+            },
+            componentLoader: tasks,
+          },
+          {
+            name: 'approvals-cc',
+            path: 'cc',
+            navigation: {
+              title: 'center.tabs.cc',
+              icon: Mail,
+              order: 40,
+              badge: useCcUnreadBadge,
+            },
+            componentLoader: tasks,
+          },
+        ],
+      },
       {
         name: 'approvals-new',
         path: 'new',
+        // Optional: the sidebar's primary action takes its title and icon, and the menu does not list it again.
+        navigation: {
+          title: 'center.start.action',
+          icon: Plus,
+          visibility: 'optional',
+        },
         componentLoader: () => import('./pages/center/start.js'),
       },
       {
@@ -37,14 +111,13 @@ export const centerRoutes: AppClientRouteContribution = defineAppRoutes([
         path: 'new/:key',
         componentLoader: () => import('./pages/center/start-form.js'),
       },
+      {
+        // Inside the center, after the fixed segments, so its sidebar stays while a document shows.
+        name: 'approvals-document',
+        path: ':id',
+        componentLoader: () => import('./pages/center/document.js'),
+      },
     ],
-  },
-  {
-    name: 'approvals-document',
-    path: '/approvals/:id',
-    auth: 'required',
-    authz: 'skip',
-    componentLoader: () => import('./pages/center/document.js'),
   },
 ]);
 
