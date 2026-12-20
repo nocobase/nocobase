@@ -97,7 +97,7 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
           <Checkbox
             checked={allChecked}
             onChange={async () => {
-              const values = allAclSnippets.map((snippet) => `!${snippet}`);
+              const values = Array.from(new Set(allAclSnippets)).map((snippet) => `!${snippet}`);
               if (allChecked) {
                 await resource.add({ values });
               } else {

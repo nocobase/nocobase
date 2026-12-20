@@ -67,6 +67,7 @@ vi.mock('@nocobase/client-v2', async () => {
       ReactModule.createElement(
         'div',
         { 'data-testid': 'plugin-permissions-table' },
+        (columns[1] as { title?: React.ReactNode })?.title,
         renderRows(dataSource, columns as Array<Record<string, unknown>>),
       ),
   };
@@ -128,6 +129,34 @@ describe('PluginPermissionsTable', () => {
       state.roleSnippets.push(values.enabled ? values.snippet : `!${values.snippet}`);
       return { data: { data: [...state.roleSnippets] } };
     });
+  });
+
+  it('edits UI templates as one permission for the row and bulk selection', async () => {
+    const aclSnippet = 'pm.ui-templates.templates';
+    state.settings = [
+      {
+        key: 'ui-templates',
+        title: 'UI templates',
+        aclSnippet,
+        showTabs: true,
+        children: [
+          { key: 'ui-templates.block', title: 'Block templates', aclSnippet },
+          { key: 'ui-templates.popup', title: 'Popup templates', aclSnippet },
+        ],
+      },
+    ];
+    state.aclSnippets = [aclSnippet, aclSnippet, aclSnippet];
+    state.roleSnippets = ['pm.*', '!pm.other'];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: state.roleSnippets }} />);
+    const row = within(screen.getByTestId('row-ui-templates')).getByRole('checkbox');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    fireEvent.click(row);
+    await waitFor(() => expect(row).not.toBeChecked());
+    expect(state.add).toHaveBeenCalledWith({ values: ['!' + aclSnippet] });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Allow access' }));
+    await waitFor(() => expect(row).toBeChecked());
+    expect(state.remove).toHaveBeenCalledWith({ values: ['!' + aclSnippet] });
+    expect(state.roleSnippets).toEqual(['pm.*', '!pm.other']);
   });
 
   it('uses the parent permission for its checkbox and toggles the whole group on a parent click', async () => {
