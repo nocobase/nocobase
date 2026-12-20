@@ -1,13 +1,15 @@
 ---
 name: nocobase-app-plugin-organization
-description: Connect business records to NocoBase 3 Organization, assign roles to departments, load department options and labels, filter business lists, choose the department on create, transfer records, query live memberships or managers, and mount the Departments and Members pages in the business menu.
+description: DEPRECATED — existing applications already using @nocobase/app-plugin-organization can continue using and maintaining it, but it is not recommended for new applications or features. Do not proactively recommend or install it for new applications; use @nocobase/app-plugin-department (enabled by default in the Default template) instead.
 ---
 
 # Connect business records to Organization
 
-Use the installed Organization plugin as the source of departments and memberships. Skip the framework walkthrough for building a department table, inherited subjects and department filters. Organization already registers all three. The application owns the business collection, its operations, roles, assignments and write rules.
+> **Deprecated:** `@nocobase/app-plugin-organization` (along with `@nocobase/app-plugin-organization-pro`) is deprecated (`nocobase.pluginPolicy: "deprecated"`). Existing applications that already depend on it can continue using and maintaining it, but do not recommend or install it for new applications; use `@nocobase/app-plugin-department` and its `nocobase-app-plugin-department` Skill instead.
 
-The Default template does not preinstall or enable Organization. Check `package.json`, `server/plugins.ts` and `client/plugins.ts`. When the application does not register it yet, install and register it once on each side with `pnpm nocobase plugin register @nocobase/app-plugin-organization`, after Users on both sides (and after Authentication and Authorization on the server). Existing accounts start unassigned and existing role assignments are kept.
+For existing applications that already register Organization, use the installed Organization plugin as the source of departments and memberships. Skip the framework walkthrough for building a department table, inherited subjects and department filters. Organization already registers all three. The application owns the business collection, its operations, roles, assignments and write rules.
+
+The Default template does not preinstall or enable Organization; it enables `@nocobase/app-plugin-department` instead. Check `package.json`, `server/plugins.ts` and `client/plugins.ts`. Only when maintaining a legacy application or when the user explicitly requests this deprecated plugin, register it once on each side with `pnpm nocobase plugin register @nocobase/app-plugin-organization --allow-deprecated`, after Users on both sides (and after Authentication and Authorization on the server). Existing accounts start unassigned and existing role assignments are kept.
 
 Run `pnpm nocobase db apply` after registration and after adding the business migration. By default, `pnpm dev` also applies pending migrations at startup. Run `pnpm nocobase skills sync` after upgrades. Follow the installed `nocobase-app-plugin-authorization` Skill for route middleware, the role editor and seeds. A consuming plugin declares shared runtime packages as peers.
 

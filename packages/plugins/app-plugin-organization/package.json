@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/app-plugin-organization",
   "displayName": "Organization",
-  "description": "Department and member management for NocoBase applications.",
+  "description": "Deprecated (not recommended for new applications; existing applications can continue using it; use @nocobase/app-plugin-department for new applications). Department and member management for NocoBase applications.",
   "version": "3.0.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -145,14 +145,14 @@
     "@types/react-dom": "catalog:"
   },
   "nocobase": {
-    "pluginPolicy": "do-not-preinstall",
+    "pluginPolicy": "deprecated",
     "title": {
       "en-US": "Organization",
       "zh-CN": "组织"
     },
     "description": {
-      "en-US": "Manage departments and members",
-      "zh-CN": "管理部门和成员"
+      "en-US": "Deprecated (not recommended for new applications; existing applications can continue using it; use @nocobase/app-plugin-department for new applications). Manage departments and members",
+      "zh-CN": "已废弃（旧应用可继续使用，不推荐在新应用中使用，新应用请使用 @nocobase/app-plugin-department）。管理部门和成员"
     },
     "ejectable": {
       "client": {

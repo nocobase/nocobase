@@ -1580,9 +1580,26 @@ describe('app plugin register command', () => {
     );
   });
 
-  it.each(['approval', 'task-center'])(
-    'refuses first registration of deprecated %s and recommends approvals',
-    async (pluginName) => {
+  it.each([
+    {
+      pluginName: 'approval',
+      replacement: 'Register @nocobase/app-plugin-approvals for new approvals.',
+    },
+    {
+      pluginName: 'task-center',
+      replacement: 'Register @nocobase/app-plugin-approvals for new approvals.',
+    },
+    {
+      pluginName: 'organization',
+      replacement: 'Use @nocobase/app-plugin-department for new applications.',
+    },
+    {
+      pluginName: 'organization-pro',
+      replacement: 'Use @nocobase/app-plugin-department for new applications.',
+    },
+  ])(
+    'refuses first registration of deprecated $pluginName and recommends replacement',
+    async ({ pluginName, replacement }) => {
       const appRoot = await createAppWithInstalledPlugin({
         pluginName,
         pluginPolicy: 'deprecated',
@@ -1605,9 +1622,7 @@ describe('app plugin register command', () => {
             code: 'PLUGIN_DEPRECATED',
             suggestions: [
               {
-                message: expect.stringContaining(
-                  'Register @nocobase/app-plugin-approvals for new approvals.',
-                ),
+                message: expect.stringContaining(replacement),
               },
               { message: expect.stringContaining('--allow-deprecated') },
             ],

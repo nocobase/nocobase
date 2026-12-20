@@ -4,7 +4,7 @@
 
 New Default applications enable `@nocobase/app-plugin-department`. Follow its installed `nocobase-app-plugin-department` Skill for the Departments and members and Job titles pages, department-aware people pickers, reporting queries and department record scopes. Use its public query and selection services when adapting business records.
 
-Existing applications using `@nocobase/app-plugin-organization` can keep that directory and its department role assignments. Follow the installed Organization Skill for its public queries and business-menu integration, and see [Organization first install](../../nocobase-app-upgrade/references/organization-upgrade.md) for registration and upgrade guidance. Use one directory per application. Any switch requires an explicit data and permissions cutover.
+Existing applications using the deprecated `@nocobase/app-plugin-organization` (and `@nocobase/app-plugin-organization-pro`) can keep that directory and its department role assignments, but these plugins are not recommended for new applications. Follow the installed Organization Skill for its public queries and business-menu integration, and see [Organization legacy maintenance and cutover](../../nocobase-app-upgrade/references/organization-upgrade.md) for upgrade guidance. Use one directory per application. Any switch requires an explicit data and permissions cutover.
 
 The walkthrough below is for an application that deliberately owns its directory model. Read [application permission development](authorization.md) and the installed `nocobase-app-plugin-authorization` Skill, especially its `references/subjects-and-administration.md`, before starting.
 
