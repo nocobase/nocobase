@@ -3,6 +3,22 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Очистка файлов навыков',
+      description:
+        'Удалять неиспользуемые файлы навыков после льготного периода.',
+    },
+    runs: {
+      title: 'Очистка данных запусков',
+      description:
+        'Удалять устаревшие данные обработки завершённых запусков агентов.',
+    },
+    archived: {
+      title: 'Удаление архивных бесед',
+      description: 'Удалять архивные беседы по истечении срока хранения.',
+    },
+  },
   access: {
     section: 'Управление Agent',
     businessSection: 'Управление Agent',

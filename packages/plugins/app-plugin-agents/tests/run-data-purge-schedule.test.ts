@@ -68,6 +68,41 @@ describe('run process data maintenance scheduling', () => {
     expect(f.executor.shutdown).toHaveBeenCalledOnce();
   });
 
+  it('reports maintenance failures to Jobs', async () => {
+    const f = fixture(true);
+    await f.provider.boot();
+    const error = new Error('Cleanup failed');
+    f.services.skills.collectGarbage.mockRejectedValueOnce(error);
+    f.services.purgeRunData.mockRejectedValueOnce(error);
+    f.services.conversations.purgeArchived.mockRejectedValueOnce(error);
+    for (const job of f.jobs.slice(1)) {
+      await expect(
+        job.execute({} as Parameters<typeof job.execute>[0]),
+      ).rejects.toBe(error);
+    }
+    await f.provider.shutdown();
+  });
+
+  it('logs timer failures without stopping later cleanup', async () => {
+    vi.useFakeTimers();
+    const f = fixture(false);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = new Error('Cleanup failed');
+    f.services.purgeRunData.mockRejectedValueOnce(error);
+    try {
+      await f.provider.boot();
+      await vi.advanceTimersByTimeAsync(7200000);
+      expect(log).toHaveBeenCalledWith(
+        'Run process data cleanup failed.',
+        error,
+      );
+      expect(f.services.purgeRunData).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+      await f.provider.shutdown();
+    }
+  });
+
   it('uses an hourly timer without jobs and releases it on shutdown', async () => {
     vi.useFakeTimers();
     const f = fixture(false);

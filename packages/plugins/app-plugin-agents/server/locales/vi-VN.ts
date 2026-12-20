@@ -3,6 +3,22 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Dọn tệp kỹ năng',
+      description:
+        'Xóa các tệp kỹ năng không được tham chiếu sau thời gian gia hạn.',
+    },
+    runs: {
+      title: 'Dọn dữ liệu chạy',
+      description:
+        'Xóa dữ liệu xử lý hết hạn của các lượt chạy tác nhân đã kết thúc.',
+    },
+    archived: {
+      title: 'Xóa hội thoại đã lưu trữ',
+      description: 'Xóa hội thoại đã lưu trữ khi hết thời hạn lưu giữ.',
+    },
+  },
   access: {
     section: 'Nhóm tác nhân',
     businessSection: 'Nhóm tác nhân',

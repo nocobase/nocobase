@@ -3,6 +3,20 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: '清理技能檔案',
+      description: '刪除超過寬限期且未被引用的技能檔案。',
+    },
+    runs: {
+      title: '清理執行資料',
+      description: '刪除代理程式已結束執行的過期過程資料。',
+    },
+    archived: {
+      title: '刪除已封存對話',
+      description: '刪除超過保留期的已封存對話。',
+    },
+  },
   access: {
     section: '代理團隊',
     businessSection: '代理團隊',

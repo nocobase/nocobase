@@ -3,6 +3,21 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Bersihkan berkas keterampilan',
+      description: 'Hapus berkas tanpa referensi setelah masa tenggang.',
+    },
+    runs: {
+      title: 'Bersihkan data eksekusi',
+      description:
+        'Hapus data proses kedaluwarsa dari eksekusi agen yang selesai.',
+    },
+    archived: {
+      title: 'Hapus percakapan yang diarsipkan',
+      description: 'Hapus percakapan yang diarsipkan setelah masa retensi.',
+    },
+  },
   access: {
     section: 'Tim agen',
     businessSection: 'Tim agen',

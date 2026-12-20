@@ -1785,6 +1785,18 @@ export function createKnowledgeIndexing(
         });
         await executors.schedule.addJob({
           name: 'knowledge.indexing.cleanup',
+          meta: {
+            visibility: 'system',
+            overlap: 'skip',
+            title: {
+              key: 'scheduler.cleanup.title',
+              ns: '@nocobase/app-plugin-knowledge',
+            },
+            description: {
+              key: 'scheduler.cleanup.description',
+              ns: '@nocobase/app-plugin-knowledge',
+            },
+          },
           options: { every: 3600000 },
           payload: { version: 1 },
           execute: async ({ signal }) => cleanup(signal),

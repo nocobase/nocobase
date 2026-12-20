@@ -17,6 +17,7 @@ import { resolveDemoModeSettings } from '../config.js';
 import { DemoModels } from '../data/models.js';
 import { DefaultDemoDataService } from '../data/service.js';
 import { DEMO_MODE_NAMESPACE } from '../namespace.js';
+import { localMinute } from '../../shared/schedule.js';
 import type { DemoDailySchedule } from '../../shared/configuration.js';
 import { DEMO_DATA_SETTINGS } from '../route-kit/data.js';
 import {
@@ -186,10 +187,22 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
       .resolve(jobExecutorServiceToken)
       .getScheduleExecutor(JOBS_SCOPE);
     const schedule = resolveDemoModeSettings(this.app.config).dailyReset;
-    // Register the handler before setup() starts the worker, then replace any persisted rule with deployment values.
-    await this.resetJobs.addJob(this.dailyResetJob(schedule), true);
-    await this.resetJobs.setup();
+    // Upsert both rules before consumption so a persisted minute rule cannot fire as the visible daily job.
     await this.resetJobs.addJob(this.dailyResetJob(schedule));
+    await this.resetJobs.addJob({
+      name: 'daily-reset-recovery',
+      options: { cron: '* * * * *', tz: schedule.timezone },
+      payload: {},
+      execute: async ({ runAt }) => {
+        // Leave the scheduled minute to the daily job. Missed starts, retries and interrupted claims
+        // still use the same admission policy on every other minute, without recording idle polls.
+        const local = localMinute(runAt, schedule.timezone);
+        if (local.hour === schedule.hour && local.minute === schedule.minute)
+          return;
+        await this.resetIfDue(runAt);
+      },
+    });
+    await this.resetJobs.setup();
   }
 
   public override async shutdown(): Promise<void> {
@@ -203,23 +216,27 @@ export class DemoDataProvider extends ServiceProvider<AppPluginApplication> {
   ): ScheduleJob<Record<string, never>> {
     return {
       name: DEMO_DATA_RESET_JOB,
+      meta: {
+        visibility: 'system',
+        overlap: 'skip',
+        title: { key: 'scheduler.reset.title', ns: JOBS_SCOPE },
+        description: { key: 'scheduler.reset.description', ns: JOBS_SCOPE },
+      },
       options: {
-        cron: '* * * * *',
+        cron: `${schedule.minute} ${schedule.hour} * * *`,
         tz: schedule.timezone,
       },
       payload: {},
-      // A rule armed while a request ran would otherwise carry that request's policy snapshot into every firing.
-      // The rule fires every minute; idle minutes stop at the cheap admission check.
-      execute: async (context) => {
-        const configuration = this.app.container.resolve(
-          demoConfigurationRuntimeToken,
-        );
-        if (!(await configuration.dailyDue(context.runAt))) return;
-        await configuration.withFreshPolicy(() =>
-          this.runDailyReset(context.runAt),
-        );
-      },
+      execute: ({ runAt }) => this.resetIfDue(runAt),
     };
+  }
+
+  private async resetIfDue(runAt: Date): Promise<void> {
+    const configuration = this.app.container.resolve(
+      demoConfigurationRuntimeToken,
+    );
+    if (!(await configuration.dailyDue(runAt))) return;
+    await configuration.withFreshPolicy(() => this.runDailyReset(runAt));
   }
 
   private async runDailyReset(scheduledAt: Date): Promise<void> {

@@ -868,14 +868,19 @@ describe('application config', () => {
       rootDir: templateRootDir,
       configPath,
     });
-    expect(defaults.config.get('scheduler')).toEqual({});
+    expect(defaults.config.get('scheduler')).toEqual({
+      retentionDays: 90,
+      maxOccurrencesPerSchedule: 1000,
+      autoPrune: true,
+    });
 
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
       configPath,
-      env: { SCHEDULER_JOBS: 'redis' },
+      env: { SCHEDULER_JOBS: 'redis', SCHEDULER_RETENTION_DAYS: '42' },
     });
 
+    expect(runtime.config.get('scheduler.retentionDays')).toBe(42);
     expect(runtime.config.get('scheduler.jobs')).toBe('redis');
   });
 

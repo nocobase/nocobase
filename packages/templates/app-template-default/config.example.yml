@@ -316,8 +316,13 @@ snowflake:
 #       # namespace: my-app # defaults to the application name; set it when deployments share one Redis
 
 # The jobs configuration the Scheduler plugin's schedules run on, by name. Left out, they follow jobs.default.
+# History limits can also be changed in Schedules > Configuration.
+# Changes to jobs and autoPrune require a restart.
 # scheduler:
 #   jobs: redis
+#   retentionDays: 90
+#   maxOccurrencesPerSchedule: 1000
+#   autoPrune: true
 
 # Knowledge owns one global index shared by all spaces; these are server-only instance definitions.
 # Declaring instances does not enable indexing. Select an instance and Embedding model in Knowledge's

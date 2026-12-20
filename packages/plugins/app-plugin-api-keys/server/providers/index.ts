@@ -10,7 +10,8 @@ import {
   type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
-import { schedulerServiceToken } from '@nocobase/app-plugin-scheduler/server/tokens';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import type { ScheduleExecutor } from '@nocobase/jobs';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import type {
   AppPluginApplication,
@@ -43,8 +44,6 @@ import {
   systemApiKeysToken,
 } from '../tokens.js';
 
-/** The scheduler target that sweeps idle keys, and the schedule that runs it once a day. */
-const IDLE_TARGET = 'api-keys.idle';
 const DEFAULT_INBOX_CHANNEL = 'inbox';
 
 /**
@@ -56,6 +55,7 @@ const DEFAULT_INBOX_CHANNEL = 'inbox';
 export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-api-keys';
   private readonly releases: (() => void)[] = [];
+  private executor?: ScheduleExecutor;
   private booted = false;
   private upgrade: Promise<void> | undefined;
 
@@ -242,26 +242,22 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
           .inspector.identities.add('apiKey', (id) => keys.inspectKey(id)),
       );
     }
-    if (container.has(schedulerServiceToken)) {
-      const scheduler = container.resolve(schedulerServiceToken);
+    if (container.has(jobExecutorServiceToken)) {
       const idle = container.resolve(idleApiKeysToken);
-      scheduler.registerTarget({
-        type: IDLE_TARGET,
-        title: 'Disable idle API keys and remind about expiring ones',
-        validate: () => ({ valid: true }),
-        start: async () => ({
-          state: 'completed',
-          outcome: 'succeeded',
-          result: { ...(await idle.sweep()) },
-        }),
-      });
-      scheduler.defineSchedule({
-        key: IDLE_TARGET,
-        title: 'Disable idle API keys',
-        description:
-          'Reminds about and disables API keys nobody uses, by the idle rule each key took when issued or rotated; tells system key owners about keys expiring within a week; delivers notices to managers of managed keys that failed before.',
-        schedule: { cron: '0 3 * * *' },
-        target: { type: IDLE_TARGET, config: {} },
+      this.executor = container
+        .resolve(jobExecutorServiceToken)
+        .getScheduleExecutor(this.name);
+      await this.executor.addJob({
+        name: 'idle',
+        options: { cron: '0 3 * * *', tz: 'UTC' },
+        meta: {
+          visibility: 'system',
+          overlap: 'skip',
+          title: { key: 'scheduler.idle.title', ns: this.name },
+          description: { key: 'scheduler.idle.description', ns: this.name },
+        },
+        payload: {},
+        execute: async () => ({ ...(await idle.sweep()) }),
       });
     }
     if (container.has(authorizationToken))
@@ -311,7 +307,12 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     }
   }
 
+  public override async start(): Promise<void> {
+    await this.executor?.setup();
+  }
+
   public override async shutdown(): Promise<void> {
+    await this.executor?.shutdown();
     for (const release of this.releases.splice(0)) release();
     await this.upgrade;
   }

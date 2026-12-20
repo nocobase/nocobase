@@ -14,6 +14,13 @@ import { APIError } from 'better-auth/api';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { createTestJobExecutorService } from '@nocobase/jobs/testing';
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { databaseManagerToken } from '@nocobase/db';
+import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
+import { ApiKeysProvider } from '../server/providers/index.js';
+import { scopedApiKeysToken, idleApiKeysToken } from '../server/tokens.js';
 import { apiKey } from '../server/api-keys.js';
 
 const require = createRequire(import.meta.url);
@@ -87,6 +94,45 @@ describe('API keys', () => {
 
   afterAll(async () => {
     await testDatabase.destroy();
+  });
+
+  it('runs the daily idle sweep without the Scheduler plugin', async () => {
+    const { service, cleanup } = createTestJobExecutorService();
+    const result = { reminded: 1, disabled: 2, expiring: 3, notices: 4 };
+    const services = new Map<unknown, unknown>([
+      [jobExecutorServiceToken, service],
+      [databaseManagerToken, database],
+      [authenticationToken, auth],
+      [scopedApiKeysToken, {}],
+      [idleApiKeysToken, { sweep: async () => result }],
+    ]);
+    const provider = new ApiKeysProvider({
+      container: {
+        has: (token: unknown) => services.has(token),
+        resolve: (token: unknown) => services.get(token),
+      },
+    } as unknown as AppPluginApplication);
+    try {
+      await provider.boot();
+      const executor = service.findScheduleExecutor(
+        '@nocobase/app-plugin-api-keys',
+      )!;
+      await provider.start();
+      expect(await executor.getJob('idle')).toMatchObject({
+        options: { cron: '0 3 * * *', tz: 'UTC' },
+      });
+      const completed = new Promise((resolve, reject) => {
+        executor.subscribe(async (event) => {
+          if (event.name === 'ScheduleEnd') resolve(event.result);
+          if (event.name === 'ScheduleError') reject(event.error);
+        });
+      });
+      await executor.triggerNow('idle');
+      await expect(completed).resolves.toEqual(result);
+    } finally {
+      await provider.shutdown();
+      await cleanup();
+    }
   });
 
   async function issueKey(name: string): Promise<string> {

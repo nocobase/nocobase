@@ -3,6 +3,20 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: '스킬 파일 정리',
+      description: '유예 기간이 지난 미참조 스킬 파일을 삭제합니다.',
+    },
+    runs: {
+      title: '실행 데이터 정리',
+      description: '종료된 에이전트 실행의 만료된 처리 데이터를 삭제합니다.',
+    },
+    archived: {
+      title: '보관된 대화 삭제',
+      description: '보존 기간이 지난 보관 대화를 삭제합니다.',
+    },
+  },
   access: {
     section: 'Agent 관리',
     businessSection: 'Agent 관리',

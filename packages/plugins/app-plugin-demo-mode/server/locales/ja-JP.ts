@@ -1,5 +1,11 @@
 import type { DemoModeResource } from './en-US.js';
 const resource: DemoModeResource = {
+  scheduler: {
+    reset: {
+      title: 'デモデータのリセット',
+      description: '毎日のリセット時刻を確認し、デモデータを復元します。',
+    },
+  },
   authorization: {
     title: 'デモデータ',
     read: '表示',

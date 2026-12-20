@@ -3,6 +3,23 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
+  scheduler: {
+    skills: {
+      title: 'Skill-Dateien bereinigen',
+      description:
+        'Nicht referenzierte Skill-Dateien nach der Schonfrist löschen.',
+    },
+    runs: {
+      title: 'Laufdaten bereinigen',
+      description:
+        'Abgelaufene Prozessdaten abgeschlossener Agentenläufe löschen.',
+    },
+    archived: {
+      title: 'Archivierte Gespräche löschen',
+      description:
+        'Archivierte Gespräche nach Ablauf der Aufbewahrungsfrist löschen.',
+    },
+  },
   access: {
     section: 'Agententeam',
     businessSection: 'Agententeam',

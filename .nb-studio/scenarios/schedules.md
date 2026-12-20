@@ -5,9 +5,27 @@ function: Schedules
 ```json
 [
   {
+    "key": "schedules.maintenance",
+    "title": "An administrator checks built-in maintenance tasks in the current language",
+    "expected": "API key maintenance and submission receipt cleanup have translated titles and descriptions and offer neither Pause nor Run now. Internal runner and indexing polls are absent.",
+    "permission": true
+  },
+  {
     "key": "schedules.list",
     "title": "An administrator inspects an automated schedule",
     "expected": "The Tasks tab lists each task with its type (business or system maintenance), status, rule, next run and last run, and opening one shows its rule, time zone, backend, what the page may do with it and its next planned runs.",
+    "permission": true
+  },
+  {
+    "key": "schedules.demo-reset",
+    "title": "An administrator reviews the daily demo reset",
+    "expected": "With Demo Mode enabled, the read-only reset task shows its configured local time and daily run. Idle minute checks do not appear in the run history.",
+    "permission": true
+  },
+  {
+    "key": "schedules.agent-cleanup-failure",
+    "title": "An administrator investigates failed agent maintenance",
+    "expected": "A failed cleanup of skill files, run data or archived conversations appears as failed in the task history.",
     "permission": true
   },
   {

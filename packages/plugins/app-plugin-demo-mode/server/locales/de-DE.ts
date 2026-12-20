@@ -1,5 +1,12 @@
 import type { DemoModeResource } from './en-US.js';
 const resource: DemoModeResource = {
+  scheduler: {
+    reset: {
+      title: 'Demodaten zurücksetzen',
+      description:
+        'Den täglichen Termin prüfen und bei Fälligkeit die Demodaten wiederherstellen.',
+    },
+  },
   authorization: {
     title: 'Demodaten',
     read: 'Anzeigen',
