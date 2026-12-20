@@ -34,6 +34,7 @@ import {
   type AppClientUserMenuItemDefinition,
   type AppClientUserMenuItems,
 } from './user-menu-items.js';
+import type { MenuIcon, MenuTitle } from './menu/primitives.js';
 import { APP_CLIENT_NAMESPACE } from './namespace.js';
 
 const CONTRIBUTION_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
@@ -270,6 +271,35 @@ export interface AppClientRoutePresentation {
   readonly namespace?: string;
 }
 
+/**
+ * A page an independent route sidebar links to outside its menu, such as its primary action or a footer shortcut.
+ */
+export interface AppClientRouteSidebarLink {
+  /**
+   * The target page: a bare route `name` of the declaring package, `<packageName>:<name>` for another package's page,
+   * or `app:<name>` for an application page. It must name an existing page (or one the application excluded on
+   * purpose, which is then left out); the link shows only to viewers the target page's `authz` admits.
+   */
+  readonly routeId: string;
+  /** Overrides the target page's own `navigation.title`. */
+  readonly title?: MenuTitle;
+  /** Overrides the target page's own `navigation.icon`. */
+  readonly icon?: MenuIcon;
+}
+
+/**
+ * An independent left sidebar for a route subtree, like System settings: inside it the shell swaps the main menu for a
+ * menu built from the route's children, with the way back above it. Declare `sidebar: true` for the menu alone.
+ */
+export interface AppClientRouteSidebar {
+  /** A full-width primary button below the way back, such as a "New request" page. */
+  readonly primaryAction?: AppClientRouteSidebarLink;
+  /** Shortcuts pinned above the sidebar footer, such as the module's administration page. */
+  readonly footerItems?: readonly AppClientRouteSidebarLink[];
+  /** Replaces the way back's label, which defaults to the shell's "Back". */
+  readonly backLabel?: MenuTitle;
+}
+
 export interface AppClientRoutePageDefinition {
   /**
    * Group name in this package, or packageName:name for another package; contribution roots only. In
@@ -290,6 +320,11 @@ export interface AppClientRoutePageDefinition {
   readonly breadcrumb?: AppClientRouteBreadcrumb;
   readonly navigation?: AppClientRouteNavigation;
   readonly presentation?: AppClientRoutePresentation;
+  /**
+   * `defineAppRoutes()` only: gives the route's subtree an independent sidebar (`AppClientRouteSidebar`). The main
+   * menu then shows the route alone, without its children, and a descendant cannot declare another one.
+   */
+  readonly sidebar?: true | AppClientRouteSidebar;
   readonly componentLoader: AppClientRouteComponentLoader;
   readonly children?: readonly AppClientRouteDefinition[];
 }
@@ -304,6 +339,8 @@ export interface AppClientRouteGroupDefinition {
   readonly layout?: AppClientRouteLayout;
   readonly breadcrumb?: AppClientRouteBreadcrumb;
   readonly navigation: AppClientRouteNavigation;
+  /** As on a page: an independent sidebar for the group's subtree, in `defineAppRoutes()` only. */
+  readonly sidebar?: true | AppClientRouteSidebar;
   readonly children: readonly AppClientRouteDefinition[];
   readonly componentLoader?: never;
   readonly presentation?: never;
@@ -342,6 +379,8 @@ export interface AppClientRegisteredRoute {
   readonly breadcrumb?: AppClientRouteBreadcrumb;
   readonly navigation?: AppClientRouteNavigation;
   readonly presentation?: AppClientRoutePresentation;
+  /** The route's independent sidebar, with every `routeId` package-qualified; `sidebar: true` gives an empty object. */
+  readonly sidebar?: AppClientRouteSidebar;
   readonly componentLoader?: AppClientRouteComponentLoader;
   readonly children?: readonly AppClientRegisteredRoute[];
   readonly id: string;
@@ -752,11 +791,25 @@ export function defineSystemSettingsRoutes(
   routes: readonly AppClientRouteDefinition[],
   options: AppClientRouteContributionOptions = {},
 ): AppClientSystemSettingsRoutesContribution {
+  rejectSettingsSidebars(routes, 'defineSystemSettingsRoutes');
   return Object.freeze({
     parent: 'systemSettings',
     routes: freezeNavigationRoutes(routes),
     ...(options.disabled ? { disabled: true } : {}),
   });
+}
+
+function rejectSettingsSidebars(
+  routes: readonly AppClientRouteDefinition[],
+  defineFunction: string,
+): void {
+  for (const route of routes) {
+    if ('sidebar' in route && route.sidebar !== undefined)
+      throw new Error(
+        `Settings route "${route.name}" cannot declare sidebar in ${defineFunction}(); settings already have a sidebar of their own.`,
+      );
+    if (route.children) rejectSettingsSidebars(route.children, defineFunction);
+  }
 }
 
 /**
@@ -770,6 +823,7 @@ export function definePersonalSettingsRoutes(
   routes: readonly AppClientRouteDefinition[],
   options: AppClientRouteContributionOptions = {},
 ): AppClientPersonalSettingsRoutesContribution {
+  rejectSettingsSidebars(routes, 'definePersonalSettingsRoutes');
   return Object.freeze({
     parent: 'personalSettings',
     routes: freezeNavigationRoutes(routes),
@@ -1050,7 +1104,18 @@ export function resolveAppClientContributions(
   const routes = Object.freeze([
     ...resolveRouteTree(
       roots.filter((node) => node.surface === 'app'),
-      { parentPath: '', surface: 'app', ids: routeIds, claimed: claimedPaths },
+      {
+        parentPath: '',
+        surface: 'app',
+        ids: routeIds,
+        claimed: claimedPaths,
+        applicationPackageName: contributions
+          .find(
+            ({ source }) =>
+              normalizeContributionSource(source) === 'application',
+          )
+          ?.packageName.trim(),
+      },
     ),
     ...(['systemSettings', 'personalSettings'] as const).flatMap((surface) =>
       resolveRouteTree(
@@ -1696,6 +1761,10 @@ interface RouteResolveContext {
   ancestorAuthz?: AppClientRouteAuthz;
   parentLayout?: AppClientRouteLayout;
   hasAncestorPage?: boolean;
+  /** The id of the nearest ancestor declaring `sidebar`. */
+  ancestorSidebar?: string;
+  /** The application's package name, which `app:` in a sidebar link's `routeId` stands for. */
+  applicationPackageName?: string;
   ids: Map<string, string>;
   claimed: Map<string, ClaimedPath>;
 }
@@ -1822,6 +1891,14 @@ function resolveRouteTree(
     }
     ids.set(id, packageName);
     const authz = normalizeRouteAuthz(route, id, path, isPage, auth, context);
+    const sidebar = normalizeRouteSidebar(
+      'sidebar' in route ? route.sidebar : undefined,
+      id,
+      packageName,
+      context,
+      auth,
+      layout,
+    );
     return Object.freeze({
       id,
       name,
@@ -1852,6 +1929,7 @@ function resolveRouteTree(
       ...(breadcrumb ? { breadcrumb } : {}),
       ...(navigation ? { navigation } : {}),
       ...(presentation ? { presentation } : {}),
+      ...(sidebar ? { sidebar } : {}),
       authz,
       ...(isPage
         ? {
@@ -1870,11 +1948,81 @@ function resolveRouteTree(
               parentLayout: layout,
               hasAncestorPage: isPage || context.hasAncestorPage,
               ancestorAuthz: isPage ? authz : context.ancestorAuthz,
+              ancestorSidebar: sidebar ? id : context.ancestorSidebar,
             }),
           }
         : {}),
     });
   }
+}
+
+function normalizeRouteSidebar(
+  declared: unknown,
+  id: string,
+  packageName: string,
+  context: RouteResolveContext,
+  auth: AppClientRouteAuth,
+  layout: AppClientRouteLayout | undefined,
+): AppClientRouteSidebar | undefined {
+  if (declared === undefined) return undefined;
+  if (context.surface !== 'app')
+    throw new Error(
+      `Client route "${id}" cannot declare sidebar in ${defineFunctionOf(context.surface)}; settings already have a sidebar of their own.`,
+    );
+  if (context.ancestorSidebar)
+    throw new Error(
+      `Client route "${id}" cannot declare sidebar inside "${context.ancestorSidebar}", which already declares one.`,
+    );
+  if (auth !== 'required' || layout === 'none')
+    throw new Error(
+      `Client route "${id}" requires auth "required" and the application shell (no layout "none") to declare sidebar.`,
+    );
+  if (declared === true) return Object.freeze({});
+  if (
+    typeof declared !== 'object' ||
+    declared === null ||
+    Array.isArray(declared)
+  )
+    throw new Error(
+      `Client route "${id}" must declare sidebar as true or an object.`,
+    );
+  const value = declared as AppClientRouteSidebar;
+  const link = (
+    entry: AppClientRouteSidebarLink,
+    label: string,
+  ): AppClientRouteSidebarLink => {
+    const raw =
+      entry && typeof entry.routeId === 'string' ? entry.routeId.trim() : '';
+    if (!raw)
+      throw new Error(
+        `Client route "${id}" sidebar ${label} must name a routeId.`,
+      );
+    const routeId = raw.startsWith('app:')
+      ? `${context.applicationPackageName ?? packageName}${raw.slice('app'.length)}`
+      : raw.includes(':')
+        ? raw
+        : routeIdFor(raw, packageName);
+    return Object.freeze({ ...entry, routeId });
+  };
+  const footerItems: readonly AppClientRouteSidebarLink[] | undefined =
+    value.footerItems;
+  if (footerItems !== undefined && !Array.isArray(footerItems))
+    throw new Error(`Client route "${id}" sidebar footerItems must be a list.`);
+  return Object.freeze({
+    ...(value.primaryAction !== undefined
+      ? { primaryAction: link(value.primaryAction, 'primaryAction') }
+      : {}),
+    ...(footerItems !== undefined
+      ? {
+          footerItems: Object.freeze(
+            footerItems.map((entry: AppClientRouteSidebarLink, index: number) =>
+              link(entry, `footerItems[${index}]`),
+            ),
+          ),
+        }
+      : {}),
+    ...(value.backLabel !== undefined ? { backLabel: value.backLabel } : {}),
+  });
 }
 
 function normalizeRouteLayout(

@@ -255,6 +255,30 @@ export async function resolveAppRuntime(
     })),
   ]);
   assertShortcutTargets('User menu item', userMenuItems);
+  // A route sidebar's primary action and footer items are shortcuts too, and each needs a label to show.
+  for (const route of routesById.values()) {
+    if (!route.sidebar) continue;
+    const links = [
+      ...(route.sidebar.primaryAction ? [route.sidebar.primaryAction] : []),
+      ...(route.sidebar.footerItems ?? []),
+    ];
+    assertShortcutTargets(
+      `Route sidebar of "${route.id}" link`,
+      links.map((link) => ({ name: link.routeId, routeId: link.routeId })),
+    );
+    for (const link of links) {
+      const target = routesById.get(link.routeId);
+      if (
+        target &&
+        link.title === undefined &&
+        !target.navigation?.title &&
+        !target.breadcrumb?.title
+      )
+        throw new Error(
+          `Route sidebar of "${route.id}" link "${link.routeId}" needs a title: the target page declares neither navigation nor breadcrumb.`,
+        );
+    }
+  }
 
   const runtime: AppRuntimeContext = {
     registeredPlugins: Object.freeze(

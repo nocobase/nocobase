@@ -54,6 +54,12 @@ export {
   type PageBreadcrumbLevel,
 } from './page-breadcrumb.js';
 export {
+  NavigationSelectionProvider,
+  useNavigationSelection,
+  useNavigationSelectionValue,
+} from './navigation-selection.js';
+export { RouteSidebarContext, useRouteSidebarActive } from './route-sidebar.js';
+export {
   UnsavedChangesContext,
   useGuardedClose,
   useUnsavedChanges,
@@ -202,6 +208,8 @@ export type {
   AppClientRouteNavigation,
   AppClientRoutePresentation,
   AppClientRoutePresentationKind,
+  AppClientRouteSidebar,
+  AppClientRouteSidebarLink,
   ClientServiceProviderConstructor,
   ClientServiceProviderContext,
   ResolveAppClientContributionsOptions,
@@ -328,6 +336,7 @@ export {
   type AppMenuBuildContext,
   type AppMenuBuilder,
   type AppMenuConfig,
+  type SidebarMenusConfig,
   type AppMenuDividerNode,
   type AppMenuDividerSpec,
   type AppMenuEntry,
