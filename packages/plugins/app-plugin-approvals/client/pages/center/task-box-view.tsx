@@ -33,7 +33,7 @@ import {
 import { Input } from '#components/ui/input';
 import { Spinner } from '#components/ui/spinner';
 import { useApprovalSlots } from '#extensions/slots';
-import { Search, X } from 'lucide-react';
+import { FunnelX, Search } from 'lucide-react';
 import {
   TaskList,
   TaskListEmpty,
@@ -250,7 +250,7 @@ export function ListToolbar({
           aria-label={t('center.filters.clear')}
           onClick={onClear}
         >
-          <X aria-hidden />
+          <FunnelX aria-hidden />
           <span className='hidden sm:inline'>{t('center.filters.clear')}</span>
         </Button>
       ) : null}
