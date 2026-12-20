@@ -53,6 +53,8 @@ A new approval starts with V1 current and submissions closed. Review the changes
 
 ## Community and Pro
 
+See the [community contract](docs/edition-split.md) and [kernel specification](docs/spec/kernel.md).
+
 Community supports import, read-only version history, deletion of unused noncurrent versions and deletion of flows without requests. If the flow directory remains in Git, the next startup imports it again. Remove it from the deployed source to keep the flow deleted. Administrators with `approvalFlows.documents/manage` can terminate requests and run registered administrator actions.
 
 Use `approvals options` and `approvals data:options` in either edition to inspect roles, collections and hook data. Community ships local Agent instructions in `skills/`. It does not install library skills, expose online approval commands or grant agents approval actions.

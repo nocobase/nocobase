@@ -191,6 +191,7 @@
     "!dist/client/**/*.js",
     "!dist/client/**/*.js.map",
     "README.md",
+    "docs",
     "skills"
   ],
   "publishConfig": {

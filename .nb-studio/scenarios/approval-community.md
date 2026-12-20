@@ -1,5 +1,5 @@
 ---
-function: Approval version page without Pro
+function: Community approval management
 ---
 
 ```json
@@ -122,6 +122,39 @@ function: Approval version page without Pro
     "key": "approvals.community-agent",
     "title": "An administrator checks approval access for agents in Community",
     "expected": "The Skill library has no automatically installed approval skills. The online agent offers no approval commands and cannot receive approval actions."
+  },
+  {
+    "key": "approvals.pages",
+    "title": "A person opens approval management according to their permissions",
+    "expected": "Users with flow access can open Flows. Users with document access can open Items. Users without either permission cannot open approval management.",
+    "permission": true
+  },
+  {
+    "key": "approvals.designer-version-path",
+    "title": "An administrator switches between published versions",
+    "expected": "The selected version opens on the same tab with its version number in the address."
+  },
+  {
+    "key": "approvals.designer-version-link",
+    "title": "An administrator opens a shared link to one version of a flow",
+    "expected": "A link to /settings/approvals/flows/<key>/<version> opens that version, not the current one, on its default tab, and the address then ends with that tab."
+  },
+  {
+    "key": "approvals.community-flow-card",
+    "title": "A community edition administrator opens a flow from its card on a phone",
+    "expected": "Open on the flow card displays the current version on the phone."
+  },
+  {
+    "key": "approvals.disable",
+    "title": "An administrator disables submissions",
+    "expected": "The form disappears from Start an approval and reviewers can finish existing requests.",
+    "permission": true
+  },
+  {
+    "key": "approvals.version-people",
+    "title": "An administrator assigns people to an eligible version",
+    "expected": "The version shows the saved assignments after reopening and resolves the missing reviewers.",
+    "permission": true
   }
 ]
 ```

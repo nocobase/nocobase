@@ -421,6 +421,14 @@ export default defineHook<Values, 'beforeStart'>({
             { id: entries[1].code, marker: entries[1].name },
           ],
           approvalFlows: [{ id: 'quality-purchase', marker }],
+          approvalFlowVersions: [
+            {
+              id: form.versionId,
+              key: 'quality-purchase',
+              versionNo: 1,
+              marker,
+            },
+          ],
           approvalFlowDeliveries: [
             { id: deliveryId, marker, key: 'quality-purchase', versionNo: 1 },
           ],
@@ -449,6 +457,15 @@ export default defineHook<Values, 'beforeStart'>({
         },
         permissions: {
           protectedRecords: [
+            ...[
+              { entity: 'approvalFlows', id: 'quality-purchase' },
+              { entity: 'approvalFlowVersions', id: form.versionId },
+            ].map((record) => ({
+              ...record,
+              marker,
+              read: ['administrator', 'designer', 'coder', 'publisher'],
+              write: ['administrator', 'designer', 'coder', 'publisher'],
+            })),
             {
               entity: 'approvalFlowDeliveries',
               id: deliveryId,
@@ -519,6 +536,33 @@ export default defineHook<Values, 'beforeStart'>({
             })),
           ],
           parameterBindings: [
+            ...['fields', 'initiators', 'versions', 'settings'].map(
+              (suffix) => ({
+                method: 'GET',
+                path: '/approvalFlows/{key}/' + suffix,
+                params: { key: 'quality-purchase' },
+              }),
+            ),
+            {
+              method: 'GET',
+              path: documentPath + '/events',
+              params: { id: runningId },
+            },
+            ...['reject', 'return'].map((action) => ({
+              method: 'POST',
+              path: '/approvalFlows/tasks/{taskId}/' + action,
+              params: { taskId },
+            })),
+            ...[
+              ['cancel', returnedId],
+              ['submit', draftId],
+              ['comment', runningId],
+              ['withdraw', runningId],
+            ].map(([action, id]) => ({
+              method: 'POST',
+              path: documentPath + '/' + action,
+              params: { id },
+            })),
             {
               method: 'POST',
               path: documentPath + '/executeAction',
@@ -623,6 +667,48 @@ export default defineHook<Values, 'beforeStart'>({
             },
           ],
           declarations: [
+            ...[
+              'functions',
+              'noticeTemplates',
+              'roles',
+              ':key/deliveries',
+              ':key/fields',
+              ':key/initiators',
+              ':key/versions',
+            ].map((suffix) => ({
+              resource: '/approvalFlows/' + suffix,
+              action: 'approvalFlows.flows/view',
+            })),
+            {
+              resource: '/approvalFlows/:key/versions/:versionNo',
+              action: 'approvalFlows.flows/view',
+              reason:
+                'Deleting an unused version also requires approvalFlows.flows/delete.',
+            },
+            {
+              resource: '/approvalFlows/people',
+              action: null,
+              reason:
+                'Available through an eligible people field, an open task or management access.',
+            },
+            ...['counts', 'groups'].map((suffix) => ({
+              resource: '/approvalFlows/tasks/' + suffix,
+              action: null,
+              reason:
+                'The signed-in person sees their own task totals and groups.',
+            })),
+            ...[
+              'submit',
+              'cancel',
+              'withdraw',
+              'resubmit',
+              'comment',
+              'events',
+            ].map((suffix) => ({
+              resource: '/approvalFlows/documents/:id/' + suffix,
+              action: null,
+              reason: participants,
+            })),
             {
               resource: '/approvalFlows/documents/:id/executeAction',
               action: null,
@@ -675,7 +761,7 @@ export default defineHook<Values, 'beforeStart'>({
             {
               resource: '/approvalFlows/tasks',
               action: null,
-              reason: `${participants} box=unassigned needs approvalFlows.documents/manage.`,
+              reason: `${participants}`,
             },
             {
               resource: '/approvalFlows/tasks/:taskId/markRead',
@@ -702,7 +788,7 @@ export default defineHook<Values, 'beforeStart'>({
               resource: '/approvalFlows',
               action: 'approvalFlows.flows/view',
               reason:
-                'startable=true needs no business action; POST needs approvalFlows.flows/manage.',
+                'startable=true lists the signed-in person’s eligible flows.',
             },
             {
               resource: '/approvalFlows/:key/overview',
@@ -734,7 +820,7 @@ export default defineHook<Values, 'beforeStart'>({
             on: ['GET /api/approvalFlows/tasks/groups'],
             access: 'own',
             reason:
-              'Signed-in people only: pending, done and cc group the caller’s own tasks and copies, mine the documents the caller started or drafted; unassigned is returned only with approvalFlows.documents/manage.',
+              'Signed-in people only: pending, done and cc group the caller’s own tasks and copies, mine the documents the caller started or drafted.',
           },
         ],
       },
