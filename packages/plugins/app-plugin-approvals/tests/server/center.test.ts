@@ -1285,11 +1285,16 @@ test('ui.todo.list: list summaries keep only what the list may see, with titles;
       document: {
         summary: Record<string, unknown>;
         summaryTitles: Record<string, string>;
+        summaryDisplay: Record<string, { interface: string; widget: string }>;
       };
     }[]
   >(await get(lead.session, '/approvalFlows/tasks?box=pending'));
   expect(item?.document.summary).toEqual({ days: 2 });
   expect(Object.keys(item?.document.summaryTitles ?? {})).toEqual(['days']);
+  // The list formats each summary value by its field, as the document page does.
+  expect(item?.document.summaryDisplay).toEqual({
+    days: expect.objectContaining({ interface: 'integer', widget: 'number' }),
+  });
   const [mine] = await data<{ summary: Record<string, unknown> }[]>(
     await get(staff.session, '/approvalFlows/documents?mine=true'),
   );

@@ -18,7 +18,10 @@ import { fieldAccess } from '../fields.js';
 import { modelDisplay } from '../display.js';
 import { modelFields } from '../../../shared/definition/model.js';
 import { userRefs, type ApprovalUserRef } from '../users.js';
-import type { ApprovalDocumentSummary } from '../../../shared/views.js';
+import type {
+  ApprovalDocumentSummary,
+  ApprovalSummaryFieldDisplay,
+} from '../../../shared/views.js';
 import {
   type Id,
   type Row,
@@ -184,12 +187,16 @@ export function summaryFields(
   values: Row,
   columns: readonly string[],
   locale: string | undefined,
-): Pick<ApprovalDocumentSummary, 'summary' | 'summaryTitles'> {
+): Pick<
+  ApprovalDocumentSummary,
+  'summary' | 'summaryTitles' | 'summaryDisplay'
+> {
   const visible = fieldAccess(model, columns);
   const fields = modelFields(model.documentModel);
   const display = modelDisplay(model, locale);
   const summary: Record<string, unknown> = {};
   const summaryTitles: Record<string, string> = {};
+  const summaryDisplay: Record<string, ApprovalSummaryFieldDisplay> = {};
   for (const [name, value] of Object.entries(documentSummary(model, values))) {
     if (!visible.has(name)) continue;
     const field = fields.find((item) => item.name === name);
@@ -200,6 +207,24 @@ export function summaryFields(
         ? shown.labels[value]
         : value;
     summaryTitles[name] = shown?.title ?? name;
+    // The list formats the value as the document page does: grouped numbers, money with its currency, local times.
+    if (field)
+      summaryDisplay[name] = {
+        interface: field.type,
+        ...(field.grouping === undefined ? {} : { grouping: field.grouping }),
+        ...(shown
+          ? {
+              widget: shown.widget,
+              ...(shown.decimals === undefined
+                ? {}
+                : { decimals: shown.decimals }),
+              ...(shown.currency ? { currency: shown.currency } : {}),
+              ...(shown.unit ? { unit: shown.unit } : {}),
+              ...(shown.trueLabel ? { trueLabel: shown.trueLabel } : {}),
+              ...(shown.falseLabel ? { falseLabel: shown.falseLabel } : {}),
+            }
+          : {}),
+      };
   }
-  return { summary, summaryTitles };
+  return { summary, summaryTitles, summaryDisplay };
 }

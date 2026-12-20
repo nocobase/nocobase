@@ -101,7 +101,15 @@ function Pages({
         />
       ))}
       <Route path='/approvals/new/:key' element={<ApprovalStartFormPage />} />
-      <Route path='/approvals/:id' element={<ApprovalDocumentPage />} />
+      <Route
+        path='/approvals/:id'
+        element={
+          <>
+            <ApprovalDocumentPage />
+            <History />
+          </>
+        }
+      />
       {start ? (
         <Route path='/go' element={<Go to={start.to} state={start.state} />} />
       ) : null}
@@ -336,9 +344,7 @@ describe('the todo center', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Handled by me' }),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('navigation', { name: 'Approvals' }),
-    ).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Approvals' })).toBeNull();
     expect(
       screen.queryByRole('link', { name: 'Start an approval' }),
     ).toBeNull();
@@ -750,6 +756,230 @@ describe('the todo center', () => {
         screen.getByRole('status', { name: 'Location' }),
       ).toHaveTextContent(/^\/approvals\/mine\?approval=trip$/),
     );
+  });
+
+  it('clears the approval and the search in one step, from the toolbar or the empty list', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/pending?approval=leave', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 3, ccUnread: 1 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data:
+            call.query['q'] || call.query['approvalKey']
+              ? []
+              : [{ task: task(), document: summary(), ui: null }],
+          meta: {},
+        };
+      return Response.json({}, { status: 404 });
+    });
+    const location = screen.getByRole('status', { name: 'Location' });
+    const searchbox = screen.getByRole('searchbox', {
+      name: 'Search by title or number',
+    });
+    expect(await screen.findByText('Nothing matches the filter')).toBeVisible();
+    // One condition: the empty list offers clearing it, the toolbar does not.
+    expect(
+      screen.getAllByRole('button', { name: 'Clear filters' }),
+    ).toHaveLength(1);
+    fireEvent.change(searchbox, { target: { value: 'zzz-none' } });
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('button', { name: 'Clear filters' }),
+      ).toHaveLength(2),
+    );
+    // The toolbar's button clears both at once.
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Clear filters' })[0]!,
+    );
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    expect(location).toHaveTextContent(/^\/approvals\/pending$/);
+    const cleared = () =>
+      screen.getByRole('searchbox', { name: 'Search by title or number' });
+    expect(cleared()).toHaveValue('');
+    expect(
+      screen.getByRole('button', { name: 'Approval: All approvals' }),
+    ).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)?.query,
+    ).not.toHaveProperty('q');
+
+    // So does the empty list's.
+    fireEvent.change(cleared(), { target: { value: 'zzz-none' } });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Clear filters' }),
+    );
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    expect(cleared()).toHaveValue('');
+  });
+
+  it('shows summary values as the document page does, grouped and with their currency', async () => {
+    await open('/approvals/pending', (call) => {
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 1, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks')
+        return {
+          data: [
+            {
+              task: task(),
+              document: summary({
+                summary: { amount: 12345.6, days: 1200 },
+                summaryTitles: { amount: 'Amount', days: 'Days' },
+                summaryDisplay: {
+                  amount: {
+                    interface: 'decimal',
+                    widget: 'money',
+                    currency: 'CNY',
+                  },
+                  days: { interface: 'integer' },
+                },
+              }),
+              ui: null,
+            },
+          ],
+          meta: {},
+        };
+      return Response.json({}, { status: 404 });
+    });
+    expect(await screen.findByText('¥12,345.6')).toBeInTheDocument();
+    expect(screen.getByText('1,200')).toBeInTheDocument();
+  });
+
+  it('names a linked approval the list does not hold by its name, or a translated stand-in, never by its key', async () => {
+    const answer = (startable: unknown[]) => (call: ApiCall) => {
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 0, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/tasks') return { data: [], meta: {} };
+      if (call.path === 'approvalFlows') return { data: startable };
+      return Response.json({}, { status: 404 });
+    };
+    const named = await open(
+      '/approvals/pending?approval=expense',
+      answer([
+        {
+          key: 'expense',
+          name: 'Expense claim',
+          icon: 'receipt',
+          category: 'Finance',
+        },
+      ]),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Approval: Expense claim' }),
+    ).toHaveTextContent('Expense claim');
+    named.unmount();
+
+    await open('/approvals/pending?approval=expense', answer([]));
+    const button = await screen.findByRole('button', {
+      name: 'Approval: Selected approval',
+    });
+    fireEvent.click(button);
+    const options = await screen.findByRole('listbox', { name: 'Approval' });
+    expect(options).not.toHaveTextContent('expense');
+    expect(button).not.toHaveTextContent('expense');
+  });
+
+  it('comes back from a document to the search and the scroll position the list was left at', async () => {
+    // jsdom lays nothing out: the list scrolls the document's scrolling element.
+    const scroller = { scrollTop: 0 };
+    Object.defineProperty(document_(), 'scrollingElement', {
+      value: scroller,
+      configurable: true,
+    });
+    try {
+      const calls: ApiCall[] = [];
+      await open('/approvals/pending', (call) => {
+        calls.push(call);
+        if (call.path === 'approvalFlows/tasks/counts')
+          return { data: { pending: 1, ccUnread: 0 } };
+        if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+        if (call.path === 'approvalFlows/tasks')
+          return {
+            data: [{ task: task(), document: summary(), ui: null }],
+            meta: {},
+          };
+        if (call.path === 'approvalFlows/documents/7')
+          return { data: document() };
+        return { data: [], meta: {} };
+      });
+      fireEvent.change(
+        await screen.findByRole('searchbox', {
+          name: 'Search by title or number',
+        }),
+        { target: { value: 'Berlin' } },
+      );
+      await waitFor(() =>
+        expect(
+          calls.filter((call) => call.path === 'approvalFlows/tasks').at(-1)
+            ?.query,
+        ).toMatchObject({ q: 'Berlin' }),
+      );
+      scroller.scrollTop = 480;
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Trip to Berlin' }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole('status', { name: 'Location' }),
+        ).toHaveTextContent(/^\/approvals\/7$/),
+      );
+      scroller.scrollTop = 0;
+      await screen.findByRole('heading', { name: 'Trip to Berlin' });
+      fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole('status', { name: 'Location' }),
+        ).toHaveTextContent(/^\/approvals\/pending$/),
+      );
+      expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+      expect(
+        screen.getByRole('searchbox', { name: 'Search by title or number' }),
+      ).toHaveValue('Berlin');
+      await waitFor(() => expect(scroller.scrollTop).toBe(480));
+    } finally {
+      Reflect.deleteProperty(document_(), 'scrollingElement');
+    }
+  });
+
+  it('comes back from a document to the page of what I started it was opened from', async () => {
+    const calls: ApiCall[] = [];
+    await open('/approvals/mine', (call) => {
+      calls.push(call);
+      if (call.path === 'approvalFlows/tasks/counts')
+        return { data: { pending: 0, ccUnread: 0 } };
+      if (call.path === 'approvalFlows/tasks/groups') return { data: GROUPS };
+      if (call.path === 'approvalFlows/documents')
+        return {
+          data: [summary()],
+          meta: { total: 41, page: Number(call.query['page']), pageSize: 20 },
+        };
+      if (call.path === 'approvalFlows/documents/7')
+        return { data: document() };
+      return { data: [], meta: {} };
+    });
+    expect(await screen.findByText('Trip to Berlin')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Next/ }));
+    expect(
+      await screen.findByText('Page 2 of 3, 41 approvals'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Trip to Berlin' }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole('status', { name: 'Location' }),
+      ).toHaveTextContent(/^\/approvals\/7$/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    expect(
+      await screen.findByText('Page 2 of 3, 41 approvals'),
+    ).toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.path === 'approvalFlows/documents').at(-1)
+        ?.query,
+    ).toMatchObject({ page: '2' });
   });
 
   it('shows each list its own empty state, also behind a trailing slash', async () => {
@@ -1185,6 +1415,10 @@ describe('starting an approval', () => {
     other.unmount();
     await page('12');
     await screen.findByText('Retry original submission');
+    // The original values were never stored, and the page says so.
+    expect(
+      screen.getByText(/What you entered is not stored on this device/),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByText('Check status'));
     expect(await screen.findByText(/No result yet/)).toBeInTheDocument();
     fireEvent.click(screen.getByText('Retry original submission'));

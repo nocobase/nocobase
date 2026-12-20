@@ -636,6 +636,25 @@ export const DocumentSummarySchema: z.ZodType<ApprovalDocumentSummary> = z
     title: z.string(),
     summary: json,
     summaryTitles: z.record(z.string(), z.string()),
+    summaryDisplay: z
+      .record(
+        z.string(),
+        z.object({
+          interface: z.string(),
+          widget: z.enum(FIELD_WIDGETS).optional(),
+          decimals: z.number().int().optional(),
+          currency: z.string().optional(),
+          grouping: z.boolean().optional(),
+          unit: z.string().optional(),
+          trueLabel: z.string().optional(),
+          falseLabel: z.string().optional(),
+        }),
+      )
+      .optional()
+      .meta({
+        description:
+          'How each summary field is shown: its input type and display widget, decimals and currency.',
+      }),
     status: z.string(),
     initiator: UserRefSchema.nullable(),
     versionNo: z.number().int().nullable(),

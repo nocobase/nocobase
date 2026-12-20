@@ -23,13 +23,15 @@ const messages = {
     approval: 'Approval',
     allApprovals: 'All approvals',
     searchApprovals: 'Filter approvals',
+    selectedApproval: 'Selected approval',
+    clear: 'Clear filters',
   },
   emptyHint: {
     pending: 'Approvals appear here when they reach you.',
     done: 'Approvals you approved, rejected, returned or completed appear here.',
     mine: 'Approvals you submit and your drafts appear here.',
     cc: 'Approvals copied to you appear here.',
-    filtered: 'Try another approval or clear the search.',
+    filtered: 'Try another approval or search, or clear the filters.',
   },
   statusTabs: {
     unread: 'Unread',
@@ -69,6 +71,8 @@ const messages = {
       'Check the current approval. The original values could not be verified.',
     uncertain:
       'This request may have succeeded. Check its status or retry with the original values.',
+    uncertainReloaded:
+      'This request may have succeeded before the page was reloaded. What you entered is not stored on this device, so the form starts empty: check its status first, or enter the same values again to retry.',
     check: 'Check status',
     retrySubmit: 'Retry original submission',
     retrySave: 'Retry original save',
