@@ -130,6 +130,70 @@ describe('PluginPermissionsTable', () => {
     });
   });
 
+  it('uses the parent permission for its checkbox and toggles the whole group on a parent click', async () => {
+    state.settings = [
+      {
+        key: 'users-permissions',
+        title: 'Users & Permissions',
+        aclSnippet: 'pm.users-permissions',
+        showTabs: true,
+        children: [
+          { key: 'users', title: 'Users', aclSnippet: 'pm.users' },
+          { key: 'roles', title: 'Roles', aclSnippet: 'pm.acl.roles' },
+        ],
+      },
+    ];
+    state.roleSnippets = ['pm.*', '!pm.acl.roles', '!pm.other-plugin'];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: ['pm.*'] }} />);
+
+    const [parent, users, roles] = within(await screen.findByTestId('row-users-permissions')).getAllByRole('checkbox');
+    await waitFor(() => expect(roles).not.toBeChecked());
+    expect(parent).toBeChecked();
+    expect(users).toBeChecked();
+    expect(state.add).not.toHaveBeenCalled();
+    expect(state.remove).not.toHaveBeenCalled();
+
+    fireEvent.click(parent);
+    await waitFor(() => expect(parent).not.toBeChecked());
+    expect(users).not.toBeChecked();
+    expect(roles).not.toBeChecked();
+    const values = ['!pm.users-permissions', '!pm.users', '!pm.acl.roles'];
+    expect(state.add).toHaveBeenCalledWith({ values });
+
+    fireEvent.click(roles);
+    await waitFor(() => expect(roles).toBeChecked());
+    expect(parent).not.toBeChecked();
+    expect(users).not.toBeChecked();
+    expect(state.remove).toHaveBeenCalledWith({ values: ['!pm.acl.roles'] });
+
+    fireEvent.click(parent);
+    await waitFor(() => expect(parent).toBeChecked());
+    expect(users).toBeChecked();
+    expect(roles).toBeChecked();
+    expect(state.remove).toHaveBeenLastCalledWith({ values });
+    expect(state.roleSnippets).toEqual(['pm.*', '!pm.other-plugin']);
+  });
+
+  it('keeps using children for groups without their own permission', async () => {
+    state.settings = [
+      {
+        key: 'group',
+        title: 'Group',
+        aclSnippet: null,
+        children: [{ key: 'child', title: 'Child', aclSnippet: 'pm.child' }],
+      },
+    ];
+    state.roleSnippets = ['pm.*', '!pm.child'];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: ['pm.*'] }} />);
+
+    const [parent, child] = within(await screen.findByTestId('row-group')).getAllByRole('checkbox');
+    await waitFor(() => expect(child).not.toBeChecked());
+    expect(parent).not.toBeChecked();
+    fireEvent.click(parent);
+    await waitFor(() => expect(child).toBeChecked());
+    expect(state.remove).toHaveBeenCalledWith({ values: ['!pm.child'] });
+  });
+
   it('should hide child settings that use the same plugin ACL snippet as their parent', async () => {
     state.settings = [
       {
