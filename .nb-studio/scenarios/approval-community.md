@@ -82,7 +82,7 @@ function: Community approval management
   {
     "key": "approvals.community-terminate",
     "title": "An approval manager terminates a running approval",
-    "expected": "Terminate asks for a reason and cannot be confirmed without one. After confirming, the approval shows Terminated, its history records the termination with the reason, and the applicant is notified. A person who may only view all approvals sees no Terminate button and is refused if they try anyway.",
+    "expected": "On the approval page, Terminate is never shown as a button in the header or in the phone's bottom bar, even when few other actions are available: it appears, in a warning color, only after opening More actions in the header on a desktop or More in the bottom bar on a phone. Terminate asks for a reason and cannot be confirmed without one, and canceling leaves the approval unchanged. After confirming, the approval shows Terminated, its history records the termination with the reason, and the applicant is notified. A person who may only view all approvals, or an ordinary approver, sees no Terminate in any menu and is refused if they try anyway.",
     "permission": true
   },
   {
