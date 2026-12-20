@@ -17,6 +17,18 @@ function: Schedules
     "permission": true
   },
   {
+    "key": "schedules.demo-reset",
+    "title": "An administrator reviews the daily demo reset",
+    "expected": "With Demo Mode enabled, the read-only reset task shows its configured local time and daily run. Idle minute checks do not appear in the run history.",
+    "permission": true
+  },
+  {
+    "key": "schedules.agent-cleanup-failure",
+    "title": "An administrator investigates failed agent maintenance",
+    "expected": "A failed cleanup of skill files, run data or archived conversations appears as failed in the task history.",
+    "permission": true
+  },
+  {
     "key": "schedules.history",
     "title": "An administrator reviews a schedule's recent run",
     "expected": "The task details and the Runs tab show each run's planned time, trigger (scheduled, or manual with who ran it), duration and outcome; opening a run shows its timeline, failure reason and returned summary with credentials redacted.",

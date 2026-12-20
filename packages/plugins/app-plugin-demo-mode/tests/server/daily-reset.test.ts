@@ -1,4 +1,7 @@
-import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+import {
+  jobExecutorServiceToken,
+  managedJobExecutorServiceToken,
+} from '@nocobase/app-server/jobs';
 import { createTestApp, type TestApp } from '@nocobase/app-testing/server';
 import type { ScheduleJob } from '@nocobase/jobs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -44,7 +47,7 @@ it('schedules the default reset for a dataset registered after the plugin is rea
   const { rule } = await setup();
   await expect
     .poll(async () => (await rule())?.options)
-    .toEqual({ cron: '* * * * *', tz: 'UTC' });
+    .toEqual({ cron: '0 3 * * *', tz: 'UTC' });
 });
 
 it('uses the environment schedule independently of the last generated language', async () => {
@@ -57,7 +60,7 @@ it('uses the environment schedule independently of the last generated language',
   await data.importNow('1', 'zh-CN');
   await data.whenIdle();
   expect((await rule())?.options).toEqual({
-    cron: '* * * * *',
+    cron: '30 4 * * *',
     tz: 'Asia/Shanghai',
   });
   expect((await config.read()).schedule).toEqual({
@@ -70,7 +73,7 @@ it('uses the environment schedule independently of the last generated language',
 });
 
 /** The registered daily handler, with background firings stopped so only the simulated minutes run it. */
-async function dailyHandler() {
+async function dailyHandler(name = DEMO_DATA_RESET_JOB) {
   const executor = app.application.container
     .resolve(jobExecutorServiceToken)
     .getScheduleExecutor('@nocobase/app-plugin-demo-mode');
@@ -79,7 +82,7 @@ async function dailyHandler() {
     executor as unknown as {
       handlers: Map<string, ScheduleJob>;
     }
-  ).handlers.get(DEMO_DATA_RESET_JOB)!;
+  ).handlers.get(name)!;
   await executor.shutdown();
   return async (iso: string) => {
     vi.setSystemTime(new Date(iso));
@@ -114,6 +117,50 @@ describe('interrupted operations', () => {
     vi.useRealTimers();
   });
 
+  it('records only the scheduled reset and leaves idle and simultaneous polls out of history', async () => {
+    const { data } = await setup();
+    await data.importNow('1');
+    await data.whenIdle();
+    const jobs = app.application.container.resolve(
+      managedJobExecutorServiceToken,
+    );
+    const executor = jobs.findScheduleExecutor(
+      '@nocobase/app-plugin-demo-mode',
+    )!;
+    const events: string[] = [];
+    jobs.attachScheduleGovernor({
+      onBeforeWrite: async () => ({ enabled: true }),
+      onEvent: async (event) => {
+        events.push(event.jobName);
+      },
+    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const fire = async (name: string, iso: string) => {
+      vi.setSystemTime(new Date(iso));
+      const done = new Promise<void>((resolve, reject) => {
+        const off = executor.subscribe(async (event) => {
+          if (event.jobName !== name || event.name === 'ScheduleStart') return;
+          off();
+          if (event.name === 'ScheduleEnd') resolve();
+          else reject(event.error ?? new Error(event.name));
+        });
+      });
+      await executor.triggerNow(name);
+      await done;
+    };
+    await fire('daily-reset-recovery', '2026-10-21T02:59:00Z');
+    await fire('daily-reset-recovery', '2026-10-21T03:00:00Z');
+    expect(events).toEqual([]);
+    expect(await dailyRow('2026-10-21')).toBeUndefined();
+    await fire(DEMO_DATA_RESET_JOB, '2026-10-21T03:00:00Z');
+    await fire('daily-reset-recovery', '2026-10-21T03:01:00Z');
+    expect(events).toEqual([DEMO_DATA_RESET_JOB, DEMO_DATA_RESET_JOB]);
+    expect(await dailyRow('2026-10-21')).toMatchObject({
+      state: 'succeeded',
+      attempt: 1,
+    });
+  });
+
   it('pauses for a recent interruption and takes over an abandoned daily reset', async () => {
     const { config, data } = await setup();
     const clear = vi.fn(async () => {});
@@ -126,7 +173,7 @@ describe('interrupted operations', () => {
     });
     await data.importNow('1');
     await data.whenIdle();
-    const run = await dailyHandler();
+    const run = await dailyHandler('daily-reset-recovery');
     vi.useFakeTimers({ toFake: ['Date'] });
     // A daily reset claimed its day, then its process stopped mid-operation.
     vi.setSystemTime(new Date('2026-10-21T03:00:00Z'));
