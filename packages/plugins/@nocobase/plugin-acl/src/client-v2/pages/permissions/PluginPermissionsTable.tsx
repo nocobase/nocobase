@@ -109,7 +109,9 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
         ),
         render: (_, record) => {
           const deniedSnippets = getDeniedSnippets(record);
-          const accessible = deniedSnippets.every((snippet) => !snippets.includes(snippet));
+          const accessible = record.aclSnippet
+            ? !snippets.includes(`!${record.aclSnippet}`)
+            : deniedSnippets.every((snippet) => !snippets.includes(snippet));
           return (
             <Checkbox
               checked={accessible}
