@@ -25,14 +25,30 @@ export const LIBRARY_FOLDERS: readonly LibraryFolder[] = [
 export interface LibraryLabel {
   readonly id: string;
   readonly title: string;
-  /** A semantic chart color token, so the dot follows the application's theme. */
+  /** Semantic chart color tokens for the dot and the icon-mode tag, so both follow the application's theme. */
   readonly colorClass: string;
+  readonly textClass: string;
 }
 
 export const LIBRARY_LABELS: readonly LibraryLabel[] = [
-  { id: 'urgent', title: 'libraryLabelUrgent', colorClass: 'bg-chart-1' },
-  { id: 'review', title: 'libraryLabelReview', colorClass: 'bg-chart-2' },
-  { id: 'finance', title: 'libraryLabelFinance', colorClass: 'bg-chart-3' },
+  {
+    id: 'urgent',
+    title: 'libraryLabelUrgent',
+    colorClass: 'bg-chart-1',
+    textClass: 'text-chart-1',
+  },
+  {
+    id: 'review',
+    title: 'libraryLabelReview',
+    colorClass: 'bg-chart-2',
+    textClass: 'text-chart-2',
+  },
+  {
+    id: 'finance',
+    title: 'libraryLabelFinance',
+    colorClass: 'bg-chart-3',
+    textClass: 'text-chart-3',
+  },
 ];
 
 export interface LibraryDocument {
@@ -61,7 +77,7 @@ export function findFolder(
 ): LibraryFolder | undefined {
   for (const folder of folders) {
     if (folder.id === id) return folder;
-    const nested = findFolder(id, folder.children);
+    const nested = findFolder(id, folder.children ?? []);
     if (nested) return nested;
   }
   return undefined;

@@ -138,7 +138,7 @@ export default function LibrarySidebar({
               onPick={closeMobile}
               renderIcon={() =>
                 collapsed ? (
-                  <Tag className='size-4 shrink-0' />
+                  <Tag className={cn('size-4 shrink-0', label.textClass)} />
                 ) : (
                   <span
                     aria-hidden

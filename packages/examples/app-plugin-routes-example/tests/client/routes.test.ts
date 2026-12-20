@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  documentsInFolder,
+  findFolder,
+} from '../../client/pages/library/data.js';
 import routes, { settingsRoutes } from '../../client/routes.js';
 
 describe('client routes', () => {
@@ -70,6 +74,15 @@ describe('client routes', () => {
       'library-label',
     ]);
   }, 30_000);
+});
+
+describe('document library data', () => {
+  it('finds nested and leaf folders and counts the documents below a folder', () => {
+    expect(findFolder('contracts')?.id).toBe('contracts');
+    expect(findFolder('mobile')?.id).toBe('mobile');
+    expect(findFolder('missing')).toBeUndefined();
+    expect(documentsInFolder(findFolder('projects')!)).toHaveLength(3);
+  });
 });
 
 describe('client settings routes', () => {
