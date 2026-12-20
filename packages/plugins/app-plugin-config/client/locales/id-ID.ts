@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const idID: ConfigClientResource = {
   access: {
-    settings: { appearance: 'Antarmuka dan tampilan' },
+    settings: { appearance: 'Tampilan' },
     actions: { read: 'Lihat', manage: 'Ubah' },
   },
   common: { loading: 'Memuat' },
@@ -43,7 +43,7 @@ const idID: ConfigClientResource = {
   save: { saving: 'Menyimpan…', failed: 'Perubahan tidak dapat disimpan.' },
   sections: {
     client: {
-      title: 'Antarmuka dan tampilan',
+      title: 'Tampilan',
       description:
         'Atur nama aplikasi, gambar merek, tampilan bawaan, dan tata letak navigasi.',
     },

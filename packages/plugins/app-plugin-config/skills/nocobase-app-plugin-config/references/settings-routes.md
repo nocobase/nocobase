@@ -1,6 +1,6 @@
 # Serve runtime settings from a plugin's own routes
 
-Own the settings page, its page grant, a resource with action permissions and the routes that read and change the settings. Return only the fields the caller can view. For example, Mailboxes manages mail providers and runtime settings at `/settings/mail`. Interface and appearance handles the application shell and default language at `/settings/appearance`.
+Own the settings page, its page grant, a resource with action permissions and the routes that read and change the settings. Return only the fields the caller can view. For example, Mailboxes manages mail providers and runtime settings at `/settings/mail`. Appearance handles the application shell and default language at `/settings/appearance`.
 
 Use the following methods on the server's `app.config` accessor.
 

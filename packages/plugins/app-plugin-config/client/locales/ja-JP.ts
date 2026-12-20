@@ -2,7 +2,7 @@ import type { ConfigClientResource } from './en-US.js';
 
 const jaJP: ConfigClientResource = {
   access: {
-    settings: { appearance: 'インターフェースと外観' },
+    settings: { appearance: '外観' },
     actions: { read: '表示', manage: '変更' },
   },
   common: { loading: '読み込み中' },
@@ -42,7 +42,7 @@ const jaJP: ConfigClientResource = {
   save: { saving: '保存中…', failed: '変更を保存できませんでした。' },
   sections: {
     client: {
-      title: 'インターフェースと外観',
+      title: '外観',
       description:
         'アプリ名、ブランド画像、既定の外観、ナビゲーションのレイアウトを設定します。',
     },

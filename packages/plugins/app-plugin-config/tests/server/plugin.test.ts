@@ -16,7 +16,7 @@ describe('@nocobase/app-plugin-config', () => {
     });
   });
 
-  it('asks Interface and appearance for a page grant', () => {
+  it('asks Appearance for a page grant', () => {
     expect(
       appearanceRoutes.routes.map(({ path, authz }) => [path, authz]),
     ).toEqual([
@@ -30,7 +30,7 @@ describe('@nocobase/app-plugin-config', () => {
     ]);
   });
 
-  it('uses one short Chinese page name in the menu, breadcrumb, title and permissions', () => {
+  it('uses one short Appearance page name in the menu, breadcrumb, title and permissions', () => {
     const [route] = appearanceRoutes.routes;
     expect([route.navigation?.title, route.breadcrumb?.title]).toEqual([
       'sections.client.title',
@@ -40,6 +40,9 @@ describe('@nocobase/app-plugin-config', () => {
       zhCN.sections.client.title,
       zhCN.access.settings.appearance,
     ]).toEqual(['外观', '外观']);
-    expect(enUS.access.settings.appearance).toBe('Interface and appearance');
+    expect([
+      enUS.sections.client.title,
+      enUS.access.settings.appearance,
+    ]).toEqual(['Appearance', 'Appearance']);
   });
 });

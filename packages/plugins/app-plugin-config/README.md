@@ -4,15 +4,15 @@ Register `@nocobase/app-plugin-config/server` in your server plugin list to keep
 
 ## Changing settings
 
-The plugin serves no route that changes an arbitrary setting. Apart from [Interface and appearance](#interface-and-appearance), a plugin serves its own settings routes, with its own permission, and calls `app.config.update()`, `app.config.toApiError()` and `app.config.requestRestart()` from them; see [settings routes](skills/nocobase-app-plugin-config/references/settings-routes.md). Writes and restart requests are audited with their paths, operations and revisions, never their values; a dry run is not audited.
+The plugin serves no route that changes an arbitrary setting. Apart from [Appearance](#appearance), a plugin serves its own settings routes, with its own permission, and calls `app.config.update()`, `app.config.toApiError()` and `app.config.requestRestart()` from them; see [settings routes](skills/nocobase-app-plugin-config/references/settings-routes.md). Writes and restart requests are audited with their paths, operations and revisions, never their values; a dry run is not audited.
 
 The command line reaches the same store without a running server. By default, `nocobase config set` and `unset` use `--target auto`. Writable, unlocked paths go to the configured store. Other paths go to the deployment YAML, as do all paths when the store is off. Split mixed batches (`CONFIG_MIXED_TARGET`). Use `--target store` to require a store write or reset, and `--target file` to edit the deployment baseline explicitly.
 
 Inspect the result with `config get --explain`, `config list --status customized` or `config status`. The CLI also supports `config store export|import|clear`. See the [configuration Skill](skills/nocobase-app-plugin-config/SKILL.md) for settings routes and recovery steps.
 
-## Interface and appearance
+## Appearance
 
-Register `@nocobase/app-plugin-config/client` with `config()` alongside authentication and authorization to add Interface and appearance (`/settings/appearance`) to the Application & appearance category of System settings. It changes the application's name, logos, color scheme, theme, layout and default language through `GET` and `PATCH /api/config/appearance`. A role opens the page with the `settings.appearance` page grant, sees the settings with `read` on `config.appearance` and changes them with `manage`.
+Register `@nocobase/app-plugin-config/client` with `config()` alongside authentication and authorization to add Appearance (`/settings/appearance`) to the Application & appearance category of System settings. It changes the application's name, logos, color scheme, theme, layout and default language through `GET` and `PATCH /api/config/appearance`. A role opens the page with the `settings.appearance` page grant, sees the settings with `read` on `config.appearance` and changes them with `manage`.
 
 The route accepts its own fields only (`shared/settings.ts`), with the `revision` they were read at; `null` removes a stored value. What can be changed follows the application's `client` and `i18n` configuration declarations: a setting that is not writable, or that an environment variable sets, is shown read-only. A change reaches every page loaded afterwards. The default language does too when the application declares `i18n` with `apply: 'live'`, as the Default template does; with `restart` the page says that it waits for one. It applies to people who chose no language of their own, and never changes a personal choice. Replace the page with a `routeComponentOverrides` entry for `@nocobase/app-plugin-config:appearance`.
 
