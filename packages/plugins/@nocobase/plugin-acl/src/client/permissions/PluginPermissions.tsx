@@ -8,10 +8,10 @@
  */
 
 import { useAPIClient, useApp, useCompile, useRequest } from '@nocobase/client';
+import { useLatest, useUnmountedRef } from 'ahooks';
 import { Checkbox, message, Table, TableProps } from 'antd';
-import React, { useContext, useMemo, useState } from 'react';
+import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { flatMap } from 'lodash';
 import { useStyles } from './style';
 import { RolesManagerContext } from '../RolesManagerProvider';
 import lodash from 'lodash';
@@ -42,42 +42,30 @@ export const PluginPermissions: React.FC<{
 }> = ({ active }) => {
   const app = useApp();
   const { styles } = useStyles();
-  const { role } = useContext(RolesManagerContext);
+  const { role, setRole } = useContext(RolesManagerContext);
+  const currentRoleName = useLatest(role?.name);
+  const unmounted = useUnmountedRef();
   const api = useAPIClient();
   const compile = useCompile();
   const settings = app.pluginSettingsManager.getList(false);
   const allAclSnippets = app.pluginSettingsManager.getAclSnippets();
-  const [snippets, setSnippets] = useState<string[]>(role?.snippets || []);
-  const flatPlugins = useMemo(() => {
-    return flatMap(settings, (item) => {
-      if (item.children) {
-        return [item, ...item.children];
-      } else {
-        return item;
-      }
-    });
-  }, [settings]);
+  const snippets = role?.snippets ?? [];
   const allChecked = snippets.includes('pm.*') && allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
   const { t } = useTranslation();
   const { loading, refresh } = useRequest(
-    {
-      resource: 'roles.snippets',
-      resourceOf: role?.name,
-      action: 'list',
-      params: {
-        paginate: false,
-      },
+    async () => {
+      const { data } = await api.resource('roles.snippets', role.name).list({ paginate: false });
+      return { name: role.name, snippets: data.data };
     },
     {
       ready: !!role && active,
       refreshDeps: [role?.name],
       manual: true,
-      onSuccess(data) {
-        setSnippets(
-          data?.data.filter((v) => {
-            return flatPlugins.find((k) => v.includes(`!${k.aclSnippet}`) || !v.startsWith('!pm.'));
-          }) || [],
-        );
+      onSuccess({ name, snippets }) {
+        // The system switches and the table share the full role, including exclusions for disabled plugins.
+        if (role?.name === name && Array.isArray(snippets)) {
+          setRole({ ...role, snippets });
+        }
       },
     },
   );
@@ -85,6 +73,11 @@ export const PluginPermissions: React.FC<{
     return;
   }
   const resource = api.resource('roles.snippets', role?.name);
+  const afterSave = () => {
+    if (unmounted.current || currentRoleName.current !== role.name) return;
+    refresh();
+    message.success(t('Saved successfully'));
+  };
   const handleChange = async (checked, record) => {
     const childrenKeys = getChildrenKeys(record?.children, []);
     const totalKeys = childrenKeys.concat(record.aclSnippet);
@@ -92,14 +85,12 @@ export const PluginPermissions: React.FC<{
       await resource.remove({
         values: totalKeys.map((v) => '!' + v),
       });
-      refresh();
     } else {
       await resource.add({
         values: totalKeys.map((v) => '!' + v),
       });
-      refresh();
     }
-    message.success(t('Saved successfully'));
+    afterSave();
   };
   return (
     <Table
@@ -136,8 +127,7 @@ export const PluginPermissions: React.FC<{
                         values,
                       });
                     }
-                    refresh();
-                    message.success(t('Saved successfully'));
+                    afterSave();
                   }}
                 />
                 {t('Accessible')}
