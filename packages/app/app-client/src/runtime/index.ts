@@ -222,17 +222,24 @@ export async function resolveAppRuntime(
       headerActions: plugin.headerActions,
     })),
   ]);
-  for (const { name, routeId } of headerActions) {
-    if (routeId === undefined) continue;
-    const route = routesById.get(routeId);
-    const excluded = contributions.excludedRoutes?.get(routeId);
-    if (route?.componentLoader || (!route && excluded === 'page')) continue;
-    throw new Error(
-      route || excluded === 'group'
-        ? `Header action "${name}" cannot target route group "${routeId}".`
-        : `Header action "${name}" references missing route "${routeId}".`,
-    );
-  }
+  // A shortcut to a page must name a page that exists or one the application excluded on purpose.
+  const assertShortcutTargets = (
+    subject: string,
+    entries: readonly { readonly name: string; readonly routeId?: string }[],
+  ): void => {
+    for (const { name, routeId } of entries) {
+      if (routeId === undefined) continue;
+      const route = routesById.get(routeId);
+      const excluded = contributions.excludedRoutes?.get(routeId);
+      if (route?.componentLoader || (!route && excluded === 'page')) continue;
+      throw new Error(
+        route || excluded === 'group'
+          ? `${subject} "${name}" cannot target route group "${routeId}".`
+          : `${subject} "${name}" references missing route "${routeId}".`,
+      );
+    }
+  };
+  assertShortcutTargets('Header action', headerActions);
 
   const userMenuItems = resolveUserMenuItems([
     {
@@ -247,6 +254,7 @@ export async function resolveAppRuntime(
       userMenuItems: plugin.userMenuItems,
     })),
   ]);
+  assertShortcutTargets('User menu item', userMenuItems);
 
   const runtime: AppRuntimeContext = {
     registeredPlugins: Object.freeze(
@@ -288,6 +296,8 @@ export async function resolveAppRuntime(
       applyUserMenuItemOverrides(
         userMenuItems,
         definition.userMenuItemOverrides ?? [],
+      ).filter(
+        ({ routeId }) => routeId === undefined || routesById.has(routeId),
       ),
     ),
     layoutExtensions: resolveLayoutExtensions(

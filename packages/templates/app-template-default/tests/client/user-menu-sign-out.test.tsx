@@ -98,6 +98,36 @@ describe('account menu sign out', () => {
     );
     expect(view.toasts()).toHaveLength(0);
   });
+  it('keeps Sign out disabled when the menu is reopened before the server answers', async () => {
+    let release!: () => void;
+    const answered = new Promise<void>((resolve) => (release = resolve));
+    let signOutRequests = 0;
+    const view = await renderAuthenticatedClient(
+      <AppThemeProvider>
+        <UserMenu />
+      </AppThemeProvider>,
+      {
+        async beforeRequest(request) {
+          if (!request.url.endsWith('/sign-out')) return;
+          signOutRequests += 1;
+          await answered;
+        },
+      },
+    );
+    await signOutFromMenu();
+    await waitFor(() => expect(signOutRequests).toBe(1));
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await openAccountMenu();
+    const pending = await screen.findByRole('menuitem', {
+      name: 'Signing out…',
+    });
+    expect(pending).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(pending);
+    release();
+    await waitFor(() => expect(view.identity().session).toBeNull());
+    expect(signOutRequests).toBe(1);
+    expect(view.toasts()).toHaveLength(0);
+  });
   it('reports a rejected origin without pretending the session ended', async () => {
     const view = await renderAuthenticatedClient(
       <AppThemeProvider>

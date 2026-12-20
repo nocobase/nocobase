@@ -11,7 +11,7 @@ import {
 
 import { EMPTY_ARRAY } from '#lib/constants';
 
-import { matchRouteTree } from './route-navigation.js';
+import { matchRouteTree, routeKey } from './route-navigation.js';
 import { withSettingsShell } from './settings-shell.js';
 
 /* eslint-disable react-refresh/only-export-components -- provider and hooks are intentionally colocated */
@@ -94,6 +94,25 @@ export function useRouteTree(): readonly AppClientRegisteredRoute[] {
 /** Which routes the viewer may open, from the shell's single permission check. */
 export function useRouteAccess(): RouteAccess {
   return useContext(RouteAccessContext);
+}
+
+/**
+ * IDs of the pages the viewer may open, for shortcuts that name a page by `routeId` (header actions and account menu
+ * items). Empty while the permission check runs, so a shortcut never shows before its page is known to be open.
+ */
+export function useAllowedPageIds(): ReadonlySet<string> {
+  const routes = useRouteTree();
+  const { denied, loading } = useRouteAccess();
+  return useMemo(() => {
+    const allowed = new Set<string>();
+    const visit = (route: AppClientRegisteredRoute): void => {
+      if (denied.has(routeKey(route))) return;
+      if (route.componentLoader) allowed.add(route.id);
+      route.children?.forEach(visit);
+    };
+    if (!loading) routes.forEach(visit);
+    return allowed;
+  }, [denied, loading, routes]);
 }
 
 /** Route keys of the System settings pages the main sidebar holds, so `/settings` can skip them. */

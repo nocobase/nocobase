@@ -1,4 +1,11 @@
 import { AppThemeProvider } from '../../client/theme/index.js';
+import {
+  divider,
+  hideItems,
+  remaining,
+  userMenuGroup,
+  userMenuItem,
+} from '@nocobase/app-client';
 import { defineClientPlugin } from '@nocobase/app-client/plugins';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -154,4 +161,124 @@ it('renders plugin user menu items with keyboard navigation and keeps their over
     'Plugin CLI dialog',
   );
   expect(screen.queryByRole('menu')).toBeNull();
+});
+
+it('composes the account menu from configuration, hiding empty groups, stray dividers and unused overlays', async () => {
+  const plugin = defineClientPlugin({
+    packageName: '@test/user-menu-composition',
+    userMenuItems: [
+      {
+        name: 'test.docs',
+        visibility: 'optional',
+        component: () => <DropdownMenuItem>Docs</DropdownMenuItem>,
+      },
+      { name: 'test.empty', component: () => null },
+      {
+        name: 'test.cli',
+        component: () => <DropdownMenuItem>Use CLI</DropdownMenuItem>,
+        overlay: () => <div data-testid='cli-overlay' />,
+      },
+      {
+        name: 'test.hidden',
+        component: () => <DropdownMenuItem>Hidden</DropdownMenuItem>,
+        overlay: () => <div data-testid='hidden-overlay' />,
+      },
+    ],
+  });
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu
+        menu={[
+          userMenuGroup({
+            id: 'help',
+            title: { 'en-US': 'Help', 'zh-CN': '帮助' },
+            children: [userMenuItem('test.docs')],
+          }),
+          divider(),
+          userMenuGroup({
+            id: 'tools',
+            title: { 'en-US': 'Tools' },
+            children: [userMenuItem('test.empty')],
+          }),
+          divider(),
+          remaining(),
+          divider(),
+          userMenuItem('language'),
+          divider(),
+          userMenuItem('signOut'),
+          hideItems('test.hidden', 'theme'),
+        ]}
+      />
+    </AppThemeProvider>,
+    { extraPlugins: [plugin()] },
+  );
+  expect(screen.getByTestId('cli-overlay')).toBeInTheDocument();
+  expect(screen.queryByTestId('hidden-overlay')).toBeNull();
+  const user = userEvent.setup();
+  screen.getByRole('button', { name: 'Open account menu' }).focus();
+  await user.keyboard('{Enter}');
+  const menu = await screen.findByRole('menu');
+  expect(
+    within(menu)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent),
+  ).toEqual([
+    'Docs',
+    'Personal settings',
+    'Use CLI',
+    'LanguageEnglish',
+    'Sign out',
+  ]);
+  expect(within(menu).getByText('Help')).toBeVisible();
+  expect(within(menu).getByText('Tools')).not.toBeVisible();
+  expect(
+    menu.querySelectorAll('[data-user-menu-divider]:not([hidden])'),
+  ).toHaveLength(4);
+});
+
+it('hides a divider left directly below a group title once the entry above it renders nothing', async () => {
+  const plugin = defineClientPlugin({
+    packageName: '@test/user-menu-group-divider',
+    userMenuItems: [
+      { name: 'test.empty', component: () => null },
+      {
+        name: 'test.docs',
+        component: () => <DropdownMenuItem>Docs</DropdownMenuItem>,
+      },
+    ],
+  });
+  await renderAuthenticatedClient(
+    <AppThemeProvider>
+      <UserMenu
+        menu={[
+          userMenuGroup({
+            id: 'help',
+            title: { 'en-US': 'Help' },
+            children: [
+              userMenuItem('test.empty'),
+              divider(),
+              userMenuItem('test.docs'),
+            ],
+          }),
+          divider(),
+          userMenuItem('signOut'),
+        ]}
+      />
+    </AppThemeProvider>,
+    { extraPlugins: [plugin()] },
+  );
+  const user = userEvent.setup();
+  screen.getByRole('button', { name: 'Open account menu' }).focus();
+  await user.keyboard('{Enter}');
+  const menu = await screen.findByRole('menu');
+  const group = menu.querySelector('[data-user-menu-group="help"]');
+  expect(group).not.toBeNull();
+  expect(within(menu).getByText('Help')).toBeVisible();
+  expect(
+    group!.querySelectorAll('[data-user-menu-divider]:not([hidden])'),
+  ).toHaveLength(0);
+  // The line under the name and email and the one between the group and Sign out stay.
+  expect(
+    menu.querySelectorAll('[data-user-menu-divider]:not([hidden])'),
+  ).toHaveLength(2);
 });

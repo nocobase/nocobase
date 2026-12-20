@@ -7,7 +7,8 @@ import {
 
 /**
  * The application's own buttons in the header, left of the account menu, beside those its plugins register. Each is
- * `{ name, order, component, auth?, badge? }`; lower `order` goes further left.
+ * `{ name, order, component, auth?, badge?, placement?, visibility?, routeId? }`; lower `order` goes further left.
+ * Where they appear follows `headerActionsMenu` in `client/config/header-menu.ts`.
  */
 export const headerActions: readonly AppClientHeaderActionDefinition[] =
   defineHeaderActions([]);

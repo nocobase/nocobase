@@ -9,8 +9,23 @@ import {
 } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
+import type { AppClientRegisteredHeaderAction } from '../src/header-actions.js';
+import type { AppClientRegisteredUserMenuItem } from '../src/user-menu-items.js';
 import {
   buildDefaultAppMenu,
+  buildDefaultHeaderActionsMenu,
+  buildDefaultUserMenu,
+  collectHeaderActionItems,
+  collectUserMenuItems,
+  DEFAULT_USER_MENU,
+  headerAction,
+  hideItems,
+  resolveHeaderActionsMenu,
+  resolveUserMenu,
+  userMenuGroup,
+  userMenuItem,
+  type HeaderActionsMenuNode,
+  type UserMenuNode,
   buildDefaultSettingsMenu,
   divider,
   firstSettingsMenuPage,
@@ -445,5 +460,202 @@ describe('@nocobase/app-client menu engine', () => {
     rerender({ selected: reportsKey });
     expect(result.current.isFolded('ops')).toBe(false);
     expect(result.current.isFolded('main')).toBe(true);
+  });
+});
+
+describe('header actions and account menu composition', () => {
+  const NoComponent = () => null;
+  const action = (
+    name: string,
+    extra: Partial<AppClientRegisteredHeaderAction> = {},
+  ): AppClientRegisteredHeaderAction => ({
+    name,
+    order: 0,
+    component: NoComponent,
+    auth: 'required',
+    packageName: '@example/app',
+    source: 'application',
+    ...extra,
+  });
+  const entry = (
+    name: string,
+    extra: Partial<AppClientRegisteredUserMenuItem> = {},
+  ): AppClientRegisteredUserMenuItem => ({
+    name,
+    order: 0,
+    component: NoComponent,
+    packageName: '@example/app',
+    source: 'application',
+    ...extra,
+  });
+  const headerShape = (nodes: readonly HeaderActionsMenuNode[]) =>
+    nodes.map((node) =>
+      node.kind === 'divider'
+        ? '|'
+        : node.action.placement
+          ? `${node.id}:${node.action.placement}`
+          : node.id,
+    );
+  const userShape = (nodes: readonly UserMenuNode[]): unknown[] =>
+    nodes.map((node) =>
+      node.kind === 'divider'
+        ? '-'
+        : node.kind === 'group'
+          ? { [node.id]: userShape(node.children) }
+          : node.id,
+    );
+
+  const actions = [
+    action('inbox'),
+    action('agent', { placement: 'beforeAccount' }),
+    action('tasks', { visibility: 'optional' }),
+    action('systemSettings', { visibility: 'optional' }),
+  ];
+
+  it('keeps every default header action in order without a configuration and shows none for an empty one', () => {
+    expect(headerShape(resolveHeaderActionsMenu(actions))).toEqual([
+      'inbox',
+      'agent:beforeAccount',
+    ]);
+    expect(headerShape(buildDefaultHeaderActionsMenu(actions))).toEqual([
+      'inbox',
+      'agent:beforeAccount',
+    ]);
+    expect(resolveHeaderActionsMenu(actions, [])).toEqual([]);
+  });
+
+  it('places, hides and pulls in header actions by name with dividers and placement overrides', () => {
+    const nodes = resolveHeaderActionsMenu(actions, [
+      divider(),
+      headerAction('systemSettings'),
+      headerAction('unknown'),
+      divider(),
+      divider(),
+      headerAction('agent', { placement: 'auto' }),
+      headerAction('systemSettings', { placement: 'beforeAccount' }),
+      remaining(),
+      hideItems('inbox'),
+      divider(),
+    ]);
+    expect(headerShape(nodes)).toEqual(['systemSettings', '|', 'agent:auto']);
+    // The action itself is not changed by a placement override.
+    expect(actions[1]?.placement).toBe('beforeAccount');
+    expect(
+      collectHeaderActionItems(nodes).map(({ name, placement }) => [
+        name,
+        placement,
+      ]),
+    ).toEqual([
+      ['systemSettings', undefined],
+      ['agent', 'auto'],
+    ]);
+    // A configuration built from the defaults, as plain JSON.
+    const fromDefaults = resolveHeaderActionsMenu(actions, ({ defaults }) => [
+      headerAction('tasks'),
+      divider('tools'),
+      ...defaults.flatMap((node) =>
+        node.kind === 'item' ? [headerAction(node.id)] : [],
+      ),
+    ]);
+    expect(headerShape(fromDefaults)).toEqual([
+      'tasks',
+      '|',
+      'inbox',
+      'agent:beforeAccount',
+    ]);
+    expect(
+      JSON.parse(
+        JSON.stringify([headerAction('agent', { placement: 'auto' })]),
+      ),
+    ).toEqual([{ kind: 'item', name: 'agent', placement: 'auto' }]);
+  });
+
+  const items = [
+    entry('personalSettings'),
+    entry('agents.cli'),
+    entry('docs', { visibility: 'optional' }),
+    entry('language'),
+    entry('theme'),
+    entry('signOut'),
+  ];
+
+  it('builds the default account menu around the registered items', () => {
+    expect(userShape(resolveUserMenu(items))).toEqual([
+      'personalSettings',
+      'agents.cli',
+      'language',
+      'theme',
+      '-',
+      'signOut',
+    ]);
+    expect(userShape(buildDefaultUserMenu(items.slice(1, 3)))).toEqual([
+      'agents.cli',
+    ]);
+    expect(resolveUserMenu(items, [])).toEqual([]);
+    expect(DEFAULT_USER_MENU.map((spec) => spec.kind)).toEqual([
+      'item',
+      'remaining',
+      'item',
+      'item',
+      'divider',
+      'item',
+    ]);
+  });
+
+  it('composes account menu groups, drops empty ones and stray dividers, and collects the shown items', () => {
+    const nodes = resolveUserMenu(items, [
+      userMenuGroup({
+        id: 'help',
+        title: { 'en-US': 'Help', 'zh-CN': '帮助' },
+        children: [userMenuItem('docs'), userMenuItem('agents.cli')],
+      }),
+      divider(),
+      userMenuGroup({
+        id: 'empty',
+        title: 'Empty',
+        children: [divider(), userMenuItem('missing'), divider()],
+      }),
+      divider(),
+      userMenuGroup({
+        id: 'nested',
+        title: 'Nested',
+        children: [
+          // @ts-expect-error groups nest one level only
+          userMenuGroup({ id: 'deep', title: 'Deep', children: [remaining()] }),
+        ],
+      }),
+      remaining(),
+      userMenuItem('agents.cli'),
+      hideItems(['theme', 'personalSettings']),
+      divider(),
+      userMenuItem('signOut'),
+    ]);
+    expect(userShape(nodes)).toEqual([
+      { help: ['docs', 'agents.cli'] },
+      '-',
+      'language',
+      '-',
+      'signOut',
+    ]);
+    expect(collectUserMenuItems(nodes).map(({ name }) => name)).toEqual([
+      'docs',
+      'agents.cli',
+      'language',
+      'signOut',
+    ]);
+    const [help] = nodes;
+    expect(help).toMatchObject({
+      kind: 'group',
+      title: { 'en-US': 'Help', 'zh-CN': '帮助' },
+    });
+    expect(
+      resolveUserMenu(items, ({ defaults }) =>
+        defaults.flatMap((node) =>
+          node.kind === 'item' && node.id !== 'theme'
+            ? [userMenuItem(node.id)]
+            : [],
+        ),
+      ).map(({ id }) => id),
+    ).toEqual(['personalSettings', 'agents.cli', 'language', 'signOut']);
   });
 });

@@ -1,6 +1,9 @@
 import type { ComponentType } from 'react';
 
-import type { AppClientContributionSource } from './plugins.js';
+import type {
+  AppClientContributionSource,
+  AppClientNavigationVisibility,
+} from './plugins.js';
 
 const HEADER_ACTION_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
 
@@ -61,6 +64,11 @@ export interface AppClientHeaderActionDefinition {
   readonly routeId?: string;
   /** The count on the button's corner. */
   readonly badge?: AppClientBadgeHook;
+  /**
+   * `default` (the default) shows the action in the default header and in `remaining()`; `optional` shows it only
+   * where the application's `headerActionsMenu` names it with `headerAction(name)`.
+   */
+  readonly visibility?: AppClientNavigationVisibility;
 }
 
 export interface AppClientRegisteredHeaderAction {
@@ -69,6 +77,8 @@ export interface AppClientRegisteredHeaderAction {
   readonly placement?: HeaderActionPlacement;
   readonly component: ComponentType;
   readonly auth: 'required' | 'optional';
+  /** Set only for `optional` actions; absent means `default`. */
+  readonly visibility?: AppClientNavigationVisibility;
   readonly badge?: AppClientBadgeHook;
   readonly routeId?: string;
   readonly packageName: string;
@@ -118,6 +128,7 @@ export function defineHeaderActions(
       assertOrder(action.order, name);
       assertPlacement(action.placement, name);
       assertBadge(action.badge, name);
+      assertVisibility(action.visibility, `Header action "${name}"`);
       const routeId = action.routeId?.trim();
       if (action.routeId !== undefined && !routeId)
         throw new Error(`Header action "${name}" routeId must not be empty.`);
@@ -199,6 +210,9 @@ export function resolveHeaderActions(
           ...(action.placement ? { placement: action.placement } : {}),
           component: action.component,
           auth: action.auth ?? 'required',
+          ...(action.visibility === 'optional'
+            ? { visibility: 'optional' as const }
+            : {}),
           ...(routeId ? { routeId } : {}),
           ...(action.badge ? { badge: action.badge } : {}),
           packageName: contribution.packageName,
@@ -274,6 +288,16 @@ function assertPlacement(placement: unknown, name: string): void {
     placement !== 'beforeAccount'
   )
     throw new Error(`Header action "${name}" has an unsupported placement.`);
+}
+
+/** Throws unless `visibility` is omitted, `default` or `optional`; `subject` names the entry in the message. */
+export function assertVisibility(visibility: unknown, subject: string): void {
+  if (
+    visibility !== undefined &&
+    visibility !== 'default' &&
+    visibility !== 'optional'
+  )
+    throw new Error(`${subject} visibility must be "default" or "optional".`);
 }
 
 function assertOrder(order: unknown, name: string): void {

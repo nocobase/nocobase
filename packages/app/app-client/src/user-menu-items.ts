@@ -1,6 +1,10 @@
 import type { ComponentType } from 'react';
 
-import type { AppClientContributionSource } from './plugins.js';
+import { assertVisibility } from './header-actions.js';
+import type {
+  AppClientContributionSource,
+  AppClientNavigationVisibility,
+} from './plugins.js';
 
 const USER_MENU_ITEM_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i;
 
@@ -11,7 +15,8 @@ export interface AppClientUserMenuItemProps {
 }
 
 /**
- * An entry in the signed-in account dropdown menu, below Personal settings and above Language/Theme.
+ * An entry in the signed-in account dropdown menu, by default below Personal settings and above Language/Theme; the
+ * application's `userMenu` configuration may place it elsewhere.
  *
  * The item's `component` may return `null` when unavailable for the current viewer. Provide `overlay` when the item
  * opens a dialog or sheet so the overlay stays mounted outside the dropdown content after the menu closes.
@@ -25,8 +30,22 @@ export interface AppClientUserMenuItemDefinition {
   readonly order?: number;
   /** Menu item rendered inside the dropdown menu content. */
   readonly component: ComponentType<AppClientUserMenuItemProps>;
-  /** Optional overlay rendered beside the dropdown menu so dialogs survive menu dismissal. */
+  /**
+   * Optional overlay rendered beside the dropdown menu so dialogs survive menu dismissal. The shell mounts it only
+   * while the item is part of the resolved account menu.
+   */
   readonly overlay?: ComponentType;
+  /**
+   * `default` (the default) shows the item in the default account menu and in `remaining()`; `optional` shows it only
+   * where the application's `userMenu` names it with `userMenuItem(name)`.
+   */
+  readonly visibility?: AppClientNavigationVisibility;
+  /**
+   * The page the item opens: `app:<routeName>` for a host application page or a package-qualified ID for a plugin
+   * page. Excluding the target page hides the item, and the shell checks page access before rendering it. Unknown IDs
+   * and route groups fail during runtime setup.
+   */
+  readonly routeId?: string;
 }
 
 export interface AppClientRegisteredUserMenuItem {
@@ -34,6 +53,10 @@ export interface AppClientRegisteredUserMenuItem {
   readonly order: number;
   readonly component: ComponentType<AppClientUserMenuItemProps>;
   readonly overlay?: ComponentType;
+  /** Set only for `optional` items; absent means `default`. */
+  readonly visibility?: AppClientNavigationVisibility;
+  /** The page the item opens, with `app:` expanded to the application's package name. */
+  readonly routeId?: string;
   readonly packageName: string;
   readonly source: AppClientContributionSource;
 }
@@ -70,7 +93,11 @@ export function defineUserMenuItems(
           `User menu item "${name}" overlay must be a component.`,
         );
       assertOrder(item.order, name);
-      return Object.freeze({ ...item, name });
+      assertVisibility(item.visibility, `User menu item "${name}"`);
+      const routeId = item.routeId?.trim();
+      if (item.routeId !== undefined && !routeId)
+        throw new Error(`User menu item "${name}" routeId must not be empty.`);
+      return Object.freeze({ ...item, name, ...(routeId ? { routeId } : {}) });
     }),
   );
 }
@@ -122,6 +149,7 @@ export function resolveUserMenuItems(
     readonly userMenuItems?: readonly AppClientUserMenuItemDefinition[];
   }[],
 ): readonly AppClientRegisteredUserMenuItem[] {
+  const host = contributions.find(({ source }) => source === 'application');
   const byName = new Map<string, AppClientRegisteredUserMenuItem>();
   for (const contribution of contributions)
     for (const item of defineUserMenuItems(contribution.userMenuItems ?? [])) {
@@ -130,6 +158,10 @@ export function resolveUserMenuItems(
         throw new Error(
           `User menu item "${item.name}" from "${contribution.packageName}" is already registered by "${previous.packageName}".`,
         );
+      const routeId =
+        host && item.routeId?.startsWith('app:')
+          ? host.packageName + item.routeId.slice('app'.length)
+          : item.routeId;
       byName.set(
         item.name,
         Object.freeze({
@@ -137,6 +169,10 @@ export function resolveUserMenuItems(
           order: item.order ?? 0,
           component: item.component,
           ...(item.overlay ? { overlay: item.overlay } : {}),
+          ...(item.visibility === 'optional'
+            ? { visibility: 'optional' as const }
+            : {}),
+          ...(routeId ? { routeId } : {}),
           packageName: contribution.packageName,
           source: contribution.source,
         }),

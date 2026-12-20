@@ -160,6 +160,37 @@ function: Application shell and plugin inventory
     "key": "application.optional-pages-all-menus",
     "title": "An application shows an optional page only where a menu names it",
     "expected": "A page declared as optional stays out of the main sidebar, the System settings menu and the personal settings menu, even where remaining() fills in the other pages, and appears in each of them as soon as that menu names it with item."
+  },
+  {
+    "key": "application.header-menu-default",
+    "title": "A user sees the unchanged header and account menu without a header menu configuration",
+    "expected": "With headerActionsMenu and userMenu left undefined, the header shows the registered buttons in their usual order with System settings last when systemSettings.entry is header and absent when it is sidebar, and the account menu shows the name and email, Personal settings, the plugin entries, Language, Theme, a divider and Sign out, as before."
+  },
+  {
+    "key": "application.header-actions-composition",
+    "title": "An application arranges the header buttons with headerActionsMenu",
+    "expected": "With headerActionsMenu set in client/config/header-menu.ts, the header shows the named buttons in the configured order, a vertical line where a divider sits between two shown buttons and none at either end or twice in a row, leaves out buttons named by hideItems, adds the other default buttons where remaining() sits, shows an optional button or System settings only when named, keeps a button given placement beforeAccount next to the account menu, and keeps the account menu last."
+  },
+  {
+    "key": "application.header-actions-phone",
+    "title": "A phone user opens the composed header buttons folded into More",
+    "expected": "On a 390px phone the composed header keeps one line, the extra buttons move into More with their badge counts added on the More button, the More popover shows only the buttons without any vertical lines, and no line is left dangling beside More or the account menu."
+  },
+  {
+    "key": "application.user-menu-composition",
+    "title": "An application arranges the account menu with userMenu",
+    "expected": "With userMenu set in client/config/header-menu.ts, the account menu shows the configured entries in order below the name and email, titled groups whose label follows the interface language, dividers only between shown entries, leaves out entries named by hideItems, adds the other entries where remaining() sits and shows an optional entry only when named; a group or divider left empty because its entries show nothing for this user, such as Language with one language, does not appear."
+  },
+  {
+    "key": "application.user-menu-registered-items",
+    "title": "An application adds and replaces account menu entries in client/user-menu.ts",
+    "expected": "An entry registered in client/user-menu.ts appears in the account menu where userMenu places it and opens its dialog, which stays open after the menu closes; an override hides or replaces a plugin's entry by name; an entry linked to an excluded page does not show."
+  },
+  {
+    "key": "application.header-menu-page-access",
+    "title": "Users with and without access to a page see its header button and account menu entry accordingly",
+    "expected": "For a header button and an account menu entry linked to the same page, a user allowed to open that page sees both and reaches the page from each, while a user without access sees neither, and the dividers around them close up so no line is left at either end or twice in a row.",
+    "permission": true
   }
 ]
 ```

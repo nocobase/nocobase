@@ -324,10 +324,15 @@ export function AppLayout({
                     suppressSettingsArea={promotedToAppMenu}
                   />
                 </div>
+                {/* System settings is the built-in `systemSettings` header action: shown by default with
+                  `entry: header`, otherwise only where `headerActionsMenu` names it. */}
                 <HeaderActions
                   systemSettings={
-                    systemSettings.entry === 'header' &&
-                    settingsEntry.length > 0
+                    settingsEntry.length === 0
+                      ? false
+                      : systemSettings.entry === 'header'
+                        ? 'default'
+                        : 'optional'
                   }
                 />
               </LayoutHeader>

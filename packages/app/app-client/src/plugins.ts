@@ -438,7 +438,7 @@ export interface AppClientAppRoutesContribution {
 export interface AppClientRouteContributionOptions {
   /**
    * Leaves the routes out, the way `excludedRouteIds` does: their paths stay free for the application, and route
-   * component overrides and header actions that target them are dropped instead of failing. A plugin uses it for an
+   * component overrides, header actions and user menu items that target them are dropped instead of failing. A plugin uses it for an
    * option that turns off its own pages, such as `agents({ chatRoutes: false })`.
    */
   readonly disabled?: boolean;
@@ -2348,3 +2348,14 @@ export {
   type AppClientHeaderActions,
   type AppClientRegisteredHeaderAction,
 } from './header-actions.js';
+export {
+  applyUserMenuItemOverrides,
+  defineUserMenuItemOverrides,
+  defineUserMenuItems,
+  resolveUserMenuItems,
+  type AppClientRegisteredUserMenuItem,
+  type AppClientUserMenuItemDefinition,
+  type AppClientUserMenuItemOverride,
+  type AppClientUserMenuItemProps,
+  type AppClientUserMenuItems,
+} from './user-menu-items.js';
