@@ -125,6 +125,28 @@ function: Mailbox and message management
     "expected": "Team mailboxes lists and opens the member's synchronized mail without the unsent draft or its attachments, and shows none of the member's notes, to-dos or labels.",
     "permission": true,
     "requires": ["mail"]
+  },
+  {
+    "key": "mail-inbox.route-sidebar",
+    "title": "A user opens Mail from another page",
+    "expected": "The application's sidebar turns into the Mail navigation with Back, Compose, the account picker, folders and labels, and Team mailboxes, Mail settings and Mail administration in its footer for the people allowed to open them; the page shows only the message list and the conversation. Picking a folder or label from Team mailboxes or Mail settings returns to the list without a full reload, collapsed the sidebar shows icons with tooltips, on a phone the drawer closes after the pick, and Back returns to the page Mail was opened from.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.team-only-landing",
+    "title": "A compliance reviewer who may only read Team mailboxes opens Mail",
+    "expected": "Mail opens on Team mailboxes; the sidebar shows no Compose, folders, labels or Mail settings.",
+    "permission": true
+  },
+  {
+    "key": "mail-inbox.header-button",
+    "title": "A user opens Mail from the header button",
+    "expected": "The Mail button beside the account menu shows the unread count and opens Mail; an application that turns it off or leaves out the Mail workspace shows no button."
+  },
+  {
+    "key": "mail-inbox.lazy-navigation",
+    "title": "A user works on other pages without opening Mail",
+    "expected": "No mailbox list, folder or label request is sent until the user opens a Mail page."
   }
 ]
 ```

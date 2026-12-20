@@ -1058,7 +1058,10 @@ export function MailWorkspaceView({
                   accounts={accounts}
                   accountId={accountId}
                   selectedMessage={selectedFullMessage}
-                  reload={() => setReloadVersion((version) => version + 1)}
+                  reload={() => {
+                    navigation.reload(false);
+                    setReloadVersion((version) => version + 1);
+                  }}
                 />
               </MailSlotBoundary>
             ))}

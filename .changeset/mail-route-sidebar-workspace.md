@@ -1,0 +1,7 @@
+---
+'@nocobase/app-plugin-mail': minor
+'@nocobase/app-template-default': patch
+'@nocobase/app-plugin-mail-example': patch
+---
+
+Turn Mail into a workspace with its own sidebar. Inside `/mail` the application's sidebar now draws the Mail navigation (Back, Compose, the account picker, folders and labels, folded to icons with tooltips when the sidebar is collapsed and closing the phone drawer after a pick), with Team mailboxes, Mail settings and Mail administration in its footer for the people allowed to open them, and the workspace shows only the message list and the conversation. My mailboxes moves out of personal settings to Mail settings at `/mail/accounts`, which carries a mark while an account must be reconnected; `/me/mail` redirects there keeping its query and hash, and `mail.oauthReturnUrl` now defaults to `/mail/accounts`. A person who may only read Team mailboxes opens Mail on Team mailboxes. The Mail navigation, its counts and the composer are shared across the Mail pages by a React provider that sends no request outside them, and changes made in Mail settings show in the sidebar at once. A new header button opens Mail with the unread count; `mail({ headerAction: false })` leaves it out, and `workspaceRoutes: false` leaves out the workspace, the redirect and the button. `MailWorkspaceView` and the exported pages keep their own navigation when embedded elsewhere, and the `reload` a workspace action receives now reloads the accounts too. The Default template's configuration example and the Mail example's README describe the new places.

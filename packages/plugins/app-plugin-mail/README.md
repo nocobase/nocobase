@@ -50,24 +50,27 @@ Within a major version, existing public exports, required props, request fields,
 
 ## Pages
 
-Set `workspaceRoutes: false` to omit both business pages. The existing mail navigation options continue to control their menu entries.
+Set `workspaceRoutes: false` to omit the Mail workspace with the pages inside it, the former `/me/mail` address and the header button; System settings › Mailboxes stays.
 
-The client plugin registers four pages, each replaceable as a whole by route name with the application's `routeComponentOverrides`:
+The client plugin registers these pages, each replaceable as a whole by route name with the application's `routeComponentOverrides`:
 
-| Route name     | Path             | Where                                           | Requires                         |
-| -------------- | ---------------- | ----------------------------------------------- | -------------------------------- |
-| `mail`         | `/mail`          | Navigation **Mailboxes**, with the unread count | `page` `mail.workspace` `access` |
-| `mailTeam`     | `/mail/team`     | Navigation **Team mailboxes**                   | `page` `mail.team` `access`      |
-| `mailAccounts` | `/me/mail`       | Personal settings › Integrations › My mailboxes | `mail.workspace` `use`           |
-| `mailSettings` | `/settings/mail` | System settings › Communications › Mailboxes    | `page` `settings.mail` `access`  |
+| Route name           | Path             | Where                                                                                                  | Requires                                                        |
+| -------------------- | ---------------- | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `mail`               | `/mail`          | Navigation **Mailboxes**, with the unread count                                                        | `page` `mail.workspace` `access` or `page` `mail.team` `access` |
+| `mailTeam`           | `/mail/team`     | **Team mailboxes**, in the Mail sidebar's footer                                                       | `page` `mail.team` `access`                                     |
+| `mailAccounts`       | `/mail/accounts` | **Mail settings**, in the Mail sidebar's footer                                                        | `mail.workspace` `use`                                          |
+| `mailAccountsLegacy` | `/me/mail`       | Hidden; redirects to `/mail/accounts` with its query and hash                                          | `mail.workspace` `use`                                          |
+| `mailSettings`       | `/settings/mail` | System settings › Communications › Mailboxes, and **Mail administration** in the Mail sidebar's footer | `page` `settings.mail` `access`                                 |
 
-`mail({ routes: { mail: { order, parent }, mailTeam: false } })` moves a navigation entry or leaves it out of the menu; the page and its permission remain. The workspace links to the personal My mailboxes page to connect or reconnect an account, and marks accounts whose authorization has lapsed. Team mailboxes lists every member's synchronized mail by member, account, address or `@domain` and keyword; opening a message never marks it read and offers no reply. The Mailboxes settings page manages Providers and shows every account's status, every sync and send log, and the runtime configuration with where each value comes from; it never shows a subject, body or secret.
+Inside `/mail` the application's sidebar draws the Mail navigation (`route.sidebar.contentLoader`): Back, Compose, the account picker, the folders and labels, and in its footer Team mailboxes, Mail settings and Mail administration, each shown to the people its permission admits. The workspace itself then shows only the message list and the conversation; embedded on its own, or with that sidebar turned off in the application's `sidebarMenus`, it keeps its own navigation column. The navigation, its counts and the composer are shared by the Mail pages through the plugin's React provider, which loads nothing outside `/mail`. A person who may only read Team mailboxes opens `/mail` on Team mailboxes. Mail settings carries a mark while an account must be reconnected.
 
-`mail.oauthReturnUrl` defaults to the personal My mailboxes page (`/me/mail`), so a person returns there after connecting Gmail or Microsoft 365. An application that leaves out or moves that page configures `mail.oauthReturnUrl` to its own. `MailWorkspacePage` and `MailAccountsPage` remain exported from `/client` for applications composing their own pages. They are lazy components, so render them as a route component or inside a React `Suspense` boundary; their props, including `accountsHref`, `headerActions` and `templateVariables`, still work and are combined with what is registered through the extension points below. Production startup warns once when the effective return URL targets the legacy `/dev/mail/accounts` destination.
+`mail({ headerAction: false })` leaves out the Mail button with the unread count beside the account menu; it follows `workspaceRoutes` by default. `mail({ routes: { mail: { order, parent }, mailTeam: false } })` moves the navigation entry or leaves it out of the menu; the page and its permission remain. Team mailboxes lists every member's synchronized mail by member, account, address or `@domain` and keyword; opening a message never marks it read and offers no reply. The Mailboxes settings page manages Providers and shows every account's status, every sync and send log, and the runtime configuration with where each value comes from; it never shows a subject, body or secret.
+
+`mail.oauthReturnUrl` defaults to Mail settings (`/mail/accounts`), so a person returns there after connecting Gmail or Microsoft 365; a deployment still returning to `/me/mail` arrives there too. An application that leaves out or moves that page configures `mail.oauthReturnUrl` to its own. `MailWorkspacePage` and `MailAccountsPage` remain exported from `/client` for applications composing their own pages. They are lazy components, so render them as a route component or inside a React `Suspense` boundary; their props, including `accountsHref`, `headerActions` and `templateVariables`, still work and are combined with what is registered through the extension points below. Production startup warns once when the effective return URL targets the legacy `/dev/mail/accounts` destination.
 
 ## Permissions
 
-Page permissions control navigation. Each API checks its own action before validating input. Personal settings under `/api/me/mail` use the authenticated user's identity, require `mail.workspace/use`, and require a sign-in session for writes. Without that grant a user neither sees the My mailboxes page nor can connect accounts or manage folders, identities, signatures, templates and labels.
+Page permissions control navigation. Each API checks its own action before validating input. Personal settings under `/api/me/mail` use the authenticated user's identity, require `mail.workspace/use`, and require a sign-in session for writes. Without that grant a user neither sees Mail settings nor can connect accounts or manage folders, identities, signatures, templates and labels.
 
 | Resource         | Action    | Allows                                                                                                  |
 | ---------------- | --------- | ------------------------------------------------------------------------------------------------------- |

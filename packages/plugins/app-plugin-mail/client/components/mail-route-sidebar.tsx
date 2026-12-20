@@ -55,6 +55,7 @@ export default function MailRouteSidebar({
     <MailboxSidebar
       variant='route'
       collapsed={collapsed}
+      showSelection={pathname === MAIL_PAGE_PATH}
       accountId={accountId}
       accounts={accounts}
       customLabels={customLabels}

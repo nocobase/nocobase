@@ -1,6 +1,6 @@
 # Client integration
 
-Set `workspaceRoutes: false` to omit the Mail and Team mailboxes business pages.
+Set `workspaceRoutes: false` to omit the Mail workspace and the pages inside it (`/mail`, `/mail/team`, `/mail/accounts`), the former `/me/mail` address and the header button. `headerAction: false` keeps the workspace but leaves out the Mail button with the unread count beside the account menu.
 
 See the [public API inventory](public-api.md) for the exact package entries, exported Client methods, component props and Server extension contracts.
 
@@ -10,9 +10,9 @@ Register the Mail Client plugin before rendering its UI. Use `MailWorkspacePage`
 
 Use the application's client services and permission context. `useMailClient()` resolves the application-owned client in React; `app.services.resolve(mailClientToken)` does so elsewhere. Use the Mail translation namespace for application-owned copy that reuses Mail translation keys. Follow the target application's routing and theme conventions for new pages.
 
-The plugin registers four pages: `mail` (`/mail`, the workspace, with the unread count in the navigation), `mailTeam` (`/mail/team`, Team mailboxes), `mailAccounts` (`/me/mail`, Personal settings › Integrations › My mailboxes) and `mailSettings` (`/settings/mail`, System settings › Communications › Mailboxes). `mail`, `mailTeam` and `mailSettings` use `MAIL_PAGES` for navigation and `MAIL_ACCESS` for action checks. `mailAccounts` declares `authz: MAIL_ACCESS.workspace`: only people granted `mail.workspace/use` see My mailboxes, and every `/api/me/mail` route it calls checks the same action, with a sign-in session for writes. Without that grant a user cannot connect accounts or manage signatures, templates and labels. By default `mail` and `mailTeam` declare `navigation.visibility: 'optional'` so they stay out of a blank application's sidebar until the application places them in `client/config/app-menu.ts` with `item('@nocobase/app-plugin-mail:mail')` or `item('@nocobase/app-plugin-mail:mailTeam')`; `mail({ routes: { mail: { order, parent }, mailTeam: false } })` also remains supported for explicit plugin-level placement or removal, and `routeComponentOverrides` replaces a page as a whole by its route name. Do not register application pages that duplicate them.
+The plugin registers the Mail workspace `mail` (`/mail`, with the unread count in the navigation) and inside it `mailTeam` (`/mail/team`, Team mailboxes) and `mailAccounts` (`/mail/accounts`, Mail settings), all with `layout: 'fullWidth'`, plus `mailSettings` (`/settings/mail`, System settings › Communications › Mailboxes) and the hidden personal settings address `mailAccountsLegacy` (`/me/mail`), which redirects to `/mail/accounts` keeping its query and hash. `mail` declares a route sidebar: its `contentLoader` draws Compose, the account picker, folders and labels from the navigation the plugin's React provider shares with the Mail pages (loaded only on `/mail` pages), and its `footerItems` link Team mailboxes, Mail settings and Mail administration (`mailSettings`), each shown only to viewers that route's `authz` admits. `MailWorkspaceView` hides its own navigation column when that sidebar draws it (`useRouteSidebarActive()`), and keeps it when embedded elsewhere or when the application turns the sidebar off. `mail` admits `MAIL_PAGES.workspace` or `MAIL_PAGES.team`; a person with only Team mailboxes lands on `/mail/team`. `mailTeam` and `mailSettings` use `MAIL_PAGES` for navigation and `MAIL_ACCESS` for action checks. `mailAccounts` declares `authz: MAIL_ACCESS.workspace`: only people granted `mail.workspace/use` see Mail settings, and every `/api/me/mail` route it calls checks the same action, with a sign-in session for writes. Without that grant a user cannot connect accounts or manage signatures, templates and labels. By default `mail` declares `navigation.visibility: 'optional'` so it stays out of a blank application's sidebar until the application places it in `client/config/app-menu.ts` with `item('@nocobase/app-plugin-mail:mail')`; `mail({ routes: { mail: { order, parent }, mailTeam: false } })` also remains supported for explicit plugin-level placement or removal, and `routeComponentOverrides` replaces a page as a whole by its route name. Do not register application pages that duplicate them.
 
-`mail.oauthReturnUrl` defaults to `/me/mail`, the plugin's My mailboxes page, which reads the `mailAuthorization` result and reloads the accounts. Configure it only when the application replaces or leaves out that page; see [OAuth callback and return page](configuration-and-accounts.md#oauth-callback-and-return-page).
+`mail.oauthReturnUrl` defaults to `/mail/accounts`, the plugin's Mail settings page inside the Mail workspace, which reads the `mailAuthorization` result and reloads the accounts. Configure it only when the application replaces or leaves out that page; see [OAuth callback and return page](configuration-and-accounts.md#oauth-callback-and-return-page).
 
 ### Extension points
 
@@ -44,12 +44,12 @@ mail.composer.onComplete.add((result, rejected, error, details) =>
 
 ```tsx
 <MailWorkspacePage
-  accountsHref='/me/mail'
+  accountsHref='/mail/accounts'
   headerActions={<a href={resolveAppUrl('/mail/logs')}>Mail logs</a>}
 />
 ```
 
-Import `resolveAppUrl` from `@nocobase/app-client` for application-owned links. `accountsHref` excludes the deployment prefix. With no usable accounts the workspace displays Connect mail account; with accounts it retains My mailboxes in the header. If the property is omitted, neither link is invented. `headerActions` appends React content after the built-in controls, alongside the registered `workspaceActions`.
+Import `resolveAppUrl` from `@nocobase/app-client` for application-owned links. `accountsHref` excludes the deployment prefix. With no usable accounts the workspace displays Connect mail account; with accounts it retains a Mail settings link in the header. If the property is omitted, neither link is invented. `headerActions` appends React content after the built-in controls, alongside the registered `workspaceActions`.
 
 ## Business records and templates
 

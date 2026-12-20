@@ -95,6 +95,8 @@ export interface MailboxSidebarProps {
   readonly variant?: 'pane' | 'route';
   /** In the route sidebar's desktop icon mode: icons with their names as tooltips, without the account picker or headings. */
   readonly collapsed?: boolean;
+  /** Marks the chosen view; the route sidebar shows none while another Mail page is open. Defaults to true. */
+  readonly showSelection?: boolean;
 }
 
 const folderIcons: Readonly<Record<KnownMailFolderType, LucideIcon>> = {
@@ -127,6 +129,7 @@ export function MailboxSidebar({
   composeDisabled,
   variant = 'pane',
   collapsed = false,
+  showSelection = true,
 }: MailboxSidebarProps): ReactElement {
   const route = variant === 'route';
   // Icons only, in the desktop icon mode of the route sidebar.
@@ -168,7 +171,7 @@ export function MailboxSidebar({
     return (
       <SidebarButton
         accountLabel={ownerAccountLabel}
-        active={selected}
+        active={showSelection && selected}
         count={count}
         iconOnly={iconOnly}
         route={route}
@@ -266,7 +269,9 @@ export function MailboxSidebar({
             )
           : null}
         <SidebarButton
-          active={!folderId && !labelId && smartView === 'unread'}
+          active={
+            showSelection && !folderId && !labelId && smartView === 'unread'
+          }
           count={counts?.unread}
           iconOnly={iconOnly}
           route={route}
@@ -279,7 +284,9 @@ export function MailboxSidebar({
           }}
         />
         <SidebarButton
-          active={!folderId && !labelId && smartView === 'starred'}
+          active={
+            showSelection && !folderId && !labelId && smartView === 'starred'
+          }
           iconOnly={iconOnly}
           route={route}
           icon={Star}
@@ -431,7 +438,7 @@ export function MailboxSidebar({
           <nav aria-label={labels.labels} className='mt-2 space-y-1'>
             {customLabels.map((label) => (
               <SidebarButton
-                active={labelId === label.id}
+                active={showSelection && labelId === label.id}
                 iconOnly={iconOnly}
                 route={route}
                 color={label.color}

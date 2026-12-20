@@ -2,9 +2,11 @@ import type { ReactElement } from 'react';
 import { renderWithApp, type RenderedApp } from '@nocobase/app-testing/client';
 import {
   realtimeClientToken,
+  RouteSidebarContext,
   toasterToken,
   type RealtimeWatchOptions,
 } from '@nocobase/app-client';
+import { Route, Routes, useLocation } from 'react-router';
 import { I18nRuntime } from '@nocobase/i18n';
 import { I18nProvider } from '@nocobase/i18n/client';
 import locales from '../../client/locales/index.js';
@@ -88,6 +90,10 @@ import type {
 } from '../../client/mail-client.js';
 import MailWorkspacePage from '../../client/pages/mail-workspace-page.js';
 import MailTeamPage from '../../client/pages/mail-team-page.js';
+import MailAccountsLegacyPage from '../../client/pages/mail-accounts-legacy-page.js';
+import MailRouteSidebar from '../../client/components/mail-route-sidebar.js';
+import { MailWorkspaceProvider } from '../../client/components/mail-workspace-provider.js';
+import { MAIL_ROUTE_ID } from '../../client/hooks/use-mail-workspace.js';
 import { MAIL_UNREAD_COUNT_CHANGED_EVENT } from '../../client/components/mail-navigation-icon.js';
 
 /** A conversation list page as the server answers it: the messages, newest first, grouped into rows. */
@@ -413,6 +419,74 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       screen.queryByRole('link', { name: 'Connect mail account' }),
     ).not.toBeInTheDocument();
     expect(document.querySelector('a[href*="/dev/mail/accounts"]')).toBeNull();
+  });
+
+  it('leaves its navigation to the Mail route sidebar, which shows the chosen view on the page', async () => {
+    const closeMobile = vi.fn();
+    const { container } = await renderPage(
+      <RouteSidebarContext.Provider value={MAIL_ROUTE_ID}>
+        <MailWorkspaceProvider>
+          <MailRouteSidebar
+            closeMobile={closeMobile}
+            collapsed={false}
+            routeId={MAIL_ROUTE_ID}
+          />
+          <MailWorkspacePage />
+        </MailWorkspaceProvider>
+      </RouteSidebarContext.Provider>,
+      '/mail',
+    );
+    const starred = await screen.findByRole('button', { name: 'Starred' });
+    expect(
+      container.querySelector('[data-slot=mail-navigation-pane]'),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Mailboxes and folders' }),
+    ).not.toBeInTheDocument();
+    // The sidebar and the page share one navigation.
+    expect(mail.listAccounts).toHaveBeenCalledTimes(1);
+    await user.click(starred);
+    await waitFor(() =>
+      expect(mail.listConversations).toHaveBeenLastCalledWith(
+        expect.objectContaining({ starred: true }),
+      ),
+    );
+    expect(closeMobile).toHaveBeenCalled();
+  });
+
+  it('loads the shared navigation only on the Mail pages', async () => {
+    const { container } = await renderPage(
+      <MailWorkspaceProvider>
+        <MailRouteSidebar
+          closeMobile={() => undefined}
+          collapsed={false}
+          routeId={MAIL_ROUTE_ID}
+        />
+      </MailWorkspaceProvider>,
+      '/orders',
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(mail.listAccounts).not.toHaveBeenCalled();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('sends the former personal settings address to Mail settings with its query and hash', async () => {
+    function Location(): ReactElement {
+      const { pathname, search, hash } = useLocation();
+      return <output>{`${pathname}${search}${hash}`}</output>;
+    }
+    await renderPage(
+      <Routes>
+        <Route element={<MailAccountsLegacyPage />} path='/me/mail' />
+        <Route element={<Location />} path='/mail/accounts' />
+      </Routes>,
+      '/me/mail?mailAuthorization=success&mailAccountId=abc#done',
+    );
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      '/mail/accounts?mailAuthorization=success&mailAccountId=abc#done',
+    );
   });
 
   it('keeps production account management and application actions beside Compose and Sync', async () => {
@@ -4502,8 +4576,12 @@ function createUnreadMessage(id: string) {
   };
 }
 
-async function renderPage(ui: ReactElement): Promise<RenderedApp> {
+async function renderPage(
+  ui: ReactElement,
+  route?: string,
+): Promise<RenderedApp> {
   return renderWithApp(ui, {
+    route,
     namespace: MAIL_PLUGIN_NS,
     namespaces: { [MAIL_PLUGIN_NS]: locales },
     services: (app) => {

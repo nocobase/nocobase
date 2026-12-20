@@ -143,7 +143,7 @@ None of these answers a subject, body, recipient address or secret.
 
 The changes to Providers and runtime settings also answer `takesEffect`, `hint` and `shadowed`. Report a change as in use only when `takesEffect` is `now`; with `shadowed`, the environment variables listed still set the value. In the overview, `editable` marks what can be changed and a Provider's `readonlyFields` what the deployment keeps; `400 CONFIG_PATH_NOT_WRITABLE` refuses the rest.
 
-Each settings log row carries `canManage` (runs) or `canRetry` and `canCancel` (submissions), true only for a caller holding `mail.admin/manage`; members retry and cancel their own from the My mailboxes page through `/syncRuns` and `/submissions`. A failure on these rows carries its code, category and retry hint only, never the recipients a partial delivery names. Each route's `x-cli.action` is the permission it checks, such as `mail.admin/read`. Finished runs and submissions older than `mail.logRetentionDays` (default 90, `0` keeps them) are deleted by the maintenance loop.
+Each settings log row carries `canManage` (runs) or `canRetry` and `canCancel` (submissions), true only for a caller holding `mail.admin/manage`; members retry and cancel their own from the Mail settings page through `/syncRuns` and `/submissions`. A failure on these rows carries its code, category and retry hint only, never the recipients a partial delivery names. Each route's `x-cli.action` is the permission it checks, such as `mail.admin/read`. Finished runs and submissions older than `mail.logRetentionDays` (default 90, `0` keeps them) are deleted by the maintenance loop.
 
 ## All-user management
 
