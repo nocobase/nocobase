@@ -11,6 +11,11 @@ function: Agent configuration and runs
     "permission": true
   },
   {
+    "key": "agents.action-editor-layout",
+    "title": "An administrator reviews an agent's custom actions in its panel",
+    "expected": "In the agent's action settings, Business operations, System settings and each portal tab list modules with their operations wrapping by their own width inside the panel, without cut-off names or tags broken across lines."
+  },
+  {
     "key": "agents.mail-access",
     "title": "An operator lets an agent inspect mail settings",
     "expected": "The agent can list and read the mail settings overview only while both the agent and the operator have read access. Removing the grant blocks a previously available command. The agent cannot retry an administrator’s mail job.",
