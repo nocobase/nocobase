@@ -184,7 +184,13 @@ function: Application shell and plugin inventory
   {
     "key": "application.user-menu-registered-items",
     "title": "An application adds and replaces account menu entries in client/user-menu.ts",
-    "expected": "An entry registered in client/user-menu.ts appears in the account menu where userMenu places it and opens its dialog, which stays open after the menu closes; an override hides or replaces a plugin's entry by name; an entry linked to a page the user may not open, or to an excluded page, does not show."
+    "expected": "An entry registered in client/user-menu.ts appears in the account menu where userMenu places it and opens its dialog, which stays open after the menu closes; an override hides or replaces a plugin's entry by name; an entry linked to an excluded page does not show."
+  },
+  {
+    "key": "application.header-menu-page-access",
+    "title": "Users with and without access to a page see its header button and account menu entry accordingly",
+    "expected": "For a header button and an account menu entry linked to the same page, a user allowed to open that page sees both and reaches the page from each, while a user without access sees neither, and the dividers around them close up so no line is left at either end or twice in a row.",
+    "permission": true
   }
 ]
 ```
