@@ -47,6 +47,29 @@ describe('client routes', () => {
       'default',
     );
   }, 30_000);
+
+  it('declares the document library with its own sidebar content, loaded only on demand', async () => {
+    const library = routes.routes.find((route) => route.name === 'library');
+    expect(library).toMatchObject({
+      path: '/routes-library',
+      authz: { resource: { type: 'page', id: 'library' }, action: 'access' },
+      sidebar: {
+        primaryAction: { routeId: 'library-new' },
+        footerItems: [{ routeId: 'exampleSettings', icon: expect.anything() }],
+        contentLoader: expect.any(Function),
+      },
+    });
+    const sidebar =
+      library && 'sidebar' in library ? library.sidebar : undefined;
+    const content =
+      typeof sidebar === 'object' ? await sidebar.contentLoader?.() : undefined;
+    expect(content?.default).toEqual(expect.any(Function));
+    expect((library?.children ?? []).map((child) => child.name)).toEqual([
+      'library-new',
+      'library-folder',
+      'library-label',
+    ]);
+  }, 30_000);
 });
 
 describe('client settings routes', () => {

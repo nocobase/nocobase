@@ -36,6 +36,28 @@ const ptBR: LocaleResource<typeof enUS> = {
   workspaceNew: 'Nova solicitação',
   workspaceNewDescription:
     'A ação principal da barra lateral da central de solicitações abre esta página.',
+  libraryTitle: 'Biblioteca de documentos',
+  libraryNavigation: 'Pastas e etiquetas da biblioteca',
+  libraryFolders: 'Pastas',
+  libraryLabels: 'Etiquetas',
+  libraryFolderProjects: 'Projetos',
+  libraryFolderWebsite: 'Site',
+  libraryFolderMobile: 'Aplicativo móvel',
+  libraryFolderContracts: 'Contratos',
+  libraryFolderArchive: 'Arquivo',
+  libraryLabelUrgent: 'Urgente',
+  libraryLabelReview: 'Em revisão',
+  libraryLabelFinance: 'Finanças',
+  libraryFolder: 'Pasta',
+  libraryLabel: 'Etiqueta',
+  libraryDescription:
+    'Documentos de exemplo. As pastas e etiquetas da barra lateral vêm dos dados da biblioteca, não das rotas.',
+  libraryDocument: 'Documento #{{id}}',
+  libraryEmpty: 'Ainda não há documentos aqui.',
+  libraryMissing: 'Esta pasta ou etiqueta não existe.',
+  libraryNew: 'Novo documento',
+  libraryNewDescription:
+    'A ação principal da barra lateral da biblioteca de documentos abre esta página.',
 };
 
 export default ptBR;

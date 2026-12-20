@@ -54,6 +54,7 @@ import {
 } from './components/settings-navigation.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
+  RouteSidebarContent,
   RouteSidebarFooterItems,
   RouteSidebarPrimaryAction,
 } from './components/route-sidebar-controls.js';
@@ -215,15 +216,24 @@ function AppLayoutShell({
     [inSettings, routes, pathname, sidebarMenus],
   );
   const inAlternateSidebar = inSettings || Boolean(activeSidebarRoute);
+  // A route sidebar with its own content (`sidebar.contentLoader`) draws it in place of the menu of its children.
+  const sidebarContentLoader = activeSidebarRoute?.sidebar?.contentLoader;
   const sidebarMenuNodes = useMemo(
     () =>
-      activeSidebarRoute && !loading
+      activeSidebarRoute && !sidebarContentLoader && !loading
         ? resolveAppMenu(
             buildRouteSidebarNavigation(activeSidebarRoute, denied, routes),
             routeSidebarMenu(activeSidebarRoute, sidebarMenus) || undefined,
           )
         : [],
-    [activeSidebarRoute, loading, denied, routes, sidebarMenus],
+    [
+      activeSidebarRoute,
+      sidebarContentLoader,
+      loading,
+      denied,
+      routes,
+      sidebarMenus,
+    ],
   );
   const sidebarRouteItems = useMemo(
     () => collectMenuRouteItems(sidebarMenuNodes),
@@ -397,6 +407,12 @@ function AppLayoutShell({
                     selectedKey={selectedKey}
                     query={inSystemSettings ? settingsQuery : ''}
                     folds={inPersonalSettings ? personalFolds : systemFolds}
+                  />
+                ) : activeSidebarRoute && sidebarContentLoader ? (
+                  <RouteSidebarContent
+                    key={activeSidebarRoute.id}
+                    sidebarRoute={activeSidebarRoute}
+                    contentLoader={sidebarContentLoader}
                   />
                 ) : activeSidebarRoute ? (
                   <ComposedNavigation

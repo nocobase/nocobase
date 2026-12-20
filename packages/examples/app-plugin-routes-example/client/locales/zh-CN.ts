@@ -32,6 +32,27 @@ const zhCN: LocaleResource<typeof enUS> = {
   workspaceRequestMissing: '此请求不存在。',
   workspaceNew: '新建请求',
   workspaceNewDescription: '请求工作台侧边栏的主操作打开此页面。',
+  libraryTitle: '文档库',
+  libraryNavigation: '文档库文件夹和标签',
+  libraryFolders: '文件夹',
+  libraryLabels: '标签',
+  libraryFolderProjects: '项目',
+  libraryFolderWebsite: '网站',
+  libraryFolderMobile: '移动应用',
+  libraryFolderContracts: '合同',
+  libraryFolderArchive: '归档',
+  libraryLabelUrgent: '紧急',
+  libraryLabelReview: '审阅中',
+  libraryLabelFinance: '财务',
+  libraryFolder: '文件夹',
+  libraryLabel: '标签',
+  libraryDescription:
+    '示例文档。侧边栏中的文件夹和标签来自文档库的数据，而不是路由。',
+  libraryDocument: '文档 #{{id}}',
+  libraryEmpty: '这里还没有文档。',
+  libraryMissing: '此文件夹或标签不存在。',
+  libraryNew: '新建文档',
+  libraryNewDescription: '文档库侧边栏的主操作打开此页面。',
 };
 
 export default zhCN;

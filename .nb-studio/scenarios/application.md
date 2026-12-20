@@ -217,6 +217,16 @@ function: Application shell and plugin inventory
     "key": "application.route-sidebar-detail",
     "title": "A user opens a record detail from a module list",
     "expected": "On the detail page the module's sidebar keeps the list the user came from highlighted, and the highlight follows the URL again after leaving the detail."
+  },
+  {
+    "key": "application.route-sidebar-content",
+    "title": "A user browses a module whose sidebar is drawn from its data",
+    "expected": "Entering a module that declares sidebar content shows its folders, labels or other entries from the module's data in the sidebar, below Back and the primary action and above the footer shortcuts; moving between the module's pages keeps the sidebar in place without reloading it, and turning that sidebar off in sidebarMenus shows the main menu and the module's own navigation on the page instead."
+  },
+  {
+    "key": "application.route-sidebar-content-collapse",
+    "title": "A user collapses a data-driven module sidebar or picks an entry on a phone",
+    "expected": "Collapsing the desktop sidebar turns the module's entries into icons with their names as tooltips and expanding it restores them; on a phone, picking an entry in the navigation sheet closes the sheet and shows the chosen page."
   }
 ]
 ```

@@ -15,6 +15,7 @@ import {
   resolveAppClientContributions,
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRegisteredRoute,
+  type AppClientRouteSidebarContentProps,
 } from '@nocobase/app-client/plugins';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -87,6 +88,8 @@ afterEach(() => {
   authorization.client.can = () => Promise.resolve(true);
   sessionStorage.clear();
   localStorage.clear();
+  demoContent.loads = 0;
+  demoContent.mounts = 0;
 });
 
 const stubLoader = async () => ({ default: () => null });
@@ -96,6 +99,8 @@ interface RouteOptions {
   readonly guardedDemo?: boolean;
   /** Leave the Demo root out of every menu, so only its sidebar shows its pages. */
   readonly demoWithoutNavigation?: boolean;
+  /** Let the Demo sidebar draw its own content (`sidebar.contentLoader`) in place of the menu of its children. */
+  readonly demoContent?: boolean;
 }
 
 function buildRoutes(
@@ -136,6 +141,9 @@ function buildRoutes(
             sidebar: {
               primaryAction: { routeId: 'demo-new' },
               footerItems: [{ routeId: 'demo-admin' }],
+              ...(options.demoContent
+                ? { contentLoader: loadDemoContent }
+                : {}),
             },
             componentLoader: stubLoader,
             children: [
@@ -243,6 +251,35 @@ function buildRoutes(
   return withSettingsShell(resolved.routes);
 }
 
+// The Demo sidebar's own content: how often the shell loaded and mounted it, and the props it last received.
+const demoContent = { loads: 0, mounts: 0 };
+async function loadDemoContent() {
+  demoContent.loads += 1;
+  return { default: DemoContent };
+}
+function DemoContent({
+  routeId,
+  collapsed,
+  closeMobile,
+}: AppClientRouteSidebarContentProps): ReactElement {
+  useEffect(() => {
+    demoContent.mounts += 1;
+  }, []);
+  return (
+    <nav aria-label='Folders'>
+      <output data-testid='demo-content'>{`${routeId} collapsed=${collapsed}`}</output>
+      <button type='button' onClick={closeMobile}>
+        Pick folder
+      </button>
+    </nav>
+  );
+}
+
+function AdminDetail(): ReactElement {
+  useNavigationSelection('demo-admin');
+  return <h1>Admin detail</h1>;
+}
+
 function ProfileSettings(): ReactElement {
   return <h2>Profile settings</h2>;
 }
@@ -303,6 +340,7 @@ async function renderShell(
           <Route path='/demo/new' element={<h1>New demo page</h1>} />
           <Route path='/demo/admin' element={<h1>Demo admin page</h1>} />
           <Route path='/demo/pro' element={<h1>Pro page</h1>} />
+          <Route path='/demo/admin-detail' element={<AdminDetail />} />
           <Route path='/demo/:id' element={<DemoDetail />} />
           <Route path='/settings/users' element={<h1>Users settings</h1>} />
           <Route path='/me/profile' element={<h1>Profile page</h1>} />
@@ -646,5 +684,100 @@ describe('route sidebar', () => {
     });
     expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
     expect(within(nav).getByRole('link', { name: 'Pro page' })).toBeVisible();
+  });
+});
+
+describe('route sidebar content', () => {
+  const content = () => screen.findByTestId('demo-content');
+
+  it('loads the content only inside the subtree and keeps it mounted across its pages', async () => {
+    await renderShell('/orders', { demoContent: true });
+    await screen.findByRole('navigation', { name: 'Application navigation' });
+    expect(demoContent.loads).toBe(0);
+
+    await go('/demo/a');
+    expect(await content()).toHaveTextContent(`${DEMO} collapsed=false`);
+    const element = screen.getByTestId('demo-content');
+    expect(
+      document.querySelector(`[data-route-sidebar-content="${DEMO}"]`),
+    ).not.toBeNull();
+    // The content replaces the menu of the route's children, so none of them shows.
+    expect(screen.queryByRole('navigation', { name: 'Demo' })).toBeNull();
+    const sidebar = screen.getByRole('complementary', { name: 'Demo' });
+    expect(within(sidebar).queryByRole('link', { name: /Demo A/ })).toBeNull();
+    expect(activeSidebar()).toBe(DEMO);
+
+    await go('/demo/b');
+    expect(
+      await screen.findByRole('heading', { name: 'Demo B page' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('demo-content')).toBe(element);
+    expect(demoContent.loads).toBe(1);
+    expect(demoContent.mounts).toBe(1);
+  });
+
+  it('keeps the way back, the primary action and the footer items around the content', async () => {
+    await renderShell('/orders', { demoContent: true });
+    await go('/demo/admin-detail');
+    await content();
+    expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
+      'href',
+      '/orders',
+    );
+    expect(
+      await screen.findByRole('link', { name: 'New demo' }),
+    ).toHaveAttribute('href', '/demo/new');
+    // A page's declared selection highlights the footer item it names.
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Demo admin' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
+    );
+  });
+
+  it('tells the content when the desktop sidebar collapses', async () => {
+    const user = userEvent.setup();
+    await renderShell('/demo/a', { demoContent: true });
+    expect(await content()).toHaveTextContent('collapsed=false');
+    await user.click(
+      screen.getByRole('button', { name: 'Collapse navigation' }),
+    );
+    expect(screen.getByTestId('demo-content')).toHaveTextContent(
+      'collapsed=true',
+    );
+  });
+
+  it('closes the phone drawer from the content, keeping the page behind it', async () => {
+    vi.stubGlobal('innerWidth', 390);
+    const user = userEvent.setup();
+    await renderShell('/demo/a', { demoContent: true });
+    const page = screen.getByTestId('active-sidebar');
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Demo' });
+    expect(await within(sheet).findByTestId('demo-content')).toHaveTextContent(
+      'collapsed=false',
+    );
+    await user.click(
+      within(sheet).getByRole('button', { name: 'Pick folder' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Demo' })).toBeNull(),
+    );
+    expect(screen.getByTestId('active-sidebar')).toBe(page);
+  });
+
+  it('neither loads nor mounts the content when sidebarMenus turns the sidebar off', async () => {
+    await renderShell('/demo/a', {
+      demoContent: true,
+      sidebarMenus: { demo: false },
+    });
+    const nav = await screen.findByRole('navigation', {
+      name: 'Application navigation',
+    });
+    expect(within(nav).getByRole('link', { name: 'Demo A · 2' })).toBeVisible();
+    expect(activeSidebar()).toBe('none');
+    expect(document.querySelector('[data-route-sidebar-content]')).toBeNull();
+    expect(demoContent.loads).toBe(0);
   });
 });

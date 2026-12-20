@@ -108,6 +108,30 @@ describe('route sidebar declarations', () => {
     });
   });
 
+  it('keeps contentLoader by reference without calling it', () => {
+    let calls = 0;
+    const contentLoader = async () => {
+      calls += 1;
+      return { default: () => null };
+    };
+    const [, route] = resolve(center({ contentLoader }));
+    expect(route?.sidebar?.contentLoader).toBe(contentLoader);
+    expect(calls).toBe(0);
+  });
+
+  it('rejects a contentLoader that is not a function', () => {
+    expect(() =>
+      resolve(
+        center({
+          contentLoader:
+            'folders' as unknown as AppClientRouteSidebar['contentLoader'],
+        }),
+      ),
+    ).toThrow(
+      'Client route "@example/center:center" sidebar contentLoader must be a function.',
+    );
+  });
+
   it('rejects sidebar on settings routes', () => {
     const settingsPage = {
       name: 'prefs',

@@ -32,4 +32,26 @@ export default {
   workspaceNew: 'New request',
   workspaceNewDescription:
     "The primary action of the request desk's sidebar opens this page.",
+  libraryTitle: 'Document library',
+  libraryNavigation: 'Library folders and labels',
+  libraryFolders: 'Folders',
+  libraryLabels: 'Labels',
+  libraryFolderProjects: 'Projects',
+  libraryFolderWebsite: 'Website',
+  libraryFolderMobile: 'Mobile app',
+  libraryFolderContracts: 'Contracts',
+  libraryFolderArchive: 'Archive',
+  libraryLabelUrgent: 'Urgent',
+  libraryLabelReview: 'In review',
+  libraryLabelFinance: 'Finance',
+  libraryFolder: 'Folder',
+  libraryLabel: 'Label',
+  libraryDescription:
+    "Sample documents. The sidebar's folders and labels come from the library's data, not from routes.",
+  libraryDocument: 'Document #{{id}}',
+  libraryEmpty: 'No documents here yet.',
+  libraryMissing: 'This folder or label does not exist.',
+  libraryNew: 'New document',
+  libraryNewDescription:
+    "The primary action of the document library's sidebar opens this page.",
 };
