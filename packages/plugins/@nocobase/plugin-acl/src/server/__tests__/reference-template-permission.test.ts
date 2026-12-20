@@ -8,7 +8,7 @@
  */
 
 import { createMockServer } from '@nocobase/test';
-import { UI_TEMPLATE_PERMISSION_MARKER, UNION_ROLE_KEY } from '../constants';
+import { UNION_ROLE_KEY } from '../constants';
 import { SystemRoleMode } from '../enum';
 
 const templates = '!pm.ui-templates.templates';
@@ -17,11 +17,9 @@ const inherited = '!pm.ui-templates.inherited-v1';
 const legacy = '!pm.ui-schema-storage.block-templates';
 const migrationName = '20261220193500-unify-ui-template-permissions';
 
-it('grants the shared switch if any previous template permission was granted', async () => {
+it('preserves the visible UI templates switch independently of the Classic tabs', async () => {
   const app = await createMockServer({ plugins: ['nocobase'], acl: true, registerActions: true });
   try {
-    // Simulate a database installed before the three switches were combined.
-    await app.db.getRepository('migrations').destroy({ filterByTk: UI_TEMPLATE_PERMISSION_MARKER });
     const roles = app.db.getRepository('roles');
     const keep = ['!pm', '!ui.*', '!pm.ui-templates.extension'];
     const cases = [
@@ -41,6 +39,7 @@ it('grants the shared switch if any previous template permission was granted', a
       }
     }
     const retired = [
+      '!pm.ui-templates/inherited-v1/:key',
       '!pm.block-templates',
       '!pm.block-templates.reference',
       '!pm.block-templates.inherited',
@@ -66,7 +65,7 @@ it('grants the shared switch if any previous template permission was granted', a
     for (const [index, exclusions] of cases.entries()) {
       for (const scope of ['pm.*', '!pm.*']) {
         const name = (scope === 'pm.*' ? 'on' : 'off') + index;
-        const expected = [scope, ...keep, ...(exclusions.length === 3 ? [templates] : [])];
+        const expected = [scope, ...keep, ...(exclusions.includes(templates) ? [templates] : [])];
         const stored = (await roles.findOne({ filterByTk: name })).get('snippets');
         expect([...(stored as string[])].sort(), name).toEqual(expected.sort());
         expect(app.acl.getRole(name).snippets, name).toEqual(new Set(expected));
@@ -84,45 +83,77 @@ it('grants the shared switch if any previous template permission was granted', a
       const resource = agent.resource('uiSchemaTemplates');
       expect((await resource.list()).status).toBe(200);
       const key = names.join('-');
+      const targetUid = 'target-' + key;
+      await app.db
+        .getRepository('flowModels')
+        .create({ values: { uid: targetUid, options: { use: 'TableBlockModel' } } });
+      const modern = await agent.resource('flowModelTemplates').create({ values: { uid: key, name: key, targetUid } });
+      expect(modern.status).toBe(status);
+      expect(!!(await app.db.getRepository('flowModelTemplates').findOne({ filterByTk: key }))).toBe(status === 200);
       expect((await resource.create({ values: { key, name: key } })).status).toBe(status);
       expect(!!(await app.db.getRepository('uiSchemaTemplates').findOne({ filterByTk: key }))).toBe(status === 200);
       expect((await agent.resource('blockTemplates').list()).status).toBe(status);
       expect((await agent.resource('flowModelTemplateUsages').list()).status).toBe(status);
     };
-    await check(['on1'], 200);
+    // Old V2 saved only the main exclusion when the user unchecked UI templates.
+    await check(['on1'], 403);
+    // Both Classic tabs were denied, but the main switch was checked.
+    await check(['on6'], 200);
     await check(['on7'], 403);
     await check(['off0'], 403);
-    await check(['legacy', 'on7'], 403);
+    await check(['on1', 'on7'], 403);
+    await check(['on1', 'off0'], 403);
     await check(['on7', 'on6'], 200);
 
     // Turning plugin configuration back on must honor the converted choice.
-    for (const name of ['off1', 'off7']) {
+    for (const name of ['off1', 'off6']) {
       const response = await admin.resource('roles').setSystemSnippet({
         filterByTk: name,
         values: { snippet: 'pm.*', enabled: true },
       });
       expect(response.status).toBe(200);
-      await check([name], name === 'off1' ? 200 : 403);
+      await check([name], name === 'off1' ? 403 : 200);
     }
   } finally {
     await app.destroy();
   }
 });
 
-it('keeps a single denial on the first upgrade of a fresh install, including with Classic templates disabled', async () => {
+it('recognizes a fully unchecked early Classic group and removes retired entries only once', async () => {
   const app = await createMockServer({ plugins: ['nocobase'], acl: true, registerActions: true });
   try {
-    const name = 'disabled';
-    const snippets = [templates, 'pm.*'];
-    await app.db.getRepository('roles').create({ values: { name, snippets } });
+    const roles = app.db.getRepository('roles');
+    const old = ['!pm.ui-templates', '!pm.ui-templates.block', '!pm.ui-templates.popup'];
+    const editor = '!pm.ui-templates/inherited-v1/:key';
+    const keep = ['!pm.ui-templates.extension', '!pm.ui-templates.block.extra', '!ui.*'];
+    const cases: [string, string[], string[]][] = [
+      ['group', ['pm.*', ...old, reference, inherited], ['pm.*', templates]],
+      ['all', ['!pm.*', ...old, reference, inherited, editor], ['!pm.*', templates]],
+      ['both', ['pm.*', ...old, templates, reference, inherited], ['pm.*', templates]],
+      ['previousReference', ['pm.*', ...old, legacy, inherited], ['pm.*', templates]],
+      ['reselected', ['pm.*', ...old], ['pm.*']],
+      ['partial', ['pm.*', ...old, reference], ['pm.*']],
+      ['hidden', ['pm.*', editor], ['pm.*']],
+      ['v2', ['pm.*', templates], ['pm.*', templates]],
+    ];
+    for (const [name, before] of cases) {
+      await roles.create({ values: { name, snippets: [...before, ...keep] } });
+    }
     await app.pm.disable('block-template');
     const { afterLoad } = await app.pm.get('acl').loadMigrations();
     const migration = afterLoad.find((item) => item.name.startsWith(migrationName));
     await migration.up();
+    await migration.up();
     await app.pm.enable('block-template');
-    expect((await app.db.getRepository('roles').findOne({ filterByTk: name })).get('snippets')).toEqual(snippets);
-    expect(app.acl.can({ role: name, resource: 'uiSchemaTemplates', action: 'create' })).toBeNull();
-    expect(app.acl.can({ role: name, resource: 'blockTemplates', action: 'create' })).toBeNull();
+    for (const [name, , expected] of cases) {
+      const saved = (await app.db.getRepository('roles').findOne({ filterByTk: name })).get('snippets') as string[];
+      expect([...saved].sort(), name).toEqual([...expected, ...keep].sort());
+      for (const resource of ['flowModelTemplates', 'uiSchemaTemplates', 'blockTemplates']) {
+        expect(!!app.acl.can({ role: name, resource, action: 'create' }), name).toBe(
+          expected.includes('pm.*') && !expected.includes(templates),
+        );
+      }
+    }
   } finally {
     await app.destroy();
   }

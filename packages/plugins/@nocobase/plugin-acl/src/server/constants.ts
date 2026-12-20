@@ -8,4 +8,3 @@
  */
 
 export const UNION_ROLE_KEY = '__union__';
-export const UI_TEMPLATE_PERMISSION_MARKER = 'unified-ui-template-permission/@nocobase/plugin-acl';
