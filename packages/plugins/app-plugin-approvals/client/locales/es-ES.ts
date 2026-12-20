@@ -21,13 +21,16 @@ const esES: ApprovalFlowsResource = {
     unpublished: 'V{{no}} sin publicar',
   },
   nav: {
-    center: 'Centro de tareas',
+    center: 'Centro de aprobaciones',
+    groupApprovals: 'Aprobaciones',
     admin: 'Aprobaciones',
     adminDescription:
       'Revisa las aprobaciones enviadas y gestiona los flujos de aprobación.',
   },
   center: {
     ...withManyForms(center),
+    filters: { ...center.filters, searchApprovals: 'Filtrar aprobaciones' },
+    statusTabs: { ...center.statusTabs, draft: 'Borradores' },
     list: { ...center.list, retry: 'Reintentar' },
     dialog: { ...center.dialog, cancel: 'Cancelar' },
     errors: {

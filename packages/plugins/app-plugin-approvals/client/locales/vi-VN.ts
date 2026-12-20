@@ -20,12 +20,15 @@ const viVN: ApprovalFlowsResource = {
     unpublished: 'V{{no}} chưa phát hành',
   },
   nav: {
-    center: 'Trung tâm việc cần làm',
+    center: 'Trung tâm phê duyệt',
+    groupApprovals: 'Phê duyệt',
     admin: 'Phê duyệt',
     adminDescription: 'Xem các yêu cầu đã gửi và quản lý quy trình phê duyệt.',
   },
   center: {
     ...center,
+    filters: { ...center.filters, searchApprovals: 'Lọc phê duyệt' },
+    statusTabs: { ...center.statusTabs, draft: 'Bản nháp' },
     list: { ...center.list, retry: 'Thử lại' },
     dialog: { ...center.dialog, cancel: 'Hủy' },
     errors: {

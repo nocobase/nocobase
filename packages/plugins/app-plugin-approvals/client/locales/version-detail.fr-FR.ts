@@ -125,12 +125,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     documentDisplay: "Affichage de l'approbation",
     entry: 'Point de lancement',
     initiatorsDescription:
-      'Choisissez qui peut soumettre cette approbation depuis le centre des tâches.',
+      'Choisissez qui peut soumettre cette approbation depuis le centre des approbations.',
     initiatorsEmpty:
       'Aucun demandeur défini. Personne ne peut soumettre cette approbation.',
     initiatorsTitle: 'Qui peut la lancer',
     noDescription: 'Aucune description',
-    preview: 'Dans le centre des tâches, sous « Lancer une approbation »',
+    preview: 'Dans le centre des approbations, sous « Lancer une approbation »',
     previewCategory: 'Affichée dans le groupe « {{category}} »',
     previewUncategorized: 'Affichée sous Autres, sans catégorie',
     unreadable: 'Impossible de lire approval.json.',

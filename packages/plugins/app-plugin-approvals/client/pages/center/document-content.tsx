@@ -5,6 +5,7 @@
  */
 import {
   copyText,
+  useNavigationSelection,
   usePageBreadcrumb,
   useToaster,
   useSubmission,
@@ -110,9 +111,9 @@ import type {
 } from '../../../shared/views.js';
 import {
   CENTER_BOXES,
+  CENTER_ROUTE_ID,
   documentPagePath,
   tasksPath,
-  type CenterBox,
 } from '../../paths.js';
 import {
   DOCUMENT_QUERY_KEY,
@@ -127,20 +128,26 @@ import { ADMIN_DOCUMENTS_PATH, ADMIN_PATH, adminPath } from '../admin/paths.js';
 
 const MAX_EVENT_PAGES = 20;
 
-function linkState(
-  value: unknown,
-  boxes: readonly string[],
-): DocumentLinkState | null {
+/** The center's list routes are `<CENTER_ROUTE_ID>-<box>`, such as `…:approvals-pending`. */
+const CENTER_ROUTE_PREFIX = `${CENTER_ROUTE_ID}-`;
+
+/** Reads where the document was opened from; an extension's box keeps its own name and menu entry. */
+function linkState(value: unknown): DocumentLinkState | null {
   if (!value || typeof value !== 'object') return null;
-  const { from, box, op, taskId } = value as Record<string, unknown>;
+  const { from, box, op, taskId, routeId, boxLabel } = value as Record<
+    string,
+    unknown
+  >;
   if (typeof from !== 'string' || !from.startsWith('/')) return null;
+  const text = (item: unknown): item is string =>
+    typeof item === 'string' && item.trim() !== '';
   return {
     from,
     ...(typeof op === 'string' ? { op } : {}),
     ...(typeof taskId === 'string' ? { taskId } : {}),
-    ...(typeof box === 'string' && boxes.includes(box)
-      ? { box: box as CenterBox }
-      : {}),
+    ...(text(box) ? { box } : {}),
+    ...(text(routeId) ? { routeId } : {}),
+    ...(text(boxLabel) ? { boxLabel } : {}),
   };
 }
 
@@ -156,23 +163,33 @@ function DocumentPage({ id }: { id: string }): ReactElement {
   const location = useLocation();
   const { centerNavItems } = useApprovalSlots();
   const history = useHistory();
-  const source = linkState(location.state, [
-    ...CENTER_BOXES,
-    ...centerNavItems.map((item) => item.key),
-  ]);
+  const source = linkState(location.state);
   const inAdmin = location.pathname.startsWith(ADMIN_PATH);
   const back =
     source?.from ?? (inAdmin ? ADMIN_DOCUMENTS_PATH : tasksPath('pending'));
-  // A registered source names itself, in its own namespace when it gives one.
-  const boxLabel = (box: string): string => {
+  // The source names its box itself; otherwise the center's boxes and registered sources have their own names, and an
+  // unknown box shows no middle level rather than a translation key.
+  const boxLabel = ((): string | undefined => {
+    if (source?.boxLabel) return source.boxLabel;
+    const box = source?.box;
+    if (!box) return undefined;
+    if ((CENTER_BOXES as readonly string[]).includes(box))
+      return t(`center.tabs.${box}`);
     const extra = centerNavItems.find((item) => item.key === box);
-    if (!extra) return t(`center.tabs.${box}`);
+    if (!extra) return undefined;
     return extra.namespace
       ? tGlobal(extra.labelKey, { ns: extra.namespace })
       : t(extra.labelKey);
-  };
-  // A document opened from approval management stays under it, rather than under the todo center.
+  })();
+  // A document opened from approval management stays under it, rather than under the approval center.
   const fromAdmin = inAdmin || (source?.from.startsWith(ADMIN_PATH) ?? false);
+  // The center's sidebar keeps the list the document was opened from selected, a draft's form included.
+  const selectionRouteId =
+    source?.routeId ??
+    (source?.box && (CENTER_BOXES as readonly string[]).includes(source.box)
+      ? `${CENTER_ROUTE_PREFIX}${source.box}`
+      : undefined);
+  useNavigationSelection(fromAdmin ? undefined : selectionRouteId);
   usePageBreadcrumb([
     ...(fromAdmin
       ? [
@@ -183,7 +200,7 @@ function DocumentPage({ id }: { id: string }): ReactElement {
         ]
       : [
           { label: t('nav.center'), to: tasksPath('pending') },
-          ...(source?.box ? [{ label: boxLabel(source.box), to: back }] : []),
+          ...(boxLabel ? [{ label: boxLabel, to: back }] : []),
         ]),
     { label: t('center.detail.title') },
   ]);
@@ -576,7 +593,12 @@ function DocumentView({
           onClick: () =>
             void navigate(to, {
               state: source
-                ? { from: source.from, box: source.box }
+                ? {
+                    from: source.from,
+                    ...(source.box ? { box: source.box } : {}),
+                    ...(source.routeId ? { routeId: source.routeId } : {}),
+                    ...(source.boxLabel ? { boxLabel: source.boxLabel } : {}),
+                  }
                 : undefined,
             }),
         },

@@ -126,12 +126,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     documentDisplay: 'Anzeige der Genehmigung',
     entry: 'Starteinstieg',
     initiatorsDescription:
-      'Legen Sie fest, wer diese Genehmigung im Aufgabenzentrum einreichen kann.',
+      'Legen Sie fest, wer diese Genehmigung im Genehmigungscenter einreichen kann.',
     initiatorsEmpty:
       'Noch keine Antragsteller festgelegt. Niemand kann diese Genehmigung einreichen.',
     initiatorsTitle: 'Wer sie starten kann',
     noDescription: 'Keine Beschreibung',
-    preview: 'Im Aufgabenzentrum unter „Genehmigung starten“',
+    preview: 'Im Genehmigungscenter unter „Genehmigung starten“',
     previewCategory: 'In der Gruppe „{{category}}“ angezeigt',
     previewUncategorized: 'Ohne Kategorie unter Sonstige angezeigt',
     unreadable: 'approval.json kann nicht gelesen werden.',

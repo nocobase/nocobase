@@ -124,12 +124,12 @@ const versionDetail: PartialMessages<typeof admin> = {
     documentDisplay: 'Presentación de la aprobación',
     entry: 'Entrada de inicio',
     initiatorsDescription:
-      'Elige quién puede enviar esta aprobación desde el centro de tareas.',
+      'Elige quién puede enviar esta aprobación desde el centro de aprobaciones.',
     initiatorsEmpty:
       'Aún no hay solicitantes. Nadie puede enviar esta aprobación.',
     initiatorsTitle: 'Quién puede iniciarla',
     noDescription: 'Sin descripción',
-    preview: 'En el centro de tareas, en “Iniciar una aprobación”',
+    preview: 'En el centro de aprobaciones, en “Iniciar una aprobación”',
     previewCategory: 'Se muestra en el grupo “{{category}}”',
     previewUncategorized: 'Se muestra en Otros, sin categoría',
     unreadable: 'No se puede leer approval.json.',

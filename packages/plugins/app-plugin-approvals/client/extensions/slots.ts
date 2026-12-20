@@ -10,6 +10,7 @@ import { createContext, useContext } from 'react';
 import type { ComponentType, ReactElement } from 'react';
 import type { ApprovalFlowListItem } from '../../shared/management-views.js';
 
+/** @deprecated See `ApprovalClientSlots.centerNavItems`. */
 export interface CenterNavItemExtension {
   readonly key: import('../paths.js').CenterBox;
   readonly path: string;
@@ -271,6 +272,11 @@ export interface ApprovalClientSlots {
   readonly preload: readonly ((
     assets: import('../../shared/views.js').ApprovalPageAssets,
   ) => void)[];
+  /**
+   * @deprecated The approval center's boxes are routes in its own sidebar (`route.sidebar` on `/approvals`): add a page
+   * under `@nocobase/app-plugin-approvals:approvals` and embed `ApprovalTaskBoxView` instead. Still read by the lists'
+   * links in a shell without that sidebar and by the document page's breadcrumb until extensions have moved.
+   */
   readonly centerNavItems: readonly CenterNavItemExtension[];
   readonly adminSections: readonly AdminSectionExtension[];
   /** The version page's workbench; one page shows one, so the last extension's applies. */

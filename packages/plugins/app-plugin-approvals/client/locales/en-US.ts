@@ -12,7 +12,8 @@ const delivery = {
   unpublished: 'V{{no}} unpublished',
 };
 const nav = {
-  center: 'Todo center',
+  center: 'Approval center',
+  groupApprovals: 'Approvals',
   admin: 'Approvals',
   adminDescription: 'Review submitted approvals and manage approval flows.',
 };

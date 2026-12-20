@@ -20,12 +20,15 @@ const zhTW: ApprovalFlowsResource = {
     unpublished: 'V{{no}} 未發佈',
   },
   nav: {
-    center: '待辦中心',
+    center: '審批中心',
+    groupApprovals: '審批',
     admin: '審批管理',
     adminDescription: '查看審批單並管理審批流程。',
   },
   center: {
     ...center,
+    filters: { ...center.filters, searchApprovals: '篩選審批類型…' },
+    statusTabs: { ...center.statusTabs, draft: '草稿' },
     list: { ...center.list, retry: '重試' },
     dialog: { ...center.dialog, cancel: '取消' },
     errors: {

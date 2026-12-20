@@ -20,13 +20,16 @@ const deDE: ApprovalFlowsResource = {
     unpublished: 'V{{no}} unveröffentlicht',
   },
   nav: {
-    center: 'Aufgabencenter',
+    center: 'Genehmigungscenter',
+    groupApprovals: 'Genehmigungen',
     admin: 'Genehmigungen',
     adminDescription:
       'Eingereichte Genehmigungen prüfen und Genehmigungsabläufe verwalten.',
   },
   center: {
     ...center,
+    filters: { ...center.filters, searchApprovals: 'Genehmigungen filtern' },
+    statusTabs: { ...center.statusTabs, draft: 'Entwürfe' },
     list: { ...center.list, retry: 'Erneut versuchen' },
     dialog: { ...center.dialog, cancel: 'Abbrechen' },
     errors: {

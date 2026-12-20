@@ -1,5 +1,5 @@
 /** Start an approval (ui.md 4.1): the approvals the viewer may start, by category, filtered by name in the page. */
-import { usePageBreadcrumb } from '@nocobase/app-client';
+import { usePageBreadcrumb, useRouteSidebarActive } from '@nocobase/app-client';
 import { Search } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
@@ -19,7 +19,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { useFlowAccess } from '#hooks/use-flow-access';
 import { useApprovalFlowsTranslation } from '#lib/i18n';
 import type { ApprovalFlowCard } from '../../../shared/views.js';
-import { startPath, tasksPath } from '../../paths.js';
+import { CENTER_ROUTE_ID, startPath, tasksPath } from '../../paths.js';
 import { ADMIN_FLOWS_PATH } from '../admin/paths.js';
 import { useStartableFlows } from './use-flow-options.js';
 
@@ -29,6 +29,8 @@ export default function ApprovalStartPage(): ReactElement {
     { label: t('nav.center'), to: tasksPath('pending') },
     { label: t('center.start.title') },
   ]);
+  // In the center's own sidebar, Back and the menu lead out; only a shell without it needs the link to the lists.
+  const inRouteSidebar = useRouteSidebarActive() === CENTER_ROUTE_ID;
   const { flows, loading, failed, retry } = useStartableFlows();
   const [q, setQ] = useState('');
   const groups = useMemo(() => {
@@ -43,12 +45,14 @@ export default function ApprovalStartPage(): ReactElement {
   }, [flows, q]);
   return (
     <div className='mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 md:p-6'>
-      <Link
-        to={tasksPath('pending')}
-        className='text-sm text-muted-foreground hover:underline md:hidden'
-      >
-        ← {t('nav.center')}
-      </Link>
+      {inRouteSidebar ? null : (
+        <Link
+          to={tasksPath('pending')}
+          className='text-sm text-muted-foreground hover:underline md:hidden'
+        >
+          ← {t('nav.center')}
+        </Link>
+      )}
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <h1 className='text-xl font-semibold'>{t('center.start.title')}</h1>
         <div className='relative w-full sm:w-64'>

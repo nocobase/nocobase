@@ -1,12 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { COUNTS_QUERY_KEY } from '#hooks/use-task-counts';
-import type { CenterBox } from '../../paths.js';
-
-/** Where a document page returns to: the list it was opened from, with its filters (ui.md 4.4). */
+/**
+ * Where a document page returns to: the list it was opened from, with its filters (ui.md 4.4). An extension's list
+ * (`ApprovalTaskBoxView`) names its own box, the menu entry to keep selected and the box's name for the breadcrumb.
+ */
 export interface DocumentLinkState {
   readonly from: string;
-  readonly box?: CenterBox;
+  /** The box the document was opened from: one of the center's (`CenterBox`) or an extension's. */
+  readonly box?: string;
+  /** The menu entry the document page keeps selected, a route name or `<packageName>:<name>` route ID. */
+  readonly routeId?: string;
+  /** The box's name in the document page's breadcrumb, for a box the center does not name itself. */
+  readonly boxLabel?: string;
   /** Opens the document with this operation's dialog, such as assigning from documents management. */
   readonly op?: string;
   /** The selected seat for an extension's picker. */

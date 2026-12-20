@@ -23,6 +23,7 @@ const centerZhCN: typeof center = {
     search: '搜索标题、编号',
     approval: '审批',
     allApprovals: '全部审批',
+    searchApprovals: '筛选审批类型…',
   },
   emptyHint: {
     pending: '有审批需要你处理时会显示在这里。',
@@ -36,6 +37,7 @@ const centerZhCN: typeof center = {
     read: '已读',
     inProgress: '进行中',
     finished: '已结束',
+    draft: '草稿',
   },
   list: {
     view: '查看',
