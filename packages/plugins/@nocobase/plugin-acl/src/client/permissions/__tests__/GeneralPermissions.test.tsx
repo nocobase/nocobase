@@ -40,6 +40,7 @@ vi.mock('@nocobase/client', async () => {
   const pluginSettingsManager = {
     getList: () => [
       { key: 'plugin-manager', title: 'Plugin manager', aclSnippet: 'pm' },
+      { key: 'logger', title: 'Logger', aclSnippet: 'pm.logger' },
       {
         key: 'ai',
         title: 'AI',
@@ -47,7 +48,7 @@ vi.mock('@nocobase/client', async () => {
         children: [{ key: 'ai.employees', title: 'AI employees', aclSnippet: 'pm.ai.employees' }],
       },
     ],
-    getAclSnippets: () => ['pm', 'pm.ai', 'pm.ai.employees'],
+    getAclSnippets: () => ['pm', 'pm.logger', 'pm.ai', 'pm.ai.employees'],
   };
   return {
     useApp: () => ({ pluginSettingsManager }),
@@ -119,39 +120,36 @@ describe('classic system permissions', () => {
     Object.values(api).forEach((method) => method.mockReset());
   });
 
-  it.each([true, false])(
-    'refreshes the install switch after Select all with a prior pm grant = %s',
-    async (granted) => {
-      const saved = ['ui.*', 'pm.*', '!pm.custom', ...(granted ? ['pm'] : [])];
-      api.list.mockResolvedValueOnce({ data: { data: saved } });
-      const setRole = vi.fn();
-      const { rerender } = render(view(setRole, { ...role, snippets: [...saved, '!pm'] }));
-      expect(installSwitch()).not.toBeChecked();
-      fireEvent.click(within(screen.getByRole('columnheader', { name: 'Accessible' })).getByRole('checkbox'));
-
-      await waitFor(() => expect(setRole).toHaveBeenCalledWith({ ...role, snippets: saved }));
-      rerender(view(setRole, setRole.mock.calls[0][0]));
-      expect(installSwitch()).toHaveProperty('checked', granted);
-      expect(api.remove).toHaveBeenCalledWith({ values: ['!pm', '!pm.ai', '!pm.ai.employees'] });
+  it.each([['pm'], ['!pm'], ['pm', '!pm'], []].map((rules) => ({ rules })))(
+    'keeps installation rules $rules independent of both bulk operations',
+    async ({ rules }) => {
+      const saved = ['ui.*', 'pm.*', '!pm.custom', ...rules];
+      const values = ['!pm.logger', '!pm.ai', '!pm.ai.employees'];
+      api.list
+        .mockResolvedValueOnce({ data: { data: [...saved, ...values] } })
+        .mockResolvedValueOnce({ data: { data: saved } });
+      render(<Editor initial={{ ...role, snippets: saved }} />);
+      const all = within(screen.getByRole('columnheader', { name: 'Accessible' })).getByRole('checkbox');
+      expect(screen.queryByText('Plugin manager')).toBeNull();
+      expect(all).toBeChecked();
+      fireEvent.click(all);
+      await waitFor(() => expect(all).not.toBeChecked());
+      expect(api.add).toHaveBeenCalledWith({ values });
+      expect(installSwitch()).toHaveProperty('checked', rules.includes('pm') && !rules.includes('!pm'));
+      fireEvent.click(all);
+      await waitFor(() => expect(all).toBeChecked());
+      expect(api.remove).toHaveBeenCalledWith({ values });
+      expect(installSwitch()).toHaveProperty('checked', rules.includes('pm') && !rules.includes('!pm'));
       expect(api.setSystemSnippet).not.toHaveBeenCalled();
     },
   );
 
-  it('keeps the install switch in sync when denying the plugin manager row', async () => {
-    api.list.mockResolvedValueOnce({ data: { data: [...role.snippets, '!pm'] } });
-    render(<Editor />);
-    fireEvent.click(rowCheckbox('Plugin manager'));
-    await waitFor(() => expect(installSwitch()).not.toBeChecked());
-    expect(api.add).toHaveBeenCalledWith({ values: ['!pm'] });
-    expect(api.setSystemSnippet).not.toHaveBeenCalled();
-  });
-
   it('keeps a group collapsed when another permission is saved', async () => {
-    api.list.mockResolvedValueOnce({ data: { data: [...role.snippets, '!pm'] } });
+    api.list.mockResolvedValueOnce({ data: { data: [...role.snippets, '!pm.logger'] } });
     render(<Editor />);
     fireEvent.click(screen.getByRole('button', { expanded: true }));
-    fireEvent.click(rowCheckbox('Plugin manager'));
-    await waitFor(() => expect(installSwitch()).not.toBeChecked());
+    fireEvent.click(rowCheckbox('Logger'));
+    await waitFor(() => expect(rowCheckbox('Logger')).not.toBeChecked());
     expect(screen.getByRole('button', { expanded: false })).toBeInTheDocument();
   });
 
@@ -165,15 +163,15 @@ describe('classic system permissions', () => {
     );
     const saved = [...role.snippets, '!pm.ai.employees'];
     api.list
-      .mockResolvedValueOnce({ data: { data: [...saved, '!pm'] } })
+      .mockResolvedValueOnce({ data: { data: [...saved, '!pm.logger'] } })
       .mockResolvedValueOnce({ data: { data: saved } });
-    render(<Editor initial={{ ...role, snippets: [...role.snippets, '!pm'] }} />);
+    render(<Editor initial={{ ...role, snippets: [...role.snippets, '!pm.logger'] }} />);
     fireEvent.click(rowCheckbox('AI employees'));
-    fireEvent.click(rowCheckbox('Plugin manager'));
+    fireEvent.click(rowCheckbox('Logger'));
     await waitFor(() => expect(rowCheckbox('AI employees')).not.toBeChecked());
-    expect(rowCheckbox('Plugin manager')).not.toBeChecked();
+    expect(rowCheckbox('Logger')).not.toBeChecked();
     await act(async () => finish());
-    expect(rowCheckbox('Plugin manager')).toBeChecked();
+    expect(rowCheckbox('Logger')).toBeChecked();
     expect(installSwitch()).toBeChecked();
     expect(rowCheckbox('AI employees')).not.toBeChecked();
     expect(api.setSystemSnippet).not.toHaveBeenCalled();
@@ -188,18 +186,18 @@ describe('classic system permissions', () => {
           finish = () => resolve({ data: { data: first } });
         }),
     );
-    api.list.mockResolvedValueOnce({ data: { data: [...first, '!pm'] } });
+    api.list.mockResolvedValueOnce({ data: { data: [...first, '!pm.logger'] } });
     render(<Editor />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Allows to configure interface' }));
     await waitFor(() => expect(api.setSystemSnippet).toHaveBeenCalledTimes(1));
     await act(async () => {
-      fireEvent.click(rowCheckbox('Plugin manager'));
+      fireEvent.click(rowCheckbox('Logger'));
     });
-    expect(api.add).toHaveBeenCalledWith({ values: ['!pm'] });
+    expect(api.add).toHaveBeenCalledWith({ values: ['!pm.logger'] });
     await act(async () => finish());
     expect(screen.getByRole('checkbox', { name: 'Allows to configure interface' })).not.toBeChecked();
-    expect(installSwitch()).not.toBeChecked();
-    expect(rowCheckbox('Plugin manager')).not.toBeChecked();
+    expect(installSwitch()).toBeChecked();
+    expect(rowCheckbox('Logger')).not.toBeChecked();
   });
 
   it('hides and restores the plugin table without resetting exclusions', async () => {
