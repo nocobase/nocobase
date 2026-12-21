@@ -15,10 +15,17 @@
 //
 // Run as a script (`<node> host-cli.js ensure <platform> <home>`, by the wrapper host-tools.ts writes on every call), it
 // prints the executable's path, or the guidance on stderr and exits 1. What `--version` answered is kept in
-// `host-tools/probes.json`, so a call asks an unchanged binary only once.
+// `host-tools/probes.json`, so a call asks an unchanged binary only once: keyed by size, modification time and mode, so
+// a `chmod` asks again; a file that is not executable, or a `--version` that failed, is never kept.
 import { execFile } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import {
+  accessSync,
+  constants as fsConstants,
+  existsSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
 import {
   chmod,
   mkdir,
@@ -285,7 +292,10 @@ export interface FoundCli {
   readonly version?: string;
 }
 
-/** `--version` answers by executable, file size and modification time: a heartbeat starts no process once known. */
+/**
+ * `--version` answers by executable, file size, modification time and mode: a heartbeat starts no process once known.
+ * Only answers from a binary that ran are kept.
+ */
 const identities = new Map<
   string,
   { key: string; version: string | undefined; official: boolean }
@@ -293,10 +303,15 @@ const identities = new Map<
 
 let identitiesChanged = false;
 
-/** Forgets what `--version` answered, so the next look asks again (the application's "Detect again"). */
-export function forgetHostToolProbes(): void {
+/**
+ * Forgets what `--version` answered, in this process and, given the runner's home, in what calls keep on disk, so the
+ * next look and the next call both ask again (the application's "Detect again").
+ */
+export async function forgetHostToolProbes(home?: string): Promise<void> {
   identities.clear();
   identitiesChanged = false;
+  if (home !== undefined)
+    await rm(probesFile(home), { force: true }).catch(() => undefined);
 }
 
 function probesFile(home: string): string {
@@ -338,32 +353,51 @@ async function writeProbes(home: string): Promise<void> {
   }
 }
 
+function executable(file: string): boolean {
+  try {
+    accessSync(file, fsConstants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function identify(
   file: string,
   release: HostCliRelease,
 ): Promise<{ version: string | undefined; official: boolean }> {
   let key: string;
   try {
+    // Changing only the mode keeps size and modification time: the mode is part of the key, and a file this process may
+    // not execute is nobody's CLI, whatever an earlier look learned.
+    accessSync(file, fsConstants.X_OK);
     const info = statSync(file);
-    key = `${info.size}:${info.mtimeMs}`;
+    key = `${info.size}:${info.mtimeMs}:${info.mode}`;
   } catch {
     return { version: undefined, official: false };
   }
   const known = identities.get(file);
   if (known?.key === key) return known;
+  let ran = true;
   const output = await run(file, ['--version'], {
     timeout: 5_000,
     env: { ...process.env, NO_COLOR: '1' },
   })
     .then(({ stdout, stderr }) => `${stdout}\n${stderr}`)
-    .catch(() => '');
+    .catch((error: { stdout?: string; stderr?: string }) => {
+      ran = false;
+      return `${error.stdout ?? ''}\n${error.stderr ?? ''}`;
+    });
   const official = release.identity.test(output);
   const version = official
     ? /v?(\d+\.\d+\.\d+[\w.+-]*)/u.exec(output)?.[1]
     : undefined;
   const answer = { key, version, official };
-  identities.set(file, answer);
-  identitiesChanged = true;
+  // A failed run (a timeout, a busy file, a broken interpreter) may succeed next time: ask again then.
+  if (ran) {
+    identities.set(file, answer);
+    identitiesChanged = true;
+  }
   return answer;
 }
 
@@ -389,7 +423,7 @@ export async function findHostCli(
       };
   }
   const managed = managedBin(options.home, platform);
-  if (existsSync(managed))
+  if (executable(managed))
     return { path: managed, source: 'managed', version: release.version };
   return undefined;
 }

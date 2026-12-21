@@ -1038,7 +1038,7 @@ export class RunnerDaemon {
       }
       if (response.detectTools) {
         (await link.detection?.capabilities)?.invalidate();
-        forgetHostToolProbes();
+        await forgetHostToolProbes(this.options.paths.home);
       }
       link.workspaceReporting = response.workspaces;
       const { upgrade, npmUpgrade } = response;

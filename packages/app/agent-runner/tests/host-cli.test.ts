@@ -51,10 +51,10 @@ describe('code host CLIs', () => {
   let root: string;
   let home: string;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     root = tempDir('nocobase-runner-host-cli-');
     home = path.join(root, 'home');
-    forgetHostToolProbes();
+    await forgetHostToolProbes();
   });
   afterEach(() => removeDir(root));
 
@@ -138,9 +138,27 @@ describe('code host CLIs', () => {
     // Steady heartbeats start no process; "Detect again" asks again.
     await probeHostTools(home, system);
     expect([await calls(gh), await calls(graphite)]).toEqual([1, 1]);
-    forgetHostToolProbes();
+    await forgetHostToolProbes();
     await probeHostTools(home, system);
     expect(await calls(gh)).toBe(2);
+  });
+
+  it('asks again after a --version that failed, instead of keeping the failure', async () => {
+    const system = path.join(root, 'system');
+    await mkdir(system, { recursive: true });
+    // Fails its first `--version` (as a busy or timed-out binary would), answers as the official CLI afterwards.
+    const gh = path.join(system, 'gh');
+    await writeFile(
+      gh,
+      `#!/bin/sh\nif [ ! -e '${gh}.once' ]; then : > '${gh}.once'; exit 1; fi\necho 'gh version 2.90.1'; echo 'https://github.com/cli/cli'\n`,
+      { mode: 0o755 },
+    );
+    expect(await findHostCli('github', { home, searchPath: system })).toBe(
+      undefined,
+    );
+    expect(
+      await findHostCli('github', { home, searchPath: system }),
+    ).toMatchObject({ path: gh, source: 'system', version: '2.90.1' });
   });
 
   it('installs once for concurrent calls, checks the SHA-256, records a failure and clears it on success', async () => {

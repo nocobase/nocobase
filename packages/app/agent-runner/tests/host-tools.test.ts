@@ -180,7 +180,7 @@ describe('code host CLI wrappers', () => {
       );
       expect(failed.stderr).toContain('Do not try to install it yourself');
       // The next heartbeat reports the failed call, without a path of this machine.
-      forgetHostToolProbes();
+      await forgetHostToolProbes();
       const reported = (await probeHostTools(home, realDir)).tools.find(
         (tool) => tool.bin === 'gt',
       );
@@ -216,6 +216,70 @@ describe('code host CLI wrappers', () => {
       const asked = (await readFile(`${graphite}.calls`, 'utf8')).length;
       await run(path.join(binDir, 'gt'), ['pr', 'list'], offline);
       expect((await readFile(`${graphite}.calls`, 'utf8')).length).toBe(asked);
+    },
+    MINUTE,
+  );
+
+  it(
+    'keeps the heartbeat and the next call on the same CLI when only its execute permission changes, either way',
+    async () => {
+      const home = path.join(root, 'runner-home');
+      const binDir = path.join(root, 'bin');
+      const systemDir = path.join(root, 'system');
+      await mkdir(systemDir, { recursive: true });
+      // The machine's official gt, written without execute permission, and the runner's copy.
+      const system = path.join(systemDir, 'gt');
+      await writeFile(
+        system,
+        `#!/bin/sh\nif [ "$1" = --version ]; then echo 'gt version 2.3.1'; echo 'https://gitea.com/gitea/cli'; exit 0; fi\necho "system $*"\n`,
+        { mode: 0o644 },
+      );
+      const managed = path.join(
+        home,
+        'host-tools',
+        'gitea',
+        '2.3.0',
+        'bin',
+        'gt',
+      );
+      await mkdir(path.dirname(managed), { recursive: true });
+      await writeFile(managed, '#!/bin/sh\necho "managed $*"\n', {
+        mode: 0o755,
+      });
+      await writeHostTools({
+        binDir,
+        helpersDir: path.join(root, 'helpers'),
+        home,
+        searchPath: systemDir,
+        tools: [{ bin: 'gt', url: REPO, env: {} }],
+      });
+      const env = {
+        PATH: [binDir, systemDir, process.env.PATH ?? ''].join(path.delimiter),
+      };
+      const call = async () =>
+        (await run(path.join(binDir, 'gt'), ['pr', 'list'], env)).stdout.trim();
+      const reported = async () =>
+        (await probeHostTools(home, systemDir)).tools.find(
+          (tool) => tool.bin === 'gt',
+        )?.source;
+
+      expect(await reported()).toBe('managed');
+      expect(await call()).toBe('managed pr list');
+      // Made executable: "Detect again" and the next call (another process, with its probes on disk) both take it.
+      await chmod(system, 0o755);
+      await forgetHostToolProbes(home);
+      expect(await reported()).toBe('system');
+      expect(await call()).toBe('system pr list');
+      // Made non-executable again: neither keeps using a file that can no longer run, even before "Detect again".
+      await chmod(system, 0o644);
+      expect(await reported()).toBe('managed');
+      expect(await call()).toBe('managed pr list');
+      await forgetHostToolProbes(home);
+      expect(existsSync(path.join(home, 'host-tools', 'probes.json'))).toBe(
+        false,
+      );
+      expect(await reported()).toBe('managed');
+      expect(await call()).toBe('managed pr list');
     },
     MINUTE,
   );
