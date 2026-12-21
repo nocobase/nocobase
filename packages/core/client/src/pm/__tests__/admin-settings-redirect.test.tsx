@@ -18,8 +18,12 @@ describe('Classic settings redirects', () => {
   function renderSettings(path: string, snippets: string[]) {
     const app = new Application({});
     const manager = app.pluginSettingsManager;
-    manager.add('auth', { title: 'Authentication' });
-    manager.add('auth.authenticators', { title: 'Authenticators', Component: () => null });
+    manager.add('auth', { title: 'Authentication', aclSnippet: 'pm.auth' });
+    manager.add('auth.authenticators', {
+      title: 'Authenticators',
+      aclSnippet: 'pm.auth.authenticators',
+      Component: () => null,
+    });
     manager.add('system-settings', {
       title: 'System settings',
       aclSnippet: 'pm.system-settings.system-settings',
