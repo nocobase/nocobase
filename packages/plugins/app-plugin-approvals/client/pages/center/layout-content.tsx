@@ -1,10 +1,7 @@
 import type { ReactElement } from 'react';
-import { Navigate, useOutlet } from 'react-router';
+import { Outlet } from 'react-router';
 
-import { tasksPath } from '../../paths.js';
-
-/** `/approvals` opens "Waiting for me" (ui.md section 2); its pages render below. */
+/** The center's pages render below; `/approvals` itself opens "Waiting for me" through the route's `defaultChild`. */
 export default function ApprovalCenterLayout(): ReactElement {
-  const outlet = useOutlet();
-  return outlet ?? <Navigate replace to={tasksPath('pending')} />;
+  return <Outlet />;
 }
