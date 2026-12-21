@@ -208,7 +208,6 @@ export function DepartmentPeoplePicker(
           variant='outline'
           aria-haspopup='dialog'
           disabled={props.disabled}
-          className='max-sm:h-11'
           onClick={() => setOpen(true)}
         >
           <UsersIcon />
@@ -585,7 +584,7 @@ function PeopleDialog({
         variant='ghost'
         aria-pressed={group.kind === kind}
         className={cn(
-          'h-auto min-h-9 w-full justify-start gap-1 ps-9 font-normal max-sm:min-h-11 max-sm:text-base',
+          'h-auto min-h-9 w-full justify-start gap-1 ps-9 font-normal',
           group.kind === kind && 'bg-primary/10 text-primary',
         )}
         onClick={() => pickGroup({ kind })}
@@ -853,12 +852,12 @@ function PeopleDialog({
           if (view === 'people' || view === 'departments') setMobileView(view);
         }}
       >
-        <ToggleGroupItem value='people' className='h-11 min-w-0 flex-1'>
+        <ToggleGroupItem value='people' className='min-w-0 flex-1'>
           <span className='truncate'>
             {t('peoplePicker.viewPeople', { name: groupTitle })}
           </span>
         </ToggleGroupItem>
-        <ToggleGroupItem value='departments' className='h-11 flex-1'>
+        <ToggleGroupItem value='departments' className='flex-1'>
           {t('peoplePicker.viewDepartments')}
         </ToggleGroupItem>
       </ToggleGroup>

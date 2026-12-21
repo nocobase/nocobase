@@ -66,7 +66,7 @@ function Field({
       aria-invalid={invalid || undefined}
       disabled={disabled}
       onClick={onOpen}
-      className='h-auto min-h-9 w-full justify-between gap-2 px-2.5 py-1.5 text-start font-normal max-md:min-h-11'
+      className='h-auto min-h-9 w-full justify-between gap-2 px-2.5 py-1.5 text-start font-normal'
     >
       <span className='flex min-w-0 flex-1 flex-wrap items-center gap-1'>
         {children}
@@ -234,7 +234,6 @@ export function AddDepartmentButton({
       <Button
         variant='ghost'
         size='sm'
-        className='max-md:h-11'
         aria-haspopup='dialog'
         onClick={() => setOpen(true)}
       >

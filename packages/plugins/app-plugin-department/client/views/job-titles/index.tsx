@@ -130,10 +130,7 @@ export function JobTitlesView(): ReactElement {
   const open = (pathname: string) =>
     void navigate({ pathname, search: location.search });
   const add = access.manage ? (
-    <Button
-      onClick={() => open('new')}
-      className={cn(mobile && 'h-11 shrink-0')}
-    >
+    <Button onClick={() => open('new')} className={cn(mobile && 'shrink-0')}>
       <PlusIcon />
       {t('jobTitle.add')}
     </Button>
@@ -163,11 +160,7 @@ export function JobTitlesView(): ReactElement {
       </EmptyHeader>
       {searching ? (
         <EmptyContent>
-          <Button
-            variant='outline'
-            className={cn(mobile && 'h-11')}
-            onClick={clearFilters}
-          >
+          <Button variant='outline' onClick={clearFilters}>
             {t('jobTitle.clearFilters')}
           </Button>
         </EmptyContent>
@@ -177,12 +170,11 @@ export function JobTitlesView(): ReactElement {
   // Both layouts render the same search box and status filter, so a condition set at one width stays visible and
   // clearable at the other.
   const searchBox = (
-    <InputGroup className={cn(mobile ? 'h-11 flex-1' : 'w-64')}>
+    <InputGroup className={cn(mobile ? 'flex-1' : 'w-64')}>
       <InputGroupAddon>
         <SearchIcon />
       </InputGroupAddon>
       <InputGroupInput
-        className={cn(mobile && 'text-base')}
         type='search'
         value={searchText}
         onChange={(event) => {
@@ -213,8 +205,8 @@ export function JobTitlesView(): ReactElement {
           key={key}
           value={key}
           className={cn(
-            'border-0 data-pressed:bg-background data-pressed:shadow-sm',
-            mobile ? 'h-10 flex-1' : 'h-7 px-3',
+            'h-7 border-0 data-pressed:bg-background data-pressed:shadow-sm',
+            mobile ? 'flex-1' : 'px-3',
           )}
         >
           {t(`jobTitle.filter.${key}`)}
@@ -285,10 +277,7 @@ export function JobTitlesView(): ReactElement {
         )}
         action={
           access.manage ? (
-            <Button
-              onClick={() => open('new')}
-              className={cn(mobile && 'h-11 px-5')}
-            >
+            <Button onClick={() => open('new')}>
               <PlusIcon />
               {t('empty.addJobTitle')}
             </Button>
@@ -331,7 +320,7 @@ export function JobTitlesView(): ReactElement {
                     className='flex items-center gap-2 px-4 py-3 active:bg-muted'
                   >
                     <div className='min-w-0 flex-1'>
-                      <p className='flex items-center gap-2 text-base'>
+                      <p className='flex items-center gap-2 font-medium'>
                         <span className='truncate'>{jobTitle.name}</span>
                         {!jobTitle.enabled ? (
                           <StatusBadge>
@@ -361,7 +350,7 @@ export function JobTitlesView(): ReactElement {
                         <Button
                           variant='ghost'
                           size='icon'
-                          className='size-11 text-muted-foreground'
+                          className='text-muted-foreground'
                           aria-label={t('jobTitle.moreOf', {
                             name: jobTitle.name,
                           })}
@@ -395,7 +384,6 @@ export function JobTitlesView(): ReactElement {
             <div className='flex flex-col p-2'>
               <Button
                 variant='ghost'
-                className='h-11 text-base'
                 onClick={() => {
                   const target = sheetFor;
                   setSheetFor(null);
@@ -406,7 +394,7 @@ export function JobTitlesView(): ReactElement {
               </Button>
               {sheetFor?.everUsed ? (
                 <div className='px-4 py-2 text-center'>
-                  <Button variant='ghost' className='h-11 text-base' disabled>
+                  <Button variant='ghost' disabled>
                     {t('common.delete')}
                   </Button>
                   <p className='text-sm text-muted-foreground'>
@@ -416,7 +404,7 @@ export function JobTitlesView(): ReactElement {
               ) : (
                 <Button
                   variant='ghost'
-                  className='h-11 text-base text-destructive'
+                  className='text-destructive'
                   onClick={() => {
                     const target = sheetFor;
                     setSheetFor(null);
@@ -430,7 +418,7 @@ export function JobTitlesView(): ReactElement {
             <div className='border-t p-2'>
               <Button
                 variant='ghost'
-                className='h-11 w-full text-base'
+                className='w-full'
                 onClick={() => setSheetFor(null)}
               >
                 {t('common.cancel')}

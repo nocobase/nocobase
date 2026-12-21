@@ -186,7 +186,7 @@ function FilterBar({
       <Button
         variant='outline'
         aria-haspopup='dialog'
-        className='min-w-0 max-w-full justify-between gap-2 max-sm:h-11 max-sm:w-full'
+        className='min-w-0 max-w-full justify-between gap-2 max-sm:w-full'
         onClick={() => setOpen(true)}
       >
         <Building2Icon />
