@@ -460,7 +460,7 @@ export function DeliveriesTab({
           <form
             role='search'
             onSubmit={submitSearch}
-            className='relative w-full sm:w-auto sm:min-w-72 sm:flex-1 lg:max-w-sm'
+            className='relative w-full sm:w-auto sm:min-w-72 sm:flex-1 lg:max-w-md'
           >
             <SearchIcon
               aria-hidden
