@@ -379,10 +379,7 @@ async function defaultNpm(spec: string, dir: string): Promise<void> {
   const [command, args] =
     pnpm === undefined
       ? ['npm', ['install', '--no-save', '--no-audit', '--no-fund', spec]]
-      : [
-          process.execPath,
-          [pnpm, 'add', spec, '--config.confirm-modules-purge=false'],
-        ];
+      : [process.execPath, [pnpm, 'add', spec, '--ignore-workspace']];
   await run(command, args, {
     cwd: dir,
     timeout: 300_000,
@@ -412,7 +409,7 @@ async function unpack(
       ),
     );
     const found = require.resolve(`@gitee/${native}/bin/${native}`);
-    const relative = path.relative(dir, found);
+    const relative = path.relative(realpathSync(dir), found);
     const quote = (value: string): string =>
       `'${value.replace(/'/g, `'\\''`)}'`;
     await writeFile(
