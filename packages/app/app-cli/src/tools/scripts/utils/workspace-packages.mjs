@@ -126,8 +126,18 @@ function enclosingBuildRoot(app, members) {
   );
   if (!missing.length) return;
   const packages = listWorkspacePackages(outer);
-  if (missing.some((name) => packages.has(name)))
-    return { outer, packages, dependencies };
+  if (!missing.some((name) => packages.has(name))) {
+    // dev-local links framework dependencies through the template install. If a member disappears,
+    // keep the build strict instead of silently shipping a stale installed version.
+    const overrides = parse(fs.readFileSync(file, 'utf8'))?.overrides;
+    const linkedToParent = missing.some((name) =>
+      overrides?.[`${manifest.name}>${name}@${dependencies[name]}`]?.startsWith(
+        'link:../',
+      ),
+    );
+    if (!linkedToParent) return;
+  }
+  return { outer, packages, dependencies };
 }
 
 export function resolveBuildWorkspace(rootDir) {
