@@ -175,6 +175,7 @@ const zhCN: UsersResource = {
       revokeSessions: '已撤销“{{name}}”的登录会话',
     },
     userSearch: '搜索姓名、用户名或邮箱',
+    clearSearch: '清除搜索',
     outcomeUnresolved:
       '此表单上一次提交的结果未知，且原填写内容已不在此处。请先在用户列表中确认是否已保存；如果没有，点击“未保存，继续”重新填写。',
     outcomeNotSaved: '未保存，继续',

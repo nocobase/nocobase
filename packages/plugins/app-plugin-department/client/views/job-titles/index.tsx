@@ -99,7 +99,6 @@ export function JobTitlesView(): ReactElement {
     const timer = setTimeout(() => setSearch(searchText.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchText]);
-  const [version, setVersion] = useState(0);
   const update = useCallback(
     (changes: Record<string, string | null>) =>
       setParams((current) => {
@@ -119,13 +118,10 @@ export function JobTitlesView(): ReactElement {
         status: status === 'all' ? undefined : status,
         search: search || undefined,
       }),
-    JSON.stringify([page, pageSize, status, search, version]),
+    JSON.stringify([page, pageSize, status, search]),
     { enabled: access.read },
   );
-  const reload = useCallback(
-    () => setVersion((value) => value + 1),
-    [setVersion],
-  );
+  const reload = list.reload;
   const refreshLabel = t('common.refresh');
   const headerActions = useMemo(
     () =>

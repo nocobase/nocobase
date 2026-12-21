@@ -602,7 +602,7 @@ export function UserSearch({
         <InputGroupAddon align='inline-end'>
           <InputGroupButton
             size='icon-xs'
-            aria-label={t('listFeedback.clear')}
+            aria-label={t('management.clearSearch')}
             onClick={() => search.setValue('')}
           >
             <XIcon aria-hidden='true' />

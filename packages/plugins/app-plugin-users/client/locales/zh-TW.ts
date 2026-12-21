@@ -177,6 +177,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       revokeSessions: '已撤銷「{{name}}」的登入工作階段',
     },
     userSearch: '搜尋姓名、使用者名稱或電子郵件',
+    clearSearch: '清除搜尋',
     outcomeUnresolved:
       '此表單上一次提交的結果未知，且原填寫內容已不在此處。請先在使用者清單中確認是否已儲存；若沒有，點擊「未儲存，繼續」重新填寫。',
     outcomeNotSaved: '未儲存，繼續',

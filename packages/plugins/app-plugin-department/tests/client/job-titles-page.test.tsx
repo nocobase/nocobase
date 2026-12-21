@@ -434,4 +434,21 @@ describe('Job titles', () => {
       ).toBeNull();
     });
   });
+
+  it('keeps the table mounted while refreshing job titles in place', async () => {
+    const { calls } = await renderDepartmentPage(JOB_TITLES);
+    await rowOf('Chief Executive Officer');
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    await waitFor(() => expect(refresh).toHaveAttribute('aria-busy', 'false'));
+    const before = calls.filter(
+      (call) => call.path === 'departments/job-titles',
+    ).length;
+    await userEvent.click(refresh);
+    expect(screen.getByText('Chief Executive Officer')).toBeVisible();
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'departments/job-titles').length,
+      ).toBe(before + 1),
+    );
+  });
 });

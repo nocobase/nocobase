@@ -117,14 +117,12 @@ export function SettingsPage({
           revealAbove(bar.current, event.target);
       }}
     >
-      <header className='grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 sm:gap-x-4 sm:gap-y-2'>
-        <div className='min-w-0'>
-          <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] break-words'>
-            {title}
-          </h1>
-        </div>
+      <header className='flex flex-col gap-1 sm:gap-2'>
+        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em] break-words'>
+          {title}
+        </h1>
         {description ? (
-          <p className='col-span-2 row-start-2 line-clamp-2 min-w-0 max-w-2xl text-sm leading-6 text-muted-foreground sm:col-span-1 sm:line-clamp-none'>
+          <p className='line-clamp-2 min-w-0 max-w-2xl text-sm leading-6 text-muted-foreground sm:line-clamp-none'>
             {description}
           </p>
         ) : null}

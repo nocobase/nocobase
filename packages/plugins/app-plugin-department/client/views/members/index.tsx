@@ -129,8 +129,7 @@ export function MembersView(): ReactElement {
   const list = useListParams();
   const [query, setQuery] = useState('');
   const [sheet, setSheet] = useState(false);
-  const [version, setVersion] = useState(0);
-  const tree = useLoad(() => api.tree(), `tree#${version}`, {
+  const tree = useLoad(() => api.tree(), 'tree', {
     enabled: access.read,
   });
   // The last tree that arrived, kept while a reload is on its way, so the page decides between the empty box and the
@@ -157,7 +156,6 @@ export function MembersView(): ReactElement {
     list.includeDescendants,
     list.page,
     list.pageSize,
-    version,
   ]);
   const members = useLoad(
     () =>
@@ -180,7 +178,12 @@ export function MembersView(): ReactElement {
     membersKey,
     { enabled: access.read },
   );
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const reloadTree = tree.reload;
+  const reloadMembers = members.reload;
+  const reload = useCallback(() => {
+    reloadTree();
+    reloadMembers();
+  }, [reloadTree, reloadMembers]);
   const refreshLabel = t('common.refresh');
   const refreshing = tree.loading || members.loading;
   const headerActions = useMemo(

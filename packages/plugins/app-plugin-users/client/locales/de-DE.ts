@@ -203,6 +203,7 @@ const deDE: LocaleResource<typeof enUS> = {
       revokeSessions: 'Aktive Sitzungen von „{{name}}“ widerrufen',
     },
     userSearch: 'Namen, Benutzernamen oder E-Mail-Adressen suchen',
+    clearSearch: 'Suche löschen',
     outcomeUnresolved:
       'Das Ergebnis eines früheren Speicherns in diesem Formular ist unbekannt, und die Eingaben sind nicht mehr vorhanden. Prüfen Sie zuerst in der Benutzerliste, ob gespeichert wurde. Falls nicht, wählen Sie „Nicht gespeichert, weiter“, um das Formular neu auszufüllen.',
     outcomeNotSaved: 'Nicht gespeichert, weiter',

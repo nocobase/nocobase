@@ -1132,16 +1132,18 @@ export default function ApprovalAdminListPage(): ReactElement {
         title={t('nav.admin')}
         description={t('admin.list.subtitle')}
         actions={
-          <>
-            {pageHeaderActions}
-            {access.view ? (
-              <RefreshButton
-                label={t('center.detail.refresh')}
-                refreshing={list.isFetching}
-                onRefresh={refresh}
-              />
-            ) : null}
-          </>
+          pageHeaderActions || access.view ? (
+            <>
+              {pageHeaderActions}
+              {access.view ? (
+                <RefreshButton
+                  label={t('center.detail.refresh')}
+                  refreshing={list.isFetching}
+                  onRefresh={refresh}
+                />
+              ) : null}
+            </>
+          ) : undefined
         }
       />
       <AdminSections value='flows' count={list.data ? flows.length : null} />

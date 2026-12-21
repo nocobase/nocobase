@@ -189,6 +189,7 @@ const koKR: LocaleResource<typeof enUS> = {
       revokeSessions: '"{{name}}"의 활성 세션을 취소했습니다',
     },
     userSearch: '이름, 사용자 이름 또는 이메일 검색',
+    clearSearch: '검색 지우기',
     outcomeUnresolved:
       '이 양식의 이전 저장 결과를 알 수 없으며 입력했던 내용이 남아 있지 않습니다. 먼저 사용자 목록에서 저장되었는지 확인하세요. 없다면 “저장 안 됨, 계속”을 눌러 다시 입력하세요.',
     outcomeNotSaved: '저장 안 됨, 계속',

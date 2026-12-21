@@ -41,7 +41,13 @@ export function useLoad<T>(load: (() => Promise<T>) | undefined): Loaded<T> {
         if (active) setState({ load, attempt, data });
       },
       (error: unknown) => {
-        if (active) setState({ load, attempt, error: error ?? new Error() });
+        if (active)
+          setState((previous) => ({
+            load,
+            attempt,
+            data: previous?.load === load ? previous.data : undefined,
+            error: error ?? new Error(),
+          }));
       },
     );
     return () => {

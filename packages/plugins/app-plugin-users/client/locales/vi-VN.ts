@@ -194,6 +194,7 @@ const viVN: LocaleResource<typeof enUS> = {
       revokeSessions: 'Đã thu hồi các phiên đang hoạt động của "{{name}}"',
     },
     userSearch: 'Tìm theo tên, tên đăng nhập hoặc email',
+    clearSearch: 'Xóa tìm kiếm',
     outcomeUnresolved:
       'Không rõ kết quả của lần lưu trước từ biểu mẫu này, và dữ liệu đã nhập không còn ở đây. Hãy kiểm tra danh sách người dùng trước xem đã lưu chưa. Nếu chưa, chọn “Chưa lưu, tiếp tục” để điền lại biểu mẫu.',
     outcomeNotSaved: 'Chưa lưu, tiếp tục',

@@ -195,6 +195,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sessões ativas de "{{name}}" revogadas',
     },
     userSearch: 'Buscar nomes, nomes de usuário ou e-mails',
+    clearSearch: 'Limpar busca',
     outcomeUnresolved:
       'O resultado de um salvamento anterior deste formulário é desconhecido e o que foi digitado não está mais aqui. Verifique primeiro na lista de usuários se foi salvo. Se não estiver, escolha “Não foi salvo, continuar” para preencher o formulário novamente.',
     outcomeNotSaved: 'Não foi salvo, continuar',
