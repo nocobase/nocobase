@@ -28,11 +28,8 @@ import { allowsDraft } from '../../shared/definition.js';
 import type { ApprovalEnvView } from '../../shared/management-views.js';
 import { AccessSegments } from './access-control.js';
 import { accessChoices } from './access.js';
-import {
-  useApprovalSlots,
-  type FlowDescriber,
-  type SettingView,
-} from '../extensions/slots.js';
+import type { FlowDescriber, SettingView } from '../extensions/slots.js';
+import { useFlowDescribers } from '../hooks/use-flow-describers.js';
 import { settlementMode } from '../../shared/definition/approval-mode.js';
 import { NodePanelFrame, type NodePanelVariant } from './node-panel-frame.js';
 import {
@@ -109,7 +106,7 @@ function StartSettings({
   roleTitle,
 }: Pick<ReadOnlyNodePanelProps, 'flow' | 'env' | 'roleTitle'>): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const { flowDescribers } = useApprovalSlots();
+  const flowDescribers = useFlowDescribers();
   const extra = flowDescribers.flatMap(
     (describer) => describer.flowSettings?.(flow) ?? [],
   );
@@ -218,7 +215,7 @@ function HandlingSettings({
   readonly node: HandlingNode;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const { flowDescribers } = useApprovalSlots();
+  const flowDescribers = useFlowDescribers();
   const approve = node.type === 'approve';
   const actions = (node.actions ?? {}) as NonNullable<
     HandlingNode['actions']
@@ -359,7 +356,7 @@ function CcSettings({
   readonly node: Extract<FlowNode, { type: 'cc' }>;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
-  const { flowDescribers } = useApprovalSlots();
+  const flowDescribers = useFlowDescribers();
   const others = node.to.filter((to) => to.type !== 'applicant');
   const applicant = node.to.some((to) => to.type === 'applicant');
   return (
