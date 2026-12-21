@@ -206,7 +206,6 @@ function DepartmentEditor({
           </Label>
           <Input
             id='department-name'
-            className='max-md:h-11 max-md:text-base'
             value={name}
             readOnly={readOnly}
             aria-required

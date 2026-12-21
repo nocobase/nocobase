@@ -421,13 +421,13 @@ function RemovePanel({
           >
             <ToggleGroupItem
               value='transfer'
-              className='h-auto min-h-9 flex-1 border-0 whitespace-normal data-pressed:bg-background data-pressed:shadow-sm max-md:min-h-11'
+              className='h-auto min-h-9 flex-1 border-0 whitespace-normal data-pressed:bg-background data-pressed:shadow-sm'
             >
               {t('remove.transfer')}
             </ToggleGroupItem>
             <ToggleGroupItem
               value='archive'
-              className='h-auto min-h-9 flex-1 border-0 whitespace-normal data-pressed:bg-background data-pressed:shadow-sm max-md:min-h-11'
+              className='h-auto min-h-9 flex-1 border-0 whitespace-normal data-pressed:bg-background data-pressed:shadow-sm'
             >
               {t('remove.archive')}
             </ToggleGroupItem>

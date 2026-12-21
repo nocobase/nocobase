@@ -89,7 +89,7 @@ export function DepartmentTreeList<T extends TreeItem>({
         <div
           data-department={item.id}
           className={cn(
-            'flex min-h-9 items-center gap-1 rounded-md pe-2 max-sm:min-h-11',
+            'flex min-h-9 items-center gap-1 rounded-md pe-2',
             isSelected && !multiple && 'bg-primary/10 text-primary',
           )}
           style={{
@@ -133,7 +133,7 @@ export function DepartmentTreeList<T extends TreeItem>({
             <Button
               variant='ghost'
               className={cn(
-                'h-auto min-h-8 min-w-0 flex-1 justify-start px-2 py-1 font-normal hover:bg-transparent max-sm:text-base',
+                'h-auto min-h-8 min-w-0 flex-1 justify-start px-2 py-1 font-normal hover:bg-transparent',
                 isSelected && 'text-primary hover:text-primary',
               )}
               aria-pressed={isSelected}

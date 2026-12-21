@@ -13,7 +13,13 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { useId, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useId,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import type {
   KnownMailFolderType,
@@ -31,6 +37,8 @@ import {
 } from '../lib/mail-folders.js';
 import { Button } from './ui/button.js';
 import { MailLabelColorDot } from './mail-label-tag.js';
+import { MailAccountDot } from './mail-account-dot.js';
+import { mailAccountMarks } from '../lib/mail-account-mark.js';
 import { MailSelect } from './mail-select.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
@@ -150,6 +158,8 @@ export function MailboxSidebar({
   const otherFolderItems = orderedFolders.filter(
     ({ folder }) => folder.type !== 'inbox',
   );
+  // The legend of the colors that mark each row's account in the all-accounts list.
+  const accountMarks = useMemo(() => mailAccountMarks(accounts), [accounts]);
   const visibleAccountFolderGroups = accountFolderGroups.filter(
     (group) => !accountId || group.accountId === accountId,
   );
@@ -396,6 +406,7 @@ export function MailboxSidebar({
                 {visibleAccountFolderGroups.map((group) => {
                   const expanded = !collapsedAccountIds.has(group.accountId);
                   const Chevron = expanded ? ChevronDown : ChevronRight;
+                  const mark = accountMarks.get(group.accountId);
                   return (
                     <div key={group.accountId}>
                       <Button
@@ -419,6 +430,7 @@ export function MailboxSidebar({
                           aria-hidden='true'
                           className='text-muted-foreground'
                         />
+                        {mark ? <MailAccountDot mark={mark} /> : null}
                         <span
                           className='min-w-0 flex-1 truncate'
                           title={group.accountLabel}

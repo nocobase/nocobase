@@ -259,7 +259,7 @@ export function AddMembers(): ReactElement {
                     />
                   </div>
                   {mobile ? (
-                    <label className='col-span-2 flex min-h-11 items-center gap-2 text-sm'>
+                    <label className='col-span-2 flex min-h-8 items-center gap-2 text-sm'>
                       <Checkbox
                         checked={member.isLeader}
                         onCheckedChange={(checked) =>
@@ -312,7 +312,6 @@ function RemoveButton({
     <Button
       variant='ghost'
       size='icon-sm'
-      className='max-md:size-11'
       aria-label={t('common.removeOf', { name })}
       onClick={onClick}
     >

@@ -37,6 +37,11 @@ import {
 import { Button, type ButtonProps } from './ui/button.js';
 import { Checkbox } from './ui/checkbox.js';
 import { MailLabelTag } from './mail-label-tag.js';
+import { MailAccountDot } from './mail-account-dot.js';
+import {
+  isOwnMailAddress,
+  type MailAccountMark,
+} from '../lib/mail-account-mark.js';
 import { parseInertHtml } from '../lib/mail-html-safety.js';
 import {
   Dialog,
@@ -107,6 +112,10 @@ export interface MailConversationViewProps {
   /** Offered under the empty state, such as a Compose button. */
   readonly emptyAction?: ReactNode;
   readonly availableLabels?: readonly MailLabel[];
+  /** How each account is marked, by account id, as `mailAccountMarks()` makes them: an open message names its account. */
+  readonly accountMarks?: ReadonlyMap<string, MailAccountMark>;
+  /** The user's own addresses, in lowercase: a message from one of them names its account as the one it was sent from. */
+  readonly ownAddresses?: ReadonlySet<string>;
   readonly actions?: {
     readonly archive?: (message: MailMessage) => void;
     readonly delete: (message: MailMessage) => void;
@@ -162,6 +171,8 @@ export function MailConversationView({
   actionLabels,
   availableLabels = [],
   emptyAction,
+  accountMarks,
+  ownAddresses,
 }: MailConversationViewProps): ReactElement {
   const { t, i18n } = useTranslation(MAIL_PLUGIN_NS);
   const noteTriggerRef = useRef<HTMLButtonElement>(null);
@@ -314,6 +325,7 @@ export function MailConversationView({
             isVisibleMailAttachment,
           );
           const sender = mailAddressName(message.from);
+          const accountMark = accountMarks?.get(message.accountId);
           const messageLabels = availableLabels.filter((label) =>
             message.labelIds.includes(label.id),
           );
@@ -569,6 +581,33 @@ export function MailConversationView({
                       </p>
                     ) : null;
                   })}
+                  {accountMark ? (
+                    <p
+                      className='flex min-w-0 items-center gap-1.5'
+                      data-slot='mail-message-account'
+                    >
+                      <span className='shrink-0'>
+                        {message.draft ||
+                        isOwnMailAddress(message.from, ownAddresses)
+                          ? t('workspace.sentFromAccount', {
+                              defaultValue: 'Sent from',
+                            })
+                          : t('workspace.receivedInAccount', {
+                              defaultValue: 'Received in',
+                            })}
+                        :
+                      </span>
+                      <MailAccountDot mark={accountMark} />
+                      <span
+                        className='min-w-0 truncate'
+                        title={accountMark.address}
+                      >
+                        {accountMark.displayName
+                          ? `${accountMark.displayName} <${accountMark.address}>`
+                          : accountMark.address}
+                      </span>
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               {collapsedMessageIds.has(message.id) ? (

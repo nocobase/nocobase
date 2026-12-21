@@ -167,7 +167,6 @@ function PickerContent({
             <SearchIcon />
           </InputGroupAddon>
           <InputGroupInput
-            className='max-md:text-base'
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             placeholder={t('picker.searchDepartments')}
@@ -190,7 +189,7 @@ function PickerContent({
                 onConfirm([]);
                 onOpenChange(false);
               }}
-              className='flex h-auto min-h-10 w-full items-center justify-start gap-2 rounded-none border-b px-3 text-start text-sm font-normal whitespace-normal hover:bg-muted max-md:min-h-11'
+              className='flex h-auto min-h-9 w-full items-center justify-start gap-2 rounded-none border-b px-3 text-start text-sm font-normal whitespace-normal hover:bg-muted'
             >
               {noneLabel}
               {value.length === 0 ? (
@@ -229,7 +228,7 @@ function PickerContent({
                     : { paddingInlineStart: `${0.75 + depth * 1.25}rem` }
                 }
                 className={cn(
-                  'flex h-auto min-h-10 w-full items-center justify-start gap-2 rounded-none px-3 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted max-md:min-h-11',
+                  'flex h-auto min-h-9 w-full items-center justify-start gap-2 rounded-none px-3 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted',
                   reason &&
                     'cursor-not-allowed text-muted-foreground hover:bg-transparent',
                 )}

@@ -38,7 +38,7 @@ A failed Must fails the delivery. "Lint" and "checker" are checked by `pnpm lint
 | M3.2  | Everything the desktop page does works on a phone by touch: search, filters, sort, paging, create, edit, row and status actions; nothing needs hover, double-click, right-click or drag | browser          | `list.tsx` (header sort, Filters sheet)     |
 | M6.5  | A form can be filled and submitted on a phone: its submit button stays reachable and the keyboard covers neither the current field nor the footer                                       | browser          | `form-dialog.tsx` (`RouteDialog` footer)    |
 
-N1 also means: a component the UI Library already has is installed and used, not written again (checked in review; [the UI baseline](ui-baseline.md) gives the order).
+N1 also means: a component the UI Library already has is installed and used, not written again (checked in review; [the UI baseline](ui-baseline.md) gives the order). A module page's tabs, for example, are the standard line tabs: `<Tabs>` with `<TabsList variant='line'>` and `<TabsTrigger>`, inside `<div className='-mx-1 max-w-full overflow-x-auto px-1'>` so they scroll sideways on a phone, never a hand-made link bar with `border-b-2 border-primary`.
 
 Also enforced by the checker, without being Must rules: no arbitrary font size, spacing, radius or shadow values such as `text-[13px]`, `p-[7px]` or `rounded-[5px]` (F2, F3, F4).
 
@@ -64,12 +64,12 @@ A failed Should is reported as a suggestion, not a failure.
 - **A7** Text inputs handle input methods (Chinese IME), typing character by character and editing in the middle.
 - **M1.1** On a phone the first screen shows the start of the main content.
 - **M1.3** One vertical scroll per view on a phone.
-- **M1.6** Text keeps its size; long words, emails and URLs wrap.
+- **M1.6** Text keeps its size; long words, emails and URLs wrap. A narrow screen changes the layout, not the type: buttons, list items, tree nodes, menus and picker triggers stay `text-sm`, with no `text-base`, `max-md:text-base` or `max-sm:text-base` on them (the `Input` and `Textarea` primitives already use `text-base md:text-sm` against iOS zoom).
 - **M1.8** Rotating or resizing keeps the route, scroll, selection, open overlay and input.
 - **M2.4** Returning from a detail restores the list's scroll position.
 - **M6.2** Inputs ask for the right keyboard (`type='email'`, `inputMode='decimal'`, …).
 - **M6.3** After a failed submit the first invalid field is focused and in view above the keyboard.
-- **M8.1** Tap targets are at least 24×24 px with room around them (WCAG 2.5.8).
+- **M8.1** Tap targets are at least 24×24 px with room around them (WCAG 2.5.8). The standard controls already meet it at their default sizes, in the default and the compact theme: do not enlarge `Button`, `Input`, `InputGroup`, `ToggleGroup` or a pager to `h-10`, `h-11` or `h-14` (or `size-11`, `min-h-11`) on a phone; give list rows `min-h-8` or `min-h-9`. Only the close button the `Dialog` and `Sheet` primitives draw keeps its larger phone size.
 - **M8.3** Gestures do not fight page scrolling or the browser's back gesture.
 - **M8.6** Chinese and English copy both fit without cutting words.
 

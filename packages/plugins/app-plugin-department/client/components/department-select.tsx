@@ -89,7 +89,7 @@ export function DepartmentSelect({
   return (
     <div
       className={cn(
-        'flex min-h-8 w-full min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent py-0.5 ps-1 pe-0.5 text-sm max-sm:min-h-11 dark:bg-input/30',
+        'flex min-h-8 w-full min-w-0 items-center gap-1 rounded-lg border border-input bg-transparent py-0.5 ps-1 pe-0.5 text-sm dark:bg-input/30',
         disabled && 'opacity-50',
         className,
       )}
@@ -100,7 +100,7 @@ export function DepartmentSelect({
             id={id}
             variant='ghost'
             disabled={disabled}
-            className='min-w-0 flex-1 justify-start px-1.5 font-normal text-muted-foreground hover:bg-transparent max-sm:text-base'
+            className='min-w-0 flex-1 justify-start px-1.5 font-normal text-muted-foreground hover:bg-transparent'
             onClick={() => setOpen(true)}
           >
             {placeholder ?? t('select.placeholder')}
@@ -123,7 +123,7 @@ export function DepartmentSelect({
                 {!disabled && (
                   <Button
                     variant='ghost'
-                    size='icon-xs'
+                    size='icon-sm'
                     aria-label={t('select.remove', {
                       name: option?.path ?? departmentId,
                     })}
