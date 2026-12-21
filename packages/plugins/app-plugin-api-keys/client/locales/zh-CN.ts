@@ -92,6 +92,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     keyRules: '密钥规则',
     newKey: '新建系统密钥',
     search: '搜索密钥',
+    clearSearch: '清空搜索',
     empty: '还没有系统密钥。',
     columns: {
       status: '状态',

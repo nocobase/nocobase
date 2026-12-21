@@ -114,20 +114,27 @@ describe('Job titles', () => {
         .map((call) => (call.query as Record<string, string>).pageSize);
     const first = await renderDepartmentPage(JOB_TITLES);
     const size = await screen.findByRole('combobox', { name: 'Rows per page' });
-    expect((size as HTMLSelectElement).value).toBe('20');
+    expect(size).toHaveTextContent('20');
     expect(listed(first.calls).at(-1)).toBe('20');
-    await userEvent.selectOptions(size, '10');
+    // The Users list's menu: the three sizes, the current one selected.
+    await userEvent.click(size);
+    expect(
+      (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual(['10', '20', '50']);
+    expect(screen.getByRole('option', { name: '20' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await userEvent.click(screen.getByRole('option', { name: '10' }));
     await waitFor(() => expect(listed(first.calls).at(-1)).toBe('10'));
     first.rendered.unmount();
 
     const reopened = await renderDepartmentPage(`${JOB_TITLES}?pageSize=10`);
     expect(
-      (
-        (await screen.findByRole('combobox', {
-          name: 'Rows per page',
-        })) as HTMLSelectElement
-      ).value,
-    ).toBe('10');
+      await screen.findByRole('combobox', { name: 'Rows per page' }),
+    ).toHaveTextContent('10');
     expect(listed(reopened.calls).at(-1)).toBe('10');
   });
 

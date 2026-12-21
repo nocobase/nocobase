@@ -158,7 +158,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'O que a página de login mostra',
+      title: 'Conteúdo da página de login',
       password: 'E-mail ou nome de usuário e senha',
       signUp: 'Não tem conta? Cadastre-se',
       forgotPassword: 'Esqueci a senha',

@@ -226,10 +226,28 @@ describe('MCP access settings', () => {
     expect(
       within(system).getByTestId('agents-mcp-group-system-checkbox'),
     ).toHaveAttribute('aria-disabled', 'true');
-    await user.clear(within(card).getByTestId('agents-mcp-module-search'));
+    const checked = within(card)
+      .getAllByRole('checkbox')
+      .map((box) => box.getAttribute('aria-checked'));
+    // One click empties the search and lists every module again, leaving which ones are checked as they were.
+    await user.click(
+      within(card).getByRole('button', { name: 'mcp.modules.clearSearch' }),
+    );
+    expect(within(card).getByTestId('agents-mcp-module-search')).toHaveValue(
+      '',
+    );
+    expect(
+      within(card).queryByRole('button', { name: 'mcp.modules.clearSearch' }),
+    ).toBeNull();
+    expect(within(card).getByTestId('agents-mcp-group-business')).toBeVisible();
+    expect(within(system).getByTestId('agents-mcp-module-user')).toBeVisible();
     expect(
       within(card).getByTestId('agents-mcp-group-system-checkbox'),
     ).not.toHaveAttribute('aria-disabled');
+    for (const [index, box] of within(system)
+      .getAllByRole('checkbox')
+      .entries())
+      expect(box.getAttribute('aria-checked')).toBe(checked[index]);
   });
 
   it('lets a member who may only read fold and unfold the groups, but not check anything', async () => {

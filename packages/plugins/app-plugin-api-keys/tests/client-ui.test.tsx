@@ -42,6 +42,7 @@ const mocks = vi.hoisted(() => ({
     readonly createdAt: string;
   }[],
   requests: [] as { path: string; query?: Record<string, string> }[],
+  systemKeyQueries: [] as { page: number; search?: string }[],
 }));
 
 // The signed-in person and the user directory the owner picker of a new system key reads.
@@ -101,8 +102,13 @@ const adminApi = vi.hoisted(() => ({
   rules: (...args: unknown[]) => mocks.rules(...args),
   saveRules: (...args: unknown[]) => mocks.saveRules(...args),
   createSystemKey: (...args: unknown[]) => mocks.createSystemKey(...args),
+  systemKeys: async (query: { page: number; search?: string }) => {
+    mocks.systemKeyQueries.push(query);
+    return { data: [], total: 0 };
+  },
 }));
-vi.mock('../client/lib/admin-api.js', () => ({
+vi.mock('../client/lib/admin-api.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../client/lib/admin-api.js')>()),
   useApiKeysAdminApi: () => adminApi,
 }));
 
@@ -223,6 +229,7 @@ import type {
   KeyRules,
 } from '../client/lib/admin-api.js';
 import { KeyRulesContent } from '../client/pages/key-rules-content.js';
+import SystemKeysPage from '../client/pages/system-keys.js';
 import { KeyScopeSummary } from '../client/components/key-parts.js';
 import { SegmentedChoices } from '../client/components/segmented-choices.js';
 import { ApiKeysSettingsFrame } from '../client/components/settings-frame.js';
@@ -351,6 +358,7 @@ afterEach(() => {
   mocks.saveRules.mockReset();
   mocks.toasts = [];
   mocks.requests = [];
+  mocks.systemKeyQueries = [];
 });
 
 describe('@nocobase/app-plugin-api-keys client UI', () => {
@@ -407,6 +415,31 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
     expect(screen.getByTestId('location')).toHaveTextContent(
       '/settings/api-keys',
     );
+  });
+
+  it('clears the system key search in one click and lists every key again', async () => {
+    const user = userEvent.setup();
+    await renderUi(<SystemKeysPage />, ['/settings/api-keys']);
+    const search = screen.getByRole('textbox', { name: 'Search keys' });
+    expect(
+      screen.queryByRole('button', { name: 'Clear search' }),
+    ).not.toBeInTheDocument();
+    await user.type(search, 'test');
+    await waitFor(() =>
+      expect(mocks.systemKeyQueries.at(-1)).toEqual({
+        page: 1,
+        search: 'test',
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(search).toHaveValue('');
+    expect(
+      screen.queryByRole('button', { name: 'Clear search' }),
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.systemKeyQueries.at(-1)).toEqual({ page: 1 }),
+    );
+    expect(await screen.findByText('No system keys yet.')).toBeVisible();
   });
 
   it('picks a duration among segmented choices by click and arrow keys, skipping ruled-out ones', async () => {

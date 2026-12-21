@@ -10,6 +10,7 @@ import {
   InfoIcon,
   SearchIcon,
   TriangleAlertIcon,
+  XIcon,
 } from 'lucide-react';
 import {
   useMemo,
@@ -39,7 +40,11 @@ import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import { Card } from '../../components/ui/card.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
-import { Input } from '../../components/ui/input.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '../../components/ui/input-group.js';
 import { Switch } from '../../components/ui/switch.js';
 import {
   Tooltip,
@@ -441,16 +446,32 @@ function ModulesCard({
             </AlertDescription>
           </Alert>
         ) : null}
-        <div className='relative w-full max-w-xs'>
-          <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
-          <Input
+        <InputGroup className='max-w-xs'>
+          <InputGroupAddon>
+            <SearchIcon aria-hidden />
+          </InputGroupAddon>
+          <InputGroupInput
             data-testid='agents-mcp-module-search'
-            className='pl-8'
             value={query}
             placeholder={t('mcp.modules.search')}
+            aria-label={t('mcp.modules.search')}
             onChange={(event) => search(event.target.value)}
           />
-        </div>
+          {query ? (
+            <InputGroupAddon align='inline-end'>
+              {/* Clearing only empties the search: which modules are checked stays as it was. */}
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                aria-label={t('mcp.modules.clearSearch')}
+                onClick={() => search('')}
+              >
+                <XIcon aria-hidden />
+              </Button>
+            </InputGroupAddon>
+          ) : null}
+        </InputGroup>
         {modules.length === 0 ? (
           <p className='py-6 text-center text-sm text-muted-foreground'>
             {t('mcp.modules.empty')}

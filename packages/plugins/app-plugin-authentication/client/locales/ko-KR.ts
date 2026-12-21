@@ -148,7 +148,7 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: '로그인 페이지에 표시되는 내용',
+      title: '로그인 페이지 구성',
       password: '이메일 또는 사용자 이름과 비밀번호',
       signUp: '계정이 없으신가요? 가입',
       forgotPassword: '비밀번호 찾기',

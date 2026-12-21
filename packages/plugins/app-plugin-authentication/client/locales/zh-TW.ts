@@ -137,7 +137,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: '登入頁面顯示的內容',
+      title: '登入頁面展示內容',
       password: '電子郵件或使用者名稱和密碼',
       signUp: '沒有帳號？註冊',
       forgotPassword: '忘記密碼',

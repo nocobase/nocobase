@@ -161,7 +161,7 @@ const frFR: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Ce qu’affiche la page de connexion',
+      title: 'Contenu de la page de connexion',
       password: "E-mail ou nom d'utilisateur et mot de passe",
       signUp: 'Pas de compte ? Inscrivez-vous',
       forgotPassword: 'Mot de passe oublié',
