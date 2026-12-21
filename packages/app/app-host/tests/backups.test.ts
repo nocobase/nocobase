@@ -22,7 +22,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { c as createTar } from 'tar';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type {
   ArtifactReference,
@@ -38,6 +38,32 @@ import { AppHostSupervisor } from '../src/supervisor.ts';
 import { HostBackups, isComplete } from '../src/management/backups.ts';
 import type { ManagedReconciler } from '../src/management/managed-reconciler.ts';
 import type { AppRuntimeRegistry } from '../src/app-registry.ts';
+
+// Only Vitest's in-memory Hosts see this replacement. The supervised Host loads
+// the real runner in its own process, including for all crash and IPC checks.
+vi.mock(import('../src/management/app-command.ts'), async (original) => {
+  const { InProcessCommandRunner } = await original();
+  const { backupCommand } = await import('./fixtures/backup-cli.mjs');
+  return {
+    InProcessCommandRunner: class extends InProcessCommandRunner {
+      constructor(
+        ...args: ConstructorParameters<typeof InProcessCommandRunner>
+      ) {
+        super(...args);
+        const [definition, directory] = args;
+        if (definition.env?.BACKUP_CLI_INLINE !== '1') return;
+        this.run = async (command) => {
+          await mkdir(directory, { recursive: true });
+          return backupCommand(command, {
+            ...definition.env,
+            APP_STORAGE_DIR: definition.dataDir,
+            APP_CONFIG_FILE: definition.configPath,
+          });
+        };
+      }
+    },
+  };
+});
 
 const scope: HostScope = { id: 'backups' };
 
@@ -93,7 +119,16 @@ async function artifact(
     await mkdir(path.join(source, 'dist', 'cli'), { recursive: true });
     await cp(
       fileURLToPath(new URL('./fixtures/backup-cli.mjs', import.meta.url)),
+      path.join(source, 'dist', 'cli', 'backup-cli.mjs'),
+    );
+    await writeFile(
       path.join(source, 'dist', 'cli', 'index.js'),
+      [
+        "import { backupCommand } from './backup-cli.mjs';",
+        'const result = await backupCommand(process.argv.slice(2), process.env);',
+        'process.stdout.write(result.stdout);',
+        'process.exitCode = result.exitCode;',
+      ].join('\n'),
     );
   }
   const key = `${name}.tar.gz`;
@@ -151,8 +186,8 @@ async function startSupervisor(): Promise<void> {
   host = await supervisor.getManagementClient();
 }
 
-async function data(value?: string): Promise<string> {
-  const file = path.join(volumesDir, 'demo', 'storage', 'data.txt');
+async function data(value?: string, directory = volumesDir): Promise<string> {
+  const file = path.join(directory, 'demo', 'storage', 'data.txt');
   if (value !== undefined) {
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, value);
@@ -160,9 +195,9 @@ async function data(value?: string): Promise<string> {
   return await readFile(file, 'utf8');
 }
 
-async function commands(): Promise<string[]> {
-  const text = await readFile(log, 'utf8').catch(() => '');
-  await writeFile(log, '');
+async function commands(file = log): Promise<string[]> {
+  const text = await readFile(file, 'utf8').catch(() => '');
+  await writeFile(file, '');
   return text.split('\n').filter(Boolean);
 }
 
@@ -208,6 +243,67 @@ it('accepts only complete local disks and remote references for files-only backu
   );
 });
 
+// Each policy case gets its own deployment, operation log and backup volume.
+// Only the immutable application artifacts are reused.
+function policyHost(directory: string) {
+  const volumes = path.join(directory, 'volumes');
+  const commandLog = path.join(directory, 'commands.log');
+  const instance = createAppHost({
+    mode: 'managed',
+    appRevisionsDir: path.join(directory, 'revisions'),
+    appVolumesDir: volumes,
+    artifact: {
+      driver: 'fs',
+      location: path.join(root, 'artifacts'),
+      visibility: 'private',
+    },
+    operations: new MemoryOperationLog(),
+    evictionIntervalMs: 0,
+  });
+  return {
+    instance,
+    host: instance.management,
+    volumesDir: volumes,
+    commands: () => commands(commandLog),
+    data: (value?: string) => data(value, volumes),
+    running: () => running(instance.management),
+    archive: (id: string) => archive(id, volumes),
+    spec: (
+      id: string,
+      release: ArtifactReference,
+      env?: Record<string, string>,
+    ) =>
+      spec(id, release, {
+        ...env,
+        BACKUP_CLI_LOG: commandLog,
+        BACKUP_CLI_INLINE: '1',
+      }),
+  };
+}
+
+const policy = it.extend<{ local: ReturnType<typeof policyHost> }>({
+  local: async ({ task }, use) => {
+    const directory = await mkdtemp(path.join(root, 'policy-'));
+    // Copy only verified releases, never a catalog selection or an active deployment.
+    for (const { checksum } of [withCli, otherCli]) {
+      const revision = path.join('revisions', 'demo', checksum);
+      await cp(
+        path.join(root, 'expanded', revision),
+        path.join(directory, revision),
+        { recursive: true },
+      );
+    }
+    const local = policyHost(directory);
+    try {
+      await local.data(task.id);
+      await use(local);
+    } finally {
+      await local.instance.close('test cleanup');
+      await rm(directory, { recursive: true, force: true });
+    }
+  },
+});
+
 describe('backups on a managed Host', () => {
   beforeAll(async () => {
     root = await mkdtemp(path.join(os.tmpdir(), 'app-host-backups-'));
@@ -236,6 +332,15 @@ describe('backups on a managed Host', () => {
         },
       }),
     );
+    // Expand the two immutable releases once instead of forking artifact workers per case.
+    const cache = policyHost(path.join(root, 'expanded'));
+    try {
+      for (const release of [withCli, otherCli]) {
+        await (await cache.instance.artifactResolver.resolve(release)).commit();
+      }
+    } finally {
+      await cache.instance.close('test cleanup');
+    }
     await startSupervisor();
   }, 60_000);
 
@@ -286,57 +391,60 @@ describe('backups on a managed Host', () => {
     });
   });
 
-  it('keeps files-only backups separate from full backups across creation, restore and retries', async () => {
-    await host.applyDeployment(
-      spec('files-d', withCli, {
-        BACKUP_CLI_MANIFEST: JSON.stringify({
-          disks: [
-            { name: 'local', mode: 'files' },
-            { name: 'remote', driver: 's3', mode: 'reference' },
-          ],
+  policy(
+    'keeps files-only backups separate from full backups across creation, restore and retries',
+    async ({ local: { host, spec, commands, data, running } }) => {
+      await host.applyDeployment(
+        spec('files-d', withCli, {
+          BACKUP_CLI_MANIFEST: JSON.stringify({
+            disks: [
+              { name: 'local', mode: 'files' },
+              { name: 'remote', driver: 's3', mode: 'reference' },
+            ],
+          }),
         }),
-      }),
-    );
-    await data('original');
-    await commands();
-    const create = { operationId: 'files-b', scope, filesOnly: true };
-    const backup = await host.createBackup!('demo', create);
-    expect(backup).toMatchObject({
-      filesOnly: true,
-      complete: true,
-      manifest: { connections: [] },
-    });
-    await expect(
-      host.createBackup!('demo', { ...create, filesOnly: false }),
-    ).rejects.toMatchObject({ code: 'OPERATION_CONFLICT' });
-    await data('later');
-    const restore = {
-      scope,
-      backupId: backup.backupId,
-      deployment: spec('files-r', withCli),
-      operationId: 'files-r',
-    };
-    await expect(
-      host.restoreBackup!('demo', { ...restore, operationId: 'full-r' }),
-    ).rejects.toMatchObject({ code: 'BACKUP_INCOMPLETE' });
-    expect(await running()).toBe(true);
-    const result = await host.restoreBackup!('demo', {
-      ...restore,
-      filesOnly: true,
-    });
-    expect(result.restore).toMatchObject({ connections: [] });
-    expect(await data()).toBe('original');
-    await expect(host.restoreBackup!('demo', restore)).rejects.toMatchObject({
-      code: 'OPERATION_CONFLICT',
-    });
-    expect(await commands()).toEqual([
-      'backup create --files-only demo: true',
-      'backup verify --files-only demo: true',
-      'backup inspect demo: true',
-      'backup verify --files-only demo: true',
-      'backup restore --files-only demo: true',
-    ]);
-  });
+      );
+      await data('original');
+      await commands();
+      const create = { operationId: 'files-b', scope, filesOnly: true };
+      const backup = await host.createBackup!('demo', create);
+      expect(backup).toMatchObject({
+        filesOnly: true,
+        complete: true,
+        manifest: { connections: [] },
+      });
+      await expect(
+        host.createBackup!('demo', { ...create, filesOnly: false }),
+      ).rejects.toMatchObject({ code: 'OPERATION_CONFLICT' });
+      await data('later');
+      const restore = {
+        scope,
+        backupId: backup.backupId,
+        deployment: spec('files-r', withCli),
+        operationId: 'files-r',
+      };
+      await expect(
+        host.restoreBackup!('demo', { ...restore, operationId: 'full-r' }),
+      ).rejects.toMatchObject({ code: 'BACKUP_INCOMPLETE' });
+      expect(await running()).toBe(true);
+      const result = await host.restoreBackup!('demo', {
+        ...restore,
+        filesOnly: true,
+      });
+      expect(result.restore).toMatchObject({ connections: [] });
+      expect(await data()).toBe('original');
+      await expect(host.restoreBackup!('demo', restore)).rejects.toMatchObject({
+        code: 'OPERATION_CONFLICT',
+      });
+      expect(await commands()).toEqual([
+        'backup create --files-only demo: true',
+        'backup verify --files-only demo: true',
+        'backup inspect demo: true',
+        'backup verify --files-only demo: true',
+        'backup restore --files-only demo: true',
+      ]);
+    },
+  );
 
   it('restores only the files of a complete backup, verifying it against the databases first', async () => {
     await host.applyDeployment(spec('whole-d', withCli));
@@ -520,44 +628,50 @@ describe('backups on a managed Host', () => {
     ]);
   });
 
-  it('checks a restore with its own copy of the configuration, so a refusal leaves the published one', async () => {
-    const config = (content: string) => ({
-      provider: 'file' as const,
-      content,
-      revision: 'iso-d',
-    });
-    await host.applyDeployment({
-      ...spec('iso-d', withCli),
-      config: config('demo: A\n'),
-    });
-    await host.publishAppConfig('demo', 'demo: B\n');
-    await host.createBackup!('demo', { operationId: 'iso-b', scope });
-    await commands();
-    const file = path.join(volumesDir, 'demo', 'configs', 'config.iso-d.yml');
+  policy(
+    'checks a restore with its own copy of the configuration, so a refusal leaves the published one',
+    async ({ local: { host, spec, commands, running, volumesDir } }) => {
+      const config = (content: string) => ({
+        provider: 'file' as const,
+        content,
+        revision: 'iso-d',
+      });
+      await host.applyDeployment({
+        ...spec('iso-d', withCli),
+        config: config('demo: A\n'),
+      });
+      await host.publishAppConfig('demo', 'demo: B\n');
+      await host.createBackup!('demo', { operationId: 'iso-b', scope });
+      await commands();
+      const file = path.join(volumesDir, 'demo', 'configs', 'config.iso-d.yml');
 
-    await expect(
-      host.restoreBackup!('demo', {
-        operationId: 'iso-r',
-        scope,
-        backupId: 'iso-b',
-        sha256: '0'.repeat(64),
-        deployment: { ...spec('iso-r', withCli), config: config('demo: A\n') },
-      }),
-    ).rejects.toMatchObject({ code: 'BACKUP_DIGEST_MISMATCH' });
-    // The check ran with the deployment's configuration, written elsewhere and removed again.
-    expect(await commands()).toEqual(['backup verify demo: A']);
-    await expect(readFile(file, 'utf8')).resolves.toBe('demo: B\n');
-    await expect(
-      readdir(path.join(volumesDir, 'demo', 'preflight')),
-    ).resolves.toEqual([]);
-    expect(await running()).toBe(true);
-    await host.createBackup!('demo', { operationId: 'iso-b2', scope });
-    expect(await commands()).toEqual([
-      'backup create demo: B',
-      'backup verify demo: B',
-      'backup inspect demo: B',
-    ]);
-  });
+      await expect(
+        host.restoreBackup!('demo', {
+          operationId: 'iso-r',
+          scope,
+          backupId: 'iso-b',
+          sha256: '0'.repeat(64),
+          deployment: {
+            ...spec('iso-r', withCli),
+            config: config('demo: A\n'),
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'BACKUP_DIGEST_MISMATCH' });
+      // The check ran with the deployment's configuration, written elsewhere and removed again.
+      expect(await commands()).toEqual(['backup verify demo: A']);
+      await expect(readFile(file, 'utf8')).resolves.toBe('demo: B\n');
+      await expect(
+        readdir(path.join(volumesDir, 'demo', 'preflight')),
+      ).resolves.toEqual([]);
+      expect(await running()).toBe(true);
+      await host.createBackup!('demo', { operationId: 'iso-b2', scope });
+      expect(await commands()).toEqual([
+        'backup create demo: B',
+        'backup verify demo: B',
+        'backup inspect demo: B',
+      ]);
+    },
+  );
 
   it('runs one operation once when it is asked for twice at the same time, and refuses its ID for anything else', async () => {
     await host.applyDeployment(spec('twice-d', withCli));
@@ -610,30 +724,35 @@ describe('backups on a managed Host', () => {
     await expect(held).resolves.toMatchObject({ backupId: 'twice-held' });
   });
 
-  it('refuses a restore it cannot finish before it stops the App', async () => {
-    await host.applyDeployment(spec('refuse-d', withCli));
-    await data('kept');
-    const backup = await host.createBackup!('demo', {
-      operationId: 'refuse-b',
-      scope,
-    });
-    await host.applyDeployment(
-      spec('refuse-partial-d', withCli, {
-        BACKUP_CLI_MANIFEST: JSON.stringify({
-          connections: [{ name: 'main', mode: 'recovery-point' }],
-          limitations: ['main is restored from an external recovery point'],
+  policy(
+    'refuses a restore it cannot finish before it stops the App',
+    async ({ local: { host, spec, commands, data, archive, running } }) => {
+      await host.applyDeployment(spec('refuse-d', withCli));
+      await data('kept');
+      const backup = await host.createBackup!('demo', {
+        operationId: 'refuse-b',
+        scope,
+      });
+      await host.applyDeployment(
+        spec('refuse-partial-d', withCli, {
+          BACKUP_CLI_MANIFEST: JSON.stringify({
+            connections: [{ name: 'main', mode: 'recovery-point' }],
+            limitations: ['main is restored from an external recovery point'],
+          }),
         }),
-      }),
-    );
-    await expect(
-      host.createBackup!('demo', { operationId: 'refuse-partial', scope }),
-    ).resolves.toMatchObject({ complete: false });
-    await host.applyDeployment(spec('refuse-d2', withCli));
-    await data('changed');
-    await commands();
+      );
+      await expect(
+        host.createBackup!('demo', { operationId: 'refuse-partial', scope }),
+      ).resolves.toMatchObject({ complete: false });
+      await host.applyDeployment(spec('refuse-d2', withCli));
+      await data('changed');
+      await commands();
 
-    const refusals: [string, Partial<Parameters<typeof restore>[0]>, string][] =
-      [
+      const refusals: [
+        string,
+        Partial<Parameters<typeof restore>[0]>,
+        string,
+      ][] = [
         ['incomplete', { backupId: 'refuse-partial' }, 'BACKUP_INCOMPLETE'],
         [
           'other-release',
@@ -643,36 +762,39 @@ describe('backups on a managed Host', () => {
         ['digest', { sha256: '0'.repeat(64) }, 'BACKUP_DIGEST_MISMATCH'],
         ['missing', { backupId: 'refuse-none' }, 'BACKUP_NOT_FOUND'],
       ];
-    function restore(options: {
-      operationId: string;
-      backupId?: string;
-      sha256?: string;
-      deployment?: HostDeploymentSpec;
-    }) {
-      return host.restoreBackup!('demo', {
-        scope,
-        backupId: backup.backupId,
-        deployment: spec(options.operationId, withCli),
-        ...options,
-      });
-    }
-    for (const [operationId, options, code] of refusals) {
-      await expect(restore({ operationId, ...options })).rejects.toMatchObject({
-        code,
+      function restore(options: {
+        operationId: string;
+        backupId?: string;
+        sha256?: string;
+        deployment?: HostDeploymentSpec;
+      }) {
+        return host.restoreBackup!('demo', {
+          scope,
+          backupId: backup.backupId,
+          deployment: spec(options.operationId, withCli),
+          ...options,
+        });
+      }
+      for (const [operationId, options, code] of refusals) {
+        await expect(
+          restore({ operationId, ...options }),
+        ).rejects.toMatchObject({
+          code,
+        });
+        expect(await running()).toBe(true);
+      }
+      // A missing archive is found by verify, also while the App runs.
+      await rm(archive('refuse-b'));
+      await expect(restore({ operationId: 'gone' })).rejects.toMatchObject({
+        code: 'BACKUP_ARCHIVE_NOT_FOUND',
       });
       expect(await running()).toBe(true);
-    }
-    // A missing archive is found by verify, also while the App runs.
-    await rm(archive('refuse-b'));
-    await expect(restore({ operationId: 'gone' })).rejects.toMatchObject({
-      code: 'BACKUP_ARCHIVE_NOT_FOUND',
-    });
-    expect(await running()).toBe(true);
-    expect(
-      (await commands()).filter((line) => line.startsWith('backup restore')),
-    ).toEqual([]);
-    expect(await data()).toBe('changed');
-  });
+      expect(
+        (await commands()).filter((line) => line.startsWith('backup restore')),
+      ).toEqual([]);
+      expect(await data()).toBe('changed');
+    },
+  );
 
   it('restores a backup with the given deployment and starts the App', async () => {
     await host.applyDeployment(spec('restore-d', withCli));
@@ -991,45 +1113,49 @@ describe('backups on a managed Host', () => {
     );
   });
 
-  it('requires both dialects before starting a KingbaseES deployment and accepts a rebuilt release on retry', async () => {
-    await host.removeDeployment('demo', { scope });
-    const file = path.join(root, 'capabilities');
-    const deployment = {
-      ...spec('kb-old', withCli, {
-        DB_DIALECT: 'kingbase',
-        BACKUP_CLI_CAPABILITIES: file,
-      }),
-      config: {
-        provider: 'file' as const,
-        revision: 'kb',
-        content: 'database: { connections: { other: { dialect: postgres } } }',
-      },
-    };
-    await writeFile(file, 'postgres-only');
-    expect(
-      (await host.applyDeployment(deployment)).deployments[0],
-    ).toMatchObject({
-      observedState: 'failed',
-      app: null,
-      errorCode: 'KINGBASE_SCHEMA_BACKUP_REQUIRED',
-      error: expect.stringContaining('@nocobase/app-cli'),
-    });
-    await writeFile(file, 'no-restore');
-    expect(
-      (await host.applyDeployment({ ...deployment, operationId: 'pg-old' }))
-        .deployments[0],
-    ).toMatchObject({
-      errorCode: 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
-      app: null,
-    });
-    await writeFile(file, 'supported');
-    expect(
-      (await host.applyDeployment({ ...deployment, operationId: 'kb-new' }))
-        .deployments[0].observedState,
-    ).toBe('running');
-  });
+  policy(
+    'requires both dialects before starting a KingbaseES deployment and accepts a rebuilt release on retry',
+    async ({ local: { host, spec } }) => {
+      await host.removeDeployment('demo', { scope });
+      const file = path.join(root, 'capabilities');
+      const deployment = {
+        ...spec('kb-old', withCli, {
+          DB_DIALECT: 'kingbase',
+          BACKUP_CLI_CAPABILITIES: file,
+        }),
+        config: {
+          provider: 'file' as const,
+          revision: 'kb',
+          content:
+            'database: { connections: { other: { dialect: postgres } } }',
+        },
+      };
+      await writeFile(file, 'postgres-only');
+      expect(
+        (await host.applyDeployment(deployment)).deployments[0],
+      ).toMatchObject({
+        observedState: 'failed',
+        app: null,
+        errorCode: 'KINGBASE_SCHEMA_BACKUP_REQUIRED',
+        error: expect.stringContaining('@nocobase/app-cli'),
+      });
+      await writeFile(file, 'no-restore');
+      expect(
+        (await host.applyDeployment({ ...deployment, operationId: 'pg-old' }))
+          .deployments[0],
+      ).toMatchObject({
+        errorCode: 'POSTGRES_SCHEMA_BACKUP_REQUIRED',
+        app: null,
+      });
+      await writeFile(file, 'supported');
+      expect(
+        (await host.applyDeployment({ ...deployment, operationId: 'kb-new' }))
+          .deployments[0].observedState,
+      ).toBe('running');
+    },
+  );
 
-  it.each([
+  policy.for([
     'missing',
     'failed',
     'no-backup',
@@ -1040,7 +1166,10 @@ describe('backups on a managed Host', () => {
     'kb-no-restore',
   ])(
     'rechecks schema support before backup and before stopping for restore (%s)',
-    async (mode) => {
+    async (
+      mode,
+      { local: { host, spec, commands, data, archive, running, volumesDir } },
+    ) => {
       const file = path.join(root, 'capabilities-' + mode);
       const kingbase = mode === 'postgres-only' || mode.startsWith('kb-');
       const dialect = kingbase ? 'kingbase' : 'postgres';
@@ -1313,100 +1442,109 @@ describe('backups on a managed Host', () => {
     ]);
   }, 60_000);
 
-  it("leaves a configuration file of the App's own alone, also in a directory named preflight", async () => {
-    const own = path.join(root, 'preflight', 'config.yml');
-    await mkdir(path.dirname(own), { recursive: true });
-    await writeFile(own, 'demo: own\n');
-    const deployment = (operationId: string): HostDeploymentSpec => ({
-      ...spec(operationId, withCli),
-      config: { provider: 'file', path: own },
-    });
-    await host.applyDeployment(deployment('own-d'));
-    await data('kept');
-    await host.createBackup!('demo', { operationId: 'own-b', scope });
-    await commands();
-    await expect(
-      host.restoreBackup!('demo', {
-        operationId: 'own-refused',
+  policy(
+    "leaves a configuration file of the App's own alone, also in a directory named preflight",
+    async ({ local: { host, spec, commands, data } }) => {
+      const own = path.join(root, 'preflight', 'config.yml');
+      await mkdir(path.dirname(own), { recursive: true });
+      await writeFile(own, 'demo: own\n');
+      const deployment = (operationId: string): HostDeploymentSpec => ({
+        ...spec(operationId, withCli),
+        config: { provider: 'file', path: own },
+      });
+      await host.applyDeployment(deployment('own-d'));
+      await data('kept');
+      await host.createBackup!('demo', { operationId: 'own-b', scope });
+      await commands();
+      await expect(
+        host.restoreBackup!('demo', {
+          operationId: 'own-refused',
+          scope,
+          backupId: 'own-b',
+          sha256: '0'.repeat(64),
+          deployment: deployment('own-refused'),
+        }),
+      ).rejects.toMatchObject({ code: 'BACKUP_DIGEST_MISMATCH' });
+      await expect(readFile(own, 'utf8')).resolves.toBe('demo: own\n');
+      await host.restoreBackup!('demo', {
+        operationId: 'own-r',
         scope,
         backupId: 'own-b',
-        sha256: '0'.repeat(64),
-        deployment: deployment('own-refused'),
-      }),
-    ).rejects.toMatchObject({ code: 'BACKUP_DIGEST_MISMATCH' });
-    await expect(readFile(own, 'utf8')).resolves.toBe('demo: own\n');
-    await host.restoreBackup!('demo', {
-      operationId: 'own-r',
-      scope,
-      backupId: 'own-b',
-      deployment: deployment('own-r'),
-    });
-    expect(await commands()).toEqual([
-      'backup verify demo: own',
-      'backup verify demo: own',
-      'backup restore demo: own',
-    ]);
-    await expect(readFile(own, 'utf8')).resolves.toBe('demo: own\n');
-  });
+        deployment: deployment('own-r'),
+      });
+      expect(await commands()).toEqual([
+        'backup verify demo: own',
+        'backup verify demo: own',
+        'backup restore demo: own',
+      ]);
+      await expect(readFile(own, 'utf8')).resolves.toBe('demo: own\n');
+    },
+  );
 
-  it('removes the copy of the configuration when the restore cannot even be prepared', async () => {
-    await host.applyDeployment(spec('unprepared-d', withCli));
-    await data('kept');
-    await host.createBackup!('demo', { operationId: 'unprepared-b', scope });
-    const missing = {
-      ...withCli,
-      key: 'missing.tar.gz',
-      checksum: 'f'.repeat(64),
-    };
-    await expect(
-      host.restoreBackup!('demo', {
-        operationId: 'unprepared-r',
-        scope,
-        backupId: 'unprepared-b',
-        deployment: {
-          ...spec('unprepared-r', missing),
-          config: {
-            provider: 'file',
-            content: 'demo: secret-connection\n',
-            revision: 'unprepared-r',
+  policy(
+    'removes the copy of the configuration when the restore cannot even be prepared',
+    async ({ local: { host, spec, data, running, volumesDir } }) => {
+      await host.applyDeployment(spec('unprepared-d', withCli));
+      await data('kept');
+      await host.createBackup!('demo', { operationId: 'unprepared-b', scope });
+      const missing = {
+        ...withCli,
+        key: 'missing.tar.gz',
+        checksum: 'f'.repeat(64),
+      };
+      await expect(
+        host.restoreBackup!('demo', {
+          operationId: 'unprepared-r',
+          scope,
+          backupId: 'unprepared-b',
+          deployment: {
+            ...spec('unprepared-r', missing),
+            config: {
+              provider: 'file',
+              content: 'demo: secret-connection\n',
+              revision: 'unprepared-r',
+            },
           },
-        },
-      }),
-    ).rejects.toThrow(/missing\.tar\.gz|artifact/i);
-    await expect(
-      readdir(path.join(volumesDir, 'demo', 'preflight')),
-    ).resolves.toEqual([]);
-    expect(await running()).toBe(true);
-  });
+        }),
+      ).rejects.toThrow(/missing\.tar\.gz|artifact/i);
+      await expect(
+        readdir(path.join(volumesDir, 'demo', 'preflight')),
+      ).resolves.toEqual([]);
+      expect(await running()).toBe(true);
+    },
+  );
 
-  it('refuses a retry on another backend as a conflict rather than checking that backend', async () => {
-    await host.applyDeployment(spec('backend-d', withCli));
-    await data('kept');
-    await host.createBackup!('demo', { operationId: 'backend-b', scope });
-    const request = {
-      operationId: 'backend-r',
-      scope,
-      backupId: 'backend-b',
-      sha256: '0'.repeat(64),
-    };
-    await expect(
-      host.restoreBackup!('demo', {
-        ...request,
-        deployment: spec('backend-r', withCli),
-      }),
-    ).rejects.toMatchObject({ code: 'BACKUP_DIGEST_MISMATCH' });
-    await expect(
-      host.restoreBackup!('demo', {
-        ...request,
-        deployment: {
-          ...spec('backend-r', withCli),
-          backend: 'external-service',
-        },
-      }),
-    ).rejects.toMatchObject({ code: 'OPERATION_CONFLICT' });
-  });
+  policy(
+    'refuses a retry on another backend as a conflict rather than checking that backend',
+    async ({ local: { host, spec, data } }) => {
+      await host.applyDeployment(spec('backend-d', withCli));
+      await data('kept');
+      await host.createBackup!('demo', { operationId: 'backend-b', scope });
+      const request = {
+        operationId: 'backend-r',
+        scope,
+        backupId: 'backend-b',
+        sha256: '0'.repeat(64),
+      };
+      await expect(
+        host.restoreBackup!('demo', {
+          ...request,
+          deployment: spec('backend-r', withCli),
+        }),
+      ).rejects.toMatchObject({ code: 'BACKUP_DIGEST_MISMATCH' });
+      await expect(
+        host.restoreBackup!('demo', {
+          ...request,
+          deployment: {
+            ...spec('backend-r', withCli),
+            backend: 'external-service',
+          },
+        }),
+      ).rejects.toMatchObject({ code: 'OPERATION_CONFLICT' });
+    },
+  );
 
-  it('removes a backup', async () => {
+  policy('removes a backup', async ({ local: { host, spec, archive } }) => {
     await host.applyDeployment(spec('remove-d', withCli));
     await host.createBackup!('demo', { operationId: 'remove-b', scope });
     await expect(
@@ -1421,12 +1559,12 @@ describe('backups on a managed Host', () => {
   });
 });
 
-function archive(backupId: string): string {
-  return path.join(volumesDir, 'demo', 'backups', `${backupId}.tar.gz`);
+function archive(backupId: string, directory = volumesDir): string {
+  return path.join(directory, 'demo', 'backups', `${backupId}.tar.gz`);
 }
 
-async function running(): Promise<boolean> {
-  const status = await host.getStatus({ scope: scope.id });
+async function running(service = host): Promise<boolean> {
+  const status = await service.getStatus({ scope: scope.id });
   return (
     status.deployments.find((deployment) => deployment.appId === 'demo')
       ?.observedState === 'running'
@@ -1447,6 +1585,7 @@ describe('a restore retried from its restored checkpoint', () => {
         reconciler: {} as ManagedReconciler,
         registry: {} as AppRuntimeRegistry,
         volumesDir: volumes,
+        commands: () => commands(commandLog),
       });
       const copy = path.join(volumes, 'demo', 'restores', 'copy-r.yml');
       const checked = {
