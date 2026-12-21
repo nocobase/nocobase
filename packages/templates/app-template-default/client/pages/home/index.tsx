@@ -245,6 +245,7 @@ function CapabilityCard({
       </Link>
     );
   return (
+    // ui-component-exception: the whole card opens the dialog, like the link of an enabled card; Button's height, padding, centering, border, hover and press offset would all have to be overridden
     <button
       type='button'
       className={className}
