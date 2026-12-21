@@ -136,8 +136,8 @@ describe('Departments & members', () => {
     expect(within(await table()).getAllByRole('row')).toHaveLength(21);
     expect(screen.getByText('Page 1 of 3')).toBeTruthy();
     expect(
-      (screen.getByLabelText('Rows per page') as HTMLSelectElement).value,
-    ).toBe('20');
+      screen.getByRole('combobox', { name: 'Rows per page' }),
+    ).toHaveTextContent('20');
     expect(
       screen.getByRole('button', { name: 'Go to first page' }),
     ).toHaveProperty('disabled', true);
@@ -156,8 +156,8 @@ describe('Departments & members', () => {
     expect(within(await table()).getAllByRole('row')).toHaveLength(11);
     expect(screen.getByText('Page 1 of 6')).toBeTruthy();
     expect(
-      (screen.getByLabelText('Rows per page') as HTMLSelectElement).value,
-    ).toBe('10');
+      screen.getByRole('combobox', { name: 'Rows per page' }),
+    ).toHaveTextContent('10');
     expect(
       calls.filter((call) => call.path === 'departments/members').at(-1)?.query,
     ).toMatchObject({ pageSize: '10' });

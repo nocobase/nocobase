@@ -40,6 +40,7 @@ const mcpEnUS = {
       readOnlyBanner:
         'Read-only operations only is on: each module’s action count below leaves out write actions.',
       search: 'Search modules by name or id…',
+      clearSearch: 'Clear search',
       business: 'Business modules',
       system: 'System & administration modules',
       groupOpen: '{{open}} / {{total}} open',

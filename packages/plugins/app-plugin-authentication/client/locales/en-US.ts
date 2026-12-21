@@ -102,7 +102,7 @@ const messages = {
       },
     },
     signInPage: {
-      title: 'What the sign-in page shows',
+      title: 'Sign-in page contents',
       password: 'Email or username and password',
       signUp: 'No account? Register',
       forgotPassword: 'Forgot password',
