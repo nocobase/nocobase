@@ -236,6 +236,7 @@ const jaJP: DepartmentClientResource = {
     columns: {
       name: '役職',
       status: '状態',
+      departments: '部門数',
     },
     activeCount: '在任人数',
     peopleCount: '{{count}} 人',
@@ -284,6 +285,7 @@ const jaJP: DepartmentClientResource = {
     list: '役職',
     clear: 'クリア',
     noMatches: '一致する役職がありません',
+    clearFilters: '条件をクリア',
     createInline: '役職「{{name}}」を作成',
     existingChosen: '「{{name}}」は既にあるため、それを選択しました',
   },

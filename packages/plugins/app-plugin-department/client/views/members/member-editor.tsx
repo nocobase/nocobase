@@ -240,7 +240,6 @@ function Editor({
       <Button
         variant='ghost'
         size='icon-sm'
-        className='max-md:size-11'
         aria-label={t('common.removeOf', { name: name(row.departmentId) })}
         onClick={() => remove(row.key)}
       >
@@ -321,7 +320,7 @@ function Editor({
                         <div className='min-w-0 flex-1'>
                           {jobTitleCell(row)}
                         </div>
-                        <label className='flex min-h-11 items-center gap-1 text-sm'>
+                        <label className='flex min-h-8 items-center gap-1 text-sm'>
                           <RadioGroupItem
                             value={row.key}
                             aria-label={t('member.primaryOf', {
@@ -330,7 +329,7 @@ function Editor({
                           />
                           {t('member.primary')}
                         </label>
-                        <label className='flex min-h-11 items-center gap-1 text-sm'>
+                        <label className='flex min-h-8 items-center gap-1 text-sm'>
                           {leaderCell(row)}
                           {t('member.leader')}
                         </label>

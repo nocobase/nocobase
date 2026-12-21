@@ -296,6 +296,64 @@ test('every job that versions a release versions it the same way, with version-f
   );
 });
 
+// Every package a release publishes is on the NocoBase 3 version line (scripts/check-package-versions.mjs). prepare checks the open-source workspace once it is versioned, before anything is built or published, and every job that versions Pro checks Pro's public packages right after versioning them, whether or not Pro releases. The rule comes from the workflow tooling, so it applies even when the submodule pins an older open-source commit.
+test('every job that versions a release checks the versions it would publish', async () => {
+  const blocks = (job) => job.split(/\n(?=[ ]{6}- name: )/u);
+  const names = (job) =>
+    blocks(job).map((block) => /^[ ]{6}- name: (.+)$/mu.exec(block)?.[1]);
+  const step = (job, name) =>
+    blocks(job).find((block) => block.startsWith(`      - name: ${name}\n`));
+
+  const prepare = workflowJob(await workflow('v3-release.yml'), 'prepare');
+  const prepareSteps = names(prepare);
+  assert.equal(
+    prepareSteps[prepareSteps.indexOf('Sync template version') + 1],
+    'Check package versions',
+  );
+  assert.ok(
+    prepareSteps.indexOf('Check package versions') <
+      prepareSteps.indexOf('Verify versions actually changed'),
+  );
+  assert.ok(
+    step(prepare, 'Check package versions').includes(
+      '        run: node ../scripts/check-package-versions.mjs --root .\n',
+    ),
+  );
+
+  const standalone = await workflow('v3-pro-release.yml');
+  for (const [name, job] of [
+    ['v3-release.yml#pro-check', await jointProJob('pro-check')],
+    ['v3-release.yml#pro-candidate', await jointProJob('pro-candidate')],
+    ['v3-pro-release.yml#check', workflowJob(standalone, 'check')],
+    ['v3-pro-release.yml#release', workflowJob(standalone, 'release')],
+  ]) {
+    const steps = names(job);
+    assert.equal(
+      steps[steps.indexOf('Version Pro packages') + 1],
+      'Check Pro package versions',
+      name,
+    );
+    const check = step(job, 'Check Pro package versions');
+    assert.doesNotMatch(check, /^\s+if:/mu, name);
+    assert.ok(
+      check.includes(
+        '        run: node "$RUNNER_TEMP/oss-tools/check-package-versions.mjs" --root . --skip-private\n',
+      ),
+      name,
+    );
+    assert.match(
+      runBlock(job, 'Copy release tooling outside the checkout'),
+      /^cp (?:\.workflow-tools\/scripts\/[\w.-]+ )*\.workflow-tools\/scripts\/check-package-versions\.mjs (?:\.workflow-tools\/scripts\/[\w.-]+ )*"\$RUNNER_TEMP\/oss-tools\/"$/mu,
+      name,
+    );
+    assert.ok(
+      job.indexOf('- name: Copy release tooling outside the checkout') <
+        job.indexOf('repository: nocobase/nocobase3-pro'),
+      name,
+    );
+  }
+});
+
 // The standalone Pro beta builds Pro in the job that publishes it while two other jobs test and smoke-test the same versioned tree, and writes nothing until both passed on that tree.
 test('the standalone Pro beta builds while Pro is checked, and writes only after both checks passed on its tree', async () => {
   const source = await workflow('v3-pro-release.yml');

@@ -1827,7 +1827,7 @@ describe('[UI][DATA] accounts, signatures, templates, and local labels', () => {
         <Route element={<MailAccountsLegacyPage />} path='/me/mail' />
         <Route
           element={<AccountsSettingsWithAddress />}
-          path='/mail/accounts'
+          path='/mailboxes/accounts'
         />
       </Routes>,
       '/me/mail?source=link&status=success&accountId=account-b#activity',

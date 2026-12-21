@@ -244,6 +244,7 @@ const deDE: DepartmentClientResource = {
     columns: {
       name: 'Position',
       status: 'Status',
+      departments: 'Abteilungen',
     },
     activeCount: 'Aktuelle Inhaber',
     peopleCount: '{{count}} Personen',
@@ -292,6 +293,7 @@ const deDE: DepartmentClientResource = {
     list: 'Positionen',
     clear: 'Leeren',
     noMatches: 'Keine passenden Positionen',
+    clearFilters: 'Filter zurücksetzen',
     createInline: 'Position „{{name}}“ erstellen',
     existingChosen: '„{{name}}“ existiert bereits und wurde ausgewählt',
   },

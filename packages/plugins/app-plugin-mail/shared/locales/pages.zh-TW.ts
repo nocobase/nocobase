@@ -463,7 +463,7 @@ const pagesZhTW: MailPagesResource = {
           positiveInteger: '請輸入大於 0 的整數。',
           range: '請輸入 {{min}} 到 {{max}} 的整數。',
           https: '請輸入以 https:// 開頭的公開位址。',
-          returnPage: '請輸入路徑，如 /main/mail/accounts，或完整位址。',
+          returnPage: '請輸入路徑，如 /main/mailboxes/accounts，或完整位址。',
           tooLong: '最多輸入 {{max}} 個字元。',
           secretMissing: '尚未儲存 Client Secret，成員無法連線。請填寫。',
         },

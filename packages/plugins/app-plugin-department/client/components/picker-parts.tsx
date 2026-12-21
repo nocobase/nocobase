@@ -74,7 +74,7 @@ export function PickerSearch({
   readonly placeholder: string;
 }): ReactElement {
   return (
-    <InputGroup className='max-sm:h-11'>
+    <InputGroup>
       <InputGroupAddon>
         <SearchIcon />
       </InputGroupAddon>
@@ -83,7 +83,6 @@ export function PickerSearch({
         value={value}
         aria-label={placeholder}
         placeholder={placeholder}
-        className='max-sm:text-base'
         onChange={(event) => onChange(event.target.value)}
       />
     </InputGroup>

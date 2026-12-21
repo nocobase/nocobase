@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-approvals
-description: Use when building or changing approvals (审批、请假、报销、审批人、会签). Build, check, test, and deliver repository-managed NocoBase 3 approval flows using @nocobase/app-plugin-approvals. Covers flow.json, model.json, permissions.json, env.json, main-database hooks, and local CLI workflows.
+description: Use when building or changing approvals (审批、请假、报销、审批人、会签). Build, check, test, and deliver repository-managed NocoBase 3 approval flows using @nocobase/app-plugin-approvals. Covers flow.json, model.json, permissions.json, env.json, and local CLI workflows.
 metadata:
   short-description: Build and verify repository-managed approval flows
   domain-owner: '@nocobase/app-plugin-approvals'
@@ -8,7 +8,7 @@ metadata:
 
 # NocoBase Approvals (Community Edition)
 
-This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, main-database hooks, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `versions list`, `versions env set`).
+This skill covers `@nocobase/app-plugin-approvals` — repository-managed approval flows, core runtime execution, and local CLI verification (`nocobase approvals check`, `verify`, `build`, `test`, `versions list`, `versions env set`).
 
 ## Package layout
 
@@ -19,13 +19,14 @@ Each approval lives in `approvals/<key>/`:
 - `model.json`: form field model (including `relation` references).
 - `permissions.json`: per-node field permission matrix.
 - `env.json`: environment-specific user bindings (`start.users`, `nodes.<key>.users`).
-- `hooks/*.ts`: transactional lifecycle hooks against the main database (`defineHook`, `defineApprovalFunction`).
 - `locales/*.json`: localized names and labels.
 - `tests/**/*.test.json`: offline package tests executed via `nocobase approvals test`.
 
+When updating an existing flow, leave its extensions unchanged.
+
 ## Community vs Pro boundaries
 
-Community definitions come from imports. Editing a definition in the designer, through an agent or with `push` requires Pro; the `flows/manage` permission decides who may. It is high risk: the holder, or an Agent acting for them, can write hooks that run inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves, so grant it only to system administrators. In either edition, imports only create candidates that an administrator enables with **Use this version**, and developers can assign people on an unfrozen version.
+Community definitions come from imports. Editing a definition in the designer, through an agent or with `push` requires Pro; the `flows/manage` permission decides who may. Reserve this high-risk permission for system administrators because imported code can access business data with system privileges. In either edition, imports only create candidates that an administrator enables with **Use this version**, and developers can assign people on an unfrozen version.
 
 When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Pointer in the problem. An empty pointer identifies the whole file. Check the spelling and the installed plugins. Offline `check`, `build` and `verify` load extensions registered in the application’s `cli/plugins.ts`. Online checks use the running application's registered extensions. Install and register the provider on the target application or remove the unsupported option entirely, including disabled switches.
 
@@ -50,6 +51,6 @@ People start and handle approvals at `/approvals`, which has its own sidebar in 
 
 ## Recipes
 
-Start with [shared files](references/recipes.md), then choose [room booking](references/room.md), [purchase receiving](references/purchase.md), [leave balances](references/leave.md) or [department budgets](references/budget.md). External ERP writeback requires the Pro skill.
+Start with [shared files](references/recipes.md), then choose [room booking](references/room.md), [purchase receiving](references/purchase.md), [annual leave](references/leave.md) or [department budgets](references/budget.md).
 
 See the detailed references in `references/` for [repository workflow](references/repository.md), [file formats](references/files.md), [defaults](references/defaults.md), [delivery](references/delivery.md), [actions](references/actions.md), [tests](references/tests.md), and [errors](references/errors.md).

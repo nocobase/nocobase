@@ -1,5 +1,7 @@
 # @nocobase/app-plugin-department
 
+## 3.0.0-beta.0
+
 ## 0.1.0-beta.0
 
 ### Minor Changes

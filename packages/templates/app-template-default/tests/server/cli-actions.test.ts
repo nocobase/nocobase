@@ -29,12 +29,9 @@ const USER_SCOPE_COMMANDS = [
   'user:scope:types',
 ];
 
-const MAIL_COMMANDS = [
-  ['mail:messages:list', 'mail.workspace/use'],
-  ['mail:messages:send:create', 'mail.workspace/send'],
-  ['mail:management:accounts:list', 'mail.team/view'],
-  ['mail:management:messages:batch-apply:create', 'mail.team/process'],
-  ['mail:settings:overview:list', 'mail.admin/read'],
+const AGENT_SETTINGS_COMMANDS = [
+  ['service:list', 'agents.services/read'],
+  ['runtime:list', 'agents.runners/read'],
 ] as const;
 
 async function manifestOf(response: Response) {
@@ -70,14 +67,14 @@ test('serves the new Default department directory to administrators', async ({
   expect(await tree.json()).toMatchObject({ data: { departments: [] } });
 });
 
-test('mail and user scope commands follow the signed-in user’s resource permissions', async ({
+test('agent settings and user scope commands follow the signed-in user’s resource permissions', async ({
   testApp,
   app,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const administrator = await manifestOf(await admin.fetch('/cli/manifest'));
   expect(administrator.identity.actions).toContain('users/view');
-  for (const [id, action] of MAIL_COMMANDS) {
+  for (const [id, action] of AGENT_SETTINGS_COMMANDS) {
     expect(administrator.identity.actions).toContain(action);
     expect(administrator.commands).toContainEqual(
       expect.objectContaining({ id, action }),
@@ -130,7 +127,7 @@ test('mail and user scope commands follow the signed-in user’s resource permis
     offered: [],
     withheld: USER_SCOPE_COMMANDS.map((id) => `${id}:action`),
   });
-  for (const [id, action] of MAIL_COMMANDS) {
+  for (const [id, action] of AGENT_SETTINGS_COMMANDS) {
     expect(before.identity.actions).not.toContain(action);
     expect(before.withheld).toContainEqual(
       expect.objectContaining({ id, action, reason: 'action' }),
@@ -170,7 +167,7 @@ test('mail and user scope commands follow the signed-in user’s resource permis
   }
 });
 
-test('an administrator’s API key and agent can read mail settings but cannot manage them', async ({
+test('an administrator’s API key and agent can read agent settings but cannot manage them', async ({
   testApp,
   app,
   onTestFinished,
@@ -179,15 +176,14 @@ test('an administrator’s API key and agent can read mail settings but cannot m
   const created = await admin.fetch('/auth/api-key/create', {
     method: 'POST',
     headers: { 'content-type': 'application/json', origin: 'http://localhost' },
-    body: JSON.stringify({ name: 'mail-cli' }),
+    body: JSON.stringify({ name: 'settings-cli' }),
   });
   expect(created.status).toBe(200);
   const { key } = (await created.json()) as { key: string };
 
   // Even a stale agent configuration naming the human-only action cannot grant it.
   const actions = new Set([
-    'mail.admin/manage',
-    'mail.settings/manage',
+    'agents.services/manage',
     'agents.runners/manage',
     'users/view',
     'agents.runners/read',
@@ -207,7 +203,7 @@ test('an administrator’s API key and agent can read mail settings but cannot m
               data: {
                 run: { run },
                 agent: {
-                  name: 'Mail assistant',
+                  name: 'Settings assistant',
                   actions: [...actions],
                 },
               },
@@ -220,10 +216,9 @@ test('an administrator’s API key and agent can read mail settings but cannot m
   const before = await manifestOf(
     await testApp.request('/cli/manifest', { headers: runHeaders }),
   );
-  expect(before.commands.some(({ id }) => id.startsWith('mail:'))).toBe(false);
+  expect(before.commands.map(({ id }) => id)).not.toContain('service:list');
   expect(
-    (await testApp.request('/mail/settings/overview', { headers: runHeaders }))
-      .status,
+    (await testApp.request('/agents/services', { headers: runHeaders })).status,
   ).toBe(403);
 
   // A registered action outside the old template list must reach the same manifest.
@@ -233,44 +228,24 @@ test('an administrator’s API key and agent can read mail settings but cannot m
       .status,
   ).toBe(200);
 
-  actions.add('mail.admin/read');
+  actions.add('agents.services/read');
   for (const headers of [{ 'x-api-key': key }, runHeaders]) {
     const data = await manifestOf(
       await testApp.request('/cli/manifest', { headers }),
     );
-    expect(data.identity.actions).toContain('mail.admin/read');
-    const commands = data.commands.map(({ id }) => id);
-    expect(commands).toContain('mail:settings:sync-runs:list');
+    expect(data.identity.actions).toContain('agents.services/read');
+    expect(data.commands.map(({ id }) => id)).toContain('service:list');
     expect(
-      (await testApp.request('/mail/settings/syncRuns', { headers })).status,
+      (await testApp.request('/agents/services', { headers })).status,
     ).toBe(200);
-    // The overview describes the deployment, such as server addresses, so the Agent is refused it.
-    const overview = await testApp.request('/mail/settings/overview', {
-      headers,
-    });
-    if (headers === runHeaders) {
-      expect(commands).not.toContain('mail:settings:overview:list');
-      expect(overview.status).toBe(403);
-    } else {
-      expect(commands).toContain('mail:settings:overview:list');
-      expect(overview.status).toBe(200);
-    }
-    for (const [method, path] of [
-      ['POST', '/mail/settings/providers'],
-      ['PATCH', '/mail/settings/providers/gmail'],
-      ['DELETE', '/mail/settings/providers/gmail'],
-      ['PATCH', '/mail/settings/runtime'],
-    ] as const)
-      expect((await testApp.request(path, { method, headers })).status).toBe(
-        403,
-      );
-    expect(data.identity.actions).not.toContain('mail.admin/manage');
+    expect(data.identity.actions).not.toContain('agents.services/manage');
     expect(data.identity.actions).not.toContain('agents.runners/manage');
+    expect(data.commands.map(({ id }) => id)).not.toContain('service:create');
     expect(data.commands.map(({ id }) => id)).not.toContain(
       'runtime:token:create',
     );
     for (const path of [
-      '/mail/settings/submissions/1/retry',
+      '/agents/services',
       '/settings/agents/runners/registrationTokens',
     ]) {
       expect(
@@ -279,14 +254,13 @@ test('an administrator’s API key and agent can read mail settings but cannot m
     }
   }
 
-  actions.delete('mail.admin/read');
+  actions.delete('agents.services/read');
   const revoked = await manifestOf(
     await testApp.request('/cli/manifest', { headers: runHeaders }),
   );
-  expect(revoked.identity.actions).not.toContain('mail.admin/read');
+  expect(revoked.identity.actions).not.toContain('agents.services/read');
   expect(
-    (await testApp.request('/mail/settings/syncRuns', { headers: runHeaders }))
-      .status,
+    (await testApp.request('/agents/services', { headers: runHeaders })).status,
   ).toBe(403);
 
   // User scopes do not accept run credentials, even if the agent has Users · View.
@@ -298,8 +272,5 @@ test('an administrator’s API key and agent can read mail settings but cannot m
   expect(
     (await testApp.request('/users/scopes/types', { headers: runHeaders }))
       .status,
-  ).toBe(403);
-  expect(
-    (await testApp.request('/mail/messages', { headers: runHeaders })).status,
   ).toBe(403);
 });

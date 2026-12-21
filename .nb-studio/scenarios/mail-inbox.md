@@ -183,6 +183,11 @@ function: Mailbox and message management
     "key": "mail-inbox.lazy-navigation",
     "title": "A user works on other pages without opening Mail",
     "expected": "No mailbox list, folder or label request is sent until the user opens a Mail page."
+  },
+  {
+    "key": "mail-inbox.former-addresses",
+    "title": "A user opens a bookmark or OAuth return address to a former Mail address",
+    "expected": "/mail, /mail/team and /mail/accounts open Mailboxes at /mailboxes, Team mailboxes at /mailboxes/team and Mail settings at /mailboxes/accounts with the query parameters, such as mailAuthorization=success&mailAccountId=…, and the hash kept, without a full page reload, and Back does not return to the former address."
   }
 ]
 ```

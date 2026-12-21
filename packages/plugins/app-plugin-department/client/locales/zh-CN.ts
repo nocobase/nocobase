@@ -206,6 +206,7 @@ const zhCN: DepartmentClientResource = {
     columns: {
       name: '职位',
       status: '状态',
+      departments: '覆盖部门',
     },
     activeCount: '在任人数',
     peopleCount: '{{count}} 人',
@@ -251,6 +252,7 @@ const zhCN: DepartmentClientResource = {
     list: '职位',
     clear: '清除',
     noMatches: '没有匹配的职位',
+    clearFilters: '清除条件',
     createInline: '新建职位「{{name}}」',
     existingChosen: '「{{name}}」已存在，已为你选中',
   },

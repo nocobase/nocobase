@@ -160,7 +160,7 @@ function buildSampleRoutes(): readonly AppClientRegisteredRoute[] {
       routes: defineAppRoutes([
         {
           name: 'mail',
-          path: '/mail',
+          path: '/mailboxes',
           auth: 'required',
           authz: 'skip',
           navigation: {
@@ -174,7 +174,7 @@ function buildSampleRoutes(): readonly AppClientRegisteredRoute[] {
         },
         {
           name: 'mailTeam',
-          path: '/mail/team',
+          path: '/mailboxes/team',
           auth: 'required',
           authz: 'skip',
           navigation: {
@@ -461,7 +461,7 @@ describe('AppLayout with composable appMenu', () => {
         <Routes>
           <Route element={<AppLayout routes={routes} appMenu={customMenu} />}>
             <Route path='/' element={<h1>Home page</h1>} />
-            <Route path='/mail' element={<h1>Mail workspace</h1>} />
+            <Route path='/mailboxes' element={<h1>Mail workspace</h1>} />
             <Route path='/inbox' element={<h1>Inbox page</h1>} />
             <Route path='/orders' element={<h1>Orders page</h1>} />
             <Route path='/orders/approvals' element={<h1>Approvals page</h1>} />

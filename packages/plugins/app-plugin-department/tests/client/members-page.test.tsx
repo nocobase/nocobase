@@ -63,10 +63,47 @@ describe('Departments & members', () => {
       .forEach((hold) => hold.remove()),
   );
 
+  it('switches tabs from the keyboard and keeps focus on the selected tab both ways', async () => {
+    await renderDepartmentPage(`${MEMBERS}?assignment=unassigned`);
+    await rowOf('Yael Boyd');
+    const members = screen.getByRole('tab', {
+      name: 'Departments & members',
+      selected: true,
+    });
+    // Opening the page leaves focus alone.
+    expect(document.activeElement).not.toBe(members);
+    members.focus();
+    await userEvent.keyboard('{ArrowRight}{Enter}');
+    expect(await screen.findByLabelText('Search job titles')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('tab', { name: 'Job titles', selected: true }),
+      ),
+    );
+
+    await userEvent.keyboard('{ArrowLeft}{Enter}');
+    // Back on the members page without the filter the earlier address carried.
+    await waitFor(() => expect(screen.getByText('People: 60')).toBeTruthy());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('tab', {
+          name: 'Departments & members',
+          selected: true,
+        }),
+      ),
+    );
+  });
+
   it('lists everyone with the three counts, filters the unassigned and narrows to a department', async () => {
     await renderDepartmentPage(MEMBERS);
     await rowOf('Avery Collins');
-    expect(screen.getByRole('link', { name: 'Job titles' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Job titles' })).toBeTruthy();
+    expect(
+      screen.getByRole('tab', {
+        name: 'Departments & members',
+        selected: true,
+      }),
+    ).toBeTruthy();
     const riley = await rowOf('Riley Parker');
     // Several assignments are listed in one row, the primary first.
     expect(within(riley).getByText('Operations/Legal Affairs')).toBeTruthy();
@@ -833,7 +870,7 @@ describe('Departments & members', () => {
       await renderDepartmentPage(path, { membersPath: path, embedded: true });
       await rowOf('Avery Collins');
       // The module's tabs belong to System settings, not to the application's page.
-      expect(screen.queryByRole('link', { name: 'Job titles' })).toBeNull();
+      expect(screen.queryByRole('tab', { name: 'Job titles' })).toBeNull();
       await userEvent.click(
         screen.getByRole('button', { name: 'Add members' }),
       );
@@ -1303,6 +1340,85 @@ describe('Departments & members', () => {
 
     afterEach(() => vi.unstubAllGlobals());
 
+    it('shows neither the list with its actions nor the box until it knows whether a department exists', async () => {
+      const directory = noDepartments();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await renderDepartmentPage(MEMBERS, {
+        directory,
+        memberListActions: [
+          {
+            key: 'import',
+            order: 1,
+            render: ({ open }) => (
+              <button type='button' onClick={open}>
+                Import
+              </button>
+            ),
+            Panel: () => null,
+          },
+        ],
+        answer: (call) =>
+          call.method === 'GET' && call.path === 'departments/tree'
+            ? held.then(() => answerDirectory(directory, call))
+            : undefined,
+      });
+      await screen.findByRole('status', { name: 'Loading' });
+      expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Add department' }),
+      ).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      release();
+      await emptyHeading();
+      expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+    });
+
+    it('shows the failed reload with its retry after the first department is saved, then the new department', async () => {
+      let failTree = false;
+      await renderDepartmentPage(MEMBERS, {
+        directory: noDepartments(),
+        answer: (call) => {
+          if (call.method === 'POST' && call.path === 'departments')
+            failTree = true;
+          // Every tree read after the save fails until the person retries.
+          if (
+            failTree &&
+            call.method === 'GET' &&
+            call.path === 'departments/tree'
+          )
+            return refusal(500, 'INTERNAL');
+          return undefined;
+        },
+      });
+      await emptyHeading();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add department' }),
+      );
+      const drawer = await formDrawer();
+      await userEvent.type(
+        within(drawer).getByLabelText(/Name/),
+        'Head Office',
+      );
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      // The failed reload is not hidden behind the empty box the page knew before.
+      await screen.findByText('Failed to load');
+      expect(
+        screen.queryByRole('heading', { name: 'No departments yet' }),
+      ).toBeNull();
+      failTree = false;
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(
+        await screen.findByRole('treeitem', { name: 'Head Office' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Failed to load')).toBeNull();
+    });
+
     it('offers the first department in place of the tree and the list, and comes back when it is deleted', async () => {
       const { calls } = await renderDepartmentPage(MEMBERS, {
         directory: noDepartments(),
@@ -1318,7 +1434,7 @@ describe('Departments & members', () => {
         screen.getByText('Add the first department, then add people to it.'),
       ).toBeTruthy();
       // The header and the tabs stay; the tree, the filters and the member list give way to the box.
-      expect(screen.getByRole('link', { name: 'Job titles' })).toBeTruthy();
+      expect(screen.getByRole('tab', { name: 'Job titles' })).toBeTruthy();
       expect(screen.queryByRole('tree')).toBeNull();
       expect(screen.queryByRole('table')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();

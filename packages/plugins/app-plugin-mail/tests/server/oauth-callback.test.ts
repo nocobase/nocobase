@@ -47,7 +47,7 @@ describe('Mail OAuth callback route', () => {
     );
     expect(completed.status).toBe(302);
     expect(completed.headers.get('location')).toBe(
-      '/test/mail/accounts?mailAuthorization=success&mailAccountId=account-1',
+      '/test/mailboxes/accounts?mailAuthorization=success&mailAccountId=account-1',
     );
     expect(completeAuthorization).toHaveBeenCalledWith({
       state: 'state-1',
@@ -76,7 +76,7 @@ describe('Mail OAuth callback route', () => {
 
       expect(response.status).toBe(302);
       expect(response.headers.get('location')).toBe(
-        '/test/mail/accounts?mailAuthorization=failure',
+        '/test/mailboxes/accounts?mailAuthorization=failure',
       );
       expect(completeAuthorization).not.toHaveBeenCalled();
     },
@@ -132,7 +132,7 @@ describe('Mail OAuth callback route', () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(
-      '/test/mail/accounts?mailAuthorization=failure',
+      '/test/mailboxes/accounts?mailAuthorization=failure',
     );
   });
 
@@ -149,7 +149,7 @@ describe('Mail OAuth callback route', () => {
         }),
       }),
       DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
-      '/mail/accounts?source=oauth',
+      '/mailboxes/accounts?source=oauth',
     );
     const response = await router.request(
       '/mail/oauth/callback?state=state-1&code=code-1',
@@ -158,7 +158,7 @@ describe('Mail OAuth callback route', () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(
-      '/test/mail/accounts?source=oauth&mailAuthorization=success&mailAccountId=account-1',
+      '/test/mailboxes/accounts?source=oauth&mailAuthorization=success&mailAccountId=account-1',
     );
   });
 
@@ -214,7 +214,7 @@ describe('Mail OAuth callback route', () => {
       const router = await createRouter(
         service({ completeAuthorization }),
         DEFAULT_MAIL_OAUTH_CALLBACK_PATH,
-        '/mail/accounts?source=connect&mailAuthorization=old',
+        '/mailboxes/accounts?source=connect&mailAuthorization=old',
         publicBasePath,
       );
       const response = await router.request(
@@ -223,7 +223,7 @@ describe('Mail OAuth callback route', () => {
       );
       expect(response.status).toBe(302);
       expect(response.headers.get('location')).toBe(
-        `${publicBasePath}/mail/accounts?source=connect&mailAuthorization=${result}${result === 'success' ? '&mailAccountId=authorized-account' : ''}`,
+        `${publicBasePath}/mailboxes/accounts?source=connect&mailAuthorization=${result}${result === 'success' ? '&mailAccountId=authorized-account' : ''}`,
       );
       expect(response.headers.get('location')).not.toContain('private-');
       expect(completeAuthorization).toHaveBeenCalledOnce();
@@ -247,7 +247,7 @@ describe('Mail OAuth callback session', () => {
     );
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(
-      '/test/mail/accounts?mailAuthorization=failure',
+      '/test/mailboxes/accounts?mailAuthorization=failure',
     );
     // The state is neither consumed nor its code exchanged: both happen only in completeAuthorization.
     expect(completeAuthorization).not.toHaveBeenCalled();

@@ -95,7 +95,7 @@ function PickerContent({
         variant='ghost'
         aria-pressed={value.length === 0}
         className={cn(
-          'h-auto min-h-9 w-full justify-start ps-9 font-normal max-sm:min-h-11 max-sm:text-base',
+          'h-auto min-h-9 w-full justify-start ps-9 font-normal',
           value.length === 0 && 'text-primary',
         )}
         onClick={() => {

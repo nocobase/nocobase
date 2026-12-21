@@ -240,6 +240,7 @@ const viVN: DepartmentClientResource = {
     columns: {
       name: 'Chức vụ',
       status: 'Trạng thái',
+      departments: 'Phòng ban',
     },
     activeCount: 'Người đang đảm nhiệm',
     peopleCount: '{{count}} người',
@@ -287,6 +288,7 @@ const viVN: DepartmentClientResource = {
     list: 'Chức vụ',
     clear: 'Xóa lựa chọn',
     noMatches: 'Không có chức vụ phù hợp',
+    clearFilters: 'Xóa bộ lọc',
     createInline: 'Tạo chức vụ "{{name}}"',
     existingChosen: '"{{name}}" đã tồn tại và đã được chọn',
   },

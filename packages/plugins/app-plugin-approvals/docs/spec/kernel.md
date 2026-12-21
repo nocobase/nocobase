@@ -44,7 +44,7 @@ A version switch affects future submissions. In-flight documents retain their ve
 3. At an approval or handling step, resolve active people and create tasks. A step with no eligible handler fails with `NO_ASSIGNEE` and rolls back the action that reached it. An applicant's own approval follows `onApplicant`.
 4. In `any` mode a single positive decision completes the step. In `all` mode each assignee must agree or complete the work. Sequential approval releases the next task after the preceding approval. Cancel remaining open tasks when the step closes. A rejection ends the run.
 5. A return to `previous` or another allowed visited step keeps the document running. Cancel outstanding tasks at the current step, create a fresh attempt at the target and reevaluate subsequent branches. Preserve earlier attempts and events.
-6. When no step remains, commit the conclusion through the lifecycle. A business record identified by `refKey` remains separate. Use a main-database hook for transactional changes to it.
+6. When no step remains, commit the conclusion through the lifecycle. A business record identified by `refKey` remains separate. Completing the approval does not automatically update that record.
 
 ## Visibility and concurrency
 

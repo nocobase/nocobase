@@ -6,7 +6,17 @@ import {
   toasterToken,
   type RealtimeWatchOptions,
 } from '@nocobase/app-client';
-import { Route, Routes, useLocation, useNavigate } from 'react-router';
+import type {
+  AppClientRouteDefinition,
+  AppClientRoutePageDefinition,
+} from '@nocobase/app-client/plugins';
+import {
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router';
 import { I18nRuntime } from '@nocobase/i18n';
 import { I18nProvider } from '@nocobase/i18n/client';
 import locales from '../../client/locales/index.js';
@@ -93,7 +103,7 @@ import type {
 } from '../../client/mail-client.js';
 import MailWorkspacePage from '../../client/pages/mail-workspace-page.js';
 import MailTeamPage from '../../client/pages/mail-team-page.js';
-import MailAccountsLegacyPage from '../../client/pages/mail-accounts-legacy-page.js';
+import { mailRoutes } from '../../client/routes.js';
 import MailRouteSidebar from '../../client/components/mail-route-sidebar.js';
 import { MailWorkspaceProvider } from '../../client/components/mail-workspace-provider.js';
 import { MAIL_ROUTE_ID } from '../../client/hooks/use-mail-workspace.js';
@@ -319,11 +329,11 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
 
   it('links first-time users to the accounts page the application names', async () => {
     mail.listAccounts.mockResolvedValue([]);
-    await renderPage(<MailWorkspacePage accountsHref='/mail/accounts' />);
+    await renderPage(<MailWorkspacePage accountsHref='/mailboxes/accounts' />);
     const connect = await screen.findByRole('link', {
       name: 'Connect mail account',
     });
-    expect(connect).toHaveAttribute('href', '/mail/accounts');
+    expect(connect).toHaveAttribute('href', '/mailboxes/accounts');
     // Compose sits beside the mailboxes, so it waits for one to be connected.
     expect(
       screen.queryByRole('button', { name: 'Compose' }),
@@ -353,7 +363,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         mail.listAccounts.mockResolvedValue([]);
         await renderPage(
           <MailWorkspacePage
-            accountsHref='/mail/accounts?from=workspace'
+            accountsHref='/mailboxes/accounts?from=workspace'
             headerActions={<button type='button'>Application action</button>}
           />,
         );
@@ -362,7 +372,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         });
         expect(connect).toHaveAttribute(
           'href',
-          `${basePath === '/' ? '' : basePath}/mail/accounts?from=workspace`,
+          `${basePath === '/' ? '' : basePath}/mailboxes/accounts?from=workspace`,
         );
         expect(
           screen.getByRole('button', { name: 'Application action' }),
@@ -403,10 +413,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       expect(
         document.querySelector('a[href*="/dev/mail/accounts"]'),
       ).toBeNull();
-      rerender(<MailWorkspacePage accountsHref='/mail/accounts' />);
+      rerender(<MailWorkspacePage accountsHref='/mailboxes/accounts' />);
       expect(
         screen.getByRole('link', { name: 'Connect mail account' }),
-      ).toHaveAttribute('href', '/mail/accounts');
+      ).toHaveAttribute('href', '/mailboxes/accounts');
     },
   );
 
@@ -437,7 +447,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           <MailWorkspacePage />
         </MailWorkspaceProvider>
       </RouteSidebarContext.Provider>,
-      '/mail',
+      '/mailboxes',
     );
     const starred = await screen.findByRole('button', { name: 'Starred' });
     expect(
@@ -493,15 +503,17 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           <button onClick={() => setDrawer(true)} type='button'>
             Open drawer
           </button>
-          {['/mail', '/mail/team', '/mail/accounts'].map((path) => (
-            <button
-              key={path}
-              onClick={() => void navigate(path)}
-              type='button'
-            >
-              {`Go to ${path}`}
-            </button>
-          ))}
+          {['/mailboxes', '/mailboxes/team', '/mailboxes/accounts'].map(
+            (path) => (
+              <button
+                key={path}
+                onClick={() => void navigate(path)}
+                type='button'
+              >
+                {`Go to ${path}`}
+              </button>
+            ),
+          )}
           <output data-testid='path'>{pathname}</output>
         </>
       );
@@ -510,7 +522,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       <MailWorkspaceProvider>
         <Shell />
       </MailWorkspaceProvider>,
-      '/mail/team',
+      '/mailboxes/team',
     );
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Compose' })).toBeEnabled(),
@@ -525,10 +537,12 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       'kept@example.com',
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Go to /mail/accounts' }),
+      screen.getByRole('button', { name: 'Go to /mailboxes/accounts' }),
     );
     await waitFor(() =>
-      expect(screen.getByTestId('path')).toHaveTextContent('/mail/accounts'),
+      expect(screen.getByTestId('path')).toHaveTextContent(
+        '/mailboxes/accounts',
+      ),
     );
     expect(
       within(
@@ -540,18 +554,20 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open drawer' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Starred' }));
     await waitFor(() =>
-      expect(screen.getByTestId('path')).toHaveTextContent(/^\/mail$/),
+      expect(screen.getByTestId('path')).toHaveTextContent(/^\/mailboxes$/),
     );
     expect(
       screen.queryByRole('button', { name: 'Starred' }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Go to /mail/team' }));
-    await waitFor(() =>
-      expect(screen.getByTestId('path')).toHaveTextContent('/mail/team'),
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Go to /mailboxes/team' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Go to /mail' }));
     await waitFor(() =>
-      expect(screen.getByTestId('path')).toHaveTextContent(/^\/mail$/),
+      expect(screen.getByTestId('path')).toHaveTextContent('/mailboxes/team'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Go to /mailboxes' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent(/^\/mailboxes$/),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Open drawer' }));
     expect(
@@ -569,7 +585,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           routeId={MAIL_ROUTE_ID}
         />
       </MailWorkspaceProvider>,
-      '/mail/accounts',
+      '/mailboxes/accounts',
     );
     await screen.findByRole('button', { name: 'Starred' });
     expect(mail.listAccounts).toHaveBeenCalledTimes(1);
@@ -620,7 +636,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       <MailWorkspaceProvider>
         <MailWorkspacePage />
       </MailWorkspaceProvider>,
-      '/mail',
+      '/mailboxes',
     );
     await waitFor(() =>
       expect(
@@ -686,7 +702,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       <MailWorkspaceProvider>
         <Settings />
       </MailWorkspaceProvider>,
-      '/mail/accounts?tab=templates',
+      '/mailboxes/accounts?tab=templates',
     );
     await user.click(
       await screen.findByRole('button', { name: /^Demo reply/ }),
@@ -720,7 +736,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           />
         </MailWorkspaceProvider>
       </RouteSidebarContext.Provider>,
-      '/mail',
+      '/mailboxes',
     );
     const [compose] = await screen.findAllByRole('button', { name: 'Compose' });
     await waitFor(() => expect(compose).toBeEnabled());
@@ -734,22 +750,34 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
-  it('sends the former personal settings address to Mail settings with its query and hash', async () => {
-    function Location(): ReactElement {
-      const { pathname, search, hash } = useLocation();
-      return <output>{`${pathname}${search}${hash}`}</output>;
-    }
-    await renderPage(
-      <Routes>
-        <Route element={<MailAccountsLegacyPage />} path='/me/mail' />
-        <Route element={<Location />} path='/mail/accounts' />
-      </Routes>,
-      '/me/mail?mailAuthorization=success&mailAccountId=abc#done',
-    );
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      '/mail/accounts?mailAuthorization=success&mailAccountId=abc#done',
-    );
-  });
+  it.each([
+    ['legacyMail', '/mail', '/mailboxes'],
+    ['legacyMailTeam', '/mail/team', '/mailboxes/team'],
+    ['legacyMailAccounts', '/mail/accounts', '/mailboxes/accounts'],
+    ['mailAccountsLegacy', '/me/mail', '/mailboxes/accounts'],
+  ])(
+    'replaces the former address of %s, %s, with %s, keeping its query and hash',
+    async (name, from, to) => {
+      const { default: Redirect } =
+        await routeDefinition(name).componentLoader();
+      function Location(): ReactElement {
+        const { pathname, search, hash } = useLocation();
+        return (
+          <output>{`${useNavigationType()} ${pathname}${search}${hash}`}</output>
+        );
+      }
+      await renderPage(
+        <Routes>
+          <Route element={<Redirect />} path={from} />
+          <Route element={<Location />} path={to} />
+        </Routes>,
+        `${from}?mailAuthorization=success&mailAccountId=acc_1#section`,
+      );
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        `REPLACE ${to}?mailAuthorization=success&mailAccountId=acc_1#section`,
+      );
+    },
+  );
 
   it('keeps production account management and application actions beside Compose and Sync', async () => {
     const extraAction = vi.fn();
@@ -760,7 +788,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     mail.startSync.mockClear();
     await renderPage(
       <MailWorkspacePage
-        accountsHref='/mail/accounts'
+        accountsHref='/mailboxes/accounts'
         headerActions={
           <button type='button' onClick={extraAction}>
             Application action
@@ -773,7 +801,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await waitFor(() => expect(compose).toBeEnabled());
     expect(
       await screen.findByRole('link', { name: 'Mail settings' }),
-    ).toHaveAttribute('href', '/mail/accounts');
+    ).toHaveAttribute('href', '/mailboxes/accounts');
     expect(
       screen.queryByRole('link', { name: 'Connect mail account' }),
     ).not.toBeInTheDocument();
@@ -860,10 +888,12 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
           status,
         },
       ]);
-      await renderPage(<MailWorkspacePage accountsHref='/mail/accounts' />);
+      await renderPage(
+        <MailWorkspacePage accountsHref='/mailboxes/accounts' />,
+      );
       expect(
         await screen.findByRole('link', { name: 'Connect mail account' }),
-      ).toHaveAttribute('href', '/mail/accounts');
+      ).toHaveAttribute('href', '/mailboxes/accounts');
       expect(
         screen.queryByRole('button', { name: 'Compose' }),
       ).not.toBeInTheDocument();
@@ -2207,6 +2237,43 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
+  it('names the recipients on the rows of the Sent folder, sent from an alias as well', async () => {
+    mail.listConversations.mockImplementation(
+      async (query: { folderId?: string }) =>
+        rowsPage({
+          items:
+            query.folderId === MAIL_VIRTUAL_FOLDER_IDS.sent
+              ? [
+                  {
+                    ...createUnreadMessage('sent-row'),
+                    read: true,
+                    from: { address: 'alias@example.com' },
+                    to: [{ name: 'Bob', address: 'bob@example.com' }],
+                  },
+                ]
+              : [
+                  {
+                    ...createUnreadMessage('inbox-row'),
+                    from: { name: 'Me', address: 'User@example.com' },
+                    to: [{ name: 'Carol', address: 'carol@example.com' }],
+                  },
+                ],
+        }),
+    );
+    await renderPage(<MailWorkspacePage />);
+
+    // The inbox row was sent from the account's own address.
+    expect(await screen.findByText('To Carol')).toBeVisible();
+    expect(screen.queryByText('Me')).not.toBeInTheDocument();
+    const folders = screen.getAllByRole('navigation', { name: 'Folders' })[1];
+    await user.click(within(folders).getByRole('button', { name: 'Sent' }));
+    expect(await screen.findByText('To Bob')).toHaveAttribute(
+      'title',
+      'Bob <bob@example.com>',
+    );
+    expect(screen.queryByText('alias@example.com')).not.toBeInTheDocument();
+  });
+
   it('lists account-specific folders in collapsible groups without changing account scope', async () => {
     mail.listAccounts.mockResolvedValue([
       {
@@ -2237,11 +2304,47 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       },
     ]);
 
+    mail.listConversations.mockResolvedValue(
+      rowsPage({
+        items: [
+          createUnreadMessage('first-row'),
+          { ...createUnreadMessage('second-row'), accountId: 'account-2' },
+        ],
+      }),
+    );
+
     await renderPage(<MailWorkspacePage />);
 
     const accountTree = await screen.findByRole('navigation', {
       name: 'Accounts',
     });
+    // Each row marks its account with the color the account tree shows beside it, and the part before its @.
+    const colorOf = (element: Element | null | undefined) =>
+      element
+        ?.querySelector('[data-slot="mail-account-dot"]')
+        ?.className.match(/\bbg-chart-\d\b/)?.[0];
+    const pillOf = async (subject: string) =>
+      (await screen.findByRole('button', { name: subject }))
+        .closest('[data-slot="mail-message-row"]')
+        ?.querySelector('[data-slot="mail-message-row-account"]');
+    const firstPill = await pillOf('first-row');
+    const secondPill = await pillOf('second-row');
+    expect(firstPill).toHaveAttribute('title', 'first@example.com');
+    expect(within(firstPill as HTMLElement).getByText('first')).toBeVisible();
+    expect(secondPill).toHaveAttribute('title', 'second@example.com');
+    expect(colorOf(firstPill)).toBe(
+      colorOf(
+        within(accountTree).getByRole('button', { name: 'first@example.com' }),
+      ),
+    );
+    expect(colorOf(secondPill)).toBe(
+      colorOf(
+        within(accountTree).getByRole('button', {
+          name: 'second@example.com',
+        }),
+      ),
+    );
+    expect(colorOf(firstPill)).not.toBe(colorOf(secondPill));
     const projects = await within(accountTree).findByRole('button', {
       name: /Projects.*first@example\.com/,
     });
@@ -2679,7 +2782,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       },
     ]);
 
-    await renderPage(<MailWorkspacePage accountsHref='/mail/accounts' />);
+    await renderPage(<MailWorkspacePage accountsHref='/mailboxes/accounts' />);
 
     await screen.findByText('Connect your first mailbox');
     expect(
@@ -2731,7 +2834,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         ],
       }),
     );
-    await renderPage(<MailWorkspacePage accountsHref='/mail/accounts' />);
+    await renderPage(<MailWorkspacePage accountsHref='/mailboxes/accounts' />);
     expect(await screen.findByText('Previously visible mail')).toBeVisible();
     mail.listAccounts.mockResolvedValue([{ ...active, status: 'suspended' }]);
     vi.setSystemTime(30_000);
@@ -4209,8 +4312,13 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         updatedAt: '2026-09-08T00:00:00.000Z',
       },
     ]);
+    let releaseBatch!: () => void;
+    const batchGate = new Promise<void>((resolve) => {
+      releaseBatch = resolve;
+    });
     mail.updateMessage.mockImplementation(
       async ({ messageId }: { messageId: string }) => {
+        await batchGate;
         if (messageId === 'second') throw new Error('Provider refused');
         return { ...first, read: true };
       },
@@ -4234,6 +4342,16 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(
       within(toolbar).getByRole('button', { name: 'Mark read' }),
     );
+    // The rows keep their checkboxes while the batch runs, so the list does not shift.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'Select first' }),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(
+      screen.getByRole('checkbox', { name: 'Select second' }),
+    ).toBeChecked();
+    releaseBatch();
     await waitFor(() =>
       expect(toasts).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -4242,6 +4360,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         }),
       ),
     );
+    expect(
+      screen.getByRole('checkbox', { name: 'Select first' }),
+    ).not.toHaveAttribute('aria-disabled');
     expect(mail.updateMessage).toHaveBeenCalledTimes(2);
     expect(mail.updateMessage).toHaveBeenCalledWith({
       accountId: 'account-1',
@@ -4846,6 +4967,25 @@ function createUnreadMessage(id: string) {
     draft: false,
     hasAttachments: false,
   };
+}
+
+/** A page definition of the plugin's routes by name, for rendering its component on its own. */
+function routeDefinition(name: string): AppClientRoutePageDefinition {
+  const visit = (
+    routes: readonly AppClientRouteDefinition[],
+  ): AppClientRoutePageDefinition | undefined => {
+    for (const route of routes) {
+      if (route.name === name && route.componentLoader) return route;
+      const child = route.children && visit(route.children);
+      if (child) return child;
+    }
+    return undefined;
+  };
+  const route = mailRoutes()
+    .map((contribution) => visit(contribution.routes))
+    .find(Boolean);
+  if (!route) throw new Error(`No Mail page named ${name}.`);
+  return route;
 }
 
 async function renderPage(
