@@ -14,12 +14,15 @@ import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStyles } from './style';
 import { RolesManagerContext } from '../RolesManagerProvider';
-import lodash from 'lodash';
-import { getPluginPermissionSelection, isPluginPermission } from '../../common/plugin-permission-selection';
+import {
+  getPluginPermissions,
+  savePluginPermission,
+  type PluginPermissionSelection,
+} from '../../common/plugin-permission-selection';
 
 export const PluginPermissions: React.FC<{
   active: boolean;
-  onSaved?: () => Promise<void>;
+  onSaved?: (notify?: boolean) => Promise<void>;
 }> = ({ onSaved }) => {
   const app = useApp();
   const { styles } = useStyles();
@@ -33,37 +36,46 @@ export const PluginPermissions: React.FC<{
     if (item.key !== 'ui-templates' || item.aclSnippet !== 'pm.ui-templates.templates') return item;
     // Only fold tabs managed by the UI templates switch. Keep independent extensions.
     const children = item.children?.filter((child) => child.children?.length || child.aclSnippet !== item.aclSnippet);
-    return { ...item, children: children?.length ? children : undefined };
+    return { ...item, sharedPermission: true, children: children?.length ? children : undefined };
   });
-  const registered = app.pluginSettingsManager.getAclSnippets().filter(isPluginPermission);
+  const registered = app.pluginSettingsManager.getAclSnippets();
   // V2 provides Mobile through UI layout even when Classic has no /m menu. Keep this row out of Classic navigation.
   const mobilePermission =
     !registered.includes('pm.mobile') && app.pm?.get('@nocobase/plugin-ui-layout')
       ? { key: 'mobile', title: t('Mobile', { ns: '@nocobase/plugin-ui-layout' }), aclSnippet: 'pm.mobile' }
       : null;
-  const allAclSnippets = mobilePermission ? [...registered, mobilePermission.aclSnippet] : registered;
+  const items = settings
+    .filter((v) => {
+      return v.isTopLevel !== false && v.aclSnippet !== 'pm';
+    })
+    .map((v) => {
+      // Older migration plugins and extensions can still have independent tab permissions.
+      const sharedTabs =
+        ((v.key === 'routes' && v.aclSnippet === 'pm.routes') ||
+          (v.key === 'migration-manager' && v.aclSnippet === 'pm.migration-manager')) &&
+        v.children?.every((child) => !child.children?.length && child.aclSnippet === v.aclSnippet);
+      if (v.showTabs !== false && !sharedTabs) {
+        return v;
+      }
+      const { children, ...rest } = v;
+      return rest;
+    });
+  const dataSource = mobilePermission ? [...items, mobilePermission] : items;
   const snippets = role?.snippets ?? [];
-  // The installation switch owns pm, including any existing !pm exclusion.
-  const allChecked =
-    allAclSnippets.length > 0 &&
-    snippets.includes('pm.*') &&
-    allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
+  const { all, rows } = getPluginPermissions(dataSource, snippets);
   const { loading, refresh } = useRequest(async () => onSaved?.(), { manual: true });
   if (!role) {
     return;
   }
-  const resource = api.resource('roles.snippets', role?.name);
-  const afterSave = () => {
-    if (unmounted.current || currentRoleName.current !== role.name) return;
-    refresh();
-  };
-  const handleChange = async (checked: boolean, values: string[]) => {
-    if (checked) {
-      await resource.add({ values });
-    } else {
-      await resource.remove({ values });
+  const handleChange = async (selection: PluginPermissionSelection) => {
+    try {
+      await savePluginPermission(api, role.name, snippets, selection);
+    } catch {
+      // The API reports conflicts. Reload the role without a success message.
+      if (!unmounted.current && currentRoleName.current === role.name) await onSaved?.(false);
+      return;
     }
-    afterSave();
+    if (!unmounted.current && currentRoleName.current === role.name) refresh();
   };
   return (
     <Table
@@ -87,44 +99,20 @@ export const PluginPermissions: React.FC<{
             dataIndex: 'accessible',
             title: (
               <>
-                <Checkbox
-                  checked={allChecked}
-                  disabled={!allAclSnippets.length}
-                  onChange={() =>
-                    handleChange(
-                      allChecked,
-                      Array.from(new Set(allAclSnippets), (key) => '!' + key),
-                    )
-                  }
-                />
+                <Checkbox checked={all.checked} disabled={!all.values.length} onChange={() => handleChange(all)} />
                 {t('Accessible')}
               </>
             ),
             render: (_, record) => {
-              const { checked, values } = getPluginPermissionSelection(record, snippets);
+              const row = rows.get(record.key);
               return (
-                <Checkbox checked={checked} disabled={!values.length} onChange={() => handleChange(checked, values)} />
+                <Checkbox checked={row.checked} disabled={!row.values.length} onChange={() => handleChange(row)} />
               );
             },
           },
         ] as TableProps['columns']
       }
-      dataSource={settings
-        .filter((v) => {
-          return v.isTopLevel !== false && v.aclSnippet !== 'pm';
-        })
-        .map((v) => {
-          // Older migration plugins and extensions can still have independent tab permissions.
-          const sharedTabs =
-            ((v.key === 'routes' && v.aclSnippet === 'pm.routes') ||
-              (v.key === 'migration-manager' && v.aclSnippet === 'pm.migration-manager')) &&
-            v.children?.every((child) => !child.children?.length && child.aclSnippet === v.aclSnippet);
-          if (v.showTabs !== false && !sharedTabs) {
-            return v;
-          }
-          return lodash.omit(v, 'children');
-        })
-        .concat(mobilePermission ? [mobilePermission] : [])}
+      dataSource={dataSource}
     />
   );
 };

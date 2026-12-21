@@ -12,10 +12,14 @@ import { useFlowContext } from '@nocobase/flow-engine';
 import { useRequest } from 'ahooks';
 import { Checkbox } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { useT } from '../../locale';
 import type { Role } from '../../registries';
-import { getPluginPermissionSelection, isPluginPermission } from '../../../common/plugin-permission-selection';
+import {
+  getPluginPermissions,
+  savePluginPermission,
+  type PluginPermissionSelection,
+} from '../../../common/plugin-permission-selection';
 import { toRoleSnippetsPayload, translateTitle } from './utils';
 
 interface PluginPermissionsTableProps {
@@ -36,7 +40,8 @@ function normalizeSettingsItem(item: PluginSettingsPageType): PluginSettingsPage
   if (!children.length) {
     return { ...item, children: undefined };
   }
-  return { ...item, children };
+  const sharedPermission = item.children?.some((child) => child.aclSnippet === item.aclSnippet);
+  return { ...item, children, sharedPermission };
 }
 
 function normalizeSettingsItems(items: PluginSettingsPageType[]): PluginSettingsPageType[] {
@@ -46,8 +51,7 @@ function normalizeSettingsItems(items: PluginSettingsPageType[]): PluginSettings
 export default function PluginPermissionsTable(props: PluginPermissionsTableProps) {
   const ctx = useFlowContext();
   const t = useT();
-  const settings = useMemo(() => normalizeSettingsItems(ctx.app.pluginSettingsManager.getList(false)), [ctx.app]);
-  const allAclSnippets = ctx.app.pluginSettingsManager.getAclSnippets().filter(isPluginPermission);
+  const settings = normalizeSettingsItems(ctx.app.pluginSettingsManager.getList(false));
   const [snippets, setSnippets] = useState<string[]>(props.role.snippets ?? []);
   const resource = ctx.api.resource('roles.snippets', props.role.name);
 
@@ -66,62 +70,6 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
     },
   );
 
-  // The installation switch owns pm, including any existing !pm exclusion.
-  const allChecked =
-    allAclSnippets.length > 0 &&
-    snippets.includes('pm.*') &&
-    allAclSnippets.every((snippet) => !snippets.includes(`!${snippet}`));
-
-  const columns = useMemo<ColumnsType<PluginSettingsPageType>>(
-    () => [
-      {
-        dataIndex: 'title',
-        title: t('Plugin name'),
-        render: (value) => translateTitle(value, t),
-      },
-      {
-        dataIndex: 'accessible',
-        title: (
-          <Checkbox
-            checked={allChecked}
-            disabled={!allAclSnippets.length}
-            onChange={async () => {
-              const values = Array.from(new Set(allAclSnippets)).map((snippet) => `!${snippet}`);
-              if (allChecked) {
-                await resource.add({ values });
-              } else {
-                await resource.remove({ values });
-              }
-              await refreshAsync();
-              ctx.message.success(t('Saved successfully'));
-            }}
-          >
-            {t('Allow access')}
-          </Checkbox>
-        ),
-        render: (_, record) => {
-          const { checked, values } = getPluginPermissionSelection(record, snippets);
-          return (
-            <Checkbox
-              checked={checked}
-              disabled={!values.length}
-              onChange={async () => {
-                if (checked) {
-                  await resource.add({ values });
-                } else {
-                  await resource.remove({ values });
-                }
-                await refreshAsync();
-                ctx.message.success(t('Saved successfully'));
-              }}
-            />
-          );
-        },
-      },
-    ],
-    [allAclSnippets, allChecked, ctx.message, refreshAsync, resource, snippets, t],
-  );
-
   const dataSource = settings
     .filter((item) => item.isTopLevel !== false && item.aclSnippet !== 'pm')
     .map((item) => {
@@ -131,6 +79,38 @@ export default function PluginPermissionsTable(props: PluginPermissionsTableProp
       const { children, ...rest } = item;
       return rest;
     });
+
+  const { all, rows } = getPluginPermissions(dataSource, snippets);
+  const handleChange = async (selection: PluginPermissionSelection) => {
+    try {
+      await savePluginPermission(ctx.api, props.role.name, snippets, selection);
+    } catch {
+      await refreshAsync();
+      return;
+    }
+    await refreshAsync();
+    ctx.message.success(t('Saved successfully'));
+  };
+
+  const columns: ColumnsType<PluginSettingsPageType> = [
+    {
+      dataIndex: 'title',
+      title: t('Plugin name'),
+      render: (value) => translateTitle(value, t),
+    },
+    {
+      dataIndex: 'accessible',
+      title: (
+        <Checkbox checked={all.checked} disabled={!all.values.length} onChange={() => handleChange(all)}>
+          {t('Allow access')}
+        </Checkbox>
+      ),
+      render: (_, record) => {
+        const row = rows.get(record.key);
+        return <Checkbox checked={row.checked} disabled={!row.values.length} onChange={() => handleChange(row)} />;
+      },
+    },
+  ];
 
   return (
     <Table<PluginSettingsPageType>
