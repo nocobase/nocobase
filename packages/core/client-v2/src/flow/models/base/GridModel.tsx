@@ -494,7 +494,7 @@ export class GridModel<T extends { subModels: { items: FlowModel[] } } = Default
       this.context.filterManager?.removeFilterConfig({ targetId: modelUid });
       this.context.filterManager?.removeFilterConfig({ filterId: modelUid });
 
-      this.saveStepParams();
+      this.saveLayoutSettings();
     });
     this.emitter.on('onSubModelMoved', () => {
       this.resetRows(true);
@@ -528,7 +528,16 @@ export class GridModel<T extends { subModels: { items: FlowModel[] } } = Default
         : this.normalizeLayoutFromSource(layout as any);
     this.setGridStepLayout(normalizedLayout);
     this.syncLayoutProps(normalizedLayout);
-    this.saveStepParams();
+    this.saveLayoutSettings();
+  }
+
+  private async saveLayoutSettings() {
+    // Layout events are synchronous. The API client already displays the server's conflict message.
+    try {
+      await this.saveStepParams();
+    } catch (error) {
+      this.flowEngine.logger.warn({ err: error, uid: this.uid }, 'Failed to save grid layout');
+    }
   }
 
   mergeRowsWithItems(rows: Record<string, string[][]>) {

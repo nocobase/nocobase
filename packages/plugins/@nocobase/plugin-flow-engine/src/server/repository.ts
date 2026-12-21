@@ -1836,7 +1836,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
   }
 
   @transaction()
-  async upsertModel(model: any, options?: Transactionable) {
+  async upsertModel(model: any, options?: Transactionable & { context?: object }) {
     let childOptions: ChildOptions = null;
     if (model.parentId) {
       childOptions = {
@@ -1851,6 +1851,10 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     for (const node of nodes) {
       const exists = await this.updateSingleNode(node, options);
       if (!exists) {
+        if (node === nodes[0]) {
+          // Only the original request distinguishes a complete tree from a settings-only save.
+          await this.database.emitAsync(`${this.collection.name}.beforeInsertTree`, model, options);
+        }
         await this.insertSingleNode(node, options);
       }
     }
