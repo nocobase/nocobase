@@ -11,6 +11,8 @@ import { readJson } from '../lib/home.ts';
 import { readDaemonPid } from '../core/loop.ts';
 import { readRecords, type RunRecord } from '../core/supervisor.ts';
 import { runnerCommandLine } from '../host.ts';
+import { installCommand, probeHostTools } from '../agent/host-cli.ts';
+import type { HostToolsReport } from '../protocol/index.ts';
 
 type EffectiveCapacity = RunnerCapacity & {
   source: 'online' | 'legacyLocal';
@@ -32,6 +34,8 @@ interface RunnerStatus {
     reportedAt?: string;
     revoked?: AppRegistration['revoked'];
   }[];
+  /** The code host CLIs runs use, as the heartbeat reports them. */
+  hostTools: HostToolsReport;
   running: boolean;
   pid?: number;
   runs: Pick<
@@ -112,6 +116,19 @@ export default class Status extends RunnerCommand {
           : 'Slots    unknown (daemon stopped or awaiting heartbeat)',
       );
     }
+    const hostTools = await probeHostTools(this.paths.home);
+    for (const tool of hostTools.tools)
+      this.log(
+        `Git CLI  ${tool.bin.padEnd(6)} ${
+          tool.status === 'ready'
+            ? `${tool.source === 'system' ? 'installed on this machine' : "installed in the runner's directory"}${tool.version ? ` (${tool.version})` : ''}`
+            : tool.status === 'failed'
+              ? `installation failed: ${tool.error ?? 'unknown reason'}; run ${installCommand(tool.platform, runnerCommandLine())}`
+              : hostTools.installSupported
+                ? 'not installed; installed on the first call of a run'
+                : `not installed; install it by hand (${installCommand(tool.platform, runnerCommandLine())} does not support this system)`
+        }`,
+      );
     this.log(
       `Daemon   ${daemon === undefined ? 'stopped' : `running (pid ${daemon.pid}, since ${daemon.startedAt})`}`,
     );
@@ -124,6 +141,7 @@ export default class Status extends RunnerCommand {
       name: settings.name,
       agentTools: settings.agentTools,
       apps,
+      hostTools,
       running: daemon !== undefined,
       ...(daemon === undefined ? {} : { pid: daemon.pid }),
       runs,

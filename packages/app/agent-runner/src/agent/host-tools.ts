@@ -9,7 +9,9 @@
 //   (`HOST_LOGIN_COMMANDS`), `credential.*` set with `-c`/`--config-env` or written outside the repository's own config,
 //   and git URLs with a user in them (`GUARD_SCRIPT`).
 //
-// A host without a tool gets no wrapper. Like the keychain guards, they stop the casual path only: the runner is not a
+// A code host CLI the run names but the machine lacks (or has only under another project's name, like Graphite's `gt`)
+// still gets a wrapper: its first call installs the official one into the runner's directory (host-cli.ts) and goes on,
+// or fails with what to do instead. Preparing the run downloads nothing. Any other tool the host lacks gets no wrapper. Like the keychain guards, they stop the casual path only: the runner is not a
 // security boundary, and the agent can still call a binary by its absolute path.
 import {
   chmod,
@@ -25,6 +27,12 @@ import path from 'node:path';
 
 import type { RunGitTool } from '../protocol/index.ts';
 import { which } from './cli.ts';
+import {
+  findHostCli,
+  hostCliCommand,
+  hostToolPlatformOf,
+  managedBin,
+} from './host-cli.ts';
 
 /** The first line after the shebang of every wrapper, by which a later run finds and replaces them. */
 export const WRAPPER_MARKER = '# nocobase-runner host tool wrapper';
@@ -151,10 +159,19 @@ export interface ToolCredential {
   readonly env: RunGitTool['env'];
 }
 
+/**
+ * A code host CLI the machine lacks: the wrapper runs `managed` once it exists, and until then `ensure`, which installs
+ * it and prints its path, or explains on stderr why it cannot (host-cli.ts).
+ */
+export interface LazyCli {
+  readonly managed: string;
+  readonly ensure: readonly string[];
+}
+
 /** A `gh`/`glab` wrapper: refuses logins, and with `credential` runs the tool with the run's credential. */
 export function hostToolWrapperScript(
   bin: string,
-  real: string,
+  real: string | LazyCli,
   credential?: ToolCredential,
   node: string = process.execPath,
 ): string {
@@ -260,6 +277,15 @@ if (command === 'auth' && args.some(arg => /^--show-token(?:=|$)|^-t$/.test(arg)
 `;
     lines.push(`${quote(node)} -e ${quote(guard)} -- "$@" || exit 1`);
   }
+  // Refusals above need no binary; finding (or installing) it comes before the credential is asked for.
+  if (typeof real === 'string') lines.push(`real=${quote(real)}`);
+  else
+    lines.push(
+      `real=${quote(real.managed)}`,
+      'if [ ! -x "$real" ]; then',
+      `  real=$(${real.ensure.map(quote).join(' ')}) || exit $?`,
+      'fi',
+    );
   if (credential !== undefined)
     lines.push(
       `exports=$(${quote(node)} ${quote(credential.helper)} ${credential.index} env ${quote(JSON.stringify(credential.env))}) || exit 1`,
@@ -279,14 +305,14 @@ if (command === 'auth' && args.some(arg => /^--show-token(?:=|$)|^-t$/.test(arg)
       'gt_config=$(mktemp -d) || exit 1',
       'export GITEA_CLI_CONFIG_DIR="$gt_config"',
       'trap \'rm -rf "$gt_config"\' EXIT',
-      `${quote(real)} --host "$GITEA_INSTANCE_URL" "$@"`,
+      '"$real" --host "$GITEA_INSTANCE_URL" "$@"',
       'exit $?',
       '',
     );
     return lines.join('\n');
   }
   lines.push(
-    `exec ${quote(real)}${bin === 'gitee' ? ' --hostname gitee.com' : ''} "$@"`,
+    `exec "$real"${bin === 'gitee' ? ' --hostname gitee.com' : ''} "$@"`,
     '',
   );
   return lines.join('\n');
@@ -321,6 +347,8 @@ export interface WriteHostToolsOptions {
   sshPushCommand?: string;
   /** Where real binaries are looked for, outside `binDir`. */
   searchPath?: string;
+  /** The runner's home: with it, a code host CLI the run names is installed on its first call when missing. */
+  home?: string;
   log?: (message: string) => void;
 }
 
@@ -347,19 +375,32 @@ export async function writeHostTools(
   const credentialed: string[] = [];
   let guard: string | undefined;
   for (const bin of bins) {
-    const real = which(bin, others);
+    const platform = byBin.has(bin) ? hostToolPlatformOf(bin) : undefined;
+    let real: string | LazyCli | undefined;
+    if (platform !== undefined && options.home !== undefined) {
+      const found = await findHostCli(platform, {
+        home: options.home,
+        searchPath: others,
+      });
+      real = found?.path ?? {
+        managed: managedBin(options.home, platform),
+        ensure: hostCliCommand(platform, options.home, binDir),
+      };
+      if (found === undefined)
+        options.log?.(
+          `host tools: ${bin} is not installed; it is installed on its first call`,
+        );
+    } else real = which(bin, others);
     if (real === undefined) {
       if (byBin.has(bin))
-        options.log?.(
-          `host tools: ${bin} is not installed; no wrapper${bin === 'gitee' ? '. Install the official CLI with npm install -g @gitee/gitee-cli, then retry.' : bin === 'gt' ? '. Install the official gt binary locally from https://docs.gitea.com/cli/installation/; use the REST API fallback in the run brief until then.' : ''}`,
-        );
+        options.log?.(`host tools: ${bin} is not installed; no wrapper`);
       continue;
     }
     let script: string;
     if (bin === 'git') {
       guard ??= await installCommandGuard(options.helpersDir);
       script = gitWrapperScript(
-        real,
+        real as string,
         guard,
         process.execPath,
         options.sshPushCommand,

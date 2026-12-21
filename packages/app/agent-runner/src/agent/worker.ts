@@ -941,6 +941,7 @@ export class RunWorker {
     const hostTools = await writeHostTools({
       binDir,
       helpersDir: path.join(deps.paths.home, 'helpers'),
+      home: deps.paths.home,
       ...(credentialHelper === undefined
         ? {}
         : { helper: credentialHelper.helper, urls: credentialHelper.urls }),

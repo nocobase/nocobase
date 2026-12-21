@@ -129,24 +129,72 @@ describe('code host CLI wrappers', () => {
     return { binDir, realDir, env, result };
   }
 
-  it('reports how to install a missing official Gitee CLI', async () => {
-    const messages: string[] = [];
-    const result = await writeHostTools({
-      binDir: path.join(root, 'bin'),
-      helpersDir: path.join(root, 'helpers'),
-      searchPath: path.join(root, 'empty'),
-      tools: [
-        {
-          bin: 'gitee',
-          url: REPO,
-          env: { GITEE_TOKEN: { credential: 'password' } },
-        },
-      ],
-      log: (message) => messages.push(message),
-    });
-    expect(result.wrapped).not.toContain('gitee');
-    expect(messages.join(' ')).toContain('npm install -g @gitee/gitee-cli');
-  });
+  it(
+    'installs a missing CLI the run names on its first call, not before, and explains a failure to the agent',
+    async () => {
+      const home = path.join(root, 'runner-home');
+      const binDir = path.join(root, 'bin');
+      // Graphite's `gt` on PATH is not Gitea's CLI.
+      const realDir = path.join(root, 'real');
+      await mkdir(realDir, { recursive: true });
+      await writeFile(path.join(realDir, 'gt'), '#!/bin/sh\necho 1.4.3\n', {
+        mode: 0o755,
+      });
+      const messages: string[] = [];
+      const result = await writeHostTools({
+        binDir,
+        helpersDir: path.join(root, 'helpers'),
+        home,
+        searchPath: realDir,
+        tools: [{ bin: 'gt', url: REPO, env: {} }],
+        log: (message) => messages.push(message),
+      });
+      expect(result.wrapped).toContain('gt');
+      expect(existsSync(path.join(home, 'host-tools'))).toBe(false);
+      expect(messages.join(' ')).toContain('installed on its first call');
+      // Offline: the download fails through an unreachable proxy, only for this call.
+      const offline = {
+        PATH: `${binDir}${path.delimiter}${realDir}${path.delimiter}${process.env.PATH ?? ''}`,
+        HTTPS_PROXY: 'http://127.0.0.1:9',
+        NO_PROXY: '',
+      };
+      const failed = await run(
+        path.join(binDir, 'gt'),
+        ['pr', 'list'],
+        offline,
+      );
+      expect(failed.code).not.toBe(0);
+      expect(failed.stderr).toContain(
+        'nocobase-runner host-tools install gitea',
+      );
+      expect(failed.stderr).toContain(
+        'https://docs.gitea.com/cli/installation/',
+      );
+      expect(failed.stderr).toContain('Do not try to install it yourself');
+      expect(
+        JSON.parse(
+          await readFile(
+            path.join(home, 'host-tools', 'gitea', 'failure.json'),
+            'utf8',
+          ),
+        ),
+      ).toMatchObject({ error: expect.any(String) });
+      // Once the runner's copy exists (installed by another call or by hand), the wrapper runs it.
+      const managed = path.join(
+        home,
+        'host-tools',
+        'gitea',
+        '2.3.0',
+        'bin',
+        'gt',
+      );
+      await fakeTool(path.dirname(managed), 'gt');
+      const ran = await run(path.join(binDir, 'gt'), ['pr', 'list'], offline);
+      expect(ran.code).toBe(0);
+      expect(ran.stdout).toContain('args=pr list');
+    },
+    MINUTE,
+  );
 
   it('runs gt with an isolated instance and refuses credential/config mutations and host overrides', async () => {
     answers = [
