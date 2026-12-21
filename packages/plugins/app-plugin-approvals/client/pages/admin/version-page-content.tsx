@@ -244,7 +244,7 @@ function CommunityVersionViewer({
       await queryClient.invalidateQueries({ queryKey: ['approvalFlows'] });
       toaster.show({
         type: 'success',
-        title: t('admin.versionPage.versions.activated'),
+        title: t('admin.versionPage.versions.activated', { no: target.no }),
       });
     } catch (error) {
       toaster.show({ type: 'error', title: errorMessage(t, error) });

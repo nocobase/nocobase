@@ -51,6 +51,16 @@ function: Approval requests and tasks
     "expected": "After 50 unsaved uploads, the next upload explains the limit. Saving the draft lets the applicant upload more files and keeps the saved attachments available after 24 hours."
   },
   {
+    "key": "approval-actions.upload-tabs",
+    "title": "An applicant uploads files from two tabs at once",
+    "expected": "Each upload either finishes or says another of the applicant's files is still uploading; no message claims the approval is being changed."
+  },
+  {
+    "key": "approval-actions.expired-uploads",
+    "title": "Unsaved uploads older than 24 hours stop using the upload limit",
+    "expected": "An applicant who hit the 50-file limit can upload again once earlier unsaved uploads are more than 24 hours old, even if their files could not be removed from storage yet."
+  },
+  {
     "key": "approval.approve-single-stage",
     "title": "A manager approves a submitted request",
     "expected": "The request moves to its next state, the manager's to-do disappears, and the timeline shows the approval with its comment. Only the eligible assignee can record the decision. An unrelated user cannot change the outcome.",

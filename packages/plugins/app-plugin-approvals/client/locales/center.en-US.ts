@@ -414,6 +414,8 @@ const messages = {
     NO_ASSIGNEE:
       'No assignee is available for the “{{stepName}}” step. The approval flow is misconfigured and cannot continue, so this action was not completed. Please contact an administrator.',
     AGENT_NOT_ALLOWED: 'The Agent cannot perform this action.',
+    UPLOAD_BUSY:
+      'Another of your files is still uploading. Try again when it finishes.',
   },
 };
 

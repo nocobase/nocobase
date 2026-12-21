@@ -394,6 +394,7 @@ const centerZhCN: typeof center = {
     NO_ASSIGNEE:
       '「{{stepName}}」节点未匹配到处理人，流程配置异常，无法继续流转，本次操作未生效。请联系管理员处理。',
     AGENT_NOT_ALLOWED: 'Agent 无法执行此操作。',
+    UPLOAD_BUSY: '你的另一个文件还在上传，请等它完成后再试。',
   },
 };
 

@@ -57,8 +57,8 @@ function: Community approval management
   },
   {
     "key": "approvals.community-activate",
-    "title": "An administrator activates another version",
-    "expected": "After Activate version, that version is marked Current in the header's version switcher. A person without Manage approval flows sees no Activate version button.",
+    "title": "An administrator enables another version",
+    "expected": "After Use this version, a message says the version is now the current version and it is marked Current in the header's version switcher. A person without Manage approval flows sees no Use this version button.",
     "permission": true
   },
   {

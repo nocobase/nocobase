@@ -234,4 +234,4 @@ From the application root, run `pnpm nocobase approvals check approvals/purchase
 
 ## The version's people
 
-In development, both editions allow assigning people on unfrozen versions. Run `approvals versions env set <key> <no> --file <f>` with `{ "revision": <version revision>, "start": { "users": [<user id>] }, "nodes": { "<node key>": { "users": [<user id>, …] } } }`. `users` lists ids from `approvals people`; `null` clears a field; fields not given stay. A required field left empty shows as missing people in `approvals check` and the designer, and the person fills it in before activation.
+In development, both editions allow assigning people on unfrozen versions. Run `approvals versions env set <key> <no> --file <f>` with `{ "revision": <version revision>, "start": { "users": [<user id>] }, "nodes": { "<node key>": { "users": [<user id>, …] } } }`. `users` lists ids from `approvals people`; `null` clears a field; fields not given stay. A required field left empty shows as missing people in `approvals check` and the designer, and the person fills it in before enabling the version.

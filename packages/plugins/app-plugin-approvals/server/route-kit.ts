@@ -36,7 +36,11 @@ export {
 } from './routes/management-support.js';
 import { COLLECTIONS } from '../shared/names.js';
 export const ATTACHMENT_COLLECTION: string = COLLECTIONS.attachments;
-export { attachmentRef, type AttachmentRow } from './documents/attachments.js';
+export {
+  attachmentRef,
+  orphanAttachmentCutoff,
+  type AttachmentRow,
+} from './documents/attachments.js';
 export { ApprovalFlowsError } from './errors.js';
 
 import type { Readable } from 'node:stream';

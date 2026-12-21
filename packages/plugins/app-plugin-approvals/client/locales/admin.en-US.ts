@@ -188,8 +188,8 @@ const admin = {
     noVersionHint:
       'Import its definition from the repository to create the first version.',
     versions: {
-      activate: 'Activate version',
-      activated: 'Version activated',
+      activate: 'Use this version',
+      activated: 'V{{no}} is now the current version',
       history: 'Version history',
       viewing: 'Viewing',
       view: 'View',

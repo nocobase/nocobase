@@ -12,8 +12,8 @@ const versionPage: (typeof admin)['versionPage'] = {
   noVersionHint:
     'Importieren Sie die Definition aus dem Repository, um die erste Version zu erstellen.',
   versions: {
-    activate: 'Version aktivieren',
-    activated: 'Version aktiviert',
+    activate: 'Diese Version verwenden',
+    activated: 'V{{no}} ist jetzt die aktuelle Version',
     history: 'Versionsverlauf',
     viewing: 'Angezeigt',
     view: 'Ansehen',

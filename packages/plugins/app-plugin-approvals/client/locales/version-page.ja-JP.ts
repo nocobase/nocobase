@@ -12,8 +12,8 @@ const versionPage: (typeof admin)['versionPage'] = {
   noVersionHint:
     'リポジトリから定義をインポートして最初のバージョンを作成してください。',
   versions: {
-    activate: 'このバージョンを有効化',
-    activated: 'バージョンを有効化しました',
+    activate: 'このバージョンを使用',
+    activated: 'V{{no}} が現行バージョンになりました',
     history: 'バージョン履歴',
     viewing: '表示中',
     view: '表示',

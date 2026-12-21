@@ -400,6 +400,12 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
                 .resolve(driveManagerToken)
                 .use(file.disk)
                 .delete(file.key),
+            new Date(),
+            (file, error) =>
+              this.logger()?.warn(
+                'Could not remove an expired approval attachment; the next sweep retries it.',
+                { error, fileId: file.id, disk: file.disk, key: file.key },
+              ),
           ),
       });
     }
