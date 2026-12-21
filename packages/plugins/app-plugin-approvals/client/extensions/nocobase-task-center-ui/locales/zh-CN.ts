@@ -43,7 +43,7 @@ const zhCN: TaskCenterUiLocale = {
     empty: {
       pending: {
         title: '暂无待办事项',
-        description: '当前没有需要您处理的事项。',
+        description: '当前没有需要你处理的事项。',
       },
       closed: {
         title: '暂无已结事项',

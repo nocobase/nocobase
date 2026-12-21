@@ -2965,7 +2965,7 @@ test('resolves changed relations with the acting person’s grants and keeps exi
     ['values.customer', 'values.archivedCustomer'].map((field) => ({
       field,
       reason: 'UNAVAILABLE',
-      description: '关联记录不存在或您无权查看。',
+      description: '关联记录不存在或你无权查看。',
     })),
   );
 
@@ -2979,7 +2979,7 @@ test('resolves changed relations with the acting person’s grants and keeps exi
     {
       field: 'values.privateCustomer',
       reason: 'COLUMNS_UNREADABLE',
-      description: '您无权查看该字段所需的全部列。',
+      description: '你无权查看该字段所需的全部列。',
     },
   ]);
 

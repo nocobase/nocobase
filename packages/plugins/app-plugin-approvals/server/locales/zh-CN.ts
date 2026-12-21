@@ -20,9 +20,9 @@ const zhCN: ApprovalFlowsResource = {
     REQUIRED: '此字段必填。',
     INVALID: '请输入有效的值。',
     FIELD_OUT_OF_SCOPE: '请选择范围内的在用用户。',
-    UNAVAILABLE: '关联记录不存在或您无权查看。',
+    UNAVAILABLE: '关联记录不存在或你无权查看。',
     NOT_WRITABLE: '此处无法修改该字段。',
-    COLUMNS_UNREADABLE: '您无权查看该字段所需的全部列。',
+    COLUMNS_UNREADABLE: '你无权查看该字段所需的全部列。',
   },
 };
 
