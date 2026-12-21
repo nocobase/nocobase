@@ -373,6 +373,11 @@
           "target": "client/extensions/nocobase-agent-chat/share-conversation.tsx"
         },
         {
+          "path": "agent-chat/conversation-filters.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/conversation-filters.tsx"
+        },
+        {
           "path": "agent-chat/history-groups.ts",
           "type": "registry:lib",
           "target": "client/extensions/nocobase-agent-chat/history-groups.ts"

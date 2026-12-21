@@ -532,12 +532,18 @@ describe('ChatPanel modes and layout', () => {
       within(history).getByText('Plan the onboarding release'),
     ).toBeVisible();
     // A Chat Agent finds its own conversations, kept by their model rather than an agent id.
+    await userEvent.click(within(history).getByTestId('conversation-filters'));
     await userEvent.click(
-      within(history).getByRole('combobox', { name: 'Agent' }),
+      await screen.findByTestId('conversation-filter-agent'),
     );
     await userEvent.click(
-      await screen.findByRole('option', { name: 'Fast model' }),
+      await screen.findByRole('menuitemradio', { name: 'Fast model' }),
     );
+    // The choice closes the menu, and the button says one filter is set.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(
+      within(history).getByTestId('conversation-filters'),
+    ).toHaveTextContent('1');
     await waitFor(() =>
       expect(
         within(history).queryByText('Fix the flaky sign-in test'),

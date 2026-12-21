@@ -253,6 +253,25 @@ describe('chat workspace layout by its own width', () => {
     ).toHaveTextContent('Failed');
   });
 
+  it('counts what needs the viewer and what is in progress on its tabs, without a zero', async () => {
+    width = 1300;
+    render(
+      <Shell>
+        <Page />
+      </Shell>,
+    );
+    const list = await screen.findByTestId('session-list');
+    await within(list).findAllByTestId('session-row');
+    const tab = (name: RegExp): HTMLElement =>
+      within(list).getByRole('button', { name });
+    expect(tab(/^All$/u)).toHaveAttribute('aria-pressed', 'true');
+    expect(tab(/^Needs me/u)).toHaveTextContent(/^Needs me[1-9]\d*$/u);
+    fireEvent.click(tab(/^Needs me/u));
+    expect(tab(/^Needs me/u)).toHaveAttribute('aria-pressed', 'true');
+    const waiting = Number(/\d+/u.exec(tab(/^Needs me/u).textContent)?.[0]);
+    expect(within(list).getAllByTestId('session-row')).toHaveLength(waiting);
+  });
+
   it('searches on the server, switches to archived and back from its foot, and leaves a conversation deleted from its row', async () => {
     width = 1300;
     const onDeleted = vi.fn();
@@ -269,6 +288,12 @@ describe('chat workspace layout by its own width', () => {
       </Shell>,
     );
     const list = await screen.findByTestId('session-list');
+    // An icon until it is opened over the title's row; left empty, it closes again.
+    expect(within(list).queryByTestId('session-list-search')).toBeNull();
+    fireEvent.click(within(list).getByTestId('session-list-search-open'));
+    fireEvent.blur(within(list).getByTestId('session-list-search'));
+    expect(within(list).queryByTestId('session-list-search')).toBeNull();
+    fireEvent.click(within(list).getByTestId('session-list-search-open'));
     // Messages match too: the search goes to the server once typing pauses.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     fireEvent.change(within(list).getByTestId('session-list-search'), {
