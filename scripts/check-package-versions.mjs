@@ -15,7 +15,8 @@
 //
 // `--root` checks another repository with the same layout and `--skip-private` leaves out its private packages, so
 // nocobase/nocobase3-pro can run this file from its submodule against its own packages/, whose examples are private.
-// The PR check (v3-changeset-check.yml), V3 Release (v3-release.yml) and `pnpm check` run it here.
+// The PR check (v3-changeset-check.yml), V3 Release (v3-release.yml) and `pnpm check` run it here, and every job that
+// versions Pro in V3 Release and V3 Release Pro (v3-pro-release.yml) runs it with `--root . --skip-private` on the Pro checkout.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';

@@ -359,3 +359,23 @@ test('a wrong root or argument is a usage error, not a pass', () => {
     skipPrivate: true,
   });
 });
+
+test('the pull request check runs it before installing dependencies, and pnpm check includes it', () => {
+  const workflow = readFileSync(
+    path.join(repoRoot, '.github/workflows/v3-changeset-check.yml'),
+    'utf8',
+  );
+  const check = workflow.indexOf(
+    '      - name: Check package versions\n        run: node scripts/check-package-versions.mjs\n',
+  );
+  assert.notEqual(check, -1);
+  assert.ok(check < workflow.indexOf('      - name: Install dependencies\n'));
+  const { scripts } = JSON.parse(
+    readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
+  );
+  assert.equal(
+    scripts['versions:check'],
+    'node ./scripts/check-package-versions.mjs',
+  );
+  assert.match(scripts.check, /&& pnpm versions:check &&/u);
+});

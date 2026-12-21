@@ -570,7 +570,7 @@ jobs:
       - name: Copy release tooling outside the checkout
         run: |
           mkdir -p "$RUNNER_TEMP/oss-tools"
-          cp .workflow-tools/scripts/release-channel.mjs "$RUNNER_TEMP/oss-tools/"
+          cp .workflow-tools/scripts/release-channel.mjs .workflow-tools/scripts/check-package-versions.mjs "$RUNNER_TEMP/oss-tools/"
 
       - name: Create a read token for the Pro repository
         id: checkout_token
@@ -701,6 +701,10 @@ jobs:
           echo "rows=$(node ./vendor/nocobase3/scripts/list-package-versions.mjs --released-rows "$RUNNER_TEMP/pro-versions-before.json")" >> "$GITHUB_OUTPUT"
           echo "specs=$(node ./vendor/nocobase3/scripts/list-package-versions.mjs --released-specs "$RUNNER_TEMP/pro-versions-before.json" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
 
+      # Pro's packages are on the NocoBase 3 version line too, 3.0.0 or above (3.0.0-beta.N counts), as Check package versions in prepare requires of the open-source ones. Its private packages/examples/** are never published, so they are left out. This runs whether or not Pro releases, on the tree the Pro checks test, so a Pro package below 3.0.0 stops the release before anything is published; the log lists each one with the fix, made with a pull request against Pro develop. The rule comes from the workflow tooling, not the submodule.
+      - name: Check Pro package versions
+        run: node "$RUNNER_TEMP/oss-tools/check-package-versions.mjs" --root . --skip-private
+
       # The Pro publisher skips a version the registry already holds, so a version this release produced that is already published would be skipped silently. That happens when Pro develop still carries an earlier release's versions, such as after its merge back failed.
       - name: Verify the Pro versions are new
         if: steps.plan.outputs.release == 'true'
@@ -809,7 +813,7 @@ jobs:
       - name: Copy release tooling outside the checkout
         run: |
           mkdir -p "$RUNNER_TEMP/oss-tools"
-          cp .workflow-tools/scripts/pro-release-candidates.mjs .workflow-tools/scripts/release-channel.mjs "$RUNNER_TEMP/oss-tools/"
+          cp .workflow-tools/scripts/pro-release-candidates.mjs .workflow-tools/scripts/release-channel.mjs .workflow-tools/scripts/check-package-versions.mjs "$RUNNER_TEMP/oss-tools/"
 
       # A leg that checked all of Pro by itself, on a re-run, decides alone. Otherwise both legs checked half each and must have checked the same commit and tree; they differ only when Pro develop or the registry changed between their starts.
       - name: Choose the Pro commit the checks tested
@@ -964,6 +968,10 @@ jobs:
           echo "$CHANGED"
           echo "rows=$(node ./vendor/nocobase3/scripts/list-package-versions.mjs --released-rows "$RUNNER_TEMP/pro-versions-before.json")" >> "$GITHUB_OUTPUT"
           echo "specs=$(node ./vendor/nocobase3/scripts/list-package-versions.mjs --released-specs "$RUNNER_TEMP/pro-versions-before.json" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+
+      # Pro's packages are on the NocoBase 3 version line too, 3.0.0 or above (3.0.0-beta.N counts), as Check package versions in prepare requires of the open-source ones. Its private packages/examples/** are never published, so they are left out. This runs whether or not Pro releases, on the tree the Pro checks test, so a Pro package below 3.0.0 stops the release before anything is published; the log lists each one with the fix, made with a pull request against Pro develop. The rule comes from the workflow tooling, not the submodule.
+      - name: Check Pro package versions
+        run: node "$RUNNER_TEMP/oss-tools/check-package-versions.mjs" --root . --skip-private
 
       # The Pro publisher skips a version the registry already holds, so a version this release produced that is already published would be skipped silently. That happens when Pro develop still carries an earlier release's versions, such as after its merge back failed.
       - name: Verify the Pro versions are new
