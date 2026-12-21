@@ -120,7 +120,7 @@ export function HistoryFilterBar({
   );
   if (isPhone) {
     return (
-      <div className='flex items-center gap-2'>
+      <div className='flex w-full min-w-0 items-center gap-2'>
         <FilterSelect
           label={t('runs.range')}
           className='min-w-0 flex-1 font-normal'

@@ -672,7 +672,11 @@ function FilterSheet({
         variant='outline'
         size='icon'
         className='relative shrink-0'
-        aria-label={t('admin.documents.filters')}
+        aria-label={
+          active > 0
+            ? `${t('admin.documents.filters')} (${active})`
+            : t('admin.documents.filters')
+        }
         onClick={() => setOpen(true)}
       >
         <Filter aria-hidden='true' />

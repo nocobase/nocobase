@@ -16,11 +16,12 @@ import {
   useSchedulesPage,
 } from '@nocobase/app-plugin-scheduler/client/page-kit';
 
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 export default function SchedulesPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-scheduler');
   const page = useSchedulesPage();
+  const [runsLoading, setRunsLoading] = useState(false);
   const { list, schedules, canManage, now, tab, scheduleId, revision } = page;
   const meta = list.data?.meta;
   return (
@@ -31,7 +32,7 @@ export default function SchedulesPage(): ReactElement {
         actions={
           <RefreshButton
             label={t('page.refresh')}
-            refreshing={list.loading}
+            refreshing={list.loading || (tab === 'runs' && runsLoading)}
             onRefresh={page.refresh}
           />
         }
@@ -99,6 +100,7 @@ export default function SchedulesPage(): ReactElement {
                 revision={revision}
                 onOpen={page.openRun}
                 onRetried={page.refresh}
+                onLoadingChange={setRunsLoading}
               />
             ) : null}
           </TabsContent>

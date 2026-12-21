@@ -30,23 +30,33 @@ describe('PageHeader on a phone', () => {
       expect(heading).toHaveTextContent(title);
       expect(heading).toHaveClass('break-words');
       expect(heading).not.toHaveClass('truncate');
-      // The title stays on row 1 beside the right-aligned actions while the description spans full width below.
+      // The title reserves a readable minimum width beside right-aligned actions (wrapping wide multi-button actions
+      // below the title instead of crushing it) while the description spans full width below.
       const titleBlock = heading.parentElement!;
-      expect(titleBlock).toHaveClass('min-w-0');
-      const header = titleBlock.parentElement!;
-      expect(header).toHaveClass('grid', 'grid-cols-[minmax(0,1fr)_auto]');
+      expect(titleBlock).toHaveClass('min-w-[min(100%,9rem)]', 'flex-1');
+      const topRow = titleBlock.parentElement!;
+      expect(topRow).toHaveClass('flex', 'flex-wrap', 'sm:contents');
+      const header = topRow.parentElement!;
+      expect(header).toHaveClass(
+        'flex',
+        'flex-col',
+        'sm:grid',
+        'sm:grid-cols-[minmax(min(100%,14rem),1fr)_minmax(0,auto)]',
+      );
       const actions = within(header).getByRole('button', {
         name: 'Preview',
       }).parentElement!;
-      expect(actions).toHaveClass('col-start-2', 'row-start-1', 'justify-end');
+      expect(actions).toHaveClass(
+        'ms-auto',
+        'flex-wrap',
+        'justify-end',
+        'sm:col-start-2',
+        'sm:row-start-1',
+      );
       const description = within(header).getByText(
         'Track every request from report to repair.',
       );
-      expect(description).toHaveClass(
-        'col-span-2',
-        'row-start-2',
-        'sm:col-span-1',
-      );
+      expect(description).toHaveClass('sm:col-start-1', 'sm:row-start-2');
       expect(
         within(actions)
           .getAllByRole('button')

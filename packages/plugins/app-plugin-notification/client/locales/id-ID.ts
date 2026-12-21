@@ -315,7 +315,7 @@ const idID: LocaleResource<typeof enUS> = {
     yamlCopied: 'Contoh konfigurasi disalin.',
     yamlTitle: 'Contoh config.yml',
     add: 'Tambah kanal',
-    filters: 'Filter saluran',
+    filters: 'Filter kanal',
     search: 'Cari kanal',
     allTypes: 'Semua jenis',
     allStatuses: 'Semua status',

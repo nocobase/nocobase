@@ -18,7 +18,6 @@ import {
   KeyExpiry,
   KeyScopeSummary,
   LastUsed,
-  MobileFilterField,
   MobileFilterSheet,
   RefreshButton,
   useIsPhone,
@@ -118,29 +117,27 @@ export default function MemberKeysPage(): ReactElement {
               setPage(1);
             }}
           >
-            <MobileFilterField label={t('members.filter')}>
-              <div
-                role='group'
-                aria-label={t('members.filter')}
-                className='flex flex-col gap-1.5'
-              >
-                {(['all', 'sameAsMember', 'idle'] as const).map((value) => (
-                  <Button
-                    key={value}
-                    type='button'
-                    variant={filter === value ? 'default' : 'outline'}
-                    aria-pressed={filter === value}
-                    className='w-full justify-start'
-                    onClick={() => {
-                      setFilter(value);
-                      setPage(1);
-                    }}
-                  >
-                    {t(`members.filters.${value}`, { count: idleDays })}
-                  </Button>
-                ))}
-              </div>
-            </MobileFilterField>
+            <div
+              role='group'
+              aria-label={t('members.filter')}
+              className='flex flex-col gap-1.5'
+            >
+              {(['all', 'sameAsMember', 'idle'] as const).map((value) => (
+                <Button
+                  key={value}
+                  type='button'
+                  variant={filter === value ? 'default' : 'outline'}
+                  aria-pressed={filter === value}
+                  className='w-full justify-start'
+                  onClick={() => {
+                    setFilter(value);
+                    setPage(1);
+                  }}
+                >
+                  {t(`members.filters.${value}`, { count: idleDays })}
+                </Button>
+              ))}
+            </div>
           </MobileFilterSheet>
         </div>
       ) : (

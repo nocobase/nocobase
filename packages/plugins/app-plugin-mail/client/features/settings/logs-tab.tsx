@@ -183,8 +183,7 @@ function LogFiltersBar({
     value,
     label: t(`pages.logs.windows.${value}`, { defaultValue: value }),
   }));
-  const filterCount =
-    (state.status ? 1 : 0) + (state.userId ? 1 : 0) + (state.account ? 1 : 0);
+  const filterCount = (state.status ? 1 : 0) + (state.userId ? 1 : 0);
   const accountChip = state.account ? (
     <span
       className='inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'

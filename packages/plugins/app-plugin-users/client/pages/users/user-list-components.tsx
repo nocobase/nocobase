@@ -8,7 +8,7 @@ import {
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { Column, ColumnDef } from '@tanstack/react-table';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, SearchIcon, XIcon } from 'lucide-react';
 import {
   useId,
   useMemo,
@@ -30,7 +30,12 @@ import { RecordLink } from '../../components/record-link.js';
 import { RowActions } from '../../components/row-actions.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
-import { Input } from '../../components/ui/input.js';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '../../components/ui/input-group.js';
 import { Label } from '../../components/ui/label.js';
 import {
   Select,
@@ -580,16 +585,31 @@ export function UserSearch({
   const { t } = useTranslation(USERS_NAMESPACE);
   const { search } = list;
   return (
-    <Input
-      ref={search.inputRef}
-      className='w-full'
-      value={search.value}
-      aria-label={t('management.userSearch')}
-      placeholder={t('management.userSearch')}
-      onCompositionStart={() => search.setComposing(true)}
-      onCompositionEnd={() => search.setComposing(false)}
-      onChange={(event) => search.setValue(event.target.value)}
-    />
+    <InputGroup className='w-full'>
+      <InputGroupAddon>
+        <SearchIcon aria-hidden='true' />
+      </InputGroupAddon>
+      <InputGroupInput
+        ref={search.inputRef}
+        value={search.value}
+        aria-label={t('management.userSearch')}
+        placeholder={t('management.userSearch')}
+        onCompositionStart={() => search.setComposing(true)}
+        onCompositionEnd={() => search.setComposing(false)}
+        onChange={(event) => search.setValue(event.target.value)}
+      />
+      {search.value ? (
+        <InputGroupAddon align='inline-end'>
+          <InputGroupButton
+            size='icon-xs'
+            aria-label={t('listFeedback.clear')}
+            onClick={() => search.setValue('')}
+          >
+            <XIcon aria-hidden='true' />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : null}
+    </InputGroup>
   );
 }
 

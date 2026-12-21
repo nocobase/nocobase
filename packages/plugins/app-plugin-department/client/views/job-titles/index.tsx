@@ -22,10 +22,7 @@ import {
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
 import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
-import {
-  MobileFilterField,
-  MobileFilterSheet,
-} from '../../components/mobile-filter-sheet.js';
+import { MobileFilterSheet } from '../../components/mobile-filter-sheet.js';
 import { RefreshButton } from '../../components/refresh-button.js';
 import {
   DirectoryEmpty,
@@ -155,9 +152,18 @@ export function JobTitlesView(): ReactElement {
   const open = (pathname: string) =>
     void navigate({ pathname, search: location.search });
   const add = access.manage ? (
-    <Button onClick={() => open('new')} className={cn(mobile && 'shrink-0')}>
-      <PlusIcon />
-      {t('jobTitle.add')}
+    <Button
+      onClick={() => open('new')}
+      aria-label={t('jobTitle.add')}
+      className={cn(
+        mobile &&
+          'shrink-0 max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0',
+      )}
+    >
+      <PlusIcon aria-hidden='true' />
+      <span className={cn(mobile && 'max-sm:sr-only')}>
+        {t('jobTitle.add')}
+      </span>
     </Button>
   ) : null;
   const searching = search.length > 0 || status !== 'all';
@@ -321,9 +327,7 @@ export function JobTitlesView(): ReactElement {
             clearLabel={t('jobTitle.clearFilters')}
             onClear={clearFilters}
           >
-            <MobileFilterField label={t('jobTitle.statusFilter')}>
-              {statusFilter}
-            </MobileFilterField>
+            {statusFilter}
           </MobileFilterSheet>
           {add}
         </div>

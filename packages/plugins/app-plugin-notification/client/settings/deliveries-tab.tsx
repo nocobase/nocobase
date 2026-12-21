@@ -474,7 +474,7 @@ export function DeliveriesTab({
                   </SelectItem>
                   {channels.map((channel) => (
                     <SelectItem key={channel.name} value={channel.name}>
-                      {display.typeName(channel)} · {channel.name}
+                      {display.typeName(channel)} ({channel.name})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -589,7 +589,7 @@ export function DeliveriesTab({
                 </SelectItem>
                 {channels.map((channel) => (
                   <SelectItem key={channel.name} value={channel.name}>
-                    {display.typeName(channel)} · {channel.name}
+                    {display.typeName(channel)} ({channel.name})
                   </SelectItem>
                 ))}
               </SelectContent>

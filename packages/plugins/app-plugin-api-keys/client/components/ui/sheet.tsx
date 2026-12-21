@@ -59,7 +59,7 @@ function SheetContent({
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 }): React.JSX.Element {
-  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  const { t } = useTranslation();
   return (
     <SheetPortal>
       <SheetOverlay forceRender />
@@ -86,7 +86,7 @@ function SheetContent({
           >
             <XIcon />
             <span className='sr-only'>
-              {t('common.close', { defaultValue: 'Close' })}
+              {t('actions.close', { defaultValue: 'Close' })}
             </span>
           </SheetPrimitive.Close>
         )}

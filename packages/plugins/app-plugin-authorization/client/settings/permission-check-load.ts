@@ -49,12 +49,12 @@ export function useLoad<T>(load: (() => Promise<T>) | undefined): Loaded<T> {
     };
   }, [load, attempt]);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
+  // Keep previous data for the same `load` while a retry is in flight so refreshing does not unmount the page body.
+  const sameLoad = state && state.load === load ? state : undefined;
   const current =
-    state && state.load === load && state.attempt === attempt
-      ? state
-      : undefined;
+    sameLoad && sameLoad.attempt === attempt ? sameLoad : undefined;
   return {
-    data: current?.data,
+    data: sameLoad?.data,
     error: current?.error,
     loading: Boolean(load) && current === undefined,
     retry,
