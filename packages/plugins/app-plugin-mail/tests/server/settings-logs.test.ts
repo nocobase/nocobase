@@ -635,7 +635,10 @@ describe('[SEC] Mail settings logs, retention and overview', () => {
           value: 'https://mail.example.com/main/mail/oauth/callback',
           source: 'default',
         },
-        oauthReturnUrl: { value: '/main/mail/accounts', source: 'default' },
+        oauthReturnUrl: {
+          value: '/main/mailboxes/accounts',
+          source: 'default',
+        },
         pushWebhookUrl: {
           value: 'https://example.test/hooks/mail',
           source: 'config',

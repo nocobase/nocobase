@@ -61,6 +61,11 @@ export { mailRoutes } from './routes.js';
 export type { MailNavigationOptions, MailRouteOptions } from './routes.js';
 export type { MailClientOptions } from './plugin.js';
 export { MAIL_ACCESS, MAIL_PAGES } from '../shared/access.js';
+export {
+  MAIL_ACCOUNTS_PAGE_PATH,
+  MAIL_PAGE_PATH,
+  MAIL_TEAM_PAGE_PATH,
+} from '../shared/paths.js';
 
 export type { MailWorkspacePageProps } from './features/mail-workspace.js';
 export type { MailAccountsPageProps } from './features/mail-accounts.js';

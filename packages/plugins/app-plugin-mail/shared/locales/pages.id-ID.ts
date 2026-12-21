@@ -492,7 +492,7 @@ const pagesIdID: MailPagesResource = {
           range: 'Masukkan bilangan bulat dari {{min}} hingga {{max}}.',
           https: 'Masukkan alamat publik yang diawali https://.',
           returnPage:
-            'Masukkan path seperti /main/mail/accounts atau alamat lengkap.',
+            'Masukkan path seperti /main/mailboxes/accounts atau alamat lengkap.',
           tooLong: 'Masukkan paling banyak {{max}} karakter.',
           secretMissing:
             'Belum ada Client Secret yang disimpan, sehingga anggota tidak dapat terhubung. Masukkan satu.',

@@ -189,18 +189,18 @@ describe('mail OAuth callback configuration', () => {
         '/main',
         'success',
       ),
-    ).toBe('/main/mail/accounts?mailAuthorization=success');
+    ).toBe('/main/mailboxes/accounts?mailAuthorization=success');
   });
 
   it('resolves a configured return path and preserves its query parameters', () => {
     expect(
       resolveMailOAuthReturnUrl(
-        '/mail/accounts?source=oauth',
+        '/mailboxes/accounts?source=oauth',
         'https://mail.example.com',
         '/main',
         'failure',
       ),
-    ).toBe('/main/mail/accounts?source=oauth&mailAuthorization=failure');
+    ).toBe('/main/mailboxes/accounts?source=oauth&mailAuthorization=failure');
   });
 
   it('supports an absolute return URL without requiring the app base path', () => {
@@ -219,7 +219,7 @@ describe('mail OAuth callback configuration', () => {
   it('rejects return URL fragments and non-http protocols', () => {
     expect(() =>
       resolveMailOAuthReturnUrl(
-        '/mail/accounts#connected',
+        '/mailboxes/accounts#connected',
         'https://mail.example.com',
         '/main',
         'success',
