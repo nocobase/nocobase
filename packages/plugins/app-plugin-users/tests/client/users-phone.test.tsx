@@ -166,7 +166,5 @@ it('clears only the search text from the inline clear search button without coll
   expect(clearSearch).not.toHaveAccessibleName(enUS.listFeedback.clear);
   await user.click(clearSearch);
   expect(input).toHaveValue('');
-  expect(
-    screen.getByRole('button', { name: 'Filters · 1' }),
-  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
 });
