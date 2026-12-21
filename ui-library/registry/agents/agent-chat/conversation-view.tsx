@@ -1536,10 +1536,12 @@ function ConversationBody({
                   className={cn(
                     // Narrow, it moves into the conversation options.
                     'hidden shrink-0 rounded-full @md:inline-flex',
-                    !searchEnabled && 'text-muted-foreground',
+                    searchEnabled
+                      ? 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+                      : 'text-muted-foreground',
                   )}
                   aria-label={t('chat.webSearch.toggle')}
-                  variant={searchEnabled ? 'secondary' : 'ghost'}
+                  variant='ghost'
                   aria-pressed={searchEnabled}
                   title={
                     searchSupported
