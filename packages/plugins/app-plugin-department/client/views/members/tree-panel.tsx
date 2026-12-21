@@ -330,7 +330,7 @@ const TreeRow = memo(function TreeRow({
       {childCount ? (
         <Button
           variant='ghost'
-          size='icon-xs'
+          size='icon-sm'
           className='text-muted-foreground'
           aria-label={t(open ? 'tree.collapse' : 'tree.expand', {
             name: department.name,
@@ -343,7 +343,7 @@ const TreeRow = memo(function TreeRow({
           {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
         </Button>
       ) : (
-        <span className='inline-block size-6 shrink-0' />
+        <span className='inline-block size-7 shrink-0' />
       )}
       <span className='min-w-0 flex-1 truncate'>
         {department.name}

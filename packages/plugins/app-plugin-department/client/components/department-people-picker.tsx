@@ -886,7 +886,7 @@ function PeopleDialog({
                   <span className='truncate'>{nameOf(id)}</span>
                   <Button
                     variant='ghost'
-                    size='icon-xs'
+                    size='icon-sm'
                     aria-label={t('peoplePicker.remove', {
                       name: nameOf(id),
                     })}

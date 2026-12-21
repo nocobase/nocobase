@@ -1,7 +1,7 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import { useCallback, useRef, type ReactElement, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 
 import { DEPARTMENT_NAMESPACE } from '../namespace.js';
 import {
@@ -13,6 +13,9 @@ import { PageContainer } from './page-container.js';
 import { PageHeader } from './page-header.js';
 import { Skeleton } from './ui/skeleton.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs.js';
+
+/** The navigation state that marks a switch made on the tab bar. */
+const TAB_NAVIGATION = 'departmentTabNavigation';
 
 /** Renders its children only when the viewer may see `route` as a tab. */
 export function DepartmentTabGate({
@@ -36,14 +39,29 @@ export function DepartmentFrame({
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const { tabs, active: routeId } = useModuleTabs();
   const navigate = useNavigate();
-  const activeRef = useRef<HTMLButtonElement>(null);
-  // On a phone the tab bar scrolls sideways; keep the current tab in view.
-  useEffect(() => {
-    activeRef.current?.scrollIntoView?.({
-      block: 'nearest',
-      inline: 'nearest',
-    });
-  }, [routeId]);
+  const location = useLocation();
+  // Each tab is a route and each page mounts its own frame, so a switch made from the keyboard hands focus to the
+  // newly selected tab once it renders (a gated tab may render after its check answers). Opening a page or one of its
+  // drawers leaves focus alone.
+  const keyboardSwitch =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    Reflect.get(location.state, TAB_NAVIGATION) === true;
+  const focused = useRef(false);
+  const activeRef = useCallback(
+    (node: HTMLButtonElement | null) => {
+      if (!node) return;
+      // On a phone the tab bar scrolls sideways; keep the current tab in view.
+      node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      if (!keyboardSwitch || focused.current) return;
+      focused.current = true;
+      requestAnimationFrame(() => {
+        if (!node.closest('[role="tablist"]')?.contains(document.activeElement))
+          node.focus();
+      });
+    },
+    [keyboardSwitch],
+  );
   // The not-found page is no tab; its content still sits in the frame.
   const value = routeId ?? 'department-content';
   return (
@@ -59,7 +77,10 @@ export function DepartmentFrame({
         onValueChange={(next) => {
           const tab = tabs.find((candidate) => candidate.id === next);
           if (tab && tab.id !== routeId)
-            void navigate({ pathname: tab.path, search: '' });
+            void navigate(
+              { pathname: tab.path, search: '' },
+              { state: { [TAB_NAVIGATION]: true } },
+            );
         }}
       >
         {tabs.length > 1 ? (

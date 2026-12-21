@@ -123,7 +123,7 @@ export function DepartmentSelect({
                 {!disabled && (
                   <Button
                     variant='ghost'
-                    size='icon-xs'
+                    size='icon-sm'
                     aria-label={t('select.remove', {
                       name: option?.path ?? departmentId,
                     })}

@@ -63,6 +63,37 @@ describe('Departments & members', () => {
       .forEach((hold) => hold.remove()),
   );
 
+  it('switches tabs from the keyboard and keeps focus on the selected tab both ways', async () => {
+    await renderDepartmentPage(`${MEMBERS}?assignment=unassigned`);
+    await rowOf('Yael Boyd');
+    const members = screen.getByRole('tab', {
+      name: 'Departments & members',
+      selected: true,
+    });
+    // Opening the page leaves focus alone.
+    expect(document.activeElement).not.toBe(members);
+    members.focus();
+    await userEvent.keyboard('{ArrowRight}{Enter}');
+    expect(await screen.findByLabelText('Search job titles')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('tab', { name: 'Job titles', selected: true }),
+      ),
+    );
+
+    await userEvent.keyboard('{ArrowLeft}{Enter}');
+    // Back on the members page without the filter the earlier address carried.
+    await waitFor(() => expect(screen.getByText('People: 60')).toBeTruthy());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('tab', {
+          name: 'Departments & members',
+          selected: true,
+        }),
+      ),
+    );
+  });
+
   it('lists everyone with the three counts, filters the unassigned and narrows to a department', async () => {
     await renderDepartmentPage(MEMBERS);
     await rowOf('Avery Collins');
