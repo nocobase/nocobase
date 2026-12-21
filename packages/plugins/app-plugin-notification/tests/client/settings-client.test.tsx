@@ -353,6 +353,27 @@ describe('delivery source', () => {
     expect(within(drawer).getByText('purchaseOrder · order-5')).toBeVisible();
   });
 
+  it('links the type and id to the record when the send gave a page but no name', async () => {
+    await renderDeliveries(['read'], [], {
+      ...failed,
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+      sourcePath: '/orders/order-5',
+    });
+    const drawer = await screen.findByRole('dialog');
+    // Both the list row behind the drawer and the drawer open the record.
+    const links = await screen.findAllByRole('link', {
+      name: 'purchaseOrder · order-5',
+      hidden: true,
+    });
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toHaveAttribute('href', '/orders/order-5');
+    expect(
+      within(drawer).getByRole('link', { name: 'purchaseOrder · order-5' }),
+    ).toBeVisible();
+  });
+
   it('shows the type and id of a send that named no record', async () => {
     await renderDeliveries(['read'], [], {
       ...failed,
@@ -363,7 +384,7 @@ describe('delivery source', () => {
     expect(
       await within(drawer).findByText('purchaseOrder · order-5'),
     ).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'PO-000005' })).toBeNull();
+    expect(screen.queryAllByRole('link', { hidden: true })).toEqual([]);
   });
 });
 

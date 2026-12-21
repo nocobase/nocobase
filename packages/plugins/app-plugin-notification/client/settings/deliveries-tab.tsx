@@ -153,7 +153,7 @@ const DELIVERY_COLUMNS: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
           <p className={cn(!name && 'text-muted-foreground')}>
             {name ?? t('deliveries.directSend')}
           </p>
-          {row.original.sourceLabel ? (
+          {row.original.sourceLabel || row.original.sourcePath ? (
             <SourceLabel entry={row.original} className='block text-xs' />
           ) : !name ? (
             <p className='text-xs break-all text-muted-foreground'>
@@ -598,7 +598,10 @@ export function DeliveriesTab({
   );
 }
 
-/** The source record's name, linked to its page when the sender gave one. */
+/**
+ * The source record's name, or its type and ID when the sender named none, linked to its page when the sender gave
+ * one.
+ */
 function SourceLabel({
   entry,
   className,
@@ -612,6 +615,7 @@ function SourceLabel({
   const title = [entry.sourceType, entry.sourceReferenceId]
     .filter(Boolean)
     .join(' · ');
+  const text = entry.sourceLabel ?? title;
   return entry.sourcePath ? (
     <Link
       to={entry.sourcePath}
@@ -622,11 +626,11 @@ function SourceLabel({
       )}
       onClick={(event) => event.stopPropagation()}
     >
-      {entry.sourceLabel}
+      {text}
     </Link>
   ) : (
     <span title={title} className={cn('break-all', className)}>
-      {entry.sourceLabel}
+      {text}
     </span>
   );
 }
@@ -759,16 +763,21 @@ function DeliveryDetail({
                 {detail.sourceLabel ? (
                   <SourceLabel entry={detail} className='block' />
                 ) : null}
-                <code
-                  className={cn(
-                    'text-xs break-all',
-                    detail.sourceLabel && 'text-muted-foreground',
-                  )}
-                >
-                  {[detail.sourceType, detail.sourceReferenceId]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </code>
+                {detail.sourcePath && !detail.sourceLabel ? (
+                  // Without a name, the type and ID themselves link to the record.
+                  <SourceLabel entry={detail} className='font-mono text-xs' />
+                ) : (
+                  <code
+                    className={cn(
+                      'text-xs break-all',
+                      detail.sourceLabel && 'text-muted-foreground',
+                    )}
+                  >
+                    {[detail.sourceType, detail.sourceReferenceId]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </code>
+                )}
               </DetailRow>
               <DetailRow label={t('deliveries.columns.channel')}>
                 <code className='text-xs break-all'>
