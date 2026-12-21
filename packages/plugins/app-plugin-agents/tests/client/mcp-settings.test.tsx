@@ -213,6 +213,16 @@ describe('MCP access settings', () => {
   it('opens the groups a search matches and locks their group checkboxes meanwhile', async () => {
     const user = userEvent.setup();
     const card = await renderSettings();
+    // Leave one business module unchecked, so clearing the search cannot pass by checking everything.
+    await user.click(
+      within(within(card).getByTestId('agents-mcp-group-business')).getByRole(
+        'checkbox',
+        { name: /^Inbox/u },
+      ),
+    );
+    const openCount = within(card).getByTestId(
+      'agents-mcp-open-count',
+    ).textContent;
     await user.type(
       within(card).getByTestId('agents-mcp-module-search'),
       'user',
@@ -226,9 +236,6 @@ describe('MCP access settings', () => {
     expect(
       within(system).getByTestId('agents-mcp-group-system-checkbox'),
     ).toHaveAttribute('aria-disabled', 'true');
-    const checked = within(card)
-      .getAllByRole('checkbox')
-      .map((box) => box.getAttribute('aria-checked'));
     // One click empties the search and lists every module again, leaving which ones are checked as they were.
     await user.click(
       within(card).getByRole('button', { name: 'mcp.modules.clearSearch' }),
@@ -244,10 +251,27 @@ describe('MCP access settings', () => {
     expect(
       within(card).getByTestId('agents-mcp-group-system-checkbox'),
     ).not.toHaveAttribute('aria-disabled');
-    for (const [index, box] of within(system)
-      .getAllByRole('checkbox')
-      .entries())
-      expect(box.getAttribute('aria-checked')).toBe(checked[index]);
+    const business = within(card).getByTestId('agents-mcp-group-business');
+    expect(
+      within(business).getByTestId('agents-mcp-group-business-checkbox'),
+    ).toHaveAttribute('aria-checked', 'mixed');
+    // The search folded the business group; unfolding it shows each module as it was.
+    const businessTrigger = within(business).getByRole('button', {
+      name: /groupOpen/u,
+    });
+    expect(businessTrigger).toHaveAttribute('aria-expanded', 'false');
+    await user.click(businessTrigger);
+    expect(
+      within(business).getByRole('checkbox', { name: /^Inbox/u }),
+    ).toHaveAttribute('aria-checked', 'false');
+    expect(
+      within(business).getByRole('checkbox', { name: /^Mail/u }),
+    ).toHaveAttribute('aria-checked', 'true');
+    for (const box of within(system).getAllByRole('checkbox'))
+      expect(box).toHaveAttribute('aria-checked', 'true');
+    expect(within(card).getByTestId('agents-mcp-open-count')).toHaveTextContent(
+      openCount!,
+    );
   });
 
   it('lets a member who may only read fold and unfold the groups, but not check anything', async () => {
