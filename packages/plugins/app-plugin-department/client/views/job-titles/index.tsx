@@ -134,6 +134,16 @@ export function JobTitlesView(): ReactElement {
     </Button>
   ) : null;
   const searching = search.length > 0 || status !== 'all';
+  const failed = (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{t('common.loadFailed')}</EmptyTitle>
+        <Button variant='outline' onClick={list.reload}>
+          {t('common.retry')}
+        </Button>
+      </EmptyHeader>
+    </Empty>
+  );
   const empty = (
     <Empty>
       <EmptyHeader>
@@ -188,11 +198,12 @@ export function JobTitlesView(): ReactElement {
 
   // Until the first counts arrive a neutral placeholder shows, so neither the add button nor the empty box flashes. No
   // job title exists at all, whatever the search and status filter: one box offering the first job title replaces the
-  // search, the filter and the table. A search or filter without matches keeps the table's own message.
+  // search, the filter and the table. A search or filter without matches keeps the table's own message, and a failed
+  // load shows its retry even when the last known counts were empty.
   let layout: ReactElement;
   if (!knownCounts && !list.error)
     layout = <DirectoryLoading label={t('common.loading')} />;
-  else if (knownCounts && knownCounts.all === 0)
+  else if (knownCounts && knownCounts.all === 0 && !list.error)
     layout = (
       <DirectoryEmpty
         icon={<BriefcaseBusinessIcon className='size-5' />}
@@ -262,7 +273,9 @@ export function JobTitlesView(): ReactElement {
           ))}
         </ToggleGroup>
         <div className='overflow-hidden rounded-xl border bg-card'>
-          {!list.data ? (
+          {list.error ? (
+            failed
+          ) : !list.data ? (
             <LoadingRows />
           ) : rows.length === 0 ? (
             empty
@@ -406,14 +419,7 @@ export function JobTitlesView(): ReactElement {
         >
           <div className='overflow-hidden rounded-lg border'>
             {list.error ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>{t('common.loadFailed')}</EmptyTitle>
-                  <Button variant='outline' onClick={list.reload}>
-                    {t('common.retry')}
-                  </Button>
-                </EmptyHeader>
-              </Empty>
+              failed
             ) : !list.data ? (
               <LoadingRows />
             ) : rows.length === 0 ? (

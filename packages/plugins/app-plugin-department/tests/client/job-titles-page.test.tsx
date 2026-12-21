@@ -9,6 +9,7 @@ import { pageSizeParam, parsePageSize } from '../../client/lib/pagination.js';
 import {
   answerDirectory,
   JOB_TITLES,
+  refusal,
   renderDepartmentPage,
 } from '../helpers/client.js';
 
@@ -218,6 +219,47 @@ describe('Job titles', () => {
       release();
       await screen.findByRole('heading', { name: 'No job titles yet' });
       expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
+    });
+
+    it('shows the failed reload with its retry after the first job title is saved, then the new job title', async () => {
+      let failList = false;
+      await renderDepartmentPage(JOB_TITLES, {
+        directory: noJobTitles(),
+        answer: (call) => {
+          if (call.method === 'POST' && call.path === 'departments/job-titles')
+            failList = true;
+          // Every list read after the save fails until the person retries.
+          if (
+            failList &&
+            call.method === 'GET' &&
+            call.path === 'departments/job-titles'
+          )
+            return refusal(500, 'INTERNAL');
+          return undefined;
+        },
+      });
+      await screen.findByRole('heading', { name: 'No job titles yet' });
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add job title' }),
+      );
+      const name = await screen.findByLabelText(/Job title/);
+      await userEvent.type(name, 'Treasurer');
+      await userEvent.click(
+        within(name.closest<HTMLElement>('[role=dialog]')!).getByRole(
+          'button',
+          { name: 'Save' },
+        ),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      // The failed reload is not hidden behind the empty box the page knew before.
+      await screen.findByText('Failed to load');
+      expect(
+        screen.queryByRole('heading', { name: 'No job titles yet' }),
+      ).toBeNull();
+      failList = false;
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(await rowOf('Treasurer')).toBeTruthy();
+      expect(screen.queryByText('Failed to load')).toBeNull();
     });
 
     it('offers the first job title in place of the search, the filter and the table', async () => {

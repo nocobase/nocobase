@@ -529,10 +529,11 @@ export function MembersView(): ReactElement {
   let layout: ReactElement;
   // Until the first tree arrives the page shows a neutral placeholder, so neither the list's actions nor the empty box
   // flash. The organization has no department the viewer can read: the page's whole content becomes one box offering
-  // the first department. A filter, a reload, a failure or departments without people keep the page as it is.
+  // the first department. A filter, a reload, a failure or departments without people keep the page as it is; a failed
+  // reload shows the tree's retry even when the last known tree was empty.
   if (!knownTree && !tree.error) {
     layout = <DirectoryLoading label={t('common.loading')} />;
-  } else if (knownTree && knownTree.departments.length === 0) {
+  } else if (knownTree && knownTree.departments.length === 0 && !tree.error) {
     layout = (
       <DirectoryEmpty
         icon={<Building2Icon className='size-5' />}

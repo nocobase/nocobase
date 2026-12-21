@@ -1339,6 +1339,49 @@ describe('Departments & members', () => {
       expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
     });
 
+    it('shows the failed reload with its retry after the first department is saved, then the new department', async () => {
+      let failTree = false;
+      await renderDepartmentPage(MEMBERS, {
+        directory: noDepartments(),
+        answer: (call) => {
+          if (call.method === 'POST' && call.path === 'departments')
+            failTree = true;
+          // Every tree read after the save fails until the person retries.
+          if (
+            failTree &&
+            call.method === 'GET' &&
+            call.path === 'departments/tree'
+          )
+            return refusal(500, 'INTERNAL');
+          return undefined;
+        },
+      });
+      await emptyHeading();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add department' }),
+      );
+      const drawer = await formDrawer();
+      await userEvent.type(
+        within(drawer).getByLabelText(/Name/),
+        'Head Office',
+      );
+      await userEvent.click(
+        within(drawer).getByRole('button', { name: 'Save' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      // The failed reload is not hidden behind the empty box the page knew before.
+      await screen.findByText('Failed to load');
+      expect(
+        screen.queryByRole('heading', { name: 'No departments yet' }),
+      ).toBeNull();
+      failTree = false;
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(
+        await screen.findByRole('treeitem', { name: 'Head Office' }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Failed to load')).toBeNull();
+    });
+
     it('offers the first department in place of the tree and the list, and comes back when it is deleted', async () => {
       const { calls } = await renderDepartmentPage(MEMBERS, {
         directory: noDepartments(),
