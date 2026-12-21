@@ -383,9 +383,15 @@ export const RunnerCapacitySchema: z.ZodType<RunnerCapacity> = z.object({
  * connection to them uses, and the executable each one is: GitHub `gh`, GitLab `glab`, Gitea `gt` (not Graphite's `gt`)
  * and Gitee `gitee`.
  */
-export const HOST_TOOL_PLATFORMS = ['github', 'gitlab', 'gitea', 'gitee'] as const;
+export const HOST_TOOL_PLATFORMS = [
+  'github',
+  'gitlab',
+  'gitea',
+  'gitee',
+] as const;
 export type HostToolPlatform = (typeof HOST_TOOL_PLATFORMS)[number];
-export const HostToolPlatformSchema: z.ZodType<HostToolPlatform> = z.enum(HOST_TOOL_PLATFORMS);
+export const HostToolPlatformSchema: z.ZodType<HostToolPlatform> =
+  z.enum(HOST_TOOL_PLATFORMS);
 export const HOST_TOOL_BINS: Readonly<Record<HostToolPlatform, string>> = {
   github: 'gh',
   gitlab: 'glab',
@@ -435,7 +441,6 @@ export const HostToolsReportSchema: z.ZodType<HostToolsReport> = z.object({
   installSupported: z.boolean(),
   tools: z.array(HostToolStateSchema).max(HOST_TOOL_PLATFORMS.length),
 });
-
 
 export interface RegisterRequest {
   /** The one-time token from "Add runner"; it decides the runner's trust level and owner. */

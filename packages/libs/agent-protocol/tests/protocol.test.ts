@@ -635,22 +635,51 @@ describe('agent protocol', () => {
     const hostTools = {
       installSupported: true,
       tools: [
-        { platform: 'github', bin: 'gh', status: 'ready', source: 'system', version: '2.108.0' },
-        { platform: 'gitlab', bin: 'glab', status: 'ready', source: 'managed', version: '1.140.0' },
+        {
+          platform: 'github',
+          bin: 'gh',
+          status: 'ready',
+          source: 'system',
+          version: '2.108.0',
+        },
+        {
+          platform: 'gitlab',
+          bin: 'glab',
+          status: 'ready',
+          source: 'managed',
+          version: '1.140.0',
+        },
         { platform: 'gitea', bin: 'gt', status: 'missing' },
-        { platform: 'gitee', bin: 'gitee', status: 'failed', error: 'download timed out' },
+        {
+          platform: 'gitee',
+          bin: 'gitee',
+          status: 'failed',
+          error: 'download timed out',
+        },
       ],
     };
-    expect(HeartbeatRequestSchema.parse({ ...heartbeat, hostTools }).hostTools).toEqual(hostTools);
+    expect(
+      HeartbeatRequestSchema.parse({ ...heartbeat, hostTools }).hostTools,
+    ).toEqual(hostTools);
     expect(HeartbeatRequestSchema.parse(heartbeat).hostTools).toBeUndefined();
     for (const tools of [
       [{ platform: 'bitbucket', bin: 'bb', status: 'ready' }],
       [{ platform: 'github', bin: '/usr/bin/gh', status: 'ready' }],
       [{ platform: 'github', bin: 'gh', status: 'broken' }],
-      [{ platform: 'gitee', bin: 'gitee', status: 'failed', error: 'x'.repeat(301) }],
+      [
+        {
+          platform: 'gitee',
+          bin: 'gitee',
+          status: 'failed',
+          error: 'x'.repeat(301),
+        },
+      ],
     ])
       expect(
-        HeartbeatRequestSchema.safeParse({ ...heartbeat, hostTools: { installSupported: false, tools } }).success,
+        HeartbeatRequestSchema.safeParse({
+          ...heartbeat,
+          hostTools: { installSupported: false, tools },
+        }).success,
       ).toBe(false);
   });
 
