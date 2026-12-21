@@ -336,6 +336,34 @@ describe('DepartmentsPage', () => {
     expect(screen.getByText('Add members')).toBeInTheDocument();
   });
 
+  it('loads full membership for a user search result and clears the user filter on navigation', async () => {
+    const candidate = { id: 10, nickname: 'Alice', username: 'alice' };
+    state.aggregateSearch.mockResolvedValue({ data: { data: { users: [candidate], departments: [] } } });
+    state.listUsers.mockResolvedValueOnce({ data: { data: [], meta: { count: 0 } } });
+    render(<DepartmentsPage />);
+
+    const input = screen.getByPlaceholderText('Search for departments, users');
+    fireEvent.change(input, { target: { value: 'alice' } });
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Alice alice' }));
+
+    const row = await screen.findByTestId('table-row-10');
+    expect(within(row).getByText('Headquarters / Engineering')).toBeInTheDocument();
+    expect(state.listUsers).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        filter: { id: 10 },
+        appends: ['departments', 'departments.parent(recursively=true)'],
+        page: 1,
+      }),
+    );
+
+    fireEvent.click(within(row).getByText('Headquarters / Engineering'));
+    await waitFor(() => {
+      expect(state.listUsers).toHaveBeenLastCalledWith(expect.objectContaining({ filter: { 'departments.id': 2 } }));
+    });
+    expect(screen.getByText('Add members')).toBeInTheDocument();
+  });
+
   it('opens the department form and creates a department with default relations', async () => {
     render(<DepartmentsPage />);
 

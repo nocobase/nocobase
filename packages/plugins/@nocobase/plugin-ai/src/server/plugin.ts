@@ -36,7 +36,6 @@ import { dashscopeProviderOptions } from './llm-providers/dashscope';
 import { ollamaProviderOptions } from './llm-providers/ollama';
 import { BuiltInManager } from './manager/built-in-manager';
 import { AIContextDatasourceManager } from './manager/ai-context-datasource-manager';
-import { aiContextDatasources } from './resource/aiContextDatasources';
 import aiMcpClients from './resource/aiMcpClients';
 import { createWorkContextHandler } from './manager/work-context-handler';
 import { AICodingManager } from './manager/ai-coding-manager';
@@ -212,7 +211,6 @@ export class PluginAIServer extends Plugin {
     this.app.resourceManager.define(aiTools);
     this.app.resourceManager.define(aiSkills);
     this.app.resourceManager.define(aiSettings);
-    this.app.resourceManager.define(aiContextDatasources);
     this.app.resourceManager.define(aiMcpClients);
 
     this.app.resourceManager.use(
@@ -284,6 +282,14 @@ export class PluginAIServer extends Plugin {
   }
 
   setPermissions() {
+    this.app.acl.on('role:snippets', (snippets: Set<string>) => {
+      if (!snippets.has('!pm.ai')) return;
+      // Include registered AI tabs supplied by optional plugins before merging roles.
+      for (const name of this.app.acl.snippetManager.snippets.keys()) {
+        if (name.startsWith('pm.ai.')) snippets.add('!' + name);
+      }
+    });
+
     this.app.acl.registerSnippet({
       name: `pm.${this.name}.llm-services`,
       actions: ['ai:*', 'llmServices:*'],
@@ -293,18 +299,22 @@ export class PluginAIServer extends Plugin {
       actions: ['aiMcpClients:*'],
     });
     this.app.acl.registerSnippet({
-      name: `pm.${this.name}.ai-employees`,
-      actions: ['aiEmployees:*', 'aiTools:*', 'aiSkills:*', 'roles.aiEmployees:*', 'aiContextDatasources:*'],
+      name: `pm.${this.name}.employees`,
+      actions: ['aiEmployees:*', 'aiTools:*', 'aiSkills:*', 'roles.aiEmployees:*', 'aiSettings:isKnowledgeBaseEnabled'],
     });
     this.app.acl.registerSnippet({
-      name: `pm.${this.name}.ai-settings`,
+      name: `pm.${this.name}.settings`,
       actions: ['aiSettings:*'],
+    });
+    // The optional knowledge base plugin registers its own permission during load.
+    this.app.on('afterLoad', () => {
+      const knowledgeBase = this.app.acl.snippetManager.snippets.get('pm.ai.knowledgeBase');
+      if (knowledgeBase && !knowledgeBase.actions.includes('aiSettings:listStorages')) {
+        knowledgeBase.actions.push('aiSettings:listStorages');
+      }
     });
     this.app.acl.allow('aiConversations', '*', 'loggedIn');
     this.app.acl.allow('aiWorkflowTasks', '*', 'loggedIn');
-    this.app.acl.allow('aiContextDatasources', 'get', 'loggedIn');
-    this.app.acl.allow('aiContextDatasources', 'list', 'loggedIn');
-    this.app.acl.allow('aiContextDatasources', 'preview', 'loggedIn');
     this.app.acl.allow('aiFiles', 'create', 'loggedIn');
     this.app.acl.allow('aiSettings', 'publicGet', 'loggedIn');
     this.app.acl.allow('ai', 'listAllEnabledModels', 'loggedIn');
@@ -400,12 +410,6 @@ export class PluginAIServer extends Plugin {
 
   async remove() {}
 
-  get repositories() {
-    return {
-      aiContextDatasources: this.repository('aiContextDatasources'),
-    };
-  }
-
   private registerAIFileAccessAuthorizer() {
     this.fileManager.registerFileAccessAuthorizer({
       name: 'ai-files',
@@ -429,10 +433,6 @@ export class PluginAIServer extends Plugin {
 
   get fileManager(): PluginFileManagerServer {
     return this.app.pm.get('file-manager');
-  }
-
-  private repository(collectionName: string) {
-    return this.app.db.getRepository(collectionName);
   }
 }
 

@@ -35,6 +35,7 @@ const HtmlEditorBase: React.FC<any> = (props) => {
       showLogs={false}
       RightExtra={({ viewRef }) => (
         <FlowContextSelector
+          ignoreFieldNames={['$env']}
           onChange={(text) => {
             if (!text) return;
             const view = viewRef.current;

@@ -107,7 +107,7 @@ export const Department: React.FC = () => {
   const { t } = useDepartmentTranslation();
   const [visible, setVisible] = useState(false);
   const [drawer, setDrawer] = useState({} as any);
-  const { department, setDepartment } = useContext(ResourcesContext);
+  const { department, setDepartment, user, setUser } = useContext(ResourcesContext);
   const { token } = theme.useToken();
   const departmentManager = useDepartmentManager({
     label: ({ node }) => <DepartmentTree.Item node={node} setVisible={setVisible} setDrawer={setDrawer} />,
@@ -124,10 +124,11 @@ export const Department: React.FC = () => {
             style={{
               textAlign: 'left',
               marginBottom: '5px',
-              background: department ? '' : token.colorPrimaryBg,
+              background: department || user ? '' : token.colorPrimaryBg,
             }}
             onClick={() => {
               setDepartment(null);
+              setUser(null);
             }}
             block
           >

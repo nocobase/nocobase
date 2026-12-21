@@ -16,7 +16,7 @@ import { templateDataMiddleware } from './middlewares/templateData';
 
 export class PluginBlockTemplateServer extends Plugin {
   beforeLoad() {
-    const manageTemplates = 'pm.ui-templates.inherited-v1';
+    const manageTemplates = 'pm.ui-templates.templates';
     const configureInterface = 'ui.uiSchemas';
     const management = ['list', 'create', 'update', 'duplicate', 'destroy'];
     const configuration = ['configure', 'get', 'listConfigured', 'link', 'saveSchema'];

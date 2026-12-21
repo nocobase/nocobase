@@ -55,9 +55,9 @@ describe('inherited template permissions', () => {
 
   it('keeps template library management separate from layout configuration', async () => {
     const roles = app.db.getRepository('roles');
-    await roles.create({ values: { name: 'inheritedManager', snippets: ['pm.ui-templates.inherited-v1'] } });
+    await roles.create({ values: { name: 'inheritedManager', snippets: ['pm.ui-templates.templates'] } });
     await roles.create({ values: { name: 'layoutEditor', snippets: ['ui.*'] } });
-    await roles.create({ values: { name: 'excludedManager', snippets: ['pm.*', '!pm.ui-templates.inherited-v1'] } });
+    await roles.create({ values: { name: 'excludedManager', snippets: ['pm.*', '!pm.ui-templates.templates'] } });
     const user = await app.db
       .getRepository('users')
       .create({ values: { roles: ['inheritedManager', 'layoutEditor', 'member', 'excludedManager'] } });

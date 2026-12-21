@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
   success: vi.fn(),
   setSystemSnippet: vi.fn(),
+  setPluginPermissions: vi.fn(),
 }));
 
 vi.mock('@nocobase/client-v2', async () => {
@@ -67,6 +68,7 @@ vi.mock('@nocobase/client-v2', async () => {
       ReactModule.createElement(
         'div',
         { 'data-testid': 'plugin-permissions-table' },
+        (columns[1] as { title?: React.ReactNode })?.title,
         renderRows(dataSource, columns as Array<Record<string, unknown>>),
       ),
   };
@@ -84,6 +86,7 @@ vi.mock('@nocobase/flow-engine', async () => {
           add: state.add,
           remove: state.remove,
           setSystemSnippet: state.setSystemSnippet,
+          setPluginPermissions: state.setPluginPermissions,
         }),
       },
       app: {
@@ -120,6 +123,7 @@ describe('PluginPermissionsTable', () => {
     state.remove.mockImplementation(async ({ values }: { values: string[] }) => {
       state.roleSnippets = state.roleSnippets.filter((snippet) => !values.includes(snippet));
     });
+    state.setPluginPermissions.mockReset();
     state.setSystemSnippet.mockReset();
     state.setSystemSnippet.mockImplementation(async ({ values }: { values: { snippet: string; enabled: boolean } }) => {
       state.roleSnippets = state.roleSnippets.filter(
@@ -128,6 +132,163 @@ describe('PluginPermissionsTable', () => {
       state.roleSnippets.push(values.enabled ? values.snippet : `!${values.snippet}`);
       return { data: { data: [...state.roleSnippets] } };
     });
+  });
+
+  it.each([['pm'], ['!pm'], ['pm', '!pm'], []].map((rules) => ({ rules })))(
+    'excludes the install permission from the table and preserves $rules on bulk edits',
+    async ({ rules }) => {
+      state.settings = [
+        { key: 'plugin-manager', title: 'Plugin manager', aclSnippet: 'pm' },
+        { key: 'logger', title: 'Logger', aclSnippet: 'pm.logger' },
+      ];
+      state.aclSnippets = ['pm', 'pm.logger', 'pm'];
+      const initial = ['pm.*', '!pm.offline', ...rules];
+      state.roleSnippets = initial;
+      render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: initial }} />);
+      expect(screen.queryByTestId('row-plugin-manager')).toBeNull();
+      const all = screen.getByRole('checkbox', { name: 'Allow access' });
+      expect(all).toBeChecked();
+      fireEvent.click(all);
+      await waitFor(() => expect(all).not.toBeChecked());
+      expect(state.roleSnippets).toEqual([...initial, '!pm.logger']);
+      fireEvent.click(all);
+      await waitFor(() => expect(all).toBeChecked());
+      expect(state.roleSnippets).toEqual(initial);
+      expect(state.setSystemSnippet).not.toHaveBeenCalled();
+    },
+  );
+
+  it('edits UI templates as one permission for the row and bulk selection', async () => {
+    const aclSnippet = 'pm.ui-templates.templates';
+    state.settings = [
+      {
+        key: 'ui-templates',
+        title: 'UI templates',
+        aclSnippet,
+        showTabs: true,
+        children: [
+          { key: 'ui-templates.block', title: 'Block templates', aclSnippet },
+          { key: 'ui-templates.popup', title: 'Popup templates', aclSnippet },
+        ],
+      },
+    ];
+    state.aclSnippets = [aclSnippet, aclSnippet, aclSnippet];
+    state.roleSnippets = ['pm.*', '!pm.other'];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: state.roleSnippets }} />);
+    const row = within(screen.getByTestId('row-ui-templates')).getByRole('checkbox');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+    fireEvent.click(row);
+    await waitFor(() => expect(row).not.toBeChecked());
+    expect(state.add).toHaveBeenCalledWith({ values: ['!' + aclSnippet] });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Allow access' }));
+    await waitFor(() => expect(row).toBeChecked());
+    expect(state.remove).toHaveBeenCalledWith({ values: ['!' + aclSnippet] });
+    expect(state.roleSnippets).toEqual(['pm.*', '!pm.other']);
+  });
+
+  it('derives the group from its children in either click order without writing a group exclusion', async () => {
+    state.settings = [
+      {
+        key: 'users-permissions',
+        title: 'Users & Permissions',
+        aclSnippet: 'pm.users-permissions',
+        showTabs: true,
+        children: [
+          { key: 'users', title: 'Users', aclSnippet: 'pm.users' },
+          { key: 'roles', title: 'Roles', aclSnippet: 'pm.acl.roles' },
+        ],
+      },
+    ];
+    state.aclSnippets = ['pm.users-permissions', 'pm.users', 'pm.acl.roles'];
+    const initial = ['pm.*', '!pm.user-data-sync', '!pm.other-plugin'];
+    state.roleSnippets = initial;
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: initial }} />);
+
+    const [parent, users, roles] = within(await screen.findByTestId('row-users-permissions')).getAllByRole('checkbox');
+    const all = screen.getByRole('checkbox', { name: 'Allow access' });
+    const values = ['!pm.users', '!pm.acl.roles'];
+    expect(parent).toBeChecked();
+    fireEvent.click(roles);
+    await waitFor(() => expect(parent).not.toBeChecked());
+    expect(users).toBeChecked();
+    expect(state.roleSnippets).toEqual([...initial, '!pm.acl.roles']);
+
+    fireEvent.click(parent);
+    await waitFor(() => expect(parent).toBeChecked());
+    expect(state.remove).toHaveBeenLastCalledWith({ values });
+    expect(state.roleSnippets).toEqual(initial);
+
+    fireEvent.click(parent);
+    await waitFor(() => expect(users).not.toBeChecked());
+    expect(roles).not.toBeChecked();
+    expect(state.roleSnippets).toEqual([...initial, ...values]);
+
+    fireEvent.click(roles);
+    await waitFor(() => expect(roles).toBeChecked());
+    expect(parent).not.toBeChecked();
+    expect(users).not.toBeChecked();
+    expect(state.roleSnippets).toEqual([...initial, '!pm.users']);
+
+    fireEvent.click(users);
+    await waitFor(() => expect(parent).toBeChecked());
+    expect(all).toBeChecked();
+    expect(state.roleSnippets).toEqual(initial);
+  });
+
+  it.each([
+    ['pm.users-permissions', 'pm.users', 'pm.user-data-sync'],
+    ['pm.auth', 'pm.auth.authenticators', 'pm.two-factor-authentication'],
+    ['pm.notification', 'pm.notification.channels', 'pm.notification.templates'],
+    ['pm.security', 'pm.security.token-policy', 'pm.password-policy.locked-users'],
+    ['pm.app-supervisor', 'pm.app-supervisor.apps', 'pm.app-supervisor.environments'],
+    ['pm.mail.setting', 'pm.email-manager.general', 'pm.email-manager.services'],
+  ])(
+    'preserves historical %s and inactive tab exclusions when toggling the only registered tab',
+    async (group, active, inactive) => {
+      state.settings = [
+        {
+          key: 'group',
+          title: 'Settings',
+          aclSnippet: group,
+          children: [{ key: 'group.tab', title: 'Tab', aclSnippet: active }],
+        },
+      ];
+      state.aclSnippets = [group, active];
+      const initial = ['pm.*', '!' + group, '!' + inactive];
+      state.roleSnippets = initial;
+      render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: initial }} />);
+      const all = screen.getByRole('checkbox', { name: 'Allow access' });
+      const [parent, tab] = within(await screen.findByTestId('row-group')).getAllByRole('checkbox');
+      expect(parent).toBeChecked();
+      expect(all).toBeChecked();
+      fireEvent.click(all);
+      await waitFor(() => expect(tab).not.toBeChecked());
+      expect(parent).not.toBeChecked();
+      expect(state.roleSnippets).toEqual([...initial, '!' + active]);
+      fireEvent.click(parent);
+      await waitFor(() => expect(all).toBeChecked());
+      expect(state.roleSnippets).toEqual(initial);
+    },
+  );
+
+  it('keeps using children for groups without their own permission', async () => {
+    state.settings = [
+      {
+        key: 'group',
+        title: 'Group',
+        aclSnippet: null,
+        children: [{ key: 'child', title: 'Child', aclSnippet: 'pm.child' }],
+      },
+    ];
+    state.roleSnippets = ['pm.*', '!pm.child'];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: ['pm.*'] }} />);
+
+    const [parent, child] = within(await screen.findByTestId('row-group')).getAllByRole('checkbox');
+    await waitFor(() => expect(child).not.toBeChecked());
+    expect(parent).not.toBeChecked();
+    fireEvent.click(parent);
+    await waitFor(() => expect(child).toBeChecked());
+    expect(state.remove).toHaveBeenCalledWith({ values: ['!pm.child'] });
   });
 
   it('should hide child settings that use the same plugin ACL snippet as their parent', async () => {
@@ -180,6 +341,98 @@ describe('PluginPermissionsTable', () => {
 
     expect(await screen.findByText('Data')).toBeInTheDocument();
     expect(screen.getByText('Data sources')).toBeInTheDocument();
+  });
+
+  it.each(['ai', 'backups', 'version-control'])(
+    'keeps the %s parent and the saved tab permissions in sync',
+    async (group) => {
+      const parentKey = 'pm.' + group;
+      const children = ['first', 'second'].map((key) => ({ key, title: key, aclSnippet: parentKey + '.' + key }));
+      state.settings = [{ key: group, title: group, aclSnippet: parentKey, children }];
+      const initial = ['pm.*', '!pm.inactive'];
+      state.roleSnippets = [...initial];
+      render(<PluginPermissionsTable active role={{ name: 'editor', title: 'Editor', snippets: initial }} />);
+      const [parent, first, second] = within(await screen.findByTestId('row-' + group)).getAllByRole('checkbox');
+      fireEvent.click(first);
+      await waitFor(() => expect(parent).not.toBeChecked());
+      expect(second).toBeChecked();
+      fireEvent.click(second);
+      await waitFor(() => expect(second).not.toBeChecked());
+      expect(parent).not.toBeChecked();
+
+      fireEvent.click(parent);
+      await waitFor(() => expect(parent).toBeChecked());
+      fireEvent.click(parent);
+      await waitFor(() => expect(first).not.toBeChecked());
+      expect(state.roleSnippets).toContain('!' + parentKey);
+      fireEvent.click(first);
+      await waitFor(() => expect(first).toBeChecked());
+      expect(state.roleSnippets).toEqual([...initial, '!' + children[1].aclSnippet]);
+      expect(parent).not.toBeChecked();
+      expect(second).not.toBeChecked();
+      fireEvent.click(second);
+      await waitFor(() => expect(parent).toBeChecked());
+      expect(state.roleSnippets).toEqual(initial);
+    },
+  );
+
+  it('reloads the saved tabs after a conflict while replacing a legacy group exclusion', async () => {
+    const children = ['list', 'settings'].map((key) => ({ key, title: key, aclSnippet: 'pm.backups.' + key }));
+    state.settings = [{ key: 'backups', title: 'Backups', aclSnippet: 'pm.backups', children }];
+    state.roleSnippets = ['pm.*', '!pm.backups'];
+    state.setPluginPermissions.mockRejectedValueOnce(new Error('Conflict'));
+    render(<PluginPermissionsTable active role={{ name: 'editor', title: 'Editor', snippets: state.roleSnippets }} />);
+    const [parent, list, settings] = within(await screen.findByTestId('row-backups')).getAllByRole('checkbox');
+    await waitFor(() => expect(state.list).toHaveBeenCalledTimes(1));
+    expect(settings).not.toBeChecked();
+    state.roleSnippets = ['pm.*', '!pm.backups.list'];
+    fireEvent.click(list);
+    await waitFor(() => expect(settings).toBeChecked());
+    expect(parent).not.toBeChecked();
+    expect(list).not.toBeChecked();
+    expect(state.setPluginPermissions).toHaveBeenCalledTimes(1);
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.success).not.toHaveBeenCalled();
+  });
+
+  it('keeps a same-title tab with a separate permission and includes it in group changes', async () => {
+    state.settings = [
+      {
+        key: 'ai',
+        title: 'AI employees',
+        aclSnippet: 'pm.ai',
+        showTabs: true,
+        children: [
+          { key: 'ai.employees', title: 'AI employees', aclSnippet: 'pm.ai.employees' },
+          { key: 'ai.settings', title: 'Settings', aclSnippet: 'pm.ai.settings' },
+        ],
+      },
+    ];
+    state.roleSnippets = ['pm.*', '!pm.ai.employees'];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: state.roleSnippets }} />);
+
+    const employee = within(await screen.findByTestId('row-ai.employees')).getByRole('checkbox');
+    expect(employee).not.toBeChecked();
+    fireEvent.click(employee);
+    await waitFor(() => expect(employee).toBeChecked());
+    expect(state.remove).toHaveBeenCalledWith({ values: ['!pm.ai.employees'] });
+    fireEvent.click(within(screen.getByTestId('row-ai')).getAllByRole('checkbox')[0]);
+    await waitFor(() => expect(employee).not.toBeChecked());
+    expect(state.add).toHaveBeenCalledWith({ values: ['!pm.ai', '!pm.ai.employees', '!pm.ai.settings'] });
+  });
+
+  it('still folds a same-title default page when the menu does not expose tabs', async () => {
+    state.settings = [
+      {
+        key: 'example',
+        title: 'Example',
+        aclSnippet: 'pm.example',
+        children: [{ key: 'example.index', title: 'Example', aclSnippet: 'pm.example.index' }],
+      },
+    ];
+    render(<PluginPermissionsTable active role={{ name: 'admin', title: 'Admin', snippets: ['pm.*'] }} />);
+    expect(await screen.findByTestId('row-example')).toBeInTheDocument();
+    expect(screen.queryByTestId('row-example.index')).not.toBeInTheDocument();
   });
 
   it('should persist deduplicated denied snippets for parent settings', async () => {

@@ -30,7 +30,7 @@ vi.mock('@nocobase/flow-engine', () => ({
       resource: (name: string) =>
         name === 'desktopRoutes'
           ? {
-              list: state.routesList.mockImplementation(async () => ({
+              listRolePermissionTargets: state.routesList.mockImplementation(async () => ({
                 data: {
                   data: [
                     ...state.routes,
@@ -122,7 +122,7 @@ describe('DesktopRoutesPermissionsTab', () => {
     await waitFor(() => expect(checkbox('V1 page')).toBeChecked());
     expect(checkbox('V2 page')).not.toBeChecked();
     const filter = { hidden: { $ne: true }, 'uiLayouts.uid': 'admin-layout-model' };
-    expect(state.routesList).toHaveBeenCalledWith({ tree: true, sort: 'sort', paginate: false, filter });
+    expect(state.routesList).toHaveBeenCalledWith({ layout: 'admin-layout-model' });
     expect(state.list).toHaveBeenCalledWith({ paginate: false, filter });
 
     fireEvent.click(checkbox('V2 page'));
@@ -139,9 +139,33 @@ describe('DesktopRoutesPermissionsTab', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Allow access' }));
     await waitFor(() => expect(state.success).toHaveBeenCalledTimes(3));
-    expect(state.set).toHaveBeenCalledWith({ values: [6, 7, 1, 2, 3, 4, 5] });
+    expect(state.add).toHaveBeenLastCalledWith({ values: [6, 1, 2, 3, 4, 5] });
+    expect(state.set).not.toHaveBeenCalled();
     expect(checkbox('V1 page')).toBeChecked();
     expect(checkbox('V2 page')).toBeChecked();
+  });
+
+  it('disables select-all when no role permission targets are returned', async () => {
+    state.selected = [1];
+    state.routesList.mockResolvedValueOnce({ data: { data: [] } });
+    renderPermissions();
+    await waitFor(() => expect(state.list).toHaveBeenCalled());
+    const all = screen.getByRole('checkbox', { name: 'Allow access' });
+    expect(all).toBeDisabled();
+    fireEvent.click(all);
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.set).not.toHaveBeenCalled();
+  });
+
+  it('preserves grants outside the editable layout when clearing the desktop selection', async () => {
+    state.selected = [1, 2, 3, 4, 5, 99];
+    renderPermissions();
+    const all = screen.getByRole('checkbox', { name: 'Allow access' });
+    await waitFor(() => expect(all).toBeChecked());
+    fireEvent.click(all);
+    await waitFor(() => expect(state.remove).toHaveBeenCalledWith({ values: [1, 2, 3, 4, 5] }));
+    expect(state.selected).toEqual([99]);
+    expect(state.set).not.toHaveBeenCalled();
   });
 
   it('selects and persists every ancestor without selecting siblings, including after reloading', async () => {

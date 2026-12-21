@@ -74,6 +74,10 @@ interface ResourceResponse {
   data?: unknown;
 }
 
+interface RouteTargetsResource {
+  listRolePermissionTargets: (params: { layout: string }) => Promise<ResourceResponse>;
+}
+
 interface ListResource {
   list: (params?: Record<string, unknown>) => Promise<ResourceResponse>;
 }
@@ -102,7 +106,8 @@ function toRouteItems(
   if (!Array.isArray(items)) {
     return [];
   }
-  return items.map((item) => {
+  const visible = items.filter((item) => !item.hidden);
+  return visible.map((item) => {
     const readOnly = parentReadOnly || (!editableLegacyPages && item.type === 'page');
     const children = toRouteItems(item.children, item.id, readOnly, editableLegacyPages);
     return {
@@ -201,7 +206,10 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
   const layoutFilter = useMemo(() => createDesktopRouteLayoutPermissionFilter(props.layoutUid), [props.layoutUid]);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [routeKeyword, setRouteKeyword] = useState('');
-  const desktopRoutesResource = useMemo(() => ctx.api.resource('desktopRoutes') as unknown as ListResource, [ctx.api]);
+  const desktopRoutesResource = useMemo(
+    () => ctx.api.resource('desktopRoutes') as unknown as RouteTargetsResource,
+    [ctx.api],
+  );
   const roleDesktopRoutesResource = useMemo(
     () =>
       role ? (ctx.api.resource('roles.desktopRoutes', role.name) as unknown as RoleDesktopRoutesResource) : undefined,
@@ -210,17 +218,12 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
 
   const routeService = useRequest(
     async () => {
-      const response = await desktopRoutesResource.list({
-        tree: true,
-        sort: 'sort',
-        paginate: false,
-        filter: layoutFilter,
-      });
+      const response = await desktopRoutesResource.listRolePermissionTargets({ layout: props.layoutUid });
       return toDesktopRoutePayload(response?.data).data ?? [];
     },
     {
       ready: active,
-      refreshDeps: [active, layoutFilter],
+      refreshDeps: [active, props.layoutUid],
     },
   );
   const routeItems = useMemo(

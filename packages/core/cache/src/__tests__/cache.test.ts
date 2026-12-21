@@ -10,6 +10,9 @@
 import { Cache } from '../cache';
 import { CacheManager } from '../cache-manager';
 import lodash from 'lodash';
+import { randomUUID } from 'crypto';
+import { createClient } from 'redis';
+import { vi } from 'vitest';
 
 describe('cache', () => {
   let cache: Cache;
@@ -130,6 +133,45 @@ describe('cache', () => {
       },
     });
     const c = await cacheManager.createCache({ name: 'test', store: 'redis' });
-    expect(async () => c.wrap('test', async () => null)).rejects.toThrowError('"null" is not a cacheable value');
+    try {
+      await expect(c.wrap('test', async () => null)).rejects.toThrowError('"null" is not a cacheable value');
+    } finally {
+      await cacheManager.close();
+    }
   });
 });
+
+it.skipIf(!process.env.CACHE_REDIS_URL)(
+  'shares one Redis connection and recovers after it is disconnected',
+  async () => {
+    const url = process.env.CACHE_REDIS_URL;
+    const name = `cache-test-${randomUUID()}`;
+    const logger = { error: vi.fn() };
+    const manager = new CacheManager({ defaultStore: 'redis', stores: { redis: { name, url } }, logger });
+    const admin = createClient({ url });
+    const clients = async () => (await admin.clientList()).filter((client) => client.name === name);
+    await admin.connect();
+    try {
+      expect(await clients()).toHaveLength(0);
+      const caches = await Promise.all(
+        Array.from({ length: 10 }, (_, i) => manager.createCache({ name: String(i), prefix: `${name}:${i}` })),
+      );
+      await manager.createCounter({ name: 'counter' });
+      await manager.createBloomFilter({ shouldCloneBeforeSet: false });
+      const connected = await clients();
+      expect(connected).toHaveLength(1);
+      expect(await admin.sendCommand(['CLIENT', 'KILL', 'ID', String(connected[0].id)])).toBe(1);
+      await vi.waitFor(() => expect(logger.error).toHaveBeenCalled(), { timeout: 5000 });
+      await caches[0].set('probe', 'recovered', 5000);
+      expect(await caches[0].get('probe')).toBe('recovered');
+      const reconnected = await clients();
+      expect(reconnected).toHaveLength(1);
+      expect(reconnected[0].id).not.toBe(connected[0].id);
+      await manager.close();
+      expect(await clients()).toHaveLength(0);
+    } finally {
+      await manager.close();
+      await admin.quit();
+    }
+  },
+);
