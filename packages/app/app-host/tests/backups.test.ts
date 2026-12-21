@@ -5,7 +5,6 @@
  * report, a release without the commands, and a Host killed while a backup runs or after a restore put the data back.
  * Each case takes the backups it needs. `backup-integration.test.ts` runs the same against a real release.
  */
-import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   cp,
@@ -18,7 +17,6 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -132,8 +130,18 @@ function spec(
 
 async function startSupervisor(): Promise<void> {
   supervisor = AppHostSupervisor.create({
+    // Restarts launch the same Host source in fresh processes. Keep compiled code local to this suite.
+    env: {
+      set: {
+        NODE_ENV: 'development',
+        NODE_COMPILE_CACHE: path.join(root, 'compile-cache'),
+      },
+    },
     mode: 'managed',
-    driver: 'auto',
+    driver: 'node',
+    entrypoint: fileURLToPath(
+      new URL('./fixtures/managed-host.mjs', import.meta.url),
+    ),
     appRevisionsDir: path.join(root, 'revisions'),
     appVolumesDir: volumesDir,
     configPath: path.join(root, 'host.json'),
@@ -1425,17 +1433,8 @@ async function running(): Promise<boolean> {
   );
 }
 
-/** Kills the Host process outright, and the `tsx` launcher it runs under when run from sources. */
 function killHost(): void {
-  const launcher = supervisor.getInfo().pid!;
-  const tsx = readFileSync(`/proc/${launcher}/cmdline`, 'utf8').includes('tsx');
-  const children = tsx
-    ? spawnSync('pgrep', ['-P', String(launcher)], { encoding: 'utf8' })
-        .stdout.split('\n')
-        .filter(Boolean)
-        .map(Number)
-    : [];
-  for (const pid of [...children, launcher]) process.kill(pid, 'SIGKILL');
+  process.kill(supervisor.getInfo().pid!, 'SIGKILL');
 }
 
 describe('a restore retried from its restored checkpoint', () => {
