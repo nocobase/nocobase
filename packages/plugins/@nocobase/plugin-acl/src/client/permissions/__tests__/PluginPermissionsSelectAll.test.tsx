@@ -12,7 +12,7 @@ import React from 'react';
 import { RolesManagerContext, type Role } from '../../RolesManagerProvider';
 import { PluginPermissions } from '../PluginPermissions';
 
-const api = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn() }));
+const api = vi.hoisted(() => ({ add: vi.fn(), remove: vi.fn(), setPluginPermissions: vi.fn() }));
 const getPlugin = vi.hoisted(() => vi.fn());
 const settings = vi.hoisted(() => ({ getList: vi.fn(), getAclSnippets: vi.fn() }));
 vi.mock('@nocobase/client', () => ({
@@ -110,6 +110,56 @@ describe('Settings groups', () => {
     fireEvent.click(all);
     expect(api.add).toHaveBeenCalledWith({ values: ['!pm.users', '!pm.acl.roles'] });
   });
+});
+
+it.each([true, false])('uses only currently registered tabs for a new group (extra tabs enabled = %s)', (enabled) => {
+  const children = ['a', 'b', 'c']
+    .slice(0, enabled ? 3 : 1)
+    .map((key) => ({ key, title: key, aclSnippet: 'pm.' + key }));
+  const group = { key: 'custom', title: 'Custom', aclSnippet: 'pm.custom', children };
+  settings.getList.mockReturnValue([group]);
+  settings.getAclSnippets.mockReturnValue([group.aclSnippet, ...children.map((child) => child.aclSnippet)]);
+  const role = { name: 'editor', snippets: ['pm.*', '!pm.custom', '!pm.b', '!pm.c'] } as Role;
+  render(
+    <RolesManagerContext.Provider value={{ role, setRole: vi.fn() }}>
+      <PluginPermissions active />
+    </RolesManagerContext.Provider>,
+  );
+  const parent = within(screen.getByText('Custom').closest('tr')).getByRole('checkbox');
+  expect(parent).toHaveProperty('checked', !enabled);
+  expect(screen.getByRole('columnheader', { name: 'Accessible' }).querySelector('input')).toHaveProperty(
+    'checked',
+    !enabled,
+  );
+  fireEvent.click(parent);
+  expect(enabled ? api.remove : api.add).toHaveBeenCalledWith({ values: children.map((c) => '!' + c.aclSnippet) });
+});
+
+it('opens only the requested backup tab when a role has a parent exclusion alone', async () => {
+  const children = [
+    { key: 'backups.list', title: 'List', aclSnippet: 'pm.backups.list' },
+    { key: 'backups.settings', title: 'Settings', aclSnippet: 'pm.backups.settings' },
+  ];
+  settings.getList.mockReturnValue([{ key: 'backups', title: 'Backups', aclSnippet: 'pm.backups', children }]);
+  settings.getAclSnippets.mockReturnValue(['pm.backups', ...children.map((child) => child.aclSnippet)]);
+  const role = { name: 'editor', snippets: ['pm.*', '!pm.backups', '!pm.inactive', '!pm'] } as Role;
+  render(
+    <RolesManagerContext.Provider value={{ role, setRole: vi.fn() }}>
+      <PluginPermissions active />
+    </RolesManagerContext.Provider>,
+  );
+  const list = within(screen.getByText('List').closest('tr')).getByRole('checkbox');
+  expect(list).not.toBeChecked();
+  fireEvent.click(list);
+  expect(api.setPluginPermissions).toHaveBeenCalledWith({
+    filterByTk: 'editor',
+    values: {
+      expected: ['!pm.backups', '!pm.inactive'],
+      add: ['!pm.backups.settings'],
+      remove: ['!pm.backups', '!pm.backups.list'],
+    },
+  });
+  expect(api.remove).not.toHaveBeenCalled();
 });
 
 describe('Mobile permission in Classic', () => {

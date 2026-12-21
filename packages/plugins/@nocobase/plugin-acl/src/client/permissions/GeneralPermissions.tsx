@@ -155,7 +155,7 @@ const RolePermissions = ({ role, setRole, writes }: RolePermissionsProps) => {
                 title: t('Plugin settings'),
                 'x-decorator': 'FormItem',
                 'x-component': 'PluginPermissions',
-                'x-component-props': { onSaved: update },
+                'x-component-props': { onSaved: (notify?: boolean) => update(undefined, notify) },
                 'x-visible': '{{pm}}',
               },
             },

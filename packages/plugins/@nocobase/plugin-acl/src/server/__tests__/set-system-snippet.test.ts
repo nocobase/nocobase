@@ -39,7 +39,7 @@ describe('role system and plugin permissions', () => {
     expect(saved.status).toBe(200);
     expect(new Set(saved.body.data)).toEqual(new Set([...original, '!pm.backups']));
     expect(app.acl.can({ role: roleName, resource: 'backups', action: 'list' })).toBeNull();
-    expect(app.acl.can({ role: roleName, resource: 'backupSettings', action: 'get' })).toBeTruthy();
+    expect(app.acl.can({ role: roleName, resource: 'backupSettings', action: 'get' })).toBeNull();
     const stale = await save({ ...values, add: ['!pm.logger.logger'] });
     expect(stale.status).toBe(409);
     for (const invalid of ['pm', '!pm', '!pm.*', 'pm.users', '!ui.*']) {
