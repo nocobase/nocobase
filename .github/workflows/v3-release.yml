@@ -203,6 +203,10 @@ jobs:
       - name: Sync template version
         run: node ./scripts/sync-template-version.mjs
 
+      # Every package under packages/ is published on the NocoBase 3 version line, 3.0.0 or above (3.0.0-beta.N counts). This checks the versions this release is about to publish, before anything is built, pushed or published; changesets never moves a package to another major line, so a package below 3.0.0 on v3 fails here too. The log lists each package with the fix, which is made on v3 through a pull request. The script comes from the workflow tooling checkout, like the channel rule.
+      - name: Check package versions
+        run: node ../scripts/check-package-versions.mjs --root .
+
       - name: Verify versions actually changed
         id: changed
         run: |

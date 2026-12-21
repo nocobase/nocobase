@@ -243,6 +243,7 @@ describe('creating plugins in an application', () => {
     expect(plugin).toMatchObject({
       private: true,
       name: '@my-app/app-plugin-demo-tools',
+      version: '3.0.0-beta.0',
       peerDependencies: { '@nocobase/app-cli': versions['@nocobase/app-cli'] },
       devDependencies: {
         '@nocobase/app-testing': versions['@nocobase/app-testing'],
