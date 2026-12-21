@@ -1,4 +1,4 @@
-import type ts from 'typescript6';
+import type { HookPosition } from './hook-source.js';
 import { MAIN_CONNECTION } from '../../shared/definition/access.js';
 import {
   hookRestriction,
@@ -39,23 +39,11 @@ export function inspectHookSource(
   let event: { moment: string };
   const add = (
     code: ApprovalProblemCode,
-    node: ts.Node,
+    node: HookPosition,
     message: string,
     level: ApprovalProblem['level'] = 'error',
   ) => {
-    const tree = node.getSourceFile();
-    const { line, character } = tree.getLineAndCharacterOfPosition(
-      node.getStart(tree),
-    );
-    problems.push({
-      file: tree.fileName,
-      line: line + 1,
-      column: character + 1,
-      level,
-      code,
-      message,
-      params: event,
-    });
+    problems.push({ ...node, level, code, message, params: event });
   };
 
   for (const [name, entry] of sources) {
@@ -161,13 +149,12 @@ export async function checkHookData(
   for (const { calls } of sources.values())
     for (const { access, node } of calls) {
       const { connection, collection, operations, viaOutbox } = access;
-      const file = node.getSourceFile();
+
       const report = (reason: string) =>
         problems.push({
           level: 'error',
-          file: file.fileName,
-          line:
-            file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+          file: node.file,
+          line: node.line,
           code: 'HOOKS_DATA_NOT_ALLOWED',
           message: connection + '.' + collection + ': ' + reason,
         });
@@ -179,9 +166,8 @@ export async function checkHookData(
       if (connection !== MAIN_CONNECTION && !connectionAdapter) {
         problems.push({
           level: 'error',
-          file: file.fileName,
-          line:
-            file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1,
+          file: node.file,
+          line: node.line,
           code: 'FEATURE_UNAVAILABLE',
           message: `The installed plugins do not provide the external connection "${connection}".`,
         });

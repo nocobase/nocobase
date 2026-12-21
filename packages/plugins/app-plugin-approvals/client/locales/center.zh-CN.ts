@@ -360,6 +360,8 @@ const centerZhCN: typeof center = {
     VERSION_ACTIVE:
       'Agent 不能修改正在使用的版本。请选择复制、切换版本或停用审批。',
     VERSION_FROZEN: '此版本已冻结。复制版本后可继续编辑。',
+    rebuildApproval:
+      '请将此审批流放回代码仓库并重新构建应用，然后再启用该版本。',
     DEFINITION_INVALID: '校验失败，请查看该版本的诊断信息。',
     formChanged: '审批定义已变更。刷新后将保留仍可填写且类型相同的字段。',
     refreshForm: '刷新表单',

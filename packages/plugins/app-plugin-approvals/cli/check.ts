@@ -122,8 +122,19 @@ export default class ApprovalFlowsCheck extends AppCommand {
           code: 'INVALID_USAGE',
           exit: 2,
         });
+      const { readBuildManifest } =
+        await import('../server/definitions/manifest.js');
+      const { restoreHooks } = await import('../server/code/hooks.js');
+      const manifest = await readBuildManifest(
+        path.join(this.rootDir, 'approvals'),
+      );
       for (const found of directories) {
         const pkg = await readApprovalPackage(found);
+        restoreHooks(
+          pkg.files,
+          manifest?.approvals?.find((entry) => entry.key === pkg.key)
+            ?.compiledHooks,
+        );
         const pages = pagesFor ? await pagesFor(pkg) : [];
         const problems = await inspect(pkg, pages.length === 0);
         entries.push({

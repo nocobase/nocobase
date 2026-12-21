@@ -26,6 +26,7 @@ describe('@nocobase/app-plugin-approvals migrations', () => {
     const loaded = await validateMigrations(migrationsDirectory);
     expect(loaded.map((migration) => migration.name)).toEqual([
       '202612170001_approvals_create_collections',
+      '202612200001_approval_version_hooks',
     ]);
   });
 });
@@ -54,5 +55,18 @@ describeMigration('202612170001_approvals_create_collections', {
     const effects = expectCollection(COLLECTIONS.effectRuns);
     await effects.toHaveField('payload');
     await effects.not.toHaveField('receiptCleanedAt');
+  },
+});
+
+describeMigration('202612200001_approval_version_hooks', {
+  sources: migrations,
+  up: async ({ expectCollection }) => {
+    await expectCollection(COLLECTIONS.versions).toHaveField('compiledHooks');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection(COLLECTIONS.versions).not.toHaveField(
+      'compiledHooks',
+    );
+    await expectCollection(COLLECTIONS.versions).toHaveField('files');
   },
 });

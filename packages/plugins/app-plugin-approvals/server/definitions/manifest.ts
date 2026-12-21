@@ -9,7 +9,13 @@ import { definitionHash, versionFiles } from './env.js';
 interface BuildManifest {
   readonly commit?: string | undefined;
   readonly builtAt?: string | undefined;
-  readonly approvals?: readonly { key: string; hash: string }[] | undefined;
+  readonly approvals?:
+    | readonly {
+        key: string;
+        hash: string;
+        compiledHooks?: string | undefined;
+      }[]
+    | undefined;
 }
 
 const manifestSchema: z.ZodType<BuildManifest> = z.object({
@@ -20,6 +26,7 @@ const manifestSchema: z.ZodType<BuildManifest> = z.object({
       z.object({
         key: z.string().regex(APPROVAL_KEY_PATTERN),
         hash: z.string(),
+        compiledHooks: z.string().optional(),
       }),
     )
     .optional(),

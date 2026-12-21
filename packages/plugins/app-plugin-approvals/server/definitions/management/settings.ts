@@ -17,6 +17,7 @@ import { ApprovalFlowsError } from '../../errors.js';
 import { type SettingsRow, lockFlow, type VersionRow } from '../service.js';
 import { type ManagementContext, type ManagementActor, iso } from './shared.js';
 import { settingsRow } from './rows.js';
+import { isHookFile } from '../../code/hooks.js';
 import { validateExecutable } from './editor.js';
 
 export async function settings(
@@ -89,8 +90,14 @@ export async function patchSettings(
           `Approval "${key}" requires a validated current version. Enable the version first.`,
           { key },
         );
-      if (!current.firstUsedAt)
-        await validateExecutable(ctx, key, current.files, current.env);
+      if (!current.firstUsedAt || Object.keys(current.files).some(isHookFile))
+        await validateExecutable(
+          ctx,
+          key,
+          current.files,
+          current.env,
+          current.compiledHooks,
+        );
       validated = current;
     }
     await ctx.db().transaction(async (tx) => {

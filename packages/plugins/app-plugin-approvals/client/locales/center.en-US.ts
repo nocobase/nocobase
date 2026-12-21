@@ -374,6 +374,8 @@ const messages = {
     VERSION_ACTIVE:
       'The Agent cannot edit the active version. Choose whether to copy it, switch versions or disable the approval.',
     VERSION_FROZEN: 'This version is frozen. Copy it to continue editing.',
+    rebuildApproval:
+      'Restore this approval to the repository and rebuild the application before enabling this version.',
     DEFINITION_INVALID: 'Validation failed. Review the version’s diagnostics.',
     formChanged:
       'The approval definition changed. Refresh to keep compatible editable fields.',

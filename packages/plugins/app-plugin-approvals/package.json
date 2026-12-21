@@ -290,17 +290,18 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
+    "@babel/parser": "catalog:",
     "@jitl/quickjs-wasmfile-release-asyncify": "catalog:",
     "@jitl/quickjs-wasmfile-release-sync": "catalog:",
     "ajv": "catalog:",
     "esbuild": "catalog:",
     "hono": "catalog:",
     "quickjs-emscripten-core": "catalog:",
-    "typescript6": "npm:typescript@6.0.3",
     "yaml": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@nocobase/dev-config": "workspace:*",
     "@base-ui/react": "catalog:",
     "@nocobase/app-cli": "workspace:^",
     "@nocobase/app-client": "workspace:^",
@@ -327,6 +328,8 @@
     "react-router": "^7.0.0"
   },
   "devDependencies": {
+    "@babel/types": "catalog:",
+    "typescript6": "catalog:",
     "@base-ui/react": "catalog:",
     "@nocobase/app-plugin-authentication": "workspace:*",
     "@nocobase/app-plugin-notification": "workspace:*",
@@ -358,6 +361,9 @@
     "vitest": "catalog:"
   },
   "peerDependenciesMeta": {
+    "@nocobase/dev-config": {
+      "optional": true
+    },
     "@nocobase/app-plugin-concurrency": {
       "optional": true
     },

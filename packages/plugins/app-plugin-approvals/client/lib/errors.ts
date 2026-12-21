@@ -98,6 +98,11 @@ export function errorMessage(
   if (isNetworkError(error) && errorStatus(error) !== 500)
     return t('center.errors.network');
   const reason = errorReason(error);
+  if (
+    reason === 'DEFINITION_INVALID' &&
+    errorMetadata(error)['rebuild'] === true
+  )
+    return t('center.errors.rebuildApproval');
   if (reason === 'HOOK_FAILED') {
     const metadata = errorMetadata(error);
     return t(

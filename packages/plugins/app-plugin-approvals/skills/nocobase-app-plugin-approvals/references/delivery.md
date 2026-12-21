@@ -12,4 +12,6 @@ Use this procedure for applications that ship approval sources. An application w
 
 ## Building from workspace sources
 
-If the production install requests a package named `typescript6` from npm, check the generated `dist/package.json`. A source workspace that vendors plugins can lose the npm alias when it pins installed versions. In the application's `pnpm-workspace.yaml`, add `typescript6: npm:typescript@6.0.3` under `overrides`, matching the alias and version in that workspace's catalog. Rebuild with the script above. Never edit the generated package or restore declarations by hand in the archive.
+Install development dependencies before building. The build uses TypeScript 6 from `@nocobase/dev-config` and the application’s registered function signatures. Rebuild after changing signatures. The Community archive should contain checked scripts in `dist/approvals/manifest.json` for approvals with hooks and omit the `typescript6` package. Verify the delivered manifest with `approvals verify` before deployment.
+
+Existing running versions keep executing after upgrade. If activation requests a rebuild, restore the matching version’s files under `approvals/<key>/`, rebuild and redeploy. No database precheck is needed to generate these artifacts. Pro supplies its own TypeScript runtime for online editing and activation.

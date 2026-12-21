@@ -203,6 +203,11 @@ export class ApprovalPackages {
             'Definition hash or approval key differs from manifest.json. Redeploy the verified archive.',
             { key },
           );
+        const artifact = approvals?.find(
+          (entry) => entry.key === key,
+        )?.compiledHooks;
+        if (artifact)
+          (await import('../code/hooks.js')).restoreHooks(pkg.files, artifact);
         results.push(
           await this.options.definitions.importPackage(pkg, {
             ...rest,
