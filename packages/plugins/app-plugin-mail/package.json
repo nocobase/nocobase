@@ -83,7 +83,7 @@
     "!dist/client/**/*.js.map"
   ],
   "nocobase": {
-    "pluginPolicy": "preinstall-and-enable",
+    "pluginPolicy": "preinstall-only",
     "title": {
       "en-US": "Mailboxes",
       "zh-CN": "邮箱"

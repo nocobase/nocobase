@@ -6855,9 +6855,6 @@ importers:
       '@nocobase/app-plugin-i18n':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-i18n
-      '@nocobase/app-plugin-mail':
-        specifier: workspace:*
-        version: link:../../plugins/app-plugin-mail
       '@nocobase/app-plugin-message-broker':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-message-broker
@@ -6973,6 +6970,9 @@ importers:
       '@nocobase/app-plugin-knowledge':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-knowledge
+      '@nocobase/app-plugin-mail':
+        specifier: workspace:*
+        version: link:../../plugins/app-plugin-mail
       '@nocobase/app-plugin-table-views':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-table-views

@@ -69,7 +69,7 @@ function: Sign-in and account recovery
   {
     "key": "access.member-navigation",
     "title": "An ordinary member sees only the pages their roles allow",
-    "expected": "A new member who holds only the built-in member role sees the pages that need only a sign-in, such as the home page, Chat, the inbox and Personal settings, but no System settings entries: Users, Permission management, Data rules, Authentication, API keys, Plugins, Database Explorer, File storage, Notifications, Mail settings, Schedules and the AI settings pages are absent, and /settings shows its empty state. The root administrator sees every one of these entries.",
+    "expected": "A new member who holds only the built-in member role sees the pages that need only a sign-in, such as the home page, Chat, the inbox and Personal settings, but no System settings entries: Users, Permission management, Data rules, Authentication, API keys, Plugins, Database Explorer, File storage, Notifications, Schedules and the AI settings pages are absent, and /settings shows its empty state. The root administrator sees every one of these entries.",
     "permission": true
   },
   {
