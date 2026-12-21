@@ -73,10 +73,15 @@ describe('Departments & members', () => {
     // Several assignments are listed in one row, the primary first.
     expect(within(riley).getByText('Operations/Legal Affairs')).toBeTruthy();
     expect(screen.getByText('People: 60')).toBeTruthy();
+    expect(scope().textContent).toBe('Everyone');
 
     await userEvent.click(screen.getByRole('button', { name: /^Unassigned/ }));
     await waitFor(() => expect(screen.getByText('People: 2')).toBeTruthy());
     expect(within(await table()).getByText('Yael Boyd')).toBeTruthy();
+    // The toolbar names the filtered scope, so the list is never labelled as everyone.
+    expect(scope().textContent).toBe('Unassigned');
+    await userEvent.click(screen.getByRole('button', { name: /^Assigned/ }));
+    await waitFor(() => expect(scope().textContent).toBe('Assigned'));
 
     await userEvent.click(
       screen.getByRole('treeitem', { name: 'Research & Development' }),
@@ -641,6 +646,49 @@ describe('Departments & members', () => {
       expect(
         within(screen.getByRole('list', { name: 'Members' })).getByText(
           'Additional',
+        ),
+      ).toBeTruthy();
+    });
+    it('keeps naming Unassigned while a search finds nothing and after clearing it', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      await renderDepartmentPage(`${MEMBERS}?assignment=unassigned`);
+      const bar = () =>
+        screen.getByRole('button', { name: 'Switch department' });
+      await waitFor(() =>
+        expect(
+          within(screen.getByRole('list', { name: 'Members' })).getByText(
+            'Yael Boyd',
+          ),
+        ).toBeTruthy(),
+      );
+      expect(bar().textContent).toBe('Unassigned');
+      await userEvent.type(
+        screen.getByLabelText('Search departments, names or usernames'),
+        'nobody-matches',
+      );
+      expect(
+        await screen.findByText('No matching departments or people'),
+      ).toBeTruthy();
+      // The filter buttons are hidden while searching; the bar still names the scope the message keeps.
+      expect(screen.queryByRole('button', { name: /^Unassigned/ })).toBeNull();
+      expect(bar().textContent).toBe('Unassigned');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Clear search' }),
+      );
+      expect(bar().textContent).toBe('Unassigned');
+      expect(
+        screen
+          .getByRole('button', { name: /^Unassigned/ })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(
+        within(screen.getByRole('list', { name: 'Members' })).getByText(
+          'Yael Boyd',
         ),
       ).toBeTruthy();
     });

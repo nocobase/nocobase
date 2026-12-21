@@ -223,7 +223,10 @@ export function MembersView(): ReactElement {
       ? (selectedDepartment?.name ?? '')
       : selection.kind === 'person'
         ? selection.name
-        : t('tree.allPeople');
+        : list.assignment === 'all'
+          ? t('tree.allPeople')
+          : // Assigned or Unassigned under Everyone: the list shows only those people, so the scope says so.
+            t(`members.filter.${list.assignment}`);
   const ScopeIcon =
     selection.kind === 'department'
       ? Building2Icon
