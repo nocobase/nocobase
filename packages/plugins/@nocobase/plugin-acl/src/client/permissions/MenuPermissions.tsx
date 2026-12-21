@@ -17,7 +17,7 @@ import {
   useCompile,
   useRequest,
 } from '@nocobase/client';
-import { useLatest, useMemoizedFn } from 'ahooks';
+import { useLatest, useMemoizedFn, useUnmountedRef } from 'ahooks';
 import { Checkbox, message, Table, TableProps } from 'antd';
 import { uniq } from 'lodash';
 import React, { createContext, FC, useContext, useEffect, useMemo, useState } from 'react';
@@ -178,6 +178,9 @@ export const MenuPermissions: React.FC<{
   const allChecked = allIDList.length > 0 && allIDList.every((id) => selected.has(id));
   const disabled = unavailable || loading || !!error || !allIDList.length;
   const { refresh: refreshDesktopRoutes } = useAllAccessDesktopRoutes();
+  const currentRole = useLatest(role);
+  const unmounted = useUnmountedRef();
+  const rowEdits = React.useRef(new Map<string, { pending: number; failed: boolean }>()).current;
 
   const handleChange = async (checked: boolean, menuItem: MenuItem) => {
     let nextIds: number[];
@@ -226,6 +229,9 @@ export const MenuPermissions: React.FC<{
       values = uniq(shouldAdd).filter((id) => !IDList.includes(id));
     }
 
+    const edits = rowEdits.get(role.name) ?? { pending: 0, failed: false };
+    rowEdits.set(role.name, edits);
+    edits.pending++;
     setIDList(nextIds);
     try {
       if (checked) {
@@ -234,16 +240,25 @@ export const MenuPermissions: React.FC<{
         await resource.add({ values });
       }
     } catch {
-      // Roll back only this edit. Reload in case the server saved it before the response failed.
-      setIDList((current) => (current === nextIds ? IDList : current));
-      refresh();
+      edits.failed = true;
+      if (!unmounted.current && currentRole.current?.name === role.name) {
+        setIDList((current) => (current === nextIds ? IDList : current));
+      }
       return;
+    } finally {
+      // An earlier failure must not reload a snapshot that predates a later write.
+      edits.pending--;
+      if (edits.pending === 0) {
+        rowEdits.delete(role.name);
+        if (edits.failed && !unmounted.current && currentRole.current?.name === role.name) {
+          refresh();
+        }
+      }
     }
     refreshDesktopRoutes();
     message.success(t('Saved successfully'));
   };
 
-  const currentRole = useLatest(role);
   const update = useMemoizedFn(async (name: string, allowNewMenu: boolean) => {
     await api.resource('roles').update({
       filterByTk: name,
