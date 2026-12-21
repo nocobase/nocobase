@@ -42,14 +42,18 @@ async function createAppWithInstalledPlugin({
   client = true,
   server = true,
   skills = true,
+  cli = false,
   pluginName = 'audit-log',
   pluginPolicy,
+  deprecatedEntries,
 }: {
   client?: boolean;
   server?: boolean;
+  cli?: boolean;
   skills?: boolean;
   pluginName?: string;
   pluginPolicy?: string;
+  deprecatedEntries?: string[];
 } = {}): Promise<string> {
   const appRoot = await mkdtemp(
     path.join(os.tmpdir(), 'nb3-register-command-'),
@@ -85,8 +89,18 @@ async function createAppWithInstalledPlugin({
         exports: {
           ...(client ? { './client': './client/index.js' } : {}),
           ...(server ? { './server': './server/index.js' } : {}),
+          ...(cli ? { './cli': './cli/index.js' } : {}),
         },
-        ...(pluginPolicy === undefined ? {} : { nocobase: { pluginPolicy } }),
+        ...(pluginPolicy === undefined && deprecatedEntries === undefined
+          ? {}
+          : {
+              nocobase: {
+                ...(pluginPolicy === undefined ? {} : { pluginPolicy }),
+                ...(deprecatedEntries === undefined
+                  ? {}
+                  : { deprecatedEntries }),
+              },
+            }),
       },
       null,
       2,
@@ -747,6 +761,86 @@ describe('app plugin register command', () => {
         appRoot,
       ],
     });
+  });
+
+  it('neither writes nor requires a deprecated entry, and accepts an application that still registers it', async () => {
+    const appRoot = await createAppWithInstalledPlugin({
+      cli: true,
+      deprecatedEntries: ['cli'],
+    });
+    const cliPluginsPath = path.join(appRoot, 'cli', 'plugins.ts');
+    const registered = await runCommand(config, 'plugin:register', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+    ]);
+    expect(registered.stdout).toContain(
+      "cli/plugins.ts: skipped, this plugin's entry is deprecated",
+    );
+    expect(existsSync(cliPluginsPath)).toBe(false);
+
+    const inspect = async () =>
+      (
+        JSON.parse(
+          (
+            await runCommand(config, 'plugin:inspect', [
+              'audit-log',
+              '--dir',
+              appRoot,
+              '--json',
+            ])
+          ).stdout,
+        ) as {
+          result: {
+            state: string;
+            consistent: boolean;
+            issues: unknown[];
+            plugin: { deprecatedEntries: string[] };
+            composition: { cli: { registered: boolean } };
+          };
+        }
+      ).result;
+    expect(await inspect()).toMatchObject({
+      state: 'registered',
+      issues: [],
+      plugin: { deprecatedEntries: ['cli'] },
+      composition: { cli: { registered: false } },
+    });
+
+    // An application that registered the entry before it was deprecated keeps it and stays consistent.
+    const manifestPath = path.join(
+      appRoot,
+      'node_modules',
+      '@nocobase',
+      'app-plugin-audit-log',
+      'package.json',
+    );
+    const manifest = await readFile(manifestPath, 'utf8');
+    const legacy = JSON.parse(manifest) as { nocobase?: unknown };
+    delete legacy.nocobase;
+    await writeFile(manifestPath, JSON.stringify(legacy));
+    await runCommand(config, 'plugin:register', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+    ]);
+    await writeFile(manifestPath, manifest);
+    const legacyCliPlugins = await readFile(cliPluginsPath, 'utf8');
+    expect(legacyCliPlugins).toContain('@nocobase/app-plugin-audit-log/cli');
+    expect(await inspect()).toMatchObject({
+      state: 'registered',
+      issues: [],
+      composition: { cli: { registered: true } },
+    });
+    await runCommand(config, 'plugin:register', [
+      'audit-log',
+      '--dir',
+      appRoot,
+      '--no-install',
+    ]);
+    expect(await readFile(cliPluginsPath, 'utf8')).toBe(legacyCliPlugins);
   });
 
   it('reports a Skills-only plugin in dependencies as registered', async () => {

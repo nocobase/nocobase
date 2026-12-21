@@ -15,12 +15,14 @@ import {
   hasClientPluginEntry,
   hasServerPluginEntry,
   pluginPackageName,
+  readDeprecatedPluginEntries,
 } from '../../lib/plugin-registration.ts';
 import { classifyPluginError } from '../../lib/plugin-json.ts';
 import {
   classifyPluginRegistration,
   listCliPluginRegistrations,
   type PluginRegistrationIssueCode,
+  type PluginRegistrationSurface,
 } from '@nocobase/app-server/plugins';
 import {
   createServerPluginsEditor,
@@ -73,6 +75,8 @@ export interface PluginInspectResult {
       readonly serverPlugin: boolean;
       readonly cli: boolean;
     };
+    /** The exported entries the plugin declares deprecated; none of them has to be registered. */
+    readonly deprecatedEntries: readonly PluginRegistrationSurface[];
   };
   readonly dependency: {
     readonly field: 'dependencies' | 'devDependencies' | undefined;
@@ -198,6 +202,9 @@ async function inspectPlugin(
   const cliExport = pluginDirectory
     ? await hasCliPluginEntry(pluginDirectory)
     : false;
+  const deprecatedEntries = pluginDirectory
+    ? await readDeprecatedPluginEntries(pluginDirectory)
+    : [];
   const client = await inspectComposition(appRoot, packageName, 'client');
   const server = await inspectComposition(appRoot, packageName, 'server');
   const cli = await inspectComposition(appRoot, packageName, 'cli');
@@ -211,6 +218,7 @@ async function inspectPlugin(
       server: server.registered,
       cli: cli.registered,
     },
+    deprecatedEntries,
   });
   const { enabled, skillsOnly } = registration;
   const issues: PluginInspectIssue[] = registration.issues.map(
@@ -260,6 +268,7 @@ async function inspectPlugin(
         serverPlugin: serverExport,
         cli: cliExport,
       },
+      deprecatedEntries,
     },
     dependency: { field: dependencyField, range: dependencyRange },
     state:

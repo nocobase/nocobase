@@ -55,11 +55,14 @@ export function policyErrors(plugin, template, registrations) {
     );
   }
   const enabled = policy === 'preinstall-and-enable';
+  const deprecated = Array.isArray(plugin.nocobase?.deprecatedEntries)
+    ? plugin.nocobase.deprecatedEntries
+    : [];
   let hasEntry = false;
   for (const [side, packages] of Object.entries(registrations)) {
-    // The deprecated sync command remains exported only for older applications.
+    // A deprecated entry remains exported only for older applications that still register it.
     const providesEntry =
-      !(side === 'cli' && plugin.name === scheduler) &&
+      !deprecated.includes(side) &&
       Object.hasOwn(plugin.exports ?? {}, './' + side);
     hasEntry ||= providesEntry;
     const required = enabled && providesEntry;

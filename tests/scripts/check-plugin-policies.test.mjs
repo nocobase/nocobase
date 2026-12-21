@@ -6,7 +6,7 @@ import {
 } from '../../scripts/check-plugin-policies.mjs';
 
 const name = '@nocobase/app-plugin-knowledge';
-function check(policy, sections, registered = []) {
+function check(policy, sections, registered = [], extra = {}) {
   const template = Object.fromEntries(
     sections.map((key) => [key, { [name]: 'workspace:*' }]),
   );
@@ -19,8 +19,9 @@ function check(policy, sections, registered = []) {
   return policyErrors(
     {
       name,
-      exports: { './server': {}, './client': {} },
+      exports: { './server': {}, './client': {}, ...extra.exports },
       nocobase: {
+        ...extra.nocobase,
         pluginPolicy: policy,
         title: { 'en-US': 'Knowledge', 'zh-CN': '知识库' },
         description: { 'en-US': 'Search documents', 'zh-CN': '搜索文档' },
@@ -59,6 +60,37 @@ test('enabled plugins require their exported entry points and a runtime dependen
   assert.equal(
     check('preinstall-and-enable', [], ['server', 'client']).length,
     1,
+  );
+});
+
+test('enabled plugins need no registration for a deprecated entry and must not add one', () => {
+  const deprecatedCli = {
+    exports: { './cli': {} },
+    nocobase: { deprecatedEntries: ['cli'] },
+  };
+  assert.deepEqual(
+    check(
+      'preinstall-and-enable',
+      ['dependencies'],
+      ['server', 'client'],
+      deprecatedCli,
+    ),
+    [],
+  );
+  assert.match(
+    check(
+      'preinstall-and-enable',
+      ['dependencies'],
+      ['server', 'client', 'cli'],
+      deprecatedCli,
+    )[0],
+    /unexpected registration in Default cli/,
+  );
+  assert.match(
+    check('preinstall-and-enable', ['dependencies'], ['server', 'client'], {
+      exports: { './cli': {} },
+    })[0],
+    /missing registration in Default cli/,
   );
 });
 

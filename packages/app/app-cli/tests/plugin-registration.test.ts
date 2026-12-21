@@ -294,6 +294,58 @@ describe('planPluginRegistration', () => {
     expect(removal.cliPluginsChanged).toBe(true);
   });
 
+  it('never writes a deprecated entry and keeps an existing registration of it', async () => {
+    const packageName = '@nocobase/app-plugin-custom';
+    const appRoot = await createApp();
+    const pluginDirectory = await createPlugin(appRoot, packageName);
+    const manifestPath = path.join(pluginDirectory, 'package.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    manifest.exports['./cli'] = './cli/index.js';
+    manifest.nocobase = { deprecatedEntries: ['cli'] };
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    const plan = await planPluginRegistration({
+      appRoot,
+      packageName,
+      pluginDirectory,
+      dependencyRange: 'workspace:*',
+    });
+    expect(plan.serverPluginsText).toContain(`${packageName}/server`);
+    expect(plan.cliPluginsChanged).toBe(false);
+    expect(plan.cliPluginsText).toBeUndefined();
+    expect(plan.skippedCliEntry).toBe('deprecated');
+
+    // An application registered it before the entry was deprecated: registering again leaves that line alone.
+    await writeFile(
+      manifestPath,
+      JSON.stringify({ ...manifest, nocobase: {} }),
+    );
+    await applyPluginRegistration(
+      appRoot,
+      await planPluginRegistration({
+        appRoot,
+        packageName,
+        pluginDirectory,
+        dependencyRange: 'workspace:*',
+      }),
+    );
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    const cliPlugins = await readFile(
+      path.join(appRoot, 'cli', 'plugins.ts'),
+      'utf8',
+    );
+    expect(cliPlugins).toContain(`${packageName}/cli`);
+    const again = await planPluginRegistration({
+      appRoot,
+      packageName,
+      pluginDirectory,
+      dependencyRange: 'workspace:*',
+    });
+    expect(again.changed).toBe(false);
+    expect(
+      await readFile(path.join(appRoot, 'cli', 'plugins.ts'), 'utf8'),
+    ).toBe(cliPlugins);
+  });
+
   it('records the dependency, the registration, and the client entry', async () => {
     const appRoot = await createApp();
     const pluginDirectory = await createPlugin(

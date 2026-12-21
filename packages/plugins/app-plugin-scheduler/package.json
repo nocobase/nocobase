@@ -10,6 +10,9 @@
   },
   "nocobase": {
     "pluginPolicy": "preinstall-and-enable",
+    "deprecatedEntries": [
+      "cli"
+    ],
     "title": {
       "en-US": "Scheduled jobs",
       "zh-CN": "定时任务"

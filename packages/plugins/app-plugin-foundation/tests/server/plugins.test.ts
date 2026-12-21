@@ -567,6 +567,35 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
     ]);
   });
 
+  it('does not require an entry the plugin declares deprecated, whether or not the application still registers it', async () => {
+    const scheduler = '@nocobase/app-plugin-scheduler';
+    const installed = [
+      {
+        name: scheduler,
+        entries: ['client', 'server', 'cli'] as const,
+        nocobase: { deprecatedEntries: ['cli'] },
+      },
+    ];
+    for (const cli of [
+      { plugins: [] },
+      { plugins: [scheduler] },
+      { deployed: true, plugins: [] },
+    ]) {
+      const plugins = await catalog(
+        { dependencies: [scheduler], installed, cli },
+        [scheduler],
+      );
+      expect((await plugins.list([scheduler])).data).toMatchObject([
+        {
+          enabled: true,
+          state: 'registered',
+          issues: [],
+          unregisteredEntries: [],
+        },
+      ]);
+    }
+  });
+
   it('lists the application files that would still import a plugin once its registration is removed', async () => {
     const plugins = await catalog(
       {
