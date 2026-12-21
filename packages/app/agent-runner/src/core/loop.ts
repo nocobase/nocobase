@@ -37,6 +37,7 @@ import { rm } from 'node:fs/promises';
 
 import type { AgentAdapter } from '../agent/adapters/types.ts';
 import { detectionEnv, providedNames } from '../agent/env.ts';
+import { forgetHostToolProbes, probeHostTools } from '../agent/host-cli.ts';
 import type { loadAdapters } from '../agent/adapters/registry.ts';
 import { minFreeBytes, type FreeSpace } from '../lib/size.ts';
 import {
@@ -897,6 +898,10 @@ export class RunnerDaemon {
           : workspaceDisk(sampledDisk, threshold);
       const policy = await this.policyOf(link);
       const { variables, tools } = await this.environmentOf(link);
+      // Stat calls only once each CLI's `--version` is known (host-cli.ts); never fails the heartbeat.
+      const hostTools = await probeHostTools(this.options.paths.home).catch(
+        () => undefined,
+      );
       const response = await link.client.post(
         RUNNER_ROUTES.heartbeat,
         {
@@ -910,6 +915,7 @@ export class RunnerDaemon {
           ...(policy.policy.reported ? { policy: policy.policy.reported } : {}),
           variables,
           tools,
+          ...(hostTools === undefined ? {} : { hostTools }),
           active: runs.map((run) => ({
             runId: run.runId,
             pid: run.pid,
@@ -1032,6 +1038,7 @@ export class RunnerDaemon {
       }
       if (response.detectTools) {
         (await link.detection?.capabilities)?.invalidate();
+        await forgetHostToolProbes(this.options.paths.home);
       }
       link.workspaceReporting = response.workspaces;
       const { upgrade, npmUpgrade } = response;
