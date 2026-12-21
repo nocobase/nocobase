@@ -10,7 +10,7 @@
 import type { BelongsToManyRepository } from '@nocobase/database';
 import { createMockServer, MockServer } from '@nocobase/test';
 
-describe('roles:setSystemSnippet', () => {
+describe('role system and plugin permissions', () => {
   let app: MockServer;
   let adminAgent: ReturnType<MockServer['agent']>;
   const roleName = 'snippet-regression';
@@ -30,6 +30,35 @@ describe('roles:setSystemSnippet', () => {
   async function readSnippets() {
     return (await app.db.getRepository('roles').findOne({ filterByTk: roleName })).get('snippets') as string[];
   }
+
+  it('changes plugin exclusions atomically and rejects a stale or invalid edit', async () => {
+    const save = (values: unknown) =>
+      adminAgent.resource('roles').setPluginPermissions({ filterByTk: roleName, values });
+    const values = { add: ['!pm.backups'], remove: [], expected: ['!pm.v1-only'] };
+    const saved = await save(values);
+    expect(saved.status).toBe(200);
+    expect(new Set(saved.body.data)).toEqual(new Set([...original, '!pm.backups']));
+    expect(app.acl.can({ role: roleName, resource: 'backups', action: 'list' })).toBeNull();
+    expect(app.acl.can({ role: roleName, resource: 'backupSettings', action: 'get' })).toBeNull();
+    const stale = await save({ ...values, add: ['!pm.logger.logger'] });
+    expect(stale.status).toBe(409);
+    for (const invalid of ['pm', '!pm', '!pm.*', 'pm.users', '!ui.*']) {
+      expect((await save({ ...values, add: [invalid] })).status).toBe(400);
+    }
+    const user = await app.db.getRepository('users').create({ values: { roles: ['member'] } });
+    const other = await app.agent().login(user);
+    expect((await other.resource('roles').setPluginPermissions({ filterByTk: roleName, values })).status).toBe(403);
+    expect(new Set(await readSnippets())).toEqual(new Set([...original, '!pm.backups']));
+    const switched = await save({
+      add: ['!pm.backups.settings'],
+      remove: ['!pm.backups'],
+      expected: ['!pm.v1-only', '!pm.backups'],
+    });
+    expect(switched.status).toBe(200);
+    expect(new Set(await readSnippets())).toEqual(new Set([...original, '!pm.backups.settings']));
+    expect(app.acl.can({ role: roleName, resource: 'backups', action: 'list' })).toBeTruthy();
+    expect(app.acl.can({ role: roleName, resource: 'backupSettings', action: 'get' })).toBeNull();
+  });
 
   it('preserves current plugin permissions and v1 routes when changing a system switch repeatedly', async () => {
     const page = await app.db

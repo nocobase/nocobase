@@ -77,7 +77,7 @@ describe('PluginBackupsClientV2', () => {
         menuKey: 'backups',
         key: 'list',
         title: 'Backup list',
-        aclSnippet: 'pm.backups',
+        aclSnippet: 'pm.backups.list',
         componentLoader: expect.any(Function),
       }),
     );

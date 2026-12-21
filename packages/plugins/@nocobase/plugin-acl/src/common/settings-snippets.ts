@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { defineCollection } from '@nocobase/database';
-import aiContextDatasource from '../../collections/ai-context-datasource';
-
-export default defineCollection(aiContextDatasource);
+export const systemSnippets = ['ui.*', 'pm', 'pm.*', 'app'];
+export function enabledSystemSnippets(rules: readonly string[] = []) {
+  return systemSnippets.filter((key) => rules.includes(key) && !rules.includes('!' + key));
+}

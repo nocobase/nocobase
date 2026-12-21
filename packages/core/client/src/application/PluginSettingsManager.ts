@@ -195,9 +195,19 @@ export class PluginSettingsManager {
    * @param {string} name settings 名称
    * @returns {boolean} 是否允许
    */
-  hasAuth(name: string) {
+  hasAuth(name: string): boolean {
     if (this.aclSnippets.includes(`!${this.getAclSnippet('*')}`)) return false;
-    return this.aclSnippets.includes(`!${this.getAclSnippet(name)}`) === false;
+    const snippet = this.getAclSnippet(name);
+    const menu = this.getSetting(name);
+    const allowed = !this.aclSnippets.includes(`!${snippet}`);
+    if (menu?.Component === Outlet && menu.children && !menu.componentLoader && !menu.link) {
+      // A tab container has no destination of its own. The server already applies group restrictions to its tabs.
+      return Object.values(menu.children).some((child: PluginSettingOptions) => {
+        // Preserve the parent check for legacy routes using only implicit permissions.
+        return !child.hidden && (allowed || menu.aclSnippet || child.aclSnippet) && this.has(child.name);
+      });
+    }
+    return allowed;
   }
 
   /**

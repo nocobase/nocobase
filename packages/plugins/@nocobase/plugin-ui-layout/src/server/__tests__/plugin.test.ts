@@ -18,7 +18,15 @@ const ROUTES_MANAGEMENT_ACTIONS = ['desktopRoutes:list'];
 
 const UI_LAYOUT_RUNTIME_FIELDS = ['uid', 'title', 'layoutType', 'routeName', 'routePath', 'authCheck', 'enabled'];
 const UI_LAYOUT_ROLE_PERMISSION_TARGET_FIELDS = ['uid', 'title', 'layoutType', 'routeName', 'enabled'];
-const DESKTOP_ROUTE_ROLE_PERMISSION_TARGET_FIELDS = ['id', 'title', 'hidden', 'parentId', 'options', 'children'];
+const DESKTOP_ROUTE_ROLE_PERMISSION_TARGET_FIELDS = [
+  'id',
+  'title',
+  'type',
+  'hidden',
+  'parentId',
+  'options',
+  'children',
+];
 
 type RelationRecordLike = {
   get: (field: string) => unknown;

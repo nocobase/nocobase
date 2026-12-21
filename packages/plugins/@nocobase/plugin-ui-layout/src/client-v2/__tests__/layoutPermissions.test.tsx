@@ -150,7 +150,7 @@ describe('plugin-ui-layout route permissions', () => {
     await waitFor(() => {
       expect(desktopResource.desktopRoutesList).toHaveBeenCalledWith(
         expect.objectContaining({
-          filter: createDesktopRouteLayoutPermissionFilter(DEFAULT_ADMIN_UI_LAYOUT.uid),
+          layout: DEFAULT_ADMIN_UI_LAYOUT.uid,
         }),
       );
     });
@@ -174,7 +174,7 @@ describe('plugin-ui-layout route permissions', () => {
     await waitFor(() => {
       expect(mobileResource.desktopRoutesList).toHaveBeenCalledWith(
         expect.objectContaining({
-          filter: createDesktopRouteLayoutPermissionFilter(MOBILE_LAYOUT_UID),
+          layout: MOBILE_LAYOUT_UID,
         }),
       );
       expect(mobileResource.roleRoutesList).toHaveBeenCalledWith(
@@ -220,7 +220,7 @@ describe('plugin-ui-layout route permissions', () => {
     await waitFor(() => {
       expect(resource.desktopRoutesList).toHaveBeenCalledWith(
         expect.objectContaining({
-          filter: createDesktopRouteLayoutPermissionFilter(DEFAULT_ADMIN_UI_LAYOUT.uid),
+          layout: DEFAULT_ADMIN_UI_LAYOUT.uid,
         }),
       );
       expect(resource.roleRoutesList).toHaveBeenCalledWith(
@@ -284,7 +284,7 @@ describe('plugin-ui-layout route permissions', () => {
     await waitFor(() => {
       expect(resource.desktopRoutesList).toHaveBeenCalledWith(
         expect.objectContaining({
-          filter: createDesktopRouteLayoutPermissionFilter(MOBILE_LAYOUT_UID),
+          layout: MOBILE_LAYOUT_UID,
         }),
       );
       expect(resource.roleRoutesList).toHaveBeenCalledWith(
@@ -725,7 +725,7 @@ function createRoutePermissionResources(options: RoutePermissionResourceOptions)
   };
   const desktopRoutesList = vi.fn(async (params?: Record<string, unknown>) => ({
     data: {
-      data: getRouteRecords(params?.filter as Record<string, unknown> | undefined),
+      data: getRouteRecords({ 'uiLayouts.uid': params?.layout }),
     },
   }));
   const roleRoutesList = vi.fn(async (params?: Record<string, unknown>) => ({
@@ -761,7 +761,7 @@ function createRoutePermissionResources(options: RoutePermissionResourceOptions)
   const resource = vi.fn((name: string, sourceId?: string) => {
     if (name === 'desktopRoutes') {
       return {
-        list: desktopRoutesList,
+        listRolePermissionTargets: desktopRoutesList,
       };
     }
     if (name === 'roles.desktopRoutes' && sourceId === 'route-member') {

@@ -31,7 +31,7 @@ const UI_LAYOUT_RUNTIME_FIELDS = [
 
 const UI_LAYOUT_ROLE_PERMISSION_TARGET_FIELDS = ['uid', 'title', 'layoutType', 'routeName', 'enabled'] as const;
 
-const DESKTOP_ROUTE_ROLE_PERMISSION_TARGET_FIELDS = ['id', 'title', 'hidden', 'parentId', 'options'] as const;
+const DESKTOP_ROUTE_ROLE_PERMISSION_TARGET_FIELDS = ['id', 'title', 'type', 'hidden', 'parentId', 'options'] as const;
 
 const ROUTES_MANAGEMENT_ACTIONS = ['desktopRoutes:list'];
 

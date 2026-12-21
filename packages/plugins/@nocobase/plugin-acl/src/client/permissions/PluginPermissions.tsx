@@ -8,101 +8,74 @@
  */
 
 import { useAPIClient, useApp, useCompile, useRequest } from '@nocobase/client';
-import { Checkbox, message, Table, TableProps } from 'antd';
-import React, { useContext, useMemo, useState } from 'react';
+import { useLatest, useUnmountedRef } from 'ahooks';
+import { Checkbox, Table, TableProps } from 'antd';
+import React, { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
-import { flatMap } from 'lodash';
 import { useStyles } from './style';
 import { RolesManagerContext } from '../RolesManagerProvider';
-import lodash from 'lodash';
-
-const getParentKeys = (tree, func, path = []) => {
-  if (!tree) return [];
-  for (const data of tree) {
-    path.push(data.key);
-    if (func(data)) return path;
-    if (data.children) {
-      const findChildren = getParentKeys(data.children, func, path);
-      if (findChildren.length) return findChildren;
-    }
-    path.pop();
-  }
-  return [];
-};
-const getChildrenKeys = (data = [], arr = []) => {
-  for (const item of data) {
-    arr.push(item.aclSnippet);
-    if (item.children && item.children.length) getChildrenKeys(item.children, arr);
-  }
-  return arr;
-};
+import {
+  getPluginPermissions,
+  savePluginPermission,
+  type PluginPermissionSelection,
+} from '../../common/plugin-permission-selection';
 
 export const PluginPermissions: React.FC<{
   active: boolean;
-}> = ({ active }) => {
+  onSaved?: (notify?: boolean) => Promise<void>;
+}> = ({ onSaved }) => {
   const app = useApp();
   const { styles } = useStyles();
   const { role } = useContext(RolesManagerContext);
+  const currentRoleName = useLatest(role?.name);
+  const unmounted = useUnmountedRef();
   const api = useAPIClient();
   const compile = useCompile();
-  const settings = app.pluginSettingsManager.getList(false);
-  const allAclSnippets = app.pluginSettingsManager.getAclSnippets();
-  const [snippets, setSnippets] = useState<string[]>(role?.snippets || []);
-  const flatPlugins = useMemo(() => {
-    return flatMap(settings, (item) => {
-      if (item.children) {
-        return [item, ...item.children];
-      } else {
-        return item;
-      }
-    });
-  }, [settings]);
-  const allChecked = useMemo(
-    () => snippets.includes('pm.*') && snippets.every((item) => !item.startsWith('!pm.')),
-    [snippets],
-  );
   const { t } = useTranslation();
-  const { loading, refresh } = useRequest(
-    {
-      resource: 'roles.snippets',
-      resourceOf: role?.name,
-      action: 'list',
-      params: {
-        paginate: false,
-      },
-    },
-    {
-      ready: !!role && active,
-      refreshDeps: [role?.name],
-      manual: true,
-      onSuccess(data) {
-        setSnippets(
-          data?.data.filter((v) => {
-            return flatPlugins.find((k) => v.includes(`!${k.aclSnippet}`) || !v.startsWith('!pm.'));
-          }) || [],
-        );
-      },
-    },
-  );
+  const settings = app.pluginSettingsManager.getList(false).map((item) => {
+    if (item.key !== 'ui-templates' || item.aclSnippet !== 'pm.ui-templates.templates') return item;
+    // Only fold tabs managed by the UI templates switch. Keep independent extensions.
+    const children = item.children?.filter((child) => child.children?.length || child.aclSnippet !== item.aclSnippet);
+    return { ...item, sharedPermission: true, children: children?.length ? children : undefined };
+  });
+  const registered = app.pluginSettingsManager.getAclSnippets();
+  // V2 provides Mobile through UI layout even when Classic has no /m menu. Keep this row out of Classic navigation.
+  const mobilePermission =
+    !registered.includes('pm.mobile') && app.pm?.get('@nocobase/plugin-ui-layout')
+      ? { key: 'mobile', title: t('Mobile', { ns: '@nocobase/plugin-ui-layout' }), aclSnippet: 'pm.mobile' }
+      : null;
+  const items = settings
+    .filter((v) => {
+      return v.isTopLevel !== false && v.aclSnippet !== 'pm';
+    })
+    .map((v) => {
+      // Older migration plugins and extensions can still have independent tab permissions.
+      const sharedTabs =
+        ((v.key === 'routes' && v.aclSnippet === 'pm.routes') ||
+          (v.key === 'migration-manager' && v.aclSnippet === 'pm.migration-manager')) &&
+        v.children?.every((child) => !child.children?.length && child.aclSnippet === v.aclSnippet);
+      if (v.showTabs !== false && !sharedTabs) {
+        return v;
+      }
+      const { children, ...rest } = v;
+      return rest;
+    });
+  const dataSource = mobilePermission ? [...items, mobilePermission] : items;
+  const snippets = role?.snippets ?? [];
+  const { all, rows } = getPluginPermissions(dataSource, snippets);
+  const { loading, refresh } = useRequest(async () => onSaved?.(), { manual: true });
   if (!role) {
     return;
   }
-  const resource = api.resource('roles.snippets', role?.name);
-  const handleChange = async (checked, record) => {
-    const childrenKeys = getChildrenKeys(record?.children, []);
-    const totalKeys = childrenKeys.concat(record.aclSnippet);
-    if (!checked) {
-      await resource.remove({
-        values: totalKeys.map((v) => '!' + v),
-      });
-      refresh();
-    } else {
-      await resource.add({
-        values: totalKeys.map((v) => '!' + v),
-      });
-      refresh();
+  const handleChange = async (selection: PluginPermissionSelection) => {
+    try {
+      await savePluginPermission(api, role.name, snippets, selection);
+    } catch {
+      // The API reports conflicts. Reload the role without a success message.
+      if (!unmounted.current && currentRoleName.current === role.name) await onSaved?.(false);
+      return;
     }
-    message.success(t('Saved successfully'));
+    if (!unmounted.current && currentRoleName.current === role.name) refresh();
   };
   return (
     <Table
@@ -126,43 +99,20 @@ export const PluginPermissions: React.FC<{
             dataIndex: 'accessible',
             title: (
               <>
-                <Checkbox
-                  checked={allChecked}
-                  onChange={async () => {
-                    const values = allAclSnippets.map((v) => '!' + v);
-                    if (!allChecked) {
-                      await resource.remove({
-                        values,
-                      });
-                    } else {
-                      await resource.add({
-                        values,
-                      });
-                    }
-                    refresh();
-                    message.success(t('Saved successfully'));
-                  }}
-                />
+                <Checkbox checked={all.checked} disabled={!all.values.length} onChange={() => handleChange(all)} />
                 {t('Accessible')}
               </>
             ),
             render: (_, record) => {
-              const checked = !snippets.includes('!' + record.aclSnippet);
-              return <Checkbox checked={checked} onChange={() => handleChange(checked, record)} />;
+              const row = rows.get(record.key);
+              return (
+                <Checkbox checked={row.checked} disabled={!row.values.length} onChange={() => handleChange(row)} />
+              );
             },
           },
         ] as TableProps['columns']
       }
-      dataSource={settings
-        .filter((v) => {
-          return v.isTopLevel !== false;
-        })
-        .map((v) => {
-          if (v.showTabs !== false) {
-            return v;
-          }
-          return lodash.omit(v, 'children');
-        })}
+      dataSource={dataSource}
     />
   );
 };

@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import type { Form } from '@formily/core';
 import { fireEvent, render, screen, waitFor, within } from '@nocobase/test/client';
 import { App } from 'antd';
 import React from 'react';
@@ -25,10 +26,6 @@ interface RouteFilter {
     $ne: boolean;
   };
   'uiLayouts.uid'?: string;
-}
-
-interface DesktopRoutesListParams {
-  filter?: RouteFilter;
 }
 
 interface RolesDesktopRoutesListRequest {
@@ -62,6 +59,7 @@ const mocks = vi.hoisted(() => {
     rolesDesktopRoutesRemove: vi.fn(),
     rolesListRequests: [] as RolesDesktopRoutesListRequest[],
     setRole: vi.fn(),
+    updateRole: vi.fn(),
     selectedRoutes: [] as MockRoute[],
   };
 });
@@ -71,7 +69,11 @@ vi.mock('@nocobase/client', async () => {
 
   return {
     css: () => 'menu-permissions-test-table',
-    SchemaComponent: () => <div data-testid="schema-component" />,
+    SchemaComponent: ({ schema }: { schema: { 'x-component-props': { form: Form } } }) => (
+      <button onClick={() => schema['x-component-props'].form.setValuesIn('allowNewMenu', true)}>
+        Allow new routes
+      </button>
+    ),
     useAllAccessDesktopRoutes: () => ({
       refresh: mocks.refreshAllAccessDesktopRoutes,
     }),
@@ -79,7 +81,7 @@ vi.mock('@nocobase/client', async () => {
       resource: (name: string) => {
         if (name === 'desktopRoutes') {
           return {
-            list: mocks.desktopRoutesList,
+            listRolePermissionTargets: mocks.desktopRoutesList,
           };
         }
 
@@ -93,7 +95,7 @@ vi.mock('@nocobase/client', async () => {
 
         if (name === 'roles') {
           return {
-            update: vi.fn(),
+            update: mocks.updateRole,
           };
         }
 
@@ -129,6 +131,7 @@ vi.mock('@nocobase/client', async () => {
         return {
           data,
           loading: false,
+          run: runAsync,
           runAsync,
         };
       }
@@ -179,9 +182,8 @@ describe('MenuPermissions', () => {
     vi.clearAllMocks();
     mocks.rolesListRequests.length = 0;
     mocks.selectedRoutes = [];
-    mocks.desktopRoutesList.mockImplementation(({ filter }) => {
-      const routeList =
-        filter?.['uiLayouts.uid'] === 'admin-layout-model' ? [mocks.adminRoute] : [mocks.adminRoute, mocks.portalRoute];
+    mocks.desktopRoutesList.mockImplementation(({ layout }) => {
+      const routeList = layout === 'admin-layout-model' ? [mocks.adminRoute] : [mocks.adminRoute, mocks.portalRoute];
 
       return Promise.resolve({
         data: {
@@ -191,18 +193,19 @@ describe('MenuPermissions', () => {
     });
   });
 
+  it('only saves the route default, leaving concurrent plugin permission changes intact', async () => {
+    renderMenuPermissions();
+    fireEvent.click(await screen.findByText('Allow new routes'));
+
+    await waitFor(() => expect(mocks.setRole).toHaveBeenCalledWith({ ...role, allowNewMenu: true }));
+    expect(mocks.updateRole).toHaveBeenCalledWith({ filterByTk: role.name, values: { allowNewMenu: true } });
+  });
+
   it('filters desktop route sources by the default admin layout', async () => {
     renderMenuPermissions();
 
     await waitFor(() => {
-      expect(mocks.desktopRoutesList).toHaveBeenCalledWith(
-        expect.objectContaining({
-          filter: {
-            hidden: { $ne: true },
-            'uiLayouts.uid': 'admin-layout-model',
-          },
-        }),
-      );
+      expect(mocks.desktopRoutesList).toHaveBeenCalledWith({ layout: 'admin-layout-model' });
     });
 
     await waitFor(() => {
@@ -230,10 +233,37 @@ describe('MenuPermissions', () => {
     fireEvent.click(screen.getAllByRole('checkbox')[0]);
 
     await waitFor(() => {
-      expect(mocks.rolesDesktopRoutesSet).toHaveBeenCalledWith({
+      expect(mocks.rolesDesktopRoutesAdd).toHaveBeenCalledWith({
         values: [mocks.adminRoute.id],
       });
     });
+  });
+
+  it('disables bulk edits when the candidate list is empty despite existing grants', async () => {
+    mocks.selectedRoutes = [mocks.adminRoute];
+    mocks.desktopRoutesList.mockResolvedValue({ data: { data: [] } });
+    renderMenuPermissions();
+    await waitFor(() => expect(mocks.desktopRoutesList).toHaveBeenCalled());
+    const all = screen.getAllByRole('checkbox')[0];
+    expect(all).toBeDisabled();
+    fireEvent.click(all);
+    expect(mocks.rolesDesktopRoutesSet).not.toHaveBeenCalled();
+    expect(mocks.rolesDesktopRoutesRemove).not.toHaveBeenCalled();
+  });
+
+  it('removes only visible desktop targets when all are selected', async () => {
+    mocks.selectedRoutes = [mocks.adminRoute, mocks.portalRoute];
+    mocks.desktopRoutesList.mockResolvedValue({
+      data: { data: [mocks.adminRoute, { id: 3, title: 'Hidden', hidden: true }] },
+    });
+    renderMenuPermissions();
+    await screen.findByText('Admin route');
+    expect(screen.queryByText('Hidden')).not.toBeInTheDocument();
+    const all = screen.getAllByRole('checkbox')[0];
+    expect(all).toBeChecked();
+    fireEvent.click(all);
+    await waitFor(() => expect(mocks.rolesDesktopRoutesRemove).toHaveBeenCalledWith({ values: [1] }));
+    expect(mocks.rolesDesktopRoutesSet).not.toHaveBeenCalled();
   });
 
   it('selects and saves every ancestor when a deeply nested route is checked', async () => {
@@ -262,7 +292,7 @@ describe('MenuPermissions', () => {
       const row = (await screen.findByText(name)).closest('tr');
       fireEvent.click(within(row).getByRole('button', { name: 'Expand row' }));
     }
-    fireEvent.click(within(screen.getByRole('row', { name: 'Tab', exact: true })).getByRole('checkbox'));
+    fireEvent.click(within(screen.getByText('Tab').closest('tr')).getByRole('checkbox'));
 
     await waitFor(() => {
       expect(mocks.rolesDesktopRoutesAdd).toHaveBeenCalledWith({ values: [13, 12, 11, 10] });
@@ -288,7 +318,7 @@ describe('MenuPermissions', () => {
         const row = (await screen.findByText(name)).closest('tr');
         fireEvent.click(within(row).getByRole('button', { name: 'Expand row' }));
       }
-      fireEvent.click(within(screen.getByRole('row', { name: 'Leaf', exact: true })).getByRole('checkbox'));
+      fireEvent.click(within(screen.getByText('Leaf').closest('tr')).getByRole('checkbox'));
       await waitFor(() => {
         expect(mocks.rolesDesktopRoutesRemove).toHaveBeenCalledWith({
           values: hasSibling ? [13, 12] : [13, 12, 11, 10],
