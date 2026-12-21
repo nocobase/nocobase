@@ -89,3 +89,46 @@ it.each([
     ),
   ).toContain(expected);
 });
+
+it('rejects collisions without replacing engine formatters for later renders', async () => {
+  const template = withMarker('{d.number:upperCase()}');
+  const data = { number: 'invoice' };
+  expect(xml(await render({ template, data }))).toContain('Invoice: INVOICE');
+  await expect(
+    render({ template, data, formatters: { upperCase: () => 'custom' } }),
+  ).rejects.toThrow(/reserved.*upperCase/i);
+  expect(xml(await render({ template, data }))).toContain('Invoice: INVOICE');
+});
+
+it.each([null, undefined, ''])(
+  'leaves empty values (%s) blank across all built-ins',
+  async (value) => {
+    const template = withMarker(
+      'A{d.value:currency()}B{d.value:rmbUpper()}C{d.value:date()}D',
+    );
+    expect(xml(await render({ template, data: { value } }))).toContain('ABCD');
+  },
+);
+
+it('uses each render’s timezone at midnight boundaries and defaults to UTC', async () => {
+  const template = withMarker("{d.when:date('YYYY-MM-DD HH:mm:ss')}");
+  const data = { when: '2026-01-01T23:00:00Z' };
+  const [local, utc] = await Promise.all([
+    render({ template, data, timezone: 'Asia/Shanghai' }),
+    render({ template, data }),
+  ]);
+  expect(xml(local)).toContain('2026-01-02 07:00:00');
+  expect(xml(utc)).toContain('2026-01-01 23:00:00');
+});
+
+it('rejects asynchronous formatter results from JavaScript callers', async () => {
+  const template = withMarker('{d.number:asyncLabel()}');
+  await expect(
+    render({
+      template,
+      data: { number: 1 },
+      // @ts-expect-error JavaScript callers can supply an async function.
+      formatters: { asyncLabel: async () => 'async' },
+    }),
+  ).rejects.toThrow(/synchronous/);
+});

@@ -52,25 +52,46 @@ function rmbUpper(value: unknown): string {
   return number < 0 && result !== '零元整' ? '负' + result : result;
 }
 
-export const builtins: Record<string, Formatter> = {
-  currency(value, currency = 'CNY', locale = 'zh-CN') {
-    return new Intl.NumberFormat(locale, {
-      style: 'currency',
-      currency,
-    }).format(amount(value));
-  },
-  rmbUpper,
-  date(value, pattern = 'YYYY-MM-DD') {
-    const date = new Date(typeof value === 'number' ? value : String(value));
-    const iso = date.toISOString();
-    const parts: Record<string, string> = {
-      YYYY: iso.slice(0, 4),
-      MM: iso.slice(5, 7),
-      DD: iso.slice(8, 10),
-      HH: iso.slice(11, 13),
-      mm: iso.slice(14, 16),
-      ss: iso.slice(17, 19),
-    };
-    return pattern.replace(/YYYY|MM|DD|HH|mm|ss/g, (token) => parts[token]);
-  },
-};
+function optional(formatter: Formatter): Formatter {
+  return (value, ...args) =>
+    value === null || value === undefined || value === ''
+      ? ''
+      : formatter(value, ...args);
+}
+
+export function createBuiltins(timezone: string): Record<string, Formatter> {
+  let dates: Intl.DateTimeFormat | undefined;
+  return {
+    currency: optional((value, currency = 'CNY', locale = 'zh-CN') =>
+      new Intl.NumberFormat(locale, { style: 'currency', currency }).format(
+        amount(value),
+      ),
+    ),
+    rmbUpper: optional(rmbUpper),
+    date: optional((value, pattern = 'YYYY-MM-DD') => {
+      dates ??= new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      const date = new Date(typeof value === 'number' ? value : String(value));
+      const parts = Object.fromEntries(
+        dates.formatToParts(date).map(({ type, value }) => [type, value]),
+      );
+      const tokens: Record<string, string> = {
+        YYYY: parts.year.padStart(4, '0'),
+        MM: parts.month,
+        DD: parts.day,
+        HH: parts.hour,
+        mm: parts.minute,
+        ss: parts.second,
+      };
+      return pattern.replace(/YYYY|MM|DD|HH|mm|ss/g, (token) => tokens[token]);
+    }),
+  };
+}

@@ -25,13 +25,15 @@ export async function printInvoice(
 }
 ```
 
-Use `{d.number:invoiceId()}` and `{d.total:rmbUpper()}`. Register synchronous, uniquely named business formatters through each call's `formatters` map. They receive the value and any literal arguments and return text or a number. Avoid names reserved by the engine. Use stable names defined in code.
+Use `{d.number:invoiceId()}` and `{d.total:rmbUpper()}`. Register synchronous, uniquely named business formatters through each call's `formatters` map. They receive the value and any literal arguments and return text or a number. Rendering rejects names already registered by the engine (such as `upperCase`) and callbacks that return promises. Use stable names defined in code. The three built-in formatters leave missing, null and empty string values blank. Numeric zero is a value.
 
 - `{d.total:currency()}` formats amounts in major units as CNY by default. Use `{d.total:currency('USD','en-US')}` for US dollars.
 - `{d.total:rmbUpper()}` rounds yuan to fen and spells out the amount, for example 10001.05 becomes 壹万零壹元零伍分.
-- `{d.issued:date('YYYY/MM/DD')}` displays an ISO date or millisecond timestamp in UTC. The default pattern is `YYYY-MM-DD`. Time tokens are `HH`, `mm` and `ss`.
+- `{d.issued:date('YYYY/MM/DD')}` displays an ISO timestamp or Unix time in milliseconds. The default pattern is `YYYY-MM-DD`. Time tokens are `HH`, `mm` and `ss`.
 
-Call `inspect(template)` when selecting a template. It reads body, header, footer and note paragraphs across Word runs. It returns distinct `variables` such as `d.lines[i].title` and `loops` such as `d.lines`, normalizing the next-row index to the current one. Each entry in `errors` contains the XML part, one-based paragraph, marker and diagnostic. Invalid archives throw. Syntax checks cover data paths, numeric indexes, i/j/k loops and formatter calls. Check actual formatter availability, values and table boundaries by rendering representative data. Other Office formats and conversion are separate application concerns.
+Pass an IANA time zone per document, for example `await render({ template, data, timezone: 'Asia/Shanghai' })`. The default is `UTC`. With `{d.when:date('YYYY-MM-DD HH:mm:ss')}`, the instant `2026-01-01T23:00:00Z` prints as `2026-01-02 07:00:00` in Shanghai and `2026-01-01 23:00:00` by default. Include a UTC offset or Z in timestamp strings. Pass calendar-only dates through as plain fields to preserve the day across time zones.
+
+Call `inspect(template)` when selecting a template. It reads body, header, footer and note paragraphs across Word runs. It returns distinct `variables` such as `d.lines[i].title` and `loops` such as `d.lines`, normalizing the next-row index to the current one. Each entry in `errors` contains the XML part, one-based paragraph, marker and diagnostic. Invalid archives throw. Syntax checks cover data paths, numeric indexes, i/j/k loops and formatter calls. Filtered loops such as `{d.lines[i, qty>1].description}` are outside this inspection grammar and report a syntax error even when the engine accepts them. Check actual formatter availability, values and table boundaries by rendering representative data. Other Office formats and conversion are separate application concerns.
 
 ## Data and tag examples
 
