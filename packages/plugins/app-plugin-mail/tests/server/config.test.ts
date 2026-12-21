@@ -1,3 +1,4 @@
+import { AppConfig } from '@nocobase/app-server/config';
 import { describe, expect, it } from 'vitest';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
@@ -7,6 +8,7 @@ import {
   DEFAULT_MAIL_OAUTH_RETURN_PATH,
   DEFAULT_MAIL_CONFIG,
   DEFAULT_MAIL_AUTOMATIC_SYNC_INTERVAL_MINUTES,
+  mailConfig,
   resolveMailAutomaticSyncIntervalFromMs,
   resolveMailAutomaticSyncIntervalMinutes,
   resolveMailConfig,
@@ -255,5 +257,79 @@ describe('mail OAuth callback configuration', () => {
         '/customer',
       ),
     ).toThrow('must include application public base path');
+  });
+});
+
+describe('mailConfig rules and runtime store metadata', () => {
+  it('describes mail.providers fields and validates writable runtime settings', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.mergeDefaults({
+      app: { publicOrigin: 'https://app.example.com' },
+      mail: mailConfig({} as never),
+    });
+    config.defineSections(new Map([['mail', mailConfig.rules!]]));
+
+    expect(
+      config.namedEntries().find((group) => group.path === 'mail.providers'),
+    ).toMatchObject({ writable: false, readonlyReason: 'storeDisabled' });
+
+    await config.attachStore({
+      name: 'test',
+      shared: false,
+      read: async () => ({ revision: '0', entries: {} }),
+      write: async () => {
+        throw new Error('Unexpected store write during preview test.');
+      },
+    });
+
+    const providers = config
+      .namedEntries()
+      .find((group) => group.path === 'mail.providers');
+    expect(providers).toMatchObject({ writable: true, apply: 'live' });
+    expect(providers?.variants['imap-smtp']?.fields).toContainEqual({
+      path: 'imap.port',
+      type: 'number',
+      required: true,
+      default: 993,
+    });
+    expect(mailConfig.rules?.fields?.jobs).toEqual({
+      references: 'jobs.backends',
+    });
+
+    for (const path of ['mail.jobs', 'mail.oauthCallbackUrl']) {
+      expect(config.canWriteToStore(path)).toBe(false);
+    }
+
+    const preview = (values: Record<string, unknown>) =>
+      config.update(
+        Object.entries(values).map(([path, value]) => ({
+          op: 'set' as const,
+          path,
+          value,
+        })),
+        { dryRun: true, expectedRevision: '0' },
+      );
+
+    const live = {
+      'mail.automaticSyncIntervalMs': 60_000,
+      'mail.syncBatchSize': 200,
+      'mail.logRetentionDays': 0,
+      'mail.oauthReturnUrl': '/mail/connected',
+      'mail.pushEnabled': false,
+      'mail.pushWebhookUrl': 'https://app.example.com/main/mail/webhooks',
+    };
+    expect((await preview(live)).applied).toEqual(Object.keys(live).sort());
+
+    for (const [path, value] of Object.entries({
+      'mail.syncBatchSize': 201,
+      'mail.automaticSyncIntervalMs': 59_999,
+      'mail.logRetentionDays': -1,
+      'mail.pushWebhookUrl': 'https://hooks.example.net/main/mail/webhooks',
+    })) {
+      await expect(preview({ [path]: value })).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+      });
+    }
   });
 });

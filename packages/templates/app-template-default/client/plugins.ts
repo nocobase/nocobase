@@ -26,7 +26,6 @@ import webPush, {
 import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
 import config from '@nocobase/app-plugin-config/client';
-import mail from '@nocobase/app-plugin-mail/client';
 
 const auditLabels = defineClientPlugin({
   packageName: '@nocobase/audit',
@@ -63,8 +62,6 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // System settings › Appearance.
   config(),
   scheduler(),
-  // Mail appears in the main sidebar by default; its header button is optional in `client/config/header-menu.ts`.
-  mail(),
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
   foundation(),

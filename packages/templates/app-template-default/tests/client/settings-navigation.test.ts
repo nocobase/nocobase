@@ -528,7 +528,6 @@ describe('The default System settings menu', () => {
     '@nocobase/app-plugin-file',
     '@nocobase/app-plugin-config',
     '@nocobase/app-plugin-scheduler',
-    '@nocobase/app-plugin-mail',
     '@nocobase/app-plugin-agents',
     '@nocobase/app-plugin-foundation',
   ];
@@ -597,7 +596,6 @@ describe('The default System settings menu', () => {
       'apiKeysSystem',
       ai,
       'notificationSettings',
-      'mailSettings',
       'schedules',
       'fileStorage',
       'databaseExplorer',
@@ -739,7 +737,6 @@ describe('The default System settings menu', () => {
       'systemSettings.organization',
       'systemSettings.ai',
       'notificationSettings',
-      'mailSettings',
       'schedules',
       'crmSettings',
       'fileStorage',

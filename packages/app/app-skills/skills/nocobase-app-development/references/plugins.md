@@ -10,6 +10,7 @@ Read this before registering, updating, customizing or removing a plugin, and be
 | -------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Email, SMS, IM, or in-app messages; notifying someone that something happened                | `@nocobase/app-plugin-notification`                                                           |
 | Built-in channel setup: email, SMS (Alibaba Cloud, Tencent Cloud), Feishu, DingTalk          | `@nocobase/app-plugin-notification-providers`                                                 |
+| Two-way mailboxes, Gmail/Microsoft 365/IMAP sync, team mail                                  | `@nocobase/app-plugin-mail` (preinstalled; register on demand with `plugin register mail`)    |
 | Verification codes, verified phone binding, step-up confirmation, and their browser hooks    | `@nocobase/app-plugin-verification` (not preinstalled; install it and sync Skills first)      |
 | Knowledge bases, document spaces, search and document review                                 | `@nocobase/app-plugin-knowledge`; follow [knowledge integration](#knowledge-base-integration) |
 | Roles, permissions, "user A may only see their own records", field-level or row-level access | `@nocobase/app-plugin-authorization`                                                          |
