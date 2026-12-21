@@ -7,10 +7,16 @@ import {
 import mail from '../../client/plugin.js';
 import { mailRoutes } from '../../client/routes.js';
 import { MAIL_ACCESS, MAIL_PAGES } from '../../shared/access.js';
+import {
+  MAIL_ACCOUNTS_PAGE_PATH,
+  MAIL_PAGE_PATH,
+  MAIL_TEAM_PAGE_PATH,
+} from '../../shared/paths.js';
 
 interface RouteLike {
   readonly name?: string;
   readonly path?: string;
+  readonly auth?: string;
   readonly authz?: unknown;
   readonly navigation?: {
     readonly order?: number;
@@ -38,19 +44,25 @@ function routesByName(
 }
 
 describe('Mail pages', () => {
-  it('registers the Mail workspace with its pages inside it and the former personal address', () => {
+  it('registers the Mail workspace with its pages inside it and their former addresses', () => {
     const routes = routesByName(mailRoutes());
 
     expect([...routes.keys()].sort()).toEqual([
+      'legacyMail',
+      'legacyMailAccounts',
+      'legacyMailTeam',
       'mail',
       'mailAccounts',
       'mailAccountsLegacy',
       'mailSettings',
       'mailTeam',
     ]);
+    expect(MAIL_PAGE_PATH).toBe('/mailboxes');
+    expect(MAIL_TEAM_PAGE_PATH).toBe('/mailboxes/team');
+    expect(MAIL_ACCOUNTS_PAGE_PATH).toBe('/mailboxes/accounts');
     // People who may only read Team mailboxes enter Mail too, and land on Team mailboxes.
     expect(routes.get('mail')).toMatchObject({
-      path: '/mail',
+      path: '/mailboxes',
       layout: 'fullWidth',
       authz: [MAIL_PAGES.workspace, MAIL_PAGES.team],
       sidebar: {
@@ -78,6 +90,20 @@ describe('Mail pages', () => {
     });
     expect(routes.get('mailAccountsLegacy')?.parent).toBeUndefined();
     expect(routes.get('mailAccountsLegacy')?.navigation).toBeUndefined();
+    // The workspace's former addresses stay only as addresses; the page each opens checks its own permission.
+    for (const [name, path] of [
+      ['legacyMail', '/mail'],
+      ['legacyMailTeam', '/mail/team'],
+      ['legacyMailAccounts', '/mail/accounts'],
+    ] as const) {
+      expect(routes.get(name)).toMatchObject({
+        path,
+        auth: 'required',
+        authz: 'skip',
+      });
+      expect(routes.get(name)?.parent).toBeUndefined();
+      expect(routes.get(name)?.navigation).toBeUndefined();
+    }
     expect(routes.get('mailSettings')).toMatchObject({
       authz: MAIL_PAGES.settings,
     });
@@ -89,7 +115,7 @@ describe('Mail pages', () => {
       });
   });
 
-  it('keeps settings pages when the application owns the workspace paths', () => {
+  it('keeps settings pages when the application owns the workspace paths and their former addresses', () => {
     const owned = mail({ workspaceRoutes: false });
     expect([...routesByName(owned.routes).keys()]).toEqual(['mailSettings']);
     expect(owned.headerActions).toEqual([]);

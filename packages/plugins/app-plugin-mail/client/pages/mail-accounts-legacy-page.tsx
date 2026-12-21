@@ -1,3 +1,4 @@
+import { MAIL_ACCOUNTS_PAGE_PATH } from '@nocobase/app-plugin-mail/client';
 import type { ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router';
 
@@ -11,7 +12,11 @@ export default function MailAccountsLegacyPage(): ReactElement {
   return (
     <Navigate
       replace
-      to={`/mail/accounts${legacyAuthorizationSearch(search)}${hash}`}
+      to={{
+        pathname: MAIL_ACCOUNTS_PAGE_PATH,
+        search: legacyAuthorizationSearch(search),
+        hash,
+      }}
     />
   );
 }

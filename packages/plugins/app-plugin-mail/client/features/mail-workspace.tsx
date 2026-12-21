@@ -155,7 +155,7 @@ export interface MailWorkspacePageProps {
   readonly templateVariables?: MailTemplateVariables;
   /**
    * The page that renders `MailAccountsPage`, relative to the application's base path, such as the plugin's own
-   * `/mail/accounts`. A user with no account, or with an account to reauthorize, is linked there; without it no link is shown.
+   * `/mailboxes/accounts`. A user with no account, or with an account to reauthorize, is linked there; without it no link is shown.
    */
   readonly accountsHref?: string;
 }

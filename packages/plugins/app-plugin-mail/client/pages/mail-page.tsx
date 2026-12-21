@@ -1,4 +1,8 @@
-import { MAIL_ACCESS, MailReadAccess } from '@nocobase/app-plugin-mail/client';
+import {
+  MAIL_ACCESS,
+  MAIL_TEAM_PAGE_PATH,
+  MailReadAccess,
+} from '@nocobase/app-plugin-mail/client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import {
   MailWorkspaceView,
@@ -10,8 +14,8 @@ import type { ReactElement } from 'react';
 import { Navigate, useOutlet } from 'react-router';
 
 /**
- * The Mail workspace at `/mail`, and the frame of the pages inside it (`/mail/team`, `/mail/accounts`). Someone who
- * may read Team mailboxes but not use Mail lands on Team mailboxes.
+ * The Mail workspace at `/mailboxes`, and the frame of the pages inside it (`/mailboxes/team`, `/mailboxes/accounts`).
+ * Someone who may read Team mailboxes but not use Mail lands on Team mailboxes.
  */
 export default function MailPage(): ReactElement {
   const outlet = useOutlet();
@@ -21,7 +25,7 @@ export default function MailPage(): ReactElement {
   });
   if (outlet) return outlet;
   if (!workspace.isPending && !workspace.can && team.can)
-    return <Navigate replace to='/mail/team' />;
+    return <Navigate replace to={MAIL_TEAM_PAGE_PATH} />;
   return (
     <MailReadAccess action='workspace'>
       <Content />

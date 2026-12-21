@@ -515,7 +515,7 @@ const pagesPtBR: MailPagesResource = {
           range: 'Informe um número inteiro de {{min}} a {{max}}.',
           https: 'Informe um endereço público que comece com https://.',
           returnPage:
-            'Informe um caminho como /main/mail/accounts ou um endereço completo.',
+            'Informe um caminho como /main/mailboxes/accounts ou um endereço completo.',
           tooLong: 'Informe no máximo {{max}} caracteres.',
           secretMissing:
             'Nenhum segredo do cliente está salvo, então os membros não conseguem se conectar. Informe um.',

@@ -73,7 +73,7 @@ function sameContent(left: unknown, right: unknown): boolean {
   }
 }
 
-/** Whether a router path is one of the Mail pages, `/mail` or below it. */
+/** Whether a router path is one of the Mail pages, `/mailboxes` or below it. */
 export function isMailPath(pathname: string): boolean {
   return (
     pathname === MAIL_PAGE_PATH || pathname.startsWith(`${MAIL_PAGE_PATH}/`)

@@ -516,7 +516,7 @@ const pagesEsES: MailPagesResource = {
           range: 'Introduce un número entero de {{min}} a {{max}}.',
           https: 'Introduce una dirección pública que empiece por https://.',
           returnPage:
-            'Introduce una ruta como /main/mail/accounts o una dirección completa.',
+            'Introduce una ruta como /main/mailboxes/accounts o una dirección completa.',
           tooLong: 'Introduce como máximo {{max}} caracteres.',
           secretMissing:
             'No hay ningún secreto de cliente guardado, así que los miembros no pueden conectarse. Introduce uno.',

@@ -501,7 +501,7 @@ const pagesDeDE: MailPagesResource = {
           https:
             'Geben Sie eine öffentliche Adresse ein, die mit https:// beginnt.',
           returnPage:
-            'Geben Sie einen Pfad wie /main/mail/accounts oder eine vollständige Adresse ein.',
+            'Geben Sie einen Pfad wie /main/mailboxes/accounts oder eine vollständige Adresse ein.',
           tooLong: 'Geben Sie höchstens {{max}} Zeichen ein.',
           secretMissing:
             'Es ist kein Client-Secret gespeichert, daher können Mitglieder keine Verbindung herstellen. Geben Sie eines ein.',

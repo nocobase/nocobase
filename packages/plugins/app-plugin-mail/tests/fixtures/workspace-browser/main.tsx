@@ -33,7 +33,7 @@ import './styles.css';
 function Workspace(): React.ReactElement {
   return (
     <MailWorkspacePage
-      accountsHref='/mail/accounts'
+      accountsHref='/mailboxes/accounts'
       headerActions={
         <button
           className='rounded-md border px-4 py-2'
@@ -108,7 +108,7 @@ const runtime = await resolveAppRuntime(
     routes: defineAppRoutes([
       {
         name: 'workspace',
-        path: '/mail',
+        path: '/mailboxes',
         auth: 'required',
         authz: {
           resource: { type: 'page', id: 'mail.workspace' },
@@ -140,7 +140,7 @@ function FixtureRouter(): React.ReactElement {
         <NamespaceScope ns={MAIL_PLUGIN_NS}>
           <Suspense fallback={<p>Loading workspace…</p>}>
             <Routes>
-              <Route path='/mail' element={<Workspace />} />
+              <Route path='/mailboxes' element={<Workspace />} />
               <Route
                 path='/connector'
                 element={<CredentialConnectorFixture />}

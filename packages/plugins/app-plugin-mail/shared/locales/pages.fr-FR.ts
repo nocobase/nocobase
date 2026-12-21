@@ -520,7 +520,7 @@ const pagesFrFR: MailPagesResource = {
           range: 'Saisissez un nombre entier de {{min}} à {{max}}.',
           https: 'Saisissez une adresse publique commençant par https://.',
           returnPage:
-            'Saisissez un chemin tel que /main/mail/accounts ou une adresse complète.',
+            'Saisissez un chemin tel que /main/mailboxes/accounts ou une adresse complète.',
           tooLong: 'Saisissez au plus {{max}} caractères.',
           secretMissing:
             "Aucun secret client n'est enregistré : les membres ne peuvent pas se connecter. Saisissez-en un.",
