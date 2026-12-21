@@ -114,7 +114,12 @@ describe('authentication translations', () => {
     expect(screen.getByLabelText('用户名或邮箱')).toBeVisible();
     expect(screen.getByRole('button', { name: '显示密码' })).toBeVisible();
     expect(screen.getByRole('link', { name: '注册' })).toBeVisible();
-    expect(screen.getByText('AI 原生应用平台')).toBeVisible();
+    expect(
+      screen.getByRole('heading', {
+        name: /^用 AI 开发业务系统\s*从 NocoBase 开始$/,
+      }),
+    ).toBeVisible();
+    expect(screen.getByText('开箱即用')).toBeVisible();
     await act(() => value.changeLanguage('en-US'));
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
   });
@@ -136,7 +141,7 @@ describe('authentication translations', () => {
     );
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     expect(screen.getByText('Acme')).toBeVisible();
-    expect(screen.queryByText('AI-native application platform')).toBeNull();
+    expect(screen.queryByText('Build on NocoBase.')).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
   });
   it('retranslates an existing password mismatch', async () => {

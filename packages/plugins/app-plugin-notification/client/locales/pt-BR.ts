@@ -411,7 +411,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Destinatário, ID da notificação ou da origem (exato)',
+    search: 'Destinatário, ID da notificação, nome ou ID da origem (exato)',
     columns: {
       time: 'Time',
       notification: 'Notification',

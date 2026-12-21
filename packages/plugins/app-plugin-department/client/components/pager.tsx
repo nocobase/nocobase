@@ -11,7 +11,13 @@ import { useIsMobile } from '../hooks/use-mobile.js';
 import { PAGE_SIZES } from '../lib/pagination.js';
 import { DEPARTMENT_NAMESPACE } from '../namespace.js';
 import { Button } from './ui/button.js';
-import { NativeSelect } from './ui/native-select.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './ui/select.js';
 
 /**
  * The footer of a list: the total, the page size, the page and the page buttons; on a phone "N items · Previous / X/Y / Next".
@@ -44,7 +50,6 @@ export function Pager({
           <Button
             variant='outline'
             size='sm'
-            className='h-11 px-3'
             disabled={page <= 1}
             onClick={() => onPage(page - 1)}
           >
@@ -56,7 +61,6 @@ export function Pager({
           <Button
             variant='outline'
             size='sm'
-            className='h-11 px-3'
             disabled={page >= pages}
             onClick={() => onPage(page + 1)}
           >
@@ -87,22 +91,33 @@ export function Pager({
     <div className='flex flex-wrap items-center justify-between gap-4 px-2 text-sm'>
       <span className='grow text-muted-foreground'>{totalText}</span>
       <div className='flex flex-wrap items-center justify-end gap-x-6 gap-y-3 lg:gap-x-8'>
-        <label className='flex shrink-0 items-center gap-2'>
+        <div className='flex shrink-0 items-center gap-2'>
           <span className='font-medium whitespace-nowrap'>
             {t('pager.pageSize')}
           </span>
-          <NativeSelect
+          {/* The same menu as the Users list: the current size checked, the others listed above the trigger. */}
+          <Select
             value={String(pageSize)}
-            onChange={(event) => onPageSize(Number(event.target.value))}
-            className='h-8 w-[70px]'
+            onValueChange={(value) => {
+              if (value) onPageSize(Number(value));
+            }}
           >
-            {PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
+            <SelectTrigger
+              size='sm'
+              className='w-[70px] shrink-0'
+              aria-label={t('pager.pageSize')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent side='top' className='w-auto min-w-(--anchor-width)'>
+              {PAGE_SIZES.map((size) => (
+                <SelectItem key={size} value={String(size)}>
+                  {size}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <span className='font-medium whitespace-nowrap tabular-nums'>
           {t('pager.pageOf', { page, pages })}
         </span>

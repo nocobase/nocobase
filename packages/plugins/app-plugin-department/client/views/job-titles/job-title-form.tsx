@@ -197,7 +197,6 @@ function JobTitleEditor({
           </Label>
           <Input
             id='job-title-name'
-            className='max-md:h-11 max-md:text-base'
             value={name}
             readOnly={readOnly}
             aria-required
@@ -257,7 +256,7 @@ function JobTitleEditor({
               <div className='border-t pt-4'>
                 <Button
                   variant='destructive'
-                  className='h-11 w-full'
+                  className='w-full'
                   onClick={() =>
                     void actions.remove(jobTitle).then((removed) => {
                       if (removed) leave();

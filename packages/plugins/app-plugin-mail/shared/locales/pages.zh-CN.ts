@@ -462,7 +462,7 @@ const pagesZhCN: MailPagesResource = {
           positiveInteger: '请输入大于 0 的整数。',
           range: '请输入 {{min}} 到 {{max}} 的整数。',
           https: '请输入以 https:// 开头的公网地址。',
-          returnPage: '请输入路径，如 /main/mail/accounts，或完整地址。',
+          returnPage: '请输入路径，如 /main/mailboxes/accounts，或完整地址。',
           tooLong: '最多输入 {{max}} 个字符。',
           secretMissing: '尚未保存 Client Secret，成员无法连接。请填写。',
         },

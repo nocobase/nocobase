@@ -19,6 +19,7 @@ import { useDepartmentApi } from '../../lib/api.js';
 import { describeError, type DepartmentError } from '../../lib/errors.js';
 import { useDepartmentMemberIds } from '../../lib/membership.js';
 import { usePersonNames } from '../../lib/person-names.js';
+import { indexDepartments } from '../../lib/tree.js';
 import { DEPARTMENT_NAMESPACE } from '../../namespace.js';
 import { ErrorBar, OverlayFooter, Required } from './shared.js';
 import { useBackToList, useMembersContext } from './context.js';
@@ -47,6 +48,13 @@ export function AddMembers(): ReactElement {
   const [error, setError] = useState<DepartmentError>();
   const [failedJobTitle, setFailedJobTitle] = useState<string>();
   const current = useDepartmentMemberIds(departmentId);
+  const index = useMemo(
+    () => indexDepartments(context.tree?.departments ?? []),
+    [context.tree],
+  );
+  // The department the list had selected; its full path says which one when names repeat across branches.
+  const preselected =
+    !!departmentId && departmentId === context.selectedDepartmentId;
   const names = usePersonNames(members.map((member) => member.userId));
   const alreadyIn = useMemo(
     () =>
@@ -132,6 +140,7 @@ export function AddMembers(): ReactElement {
           <DepartmentField
             labelledBy='add-members-department'
             value={departmentId}
+            valueLabel={departmentId ? index.path(departmentId) : undefined}
             onChange={setDepartmentId}
             error={
               touched && !departmentId
@@ -139,6 +148,11 @@ export function AddMembers(): ReactElement {
                 : undefined
             }
           />
+          {preselected ? (
+            <p className='text-sm text-muted-foreground'>
+              {t('addMembers.defaultDepartmentHint')}
+            </p>
+          ) : null}
           {current.error ? (
             <p className='flex items-center gap-2 text-sm text-destructive'>
               {t('addMembers.membersFailed')}
@@ -245,7 +259,7 @@ export function AddMembers(): ReactElement {
                     />
                   </div>
                   {mobile ? (
-                    <label className='col-span-2 flex min-h-11 items-center gap-2 text-sm'>
+                    <label className='col-span-2 flex min-h-8 items-center gap-2 text-sm'>
                       <Checkbox
                         checked={member.isLeader}
                         onCheckedChange={(checked) =>
@@ -298,7 +312,6 @@ function RemoveButton({
     <Button
       variant='ghost'
       size='icon-sm'
-      className='max-md:size-11'
       aria-label={t('common.removeOf', { name })}
       onClick={onClick}
     >

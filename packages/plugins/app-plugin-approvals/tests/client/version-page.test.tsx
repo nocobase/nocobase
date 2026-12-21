@@ -341,8 +341,10 @@ describe('community version page', () => {
     // The start is chosen until another node is.
     const start = screen.getByRole('complementary', { name: 'Applicant' });
     expect(
-      within(start).getByRole('combobox', { name: 'When nobody is found' }),
-    ).toHaveTextContent('Fail');
+      within(start).getByRole('combobox', {
+        name: 'When no assignee is found',
+      }),
+    ).toHaveTextContent('Stop and report a configuration error');
     expect(
       within(start).getByRole('radio', { name: 'Only selected users' }),
     ).toBeChecked();
@@ -784,7 +786,7 @@ describe('community version page', () => {
     ).toBeNull();
   });
 
-  it('offers activating another version only to someone who may enable versions', async () => {
+  it('offers using another version only to someone who may enable versions', async () => {
     await open('/settings/approvals/flows/trip/2/basic', {
       flows: ['view'],
       calls: [],
@@ -793,16 +795,26 @@ describe('community version page', () => {
       await screen.findByRole('textbox', { name: 'Applicant instructions' }),
     ).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: 'Activate version' }),
+      screen.queryByRole('button', { name: 'Use this version' }),
     ).toBeNull();
 
-    await open('/settings/approvals/flows/trip/2/basic', {
-      flows: ['view', 'manage'],
-      calls: [],
-    });
+    const server: Server = { flows: ['view', 'manage'], calls: [] };
+    const page = await open('/settings/approvals/flows/trip/2/basic', server);
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use this version' }),
+    );
+    await waitFor(() =>
+      expect(page.toasts().map((toast) => toast.title)).toContain(
+        'V2 is now the current version',
+      ),
+    );
     expect(
-      await screen.findByRole('button', { name: 'Activate version' }),
-    ).toBeVisible();
+      server.calls.some(
+        (call) =>
+          call.method === 'POST' &&
+          call.path === 'approvalFlows/trip/versions/2/activate',
+      ),
+    ).toBe(true);
   });
 
   it('offers enabling a disabled flow on the current version and toggling it in the header menu', async () => {

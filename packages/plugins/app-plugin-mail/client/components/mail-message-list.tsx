@@ -11,7 +11,7 @@ import {
   Trash2,
   type LucideIcon,
 } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 
 import type { MailLabel, MailMessageSummary } from '../mail-client.js';
@@ -35,6 +35,12 @@ import { Checkbox } from './ui/checkbox.js';
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from './ui/empty.js';
 import { Skeleton } from './ui/skeleton.js';
 import { MailLabelTag } from './mail-label-tag.js';
+import { MailAccountDot } from './mail-account-dot.js';
+import {
+  isOwnMailAddress,
+  mailAccountMarks,
+  type MailAccountMark,
+} from '../lib/mail-account-mark.js';
 
 export interface MailMessageListLabels {
   readonly empty: string;
@@ -75,8 +81,10 @@ const QUICK_ACTIONS_COVER =
 type QuickActionResult = void | Promise<unknown>;
 
 export interface MailMessageListProps {
-  /** Account addresses by id, shown on each row with `showAccount`. */
+  /** Account addresses by id, marked on each row with `showAccount`; `accountMarks` takes their place when given. */
   readonly accountNames?: ReadonlyMap<string, string>;
+  /** How each account is marked on its rows with `showAccount`, by account id, as `mailAccountMarks()` makes them. */
+  readonly accountMarks?: ReadonlyMap<string, MailAccountMark>;
   readonly availableLabels?: readonly MailLabel[];
   readonly labels: MailMessageListLabels;
   readonly loading?: boolean;
@@ -91,17 +99,24 @@ export interface MailMessageListProps {
   readonly selectedMessageId?: string;
   /** Shows the account each row belongs to, as in an all-accounts view. */
   readonly showAccount?: boolean;
+  /** The user's own addresses, in lowercase: a row sent from one of them names its recipients in place of its sender. */
+  readonly ownAddresses?: ReadonlySet<string>;
+  /** Names every row's recipients in place of its sender, as in a Sent or Drafts folder. */
+  readonly showRecipients?: boolean;
   /** Keys of the rows checked for a batch action; with `onCheckedChange`, rows get a checkbox. */
   readonly checkedKeys?: ReadonlySet<string>;
   readonly onCheckedChange?: (
     row: MailMessageListRow,
     checked: boolean,
   ) => void;
+  /** Keeps the rows' checkboxes in place but disabled, as while a batch action runs. */
+  readonly checkDisabled?: boolean;
   readonly quickActions?: MailMessageListQuickActions;
 }
 
 export function MailMessageList({
   accountNames,
+  accountMarks,
   availableLabels = [],
   labels,
   loading = false,
@@ -110,14 +125,27 @@ export function MailMessageList({
   onSelect,
   selectedMessageId,
   showAccount = false,
+  ownAddresses,
+  showRecipients = false,
   checkedKeys,
   onCheckedChange,
+  checkDisabled = false,
   quickActions,
 }: MailMessageListProps): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const rows = givenRows ?? groupMailMessageListRows(messages ?? []);
   const labelsById = new Map(availableLabels.map((label) => [label.id, label]));
   const selectable = Boolean(onCheckedChange);
+  const marks = useMemo(
+    () =>
+      accountMarks ??
+      (showAccount && accountNames
+        ? mailAccountMarks(
+            [...accountNames].map(([id, address]) => ({ id, address })),
+          )
+        : undefined),
+    [accountMarks, accountNames, showAccount],
+  );
 
   return (
     <section
@@ -154,22 +182,34 @@ export function MailMessageList({
           const { message, subjectCount } = row;
           const selected = selectedMessageId === message.id;
           const checked = checkedKeys?.has(row.key) ?? false;
-          const sender = mailAddressName(message.from);
-          const recipients = message.to
+          // Mail the user sent is known by whom it went to, as their own name would head every row.
+          const sent =
+            showRecipients ||
+            message.draft ||
+            isOwnMailAddress(message.from, ownAddresses);
+          const recipientAddresses =
+            message.to.length > 0
+              ? message.to
+              : message.cc.length > 0
+                ? message.cc
+                : message.bcc;
+          const recipients = recipientAddresses
             .map(mailAddressName)
             .filter(Boolean)
             .join(', ');
-          const accountName = showAccount
-            ? accountNames?.get(message.accountId)
+          const accountMark = showAccount
+            ? marks?.get(message.accountId)
             : undefined;
           const messageLabels = message.labelIds
             .map((labelId) => labelsById.get(labelId))
             .filter((label): label is MailLabel => Boolean(label));
+          const [firstLabel, ...moreLabels] = messageLabels;
           const subject = message.subject || labels.noSubject;
           return (
+            // Three lines beside a column that holds the checkbox, level with the first, and the unread dot under it.
             <div
               className={cn(
-                'group/row relative flex items-start gap-3 px-4 py-3 transition-colors hover:bg-muted/60',
+                'group/row relative grid grid-cols-[calc(var(--spacing)*4)_minmax(0,1fr)] items-center gap-x-2.5 gap-y-0.5 px-4 py-2.5 transition-colors hover:bg-muted/60',
                 selected && 'bg-accent hover:bg-accent',
                 checked && !selected && 'bg-muted/50',
               )}
@@ -177,7 +217,7 @@ export function MailMessageList({
               data-unread={message.read ? undefined : 'true'}
               key={row.key}
             >
-              {/* The current conversation: a bar on the leading edge, apart from the unread dot beside the sender. */}
+              {/* The current conversation: a bar on the leading edge, apart from the unread dot under the checkbox. */}
               {selected ? (
                 <span
                   aria-hidden='true'
@@ -188,26 +228,45 @@ export function MailMessageList({
                 <Checkbox
                   aria-label={labels.select?.(subject) ?? subject}
                   checked={checked}
-                  className='relative z-10 mt-0.5'
+                  className='relative z-10 col-start-1 row-start-1'
+                  disabled={checkDisabled}
                   onCheckedChange={(next) =>
                     onCheckedChange?.(row, next === true)
                   }
                 />
               ) : null}
-              <div className='min-w-0 flex-1'>
-                <div className='flex items-center gap-2'>
+              {message.read ? null : (
+                <span
+                  aria-label={t('workspace.unreadOnly', {
+                    defaultValue: 'Unread',
+                  })}
+                  role='img'
+                  className='col-start-1 row-start-2 size-2 justify-self-center rounded-full bg-primary'
+                />
+              )}
+              {/* Positioned, so the quick actions center on this line and leave the badges below them clear. */}
+              <div className='relative col-start-2 row-start-1 flex min-w-0 items-center gap-2'>
+                {sent ? (
                   <span
-                    aria-label={
-                      message.read
-                        ? undefined
-                        : t('workspace.unreadOnly', { defaultValue: 'Unread' })
-                    }
-                    role={message.read ? undefined : 'img'}
+                    title={formatMailAddresses(recipientAddresses) || undefined}
                     className={cn(
-                      'size-2 shrink-0 rounded-full',
-                      message.read ? 'bg-transparent' : 'bg-primary',
+                      'min-w-0 flex-1 truncate text-sm',
+                      message.read
+                        ? 'text-foreground/90'
+                        : 'font-semibold text-foreground',
                     )}
-                  />
+                    data-slot='mail-message-row-recipients'
+                  >
+                    {recipients
+                      ? t('workspace.toRecipients', {
+                          recipients,
+                          defaultValue: `To ${recipients}`,
+                        })
+                      : t('workspace.noRecipients', {
+                          defaultValue: 'No recipients',
+                        })}
+                  </span>
+                ) : (
                   <span
                     aria-label={t('workspace.senderLabel', {
                       defaultValue: 'From',
@@ -222,131 +281,139 @@ export function MailMessageList({
                         : 'font-semibold text-foreground',
                     )}
                   >
-                    {sender || labels.unknownSender}
+                    {mailAddressName(message.from) || labels.unknownSender}
                   </span>
-                  {message.starred ? (
-                    <Star
-                      aria-label={t('workspace.starredOnly', {
-                        defaultValue: 'Starred',
-                      })}
-                      role='img'
-                      className={cn(
-                        'size-3.5 shrink-0 fill-amber-400 text-amber-500',
-                        quickActions && QUICK_ACTIONS_COVER,
-                      )}
-                    />
-                  ) : null}
-                  <time
+                )}
+                {message.starred ? (
+                  <Star
+                    aria-label={t('workspace.starredOnly', {
+                      defaultValue: 'Starred',
+                    })}
+                    role='img'
                     className={cn(
-                      'shrink-0 text-xs tabular-nums',
-                      message.read
-                        ? 'text-muted-foreground'
-                        : 'font-medium text-foreground',
+                      'size-3.5 shrink-0 fill-amber-400 text-amber-500',
                       quickActions && QUICK_ACTIONS_COVER,
                     )}
-                    dateTime={message.receivedAt ?? message.sentAt}
+                  />
+                ) : null}
+                <time
+                  className={cn(
+                    'shrink-0 text-xs tabular-nums',
+                    message.read
+                      ? 'text-muted-foreground'
+                      : 'font-medium text-foreground',
+                    quickActions && QUICK_ACTIONS_COVER,
+                  )}
+                  dateTime={message.receivedAt ?? message.sentAt}
+                >
+                  {formatMailListTime(message.receivedAt ?? message.sentAt)}
+                </time>
+                {quickActions ? (
+                  <RowQuickActions
+                    actions={quickActions}
+                    labels={labels}
+                    row={row}
+                  />
+                ) : null}
+              </div>
+              {/* Exactly one line high, so a row with a conversation badge keeps the others' height. */}
+              <div className='col-start-2 row-start-2 flex h-[1lh] min-w-0 items-center gap-2 text-sm'>
+                {/* The row's open control spans the whole row; the checkbox and quick actions sit above it. */}
+                <Button
+                  aria-current={selected ? 'true' : undefined}
+                  className={cn(
+                    'block h-auto min-w-0 flex-1 cursor-pointer truncate rounded-none border-0 p-0 text-left text-foreground no-underline after:absolute after:inset-0 hover:no-underline focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-none',
+                    message.read && 'font-normal',
+                  )}
+                  data-slot='mail-message-row-open'
+                  onClick={() => onSelect(message)}
+                  type='button'
+                  variant='link'
+                >
+                  {subject}
+                </Button>
+                {subjectCount > 1 ? (
+                  <Badge
+                    variant='secondary'
+                    aria-label={
+                      labels.subjectCount?.(subjectCount) ??
+                      t('workspace.conversation', {
+                        count: subjectCount,
+                        defaultValue: `${subjectCount} messages in this conversation`,
+                      })
+                    }
                   >
-                    {formatMailListTime(message.receivedAt ?? message.sentAt)}
-                  </time>
-                </div>
-                <div className='ps-4'>
-                  {recipients ? (
-                    <p
-                      aria-label={t('workspace.to', { defaultValue: 'To' })}
-                      title={formatMailAddresses(message.to)}
-                      className='mt-1 truncate text-xs text-muted-foreground'
-                    >
-                      {recipients}
-                    </p>
-                  ) : null}
-                  <div className='mt-1 flex items-center gap-2'>
-                    {/* The row's open control spans the whole row; the checkbox and quick actions sit above it. */}
-                    <Button
-                      aria-current={selected ? 'true' : undefined}
-                      className={cn(
-                        'block h-auto min-w-0 flex-1 cursor-pointer truncate rounded-none border-0 p-0 text-left text-foreground no-underline after:absolute after:inset-0 hover:no-underline focus-visible:ring-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset active:not-aria-[haspopup]:translate-none',
-                        message.read && 'font-normal',
-                      )}
-                      data-slot='mail-message-row-open'
-                      onClick={() => onSelect(message)}
-                      type='button'
-                      variant='link'
-                    >
-                      {subject}
-                    </Button>
-                    {subjectCount > 1 ? (
-                      <Badge
-                        variant='secondary'
-                        aria-label={
-                          labels.subjectCount?.(subjectCount) ??
-                          t('workspace.conversation', {
-                            count: subjectCount,
-                            defaultValue: `${subjectCount} messages in this conversation`,
-                          })
-                        }
-                      >
-                        {subjectCount}
-                      </Badge>
-                    ) : null}
-                    {message.hasAttachments ? (
-                      <Paperclip
-                        aria-label={t('workspace.hasAttachments', {
-                          defaultValue: 'Has attachments',
-                        })}
-                        className='size-3.5 shrink-0 text-muted-foreground'
-                      />
-                    ) : null}
-                    {message.note ? (
-                      <StickyNote
-                        aria-label={t('workspace.hasNote', {
-                          defaultValue: 'Has note',
-                        })}
-                        className='size-3.5 shrink-0 text-muted-foreground'
-                      />
-                    ) : null}
-                    {message.todo ? (
-                      <CheckSquare2
-                        aria-label={t('workspace.todo', {
-                          defaultValue: 'To do',
-                        })}
-                        className='size-3.5 shrink-0 text-primary'
-                      />
-                    ) : null}
-                  </div>
-                  {messageLabels.length > 0 ? (
-                    <div className='mt-2 flex min-w-0 flex-wrap gap-1.5'>
-                      {messageLabels.map((label) => (
-                        <MailLabelTag key={label.id} label={label} />
-                      ))}
-                    </div>
-                  ) : null}
-                  <MailScheduledStatus message={message} />
-                  {message.preview ? (
-                    <p className='mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground'>
-                      {message.preview}
-                    </p>
-                  ) : null}
-                  {accountName ? (
-                    <p
-                      aria-label={t('workspace.accountOfMessage', {
+                    {subjectCount}
+                  </Badge>
+                ) : null}
+                {message.hasAttachments ? (
+                  <Paperclip
+                    aria-label={t('workspace.hasAttachments', {
+                      defaultValue: 'Has attachments',
+                    })}
+                    className='size-3.5 shrink-0 text-muted-foreground'
+                  />
+                ) : null}
+                {message.note ? (
+                  <StickyNote
+                    aria-label={t('workspace.hasNote', {
+                      defaultValue: 'Has note',
+                    })}
+                    className='size-3.5 shrink-0 text-muted-foreground'
+                  />
+                ) : null}
+                {message.todo ? (
+                  <CheckSquare2
+                    aria-label={t('workspace.todo', {
+                      defaultValue: 'To do',
+                    })}
+                    className='size-3.5 shrink-0 text-primary'
+                  />
+                ) : null}
+              </div>
+              {/* One line high even without a preview, so every row keeps the same rhythm. */}
+              <div className='col-start-2 row-start-3 flex min-h-[1lh] min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
+                {/* Positioned above the row's open control where a title says more than the row shows. */}
+                {accountMark ? (
+                  <span
+                    className={cn(
+                      'relative inline-flex h-[1lh] max-w-24 shrink-0 items-center gap-1 rounded-sm px-1 font-medium text-secondary-foreground',
+                      accountMark.tintClassName,
+                    )}
+                    data-slot='mail-message-row-account'
+                    title={accountMark.address}
+                  >
+                    <MailAccountDot className='size-1.5' mark={accountMark} />
+                    <span aria-hidden='true' className='min-w-0 truncate'>
+                      {accountMark.alias}
+                    </span>
+                    <span className='sr-only'>
+                      {t('workspace.accountOfMessage', {
                         defaultValue: 'Account',
                       })}
-                      className='mt-1 truncate text-xs text-muted-foreground'
-                      data-slot='mail-message-row-account'
-                      title={accountName}
-                    >
-                      {accountName}
-                    </p>
-                  ) : null}
-                </div>
+                      : {accountMark.address}
+                    </span>
+                  </span>
+                ) : null}
+                <MailScheduledStatus message={message} />
+                {firstLabel ? (
+                  <MailLabelTag
+                    className='h-[1lh] max-w-24 shrink-0 px-1.5 py-0'
+                    label={firstLabel}
+                  />
+                ) : null}
+                {moreLabels.length > 0 ? (
+                  <span
+                    className='relative shrink-0 tabular-nums'
+                    title={moreLabels.map((label) => label.name).join(', ')}
+                  >
+                    +{moreLabels.length}
+                  </span>
+                ) : null}
+                {message.preview ? (
+                  <p className='min-w-0 flex-1 truncate'>{message.preview}</p>
+                ) : null}
               </div>
-              {quickActions ? (
-                <RowQuickActions
-                  actions={quickActions}
-                  labels={labels}
-                  row={row}
-                />
-              ) : null}
             </div>
           );
         })}
@@ -423,9 +490,11 @@ function RowQuickActions({
       danger: true,
       run: () => actions.delete?.(row),
     });
+  // Centered on the first line and no taller than its buttons, so it covers the star and time and leaves the line below
+  // clear; the gap keeps the buttons' targets 24px apart.
   return (
     <div
-      className='absolute end-3 top-2 z-10 flex items-center gap-0.5 rounded-lg border bg-background p-0.5 opacity-0 shadow-sm transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:hidden'
+      className='absolute end-0 top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 rounded-md bg-background opacity-0 shadow-sm ring-1 ring-border transition-opacity group-focus-within/row:opacity-100 group-hover/row:opacity-100 pointer-coarse:hidden'
       aria-busy={running || undefined}
       data-slot='mail-message-row-actions'
     >
@@ -440,12 +509,16 @@ function RowQuickActions({
           disabled={running}
           key={key}
           onClick={() => start(run)}
-          size='icon-sm'
+          size='icon-xs'
           title={label}
           type='button'
           variant='ghost'
         >
-          <Icon aria-hidden='true' fill={filled ? 'currentColor' : 'none'} />
+          <Icon
+            aria-hidden='true'
+            className='size-3.5'
+            fill={filled ? 'currentColor' : 'none'}
+          />
         </Button>
       ))}
     </div>

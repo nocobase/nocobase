@@ -61,7 +61,7 @@ function: MCP access for external AI clients
   {
     "key": "mcp-server.modules",
     "title": "An administrator closes a business module and a system module",
-    "expected": "Business and system modules are all checked when the server is first turned on; after unchecking one of each and saving, MCP clients no longer see or invoke either module's actions, and new modules are open until closed. Both groups can be open at once; each group's checkbox shows all, some or none checked and switches only that group without folding it, a search opens the matching groups and locks their group checkboxes, a module row shows no description, and hovering an action in View actions shows what it does.",
+    "expected": "Business and system modules are all checked when the server is first turned on; after unchecking one of each and saving, MCP clients no longer see or invoke either module's actions, and new modules are open until closed. Both groups can be open at once; each group's checkbox shows all, some or none checked and switches only that group without folding it, a search opens the matching groups and locks their group checkboxes, and one click on the clear button in the search box lists every module again with each module still checked or unchecked as before, a module row shows no description, and hovering an action in View actions shows what it does.",
     "permission": true
   },
   {

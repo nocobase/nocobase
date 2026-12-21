@@ -27,7 +27,7 @@ const NO_TEMPLATE_VARIABLES: MailTemplateVariables = {};
 
 /**
  * Registered as the plugin's React provider, around the shell and its pages. While one of the Mail pages is open —
- * `/mail`, `/mail/team` or `/mail/accounts` — it loads the shared Mail navigation once for a person who may use Mail
+ * `/mailboxes`, `/mailboxes/team` or `/mailboxes/accounts` — it loads the shared Mail navigation once for a person who may use Mail
  * and keeps it, with the composer those pages open, as they move between the pages and open or close the phone's
  * drawer. It follows changes made in other windows itself. Elsewhere it sends no request.
  */

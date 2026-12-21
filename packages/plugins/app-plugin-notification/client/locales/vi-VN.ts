@@ -405,7 +405,7 @@ const viVN: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Người nhận, ID thông báo hoặc nguồn (chính xác)',
+    search: 'Người nhận, ID thông báo, tên hoặc ID nguồn (chính xác)',
     columns: {
       time: 'Time',
       notification: 'Notification',

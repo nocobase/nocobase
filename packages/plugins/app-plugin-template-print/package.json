@@ -1,17 +1,17 @@
 {
   "name": "@nocobase/app-plugin-template-print",
   "displayName": "Template Print",
-  "description": "Agent Skill for implementing template printing in NocoBase 3 applications.",
+  "description": "Server-side DOCX rendering and template inspection for NocoBase plugins.",
   "version": "3.0.0-beta.1",
   "nocobase": {
-    "pluginPolicy": "preinstall-only",
+    "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Template printing",
       "zh-CN": "模板打印"
     },
     "description": {
-      "en-US": "An Agent Skill that prints records with templates",
-      "zh-CN": "用模板打印记录的 Agent Skill"
+      "en-US": "Server-side DOCX rendering and template inspection for NocoBase plugins.",
+      "zh-CN": "为服务端插件提供 DOCX 模板渲染和检查服务。"
     }
   },
   "type": "module",
@@ -23,21 +23,59 @@
   },
   "prettier": "@nocobase/dev-config/prettier",
   "exports": {
+    "./server": {
+      "types": "./server/index.ts",
+      "import": "./server/index.ts"
+    },
     "./package.json": "./package.json"
   },
   "files": [
-    "skills"
+    "skills",
+    "dist",
+    "README.md"
   ],
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "exports": {
+      "./server": {
+        "types": "./dist/server/index.d.ts",
+        "import": "./dist/server/index.js"
+      },
+      "./package.json": "./package.json"
+    }
   },
   "scripts": {
+    "clean": "node ./scripts/clean-dist.mjs",
+    "build": "pnpm clean && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "check": "pnpm format:check"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
   },
   "devDependencies": {
+    "@nocobase/app-server": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
-    "prettier": "catalog:"
+    "@types/carbone": "3.2.5",
+    "@types/node": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "carbone": "3.8.2",
+    "fflate": "0.8.3",
+    "saxes": "6.0.0"
+  },
+  "peerDependencies": {
+    "@nocobase/app-server": "workspace:^"
   }
 }

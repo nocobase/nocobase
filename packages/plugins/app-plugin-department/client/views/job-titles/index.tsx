@@ -15,12 +15,20 @@ import {
 } from 'react-router';
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
-import { DirectoryEmpty } from '../../components/directory-empty.js';
+import {
+  DirectoryEmpty,
+  DirectoryLoading,
+} from '../../components/directory-empty.js';
 import { Pager } from '../../components/pager.js';
 import { pageSizeParam, parsePageSize } from '../../lib/pagination.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
-import { Empty, EmptyHeader, EmptyTitle } from '../../components/ui/empty.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyTitle,
+} from '../../components/ui/empty.js';
 import {
   InputGroup,
   InputGroupAddon,
@@ -111,21 +119,38 @@ export function JobTitlesView(): ReactElement {
   );
   const actions = useJobTitleActions(reload);
   const [sheetFor, setSheetFor] = useState<JobTitle | null>(null);
+  const counts = list.data?.meta.counts;
+  // The last counts that arrived, kept while a search, a filter or a reload loads, so the page decides between the
+  // empty box and the list from known data instead of showing the list's toolbar before the first answer.
+  const [knownCounts, setKnownCounts] = useState(counts);
+  if (counts && counts !== knownCounts) setKnownCounts(counts);
   if (!access.loading && !access.read) return <NoAccess />;
   const rows = list.data?.data ?? [];
   const outlet: JobTitlesOutletContext = { reload, rows };
   const open = (pathname: string) =>
     void navigate({ pathname, search: location.search });
   const add = access.manage ? (
-    <Button
-      onClick={() => open('new')}
-      className={cn(mobile && 'h-11 shrink-0')}
-    >
+    <Button onClick={() => open('new')} className={cn(mobile && 'shrink-0')}>
       <PlusIcon />
       {t('jobTitle.add')}
     </Button>
   ) : null;
   const searching = search.length > 0 || status !== 'all';
+  const clearFilters = () => {
+    setSearchText('');
+    setSearch('');
+    update({ q: null, status: null, page: null });
+  };
+  const failed = (
+    <Empty>
+      <EmptyHeader>
+        <EmptyTitle>{t('common.loadFailed')}</EmptyTitle>
+        <Button variant='outline' onClick={list.reload}>
+          {t('common.retry')}
+        </Button>
+      </EmptyHeader>
+    </Empty>
+  );
   const empty = (
     <Empty>
       <EmptyHeader>
@@ -133,7 +158,64 @@ export function JobTitlesView(): ReactElement {
           {searching ? t('jobTitle.noMatches') : t('empty.noJobTitles')}
         </EmptyTitle>
       </EmptyHeader>
+      {searching ? (
+        <EmptyContent>
+          <Button variant='outline' onClick={clearFilters}>
+            {t('jobTitle.clearFilters')}
+          </Button>
+        </EmptyContent>
+      ) : null}
     </Empty>
+  );
+  // Both layouts render the same search box and status filter, so a condition set at one width stays visible and
+  // clearable at the other.
+  const searchBox = (
+    <InputGroup className={cn(mobile ? 'flex-1' : 'w-64')}>
+      <InputGroupAddon>
+        <SearchIcon />
+      </InputGroupAddon>
+      <InputGroupInput
+        type='search'
+        value={searchText}
+        onChange={(event) => {
+          setSearchText(event.target.value);
+          update({ page: null });
+        }}
+        placeholder={t('jobTitle.searchName')}
+        aria-label={t('jobTitle.searchName')}
+      />
+    </InputGroup>
+  );
+  const statusFilter = (
+    <ToggleGroup
+      aria-label={t('jobTitle.statusFilter')}
+      value={[status]}
+      onValueChange={(next: string[]) => {
+        if (next[0])
+          update({
+            status: next[0] === 'all' ? null : next[0],
+            page: null,
+          });
+      }}
+      variant='outline'
+      className={cn('rounded-lg bg-muted p-0.5', mobile && 'w-full')}
+    >
+      {STATUSES.map((key) => (
+        <ToggleGroupItem
+          key={key}
+          value={key}
+          className={cn(
+            'h-7 border-0 data-pressed:bg-background data-pressed:shadow-sm',
+            mobile ? 'flex-1' : 'px-3',
+          )}
+        >
+          {t(`jobTitle.filter.${key}`)}
+          <span className='ms-1 text-xs text-muted-foreground'>
+            {counts?.[key] ?? ''}
+          </span>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
   const deleteButton = (jobTitle: JobTitle) =>
     jobTitle.everUsed ? (
@@ -177,86 +259,44 @@ export function JobTitlesView(): ReactElement {
       }
     />
   ) : null;
-  const counts = list.data?.meta.counts;
 
-  // No job title exists at all, whatever the search and status filter: one box offering the first job title replaces the
-  // search, the filter and the table. A search or filter without matches keeps the table's own message.
-  if (counts && counts.all === 0)
-    return (
-      <div className='space-y-4'>
-        <DirectoryEmpty
-          icon={<BriefcaseBusinessIcon className='size-5' />}
-          title={t('empty.noJobTitles')}
-          description={t(
-            access.manage ? 'empty.jobTitlesHint' : 'empty.jobTitlesReadOnly',
-          )}
-          action={
-            access.manage ? (
-              <Button
-                onClick={() => open('new')}
-                className={cn(mobile && 'h-11 px-5')}
-              >
-                <PlusIcon />
-                {t('empty.addJobTitle')}
-              </Button>
-            ) : undefined
-          }
-        />
-        {actions.element}
-        <Outlet context={outlet} />
-      </div>
+  // Until the first counts arrive a neutral placeholder shows, so neither the add button nor the empty box flashes. No
+  // job title exists at all, whatever the search and status filter: one box offering the first job title replaces the
+  // search, the filter and the table. A search or filter without matches keeps the table's own message, and a failed
+  // load shows its retry even when the last known counts were empty.
+  let layout: ReactElement;
+  if (!knownCounts && !list.error)
+    layout = <DirectoryLoading label={t('common.loading')} />;
+  else if (knownCounts && knownCounts.all === 0 && !list.error)
+    layout = (
+      <DirectoryEmpty
+        icon={<BriefcaseBusinessIcon className='size-5' />}
+        title={t('empty.noJobTitles')}
+        description={t(
+          access.manage ? 'empty.jobTitlesHint' : 'empty.jobTitlesReadOnly',
+        )}
+        action={
+          access.manage ? (
+            <Button onClick={() => open('new')}>
+              <PlusIcon />
+              {t('empty.addJobTitle')}
+            </Button>
+          ) : undefined
+        }
+      />
     );
-
-  if (mobile)
-    return (
+  else if (mobile)
+    layout = (
       <div className='space-y-3'>
         <div className='flex gap-2'>
-          <InputGroup className='h-11 flex-1'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              className='text-base'
-              type='search'
-              value={searchText}
-              onChange={(event) => {
-                setSearchText(event.target.value);
-                update({ page: null });
-              }}
-              placeholder={t('jobTitle.searchName')}
-              aria-label={t('jobTitle.searchName')}
-            />
-          </InputGroup>
+          {searchBox}
           {add}
         </div>
-        <ToggleGroup
-          aria-label={t('jobTitle.statusFilter')}
-          value={[status]}
-          onValueChange={(next: string[]) => {
-            if (next[0])
-              update({
-                status: next[0] === 'all' ? null : next[0],
-                page: null,
-              });
-          }}
-          variant='outline'
-          className='w-full rounded-lg bg-muted p-0.5'
-        >
-          {STATUSES.map((key) => (
-            <ToggleGroupItem
-              key={key}
-              value={key}
-              className='h-10 flex-1 border-0 data-pressed:bg-background data-pressed:shadow-sm'
-            >
-              {t(`jobTitle.filter.${key}`)}
-              <span className='ms-1 text-xs text-muted-foreground'>
-                {counts?.[key] ?? ''}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        {statusFilter}
         <div className='overflow-hidden rounded-xl border bg-card'>
-          {!list.data ? (
+          {list.error ? (
+            failed
+          ) : !list.data ? (
             <LoadingRows />
           ) : rows.length === 0 ? (
             empty
@@ -280,7 +320,7 @@ export function JobTitlesView(): ReactElement {
                     className='flex items-center gap-2 px-4 py-3 active:bg-muted'
                   >
                     <div className='min-w-0 flex-1'>
-                      <p className='flex items-center gap-2 text-base'>
+                      <p className='flex items-center gap-2 font-medium'>
                         <span className='truncate'>{jobTitle.name}</span>
                         {!jobTitle.enabled ? (
                           <StatusBadge>
@@ -310,7 +350,7 @@ export function JobTitlesView(): ReactElement {
                         <Button
                           variant='ghost'
                           size='icon'
-                          className='size-11 text-muted-foreground'
+                          className='text-muted-foreground'
                           aria-label={t('jobTitle.moreOf', {
                             name: jobTitle.name,
                           })}
@@ -344,7 +384,6 @@ export function JobTitlesView(): ReactElement {
             <div className='flex flex-col p-2'>
               <Button
                 variant='ghost'
-                className='h-11 text-base'
                 onClick={() => {
                   const target = sheetFor;
                   setSheetFor(null);
@@ -355,7 +394,7 @@ export function JobTitlesView(): ReactElement {
               </Button>
               {sheetFor?.everUsed ? (
                 <div className='px-4 py-2 text-center'>
-                  <Button variant='ghost' className='h-11 text-base' disabled>
+                  <Button variant='ghost' disabled>
                     {t('common.delete')}
                   </Button>
                   <p className='text-sm text-muted-foreground'>
@@ -365,7 +404,7 @@ export function JobTitlesView(): ReactElement {
               ) : (
                 <Button
                   variant='ghost'
-                  className='h-11 text-base text-destructive'
+                  className='text-destructive'
                   onClick={() => {
                     const target = sheetFor;
                     setSheetFor(null);
@@ -379,7 +418,7 @@ export function JobTitlesView(): ReactElement {
             <div className='border-t p-2'>
               <Button
                 variant='ghost'
-                className='h-11 w-full text-base'
+                className='w-full'
                 onClick={() => setSheetFor(null)}
               >
                 {t('common.cancel')}
@@ -387,97 +426,109 @@ export function JobTitlesView(): ReactElement {
             </div>
           </SheetContent>
         </Sheet>
-        {actions.element}
-        <Outlet context={outlet} />
+      </div>
+    );
+  else
+    layout = (
+      <div className='space-y-4'>
+        <div className='flex flex-wrap items-center gap-2'>
+          {searchBox}
+          {statusFilter}
+          <div className='ms-auto'>{add}</div>
+        </div>
+        {/* Framed like the Users list: the table in its own bordered box, the pager below it. */}
+        <section
+          aria-label={t('tabs.jobTitles')}
+          className='flex flex-col gap-4'
+        >
+          <div className='overflow-hidden rounded-lg border'>
+            {list.error ? (
+              failed
+            ) : !list.data ? (
+              <LoadingRows />
+            ) : rows.length === 0 ? (
+              empty
+            ) : (
+              <Table className={cn(list.loading && 'opacity-60')}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t('jobTitle.columns.name')}</TableHead>
+                    <TableHead className='w-40'>
+                      {t('jobTitle.activeCount')}
+                    </TableHead>
+                    <TableHead className='w-40'>
+                      {t('jobTitle.columns.departments')}
+                    </TableHead>
+                    <TableHead className='w-48'>
+                      {t('jobTitle.columns.status')}
+                    </TableHead>
+                    <TableHead className='w-40 text-end'>
+                      <span className='sr-only'>{t('common.actions')}</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((jobTitle) => (
+                    // ui-component-exception: server-paged table whose pager the page owns; the plugin has no DataTable dependency
+                    <TableRow key={jobTitle.id}>
+                      <TableCell>{jobTitle.name}</TableCell>
+                      <TableCell>
+                        {t('jobTitle.peopleCount', {
+                          count: jobTitle.activeCount,
+                        })}
+                      </TableCell>
+                      <TableCell>{jobTitle.departmentCount}</TableCell>
+                      <TableCell>
+                        <label className='inline-flex items-center gap-2'>
+                          <Switch
+                            checked={jobTitle.enabled}
+                            disabled={!access.manage}
+                            aria-label={t('jobTitle.enabledOf', {
+                              name: jobTitle.name,
+                            })}
+                            onCheckedChange={(checked) =>
+                              void actions.setEnabled(jobTitle, checked)
+                            }
+                          />
+                          {jobTitle.enabled
+                            ? t('jobTitle.status.enabled')
+                            : t('jobTitle.status.disabled')}
+                        </label>
+                      </TableCell>
+                      <TableCell className='text-end'>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          aria-label={t(
+                            access.manage
+                              ? 'jobTitle.editOf'
+                              : 'jobTitle.viewOf',
+                            { name: jobTitle.name },
+                          )}
+                          onClick={() => open(encodeURIComponent(jobTitle.id))}
+                        >
+                          {access.manage ? t('common.edit') : t('common.view')}
+                        </Button>
+                        {access.manage ? deleteButton(jobTitle) : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+          {pager}
+        </section>
       </div>
     );
 
+  // The drawers and dialogs stay at one place in the tree whichever state shows, so a drawer opened by address keeps
+  // its state and focus when the first list arrives.
   return (
-    <div className='space-y-4'>
-      <div className='flex items-center justify-end gap-2'>{add}</div>
-      {/* Framed like the Users list: the table in its own bordered box, the pager below it. */}
-      <section aria-label={t('tabs.jobTitles')} className='flex flex-col gap-4'>
-        <div className='overflow-hidden rounded-lg border'>
-          {list.error ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyTitle>{t('common.loadFailed')}</EmptyTitle>
-                <Button variant='outline' onClick={list.reload}>
-                  {t('common.retry')}
-                </Button>
-              </EmptyHeader>
-            </Empty>
-          ) : !list.data ? (
-            <LoadingRows />
-          ) : rows.length === 0 ? (
-            empty
-          ) : (
-            <Table className={cn(list.loading && 'opacity-60')}>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('jobTitle.columns.name')}</TableHead>
-                  <TableHead className='w-40'>
-                    {t('jobTitle.activeCount')}
-                  </TableHead>
-                  <TableHead className='w-48'>
-                    {t('jobTitle.columns.status')}
-                  </TableHead>
-                  <TableHead className='w-40 text-end'>
-                    <span className='sr-only'>{t('common.actions')}</span>
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((jobTitle) => (
-                  // ui-component-exception: server-paged table whose pager the page owns; the plugin has no DataTable dependency
-                  <TableRow key={jobTitle.id}>
-                    <TableCell>{jobTitle.name}</TableCell>
-                    <TableCell>
-                      {t('jobTitle.peopleCount', {
-                        count: jobTitle.activeCount,
-                      })}
-                    </TableCell>
-                    <TableCell>
-                      <label className='inline-flex items-center gap-2'>
-                        <Switch
-                          checked={jobTitle.enabled}
-                          disabled={!access.manage}
-                          aria-label={t('jobTitle.enabledOf', {
-                            name: jobTitle.name,
-                          })}
-                          onCheckedChange={(checked) =>
-                            void actions.setEnabled(jobTitle, checked)
-                          }
-                        />
-                        {jobTitle.enabled
-                          ? t('jobTitle.status.enabled')
-                          : t('jobTitle.status.disabled')}
-                      </label>
-                    </TableCell>
-                    <TableCell className='text-end'>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        aria-label={t(
-                          access.manage ? 'jobTitle.editOf' : 'jobTitle.viewOf',
-                          { name: jobTitle.name },
-                        )}
-                        onClick={() => open(encodeURIComponent(jobTitle.id))}
-                      >
-                        {access.manage ? t('common.edit') : t('common.view')}
-                      </Button>
-                      {access.manage ? deleteButton(jobTitle) : null}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </div>
-        {pager}
-      </section>
+    <>
+      {layout}
       {actions.element}
       <Outlet context={outlet} />
-    </div>
+    </>
   );
 }

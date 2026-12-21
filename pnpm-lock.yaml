@@ -2334,6 +2334,9 @@ importers:
       '@nocobase/app-plugin-authz-sharing-rules':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-authz-sharing-rules
+      '@nocobase/app-plugin-template-print':
+        specifier: workspace:*
+        version: link:../../plugins/app-plugin-template-print
       '@nocobase/app-server':
         specifier: workspace:*
         version: link:../../app/app-server
@@ -4011,6 +4014,9 @@ importers:
 
   packages/plugins/app-plugin-approvals:
     dependencies:
+      '@babel/parser':
+        specifier: 'catalog:'
+        version: 7.29.8
       '@jitl/quickjs-wasmfile-release-asyncify':
         specifier: 'catalog:'
         version: 0.31.0
@@ -4074,9 +4080,6 @@ importers:
       react-day-picker:
         specifier: ^10.0.1
         version: 10.0.1(@types/react@19.2.18)(react@19.2.8)
-      typescript6:
-        specifier: npm:typescript@6.0.3
-        version: typescript@6.0.3
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -4084,6 +4087,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@babel/types':
+        specifier: 'catalog:'
+        version: 7.29.8
       '@base-ui/react':
         specifier: 'catalog:'
         version: 1.7.0(@date-fns/tz@1.5.0)(@types/react@19.2.18)(date-fns@4.4.0)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
@@ -4168,6 +4174,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.6(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.1))
@@ -6573,13 +6582,44 @@ importers:
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.6(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.1))
 
   packages/plugins/app-plugin-template-print:
+    dependencies:
+      carbone:
+        specifier: 3.8.2
+        version: 3.8.2(supports-color@8.1.1)
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      saxes:
+        specifier: 6.0.0
+        version: 6.0.0
     devDependencies:
+      '@nocobase/app-server':
+        specifier: workspace:*
+        version: link:../../app/app-server
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config
+      '@types/carbone':
+        specifier: 3.2.5
+        version: 3.2.5
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.3
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.6(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.1))
 
   packages/plugins/app-plugin-users:
     dependencies:
@@ -6849,9 +6889,6 @@ importers:
       '@nocobase/app-plugin-i18n':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-i18n
-      '@nocobase/app-plugin-mail':
-        specifier: workspace:*
-        version: link:../../plugins/app-plugin-mail
       '@nocobase/app-plugin-message-broker':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-message-broker
@@ -6870,6 +6907,9 @@ importers:
       '@nocobase/app-plugin-scheduler':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-scheduler
+      '@nocobase/app-plugin-template-print':
+        specifier: workspace:*
+        version: link:../../plugins/app-plugin-template-print
       '@nocobase/app-plugin-users':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-users
@@ -6967,12 +7007,12 @@ importers:
       '@nocobase/app-plugin-knowledge':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-knowledge
+      '@nocobase/app-plugin-mail':
+        specifier: workspace:*
+        version: link:../../plugins/app-plugin-mail
       '@nocobase/app-plugin-table-views':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-table-views
-      '@nocobase/app-plugin-template-print':
-        specifier: workspace:*
-        version: link:../../plugins/app-plugin-template-print
       '@nocobase/app-skills':
         specifier: workspace:*
         version: link:../../app/app-skills

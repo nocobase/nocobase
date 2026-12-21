@@ -68,14 +68,22 @@ async function writePackage(
   return directory;
 }
 
-function bindBuild() {
+function bindBuild(
+  functions?: import('../../server/code/functions.js').ApprovalFunctions,
+) {
   return bindAppCommand(ApprovalFlowsBuild, {
     id: `${cliPlugin.topic}:build`,
     rootDir: root,
     loadRuntime: async () =>
       ({ env: {}, scope: { destroy: async () => undefined } }) as never,
     createApp: () => {
-      throw new Error('approval-flows build needs no application.');
+      if (!functions)
+        throw new Error('Packages without hooks need no application.');
+      return {
+        registerProviders() {},
+        container: { resolve: () => functions },
+        shutdown: async () => undefined,
+      } as never;
     },
   });
 }
@@ -87,6 +95,51 @@ const exists = (file: string) =>
   );
 
 describe('approval-flows build', () => {
+  it('checks ctx.fn against registered signatures and verifies the compiled script', async () => {
+    const { ApprovalFunctions } =
+      await import('../../server/code/functions.js');
+    const { z } = await import('zod');
+    const functions = new ApprovalFunctions();
+    functions.register({
+      name: 'travel.limit',
+      title: 'Limit',
+      readOnly: true,
+      args: z.object({ amount: z.number() }),
+      result: z.boolean(),
+      run: () => true,
+    });
+    const hook = (
+      amount: string,
+    ) => `import {defineHook} from '@nocobase/app-plugin-approvals/hooks';
+import type {Values} from '../approval-env';
+export default defineHook<Values,'beforeStart'>({id:'limit',title:'Limit',description:'Check limit',kind:'custom',
+async run(ctx){await ctx.fn('travel.limit',{amount:${amount}});return {set:{}};}});`;
+    await writePackage('purchase', { 'hooks/beforeStart.ts': hook("'wrong'") });
+    const rejected = await runAppCommand(bindBuild(functions), ['--json']);
+    expect(JSON.stringify(rejected.json())).toContain('HOOKS_TYPE');
+    const directory = await writePackage('purchase', {
+      'hooks/beforeStart.ts': hook('42'),
+    });
+    const built = await runAppCommand(bindBuild(functions), ['--json']);
+    expect(built.json()).toMatchObject({ ok: true });
+    const { readBuildManifest } =
+      await import('../../server/definitions/manifest.js');
+    const manifest = await readBuildManifest(
+      path.join(root, 'dist', 'approvals'),
+    );
+    const artifact = manifest?.approvals?.[0]?.compiledHooks;
+    const { restoreHooks } = await import('../../server/code/hooks.js');
+    const pkg = await readApprovalPackage(directory);
+    expect(restoreHooks(pkg.files, artifact)).toBe(true);
+    expect(
+      restoreHooks(
+        new Map(pkg.files).set('lib/helper.ts', 'export {}'),
+        artifact,
+      ),
+    ).toBe(false);
+    expect(restoreHooks(new Map(pkg.files), artifact + '!')).toBe(false);
+  });
+
   it('runs after the server build of an application that registers the plugin', () => {
     expect(cliPlugin.buildHooks?.afterServerBuild).toEqual([
       {

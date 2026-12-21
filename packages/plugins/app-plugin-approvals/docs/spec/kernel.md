@@ -4,9 +4,9 @@ This specification covers the community portions of the model, engine, versionin
 
 ## Delivery and version selection
 
-An approval key identifies a directory and a flow. Store metadata in `approval.json`, the ordered steps in `flow.json`, field definitions in `model.json` and field access by step in `permissions.json`. A candidate also carries its locale strings and hooks. Keep target-specific assignments separate from reusable definitions. Validate the package against the target application's roles and people before activation.
+An approval key identifies a directory and a flow. Store metadata in `approval.json`, the ordered steps in `flow.json`, field definitions in `model.json` and field access by step in `permissions.json`. A candidate also carries its locale strings and hooks. Keep target-specific assignments separate from reusable definitions. Validate the package against the target application's roles and people before a version is enabled.
 
-An import records a delivery. A change creates or reuses a candidate, leaving the current version available to new applicants until a manager switches it. The current version and the switch that accepts submissions are independent. A manager can activate a reviewed version and enable submissions in the same transaction. Validation errors and unresolved required people block activation. Delete only unused, noncurrent versions. Deleting a flow requires that it have no documents. A directory left in the deployment can be imported again at startup.
+An import records a delivery. A change creates or reuses a candidate, leaving the current version available to new applicants until a manager switches it. The current version and the switch that accepts submissions are independent. A manager can enable a reviewed version and open submissions in the same transaction. Validation errors and unresolved required people block enabling it. Delete only unused, noncurrent versions. Deleting a flow requires that it have no documents. A directory left in the deployment can be imported again at startup.
 
 ## Data model
 
@@ -44,7 +44,7 @@ A version switch affects future submissions. In-flight documents retain their ve
 3. At an approval or handling step, resolve active people and create tasks. A step with no eligible handler fails with `NO_ASSIGNEE` and rolls back the action that reached it. An applicant's own approval follows `onApplicant`.
 4. In `any` mode a single positive decision completes the step. In `all` mode each assignee must agree or complete the work. Sequential approval releases the next task after the preceding approval. Cancel remaining open tasks when the step closes. A rejection ends the run.
 5. A return to `previous` or another allowed visited step keeps the document running. Cancel outstanding tasks at the current step, create a fresh attempt at the target and reevaluate subsequent branches. Preserve earlier attempts and events.
-6. When no step remains, commit the conclusion through the lifecycle. A business record identified by `refKey` remains separate. Use a main-database hook for transactional changes to it.
+6. When no step remains, commit the conclusion through the lifecycle. A business record identified by `refKey` remains separate. Completing the approval does not automatically update that record.
 
 ## Visibility and concurrency
 

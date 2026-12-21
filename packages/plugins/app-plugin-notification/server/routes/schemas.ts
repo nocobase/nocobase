@@ -147,6 +147,14 @@ export const NotificationLogDetailsSchema: z.ZodType = z
             'Who sent the notification, such as `notification.test` for a test send.',
         }),
         sourceReferenceId: z.string().optional(),
+        sourceLabel: z.string().optional().meta({
+          description:
+            'What people call the record the send is about, such as an order number, when the sender gave one.',
+        }),
+        sourcePath: z.string().optional().meta({
+          description:
+            "The record's route path in this application, without the deployment prefix, when the sender gave one.",
+        }),
         status: notificationStatus.meta({
           description: 'Summarized from the current state of every delivery.',
         }),

@@ -159,7 +159,7 @@ const esES: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Qué muestra la página de inicio de sesión',
+      title: 'Contenido de la página de inicio de sesión',
       password: 'Correo electrónico o nombre de usuario y contraseña',
       signUp: '¿No tienes cuenta? Regístrate',
       forgotPassword: 'He olvidado mi contraseña',

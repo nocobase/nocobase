@@ -44,17 +44,11 @@ export async function checkWriteBackCalls(
 
   for (const { writeBacks } of sources.values()) {
     for (const { node, field: name, options: raw } of writeBacks) {
-      const file = node.getSourceFile();
-      const { line, character } = file.getLineAndCharacterOfPosition(
-        node.getStart(file),
-      );
       const report = (message: string): void => {
         problems.push({
           level: 'error',
           code: 'HOOKS_DATA_NOT_ALLOWED',
-          file: file.fileName,
-          line: line + 1,
-          column: character + 1,
+          ...node,
           message,
         });
       };

@@ -66,7 +66,7 @@ function Field({
       aria-invalid={invalid || undefined}
       disabled={disabled}
       onClick={onOpen}
-      className='h-auto min-h-9 w-full justify-between gap-2 px-2.5 py-1.5 text-start font-normal max-md:min-h-11'
+      className='h-auto min-h-9 w-full justify-between gap-2 px-2.5 py-1.5 text-start font-normal'
     >
       <span className='flex min-w-0 flex-1 flex-wrap items-center gap-1'>
         {children}
@@ -102,6 +102,8 @@ export interface DepartmentFieldProps {
   /** An accessible name when no visible label names the field. */
   readonly label?: string;
   readonly value: string | null;
+  /** The text shown for the chosen department instead of its name, such as its full path. */
+  readonly valueLabel?: string;
   readonly onChange: (value: string | null) => void;
   /** Departments that cannot be chosen here, shown dimmed in the dialog with the reason. */
   readonly blocked?: Readonly<Record<string, string>>;
@@ -118,6 +120,7 @@ export function DepartmentField({
   labelledBy,
   label,
   value,
+  valueLabel,
   onChange,
   blocked,
   noneLabel,
@@ -140,7 +143,7 @@ export function DepartmentField({
         onOpen={() => setOpen(true)}
       >
         {value ? (
-          <Chip>{names[value] ?? value}</Chip>
+          <Chip>{valueLabel || (names[value] ?? value)}</Chip>
         ) : (
           <Hint>
             {noneLabel ?? placeholder ?? t('picker.chooseDepartment')}
@@ -234,7 +237,6 @@ export function AddDepartmentButton({
       <Button
         variant='ghost'
         size='sm'
-        className='max-md:h-11'
         aria-haspopup='dialog'
         onClick={() => setOpen(true)}
       >

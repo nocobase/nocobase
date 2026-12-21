@@ -5,6 +5,16 @@ function: Community approval management
 ```json
 [
   {
+    "key": "approvals.community-rebuild-version",
+    "title": "An administrator tries to enable a historical approval without a matching build",
+    "expected": "The version stays disabled and the administrator sees instructions to restore the approval to the repository and rebuild the application."
+  },
+  {
+    "key": "approvals.community-running-upgrade",
+    "title": "An approver completes a pending request after a Community upgrade",
+    "expected": "The request follows its original approval rules and shows the final decision after the server restarts."
+  },
+  {
     "key": "approvals.community-version-flow",
     "title": "An administrator reviews the read-only flow of a repository-managed approval",
     "expected": "The version page looks like the Pro designer: the header shows the approval's mark and name with the version switcher, without any read-only label, and the tabs are Basic information, Form fields, Flow design, Notifications and Items. The Flow design tab draws the flow as a diagram from the applicant to the end, each step under its package name in the reader's language with who takes part, each condition with its branches side by side, their conditions and the Default branch, and a Node list view lists the same steps with those inside branches under their branch. Nothing inserts, adds, edits or deletes a step."
@@ -47,8 +57,8 @@ function: Community approval management
   },
   {
     "key": "approvals.community-activate",
-    "title": "An administrator activates another version",
-    "expected": "After Activate version, that version is marked Current in the header's version switcher. A person without Manage approval flows sees no Activate version button.",
+    "title": "An administrator enables another version",
+    "expected": "After Use this version, a message says the version is now the current version and it is marked Current in the header's version switcher. A person without Manage approval flows sees no Use this version button.",
     "permission": true
   },
   {
@@ -82,7 +92,7 @@ function: Community approval management
   {
     "key": "approvals.community-terminate",
     "title": "An approval manager terminates a running approval",
-    "expected": "Terminate asks for a reason and cannot be confirmed without one. After confirming, the approval shows Terminated, its history records the termination with the reason, and the applicant is notified. A person who may only view all approvals sees no Terminate button and is refused if they try anyway.",
+    "expected": "On the approval page, Terminate is never shown as a button in the header or in the phone's bottom bar, even when few other actions are available: it appears, in a warning color, only after opening More actions in the header on a desktop or More in the bottom bar on a phone. Terminate asks for a reason and cannot be confirmed without one, and canceling leaves the approval unchanged. After confirming, the approval shows Terminated, its history records the termination with the reason, and the applicant is notified. A person who may only view all approvals, or an ordinary approver, sees no Terminate in any menu and is refused if they try anyway.",
     "permission": true
   },
   {

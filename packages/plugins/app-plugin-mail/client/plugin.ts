@@ -16,7 +16,10 @@ import serviceProviders from './service-provider.js';
 export const MAIL_HEADER_ACTION = 'mail';
 
 export interface MailClientOptions {
-  /** Register the Mail workspace and the pages inside it (`/mail`, `/mail/team`, `/mail/accounts`). Defaults to true. */
+  /**
+   * Register the Mail workspace and the pages inside it (`/mailboxes`, `/mailboxes/team`, `/mailboxes/accounts`), with
+   * the former addresses that redirect to them (`/mail`, `/mail/team`, `/mail/accounts` and `/me/mail`). Defaults to true.
+   */
   readonly workspaceRoutes?: boolean;
   /** Where the Mail entry appears in the navigation, or `false` to leave it out of it. */
   readonly routes?: MailRouteOptions;

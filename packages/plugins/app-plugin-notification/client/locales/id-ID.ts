@@ -407,7 +407,7 @@ const idID: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Penerima, ID notifikasi atau sumber (persis)',
+    search: 'Penerima, ID notifikasi, nama atau ID sumber (persis)',
     columns: {
       time: 'Time',
       notification: 'Notification',

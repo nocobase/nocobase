@@ -3673,7 +3673,7 @@ export class KnexRepositoryExecutionAdapter implements RepositoryExecutionAdapte
         targetAlias,
       );
     }
-    let scoped = query;
+    let scoped: Knex.QueryBuilder = query;
     const parentKey = relationParentHelper(node.relation);
     const used = new Set([...selected.map((field) => field.alias), parentKey]);
     const rankKey = unusedInternalAlias(used, '_relation_rank');
@@ -3730,7 +3730,7 @@ export class KnexRepositoryExecutionAdapter implements RepositoryExecutionAdapte
       scoped.orderByRaw('?', [ordering(alias, true)]);
     }
     if (node.result) {
-      let aggregateSource = scoped.clear('order');
+      let aggregateSource: Knex.QueryBuilder = scoped.clear('order');
       if (node.limit !== undefined) {
         const alias = 'relation_page_source';
         const ranked = client

@@ -20,6 +20,7 @@ import {
 import {
   ATTACHMENT_COLLECTION,
   attachmentRef,
+  orphanAttachmentCutoff,
   ApprovalFlowsError,
   DOMAIN,
   tags,
@@ -74,7 +75,7 @@ const approvalFlowsUploadAttachment: AppApiRouteContribution<AppPluginApplicatio
           ),
           409: apiErrorResponse(
             409,
-            'ATTACHMENT_LIMIT reached. Save or submit the document before uploading more files.',
+            'ATTACHMENT_LIMIT reached: save or submit the document before uploading more files. UPLOAD_BUSY: another upload by the same person is still being recorded; try again.',
           ),
           413: apiErrorResponse(413),
           415: apiErrorResponse(415),
@@ -149,16 +150,22 @@ const approvalFlowsUploadAttachment: AppApiRouteContribution<AppPluginApplicatio
           );
 
         const uploadedById = String(c.get('auth')!.user.id);
-        const record = await container.resolve(approvalLockRunnerToken)(
-          `approvalFlows:uploads:${uploadedById}`,
-          async () => {
+        const lock = `approvalFlows:uploads:${uploadedById}`;
+        const record = await container
+          .resolve(approvalLockRunnerToken)(lock, async () => {
             const files = container
               .resolve(databaseManagerToken)
               .connection()
               .repository(ATTACHMENT_COLLECTION);
+            // Expired uploads no longer count, even while a failed storage deletion keeps their record for the next sweep.
             if (
               (await files.count({
-                filter: { uploadedById, documentId: null },
+                filter: (f) =>
+                  f.and([
+                    f.string('uploadedById').eq(uploadedById),
+                    f.number('documentId').empty(),
+                    f.date('createdAt').notBefore(orphanAttachmentCutoff()),
+                  ]),
               })) >= 50
             )
               throw new ApiError({
@@ -187,8 +194,24 @@ const approvalFlowsUploadAttachment: AppApiRouteContribution<AppPluginApplicatio
               })
               .uploadOne({ file });
             return record;
-          },
-        );
+          })
+          .catch((error: unknown) => {
+            // The same person uploading from another tab holds this lock; the approval itself is not busy.
+            if (
+              error instanceof ApprovalFlowsError &&
+              error.code === 'APPROVAL_BUSY' &&
+              error.details['lock'] === lock
+            )
+              throw new ApiError({
+                status: 'ABORTED',
+                reason: 'UPLOAD_BUSY',
+                domain: DOMAIN,
+                message:
+                  'Another of your uploads is still being saved. Try again when it finishes.',
+                httpStatus: 409,
+              });
+            throw error;
+          });
         return c.json({ data: attachmentRef(record) }, 201);
       },
     );

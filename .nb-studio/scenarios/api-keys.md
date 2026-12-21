@@ -65,6 +65,11 @@ function: Personal and system API keys
     "permission": true
   },
   {
+    "key": "api-keys.system-key-search",
+    "title": "An administrator clears the system key search",
+    "expected": "The System keys search box shows a magnifier; after typing a word, only matching keys are listed and a clear button appears in the box. One click on it empties the box, hides the button and lists every system key again from the first page."
+  },
+  {
     "key": "api-keys.system-key-owner",
     "title": "An administrator chooses the owner of a new system key",
     "expected": "New system key shows the signed-in administrator as the owner by name and email, never a user ID. Change lists 20 people in a scrollable list with Load more (20 of N) at the bottom when there are more; the chosen person's name and email then show as the owner."

@@ -158,7 +158,7 @@ const deDE: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Was die Anmeldeseite zeigt',
+      title: 'Inhalte der Anmeldeseite',
       password: 'E-Mail oder Benutzername und Passwort',
       signUp: 'Noch kein Konto? Registrieren',
       forgotPassword: 'Passwort vergessen',

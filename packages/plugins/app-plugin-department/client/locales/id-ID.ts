@@ -102,6 +102,9 @@ const idID: DepartmentClientResource = {
     collapse: 'Ciutkan {{name}}',
   },
   search: {
+    noMatchTitle: 'Tidak ada departemen atau orang yang cocok',
+    noMatchHint: 'Cakupan anggota saat ini tetap sama.',
+    clear: 'Hapus pencarian',
     placeholder: 'Cari departemen, nama, atau nama pengguna',
     departments: 'Departemen',
     people: 'Orang',
@@ -190,6 +193,8 @@ const idID: DepartmentClientResource = {
     membersFailed: 'Anggota departemen ini gagal dimuat',
   },
   addMembers: {
+    defaultDepartmentHint:
+      'Dipilih dari departemen saat ini. Anda dapat mengubahnya kapan saja.',
     title: 'Tambah anggota',
     department: 'Departemen',
     people: 'Orang',
@@ -223,8 +228,9 @@ const idID: DepartmentClientResource = {
     person: 'Orang',
     departments: 'Departemen',
     addDepartment: 'Tambah departemen',
-    noDepartments:
-      'Tidak berada di departemen mana pun. Setelah disimpan, orang ini menjadi belum ditempatkan.',
+    noDepartments: 'Belum ditempatkan di departemen mana pun.',
+    removedAll:
+      'Semua departemen dihapus. Setelah disimpan, orang ini menjadi belum ditempatkan.',
     primary: 'Utama',
     leader: 'Kepala',
     departmentOf: 'Departemen {{name}}',
@@ -241,6 +247,7 @@ const idID: DepartmentClientResource = {
     columns: {
       name: 'Jabatan',
       status: 'Status',
+      departments: 'Departemen',
     },
     activeCount: 'Pemegang saat ini',
     peopleCount: '{{count}} orang',
@@ -289,6 +296,7 @@ const idID: DepartmentClientResource = {
     list: 'Jabatan',
     clear: 'Kosongkan',
     noMatches: 'Tidak ada jabatan yang cocok',
+    clearFilters: 'Hapus filter',
     createInline: 'Buat jabatan "{{name}}"',
     existingChosen: '"{{name}}" sudah ada dan telah dipilih',
   },

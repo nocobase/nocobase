@@ -29,6 +29,10 @@ import type {
 } from '../shared/preferences.js';
 import { NotificationLogs } from './logs.js';
 import { resolveNotificationTargetUrl } from './target-url.js';
+import {
+  validateNotificationSourceDetails,
+  type NotificationSource,
+} from './source.js';
 import type { NotificationKindRuntime } from './templates.js';
 import type {
   NotificationTemplateContent,
@@ -440,6 +444,7 @@ export class NotificationManager<
       throw new Error(
         'Notification source requires a type and an optional string referenceId.',
       );
+    const source = validateNotificationSourceDetails(input.source);
     if (
       !input.messages ||
       typeof input.messages !== 'object' ||
@@ -490,7 +495,7 @@ export class NotificationManager<
     const result = await this.sendExpanded({
       idempotencyKey: input.idempotencyKey,
       requestFingerprint,
-      source: input.source,
+      source,
       kind: input.kind,
       recipients: expandedRecipients,
     });
@@ -553,10 +558,7 @@ export class NotificationManager<
   private async sendExpanded(input: {
     readonly idempotencyKey: string;
     readonly requestFingerprint: string;
-    readonly source?: {
-      readonly type: string;
-      readonly referenceId?: string;
-    };
+    readonly source?: NotificationSource;
     readonly kind?: string;
     readonly recipients: readonly ExpandedRecipient[];
     readonly skipped?: NotificationNotifyResult['skipped'];
@@ -604,6 +606,12 @@ export class NotificationManager<
       requestFingerprint: input.requestFingerprint,
       sourceType: input.source?.type ?? 'application',
       sourceReferenceId: input.source?.referenceId,
+      ...(input.source?.label === undefined
+        ? {}
+        : { sourceLabel: input.source.label }),
+      ...(input.source?.path === undefined
+        ? {}
+        : { sourcePath: input.source.path }),
       ...(input.kind === undefined ? {} : { kind: input.kind }),
       messageSnapshot: Object.fromEntries(
         deliveries.map((delivery) => [
@@ -710,7 +718,7 @@ export class NotificationManager<
     const idempotencyKey =
       input.idempotencyKey ?? `notify:${kindId}:${randomUUID()}`;
     validateNotificationIdempotencyKey(idempotencyKey);
-    const source = input.source ?? {
+    const source = validateNotificationSourceDetails(input.source) ?? {
       type: kind.view.contributor.slice(0, 100),
     };
     const requestFingerprint = notifyRequestFingerprint({

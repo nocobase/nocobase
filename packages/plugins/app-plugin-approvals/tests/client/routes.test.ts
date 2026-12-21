@@ -1,3 +1,5 @@
+import { matchRouteTree } from '@nocobase/app-client';
+import { resolveAppClientContributions } from '@nocobase/app-client/plugins';
 import { Stamp } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 
@@ -100,6 +102,43 @@ describe('@nocobase/app-plugin-approvals client routes', () => {
       title: 'center.start.action',
       visibility: 'optional',
     });
+  });
+
+  it('opens Waiting for me at /approvals and keeps every center page and its sidebar entry at its own address', () => {
+    const { routes: registered } = resolveAppClientContributions([
+      {
+        packageName: '@nocobase/app-plugin-approvals',
+        source: 'plugin',
+        routes,
+      },
+    ]);
+    const center = registered.find((route) => route.path === '/approvals');
+    expect(center?.defaultChild).toEqual({
+      routeId: '@nocobase/app-plugin-approvals:approvals-pending',
+      path: '/approvals/pending',
+    });
+    const trail = (pathname: string) =>
+      matchRouteTree(registered, pathname)?.map(({ route }) => route.name);
+    // The center's own address renders the center, whose default child then replaces it; the heading group of the
+    // lists has no address of its own to take it.
+    expect(trail('/approvals')).toEqual(['approvals']);
+    expect(
+      ['pending', 'mine', 'done', 'cc'].map((box) =>
+        trail(`/approvals/${box}`),
+      ),
+    ).toEqual(
+      ['pending', 'mine', 'done', 'cc'].map((box) => [
+        'approvals',
+        'approvals-tasks',
+        `approvals-${box}`,
+      ]),
+    );
+    expect(trail('/approvals/new')).toEqual(['approvals', 'approvals-new']);
+    expect(trail('/approvals/new/leave')).toEqual([
+      'approvals',
+      'approvals-new-form',
+    ]);
+    expect(trail('/approvals/42')).toEqual(['approvals', 'approvals-document']);
   });
 
   it('counts vacant seats an extension reports into what waits on the viewer', () => {

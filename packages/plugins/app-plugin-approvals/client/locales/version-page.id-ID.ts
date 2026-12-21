@@ -12,8 +12,8 @@ const versionPage: (typeof admin)['versionPage'] = {
   noVersionHint:
     'Impor definisinya dari repositori untuk membuat versi pertama.',
   versions: {
-    activate: 'Aktifkan versi',
-    activated: 'Versi diaktifkan',
+    activate: 'Gunakan versi ini',
+    activated: 'V{{no}} kini menjadi versi saat ini',
     history: 'Riwayat versi',
     viewing: 'Sedang dilihat',
     view: 'Lihat',

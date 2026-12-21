@@ -1,4 +1,4 @@
-import { hookDataAccess } from '../../code/hooks.js';
+import { hookDataAccess, versionMap } from '../../code/hooks.js';
 import type { Flow } from '../../../shared/definition/types.js';
 import { COLLECTIONS, flowLockName } from '../../../shared/names.js';
 import { parse } from '../version-labels.js';
@@ -193,7 +193,7 @@ export async function versionDetail(
     frozen: Boolean(version.firstUsedAt),
     files: version.files,
     dataAccess: await hookDataAccess(
-      new Map(Object.entries(version.files)),
+      versionMap(version.files, version.compiledHooks),
       db,
     ),
     env: envView(env, refs),
@@ -225,7 +225,13 @@ export async function activate(
     )) as VersionRow;
     if (version.revision !== expectedRevision)
       throw draftChanged(key, version.revision);
-    await validateExecutable(ctx, key, version.files, version.env);
+    await validateExecutable(
+      ctx,
+      key,
+      version.files,
+      version.env,
+      version.compiledHooks,
+    );
     const test: ApprovalTestSummary = (await ctx.review(db, version)) ?? {
       runId: null,
       status: 'notRun',

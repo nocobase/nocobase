@@ -1187,14 +1187,14 @@ describe('starting an approval', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
     expect(
       await screen.findByText(
-        'No one can handle the “Department manager” step, so this was not submitted. Ask an administrator to add people to this step (for example role members), then try again.',
+        'No assignee is available for the “Department manager” step. The approval flow is misconfigured and cannot continue, so this action was not completed. Please contact an administrator.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Reason/)).toHaveValue('Customer visit');
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(
-      await screen.findByText(/^No one can handle the “mgr” step/),
+      await screen.findByText(/^No assignee is available for the “mgr” step/),
     ).toBeInTheDocument();
   });
 
@@ -1540,7 +1540,7 @@ describe('starting an approval', () => {
     expect(await screen.findByText('Too short')).toBeInTheDocument();
     // The page points at the fields rather than reporting a request id.
     expect(
-      screen.getByText('Correct the highlighted fields and try again.'),
+      screen.getByText('Please correct the highlighted fields and try again.'),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() =>
@@ -1840,7 +1840,7 @@ describe("a document's page", () => {
       ).toMatchObject({ comment: 'Looks fine' }),
     );
     await waitFor(() => expect(note).toHaveValue(''));
-    fireEvent.change(screen.getByLabelText('Comment on this step'), {
+    fireEvent.change(screen.getByLabelText('Approval comment'), {
       target: { value: 'Within budget' },
     });
     // Approving asks for confirmation first, with the typed opinion; cancelling sends nothing.
@@ -1854,7 +1854,7 @@ describe("a document's page", () => {
     expect(
       calls.some((call) => call.path === 'approvalFlows/tasks/501/approve'),
     ).toBe(false);
-    expect(screen.getByLabelText('Comment on this step')).toHaveValue(
+    expect(screen.getByLabelText('Approval comment')).toHaveValue(
       'Within budget',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
@@ -2027,6 +2027,44 @@ describe('on a phone', () => {
       );
       expect(
         await screen.findByRole('menuitem', { name: 'Return' }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps Terminate under More even beside a single other button', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      await open('/approvals/7', (call) => {
+        if (call.path === 'approvalFlows/documents/7')
+          return {
+            data: document({
+              myTasks: [task({ allowed: ['approve'] })],
+              actions: { ...document().actions, terminate: true, manage: true },
+            }),
+          };
+        if (call.path.endsWith('/events')) return { data: [], meta: {} };
+        return Response.json({}, { status: 404 });
+      });
+      await screen.findByText('Your action');
+      const bar = document_().querySelector(
+        '[data-slot="approval-action-bar"]',
+      ) as HTMLElement;
+      expect(
+        within(bar)
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['More', 'Approve']);
+      expect(screen.queryByRole('button', { name: 'Terminate' })).toBeNull();
+      fireEvent.click(within(bar).getByRole('button', { name: 'More' }));
+      expect(
+        await screen.findByRole('menuitem', { name: 'Terminate' }),
       ).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();

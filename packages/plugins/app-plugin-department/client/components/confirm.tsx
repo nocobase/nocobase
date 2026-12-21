@@ -21,7 +21,7 @@ import { Button } from './ui/button.js';
 
 // Keep the footer's py-4 spacing above the phone's home indicator.
 const PHONE_FOOTER =
-  'max-md:rounded-b-none max-md:pb-[calc(--spacing(4)+env(safe-area-inset-bottom))] max-md:*:h-11';
+  'max-md:rounded-b-none max-md:pb-[calc(--spacing(4)+env(safe-area-inset-bottom))]';
 
 export interface ConfirmOptions {
   readonly title: ReactNode;
@@ -89,8 +89,8 @@ export function useConfirm(): {
           {bottom ? (
             <Button
               variant='ghost'
-              size='icon'
-              className='absolute top-3 right-3 size-11 md:hidden'
+              size='icon-sm'
+              className='absolute top-3 right-3 max-sm:top-1 max-sm:right-1 max-sm:size-[44px] md:hidden'
               aria-label={t('actions.close')}
               onClick={() => finish(false)}
             >

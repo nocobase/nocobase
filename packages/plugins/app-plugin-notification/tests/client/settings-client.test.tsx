@@ -241,7 +241,11 @@ const failed = {
   sourceType: '@example/approvals',
 };
 
-function renderDeliveries(actions: readonly string[], calls: Call[]) {
+function renderDeliveries(
+  actions: readonly string[],
+  calls: Call[],
+  entry: Record<string, unknown> = failed,
+) {
   return render(
     <DeliveriesTab
       filter={{}}
@@ -271,9 +275,9 @@ function renderDeliveries(actions: readonly string[], calls: Call[]) {
         };
       if (path === 'notifications/kinds') return { data: [] };
       if (path === 'notifications/deliveries')
-        return { data: [failed], meta: { statusCounts: { failed: 1 } } };
+        return { data: [entry], meta: { statusCounts: { failed: 1 } } };
       if (path === 'notifications/deliveries/d1')
-        return { data: { ...failed, attempts: [], retryAudits: [] } };
+        return { data: { ...entry, attempts: [], retryAudits: [] } };
       if (path === 'notifications/deliveries/d1/retry' && method === 'POST')
         return { data: { ...failed.delivery, status: 'pending' } };
       return new Response(null, { status: 404 });
@@ -322,6 +326,65 @@ describe('delivery retry', () => {
       ).toBe(true),
     );
     expect(within(drawer).queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+});
+
+describe('delivery source', () => {
+  it('shows the record name in the list and drawer, linked to its page', async () => {
+    await renderDeliveries(['read'], [], {
+      ...failed,
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+      sourceLabel: 'PO-000005',
+      sourcePath: '/orders/order-5',
+    });
+    const drawer = await screen.findByRole('dialog');
+    // The list row behind the open drawer and the drawer both link the order number to its page.
+    const links = await screen.findAllByRole('link', {
+      name: 'PO-000005',
+      hidden: true,
+    });
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toHaveAttribute('href', '/orders/order-5');
+    expect(
+      within(drawer).getByRole('link', { name: 'PO-000005' }),
+    ).toBeVisible();
+    expect(within(drawer).getByText('purchaseOrder · order-5')).toBeVisible();
+  });
+
+  it('links the type and id to the record when the send gave a page but no name', async () => {
+    await renderDeliveries(['read'], [], {
+      ...failed,
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+      sourcePath: '/orders/order-5',
+    });
+    const drawer = await screen.findByRole('dialog');
+    // Both the list row behind the drawer and the drawer open the record.
+    const links = await screen.findAllByRole('link', {
+      name: 'purchaseOrder · order-5',
+      hidden: true,
+    });
+    expect(links).toHaveLength(2);
+    for (const link of links)
+      expect(link).toHaveAttribute('href', '/orders/order-5');
+    expect(
+      within(drawer).getByRole('link', { name: 'purchaseOrder · order-5' }),
+    ).toBeVisible();
+  });
+
+  it('shows the type and id of a send that named no record', async () => {
+    await renderDeliveries(['read'], [], {
+      ...failed,
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+    });
+    const drawer = await screen.findByRole('dialog');
+    expect(
+      await within(drawer).findByText('purchaseOrder · order-5'),
+    ).toBeVisible();
+    expect(screen.queryAllByRole('link', { hidden: true })).toEqual([]);
   });
 });
 

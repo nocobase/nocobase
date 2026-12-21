@@ -103,6 +103,9 @@ const deDE: DepartmentClientResource = {
     collapse: '{{name}} zuklappen',
   },
   search: {
+    noMatchTitle: 'Keine passenden Abteilungen oder Personen',
+    noMatchHint: 'Der aktuelle Mitgliederbereich bleibt unverändert.',
+    clear: 'Suche löschen',
     placeholder: 'Abteilungen, Namen oder Benutzernamen suchen',
     departments: 'Abteilungen',
     people: 'Personen',
@@ -193,6 +196,8 @@ const deDE: DepartmentClientResource = {
       'Die Mitglieder dieser Abteilung konnten nicht geladen werden',
   },
   addMembers: {
+    defaultDepartmentHint:
+      'Aus der aktuellen Abteilung vorausgewählt. Sie können sie jederzeit ändern.',
     title: 'Mitglieder hinzufügen',
     department: 'Abteilung',
     people: 'Personen',
@@ -226,8 +231,9 @@ const deDE: DepartmentClientResource = {
     person: 'Person',
     departments: 'Abteilungen',
     addDepartment: 'Abteilung hinzufügen',
-    noDepartments:
-      'Keiner Abteilung zugeordnet. Beim Speichern bleibt die Person nicht zugeordnet.',
+    noDepartments: 'Noch keiner Abteilung zugeordnet.',
+    removedAll:
+      'Alle Abteilungen entfernt. Nach dem Speichern ist diese Person keiner Abteilung zugeordnet.',
     primary: 'Hauptabteilung',
     leader: 'Leitung',
     departmentOf: 'Abteilung {{name}}',
@@ -244,6 +250,7 @@ const deDE: DepartmentClientResource = {
     columns: {
       name: 'Position',
       status: 'Status',
+      departments: 'Abteilungen',
     },
     activeCount: 'Aktuelle Inhaber',
     peopleCount: '{{count}} Personen',
@@ -292,6 +299,7 @@ const deDE: DepartmentClientResource = {
     list: 'Positionen',
     clear: 'Leeren',
     noMatches: 'Keine passenden Positionen',
+    clearFilters: 'Filter zurücksetzen',
     createInline: 'Position „{{name}}“ erstellen',
     existingChosen: '„{{name}}“ existiert bereits und wurde ausgewählt',
   },

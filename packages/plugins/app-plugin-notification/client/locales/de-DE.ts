@@ -416,7 +416,7 @@ const deDE: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Empfänger, Benachrichtigungs- oder Quell-ID (exakt)',
+    search: 'Empfänger, Benachrichtigungs-ID, Quellname oder -ID (exakt)',
     columns: {
       time: 'Time',
       notification: 'Notification',

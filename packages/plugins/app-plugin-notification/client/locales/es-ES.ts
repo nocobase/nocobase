@@ -412,7 +412,7 @@ const esES: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Destinatario, ID de notificación u origen (exacto)',
+    search: 'Destinatario, ID de notificación, nombre o ID de origen (exacto)',
     columns: {
       time: 'Time',
       notification: 'Notification',

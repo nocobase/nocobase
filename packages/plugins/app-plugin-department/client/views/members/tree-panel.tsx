@@ -41,6 +41,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../../components/ui/sheet.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../../components/ui/empty.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import {
@@ -138,7 +146,7 @@ function DepartmentActionSheet({
         <div className='flex flex-col p-2'>
           <Button
             variant='ghost'
-            className='h-11 justify-center text-base'
+            className='justify-center'
             onClick={() => {
               onClose();
               if (department) onEdit(department);
@@ -148,7 +156,7 @@ function DepartmentActionSheet({
           </Button>
           <Button
             variant='ghost'
-            className='h-11 justify-center text-base text-destructive'
+            className='justify-center text-destructive'
             onClick={() => {
               onClose();
               if (department) onRemove(department);
@@ -158,11 +166,7 @@ function DepartmentActionSheet({
           </Button>
         </div>
         <div className='border-t p-2'>
-          <Button
-            variant='ghost'
-            className='h-11 w-full text-base'
-            onClick={onClose}
-          >
+          <Button variant='ghost' className='w-full' onClick={onClose}>
             {t('common.cancel')}
           </Button>
         </div>
@@ -234,9 +238,9 @@ export function DepartmentActions({
     return (
       <span className='contents' onClick={contain} onKeyDown={containRowKeys}>
         <Button
-          variant='ghost'
+          variant='outline'
           size='icon'
-          className='size-11 shrink-0 text-muted-foreground'
+          className='shrink-0 text-muted-foreground'
           aria-label={label}
           onClick={() => setSheet(true)}
         >
@@ -326,7 +330,7 @@ const TreeRow = memo(function TreeRow({
         }
       }}
       className={cn(
-        'group flex min-h-9 cursor-pointer items-center gap-1 rounded-lg pe-1 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11',
+        'group flex min-h-9 cursor-pointer items-center gap-1 rounded-lg pe-1 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
         selected && 'bg-primary/8 text-primary hover:bg-primary/10',
       )}
       style={{ paddingInlineStart: `${0.25 + depth * 1.25}rem` }}
@@ -334,7 +338,7 @@ const TreeRow = memo(function TreeRow({
       {childCount ? (
         <Button
           variant='ghost'
-          size='icon-xs'
+          size='icon-sm'
           className='text-muted-foreground'
           aria-label={t(open ? 'tree.collapse' : 'tree.expand', {
             name: department.name,
@@ -347,7 +351,7 @@ const TreeRow = memo(function TreeRow({
           {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
         </Button>
       ) : (
-        <span className='inline-block size-6 shrink-0' />
+        <span className='inline-block size-7 shrink-0' />
       )}
       <span className='min-w-0 flex-1 truncate'>
         {department.name}
@@ -359,10 +363,7 @@ const TreeRow = memo(function TreeRow({
         <Button
           variant='ghost'
           size={actions.mobile ? 'icon' : 'icon-sm'}
-          className={cn(
-            'shrink-0 text-muted-foreground',
-            actions.mobile && 'size-11',
-          )}
+          className='shrink-0 text-muted-foreground'
           aria-label={actionsLabel}
           aria-haspopup={actions.mobile ? 'dialog' : 'menu'}
           onClick={(event) => {
@@ -560,7 +561,7 @@ export function DepartmentTreeView({
               }
             }}
             className={cn(
-              'flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11',
+              'flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring',
               everyone && 'bg-primary/8 text-primary hover:bg-primary/10',
             )}
           >
@@ -635,8 +636,6 @@ export function DirectorySearchBox({
         <SearchIcon />
       </InputGroupAddon>
       <InputGroupInput
-        // 16px on a phone so iOS does not zoom into the field.
-        className='max-md:text-base'
         type='search'
         // Where a member list panel returns focus when searching on a phone hid the entry that opened it.
         data-directory-search=''
@@ -649,13 +648,18 @@ export function DirectorySearchBox({
   );
 }
 
-/** The search results that replace the tree while searching: departments and people, five of each until expanded. */
+/**
+ * The search results that replace the tree while searching: departments and people, five of each until expanded.
+ * Searching never changes the selection, so a search without matches says so once and offers to clear it.
+ */
 export function DirectorySearchResults({
   query,
   onSelect,
+  onClear,
 }: {
   readonly query: string;
   readonly onSelect: (selection: TreeSelection) => void;
+  readonly onClear: () => void;
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const api = useDepartmentApi();
@@ -694,6 +698,27 @@ export function DirectorySearchResults({
     );
   const data = result.data;
   if (!data) return <></>;
+  if (data.departments.total === 0 && data.people.total === 0)
+    return (
+      <Empty className={cn('gap-3 p-6', waiting && 'opacity-60')}>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <SearchIcon />
+          </EmptyMedia>
+          <EmptyTitle className='text-sm'>
+            {t('search.noMatchTitle')}
+          </EmptyTitle>
+          <EmptyDescription className='text-xs'>
+            {t('search.noMatchHint')}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant='outline' size='sm' onClick={onClear}>
+            {t('search.clear')}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    );
   const section = (
     key: 'departments' | 'people',
     title: string,
@@ -736,7 +761,7 @@ export function DirectorySearchResults({
             <Button
               variant='ghost'
               onClick={() => onSelect({ kind: 'department', id: item.id })}
-              className='flex h-auto min-h-9 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted max-md:min-h-11'
+              className='flex h-auto min-h-9 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted'
             >
               <span className='w-full leading-5 font-medium wrap-anywhere'>
                 {item.name}
@@ -760,7 +785,7 @@ export function DirectorySearchResults({
               onClick={() =>
                 onSelect({ kind: 'person', id: item.id, name: item.name })
               }
-              className='flex h-auto min-h-9 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted max-md:min-h-11'
+              className='flex h-auto min-h-9 w-full flex-col items-start justify-center gap-0.5 rounded-lg px-2 py-1.5 text-start text-sm font-normal whitespace-normal hover:bg-muted'
             >
               <span className='w-full leading-5 font-medium wrap-anywhere'>
                 {item.name}{' '}

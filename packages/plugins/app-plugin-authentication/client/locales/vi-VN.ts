@@ -154,7 +154,7 @@ const viVN: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Nội dung trang đăng nhập hiển thị',
+      title: 'Nội dung trang đăng nhập',
       password: 'Email hoặc tên người dùng và mật khẩu',
       signUp: 'Chưa có tài khoản? Đăng ký',
       forgotPassword: 'Quên mật khẩu',

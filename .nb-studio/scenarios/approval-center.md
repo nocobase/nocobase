@@ -7,7 +7,7 @@ function: Approval requests and tasks
   {
     "key": "approvals.todo-boxes",
     "title": "A person browses their approvals in the approval center",
-    "expected": "The Approval center opens Waiting for me. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; each page's heading and breadcrumb name the list."
+    "expected": "Opening the Approval center from the main menu or a link to /approvals shows Waiting for me at /approvals/pending, and Back leaves the center instead of showing an empty page. Handled by me lists completed tasks, Started by me shows requests and drafts, and Copied to me shows the reader’s copies; each page's heading and breadcrumb name the list."
   },
   {
     "key": "approvals.center-sidebar",
@@ -69,6 +69,16 @@ function: Approval requests and tasks
     "key": "approval-actions.attachment-limit",
     "title": "An applicant saves uploads to a draft to free up space",
     "expected": "After 50 unsaved uploads, the next upload explains the limit. Saving the draft lets the applicant upload more files and keeps the saved attachments available after 24 hours."
+  },
+  {
+    "key": "approval-actions.upload-tabs",
+    "title": "An applicant uploads files from two tabs at once",
+    "expected": "Each upload either finishes or says another of the applicant's files is still uploading; no message claims the approval is being changed."
+  },
+  {
+    "key": "approval-actions.expired-uploads",
+    "title": "Unsaved uploads older than 24 hours stop using the upload limit",
+    "expected": "An applicant who hit the 50-file limit can upload again once earlier unsaved uploads are more than 24 hours old, even if their files could not be removed from storage yet."
   },
   {
     "key": "approval.approve-single-stage",

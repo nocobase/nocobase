@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import type { NotificationChannelMap, NotificationSendInput } from './types.js';
+import type { NotificationSource } from './source.js';
 
 const IDEMPOTENCY_KEY_MAX_LENGTH = 191;
 
@@ -57,7 +58,7 @@ export function notifyRequestFingerprint(input: {
   readonly channelTypes?: readonly string[];
   readonly data?: unknown;
   readonly target?: unknown;
-  readonly source?: { readonly type: string; readonly referenceId?: string };
+  readonly source?: NotificationSource;
 }): string {
   const canonical = fingerprintValue(
     {

@@ -103,6 +103,9 @@ const frFR: DepartmentClientResource = {
     collapse: 'Réduire {{name}}',
   },
   search: {
+    noMatchTitle: 'Aucun département ni aucune personne ne correspond',
+    noMatchHint: 'Le périmètre actuel des membres reste inchangé.',
+    clear: 'Effacer la recherche',
     placeholder: 'Rechercher des départements, noms ou identifiants',
     departments: 'Départements',
     people: 'Personnes',
@@ -191,6 +194,8 @@ const frFR: DepartmentClientResource = {
     membersFailed: 'Impossible de charger les membres de ce département',
   },
   addMembers: {
+    defaultDepartmentHint:
+      'Présélectionné depuis le département actuel. Vous pouvez le modifier à tout moment.',
     title: 'Ajouter des membres',
     department: 'Département',
     people: 'Personnes',
@@ -224,8 +229,9 @@ const frFR: DepartmentClientResource = {
     person: 'Personne',
     departments: 'Départements',
     addDepartment: 'Ajouter un département',
-    noDepartments:
-      'N’appartient à aucun département. À l’enregistrement, la personne sera non affectée.',
+    noDepartments: 'N’est encore affecté à aucun département.',
+    removedAll:
+      'Tous les départements ont été retirés. Cette personne sera non affectée après l’enregistrement.',
     primary: 'Principal',
     leader: 'Responsable',
     departmentOf: 'Département {{name}}',
@@ -242,6 +248,7 @@ const frFR: DepartmentClientResource = {
     columns: {
       name: 'Poste',
       status: 'Statut',
+      departments: 'Départements',
     },
     activeCount: 'Titulaires actuels',
     peopleCount: '{{count}} personnes',
@@ -291,6 +298,7 @@ const frFR: DepartmentClientResource = {
     list: 'Postes',
     clear: 'Effacer',
     noMatches: 'Aucun poste correspondant',
+    clearFilters: 'Effacer les filtres',
     createInline: 'Créer le poste « {{name}} »',
     existingChosen: '« {{name}} » existe déjà et a été sélectionné',
   },

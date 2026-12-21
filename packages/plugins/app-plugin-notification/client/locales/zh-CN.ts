@@ -379,7 +379,7 @@ const zhCN: NotificationResource = {
       '30d': '近 30 天',
       all: '全部时间',
     },
-    search: '收件人、通知编号或来源编号（精确匹配）',
+    search: '收件人、通知编号、来源名称或编号（精确匹配）',
     columns: {
       time: '时间',
       notification: '通知',

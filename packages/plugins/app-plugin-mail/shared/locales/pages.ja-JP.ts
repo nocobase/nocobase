@@ -486,7 +486,7 @@ const pagesJaJP: MailPagesResource = {
           range: '{{min}}～{{max}} の整数を入力してください。',
           https: 'https:// で始まる公開アドレスを入力してください。',
           returnPage:
-            '/main/mail/accounts のようなパス、または完全なアドレスを入力してください。',
+            '/main/mailboxes/accounts のようなパス、または完全なアドレスを入力してください。',
           tooLong: '{{max}} 文字以内で入力してください。',
           secretMissing:
             'Client Secret が保存されていないため、メンバーは接続できません。入力してください。',

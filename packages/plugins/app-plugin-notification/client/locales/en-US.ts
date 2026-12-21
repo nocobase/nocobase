@@ -401,7 +401,7 @@ const enUS = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Recipient, notification ID or source ID (exact)',
+    search: 'Recipient, notification ID, source name or ID (exact)',
     columns: {
       time: 'Time',
       notification: 'Notification',

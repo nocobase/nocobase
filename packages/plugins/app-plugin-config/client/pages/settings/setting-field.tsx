@@ -1,8 +1,9 @@
 /** What a setting's label row shows: that it is locked, and the way back to its default. */
-import { Lock } from 'lucide-react';
+import { Lock, RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { StatusBadge } from '#components/status-badge';
+import { Button } from '#components/ui/button';
 import {
   Tooltip,
   TooltipContent,
@@ -31,7 +32,10 @@ export function LockNote({
   );
 }
 
-/** Returns a changed setting to the value the deployment or the defaults give: a quiet text button on its label row. */
+/**
+ * Returns a changed setting to the value the deployment or the defaults give: a small ghost button with a restore icon on
+ * its label row, visible without hovering yet lighter than the form's own actions.
+ */
 export function ResetButton({
   field,
   label,
@@ -47,15 +51,18 @@ export function ResetButton({
     <Tooltip>
       <TooltipTrigger
         render={
-          <button
+          <Button
             type='button'
+            variant='ghost'
+            size='xs'
             data-reset={field.path}
             aria-label={`${t('item.reset')}: ${label}`}
             onClick={field.reset}
-            className='shrink-0 rounded-sm text-xs text-muted-foreground transition-colors outline-none hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50'
+            className='-my-0.5 text-primary hover:bg-primary/10 hover:text-primary'
           />
         }
       >
+        <RotateCcw aria-hidden data-icon='inline-start' />
         {t('item.reset')}
       </TooltipTrigger>
       <TooltipContent>

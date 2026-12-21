@@ -381,7 +381,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       '30d': '近 30 天',
       all: '全部時間',
     },
-    search: '收件人、通知編號或來源編號（精確比對）',
+    search: '收件人、通知編號、來源名稱或編號（精確比對）',
     columns: {
       time: '時間',
       notification: '通知',

@@ -39,6 +39,7 @@ const mcpZhCN: typeof mcpEnUS = {
       readOnlyBanner:
         '当前已开启「仅允许只读操作」，下方每个模块的可用动作数已自动过滤掉写操作。',
       search: '搜索模块名称或标识…',
+      clearSearch: '清空搜索',
       business: '业务模块',
       system: '系统与管理模块',
       groupOpen: '已开放 {{open}} / {{total}}',

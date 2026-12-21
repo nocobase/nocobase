@@ -104,6 +104,9 @@ const ptBR: DepartmentClientResource = {
     collapse: 'Recolher {{name}}',
   },
   search: {
+    noMatchTitle: 'Nenhum departamento ou pessoa corresponde',
+    noMatchHint: 'O escopo atual de membros não muda.',
+    clear: 'Limpar pesquisa',
     placeholder: 'Pesquisar departamentos, nomes ou usuários',
     departments: 'Departamentos',
     people: 'Pessoas',
@@ -192,6 +195,8 @@ const ptBR: DepartmentClientResource = {
     membersFailed: 'Não foi possível carregar os membros deste departamento',
   },
   addMembers: {
+    defaultDepartmentHint:
+      'Pré-selecionado a partir do departamento atual. Você pode alterá-lo quando quiser.',
     title: 'Adicionar membros',
     department: 'Departamento',
     people: 'Pessoas',
@@ -224,8 +229,9 @@ const ptBR: DepartmentClientResource = {
     person: 'Pessoa',
     departments: 'Departamentos',
     addDepartment: 'Adicionar departamento',
-    noDepartments:
-      'Não está em nenhum departamento. Ao salvar, a pessoa ficará sem departamento.',
+    noDepartments: 'Ainda não pertence a nenhum departamento.',
+    removedAll:
+      'Todos os departamentos foram removidos. Esta pessoa ficará sem departamento ao salvar.',
     primary: 'Principal',
     leader: 'Responsável',
     departmentOf: 'Departamento {{name}}',
@@ -242,6 +248,7 @@ const ptBR: DepartmentClientResource = {
     columns: {
       name: 'Cargo',
       status: 'Status',
+      departments: 'Departamentos',
     },
     activeCount: 'Ocupantes atuais',
     peopleCount: '{{count}} pessoas',
@@ -290,6 +297,7 @@ const ptBR: DepartmentClientResource = {
     list: 'Cargos',
     clear: 'Limpar',
     noMatches: 'Nenhum cargo correspondente',
+    clearFilters: 'Limpar filtros',
     createInline: 'Criar cargo "{{name}}"',
     existingChosen: '"{{name}}" já existe e foi selecionado',
   },

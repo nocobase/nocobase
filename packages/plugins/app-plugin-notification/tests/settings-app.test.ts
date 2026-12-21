@@ -397,6 +397,17 @@ test('filters and pages the delivery log, and retries a failed delivery with its
     await notification.notify('fixture.assigned', {
       to: [`user-${index}`],
       data: { title: index === 2 ? 'fail once' : `Task ${index}` },
+      // One send names its record; the others leave the source to the kind, as sends did before labels.
+      ...(index === 2
+        ? {
+            source: {
+              type: 'purchaseOrder',
+              referenceId: 'order-2',
+              label: ' PO-000002 ',
+              path: '/orders/order-2',
+            },
+          }
+        : {}),
       idempotencyKey: `fixture-${index}`,
     });
 
@@ -462,8 +473,32 @@ test('filters and pages the delivery log, and retries a failed delivery with its
   const deliveryId = failed.data[0].delivery.id as string;
   expect(failed.data[0]).toMatchObject({
     kind: 'fixture.assigned',
+    sourceType: 'purchaseOrder',
+    sourceReferenceId: 'order-2',
+    sourceLabel: 'PO-000002',
+    sourcePath: '/orders/order-2',
     delivery: { recipientKey: 'user-2' },
   });
+  // The log finds a send by its source label, and a send without one keeps showing its type alone.
+  const byLabel = await (
+    await person.fetch('/notifications/deliveries?q=PO-000002')
+  ).json();
+  expect(
+    byLabel.data.map((item: { delivery: { id: string } }) => item.delivery.id),
+  ).toEqual([deliveryId]);
+  expect(
+    (
+      await (
+        await person.fetch(`/notifications/deliveries/${deliveryId}`)
+      ).json()
+    ).data,
+  ).toMatchObject({ sourceLabel: 'PO-000002', sourcePath: '/orders/order-2' });
+  const unlabeled = (
+    await (await person.fetch('/notifications/deliveries?q=user-0')).json()
+  ).data[0];
+  expect(unlabeled.sourceType).toEqual(expect.any(String));
+  expect(unlabeled).not.toHaveProperty('sourceLabel');
+  expect(unlabeled).not.toHaveProperty('sourcePath');
   // The channel list says when the latest failure happened, so a dismissed banner knows a newer one.
   const listed = await (await person.fetch('/notifications/channels')).json();
   expect(

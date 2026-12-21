@@ -1,5 +1,17 @@
 # @nocobase/audit
 
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- 5964de1: Set a global audit retention period through configuration, the environment or the runtime store. File destinations inherit it at startup unless they specify their own period.
+
+### Patch Changes
+
+- Updated dependencies [98d78bc]
+- Updated dependencies [f45dcee]
+  - @nocobase/app-server@5.0.0-beta.25
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

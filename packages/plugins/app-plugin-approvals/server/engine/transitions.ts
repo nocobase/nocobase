@@ -76,7 +76,7 @@ export class Transitions {
   ): Promise<Prepared> {
     return {
       model,
-      people: await this.ctx.entry.snapshot(model, initiator, people),
+      people: await this.ctx.data.snapshot(model, initiator, people),
       actor,
     };
   }
@@ -130,7 +130,7 @@ export class Transitions {
         ),
       );
       if (this.ctx.hooks.hooksEnabled(op.model)) {
-        op.document = await this.ctx.entry.documentRow(
+        op.document = await this.ctx.data.documentRow(
           op.db,
           String(op.run.documentId),
         );
@@ -167,13 +167,13 @@ export class Transitions {
       filter: { documentId: input.documentId, latest: true },
     });
     if (!run) {
-      await this.ctx.entry.documentRow(outside, input.documentId);
+      await this.ctx.data.documentRow(outside, input.documentId);
       fail('INVALID_DOCUMENT_STATE', 'The document has not been submitted.', {
         status: 'draft',
       });
     }
     // Keep the revision selected with the latest run across model and people loading.
-    return this.ctx.entry.onRun(
+    return this.ctx.onRun(
       run,
       operation,
       input.requestId,
@@ -265,7 +265,7 @@ export class Transitions {
         },
       );
       if (op.leaving && this.ctx.hooks.hooksEnabled(op.model)) {
-        op.document = await this.ctx.entry.documentRow(
+        op.document = await this.ctx.data.documentRow(
           op.db,
           String(op.run.documentId),
         );
@@ -435,7 +435,7 @@ export class Transitions {
     replayed: boolean,
   ): Promise<EngineResult> {
     const db = this.ctx.options.database.connection();
-    const document = await this.ctx.entry.documentRow(db, documentId);
+    const document = await this.ctx.data.documentRow(db, documentId);
     return {
       documentId,
       runId: document.runId === null ? null : String(document.runId),
@@ -592,7 +592,7 @@ export class Transitions {
 
   /** The document of the operation's run. */
   public async documentOf(op: Operation): Promise<DocumentRow> {
-    op.document ??= await this.ctx.entry.documentRow(
+    op.document ??= await this.ctx.data.documentRow(
       op.db,
       String(op.run.documentId),
     );

@@ -109,7 +109,7 @@ function: Connected mail accounts
   {
     "key": "mail-accounts.legacy-address",
     "title": "A user opens the former My mailboxes address from an old link or OAuth return",
-    "expected": "/me/mail with either mailAuthorization=success&mailAccountId=… or an older link's status=success&accountId=… opens Mail settings at /mail/accounts with the other query parameters and the hash kept, without a full page reload, and shows that the account was connected.",
+    "expected": "/me/mail with either mailAuthorization=success&mailAccountId=… or an older link's status=success&accountId=… opens Mail settings at /mailboxes/accounts with the other query parameters and the hash kept, without a full page reload, and shows that the account was connected.",
     "permission": true
   },
   {

@@ -24,7 +24,7 @@ import packageMetadata from '../../package.json' with { type: 'json' };
 
 const environment = {
   MAIL_OAUTH_CALLBACK_URL: '/mail/oauth/callback',
-  MAIL_OAUTH_RETURN_URL: '/mail/accounts',
+  MAIL_OAUTH_RETURN_URL: '/mailboxes/accounts',
   MAIL_AUTOMATIC_SYNC_INTERVAL_MS: '120000',
   MAIL_SYNC_BATCH_SIZE: '150',
   MAIL_PUSH_ENABLED: 'false',
@@ -392,7 +392,7 @@ describe('Mail section environment integration', () => {
       custom,
     );
     expect(result.get('mail.syncBatchSize')).toBe(25);
-    expect(result.get('mail.oauthReturnUrl')).toBe('/mail/accounts');
+    expect(result.get('mail.oauthReturnUrl')).toBe('/mailboxes/accounts');
   });
   it('does not inherit section rules merely by calling the default-value function', async () => {
     const wrapper = defineAppConfig((runtime) => mailConfig(runtime));

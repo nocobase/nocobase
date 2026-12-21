@@ -189,6 +189,7 @@ export type {
   AppClientReactProviderLayer,
   AppClientReactProviders,
   AppClientRegisteredReactProvider,
+  AppClientRegisteredDefaultChild,
   AppClientRegisteredRoute,
   AppClientRegisteredServiceProvider,
   AppClientRouteAuth,

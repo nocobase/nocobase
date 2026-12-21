@@ -1,5 +1,11 @@
 # @nocobase/jobs
 
+## 3.0.0-beta.2
+
+### Minor Changes
+
+- f45dcee: Support one-off schedule runs, overlap protection, queue counts and optional schedule management through the shared jobs service.
+
 ## 3.0.0-beta.1
 
 ### Patch Changes

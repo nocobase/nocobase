@@ -396,7 +396,7 @@ const koKR: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: '수신자, 알림 ID 또는 출처 ID(정확히 일치)',
+    search: '수신자, 알림 ID, 출처 이름 또는 ID(정확히 일치)',
     columns: {
       time: 'Time',
       notification: 'Notification',

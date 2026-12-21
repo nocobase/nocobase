@@ -21,6 +21,7 @@ import singleProviderMigration from '../database/migrations/202609200003_notific
 import kindsMigration from '../database/migrations/202611220005_notification_kinds_and_preferences.js';
 import skippedMigration from '../database/migrations/202611220006_notification_skipped_recipients.js';
 import queryIndexesMigration from '../database/migrations/202612120001_notification_query_indexes.js';
+import sourceLabelsMigration from '../database/migrations/202612210001_notification_source_labels.js';
 import { notificationMigrations } from './helpers/database.js';
 
 const COLLECTIONS = [
@@ -39,6 +40,7 @@ const MIGRATION_NAMES = [
   '202611220005_notification_kinds_and_preferences',
   skippedMigration.name,
   queryIndexesMigration.name,
+  sourceLabelsMigration.name,
 ] as const;
 
 interface DispatchRow extends Row {
@@ -688,6 +690,67 @@ describeMigration(queryIndexesMigration.name, {
         .select(['id'])
         .execute(),
     ).toEqual([{ id: 'before-indexes' }]);
+  },
+});
+
+describeMigration(sourceLabelsMigration.name, {
+  sources: notificationMigrations,
+  before: async ({ connection }) => {
+    await connection.query
+      .insertInto('notificationDispatches')
+      .values({
+        id: 'before-labels',
+        sourceType: 'purchaseOrder',
+        sourceReferenceId: 'order-1',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+      })
+      .execute();
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('notificationDispatches').toHaveField(
+      'sourceLabel',
+      { type: 'string', length: 191, nullable: true },
+    );
+    await expectCollection('notificationDispatches').toHaveField('sourcePath', {
+      type: 'text',
+      nullable: true,
+    });
+    await expectCollection('notificationDispatches').toHaveIndex(
+      ['sourceLabel'],
+      { unique: false },
+    );
+    // An earlier send keeps its source and has no label or path.
+    expect(
+      await connection.query
+        .selectFrom('notificationDispatches')
+        .select(['id', 'sourceReferenceId', 'sourceLabel', 'sourcePath'])
+        .execute(),
+    ).toEqual([
+      {
+        id: 'before-labels',
+        sourceReferenceId: 'order-1',
+        sourceLabel: null,
+        sourcePath: null,
+      },
+    ]);
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection('notificationDispatches').not.toHaveIndex([
+      'sourceLabel',
+    ]);
+    await expectCollection('notificationDispatches').not.toHaveField(
+      'sourceLabel',
+    );
+    await expectCollection('notificationDispatches').not.toHaveField(
+      'sourcePath',
+    );
+    expect(
+      await connection.query
+        .selectFrom('notificationDispatches')
+        .select(['id', 'sourceReferenceId'])
+        .execute(),
+    ).toEqual([{ id: 'before-labels', sourceReferenceId: 'order-1' }]);
   },
 });
 

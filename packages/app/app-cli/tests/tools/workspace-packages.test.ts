@@ -62,7 +62,7 @@ function createMonorepo(patterns: readonly string[]): string {
 }
 
 describe('listWorkspacePackages', () => {
-  it('uses the enclosing packages only for a single-app install with workspace dependencies', () => {
+  it('uses the enclosing packages only when they supply a missing workspace dependency', () => {
     const root = createMonorepo(['packages/*/*', '!packages/templates/*']);
     const app = writePackage(path.join(root, 'local/default'), 'local-app');
     writeFileSync(path.join(app, 'pnpm-workspace.yaml'), "packages: ['.']\n");
@@ -91,7 +91,17 @@ describe('listWorkspacePackages', () => {
 
     writeFileSync(
       path.join(app, 'pnpm-workspace.yaml'),
-      "packages: ['packages/*']\n",
+      "packages: ['.', 'packages/*']\n",
+    );
+    const plugin = writePackage(path.join(app, 'packages/plugin'), name);
+    expect(resolveBuildWorkspace(app).root).toBe(app);
+    expect(resolveBuildWorkspace(app).packages.get(name)).toBe(plugin);
+    writeFileSync(
+      file,
+      JSON.stringify({
+        name: 'local-app',
+        dependencies: { unknown: 'workspace:*' },
+      }),
     );
     expect(resolveBuildWorkspace(app).root).toBe(app);
   });
