@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/shared",
-  "version": "2.2.62",
+  "version": "2.2.63",
   "main": "lib/index.js",
   "types": "./lib/index.d.ts",
   "license": "Apache-2.0",
