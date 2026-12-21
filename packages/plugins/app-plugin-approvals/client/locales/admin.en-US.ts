@@ -136,44 +136,44 @@ const admin = {
     listHint: 'See the people and field permissions of every node together',
     counts: '{{handling}} handling nodes, {{branches}} conditions',
     systemSteps:
-      'Returned to the applicant, an approval enters “Revise”, and starts again from the top when resubmitted; rejected, it ends. The system steps have field permissions of their own.',
+      'When returned to the applicant, the approval enters “Revise” and restarts from the beginning upon resubmission. When rejected, it ends immediately. System steps have independent field permissions.',
     settings: {
-      rules: 'Rules of the whole approval',
+      rules: 'Global approval rules',
       withdraw: 'Withdrawing',
       withdraw_beforeFirstAction: 'Before the first node handles it',
       withdraw_beforeEnd: 'Before the flow ends',
       withdraw_never: 'Not allowed',
-      onEmpty: 'When nobody is found',
+      onEmpty: 'When no assignee is found',
       onEmpty_fail: 'Fail',
-      onEmpty_admin: 'An administrator chooses',
+      onEmpty_admin: 'Assigned by administrator',
       onEmpty_autoApprove: 'Approve automatically',
-      onApplicant: 'When the handler is the applicant',
+      onApplicant: 'When the assignee is the applicant',
       onApplicant_normal: 'Handle as usual',
       onApplicant_autoApprove: 'Approve automatically',
       mode: 'Approval method',
       handlingMode: 'Handling method',
       method_any: 'Any one',
       method_all: 'Everyone',
-      methodHint_any: 'The first answer decides',
-      methodHint_all: 'Everyone answers; one rejection ends it',
-      actions: 'What they can do',
+      methodHint_any: 'The first response determines the result',
+      methodHint_all: 'Everyone must respond; one rejection ends it',
+      actions: 'Allowed actions',
       reject: 'Allow rejecting',
-      rejectHint: 'A rejected approval ends.',
+      rejectHint: 'A rejected approval ends immediately.',
       return: 'Allow returning',
-      returnHint: 'Send it back to be changed',
+      returnHint: 'Return to a specified step for revision',
       return_applicant: 'To the applicant',
       return_previous: 'To the previous handling node',
-      return_visited: 'To any node passed',
-      comments: 'Comments',
+      return_visited: 'To any previous node',
+      comments: 'Approval comments',
       approveNeedsComment: 'Comment required to approve',
       rejectNeedsComment: 'Comment required to reject',
       doneNeedsComment: 'Note required to complete',
       ccTo: 'Send to',
       ccApplicant: 'Also copy to the applicant',
       ccHint:
-        'Copies go out when the approval reaches this step: at the end of the flow, once it is approved; between steps, as soon as the steps before it are done, even if the approval is rejected later. Recipients find the approval under “Copied to me”, can view and comment, and have nothing to process: they do not affect the outcome.',
+        'Copies are sent when the approval reaches this step (at the end, only after approval; mid-flow, as soon as preceding steps complete). Recipients can view and comment under “Copied to me” without affecting the outcome.',
       fallbackHint:
-        'Conditions are tried by priority; the fallback runs when none matches. A branch may have no nodes.',
+        'Conditions are evaluated by priority; the default branch runs when none matches. A branch may have no nodes.',
     },
   },
   versionPage: {
@@ -221,7 +221,7 @@ const admin = {
     status: 'Current status',
     draftVersion: 'V{{no}} draft',
     subtitle:
-      'Design approval flows, manage versions and unblock stuck approvals',
+      'Design approval flows, manage versions, and resolve blocked approvals',
     version: 'Version',
     unpublishedHint: 'Enable a version to accept submissions',
     draftPending_one: '{{count}} draft version',
@@ -234,7 +234,7 @@ const admin = {
     clearFilters: 'Clear filters',
     shown: '{{count}} of {{total}}',
     footer:
-      'Open a row to design its flow, a disabled flow cannot be started, approvals in progress still finish',
+      'Open a row to design its flow. A disabled flow cannot be started, while approvals in progress will continue to completion.',
     stats: {
       enabled: 'Enabled',
       enabledHint: '{{total}} in all, {{off}} disabled',
@@ -373,7 +373,7 @@ const admin = {
     badKey:
       'Enter a unique key of up to 63 characters using letters, numbers and underscores, starting with a letter.',
     badJson:
-      'Enter a valid JSON default and a nonempty JSON array for the allowed values.',
+      'Enter a valid JSON default and a non-empty JSON array for the allowed values.',
     closeTitle: 'Close {{name}} without saving?',
     closeHint:
       'Field settings are saved with Save field, not automatically. Closing now discards the changes made here.',
@@ -398,9 +398,9 @@ const admin = {
     toTranslate_one: 'Untranslated {{count}}',
     toTranslate_other: 'Untranslated {{count}}',
     reviewHint_one:
-      "{{count}} field's name or widget was guessed from its name; confirm it to settle it.",
+      "{{count}} field's name or widget was inferred from its key; confirm to finalize it.",
     reviewHint_other:
-      "{{count}} fields' names or widgets were guessed from their names; confirm them to settle them.",
+      "{{count}} fields' names or widgets were inferred from their keys; confirm to finalize them.",
     agent: 'Complete with Agent',
     agentAsk:
       "Complete this approval's field display: write each language's name and option texts for the fields to confirm or translate, and choose a widget by what each field means.",
@@ -424,7 +424,7 @@ const admin = {
         "From the collection's field title; a name written here replaces it.",
       comment:
         "From the column's comment in the database; a name written here replaces it.",
-      name: 'Guessed from the field name {{name}}; confirm or rewrite it.',
+      name: 'Inferred from the field key {{name}}; confirm or rewrite it.',
     },
     source: {
       locale: 'Locale',
@@ -495,7 +495,7 @@ const admin = {
     defaultTitle: '{{name}} #1',
     example: 'Example:',
     hiddenAt:
-      '“{{node}}” cannot see “{{field}}”, so its todo summary leaves it out.',
+      '“{{node}}” cannot see “{{field}}”, so its to-do summary leaves it out.',
     insert: 'Click to insert a variable',
     insertLabel: 'Insert:',
     meta: '{{step}}, {{applicant}}',
@@ -503,8 +503,9 @@ const admin = {
     notifyTitle: 'New approval: {{name}}',
     originalTitle: 'Original title',
     pending: 'Waiting',
-    preview: 'In the todo list',
-    previewHint: 'How a step’s people see it, with their field permissions',
+    preview: 'To-do list preview',
+    previewHint:
+      'Preview how assignees at this step view the item based on their field permissions',
     publishHint: 'The title and summary are saved in this version.',
     removeSummary: 'Remove {{name}}',
     removeVariable: 'Remove {{name}}',
@@ -532,7 +533,7 @@ const admin = {
       'Shown under the approval on the Start page and at the top of the submission form so applicants know when and how to use it.',
     initiatorsTitle: 'Who can start',
     initiatorsDescription:
-      'Choose who can submit this approval from the task center.',
+      'Choose who can submit this approval from the Approval Center.',
     initiatorsEmpty: 'No initiators set yet. Nobody can submit this approval.',
     collection: 'Collection',
     collectionEditable: 'Can change until the first version is published.',
@@ -542,13 +543,13 @@ const admin = {
     icon: 'Icon',
     category: 'Category',
     description: 'Description',
-    unreadable: 'approval.json cannot be read.',
+    unreadable: 'Unable to read the approval configuration file (approval.json).',
     status: 'Status',
     statusNote:
-      'Whether it is enabled does not follow versions: changing it applies at once.',
+      'Enabled status is independent of versions and takes effect immediately.',
     enabled: 'Enabled',
     enabledHint:
-      'Disabled, nobody can start it; approvals in progress are handled to the end.',
+      'When disabled, no new requests can be submitted; approvals in progress will continue to completion.',
     enabledNoVersion: 'Enable the reviewed version to open submissions.',
     record: 'Record',
     current: 'New approvals use',
@@ -592,7 +593,7 @@ const admin = {
     cannotEnable: 'Not enabled',
     onHint: 'People can start it in the approval center.',
     offHint:
-      'Nobody can start it; approvals in progress are handled to the end.',
+      'When disabled, no new requests can be submitted; approvals in progress will continue to completion.',
     version: 'Version',
     published: 'Published',
     versionCount_one: '{{count}} version',
@@ -647,7 +648,7 @@ const admin = {
       returned: 'Returned',
       finished: 'Finished',
       all: 'All',
-      unassigned: 'Needs a handler',
+      unassigned: 'Needs an assignee',
     },
     empty: {
       running: 'No approvals in progress',

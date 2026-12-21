@@ -31,7 +31,7 @@ const accessZhCN: typeof accessEnUS = {
           view: { title: '查看全部审批' },
           manage: {
             title: '管理审批',
-            humanOnly: '终止审批等管理员操作会影响别人的工作，需要由人决定。',
+            humanOnly: '终止审批等管理员操作会影响他人的工作，须由人工操作确认。',
           },
         },
       },

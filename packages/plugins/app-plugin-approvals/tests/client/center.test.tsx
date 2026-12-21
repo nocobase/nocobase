@@ -955,14 +955,14 @@ describe('starting an approval', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
     expect(
       await screen.findByText(
-        'No one can handle the “Department manager” step, so this was not submitted. Ask an administrator to add people to this step (for example role members), then try again.',
+        'No assignee is available for the “Department manager” step, so the submission was not completed. Please contact an administrator to assign users (such as role members) and try again.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Reason/)).toHaveValue('Customer visit');
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(
-      await screen.findByText(/^No one can handle the “mgr” step/),
+      await screen.findByText(/^No assignee is available for the “mgr” step/),
     ).toBeInTheDocument();
   });
 
@@ -1304,7 +1304,7 @@ describe('starting an approval', () => {
     expect(await screen.findByText('Too short')).toBeInTheDocument();
     // The page points at the fields rather than reporting a request id.
     expect(
-      screen.getByText('Correct the highlighted fields and try again.'),
+      screen.getByText('Please correct the highlighted fields and try again.'),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     await waitFor(() =>
@@ -1604,7 +1604,7 @@ describe("a document's page", () => {
       ).toMatchObject({ comment: 'Looks fine' }),
     );
     await waitFor(() => expect(note).toHaveValue(''));
-    fireEvent.change(screen.getByLabelText('Comment on this step'), {
+    fireEvent.change(screen.getByLabelText('Approval comment'), {
       target: { value: 'Within budget' },
     });
     // Approving asks for confirmation first, with the typed opinion; cancelling sends nothing.
@@ -1618,7 +1618,7 @@ describe("a document's page", () => {
     expect(
       calls.some((call) => call.path === 'approvalFlows/tasks/501/approve'),
     ).toBe(false);
-    expect(screen.getByLabelText('Comment on this step')).toHaveValue(
+    expect(screen.getByLabelText('Approval comment')).toHaveValue(
       'Within budget',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
