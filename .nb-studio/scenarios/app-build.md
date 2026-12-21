@@ -10,6 +10,11 @@ function: Application deployment builds
     "expected": "The deployed app shows the updated client and returns the updated server response from the same checkout."
   },
   {
+    "key": "app-build.nested-workspace",
+    "title": "A developer deploys a dev-local application with its own packages/* plugin",
+    "expected": "The production build succeeds and the deployed application opens the local plugin page alongside the framework features from the enclosing repository."
+  },
+  {
     "key": "app-build.linked-plugin",
     "title": "A developer packages an unpublished plugin linked to the local Default app",
     "expected": "The deployment includes the linked plugin's compiled server files and loads the plugin without a registry release."
