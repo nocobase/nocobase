@@ -1,3 +1,4 @@
+import templatePrint from '@nocobase/app-plugin-template-print/server';
 import concurrency from '@nocobase/app-plugin-concurrency/server';
 import config from '@nocobase/app-plugin-config/server';
 import messageBroker from '@nocobase/app-plugin-message-broker/server';
@@ -44,6 +45,7 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   webPush,
   file,
   scheduler,
+  templatePrint,
   agents,
   foundation,
 ]);
