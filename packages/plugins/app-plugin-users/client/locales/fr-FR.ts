@@ -354,6 +354,8 @@ const frFR: LocaleResource<typeof enUS> = {
       invalidParams: 'Cette condition est incomplète ou invalide.',
       previewFailed:
         'Impossible d’afficher l’aperçu des utilisateurs. Réessayez.',
+      previewForbidden:
+        'L’aperçu des utilisateurs nécessite l’autorisation de voir les utilisateurs.',
     },
   },
   accept: {

@@ -337,6 +337,7 @@ const messages = {
         'Something this condition refers to no longer exists, such as a deleted role. Update or remove it.',
       invalidParams: 'This condition is incomplete or invalid.',
       previewFailed: 'The users could not be previewed. Try again.',
+      previewForbidden: 'Previewing users needs permission to view users.',
     },
   },
   accept: {

@@ -312,6 +312,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '此條件參照的內容已不存在，例如角色已被刪除。請修改或刪除此條件。',
       invalidParams: '此條件不完整或無效。',
       previewFailed: '無法預覽使用者，請重試。',
+      previewForbidden: '預覽使用者需要檢視使用者的權限。',
     },
   },
   accept: {
