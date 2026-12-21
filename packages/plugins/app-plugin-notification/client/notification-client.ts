@@ -60,6 +60,8 @@ export interface NotificationLogDetails {
     readonly id: string;
     readonly sourceType: string;
     readonly sourceReferenceId?: string;
+    readonly sourceLabel?: string;
+    readonly sourcePath?: string;
     readonly status: NotificationStatus;
     readonly createdAt: string;
     readonly updatedAt: string;

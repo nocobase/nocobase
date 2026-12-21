@@ -9,6 +9,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { Link } from 'react-router';
 
 import { DataTable } from '../components/data-table/index.js';
 import { Alert, AlertDescription } from '../components/ui/alert.js';
@@ -152,7 +153,9 @@ const DELIVERY_COLUMNS: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
           <p className={cn(!name && 'text-muted-foreground')}>
             {name ?? t('deliveries.directSend')}
           </p>
-          {!name ? (
+          {row.original.sourceLabel ? (
+            <SourceLabel entry={row.original} className='block text-xs' />
+          ) : !name ? (
             <p className='text-xs break-all text-muted-foreground'>
               {row.original.sourceType}
             </p>
@@ -595,6 +598,39 @@ export function DeliveriesTab({
   );
 }
 
+/** The source record's name, linked to its page when the sender gave one. */
+function SourceLabel({
+  entry,
+  className,
+}: {
+  readonly entry: Pick<
+    NotificationDeliveryLogEntry,
+    'sourceLabel' | 'sourcePath' | 'sourceType' | 'sourceReferenceId'
+  >;
+  readonly className?: string;
+}): ReactElement {
+  const title = [entry.sourceType, entry.sourceReferenceId]
+    .filter(Boolean)
+    .join(' · ');
+  return entry.sourcePath ? (
+    <Link
+      to={entry.sourcePath}
+      title={title}
+      className={cn(
+        'break-all text-primary underline-offset-4 hover:underline',
+        className,
+      )}
+      onClick={(event) => event.stopPropagation()}
+    >
+      {entry.sourceLabel}
+    </Link>
+  ) : (
+    <span title={title} className={cn('break-all', className)}>
+      {entry.sourceLabel}
+    </span>
+  );
+}
+
 function CopyValue({ value }: { readonly value: string }): ReactElement {
   const { t } = useNotificationText();
   const toaster = useToaster();
@@ -720,7 +756,15 @@ function DeliveryDetail({
             ) : null}
             <dl className='grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm'>
               <DetailRow label={t('deliveries.source')}>
-                <code className='text-xs break-all'>
+                {detail.sourceLabel ? (
+                  <SourceLabel entry={detail} className='block' />
+                ) : null}
+                <code
+                  className={cn(
+                    'text-xs break-all',
+                    detail.sourceLabel && 'text-muted-foreground',
+                  )}
+                >
                   {[detail.sourceType, detail.sourceReferenceId]
                     .filter(Boolean)
                     .join(' · ')}

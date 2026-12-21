@@ -405,7 +405,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       '30d': '過去 30 日間',
       all: '全期間',
     },
-    search: '宛先・通知 ID・ソース ID（完全一致）',
+    search: '宛先・通知 ID・ソース名・ソース ID（完全一致）',
     columns: {
       time: '時間',
       notification: '通知',

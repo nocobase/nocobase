@@ -8,6 +8,7 @@ import type {
   NotificationProviderSendInput,
   ProviderSendResult,
 } from './types.js';
+import type { NotificationSource } from './source.js';
 
 export interface ChannelConfig {
   readonly type: string;
@@ -58,7 +59,7 @@ export interface NotificationContent extends NotificationTemplateContent {
   /** Where opening the notification leads. */
   readonly target?: NotificationTarget;
   /** The record the notification is about. */
-  readonly source?: { readonly type: string; readonly referenceId?: string };
+  readonly source?: NotificationSource;
   /** The logical send's idempotency key, for a channel that deduplicates on its own (a push `dedupeKey`). */
   readonly key: string;
 }

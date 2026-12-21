@@ -503,6 +503,9 @@ async function sendTaskNotification(
     source: {
       type: `notification-example.task-${event}`,
       referenceId: task.id,
+      // The delivery log shows the task by its title and links it to the task page.
+      label: task.title.slice(0, 191),
+      path: `${TASK_PAGE_PATH}/${task.id}`,
     },
     idempotencyKey: `notification-example:task:${task.id}:${event}:${task.updatedAt}:${recipientId}`,
   });

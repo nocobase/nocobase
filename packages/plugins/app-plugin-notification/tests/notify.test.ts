@@ -332,6 +332,41 @@ describe('notify()', () => {
     }
   });
 
+  it('records a source label and route path, and refuses an outside link or an empty label', async ({
+    onTestFinished,
+  }) => {
+    const h = harness();
+    onTestFinished(() => h.manager.close());
+    const result = await h.manager.notify('approval.requested', {
+      to: ['alice'],
+      source: {
+        type: 'purchaseOrder',
+        referenceId: 'order-5',
+        label: 'PO-000005',
+        path: '/orders/order-5',
+      },
+    });
+    expect(await h.store.getLog(result.send!.notificationId)).toMatchObject({
+      sourceType: 'purchaseOrder',
+      sourceReferenceId: 'order-5',
+      sourceLabel: 'PO-000005',
+      sourcePath: '/orders/order-5',
+    });
+    for (const [source, message] of [
+      [{ label: '   ' }, 'source label'],
+      [{ label: 'x'.repeat(192) }, 'source label'],
+      [{ path: 'https://example.com/orders/1' }, 'source path'],
+      [{ path: '//example.com/orders/1' }, 'source path'],
+      [{ path: 'orders/1' }, 'source path'],
+    ] as const)
+      await expect(
+        h.manager.notify('approval.requested', {
+          to: ['alice'],
+          source: { type: 'purchaseOrder', ...source },
+        }),
+      ).rejects.toThrow(message);
+  });
+
   it('delivers exactly the sender selection when every channel is available', async ({
     onTestFinished,
   }) => {

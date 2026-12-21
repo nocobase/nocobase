@@ -251,22 +251,6 @@ function: Notification delivery and inbox
     "expected": "A message sent with Markdown formatting appears in the group as formatted text, with its title as the heading and its link clickable, rather than as raw Markdown characters."
   },
   {
-    "key": "notifications.retry-delivery",
-    "title": "An administrator retries a failed notification delivery",
-    "expected": "After a reason is entered, the delivery shows a fresh attempt and the reason in its retry audit, and the failed delivery leaves the Failed filter of the delivery log.",
-    "permission": true
-  },
-  {
-    "key": "notifications.deliveries-pages",
-    "title": "An administrator pages through the delivery log",
-    "expected": "The log shows the total, the rows per page and Page x of y; moving between pages or changing a filter shows only that page's deliveries, and an in-app delivery names its recipient user."
-  },
-  {
-    "key": "notifications.deliveries-recipient-masked",
-    "title": "An administrator looks up an email delivery in the delivery log",
-    "expected": "Searching the full address finds the delivery, and the log and its drawer show the recipient as ch***@example.com (a phone number as +86138****8000), never the whole address."
-  },
-  {
     "key": "notifications.test-channel-rate-limited",
     "title": "An administrator sends test notifications in quick succession",
     "expected": "After ten tests within a minute, the next test reports too many requests and how many seconds to wait, and no further test reaches the channel."

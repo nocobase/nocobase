@@ -409,7 +409,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Получатель, ID уведомления или источника (точно)',
+    search: 'Получатель, ID уведомления, название или ID источника (точно)',
     columns: {
       time: 'Time',
       notification: 'Notification',

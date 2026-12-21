@@ -50,7 +50,7 @@ const route: AppApiRouteContribution<
       tags,
       summary: 'List notification deliveries',
       operationId: 'notificationsListDeliveries',
-      description: `The delivery log: one row per channel delivery, newest first, filtered by outcome, channel, kind, recipient or source, and creation time. \`meta.statusCounts\` counts the deliveries matching every filter but \`status\`. \`meta.total\` counts the deliveries matching every filter. Pages by number with \`page\`, or by \`pageToken\`: pass \`meta.nextPageToken\` back with the same filters; it is absent on the last page. A delivery to an application user, such as an in-app message, carries the user's name as \`recipientName\`. Message content and recipient snapshots are never included. ${readAccess}`,
+      description: `The delivery log: one row per channel delivery, newest first, filtered by outcome, channel, kind, recipient or source (its reference id or label), and creation time. \`meta.statusCounts\` counts the deliveries matching every filter but \`status\`. \`meta.total\` counts the deliveries matching every filter. Pages by number with \`page\`, or by \`pageToken\`: pass \`meta.nextPageToken\` back with the same filters; it is absent on the last page. A delivery to an application user, such as an in-app message, carries the user's name as \`recipientName\`. Message content and recipient snapshots are never included. ${readAccess}`,
       responses: {
         200: listResponse(deliveryLogEntrySchema, deliveryListMeta),
         400: apiErrorResponse(
