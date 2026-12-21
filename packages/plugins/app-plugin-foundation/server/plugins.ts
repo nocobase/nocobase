@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import {
   classifyPluginRegistration,
+  deprecatedPluginEntries,
   findPluginSourceReferences,
   readCliPluginRegistrations,
 } from '@nocobase/app-server/plugins';
@@ -38,6 +39,8 @@ interface ApplicationManifest {
 interface InstalledPlugin extends FoundationPluginMetadata {
   readonly version?: string;
   readonly entries: { client: boolean; server: boolean; cli: boolean };
+  /** The entries it declares deprecated, which it never has to be registered for. */
+  readonly deprecatedEntries: ReturnType<typeof deprecatedPluginEntries>;
   readonly requires: readonly string[];
   /** Those of `requires` declared optional: needed for all of the plugin's features, not for it to start. */
   readonly optionalRequires: readonly string[];
@@ -137,6 +140,7 @@ export class FoundationPluginCatalog {
               application.cliPlugins?.has(packageName) ??
               (entries.cli && (registeredServer || registeredClient)),
           },
+          deprecatedEntries: installed?.deprecatedEntries ?? [],
         });
         // Only the CLI could register it, and the CLI's registrations are unknown here: neither enabled nor not.
         const registrationUnknown =
@@ -367,6 +371,7 @@ function installedPlugin(
       server: exports['./server'] != null,
       cli: exports['./cli'] != null,
     },
+    deprecatedEntries: deprecatedPluginEntries(manifest),
     requires,
     optionalRequires: optionalRequires.filter(
       // A plugin it also depends on directly is required, whatever its peer entry says.

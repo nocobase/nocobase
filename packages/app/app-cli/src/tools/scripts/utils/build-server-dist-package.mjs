@@ -459,12 +459,19 @@ for (const name of Object.keys(rootPackage.devDependencies ?? {})
     continue;
   }
   const manifest = readJson(manifestPath);
-  const { title, description, docs, edition, pluginPolicy } =
+  const { title, description, docs, edition, pluginPolicy, deprecatedEntries } =
     manifest.nocobase ?? {};
   const entries = manifest.publishConfig?.exports ?? manifest.exports ?? {};
   developmentPlugins[name] = {
     version: manifest.version,
-    nocobase: { title, description, docs, edition, pluginPolicy },
+    nocobase: {
+      title,
+      description,
+      docs,
+      edition,
+      pluginPolicy,
+      deprecatedEntries,
+    },
     exports: Object.fromEntries(
       ['./client', './server', './cli']
         // `null` excludes a subpath, so `{ './client': null }` has no client entry.

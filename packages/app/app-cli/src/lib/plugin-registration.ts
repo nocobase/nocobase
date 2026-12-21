@@ -7,6 +7,7 @@
 //
 // The plan/apply split exists so `--dry-run` reports exactly what a real run would write, and so a caller that has to
 // roll back knows which files to snapshot before writing.
+import type { PluginRegistrationSurface } from '@nocobase/app-server/plugins';
 import { isPluginPackageName } from './plugin-package-name.ts';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -59,15 +60,15 @@ export interface PluginRegistrationPlan {
   readonly manifestText?: string;
   readonly packageName: string;
   /** Why the client entry was skipped, for commands that report it. */
-  readonly skippedClientEntry?: 'disabled' | 'no-client-entry';
+  readonly skippedClientEntry?: 'disabled' | 'no-client-entry' | 'deprecated';
   readonly serverPluginsChanged: boolean;
   readonly serverPluginsPath: string;
   /** The updated `server/plugins.ts`, absent when that file needs no change. */
   readonly serverPluginsText?: string;
   /** Why the server entry was skipped, for commands that report it. */
-  readonly skippedServerEntry?: 'disabled' | 'no-server-entry';
+  readonly skippedServerEntry?: 'disabled' | 'no-server-entry' | 'deprecated';
   /** Why the CLI entry was skipped, for commands that report it. */
-  readonly skippedCliEntry?: 'disabled' | 'no-cli-entry';
+  readonly skippedCliEntry?: 'disabled' | 'no-cli-entry' | 'deprecated';
 }
 
 export interface PluginUnregistrationPlan {
@@ -139,18 +140,24 @@ export function pluginShortName(packageName: string): string {
  * from. Requiring the entry that actually gets written keeps such a plugin out of client/plugins.ts instead of
  * wiring an import the app cannot resolve.
  */
+async function readPluginManifest(
+  pluginDirectory: string,
+): Promise<Record<string, unknown> | undefined> {
+  try {
+    return JSON.parse(
+      await readFile(path.join(pluginDirectory, 'package.json'), 'utf8'),
+    ) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
 async function hasPluginExport(
   pluginDirectory: string,
   exportName: './client' | './server' | './cli',
 ): Promise<boolean> {
-  let manifest: Record<string, unknown>;
-  try {
-    manifest = JSON.parse(
-      await readFile(path.join(pluginDirectory, 'package.json'), 'utf8'),
-    ) as Record<string, unknown>;
-  } catch {
-    return false;
-  }
+  const manifest = await readPluginManifest(pluginDirectory);
+  if (!manifest) return false;
   const exports = manifest.exports;
   if (!isRecord(exports)) {
     return false;
@@ -174,6 +181,27 @@ export async function hasCliPluginEntry(
   pluginDirectory: string,
 ): Promise<boolean> {
   return hasPluginExport(pluginDirectory, './cli');
+}
+
+const SURFACES: readonly PluginRegistrationSurface[] = [
+  'client',
+  'server',
+  'cli',
+];
+
+/**
+ * The exported entries the plugin declares deprecated in `nocobase.deprecatedEntries`, read the way
+ * `deprecatedPluginEntries` from `@nocobase/app-server/plugins` reads them. It is read here without importing that
+ * package because this module also runs from source under plain Node, where the server sources do not resolve.
+ */
+export async function readDeprecatedPluginEntries(
+  pluginDirectory: string,
+): Promise<PluginRegistrationSurface[]> {
+  const nocobase = (await readPluginManifest(pluginDirectory))?.nocobase;
+  const declared = isRecord(nocobase) ? nocobase.deprecatedEntries : undefined;
+  return Array.isArray(declared)
+    ? SURFACES.filter((surface) => declared.includes(surface))
+    : [];
 }
 
 /**
@@ -206,13 +234,17 @@ export async function planPluginRegistration({
   });
 
   // A disabled registration installs the dependency without wiring the client entry, and a server-only plugin has no
-  // client entry to wire, so both leave client/plugins.ts untouched.
+  // client entry to wire, so both leave client/plugins.ts untouched. A deprecated entry stays exported only for
+  // applications that already register it, so it is never written again; an existing registration of it stays.
+  const deprecatedEntries = await readDeprecatedPluginEntries(pluginDirectory);
   const shipsClientEntry = await hasClientPluginEntry(pluginDirectory);
   const skippedClientEntry = !enabled
     ? 'disabled'
-    : shipsClientEntry
-      ? undefined
-      : 'no-client-entry';
+    : !shipsClientEntry
+      ? 'no-client-entry'
+      : deprecatedEntries.includes('client')
+        ? 'deprecated'
+        : undefined;
 
   const client =
     skippedClientEntry === undefined
@@ -222,9 +254,11 @@ export async function planPluginRegistration({
   const shipsServerEntry = await hasServerPluginEntry(pluginDirectory);
   const skippedServerEntry = !enabled
     ? 'disabled'
-    : shipsServerEntry
-      ? undefined
-      : 'no-server-entry';
+    : !shipsServerEntry
+      ? 'no-server-entry'
+      : deprecatedEntries.includes('server')
+        ? 'deprecated'
+        : undefined;
   const server =
     skippedServerEntry === undefined
       ? await planServerAddition(appRoot, packageName)
@@ -233,9 +267,11 @@ export async function planPluginRegistration({
   const shipsCliEntry = await hasCliPluginEntry(pluginDirectory);
   const skippedCliEntry = !enabled
     ? 'disabled'
-    : shipsCliEntry
-      ? undefined
-      : 'no-cli-entry';
+    : !shipsCliEntry
+      ? 'no-cli-entry'
+      : deprecatedEntries.includes('cli')
+        ? 'deprecated'
+        : undefined;
   const cli =
     skippedCliEntry === undefined
       ? await planCliAddition(appRoot, packageName)

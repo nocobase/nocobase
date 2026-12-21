@@ -638,6 +638,14 @@ export default class PluginRegister extends AppCommand {
     if (plan.skippedCliEntry === 'disabled') {
       lines.push('  cli/plugins.ts: skipped, the plugin is disabled');
     }
+    for (const [file, skipped] of [
+      ['client/plugins.ts', plan.skippedClientEntry],
+      ['server/plugins.ts', plan.skippedServerEntry],
+      ['cli/plugins.ts', plan.skippedCliEntry],
+    ] as const) {
+      if (skipped === 'deprecated')
+        lines.push(`  ${file}: skipped, this plugin's entry is deprecated`);
+    }
     return lines.join('\n');
   }
 }

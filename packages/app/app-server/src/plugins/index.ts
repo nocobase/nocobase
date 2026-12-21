@@ -19,6 +19,7 @@ export {
 } from './resolve.js';
 export {
   classifyPluginRegistration,
+  deprecatedPluginEntries,
   type PluginRegistrationFacts,
   type PluginRegistrationIssue,
   type PluginRegistrationIssueCode,
