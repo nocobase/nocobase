@@ -19,6 +19,11 @@ function: Agent chat panel
     "key": "agent-chat-panel.unread-marker",
     "title": "A user spots conversations with new replies in the lists",
     "expected": "On My conversations and in the panel's list, a conversation with an unread reply shows one dot after its title and no separate New reply tag, every title starts at the same left edge, and the current and hovered rows are clearly distinct in the light and dark themes."
+  },
+  {
+    "key": "agent-chat-panel.new-conversation-button",
+    "title": "A user starts a new conversation from a conversation header or list",
+    "expected": "The New conversation buttons in the side panel's conversation header and list header, on the My conversations page and in its list all show a plus and say New conversation on hover; each opens an empty new conversation. In an application without the My conversations page, a conversation's own page shows the same plus at the top, says New conversation on hover and opens the side panel on an empty new conversation. The Edit message button on a sent message still shows a pen."
   }
 ]
 ```

@@ -592,6 +592,9 @@ describe('ChatPanel modes and layout', () => {
     fireEvent.click(within(panel).getByTestId('chat-history-button'));
     const history = await within(panel).findByTestId('chat-history-header');
     expect(within(history).queryByTestId('chat-mode-switch')).toBeNull();
+    const listNew = within(history).getByTestId('chat-new-conversation');
+    expect(listNew).toHaveAttribute('title', 'New conversation');
+    expect(listNew.querySelector('svg')).toHaveClass('lucide-plus');
   });
 
   it('starts the history with its search and filters, ends it with the archived toggle, and says so in one line when empty', async () => {
@@ -622,6 +625,9 @@ describe('ChatPanel modes and layout', () => {
     const panel = await screen.findByTestId('chat-panel');
     const newButton = await within(panel).findByTestId('chat-new-conversation');
     const header = newButton.closest('header')!;
+    // Every New conversation button shows a plus and names itself on hover.
+    expect(newButton).toHaveAttribute('title', 'New conversation');
+    expect(newButton.querySelector('svg')).toHaveClass('lucide-plus');
     // One row and nothing under it: the agent and its runner are named in the composer, the runner as its menu.
     expect(header.childElementCount).toBe(1);
     expect(within(header).queryByTestId('chat-agent')).toBeNull();

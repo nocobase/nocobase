@@ -92,6 +92,11 @@ it.each(['panel', 'page'] as const)(
           ]
         : ['Back to list', 'New conversation', 'Show details', 'More'],
     );
+    const newButton = screen.getByRole('button', { name: 'New conversation' });
+    expect(newButton).toHaveAttribute('title', 'New conversation');
+    expect(newButton.querySelector('svg')).toHaveClass('lucide-plus');
+    fireEvent.click(newButton);
+    expect(onNew).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Show details' }));
     expect(toggle).toHaveBeenCalledOnce();
     view.rerender(
