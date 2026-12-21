@@ -103,6 +103,9 @@ const esES: DepartmentClientResource = {
     collapse: 'Contraer {{name}}',
   },
   search: {
+    noMatchTitle: 'No hay departamentos ni personas que coincidan',
+    noMatchHint: 'El alcance actual de miembros no cambia.',
+    clear: 'Borrar búsqueda',
     placeholder: 'Buscar departamentos, nombres o usuarios',
     departments: 'Departamentos',
     people: 'Personas',
@@ -191,6 +194,8 @@ const esES: DepartmentClientResource = {
     membersFailed: 'No se pudieron cargar los miembros de este departamento',
   },
   addMembers: {
+    defaultDepartmentHint:
+      'Preseleccionado a partir del departamento actual. Puedes cambiarlo cuando quieras.',
     title: 'Añadir miembros',
     department: 'Departamento',
     people: 'Personas',
@@ -223,8 +228,9 @@ const esES: DepartmentClientResource = {
     person: 'Persona',
     departments: 'Departamentos',
     addDepartment: 'Añadir departamento',
-    noDepartments:
-      'No pertenece a ningún departamento. Al guardar, la persona quedará sin asignar.',
+    noDepartments: 'Aún no pertenece a ningún departamento.',
+    removedAll:
+      'Se quitaron todos los departamentos. Esta persona quedará sin asignar al guardar.',
     primary: 'Principal',
     leader: 'Responsable',
     departmentOf: 'Departamento {{name}}',

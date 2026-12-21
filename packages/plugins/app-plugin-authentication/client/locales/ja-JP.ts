@@ -153,7 +153,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'サインインページの表示内容',
+      title: 'サインインページの構成',
       password: 'メールアドレスまたはユーザー名とパスワード',
       signUp: 'アカウントをお持ちでない場合は、登録',
       forgotPassword: 'パスワードを忘れた場合',

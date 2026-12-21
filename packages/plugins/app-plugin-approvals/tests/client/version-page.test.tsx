@@ -341,8 +341,10 @@ describe('community version page', () => {
     // The start is chosen until another node is.
     const start = screen.getByRole('complementary', { name: 'Applicant' });
     expect(
-      within(start).getByRole('combobox', { name: 'When nobody is found' }),
-    ).toHaveTextContent('Fail');
+      within(start).getByRole('combobox', {
+        name: 'When no assignee is found',
+      }),
+    ).toHaveTextContent('Stop and report a configuration error');
     expect(
       within(start).getByRole('radio', { name: 'Only selected users' }),
     ).toBeChecked();

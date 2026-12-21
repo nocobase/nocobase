@@ -1,7 +1,7 @@
 import { useService, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { XIcon } from 'lucide-react';
+import { TriangleAlertIcon, XIcon } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
@@ -17,6 +17,7 @@ import {
 } from '../../components/job-title-select.js';
 import { RouteDrawer } from '../../components/route-drawer.js';
 import { StatusBadge } from '../../components/status-badge.js';
+import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group.js';
@@ -281,7 +282,15 @@ function Editor({
               <AddDepartmentButton blocked={taken()} onAdd={add} />
             )}
           </div>
-          {rows.length === 0 ? (
+          {rows.length === 0 && !readOnly && initialRows.length > 0 ? (
+            // Only removing every department here makes the person unassigned; someone unassigned already gets no warning.
+            <Alert className='border-(--status-warning)/40 bg-(--status-warning-background) text-(--status-warning)'>
+              <TriangleAlertIcon />
+              <AlertDescription className='text-current'>
+                {t('member.removedAll')}
+              </AlertDescription>
+            </Alert>
+          ) : rows.length === 0 ? (
             <p className='rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground'>
               {t('member.noDepartments')}
             </p>

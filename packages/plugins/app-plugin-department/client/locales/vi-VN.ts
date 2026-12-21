@@ -102,6 +102,9 @@ const viVN: DepartmentClientResource = {
     collapse: 'Thu gọn {{name}}',
   },
   search: {
+    noMatchTitle: 'Không có phòng ban hoặc người nào khớp',
+    noMatchHint: 'Phạm vi thành viên hiện tại không thay đổi.',
+    clear: 'Xóa tìm kiếm',
     placeholder: 'Tìm phòng ban, họ tên hoặc tên đăng nhập',
     departments: 'Phòng ban',
     people: 'Nhân sự',
@@ -190,6 +193,8 @@ const viVN: DepartmentClientResource = {
     membersFailed: 'Không tải được thành viên của phòng ban này',
   },
   addMembers: {
+    defaultDepartmentHint:
+      'Đã chọn sẵn phòng ban hiện tại. Bạn có thể thay đổi bất cứ lúc nào.',
     title: 'Thêm thành viên',
     department: 'Phòng ban',
     people: 'Nhân sự',
@@ -222,8 +227,9 @@ const viVN: DepartmentClientResource = {
     person: 'Người',
     departments: 'Phòng ban',
     addDepartment: 'Thêm phòng ban',
-    noDepartments:
-      'Không thuộc phòng ban nào. Khi lưu, người này sẽ ở trạng thái chưa phân bổ.',
+    noDepartments: 'Chưa thuộc phòng ban nào.',
+    removedAll:
+      'Đã gỡ tất cả phòng ban. Sau khi lưu, người này sẽ ở trạng thái chưa phân bổ.',
     primary: 'Chính',
     leader: 'Trưởng',
     departmentOf: 'Phòng ban {{name}}',

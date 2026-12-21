@@ -41,6 +41,14 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../../components/ui/sheet.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../../components/ui/empty.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useIsMobile } from '../../hooks/use-mobile.js';
 import {
@@ -640,13 +648,18 @@ export function DirectorySearchBox({
   );
 }
 
-/** The search results that replace the tree while searching: departments and people, five of each until expanded. */
+/**
+ * The search results that replace the tree while searching: departments and people, five of each until expanded.
+ * Searching never changes the selection, so a search without matches says so once and offers to clear it.
+ */
 export function DirectorySearchResults({
   query,
   onSelect,
+  onClear,
 }: {
   readonly query: string;
   readonly onSelect: (selection: TreeSelection) => void;
+  readonly onClear: () => void;
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const api = useDepartmentApi();
@@ -685,6 +698,27 @@ export function DirectorySearchResults({
     );
   const data = result.data;
   if (!data) return <></>;
+  if (data.departments.total === 0 && data.people.total === 0)
+    return (
+      <Empty className={cn('gap-3 p-6', waiting && 'opacity-60')}>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <SearchIcon />
+          </EmptyMedia>
+          <EmptyTitle className='text-sm'>
+            {t('search.noMatchTitle')}
+          </EmptyTitle>
+          <EmptyDescription className='text-xs'>
+            {t('search.noMatchHint')}
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button variant='outline' size='sm' onClick={onClear}>
+            {t('search.clear')}
+          </Button>
+        </EmptyContent>
+      </Empty>
+    );
   const section = (
     key: 'departments' | 'people',
     title: string,

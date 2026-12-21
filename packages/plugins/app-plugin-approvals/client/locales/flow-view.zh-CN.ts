@@ -14,7 +14,7 @@ const flowView: (typeof admin)['flowView'] = {
     approvers: '审批人',
     handlers: '办理人',
     end: '结束',
-    emptyBranch: '这个分支不需要处理',
+    emptyBranch: '此分支无处理节点',
     priority: '优先级 {{n}}',
     fallback: '默认分支',
     fallbackSummary: '未命中其他条件',
@@ -28,7 +28,7 @@ const flowView: (typeof admin)['flowView'] = {
   },
   people: {
     allUsers: '所有用户',
-    missing: '还没有人',
+    missing: '尚未指定人员',
     roleEmpty: '角色下没有成员',
     rolesCount_one: '{{count}} 个角色',
     rolesCount_other: '{{count}} 个角色',
@@ -69,15 +69,15 @@ const flowView: (typeof admin)['flowView'] = {
     customized:
       '此版本在 notifications.json 或节点上设置了自己的渠道，安装审批专业版后生效；在此之前使用下列渠道。',
     events: {
-      todo: '有待办',
+      todo: '有新待办',
       cc: '收到抄送',
       approved: '已通过',
       rejected: '已拒绝',
       returned: '已退回',
     },
     eventRecipients: {
-      todo: '节点的处理人',
-      cc: '被抄送的人',
+      todo: '节点处理人',
+      cc: '抄送人',
       approved: '申请人',
       rejected: '申请人',
       returned: '申请人',

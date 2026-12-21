@@ -152,7 +152,7 @@ const idID: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Yang ditampilkan halaman masuk',
+      title: 'Konten halaman masuk',
       password: 'Email atau nama pengguna dan kata sandi',
       signUp: 'Belum punya akun? Daftar',
       forgotPassword: 'Lupa kata sandi',

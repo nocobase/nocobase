@@ -1,10 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, SearchIcon, XIcon } from 'lucide-react';
 import { type ReactElement } from 'react';
 import { Link, Outlet } from 'react-router';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   ApiKeysSettingsFrame,
@@ -48,16 +53,34 @@ export default function SystemKeysPage(): ReactElement {
     >
       <section className='min-w-0 rounded-xl border bg-card text-card-foreground'>
         <div className='flex flex-wrap items-center gap-2 border-b px-4 py-3'>
-          <Input
-            value={search}
-            placeholder={t('system.search')}
-            aria-label={t('system.search')}
-            className='max-w-60'
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setPage(1);
-            }}
-          />
+          <InputGroup className='max-w-60'>
+            <InputGroupAddon>
+              <SearchIcon aria-hidden />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={search}
+              placeholder={t('system.search')}
+              aria-label={t('system.search')}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
+            {search ? (
+              <InputGroupAddon align='inline-end'>
+                <InputGroupButton
+                  size='icon-xs'
+                  aria-label={t('system.clearSearch')}
+                  onClick={() => {
+                    setSearch('');
+                    setPage(1);
+                  }}
+                >
+                  <XIcon aria-hidden />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
         </div>
         {error ? (
           <div className='p-4'>

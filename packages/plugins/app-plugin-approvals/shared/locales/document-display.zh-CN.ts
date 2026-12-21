@@ -4,7 +4,7 @@ const display = {
     running: '审批中',
     returned: '退回修改，待申请人修改',
     approved: '已通过',
-    rejected: '已驳回',
+    rejected: '已拒绝',
     withdrawn: '已撤回',
     terminated: '已终止',
     unassigned: '待指定处理人',

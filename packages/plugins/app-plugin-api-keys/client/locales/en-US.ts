@@ -92,6 +92,7 @@ const messages = {
     keyRules: 'Key rules',
     newKey: 'New system key',
     search: 'Search keys',
+    clearSearch: 'Clear search',
     empty: 'No system keys yet.',
     columns: {
       status: 'Status',

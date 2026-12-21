@@ -135,7 +135,7 @@ const zhCN: AuthenticationResource = {
       },
     },
     signInPage: {
-      title: '登录页上会显示',
+      title: '登录页展示内容',
       password: '账号密码',
       signUp: '没有账号？注册',
       forgotPassword: '忘记密码',

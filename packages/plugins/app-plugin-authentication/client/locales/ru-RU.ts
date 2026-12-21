@@ -159,7 +159,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       },
     },
     signInPage: {
-      title: 'Что показывает страница входа',
+      title: 'Содержимое страницы входа',
       password: 'Почта или имя пользователя и пароль',
       signUp: 'Нет аккаунта? Зарегистрироваться',
       forgotPassword: 'Забыли пароль',

@@ -659,9 +659,9 @@ it('offers the way back to a default on the label row of every kind of field', a
     const reset = await screen.findByRole('button', {
       name: `Reset to default: ${label}`,
     });
-    // A text button on the label row, not an icon beside the control.
+    // A small labelled button with a restore icon on the label row, recognisable without hovering.
     expect(reset).toHaveTextContent('Reset to default');
-    expect(reset.querySelector('svg')).toBeNull();
+    expect(reset.querySelector('svg')).not.toBeNull();
     expect(reset.parentElement).toHaveTextContent(label);
     await userEvent.click(reset);
   }
