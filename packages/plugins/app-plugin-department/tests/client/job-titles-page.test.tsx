@@ -6,7 +6,11 @@ import { DirectoryDouble } from '../fixtures/api-double/directory.js';
 import { demoSeed } from '../fixtures/api-double/seed.js';
 
 import { pageSizeParam, parsePageSize } from '../../client/lib/pagination.js';
-import { JOB_TITLES, renderDepartmentPage } from '../helpers/client.js';
+import {
+  answerDirectory,
+  JOB_TITLES,
+  renderDepartmentPage,
+} from '../helpers/client.js';
 
 const rowOf = (name: string) =>
   waitFor(() =>
@@ -194,6 +198,27 @@ describe('Job titles', () => {
         })),
       });
     };
+
+    it('shows neither the add button nor the box until it knows whether a job title exists', async () => {
+      const directory = noJobTitles();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await renderDepartmentPage(JOB_TITLES, {
+        directory,
+        answer: (call) =>
+          call.method === 'GET' && call.path === 'departments/job-titles'
+            ? held.then(() => answerDirectory(directory, call))
+            : undefined,
+      });
+      await screen.findByRole('status', { name: 'Loading' });
+      expect(
+        screen.queryByRole('button', { name: 'Add job title' }),
+      ).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      release();
+      await screen.findByRole('heading', { name: 'No job titles yet' });
+      expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
+    });
 
     it('offers the first job title in place of the search, the filter and the table', async () => {
       await renderDepartmentPage(JOB_TITLES, { directory: noJobTitles() });

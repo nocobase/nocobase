@@ -20,7 +20,10 @@ import {
 } from 'react-router';
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
-import { DirectoryEmpty } from '../../components/directory-empty.js';
+import {
+  DirectoryEmpty,
+  DirectoryLoading,
+} from '../../components/directory-empty.js';
 import { Pager } from '../../components/pager.js';
 import { pageSizeParam, parsePageSize } from '../../lib/pagination.js';
 import { StatusBadge } from '../../components/status-badge.js';
@@ -127,6 +130,10 @@ export function MembersView(): ReactElement {
   const tree = useLoad(() => api.tree(), `tree#${version}`, {
     enabled: access.read,
   });
+  // The last tree that arrived, kept while a reload is on its way, so the page decides between the empty box and the
+  // list from known data instead of showing the list's toolbar before the first answer.
+  const [knownTree, setKnownTree] = useState(tree.data);
+  if (tree.data && tree.data !== knownTree) setKnownTree(tree.data);
   const index = useMemo(
     () => indexDepartments(tree.data?.departments ?? []),
     [tree.data],
@@ -520,9 +527,12 @@ export function MembersView(): ReactElement {
   ) : null;
 
   let layout: ReactElement;
-  // The organization has no department the viewer can read: the page's whole content becomes one box offering the
-  // first department. A filter, a load, a failure or departments without people keep the page as it is.
-  if (tree.data && tree.data.departments.length === 0) {
+  // Until the first tree arrives the page shows a neutral placeholder, so neither the list's actions nor the empty box
+  // flash. The organization has no department the viewer can read: the page's whole content becomes one box offering
+  // the first department. A filter, a reload, a failure or departments without people keep the page as it is.
+  if (!knownTree && !tree.error) {
+    layout = <DirectoryLoading label={t('common.loading')} />;
+  } else if (knownTree && knownTree.departments.length === 0) {
     layout = (
       <DirectoryEmpty
         icon={<Building2Icon className='size-5' />}

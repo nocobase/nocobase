@@ -1303,6 +1303,42 @@ describe('Departments & members', () => {
 
     afterEach(() => vi.unstubAllGlobals());
 
+    it('shows neither the list with its actions nor the box until it knows whether a department exists', async () => {
+      const directory = noDepartments();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      await renderDepartmentPage(MEMBERS, {
+        directory,
+        memberListActions: [
+          {
+            key: 'import',
+            order: 1,
+            render: ({ open }) => (
+              <button type='button' onClick={open}>
+                Import
+              </button>
+            ),
+            Panel: () => null,
+          },
+        ],
+        answer: (call) =>
+          call.method === 'GET' && call.path === 'departments/tree'
+            ? held.then(() => answerDirectory(directory, call))
+            : undefined,
+      });
+      await screen.findByRole('status', { name: 'Loading' });
+      expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Add department' }),
+      ).toBeNull();
+      expect(screen.queryByRole('table')).toBeNull();
+      release();
+      await emptyHeading();
+      expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+    });
+
     it('offers the first department in place of the tree and the list, and comes back when it is deleted', async () => {
       const { calls } = await renderDepartmentPage(MEMBERS, {
         directory: noDepartments(),
