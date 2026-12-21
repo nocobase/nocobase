@@ -855,19 +855,22 @@ test('checks delivery modes and rejects enqueue without an adapter even for dyna
         [node('lead')],
         hooks({
           afterStart:
-            "async run(ctx){await ctx.enqueue('hr.sync',{});await ctx.fn('hr.async',{});}",
+            "async run(ctx){await ctx.enqueue('hr.sync',{});await ctx.fn('hr.async',{});const {enqueue}=ctx; await enqueue('hr.async',{});await ctx['enqueue']('hr.async',{});}",
         }),
       ),
     },
     { functions: f.registry.list() },
   );
-  expect(results.map((p) => p.code)).toContain('FEATURE_UNAVAILABLE');
+  expect(results.filter((p) => p.code === 'FEATURE_UNAVAILABLE')).toHaveLength(
+    3,
+  );
   expect(
     results.filter((p) => p.message.includes('Invalid delivery mode')),
   ).toHaveLength(2);
   await f.publish(
     hooks({
-      afterStart: "async run(ctx){await ctx['enqueue']('hr.async',{});}",
+      afterStart:
+        "async run(ctx){const method=['en','queue'].join('') as 'enqueue';await ctx[method]('hr.async',{});}",
     }),
   );
   await expect(f.start()).rejects.toMatchObject({
