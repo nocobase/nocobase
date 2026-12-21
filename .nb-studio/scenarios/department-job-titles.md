@@ -21,6 +21,11 @@ function: Department job titles
     "permission": true
   },
   {
+    "key": "department-job-titles.find",
+    "title": "A department manager finds job titles by name or status at any window width",
+    "expected": "On a wide screen and on a phone, Job titles offers a name search and an All / Enabled / Disabled filter, and each job title shows how many departments it covers. A search or filter set at one width stays shown after resizing the window; when nothing matches, Clear filters brings back the full list."
+  },
+  {
     "key": "department-job-titles.read-only",
     "title": "A reader without department management opens Job titles",
     "expected": "The reader sees every job title and its holders without add, edit, enable or delete actions.",

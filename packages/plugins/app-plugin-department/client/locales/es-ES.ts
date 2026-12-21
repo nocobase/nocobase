@@ -241,6 +241,7 @@ const esES: DepartmentClientResource = {
     columns: {
       name: 'Puesto',
       status: 'Estado',
+      departments: 'Departamentos',
     },
     activeCount: 'Titulares actuales',
     peopleCount: '{{count}} personas',
@@ -289,6 +290,7 @@ const esES: DepartmentClientResource = {
     list: 'Puestos',
     clear: 'Borrar',
     noMatches: 'No hay puestos que coincidan',
+    clearFilters: 'Borrar filtros',
     createInline: 'Crear el puesto "{{name}}"',
     existingChosen: '"{{name}}" ya existe y se ha seleccionado',
   },

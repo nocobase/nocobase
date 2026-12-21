@@ -242,6 +242,7 @@ const frFR: DepartmentClientResource = {
     columns: {
       name: 'Poste',
       status: 'Statut',
+      departments: 'Départements',
     },
     activeCount: 'Titulaires actuels',
     peopleCount: '{{count}} personnes',
@@ -291,6 +292,7 @@ const frFR: DepartmentClientResource = {
     list: 'Postes',
     clear: 'Effacer',
     noMatches: 'Aucun poste correspondant',
+    clearFilters: 'Effacer les filtres',
     createInline: 'Créer le poste « {{name}} »',
     existingChosen: '« {{name}} » existe déjà et a été sélectionné',
   },

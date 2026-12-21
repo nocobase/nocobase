@@ -242,6 +242,7 @@ const ptBR: DepartmentClientResource = {
     columns: {
       name: 'Cargo',
       status: 'Status',
+      departments: 'Departamentos',
     },
     activeCount: 'Ocupantes atuais',
     peopleCount: '{{count}} pessoas',
@@ -290,6 +291,7 @@ const ptBR: DepartmentClientResource = {
     list: 'Cargos',
     clear: 'Limpar',
     noMatches: 'Nenhum cargo correspondente',
+    clearFilters: 'Limpar filtros',
     createInline: 'Criar cargo "{{name}}"',
     existingChosen: '"{{name}}" já existe e foi selecionado',
   },
