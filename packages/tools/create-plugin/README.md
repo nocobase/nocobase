@@ -13,7 +13,7 @@ pnpm nocobase demo-tools info --json
 
 The generator creates `packages/app-plugin-demo-tools/`, ensures the pnpm workspace includes it, adds `workspace:*` to the application's dependencies, and installs the workspace. Runtime registration is a separate explicit step. No NocoBase source checkout is required. Read the dry-run plan before applying it; the target must not already exist.
 
-App-local plugins start with `private: true`. Published plugins can later opt into publishing after reviewing their name, exports, compatibility and package contents. A full scoped name such as `@my-company/app-plugin-demo-tools` keeps that scope; pass the full name when registering it. Custom scopes require an App CLI version supporting them.
+App-local plugins start with `private: true`. Every generated plugin starts at version `3.0.0-beta.0`, on the NocoBase 3 version line; raise it from there rather than resetting it below 3.0.0. Published plugins can later opt into publishing after reviewing their name, exports, compatibility and package contents. A full scoped name such as `@my-company/app-plugin-demo-tools` keeps that scope; pass the full name when registering it. Custom scopes require an App CLI version supporting them.
 
 The current directory may be below the application root; `--dir` selects another application explicitly. The root is identified by the create-app manifest's `nocobase.templateKind: app`. In the NocoBase source repository, the same generator preserves the `packages/plugins/` layout and source-workspace dependencies, and remains available as `pnpm plugin:create`.
 

@@ -6,7 +6,7 @@ Read this reference when creating a plugin, choosing capability ownership, or ch
 
 Create the App first, install its dependencies, then create a local plugin from the App root with `pnpm create @nocobase/plugin@beta`. The command invokes `@nocobase/create-plugin`; it creates `packages/app-plugin-<name>/`, includes it in the pnpm workspace, adds an App dependency with `workspace:*`, and installs. Runtime registration is separate. No NocoBase source checkout is needed. For an existing plugin, inspect its manifest, declarations, public exports, tests, and target App composition before adding a capability.
 
-App-local plugins start with `private: true` and can remain local: the App builds and deploys them with the application. Publish only when sharing and independent versioning require it.
+App-local plugins start with `private: true` and can remain local: the App builds and deploys them with the application. Publish only when sharing and independent versioning require it. Every generated plugin starts at version `3.0.0-beta.0`, on the NocoBase 3 version line; keep its version at 3.0.0 or above, and raise it from there rather than resetting it to `0.x` or `1.x`.
 
 Choose a lowercase kebab-case short name or a full scoped package name such as `@my-company/app-plugin-audit-log`; preserve the chosen scope and use the full name when registering it. Check the destination and package name for collisions. The current App is the target; `--dir <app-directory>` can select it explicitly. Follow the target project's publishing rules before reusing a released name.
 
