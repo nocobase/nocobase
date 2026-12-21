@@ -34,6 +34,8 @@ export interface NotificationDeliveryLogEntry {
   readonly kind?: string;
   readonly sourceType: string;
   readonly sourceReferenceId?: string;
+  readonly sourceLabel?: string;
+  readonly sourcePath?: string;
   readonly idempotencyKey?: string;
 }
 
@@ -107,6 +109,8 @@ export class NotificationLogs {
       ...(log?.sourceReferenceId
         ? { sourceReferenceId: log.sourceReferenceId }
         : {}),
+      ...(log?.sourceLabel ? { sourceLabel: log.sourceLabel } : {}),
+      ...(log?.sourcePath ? { sourcePath: log.sourcePath } : {}),
       ...(log?.idempotencyKey ? { idempotencyKey: log.idempotencyKey } : {}),
       attempts: attempts.map(maskAttempt),
       retryAudits,

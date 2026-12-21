@@ -123,6 +123,10 @@ export interface NotificationDeliveryLogEntry {
   readonly kind?: string;
   readonly sourceType: string;
   readonly sourceReferenceId?: string;
+  /** What people call the source record, such as an order number. */
+  readonly sourceLabel?: string;
+  /** The source record's route path in this application. */
+  readonly sourcePath?: string;
   readonly idempotencyKey?: string;
 }
 

@@ -420,7 +420,7 @@ const frFR: LocaleResource<typeof enUS> = {
       '30d': 'Last 30 days',
       all: 'All time',
     },
-    search: 'Destinataire, ID de notification ou de source (exact)',
+    search: 'Destinataire, ID de notification, nom ou ID de source (exact)',
     columns: {
       time: 'Time',
       notification: 'Notification',

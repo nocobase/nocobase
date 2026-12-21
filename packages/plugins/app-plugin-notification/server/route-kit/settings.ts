@@ -63,7 +63,7 @@ export const deliveryListQuery: z.ZodObject<{
   kind: z.string().min(1).max(200).optional(),
   q: z.string().trim().min(1).max(200).optional().meta({
     description:
-      'An exact recipient (user id, address or device id), source reference id or idempotency key.',
+      'An exact recipient (user id, address or device id), notification id, source reference id, source label or idempotency key.',
   }),
   from: z.iso
     .datetime({ offset: true })

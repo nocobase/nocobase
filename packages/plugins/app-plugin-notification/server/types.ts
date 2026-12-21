@@ -8,6 +8,7 @@ import type { NotificationPreferenceStore } from './preferences.js';
 import type { NotificationRegistry } from './registry.js';
 import type { NotificationTemplateRegistry } from './templates.js';
 import type { NotificationDeliveryStatus, NotificationStore } from './store.js';
+import type { NotificationSource } from './source.js';
 
 export interface NotificationChannelSchema {
   readonly recipient: object;
@@ -113,7 +114,7 @@ export interface NotificationSendInput<
   TChannels extends NotificationChannelMap,
 > {
   readonly idempotencyKey: string;
-  readonly source?: { readonly type: string; readonly referenceId?: string };
+  readonly source?: NotificationSource;
   /** The notification kind this send is for, recorded on the send so the delivery log can be filtered by it. */
   readonly kind?: string;
   readonly messages: Partial<{
@@ -135,7 +136,7 @@ export interface NotificationNotifyInput {
   /** Where opening the notification leads. */
   readonly target?: NotificationTarget;
   /** The record the notification is about. Defaults to the kind's contributor. */
-  readonly source?: { readonly type: string; readonly referenceId?: string };
+  readonly source?: NotificationSource;
   /**
    * Makes the send happen once: a repeat with the same key returns the first send, even when someone changed a
    * preference in between. Without it every call sends.

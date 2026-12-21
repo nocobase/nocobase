@@ -275,6 +275,14 @@ const deliveryLogEntryShape = {
   kind: z.string().optional(),
   sourceType: z.string(),
   sourceReferenceId: z.string().optional(),
+  sourceLabel: z.string().optional().meta({
+    description:
+      'What people call the record the send is about, such as an order number, when the sender gave one.',
+  }),
+  sourcePath: z.string().optional().meta({
+    description:
+      "The record's route path in this application, without the deployment prefix, when the sender gave one.",
+  }),
   idempotencyKey: z.string().optional(),
 };
 

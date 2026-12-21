@@ -35,6 +35,10 @@ export interface NotificationLogRecord {
   readonly skipped?: NotificationNotifyResult['skipped'];
   readonly sourceType: string;
   readonly sourceReferenceId?: string;
+  /** What people call the source record, such as an order number. */
+  readonly sourceLabel?: string;
+  /** The source record's route path in this application. */
+  readonly sourcePath?: string;
   /** The notification kind the send was made for (`notify()`, or `send({ kind })`). */
   readonly kind?: string;
   readonly messageSnapshot: Readonly<Record<string, object>>;
@@ -115,7 +119,7 @@ export interface NotificationDeliveryFilter {
   readonly statuses?: readonly NotificationDeliveryStatus[];
   readonly channelName?: string;
   readonly kind?: string;
-  /** A recipient key, or the source reference id of the send. */
+  /** A recipient key, a notification id, an idempotency key, or the source reference id or label of the send. */
   readonly search?: string;
   /** Created at or after this instant. */
   readonly from?: string;
@@ -135,6 +139,10 @@ export interface NotificationDeliveryLogRecord {
   readonly kind?: string;
   readonly sourceType: string;
   readonly sourceReferenceId?: string;
+  /** What people call the source record, such as an order number. */
+  readonly sourceLabel?: string;
+  /** The source record's route path in this application. */
+  readonly sourcePath?: string;
   readonly idempotencyKey?: string;
 }
 
@@ -264,6 +272,8 @@ interface NotificationRow extends Row {
   skipped?: NotificationNotifyResult['skipped'] | string | null;
   sourceType: string;
   sourceReferenceId?: string;
+  sourceLabel?: string | null;
+  sourcePath?: string | null;
   kind?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -445,6 +455,8 @@ export class DatabaseNotificationStore implements NotificationStore {
         'n.kind as dispatchKind',
         'n.sourceType as dispatchSourceType',
         'n.sourceReferenceId as dispatchSourceReferenceId',
+        'n.sourceLabel as dispatchSourceLabel',
+        'n.sourcePath as dispatchSourcePath',
         'n.idempotencyKey as dispatchIdempotencyKey',
       ])
       .orderBy('d.createdAt', 'desc')
@@ -472,6 +484,8 @@ export class DatabaseNotificationStore implements NotificationStore {
         dispatchKind?: string | null;
         dispatchSourceType: string;
         dispatchSourceReferenceId?: string | null;
+        dispatchSourceLabel?: string | null;
+        dispatchSourcePath?: string | null;
         dispatchIdempotencyKey?: string | null;
       }
     >();
@@ -480,6 +494,8 @@ export class DatabaseNotificationStore implements NotificationStore {
         dispatchKind,
         dispatchSourceType,
         dispatchSourceReferenceId,
+        dispatchSourceLabel,
+        dispatchSourcePath,
         dispatchIdempotencyKey,
         ...delivery
       } = row;
@@ -501,6 +517,8 @@ export class DatabaseNotificationStore implements NotificationStore {
         ...(dispatchSourceReferenceId
           ? { sourceReferenceId: dispatchSourceReferenceId }
           : {}),
+        ...(dispatchSourceLabel ? { sourceLabel: dispatchSourceLabel } : {}),
+        ...(dispatchSourcePath ? { sourcePath: dispatchSourcePath } : {}),
         ...(dispatchIdempotencyKey
           ? { idempotencyKey: dispatchIdempotencyKey }
           : {}),
@@ -610,6 +628,7 @@ export class DatabaseNotificationStore implements NotificationStore {
           builder('d.notificationId', '=', search),
           builder('d.recipientKey', '=', search),
           builder('n.sourceReferenceId', '=', search),
+          builder('n.sourceLabel', '=', search),
           builder('n.idempotencyKey', '=', search),
         ]),
       );
@@ -1109,6 +1128,12 @@ function toLogRow(record: NotificationLogRecord): NotificationRow {
     ...(record.skipped ? { skipped: JSON.stringify(record.skipped) } : {}),
     sourceType: record.sourceType,
     sourceReferenceId: record.sourceReferenceId,
+    ...(record.sourceLabel === undefined
+      ? {}
+      : { sourceLabel: record.sourceLabel }),
+    ...(record.sourcePath === undefined
+      ? {}
+      : { sourcePath: record.sourcePath }),
     ...(record.kind === undefined ? {} : { kind: record.kind }),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -1136,6 +1161,8 @@ function fromLogRow(
       : {}),
     sourceType: row.sourceType,
     sourceReferenceId: row.sourceReferenceId,
+    ...(row.sourceLabel ? { sourceLabel: row.sourceLabel } : {}),
+    ...(row.sourcePath ? { sourcePath: row.sourcePath } : {}),
     ...(row.kind ? { kind: row.kind } : {}),
     messageSnapshot,
     status: summarizeNotificationDeliveries(deliveries),
