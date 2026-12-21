@@ -36,6 +36,11 @@ function: Plugins settings page
     "expected": "Refresh, the last icon button in the page header with a \"Refresh\" tooltip on hover and keyboard focus, reloads the list; its icon spins and further presses do nothing until the reload ends. If the reload fails, the previously loaded plugins stay visible with a notice that the refresh failed, and Refresh can be pressed again."
   },
   {
+    "key": "plugins-page.deprecated-entry",
+    "title": "An administrator checks a plugin whose command entry is deprecated",
+    "expected": "In a newly created Default application, and in an older application whose CLI plugins file still lists Scheduled jobs, Scheduled jobs shows as enabled with no \"partly enabled\" notice; the register command it shows for repair or re-enabling does not add Scheduled jobs back to the CLI plugins file."
+  },
+  {
     "key": "plugins-page.phone",
     "title": "An administrator reviews plugins and copies a command on a phone",
     "expected": "At 390px each plugin stacks its title, state, version and action without overflow, and the command dialog scrolls so every command and its copy button can be reached."
