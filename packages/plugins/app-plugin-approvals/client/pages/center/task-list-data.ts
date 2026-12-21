@@ -1,4 +1,6 @@
 /** What the approval center's lists share besides components: their queries, card links and status badges. */
+import { resolveAppBase } from '@nocobase/app-client';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   useEffect,
@@ -169,17 +171,29 @@ function scrollerOf(node: Element | null): Element | null {
 }
 
 /**
- * Remembers, for this tab, where the list at `url` (the address a document returns to) was when a card opened a
- * document; the list reads it once when it shows again, by the back button or the document's link alike.
+ * The key a list at `url` (the address a document returns to) is remembered under in this tab: per application and
+ * person, so that someone signing in after another person in the same tab never gets their search back. `undefined`
+ * while it is not settled who is signed in, when nothing is read or written.
+ */
+export function useListReturnKey(url: string): string | undefined {
+  const { session, isPending, pendingSessionToken } = useAuthentication();
+  if (!session || isPending || pendingSessionToken) return undefined;
+  return `${LIST_RETURN_KEY}${JSON.stringify([resolveAppBase(), session.user.id, url])}`;
+}
+
+/**
+ * Remembers under `key` (`useListReturnKey`) where the list was when a card opened a document; the list reads it once
+ * when it shows again, by the back button or the document's link alike.
  */
 export function saveListReturn(
-  url: string,
+  key: string | undefined,
   node: Element | null,
   state: Omit<ListReturn, 'top'>,
 ): void {
+  if (key === undefined) return;
   try {
     sessionStorage.setItem(
-      LIST_RETURN_KEY + url,
+      key,
       JSON.stringify({ ...state, top: scrollerOf(node)?.scrollTop ?? 0 }),
     );
   } catch {
@@ -187,25 +201,27 @@ export function saveListReturn(
   }
 }
 
-/** Where the list at `url` was left (`saveListReturn`), read once on mounting and then forgotten. */
-export function useListReturn(url: string): ListReturn | undefined {
+/** Where the list was left under `key` (`saveListReturn`), read once it is known and then forgotten. */
+export function useListReturn(key: string | undefined): ListReturn | undefined {
   const saved = useMemo(() => {
+    if (key === undefined) return undefined;
     try {
       const value = JSON.parse(
-        sessionStorage.getItem(LIST_RETURN_KEY + url) ?? 'null',
+        sessionStorage.getItem(key) ?? 'null',
       ) as ListReturn | null;
       return value && typeof value.top === 'number' ? value : undefined;
     } catch {
       return undefined;
     }
-  }, [url]);
+  }, [key]);
   useEffect(() => {
+    if (key === undefined) return;
     try {
-      sessionStorage.removeItem(LIST_RETURN_KEY + url);
+      sessionStorage.removeItem(key);
     } catch {
       // Nothing was stored.
     }
-  }, [url]);
+  }, [key]);
   return saved;
 }
 

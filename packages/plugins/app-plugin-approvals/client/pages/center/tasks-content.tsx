@@ -48,6 +48,7 @@ import {
   saveListReturn,
   useCardLinks,
   useListReturn,
+  useListReturnKey,
   useListSearch,
   useRefreshOnCounts,
   useRestoreScroll,
@@ -176,7 +177,7 @@ function MineView(): ReactElement {
   const groups = useTaskGroups();
   useRefreshOnCounts(useTaskCounts());
   const from = `${location.pathname}${location.search}`;
-  const left = useListReturn(from);
+  const left = useListReturn(useListReturnKey(from));
   // Only the list first shown goes back to the page and the position it was left at.
   const [restore, setRestore] = useState(left);
   const listSearch = useListSearch(left?.q);
@@ -324,8 +325,9 @@ function MineList({
     documentCard(t, document),
   );
   const listRef = useRef<HTMLDivElement | null>(null);
+  const returnKey = useListReturnKey(from);
   const links = useCardLinks(cards, { from, box: 'mine' }, () =>
-    saveListReturn(from, listRef.current, { q, page }),
+    saveListReturn(returnKey, listRef.current, { q, page }),
   );
   useRestoreScroll(listRef, restore?.top, query.isSuccess, onRestored);
   if (query.isPending) return <TaskListSkeleton />;

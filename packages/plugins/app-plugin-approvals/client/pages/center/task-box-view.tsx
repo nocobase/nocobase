@@ -66,6 +66,7 @@ import {
   saveListReturn,
   useCardLinks,
   useListReturn,
+  useListReturnKey,
   useRefreshOnCounts,
   useListSearch,
   useRestoreScroll,
@@ -107,7 +108,7 @@ export function ApprovalTaskBoxView({
   useRefreshOnCounts(counts);
   useCopyFocus(box === 'cc');
   const returnTo = from ?? `${location.pathname}${location.search}`;
-  const left = useListReturn(returnTo);
+  const left = useListReturn(useListReturnKey(returnTo));
   // Only the list first shown goes back to where it was left.
   const [restoreTop, setRestoreTop] = useState(left?.top);
   // The list's search, sent to the server; typed searches never reach the URL or the history.
@@ -529,8 +530,9 @@ function BoxList({
   );
   const listRef = useRef<HTMLDivElement | null>(null);
   // The loaded pages stay in the query's cache, so the list comes back as long as it was and scrolls to where it was.
+  const returnKey = useListReturnKey(link.from);
   const links = useCardLinks(cards, link, () =>
-    saveListReturn(link.from, listRef.current, { q }),
+    saveListReturn(returnKey, listRef.current, { q }),
   );
   useRestoreScroll(listRef, restoreTop, query.isSuccess, onRestored);
   const more = useLoadMore(() => {

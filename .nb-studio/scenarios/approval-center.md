@@ -43,7 +43,8 @@ function: Approval requests and tasks
   {
     "key": "approvals.list-return",
     "title": "A person returns from an approval to the list where they left it",
-    "expected": "On a phone, after scrolling down a list and opening an approval, going back shows the list at the same position with the same search, the items loaded so far and, under Started by me, the same page."
+    "expected": "On a phone, after scrolling down a list and opening an approval, going back shows the list at the same position with the same search, the items loaded so far and, under Started by me, the same page. When someone else then signs in in the same browser tab and opens that list, it starts at the top with an empty search and shows their own unfiltered items.",
+    "permission": true
   },
   {
     "key": "approvals.center-without-sidebar",
