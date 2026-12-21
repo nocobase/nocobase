@@ -78,6 +78,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     save: 'Salvar',
   },
   common: {
+    filters: 'Filtros',
     refresh: 'Atualizar',
     cancel: 'Cancelar',
     copy: 'Copiar',

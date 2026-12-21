@@ -314,6 +314,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     yamlCopied: '設定例をコピーしました。',
     yamlTitle: 'config.yml の例',
     add: 'チャネルを追加',
+    filters: 'チャネルを絞り込む',
     search: 'チャネルを検索',
     allTypes: 'すべてのタイプ',
     allStatuses: 'すべての状態',

@@ -79,6 +79,7 @@ const zhCN: AgentsResource = {
     save: '保存',
   },
   common: {
+    filters: '筛选',
     refresh: '刷新',
     cancel: '取消',
     copy: '复制',

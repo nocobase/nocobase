@@ -190,6 +190,7 @@ const messages = {
       revokeSessions: 'Revoked active sessions for "{{name}}"',
     },
     userSearch: 'Search names, usernames or emails',
+    clearSearch: 'Clear search',
     outcomeUnresolved:
       'An earlier save from this form has an unknown result, and what was entered is no longer here. Check the Users list for it first. If it is not there, choose Not saved to fill in the form again.',
     outcomeNotSaved: 'Not saved, continue',

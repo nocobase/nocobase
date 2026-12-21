@@ -21,6 +21,7 @@ interface SystemKeysState {
   page: number;
   setPage: Dispatch<SetStateAction<number>>;
   error: unknown;
+  loading: boolean;
   reload: () => void;
   pages: number;
   shown: SystemKey[];
@@ -38,15 +39,18 @@ export function useSystemKeys(): SystemKeysState {
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<unknown>();
+  const [loading, setLoading] = useState(true);
   const [revision, setRevision] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const reload = useCallback(() => {
     setError(undefined);
+    setLoading(true);
     setRevision((value) => value + 1);
   }, []);
   useEffect(() => {
     let active = true;
     const timer = setTimeout(() => {
+      setLoading(true);
       admin
         .systemKeys({
           page,
@@ -66,9 +70,12 @@ export function useSystemKeys(): SystemKeysState {
             setError(undefined);
             setKeys(found.data);
             setTotal(found.total);
+            setLoading(false);
           },
           (failure: unknown) => {
-            if (active) setError(failure);
+            if (!active) return;
+            setError(failure);
+            setLoading(false);
           },
         );
     }, 150);
@@ -88,6 +95,7 @@ export function useSystemKeys(): SystemKeysState {
     page,
     setPage,
     error,
+    loading,
     reload,
     pages,
     shown,

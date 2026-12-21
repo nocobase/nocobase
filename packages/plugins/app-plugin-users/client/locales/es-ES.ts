@@ -197,6 +197,7 @@ const esES: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sesiones activas de "{{name}}" revocadas',
     },
     userSearch: 'Buscar por nombre, usuario o correo electrónico',
+    clearSearch: 'Borrar búsqueda',
     outcomeUnresolved:
       'Se desconoce el resultado de un guardado anterior de este formulario y lo que se escribió ya no está aquí. Compruebe primero en la lista de usuarios si se guardó. Si no está, elija «No se guardó, continuar» para rellenar el formulario de nuevo.',
     outcomeNotSaved: 'No se guardó, continuar',

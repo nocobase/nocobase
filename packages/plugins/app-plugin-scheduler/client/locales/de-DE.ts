@@ -13,6 +13,7 @@ const deDE: SchedulerResource = {
     retry: 'Erneut versuchen',
     reset: 'Zurücksetzen',
     refresh: 'Aktualisieren',
+    filters: 'Filter',
     newTask: 'Neue Aufgabe (Phase 2)',
     newTaskHint:
       'Aufgaben auf dieser Seite anzulegen, folgt in einer späteren Version.',

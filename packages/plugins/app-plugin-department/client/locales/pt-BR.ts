@@ -57,6 +57,7 @@ const ptBR: DepartmentClientResource = {
     close: 'Fechar',
   },
   common: {
+    refresh: 'Atualizar',
     save: 'Salvar',
     cancel: 'Cancelar',
     confirm: 'Confirmar',

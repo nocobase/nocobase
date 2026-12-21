@@ -14,7 +14,7 @@ import {
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import { cn } from 'cn';
-import { ChevronRight, Clock, ListFilter, Search } from 'lucide-react';
+import { ChevronRight, Clock, Filter, Search } from 'lucide-react';
 import {
   useEffect,
   useMemo,
@@ -28,7 +28,6 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ApprovalMark } from '#components/approval-mark';
 import { People } from '#components/person-name';
 import { StatusBadge } from '#components/status-badge';
-import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   Empty,
@@ -673,14 +672,21 @@ function FilterSheet({
         variant='outline'
         size='icon'
         className='relative shrink-0'
-        aria-label={t('admin.documents.filters')}
+        aria-label={
+          active > 0
+            ? `${t('admin.documents.filters')} (${active})`
+            : t('admin.documents.filters')
+        }
         onClick={() => setOpen(true)}
       >
-        <ListFilter aria-hidden />
+        <Filter aria-hidden='true' />
         {active ? (
-          <Badge className='absolute -top-1.5 -right-1.5 h-4 min-w-4 px-1 tabular-nums'>
+          <span
+            aria-hidden='true'
+            className='absolute -top-1.5 -right-1.5 flex size-4 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground tabular-nums'
+          >
             {active}
-          </Badge>
+          </span>
         ) : null}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>

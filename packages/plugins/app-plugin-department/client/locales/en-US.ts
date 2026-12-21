@@ -33,6 +33,7 @@ const pages = {
     close: 'Close',
   },
   common: {
+    refresh: 'Refresh',
     save: 'Save',
     cancel: 'Cancel',
     confirm: 'Confirm',

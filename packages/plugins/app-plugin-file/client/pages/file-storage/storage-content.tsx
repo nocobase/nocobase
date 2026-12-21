@@ -173,25 +173,27 @@ export function FileStorageOverview({
     <div className='space-y-4'>
       <RefreshError error={reloadError} t={t} />
       <Tabs
+        className='gap-6'
         value={tab}
         onValueChange={(value) => selectTab(value as FileStorageTab)}
       >
-        <TabsList
-          variant='line'
-          activateOnFocus
-          aria-label={t('storage.title')}
-          className='w-full justify-start gap-4 border-b'
-        >
-          {(['disks', 'usages'] as const).map((name) => (
-            <TabsTrigger key={name} value={name} className='flex-none px-0'>
-              {t(`storage.tabs.${name}`)}
-              <span className='text-xs font-normal text-muted-foreground'>
-                {name === 'usages' ? view.usages.length : view.disks.length}
-              </span>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value='disks' className='space-y-4 pt-2'>
+        <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+          <TabsList
+            variant='line'
+            activateOnFocus
+            aria-label={t('storage.title')}
+          >
+            {(['disks', 'usages'] as const).map((name) => (
+              <TabsTrigger key={name} value={name}>
+                {t(`storage.tabs.${name}`)}
+                <span className='text-xs font-normal text-muted-foreground'>
+                  {name === 'usages' ? view.usages.length : view.disks.length}
+                </span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+        <TabsContent value='disks' className='space-y-4'>
           <Hints view={view} t={t} locale={locale} />
           <DiskList
             view={view}
@@ -205,7 +207,7 @@ export function FileStorageOverview({
             </p>
           )}
         </TabsContent>
-        <TabsContent value='usages' className='space-y-4 pt-2'>
+        <TabsContent value='usages' className='space-y-4'>
           {view.usages.length === 0 ? (
             <EmptyUsages view={view} t={t} />
           ) : (

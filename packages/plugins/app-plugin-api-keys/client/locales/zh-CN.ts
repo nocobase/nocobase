@@ -81,12 +81,15 @@ const zhCN: LocaleResource<typeof enUS> = {
   },
   system: {
     title: 'API 密钥',
+    refresh: '刷新',
     description:
       '管理系统密钥、审查成员密钥并配置密钥规则；以个人身份调用 API 请使用「个人 API 密钥」。',
+    descriptionWithLink:
+      '管理系统密钥、审查成员密钥并配置密钥规则；以个人身份调用 API 请使用 {{link}}。',
     tabs: {
       system: '系统密钥',
     },
-    personalKeys: '个人密钥',
+    personalKeys: '个人 API 密钥',
     more: '更多操作',
     memberReview: '成员密钥审查',
     keyRules: '密钥规则',

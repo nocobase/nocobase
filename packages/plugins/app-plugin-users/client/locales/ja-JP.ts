@@ -195,6 +195,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       revokeSessions: '「{{name}}」のアクティブなセッションを取り消しました',
     },
     userSearch: '氏名、ユーザー名、メールアドレスで検索',
+    clearSearch: '検索をクリア',
     outcomeUnresolved:
       'このフォームの前回の保存結果が不明で、入力内容は残っていません。まずユーザー一覧で保存されたか確認してください。見つからない場合は「保存されていない、続行」を選んで入力し直してください。',
     outcomeNotSaved: '保存されていない、続行',

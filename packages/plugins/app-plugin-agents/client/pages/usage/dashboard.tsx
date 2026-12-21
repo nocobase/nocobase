@@ -48,6 +48,10 @@ import {
 } from '../../../shared/reports.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
 import { RefreshButton } from '../../components/refresh-button.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
@@ -96,6 +100,7 @@ import {
   TabsTrigger,
 } from '../../components/ui/tabs.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
+import { useIsPhone } from '../../hooks/use-is-phone.js';
 import { useAgentsMount } from '../../mount.js';
 import { useText, useVocabulary } from '../../hooks/use-vocabulary.js';
 import {
@@ -179,12 +184,14 @@ function OptionSelect({
   options,
   value,
   onChange,
+  className,
 }: {
   readonly label: string;
   readonly allLabel: string;
   readonly options: readonly Option[];
   readonly value: string | undefined;
   readonly onChange: (value: string | null) => void;
+  readonly className?: string;
 }): ReactElement {
   const items: { value: string; label: string; badges?: readonly string[] }[] =
     [
@@ -205,7 +212,10 @@ function OptionSelect({
         onChange(!next || next === ALL ? null : next)
       }
     >
-      <SelectTrigger className='w-full sm:w-44' aria-label={label}>
+      <SelectTrigger
+        className={className ?? 'w-full sm:w-44'}
+        aria-label={label}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
@@ -265,6 +275,7 @@ function Toolbar({
   const { t } = useTranslation();
   const api = useAgentsApi();
   const badges = useAgentBadges();
+  const isPhone = useIsPhone();
   const groups = useQuery({
     queryKey: agentsKeys.usageGroups(params.from, params.to),
     queryFn: () => api.usageGroups({ from: params.from, to: params.to }),
@@ -297,10 +308,126 @@ function Toolbar({
       name: agent.name,
       badges: badges(agent),
     }));
-  const filtered = Boolean(
-    params.agentType || params.agentId || params.userId || params.groupId,
-  );
+  const filterCount =
+    (params.agentType ? 1 : 0) +
+    (params.agentId ? 1 : 0) +
+    (params.userId ? 1 : 0) +
+    (params.groupId ? 1 : 0);
+  const filtered = filterCount > 0;
   const hasGroups = (groups.data?.length ?? 0) > 0 || Boolean(params.groupId);
+  const resetFilters = () =>
+    update(Object.fromEntries(FILTERS.map((name) => [name, null])));
+  if (isPhone) {
+    return (
+      <div className='flex items-center gap-2'>
+        <div className='min-w-0 flex-1'>
+          <DateRangePicker
+            from={params.from}
+            to={params.to}
+            onChange={(range) => update(range)}
+          />
+        </div>
+        {fetching ? (
+          <Spinner
+            className='size-4 shrink-0 text-muted-foreground'
+            aria-label={t('common.loading')}
+          />
+        ) : null}
+        <MobileFilterSheet
+          title={t('common.filters')}
+          count={filterCount}
+          clearLabel={t('usage.filters.reset')}
+          onClear={resetFilters}
+        >
+          <MobileFilterField label={t('usage.filters.agentType')}>
+            <OptionSelect
+              label={t('usage.filters.agentType')}
+              allLabel={t('usage.filters.allTypes')}
+              options={types}
+              value={params.agentType}
+              className='w-full'
+              onChange={(value) => update({ type: value, agent: null })}
+            />
+          </MobileFilterField>
+          <MobileFilterField label={t('usage.filters.agent')}>
+            <OptionSelect
+              label={t('usage.filters.agent')}
+              allLabel={t('usage.filters.allAgents')}
+              options={agentOptions}
+              value={params.agentId}
+              className='w-full'
+              onChange={(value) => update({ agent: value })}
+            />
+          </MobileFilterField>
+          <MobileFilterField label={t('usage.filters.person')}>
+            <OptionSelect
+              label={t('usage.filters.person')}
+              allLabel={t('usage.filters.allPeople')}
+              options={people.data ?? []}
+              value={params.userId}
+              className='w-full'
+              onChange={(value) => update({ person: value })}
+            />
+          </MobileFilterField>
+          {hasGroups ? (
+            <MobileFilterField label={groupTitle}>
+              <OptionSelect
+                label={groupTitle}
+                allLabel={t('usage.filters.allGroups', { group: groupTitle })}
+                options={groups.data ?? []}
+                value={params.groupId}
+                className='w-full'
+                onChange={(value) => update({ group: value })}
+              />
+            </MobileFilterField>
+          ) : null}
+          <MobileFilterField label={t('usage.groupBy')}>
+            <Select
+              items={groupings}
+              value={groupBy}
+              onValueChange={(next: string | null) => {
+                if (next) update({ groupBy: next === 'agent' ? null : next });
+              }}
+            >
+              <SelectTrigger className='w-full' aria-label={t('usage.groupBy')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
+                {USAGE_GROUP_BYS.map((group) => (
+                  <SelectItem key={group} value={group}>
+                    {groupLabel(group)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </MobileFilterField>
+        </MobileFilterSheet>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={!exportReport}
+            render={
+              <Button
+                variant='outline'
+                size='icon'
+                className='shrink-0'
+                aria-label={t('usage.export.label')}
+              />
+            }
+          >
+            <DownloadIcon aria-hidden='true' />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align='end'>
+            <DropdownMenuItem onClick={() => exportReport?.('csv')}>
+              {t('usage.export.csv')}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => exportReport?.('json')}>
+              {t('usage.export.json')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    );
+  }
   return (
     <div className='grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center'>
       <div className='col-span-2 sm:col-auto'>
@@ -344,9 +471,7 @@ function Toolbar({
         <Button
           variant='ghost'
           className='justify-start sm:justify-center'
-          onClick={() =>
-            update(Object.fromEntries(FILTERS.map((name) => [name, null])))
-          }
+          onClick={resetFilters}
         >
           <RotateCcwIcon data-icon='inline-start' />
           {t('usage.filters.reset')}
@@ -834,26 +959,20 @@ export function UsageDashboard({
         <Tabs
           value={tab}
           onValueChange={(next: string) => showTab(next)}
-          className='gap-4'
+          className='gap-6'
         >
-          <TabsList variant='line' className='w-full justify-start border-b'>
-            <TabsTrigger
-              value='usage'
-              className='flex-none'
-              data-testid='usage-tab-usage'
-            >
-              <ChartColumnIcon />
-              {t('usage.tabs.usage')}
-            </TabsTrigger>
-            <TabsTrigger
-              value='prices'
-              className='flex-none'
-              data-testid='usage-tab-prices'
-            >
-              <CircleDollarSignIcon />
-              {t('usage.tabs.prices')}
-            </TabsTrigger>
-          </TabsList>
+          <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+            <TabsList variant='line' aria-label={t('usage.title')}>
+              <TabsTrigger value='usage' data-testid='usage-tab-usage'>
+                <ChartColumnIcon />
+                {t('usage.tabs.usage')}
+              </TabsTrigger>
+              <TabsTrigger value='prices' data-testid='usage-tab-prices'>
+                <CircleDollarSignIcon />
+                {t('usage.tabs.prices')}
+              </TabsTrigger>
+            </TabsList>
+          </div>
           <TabsContent value='usage'>
             <UsageView onSetPrices={setPrices} />
           </TabsContent>

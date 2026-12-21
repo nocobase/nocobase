@@ -1,11 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { PlusIcon, RefreshCwIcon } from 'lucide-react';
 import {
-  Button,
   ConfigTab,
   ListFeedback,
   PageContainer,
   PageHeader,
+  RefreshButton,
   RunSheet,
   RunsTab,
   ScheduleDetail,
@@ -17,11 +16,12 @@ import {
   useSchedulesPage,
 } from '@nocobase/app-plugin-scheduler/client/page-kit';
 
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 export default function SchedulesPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-scheduler');
   const page = useSchedulesPage();
+  const [runsLoading, setRunsLoading] = useState(false);
   const { list, schedules, canManage, now, tab, scheduleId, revision } = page;
   const meta = list.data?.meta;
   return (
@@ -30,27 +30,11 @@ export default function SchedulesPage(): ReactElement {
         title={t('page.title')}
         description={t('page.description')}
         actions={
-          <>
-            <Button
-              variant='outline'
-              onClick={page.refresh}
-              disabled={list.loading}
-            >
-              <RefreshCwIcon data-icon='inline-start' />
-              {t('page.refresh')}
-            </Button>
-            {canManage ? (
-              <Button
-                variant='outline'
-                className='border-dashed text-muted-foreground'
-                disabled
-                title={t('page.newTaskHint')}
-              >
-                <PlusIcon data-icon='inline-start' />
-                {t('page.newTask')}
-              </Button>
-            ) : null}
-          </>
+          <RefreshButton
+            label={t('page.refresh')}
+            refreshing={list.loading || (tab === 'runs' && runsLoading)}
+            onRefresh={page.refresh}
+          />
         }
       />
       {list.error && !list.data ? (
@@ -71,24 +55,22 @@ export default function SchedulesPage(): ReactElement {
           onChanged={page.refresh}
         />
       ) : (
-        <Tabs value={tab} onValueChange={page.selectTab}>
-          <TabsList variant='line' className='w-full justify-start border-b'>
-            <TabsTrigger value='tasks' className='flex-none'>
-              {t('page.tabs.tasks')}
-              {meta ? (
-                <span className='text-xs text-muted-foreground tabular-nums'>
-                  {meta.total}
-                </span>
-              ) : null}
-            </TabsTrigger>
-            <TabsTrigger value='runs' className='flex-none'>
-              {t('page.tabs.runs')}
-            </TabsTrigger>
-            <TabsTrigger value='config' className='flex-none'>
-              {t('page.tabs.config')}
-            </TabsTrigger>
-          </TabsList>
-          <TabsContent value='tasks' className='pt-4'>
+        <Tabs className='gap-6' value={tab} onValueChange={page.selectTab}>
+          <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+            <TabsList variant='line' aria-label={t('page.title')}>
+              <TabsTrigger value='tasks'>
+                {t('page.tabs.tasks')}
+                {meta ? (
+                  <span className='text-xs text-muted-foreground tabular-nums'>
+                    {meta.total}
+                  </span>
+                ) : null}
+              </TabsTrigger>
+              <TabsTrigger value='runs'>{t('page.tabs.runs')}</TabsTrigger>
+              <TabsTrigger value='config'>{t('page.tabs.config')}</TabsTrigger>
+            </TabsList>
+          </div>
+          <TabsContent value='tasks'>
             {meta ? (
               <TasksTab
                 schedules={schedules}
@@ -108,7 +90,7 @@ export default function SchedulesPage(): ReactElement {
               />
             )}
           </TabsContent>
-          <TabsContent value='runs' className='pt-4'>
+          <TabsContent value='runs'>
             {tab === 'runs' ? (
               <RunsTab
                 schedules={schedules}
@@ -118,10 +100,11 @@ export default function SchedulesPage(): ReactElement {
                 revision={revision}
                 onOpen={page.openRun}
                 onRetried={page.refresh}
+                onLoadingChange={setRunsLoading}
               />
             ) : null}
           </TabsContent>
-          <TabsContent value='config' className='pt-4'>
+          <TabsContent value='config'>
             {meta ? (
               <ConfigTab
                 jobs={meta.jobs}

@@ -169,19 +169,35 @@ export function MailSettingsView<TExtra extends string>({
             {headerActions}
             {tab !== 'providers' || !overview.data ? null : canEdit ? (
               overview.data.providerTypes?.length ? (
-                <Button onClick={() => setEditing('new')}>
-                  <Plus aria-hidden='true' />
-                  {t('pages.settings.providers.add', {
+                <Button
+                  className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                  aria-label={t('pages.settings.providers.add', {
                     defaultValue: 'Add Provider',
                   })}
+                  onClick={() => setEditing('new')}
+                >
+                  <Plus aria-hidden='true' />
+                  <span className='max-sm:sr-only'>
+                    {t('pages.settings.providers.add', {
+                      defaultValue: 'Add Provider',
+                    })}
+                  </span>
                 </Button>
               ) : null
             ) : configuration?.storeEnabled ? null : (
-              <Button onClick={() => openGuide()}>
-                <BookOpen aria-hidden='true' />
-                {t('pages.settings.providers.howToAdd', {
+              <Button
+                className='max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0'
+                aria-label={t('pages.settings.providers.howToAdd', {
                   defaultValue: 'How to add a Provider',
                 })}
+                onClick={() => openGuide()}
+              >
+                <BookOpen aria-hidden='true' />
+                <span className='max-sm:sr-only'>
+                  {t('pages.settings.providers.howToAdd', {
+                    defaultValue: 'How to add a Provider',
+                  })}
+                </span>
               </Button>
             )}
             <RefreshButton

@@ -28,11 +28,7 @@ function ExtensionTab({
   readonly item: AdminSectionExtension;
 }): ReactElement {
   const { t } = useTranslation(item.namespace);
-  return (
-    <TabsTrigger value={item.key} className='px-0'>
-      {t(item.labelKey)}
-    </TabsTrigger>
-  );
+  return <TabsTrigger value={item.key}>{t(item.labelKey)}</TabsTrigger>;
 }
 
 function ExtensionVisibilityItem({
@@ -139,41 +135,42 @@ function AdminSectionsBar({
         const extension = visibleExtensions.find((item) => item.key === next);
         if (extension) void navigate(extension.path);
       }}
-      className='shadow-[inset_0_-1px_0_0_var(--border)]'
     >
-      <TabsList variant='line' className='gap-4'>
-        {access.view ? (
-          <TabsTrigger value='flows' className='px-0'>
-            {t('admin.sections.flows')}
-            {shownCount !== null ? (
-              <Badge
-                variant='secondary'
-                className='ml-1 h-5 min-w-5 px-1.5 tabular-nums'
-              >
-                {shownCount}
-              </Badge>
-            ) : null}
-          </TabsTrigger>
-        ) : null}
-        {access.documents ? (
-          <TabsTrigger value='documents' className='px-0'>
-            {t('admin.sections.documents')}
-            {queueCount ? (
-              <Badge
-                variant='destructive'
-                title={queueCountLabel}
-                aria-label={queueCountLabel}
-                className='ml-1 h-5 min-w-5 px-1 tabular-nums'
-              >
-                {queueCount > 99 ? '99+' : queueCount}
-              </Badge>
-            ) : null}
-          </TabsTrigger>
-        ) : null}
-        {visibleExtensions.map((item) => (
-          <ExtensionTab key={item.key} item={item} />
-        ))}
-      </TabsList>
+      <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+        <TabsList variant='line' aria-label={t('nav.admin')}>
+          {access.view ? (
+            <TabsTrigger value='flows'>
+              {t('admin.sections.flows')}
+              {shownCount !== null ? (
+                <Badge
+                  variant='secondary'
+                  className='ml-1 h-5 min-w-5 px-1.5 tabular-nums'
+                >
+                  {shownCount}
+                </Badge>
+              ) : null}
+            </TabsTrigger>
+          ) : null}
+          {access.documents ? (
+            <TabsTrigger value='documents'>
+              {t('admin.sections.documents')}
+              {queueCount ? (
+                <Badge
+                  variant='destructive'
+                  title={queueCountLabel}
+                  aria-label={queueCountLabel}
+                  className='ml-1 h-5 min-w-5 px-1.5 tabular-nums'
+                >
+                  {queueCount > 99 ? '99+' : queueCount}
+                </Badge>
+              ) : null}
+            </TabsTrigger>
+          ) : null}
+          {visibleExtensions.map((item) => (
+            <ExtensionTab key={item.key} item={item} />
+          ))}
+        </TabsList>
+      </div>
     </Tabs>
   );
 }

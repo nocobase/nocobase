@@ -13,6 +13,7 @@ const koKR: SchedulerResource = {
     retry: '다시 시도',
     reset: '초기화',
     refresh: '새로 고침',
+    filters: '필터',
     newTask: '새 작업(2단계)',
     newTaskHint:
       '이 페이지에서 작업을 만드는 기능은 이후 릴리스에서 제공됩니다.',

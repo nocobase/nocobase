@@ -18,6 +18,11 @@ import {
 } from '../../components/mail-log-tables.js';
 import { MailPagination } from '../../components/mail-pagination.js';
 import { MailSelect } from '../../components/mail-select.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import { useIsPhone } from '../../components/use-is-phone.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
 import { TabError } from '../../components/mail-tab-error.js';
 import {
@@ -157,20 +162,117 @@ function LogFiltersBar({
   readonly members: readonly (readonly [string, string])[];
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
+  const isPhone = useIsPhone();
+  const statusOptions = [
+    {
+      value: '',
+      label: t('pages.settings.accounts.filter.all', {
+        defaultValue: 'All',
+      }),
+    },
+    ...statuses.map((value) => ({ value, label: statusLabel(value) })),
+  ];
+  const memberOptions = [
+    {
+      value: '',
+      label: t('pages.allMembers', { defaultValue: 'All members' }),
+    },
+    ...members.map(([id, name]) => ({ value: id, label: name })),
+  ];
+  const windowOptions = MAIL_TIME_WINDOWS.map((value) => ({
+    value,
+    label: t(`pages.logs.windows.${value}`, { defaultValue: value }),
+  }));
+  const filterCount = (state.status ? 1 : 0) + (state.userId ? 1 : 0);
+  const accountChip = state.account ? (
+    <span
+      className='inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'
+      data-slot='mail-log-account-filter'
+    >
+      <span className='truncate'>
+        {t('pages.settings.logs.accountFilter', {
+          defaultValue: 'Account: {{address}}',
+          address: state.account.label,
+        })}
+      </span>
+      <Button
+        aria-label={t('pages.settings.logs.removeAccountFilter', {
+          defaultValue: 'Remove the account filter',
+        })}
+        className='text-primary hover:bg-primary/10 dark:hover:bg-primary/10'
+        onClick={state.clearAccount}
+        size='icon-xs'
+        variant='ghost'
+      >
+        <X aria-hidden='true' />
+      </Button>
+    </span>
+  ) : null;
+  if (isPhone) {
+    return (
+      <div className='space-y-2'>
+        <div className='flex items-center gap-2'>
+          <MailSelect
+            aria-label={t('pages.logs.window', { defaultValue: 'Time' })}
+            className='min-w-0 flex-1'
+            onValueChange={(next) =>
+              state.setTimeWindow(next as MailTimeWindow)
+            }
+            options={windowOptions}
+            value={state.timeWindow}
+          />
+          <MobileFilterSheet
+            title={t('workspace.filter', { defaultValue: 'Filter' })}
+            count={filterCount}
+            clearLabel={t('pages.settings.clearFilters', {
+              defaultValue: 'Clear filters',
+            })}
+            onClear={state.clear}
+          >
+            <MobileFilterField
+              label={t('pages.logs.result', { defaultValue: 'Result' })}
+            >
+              <MailSelect
+                aria-label={t('pages.logs.result', { defaultValue: 'Result' })}
+                className='w-full'
+                onValueChange={state.setStatus}
+                options={statusOptions}
+                value={state.status}
+              />
+            </MobileFilterField>
+            <MobileFilterField
+              label={t('pages.member', { defaultValue: 'Member' })}
+            >
+              <MailSelect
+                aria-label={t('pages.member', { defaultValue: 'Member' })}
+                className='w-full'
+                emptyText={t('pages.settings.noMatches', {
+                  defaultValue: 'No matches',
+                })}
+                onValueChange={state.setUserId}
+                options={memberOptions}
+                searchable
+                value={state.userId}
+              />
+            </MobileFilterField>
+          </MobileFilterSheet>
+        </div>
+        {accountChip}
+        <p className='text-xs text-muted-foreground'>
+          {t('pages.settings.logs.asOf', {
+            defaultValue: 'As of {{time}}; paging keeps it',
+            time: formatMailTime(state.asOf),
+          })}
+        </p>
+      </div>
+    );
+  }
   return (
     <div className='space-y-4'>
       <StatusFilter
         label={t('pages.logs.result', { defaultValue: 'Result' })}
         onChange={state.setStatus}
-        options={[
-          {
-            value: '',
-            label: t('pages.settings.accounts.filter.all', {
-              defaultValue: 'All',
-            }),
-          },
-          ...statuses.map((value) => ({ value, label: statusLabel(value) })),
-        ]}
+        options={statusOptions}
         value={state.status}
       />
       <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
@@ -181,48 +283,16 @@ function LogFiltersBar({
             defaultValue: 'No matches',
           })}
           onValueChange={state.setUserId}
-          options={[
-            {
-              value: '',
-              label: t('pages.allMembers', { defaultValue: 'All members' }),
-            },
-            ...members.map(([id, name]) => ({ value: id, label: name })),
-          ]}
+          options={memberOptions}
           searchable
           value={state.userId}
         />
-        {state.account ? (
-          <span
-            className='inline-flex h-8 max-w-full items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 pl-3 pr-1 text-sm text-primary'
-            data-slot='mail-log-account-filter'
-          >
-            <span className='truncate'>
-              {t('pages.settings.logs.accountFilter', {
-                defaultValue: 'Account: {{address}}',
-                address: state.account.label,
-              })}
-            </span>
-            <Button
-              aria-label={t('pages.settings.logs.removeAccountFilter', {
-                defaultValue: 'Remove the account filter',
-              })}
-              className='text-primary hover:bg-primary/10 dark:hover:bg-primary/10'
-              onClick={state.clearAccount}
-              size='icon-xs'
-              variant='ghost'
-            >
-              <X aria-hidden='true' />
-            </Button>
-          </span>
-        ) : null}
+        {accountChip}
         <MailSelect
           aria-label={t('pages.logs.window', { defaultValue: 'Time' })}
           className='sm:w-40'
           onValueChange={(next) => state.setTimeWindow(next as MailTimeWindow)}
-          options={MAIL_TIME_WINDOWS.map((value) => ({
-            value,
-            label: t(`pages.logs.windows.${value}`, { defaultValue: value }),
-          }))}
+          options={windowOptions}
           value={state.timeWindow}
         />
         {state.filtered ? (

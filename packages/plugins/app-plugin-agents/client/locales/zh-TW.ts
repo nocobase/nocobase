@@ -72,6 +72,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     save: '儲存',
   },
   common: {
+    filters: '篩選',
     refresh: '重新整理',
     cancel: '取消',
     copy: '複製',

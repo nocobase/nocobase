@@ -13,6 +13,7 @@ const jaJP: SchedulerResource = {
     retry: '再試行',
     reset: 'リセット',
     refresh: '更新',
+    filters: 'フィルター',
     newTask: '新規タスク（フェーズ 2）',
     newTaskHint: 'このページでのタスク作成は今後のリリースで提供されます。',
     close: '閉じる',

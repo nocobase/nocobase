@@ -6,7 +6,13 @@ import {
   PlusIcon,
   SearchIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   Outlet,
   useLocation,
@@ -15,6 +21,9 @@ import {
 } from 'react-router';
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
+import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
+import { MobileFilterSheet } from '../../components/mobile-filter-sheet.js';
+import { RefreshButton } from '../../components/refresh-button.js';
 import {
   DirectoryEmpty,
   DirectoryLoading,
@@ -90,7 +99,6 @@ export function JobTitlesView(): ReactElement {
     const timer = setTimeout(() => setSearch(searchText.trim()), 300);
     return () => clearTimeout(timer);
   }, [searchText]);
-  const [version, setVersion] = useState(0);
   const update = useCallback(
     (changes: Record<string, string | null>) =>
       setParams((current) => {
@@ -110,13 +118,23 @@ export function JobTitlesView(): ReactElement {
         status: status === 'all' ? undefined : status,
         search: search || undefined,
       }),
-    JSON.stringify([page, pageSize, status, search, version]),
+    JSON.stringify([page, pageSize, status, search]),
     { enabled: access.read },
   );
-  const reload = useCallback(
-    () => setVersion((value) => value + 1),
-    [setVersion],
+  const reload = list.reload;
+  const refreshLabel = t('common.refresh');
+  const headerActions = useMemo(
+    () =>
+      access.read ? (
+        <RefreshButton
+          label={refreshLabel}
+          refreshing={list.loading}
+          onRefresh={reload}
+        />
+      ) : null,
+    [access.read, refreshLabel, list.loading, reload],
   );
+  useDepartmentFrameActions(headerActions);
   const actions = useJobTitleActions(reload);
   const [sheetFor, setSheetFor] = useState<JobTitle | null>(null);
   const counts = list.data?.meta.counts;
@@ -130,9 +148,18 @@ export function JobTitlesView(): ReactElement {
   const open = (pathname: string) =>
     void navigate({ pathname, search: location.search });
   const add = access.manage ? (
-    <Button onClick={() => open('new')} className={cn(mobile && 'shrink-0')}>
-      <PlusIcon />
-      {t('jobTitle.add')}
+    <Button
+      onClick={() => open('new')}
+      aria-label={t('jobTitle.add')}
+      className={cn(
+        mobile &&
+          'shrink-0 max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0',
+      )}
+    >
+      <PlusIcon aria-hidden='true' />
+      <span className={cn(mobile && 'max-sm:sr-only')}>
+        {t('jobTitle.add')}
+      </span>
     </Button>
   ) : null;
   const searching = search.length > 0 || status !== 'all';
@@ -288,11 +315,18 @@ export function JobTitlesView(): ReactElement {
   else if (mobile)
     layout = (
       <div className='space-y-3'>
-        <div className='flex gap-2'>
+        <div className='flex items-center gap-2'>
           {searchBox}
+          <MobileFilterSheet
+            title={t('jobTitle.statusFilter')}
+            count={status !== 'all' ? 1 : 0}
+            clearLabel={t('jobTitle.clearFilters')}
+            onClear={clearFilters}
+          >
+            {statusFilter}
+          </MobileFilterSheet>
           {add}
         </div>
-        {statusFilter}
         <div className='overflow-hidden rounded-xl border bg-card'>
           {list.error ? (
             failed

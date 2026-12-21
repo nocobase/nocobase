@@ -77,6 +77,7 @@ const viVN: LocaleResource<typeof enUS> = {
     save: 'Lưu',
   },
   common: {
+    filters: 'Bộ lọc',
     refresh: 'Làm mới',
     cancel: 'Hủy',
     copy: 'Sao chép',

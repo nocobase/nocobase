@@ -33,6 +33,7 @@ const zhCN: DepartmentClientResource = {
     close: '关闭',
   },
   common: {
+    refresh: '刷新',
     save: '保存',
     cancel: '取消',
     confirm: '确定',

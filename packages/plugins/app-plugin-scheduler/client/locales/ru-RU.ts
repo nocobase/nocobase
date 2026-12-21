@@ -17,6 +17,7 @@ const ruRU: SchedulerResource = {
     retry: 'Повторить',
     reset: 'Сбросить',
     refresh: 'Обновить',
+    filters: 'Фильтры',
     newTask: 'Новая задача (этап 2)',
     newTaskHint:
       'Создание задач на этой странице появится в следующих версиях.',

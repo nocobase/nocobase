@@ -13,6 +13,7 @@ const ptBR: SchedulerResource = {
     retry: 'Tentar novamente',
     reset: 'Redefinir',
     refresh: 'Atualizar',
+    filters: 'Filtros',
     newTask: 'Nova tarefa (fase 2)',
     newTaskHint:
       'A criação de tarefas nesta página chegará em uma versão futura.',

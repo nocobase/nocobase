@@ -13,35 +13,42 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
 
 export function RefreshButton({
   onRefresh,
+  refreshing = false,
 }: {
-  /** Refetches the page's data; the icon spins until the promise settles. */
-  readonly onRefresh: () => Promise<unknown>;
+  /** Refetches the page's data; a returned promise keeps the icon spinning until it settles. */
+  readonly onRefresh: () => Promise<unknown> | void;
+  /** A read started by the page itself is in flight. */
+  readonly refreshing?: boolean;
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const [pending, setPending] = useState(false);
+  const busy = pending || refreshing;
   const label = t('common.refresh');
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <Button
+            type='button'
             variant='outline'
             size='icon'
             aria-label={label}
-            aria-busy={pending}
+            aria-busy={busy}
+            disabled={busy}
+            focusableWhenDisabled
             onClick={() => {
-              if (pending) return;
+              if (busy) return;
+              const started = onRefresh();
+              if (!started) return;
               setPending(true);
-              onRefresh()
-                .catch(() => undefined)
-                .finally(() => setPending(false));
+              started.catch(() => undefined).finally(() => setPending(false));
             }}
           />
         }
       >
         <RefreshCwIcon
           aria-hidden='true'
-          className={cn(pending && 'animate-spin')}
+          className={cn(busy && 'animate-spin motion-reduce:animate-none')}
         />
       </TooltipTrigger>
       <TooltipContent side='bottom'>{label}</TooltipContent>

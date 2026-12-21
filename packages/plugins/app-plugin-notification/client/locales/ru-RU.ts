@@ -318,6 +318,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     yamlCopied: 'Пример конфигурации скопирован.',
     yamlTitle: 'Пример config.yml',
     add: 'Добавить канал',
+    filters: 'Фильтр каналов',
     search: 'Поиск каналов',
     allTypes: 'Все типы',
     allStatuses: 'Все статусы',

@@ -1,6 +1,7 @@
 import {
   InviteUsersButton,
   NewUserButton,
+  RefreshButton,
   UserActions,
   UserCard,
   UserCreatedAt,
@@ -125,15 +126,23 @@ export default function UsersPage(): ReactElement {
           title={t('management.users')}
           description={t('management.usersDescription')}
           actions={
-            invitations.canInvite || list.canCreate ? (
-              <>
+            <>
+              {invitations.canInvite ? (
                 <InviteUsersButton
                   invitations={invitations}
                   options={list.optionsRequest}
                 />
-                {list.canCreate ? <NewUserButton /> : null}
-              </>
-            ) : undefined
+              ) : null}
+              {list.canCreate ? <NewUserButton /> : null}
+              <RefreshButton
+                label={t('management.refresh')}
+                refreshing={list.table.loading || invitations.loading}
+                onRefresh={() => {
+                  reload();
+                  if (invitations.canInvite) invitations.reload();
+                }}
+              />
+            </>
           }
         />
         <UsersTable

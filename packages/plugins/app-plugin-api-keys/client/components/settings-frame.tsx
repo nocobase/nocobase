@@ -4,7 +4,6 @@ import type { ReactElement, ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Button } from '#components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
 
 import { API_KEYS_NAMESPACE } from '../namespace.js';
@@ -19,6 +18,8 @@ const TAB_LABEL: Readonly<Record<ApiKeysSettingsTab, string>> = {
   members: 'system.memberReview',
   rules: 'system.keyRules',
 };
+
+const PERSONAL_KEYS_LINK = '__PERSONAL_KEYS_LINK__';
 
 function targetPath(
   from: ApiKeysSettingsTab,
@@ -48,24 +49,27 @@ export function ApiKeysSettingsFrame({
   const { t } = useTranslation(API_KEYS_NAMESPACE);
   const navigate = useNavigate();
   const heading = t('system.title');
+  const [beforeLink, afterLink = ''] = t('system.descriptionWithLink', {
+    link: PERSONAL_KEYS_LINK,
+  }).split(PERSONAL_KEYS_LINK);
   return (
     <PageContainer>
       <PageHeader
         title={heading}
-        description={t('system.description')}
-        actions={
-          <>
-            {actions}
-            <Button
-              variant='outline'
-              nativeButton={false}
-              render={<Link to='/me/api-keys' />}
+        note={
+          <p>
+            {beforeLink}
+            <Link
+              to='/me/api-keys'
+              className='inline-flex items-center gap-0.5 align-baseline font-medium text-primary underline-offset-4 hover:underline'
             >
               {t('system.personalKeys')}
-              <ArrowUpRightIcon aria-hidden data-icon='inline-end' />
-            </Button>
-          </>
+              <ArrowUpRightIcon aria-hidden className='size-3.5 shrink-0' />
+            </Link>
+            {afterLink}
+          </p>
         }
+        actions={actions}
       />
       <Tabs
         className='gap-6'

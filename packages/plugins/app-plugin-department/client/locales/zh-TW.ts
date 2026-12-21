@@ -54,6 +54,7 @@ const zhTW: DepartmentClientResource = {
     close: '關閉',
   },
   common: {
+    refresh: '重新整理',
     save: '儲存',
     cancel: '取消',
     confirm: '確定',

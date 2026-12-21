@@ -13,6 +13,7 @@ const idID: SchedulerResource = {
     retry: 'Coba lagi',
     reset: 'Atur ulang',
     refresh: 'Muat ulang',
+    filters: 'Filter',
     newTask: 'Tugas baru (fase 2)',
     newTaskHint: 'Pembuatan tugas di halaman ini hadir pada rilis berikutnya.',
     close: 'Tutup',

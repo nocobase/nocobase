@@ -29,7 +29,7 @@ const adminZhCN: typeof admin = {
     initiators: '可发起人员',
     status: '当前状态',
     draftVersion: 'V{{no}} 草稿',
-    subtitle: '设计审批流程、管理版本与启停，处理停滞的审批',
+    subtitle: '设计审批流程、管理版本与启停，处理停滞的审批。',
     version: '版本',
     unpublishedHint: '启用后才能发起',
     draftPending_one: '{{count}} 个草稿版本',

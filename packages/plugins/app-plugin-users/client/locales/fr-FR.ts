@@ -202,6 +202,7 @@ const frFR: LocaleResource<typeof enUS> = {
       revokeSessions: 'Sessions actives de « {{name}} » révoquées',
     },
     userSearch: 'Rechercher par nom, nom d’utilisateur ou e-mail',
+    clearSearch: 'Effacer la recherche',
     outcomeUnresolved:
       'Le résultat d’un enregistrement précédent de ce formulaire est inconnu et la saisie n’est plus disponible. Vérifiez d’abord dans la liste des utilisateurs s’il a été enregistré. Sinon, choisissez « Non enregistré, continuer » pour remplir à nouveau le formulaire.',
     outcomeNotSaved: 'Non enregistré, continuer',

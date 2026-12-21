@@ -320,6 +320,7 @@ const esES: LocaleResource<typeof enUS> = {
     yamlCopied: 'Ejemplo de configuración copiado.',
     yamlTitle: 'Ejemplo de config.yml',
     add: 'Añadir canal',
+    filters: 'Filtrar canales',
     search: 'Buscar canales',
     allTypes: 'Todos los tipos',
     allStatuses: 'Todos los estados',

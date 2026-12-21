@@ -705,7 +705,15 @@ export function DataTable<TData, TValue = unknown>({
           ) : null}
           {extension?.start}
           {filters === undefined ? null : phone ? (
-            <DataTableFilterSheet count={filterCount}>
+            <DataTableFilterSheet
+              count={filterCount}
+              onClear={
+                columnFilters.length > 0 || onClearFilters
+                  ? clearFilters
+                  : undefined
+              }
+              showClear={clearsWithResults || filterCount > 0}
+            >
               {filters}
             </DataTableFilterSheet>
           ) : (
@@ -745,7 +753,11 @@ export function DataTable<TData, TValue = unknown>({
                 ? clearFilters
                 : undefined
             }
-            filtered={clearsWithResults}
+            filtered={
+              phone && filters !== undefined && showRows
+                ? false
+                : clearsWithResults
+            }
             onRetry={onRetry}
             busy={loading}
           />

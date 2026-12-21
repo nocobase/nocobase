@@ -1,6 +1,7 @@
 // The Roles and permissions pages: the role list and editor, data rules and their shared components.
 const settings = {
   permissionManagement: 'Roles & permissions',
+  refresh: 'Refresh',
   permissionManagementDescription:
     'Set what each role can open and do, and the data it can see.',
   rolesDescription: 'Choose which pages and actions each role can access.',

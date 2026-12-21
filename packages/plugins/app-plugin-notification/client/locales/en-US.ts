@@ -309,6 +309,7 @@ const enUS = {
     yamlCopied: 'Configuration example copied.',
     yamlTitle: 'config.yml example',
     add: 'Add channel',
+    filters: 'Filter channels',
     search: 'Search channels',
     allTypes: 'All types',
     allStatuses: 'All statuses',

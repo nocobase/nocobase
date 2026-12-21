@@ -81,12 +81,15 @@ const messages = {
   },
   system: {
     title: 'API keys',
+    refresh: 'Refresh',
     description:
       'Manage system keys, member review and key rules. Use Personal API keys for your own calls.',
+    descriptionWithLink:
+      'Manage system keys, member review and key rules. Use {{link}} for your own calls.',
     tabs: {
       system: 'System keys',
     },
-    personalKeys: 'Personal keys',
+    personalKeys: 'Personal API keys',
     more: 'More actions',
     memberReview: 'Review member keys',
     keyRules: 'Key rules',

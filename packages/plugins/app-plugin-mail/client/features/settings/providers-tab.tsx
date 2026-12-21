@@ -5,12 +5,18 @@ import {
   BookOpen,
   EllipsisVertical,
   Search,
+  X,
 } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { MailConfirmDialog } from '../../components/mail-confirm-dialog.js';
 import { MailDataList } from '../../components/mail-data-list.js';
 import { MailSelect } from '../../components/mail-select.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import { useIsPhone } from '../../components/use-is-phone.js';
 import { MailStatusBadge } from '../../components/mail-status-badge.js';
 import { TabError } from '../../components/mail-tab-error.js';
 import { MailTablePagination } from '../../components/mail-table-pagination.js';
@@ -33,6 +39,7 @@ import {
 import {
   InputGroup,
   InputGroupAddon,
+  InputGroupButton,
   InputGroupInput,
 } from '../../components/ui/input-group.js';
 import type { MailSettingsResource } from '../../hooks/use-mail-settings.js';
@@ -88,6 +95,7 @@ export function ProvidersTab({
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
   const title = useProviderTitle();
+  const isPhone = useIsPhone();
   const [query, setQuery] = useState('');
   const [type, setType] = useState('');
   const [status, setStatus] = useState('');
@@ -108,89 +116,157 @@ export function ProvidersTab({
   if (!overview.data && overview.error)
     return <TabError message={overview.error} onRetry={overview.reload} />;
   const filtered = Boolean(query || type || status);
+  const filterCount = (type ? 1 : 0) + (status ? 1 : 0);
+  const typeOptions = [
+    {
+      value: '',
+      label: t('pages.settings.providers.allTypes', {
+        defaultValue: 'All types',
+      }),
+    },
+    ...[...new Map(providers.map((item) => [item.type, item]))].map(
+      ([value, item]) => ({ value, label: title(item) }),
+    ),
+  ];
   const enabledLabel = t('pages.settings.provider.enabled', {
     defaultValue: 'Enabled',
   });
   const disabledLabel = t('pages.settings.providers.disabled', {
     defaultValue: 'Disabled',
   });
+  const statusOptions = [
+    {
+      value: '',
+      label: t('pages.settings.providers.allStatuses', {
+        defaultValue: 'All statuses',
+      }),
+    },
+    { value: 'enabled', label: enabledLabel },
+    { value: 'disabled', label: disabledLabel },
+  ];
   const open = (provider: MailSettingsProvider) =>
     canEdit && provider.editable
       ? onEditProvider(provider)
       : onShowProvider(provider);
+  const searchInput = (className: string) => (
+    <InputGroup className={className}>
+      <InputGroupAddon>
+        <Search aria-hidden='true' />
+      </InputGroupAddon>
+      <InputGroupInput
+        aria-label={t('pages.settings.providers.search', {
+          defaultValue: 'Search Providers',
+        })}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={t('pages.settings.providers.search', {
+          defaultValue: 'Search Providers',
+        })}
+        value={query}
+      />
+      {query ? (
+        <InputGroupAddon align='inline-end'>
+          <InputGroupButton
+            aria-label={t('pages.settings.clearSearch', {
+              defaultValue: 'Clear search',
+            })}
+            onClick={() => setQuery('')}
+            size='icon-xs'
+          >
+            <X aria-hidden='true' />
+          </InputGroupButton>
+        </InputGroupAddon>
+      ) : null}
+    </InputGroup>
+  );
   return (
     <div className='space-y-4'>
       {overview.error ? (
         <TabError message={overview.error} onRetry={overview.reload} />
       ) : null}
-      <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
-        <InputGroup className='sm:w-72'>
-          <InputGroupAddon>
-            <Search aria-hidden='true' />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label={t('pages.settings.providers.search', {
-              defaultValue: 'Search Providers',
+      {isPhone ? (
+        <div className='flex items-center gap-2'>
+          {searchInput('min-w-0 flex-1')}
+          <MobileFilterSheet
+            title={t('workspace.filter', { defaultValue: 'Filter' })}
+            count={filterCount}
+            clearLabel={t('pages.settings.clearFilters', {
+              defaultValue: 'Clear filters',
             })}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('pages.settings.providers.search', {
-              defaultValue: 'Search Providers',
-            })}
-            value={query}
-          />
-        </InputGroup>
-        <MailSelect
-          aria-label={t('pages.settings.provider.type', {
-            defaultValue: 'Type',
-          })}
-          className='sm:w-44 data-placeholder:text-foreground'
-          onValueChange={setType}
-          options={[
-            {
-              value: '',
-              label: t('pages.settings.providers.allTypes', {
-                defaultValue: 'All types',
-              }),
-            },
-            ...[...new Map(providers.map((item) => [item.type, item]))].map(
-              ([value, item]) => ({ value, label: title(item) }),
-            ),
-          ]}
-          value={type}
-        />
-        <MailSelect
-          aria-label={t('pages.settings.provider.status', {
-            defaultValue: 'Status',
-          })}
-          className='sm:w-44 data-placeholder:text-foreground'
-          onValueChange={setStatus}
-          options={[
-            {
-              value: '',
-              label: t('pages.settings.providers.allStatuses', {
-                defaultValue: 'All statuses',
-              }),
-            },
-            { value: 'enabled', label: enabledLabel },
-            { value: 'disabled', label: disabledLabel },
-          ]}
-          value={status}
-        />
-        {filtered ? (
-          <Button
-            onClick={() => {
+            onClear={() => {
               setQuery('');
               setType('');
               setStatus('');
             }}
-            variant='ghost'
           >
-            {t('pages.settings.clearFilters', {
-              defaultValue: 'Clear filters',
+            <MobileFilterField
+              label={t('pages.settings.provider.type', {
+                defaultValue: 'Type',
+              })}
+            >
+              <MailSelect
+                aria-label={t('pages.settings.provider.type', {
+                  defaultValue: 'Type',
+                })}
+                className='w-full data-placeholder:text-foreground'
+                onValueChange={setType}
+                options={typeOptions}
+                value={type}
+              />
+            </MobileFilterField>
+            <MobileFilterField
+              label={t('pages.settings.provider.status', {
+                defaultValue: 'Status',
+              })}
+            >
+              <MailSelect
+                aria-label={t('pages.settings.provider.status', {
+                  defaultValue: 'Status',
+                })}
+                className='w-full data-placeholder:text-foreground'
+                onValueChange={setStatus}
+                options={statusOptions}
+                value={status}
+              />
+            </MobileFilterField>
+          </MobileFilterSheet>
+        </div>
+      ) : (
+        <div className='flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center'>
+          {searchInput('sm:w-72')}
+          <MailSelect
+            aria-label={t('pages.settings.provider.type', {
+              defaultValue: 'Type',
             })}
-          </Button>
-        ) : null}
-      </div>
+            className='sm:w-44 data-placeholder:text-foreground'
+            onValueChange={setType}
+            options={typeOptions}
+            value={type}
+          />
+          <MailSelect
+            aria-label={t('pages.settings.provider.status', {
+              defaultValue: 'Status',
+            })}
+            className='sm:w-44 data-placeholder:text-foreground'
+            onValueChange={setStatus}
+            options={statusOptions}
+            value={status}
+          />
+          {filtered ? (
+            <Button
+              onClick={() => {
+                setQuery('');
+                setType('');
+                setStatus('');
+              }}
+              variant='ghost'
+            >
+              {t('pages.settings.clearFilters', {
+                defaultValue: 'Clear filters',
+              })}
+            </Button>
+          ) : null}
+        </div>
+      )}
       <MailDataList
         columns={[
           {
