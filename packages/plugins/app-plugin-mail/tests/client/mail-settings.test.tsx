@@ -240,8 +240,9 @@ describe('[UI] Mail settings page', () => {
     name: string,
   ) =>
     user.click(
-      within(await rowOf(name)).getByRole('button', {
+      await within(await rowOf(name)).findByRole('button', {
         name: `Actions for ${name}`,
+        expanded: false,
       }),
     );
 

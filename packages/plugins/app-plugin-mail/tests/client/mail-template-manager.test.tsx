@@ -288,7 +288,11 @@ describe('template management interactions', () => {
 
 /** Opens a template's menu in the list and asks to delete it. */
 async function deleteFromMenu(name: string): Promise<void> {
-  fireEvent.click(screen.getByRole('button', { name: `Actions for ${name}` }));
+  const trigger = await screen.findByRole('button', {
+    name: `Actions for ${name}`,
+    expanded: false,
+  });
+  fireEvent.click(trigger);
   fireEvent.click(
     within(await screen.findByRole('menu')).getByRole('menuitem', {
       name: 'Delete template',
