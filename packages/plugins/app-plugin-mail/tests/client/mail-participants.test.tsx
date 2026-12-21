@@ -4,6 +4,10 @@ import { MailMessageList } from '../../client/components/mail-message-list.js';
 import { MailConversationView } from '../../client/components/mail-conversation-view.js';
 import type { MailMessage } from '../../client/mail-client.js';
 import { mailMessageListRow } from '../../shared/message-rows.js';
+import {
+  mailAccountMarks,
+  mailOwnAddresses,
+} from '../../client/lib/mail-account-mark.js';
 
 const labels = {
   empty: 'No messages',
@@ -42,25 +46,41 @@ const message: MailMessage = {
 };
 
 describe('mail participant display', () => {
-  it('shows only participant names in the first two list rows', () => {
+  const accounts = [
+    { id: 'account', address: 'alice@example.com', displayName: 'Alice' },
+    { id: 'support', address: 'support@example.com' },
+  ];
+
+  it('names the sender on the first line and marks the account on the last in an all-accounts view', () => {
     render(
+      <MailMessageList
+        labels={labels}
+        rows={[mailMessageListRow([{ ...message, preview: 'Hello Bob' }])]}
+        onSelect={vi.fn()}
+        showAccount
+        accountMarks={mailAccountMarks(accounts)}
+      />,
+    );
+    expect(screen.getByLabelText('From')).toHaveTextContent(/^Alice$/);
+    expect(screen.queryByText('Bob')).not.toBeInTheDocument();
+    const account = screen.getByTitle('alice@example.com');
+    expect(account).toHaveAttribute('data-slot', 'mail-message-row-account');
+    expect(account).toHaveTextContent(/^aliceAccount: alice@example.com$/);
+    expect(account.nextElementSibling).toHaveTextContent('Hello Bob');
+  });
+
+  it('leaves the account out of a single-account view', () => {
+    const { container } = render(
       <MailMessageList
         labels={labels}
         rows={[mailMessageListRow([message])]}
         onSelect={vi.fn()}
-        showAccount
-        accountNames={new Map([['account', 'alice@example.com']])}
+        accountMarks={mailAccountMarks(accounts)}
       />,
     );
-    expect(screen.getByLabelText('From')).toHaveTextContent(/^Alice$/);
-    expect(screen.getByLabelText('To')).toHaveTextContent(/^Bob$/);
-    expect(screen.getByLabelText('To')).toHaveAttribute(
-      'title',
-      'Bob <bob@example.com>',
-    );
-    expect(screen.getByLabelText('Account')).toHaveTextContent(
-      'alice@example.com',
-    );
+    expect(
+      container.querySelector('[data-slot="mail-message-row-account"]'),
+    ).toBeNull();
   });
 
   it('falls back to email addresses when participant names are missing', () => {
@@ -69,14 +89,7 @@ describe('mail participant display', () => {
         labels={labels}
         rows={[
           mailMessageListRow([
-            {
-              ...message,
-              from: { name: ' ', address: 'alice@example.com' },
-              to: [
-                { address: 'bob@example.com' },
-                { name: 'Carol', address: 'carol@example.com' },
-              ],
-            },
+            { ...message, from: { name: ' ', address: 'alice@example.com' } },
           ]),
         ]}
         onSelect={vi.fn()}
@@ -85,9 +98,64 @@ describe('mail participant display', () => {
     expect(screen.getByLabelText('From')).toHaveTextContent(
       /^alice@example.com$/,
     );
-    expect(screen.getByLabelText('To')).toHaveTextContent(
-      /^bob@example.com, Carol$/,
+  });
+
+  it('names the recipients of mail sent from an own address, or from a Sent or Drafts folder', () => {
+    const sent = {
+      ...message,
+      id: 'sent',
+      from: { name: 'Alice', address: ' ALICE@example.com ' },
+      to: [
+        { address: 'bob@example.com' },
+        { name: 'Carol', address: 'c@x.io' },
+      ],
+    };
+    const { rerender } = render(
+      <MailMessageList
+        labels={labels}
+        rows={[mailMessageListRow([sent])]}
+        onSelect={vi.fn()}
+        ownAddresses={mailOwnAddresses(accounts)}
+      />,
     );
+    expect(screen.getByText('To bob@example.com, Carol')).toHaveAttribute(
+      'title',
+      'bob@example.com, Carol <c@x.io>',
+    );
+    expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
+
+    rerender(
+      <MailMessageList
+        labels={labels}
+        rows={[
+          mailMessageListRow([
+            { ...message, id: 'alias', to: [], cc: [], bcc: [] },
+          ]),
+        ]}
+        onSelect={vi.fn()}
+        showRecipients
+      />,
+    );
+    expect(screen.getByText('No recipients')).toBeInTheDocument();
+  });
+
+  it('gives accounts listed together distinct colors that stay the same', () => {
+    const many = ['a', 'b', 'c', 'd'].map((id) => ({
+      id,
+      address: `${id}@example.com`,
+    }));
+    const marks = mailAccountMarks(many);
+    expect(
+      new Set([...marks.values()].map((mark) => mark.dotClassName)).size,
+    ).toBe(4);
+    expect(mailAccountMarks(many)).toEqual(marks);
+    expect(marks.get('a')).toMatchObject({
+      address: 'a@example.com',
+      alias: 'a',
+    });
+    expect(
+      mailAccountMarks([{ id: 'x', address: 'no-at-sign' }]).get('x')?.alias,
+    ).toBe('no-at-sign');
   });
 
   it('shows To, Cc, and Bcc in message details', () => {
@@ -104,6 +172,45 @@ describe('mail participant display', () => {
     );
     expect(screen.getByLabelText('Cc')).toHaveTextContent('carol@example.com');
     expect(screen.getByLabelText('Bcc')).toHaveTextContent('dave@example.com');
+  });
+
+  it('names the account a message was received in or sent from', () => {
+    const { container, rerender } = render(
+      <MailConversationView
+        labels={labels}
+        messages={[
+          {
+            ...message,
+            accountId: 'support',
+            from: { name: 'Eve', address: 'eve@example.org' },
+          },
+        ]}
+        onLoadMore={vi.fn()}
+        accountMarks={mailAccountMarks(accounts)}
+        ownAddresses={mailOwnAddresses(accounts)}
+      />,
+    );
+    const account = (): Element | null =>
+      container.querySelector('[data-slot="mail-message-account"]');
+    expect(account()).toHaveTextContent('Received in:support@example.com');
+    rerender(
+      <MailConversationView
+        labels={labels}
+        messages={[message]}
+        onLoadMore={vi.fn()}
+        accountMarks={mailAccountMarks(accounts)}
+        ownAddresses={mailOwnAddresses(accounts)}
+      />,
+    );
+    expect(account()).toHaveTextContent('Sent from:Alice <alice@example.com>');
+    rerender(
+      <MailConversationView
+        labels={labels}
+        messages={[message]}
+        onLoadMore={vi.fn()}
+      />,
+    );
+    expect(account()).toBeNull();
   });
 
   it.each(['', '   ', ' ALICE@example.com '])(

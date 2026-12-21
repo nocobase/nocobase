@@ -2207,6 +2207,43 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     );
   });
 
+  it('names the recipients on the rows of the Sent folder, sent from an alias as well', async () => {
+    mail.listConversations.mockImplementation(
+      async (query: { folderId?: string }) =>
+        rowsPage({
+          items:
+            query.folderId === MAIL_VIRTUAL_FOLDER_IDS.sent
+              ? [
+                  {
+                    ...createUnreadMessage('sent-row'),
+                    read: true,
+                    from: { address: 'alias@example.com' },
+                    to: [{ name: 'Bob', address: 'bob@example.com' }],
+                  },
+                ]
+              : [
+                  {
+                    ...createUnreadMessage('inbox-row'),
+                    from: { name: 'Me', address: 'User@example.com' },
+                    to: [{ name: 'Carol', address: 'carol@example.com' }],
+                  },
+                ],
+        }),
+    );
+    await renderPage(<MailWorkspacePage />);
+
+    // The inbox row was sent from the account's own address.
+    expect(await screen.findByText('To Carol')).toBeVisible();
+    expect(screen.queryByText('Me')).not.toBeInTheDocument();
+    const folders = screen.getAllByRole('navigation', { name: 'Folders' })[1];
+    await user.click(within(folders).getByRole('button', { name: 'Sent' }));
+    expect(await screen.findByText('To Bob')).toHaveAttribute(
+      'title',
+      'Bob <bob@example.com>',
+    );
+    expect(screen.queryByText('alias@example.com')).not.toBeInTheDocument();
+  });
+
   it('lists account-specific folders in collapsible groups without changing account scope', async () => {
     mail.listAccounts.mockResolvedValue([
       {
@@ -2237,11 +2274,47 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       },
     ]);
 
+    mail.listConversations.mockResolvedValue(
+      rowsPage({
+        items: [
+          createUnreadMessage('first-row'),
+          { ...createUnreadMessage('second-row'), accountId: 'account-2' },
+        ],
+      }),
+    );
+
     await renderPage(<MailWorkspacePage />);
 
     const accountTree = await screen.findByRole('navigation', {
       name: 'Accounts',
     });
+    // Each row marks its account with the color the account tree shows beside it, and the part before its @.
+    const colorOf = (element: Element | null | undefined) =>
+      element
+        ?.querySelector('[data-slot="mail-account-dot"]')
+        ?.className.match(/\bbg-chart-\d\b/)?.[0];
+    const pillOf = async (subject: string) =>
+      (await screen.findByRole('button', { name: subject }))
+        .closest('[data-slot="mail-message-row"]')
+        ?.querySelector('[data-slot="mail-message-row-account"]');
+    const firstPill = await pillOf('first-row');
+    const secondPill = await pillOf('second-row');
+    expect(firstPill).toHaveAttribute('title', 'first@example.com');
+    expect(within(firstPill as HTMLElement).getByText('first')).toBeVisible();
+    expect(secondPill).toHaveAttribute('title', 'second@example.com');
+    expect(colorOf(firstPill)).toBe(
+      colorOf(
+        within(accountTree).getByRole('button', { name: 'first@example.com' }),
+      ),
+    );
+    expect(colorOf(secondPill)).toBe(
+      colorOf(
+        within(accountTree).getByRole('button', {
+          name: 'second@example.com',
+        }),
+      ),
+    );
+    expect(colorOf(firstPill)).not.toBe(colorOf(secondPill));
     const projects = await within(accountTree).findByRole('button', {
       name: /Projects.*first@example\.com/,
     });
@@ -4209,8 +4282,13 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         updatedAt: '2026-09-08T00:00:00.000Z',
       },
     ]);
+    let releaseBatch!: () => void;
+    const batchGate = new Promise<void>((resolve) => {
+      releaseBatch = resolve;
+    });
     mail.updateMessage.mockImplementation(
       async ({ messageId }: { messageId: string }) => {
+        await batchGate;
         if (messageId === 'second') throw new Error('Provider refused');
         return { ...first, read: true };
       },
@@ -4234,6 +4312,16 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await user.click(
       within(toolbar).getByRole('button', { name: 'Mark read' }),
     );
+    // The rows keep their checkboxes while the batch runs, so the list does not shift.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('checkbox', { name: 'Select first' }),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(
+      screen.getByRole('checkbox', { name: 'Select second' }),
+    ).toBeChecked();
+    releaseBatch();
     await waitFor(() =>
       expect(toasts).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -4242,6 +4330,9 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         }),
       ),
     );
+    expect(
+      screen.getByRole('checkbox', { name: 'Select first' }),
+    ).not.toHaveAttribute('aria-disabled');
     expect(mail.updateMessage).toHaveBeenCalledTimes(2);
     expect(mail.updateMessage).toHaveBeenCalledWith({
       accountId: 'account-1',

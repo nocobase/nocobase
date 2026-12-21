@@ -119,6 +119,10 @@ import { parseMailParticipant } from '../../shared/participant.js';
 import type { MailTemplateVariables } from '../contracts/composer.js';
 import { getMailFolderDisplayName } from '../lib/mail-folders.js';
 import {
+  mailAccountMarks,
+  mailOwnAddresses,
+} from '../lib/mail-account-mark.js';
+import {
   mailErrorMessage,
   type MailAccountView,
   type MailClient,
@@ -911,6 +915,9 @@ export function MailWorkspaceView({
     () => new Map(accounts.map((account) => [account.id, account.address])),
     [accounts],
   );
+  // From the accounts already loaded: the same marks color the list, the sidebar and the open message.
+  const accountMarks = useMemo(() => mailAccountMarks(accounts), [accounts]);
+  const ownAddresses = useMemo(() => mailOwnAddresses(accounts), [accounts]);
   const syncLabel = isAllAccounts
     ? t('workspace.syncAll', { defaultValue: 'Sync all mailboxes' })
     : t('workspace.incrementalRefresh', { defaultValue: 'Sync mailbox' });
@@ -1499,7 +1506,12 @@ export function MailWorkspaceView({
               </div>
               <MailMessageList
                 key={listVersion}
-                accountNames={accountNames}
+                accountMarks={accountMarks}
+                ownAddresses={ownAddresses}
+                showRecipients={
+                  selectedFolder?.type === 'sent' ||
+                  selectedFolder?.type === 'drafts'
+                }
                 availableLabels={customLabels}
                 labels={{
                   loading: t('workspace.loading', {
@@ -1547,7 +1559,8 @@ export function MailWorkspaceView({
                 showAccount={isAllAccounts}
                 selectedMessageId={selected?.id}
                 checkedKeys={checkedKeys}
-                onCheckedChange={batchBusy ? undefined : setRowChecked}
+                onCheckedChange={setRowChecked}
+                checkDisabled={batchBusy}
                 quickActions={{
                   toggleStarred: (row) =>
                     runRows(
@@ -1663,6 +1676,8 @@ export function MailWorkspaceView({
                 })}
               </Button>
               <MailConversationView
+                accountMarks={accounts.length > 1 ? accountMarks : undefined}
+                ownAddresses={ownAddresses}
                 onMessageLoaded={updateVisibleMessage}
                 availableLabels={
                   selectedMessageCanUseLabels ? customLabels : []
