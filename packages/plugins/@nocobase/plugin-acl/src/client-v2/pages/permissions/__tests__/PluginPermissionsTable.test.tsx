@@ -26,6 +26,7 @@ const state = vi.hoisted(() => ({
   list: vi.fn(),
   success: vi.fn(),
   setSystemSnippet: vi.fn(),
+  setPluginPermissions: vi.fn(),
 }));
 
 vi.mock('@nocobase/client-v2', async () => {
@@ -85,6 +86,7 @@ vi.mock('@nocobase/flow-engine', async () => {
           add: state.add,
           remove: state.remove,
           setSystemSnippet: state.setSystemSnippet,
+          setPluginPermissions: state.setPluginPermissions,
         }),
       },
       app: {
@@ -121,6 +123,7 @@ describe('PluginPermissionsTable', () => {
     state.remove.mockImplementation(async ({ values }: { values: string[] }) => {
       state.roleSnippets = state.roleSnippets.filter((snippet) => !values.includes(snippet));
     });
+    state.setPluginPermissions.mockReset();
     state.setSystemSnippet.mockReset();
     state.setSystemSnippet.mockImplementation(async ({ values }: { values: { snippet: string; enabled: boolean } }) => {
       state.roleSnippets = state.roleSnippets.filter(
@@ -338,6 +341,58 @@ describe('PluginPermissionsTable', () => {
 
     expect(await screen.findByText('Data')).toBeInTheDocument();
     expect(screen.getByText('Data sources')).toBeInTheDocument();
+  });
+
+  it.each(['ai', 'backups', 'version-control'])(
+    'keeps the %s parent and the saved tab permissions in sync',
+    async (group) => {
+      const parentKey = 'pm.' + group;
+      const children = ['first', 'second'].map((key) => ({ key, title: key, aclSnippet: parentKey + '.' + key }));
+      state.settings = [{ key: group, title: group, aclSnippet: parentKey, children }];
+      const initial = ['pm.*', '!pm.inactive'];
+      state.roleSnippets = [...initial];
+      render(<PluginPermissionsTable active role={{ name: 'editor', title: 'Editor', snippets: initial }} />);
+      const [parent, first, second] = within(await screen.findByTestId('row-' + group)).getAllByRole('checkbox');
+      fireEvent.click(first);
+      await waitFor(() => expect(parent).not.toBeChecked());
+      expect(second).toBeChecked();
+      fireEvent.click(second);
+      await waitFor(() => expect(second).not.toBeChecked());
+      expect(parent).not.toBeChecked();
+
+      fireEvent.click(parent);
+      await waitFor(() => expect(parent).toBeChecked());
+      fireEvent.click(parent);
+      await waitFor(() => expect(first).not.toBeChecked());
+      expect(state.roleSnippets).toContain('!' + parentKey);
+      fireEvent.click(first);
+      await waitFor(() => expect(first).toBeChecked());
+      expect(state.roleSnippets).toEqual([...initial, '!' + children[1].aclSnippet]);
+      expect(parent).not.toBeChecked();
+      expect(second).not.toBeChecked();
+      fireEvent.click(second);
+      await waitFor(() => expect(parent).toBeChecked());
+      expect(state.roleSnippets).toEqual(initial);
+    },
+  );
+
+  it('reloads the saved tabs after a conflict while replacing a legacy group exclusion', async () => {
+    const children = ['list', 'settings'].map((key) => ({ key, title: key, aclSnippet: 'pm.backups.' + key }));
+    state.settings = [{ key: 'backups', title: 'Backups', aclSnippet: 'pm.backups', children }];
+    state.roleSnippets = ['pm.*', '!pm.backups'];
+    state.setPluginPermissions.mockRejectedValueOnce(new Error('Conflict'));
+    render(<PluginPermissionsTable active role={{ name: 'editor', title: 'Editor', snippets: state.roleSnippets }} />);
+    const [parent, list, settings] = within(await screen.findByTestId('row-backups')).getAllByRole('checkbox');
+    await waitFor(() => expect(state.list).toHaveBeenCalledTimes(1));
+    expect(settings).not.toBeChecked();
+    state.roleSnippets = ['pm.*', '!pm.backups.list'];
+    fireEvent.click(list);
+    await waitFor(() => expect(settings).toBeChecked());
+    expect(parent).not.toBeChecked();
+    expect(list).not.toBeChecked();
+    expect(state.setPluginPermissions).toHaveBeenCalledTimes(1);
+    expect(state.remove).not.toHaveBeenCalled();
+    expect(state.success).not.toHaveBeenCalled();
   });
 
   it('keeps a same-title tab with a separate permission and includes it in group changes', async () => {

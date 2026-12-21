@@ -157,6 +157,7 @@ describe('PluginSettingsManager', () => {
   });
 
   it.each([
+    ['extension', 'pm.extension'],
     ['users-permissions', 'pm.users-permissions'],
     ['auth', 'pm.auth'],
     ['notification-manager', 'pm.notification'],
