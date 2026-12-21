@@ -2979,7 +2979,7 @@ test('resolves changed relations with the acting person’s grants and keeps exi
     {
       field: 'values.privateCustomer',
       reason: 'COLUMNS_UNREADABLE',
-      description: '你无权查看这个字段需要的全部列。',
+      description: '你无权查看该字段所需的全部列。',
     },
   ]);
 

@@ -6,10 +6,10 @@ const versionPage: (typeof admin)['versionPage'] = {
   },
   enable: '启用',
   flowSwitch: '启用审批流程',
-  invalidVersion: '版本“{{version}}”不存在',
+  invalidVersion: '版本「{{version}}」不存在',
   versionFailed: '无法加载此版本',
-  noVersion: '此审批还没有版本',
-  noVersionHint: '从代码仓库导入它的定义以创建第一个版本。',
+  noVersion: '此审批尚无版本',
+  noVersionHint: '从代码仓库导入审批定义以创建首个版本。',
   versions: {
     activate: '启用此版本',
     activated: '版本已启用',

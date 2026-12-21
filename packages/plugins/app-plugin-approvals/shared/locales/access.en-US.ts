@@ -36,7 +36,7 @@ const accessEnUS = {
           manage: {
             title: 'Manage approvals',
             humanOnly:
-              'Terminating an approval and other administrator actions act on other people’s work; a person decides it.',
+              'Terminating an approval and other administrator actions affect other users’ work and must be performed by a human user.',
           },
         },
       },

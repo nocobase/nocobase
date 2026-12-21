@@ -26,7 +26,7 @@ const notificationsEnUS = {
     languagePolicy:
       'Each recipient receives the notification in their preferred language.',
     variables: {
-      title: 'What happened',
+      title: 'Event summary',
       body: 'Notification text',
     },
   },
