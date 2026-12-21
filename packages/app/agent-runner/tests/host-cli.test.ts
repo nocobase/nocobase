@@ -122,6 +122,19 @@ describe('code host CLIs', () => {
     expect(
       await findHostCli('gitea', { home, searchPath: system }),
     ).toMatchObject({ path: managedGt });
+    // An official gt later on PATH, behind Graphite's, is the machine's own and comes before the runner's copy.
+    const later = path.join(root, 'later');
+    const officialGt = await fakeCli(
+      later,
+      'gt',
+      'gt version 2.3.1\nhttps://gitea.com/gitea/cli',
+    );
+    expect(
+      await findHostCli('gitea', {
+        home,
+        searchPath: [system, later].join(path.delimiter),
+      }),
+    ).toMatchObject({ path: officialGt, source: 'system', version: '2.3.1' });
     // Steady heartbeats start no process; "Detect again" asks again.
     await probeHostTools(home, system);
     expect([await calls(gh), await calls(graphite)]).toEqual([1, 1]);
@@ -219,6 +232,37 @@ describe('code host CLIs', () => {
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(HostCliUnavailableError);
     expect(downloads).toBe(0);
+    // A call that failed this way is reported as failed, not as merely missing.
+    expect(
+      (await probeHostTools(home, path.join(root, 'none'))).tools.find(
+        (tool) => tool.bin === 'gh',
+      ),
+    ).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('does not install gh automatically'),
+    });
+  });
+
+  it('reports a failed package manager without its command line or any path of this machine', async () => {
+    const error = await installHostCli('gitee', {
+      home,
+      target: 'linux-x64',
+      npm: async () => {
+        throw new Error(
+          `Command failed: /opt/node/bin/node /opt/npm/pnpm.cjs add @gitee/gitee-cli@0.3.4 --ignore-workspace\n ERR_PNPM_FETCH_404 GET https://registry.npmjs.org/@gitee%2Fgitee-cli: Not Found - 404 (cache ${root}/store, C:\\Users\\me\\AppData)`,
+        );
+      },
+    }).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(HostCliUnavailableError);
+    const reported = (
+      await probeHostTools(home, path.join(root, 'none'))
+    ).tools.find((tool) => tool.bin === 'gitee');
+    expect(reported).toMatchObject({ status: 'failed' });
+    const text = JSON.stringify(reported);
+    for (const local of ['/opt/node', '/opt/npm', 'pnpm.cjs', root, 'Users'])
+      expect(text).not.toContain(local);
+    expect(text).toContain('ERR_PNPM_FETCH_404');
+    expect(text).toContain('https://registry.npmjs.org/@gitee%2Fgitee-cli');
   });
 
   it('keeps reported reasons free of secrets, credentials in URLs and home directories, and bounded', () => {

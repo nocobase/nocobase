@@ -9,10 +9,11 @@
 //   (`HOST_LOGIN_COMMANDS`), `credential.*` set with `-c`/`--config-env` or written outside the repository's own config,
 //   and git URLs with a user in them (`GUARD_SCRIPT`).
 //
-// A code host CLI the run names but the machine lacks (or has only under another project's name, like Graphite's `gt`)
-// still gets a wrapper: its first call installs the official one into the runner's directory (host-cli.ts) and goes on,
-// or fails with what to do instead. Preparing the run downloads nothing. Any other tool the host lacks gets no wrapper. Like the keychain guards, they stop the casual path only: the runner is not a
-// security boundary, and the agent can still call a binary by its absolute path.
+// A code host CLI the run names always gets a wrapper, and the wrapper finds the CLI when it is called, not while the run
+// is prepared: the machine's official one first, then the runner's copy, otherwise it installs the official one into the
+// runner's directory (host-cli.ts) and goes on, or fails with what to do instead. Preparing the run starts no process
+// and downloads nothing. Any other tool the host lacks gets no wrapper. Like the keychain guards, they stop the casual
+// path only: the runner is not a security boundary, and the agent can still call a binary by its absolute path.
 import {
   chmod,
   mkdir,
@@ -27,12 +28,7 @@ import path from 'node:path';
 
 import type { RunGitTool } from '../protocol/index.ts';
 import { which } from './cli.ts';
-import {
-  findHostCli,
-  hostCliCommand,
-  hostToolPlatformOf,
-  managedBin,
-} from './host-cli.ts';
+import { hostCliCommand, hostToolPlatformOf } from './host-cli.ts';
 
 /** The first line after the shebang of every wrapper, by which a later run finds and replaces them. */
 export const WRAPPER_MARKER = '# nocobase-runner host tool wrapper';
@@ -160,11 +156,10 @@ export interface ToolCredential {
 }
 
 /**
- * A code host CLI the machine lacks: the wrapper runs `managed` once it exists, and until then `ensure`, which installs
- * it and prints its path, or explains on stderr why it cannot (host-cli.ts).
+ * A code host CLI found when it is called: the wrapper runs `ensure` on each call, which prints the path of the CLI to
+ * run (installing it first when the machine has none), or explains on stderr why it cannot (host-cli.ts).
  */
 export interface LazyCli {
-  readonly managed: string;
   readonly ensure: readonly string[];
 }
 
@@ -279,13 +274,7 @@ if (command === 'auth' && args.some(arg => /^--show-token(?:=|$)|^-t$/.test(arg)
   }
   // Refusals above need no binary; finding (or installing) it comes before the credential is asked for.
   if (typeof real === 'string') lines.push(`real=${quote(real)}`);
-  else
-    lines.push(
-      `real=${quote(real.managed)}`,
-      'if [ ! -x "$real" ]; then',
-      `  real=$(${real.ensure.map(quote).join(' ')}) || exit $?`,
-      'fi',
-    );
+  else lines.push(`real=$(${real.ensure.map(quote).join(' ')}) || exit $?`);
   if (credential !== undefined)
     lines.push(
       `exports=$(${quote(node)} ${quote(credential.helper)} ${credential.index} env ${quote(JSON.stringify(credential.env))}) || exit 1`,
@@ -376,21 +365,11 @@ export async function writeHostTools(
   let guard: string | undefined;
   for (const bin of bins) {
     const platform = byBin.has(bin) ? hostToolPlatformOf(bin) : undefined;
-    let real: string | LazyCli | undefined;
-    if (platform !== undefined && options.home !== undefined) {
-      const found = await findHostCli(platform, {
-        home: options.home,
-        searchPath: others,
-      });
-      real = found?.path ?? {
-        managed: managedBin(options.home, platform),
-        ensure: hostCliCommand(platform, options.home, binDir),
-      };
-      if (found === undefined)
-        options.log?.(
-          `host tools: ${bin} is not installed; it is installed on its first call`,
-        );
-    } else real = which(bin, others);
+    // Looked up when called (no `--version` now): a run that never calls it never waits for it.
+    const real: string | LazyCli | undefined =
+      platform !== undefined && options.home !== undefined
+        ? { ensure: hostCliCommand(platform, options.home, binDir) }
+        : which(bin, others);
     if (real === undefined) {
       if (byBin.has(bin))
         options.log?.(`host tools: ${bin} is not installed; no wrapper`);

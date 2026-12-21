@@ -1,7 +1,8 @@
 // The code host CLIs a run names (`RunGit.tools`: GitHub `gh`, GitLab `glab`, Gitea `gt`, Gitee `gitee`), found or
 // installed when the agent first calls one, never while a run is prepared:
 //
-// 1. the machine's own on PATH, when it answers `--version` as the official CLI (Graphite's `gt` is not Gitea's);
+// 1. the machine's own on PATH, the first in PATH order that answers `--version` as the official CLI (Graphite's `gt`
+//    is not Gitea's), looked up again on every call so a CLI installed on the machine later takes over;
 // 2. the copy this runner installed before, in `<runner home>/host-tools/<platform>/<version>/bin/<bin>`;
 // 3. otherwise installed there on the spot: the pinned release for this system and architecture, checked against its
 //    SHA-256 (`gitee` with the runner's pnpm from npm), in a temporary directory renamed into place, one installation
@@ -9,11 +10,12 @@
 //
 // No sudo, nothing on the system PATH, no upgrade of an older managed copy. Automatic installation covers macOS and Linux
 // on amd64 and arm64; elsewhere a missing CLI is installed by hand. A failed installation is kept in
-// `<platform>/failure.json` (redacted) for the heartbeat (`probeHostTools`) until one succeeds, and fails only the call
-// that needed it, with what to do instead.
+// `<platform>/failure.json` for the heartbeat (`probeHostTools`) until one succeeds, as a one-line summary without
+// command lines or paths of this machine, and fails only the call that needed it, with what to do instead.
 //
-// Run as a script (`<node> host-cli.js ensure <platform> <home>`, by the wrapper host-tools.ts writes), it prints the
-// executable's path, or the guidance on stderr and exits 1.
+// Run as a script (`<node> host-cli.js ensure <platform> <home>`, by the wrapper host-tools.ts writes on every call), it
+// prints the executable's path, or the guidance on stderr and exits 1. What `--version` answered is kept in
+// `host-tools/probes.json`, so a call asks an unchanged binary only once.
 import { execFile } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, realpathSync, statSync } from 'node:fs';
@@ -44,7 +46,7 @@ import {
 
 import { acquireLock } from '../core/checkout.ts';
 import { runnerHost } from '../host.ts';
-import { which } from './cli.ts';
+import { whichAll } from './cli.ts';
 import { bundledPnpmEntry } from './runner-tools.ts';
 
 const run = promisify(execFile);
@@ -255,11 +257,22 @@ function failureFile(home: string, platform: HostToolPlatform): string {
   return path.join(hostToolsDir(home), platform, 'failure.json');
 }
 
-/** A reason fit to show and report: secrets, credentials in URLs and home directories replaced, one line, bounded. */
+/**
+ * An absolute path of this machine, POSIX or Windows, not the path of a URL: `/` must not follow a word character, `:`
+ * or another `/` (`https://host/a`, `host/a`), and `~/…` counts as one.
+ */
+const LOCAL_PATH =
+  /(?:~|(?<![\w:/.~-]))\/(?:[^\s'"`/:;,()]+\/?)*|\b[A-Za-z]:\\[^\s'"`;,()]*/gu;
+
+/**
+ * A reason fit to show and report: secrets, credentials in URLs, home directories and every other path of this machine
+ * replaced, one line, bounded.
+ */
 export function redactHostToolError(message: string, home?: string): string {
   let text = redactPatterns(message).replace(/(\w+:\/\/)[^/\s@]+@/gu, '$1');
   for (const dir of [home, os.homedir()])
     if (dir !== undefined && dir.length > 1) text = text.split(dir).join('~');
+  text = text.replace(LOCAL_PATH, '<path>');
   text = text.replace(/\s+/gu, ' ').trim();
   return text.length > MAX_HOST_TOOL_ERROR_LENGTH
     ? `${text.slice(0, MAX_HOST_TOOL_ERROR_LENGTH - 1)}…`
@@ -278,9 +291,51 @@ const identities = new Map<
   { key: string; version: string | undefined; official: boolean }
 >();
 
+let identitiesChanged = false;
+
 /** Forgets what `--version` answered, so the next look asks again (the application's "Detect again"). */
 export function forgetHostToolProbes(): void {
   identities.clear();
+  identitiesChanged = false;
+}
+
+function probesFile(home: string): string {
+  return path.join(hostToolsDir(home), 'probes.json');
+}
+
+/** Takes what earlier calls learned from `--version` (`host-tools/probes.json`); a missing or broken file is no news. */
+async function readProbes(home: string): Promise<void> {
+  const saved = await readFile(probesFile(home), 'utf8')
+    .then((text) => JSON.parse(text) as unknown)
+    .catch(() => undefined);
+  if (saved === null || typeof saved !== 'object') return;
+  for (const [file, value] of Object.entries(saved)) {
+    const entry = value as Record<string, unknown> | null;
+    if (
+      typeof entry?.key === 'string' &&
+      typeof entry.official === 'boolean' &&
+      (entry.version === undefined || typeof entry.version === 'string')
+    )
+      identities.set(file, {
+        key: entry.key,
+        official: entry.official,
+        version: entry.version,
+      });
+  }
+}
+
+/** Keeps what this call learned for the next one; losing it only costs another `--version`. */
+async function writeProbes(home: string): Promise<void> {
+  if (!identitiesChanged) return;
+  const file = probesFile(home);
+  const temporary = `${file}.${process.pid}.${randomBytes(4).toString('hex')}`;
+  try {
+    await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+    await writeFile(temporary, JSON.stringify(Object.fromEntries(identities)));
+    await rename(temporary, file);
+  } catch {
+    await rm(temporary, { force: true }).catch(() => undefined);
+  }
 }
 
 async function identify(
@@ -308,20 +363,23 @@ async function identify(
     : undefined;
   const answer = { key, version, official };
   identities.set(file, answer);
+  identitiesChanged = true;
   return answer;
 }
 
-/** The machine's own official CLI on `searchPath`, or the runner's copy; undefined when neither exists. */
+/**
+ * The first official CLI on `searchPath`, in PATH order and past another project's binary of the same name, or the
+ * runner's copy; undefined when neither exists.
+ */
 export async function findHostCli(
   platform: HostToolPlatform,
   options: { readonly home: string; readonly searchPath?: string },
 ): Promise<FoundCli | undefined> {
   const release = HOST_CLI_RELEASES[platform];
-  const system = which(
+  for (const system of whichAll(
     release.bin,
     options.searchPath ?? process.env.PATH ?? '',
-  );
-  if (system !== undefined) {
+  )) {
     const { official, version } = await identify(system, release);
     if (official)
       return {
@@ -374,16 +432,56 @@ async function download(
   return body;
 }
 
+/**
+ * What a failed package manager said, without its command line: the exit code or signal and its last error line
+ * (`ERR_PNPM_FETCH_404 …`, `npm error code E404`). Paths in it are removed when it is reported (`redactHostToolError`).
+ */
+function packageManagerFailure(tool: string, spec: string, error: unknown) {
+  const failed = error as {
+    code?: unknown;
+    signal?: unknown;
+    killed?: unknown;
+    stderr?: unknown;
+    stdout?: unknown;
+  };
+  const how =
+    failed.killed === true
+      ? 'timed out'
+      : typeof failed.code === 'number'
+        ? `exited with ${failed.code}`
+        : typeof failed.signal === 'string'
+          ? `stopped by ${failed.signal}`
+          : typeof failed.code === 'string'
+            ? `could not start (${failed.code})`
+            : 'failed';
+  const said = [failed.stderr, failed.stdout]
+    .map((text) => (typeof text === 'string' ? text : ''))
+    .join('\n')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /\b(?:ERR_|E\d{3}\b|error|ERR!)/iu.test(line))
+    .pop();
+  return new Error(
+    `${tool} could not install ${spec}: it ${how}${said ? `: ${said}` : ''}`,
+  );
+}
+
 async function defaultNpm(spec: string, dir: string): Promise<void> {
   const pnpm = bundledPnpmEntry();
-  const [command, args] =
+  const [tool, command, args] =
     pnpm === undefined
-      ? ['npm', ['install', '--no-save', '--no-audit', '--no-fund', spec]]
-      : [process.execPath, [pnpm, 'add', spec, '--ignore-workspace']];
+      ? [
+          'npm',
+          'npm',
+          ['install', '--no-save', '--no-audit', '--no-fund', spec],
+        ]
+      : ['pnpm', process.execPath, [pnpm, 'add', spec, '--ignore-workspace']];
   await run(command, args, {
     cwd: dir,
     timeout: 300_000,
     maxBuffer: 16 * 1024 * 1024,
+  }).catch((error: unknown) => {
+    throw packageManagerFailure(tool, spec, error);
   });
 }
 
@@ -431,6 +529,8 @@ async function unpack(
     // GNU tar reads gzip with -x alone; macOS's bsdtar also reads the zip archives GitHub ships for macOS.
     await run('tar', ['-xf', archive, '-C', out, asset.member!], {
       timeout: 120_000,
+    }).catch(() => {
+      throw new Error(`could not unpack ${asset.member!} from ${asset.url}`);
     });
     await rename(path.join(out, asset.member!), bin);
     await rm(archive, { force: true });
@@ -452,13 +552,14 @@ export async function installHostCli(
   if (existsSync(bin)) return bin;
   const target = 'target' in options ? options.target : installTarget();
   const failure = failureFile(options.home, platform);
-  if (target === undefined)
-    throw new HostCliUnavailableError(
-      `the runner does not install ${release.bin} automatically on ${process.platform}/${process.arch}`,
-    );
   const final = path.dirname(path.dirname(bin));
   let lock: { release(): Promise<void> } | undefined;
   try {
+    // Recorded like any other failure: after a call that could not get the CLI, the heartbeat says so.
+    if (target === undefined)
+      throw new Error(
+        `the runner does not install ${release.bin} automatically on ${process.platform}/${process.arch}`,
+      );
     lock = await acquireLock(`${final}.lock`, {
       timeoutMs: options.lockTimeoutMs ?? 300_000,
     });
@@ -610,6 +711,7 @@ async function main(args: string[]): Promise<number> {
           path.resolve(dir) !== path.resolve(wrapperDir)),
     )
     .join(path.delimiter);
+  await readProbes(home);
   try {
     process.stdout.write(
       `${await ensureHostCli(platform, { home, searchPath })}\n`,
@@ -621,6 +723,8 @@ async function main(args: string[]): Promise<number> {
       `${hostCliGuidance(platform, reason, runnerHost().bin)}\n`,
     );
     return 1;
+  } finally {
+    await writeProbes(home);
   }
 }
 

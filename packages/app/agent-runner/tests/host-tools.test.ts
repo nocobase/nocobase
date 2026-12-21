@@ -18,6 +18,7 @@ import {
   CREDENTIAL_NONCE_ENV,
   CREDENTIAL_SOCKET_ENV,
 } from '../src/agent/git-credentials.ts';
+import { forgetHostToolProbes, probeHostTools } from '../src/agent/host-cli.ts';
 import {
   installCommandGuard,
   WRAPPER_MARKER,
@@ -130,31 +131,38 @@ describe('code host CLI wrappers', () => {
   }
 
   it(
-    'installs a missing CLI the run names on its first call, not before, and explains a failure to the agent',
+    'finds or installs a CLI the run names only when it is called, prefers the official one on PATH and reports a failed call',
     async () => {
       const home = path.join(root, 'runner-home');
       const binDir = path.join(root, 'bin');
-      // Graphite's `gt` on PATH is not Gitea's CLI.
+      // Graphite's `gt` on PATH is not Gitea's CLI; it answers slowly and counts how often it was asked.
       const realDir = path.join(root, 'real');
       await mkdir(realDir, { recursive: true });
-      await writeFile(path.join(realDir, 'gt'), '#!/bin/sh\necho 1.4.3\n', {
-        mode: 0o755,
-      });
-      const messages: string[] = [];
+      const graphite = path.join(realDir, 'gt');
+      await writeFile(
+        graphite,
+        `#!/bin/sh\necho x >> '${graphite}.calls'\nsleep 0.5\necho 1.4.3\n`,
+        { mode: 0o755 },
+      );
+      const started = Date.now();
       const result = await writeHostTools({
         binDir,
         helpersDir: path.join(root, 'helpers'),
         home,
         searchPath: realDir,
         tools: [{ bin: 'gt', url: REPO, env: {} }],
-        log: (message) => messages.push(message),
       });
+      // Preparing the run asks no binary anything and installs nothing.
       expect(result.wrapped).toContain('gt');
+      expect(existsSync(`${graphite}.calls`)).toBe(false);
+      expect(Date.now() - started).toBeLessThan(400);
       expect(existsSync(path.join(home, 'host-tools'))).toBe(false);
-      expect(messages.join(' ')).toContain('installed on its first call');
       // Offline: the download fails through an unreachable proxy, only for this call.
+      const laterDir = path.join(root, 'later');
       const offline = {
-        PATH: `${binDir}${path.delimiter}${realDir}${path.delimiter}${process.env.PATH ?? ''}`,
+        PATH: [binDir, realDir, laterDir, process.env.PATH ?? ''].join(
+          path.delimiter,
+        ),
         HTTPS_PROXY: 'http://127.0.0.1:9',
         NO_PROXY: '',
       };
@@ -171,14 +179,13 @@ describe('code host CLI wrappers', () => {
         'https://docs.gitea.com/cli/installation/',
       );
       expect(failed.stderr).toContain('Do not try to install it yourself');
-      expect(
-        JSON.parse(
-          await readFile(
-            path.join(home, 'host-tools', 'gitea', 'failure.json'),
-            'utf8',
-          ),
-        ),
-      ).toMatchObject({ error: expect.any(String) });
+      // The next heartbeat reports the failed call, without a path of this machine.
+      forgetHostToolProbes();
+      const reported = (await probeHostTools(home, realDir)).tools.find(
+        (tool) => tool.bin === 'gt',
+      );
+      expect(reported).toMatchObject({ status: 'failed' });
+      expect(JSON.stringify(reported)).not.toContain(root);
       // Once the runner's copy exists (installed by another call or by hand), the wrapper runs it.
       const managed = path.join(
         home,
@@ -192,6 +199,23 @@ describe('code host CLI wrappers', () => {
       const ran = await run(path.join(binDir, 'gt'), ['pr', 'list'], offline);
       expect(ran.code).toBe(0);
       expect(ran.stdout).toContain('args=pr list');
+      // An official gt installed on the machine later, behind Graphite's on PATH, takes over at the next call.
+      await mkdir(laterDir, { recursive: true });
+      await writeFile(
+        path.join(laterDir, 'gt'),
+        `#!/bin/sh\nif [ "$1" = --version ]; then echo 'gt version 2.3.1'; echo 'https://gitea.com/gitea/cli'; exit 0; fi\necho "official $*"\n`,
+        { mode: 0o755 },
+      );
+      const official = await run(
+        path.join(binDir, 'gt'),
+        ['pr', 'list'],
+        offline,
+      );
+      expect(official.stdout).toContain('official pr list');
+      // What `--version` answered is kept: further calls ask the unchanged binaries nothing.
+      const asked = (await readFile(`${graphite}.calls`, 'utf8')).length;
+      await run(path.join(binDir, 'gt'), ['pr', 'list'], offline);
+      expect((await readFile(`${graphite}.calls`, 'utf8')).length).toBe(asked);
     },
     MINUTE,
   );
