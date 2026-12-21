@@ -25,7 +25,7 @@ Each approval lives in `approvals/<key>/`:
 
 ## Community vs Pro boundaries
 
-Community definitions come from imports. Editing a definition in the designer, through an agent or with `push` requires Pro; the `flows/manage` permission decides who may. It is high risk: the holder, or an Agent acting for them, can write hooks that run inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves, so grant it only to system administrators. In either edition, imports only create candidates that an administrator activates, and developers can assign people on an unfrozen version.
+Community definitions come from imports. Editing a definition in the designer, through an agent or with `push` requires Pro; the `flows/manage` permission decides who may. It is high risk: the holder, or an Agent acting for them, can write hooks that run inside the approval transaction with system-level database privileges and can read and write any table except the approval tables themselves, so grant it only to system administrators. In either edition, imports only create candidates that an administrator enables with **Use this version**, and developers can assign people on an unfrozen version.
 
 When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Pointer in the problem. An empty pointer identifies the whole file. Check the spelling and the installed plugins. Offline `check`, `build` and `verify` load extensions registered in the application’s `cli/plugins.ts`. Online checks use the running application's registered extensions. Install and register the provider on the target application or remove the unsupported option entirely, including disabled switches.
 

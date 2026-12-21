@@ -445,4 +445,4 @@ The JSON cases cover a competing hold through the fixture. They run actions in s
 - **Candidate** — Annual leave, `annual-leave` v1, `/main/settings/approvals/flows/annual-leave/1/flow`.
 - **Verified** — Check clear. Pro simulation showed check and reservation at start, then settlement at the end. Deduction, rejection, withdrawal and competing-hold cases passed. Simultaneous submissions need a concurrency check in an isolated application.
 - **Adjustable** — Manager role and read-only date and day fields after a return.
-- **Handoff** — Approval publisher reviews the reservation rules and activates after verification.
+- **Handoff** — Approval publisher reviews the reservation rules and enables the version with **Use this version** after verification.

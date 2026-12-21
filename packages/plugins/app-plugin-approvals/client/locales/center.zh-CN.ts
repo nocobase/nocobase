@@ -393,6 +393,7 @@ const centerZhCN: typeof center = {
     NO_ASSIGNEE:
       '「{{stepName}}」步骤当前没有可处理的人，本次提交未生效。请联系管理员为该步骤补充处理人（如角色成员）后重试。',
     AGENT_NOT_ALLOWED: 'Agent 不能执行这个操作',
+    UPLOAD_BUSY: '你的另一个文件还在上传，请等它完成后再试。',
   },
 };
 

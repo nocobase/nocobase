@@ -362,4 +362,4 @@ export default defineHook<Values, 'afterEnd'>({
 - **Candidate** — Operations purchase, `operations-purchase` v1, `/main/settings/approvals/flows/operations-purchase/1/flow`.
 - **Verified** — Check clear. Pro simulation showed the budget check and reservation at start, then settlement at the end. Four cases passed, covering charge, rejection, withdrawal and overspend.
 - **Adjustable** — Department and applicant role, currency label and procurement handling.
-- **Handoff** — Approval publisher reviews the department and activates v1 in the designer.
+- **Handoff** — Approval publisher reviews the department and enables v1 with **Use this version** in the designer.

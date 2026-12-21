@@ -43,6 +43,7 @@ const KNOWN_REASONS = new Set([
   'DEFINITION_INVALID',
   'CODE_NOT_ALLOWED',
   'APPROVAL_BUSY',
+  'UPLOAD_BUSY',
 ]);
 
 export const isNetworkError = (error: unknown): boolean =>

@@ -39,4 +39,4 @@ The shared title field holds the room and time as a short description. Add separ
 - **Candidate** — Room booking, `room-booking` v1, `/main/settings/approvals/flows/room-booking/1/flow`.
 - **Verified** — Check clear. Pro simulation assigned the manager with no hook events. Room booking and applicant-only editing passed.
 - **Adjustable** — Room and time share one field. The manager role can be changed.
-- **Handoff** — Approval publisher reviews and activates v1 in the designer.
+- **Handoff** — Approval publisher reviews v1 and enables it with **Use this version** in the designer.

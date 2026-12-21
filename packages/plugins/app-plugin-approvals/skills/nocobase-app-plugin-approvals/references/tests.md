@@ -1,6 +1,6 @@
 # Test cases
 
-An approval's test cases live in its `tests/` directory, next to `flow.json`. Each version carries its own tests. Editing cases on an unfrozen version updates its revision. Importing only case changes creates no new version, and a test diagnostic never prevents activation. Each case runs on a throwaway database with test people of its own, so it never touches the application's data and needs nobody real.
+An approval's test cases live in its `tests/` directory, next to `flow.json`. Each version carries its own tests. Editing cases on an unfrozen version updates its revision. Importing only case changes creates no new version, and a test diagnostic never prevents enabling the version. Each case runs on a throwaway database with test people of its own, so it never touches the application's data and needs nobody real.
 
 Quote the user's original request in your working notes. Give every explicit rule a case with a recognizable title, including equality at a threshold, denied actions, and each promised business effect. In Pro, when a browser is unavailable, use `approvals simulate <key> <no> --file <json>` online or `pnpm nocobase approvals simulate <key> <no> --file <json>` locally and `path` and `visible` cases to verify routing, assignees and field access. Report any custom page rendering that still needs a browser.
 

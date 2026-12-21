@@ -27,6 +27,7 @@ import {
   cleanOrphanAttachments,
   type AttachmentRow,
 } from '../../server/documents/attachments.js';
+import { concurrencyServiceToken } from '@nocobase/app-plugin-concurrency/server';
 import { createAppTest } from '@nocobase/app-testing/server';
 import {
   databaseManagerToken,
@@ -2604,6 +2605,43 @@ test('ui.detail.attachments data.document.attachment data.document.draftClean: a
   const blocked = await upload(staff.session);
   expect(blocked.status).toBe(409);
   expect(await blocked.text()).toContain('ATTACHMENT_LIMIT');
+
+  // An expired upload whose storage deletion fails is reported and kept for the next sweep, without taking a place.
+  const stuck = await attachments.findOne({ filter: { id: recent.fileId } });
+  await attachments.updateMany({
+    filter: { id: recent.fileId },
+    values: { createdAt: new Date(now.getTime() - 25 * 3600000) },
+  });
+  const failed: string[] = [];
+  await expect(
+    cleanOrphanAttachments(
+      db,
+      () => Promise.reject(new Error('Storage is offline.')),
+      now,
+      (row) => failed.push(row.id),
+    ),
+  ).rejects.toThrow('Could not remove expired approval attachments.');
+  expect(failed).toEqual([recent.fileId]);
+  expect(await rows.exists({ filter: { id: recent.fileId } })).toBe(true);
+  expect(await disk.exists(stuck!.key)).toBe(true);
+  expect((await upload(staff.session)).status).toBe(201);
+  expect((await upload(staff.session)).status).toBe(409);
+  removed.length = 0;
+  await sweep();
+  expect(removed).toEqual([recent.fileId]);
+  expect(await rows.exists({ filter: { id: recent.fileId } })).toBe(false);
+  expect(await disk.exists(stuck!.key)).toBe(false);
+
+  // Another tab of the same person holding the upload lock gets an upload-specific answer.
+  const manager = await app.container
+    .resolve(concurrencyServiceToken)
+    .getManager();
+  vi.spyOn(manager, 'createSynchronous').mockResolvedValueOnce({
+    tryRun: async () => ({ acquired: false }),
+  } as never);
+  const busy = await upload(staff.session);
+  expect(busy.status).toBe(409);
+  expect((await busy.json()).error).toMatchObject({ reason: 'UPLOAD_BUSY' });
   expect(
     (
       await staff.session.fetch(draftPath, {

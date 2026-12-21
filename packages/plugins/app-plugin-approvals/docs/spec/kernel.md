@@ -4,9 +4,9 @@ This specification covers the community portions of the model, engine, versionin
 
 ## Delivery and version selection
 
-An approval key identifies a directory and a flow. Store metadata in `approval.json`, the ordered steps in `flow.json`, field definitions in `model.json` and field access by step in `permissions.json`. A candidate also carries its locale strings and hooks. Keep target-specific assignments separate from reusable definitions. Validate the package against the target application's roles and people before activation.
+An approval key identifies a directory and a flow. Store metadata in `approval.json`, the ordered steps in `flow.json`, field definitions in `model.json` and field access by step in `permissions.json`. A candidate also carries its locale strings and hooks. Keep target-specific assignments separate from reusable definitions. Validate the package against the target application's roles and people before a version is enabled.
 
-An import records a delivery. A change creates or reuses a candidate, leaving the current version available to new applicants until a manager switches it. The current version and the switch that accepts submissions are independent. A manager can activate a reviewed version and enable submissions in the same transaction. Validation errors and unresolved required people block activation. Delete only unused, noncurrent versions. Deleting a flow requires that it have no documents. A directory left in the deployment can be imported again at startup.
+An import records a delivery. A change creates or reuses a candidate, leaving the current version available to new applicants until a manager switches it. The current version and the switch that accepts submissions are independent. A manager can enable a reviewed version and open submissions in the same transaction. Validation errors and unresolved required people block enabling it. Delete only unused, noncurrent versions. Deleting a flow requires that it have no documents. A directory left in the deployment can be imported again at startup.
 
 ## Data model
 

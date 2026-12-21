@@ -11,8 +11,8 @@ const versionPage: (typeof admin)['versionPage'] = {
   noVersion: '此审批还没有版本',
   noVersionHint: '从代码仓库导入它的定义以创建第一个版本。',
   versions: {
-    activate: '启用此版本',
-    activated: '版本已启用',
+    activate: '使用此版本',
+    activated: 'V{{no}} 已设为当前版本',
     history: '版本历史',
     viewing: '正在查看',
     view: '查看',

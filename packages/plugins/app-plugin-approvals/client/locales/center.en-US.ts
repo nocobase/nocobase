@@ -411,6 +411,8 @@ const messages = {
     NO_ASSIGNEE:
       'No one can handle the “{{stepName}}” step, so this was not submitted. Ask an administrator to add people to this step (for example role members), then try again.',
     AGENT_NOT_ALLOWED: 'An agent cannot do this',
+    UPLOAD_BUSY:
+      'Another of your files is still uploading. Try again when it finishes.',
   },
 };
 

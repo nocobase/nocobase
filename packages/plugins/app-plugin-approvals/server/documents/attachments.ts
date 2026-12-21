@@ -27,13 +27,25 @@ export interface AttachmentRow {
   readonly updatedAt: Date | string;
 }
 
-/** A failed storage deletion rolls back the claim so the next sweep can retry it. */
+/** How long an uploaded file may stay unbound before it expires: it no longer counts toward the upload limit and the sweep removes it. */
+export const ORPHAN_ATTACHMENT_TTL_MS: number = 24 * 60 * 60 * 1000;
+
+/** The oldest creation time an unbound upload may have and still count toward its uploader's limit. */
+export function orphanAttachmentCutoff(now: Date = new Date()): string {
+  return new Date(now.getTime() - ORPHAN_ATTACHMENT_TTL_MS).toISOString();
+}
+
+/**
+ * A failed storage deletion rolls back the claim and is reported through `onFailure`, so the record stays and the
+ * next sweep retries it. Expired records no longer count toward the upload limit meanwhile.
+ */
 export async function cleanOrphanAttachments(
   db: DatabaseConnection,
   remove: (file: AttachmentRow) => Promise<void>,
   now: Date = new Date(),
+  onFailure?: (file: AttachmentRow, error: unknown) => void,
 ): Promise<void> {
-  const cutoff = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+  const cutoff = orphanAttachmentCutoff(now);
   const failures: unknown[] = [];
   for (;;) {
     const batch: AttachmentRow[] = await db
@@ -61,6 +73,7 @@ export async function cleanOrphanAttachments(
         });
       } catch (error) {
         failures.push(error);
+        onFailure?.(file, error);
       }
     }
     if (batch.length < 100) break;
