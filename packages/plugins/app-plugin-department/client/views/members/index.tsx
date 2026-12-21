@@ -269,7 +269,7 @@ export function MembersView(): ReactElement {
             value={key}
             className={cn(
               'border-0 data-pressed:bg-background data-pressed:shadow-sm',
-              mobile && 'h-10 flex-1',
+              mobile && 'flex-1',
             )}
           >
             {t(`members.filter.${key}`)}
@@ -295,7 +295,7 @@ export function MembersView(): ReactElement {
         </span>
       ))}
       {access.manage ? (
-        <Button onClick={addMembers} className={cn(mobile && 'h-11 w-full')}>
+        <Button onClick={addMembers} className={cn(mobile && 'w-full')}>
           <UserPlusIcon />
           {t('addMembers.title')}
         </Button>
@@ -393,7 +393,7 @@ export function MembersView(): ReactElement {
             </div>
             <Button
               variant='ghost'
-              className='h-11 shrink-0'
+              className='shrink-0'
               aria-label={t(
                 access.manage ? 'members.editOf' : 'members.viewOf',
                 { name: row.user.name },
@@ -543,10 +543,7 @@ export function MembersView(): ReactElement {
         )}
         action={
           access.manage ? (
-            <Button
-              onClick={addDepartment}
-              className={cn(mobile && 'h-11 px-5')}
-            >
+            <Button onClick={addDepartment}>
               <PlusIcon />
               {t('department.add')}
             </Button>
@@ -572,15 +569,13 @@ export function MembersView(): ReactElement {
         <div className='flex gap-2'>
           <Button
             variant='outline'
-            className='h-14 min-w-0 flex-1 justify-between gap-2 px-4'
+            className='min-w-0 flex-1 justify-between gap-2'
             aria-label={t('tree.switch')}
             onClick={() => setSheet(true)}
           >
             <span className='flex min-w-0 items-center gap-2'>
-              <UsersIcon className='size-5' />
-              <span className='truncate text-base font-semibold'>
-                {barTitle}
-              </span>
+              <UsersIcon />
+              <span className='truncate font-semibold'>{barTitle}</span>
               {barCount !== undefined ? (
                 <span className='text-sm font-normal text-muted-foreground'>
                   {t('tree.headcount', { count: barCount })}
@@ -590,21 +585,19 @@ export function MembersView(): ReactElement {
             <ChevronDownIcon />
           </Button>
           {selectedDepartment ? (
-            <span className='flex h-14 items-center rounded-lg border'>
-              <DepartmentActions
-                department={selectedDepartment}
-                index={index}
-                canManage={access.manage}
-              />
-            </span>
+            <DepartmentActions
+              department={selectedDepartment}
+              index={index}
+              canManage={access.manage}
+            />
           ) : null}
           {access.manage ? (
             <Button
-              className='size-14'
+              size='icon'
               aria-label={t('department.add')}
               onClick={addDepartment}
             >
-              <PlusIcon className='size-5' />
+              <PlusIcon />
             </Button>
           ) : null}
         </div>
@@ -635,7 +628,6 @@ export function MembersView(): ReactElement {
               <div className='flex items-center gap-2'>
                 {access.manage ? (
                   <Button
-                    className='h-11'
                     onClick={() => {
                       setSheet(false);
                       addDepartment();
@@ -647,8 +639,8 @@ export function MembersView(): ReactElement {
                 ) : null}
                 <Button
                   variant='ghost'
-                  size='icon'
-                  className='size-11'
+                  size='icon-sm'
+                  className='max-sm:size-[44px]'
                   aria-label={t('actions.close')}
                   onClick={() => setSheet(false)}
                 >

@@ -44,7 +44,6 @@ export function Pager({
           <Button
             variant='outline'
             size='sm'
-            className='h-11 px-3'
             disabled={page <= 1}
             onClick={() => onPage(page - 1)}
           >
@@ -56,7 +55,6 @@ export function Pager({
           <Button
             variant='outline'
             size='sm'
-            className='h-11 px-3'
             disabled={page >= pages}
             onClick={() => onPage(page + 1)}
           >

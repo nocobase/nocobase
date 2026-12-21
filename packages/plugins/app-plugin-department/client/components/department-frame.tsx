@@ -1,8 +1,7 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
-import { cn } from 'cn';
-import { useEffect, useRef, type ReactElement, type ReactNode } from 'react';
-import { NavLink } from 'react-router';
+import { useCallback, useRef, type ReactElement, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 
 import { DEPARTMENT_NAMESPACE } from '../namespace.js';
 import {
@@ -13,6 +12,10 @@ import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
 import { PageContainer } from './page-container.js';
 import { PageHeader } from './page-header.js';
 import { Skeleton } from './ui/skeleton.js';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs.js';
+
+/** The navigation state that marks a switch made on the tab bar. */
+const TAB_NAVIGATION = 'departmentTabNavigation';
 
 /** Renders its children only when the viewer may see `route` as a tab. */
 export function DepartmentTabGate({
@@ -35,14 +38,32 @@ export function DepartmentFrame({
 }): ReactElement {
   const { t } = useTranslation(DEPARTMENT_NAMESPACE);
   const { tabs, active: routeId } = useModuleTabs();
-  const activeRef = useRef<HTMLAnchorElement>(null);
-  // On a phone the tab bar scrolls sideways; keep the current tab in view.
-  useEffect(() => {
-    activeRef.current?.scrollIntoView?.({
-      block: 'nearest',
-      inline: 'nearest',
-    });
-  }, [routeId]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Each tab is a route and each page mounts its own frame, so a switch made from the keyboard hands focus to the
+  // newly selected tab once it renders (a gated tab may render after its check answers). Opening a page or one of its
+  // drawers leaves focus alone.
+  const keyboardSwitch =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    Reflect.get(location.state, TAB_NAVIGATION) === true;
+  const focused = useRef(false);
+  const activeRef = useCallback(
+    (node: HTMLButtonElement | null) => {
+      if (!node) return;
+      // On a phone the tab bar scrolls sideways; keep the current tab in view.
+      node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      if (!keyboardSwitch || focused.current) return;
+      focused.current = true;
+      requestAnimationFrame(() => {
+        if (!node.closest('[role="tablist"]')?.contains(document.activeElement))
+          node.focus();
+      });
+    },
+    [keyboardSwitch],
+  );
+  // The not-found page is no tab; its content still sits in the frame.
+  const value = routeId ?? 'department-content';
   return (
     <PageContainer>
       <PageHeader
@@ -50,27 +71,27 @@ export function DepartmentFrame({
         description={t('page.description')}
         actions={actions}
       />
-      {tabs.length > 1 ? (
-        <nav
-          aria-label={t('page.tabs')}
-          className='relative -mt-2 border-b border-border'
-        >
-          <div className='flex gap-1 overflow-x-auto [scrollbar-width:none] max-md:pe-8'>
-            {tabs.map((tab) => {
-              const active = tab.id === routeId;
-              return (
+      <Tabs
+        className='gap-6'
+        value={value}
+        onValueChange={(next) => {
+          const tab = tabs.find((candidate) => candidate.id === next);
+          if (tab && tab.id !== routeId)
+            void navigate(
+              { pathname: tab.path, search: '' },
+              { state: { [TAB_NAVIGATION]: true } },
+            );
+        }}
+      >
+        {tabs.length > 1 ? (
+          // Many tabs scroll sideways on a narrow screen instead of widening the page.
+          <div className='-mx-1 max-w-full overflow-x-auto px-1'>
+            <TabsList variant='line' aria-label={t('page.tabs')}>
+              {tabs.map((tab) => (
                 <DepartmentTabGate key={tab.id} route={tab}>
-                  <NavLink
-                    key={tab.id}
-                    ref={active ? activeRef : undefined}
-                    to={{ pathname: tab.path, search: '' }}
-                    aria-current={active ? 'page' : undefined}
-                    className={cn(
-                      '-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors',
-                      active
-                        ? 'border-primary font-medium text-primary'
-                        : 'border-transparent text-muted-foreground hover:text-foreground',
-                    )}
+                  <TabsTrigger
+                    ref={tab.id === routeId ? activeRef : undefined}
+                    value={tab.id}
                   >
                     {tab.navigation?.title
                       ? t(tab.navigation.title, {
@@ -78,16 +99,16 @@ export function DepartmentFrame({
                           defaultValue: tab.navigation.title,
                         })
                       : tab.name}
-                  </NavLink>
+                  </TabsTrigger>
                 </DepartmentTabGate>
-              );
-            })}
+              ))}
+            </TabsList>
           </div>
-          {/* The fade on the right says the bar scrolls on a phone. */}
-          <div className='pointer-events-none absolute inset-y-0 end-0 w-8 bg-linear-to-l from-background md:hidden' />
-        </nav>
-      ) : null}
-      {children}
+        ) : null}
+        <TabsContent value={value} className='space-y-4 sm:space-y-6'>
+          {children}
+        </TabsContent>
+      </Tabs>
     </PageContainer>
   );
 }

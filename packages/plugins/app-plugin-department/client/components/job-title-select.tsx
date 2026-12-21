@@ -135,7 +135,6 @@ export function JobTitleSelect({
       <div className='flex gap-2'>
         <Input
           autoFocus={!mobile}
-          className='max-md:h-11 max-md:text-base'
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -152,7 +151,7 @@ export function JobTitleSelect({
         {value ? (
           <Button
             variant='ghost'
-            className='max-md:h-11 shrink-0'
+            className='shrink-0'
             onClick={() => choose(null)}
           >
             {t('jobTitle.clear')}
@@ -179,7 +178,7 @@ export function JobTitleSelect({
             aria-disabled={!jobTitle.enabled || undefined}
             disabled={!jobTitle.enabled}
             onClick={() => choose(jobTitle)}
-            className='flex min-h-9 w-full items-center justify-start gap-2 rounded-md px-2 text-start text-sm font-normal hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 max-md:min-h-11'
+            className='flex min-h-9 w-full items-center justify-start gap-2 rounded-md px-2 text-start text-sm font-normal hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50'
           >
             <span className='truncate'>{jobTitle.name}</span>
             {!jobTitle.enabled ? (
@@ -201,7 +200,7 @@ export function JobTitleSelect({
       {canCreate && search && !exact ? (
         <Button
           variant='outline'
-          className='justify-start max-md:h-11'
+          className='justify-start'
           disabled={creating}
           onClick={() => void create()}
         >
@@ -217,7 +216,7 @@ export function JobTitleSelect({
       variant='outline'
       aria-label={label}
       aria-invalid={invalid || undefined}
-      className='h-9 w-full justify-between gap-2 px-2.5 font-normal max-md:h-11'
+      className='h-9 w-full justify-between gap-2 px-2.5 font-normal'
       onClick={mobile ? () => setOpen(true) : undefined}
     >
       {field}

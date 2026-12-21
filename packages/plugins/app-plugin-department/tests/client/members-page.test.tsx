@@ -63,10 +63,47 @@ describe('Departments & members', () => {
       .forEach((hold) => hold.remove()),
   );
 
+  it('switches tabs from the keyboard and keeps focus on the selected tab both ways', async () => {
+    await renderDepartmentPage(`${MEMBERS}?assignment=unassigned`);
+    await rowOf('Yael Boyd');
+    const members = screen.getByRole('tab', {
+      name: 'Departments & members',
+      selected: true,
+    });
+    // Opening the page leaves focus alone.
+    expect(document.activeElement).not.toBe(members);
+    members.focus();
+    await userEvent.keyboard('{ArrowRight}{Enter}');
+    expect(await screen.findByLabelText('Search job titles')).toBeTruthy();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('tab', { name: 'Job titles', selected: true }),
+      ),
+    );
+
+    await userEvent.keyboard('{ArrowLeft}{Enter}');
+    // Back on the members page without the filter the earlier address carried.
+    await waitFor(() => expect(screen.getByText('People: 60')).toBeTruthy());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('tab', {
+          name: 'Departments & members',
+          selected: true,
+        }),
+      ),
+    );
+  });
+
   it('lists everyone with the three counts, filters the unassigned and narrows to a department', async () => {
     await renderDepartmentPage(MEMBERS);
     await rowOf('Avery Collins');
-    expect(screen.getByRole('link', { name: 'Job titles' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Job titles' })).toBeTruthy();
+    expect(
+      screen.getByRole('tab', {
+        name: 'Departments & members',
+        selected: true,
+      }),
+    ).toBeTruthy();
     const riley = await rowOf('Riley Parker');
     // Several assignments are listed in one row, the primary first.
     expect(within(riley).getByText('Operations/Legal Affairs')).toBeTruthy();
@@ -833,7 +870,7 @@ describe('Departments & members', () => {
       await renderDepartmentPage(path, { membersPath: path, embedded: true });
       await rowOf('Avery Collins');
       // The module's tabs belong to System settings, not to the application's page.
-      expect(screen.queryByRole('link', { name: 'Job titles' })).toBeNull();
+      expect(screen.queryByRole('tab', { name: 'Job titles' })).toBeNull();
       await userEvent.click(
         screen.getByRole('button', { name: 'Add members' }),
       );
@@ -1397,7 +1434,7 @@ describe('Departments & members', () => {
         screen.getByText('Add the first department, then add people to it.'),
       ).toBeTruthy();
       // The header and the tabs stay; the tree, the filters and the member list give way to the box.
-      expect(screen.getByRole('link', { name: 'Job titles' })).toBeTruthy();
+      expect(screen.getByRole('tab', { name: 'Job titles' })).toBeTruthy();
       expect(screen.queryByRole('tree')).toBeNull();
       expect(screen.queryByRole('table')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Add members' })).toBeNull();

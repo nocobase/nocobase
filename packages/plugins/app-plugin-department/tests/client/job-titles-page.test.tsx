@@ -359,7 +359,7 @@ describe('Job titles', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Add job title' }),
       );
-      const name = await screen.findByLabelText(/Job title/);
+      const name = await screen.findByRole('textbox', { name: /Job title/ });
       await userEvent.type(name, 'Treasurer');
       await userEvent.click(
         within(name.closest<HTMLElement>('[role=dialog]')!).getByRole(
@@ -387,7 +387,7 @@ describe('Job titles', () => {
       await userEvent.click(
         screen.getByRole('button', { name: 'Add job title' }),
       );
-      const name = await screen.findByLabelText(/Job title/);
+      const name = await screen.findByRole('textbox', { name: /Job title/ });
       await userEvent.type(name, 'Treasurer');
       await userEvent.click(
         within(name.closest<HTMLElement>('[role=dialog]')!).getByRole(
