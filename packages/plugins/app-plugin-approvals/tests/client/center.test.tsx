@@ -24,10 +24,14 @@ import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  ApprovalSlotContext,
   ApprovalTaskBoxView,
   registerApprovalActionButton,
+  useApprovalSlots,
   type ApprovalTaskBoxViewProps,
+  type DocumentDetailActionProps,
 } from '../../client/index.js';
+import { DropdownMenuItem } from '../../client/components/ui/dropdown-menu.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
 import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
 import ApprovalTasksPage from '../../client/pages/center/tasks.js';
@@ -36,11 +40,6 @@ import { CENTER_BOXES, CENTER_ROUTE_ID } from '../../client/paths.js';
 import { DOCUMENT_QUERY_KEY } from '../../client/pages/center/shared.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
-import {
-  ApprovalSlotContext,
-  useApprovalSlots,
-  type DocumentDetailActionProps,
-} from '../../client/index.js';
 import { document, summary, task } from './center-fixtures.js';
 
 /** Where the router is, and the browser's back button. */
@@ -1847,7 +1846,10 @@ describe('document header actions', () => {
   function HeaderAction({ document }: DocumentDetailActionProps): ReactElement {
     return <button type='button'>Print {document.id}</button>;
   }
-  function WithHeaderAction({
+  function DetailAction(): ReactElement {
+    return <DropdownMenuItem>Export records</DropdownMenuItem>;
+  }
+  function WithActions({
     children,
   }: {
     readonly children: ReactElement;
@@ -1855,26 +1857,29 @@ describe('document header actions', () => {
     const base = useApprovalSlots();
     return (
       <ApprovalSlotContext.Provider
-        value={{ ...base, documentHeaderActions: [HeaderAction] }}
+        value={{
+          ...base,
+          documentHeaderActions: [HeaderAction],
+          documentDetailActions: [DetailAction],
+        }}
       >
         {children}
       </ApprovalSlotContext.Provider>
     );
   }
-
-  it('shows an extension\'s header control beside the more-actions menu once the document is submitted', async () => {
+  function renderDocument(shown: ReturnType<typeof document>): void {
     renderWithApp(
-      <WithHeaderAction>
+      <WithActions>
         <Routes>
           <Route path='/approvals/:id' element={<ApprovalDocumentPage />} />
         </Routes>
-      </WithHeaderAction>,
+      </WithActions>,
       {
         route: '/approvals/7',
         namespace: PACKAGE_NAME,
         plugins: [approvalFlows()],
         fetch: answerApi((call) => {
-          if (call.path.endsWith('/documents/7')) return { data: document() };
+          if (call.path.endsWith('/documents/7')) return { data: shown };
           if (call.path.endsWith('/documents/7/events'))
             return { data: [], meta: {} };
           return Response.json({}, { status: 404 });
@@ -1890,7 +1895,22 @@ describe('document header actions', () => {
         },
       },
     );
+  }
+
+  it("shows an extension's header control beside the more-actions menu once the document is submitted", async () => {
+    renderDocument(document());
     const control = await screen.findByRole('button', { name: 'Print 7' });
     expect(control.closest('header')).not.toBeNull();
+    // The detail actions keep their place in the more-actions menu.
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Export records' }),
+    ).toBeTruthy();
+  });
+
+  it('leaves the header control out while the document has no run', async () => {
+    renderDocument(document({ run: null }));
+    await screen.findByText('#7');
+    expect(screen.queryByRole('button', { name: 'Print 7' })).toBeNull();
   });
 });
