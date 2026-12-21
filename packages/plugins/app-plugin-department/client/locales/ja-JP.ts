@@ -100,6 +100,9 @@ const jaJP: DepartmentClientResource = {
     collapse: '{{name}} を折りたたむ',
   },
   search: {
+    noMatchTitle: '一致する部門またはメンバーはありません',
+    noMatchHint: '現在のメンバー範囲は変わりません。',
+    clear: '検索をクリア',
     placeholder: '部門、氏名、ユーザー名で検索',
     departments: '部門',
     people: 'メンバー',
@@ -187,6 +190,8 @@ const jaJP: DepartmentClientResource = {
     membersFailed: 'この部門のメンバーを読み込めませんでした',
   },
   addMembers: {
+    defaultDepartmentHint:
+      '現在の部門が選択されています。必要に応じて変更できます。',
     title: 'メンバーを追加',
     department: '部門',
     people: 'メンバー',
@@ -219,7 +224,9 @@ const jaJP: DepartmentClientResource = {
     person: 'メンバー',
     departments: '部門',
     addDepartment: '所属部門を追加',
-    noDepartments: 'どの部門にも所属していません。保存すると未所属になります。',
+    noDepartments: 'まだどの部門にも所属していません。',
+    removedAll:
+      'すべての部門を外しました。保存すると、この人は未所属になります。',
     primary: '主所属',
     leader: '責任者',
     departmentOf: '部門 {{name}}',
