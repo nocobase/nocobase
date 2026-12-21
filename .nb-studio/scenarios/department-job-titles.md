@@ -25,6 +25,11 @@ function: Department job titles
     "title": "A reader without department management opens Job titles",
     "expected": "The reader sees every job title and its holders without add, edit, enable or delete actions.",
     "permission": true
+  },
+  {
+    "key": "department-job-titles.empty-tab-switch",
+    "title": "A department manager switches between Departments & members and Job titles before any department or job title exists",
+    "expected": "Each tab shows a loading placeholder and then only its empty box with Add department or Add job title; the member list, Add members, Import from Excel and the job title table never appear in between."
   }
 ]
 ```

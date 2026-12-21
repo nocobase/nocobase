@@ -57,21 +57,22 @@ Ordinary internal workspace packages can share code without plugin registration.
 
 NocoBase packages may publish Skills under `.agents/skills/`. Current application templates run `pnpm nocobase skills sync` automatically through `postinstall`; run it manually if install scripts were disabled or that directory is missing or stale. Confirm that the package is a direct `@nocobase/*` dependency or a registered plugin before relying on its Skill. The common capability mappings are:
 
-| The requirement sounds like                                    | Read the Skill for                                      |
-| -------------------------------------------------------------- | ------------------------------------------------------- |
-| Email, SMS, IM, or in-app messages                             | `@nocobase/app-plugin-notification`                     |
-| Setting up built-in channels: email, SMS, Feishu, DingTalk     | `@nocobase/app-plugin-notification-providers`           |
-| Verification codes, phone binding, step-up confirmation        | `@nocobase/app-plugin-verification` (install on demand) |
-| Knowledge bases, document spaces, search and document review   | `@nocobase/app-plugin-knowledge`                        |
-| Roles, permissions, per-user or per-record access              | `@nocobase/app-plugin-authorization`                    |
-| Sign-in, registration, account policy, sessions                | `@nocobase/app-plugin-authentication`                   |
-| File upload and metadata through Repository                    | `@nocobase/app-plugin-file`                             |
-| File storage, disk configuration, or custom drivers            | `@nocobase/drive`                                       |
-| Translated text and language switching                         | `@nocobase/app-plugin-i18n`                             |
-| User administration and application-owned role assignment      | `@nocobase/app-plugin-users`                            |
-| Departments, members, job titles and record scopes             | `@nocobase/app-plugin-department`                       |
-| Live updates, snapshot recovery and replacing business polling | `@nocobase/realtime` (`nocobase-realtime`)              |
-| Reading or writing data, schema changes, migrations            | `@nocobase/db`                                          |
+| The requirement sounds like                                    | Read the Skill for                                             |
+| -------------------------------------------------------------- | -------------------------------------------------------------- |
+| Email, SMS, IM, or in-app messages                             | `@nocobase/app-plugin-notification`                            |
+| Setting up built-in channels: email, SMS, Feishu, DingTalk     | `@nocobase/app-plugin-notification-providers`                  |
+| Two-way mailboxes, Gmail/Microsoft 365/IMAP sync, team mail    | `@nocobase/app-plugin-mail` (preinstalled; register on demand) |
+| Verification codes, phone binding, step-up confirmation        | `@nocobase/app-plugin-verification` (install on demand)        |
+| Knowledge bases, document spaces, search and document review   | `@nocobase/app-plugin-knowledge`                               |
+| Roles, permissions, per-user or per-record access              | `@nocobase/app-plugin-authorization`                           |
+| Sign-in, registration, account policy, sessions                | `@nocobase/app-plugin-authentication`                          |
+| File upload and metadata through Repository                    | `@nocobase/app-plugin-file`                                    |
+| File storage, disk configuration, or custom drivers            | `@nocobase/drive`                                              |
+| Translated text and language switching                         | `@nocobase/app-plugin-i18n`                                    |
+| User administration and application-owned role assignment      | `@nocobase/app-plugin-users`                                   |
+| Departments, members, job titles and record scopes             | `@nocobase/app-plugin-department`                              |
+| Live updates, snapshot recovery and replacing business polling | `@nocobase/realtime` (`nocobase-realtime`)                     |
+| Reading or writing data, schema changes, migrations            | `@nocobase/db`                                                 |
 
 Read the relevant Skill before writing the feature, but treat this table as a map rather than an installed-package list. Implementing a permission system, a notification sender, or a scheduler by hand when a registered plugin provides one is the most expensive mistake available here.
 
