@@ -1177,6 +1177,17 @@ function DocumentView({
           {!mobile ? (
             <ActionButtons buttons={headerButtons} busy={busy} onRun={run} />
           ) : null}
+          {document.run &&
+            approvalClientSlots.documentHeaderActions.map((Action) => (
+              <Action
+                document={document}
+                loadAllEvents={loadAllEvents}
+                busy={busy}
+                setBusy={setBusy}
+                toast={(title) => toaster.show({ type: 'error', title })}
+                key={Action.displayName || Action.name}
+              />
+            ))}
           <DropdownMenu>
             <DropdownMenuTrigger
               render={

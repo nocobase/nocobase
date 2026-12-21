@@ -36,6 +36,11 @@ import { CENTER_BOXES, CENTER_ROUTE_ID } from '../../client/paths.js';
 import { DOCUMENT_QUERY_KEY } from '../../client/pages/center/shared.js';
 import approvalFlows from '../../client/plugin.js';
 import { PACKAGE_NAME } from '../../shared/names.js';
+import {
+  ApprovalSlotContext,
+  useApprovalSlots,
+  type DocumentDetailActionProps,
+} from '../../client/index.js';
 import { document, summary, task } from './center-fixtures.js';
 
 /** Where the router is, and the browser's back button. */
@@ -1837,3 +1842,55 @@ describe('on a phone', () => {
 });
 
 const document_ = (): Document => globalThis.document;
+
+describe('document header actions', () => {
+  function HeaderAction({ document }: DocumentDetailActionProps): ReactElement {
+    return <button type='button'>Print {document.id}</button>;
+  }
+  function WithHeaderAction({
+    children,
+  }: {
+    readonly children: ReactElement;
+  }): ReactElement {
+    const base = useApprovalSlots();
+    return (
+      <ApprovalSlotContext.Provider
+        value={{ ...base, documentHeaderActions: [HeaderAction] }}
+      >
+        {children}
+      </ApprovalSlotContext.Provider>
+    );
+  }
+
+  it('shows an extension\'s header control beside the more-actions menu once the document is submitted', async () => {
+    renderWithApp(
+      <WithHeaderAction>
+        <Routes>
+          <Route path='/approvals/:id' element={<ApprovalDocumentPage />} />
+        </Routes>
+      </WithHeaderAction>,
+      {
+        route: '/approvals/7',
+        namespace: PACKAGE_NAME,
+        plugins: [approvalFlows()],
+        fetch: answerApi((call) => {
+          if (call.path.endsWith('/documents/7')) return { data: document() };
+          if (call.path.endsWith('/documents/7/events'))
+            return { data: [], meta: {} };
+          return Response.json({}, { status: 404 });
+        }),
+        services: (app) => {
+          const realtime = app.container.resolve(realtimeClientToken);
+          vi.spyOn(realtime, 'watch').mockImplementation(() => ({
+            state: 'subscribed',
+            error: undefined,
+            retry: () => {},
+            close: () => {},
+          }));
+        },
+      },
+    );
+    const control = await screen.findByRole('button', { name: 'Print 7' });
+    expect(control.closest('header')).not.toBeNull();
+  });
+});
