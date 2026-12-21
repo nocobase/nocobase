@@ -72,7 +72,7 @@ export function AppSidebarFooter(): ReactElement | null {
     ? `${brandPartnership} · ${editionLabel}`
     : brandPartnership;
   const buildReliableSystems = t('shell.buildReliableSystems', {
-    defaultValue: 'Build reliable business systems',
+    defaultValue: 'Build with AI. Build on NocoBase.',
   });
   const partnership = (
     <Trans
