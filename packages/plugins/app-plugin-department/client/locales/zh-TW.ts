@@ -97,6 +97,9 @@ const zhTW: DepartmentClientResource = {
     collapse: '收起 {{name}}',
   },
   search: {
+    noMatchTitle: '沒有符合的部門或人員',
+    noMatchHint: '目前成員範圍保持不變。',
+    clear: '清除搜尋',
     placeholder: '搜尋部門、姓名或帳號',
     departments: '部門',
     people: '人員',
@@ -179,6 +182,7 @@ const zhTW: DepartmentClientResource = {
     membersFailed: '本部門成員載入失敗',
   },
   addMembers: {
+    defaultDepartmentHint: '已預設選取目前部門，可依需要修改。',
     title: '新增成員',
     department: '部門',
     people: '人員',
@@ -210,7 +214,8 @@ const zhTW: DepartmentClientResource = {
     person: '人員',
     departments: '部門',
     addDepartment: '新增所屬部門',
-    noDepartments: '不在任何部門。儲存後此人變為未分配。',
+    noDepartments: '尚未加入任何部門。',
+    removedAll: '已移除全部部門，儲存後此人將變為未分配。',
     primary: '主部門',
     leader: '負責人',
     departmentOf: '部門 {{name}}',

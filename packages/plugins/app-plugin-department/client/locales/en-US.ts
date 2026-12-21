@@ -79,6 +79,9 @@ const pages = {
     collapse: 'Collapse {{name}}',
   },
   search: {
+    noMatchTitle: 'No matching departments or people',
+    noMatchHint: 'The current member scope remains unchanged.',
+    clear: 'Clear search',
     placeholder: 'Search departments, names or usernames',
     departments: 'Departments',
     people: 'People',
@@ -131,7 +134,7 @@ const pages = {
     noParent: 'No parent department',
     leaders: 'Heads',
     leadersHint:
-      'A department can have several heads. Choosing someone outside the department adds them to it when you save.',
+      'Multiple leaders are supported. People outside the department will join it when you save.',
     leaderOutsideHint:
       'Heads outside this department will be added to it when you save',
     pickerDisabledSelf: 'Cannot choose this department or its sub-departments',
@@ -166,11 +169,13 @@ const pages = {
     membersFailed: 'The members of this department could not be loaded',
   },
   addMembers: {
+    defaultDepartmentHint:
+      'Pre-selected from the current department. You can change it anytime.',
     title: 'Add members',
     department: 'Department',
     people: 'People',
     peoplePlaceholder: 'Choose people; you can pick several…',
-    hint: 'After choosing, set each person’s job title and whether they are a head below.',
+    hint: 'Set a job title for each person and mark department leaders below.',
     rows: 'People to add',
     jobTitleOf: 'Job title of {{name}}',
     leaderOf: '{{name}} is a head',
@@ -198,8 +203,9 @@ const pages = {
     person: 'Person',
     departments: 'Departments',
     addDepartment: 'Add department',
-    noDepartments:
-      'Not in any department. Saving leaves the person unassigned.',
+    noDepartments: 'Not assigned to any department yet.',
+    removedAll:
+      'All departments removed. This person will become unassigned after saving.',
     primary: 'Primary',
     leader: 'Head',
     departmentOf: 'Department {{name}}',
@@ -251,7 +257,7 @@ const pages = {
     inUse: 'Already used; you can only disable it',
     inUseDetail:
       'This job title is used by current or past assignments and cannot be deleted. Disable it instead',
-    renameHint: 'Renaming this job title updates it for everyone who holds it',
+    renameHint: 'Everyone with this job title will display the new name.',
     deleteConfirm: 'Delete job title "{{name}}"?',
     deleteHint: 'This job title has never been assigned.',
     deleteAction: 'Delete job title',

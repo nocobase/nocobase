@@ -5,6 +5,7 @@ import {
   Building2Icon,
   ChevronDownIcon,
   PlusIcon,
+  UserIcon,
   UserPlusIcon,
   UsersIcon,
   XIcon,
@@ -216,6 +217,30 @@ export function MembersView(): ReactElement {
   const editMember = (row: MemberRow) =>
     open(`users/${encodeURIComponent(row.user.id)}`);
 
+  // What the list shows, named once for the desktop toolbar and the phone's department bar; the pager states the count.
+  const scopeName =
+    selection.kind === 'department'
+      ? (selectedDepartment?.name ?? '')
+      : selection.kind === 'person'
+        ? selection.name
+        : t('tree.allPeople');
+  const ScopeIcon =
+    selection.kind === 'department'
+      ? Building2Icon
+      : selection.kind === 'person'
+        ? UserIcon
+        : UsersIcon;
+  const scope = (
+    <span
+      data-member-scope=''
+      className='flex min-w-0 items-center gap-1.5 text-sm font-semibold'
+      title={department ? index.path(department) || undefined : undefined}
+    >
+      <ScopeIcon className='size-4 shrink-0 text-primary' />
+      <span className='truncate'>{scopeName}</span>
+    </span>
+  );
+
   const filter =
     selection.kind === 'department' ? (
       <label
@@ -239,7 +264,9 @@ export function MembersView(): ReactElement {
       </label>
     ) : selection.kind === 'person' ? (
       <div className='flex items-center gap-2 text-sm'>
-        <span>{t('members.onlyPerson', { name: selection.name })}</span>
+        {mobile ? (
+          <span>{t('members.onlyPerson', { name: selection.name })}</span>
+        ) : null}
         <Button
           variant='ghost'
           size='icon-sm'
@@ -555,18 +582,6 @@ export function MembersView(): ReactElement {
       />
     );
   } else if (mobile) {
-    const barTitle =
-      selection.kind === 'department'
-        ? (selectedDepartment?.name ?? '')
-        : selection.kind === 'person'
-          ? selection.name
-          : t('tree.allPeople');
-    const barCount =
-      selection.kind === 'department'
-        ? selectedDepartment?.headcount
-        : selection.kind === 'all'
-          ? tree.data?.totals.all
-          : undefined;
     layout = (
       <div className='space-y-3'>
         <div className='flex gap-2'>
@@ -577,15 +592,10 @@ export function MembersView(): ReactElement {
             onClick={() => setSheet(true)}
           >
             <span className='flex min-w-0 items-center gap-2'>
-              <UsersIcon className='size-5' />
+              <ScopeIcon className='size-5' />
               <span className='truncate text-base font-semibold'>
-                {barTitle}
+                {scopeName}
               </span>
-              {barCount !== undefined ? (
-                <span className='text-sm font-normal text-muted-foreground'>
-                  {t('tree.headcount', { count: barCount })}
-                </span>
-              ) : null}
             </span>
             <ChevronDownIcon />
           </Button>
@@ -600,6 +610,7 @@ export function MembersView(): ReactElement {
           ) : null}
           {access.manage ? (
             <Button
+              variant='outline'
               className='size-14'
               aria-label={t('department.add')}
               onClick={addDepartment}
@@ -611,7 +622,11 @@ export function MembersView(): ReactElement {
         <DirectorySearchBox value={query} onChange={setQuery} />
         {query.trim() ? (
           <div className='rounded-xl border bg-card p-2'>
-            <DirectorySearchResults query={query} onSelect={select} />
+            <DirectorySearchResults
+              query={query}
+              onSelect={select}
+              onClear={() => setQuery('')}
+            />
           </div>
         ) : (
           <div className='overflow-hidden rounded-xl border bg-card'>
@@ -671,7 +686,7 @@ export function MembersView(): ReactElement {
           <div className='flex items-center justify-between gap-2 border-b px-4 py-3'>
             <h2 className='font-semibold'>{t('tree.title')}</h2>
             {access.manage ? (
-              <Button size='sm' onClick={addDepartment}>
+              <Button variant='outline' size='sm' onClick={addDepartment}>
                 <PlusIcon />
                 {t('department.add')}
               </Button>
@@ -682,7 +697,11 @@ export function MembersView(): ReactElement {
           </div>
           <div className='min-h-0 flex-1 overflow-y-auto px-2 pb-3'>
             {query.trim() ? (
-              <DirectorySearchResults query={query} onSelect={select} />
+              <DirectorySearchResults
+                query={query}
+                onSelect={select}
+                onClear={() => setQuery('')}
+              />
             ) : (
               treeBody
             )}
@@ -693,8 +712,15 @@ export function MembersView(): ReactElement {
           aria-label={t('members.listLabel')}
           className='flex min-w-0 flex-col gap-4'
         >
+          {/* One toolbar row: the current scope, its filter, and the actions on the far side. */}
           <div className='flex flex-wrap items-center justify-between gap-3'>
-            {filter}
+            <div className='flex min-w-0 flex-wrap items-center gap-3'>
+              {scope}
+              {selection.kind === 'department' ? (
+                <span aria-hidden className='h-4 w-px bg-border' />
+              ) : null}
+              {filter}
+            </div>
             <div className='flex flex-wrap items-center gap-2'>
               {toolbarActions}
             </div>
