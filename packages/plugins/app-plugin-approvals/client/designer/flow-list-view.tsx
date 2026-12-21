@@ -21,6 +21,7 @@ import { useApprovalFlowsTranslation } from '../lib/i18n.js';
 import type { PackageText } from '../lib/package-text.js';
 import { recipientSummary, settlementLabel } from '../lib/flow-describe.js';
 import { useApprovalSlots } from '../extensions/slots.js';
+import { useScopeTitle } from '../hooks/use-flow-describers.js';
 import { TypeChip } from '../components/flow-diagram/node-visuals.js';
 import type { FlowRoleMembers } from '../components/flow-diagram/flow-diagram.js';
 import type { ApprovalProblem } from '../../shared/definition.js';
@@ -49,6 +50,7 @@ function PeopleSummary({
   roleTitle: (key: string) => string;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
+  const scopeTitle = useScopeTitle();
   if (step.allUsers)
     return <span className='text-xs'>{t('admin.start.allUsers')}</span>;
   const people = step.users ? step.people : [];
@@ -56,7 +58,7 @@ function PeopleSummary({
   const custom =
     step.scope
       ?.filter((condition) => !['role', 'users'].includes(condition.type))
-      .map((condition) => condition.type) ?? [];
+      .map((condition) => scopeTitle(condition.type) ?? condition.type) ?? [];
   const summary = [
     ...(step.roles.length || people.length || relative || !custom.length
       ? [recipientSummary(t, step.roles, people, relative)]

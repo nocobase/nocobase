@@ -507,7 +507,7 @@ describe('community version page', () => {
     expect(within(after.lead).getByText('Then back to me')).toBeVisible();
   });
 
-  it('names a condition type another plugin registers by its title, on the diagram and in the step’s details', async () => {
+  it('names a condition type another plugin registers by its title, on the diagram, in the step’s details and in the node list', async () => {
     const leaders = {
       ...flow,
       nodes: flow.nodes.map((node) =>
@@ -551,6 +551,10 @@ describe('community version page', () => {
       name: 'General manager',
     });
     expect(within(gm).getByText('Team leaders')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'Node list' }));
+    const list = await screen.findByRole('region', { name: 'Flow' });
+    await within(list).findByRole('button', { name: /General manager/ });
+    expect(within(list).queryByText(/team\.leaders/)).toBeNull();
   });
 
   it('lists the nodes with the ones inside branches', async () => {
