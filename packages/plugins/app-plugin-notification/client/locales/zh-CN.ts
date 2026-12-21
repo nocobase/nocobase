@@ -291,6 +291,7 @@ const zhCN: NotificationResource = {
     yamlCopied: '已复制配置示例。',
     yamlTitle: 'config.yml 示例',
     add: '添加渠道',
+    filters: '筛选渠道',
     search: '搜索渠道',
     allTypes: '全部类型',
     allStatuses: '全部状态',

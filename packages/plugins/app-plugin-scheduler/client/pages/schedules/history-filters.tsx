@@ -6,12 +6,17 @@
 import type { ReactElement } from 'react';
 
 import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '../../components/ui/select.js';
+import { useIsPhone } from '../../hooks/use-is-phone.js';
 import type { ScheduleView } from '../../lib/api.js';
 import { useSchedulerTranslation } from '../../lib/i18n.js';
 import { STATUS_FILTERS } from '../../lib/schedule-state.js';
@@ -75,15 +80,111 @@ export function HistoryFilterBar({
   readonly schedules?: readonly ScheduleView[];
 }): ReactElement {
   const { t } = useSchedulerTranslation();
+  const isPhone = useIsPhone();
   const { state, setState, defaultRange } = filters;
   const changed =
     state.scheduleId !== '' ||
     state.status !== ALL ||
     state.trigger !== ALL ||
     state.range !== defaultRange;
+  const filterCount =
+    (state.scheduleId !== '' ? 1 : 0) +
+    (state.status !== ALL ? 1 : 0) +
+    (state.trigger !== ALL ? 1 : 0);
+  const taskOptions = schedules
+    ? [
+        { value: ALL, label: t('runs.allTasks') },
+        ...schedules.map((schedule) => ({
+          value: schedule.id,
+          label: schedule.title,
+        })),
+      ]
+    : undefined;
+  const statusOptions = [
+    { value: ALL, label: t('runs.allStatuses') },
+    ...STATUS_FILTERS.map((status) => ({
+      value: status,
+      label: t(`status.${status}`),
+    })),
+  ];
+  const triggerOptions = [
+    { value: ALL, label: t('runs.allTriggers') },
+    { value: 'scheduled', label: t('trigger.scheduled') },
+    { value: 'manual', label: t('trigger.manual') },
+  ];
+  const rangeOptions = (Object.keys(HISTORY_RANGES) as HistoryRange[]).map(
+    (range) => ({
+      value: range,
+      label: t(`runs.ranges.${range}`),
+    }),
+  );
+  if (isPhone) {
+    return (
+      <div className='flex items-center gap-2'>
+        <FilterSelect
+          label={t('runs.range')}
+          className='min-w-0 flex-1 font-normal'
+          value={state.range}
+          onChange={(value) => {
+            const { from: _previous, ...rest } = state;
+            setState({ ...rest, ...withRange(value as HistoryRange) });
+          }}
+          options={rangeOptions}
+        />
+        <MobileFilterSheet
+          title={t('page.filters')}
+          count={filterCount}
+          clearLabel={t('page.reset')}
+          onClear={() => setState(initialFilters(defaultRange))}
+        >
+          {taskOptions ? (
+            <MobileFilterField label={t('runs.task')}>
+              <FilterSelect
+                label={t('runs.task')}
+                className='w-full font-normal'
+                value={state.scheduleId || ALL}
+                onChange={(value) =>
+                  setState({ ...state, scheduleId: value === ALL ? '' : value })
+                }
+                options={taskOptions}
+              />
+            </MobileFilterField>
+          ) : null}
+          <MobileFilterField label={t('runs.status')}>
+            <FilterSelect
+              label={t('runs.status')}
+              className='w-full font-normal'
+              value={state.status}
+              onChange={(value) =>
+                setState({
+                  ...state,
+                  status: value as HistoryFilterState['status'],
+                })
+              }
+              options={statusOptions}
+            />
+          </MobileFilterField>
+          <MobileFilterField label={t('runs.trigger')}>
+            <FilterSelect
+              label={t('runs.trigger')}
+              className='w-full font-normal'
+              value={state.trigger}
+              onChange={(value) =>
+                setState({
+                  ...state,
+                  trigger: value as HistoryFilterState['trigger'],
+                })
+              }
+              options={triggerOptions}
+            />
+          </MobileFilterField>
+        </MobileFilterSheet>
+      </div>
+    );
+  }
   return (
     <div className='flex flex-wrap items-center gap-2'>
-      {schedules ? (
+      {taskOptions ? (
         <FilterSelect
           label={t('runs.task')}
           className='max-w-64 font-normal'
@@ -91,13 +192,7 @@ export function HistoryFilterBar({
           onChange={(value) =>
             setState({ ...state, scheduleId: value === ALL ? '' : value })
           }
-          options={[
-            { value: ALL, label: t('runs.allTasks') },
-            ...schedules.map((schedule) => ({
-              value: schedule.id,
-              label: schedule.title,
-            })),
-          ]}
+          options={taskOptions}
         />
       ) : null}
       <FilterSelect
@@ -106,13 +201,7 @@ export function HistoryFilterBar({
         onChange={(value) =>
           setState({ ...state, status: value as HistoryFilterState['status'] })
         }
-        options={[
-          { value: ALL, label: t('runs.allStatuses') },
-          ...STATUS_FILTERS.map((status) => ({
-            value: status,
-            label: t(`status.${status}`),
-          })),
-        ]}
+        options={statusOptions}
       />
       <FilterSelect
         label={t('runs.trigger')}
@@ -123,11 +212,7 @@ export function HistoryFilterBar({
             trigger: value as HistoryFilterState['trigger'],
           })
         }
-        options={[
-          { value: ALL, label: t('runs.allTriggers') },
-          { value: 'scheduled', label: t('trigger.scheduled') },
-          { value: 'manual', label: t('trigger.manual') },
-        ]}
+        options={triggerOptions}
       />
       <FilterSelect
         label={t('runs.range')}
@@ -136,12 +221,7 @@ export function HistoryFilterBar({
           const { from: _previous, ...rest } = state;
           setState({ ...rest, ...withRange(value as HistoryRange) });
         }}
-        options={(Object.keys(HISTORY_RANGES) as HistoryRange[]).map(
-          (range) => ({
-            value: range,
-            label: t(`runs.ranges.${range}`),
-          }),
-        )}
+        options={rangeOptions}
       />
       {changed ? (
         <ResetButton onClick={() => setState(initialFilters(defaultRange))} />

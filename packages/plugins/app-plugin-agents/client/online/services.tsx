@@ -96,8 +96,16 @@ const STATUS_TONE: Readonly<Record<ServiceStatus, Tone>> = {
 };
 const STATUSES: readonly ServiceStatus[] = ['on', 'off', 'noKey', 'noModels'];
 const ALL = '__all';
+const PHONE_ICON =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
 
 import type { PageLayoutComponent } from '../pages/page-layout.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../components/mobile-filter-sheet.js';
+import { RefreshButton } from '../components/refresh-button.js';
+import { useIsPhone } from '../hooks/use-is-phone.js';
 
 /** Load and manage the models displayed in the route layout. */
 export function ModelServicesContent({
@@ -107,6 +115,7 @@ export function ModelServicesContent({
 }): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();
+  const isPhone = useIsPhone();
   const canManage = useCan(actionAccess('agents.services', 'manage')).can;
   const services = useQuery({
     queryKey: agentsKeys.services,
@@ -123,6 +132,8 @@ export function ModelServicesContent({
   const [providerFilter, setProviderFilter] = useState(ALL);
   const [statusFilter, setStatusFilter] = useState(ALL);
   const needle = search.trim().toLowerCase();
+  const filterCount =
+    (providerFilter !== ALL ? 1 : 0) + (statusFilter !== ALL ? 1 : 0);
   const filtered =
     needle !== '' || providerFilter !== ALL || statusFilter !== ALL;
   const matching = sortServices(services.data ?? [], providers).filter(
@@ -162,12 +173,19 @@ export function ModelServicesContent({
       label: t(`services.status.${status}`),
     })),
   ];
-  const addButton = canManage ? (
-    <Button onClick={() => openEditor(null)}>
-      <PlusIcon data-icon='inline-start' />
-      {t('services.add.open')}
-    </Button>
-  ) : null;
+  const addButton = (compact = false) =>
+    canManage ? (
+      <Button
+        className={compact ? PHONE_ICON : undefined}
+        aria-label={compact ? t('services.add.open') : undefined}
+        onClick={() => openEditor(null)}
+      >
+        <PlusIcon data-icon='inline-start' />
+        <span className={compact ? 'max-sm:sr-only' : undefined}>
+          {t('services.add.open')}
+        </span>
+      </Button>
+    ) : null;
 
   let content: ReactElement;
   if (services.isError && !services.data)
@@ -189,70 +207,145 @@ export function ModelServicesContent({
             ? t('services.empty.description')
             : t('services.empty.readOnly')
         }
-        action={addButton}
+        action={addButton(false)}
       />
     );
   else
     content = (
       <div className='flex min-w-0 flex-col gap-3'>
-        <div className='flex flex-wrap items-center gap-2'>
-          <InputGroup className='h-9 w-full sm:w-64'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t('services.search')}
-              aria-label={t('services.search')}
-              data-testid='services-search'
-            />
-          </InputGroup>
-          <Select
-            items={providerItems}
-            value={providerFilter}
-            onValueChange={(value: string | null) =>
-              setProviderFilter(value ?? ALL)
-            }
-          >
-            <SelectTrigger
-              className='h-9 min-w-0 flex-1 sm:w-48 sm:flex-none'
-              aria-label={t('services.filters.provider')}
-              data-testid='services-provider-filter'
+        {isPhone ? (
+          <div className='flex items-center gap-2'>
+            <InputGroup className='h-9 min-w-0 flex-1'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('services.search')}
+                aria-label={t('services.search')}
+                data-testid='services-search'
+              />
+            </InputGroup>
+            <MobileFilterSheet
+              title={t('common.filters')}
+              count={filterCount}
+              clearLabel={t('services.filters.clear')}
+              onClear={() => {
+                setProviderFilter(ALL);
+                setStatusFilter(ALL);
+              }}
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {providerItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            items={statusItems}
-            value={statusFilter}
-            onValueChange={(value: string | null) =>
-              setStatusFilter(value ?? ALL)
-            }
-          >
-            <SelectTrigger
-              className='h-9 min-w-0 flex-1 sm:w-40 sm:flex-none'
-              aria-label={t('services.filters.status')}
-              data-testid='services-status-filter'
+              <MobileFilterField label={t('services.filters.provider')}>
+                <Select
+                  items={providerItems}
+                  value={providerFilter}
+                  onValueChange={(value: string | null) =>
+                    setProviderFilter(value ?? ALL)
+                  }
+                >
+                  <SelectTrigger
+                    className='h-9 w-full'
+                    aria-label={t('services.filters.provider')}
+                    data-testid='services-provider-filter'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {providerItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </MobileFilterField>
+              <MobileFilterField label={t('services.filters.status')}>
+                <Select
+                  items={statusItems}
+                  value={statusFilter}
+                  onValueChange={(value: string | null) =>
+                    setStatusFilter(value ?? ALL)
+                  }
+                >
+                  <SelectTrigger
+                    className='h-9 w-full'
+                    aria-label={t('services.filters.status')}
+                    data-testid='services-status-filter'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {statusItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </MobileFilterField>
+            </MobileFilterSheet>
+          </div>
+        ) : (
+          <div className='flex flex-wrap items-center gap-2'>
+            <InputGroup className='h-9 w-full sm:w-64'>
+              <InputGroupAddon>
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('services.search')}
+                aria-label={t('services.search')}
+                data-testid='services-search'
+              />
+            </InputGroup>
+            <Select
+              items={providerItems}
+              value={providerFilter}
+              onValueChange={(value: string | null) =>
+                setProviderFilter(value ?? ALL)
+              }
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {statusItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+              <SelectTrigger
+                className='h-9 min-w-0 flex-1 sm:w-48 sm:flex-none'
+                aria-label={t('services.filters.provider')}
+                data-testid='services-provider-filter'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {providerItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              items={statusItems}
+              value={statusFilter}
+              onValueChange={(value: string | null) =>
+                setStatusFilter(value ?? ALL)
+              }
+            >
+              <SelectTrigger
+                className='h-9 min-w-0 flex-1 sm:w-40 sm:flex-none'
+                aria-label={t('services.filters.status')}
+                data-testid='services-status-filter'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {statusItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
         {matching.length === 0 ? (
           <div
             className='flex flex-col items-center gap-3 rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
@@ -308,7 +401,15 @@ export function ModelServicesContent({
 
   return (
     <Layout
-      actions={services.data && services.data.length > 0 ? addButton : null}
+      actions={
+        <>
+          {services.data && services.data.length > 0 ? addButton(true) : null}
+          <RefreshButton
+            refreshing={services.isFetching}
+            onRefresh={() => services.refetch()}
+          />
+        </>
+      }
     >
       {content}
       {services.data ? (

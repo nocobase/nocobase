@@ -9,7 +9,7 @@ import { NamespaceScope, useTranslation } from '@nocobase/i18n/client';
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import type { ColumnDef } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
-import { useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -18,6 +18,7 @@ import {
   DataTableColumnHeader,
 } from '#components/data-table';
 import { RecordLink } from '#components/record-link';
+import { RefreshButton } from '#components/refresh-button';
 import { RowActions } from '#components/row-actions';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -29,6 +30,7 @@ import type {
 } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import { useCan } from '../use-can.js';
+import { useAuthorizationPageActions } from './page-actions-context.js';
 import { DataRuleEditor } from './data-rule-editor.js';
 import type { DataRuleKind } from './data-rule-kinds.js';
 import { subjectKey, useSubjectTitles } from './data-rule-subject-titles.js';
@@ -95,6 +97,29 @@ function RuleTable({ kind }: { readonly kind: DataRuleKind }): ReactElement {
   const catalog = useSettingsData<{ data: AuthorizationOptionsResponse }>(
     `authorization/${kind.path}/options`,
   );
+  const reloadRef = useRef(() => {
+    rules.reload();
+    catalog.reload();
+  });
+  useEffect(() => {
+    reloadRef.current = () => {
+      rules.reload();
+      catalog.reload();
+    };
+  });
+  const refreshLabel = t('settings.refresh');
+  const refreshing = rules.loading || catalog.loading;
+  const pageActions = useMemo(
+    () => (
+      <RefreshButton
+        label={refreshLabel}
+        refreshing={refreshing}
+        onRefresh={() => reloadRef.current()}
+      />
+    ),
+    [refreshLabel, refreshing],
+  );
+  useAuthorizationPageActions(pageActions);
   const settingsResource = { type: 'resource', id: kind.settings };
   const createPermission = useCan({
     resource: settingsResource,

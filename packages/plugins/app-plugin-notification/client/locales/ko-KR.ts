@@ -307,6 +307,7 @@ const koKR: LocaleResource<typeof enUS> = {
     yamlCopied: '구성 예시를 복사했습니다.',
     yamlTitle: 'config.yml 예시',
     add: '채널 추가',
+    filters: '채널 필터',
     search: '채널 검색',
     allTypes: '모든 유형',
     allStatuses: '모든 상태',

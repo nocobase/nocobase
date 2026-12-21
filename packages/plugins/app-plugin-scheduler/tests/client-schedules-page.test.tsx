@@ -204,7 +204,7 @@ describe('Schedules page', () => {
     // The task whose code allows it offers a switch and Run now.
     expect(control('Pause “Task b”')?.getAttribute('role')).toBe('switch');
     expect(control('Run “Task b” now')).toBeDefined();
-    expect(control('New task (phase 2)')?.hasAttribute('disabled')).toBe(true);
+    expect(control('New task (phase 2)')).toBeUndefined();
     // Each title opens the task's detail page.
     expect(
       [...document.querySelectorAll('a')].some(

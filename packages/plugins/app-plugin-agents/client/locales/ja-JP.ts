@@ -76,6 +76,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     save: '保存',
   },
   common: {
+    filters: 'フィルター',
     refresh: '更新',
     cancel: 'キャンセル',
     copy: 'コピー',

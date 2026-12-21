@@ -8,7 +8,7 @@ import {
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { Column, ColumnDef } from '@tanstack/react-table';
-import { PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { PlusIcon } from 'lucide-react';
 import {
   useId,
   useMemo,
@@ -771,18 +771,6 @@ export function UsersTable<TUser extends ManagedUser = ManagedUser>({
         filterCount={filterCount ?? table.filterCount}
         renderCard={renderCard}
         getColumnLabel={columnLabel}
-        toolbar={() => (
-          <Button
-            variant='outline'
-            size='icon'
-            aria-label={t('management.refresh')}
-            title={t('management.refresh')}
-            disabled={table.loading}
-            onClick={() => list.reload()}
-          >
-            <RefreshCwIcon className={table.loading ? 'animate-spin' : ''} />
-          </Button>
-        )}
       />
     </>
   );

@@ -21,6 +21,8 @@ import {
 } from 'react-router';
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
+import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
+import { RefreshButton } from '../../components/refresh-button.js';
 import {
   DirectoryEmpty,
   DirectoryLoading,
@@ -179,6 +181,20 @@ export function MembersView(): ReactElement {
     { enabled: access.read },
   );
   const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const refreshLabel = t('common.refresh');
+  const refreshing = tree.loading || members.loading;
+  const headerActions = useMemo(
+    () =>
+      access.read ? (
+        <RefreshButton
+          label={refreshLabel}
+          refreshing={refreshing}
+          onRefresh={reload}
+        />
+      ) : null,
+    [access.read, refreshLabel, refreshing, reload],
+  );
+  useDepartmentFrameActions(headerActions);
   const select = useCallback(
     (next: TreeSelection) => {
       setQuery('');

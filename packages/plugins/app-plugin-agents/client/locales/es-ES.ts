@@ -77,6 +77,7 @@ const esES: LocaleResource<typeof enUS> = {
     save: 'Guardar',
   },
   common: {
+    filters: 'Filtros',
     refresh: 'Actualizar',
     cancel: 'Cancelar',
     copy: 'Copiar',

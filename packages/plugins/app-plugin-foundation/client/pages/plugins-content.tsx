@@ -14,7 +14,12 @@ import { useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 import { FOUNDATION_PACKAGE } from '../../shared/access.js';
 import type { FoundationPackageManager } from '../../shared/plugins.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../components/mobile-filter-sheet.js';
 import { StatusBadge } from '../components/status-badge.js';
+import { useIsPhone } from '../components/use-is-phone.js';
 import { Button } from '../components/ui/button.js';
 import {
   Dialog,
@@ -75,6 +80,55 @@ export function PluginFilters({
   Partial<Pick<PluginCatalogState, 'filtered' | 'clearFilters'>> & {
     t: Translate;
   }): ReactElement {
+  const isPhone = useIsPhone();
+  if (isPhone) {
+    return (
+      <div className='flex items-center gap-2'>
+        <div className='relative min-w-0 flex-1'>
+          <Search
+            aria-hidden='true'
+            className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+          />
+          <Input
+            type='search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('page.search')}
+            aria-label={t('page.search')}
+            className='pl-8'
+          />
+        </div>
+        <MobileFilterSheet
+          title={t('filters.label')}
+          count={filter !== 'all' ? 1 : 0}
+          clearLabel={t('filters.reset')}
+          onClear={clearFilters ?? (() => setFilter('all'))}
+        >
+          <MobileFilterField label={t('filters.label')}>
+            <div
+              role='group'
+              aria-label={t('filters.label')}
+              className='flex flex-col gap-1.5'
+            >
+              {filters.map((key) => (
+                <Button
+                  key={key}
+                  type='button'
+                  variant={filter === key ? 'default' : 'outline'}
+                  aria-pressed={filter === key}
+                  className='w-full justify-between'
+                  onClick={() => setFilter(key)}
+                >
+                  <span>{t(`filters.${key}`)}</span>
+                  <span className='tabular-nums opacity-80'>{counts[key]}</span>
+                </Button>
+              ))}
+            </div>
+          </MobileFilterField>
+        </MobileFilterSheet>
+      </div>
+    );
+  }
   return (
     <div className='flex flex-wrap items-center gap-2'>
       <div className='relative w-full sm:w-72'>

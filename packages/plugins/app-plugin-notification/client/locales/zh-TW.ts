@@ -293,6 +293,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     yamlCopied: '已複製設定範例。',
     yamlTitle: 'config.yml 範例',
     add: '新增管道',
+    filters: '篩選渠道',
     search: '搜尋管道',
     allTypes: '全部類型',
     allStatuses: '全部狀態',

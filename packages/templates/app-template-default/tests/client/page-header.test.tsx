@@ -30,15 +30,23 @@ describe('PageHeader on a phone', () => {
       expect(heading).toHaveTextContent(title);
       expect(heading).toHaveClass('break-words');
       expect(heading).not.toHaveClass('truncate');
-      // The title block keeps at least 12rem, so several actions wrap onto their own row instead of squeezing it.
+      // The title stays on row 1 beside the right-aligned actions while the description spans full width below.
       const titleBlock = heading.parentElement!;
-      expect(titleBlock).toHaveClass('min-w-48', 'flex-1');
+      expect(titleBlock).toHaveClass('min-w-0');
       const header = titleBlock.parentElement!;
-      expect(header).toHaveClass('flex-wrap', 'sm:flex-nowrap');
+      expect(header).toHaveClass('grid', 'grid-cols-[minmax(0,1fr)_auto]');
       const actions = within(header).getByRole('button', {
         name: 'Preview',
       }).parentElement!;
-      expect(actions).toHaveClass('max-w-full', 'flex-wrap');
+      expect(actions).toHaveClass('col-start-2', 'row-start-1', 'justify-end');
+      const description = within(header).getByText(
+        'Track every request from report to repair.',
+      );
+      expect(description).toHaveClass(
+        'col-span-2',
+        'row-start-2',
+        'sm:col-span-1',
+      );
       expect(
         within(actions)
           .getAllByRole('button')

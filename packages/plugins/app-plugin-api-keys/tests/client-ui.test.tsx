@@ -392,7 +392,7 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       screen.getByRole('heading', { level: 1, name: 'API keys' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /Personal keys/i }),
+      screen.getByRole('link', { name: /Personal API keys/i }),
     ).toHaveAttribute('href', '/me/api-keys');
     expect(screen.getByRole('tab', { name: 'System keys' })).toHaveAttribute(
       'aria-selected',

@@ -324,6 +324,7 @@ const deDE: LocaleResource<typeof enUS> = {
     yamlCopied: 'Konfigurationsbeispiel kopiert.',
     yamlTitle: 'Beispiel für config.yml',
     add: 'Kanal hinzufügen',
+    filters: 'Kanäle filtern',
     search: 'Kanäle suchen',
     allTypes: 'Alle Typen',
     allStatuses: 'Alle Status',

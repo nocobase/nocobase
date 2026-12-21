@@ -12,6 +12,11 @@ import {
 import { Link } from 'react-router';
 
 import { DataTable } from '../components/data-table/index.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../components/mobile-filter-sheet.js';
+import { useIsPhone } from '../components/use-is-phone.js';
 import { Alert, AlertDescription } from '../components/ui/alert.js';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
@@ -335,7 +340,13 @@ export function DeliveriesTab({
     event.preventDefault();
     set({ q: search.trim() || undefined });
   };
+  const isPhone = useIsPhone();
   const total = shown?.meta.total ?? shown?.data.length ?? 0;
+  const filterCount =
+    (filter.status ? 1 : 0) +
+    (filter.channel ? 1 : 0) +
+    (filter.kind ? 1 : 0) +
+    (filter.range && filter.range !== '7d' ? 1 : 0);
   const filtered = Boolean(
     filter.status ||
     filter.channel ||
@@ -354,113 +365,16 @@ export function DeliveriesTab({
   };
   return (
     <div className='min-w-0 space-y-4'>
-      <div
-        role='toolbar'
-        aria-label={t('deliveries.filters')}
-        className='space-y-3'
-      >
-        <Tabs
-          className='min-w-0'
-          value={filter.status ?? ALL}
-          onValueChange={(next) =>
-            set({
-              status:
-                next === ALL
-                  ? undefined
-                  : (next as NotificationDeliveryOutcome),
-            })
-          }
+      {isPhone ? (
+        <div
+          role='toolbar'
+          aria-label={t('deliveries.filters')}
+          className='flex items-center gap-2'
         >
-          <div className='max-w-full overflow-x-auto'>
-            <TabsList aria-label={t('deliveries.outcome')}>
-              <TabsTrigger className='flex-none px-2.5' value={ALL}>
-                {t('deliveries.all')}
-              </TabsTrigger>
-              {OUTCOMES.map((outcome) => (
-                <TabsTrigger
-                  className='flex-none px-2.5'
-                  key={outcome}
-                  value={outcome}
-                >
-                  {t(`deliveries.outcomes.${outcome}`)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
-        <div className='flex flex-wrap items-center gap-2'>
-          <Select
-            value={channelValue}
-            onValueChange={(value) =>
-              set({ channel: !value || value === 'all' ? undefined : value })
-            }
-          >
-            <SelectTrigger
-              aria-label={t('deliveries.channel')}
-              className='w-full sm:w-auto sm:min-w-44'
-            >
-              <SelectValue>
-                {channelValue === 'all'
-                  ? t('deliveries.allChannels')
-                  : channelValue}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>{t('deliveries.allChannels')}</SelectItem>
-              {channels.map((channel) => (
-                <SelectItem key={channel.name} value={channel.name}>
-                  {display.typeName(channel)} · {channel.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={kindValue}
-            onValueChange={(value) =>
-              set({ kind: !value || value === 'all' ? undefined : value })
-            }
-          >
-            <SelectTrigger
-              aria-label={t('deliveries.kind')}
-              className='w-full sm:w-auto sm:min-w-40'
-            >
-              <SelectValue>
-                {kindValue === 'all'
-                  ? t('deliveries.allKinds')
-                  : kindName(kindValue)}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>{t('deliveries.allKinds')}</SelectItem>
-              {kinds.map((kind) => (
-                <SelectItem key={kind.id} value={kind.id}>
-                  {text(kind.name)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={range}
-            onValueChange={(value) => set({ range: value ?? undefined })}
-          >
-            <SelectTrigger
-              aria-label={t('deliveries.time')}
-              className='w-full sm:w-auto'
-            >
-              <SelectValue>{t(`deliveries.ranges.${range}`)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {RANGES.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {t(`deliveries.ranges.${value}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <form
             role='search'
             onSubmit={submitSearch}
-            className='relative w-full sm:w-auto sm:min-w-72 sm:flex-1 lg:max-w-md'
+            className='relative min-w-0 flex-1'
           >
             <SearchIcon
               aria-hidden
@@ -494,19 +408,286 @@ export function DeliveriesTab({
               </Button>
             ) : null}
           </form>
-          {filtered ? (
-            <Button
-              variant='ghost'
-              onClick={() => {
-                setSearch('');
-                onFilterChange({});
-              }}
-            >
-              {t('deliveries.clearFilters')}
-            </Button>
-          ) : null}
+          <MobileFilterSheet
+            title={t('deliveries.filters')}
+            count={filterCount}
+            clearLabel={t('deliveries.clearFilters')}
+            onClear={() => {
+              setSearch('');
+              onFilterChange({});
+            }}
+          >
+            <MobileFilterField label={t('deliveries.outcome')}>
+              <Select
+                value={filter.status ?? ALL}
+                onValueChange={(next) =>
+                  set({
+                    status:
+                      !next || next === ALL
+                        ? undefined
+                        : (next as NotificationDeliveryOutcome),
+                  })
+                }
+              >
+                <SelectTrigger
+                  aria-label={t('deliveries.outcome')}
+                  className='w-full'
+                >
+                  <SelectValue>
+                    {filter.status
+                      ? t(`deliveries.outcomes.${filter.status}`)
+                      : t('deliveries.all')}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL}>{t('deliveries.all')}</SelectItem>
+                  {OUTCOMES.map((outcome) => (
+                    <SelectItem key={outcome} value={outcome}>
+                      {t(`deliveries.outcomes.${outcome}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </MobileFilterField>
+            <MobileFilterField label={t('deliveries.channel')}>
+              <Select
+                value={channelValue}
+                onValueChange={(value) =>
+                  set({
+                    channel: !value || value === 'all' ? undefined : value,
+                  })
+                }
+              >
+                <SelectTrigger
+                  aria-label={t('deliveries.channel')}
+                  className='w-full'
+                >
+                  <SelectValue>
+                    {channelValue === 'all'
+                      ? t('deliveries.allChannels')
+                      : channelValue}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>
+                    {t('deliveries.allChannels')}
+                  </SelectItem>
+                  {channels.map((channel) => (
+                    <SelectItem key={channel.name} value={channel.name}>
+                      {display.typeName(channel)} · {channel.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </MobileFilterField>
+            <MobileFilterField label={t('deliveries.kind')}>
+              <Select
+                value={kindValue}
+                onValueChange={(value) =>
+                  set({ kind: !value || value === 'all' ? undefined : value })
+                }
+              >
+                <SelectTrigger
+                  aria-label={t('deliveries.kind')}
+                  className='w-full'
+                >
+                  <SelectValue>
+                    {kindValue === 'all'
+                      ? t('deliveries.allKinds')
+                      : kindName(kindValue)}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='all'>
+                    {t('deliveries.allKinds')}
+                  </SelectItem>
+                  {kinds.map((kind) => (
+                    <SelectItem key={kind.id} value={kind.id}>
+                      {text(kind.name)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </MobileFilterField>
+            <MobileFilterField label={t('deliveries.time')}>
+              <Select
+                value={range}
+                onValueChange={(value) => set({ range: value ?? undefined })}
+              >
+                <SelectTrigger
+                  aria-label={t('deliveries.time')}
+                  className='w-full'
+                >
+                  <SelectValue>{t(`deliveries.ranges.${range}`)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {RANGES.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`deliveries.ranges.${value}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </MobileFilterField>
+          </MobileFilterSheet>
         </div>
-      </div>
+      ) : (
+        <div
+          role='toolbar'
+          aria-label={t('deliveries.filters')}
+          className='space-y-3'
+        >
+          <Tabs
+            className='min-w-0'
+            value={filter.status ?? ALL}
+            onValueChange={(next) =>
+              set({
+                status:
+                  next === ALL
+                    ? undefined
+                    : (next as NotificationDeliveryOutcome),
+              })
+            }
+          >
+            <div className='max-w-full overflow-x-auto'>
+              <TabsList aria-label={t('deliveries.outcome')}>
+                <TabsTrigger className='flex-none px-2.5' value={ALL}>
+                  {t('deliveries.all')}
+                </TabsTrigger>
+                {OUTCOMES.map((outcome) => (
+                  <TabsTrigger
+                    className='flex-none px-2.5'
+                    key={outcome}
+                    value={outcome}
+                  >
+                    {t(`deliveries.outcomes.${outcome}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+          </Tabs>
+          <div className='flex flex-wrap items-center gap-2'>
+            <Select
+              value={channelValue}
+              onValueChange={(value) =>
+                set({ channel: !value || value === 'all' ? undefined : value })
+              }
+            >
+              <SelectTrigger
+                aria-label={t('deliveries.channel')}
+                className='w-full sm:w-auto sm:min-w-44'
+              >
+                <SelectValue>
+                  {channelValue === 'all'
+                    ? t('deliveries.allChannels')
+                    : channelValue}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='all'>
+                  {t('deliveries.allChannels')}
+                </SelectItem>
+                {channels.map((channel) => (
+                  <SelectItem key={channel.name} value={channel.name}>
+                    {display.typeName(channel)} · {channel.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={kindValue}
+              onValueChange={(value) =>
+                set({ kind: !value || value === 'all' ? undefined : value })
+              }
+            >
+              <SelectTrigger
+                aria-label={t('deliveries.kind')}
+                className='w-full sm:w-auto sm:min-w-40'
+              >
+                <SelectValue>
+                  {kindValue === 'all'
+                    ? t('deliveries.allKinds')
+                    : kindName(kindValue)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='all'>{t('deliveries.allKinds')}</SelectItem>
+                {kinds.map((kind) => (
+                  <SelectItem key={kind.id} value={kind.id}>
+                    {text(kind.name)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select
+              value={range}
+              onValueChange={(value) => set({ range: value ?? undefined })}
+            >
+              <SelectTrigger
+                aria-label={t('deliveries.time')}
+                className='w-full sm:w-auto'
+              >
+                <SelectValue>{t(`deliveries.ranges.${range}`)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {RANGES.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {t(`deliveries.ranges.${value}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <form
+              role='search'
+              onSubmit={submitSearch}
+              className='relative w-full sm:w-auto sm:min-w-72 sm:flex-1 lg:max-w-md'
+            >
+              <SearchIcon
+                aria-hidden
+                className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+              />
+              <Input
+                className='pr-8 pl-8'
+                aria-label={t('deliveries.search')}
+                placeholder={t('deliveries.search')}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onBlur={() => {
+                  if ((filter.q ?? '') !== search.trim())
+                    set({ q: search.trim() || undefined });
+                }}
+              />
+              {search ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  className='absolute top-1/2 right-1.5 -translate-y-1/2'
+                  aria-label={t('deliveries.clearSearch')}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => {
+                    setSearch('');
+                    set({ q: undefined });
+                  }}
+                >
+                  <XIcon />
+                </Button>
+              ) : null}
+            </form>
+            {filtered ? (
+              <Button
+                variant='ghost'
+                onClick={() => {
+                  setSearch('');
+                  onFilterChange({});
+                }}
+              >
+                {t('deliveries.clearFilters')}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      )}
       {!shown ? (
         loaded.state === 'error' ? (
           <LoadState loaded={loaded} onRetry={reload} />

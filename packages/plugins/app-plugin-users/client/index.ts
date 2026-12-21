@@ -39,6 +39,7 @@ export {
   type UsersListSearch,
   type UsersListTable,
 } from './pages/users/use-users-list.js';
+export { RefreshButton } from './components/refresh-button.js';
 export {
   NewUserButton,
   UserActions,

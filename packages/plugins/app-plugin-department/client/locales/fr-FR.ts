@@ -56,6 +56,7 @@ const frFR: DepartmentClientResource = {
     close: 'Fermer',
   },
   common: {
+    refresh: 'Actualiser',
     save: 'Enregistrer',
     cancel: 'Annuler',
     confirm: 'Confirmer',

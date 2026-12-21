@@ -316,6 +316,7 @@ const viVN: LocaleResource<typeof enUS> = {
     yamlCopied: 'Đã sao chép ví dụ cấu hình.',
     yamlTitle: 'Ví dụ config.yml',
     add: 'Thêm kênh',
+    filters: 'Lọc kênh',
     search: 'Tìm kênh',
     allTypes: 'Tất cả loại',
     allStatuses: 'Tất cả trạng thái',

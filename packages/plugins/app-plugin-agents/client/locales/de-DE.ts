@@ -79,6 +79,7 @@ const deDE: LocaleResource<typeof enUS> = {
     save: 'Speichern',
   },
   common: {
+    filters: 'Filter',
     refresh: 'Aktualisieren',
     cancel: 'Abbrechen',
     copy: 'Kopieren',

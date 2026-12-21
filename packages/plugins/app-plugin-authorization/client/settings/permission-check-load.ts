@@ -16,6 +16,7 @@ import {
 export interface Loaded<T> {
   readonly data: T | undefined;
   readonly error: unknown;
+  readonly loading: boolean;
   readonly retry: () => void;
 }
 
@@ -52,7 +53,12 @@ export function useLoad<T>(load: (() => Promise<T>) | undefined): Loaded<T> {
     state && state.load === load && state.attempt === attempt
       ? state
       : undefined;
-  return { data: current?.data, error: current?.error, retry };
+  return {
+    data: current?.data,
+    error: current?.error,
+    loading: Boolean(load) && current === undefined,
+    retry,
+  };
 }
 
 /** The operator names of the filter editor, for a scope's conditions in one line. */

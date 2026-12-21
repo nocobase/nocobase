@@ -84,6 +84,7 @@ const pages = {
     save: 'Save',
   },
   common: {
+    filters: 'Filters',
     refresh: 'Refresh',
     cancel: 'Cancel',
     copy: 'Copy',

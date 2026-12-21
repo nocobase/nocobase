@@ -13,6 +13,7 @@ const enUS = {
     retry: 'Retry',
     reset: 'Reset',
     refresh: 'Refresh',
+    filters: 'Filters',
     newTask: 'New task (phase 2)',
     newTaskHint: 'Creating tasks on this page comes in a later release.',
     close: 'Close',

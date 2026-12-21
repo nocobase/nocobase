@@ -55,6 +55,7 @@ const idID: DepartmentClientResource = {
     close: 'Tutup',
   },
   common: {
+    refresh: 'Muat ulang',
     save: 'Simpan',
     cancel: 'Batal',
     confirm: 'Konfirmasi',

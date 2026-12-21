@@ -77,6 +77,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     save: 'Сохранить',
   },
   common: {
+    filters: 'Фильтры',
     refresh: 'Обновить',
     cancel: 'Отмена',
     copy: 'Копировать',

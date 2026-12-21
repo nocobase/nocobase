@@ -320,6 +320,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     yamlCopied: 'Exemplo de configuração copiado.',
     yamlTitle: 'Exemplo de config.yml',
     add: 'Adicionar canal',
+    filters: 'Filtrar canais',
     search: 'Pesquisar canais',
     allTypes: 'Todos os tipos',
     allStatuses: 'Todos os status',

@@ -8,6 +8,7 @@ import { RoleDialog } from '@nocobase/app-plugin-authorization/client/role-dialo
 import { cn } from 'cn';
 import {
   AuthorizationPage,
+  RefreshButton,
   ROLES_TAB,
 } from '@nocobase/app-plugin-authorization/client/page-frame';
 import { Badge } from '#components/ui/badge';
@@ -92,6 +93,13 @@ export default function RolesPage(): ReactElement {
     <AuthorizationPage
       tab={ROLES_TAB}
       description={t('settings.rolesDescription')}
+      actions={
+        <RefreshButton
+          label={t('settings.refresh')}
+          refreshing={request.loading}
+          onRefresh={request.reload}
+        />
+      }
     >
       <div className='grid min-w-0 rounded-lg border bg-card text-card-foreground lg:grid-cols-[16rem_minmax(0,1fr)]'>
         {/* On a phone the roles are a select above the editor, so the permissions stay in view; the search, loading,

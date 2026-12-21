@@ -13,6 +13,7 @@ const esES: SchedulerResource = {
     retry: 'Reintentar',
     reset: 'Restablecer',
     refresh: 'Actualizar',
+    filters: 'Filtros',
     newTask: 'Nueva tarea (fase 2)',
     newTaskHint:
       'Crear tareas en esta página llegará en una versión posterior.',

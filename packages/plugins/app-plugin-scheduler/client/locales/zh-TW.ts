@@ -13,6 +13,7 @@ const zhTW: SchedulerResource = {
     retry: '重試',
     reset: '重設',
     refresh: '重新整理',
+    filters: '篩選',
     newTask: '新增任務（二期）',
     newTaskHint: '在本頁新增任務將於後續版本提供。',
     close: '關閉',

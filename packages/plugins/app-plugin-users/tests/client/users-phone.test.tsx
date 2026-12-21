@@ -90,7 +90,10 @@ it('shows users as cards on a phone, with Sort and the filters on the search row
     bar.queryByRole('combobox', { name: enUS.management.status }),
   ).not.toBeInTheDocument();
   expect(
-    bar.getByRole('button', { name: enUS.management.refresh }),
+    bar.queryByRole('button', { name: enUS.management.refresh }),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: enUS.management.refresh }),
   ).toBeVisible();
   await user.click(bar.getByRole('button', { name: 'Sort' }));
   expect(

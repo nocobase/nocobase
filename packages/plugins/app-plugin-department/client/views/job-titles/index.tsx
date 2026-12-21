@@ -6,7 +6,13 @@ import {
   PlusIcon,
   SearchIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   Outlet,
   useLocation,
@@ -15,6 +21,12 @@ import {
 } from 'react-router';
 
 import { LoadingRows, NoAccess } from '../../components/department-frame.js';
+import { useDepartmentFrameActions } from '../../components/department-frame-actions.js';
+import {
+  MobileFilterField,
+  MobileFilterSheet,
+} from '../../components/mobile-filter-sheet.js';
+import { RefreshButton } from '../../components/refresh-button.js';
 import {
   DirectoryEmpty,
   DirectoryLoading,
@@ -117,6 +129,19 @@ export function JobTitlesView(): ReactElement {
     () => setVersion((value) => value + 1),
     [setVersion],
   );
+  const refreshLabel = t('common.refresh');
+  const headerActions = useMemo(
+    () =>
+      access.read ? (
+        <RefreshButton
+          label={refreshLabel}
+          refreshing={list.loading}
+          onRefresh={reload}
+        />
+      ) : null,
+    [access.read, refreshLabel, list.loading, reload],
+  );
+  useDepartmentFrameActions(headerActions);
   const actions = useJobTitleActions(reload);
   const [sheetFor, setSheetFor] = useState<JobTitle | null>(null);
   const counts = list.data?.meta.counts;
@@ -288,11 +313,20 @@ export function JobTitlesView(): ReactElement {
   else if (mobile)
     layout = (
       <div className='space-y-3'>
-        <div className='flex gap-2'>
+        <div className='flex items-center gap-2'>
           {searchBox}
+          <MobileFilterSheet
+            title={t('jobTitle.statusFilter')}
+            count={status !== 'all' ? 1 : 0}
+            clearLabel={t('jobTitle.clearFilters')}
+            onClear={clearFilters}
+          >
+            <MobileFilterField label={t('jobTitle.statusFilter')}>
+              {statusFilter}
+            </MobileFilterField>
+          </MobileFilterSheet>
           {add}
         </div>
-        {statusFilter}
         <div className='overflow-hidden rounded-xl border bg-card'>
           {list.error ? (
             failed

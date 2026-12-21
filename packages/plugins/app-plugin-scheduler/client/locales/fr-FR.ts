@@ -13,6 +13,7 @@ const frFR: SchedulerResource = {
     retry: 'Réessayer',
     reset: 'Réinitialiser',
     refresh: 'Actualiser',
+    filters: 'Filtres',
     newTask: 'Nouvelle tâche (phase 2)',
     newTaskHint:
       'La création de tâches sur cette page arrivera dans une version ultérieure.',

@@ -75,6 +75,7 @@ const koKR: LocaleResource<typeof enUS> = {
     save: '저장',
   },
   common: {
+    filters: '필터',
     refresh: '새로 고침',
     cancel: '취소',
     copy: '복사',

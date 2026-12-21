@@ -77,6 +77,7 @@ const idID: LocaleResource<typeof enUS> = {
     save: 'Simpan',
   },
   common: {
+    filters: 'Filter',
     refresh: 'Segarkan',
     cancel: 'Batal',
     copy: 'Salin',

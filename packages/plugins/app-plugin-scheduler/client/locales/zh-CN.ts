@@ -13,6 +13,7 @@ const zhCN: SchedulerResource = {
     retry: '重试',
     reset: '重置',
     refresh: '刷新',
+    filters: '筛选',
     newTask: '新建任务（二期）',
     newTaskHint: '在本页新建任务将在后续版本提供。',
     close: '关闭',

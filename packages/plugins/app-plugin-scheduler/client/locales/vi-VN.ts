@@ -13,6 +13,7 @@ const viVN: SchedulerResource = {
     retry: 'Thử lại',
     reset: 'Đặt lại',
     refresh: 'Làm mới',
+    filters: 'Bộ lọc',
     newTask: 'Tác vụ mới (giai đoạn 2)',
     newTaskHint:
       'Tính năng tạo tác vụ trên trang này sẽ có trong phiên bản sau.',

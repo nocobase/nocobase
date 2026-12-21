@@ -26,9 +26,9 @@ export function PageHeader({
   title,
 }: PageHeaderProps): ReactElement {
   return (
-    <header className='flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap sm:items-end sm:gap-4'>
-      {title || description || eyebrow ? (
-        <div className='min-w-48 flex-1 sm:min-w-0 sm:flex-initial'>
+    <header className='grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 sm:gap-x-4 sm:gap-y-2'>
+      {title || eyebrow ? (
+        <div className='min-w-0'>
           {eyebrow ? (
             <div className='mb-1 hidden items-center gap-2 text-xs font-medium text-muted-foreground sm:flex'>
               {eyebrow}
@@ -39,17 +39,21 @@ export function PageHeader({
               {title}
             </h1>
           ) : null}
-          {description ? (
-            <p className='mt-1 line-clamp-2 max-w-2xl text-sm leading-6 text-muted-foreground sm:mt-2 sm:line-clamp-none'>
-              {description}
-            </p>
-          ) : null}
         </div>
       ) : (
         <span aria-hidden='true' />
       )}
+      {description ? (
+        <p className='col-span-2 row-start-2 line-clamp-2 min-w-0 max-w-2xl text-sm leading-6 text-muted-foreground sm:col-span-1 sm:line-clamp-none'>
+          {description}
+        </p>
+      ) : null}
       {actions ? (
-        <div className='flex max-w-full flex-wrap items-center gap-2 sm:shrink-0 sm:flex-nowrap'>
+        <div
+          className={`col-start-2 row-start-1 flex max-w-full flex-wrap items-center justify-end gap-2 sm:shrink-0 sm:flex-nowrap${
+            description ? ' sm:row-span-2 sm:self-end' : ''
+          }`}
+        >
           {actions}
         </div>
       ) : null}

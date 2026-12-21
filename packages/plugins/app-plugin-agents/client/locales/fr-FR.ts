@@ -78,6 +78,7 @@ const frFR: LocaleResource<typeof enUS> = {
     save: 'Enregistrer',
   },
   common: {
+    filters: 'Filtres',
     refresh: 'Actualiser',
     cancel: 'Annuler',
     copy: 'Copier',

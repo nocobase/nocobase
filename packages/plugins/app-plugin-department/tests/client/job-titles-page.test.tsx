@@ -118,13 +118,15 @@ describe('Job titles', () => {
       expect(await screen.findByText('No matching job titles')).toBeTruthy();
       setPhone(true);
       expect(searchBox().value).toBe('Engineer');
+      await userEvent.click(screen.getByRole('button', { name: 'Status (1)' }));
+      const sheet = await screen.findByRole('dialog');
       expect(
-        screen
+        within(sheet)
           .getByRole('button', { name: /^Disabled/ })
           .getAttribute('aria-pressed'),
       ).toBe('true');
       await userEvent.click(
-        screen.getByRole('button', { name: 'Clear filters' }),
+        within(sheet).getByRole('button', { name: 'Clear filters' }),
       );
       expect(
         await screen.findByRole('button', {

@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { AUTHORIZATION_NAMESPACE } from '../../../shared.js';
-import { FilterIcon } from 'lucide-react';
+import { FilterIcon, XIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -81,14 +81,19 @@ export function DataTableInlineFilters({
  */
 export function DataTableFilterSheet({
   count,
+  onClear,
+  showClear,
   children,
 }: {
   readonly count: number;
+  readonly onClear?: () => void;
+  readonly showClear?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const [open, setOpen] = useState(false);
   const title = t('dataTable.filters', { defaultValue: 'Filters' });
+  const canClear = Boolean(onClear && (showClear ?? count > 0));
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
@@ -127,6 +132,22 @@ export function DataTableFilterSheet({
             {children}
           </FilterPlacementContext.Provider>
         </div>
+        {canClear ? (
+          <div className='border-t px-4 py-3'>
+            <Button
+              type='button'
+              variant='outline'
+              className='w-full'
+              onClick={() => {
+                onClear?.();
+                setOpen(false);
+              }}
+            >
+              <XIcon aria-hidden='true' />
+              {t('listFeedback.clear', { defaultValue: 'Clear filters' })}
+            </Button>
+          </div>
+        ) : null}
       </SheetContent>
     </Sheet>
   );
