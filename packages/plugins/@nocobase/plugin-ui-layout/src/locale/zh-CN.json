@@ -135,6 +135,7 @@
   "Search routes": "搜索路由",
   "Settings": "设置",
   "Select a role to configure permissions": "请选择角色以配置权限",
+  "Selecting all would grant access to routes outside the search results. Clear the search to review them first.": "全选会授予搜索结果之外的路由权限，请先清空搜索并核对权限。",
   "Submit": "提交",
   "Show in menu": "在菜单中显示",
   "Shown": "已显示",

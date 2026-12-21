@@ -49,6 +49,7 @@ const flowMocks = vi.hoisted(() => ({
         };
         message: {
           success: ReturnType<typeof vi.fn>;
+          warning: ReturnType<typeof vi.fn>;
         };
       }
     | undefined,
@@ -494,6 +495,98 @@ describe('plugin-ui-layout route permissions', () => {
     expect(resource.getSelectedRouteIds()).toEqual([]);
   });
 
+  it.each([
+    { activeKey: 'menu', Tab: LayoutAwareDesktopRoutesPermissionsTab, allowNewMenu: true, selected: [4] },
+    { activeKey: 'mobile-routes', Tab: MobileRoutesPermissionsTab, allowNewMenu: false, selected: [2, 4] },
+  ])(
+    'blocks filtered select-all when a missing ancestor would unlock another route in $activeKey',
+    async ({ activeKey, Tab, allowNewMenu, selected }) => {
+      // New routes can be granted without their ancestors, even if the default is later switched off.
+      const routes = [
+        {
+          id: 1,
+          title: 'Sales',
+          type: 'group',
+          children: [
+            {
+              id: 2,
+              title: 'Records',
+              type: 'group',
+              children: [
+                { id: 3, title: 'Orders', type: 'flowPage' },
+                { id: 4, title: 'Invoices', type: 'flowPage' },
+              ],
+            },
+          ],
+        },
+      ];
+      const resource = createRoutePermissionResources({
+        selectedRouteIds: selected,
+        desktopRoutes: routes,
+        mobileRoutes: routes,
+      });
+      flowMocks.context = resource.context;
+      const user = userEvent.setup();
+      render(
+        <Tab
+          activeKey={activeKey}
+          activeRole={{ name: 'route-member', title: 'Member', allowNewMenu }}
+          onRoleChange={vi.fn()}
+        />,
+      );
+      await screen.findByText('Sales');
+      const search = screen.getByPlaceholderText('Search routes');
+      await act(() => user.type(search, 'Orders'));
+      expect(await screen.findByText('Orders')).toBeInTheDocument();
+      expect(screen.queryByText('Invoices')).not.toBeInTheDocument();
+      const all = screen.getByRole('checkbox', { name: 'Allow access' });
+      await act(() => user.click(all));
+      expect(resource.context.message.warning).toHaveBeenCalledOnce();
+      expect(resource.roleRoutesAdd).not.toHaveBeenCalled();
+      expect(resource.roleRoutesRemove).not.toHaveBeenCalled();
+      expect(resource.messageSuccess).not.toHaveBeenCalled();
+      expect(resource.getSelectedRouteIds()).toEqual(selected);
+      expect(all).not.toBeChecked();
+
+      await act(() => user.clear(search));
+      await act(() => user.click(all));
+      await waitFor(() => expect(all).toBeChecked());
+      expect(resource.getSelectedRouteIds().sort()).toEqual([1, 2, 3, 4]);
+    },
+  );
+
+  it('allows filtered select-all when an unmatched grant still has an unselected parent', async () => {
+    const resource = createRoutePermissionResources({
+      selectedRouteIds: [4],
+      desktopRoutes: [
+        {
+          id: 1,
+          title: 'Sales',
+          type: 'group',
+          children: [
+            { id: 2, title: 'Orders', type: 'flowPage' },
+            { id: 3, title: 'Billing', type: 'group', children: [{ id: 4, title: 'Invoices', type: 'flowPage' }] },
+          ],
+        },
+      ],
+    });
+    flowMocks.context = resource.context;
+    const user = userEvent.setup();
+    render(
+      <LayoutAwareDesktopRoutesPermissionsTab
+        activeKey="menu"
+        activeRole={{ name: 'route-member', title: 'Member' }}
+        onRoleChange={vi.fn()}
+      />,
+    );
+    await screen.findByText('Sales');
+    await act(() => user.type(screen.getByPlaceholderText('Search routes'), 'Orders'));
+    await act(() => user.click(screen.getByRole('checkbox', { name: 'Allow access' })));
+    await waitFor(() => expect(resource.roleRoutesAdd).toHaveBeenCalledWith({ values: [1, 2] }));
+    expect(resource.context.message.warning).not.toHaveBeenCalled();
+    expect(resource.getSelectedRouteIds()).toEqual([4, 1, 2]);
+  });
+
   it('keeps the entire path to a previously granted sibling when clearing filtered results', async () => {
     const resource = createRoutePermissionResources({
       selectedRouteIds: [1, 2, 4],
@@ -787,6 +880,7 @@ function createRoutePermissionResources(options: RoutePermissionResourceOptions)
       },
       message: {
         success: messageSuccess,
+        warning: vi.fn(),
       },
     },
     desktopRoutesList,

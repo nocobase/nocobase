@@ -242,27 +242,37 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
   );
   const itemById = useMemo(() => new Map(flatItems.map((item) => [item.id, item])), [flatItems]);
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const headerIds = useMemo(() => {
+  const { headerIds, wouldGrantOutsideSearch } = useMemo(() => {
     const ids = getEditableRouteIds(visibleRouteItems);
     if (!routeKeyword.trim()) {
-      return ids;
+      return { headerIds: ids, wouldGrantOutsideSearch: false };
     }
 
-    // Clearing search results must keep the selected ancestors of nonmatching routes.
-    const targets = new Set(ids);
+    const matches = new Set(ids);
+    const requiredParents = new Set<number>();
+    let wouldGrantOutsideSearch = false;
     for (const id of selectedIdSet) {
-      if (targets.has(id)) {
+      if (matches.has(id)) {
         continue;
       }
+      let firstMissingParent: number | undefined;
       let parentId = itemById.get(id)?.parentId;
       while (parentId !== undefined) {
         if (selectedIdSet.has(parentId)) {
-          targets.delete(parentId);
+          // Clearing the results must preserve the path to grants outside the search.
+          requiredParents.add(parentId);
+        } else {
+          firstMissingParent ??= parentId;
         }
         parentId = itemById.get(parentId)?.parentId;
       }
+      // New routes can be assigned without their parents. The filtered tree includes all
+      // ancestors of each match, so adding the nearest missing parent would unlock this route.
+      if (firstMissingParent !== undefined && matches.has(firstMissingParent)) {
+        wouldGrantOutsideSearch = true;
+      }
     }
-    return [...targets];
+    return { headerIds: ids.filter((id) => !requiredParents.has(id)), wouldGrantOutsideSearch };
   }, [visibleRouteItems, routeKeyword, selectedIdSet, itemById]);
   const headerSelectedCount = headerIds.filter((id) => selectedIdSet.has(id)).length;
   const emptyText = routeService.error
@@ -353,13 +363,19 @@ function RoutePermissionsTab(props: RoutePermissionTabProps) {
   });
 
   const setAll = useMemoizedFn(async () => {
+    const clear = headerSelectedCount === headerIds.length;
+    if (!clear && wouldGrantOutsideSearch) {
+      ctx.message.warning(
+        t(
+          'Selecting all would grant access to routes outside the search results. Clear the search to review them first.',
+        ),
+      );
+      return;
+    }
     const targets = new Set(
       routeKeyword.trim() ? headerIds : getRouteIdsWithAllDescendants(visibleRouteItems, itemById),
     );
-    const nextIds =
-      headerSelectedCount === headerIds.length
-        ? selectedIds.filter((id) => !targets.has(id))
-        : uniq([...selectedIds, ...targets]);
+    const nextIds = clear ? selectedIds.filter((id) => !targets.has(id)) : uniq([...selectedIds, ...targets]);
     await applyPermissionChanges(nextIds);
   });
 

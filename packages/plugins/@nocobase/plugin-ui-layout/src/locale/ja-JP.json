@@ -132,6 +132,7 @@
   "Search parameters": "検索パラメータ",
   "Search routes": "ルートを検索",
   "Select a role to configure permissions": "権限を設定するロールを選択",
+  "Selecting all would grant access to routes outside the search results. Clear the search to review them first.": "すべて選択すると、検索結果にないルートにもアクセスできるようになります。検索をクリアして権限を確認してください。",
   "Settings": "設定",
   "Show in menu": "メニューに表示",
   "Shown": "表示中",
