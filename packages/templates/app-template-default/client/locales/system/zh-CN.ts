@@ -197,6 +197,10 @@ const systemZhCN: SystemResource = {
     capabilitiesTitle: '内置能力',
     capabilitiesDescription:
       '这些功能已经可以直接使用，Agent 开发业务时也会复用它们。',
+    capabilitiesDescriptionWithNotEnabled:
+      '这些功能随应用一起提供，Agent 开发业务时也会复用它们。标为「未启用」的已经预装，点开查看启用方法。',
+    notEnabled: '未启用',
+    notEnabledLabel: '{{title}}，未启用，查看启用方法',
     prompt: {
       copy: '复制',
       copiedShort: '已复制',
@@ -234,9 +238,13 @@ const systemZhCN: SystemResource = {
         description: '在业务事件发生时，通过站内信、邮件或群机器人发送消息。',
       },
       mail: {
-        title: '邮件',
+        title: '邮箱',
         description:
           '接入 Gmail、Microsoft 365 或 IMAP 邮箱，阅读、回复和发送业务邮件。',
+      },
+      approvals: {
+        title: '审批',
+        description: '发起和处理审批，查看审批单，并管理带版本的审批流程。',
       },
       workflow: {
         title: '工作流',
@@ -256,7 +264,8 @@ const systemZhCN: SystemResource = {
       },
       appearance: {
         title: '外观与语言',
-        description: '切换主题、深浅色和界面语言。',
+        description:
+          '设置应用名称、Logo 和默认外观，也可以切换自己的主题、深浅色和界面语言。',
       },
     },
   },

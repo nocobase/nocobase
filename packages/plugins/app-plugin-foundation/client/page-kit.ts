@@ -5,3 +5,9 @@ export {
   CommandDialog,
 } from './pages/plugins-content.js';
 export { usePluginCatalog } from './pages/use-plugin-catalog.js';
+export {
+  usePluginRows,
+  type PluginRowsState,
+  type UsePluginRowsOptions,
+} from './pages/use-plugin-rows.js';
+export type { PluginRow } from './model.js';

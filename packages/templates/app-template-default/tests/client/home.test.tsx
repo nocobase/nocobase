@@ -1,7 +1,10 @@
 import {
   resolveAppClientContributions,
+  type AppClientPluginFactory,
+  type AppClientPluginRegistration,
   type AppClientRegisteredRoute,
 } from '@nocobase/app-client/plugins';
+import foundation from '@nocobase/app-plugin-foundation/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -17,7 +20,10 @@ import {
   CAPABILITIES,
   type Capability,
 } from '../../client/pages/home/capabilities.js';
-import { capabilityTargets } from '../../client/pages/home/capability-targets.js';
+import {
+  capabilityTargets,
+  unregisteredCapabilities,
+} from '../../client/pages/home/capability-targets.js';
 import clientPlugins from '../../client/plugins.js';
 import applicationRoutes from '../../client/routes.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
@@ -46,7 +52,41 @@ vi.mock('../../client/pages/home/edition-capabilities.js', () => ({
   ],
 }));
 
-const renderAuthenticatedClient = createAuthenticatedClientRenderer();
+const renderClient = createAuthenticatedClientRenderer();
+
+/** The home page in the shell, with the plugins page's translations its enable dialog uses. */
+function renderHome(options: Parameters<typeof renderClient>[1] = {}) {
+  return renderClient(
+    <Shell>
+      <HomePage />
+    </Shell>,
+    {
+      ...options,
+      namespaces: { '@nocobase/app-plugin-foundation': foundation().locales! },
+    },
+  );
+}
+
+/** The capabilities list, once the plugins the viewer may enable have been read. */
+async function findCapabilities(): Promise<HTMLElement> {
+  return screen.findByRole('region', { name: enUS.home.capabilitiesTitle });
+}
+
+function cardLink(list: HTMLElement, title: string): HTMLElement {
+  return within(list).getByRole('link', { name: new RegExp(title) });
+}
+
+function notEnabledLabel(title: string): string {
+  return enUS.home.notEnabledLabel.replace('{{title}}', title);
+}
+
+const PLUGIN_LIST = '/api/foundation/plugins';
+
+const foundationEnUS = (
+  (await foundation().locales!['en-US']!()) as {
+    default: { page: { deployed: string } };
+  }
+).default;
 
 const { routes: registered } = resolveAppClientContributions([
   {
@@ -148,69 +188,152 @@ describe('home page introduction', () => {
 
 describe('home page capabilities', () => {
   it('leads an administrator to the system settings', async () => {
-    await renderAuthenticatedClient(
-      <Shell>
-        <HomePage />
-      </Shell>,
-    );
+    await renderHome();
 
-    const list = await screen.findByRole('region', {
-      name: enUS.home.capabilitiesTitle,
-    });
-    const users = within(list).getByRole('link', {
-      name: new RegExp(enUS.home.capabilities.users.title),
-    });
-    expect(users).toHaveAttribute('href', '/main/settings/users');
-    expect(
-      within(list).getByRole('link', {
-        name: new RegExp(enUS.home.capabilities.authorization.title),
-      }),
-    ).toHaveAttribute('href', '/main/settings/roles');
-    expect(
-      within(list).getByRole('link', {
-        name: new RegExp(enUS.home.capabilities.agents.title),
-      }),
-    ).toHaveAttribute('href', '/main/chat');
+    const list = await findCapabilities();
+    const { capabilities } = enUS.home;
+    expect(cardLink(list, capabilities.users.title)).toHaveAttribute(
+      'href',
+      '/main/settings/users',
+    );
+    expect(cardLink(list, capabilities.authorization.title)).toHaveAttribute(
+      'href',
+      '/main/settings/roles',
+    );
+    expect(cardLink(list, capabilities.agents.title)).toHaveAttribute(
+      'href',
+      '/main/settings/agents',
+    );
+    expect(cardLink(list, capabilities.appearance.title)).toHaveAttribute(
+      'href',
+      '/main/settings/appearance',
+    );
   });
 
-  it('leads a member to their own pages and leaves out the rest', async () => {
-    await renderAuthenticatedClient(
-      <Shell>
-        <HomePage />
-      </Shell>,
-      { member: true },
-    );
-
-    const list = await screen.findByRole('region', {
-      name: enUS.home.capabilitiesTitle,
+  it('leads a member to their own pages and never asks which plugins are installed', async () => {
+    const requests: string[] = [];
+    await renderHome({
+      member: true,
+      beforeRequest: (request) => {
+        requests.push(new URL(request.url).pathname);
+      },
     });
-    expect(
-      within(list).getByRole('link', {
-        name: new RegExp(enUS.home.capabilities.apiKeys.title),
-      }),
-    ).toHaveAttribute('href', '/main/me/api-keys');
-    expect(
-      within(list).getByRole('link', {
-        name: new RegExp(enUS.home.capabilities.appearance.title),
-      }),
-    ).toHaveAttribute('href', '/main/me/preferences');
+
+    const list = await findCapabilities();
+    const { capabilities } = enUS.home;
+    expect(cardLink(list, capabilities.apiKeys.title)).toHaveAttribute(
+      'href',
+      '/main/me/api-keys',
+    );
+    expect(cardLink(list, capabilities.appearance.title)).toHaveAttribute(
+      'href',
+      '/main/me/preferences',
+    );
+    expect(cardLink(list, capabilities.agents.title)).toHaveAttribute(
+      'href',
+      '/main/chat',
+    );
     expect(
       within(list).queryByRole('link', {
-        name: new RegExp(enUS.home.capabilities.users.title),
+        name: new RegExp(capabilities.users.title),
       }),
     ).toBeNull();
+    expect(within(list).queryByText(enUS.home.notEnabled)).toBeNull();
+    expect(within(list).queryByText(capabilities.knowledge.title)).toBeNull();
+    expect(screen.getByText(enUS.home.capabilitiesDescription)).toBeVisible();
+    expect(requests).not.toContainEqual(expect.stringMatching(PLUGIN_LIST));
+  });
+
+  it('shows the preinstalled plugins in their place in the list, marked as not enabled', async () => {
+    await renderHome();
+
+    const list = await findCapabilities();
+    const { capabilities } = enUS.home;
+    const knowledge = await within(list).findByRole('button', {
+      name: notEnabledLabel(capabilities.knowledge.title),
+    });
+    expect(knowledge).toHaveAccessibleDescription(
+      capabilities.knowledge.description,
+    );
+    expect(within(knowledge).getByText(enUS.home.notEnabled)).toBeVisible();
+    for (const id of ['mail', 'approvals'] as const)
+      expect(
+        within(list).getByRole('button', {
+          name: notEnabledLabel(capabilities[id].title),
+        }),
+      ).toBeVisible();
+    // The catalog's order: the knowledge base right after the agents, the mailboxes after the notifications.
+    const titles = within(list)
+      .getAllByRole('listitem')
+      .map(
+        (item) => item.querySelector('[data-slot="card-title"]')?.textContent,
+      );
+    expect(titles.slice(0, 2)).toEqual([
+      capabilities.agents.title,
+      capabilities.knowledge.title,
+    ]);
+    expect(titles.indexOf(capabilities.mail.title)).toBe(
+      titles.indexOf(capabilities.notification.title) + 1,
+    );
+    expect(
+      screen.getByText(enUS.home.capabilitiesDescriptionWithNotEnabled),
+    ).toBeVisible();
+  });
+
+  it('opens the command that enables a preinstalled plugin', async () => {
+    await renderHome();
+    const user = userEvent.setup();
+
+    const list = await findCapabilities();
+    await user.click(
+      await within(list).findByRole('button', {
+        name: notEnabledLabel(enUS.home.capabilities.mail.title),
+      }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('pnpm nocobase plugin register mail'),
+    ).toBeVisible();
+    expect(within(dialog).queryByText(foundationEnUS.page.deployed)).toBeNull();
+  });
+
+  it('says a deployment enables a plugin in its source project', async () => {
+    await renderHome({
+      // A deployment lists the plugins its build recorded; the test application runs from source.
+      afterResponse: async (request, response) => {
+        if (!new URL(request.url).pathname.endsWith(PLUGIN_LIST)) return;
+        const body = (await response.json()) as {
+          meta: Record<string, unknown>;
+        };
+        return Response.json({
+          ...body,
+          meta: { ...body.meta, deployed: true },
+        });
+      },
+    });
+    const user = userEvent.setup();
+
+    const list = await findCapabilities();
+    await user.click(
+      await within(list).findByRole('button', {
+        name: notEnabledLabel(enUS.home.capabilities.approvals.title),
+      }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText('pnpm nocobase plugin register approvals'),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(foundationEnUS.page.deployed),
+    ).toBeVisible();
   });
 
   it('shows a commercial capability with its edition and its own copy', async () => {
-    await renderAuthenticatedClient(
-      <Shell>
-        <HomePage />
-      </Shell>,
-    );
+    await renderHome();
 
-    const list = await screen.findByRole('region', {
-      name: enUS.home.capabilitiesTitle,
-    });
+    const list = await findCapabilities();
     const card = within(list).getByRole('link', { name: /Escalations/ });
     expect(card).toHaveAttribute('href', '/main/settings/notifications');
     expect(card).toHaveTextContent('Escalate overdue work.');
@@ -267,6 +390,21 @@ describe('capability targets', () => {
     ).toEqual([]);
   });
 
+  it('takes a plugin as enabled when any of its pages is registered, even one the viewer may not open', () => {
+    const users: Capability = {
+      ...capability(['@nocobase/app-plugin-users:settingsUsers']),
+      packageName: '@nocobase/app-plugin-users',
+    };
+    const knowledge: Capability = {
+      ...capability(['@nocobase/app-plugin-knowledge:knowledge']),
+      packageName: '@nocobase/app-plugin-knowledge',
+    };
+
+    expect(unregisteredCapabilities([users, knowledge], routes)).toEqual([
+      knowledge,
+    ]);
+  });
+
   it('opens the first page of a settings module the viewer may open', () => {
     const permissions = capability([
       '@nocobase/app-plugin-authorization:permissionManagement',
@@ -278,6 +416,75 @@ describe('capability targets', () => {
     expect(capabilityTargets([permissions], routes, denied)).toEqual([
       { capability: permissions, path: '/settings/default-access' },
     ]);
+  });
+});
+
+describe('capability catalog', () => {
+  const declared = {
+    ...packageMetadata.dependencies,
+    ...packageMetadata.devDependencies,
+  };
+  const installed = CAPABILITIES.filter(
+    ({ packageName }) =>
+      packageName !== undefined && Object.hasOwn(declared, packageName),
+  );
+
+  it('leads every plugin capability to a page its plugin registers', async () => {
+    // The plugins the application has installed without enabling them, registered with their default options.
+    const registered = new Set(
+      clientPlugins.plugins.map(({ packageName }) => packageName),
+    );
+    const plugins: AppClientPluginRegistration[] = [...clientPlugins.plugins];
+    for (const packageName of new Set(
+      installed.flatMap(({ packageName }) =>
+        packageName && !registered.has(packageName) ? [packageName] : [],
+      ),
+    )) {
+      const entry = (await import(`${packageName}/client`)) as {
+        default: AppClientPluginFactory;
+      };
+      plugins.push(entry.default());
+    }
+    const all = withSettingsShell(
+      resolveAppClientContributions([
+        {
+          packageName: packageMetadata.name,
+          source: 'application',
+          routes: applicationRoutes,
+        },
+        ...plugins.map((plugin) => ({
+          packageName: plugin.packageName,
+          source: 'plugin' as const,
+          routes: plugin.routes,
+        })),
+      ]).routes,
+    );
+
+    expect(installed.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(['knowledge', 'mail', 'approvals']),
+    );
+    for (const capability of installed) {
+      // The card leads first to a page of its own plugin.
+      expect({
+        id: capability.id,
+        first: capability.routes[0]?.split(':')[0],
+      }).toEqual({ id: capability.id, first: capability.packageName });
+      // Every page it names exists and is a page to open, never one that needs a record.
+      for (const ref of capability.routes)
+        expect({
+          id: capability.id,
+          ref,
+          targets: capabilityTargets(
+            [{ ...capability, routes: [ref] }],
+            all,
+            new Set(),
+          ).map(({ path }) => path),
+        }).toEqual({
+          id: capability.id,
+          ref,
+          targets: [expect.stringMatching(/^\/[^:]*$/u)],
+        });
+    }
   });
 });
 

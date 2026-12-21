@@ -213,6 +213,10 @@ const systemEnUS = {
     capabilitiesTitle: 'Built-in capabilities',
     capabilitiesDescription:
       'These features are ready to use, and your agent reuses them when it builds the business.',
+    capabilitiesDescriptionWithNotEnabled:
+      'These features come with the application, and your agent reuses them when it builds the business. The ones marked Not enabled are preinstalled: open one to see how to enable it.',
+    notEnabled: 'Not enabled',
+    notEnabledLabel: '{{title}}, not enabled. See how to enable it',
     prompt: {
       copy: 'Copy',
       copiedShort: 'Copied',
@@ -255,9 +259,14 @@ const systemEnUS = {
           'Send messages through the inbox, email or chat bots when business events happen.',
       },
       mail: {
-        title: 'Email',
+        title: 'Mailboxes',
         description:
           'Connect Gmail, Microsoft 365 or IMAP mailboxes to read, reply to and send business email.',
+      },
+      approvals: {
+        title: 'Approvals',
+        description:
+          'Submit and handle approvals, review approval records and manage versioned approval flows.',
       },
       workflow: {
         title: 'Workflows',
@@ -281,7 +290,7 @@ const systemEnUS = {
       appearance: {
         title: 'Appearance and language',
         description:
-          'Switch the theme, light or dark mode, and the interface language.',
+          "Set the application's name, logo and default look, and switch your own theme, light or dark mode and language.",
       },
     },
   },
