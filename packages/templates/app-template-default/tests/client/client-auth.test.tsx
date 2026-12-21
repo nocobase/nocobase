@@ -103,13 +103,19 @@ describe('application authentication pages', () => {
       name: 'About this application',
     });
     expect(panel).toHaveClass('hidden', 'xl:block');
-    expect(panel).toHaveTextContent('AI-native application platform');
+    expect(panel).toHaveTextContent('NocoBase 3');
     expect(within(panel).getByRole('heading', { level: 2 })).toHaveTextContent(
-      /^AI \+ NocoBase\s*Build reliable business systems$/,
+      /^Build with AI\.\s*Build on NocoBase\.$/,
     );
-    expect(panel).toHaveTextContent('AI-native frontend');
-    expect(panel).toHaveTextContent('NocoBase foundation');
-    expect(panel).toHaveTextContent('Freedom above. Confidence below.');
+    expect(panel).toHaveTextContent(
+      'The open-source foundation for building business software with AI.',
+    );
+    expect(panel).toHaveTextContent('Ready out of the box');
+    expect(panel).toHaveTextContent('Agent-friendly');
+    expect(panel).toHaveTextContent('Extensible');
+    expect(panel).toHaveTextContent(
+      "AI writes code fast. Reliable business software shouldn't be built from scratch every time.",
+    );
   });
 
   it('shows the action error', () => {
