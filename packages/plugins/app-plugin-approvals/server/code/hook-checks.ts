@@ -51,7 +51,24 @@ export function inspectHookSource(
     const column = phase?.key ?? 'start';
     const before = name === 'beforeStart' || phase?.moment === 'beforeAct';
     event = { moment: name };
-    for (const { kind, value, node } of entry.references) {
+    for (const { kind, value, node, enqueue } of entry.references) {
+      if (enqueue) {
+        if (
+          !context.extensions?.some(
+            (ext) =>
+              typeof ext.runtime.hookAdapter?.().enqueueFunction ===
+                'function' || ext.createTestOutbox,
+          )
+        )
+          add(
+            'FEATURE_UNAVAILABLE',
+            node,
+            'Function delivery requires a registered adapter.',
+          );
+        if (before)
+          add('HOOKS_TYPE', node, 'Only post hooks can enqueue functions.');
+        if (!value) continue;
+      }
       if (kind === 'setFields' && before) {
         const access = permissions?.fields[value];
         const columns = column === 'start' ? ['start', 'resubmit'] : [column];
@@ -76,6 +93,9 @@ export function inspectHookSource(
             `Approval function "${value}" is not registered.`,
           );
         else {
+          const mode = fn.delivery ?? 'sync';
+          if (mode !== 'both' && mode !== (enqueue ? 'async' : 'sync'))
+            add('HOOKS_TYPE', node, 'Invalid delivery mode for ' + value + '.');
           if (before && !fn.readOnly)
             add(
               'HOOKS_FUNCTION_NOT_READONLY',

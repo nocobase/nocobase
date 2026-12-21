@@ -1,3 +1,4 @@
+import { HOOK_OPERATION_BUDGET_MS } from './sandbox.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import { z } from 'zod';
@@ -8,7 +9,19 @@ export type { ApprovalFunctionView } from '../../shared/management-views.js';
 
 import type { BaseContext } from '../../shared/hooks.js';
 
+export type AsyncApprovalFunctionContext = Pick<
+  ApprovalFunctionContext,
+  'actor' | 'container' | 'signal' | 'idempotencyKey'
+> & { readonly delivery: 'async' };
+type Delivery = 'sync' | 'async' | 'both';
+type Context<D extends Delivery> = D extends 'sync'
+  ? ApprovalFunctionContext
+  : D extends 'async'
+    ? AsyncApprovalFunctionContext
+    : ApprovalFunctionContext | AsyncApprovalFunctionContext;
+
 export interface ApprovalFunctionContext {
+  readonly delivery: 'sync';
   readonly db: DatabaseConnection;
   readonly transaction: DatabaseConnection;
   readonly container: ServiceResolver;
@@ -23,29 +36,46 @@ export interface ApprovalFunctionContext {
   setRefKey(refKey: string | null): Promise<void>;
 }
 
-export interface ApprovalFunction<A extends z.ZodType, R extends z.ZodType> {
+export interface ApprovalFunction<
+  A extends z.ZodType,
+  R extends z.ZodType,
+  D extends Delivery = 'sync',
+> {
+  readonly delivery?: D;
+  readonly timeoutMs?: number;
   readonly name: string;
   readonly title: string;
   readonly readOnly: boolean;
   readonly deprecated?: boolean;
   readonly args: A;
   readonly result: R;
-  run(
-    context: ApprovalFunctionContext,
-    args: z.output<A>,
-  ): z.input<R> | Promise<z.input<R>>;
+  run(context: Context<D>, args: z.output<A>): z.input<R> | Promise<z.input<R>>;
 }
 
 export function defineApprovalFunction<
   A extends z.ZodType,
   R extends z.ZodType,
->(definition: ApprovalFunction<A, R>): ApprovalFunction<A, R> {
+  D extends Delivery = 'sync',
+>(definition: ApprovalFunction<A, R, D>): ApprovalFunction<A, R, D> {
   return definition;
 }
 
+export type ApprovalDeliveryHandler = (
+  request: {
+    name: string;
+    args: unknown;
+    actor: ApprovalFunctionContext['actor'];
+    idempotencyKey: string;
+  },
+  signal: AbortSignal,
+) => Promise<void>;
+
 interface RegisteredFunction {
   readonly view: ApprovalFunctionView;
-  invoke(context: ApprovalFunctionContext, input: unknown): Promise<unknown>;
+  invoke(
+    context: ApprovalFunctionContext | AsyncApprovalFunctionContext,
+    input: unknown,
+  ): Promise<unknown>;
   parseArgs(input: unknown): Promise<unknown>;
   parseResult(input: unknown): Promise<unknown>;
 }
@@ -53,15 +83,29 @@ interface RegisteredFunction {
 export class ApprovalFunctions {
   private readonly functions = new Map<string, RegisteredFunction>();
 
-  public register<A extends z.ZodType, R extends z.ZodType>(
-    definition: ApprovalFunction<A, R>,
-  ): void {
+  public register<
+    A extends z.ZodType,
+    R extends z.ZodType,
+    D extends Delivery = 'sync',
+  >(definition: ApprovalFunction<A, R, D>): void {
     const { name, title, readOnly, deprecated, args, result } = definition;
     if (!/^[A-Za-z][\w-]*(\.[A-Za-z][\w-]*)+$/.test(name))
       throw new Error('An approval function name must have a namespace.');
     if (this.functions.has(name))
       throw new Error(`Approval function "${name}" is already registered.`);
+    const delivery = z
+      .enum(['sync', 'async', 'both'])
+      .parse(definition.delivery ?? 'sync');
+    const timeoutMs = z
+      .number()
+      .int()
+      .min(1)
+      .max(HOOK_OPERATION_BUDGET_MS)
+      .optional()
+      .parse(definition.timeoutMs);
     const view: ApprovalFunctionView = {
+      delivery,
+      ...(timeoutMs === undefined ? {} : { timeoutMs }),
       name,
       title,
       readOnly,
@@ -74,10 +118,46 @@ export class ApprovalFunctions {
       parseArgs: (input) => args.parseAsync(input),
       parseResult: (input) => result.parseAsync(input),
       async invoke(context, input) {
-        const parsed = await args.parseAsync(input);
-        return result.parseAsync(await definition.run(context, parsed));
+        if (delivery !== 'both' && delivery !== context.delivery)
+          throw new Error('Invalid function delivery mode.');
+        const call = async (signal: AbortSignal) => {
+          const parsed = await args.parseAsync(input);
+          signal.throwIfAborted();
+          return result.parseAsync(
+            await definition.run({ ...context, signal } as Context<D>, parsed),
+          );
+        };
+        if (timeoutMs === undefined) return call(context.signal);
+        const timeout = new AbortController();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          return await Promise.race([
+            call(AbortSignal.any([context.signal, timeout.signal])),
+            new Promise<never>((_, reject) => {
+              timer = setTimeout(() => {
+                const error = new Error('Approval function timed out.');
+                timeout.abort(error);
+                reject(error);
+              }, timeoutMs);
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
       },
     });
+  }
+
+  public deliveryHandler(container: ServiceResolver): ApprovalDeliveryHandler {
+    return async ({ name, args, actor, idempotencyKey }, signal) => {
+      const fn = this.get(name);
+      if (!fn || fn.view.delivery === 'sync')
+        throw new Error('Unavailable approval function.');
+      await fn.invoke(
+        { container, actor, idempotencyKey, signal, delivery: 'async' },
+        args,
+      );
+    };
   }
 
   public async substitute(

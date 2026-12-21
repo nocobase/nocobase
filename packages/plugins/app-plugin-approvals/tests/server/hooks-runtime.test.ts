@@ -557,6 +557,7 @@ test('hooks.end.business: function writes and refKey commit together on SQLite, 
       ) {
         afterCommit(async () => {
           committed.push(idempotencyKey);
+          throw new Error('Best effort notification failed');
         });
         const { record } = await transaction
           .repository('hookLedger')
@@ -674,7 +675,10 @@ test('hooks.return and hooks.withdraw: new rounds, cancellation and final state'
 for (const [kind, source] of [
   ['error', "throw new Error('broken');"],
   ['timeout', 'while (true) {}'],
-  ['function', "await ctx.fn('hr.removed', {});"],
+  [
+    'function',
+    "try { await ctx.fn('hr.removed', {}); } catch { /* still rolls back */ }",
+  ],
 ])
   test(`hooks.error: ${kind} rolls back direct writes and approval events`, async ({
     app,
@@ -825,6 +829,81 @@ test('hooks.version: running document keeps its original hook and model', async 
   await f.act(original.runId!);
   await f.act(newer.runId!);
   expect(await f.trail()).toEqual(['version:1', 'new:2']);
+});
+
+test('checks delivery modes and rejects enqueue without an adapter even for dynamic calls', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  for (const delivery of ['sync', 'async'] as const)
+    f.registry.register(
+      defineApprovalFunction({
+        name: 'hr.' + delivery,
+        title: 'Notify',
+        delivery,
+        readOnly: false,
+        args: z.object({}),
+        result: z.null(),
+        run: () => null,
+      }),
+    );
+  const results = await checkApprovalPackageFully(
+    {
+      key: 'hooks',
+      files: files(
+        [node('lead')],
+        hooks({
+          afterStart:
+            "async run(ctx){await ctx.enqueue('hr.sync',{});await ctx.fn('hr.async',{});}",
+        }),
+      ),
+    },
+    { functions: f.registry.list() },
+  );
+  expect(results.map((p) => p.code)).toContain('FEATURE_UNAVAILABLE');
+  expect(
+    results.filter((p) => p.message.includes('Invalid delivery mode')),
+  ).toHaveLength(2);
+  await f.publish(
+    hooks({
+      afterStart: "async run(ctx){await ctx['enqueue']('hr.async',{});}",
+    }),
+  );
+  await expect(f.start()).rejects.toMatchObject({
+    code: 'FEATURE_UNAVAILABLE',
+  });
+});
+
+test('function timeout aborts the call and rolls back', async ({
+  app,
+  testApp,
+}) => {
+  const f = await setup(app, testApp);
+  let aborted = false;
+  f.registry.register(
+    defineApprovalFunction({
+      name: 'hr.slow',
+      title: 'Slow',
+      timeoutMs: 10,
+      readOnly: false,
+      args: z.object({}),
+      result: z.null(),
+      run: ({ signal }) =>
+        new Promise<null>((resolve) =>
+          signal.addEventListener('abort', () => {
+            aborted = true;
+            resolve(null);
+          }),
+        ),
+    }),
+  );
+  await f.publish(
+    hooks({ afterStart: "async run(ctx){ await ctx.fn('hr.slow',{});}" }),
+  );
+  await expect(f.start()).rejects.toMatchObject({ code: 'HOOK_FAILED' });
+  expect(aborted).toBe(true);
+  expect(await f.db.repository(COLLECTIONS.documents).count()).toBe(0);
 });
 
 test('hooks.readonly: publish and runtime checks reject write functions and changes to editable fields', async ({

@@ -264,7 +264,10 @@ export async function openScratch(options: {
         await runtime.runEffect(id);
       });
     runtime.register(
-      documentLifecycle(() => holder.engine?.hooks() ?? {}, outbox?.effect()),
+      documentLifecycle(
+        () => holder.engine?.hooks() ?? {},
+        outbox?.effect(functions.deliveryHandler(new ServiceContainer())),
+      ),
     );
     const definitions = new ApprovalDefinitionsService({
       database,

@@ -323,7 +323,24 @@ export async function executeHook(
         Object.defineProperty(date.prototype, 'constructor', { value: deterministic });
         globalThis.Date = deterministic;
         Math.random = unavailable;
-        return async (run) => stringify(await run(input, async (name, ...args) => parse(await host(name, stringify(args)))));
+        // Validate before JSON can silently drop or coerce a value. Route errors
+        // through the host so a catch in the hook cannot suppress the failure.
+        const valid = value => {
+          if (value === null || typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value)) return true;
+          if (typeof value !== 'object') return false;
+          const proto = Object.getPrototypeOf(value);
+          if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) return false;
+          const keys = Object.keys(value);
+          return (!Array.isArray(value) || keys.length === value.length) &&
+            Reflect.ownKeys(value).length === keys.length + Number(Array.isArray(value)) &&
+            keys.every(key => valid(Object.getOwnPropertyDescriptor(value,key).value));
+        };
+        return async (run) => stringify(await run(input, async (name, ...args) => {
+          if(name !== 'enqueue') return parse(await host(name,stringify(args)));
+          let data;
+          try { if(valid(args)) data = stringify(args); } catch {}
+          return parse(await host(name,data ?? '[]'));
+        }));
       })();\n` +
           script +
           `\n;__bootstrap(globalThis[${JSON.stringify(globalName)}].run)`,

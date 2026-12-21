@@ -530,7 +530,10 @@ export {
 export { approvalNoticeKind } from '../shared/notifications/templates.js';
 export type { ApprovalTestSummary } from '../shared/management-views.js';
 export type { ApprovalUserRef } from '../shared/views.js';
-export type { ApprovalFunctions } from './code/functions.js';
+export type {
+  ApprovalFunctions,
+  ApprovalDeliveryHandler,
+} from './code/functions.js';
 export type { ApprovalActions } from './engine/actions.js';
 export type { ApprovalEngine } from './engine/engine.js';
 export type { ApprovalDefinitionsService } from './definitions/service.js';

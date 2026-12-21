@@ -68,6 +68,7 @@ function position(node: TS.Node): HookPosition {
   return { file: file.fileName, line: line + 1, column: character + 1 };
 }
 interface HookReference {
+  enqueue?: boolean;
   kind: 'reads' | 'writes' | 'functions' | 'setFields' | 'messages';
   value: string;
   node: HookPosition;
@@ -404,6 +405,13 @@ export function hookSources(
           if (ts.isPropertyAccessExpression(call)) {
             const owner = call.expression;
             if (isContext(owner)) {
+              if (call.name.text === 'enqueue')
+                references.push({
+                  kind: 'functions',
+                  enqueue: true,
+                  value: value ?? '',
+                  node: position(node),
+                });
               if (
                 value !== undefined &&
                 first &&
@@ -544,7 +552,7 @@ export function hookSources(
           : {}),
         reads: names('reads'),
         writes: names('writes'),
-        functions: names('functions'),
+        functions: names('functions').filter(Boolean),
         setFields: names('setFields'),
         setsRefKey,
       },

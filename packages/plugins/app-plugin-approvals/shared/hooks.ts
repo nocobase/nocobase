@@ -286,7 +286,30 @@ export interface WriteBackOptions {
   readonly existing?: string;
 }
 
+type DeliveryOptions = { readonly optional?: boolean };
+type DeliveryArgument =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly DeliveryArgument[]
+  | { readonly [key: string]: DeliveryArgument };
+type EnqueueApprovalFunction = ApprovalFunctionName extends never
+  ? (
+      name: string,
+      args: DeliveryArgument,
+      options?: DeliveryOptions,
+    ) => Promise<void>
+  : <Name extends ApprovalFunctionName>(
+      name: Name,
+      args: ApprovalFunctionTypes[Name] extends { args: infer Args }
+        ? Args & DeliveryArgument
+        : never,
+      options?: DeliveryOptions,
+    ) => Promise<void>;
+
 export interface PostExtras {
+  readonly enqueue: EnqueueApprovalFunction;
   readonly db: HookDatabase<HookWriteRepository>;
   setRefKey(refKey: string | null): Promise<void>;
   /** Write mapped values in this transaction and return the keys of created records. */
