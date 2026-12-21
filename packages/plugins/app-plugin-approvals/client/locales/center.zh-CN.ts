@@ -363,7 +363,8 @@ const centerZhCN: typeof center = {
     rebuildApproval:
       '请将此审批流程还原至代码仓库并重新构建应用，然后再启用该版本。',
     DEFINITION_INVALID: '校验失败，请查看该版本的诊断信息。',
-    formChanged: '审批表单已更新。刷新后将加载最新表单，并保留已填写且兼容的内容。',
+    formChanged:
+      '审批表单已更新。刷新后将加载最新表单，并保留已填写且兼容的内容。',
     refreshForm: '刷新表单',
     HAS_DOCUMENTS: '此版本已有审批或运行记录，无法删除。',
     DRAFT_HAS_CONFLICTS: '请在该版本的问题列表中核对并确认迁移冲突。',

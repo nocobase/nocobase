@@ -41,7 +41,8 @@ const adminZhCN: typeof admin = {
     noMatches: '没有符合条件的审批',
     clearFilters: '清除筛选',
     shown: '{{count}} / {{total}}',
-    footer: '点击任一行进入流程设计；停用后无法发起新审批，进行中的审批将正常流转至结束。',
+    footer:
+      '点击任一行进入流程设计；停用后无法发起新审批，进行中的审批将正常流转至结束。',
     stats: {
       enabled: '已启用',
       enabledHint: '共 {{total}} 个，{{off}} 个已停用',

@@ -255,8 +255,7 @@ const messages = {
     number: 'Number',
     approval: 'Approval',
     version: 'Version',
-    versionValue:
-      'V{{no}} (version at submission, applies until completion)',
+    versionValue: 'V{{no}} (version at submission, applies until completion)',
     current: 'Current step',
     record: 'Business record',
     submitted: 'Submitted',
@@ -360,7 +359,8 @@ const messages = {
     more: '{{names}} and {{count}} more',
   },
   errors: {
-    HOOK_FAILED: 'Automated processing for this approval failed. Please try again.',
+    HOOK_FAILED:
+      'Automated processing for this approval failed. Please try again.',
     externalReadTimeout:
       'The external database did not respond in time. Please try again.',
 
@@ -385,7 +385,8 @@ const messages = {
       'This version cannot be deleted because it is referenced by existing approvals.',
     DRAFT_HAS_CONFLICTS:
       'Review and acknowledge the migration conflicts in the version diagnostics.',
-    DOCUMENT_CHANGED: 'The approval has been updated. Refresh before continuing.',
+    DOCUMENT_CHANGED:
+      'The approval has been updated. Refresh before continuing.',
     DOCUMENT_NOT_FOUND: 'The approval does not exist or has been deleted.',
     TASK_NOT_FOUND: 'The task does not exist.',
     TASK_NOT_PENDING: 'This task has already been handled.',
@@ -396,7 +397,8 @@ const messages = {
     ENV_MISSING: 'Required assignees are missing. Assign them before enabling.',
     CODE_NOT_ALLOWED:
       'Editing interface code requires the “Manage approval flows” permission.',
-    VERSION_NOT_PENDING: 'This version has already been processed. Refresh to view the latest status.',
+    VERSION_NOT_PENDING:
+      'This version has already been processed. Refresh to view the latest status.',
     APPROVAL_DISABLED: 'This approval flow is disabled.',
     APPROVAL_FLOW_NOT_FOUND: 'The approval flow does not exist.',
     INVALID_DOCUMENT_STATE:

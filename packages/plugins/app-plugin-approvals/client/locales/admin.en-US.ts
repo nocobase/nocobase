@@ -543,7 +543,8 @@ const admin = {
     icon: 'Icon',
     category: 'Category',
     description: 'Description',
-    unreadable: 'Unable to read the approval configuration file (approval.json).',
+    unreadable:
+      'Unable to read the approval configuration file (approval.json).',
     status: 'Status',
     statusNote:
       'Enabled status is independent of versions and takes effect immediately.',
