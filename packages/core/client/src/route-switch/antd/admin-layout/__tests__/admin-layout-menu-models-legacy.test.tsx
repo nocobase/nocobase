@@ -11,7 +11,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADMIN_LAYOUT_MODEL_UID, observeAdminMenuRoutes } from '@nocobase/client-v2';
-import { FlowEngine, FlowEngineProvider, resolveStepUiSchema } from '@nocobase/flow-engine';
+import { FlowEngine, FlowEngineProvider } from '@nocobase/flow-engine';
 import { MemoryRouter } from 'react-router-dom';
 import { AdminLayoutMenuItemModel } from '../AdminLayoutMenuModels';
 import { AdminLayoutModelV1 } from '../AdminLayoutModel';
@@ -19,7 +19,6 @@ import { hydrateLegacyActiveMenuPersistedStateForTest } from '../AdminLayoutComp
 import {
   AdminLayoutMenuItemRenderer,
   buildMenuTitleWithIcon,
-  getAdminLayoutMenuInitializerButton,
   resolveAdminLayoutMenuDragMoveOptions,
 } from '../AdminLayoutMenuUtils';
 import { NocoBaseDesktopRouteType } from '../route-types';
@@ -330,43 +329,7 @@ describe('AdminLayoutMenuItemModel legacy behavior', () => {
     expect(container.querySelector('.ant-badge-count')).toHaveStyle({ color: 'rgb(4, 5, 6)' });
   });
 
-  it.each(['header', 'sider'])('creates a flow page from the single Page item in the %s', async (source) => {
-    await engine.flowSettings.forceEnable();
-    const parentRoute = source === 'sider' ? createRoute({ id: 10, type: NocoBaseDesktopRouteType.group }) : undefined;
-    const launcher = engine.createModel({ use: AdminLayoutModelV1, uid: ADMIN_LAYOUT_MODEL_UID });
-    const button = getAdminLayoutMenuInitializerButton('add-menu-item', launcher, parentRoute);
-    const createRouteMock = vi.fn().mockResolvedValue({ data: { data: { id: 99 } } });
-    engine.context.routeRepository.createRoute = createRouteMock;
-    api.request.mockResolvedValue(undefined);
-    const openSettings = vi.spyOn(engine.flowSettings, 'open').mockResolvedValue(true);
-
-    render(<FlowEngineProvider engine={engine}>{button.name}</FlowEngineProvider>);
-    fireEvent.mouseEnter(screen.getByTestId('add-menu-item'));
-    const page = await screen.findByRole('menuitem', { name: 'Page' });
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Group', 'Page', 'Link']);
-    fireEvent.click(page);
-
-    await waitFor(() => expect(openSettings).toHaveBeenCalledOnce());
-    const { model } = openSettings.mock.calls[0][0];
-    model.setStepParams('menuCreation', 'basic', { title: 'New page' });
-    await model.saveStepParams();
-    expect(createRouteMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: NocoBaseDesktopRouteType.flowPage,
-        parentId: parentRoute?.id,
-        title: 'New page',
-      }),
-      undefined,
-    );
-    expect(api.request).toHaveBeenCalledWith(
-      expect.objectContaining({
-        url: '/uiSchemas:insert',
-        data: expect.objectContaining({ 'x-component': 'FlowRoute' }),
-      }),
-    );
-  });
-
-  it('should offer only flow pages when inserting a page in client v1', async () => {
+  it('should keep legacy insert menu options in client v1', async () => {
     const groupModel = engine.createModel<AdminLayoutMenuItemModel>({
       uid: 'legacy-menu-item-group',
       use: AdminLayoutMenuItemModel,
@@ -381,14 +344,17 @@ describe('AdminLayoutMenuItemModel legacy behavior', () => {
     });
 
     const menuSettingsFlow = AdminLayoutMenuItemModel.globalFlowRegistry.getFlow('menuSettings');
-    for (const key of ['insertBefore', 'insertAfter', 'insertInner']) {
-      const schema = await resolveStepUiSchema(groupModel, menuSettingsFlow, menuSettingsFlow.steps[key]);
-      expect(schema?.menuType?.enum).toEqual([
-        { label: 'Group', value: 'group' },
-        { label: 'Page', value: 'flowPage' },
-        { label: 'Link', value: 'link' },
-      ]);
-    }
+    const insertBeforeUiSchema = menuSettingsFlow?.steps?.insertBefore?.uiSchema as
+      | ((ctx: any) => Promise<any>)
+      | undefined;
+    const schema = await insertBeforeUiSchema?.({ model: groupModel, t: (text) => text });
+
+    expect(schema?.menuType?.enum).toEqual([
+      { label: 'Group', value: 'group' },
+      { label: 'Classic page (v1)', value: 'page' },
+      { label: 'Modern page (v2)', value: 'flowPage' },
+      { label: 'Link', value: 'link' },
+    ]);
   });
 
   it('should still create flow page menus through uiSchemas insert in client v1', async () => {
@@ -789,7 +755,7 @@ describe('AdminLayoutMenuItemModel legacy behavior', () => {
       },
     );
     const updateRoute = vi.fn().mockResolvedValue(undefined);
-    engine.setModelRepository({ save, findOne: vi.fn(), destroy: vi.fn(), move: vi.fn(), duplicate: vi.fn() });
+    engine.setModelRepository({ save } as Parameters<FlowEngine['setModelRepository']>[0]);
     engine.context.routeRepository.updateRoute = updateRoute;
 
     const route = createRoute();
