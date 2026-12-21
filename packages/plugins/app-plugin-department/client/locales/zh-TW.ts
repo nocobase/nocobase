@@ -227,6 +227,7 @@ const zhTW: DepartmentClientResource = {
     columns: {
       name: '職位',
       status: '狀態',
+      departments: '涵蓋部門',
     },
     activeCount: '在任人數',
     peopleCount: '{{count}} 人',
@@ -272,6 +273,7 @@ const zhTW: DepartmentClientResource = {
     list: '職位',
     clear: '清除',
     noMatches: '沒有匹配的職位',
+    clearFilters: '清除條件',
     createInline: '新建職位「{{name}}」',
     existingChosen: '「{{name}}」已存在，已為你選中',
   },

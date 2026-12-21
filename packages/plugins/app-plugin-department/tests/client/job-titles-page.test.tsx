@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -13,12 +13,129 @@ import {
   renderDepartmentPage,
 } from '../helpers/client.js';
 
+const cellsOf = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+
 const rowOf = (name: string) =>
   waitFor(() =>
     within(screen.getByRole('table')).getByText(name).closest('tr')!,
   );
 
+/** Stubs the viewport width; `phone(false)` widens it and notifies the page as a resized window would. */
+function stubViewport(initiallyPhone: boolean) {
+  let phone = initiallyPhone;
+  const listeners = new Set<() => void>();
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() {
+      return query.includes('max-width') && phone;
+    },
+    media: query,
+    addEventListener: (_: string, listener: () => void) =>
+      listeners.add(listener),
+    removeEventListener: (_: string, listener: () => void) =>
+      listeners.delete(listener),
+  }));
+  return (next: boolean) =>
+    act(() => {
+      phone = next;
+      for (const listener of listeners) listener();
+    });
+}
+
 describe('Job titles', () => {
+  it('searches, filters by status and counts departments on a wide screen, and clears a condition without matches', async () => {
+    const directory = new DirectoryDouble(demoSeed());
+    await renderDepartmentPage(`${JOB_TITLES}?pageSize=50`, { directory });
+    const departments = directory
+      .jobTitlesList({ page: 1, pageSize: 50 })
+      .data.find((item) => item.name === 'Department Manager')!.departmentCount;
+    expect(departments).toBeGreaterThan(1);
+    const manager = await rowOf('Department Manager');
+    const headers = screen
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(cellsOf(manager)[headers.indexOf('Departments')]).toBe(
+      String(departments),
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: /^Disabled/ }));
+    expect(await rowOf('Intern')).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('table')).queryByText('Department Manager'),
+      ).toBeNull(),
+    );
+    await userEvent.type(
+      screen.getByRole('searchbox', { name: 'Search job titles' }),
+      'Manager',
+    );
+    expect(await screen.findByText('No matching job titles')).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Clear filters' }),
+    );
+    expect(await rowOf('Department Manager')).toBeTruthy();
+    expect(await rowOf('Intern')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /^All/ }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      (
+        screen.getByRole('searchbox', {
+          name: 'Search job titles',
+        }) as HTMLInputElement
+      ).value,
+    ).toBe('');
+  });
+
+  it('keeps a condition set at one width visible and clearable at the other', async () => {
+    const setPhone = stubViewport(true);
+    const searchBox = () =>
+      screen.getByRole('searchbox', {
+        name: 'Search job titles',
+      }) as HTMLInputElement;
+    try {
+      await renderDepartmentPage(`${JOB_TITLES}?pageSize=50`);
+      await userEvent.type(
+        await screen.findByRole('searchbox', { name: 'Search job titles' }),
+        'Nonexistent ABC',
+      );
+      expect(await screen.findByText('No matching job titles')).toBeTruthy();
+
+      // Phone to wide: the search stays shown and clearing it brings the table back.
+      setPhone(false);
+      expect(searchBox().value).toBe('Nonexistent ABC');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Clear filters' }),
+      );
+      expect(await rowOf('Department Manager')).toBeTruthy();
+      expect(searchBox().value).toBe('');
+
+      // Wide to phone: the status filter and the search stay shown and clear the same way.
+      await userEvent.click(screen.getByRole('button', { name: /^Disabled/ }));
+      await userEvent.type(searchBox(), 'Engineer');
+      expect(await screen.findByText('No matching job titles')).toBeTruthy();
+      setPhone(true);
+      expect(searchBox().value).toBe('Engineer');
+      expect(
+        screen
+          .getByRole('button', { name: /^Disabled/ })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Clear filters' }),
+      );
+      expect(
+        await screen.findByRole('button', {
+          name: 'More actions for Department Manager',
+        }),
+      ).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('lets a phone user dismiss the deletion of an unused job title without removing it', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('max-width'),
@@ -180,7 +297,7 @@ describe('Job titles', () => {
     await userEvent.type(name, 'Team Lead');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(within(await rowOf('Team Lead')).getByText('11')).toBeTruthy();
+    expect(cellsOf(await rowOf('Team Lead'))[1]).toBe('11');
     // A holder's assignment reads the new name.
     expect(
       directory.member('u-07').assignments.map((item) => item.jobTitleName),

@@ -216,6 +216,7 @@ const pages = {
     columns: {
       name: 'Job title',
       status: 'Status',
+      departments: 'Departments',
     },
     activeCount: 'Current holders',
     peopleCount: '{{count}}',
@@ -263,6 +264,7 @@ const pages = {
     list: 'Job titles',
     clear: 'Clear',
     noMatches: 'No matching job titles',
+    clearFilters: 'Clear filters',
     createInline: 'Create job title "{{name}}"',
     existingChosen: '"{{name}}" already exists and was chosen',
   },

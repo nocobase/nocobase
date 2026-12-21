@@ -23,7 +23,12 @@ import { Pager } from '../../components/pager.js';
 import { pageSizeParam, parsePageSize } from '../../lib/pagination.js';
 import { StatusBadge } from '../../components/status-badge.js';
 import { Button } from '../../components/ui/button.js';
-import { Empty, EmptyHeader, EmptyTitle } from '../../components/ui/empty.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyHeader,
+  EmptyTitle,
+} from '../../components/ui/empty.js';
 import {
   InputGroup,
   InputGroupAddon,
@@ -134,6 +139,11 @@ export function JobTitlesView(): ReactElement {
     </Button>
   ) : null;
   const searching = search.length > 0 || status !== 'all';
+  const clearFilters = () => {
+    setSearchText('');
+    setSearch('');
+    update({ q: null, status: null, page: null });
+  };
   const failed = (
     <Empty>
       <EmptyHeader>
@@ -151,7 +161,69 @@ export function JobTitlesView(): ReactElement {
           {searching ? t('jobTitle.noMatches') : t('empty.noJobTitles')}
         </EmptyTitle>
       </EmptyHeader>
+      {searching ? (
+        <EmptyContent>
+          <Button
+            variant='outline'
+            className={cn(mobile && 'h-11')}
+            onClick={clearFilters}
+          >
+            {t('jobTitle.clearFilters')}
+          </Button>
+        </EmptyContent>
+      ) : null}
     </Empty>
+  );
+  // Both layouts render the same search box and status filter, so a condition set at one width stays visible and
+  // clearable at the other.
+  const searchBox = (
+    <InputGroup className={cn(mobile ? 'h-11 flex-1' : 'w-64')}>
+      <InputGroupAddon>
+        <SearchIcon />
+      </InputGroupAddon>
+      <InputGroupInput
+        className={cn(mobile && 'text-base')}
+        type='search'
+        value={searchText}
+        onChange={(event) => {
+          setSearchText(event.target.value);
+          update({ page: null });
+        }}
+        placeholder={t('jobTitle.searchName')}
+        aria-label={t('jobTitle.searchName')}
+      />
+    </InputGroup>
+  );
+  const statusFilter = (
+    <ToggleGroup
+      aria-label={t('jobTitle.statusFilter')}
+      value={[status]}
+      onValueChange={(next: string[]) => {
+        if (next[0])
+          update({
+            status: next[0] === 'all' ? null : next[0],
+            page: null,
+          });
+      }}
+      variant='outline'
+      className={cn('rounded-lg bg-muted p-0.5', mobile && 'w-full')}
+    >
+      {STATUSES.map((key) => (
+        <ToggleGroupItem
+          key={key}
+          value={key}
+          className={cn(
+            'border-0 data-pressed:bg-background data-pressed:shadow-sm',
+            mobile ? 'h-10 flex-1' : 'h-7 px-3',
+          )}
+        >
+          {t(`jobTitle.filter.${key}`)}
+          <span className='ms-1 text-xs text-muted-foreground'>
+            {counts?.[key] ?? ''}
+          </span>
+        </ToggleGroupItem>
+      ))}
+    </ToggleGroup>
   );
   const deleteButton = (jobTitle: JobTitle) =>
     jobTitle.everUsed ? (
@@ -228,50 +300,10 @@ export function JobTitlesView(): ReactElement {
     layout = (
       <div className='space-y-3'>
         <div className='flex gap-2'>
-          <InputGroup className='h-11 flex-1'>
-            <InputGroupAddon>
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              className='text-base'
-              type='search'
-              value={searchText}
-              onChange={(event) => {
-                setSearchText(event.target.value);
-                update({ page: null });
-              }}
-              placeholder={t('jobTitle.searchName')}
-              aria-label={t('jobTitle.searchName')}
-            />
-          </InputGroup>
+          {searchBox}
           {add}
         </div>
-        <ToggleGroup
-          aria-label={t('jobTitle.statusFilter')}
-          value={[status]}
-          onValueChange={(next: string[]) => {
-            if (next[0])
-              update({
-                status: next[0] === 'all' ? null : next[0],
-                page: null,
-              });
-          }}
-          variant='outline'
-          className='w-full rounded-lg bg-muted p-0.5'
-        >
-          {STATUSES.map((key) => (
-            <ToggleGroupItem
-              key={key}
-              value={key}
-              className='h-10 flex-1 border-0 data-pressed:bg-background data-pressed:shadow-sm'
-            >
-              {t(`jobTitle.filter.${key}`)}
-              <span className='ms-1 text-xs text-muted-foreground'>
-                {counts?.[key] ?? ''}
-              </span>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        {statusFilter}
         <div className='overflow-hidden rounded-xl border bg-card'>
           {list.error ? (
             failed
@@ -411,7 +443,11 @@ export function JobTitlesView(): ReactElement {
   else
     layout = (
       <div className='space-y-4'>
-        <div className='flex items-center justify-end gap-2'>{add}</div>
+        <div className='flex flex-wrap items-center gap-2'>
+          {searchBox}
+          {statusFilter}
+          <div className='ms-auto'>{add}</div>
+        </div>
         {/* Framed like the Users list: the table in its own bordered box, the pager below it. */}
         <section
           aria-label={t('tabs.jobTitles')}
@@ -432,6 +468,9 @@ export function JobTitlesView(): ReactElement {
                     <TableHead className='w-40'>
                       {t('jobTitle.activeCount')}
                     </TableHead>
+                    <TableHead className='w-40'>
+                      {t('jobTitle.columns.departments')}
+                    </TableHead>
                     <TableHead className='w-48'>
                       {t('jobTitle.columns.status')}
                     </TableHead>
@@ -450,6 +489,7 @@ export function JobTitlesView(): ReactElement {
                           count: jobTitle.activeCount,
                         })}
                       </TableCell>
+                      <TableCell>{jobTitle.departmentCount}</TableCell>
                       <TableCell>
                         <label className='inline-flex items-center gap-2'>
                           <Switch

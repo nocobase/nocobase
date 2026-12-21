@@ -241,6 +241,7 @@ const idID: DepartmentClientResource = {
     columns: {
       name: 'Jabatan',
       status: 'Status',
+      departments: 'Departemen',
     },
     activeCount: 'Pemegang saat ini',
     peopleCount: '{{count}} orang',
@@ -289,6 +290,7 @@ const idID: DepartmentClientResource = {
     list: 'Jabatan',
     clear: 'Kosongkan',
     noMatches: 'Tidak ada jabatan yang cocok',
+    clearFilters: 'Hapus filter',
     createInline: 'Buat jabatan "{{name}}"',
     existingChosen: '"{{name}}" sudah ada dan telah dipilih',
   },
