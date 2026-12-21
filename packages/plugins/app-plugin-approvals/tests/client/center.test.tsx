@@ -955,7 +955,7 @@ describe('starting an approval', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Submit' }));
     expect(
       await screen.findByText(
-        'No assignee is available for the “Department manager” step, so the submission was not completed. Please contact an administrator to assign users (such as role members) and try again.',
+        'No assignee is available for the “Department manager” step. The approval flow is misconfigured and cannot continue, so this action was not completed. Please contact an administrator.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Something went wrong/)).not.toBeInTheDocument();

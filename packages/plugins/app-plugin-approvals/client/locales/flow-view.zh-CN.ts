@@ -72,7 +72,7 @@ const flowView: (typeof admin)['flowView'] = {
       todo: '有新待办',
       cc: '收到抄送',
       approved: '已通过',
-      rejected: '已驳回',
+      rejected: '已拒绝',
       returned: '已退回',
     },
     eventRecipients: {

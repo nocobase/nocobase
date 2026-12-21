@@ -344,7 +344,7 @@ describe('community version page', () => {
       within(start).getByRole('combobox', {
         name: 'When no assignee is found',
       }),
-    ).toHaveTextContent('Fail');
+    ).toHaveTextContent('Stop and report a configuration error');
     expect(
       within(start).getByRole('radio', { name: 'Only selected users' }),
     ).toBeChecked();

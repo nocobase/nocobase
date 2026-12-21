@@ -14,7 +14,7 @@ const notificationsZhCN: typeof notificationsEnUS = {
     },
     result: {
       name: '审批结果',
-      trigger: '您提交的审批通过、驳回、退回或被管理员终止。',
+      trigger: '您提交的审批通过、拒绝、退回或被管理员终止。',
     },
     recipients: '处理人、抄送人或申请人；未匹配到处理人的任务发送给管理员。',
     businessRule: '每个任务或结果仅发送一次，由审批管理员选择发送渠道。',

@@ -144,7 +144,7 @@ const admin = {
       withdraw_beforeEnd: 'Before the flow ends',
       withdraw_never: 'Not allowed',
       onEmpty: 'When no assignee is found',
-      onEmpty_fail: 'Fail',
+      onEmpty_fail: 'Stop and report a configuration error',
       onEmpty_admin: 'Assigned by administrator',
       onEmpty_autoApprove: 'Approve automatically',
       onApplicant: 'When the assignee is the applicant',
@@ -171,7 +171,7 @@ const admin = {
       ccTo: 'Send to',
       ccApplicant: 'Also copy to the applicant',
       ccHint:
-        'Copies are sent when the approval reaches this step (at the end, only after approval; mid-flow, as soon as preceding steps complete). Recipients can view and comment under “Copied to me” without affecting the outcome.',
+        'Copies are sent when the approval reaches this step (at the end, only after approval; mid-flow, as soon as preceding steps complete, even if the approval is rejected later). Recipients can view and comment under “Copied to me” without affecting the outcome.',
       fallbackHint:
         'Conditions are evaluated by priority; the default branch runs when none matches. A branch may have no nodes.',
     },

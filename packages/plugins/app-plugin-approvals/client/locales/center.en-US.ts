@@ -330,7 +330,7 @@ const messages = {
       'Another active person is also named {{name}}. Make sure you chose the right person before you continue.',
     namesakeTag: 'Shares a name',
     typeToSearch: 'Type a name to search',
-    selectAll: 'Select all records',
+    selectAll: 'Add all records',
     scopeChanged:
       'The selection range changed. Review the records from the previous range before submitting.',
     removeEarlierSelection: 'Remove previous selections',
@@ -359,8 +359,7 @@ const messages = {
     more: '{{names}} and {{count}} more',
   },
   errors: {
-    HOOK_FAILED:
-      'Automated processing for this approval failed. Please try again.',
+    HOOK_FAILED: "The approval's business logic failed. Please try again.",
     externalReadTimeout:
       'The external database did not respond in time. Please try again.',
 
@@ -379,7 +378,7 @@ const messages = {
       'Restore this approval flow to the repository and rebuild the application before enabling this version.',
     DEFINITION_INVALID: 'Validation failed. Review the version diagnostics.',
     formChanged:
-      'The approval form has been updated. Refresh to load the latest version; compatible entries will be kept.',
+      'The approval form has been updated. After refreshing, entries in fields that are still editable and unchanged in type are kept.',
     refreshForm: 'Refresh form',
     HAS_DOCUMENTS:
       'This version cannot be deleted because it is referenced by existing approvals.',
@@ -413,7 +412,7 @@ const messages = {
     ASSIGNEE_LIMIT: 'A step can have up to 500 assignees.',
     ASSIGNEE_UNAVAILABLE: 'The selected user is currently unavailable.',
     NO_ASSIGNEE:
-      'No assignee is available for the “{{stepName}}” step, so the submission was not completed. Please contact an administrator to assign users (such as role members) and try again.',
+      'No assignee is available for the “{{stepName}}” step. The approval flow is misconfigured and cannot continue, so this action was not completed. Please contact an administrator.',
     AGENT_NOT_ALLOWED: 'The Agent cannot perform this action.',
   },
 };
