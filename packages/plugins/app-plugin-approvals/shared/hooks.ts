@@ -286,25 +286,29 @@ export interface WriteBackOptions {
   readonly existing?: string;
 }
 
-type DeliveryOptions = { readonly optional?: boolean };
-type DeliveryArgument =
-  | string
-  | number
-  | boolean
-  | null
-  | readonly DeliveryArgument[]
-  | { readonly [key: string]: DeliveryArgument };
+type DeliveryOptions = { readonly optional?: boolean | undefined };
+// Map the actual fields so interfaces like UserRef need no string index signature.
+type DeliveryArgument<T> = T extends string | number | boolean | null
+  ? T
+  : T extends (...args: never[]) => unknown
+    ? never
+    : T extends object
+      ? { [K in keyof T]: K extends symbol ? never : DeliveryArgument<T[K]> }
+      : never;
 type EnqueueApprovalFunction = ApprovalFunctionName extends never
-  ? (
+  ? <Input>(
       name: string,
-      args: DeliveryArgument,
+      args: Input & DeliveryArgument<Input>,
       options?: DeliveryOptions,
     ) => Promise<void>
-  : <Name extends ApprovalFunctionName>(
+  : <
+      Name extends ApprovalFunctionName,
+      Input extends (ApprovalFunctionTypes[Name] extends { args: infer Args }
+        ? Args
+        : never),
+    >(
       name: Name,
-      args: ApprovalFunctionTypes[Name] extends { args: infer Args }
-        ? Args & DeliveryArgument
-        : never,
+      args: Input & DeliveryArgument<Input>,
       options?: DeliveryOptions,
     ) => Promise<void>;
 

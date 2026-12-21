@@ -1,4 +1,8 @@
-import { HOOK_OPERATION_BUDGET_MS } from './sandbox.js';
+import {
+  HOOK_OPERATION_BUDGET_MS,
+  HOOK_SETTLE_TIMEOUT_MS,
+  waitForPending,
+} from './sandbox.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import { z } from 'zod';
@@ -130,9 +134,10 @@ export class ApprovalFunctions {
         if (timeoutMs === undefined) return call(context.signal);
         const timeout = new AbortController();
         let timer: ReturnType<typeof setTimeout> | undefined;
+        const pending = call(AbortSignal.any([context.signal, timeout.signal]));
         try {
           return await Promise.race([
-            call(AbortSignal.any([context.signal, timeout.signal])),
+            pending,
             new Promise<never>((_, reject) => {
               timer = setTimeout(() => {
                 const error = new Error('Approval function timed out.');
@@ -143,6 +148,9 @@ export class ApprovalFunctions {
           ]);
         } finally {
           clearTimeout(timer);
+          // Give in-flight transaction work the same bounded grace as a hook timeout.
+          if (timeout.signal.aborted && context.delivery === 'sync')
+            await waitForPending(pending, HOOK_SETTLE_TIMEOUT_MS);
         }
       },
     });

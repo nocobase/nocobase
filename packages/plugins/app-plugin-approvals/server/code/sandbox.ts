@@ -82,8 +82,8 @@ const asyncQuickjs = (): Promise<QuickJSAsyncWASMModule> =>
       throw error;
     }));
 
-async function waitForPending(
-  pending: Promise<void>,
+export async function waitForPending(
+  pending: Promise<unknown>,
   limitMs: number,
 ): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -325,20 +325,35 @@ export async function executeHook(
         Math.random = unavailable;
         // Validate before JSON can silently drop or coerce a value. Route errors
         // through the host so a catch in the hook cannot suppress the failure.
-        const valid = value => {
+        const valid = (value, path) => {
           if (value === null || typeof value === 'string' || typeof value === 'boolean' || Number.isFinite(value)) return true;
-          if (typeof value !== 'object') return false;
+          if (typeof value !== 'object' || path.has(value)) return false;
           const proto = Object.getPrototypeOf(value);
           if (!Array.isArray(value) && proto !== Object.prototype && proto !== null) return false;
           const keys = Object.keys(value);
-          return (!Array.isArray(value) || keys.length === value.length) &&
+          path.add(value);
+          const ok = (!Array.isArray(value) || keys.length === value.length) &&
             Reflect.ownKeys(value).length === keys.length + Number(Array.isArray(value)) &&
-            keys.every(key => valid(Object.getOwnPropertyDescriptor(value,key).value));
+            keys.every(key => valid(Object.getOwnPropertyDescriptor(value,key).value, path));
+          path.delete(value);
+          return ok;
+        };
+        const validOptions = options => {
+          if (!options || typeof options !== 'object') return false;
+          const proto = Object.getPrototypeOf(options);
+          if (proto !== Object.prototype && proto !== null) return false;
+          return Reflect.ownKeys(options).every(key => {
+            if (key !== 'optional') return false;
+            const field = Object.getOwnPropertyDescriptor(options, key);
+            return field.enumerable && 'value' in field && (field.value === undefined || typeof field.value === 'boolean');
+          });
         };
         return async (run) => stringify(await run(input, async (name, ...args) => {
           if(name !== 'enqueue') return parse(await host(name,stringify(args)));
           let data;
-          try { if(valid(args)) data = stringify(args); } catch {}
+          try {
+            if (typeof args[0] === 'string' && valid(args[1], new Set()) && validOptions(args[2])) data = stringify(args);
+          } catch {}
           return parse(await host(name,data ?? '[]'));
         }));
       })();\n` +

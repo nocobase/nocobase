@@ -36,6 +36,7 @@ export function inspectHookSource(
   const messages = flattenMessages(locales);
   const functions =
     context.functions && new Map(context.functions.map((fn) => [fn.name, fn]));
+  let canEnqueue: boolean | undefined;
   let event: { moment: string };
   const add = (
     code: ApprovalProblemCode,
@@ -53,13 +54,13 @@ export function inspectHookSource(
     event = { moment: name };
     for (const { kind, value, node, enqueue } of entry.references) {
       if (enqueue) {
-        if (
-          !context.extensions?.some(
+        canEnqueue ??=
+          context.extensions?.some(
             (ext) =>
               typeof ext.runtime.hookAdapter?.().enqueueFunction ===
                 'function' || ext.createTestOutbox,
-          )
-        )
+          ) ?? false;
+        if (!canEnqueue)
           add(
             'FEATURE_UNAVAILABLE',
             node,

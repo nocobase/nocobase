@@ -165,29 +165,34 @@ export class ApprovalHookRuntime {
                 'FEATURE_UNAVAILABLE',
                 'Function delivery requires a registered adapter.',
               );
-            kind = 'function';
-            const [target, data, options] = z
-              .tuple([
-                z.string(),
-                z.json(),
-                z.strictObject({ optional: z.boolean().optional() }),
-              ])
-              .parse(args);
-            const fn = this.options.functions.get(target);
-            if (
-              before ||
-              !fn ||
-              !['async', 'both'].includes(fn.view.delivery ?? 'sync')
-            )
-              throw new Error('This function cannot be queued.');
-            await fn.parseArgs(data);
-            signal.throwIfAborted();
-            return adapter.enqueueFunction(
-              input,
-              target,
-              data,
-              options.optional ?? false,
-            );
+            try {
+              const [target, data, options] = z
+                .tuple([
+                  z.string(),
+                  z.json(),
+                  z.strictObject({ optional: z.boolean().optional() }),
+                ])
+                .parse(args);
+              const fn = this.options.functions.get(target);
+              if (
+                before ||
+                !fn ||
+                !['async', 'both'].includes(fn.view.delivery ?? 'sync')
+              )
+                throw new Error('This function cannot be queued.');
+              await fn.parseArgs(data);
+              signal.throwIfAborted();
+              await adapter.enqueueFunction(
+                input,
+                target,
+                data,
+                options.optional ?? false,
+              );
+              return;
+            } catch (error) {
+              kind = 'function';
+              throw error;
+            }
           }
           if (method === 'fn') {
             try {

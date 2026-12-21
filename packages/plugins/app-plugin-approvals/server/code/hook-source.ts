@@ -403,8 +403,11 @@ export function hookSources(
               ? candidate
               : node.expression;
           const first = node.arguments[0];
+          const functionName = resolve(first);
           const value =
-            first && ts.isStringLiteralLike(first) ? first.text : undefined;
+            functionName && ts.isStringLiteralLike(functionName)
+              ? functionName.text
+              : undefined;
           const enqueue = isContextMember(candidate, 'enqueue');
           if (
             enqueue ||
