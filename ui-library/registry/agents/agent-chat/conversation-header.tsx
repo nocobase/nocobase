@@ -4,7 +4,6 @@ import {
   ArrowLeftIcon,
   FullscreenIcon,
   HistoryIcon,
-  SquarePenIcon,
   MoreHorizontalIcon,
   PanelRightIcon,
   XIcon,
@@ -111,7 +110,7 @@ export function ConversationHeader({
             title={t('chat.newConversation')}
             onClick={onNew}
           >
-            {onHistory ? <SquarePenIcon /> : <PlusIcon />}
+            <PlusIcon />
           </Button>
         )}
         {onHistory && (
