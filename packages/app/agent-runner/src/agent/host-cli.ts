@@ -16,13 +16,12 @@
 // Run as a script (`<node> host-cli.js ensure <platform> <home>`, by the wrapper host-tools.ts writes on every call), it
 // prints the executable's path, or the guidance on stderr and exits 1. What `--version` answered is kept in
 // `host-tools/probes.json`, so a call asks an unchanged binary only once: keyed by size, modification time and mode, so
-// a `chmod` asks again; a file that is not executable, or a `--version` that failed, is never kept.
+// a `chmod` asks again; a file that is not executable, or a `--version` that failed, is never kept and never used.
 import { execFile } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   accessSync,
   constants as fsConstants,
-  existsSync,
   realpathSync,
   statSync,
 } from 'node:fs';
@@ -362,6 +361,14 @@ function executable(file: string): boolean {
   }
 }
 
+/**
+ * Whether the runner's own copy can run: the one check the heartbeat (`findHostCli`) and a call (`installHostCli`, before
+ * and after its lock) share, so a copy that lost its execute permission reads as missing and is installed again.
+ */
+function usableManaged(bin: string): boolean {
+  return executable(bin);
+}
+
 async function identify(
   file: string,
   release: HostCliRelease,
@@ -388,16 +395,16 @@ async function identify(
       ran = false;
       return `${error.stdout ?? ''}\n${error.stderr ?? ''}`;
     });
+  // A failed run (a timeout, a busy file, a broken interpreter, an exit code other than 0) is not a CLI to use, whatever
+  // it printed, and is not kept: the next look asks again.
+  if (!ran) return { version: undefined, official: false };
   const official = release.identity.test(output);
   const version = official
     ? /v?(\d+\.\d+\.\d+[\w.+-]*)/u.exec(output)?.[1]
     : undefined;
   const answer = { key, version, official };
-  // A failed run (a timeout, a busy file, a broken interpreter) may succeed next time: ask again then.
-  if (ran) {
-    identities.set(file, answer);
-    identitiesChanged = true;
-  }
+  identities.set(file, answer);
+  identitiesChanged = true;
   return answer;
 }
 
@@ -423,7 +430,7 @@ export async function findHostCli(
       };
   }
   const managed = managedBin(options.home, platform);
-  if (executable(managed))
+  if (usableManaged(managed))
     return { path: managed, source: 'managed', version: release.version };
   return undefined;
 }
@@ -575,7 +582,7 @@ async function unpack(
 
 /**
  * Installs the platform's pinned CLI into the runner's directory and answers its path; the copy already there when
- * there is one. Records a failure for the heartbeat and throws `HostCliUnavailableError` with the redacted reason.
+ * it can run, a fresh one in its place when it cannot (a lost execute permission). Records a failure for the heartbeat and throws `HostCliUnavailableError` with the redacted reason.
  */
 export async function installHostCli(
   platform: HostToolPlatform,
@@ -583,7 +590,7 @@ export async function installHostCli(
 ): Promise<string> {
   const release = (options.releases ?? HOST_CLI_RELEASES)[platform];
   const bin = managedBin(options.home, platform, release);
-  if (existsSync(bin)) return bin;
+  if (usableManaged(bin)) return bin;
   const target = 'target' in options ? options.target : installTarget();
   const failure = failureFile(options.home, platform);
   const final = path.dirname(path.dirname(bin));
@@ -597,7 +604,7 @@ export async function installHostCli(
     lock = await acquireLock(`${final}.lock`, {
       timeoutMs: options.lockTimeoutMs ?? 300_000,
     });
-    if (existsSync(bin)) return bin;
+    if (usableManaged(bin)) return bin;
     const temporary = `${final}.tmp-${process.pid}-${randomBytes(4).toString('hex')}`;
     try {
       options.log?.(

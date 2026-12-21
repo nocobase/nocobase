@@ -143,22 +143,97 @@ describe('code host CLIs', () => {
     expect(await calls(gh)).toBe(2);
   });
 
-  it('asks again after a --version that failed, instead of keeping the failure', async () => {
+  it('skips a CLI whose --version failed, even when it printed the official answer, and asks it again next time', async () => {
     const system = path.join(root, 'system');
     await mkdir(system, { recursive: true });
-    // Fails its first `--version` (as a busy or timed-out binary would), answers as the official CLI afterwards.
+    // Its first `--version` prints the official answer on stderr and exits 1 (as a broken install would); it works
+    // afterwards.
     const gh = path.join(system, 'gh');
     await writeFile(
       gh,
-      `#!/bin/sh\nif [ ! -e '${gh}.once' ]; then : > '${gh}.once'; exit 1; fi\necho 'gh version 2.90.1'; echo 'https://github.com/cli/cli'\n`,
+      `#!/bin/sh\nif [ ! -e '${gh}.once' ]; then : > '${gh}.once'; echo 'gh version 2.90.1' >&2; echo 'https://github.com/cli/cli' >&2; exit 1; fi\necho 'gh version 2.90.1'; echo 'https://github.com/cli/cli'\n`,
       { mode: 0o755 },
     );
-    expect(await findHostCli('github', { home, searchPath: system })).toBe(
-      undefined,
+    // The runner's copy is what both the heartbeat and the call use meanwhile.
+    const managed = await fakeCli(
+      path.dirname(managedBin(home, 'github')),
+      'gh',
+      'gh version 2.108.0 https://github.com/cli/cli',
+    );
+    expect(
+      await findHostCli('github', { home, searchPath: system }),
+    ).toMatchObject({ path: managed, source: 'managed' });
+    expect(await installHostCli('github', { home, target: 'linux-x64' })).toBe(
+      managed,
     );
     expect(
       await findHostCli('github', { home, searchPath: system }),
     ).toMatchObject({ path: gh, source: 'system', version: '2.90.1' });
+  });
+
+  it("installs the runner's copy again when it lost its execute permission, and says what to do when that fails", async () => {
+    const body = Buffer.from(
+      '#!/bin/sh\necho "gh version 9.9.9 https://github.com/cli/cli"\n',
+    );
+    const asset = {
+      url: 'https://releases.test/gh',
+      sha256: createHash('sha256').update(body).digest('hex'),
+      kind: 'binary' as const,
+    };
+    // The pinned version, so the heartbeat looks at the same copy the call installs.
+    const release: HostCliRelease = {
+      ...HOST_CLI_RELEASES.github,
+      source: {
+        kind: 'download',
+        assets: {
+          'linux-x64': asset,
+          'linux-arm64': asset,
+          'darwin-x64': asset,
+          'darwin-arm64': asset,
+        },
+      },
+    };
+    const releases = { ...HOST_CLI_RELEASES, github: release };
+    const bin = managedBin(home, 'github', release);
+    await mkdir(path.dirname(bin), { recursive: true });
+    await writeFile(bin, body, { mode: 0o644 });
+    const none = path.join(root, 'none');
+
+    // Not executable: the heartbeat says missing, and the call does not hand it out.
+    expect(
+      (await probeHostTools(home, none)).tools.find(
+        (tool) => tool.bin === 'gh',
+      ),
+    ).toMatchObject({ status: 'missing' });
+    const failed = await installHostCli('github', {
+      home,
+      releases,
+      target: 'linux-x64',
+      fetch: (async () =>
+        new Response('', { status: 503 })) as unknown as typeof fetch,
+    }).catch((error: unknown) => error);
+    expect(failed).toBeInstanceOf(HostCliUnavailableError);
+    expect(
+      (await probeHostTools(home, none)).tools.find(
+        (tool) => tool.bin === 'gh',
+      ),
+    ).toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('503'),
+    });
+
+    let downloads = 0;
+    const installed = await installHostCli('github', {
+      home,
+      releases,
+      target: 'linux-x64',
+      fetch: (async () => {
+        downloads += 1;
+        return new Response(body);
+      }) as unknown as typeof fetch,
+    });
+    expect([installed, downloads]).toEqual([bin, 1]);
+    expect((await exec(installed, ['--version'])).stdout).toContain('9.9.9');
   });
 
   it('installs once for concurrent calls, checks the SHA-256, records a failure and clears it on success', async () => {
