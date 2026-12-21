@@ -378,6 +378,65 @@ export const RunnerCapacitySchema: z.ZodType<RunnerCapacity> = z.object({
   toolSlots: ToolSlotsSchema,
 });
 
+/**
+ * The code hosts whose official command line a runner can find or install for a run (`RunGit.tools`), by the name a
+ * connection to them uses, and the executable each one is: GitHub `gh`, GitLab `glab`, Gitea `gt` (not Graphite's `gt`)
+ * and Gitee `gitee`.
+ */
+export const HOST_TOOL_PLATFORMS = ['github', 'gitlab', 'gitea', 'gitee'] as const;
+export type HostToolPlatform = (typeof HOST_TOOL_PLATFORMS)[number];
+export const HostToolPlatformSchema: z.ZodType<HostToolPlatform> = z.enum(HOST_TOOL_PLATFORMS);
+export const HOST_TOOL_BINS: Readonly<Record<HostToolPlatform, string>> = {
+  github: 'gh',
+  gitlab: 'glab',
+  gitea: 'gt',
+  gitee: 'gitee',
+};
+
+/** How long a reported installation error may be; the runner redacts it and cuts it to this length. */
+export const MAX_HOST_TOOL_ERROR_LENGTH = 300;
+
+/**
+ * One code host CLI as the runner last found it: `ready` with where it came from (`system`: the machine's own on
+ * `PATH`; `managed`: installed by the runner into its own directory) and its version; `missing` when neither exists
+ * (the runner installs it on the first call of a run); `failed` when the last installation failed, with the redacted
+ * reason. Never carries a path.
+ */
+export interface HostToolState {
+  readonly platform: HostToolPlatform;
+  readonly bin: string;
+  readonly status: 'ready' | 'missing' | 'failed';
+  readonly source?: 'system' | 'managed';
+  readonly version?: string;
+  readonly error?: string;
+}
+
+export const HostToolStateSchema: z.ZodType<HostToolState> = z.object({
+  platform: HostToolPlatformSchema,
+  bin: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/u),
+  status: z.enum(['ready', 'missing', 'failed']),
+  source: z.enum(['system', 'managed']).optional(),
+  version: z.string().max(64).optional(),
+  error: z.string().max(MAX_HOST_TOOL_ERROR_LENGTH).optional(),
+});
+
+/**
+ * The code host CLIs of a runner (`HeartbeatRequest.hostTools`): one entry per platform, and whether this machine's
+ * system and architecture are ones the runner installs them on by itself (macOS and Linux on amd64 and arm64); on any
+ * other a missing CLI has to be installed by hand. Optional and within protocol 11: older runners leave it out and
+ * older servers ignore it.
+ */
+export interface HostToolsReport {
+  readonly installSupported: boolean;
+  readonly tools: readonly HostToolState[];
+}
+
+export const HostToolsReportSchema: z.ZodType<HostToolsReport> = z.object({
+  installSupported: z.boolean(),
+  tools: z.array(HostToolStateSchema).max(HOST_TOOL_PLATFORMS.length),
+});
+
+
 export interface RegisterRequest {
   /** The one-time token from "Add runner"; it decides the runner's trust level and owner. */
   readonly registrationToken: string;
@@ -403,6 +462,8 @@ export interface RegisterRequest {
   readonly policy?: RunnerPolicy;
   /** The names of the variables it provides to a run that asks for them (`RunnerVariableNamesSchema`); absent for unknown. */
   readonly variables?: readonly string[];
+  /** As in `HeartbeatRequest`: the code host CLIs it has. */
+  readonly hostTools?: HostToolsReport;
 }
 
 /** How many variable names a runner reports at most. */
@@ -432,6 +493,7 @@ export const RegisterRequestSchema: z.ZodType<RegisterRequest> = z.object({
   toolSlots: ToolSlotsSchema.optional(),
   policy: RunnerPolicySchema.optional(),
   variables: RunnerVariableNamesSchema.optional(),
+  hostTools: HostToolsReportSchema.optional(),
 });
 
 export interface RegisterResponse {
@@ -510,6 +572,8 @@ export const HostResourcesSchema: z.ZodType<HostResources> = z.object({
 /** What a runner reports every `heartbeatIntervalMs`: what it offers now, and the runs and jobs it holds. */
 export interface HeartbeatRequest {
   readonly hostResources?: HostResources;
+  /** The code host CLIs it has (`HostToolsReport`); absent from runners that do not report them. */
+  readonly hostTools?: HostToolsReport;
   /** Disk sampled for this heartbeat; null when measurement failed. */
   readonly disk?: WorkspaceDisk | null;
   readonly version: string;
@@ -542,6 +606,7 @@ export interface HeartbeatRequest {
 
 export const HeartbeatRequestSchema: z.ZodType<HeartbeatRequest> = z.object({
   hostResources: HostResourcesSchema.optional(),
+  hostTools: HostToolsReportSchema.optional(),
   disk: WorkspaceDiskSchema.nullable().optional(),
   version: z.string().max(64),
   product: z.string().regex(DIST_PRODUCT_PATTERN).optional(),

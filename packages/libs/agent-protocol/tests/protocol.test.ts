@@ -624,6 +624,36 @@ describe('agent protocol', () => {
     ).toBe(false);
   });
 
+  it('accepts code host CLI reports on heartbeats and registrations, and refuses paths or unknown platforms', () => {
+    const heartbeat = {
+      version: '1',
+      features: [],
+      tools: [],
+      active: [],
+      load: { slots: 1, free: 1 },
+    };
+    const hostTools = {
+      installSupported: true,
+      tools: [
+        { platform: 'github', bin: 'gh', status: 'ready', source: 'system', version: '2.108.0' },
+        { platform: 'gitlab', bin: 'glab', status: 'ready', source: 'managed', version: '1.140.0' },
+        { platform: 'gitea', bin: 'gt', status: 'missing' },
+        { platform: 'gitee', bin: 'gitee', status: 'failed', error: 'download timed out' },
+      ],
+    };
+    expect(HeartbeatRequestSchema.parse({ ...heartbeat, hostTools }).hostTools).toEqual(hostTools);
+    expect(HeartbeatRequestSchema.parse(heartbeat).hostTools).toBeUndefined();
+    for (const tools of [
+      [{ platform: 'bitbucket', bin: 'bb', status: 'ready' }],
+      [{ platform: 'github', bin: '/usr/bin/gh', status: 'ready' }],
+      [{ platform: 'github', bin: 'gh', status: 'broken' }],
+      [{ platform: 'gitee', bin: 'gitee', status: 'failed', error: 'x'.repeat(301) }],
+    ])
+      expect(
+        HeartbeatRequestSchema.safeParse({ ...heartbeat, hostTools: { installSupported: false, tools } }).success,
+      ).toBe(false);
+  });
+
   it('keeps heartbeats free of labels', () => {
     const parsed = HeartbeatRequestSchema.parse({
       version: '1',
