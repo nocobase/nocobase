@@ -145,6 +145,7 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Close',
+    done: 'Terminé',
     cancel: 'Cancel',
   },
   nav: {

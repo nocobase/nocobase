@@ -72,6 +72,7 @@ const esES: LocaleResource<typeof enUS> = {
     back: 'Volver',
     cancel: 'Cancelar',
     close: 'Cerrar',
+    done: 'Listo',
     delete: 'Eliminar',
     edit: 'Editar',
     save: 'Guardar',

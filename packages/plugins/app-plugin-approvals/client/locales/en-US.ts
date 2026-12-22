@@ -28,7 +28,7 @@ const enUS: typeof accessEnUS &
     readonly admin: typeof admin;
     readonly timeControl: { readonly hour: string; readonly minute: string };
     /** What the shadcn primitives in `client/components/ui` say. */
-    readonly actions: { readonly close: string };
+    readonly actions: { readonly close: string; readonly done: string };
     readonly status: { readonly loading: string };
   } = {
   ...taskCenterUiEn,
@@ -39,7 +39,7 @@ const enUS: typeof accessEnUS &
   center,
   admin,
   timeControl: { hour: 'Hour', minute: 'Minute' },
-  actions: { close: 'Close' },
+  actions: { close: 'Close', done: 'Done' },
   status: { loading: 'Loading' },
 };
 

@@ -51,6 +51,7 @@ const ptBR: DepartmentClientResource = {
   },
   actions: {
     close: 'Fechar',
+    done: 'Concluir',
     panel: 'Ação do membro',
   },
   routeOverlay: {

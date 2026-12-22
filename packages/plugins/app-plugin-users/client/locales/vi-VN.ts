@@ -13,10 +13,11 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Đóng',
+    done: 'Xong',
   },
   dataTable: {
     filters: 'Bộ lọc',
-    filtersApplied: 'Bộ lọc · {{count}}',
+    filtersApplied: 'Bộ lọc ({{count}})',
     firstPage: 'Đến trang đầu',
     hideColumn: 'Ẩn',
     lastPage: 'Đến trang cuối',

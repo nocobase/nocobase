@@ -161,7 +161,7 @@ const idID: ApprovalFlowsResource = {
     },
   },
   timeControl: { hour: 'Jam', minute: 'Menit' },
-  actions: { close: 'Tutup' },
+  actions: { close: 'Tutup', done: 'Selesai' },
   status: { loading: 'Memuat' },
 };
 

@@ -13,10 +13,11 @@ const esES: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Cerrar',
+    done: 'Listo',
   },
   dataTable: {
     filters: 'Filtros',
-    filtersApplied: 'Filtros · {{count}}',
+    filtersApplied: 'Filtros ({{count}})',
     firstPage: 'Ir a la primera página',
     hideColumn: 'Ocultar',
     lastPage: 'Ir a la última página',

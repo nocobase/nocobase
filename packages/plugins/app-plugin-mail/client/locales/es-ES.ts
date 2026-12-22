@@ -47,6 +47,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: 'Actualizar',
+    done: 'Listo',
   },
   workspace: {
     pagination: 'Páginas de conversaciones',

@@ -13,10 +13,11 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Закрыть',
+    done: 'Готово',
   },
   dataTable: {
     filters: 'Фильтры',
-    filtersApplied: 'Фильтры · {{count}}',
+    filtersApplied: 'Фильтры ({{count}})',
     firstPage: 'На первую страницу',
     hideColumn: 'Скрыть',
     lastPage: 'На последнюю страницу',

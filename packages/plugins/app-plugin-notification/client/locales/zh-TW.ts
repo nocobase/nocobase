@@ -134,6 +134,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   common: {
     close: '關閉',
+    done: '完成',
     cancel: '取消',
   },
   nav: {

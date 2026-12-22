@@ -17,6 +17,7 @@ const zhCN: SchedulerResource = {
     newTask: '新建任务（二期）',
     newTaskHint: '在本页新建任务将在后续版本提供。',
     close: '关闭',
+    done: '完成',
     copied: '已复制',
     loadMore: '加载更多',
     none: '—',

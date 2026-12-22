@@ -162,7 +162,7 @@ const esES: ApprovalFlowsResource = {
     },
   },
   timeControl: { hour: 'Hora', minute: 'Minuto' },
-  actions: { close: 'Cerrar' },
+  actions: { close: 'Cerrar', done: 'Listo' },
   status: { loading: 'Cargando' },
 };
 

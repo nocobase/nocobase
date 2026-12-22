@@ -87,6 +87,7 @@ const viVN: LocaleResource<typeof enUS> = {
     enable: 'Cách bật',
     enableFor: 'Cách bật {{title}}',
     close: 'Đóng',
+    done: 'Xong',
   },
   commands: {
     title: 'Lệnh cho {{title}}',

@@ -104,6 +104,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     enable: 'Как включить',
     enableFor: 'Как включить {{title}}',
     close: 'Закрыть',
+    done: 'Готово',
   },
   commands: {
     title: 'Команды для {{title}}',

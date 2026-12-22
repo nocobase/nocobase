@@ -13,10 +13,11 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: '닫기',
+    done: '완료',
   },
   dataTable: {
     filters: '필터',
-    filtersApplied: '필터 · {{count}}',
+    filtersApplied: '필터 ({{count}})',
     firstPage: '첫 페이지로 이동',
     hideColumn: '숨기기',
     lastPage: '마지막 페이지로 이동',

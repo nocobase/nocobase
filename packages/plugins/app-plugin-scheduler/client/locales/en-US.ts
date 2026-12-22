@@ -17,6 +17,7 @@ const enUS = {
     newTask: 'New task (phase 2)',
     newTaskHint: 'Creating tasks on this page comes in a later release.',
     close: 'Close',
+    done: 'Done',
     copied: 'Copied',
     loadMore: 'Load more',
     none: '—',

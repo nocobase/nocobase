@@ -142,6 +142,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Close',
+    done: 'Готово',
     cancel: 'Cancel',
   },
   nav: {

@@ -11,10 +11,11 @@ const zhCN: UsersResource = {
   },
   actions: {
     close: '关闭',
+    done: '完成',
   },
   dataTable: {
     filters: '筛选',
-    filtersApplied: '筛选 · {{count}}',
+    filtersApplied: '筛选 ({{count}})',
     firstPage: '第一页',
     hideColumn: '隐藏',
     lastPage: '最后一页',

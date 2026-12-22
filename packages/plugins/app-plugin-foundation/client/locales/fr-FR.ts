@@ -99,6 +99,7 @@ const frFR: LocaleResource<typeof enUS> = {
     enable: 'Comment l’activer',
     enableFor: 'Comment activer {{title}}',
     close: 'Fermer',
+    done: 'Terminé',
   },
   commands: {
     title: 'Commandes pour {{title}}',

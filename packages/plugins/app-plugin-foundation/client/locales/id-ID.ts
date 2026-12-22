@@ -92,6 +92,7 @@ const idID: LocaleResource<typeof enUS> = {
     enable: 'Cara mengaktifkan',
     enableFor: 'Cara mengaktifkan {{title}}',
     close: 'Tutup',
+    done: 'Selesai',
   },
   commands: {
     title: 'Perintah untuk {{title}}',

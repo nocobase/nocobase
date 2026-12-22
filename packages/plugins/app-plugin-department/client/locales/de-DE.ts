@@ -50,6 +50,7 @@ const deDE: DepartmentClientResource = {
   },
   actions: {
     close: 'Schließen',
+    done: 'Fertig',
     panel: 'Mitgliederaktion',
   },
   routeOverlay: {

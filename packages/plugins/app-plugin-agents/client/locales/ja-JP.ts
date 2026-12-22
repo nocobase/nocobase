@@ -71,6 +71,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     back: '戻る',
     cancel: 'キャンセル',
     close: '閉じる',
+    done: '完了',
     delete: '削除',
     edit: '編集',
     save: '保存',

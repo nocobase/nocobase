@@ -98,6 +98,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     enable: 'Como ativar',
     enableFor: 'Como ativar {{title}}',
     close: 'Fechar',
+    done: 'Concluir',
   },
   commands: {
     title: 'Comandos de {{title}}',

@@ -132,6 +132,7 @@ const zhCN: NotificationResource = {
   },
   common: {
     close: '关闭',
+    done: '完成',
     cancel: '取消',
   },
   nav: {

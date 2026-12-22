@@ -13,10 +13,11 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: '關閉',
+    done: '完成',
   },
   dataTable: {
     filters: '篩選',
-    filtersApplied: '篩選 · {{count}}',
+    filtersApplied: '篩選 ({{count}})',
     firstPage: '第一頁',
     hideColumn: '隱藏',
     lastPage: '最後一頁',

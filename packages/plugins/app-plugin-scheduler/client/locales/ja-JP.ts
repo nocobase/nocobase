@@ -17,6 +17,7 @@ const jaJP: SchedulerResource = {
     newTask: '新規タスク（フェーズ 2）',
     newTaskHint: 'このページでのタスク作成は今後のリリースで提供されます。',
     close: '閉じる',
+    done: '完了',
     copied: 'コピーしました',
     loadMore: 'さらに読み込む',
     none: '—',

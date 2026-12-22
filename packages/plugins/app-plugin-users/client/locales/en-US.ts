@@ -10,10 +10,11 @@ const messages = {
   },
   actions: {
     close: 'Close',
+    done: 'Done',
   },
   dataTable: {
     filters: 'Filters',
-    filtersApplied: 'Filters · {{count}}',
+    filtersApplied: 'Filters ({{count}})',
     firstPage: 'Go to first page',
     hideColumn: 'Hide',
     lastPage: 'Go to last page',

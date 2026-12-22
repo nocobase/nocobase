@@ -146,7 +146,7 @@ const zhTW: ApprovalFlowsResource = {
     },
   },
   timeControl: { hour: '小時', minute: '分鐘' },
-  actions: { close: '關閉' },
+  actions: { close: '關閉', done: '完成' },
   status: { loading: '載入中' },
 };
 

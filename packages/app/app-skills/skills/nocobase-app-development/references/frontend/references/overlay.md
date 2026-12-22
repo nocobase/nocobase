@@ -243,7 +243,7 @@ A confirmation dialog concerns a single action, so it uses component state. Make
 
 ## 4. Temporary panels
 
-Use `Drawer` from `#components/ui/drawer` for touch dragging. The template and `@nocobase/drawer` use `@base-ui/react/drawer`. Pair `swipeDirection="down"` with `<DrawerContent side="bottom">` for filters with a handle. Match left and right swipes to the corresponding side. The navigation drawer opts out of Back and unmounts before following a link so Safari captures the underlying page. Keep safe-area padding at the bottom and a phone close target of at least 40px. Ordinary dialogs remain centered.
+Use `Drawer` from `#components/ui/drawer` for touch dragging. The template and `@nocobase/drawer` use `@base-ui/react/drawer`. Pair `swipeDirection="down"` with `<DrawerContent side="bottom" showCloseButton={false}>` for mobile filter drawers: a rounded top with a drag handle, a centered title, scrollable labeled filter controls, and a persistent two-button footer (`Clear filters` disabled when inactive and resetting in place while keeping the drawer open, plus a primary `Done` button that dismisses). Match left and right swipes to the corresponding side. The navigation drawer opts out of Back and unmounts before following a link so Safari captures the underlying page. Keep safe-area padding at the bottom and a phone close target of at least 40px. Ordinary dialogs remain centered.
 
 Use `Sheet` (`#components/ui/sheet`, shipped with the template) for side panels that represent no record or location and need no direct link (explanations, help), with the open state in the component; record details use `RouteDrawer`.
 

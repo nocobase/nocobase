@@ -42,6 +42,7 @@ const ownEnUS = {
   },
   actions: {
     refresh: 'Refresh',
+    done: 'Done',
   },
   workspace: {
     pagination: 'Conversation pages',

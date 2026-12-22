@@ -155,7 +155,7 @@ const jaJP: ApprovalFlowsResource = {
     },
   },
   timeControl: { hour: '時', minute: '分' },
-  actions: { close: '閉じる' },
+  actions: { close: '閉じる', done: '完了' },
   status: { loading: '読み込み中' },
 };
 

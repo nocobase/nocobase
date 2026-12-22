@@ -45,6 +45,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: '更新',
+    done: '完了',
   },
   workspace: {
     pagination: '会話のページ',

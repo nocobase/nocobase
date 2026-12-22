@@ -73,6 +73,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     back: 'Voltar',
     cancel: 'Cancelar',
     close: 'Fechar',
+    done: 'Concluir',
     delete: 'Excluir',
     edit: 'Editar',
     save: 'Salvar',
