@@ -40,6 +40,11 @@ function: Appearance
     "expected": "The preview marks unsaved changes and switches between Light and Dark and between Expanded and Collapsed without changing the draft; it shows the browser tab with the icon and title, the logo for that scheme or, when a logo is missing or fails to load, the application name, and the sidebar style, entry and footer being edited. Changing the default color scheme brings the preview back to it. Every saved setting that can return to its default offers Reset to default on its label row."
   },
   {
+    "key": "configuration-page.theme-colors",
+    "title": "An administrator checks Appearance in an application whose theme has its own primary color",
+    "expected": "The built-in watermark's picture shows the primary color the page is using; the live preview and the color scheme pictures show the primary color of the default theme being edited, its light one where they show Light and its dark one where they show Dark, whether the page itself is light or dark; with an unchanged theme they show the NocoBase blues."
+  },
+  {
     "key": "configuration-page.default-language",
     "title": "An administrator changes the default language",
     "expected": "Default language, in the first row of Appearance, offers only the languages the application has; after saving, people who never chose a language see the new one on their next page load without a restart, while someone who chose a language keeps it."
