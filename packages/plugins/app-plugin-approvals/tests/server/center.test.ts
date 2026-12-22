@@ -1,5 +1,6 @@
 import { loggingToken } from '@nocobase/app-server/logging';
 import * as templates from '../../server/notifications/application-templates.js';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 // The approval center's routes in a running application: who may start, read and handle a document, what each
 // identity sees, and how errors answer (docs/approval/spec/api.md sections 2–8).
@@ -1246,13 +1247,57 @@ test('documents.manage: an approval manager terminates and takes administrator a
     status: 'terminated',
     actions: { terminate: false },
   });
-  const events = await data<{ action: string }[]>(
-    await get(manager.session, `${path}/events`),
-  );
-  expect(events).toContainEqual(
-    expect.objectContaining({ action: 'terminate' }),
-  );
   expect((await terminate(manager.session)).status).toBe(400);
+
+  // An agent the manager gave the permission terminates another one: the history tells the two apart.
+  const other = await start();
+  const release = app.container
+    .resolve(authenticationToken)
+    .addCredentialResolver(async (headers) =>
+      headers.has('x-test-agent')
+        ? {
+            type: 'run',
+            id: 'run-1',
+            userId: manager.id,
+            scheme: 'runToken',
+            actions: async () =>
+              new Set([
+                'approvalFlows.documents/view',
+                'approvalFlows.documents/manage',
+              ]),
+          }
+        : undefined,
+    );
+  try {
+    const init = request({ requestId: requestId(), reason: 'Out of date' });
+    await data(
+      await testApp.request(`/approvalFlows/documents/${other.id}/terminate`, {
+        ...init,
+        headers: { ...init.headers, 'x-test-agent': '1' },
+      }),
+    );
+  } finally {
+    release();
+  }
+  for (const [id, viaAgent] of [
+    [document.id, false],
+    [other.id, true],
+  ] as const) {
+    const events = await data<{ id: string; action: string }[]>(
+      await get(manager.session, `/approvalFlows/documents/${id}/events`),
+    );
+    const terminated = events.filter((event) => event.action === 'terminate');
+    expect(terminated).toEqual([
+      expect.objectContaining({
+        actor: expect.objectContaining({ id: manager.id }),
+        viaAgent,
+      }),
+    ]);
+    const stored = await connection(app)
+      .repository<{ automated: unknown }>(COLLECTIONS.events)
+      .findOne({ filter: { id: terminated[0]!.id } });
+    expect(Boolean(stored?.automated)).toBe(viaAgent);
+  }
 });
 
 test('ui.todo.list: list summaries keep only what the list may see, with titles; people search is for participants', async ({

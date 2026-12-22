@@ -220,6 +220,7 @@ export async function viewerOf(
     id: String(session.user.id),
     canView,
     canManage,
+    viaAgent: context.get('viaAgent') === true,
     authorization: context.get('authz'),
     timeZone: context.req.header(APPROVAL_TIME_ZONE_HEADER),
     ...(app ? { personalSession: () => hasPersonalSession(context, app) } : {}),

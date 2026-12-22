@@ -63,6 +63,8 @@ export interface Viewer {
   readonly canManage?: boolean;
   /** Whether the caller signed in themselves; read only for a running document's personal actions. */
   readonly personalSession?: () => Promise<boolean>;
+  /** Whether an agent acts for this person, which the history of the document records. */
+  readonly viaAgent?: boolean;
   readonly locale?: string;
   readonly timeZone?: string | undefined;
 }
