@@ -446,6 +446,12 @@ const koKR: LocaleResource<typeof enUS> = {
     save: '저장',
     failed: '문제가 발생했습니다. 다시 시도하세요.',
     loadFailed: '로그인 계정을 불러오지 못했습니다.',
+    profile: {
+      title: '프로필',
+      name: '표시 이름',
+      change: '표시 이름 변경',
+      changed: '표시 이름을 변경했습니다',
+    },
     signIn: {
       title: '로그인 정보',
       username: '사용자 이름',

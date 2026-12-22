@@ -465,6 +465,12 @@ const deDE: LocaleResource<typeof enUS> = {
     save: 'Speichern',
     failed: 'Etwas ist schief gelaufen. Bitte versuchen Sie es erneut.',
     loadFailed: 'Ihre Anmeldekonten konnten nicht geladen werden.',
+    profile: {
+      title: 'Profil',
+      name: 'Anzeigename',
+      change: 'Anzeigenamen ändern',
+      changed: 'Anzeigename geändert',
+    },
     signIn: {
       title: 'Anmeldedaten',
       username: 'Benutzername',

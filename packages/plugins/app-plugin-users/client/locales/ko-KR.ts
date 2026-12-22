@@ -140,6 +140,8 @@ const koKR: LocaleResource<typeof enUS> = {
     discardHint: '저장하지 않은 변경 사항이 사라집니다.',
     discardTitle: '변경 사항을 취소할까요?',
     editUser: '사용자 편집',
+    userDetails: '사용자 세부 정보',
+    close: '닫기',
     email: '이메일',
     enable: '활성화',
     enableHint: '이 사용자는 다시 로그인할 수 있습니다.',

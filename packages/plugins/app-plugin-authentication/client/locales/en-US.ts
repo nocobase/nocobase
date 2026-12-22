@@ -405,6 +405,12 @@ const messages = {
     save: 'Save',
     failed: 'Something went wrong. Please try again.',
     loadFailed: 'Could not load your sign-in accounts.',
+    profile: {
+      title: 'Profile',
+      name: 'Display name',
+      change: 'Change display name',
+      changed: 'Display name changed',
+    },
     signIn: {
       title: 'Sign-in details',
       username: 'Username',

@@ -454,6 +454,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     save: '保存',
     failed: '問題が発生しました。もう一度試してください。',
     loadFailed: 'サインインに使うアカウントを読み込めませんでした。',
+    profile: {
+      title: 'プロフィール',
+      name: '表示名',
+      change: '表示名を変更',
+      changed: '表示名を変更しました',
+    },
     signIn: {
       title: 'サインイン情報',
       username: 'ユーザー名',

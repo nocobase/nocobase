@@ -149,6 +149,8 @@ const deDE: LocaleResource<typeof enUS> = {
     discardHint: 'Nicht gespeicherte Änderungen gehen verloren.',
     discardTitle: 'Änderungen verwerfen?',
     editUser: 'Benutzer bearbeiten',
+    userDetails: 'Benutzerdetails',
+    close: 'Schließen',
     email: 'E-Mail',
     enable: 'Aktivieren',
     enableHint: 'Dieser Benutzer kann sich wieder anmelden.',

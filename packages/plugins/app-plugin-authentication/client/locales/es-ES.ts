@@ -469,6 +469,12 @@ const esES: LocaleResource<typeof enUS> = {
     save: 'Guardar',
     failed: 'Algo salió mal. Por favor inténtalo de nuevo.',
     loadFailed: 'No se pudieron cargar tus cuentas de inicio de sesión.',
+    profile: {
+      title: 'Perfil',
+      name: 'Nombre para mostrar',
+      change: 'Cambiar nombre para mostrar',
+      changed: 'Nombre para mostrar actualizado',
+    },
     signIn: {
       title: 'Datos de inicio de sesión',
       username: 'Nombre de usuario',

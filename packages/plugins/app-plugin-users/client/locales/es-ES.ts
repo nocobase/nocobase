@@ -145,6 +145,8 @@ const esES: LocaleResource<typeof enUS> = {
     discardHint: 'Se perderán los cambios no guardados.',
     discardTitle: '¿Descartar los cambios?',
     editUser: 'Editar usuario',
+    userDetails: 'Detalles del usuario',
+    close: 'Cerrar',
     email: 'Correo electrónico',
     enable: 'Activar',
     enableHint: 'Este usuario podrá volver a iniciar sesión.',

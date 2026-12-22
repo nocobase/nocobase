@@ -456,6 +456,12 @@ const viVN: LocaleResource<typeof enUS> = {
     save: 'Lưu',
     failed: 'Đã xảy ra sự cố. Vui lòng thử lại.',
     loadFailed: 'Không thể tải các tài khoản đăng nhập của bạn.',
+    profile: {
+      title: 'Hồ sơ',
+      name: 'Tên hiển thị',
+      change: 'Đổi tên hiển thị',
+      changed: 'Đã đổi tên hiển thị',
+    },
     signIn: {
       title: 'Thông tin đăng nhập',
       username: 'Tên người dùng',

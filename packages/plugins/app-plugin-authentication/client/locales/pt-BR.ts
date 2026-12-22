@@ -465,6 +465,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     save: 'Salvar',
     failed: 'Algo deu errado. Tente novamente.',
     loadFailed: 'Não foi possível carregar suas contas de login.',
+    profile: {
+      title: 'Perfil',
+      name: 'Nome de exibição',
+      change: 'Alterar nome de exibição',
+      changed: 'Nome de exibição alterado',
+    },
     signIn: {
       title: 'Dados de login',
       username: 'Nome de usuário',
