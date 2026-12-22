@@ -36,6 +36,7 @@ const frFR: ApprovalFlowsResource = {
   },
   actions: {
     close: 'Fermer',
+    done: 'Terminé',
   },
   status: {
     loading: 'Chargement',

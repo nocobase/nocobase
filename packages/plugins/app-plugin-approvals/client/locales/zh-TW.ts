@@ -35,6 +35,7 @@ const zhTW: ApprovalFlowsResource = {
   },
   actions: {
     close: '關閉',
+    done: '完成',
   },
   status: {
     loading: '載入中',

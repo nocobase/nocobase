@@ -48,7 +48,7 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
-    "nodemailer": "^10.5.0",
+    "nodemailer": "^10.6.9",
     "resend": "^6.22.1"
   },
   "devDependencies": {

@@ -1,5 +1,6 @@
 export { useAccountSecurity } from './use-account-security.js';
 export {
+  ProfilePanel,
   PasswordPanel,
   DevicesPanel,
   LinkedAccountsPanel,

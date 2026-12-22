@@ -36,6 +36,7 @@ const ruRU: ApprovalFlowsResource = {
   },
   actions: {
     close: 'Закрыть',
+    done: 'Готово',
   },
   status: {
     loading: 'Загрузка',

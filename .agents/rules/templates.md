@@ -8,6 +8,8 @@ Read this before changing the application template, registering a plugin's busin
 
 An application under `packages/apps/` is built on the template rather than being one, and takes a newer template through its `nocobase-app-upgrade` Skill like any generated application; a framework change it needs is made in the same pull request as the application's change, but the template is not edited to match it.
 
+The commercial templates replace `client/pages/home/edition-capabilities.ts` with their plugins' homepage cards and rewrite two passages of `client/pages/home/capabilities.ts` verbatim to place them, the end of the `Capability` interface and the `CAPABILITIES` export; `tests/scripts/template-framework-alignment.test.mjs` keeps both.
+
 When a template, application runtime, or CLI change affects how an agent develops, configures, builds, deploys, or upgrades an application, review `packages/app/app-skills` and update the relevant Skill or reference in the same change. Keep the guidance concise and actionable; record the current rule rather than implementation history, and link to existing detail instead of duplicating it.
 
 The template's `AGENTS.md` follows the same size rule as this repository's: it stays at most 32 KB and holds only always-on rules and an index, and its detailed guidance lives in the template's own `.agents/rules/`, which ships with the template and is committed in every generated application. A change to the template updates the relevant rules file and its index entry rather than growing `AGENTS.md`, and generic framework guidance belongs in `packages/app/app-skills`, linked rather than copied.

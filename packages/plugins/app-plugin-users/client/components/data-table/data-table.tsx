@@ -92,7 +92,7 @@ export interface DataTableProps<TData, TValue = unknown> {
    * sheet, named and badged with `filterCount` (mobile.md M4.2). Do not also render filters in `toolbar`.
    */
   readonly filters?: ReactNode;
-  /** How many of `filters` are applied, for the phone's "Filters · 2" name and badge. */
+  /** How many of `filters` are applied, for the phone's "Filters (2)" name and badge. */
   readonly filterCount?: number;
   /**
    * A short note about the results, such as "37 repairs". It ends the toolbar row from the `md` breakpoint up and sits

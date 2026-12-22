@@ -5,6 +5,7 @@ import type componentsEnUS from './components-en-US.js';
 const components: LocaleResource<typeof componentsEnUS> = {
   actions: {
     close: 'Tutup',
+    done: 'Selesai',
   },
   dataTable: {
     noResults: 'Tidak ada hasil',
@@ -13,7 +14,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     sort: 'Urutkan',
     sortBy: 'Urutkan menurut',
     filters: 'Filter',
-    filtersApplied: 'Filter · {{count}}',
+    filtersApplied: 'Filter ({{count}})',
     selectPage: 'Pilih semua di halaman ini',
     hideColumn: 'Sembunyikan',
     view: 'Tampilan',

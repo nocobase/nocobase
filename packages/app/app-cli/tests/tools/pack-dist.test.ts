@@ -12,7 +12,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 
-import { list, extract } from 'tar';
+import { listSync, extractSync } from 'tar';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // Run in place rather than copied: the script imports `@nocobase/tar`, which resolves from this package's own node_modules.
@@ -50,10 +50,9 @@ function pack(root: string, preload?: string) {
 
 function archiveEntries(archivePath: string): string[] {
   const entries: string[] = [];
-  list({
+  listSync({
     file: archivePath,
-    sync: true,
-    onReadEntry: (entry) => {
+    onEntry: (entry) => {
       entries.push(entry.path);
     },
   });
@@ -209,7 +208,7 @@ console.log(JSON.stringify({
       expect(entries).toContain(name);
     }
     const destination = createRoot();
-    extract({ file: archive, cwd: destination, sync: true, strict: true });
+    extractSync({ file: archive, cwd: destination, strict: true });
     const configPath = path.join(destination, 'config.yml');
     writeFileSync(configPath, 'deployment settings');
     const run = spawnSync(

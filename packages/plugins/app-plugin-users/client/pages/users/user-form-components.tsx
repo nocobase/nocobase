@@ -334,7 +334,7 @@ export function UserFormFrame<
   const actions = (
     <>
       <Button variant='outline' disabled={frame.busy} onClick={frame.cancel}>
-        {t('management.cancel')}
+        {t(frame.readOnly ? 'management.close' : 'management.cancel')}
       </Button>
       {frame.allowed && (
         <PendingButton
@@ -426,7 +426,9 @@ export function UserFormFrame<
   if (!creating)
     return (
       <RouteDrawer
-        title={t('management.editUser')}
+        title={t(
+          frame.readOnly ? 'management.userDetails' : 'management.editUser',
+        )}
         description={form.user?.name}
         closeTo={frame.closeTo}
         beforeClose={frame.beforeClose}

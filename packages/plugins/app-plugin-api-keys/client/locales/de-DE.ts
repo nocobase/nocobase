@@ -41,6 +41,7 @@ const deDE: LocaleResource<typeof enUS> = {
     recordsLimited_one: '{{count}} ausgewählter Datensatz',
     recordsLimited_other: '{{count}} ausgewählte Datensätze',
     cancel: 'Abbrechen',
+    done: 'Fertig',
     copy: 'Kopieren',
     copied: 'Kopiert',
     copyFailed:

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
-import { usePlugins } from '../api.js';
-import { matchesSearch, pluginRows, type PluginRow } from '../model.js';
+import type { usePlugins } from '../api.js';
+import { matchesSearch, type PluginRow } from '../model.js';
+import { usePluginRows } from './use-plugin-rows.js';
 
 export type Filter = 'all' | 'enabled' | 'disabled' | 'attention';
 
@@ -29,7 +30,7 @@ export interface PluginCatalogState {
   clearFilters: () => void;
   open: PluginDialog | undefined;
   setOpen: (value: PluginDialog | undefined) => void;
-  rows: PluginRow[];
+  rows: readonly PluginRow[];
   counts: Record<Filter, number>;
   groups: PluginGroup[];
   filters: Filter[];
@@ -40,7 +41,7 @@ export interface PluginCatalogState {
  * `filter` and `search` parameters, so a reload or a shared link shows the same list.
  */
 export function usePluginCatalog(locale: string): PluginCatalogState {
-  const query = usePlugins();
+  const { query, rows } = usePluginRows({ locale });
   const [params, setParams] = useSearchParams();
   // The page reads its state and writes it back to the address: typing never waits on a navigation.
   const [filter, setFilter] = useState<Filter>(() => {
@@ -65,10 +66,6 @@ export function usePluginCatalog(locale: string): PluginCatalogState {
     setSearch('');
   }, []);
 
-  const rows = useMemo(
-    () => (query.data ? pluginRows(query.data.data, locale) : []),
-    [query.data, locale],
-  );
   const counts = {
     all: rows.length,
     enabled: rows.filter((row) => row.enabled).length,

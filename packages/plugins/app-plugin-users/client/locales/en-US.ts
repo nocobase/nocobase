@@ -10,10 +10,11 @@ const messages = {
   },
   actions: {
     close: 'Close',
+    done: 'Done',
   },
   dataTable: {
     filters: 'Filters',
-    filtersApplied: 'Filters · {{count}}',
+    filtersApplied: 'Filters ({{count}})',
     firstPage: 'Go to first page',
     hideColumn: 'Hide',
     lastPage: 'Go to last page',
@@ -140,6 +141,8 @@ const messages = {
     discardHint: 'Your unsaved changes will be lost.',
     discardTitle: 'Discard changes?',
     editUser: 'Edit user',
+    userDetails: 'User details',
+    close: 'Close',
     email: 'Email',
     enable: 'Enable',
     enableHint: 'This user will be able to sign in again.',

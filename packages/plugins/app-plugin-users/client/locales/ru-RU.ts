@@ -13,10 +13,11 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Закрыть',
+    done: 'Готово',
   },
   dataTable: {
     filters: 'Фильтры',
-    filtersApplied: 'Фильтры · {{count}}',
+    filtersApplied: 'Фильтры ({{count}})',
     firstPage: 'На первую страницу',
     hideColumn: 'Скрыть',
     lastPage: 'На последнюю страницу',
@@ -146,6 +147,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     discardHint: 'Несохранённые изменения будут потеряны.',
     discardTitle: 'Отменить изменения?',
     editUser: 'Изменить пользователя',
+    userDetails: 'Сведения о пользователе',
+    close: 'Закрыть',
     email: 'Электронная почта',
     enable: 'Включить',
     enableHint: 'Этот пользователь снова сможет входить в систему.',

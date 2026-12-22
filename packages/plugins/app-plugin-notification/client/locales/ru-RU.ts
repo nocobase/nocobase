@@ -139,7 +139,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     requestFailed: 'Не удалось выполнить запрос уведомлений.',
     inAppRecipientNotFound: 'Получатель уведомления в приложении не найден.',
   },
-  common: { close: 'Закрыть', cancel: 'Отмена' },
+  common: { close: 'Закрыть', done: 'Готово', cancel: 'Отмена' },
   nav: {
     notifications: 'Уведомления',
     notificationsDescription:

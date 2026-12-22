@@ -142,6 +142,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Cerrar',
+    done: 'Listo',
     cancel: 'Cancelar',
   },
   nav: {

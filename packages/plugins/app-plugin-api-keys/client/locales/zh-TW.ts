@@ -39,6 +39,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     recordsLimited_one: '選定 {{count}} 筆記錄',
     recordsLimited_other: '選定 {{count}} 筆記錄',
     cancel: '取消',
+    done: '完成',
     copy: '複製',
     copied: '已複製',
     copyFailed: '無法複製，請選取文字後自行複製。',

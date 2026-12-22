@@ -40,6 +40,7 @@ const resource: LocaleResource<typeof enUS> = {
     recordsLimited_one: '{{count}} catatan dipilih',
     recordsLimited_other: '{{count}} catatan dipilih',
     cancel: 'Batal',
+    done: 'Selesai',
     copy: 'Salin',
     copied: 'Disalin',
     copyFailed: 'Gagal menyalin. Pilih teksnya lalu salin sendiri.',

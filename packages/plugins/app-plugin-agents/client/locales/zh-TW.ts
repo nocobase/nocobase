@@ -67,6 +67,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     back: '返回',
     cancel: '取消',
     close: '關閉',
+    done: '完成',
     delete: '刪除',
     edit: '編輯',
     save: '儲存',

@@ -18,7 +18,7 @@ users();
 users;
 ```
 
-The plugin contributes User management under System settings (`/settings/users`, with the New user dialog and the Edit user drawer) and the public invitation page at `/invite/:token`. The list's row menu offers Edit, Disable or Enable, Reset password, Revoke sessions and, when deletion is configured, Delete, each by the viewer's grants; holders of `invite` get an Invite users dialog and the open invitations under the list, with Copy new link (for the original inviter), Resend email and Revoke; `inviteComponentLoader` replaces the invitation page's implementation without changing its identity or path.
+The plugin contributes User management under System settings (`/settings/users`, with the New user dialog and the Edit user drawer, read-only for members who may only view users) and the public invitation page at `/invite/:token`. The list's row menu offers Edit, Disable or Enable, Reset password, Revoke sessions and, when deletion is configured, Delete, each by the viewer's grants; holders of `invite` get an Invite users dialog and the open invitations under the list, with Copy new link (for the original inviter), Resend email and Revoke; `inviteComponentLoader` replaces the invitation page's implementation without changing its identity or path.
 
 `INVITE_ROUTE_ID` from `@nocobase/app-plugin-users/client` identifies the invitation page, the route `inviteComponentLoader` overrides. `USERS_PAGE` and `USERS_ACTIONS` are exported from `@nocobase/app-plugin-users/client/routes`, and `USERS_ACTIONS` also from `@nocobase/app-plugin-users/server/route-kit`.
 

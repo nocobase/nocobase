@@ -46,6 +46,7 @@ const resource: LocaleResource<typeof enUS> = {
     recordsLimited_many: '{{count}} registros seleccionados',
     recordsLimited_other: '{{count}} registros seleccionados',
     cancel: 'Cancelar',
+    done: 'Listo',
     copy: 'Copiar',
     copied: 'Copiado',
     copyFailed: 'No se pudo copiar. Selecciona el texto y cópialo manualmente.',

@@ -17,7 +17,7 @@ import {
   type AuthEnv,
   type UserAdministrationService,
 } from '@nocobase/app-plugin-authentication/server';
-import {
+import authorizationPlugin, {
   authorizationToken,
   createAppAuthorization,
   type AppAuthorization,
@@ -1342,6 +1342,45 @@ describe('system keys', () => {
     );
   });
 
+  it('opens the permission selectors to a signed-in member, never to a key', async () => {
+    keysConfig = { allowSameAsMe: true };
+    const issue = async (permissions: typeof readOrders | null) =>
+      (
+        await keys.create(
+          memberId,
+          { name: 'selector', expiresInDays: 7, permissions },
+          await keys.identityOf(memberId),
+        )
+      ).secret;
+    const secrets = [await issue(readOrders), await issue(null)];
+    const router = new Hono();
+    for (const route of authorizationPlugin.routes)
+      router.route('/api', await route.createRouter(routeApp));
+    router.route('/api', await mountApiKeyRoutes(routeApp));
+    for (const path of [
+      '/api/authorization/permissionSets/grantableOptions',
+      '/api/apiKeys/grantable',
+    ]) {
+      const signedIn = await router.request(path, {
+        headers: { cookie: memberCookie },
+      });
+      expect(signedIn.status).toBe(200);
+      const reasons = [];
+      for (const secret of secrets) {
+        const refused = await router.request(path, {
+          headers: { 'x-api-key': secret },
+        });
+        expect(refused.status).toBe(403);
+        const body = (await refused.json()) as { error: { reason: string } };
+        reasons.push(body.error.reason);
+      }
+      expect(reasons).toEqual([
+        'SCOPED_KEY_FORBIDDEN',
+        'API_KEY_SESSION_FORBIDDEN',
+      ]);
+    }
+  });
+
   it('applies the rules to keys made or rotated afterwards', async () => {
     const save = (input: ApiKeysConfig) => {
       keysConfig = {
@@ -1471,6 +1510,71 @@ describe('system keys', () => {
     expect(expiryOf()).toEqual([
       expect.objectContaining({ userId: adminId, system: true }),
     ]);
+  });
+  it('keeps a key’s idle rule and reminders when it is edited', async () => {
+    keysConfig = {
+      allowSameAsMe: false,
+      personalMaxDays: 30,
+      personalDefaultDays: 30,
+      idleDisableDays: 30,
+    };
+    const reminders: IdleReminder[] = [];
+    const idle = new IdleKeys({
+      connection: () => database.connection(),
+      config: () => ({}),
+      systemKeys,
+      remind: (reminder) => {
+        reminders.push(reminder);
+        return Promise.resolve();
+      },
+    });
+    const personal = await keys.create(
+      memberId,
+      { name: 'personal', expiresInDays: 30, permissions: readOrders },
+      await keys.identityOf(memberId),
+    );
+    const system = await systemKeys.create(adminId, {
+      name: 'system',
+      description: 'before',
+      ownerId: adminId,
+      expiresInDays: 28,
+      permissions: readOrders,
+    });
+    const start = Date.now();
+    const at = (day: number) => new Date(start + day * DAY);
+    const about = () =>
+      reminders
+        .filter((entry) =>
+          [personal.key.id, system.key.id].includes(entry.keyId),
+        )
+        .map((entry) => `${entry.system ? 'system' : 'personal'} ${entry.kind}`)
+        .sort();
+    const once = ['personal idle', 'system expiry', 'system idle'];
+    await idle.sweep(at(23));
+    expect(about()).toEqual(once);
+
+    expect(
+      await keys.update(memberId, personal.key.id, {
+        description: 'described',
+      }),
+    ).toMatchObject({ name: 'personal', description: 'described' });
+    expect(
+      await systemKeys.update(system.key.identityId, adminId, {
+        ownerId: memberId,
+      }),
+    ).toMatchObject({ description: 'before', owner: { id: memberId } });
+    expect(
+      await systemKeys.update(system.key.identityId, adminId, {
+        description: null,
+      }),
+    ).toMatchObject({ description: null });
+
+    // Neither is reminded again, and both are disabled when their rule says.
+    await idle.sweep(at(24));
+    expect(about()).toEqual(once);
+    await idle.sweep(at(31));
+    expect((await keys.get(memberId, personal.key.id)).enabled).toBe(false);
+    expect((await systemKeys.get(system.key.identityId)).enabled).toBe(false);
   });
   it('applies idle disabling to a personal key issued from the native sign-in endpoint', async () => {
     keysConfig = {

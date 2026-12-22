@@ -35,6 +35,7 @@ const koKR: ApprovalFlowsResource = {
   },
   actions: {
     close: '닫기',
+    done: '완료',
   },
   status: {
     loading: '불러오는 중',

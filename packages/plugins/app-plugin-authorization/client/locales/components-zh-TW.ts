@@ -5,6 +5,7 @@ import type componentsEnUS from './components-en-US.js';
 const components: LocaleResource<typeof componentsEnUS> = {
   actions: {
     close: '關閉',
+    done: '完成',
   },
   dataTable: {
     noResults: '沒有結果',
@@ -13,7 +14,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     sort: '排序',
     sortBy: '排序依據',
     filters: '篩選',
-    filtersApplied: '篩選 · {{count}}',
+    filtersApplied: '篩選 ({{count}})',
     selectPage: '選取本頁全部',
     hideColumn: '隱藏',
     view: '檢視',

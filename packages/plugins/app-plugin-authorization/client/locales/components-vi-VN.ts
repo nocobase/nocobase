@@ -5,6 +5,7 @@ import type componentsEnUS from './components-en-US.js';
 const components: LocaleResource<typeof componentsEnUS> = {
   actions: {
     close: 'Đóng',
+    done: 'Xong',
   },
   dataTable: {
     noResults: 'Không có kết quả',
@@ -13,7 +14,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     sort: 'Sắp xếp',
     sortBy: 'Sắp xếp theo',
     filters: 'Bộ lọc',
-    filtersApplied: 'Bộ lọc · {{count}}',
+    filtersApplied: 'Bộ lọc ({{count}})',
     selectPage: 'Chọn tất cả trên trang này',
     hideColumn: 'Ẩn',
     view: 'Hiển thị',

@@ -85,6 +85,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     enable: '启用方法',
     enableFor: '启用 {{title}} 的方法',
     close: '关闭',
+    done: '完成',
   },
   commands: {
     title: '{{title}} 的命令',

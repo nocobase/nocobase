@@ -63,7 +63,7 @@
   "dependencies": {
     "@nocobase/tar": "workspace:^",
     "better-sqlite3": "catalog:",
-    "mysql2": "^3.25.0",
+    "mysql2": "^3.26.4",
     "pg": "^8.23.0",
     "zod": "catalog:"
   }

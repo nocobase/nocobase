@@ -5,6 +5,7 @@ import type componentsEnUS from './components-en-US.js';
 const components: LocaleResource<typeof componentsEnUS> = {
   actions: {
     close: 'Fechar',
+    done: 'Concluir',
   },
   dataTable: {
     noResults: 'Nenhum resultado',
@@ -13,7 +14,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     sort: 'Ordenar',
     sortBy: 'Ordenar por',
     filters: 'Filtros',
-    filtersApplied: 'Filtros · {{count}}',
+    filtersApplied: 'Filtros ({{count}})',
     selectPage: 'Selecionar tudo nesta página',
     hideColumn: 'Ocultar',
     view: 'Exibição',

@@ -50,6 +50,7 @@ const esES: DepartmentClientResource = {
   },
   actions: {
     close: 'Cerrar',
+    done: 'Listo',
     panel: 'Acción de miembro',
   },
   routeOverlay: {

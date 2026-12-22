@@ -13,10 +13,11 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: '닫기',
+    done: '완료',
   },
   dataTable: {
     filters: '필터',
-    filtersApplied: '필터 · {{count}}',
+    filtersApplied: '필터 ({{count}})',
     firstPage: '첫 페이지로 이동',
     hideColumn: '숨기기',
     lastPage: '마지막 페이지로 이동',
@@ -140,6 +141,8 @@ const koKR: LocaleResource<typeof enUS> = {
     discardHint: '저장하지 않은 변경 사항이 사라집니다.',
     discardTitle: '변경 사항을 취소할까요?',
     editUser: '사용자 편집',
+    userDetails: '사용자 세부 정보',
+    close: '닫기',
     email: '이메일',
     enable: '활성화',
     enableHint: '이 사용자는 다시 로그인할 수 있습니다.',

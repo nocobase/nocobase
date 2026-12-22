@@ -35,6 +35,7 @@ const viVN: ApprovalFlowsResource = {
   },
   actions: {
     close: 'Đóng',
+    done: 'Xong',
   },
   status: {
     loading: 'Đang tải',

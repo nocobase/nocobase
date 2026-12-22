@@ -18,6 +18,7 @@ const frFR: SchedulerResource = {
     newTaskHint:
       'La création de tâches sur cette page arrivera dans une version ultérieure.',
     close: 'Fermer',
+    done: 'Terminé',
     copied: 'Copié',
     loadMore: 'Charger plus',
     none: '—',

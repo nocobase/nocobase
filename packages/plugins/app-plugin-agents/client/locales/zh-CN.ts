@@ -74,6 +74,7 @@ const zhCN: AgentsResource = {
     back: '返回',
     cancel: '取消',
     close: '关闭',
+    done: '完成',
     delete: '删除',
     edit: '编辑',
     save: '保存',

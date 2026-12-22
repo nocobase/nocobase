@@ -41,6 +41,7 @@ const viVN: LocaleResource<typeof enUS> = {
     recordsLimited_one: '{{count}} bản ghi đã chọn',
     recordsLimited_other: '{{count}} bản ghi đã chọn',
     cancel: 'Hủy',
+    done: 'Xong',
     copy: 'Sao chép',
     copied: 'Đã sao chép',
     copyFailed: 'Không sao chép được. Hãy chọn văn bản và tự sao chép.',

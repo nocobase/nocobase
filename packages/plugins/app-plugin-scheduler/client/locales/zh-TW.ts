@@ -17,6 +17,7 @@ const zhTW: SchedulerResource = {
     newTask: '新增任務（二期）',
     newTaskHint: '在本頁新增任務將於後續版本提供。',
     close: '關閉',
+    done: '完成',
     copied: '已複製',
     loadMore: '載入更多',
     none: '—',

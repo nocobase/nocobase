@@ -36,6 +36,7 @@ const idID: ApprovalFlowsResource = {
   },
   actions: {
     close: 'Tutup',
+    done: 'Selesai',
   },
   status: {
     loading: 'Memuat',

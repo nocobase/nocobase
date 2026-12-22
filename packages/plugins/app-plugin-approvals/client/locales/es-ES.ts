@@ -36,6 +36,7 @@ const esES: ApprovalFlowsResource = {
   },
   actions: {
     close: 'Cerrar',
+    done: 'Listo',
   },
   status: {
     loading: 'Cargando',

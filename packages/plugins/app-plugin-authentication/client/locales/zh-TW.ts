@@ -424,6 +424,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     save: '儲存',
     failed: '出了點問題，請重試。',
     loadFailed: '無法載入你的登入帳號。',
+    profile: {
+      title: '個人資料',
+      name: '顯示名稱',
+      change: '修改顯示名稱',
+      changed: '顯示名稱已修改',
+    },
     signIn: {
       title: '登入資訊',
       username: '使用者名稱',

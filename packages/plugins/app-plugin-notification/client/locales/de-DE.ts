@@ -146,6 +146,7 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Schließen',
+    done: 'Fertig',
     cancel: 'Abbrechen',
   },
   nav: {

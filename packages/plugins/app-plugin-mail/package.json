@@ -292,8 +292,8 @@
   "dependencies": {
     "hono": "catalog:",
     "imapflow": "^2.2.9",
-    "mailparser": "^3.9.24",
-    "nodemailer": "^10.1.4",
+    "mailparser": "^3.15.7",
+    "nodemailer": "^10.6.9",
     "zod": "catalog:"
   },
   "devDependencies": {

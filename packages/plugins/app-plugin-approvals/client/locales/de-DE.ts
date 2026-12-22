@@ -36,6 +36,7 @@ const deDE: ApprovalFlowsResource = {
   },
   actions: {
     close: 'Schließen',
+    done: 'Fertig',
   },
   status: {
     loading: 'Wird geladen',

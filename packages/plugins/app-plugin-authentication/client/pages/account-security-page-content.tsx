@@ -146,6 +146,137 @@ function ConfirmDialog({
   );
 }
 
+/** Shows the signed-in person's display name and opens its editor. */
+export function ProfilePanel({
+  client,
+  name,
+  onChanged,
+}: {
+  readonly client: AuthClient;
+  readonly name: string;
+  /** Reads the session again; the editor closes once it settles. */
+  readonly onChanged: () => Promise<void>;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <Panel
+      title={t('account.profile.title')}
+      actions={
+        <Button size='sm' variant='outline' onClick={() => setOpen(true)}>
+          {t('account.profile.change')}
+        </Button>
+      }
+    >
+      <dl className='grid gap-x-4 gap-y-2 px-4 py-3 text-sm grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[8rem_1fr]'>
+        <dt className='text-muted-foreground'>{t('account.profile.name')}</dt>
+        <dd className='break-words'>{name}</dd>
+      </dl>
+      <DisplayNameDialog
+        client={client}
+        name={name}
+        open={open}
+        onOpenChange={setOpen}
+        onChanged={onChanged}
+      />
+    </Panel>
+  );
+}
+
+function DisplayNameDialog({
+  client,
+  name,
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  readonly client: AuthClient;
+  readonly name: string;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onChanged: () => Promise<void>;
+}): ReactElement {
+  const { t } = useAuthenticationTranslation();
+  const resolveError = useAuthenticationErrorResolver();
+  const toaster = useToaster();
+  const nameId = useId();
+  // What was typed; until then the field shows the current name.
+  const [draft, setDraft] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const value = draft ?? name;
+  const next = value.trim();
+  const close = (): void => {
+    setDraft(undefined);
+    setError(undefined);
+    onOpenChange(false);
+  };
+  const submit = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+    if (pending || !next || next === name) return;
+    setPending(true);
+    setError(undefined);
+    try {
+      await unwrap(client.updateUser({ name: next }));
+      await onChanged();
+      toaster.show({ type: 'success', title: t('account.profile.changed') });
+      close();
+    } catch (failure) {
+      setError(resolveError(failure)?.message ?? t('account.failed'));
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        // The dialog stays until a save is answered, so its result is never lost.
+        if (!value && !pending) close();
+      }}
+    >
+      <DialogContent className='sm:max-w-md'>
+        <form className='grid gap-4' onSubmit={(event) => void submit(event)}>
+          <DialogHeader>
+            <DialogTitle>{t('account.profile.change')}</DialogTitle>
+          </DialogHeader>
+          <div className='grid gap-2'>
+            <Label htmlFor={nameId}>{t('account.profile.name')}</Label>
+            <Input
+              id={nameId}
+              autoComplete='name'
+              required
+              maxLength={255}
+              disabled={pending}
+              value={value}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </div>
+          {error ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {error}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={pending}
+              onClick={close}
+            >
+              {t('account.cancel')}
+            </Button>
+            <Button type='submit' disabled={pending || !next || next === name}>
+              {pending ? <Spinner /> : null}
+              {t('account.save')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * Shows the password status and opens the password editor. `hasPassword` is `undefined` until the person's accounts
  * are read, and nothing about the password shows until then: a person without one must never be offered to change it.

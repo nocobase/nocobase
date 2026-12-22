@@ -142,6 +142,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Tutup',
+    done: 'Selesai',
     cancel: 'Batal',
   },
   nav: {

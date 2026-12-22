@@ -5,7 +5,19 @@ import {
   type DatabaseIntegrationAdapter,
   type DatabaseIntegrationProfile,
 } from '@nocobase/db-testkit';
-import mysql from '../../src/index.js';
+import mysql, { type MysqlOptions } from '../../src/index.js';
+import { mysqlTestConnection } from '../../src/testing.js';
+
+export function mysqlIntegrationConnection(): MysqlOptions {
+  return {
+    host: process.env.MYSQL_HOST ?? '127.0.0.1',
+    port: Number(process.env.MYSQL_PORT ?? 13306),
+    username: process.env.MYSQL_USER ?? 'nocobase',
+    password: process.env.MYSQL_PASSWORD ?? 'nocobase',
+    database: process.env.MYSQL_DATABASE ?? 'nocobase_collection_builder',
+    ssl: mysqlTestConnection(process.env).ssl,
+  };
+}
 
 export const mysqlIntegrationProfile: DatabaseIntegrationProfile = {
   numeric: {
@@ -77,12 +89,7 @@ export const mysqlIntegrationAdapter: DatabaseIntegrationAdapter =
         metadataStore,
         connections: {
           main: mysql({
-            host: process.env.MYSQL_HOST ?? '127.0.0.1',
-            port: Number(process.env.MYSQL_PORT ?? 13306),
-            username: process.env.MYSQL_USER ?? 'nocobase',
-            password: process.env.MYSQL_PASSWORD ?? 'nocobase',
-            database:
-              process.env.MYSQL_DATABASE ?? 'nocobase_collection_builder',
+            ...mysqlIntegrationConnection(),
             naming: { tablePrefix: `${prefix}_` },
           }),
         },

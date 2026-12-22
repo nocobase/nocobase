@@ -13,10 +13,11 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Đóng',
+    done: 'Xong',
   },
   dataTable: {
     filters: 'Bộ lọc',
-    filtersApplied: 'Bộ lọc · {{count}}',
+    filtersApplied: 'Bộ lọc ({{count}})',
     firstPage: 'Đến trang đầu',
     hideColumn: 'Ẩn',
     lastPage: 'Đến trang cuối',
@@ -143,6 +144,8 @@ const viVN: LocaleResource<typeof enUS> = {
     discardHint: 'Các thay đổi chưa lưu sẽ bị mất.',
     discardTitle: 'Hủy bỏ thay đổi?',
     editUser: 'Sửa người dùng',
+    userDetails: 'Chi tiết người dùng',
+    close: 'Đóng',
     email: 'Email',
     enable: 'Kích hoạt',
     enableHint: 'Người dùng này sẽ có thể đăng nhập lại.',

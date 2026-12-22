@@ -13,10 +13,11 @@ const idID: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Tutup',
+    done: 'Selesai',
   },
   dataTable: {
     filters: 'Filter',
-    filtersApplied: 'Filter · {{count}}',
+    filtersApplied: 'Filter ({{count}})',
     firstPage: 'Ke halaman pertama',
     hideColumn: 'Sembunyikan',
     lastPage: 'Ke halaman terakhir',
@@ -143,6 +144,8 @@ const idID: LocaleResource<typeof enUS> = {
     discardHint: 'Perubahan yang belum disimpan akan hilang.',
     discardTitle: 'Buang perubahan?',
     editUser: 'Edit pengguna',
+    userDetails: 'Detail pengguna',
+    close: 'Tutup',
     email: 'Email',
     enable: 'Aktifkan',
     enableHint: 'Pengguna ini akan dapat masuk lagi.',

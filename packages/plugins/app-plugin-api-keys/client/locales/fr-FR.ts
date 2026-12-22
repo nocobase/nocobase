@@ -46,6 +46,7 @@ const frFR: LocaleResource<typeof enUS> = {
     recordsLimited_many: '{{count}} enregistrements sélectionnés',
     recordsLimited_other: '{{count}} enregistrements sélectionnés',
     cancel: 'Annuler',
+    done: 'Terminé',
     copy: 'Copier',
     copied: 'Copié',
     copyFailed:

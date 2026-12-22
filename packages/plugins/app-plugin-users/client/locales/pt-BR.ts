@@ -13,10 +13,11 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Fechar',
+    done: 'Concluir',
   },
   dataTable: {
     filters: 'Filtros',
-    filtersApplied: 'Filtros · {{count}}',
+    filtersApplied: 'Filtros ({{count}})',
     firstPage: 'Ir para a primeira página',
     hideColumn: 'Ocultar',
     lastPage: 'Ir para a última página',
@@ -145,6 +146,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     discardHint: 'As alterações não salvas serão perdidas.',
     discardTitle: 'Descartar alterações?',
     editUser: 'Editar usuário',
+    userDetails: 'Detalhes do usuário',
+    close: 'Fechar',
     email: 'E-mail',
     enable: 'Ativar',
     enableHint: 'Este usuário poderá entrar novamente.',

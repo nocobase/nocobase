@@ -107,6 +107,7 @@ export default function PluginsPage(): ReactElement {
         open={open}
         rows={rows}
         packageManager={query.data?.meta.packageManager}
+        deployed={query.data?.meta.deployed}
         onClose={() => setOpen(undefined)}
       />
     </PageContainer>

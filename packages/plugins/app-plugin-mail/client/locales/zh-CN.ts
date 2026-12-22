@@ -39,6 +39,7 @@ const zhCN: MailResource = {
   },
   actions: {
     refresh: '刷新',
+    done: '完成',
   },
   workspace: {
     pagination: '会话分页',

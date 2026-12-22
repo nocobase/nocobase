@@ -58,6 +58,10 @@ The page shows a plugin by the `title` and `description` its `package.json` decl
 
 Override the route id `@nocobase/app-plugin-foundation:plugins` with `routeComponentOverrides` in `client/runtime.ts`; `usePlugins()` from `@nocobase/app-plugin-foundation/client` reads the same data.
 
+## Use it on another page
+
+`usePluginRows({ enabled, staleTime })` and `CommandDialog` from `@nocobase/app-plugin-foundation/client/page-kit` give another page the page's rows, the package manager and whether the application is deployed, and the same enable and command dialogs, without the page's filters or its address parameters. Pass `enabled: false` to a viewer without «Plugins · View» so they never get a 403, and a `staleTime` when the page only needs the list in passing, since a source checkout reads every plugin's manifest and the application's source to answer. Give the dialog `deployed`: in a deployment it says the plugin is enabled in the source project and redeployed. The Default template's homepage uses them for the cards of plugins installed but not enabled.
+
 ## Ejecting pages and API routes
 
 Run `pnpm nocobase plugin eject foundation --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject foundation plugins foundationListPlugins`. The application loads its copy in place of the original.

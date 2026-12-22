@@ -117,9 +117,10 @@ it('shows users as cards on a phone, with Sort and the filters on the search row
       }),
     ),
   );
-  await user.click(bar.getByRole('button', { name: 'Filters · 1' }));
+  await user.click(bar.getByRole('button', { name: 'Filters (1)' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Filters' });
   await user.click(
-    await screen.findByRole('combobox', {
+    within(sheet).getByRole('combobox', {
       name: enUS.management.status,
       expanded: false,
     }),
@@ -134,6 +135,14 @@ it('shows users as cards on a phone, with Sort and the filters on the search row
         query: expect.objectContaining({ status: 'disabled' }),
       }),
     ),
+  );
+  await user.click(
+    within(sheet).getByRole('button', { name: enUS.actions.done }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Filters' }),
+    ).not.toBeInTheDocument(),
   );
 });
 
@@ -166,5 +175,5 @@ it('clears only the search text from the inline clear search button without coll
   expect(clearSearch).not.toHaveAccessibleName(enUS.listFeedback.clear);
   await user.click(clearSearch);
   expect(input).toHaveValue('');
-  expect(screen.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeVisible();
 });

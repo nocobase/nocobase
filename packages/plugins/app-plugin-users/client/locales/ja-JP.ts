@@ -13,10 +13,11 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: '閉じる',
+    done: '完了',
   },
   dataTable: {
     filters: 'フィルター',
-    filtersApplied: 'フィルター · {{count}}',
+    filtersApplied: 'フィルター ({{count}})',
     firstPage: '最初のページへ',
     hideColumn: '非表示',
     lastPage: '最後のページへ',
@@ -143,6 +144,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     discardHint: '保存されていない変更は失われます。',
     discardTitle: '変更を破棄しますか？',
     editUser: 'ユーザーを編集',
+    userDetails: 'ユーザーの詳細',
+    close: '閉じる',
     email: 'メールアドレス',
     enable: '有効化',
     enableHint: 'このユーザーは再びログインできるようになります。',

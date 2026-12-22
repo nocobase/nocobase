@@ -77,6 +77,8 @@ export interface KingbaseBackupConnection extends Omit<
 export interface MysqlBackupConnection extends ServerConnection {
   dialect: 'mysql';
   socketPath?: string;
+  /** Opt in only on trusted networks when TLS is unavailable. */
+  allowPublicKeyRetrieval?: boolean;
   tls?: { mode: 'require' | 'verify-full'; caFile?: string };
 }
 

@@ -35,6 +35,7 @@ const jaJP: ApprovalFlowsResource = {
   },
   actions: {
     close: '閉じる',
+    done: '完了',
   },
   status: {
     loading: '読み込み中',

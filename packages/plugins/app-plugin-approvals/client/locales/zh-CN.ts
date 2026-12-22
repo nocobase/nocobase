@@ -30,7 +30,7 @@ const zhCN: ApprovalFlowsResource = {
   center: centerZhCN,
   admin: adminZhCN,
   timeControl: { hour: '小时', minute: '分钟' },
-  actions: { close: '关闭' },
+  actions: { close: '关闭', done: '完成' },
   status: { loading: '加载中' },
 };
 

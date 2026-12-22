@@ -656,12 +656,18 @@ export function CommandDialog({
   rows,
   onClose,
   packageManager = 'pnpm',
+  deployed = false,
 }: {
   readonly open?: PluginDialog;
   readonly rows: readonly PluginRow[];
   readonly onClose: () => void;
   /** The application's package manager, which the commands start with. */
   readonly packageManager?: FoundationPackageManager;
+  /**
+   * The application runs from a build (`meta.deployed`): the enable command is run in the source project, and the
+   * dialog says so wherever it opens, not only below the plugins page's own notice.
+   */
+  readonly deployed?: boolean;
 }): ReactElement {
   const { t } = useFoundationTranslation();
   const contentRef = useRef<HTMLDivElement>(null);
@@ -734,6 +740,9 @@ export function CommandDialog({
             copied={copied}
             onCopy={onCopy}
           />
+        ) : null}
+        {row && kind === 'enable' && deployed ? (
+          <Hint>{t('page.deployed')}</Hint>
         ) : null}
         <p aria-live='polite' className='sr-only'>
           {copied?.done ? t('dialog.copiedLine', { line: copied.line }) : ''}

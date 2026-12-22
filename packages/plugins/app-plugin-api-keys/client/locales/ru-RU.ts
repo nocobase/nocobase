@@ -51,6 +51,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     recordsLimited_many: '{{count}} выбранных записей',
     recordsLimited_other: '{{count}} выбранной записи',
     cancel: 'Отмена',
+    done: 'Готово',
     copy: 'Копировать',
     copied: 'Скопировано',
     copyFailed:

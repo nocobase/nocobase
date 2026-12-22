@@ -20,7 +20,7 @@ import { forbidden, invalid } from '../../kernel/errors.js';
 import type { TxRunner } from '../../kernel/tx.js';
 import { asJson, jsonObject } from '../../kernel/values.js';
 import type { AgentService } from '../agents/index.js';
-import { PREFERRED_EFFORTS } from '../../../shared/agents.js';
+import { PREFERRED_EFFORTS, type Agent } from '../../../shared/agents.js';
 import { findAgent, lockAgentRow } from '../agents/index.js';
 import { preferencesRepo, settingsRepo } from './conversation.store.js';
 
@@ -82,6 +82,8 @@ export function createChatSettingsService(deps: {
   readonly clock: Clock;
   readonly agents: Pick<AgentService, 'mayInvoke'>;
   readonly nativeAvailable: () => Promise<boolean>;
+  /** The Chat Agents that can answer now, whoever may chat with them: the route checks the person's roles. */
+  readonly chatAgents: () => Promise<readonly Agent[]>;
 }): ChatSettingsService {
   const { tx, clock } = deps;
 
@@ -174,6 +176,7 @@ export function createChatSettingsService(deps: {
 
     updatePreferences: async (userId, patch) => {
       await validateOnlineDefault(patch);
+      const chatAgents = patch.defaultAgentId ? await deps.chatAgents() : [];
       return tx.run(async ({ conn }) => {
         const current = await readPreferences(conn, userId);
         const next: ChatPreferences = { ...current, ...patch };
@@ -187,7 +190,12 @@ export function createChatSettingsService(deps: {
             throw invalid('defaultAgentId names no agent.', {
               field: 'defaultAgentId',
             });
-          if (!deps.agents.mayInvoke(agent, userId))
+          // A Chat Agent has a chat model instead of the runner models `mayInvoke` asks for.
+          if (
+            agent.source === 'service'
+              ? !chatAgents.some((usable) => usable.id === agent.id)
+              : !deps.agents.mayInvoke(agent, userId)
+          )
             throw forbidden('You may not chat with this agent.');
         }
         const values = {

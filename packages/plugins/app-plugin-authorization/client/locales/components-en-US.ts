@@ -2,6 +2,7 @@
 const components = {
   actions: {
     close: 'Close',
+    done: 'Done',
   },
   dataTable: {
     noResults: 'No results',
@@ -10,7 +11,7 @@ const components = {
     sort: 'Sort',
     sortBy: 'Sort by',
     filters: 'Filters',
-    filtersApplied: 'Filters · {{count}}',
+    filtersApplied: 'Filters ({{count}})',
     selectPage: 'Select all on this page',
     hideColumn: 'Hide',
     view: 'View',

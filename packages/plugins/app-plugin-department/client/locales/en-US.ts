@@ -27,6 +27,7 @@ const pages = {
   },
   actions: {
     close: 'Close',
+    done: 'Done',
     panel: 'Member action',
   },
   routeOverlay: {

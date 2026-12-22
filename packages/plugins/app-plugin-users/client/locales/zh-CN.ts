@@ -11,10 +11,11 @@ const zhCN: UsersResource = {
   },
   actions: {
     close: '关闭',
+    done: '完成',
   },
   dataTable: {
     filters: '筛选',
-    filtersApplied: '筛选 · {{count}}',
+    filtersApplied: '筛选 ({{count}})',
     firstPage: '第一页',
     hideColumn: '隐藏',
     lastPage: '最后一页',
@@ -128,6 +129,8 @@ const zhCN: UsersResource = {
     discardHint: '未保存的更改将丢失。',
     discardTitle: '放弃未保存的更改？',
     editUser: '编辑用户',
+    userDetails: '用户详情',
+    close: '关闭',
     email: '邮箱',
     enable: '启用',
     enableHint: '该用户可以重新登录。',

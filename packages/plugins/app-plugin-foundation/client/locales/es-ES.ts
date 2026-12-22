@@ -96,6 +96,7 @@ const esES: LocaleResource<typeof enUS> = {
     enable: 'Cómo habilitar',
     enableFor: 'Cómo habilitar {{title}}',
     close: 'Cerrar',
+    done: 'Listo',
   },
   commands: {
     title: 'Comandos de {{title}}',

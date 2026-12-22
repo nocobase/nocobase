@@ -46,6 +46,7 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: 'Aktualisieren',
+    done: 'Fertig',
   },
   workspace: {
     pagination: 'Unterhaltungsseiten',

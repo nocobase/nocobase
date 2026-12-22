@@ -40,6 +40,7 @@ const koKR: LocaleResource<typeof enUS> = {
     recordsLimited_one: '선택한 레코드 {{count}}개',
     recordsLimited_other: '선택한 레코드 {{count}}개',
     cancel: '취소',
+    done: '완료',
     copy: '복사',
     copied: '복사됨',
     copyFailed: '복사하지 못했습니다. 텍스트를 선택해 직접 복사해 주세요.',

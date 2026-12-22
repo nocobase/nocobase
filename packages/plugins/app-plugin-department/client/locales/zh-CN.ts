@@ -27,6 +27,7 @@ const zhCN: DepartmentClientResource = {
   },
   actions: {
     close: '关闭',
+    done: '完成',
     panel: '成员操作',
   },
   routeOverlay: {

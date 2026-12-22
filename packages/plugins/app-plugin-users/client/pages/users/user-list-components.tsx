@@ -69,16 +69,17 @@ const PHONE_PLUS =
 const SELECT_CONTENT =
   'w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal';
 
-/** A user's name, linking to the Edit user drawer when the viewer may change the user or their roles. */
+/**
+ * A user's name, linking to the user's drawer: the Edit user form, or the same fields read-only for a viewer who may
+ * change neither the user nor their roles.
+ */
 export function UserName({
   user,
 }: {
   readonly user: ManagedUser;
 }): ReactElement {
-  const canUpdate = useUserPermission('edit');
-  const canAssign = useUserPermission('assignRole');
   const location = useLocation();
-  return canUpdate || canAssign ? (
+  return (
     <RecordLink
       to={{
         pathname: `${encodeURIComponent(user.id)}/edit`,
@@ -87,8 +88,6 @@ export function UserName({
     >
       {user.name}
     </RecordLink>
-  ) : (
-    <span className='font-medium'>{user.name}</span>
   );
 }
 

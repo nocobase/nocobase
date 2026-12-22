@@ -5,6 +5,7 @@ import type componentsEnUS from './components-en-US.js';
 const components: LocaleResource<typeof componentsEnUS> = {
   actions: {
     close: '閉じる',
+    done: '完了',
   },
   dataTable: {
     noResults: '該当するデータがありません',
@@ -13,7 +14,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     sort: '並べ替え',
     sortBy: '並べ替えの基準',
     filters: '絞り込み',
-    filtersApplied: '絞り込み · {{count}}',
+    filtersApplied: '絞り込み ({{count}})',
     selectPage: 'このページをすべて選択',
     hideColumn: '列を隠す',
     view: '表示列',

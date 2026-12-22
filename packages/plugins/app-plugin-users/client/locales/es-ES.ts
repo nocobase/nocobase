@@ -13,10 +13,11 @@ const esES: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Cerrar',
+    done: 'Listo',
   },
   dataTable: {
     filters: 'Filtros',
-    filtersApplied: 'Filtros · {{count}}',
+    filtersApplied: 'Filtros ({{count}})',
     firstPage: 'Ir a la primera página',
     hideColumn: 'Ocultar',
     lastPage: 'Ir a la última página',
@@ -145,6 +146,8 @@ const esES: LocaleResource<typeof enUS> = {
     discardHint: 'Se perderán los cambios no guardados.',
     discardTitle: '¿Descartar los cambios?',
     editUser: 'Editar usuario',
+    userDetails: 'Detalles del usuario',
+    close: 'Cerrar',
     email: 'Correo electrónico',
     enable: 'Activar',
     enableHint: 'Este usuario podrá volver a iniciar sesión.',

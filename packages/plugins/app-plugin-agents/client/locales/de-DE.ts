@@ -74,6 +74,7 @@ const deDE: LocaleResource<typeof enUS> = {
     back: 'Zurück',
     cancel: 'Abbrechen',
     close: 'Schließen',
+    done: 'Fertig',
     delete: 'Löschen',
     edit: 'Bearbeiten',
     save: 'Speichern',

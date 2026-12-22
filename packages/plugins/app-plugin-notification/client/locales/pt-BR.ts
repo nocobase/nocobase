@@ -144,6 +144,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Fechar',
+    done: 'Concluir',
     cancel: 'Cancelar',
   },
   nav: {

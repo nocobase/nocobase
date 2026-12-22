@@ -79,6 +79,7 @@ const pages = {
     back: 'Back',
     cancel: 'Cancel',
     close: 'Close',
+    done: 'Done',
     delete: 'Delete',
     edit: 'Edit',
     save: 'Save',

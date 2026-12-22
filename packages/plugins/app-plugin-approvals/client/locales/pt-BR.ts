@@ -36,6 +36,7 @@ const ptBR: ApprovalFlowsResource = {
   },
   actions: {
     close: 'Fechar',
+    done: 'Concluir',
   },
   status: {
     loading: 'Carregando',

@@ -1340,12 +1340,17 @@ export class ScopedApiKeys {
       body.description === undefined
         ? descriptionOf(row.metadata)
         : text(body.description, 'description', MAX_DESCRIPTION, false);
+    // The idle rule the key took and the reminders sent about it live here too, and stay.
+    const { description: _previous, ...kept } = metadataRecord(row.metadata);
+    const metadata = { ...kept, ...(description ? { description } : {}) };
     await this.options
       .connection()
       .query.updateTable('apikey')
       .set({
         name,
-        metadata: description ? JSON.stringify({ description }) : null,
+        metadata: Object.keys(metadata).length
+          ? JSON.stringify(metadata)
+          : null,
       })
       .where('id', '=', keyId)
       .execute();

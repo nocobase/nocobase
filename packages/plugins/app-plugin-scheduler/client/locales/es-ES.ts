@@ -18,6 +18,7 @@ const esES: SchedulerResource = {
     newTaskHint:
       'Crear tareas en esta página llegará en una versión posterior.',
     close: 'Cerrar',
+    done: 'Listo',
     copied: 'Copiado',
     loadMore: 'Cargar más',
     none: '—',

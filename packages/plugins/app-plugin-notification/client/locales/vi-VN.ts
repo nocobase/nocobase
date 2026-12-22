@@ -140,6 +140,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Đóng',
+    done: 'Xong',
     cancel: 'Hủy',
   },
   nav: {

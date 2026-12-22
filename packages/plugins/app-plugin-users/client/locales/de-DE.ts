@@ -13,10 +13,11 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Schließen',
+    done: 'Fertig',
   },
   dataTable: {
     filters: 'Filter',
-    filtersApplied: 'Filter · {{count}}',
+    filtersApplied: 'Filter ({{count}})',
     firstPage: 'Zur ersten Seite',
     hideColumn: 'Ausblenden',
     lastPage: 'Zur letzten Seite',
@@ -149,6 +150,8 @@ const deDE: LocaleResource<typeof enUS> = {
     discardHint: 'Nicht gespeicherte Änderungen gehen verloren.',
     discardTitle: 'Änderungen verwerfen?',
     editUser: 'Benutzer bearbeiten',
+    userDetails: 'Benutzerdetails',
+    close: 'Schließen',
     email: 'E-Mail',
     enable: 'Aktivieren',
     enableHint: 'Dieser Benutzer kann sich wieder anmelden.',

@@ -5,6 +5,7 @@ import type componentsEnUS from './components-en-US.js';
 const components: LocaleResource<typeof componentsEnUS> = {
   actions: {
     close: '닫기',
+    done: '완료',
   },
   dataTable: {
     noResults: '결과 없음',
@@ -13,7 +14,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     sort: '정렬',
     sortBy: '정렬 기준',
     filters: '필터',
-    filtersApplied: '필터 · {{count}}',
+    filtersApplied: '필터 ({{count}})',
     selectPage: '이 페이지 모두 선택',
     hideColumn: '숨기기',
     view: '표시 설정',

@@ -45,6 +45,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: 'Segarkan',
+    done: 'Selesai',
   },
   workspace: {
     pagination: 'Halaman percakapan',

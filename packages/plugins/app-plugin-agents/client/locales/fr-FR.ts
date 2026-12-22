@@ -73,6 +73,7 @@ const frFR: LocaleResource<typeof enUS> = {
     back: 'Retour',
     cancel: 'Annuler',
     close: 'Fermer',
+    done: 'Terminé',
     delete: 'Supprimer',
     edit: 'Modifier',
     save: 'Enregistrer',

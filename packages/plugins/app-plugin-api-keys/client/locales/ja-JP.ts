@@ -40,6 +40,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     recordsLimited_one: '指定レコード{{count}}件',
     recordsLimited_other: '指定レコード{{count}}件',
     cancel: 'キャンセル',
+    done: '完了',
     copy: 'コピー',
     copied: 'コピーしました',
     copyFailed:
