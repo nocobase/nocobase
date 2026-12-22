@@ -35,6 +35,13 @@ const deDE: LocaleResource<typeof enUS> = {
     attention: 'Braucht Aufmerksamkeit',
     reset: 'Zurücksetzen',
   },
+  source: {
+    label: 'Herkunft',
+    all: 'Alle Herkünfte',
+    official: 'Offiziell',
+    custom: 'Eigenentwicklung',
+    'third-party': 'Drittanbieter',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Version',

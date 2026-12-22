@@ -2,6 +2,7 @@ import type {
   PluginRegistrationIssueCode,
   PluginRegistrationStateName,
   PluginRegistrationSurface,
+  PluginSource,
 } from '@nocobase/app-server/plugins';
 
 /**
@@ -52,6 +53,11 @@ export interface FoundationPluginView extends FoundationPluginMetadata {
   readonly name: string;
   /** The installed version in the source project or deployment, when available. */
   readonly version?: string;
+  /**
+   * Where it comes from, as `pnpm nocobase plugin inspect` reports it: `custom` for the application's own source,
+   * `unknown` only in a deployment whose build did not record it.
+   */
+  readonly source: PluginSource;
   readonly dependencyField?: 'dependencies' | 'devDependencies';
   /** Whether the running application registers it. */
   readonly enabled: boolean;

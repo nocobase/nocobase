@@ -171,7 +171,7 @@ The command generates `client/overrides/index.ts` and `server/overrides/index.ts
 
 `package remove` uninstalls a directly declared package with the application's package manager and removes the Skills it synchronized; for a plugin it runs the whole `plugin remove` flow. `--dry-run` prints the plan without changing anything.
 
-`--workspace-root` selects an application inside this monorepo and writes `workspace:^` ranges; without it, plugins resolve from the application's own `node_modules`. `plugin inspect` reads the static registration surface only; it is not a substitute for running, testing or building the application.
+`--workspace-root` selects an application inside this monorepo and writes `workspace:^` ranges; without it, plugins resolve from the application's own `node_modules`. `plugin inspect` also reports where the plugin comes from in `plugin.source`: `custom` for the application's own source, `official`, `third-party`, or `unknown` in a deployment built before `pnpm build` recorded it. It reads the static registration surface only; it is not a substitute for running, testing or building the application.
 
 ## Application commands
 
