@@ -20,7 +20,7 @@ const versionPage: (typeof admin)['versionPage'] = {
     actionsOf: 'Aktionen für V{{no}}',
     remove: 'Version löschen',
     deleteCurrent:
-      'Aktivieren Sie eine andere Version, bevor Sie diese löschen.',
+      'Verwenden Sie eine andere Version, bevor Sie diese löschen.',
   },
 };
 

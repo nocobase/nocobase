@@ -18,7 +18,7 @@ const versionPage: (typeof admin)['versionPage'] = {
     view: 'Xem',
     actionsOf: 'Thao tác của V{{no}}',
     remove: 'Xóa phiên bản',
-    deleteCurrent: 'Hãy bật phiên bản khác trước khi xóa phiên bản này.',
+    deleteCurrent: 'Hãy dùng phiên bản khác trước khi xóa phiên bản này.',
   },
 };
 

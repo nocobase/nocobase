@@ -26,7 +26,7 @@ When updating an existing flow, leave its extensions unchanged.
 
 ## Community vs Pro boundaries
 
-Community definitions come from imports. Editing a definition in the designer, through an agent or with `push` requires Pro; the `flows/manage` permission decides who may. Reserve this high-risk permission for system administrators because imported code can access business data with system privileges. In either edition, imports only create candidates that an administrator enables with **Use this version**, and developers can assign people on an unfrozen version.
+Community definitions come from imports. Editing a definition in the designer, through an agent or with `push` requires Pro; the `flows/manage` permission decides who may. Reserve this high-risk permission for system administrators because imported code can access business data with system privileges. In either edition, imports only create candidates that an administrator puts into use with **Use this version**, and developers can assign people on a version that has no submissions yet.
 
 When a check reports `FEATURE_UNAVAILABLE`, inspect the file, line and JSON Pointer in the problem. An empty pointer identifies the whole file. Check the spelling and the installed plugins. Offline `check`, `build` and `verify` load extensions registered in the application’s `cli/plugins.ts`. Online checks use the running application's registered extensions. Install and register the provider on the target application or remove the unsupported option entirely, including disabled switches.
 

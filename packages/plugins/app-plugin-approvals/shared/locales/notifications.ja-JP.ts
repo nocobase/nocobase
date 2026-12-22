@@ -37,7 +37,7 @@ const notificationsJaJP: typeof notificationsEnUS = {
       createVersion: '承認バージョンを作成',
       editVersion: '承認バージョンを編集',
       deleteVersion: '承認バージョンを削除',
-      activate: '承認のバージョンを有効化',
+      activate: '承認のバージョンを使用',
       rollback: '承認フローをロールバック',
       deleteFlow: '承認フローを削除',
       settings: '承認フローの環境設定を変更',

@@ -34,7 +34,7 @@ const notificationsZhCN: typeof notificationsEnUS = {
       createVersion: '新建审批版本',
       editVersion: '修改审批版本',
       deleteVersion: '删除审批版本',
-      activate: '启用审批版本',
+      activate: '使用审批版本',
       rollback: '回滚审批流程',
       deleteFlow: '删除审批流程',
       settings: '修改审批流程的环境设置',

@@ -696,7 +696,7 @@ export class ApprovalDefinitionsService {
     if (version.legacyConflicts)
       throw new ApprovalFlowsError(
         'DRAFT_HAS_CONFLICTS',
-        'Review the migrated conflicts before activation.',
+        'Review the migrated conflicts before using this version.',
       );
     const flows = tx.repository<FlowRow>(COLLECTIONS.flows);
     await lockFlow(tx, key);
@@ -746,7 +746,7 @@ export class ApprovalDefinitionsService {
     if (activated.updatedCount !== 1)
       throw new ApprovalFlowsError(
         'DRAFT_CHANGED',
-        'Version changed before activation.',
+        'The version changed before it could be used.',
         { key },
       );
   }

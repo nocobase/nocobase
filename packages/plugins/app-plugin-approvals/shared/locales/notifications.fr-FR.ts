@@ -38,7 +38,7 @@ const notificationsFrFR: typeof notificationsEnUS = {
       createVersion: 'Créer une version d’approbation',
       editVersion: 'Modifier une version d’approbation',
       deleteVersion: 'Supprimer une version d’approbation',
-      activate: 'Activer une version d’approbation',
+      activate: 'Utiliser une version d’approbation',
       rollback: 'Restaurer un circuit d’approbation',
       deleteFlow: 'Supprimer un circuit d’approbation',
       settings: 'Modifier les paramètres d’un circuit d’approbation',

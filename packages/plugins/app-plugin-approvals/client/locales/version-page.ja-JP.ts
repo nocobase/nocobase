@@ -19,7 +19,7 @@ const versionPage: (typeof admin)['versionPage'] = {
     view: '表示',
     actionsOf: 'V{{no}} の操作',
     remove: 'バージョンを削除',
-    deleteCurrent: '削除する前に別のバージョンを有効にしてください。',
+    deleteCurrent: '削除する前に別のバージョンを使用してください。',
   },
 };
 

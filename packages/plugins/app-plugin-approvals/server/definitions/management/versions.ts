@@ -89,7 +89,7 @@ export async function deleteVersion(
     if (String(flow.currentVersionId) === String(id))
       throw new ApprovalFlowsError(
         'VERSION_IS_CURRENT',
-        'Enable another version before deleting the current version.',
+        'Use another version before deleting the current version.',
         { key, no },
       );
     await tx.repository(COLLECTIONS.versions).updateMany({
