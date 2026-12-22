@@ -48,6 +48,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: 'Atualizar',
+    done: 'Concluir',
   },
   workspace: {
     pagination: 'Páginas de conversas',

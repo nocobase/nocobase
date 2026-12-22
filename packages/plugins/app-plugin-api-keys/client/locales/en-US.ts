@@ -35,6 +35,7 @@ const messages = {
     recordsLimited_one: '{{count}} selected record',
     recordsLimited_other: '{{count}} selected records',
     cancel: 'Cancel',
+    done: 'Done',
     copy: 'Copy',
     copied: 'Copied',
     copyFailed: 'Could not copy. Select the text and copy it yourself.',

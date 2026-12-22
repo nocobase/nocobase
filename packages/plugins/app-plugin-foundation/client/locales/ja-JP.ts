@@ -93,6 +93,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     enable: '有効化の方法',
     enableFor: '{{title}} を有効にする方法',
     close: '閉じる',
+    done: '完了',
   },
   commands: {
     title: '{{title}} のコマンド',

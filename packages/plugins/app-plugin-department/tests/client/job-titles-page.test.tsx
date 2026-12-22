@@ -129,6 +129,12 @@ describe('Job titles', () => {
         within(sheet).getByRole('button', { name: 'Clear filters' }),
       );
       expect(
+        within(sheet).getByRole('button', { name: 'Clear filters' }),
+      ).toBeDisabled();
+      await userEvent.click(
+        within(sheet).getByRole('button', { name: 'Done' }),
+      );
+      expect(
         await screen.findByRole('button', {
           name: 'More actions for Department Manager',
         }),

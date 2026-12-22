@@ -39,6 +39,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     recordsLimited_one: '选定 {{count}} 条记录',
     recordsLimited_other: '选定 {{count}} 条记录',
     cancel: '取消',
+    done: '完成',
     copy: '复制',
     copied: '已复制',
     copyFailed: '复制失败，请手动选中后复制。',

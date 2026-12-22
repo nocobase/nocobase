@@ -18,6 +18,7 @@ const ptBR: SchedulerResource = {
     newTaskHint:
       'A criação de tarefas nesta página chegará em uma versão futura.',
     close: 'Fechar',
+    done: 'Concluir',
     copied: 'Copiado',
     loadMore: 'Carregar mais',
     none: '—',

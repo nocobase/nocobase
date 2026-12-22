@@ -45,6 +45,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: 'Làm mới',
+    done: 'Xong',
   },
   workspace: {
     pagination: 'Trang cuộc hội thoại',

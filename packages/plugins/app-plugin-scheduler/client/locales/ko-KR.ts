@@ -18,6 +18,7 @@ const koKR: SchedulerResource = {
     newTaskHint:
       '이 페이지에서 작업을 만드는 기능은 이후 릴리스에서 제공됩니다.',
     close: '닫기',
+    done: '완료',
     copied: '복사됨',
     loadMore: '더 불러오기',
     none: '—',

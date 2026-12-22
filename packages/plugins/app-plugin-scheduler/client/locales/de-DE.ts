@@ -18,6 +18,7 @@ const deDE: SchedulerResource = {
     newTaskHint:
       'Aufgaben auf dieser Seite anzulegen, folgt in einer späteren Version.',
     close: 'Schließen',
+    done: 'Fertig',
     copied: 'Kopiert',
     loadMore: 'Mehr laden',
     none: '—',

@@ -137,6 +137,7 @@ const enUS = {
   },
   common: {
     close: 'Close',
+    done: 'Done',
     cancel: 'Cancel',
   },
   nav: {

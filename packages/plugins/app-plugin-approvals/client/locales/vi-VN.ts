@@ -155,7 +155,7 @@ const viVN: ApprovalFlowsResource = {
     },
   },
   timeControl: { hour: 'Giờ', minute: 'Phút' },
-  actions: { close: 'Đóng' },
+  actions: { close: 'Đóng', done: 'Xong' },
   status: { loading: 'Đang tải' },
 };
 

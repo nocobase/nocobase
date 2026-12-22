@@ -48,6 +48,7 @@ const jaJP: DepartmentClientResource = {
   },
   actions: {
     close: '閉じる',
+    done: '完了',
     panel: 'メンバー操作',
   },
   routeOverlay: {

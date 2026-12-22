@@ -70,6 +70,7 @@ const koKR: LocaleResource<typeof enUS> = {
     back: '뒤로',
     cancel: '취소',
     close: '닫기',
+    done: '완료',
     delete: '삭제',
     edit: '편집',
     save: '저장',

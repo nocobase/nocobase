@@ -162,7 +162,7 @@ const ptBR: ApprovalFlowsResource = {
     },
   },
   timeControl: { hour: 'Hora', minute: 'Minuto' },
-  actions: { close: 'Fechar' },
+  actions: { close: 'Fechar', done: 'Concluir' },
   status: { loading: 'Carregando' },
 };
 

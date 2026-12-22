@@ -13,10 +13,11 @@ const idID: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Tutup',
+    done: 'Selesai',
   },
   dataTable: {
     filters: 'Filter',
-    filtersApplied: 'Filter · {{count}}',
+    filtersApplied: 'Filter ({{count}})',
     firstPage: 'Ke halaman pertama',
     hideColumn: 'Sembunyikan',
     lastPage: 'Ke halaman terakhir',

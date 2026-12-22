@@ -86,6 +86,7 @@ const enUS = {
     enable: 'How to enable',
     enableFor: 'How to enable {{title}}',
     close: 'Close',
+    done: 'Done',
   },
   commands: {
     title: 'Commands for {{title}}',

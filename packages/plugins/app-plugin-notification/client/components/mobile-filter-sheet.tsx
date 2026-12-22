@@ -1,14 +1,15 @@
-import { FilterIcon, XIcon } from 'lucide-react';
+import { useTranslation } from '@nocobase/i18n/client';
+import { FilterIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { Button } from './ui/button.js';
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from './ui/sheet.js';
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from './ui/drawer.js';
 
 export function MobileFilterField({
   label,
@@ -29,19 +30,24 @@ export function MobileFilterSheet({
   title,
   count,
   clearLabel,
+  doneLabel,
   onClear,
   children,
 }: {
   readonly title: string;
   readonly count: number;
   readonly clearLabel?: string;
+  readonly doneLabel?: string;
   readonly onClear?: () => void;
   readonly children: ReactNode;
 }): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-notification');
   const [open, setOpen] = useState(false);
+  const hasClear = Boolean(onClear && clearLabel);
+  const doneText = doneLabel ?? t('common.done', { defaultValue: 'Done' });
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
+    <Drawer swipeDirection='down' open={open} onOpenChange={setOpen}>
+      <DrawerTrigger
         render={
           <Button
             type='button'
@@ -61,31 +67,47 @@ export function MobileFilterSheet({
             {count}
           </span>
         ) : null}
-      </SheetTrigger>
-      <SheetContent side='bottom' className='max-h-[calc(100dvh-2rem)] gap-0'>
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-        </SheetHeader>
-        <div className='flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-4'>
+      </DrawerTrigger>
+      <DrawerContent
+        side='bottom'
+        showCloseButton={false}
+        className='max-h-[calc(100dvh-2rem)] gap-0 rounded-t-2xl'
+      >
+        <DrawerHeader className='items-center pt-3 pb-4 text-center'>
+          <DrawerTitle className='font-heading text-base font-semibold text-foreground'>
+            {title}
+          </DrawerTitle>
+        </DrawerHeader>
+        <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-5'>
           {children}
         </div>
-        {count > 0 && onClear && clearLabel ? (
-          <div className='border-t px-4 py-3'>
+        <div
+          className={
+            hasClear
+              ? 'grid shrink-0 grid-cols-2 gap-3 px-4 pt-2 pb-4'
+              : 'flex shrink-0 px-4 pt-2 pb-4'
+          }
+        >
+          {hasClear ? (
             <Button
               type='button'
               variant='outline'
               className='w-full'
-              onClick={() => {
-                onClear();
-                setOpen(false);
-              }}
+              disabled={count === 0}
+              onClick={() => onClear?.()}
             >
-              <XIcon aria-hidden='true' />
               {clearLabel}
             </Button>
-          </div>
-        ) : null}
-      </SheetContent>
-    </Sheet>
+          ) : null}
+          <Button
+            type='button'
+            className='w-full'
+            onClick={() => setOpen(false)}
+          >
+            {doneText}
+          </Button>
+        </div>
+      </DrawerContent>
+    </Drawer>
   );
 }

@@ -1,6 +1,6 @@
 import { renderWithApp } from '@nocobase/app-testing/client';
 import type { ColumnDef, SortingState } from '@tanstack/react-table';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { act } from 'react';
@@ -470,7 +470,13 @@ describe('DataTable cards on phones', () => {
 });
 
 describe('DataTable search, filters and sort on one row', () => {
-  function Toolbar({ count = 2 }: { readonly count?: number }) {
+  function Toolbar({
+    count = 2,
+    onClearFilters,
+  }: {
+    readonly count?: number;
+    readonly onClearFilters?: () => void;
+  }) {
     return (
       <DataTable
         columns={columns}
@@ -488,6 +494,7 @@ describe('DataTable search, filters and sort on one row', () => {
           </>
         }
         filterCount={count}
+        onClearFilters={onClearFilters}
         getColumnLabel={(column) =>
           column.id === 'amount' ? 'Amount' : column.id
         }
@@ -508,7 +515,7 @@ describe('DataTable search, filters and sort on one row', () => {
     const toolbar = within(row as HTMLElement);
     expect(toolbar.getByRole('textbox', { name: 'Search' })).toBeVisible();
     expect(toolbar.getByRole('button', { name: 'Sort' })).toBeVisible();
-    const filters = toolbar.getByRole('button', { name: 'Filters · 2' });
+    const filters = toolbar.getByRole('button', { name: 'Filters (2)' });
     // The filters are not on the row: they open in the bottom sheet, under visible labels.
     expect(
       screen.queryByRole('combobox', { name: 'Status' }),
@@ -520,6 +527,42 @@ describe('DataTable search, filters and sort on one row', () => {
     expect(
       within(sheet).getByRole('combobox', { name: 'Priority' }),
     ).toBeVisible();
+    expect(
+      within(sheet).queryByRole('button', { name: 'Close' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Filters' }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('keeps the phone filter drawer open when clearing filters and disables Clear when none are active', async () => {
+    stubViewport(true);
+    const user = userEvent.setup();
+    function StatefulToolbar() {
+      const [count, setCount] = useState(2);
+      return <Toolbar count={count} onClearFilters={() => setCount(0)} />;
+    }
+    await renderWithApp(<StatefulToolbar />, { namespace, namespaces });
+    await user.click(screen.getByRole('button', { name: 'Filters (2)' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filters' });
+    const clearButton = within(sheet).getByRole('button', {
+      name: 'Clear filters',
+    });
+    expect(clearButton).toBeEnabled();
+    await user.click(clearButton);
+    expect(screen.getByRole('dialog', { name: 'Filters' })).toBeVisible();
+    expect(
+      within(sheet).getByRole('button', { name: 'Clear filters' }),
+    ).toBeDisabled();
+    await user.click(within(sheet).getByRole('button', { name: 'Done' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Filters' }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it('names the phone Filters button without a count when nothing is applied', async () => {

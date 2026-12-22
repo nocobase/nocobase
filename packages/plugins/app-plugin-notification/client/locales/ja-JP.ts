@@ -139,6 +139,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   common: {
     close: '閉じる',
+    done: '完了',
     cancel: 'キャンセル',
   },
   nav: {

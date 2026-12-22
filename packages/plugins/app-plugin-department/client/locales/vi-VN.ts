@@ -49,6 +49,7 @@ const viVN: DepartmentClientResource = {
   },
   actions: {
     close: 'Đóng',
+    done: 'Xong',
     panel: 'Thao tác thành viên',
   },
   routeOverlay: {

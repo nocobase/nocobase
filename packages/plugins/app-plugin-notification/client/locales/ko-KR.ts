@@ -137,6 +137,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Close',
+    done: '완료',
     cancel: 'Cancel',
   },
   nav: {

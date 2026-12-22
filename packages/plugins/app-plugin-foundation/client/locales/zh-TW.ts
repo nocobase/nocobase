@@ -85,6 +85,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     enable: '啟用方法',
     enableFor: '啟用 {{title}} 的方法',
     close: '關閉',
+    done: '完成',
   },
   commands: {
     title: '{{title}} 的命令',

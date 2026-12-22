@@ -72,6 +72,7 @@ const viVN: LocaleResource<typeof enUS> = {
     back: 'Quay lại',
     cancel: 'Hủy',
     close: 'Đóng',
+    done: 'Xong',
     delete: 'Xóa',
     edit: 'Chỉnh sửa',
     save: 'Lưu',

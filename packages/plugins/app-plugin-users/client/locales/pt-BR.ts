@@ -13,10 +13,11 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Fechar',
+    done: 'Concluir',
   },
   dataTable: {
     filters: 'Filtros',
-    filtersApplied: 'Filtros · {{count}}',
+    filtersApplied: 'Filtros ({{count}})',
     firstPage: 'Ir para a primeira página',
     hideColumn: 'Ocultar',
     lastPage: 'Ir para a última página',

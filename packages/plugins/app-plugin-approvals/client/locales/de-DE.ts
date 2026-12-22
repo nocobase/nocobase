@@ -165,7 +165,7 @@ const deDE: ApprovalFlowsResource = {
     },
   },
   timeControl: { hour: 'Stunde', minute: 'Minute' },
-  actions: { close: 'Schließen' },
+  actions: { close: 'Schließen', done: 'Fertig' },
   status: { loading: 'Wird geladen' },
 };
 

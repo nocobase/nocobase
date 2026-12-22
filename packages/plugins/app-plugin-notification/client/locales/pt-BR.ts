@@ -143,6 +143,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   common: {
     close: 'Close',
+    done: 'Concluir',
     cancel: 'Cancel',
   },
   nav: {

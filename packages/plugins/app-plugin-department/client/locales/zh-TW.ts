@@ -48,6 +48,7 @@ const zhTW: DepartmentClientResource = {
   },
   actions: {
     close: '關閉',
+    done: '完成',
     panel: '成員操作',
   },
   routeOverlay: {

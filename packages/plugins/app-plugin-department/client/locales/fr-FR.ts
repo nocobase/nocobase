@@ -50,6 +50,7 @@ const frFR: DepartmentClientResource = {
   },
   actions: {
     close: 'Fermer',
+    done: 'Terminé',
     panel: 'Action sur le membre',
   },
   routeOverlay: {

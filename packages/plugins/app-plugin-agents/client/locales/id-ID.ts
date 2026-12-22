@@ -72,6 +72,7 @@ const idID: LocaleResource<typeof enUS> = {
     back: 'Kembali',
     cancel: 'Batal',
     close: 'Tutup',
+    done: 'Selesai',
     delete: 'Hapus',
     edit: 'Edit',
     save: 'Simpan',

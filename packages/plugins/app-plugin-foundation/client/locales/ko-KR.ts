@@ -90,6 +90,7 @@ const koKR: LocaleResource<typeof enUS> = {
     enable: '활성화 방법',
     enableFor: '{{title}} 활성화 방법',
     close: '닫기',
+    done: '완료',
   },
   commands: {
     title: '{{title}} 명령',

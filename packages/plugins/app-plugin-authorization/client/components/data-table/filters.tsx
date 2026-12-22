@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { AUTHORIZATION_NAMESPACE } from '../../../shared.js';
-import { FilterIcon, XIcon } from 'lucide-react';
+import { FilterIcon } from 'lucide-react';
 import {
   createContext,
   useContext,
@@ -11,12 +11,12 @@ import {
 
 import { Button } from '#components/ui/button';
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '#components/ui/sheet';
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+} from '#components/ui/drawer';
 
 /** Where `DataTable` renders its `filters`: inline on the toolbar row, or in the phone's filter sheet. */
 const FilterPlacementContext = createContext<'inline' | 'sheet'>('inline');
@@ -76,8 +76,9 @@ export function DataTableInlineFilters({
 
 /**
  * The phone's filter entry (mobile.md M4.2): an outline icon "Filters" button on the search row, named and badged with
- * the number of applied filters, opening a bottom sheet with every filter under its label. Each control writes the
- * URL as it changes, as on desktop, so the sheet has no Apply button.
+ * the number of applied filters, opening a bottom drawer with a drag handle, centered title, labeled filters, and a
+ * persistent footer of "Clear filters" (resetting in place) and "Done" (dismissing). Each control writes the URL as
+ * it changes, as on desktop, so there is no Apply button.
  */
 export function DataTableFilterSheet({
   count,
@@ -93,10 +94,11 @@ export function DataTableFilterSheet({
   const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   const [open, setOpen] = useState(false);
   const title = t('dataTable.filters', { defaultValue: 'Filters' });
+  const hasClear = Boolean(onClear);
   const canClear = Boolean(onClear && (showClear ?? count > 0));
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
+    <Drawer swipeDirection='down' open={open} onOpenChange={setOpen}>
+      <DrawerTrigger
         render={
           <Button
             variant='outline'
@@ -106,7 +108,7 @@ export function DataTableFilterSheet({
               count > 0
                 ? t('dataTable.filtersApplied', {
                     count,
-                    defaultValue: 'Filters · {{count}}',
+                    defaultValue: 'Filters ({{count}})',
                   })
                 : title
             }
@@ -122,33 +124,49 @@ export function DataTableFilterSheet({
             {count}
           </span>
         ) : null}
-      </SheetTrigger>
-      <SheetContent side='bottom' className='max-h-[calc(100dvh-2rem)] gap-0'>
-        <SheetHeader>
-          <SheetTitle>{title}</SheetTitle>
-        </SheetHeader>
-        <div className='flex min-h-0 flex-col gap-4 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]'>
+      </DrawerTrigger>
+      <DrawerContent
+        side='bottom'
+        showCloseButton={false}
+        className='max-h-[calc(100dvh-2rem)] gap-0 rounded-t-2xl'
+      >
+        <DrawerHeader className='items-center pt-3 pb-4 text-center'>
+          <DrawerTitle className='font-heading text-base font-semibold text-foreground'>
+            {title}
+          </DrawerTitle>
+        </DrawerHeader>
+        <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-5'>
           <FilterPlacementContext.Provider value='sheet'>
             {children}
           </FilterPlacementContext.Provider>
         </div>
-        {canClear ? (
-          <div className='border-t px-4 py-3'>
+        <div
+          className={
+            hasClear
+              ? 'grid shrink-0 grid-cols-2 gap-3 px-4 pt-2 pb-4'
+              : 'flex shrink-0 px-4 pt-2 pb-4'
+          }
+        >
+          {hasClear ? (
             <Button
               type='button'
               variant='outline'
               className='w-full'
-              onClick={() => {
-                onClear?.();
-                setOpen(false);
-              }}
+              disabled={!canClear}
+              onClick={() => onClear?.()}
             >
-              <XIcon aria-hidden='true' />
               {t('listFeedback.clear', { defaultValue: 'Clear filters' })}
             </Button>
-          </div>
-        ) : null}
-      </SheetContent>
-    </Sheet>
+          ) : null}
+          <Button
+            type='button'
+            className='w-full'
+            onClick={() => setOpen(false)}
+          >
+            {t('actions.done', { defaultValue: 'Done' })}
+          </Button>
+        </div>
+      </DrawerContent>
+    </Drawer>
   );
 }

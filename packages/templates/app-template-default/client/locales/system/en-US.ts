@@ -310,6 +310,7 @@ const systemEnUS = {
   },
   actions: {
     close: 'Close',
+    done: 'Done',
     save: 'Save',
     cancel: 'Cancel',
     confirm: 'Confirm',
@@ -351,7 +352,7 @@ const systemEnUS = {
     sort: 'Sort',
     sortBy: 'Sort by',
     filters: 'Filters',
-    filtersApplied: 'Filters · {{count}}',
+    filtersApplied: 'Filters ({{count}})',
     selectPage: 'Select all on this page',
     hideColumn: 'Hide',
     view: 'View',

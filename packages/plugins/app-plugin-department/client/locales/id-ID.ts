@@ -49,6 +49,7 @@ const idID: DepartmentClientResource = {
   },
   actions: {
     close: 'Tutup',
+    done: 'Selesai',
     panel: 'Tindakan anggota',
   },
   routeOverlay: {

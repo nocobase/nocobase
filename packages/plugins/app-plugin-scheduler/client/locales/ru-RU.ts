@@ -22,6 +22,7 @@ const ruRU: SchedulerResource = {
     newTaskHint:
       'Создание задач на этой странице появится в следующих версиях.',
     close: 'Закрыть',
+    done: 'Готово',
     copied: 'Скопировано',
     loadMore: 'Загрузить ещё',
     none: '—',

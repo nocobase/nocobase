@@ -72,6 +72,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     back: 'Назад',
     cancel: 'Отмена',
     close: 'Закрыть',
+    done: 'Готово',
     delete: 'Удалить',
     edit: 'Изменить',
     save: 'Сохранить',

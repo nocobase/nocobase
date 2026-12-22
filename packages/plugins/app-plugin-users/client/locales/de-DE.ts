@@ -13,10 +13,11 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: 'Schließen',
+    done: 'Fertig',
   },
   dataTable: {
     filters: 'Filter',
-    filtersApplied: 'Filter · {{count}}',
+    filtersApplied: 'Filter ({{count}})',
     firstPage: 'Zur ersten Seite',
     hideColumn: 'Ausblenden',
     lastPage: 'Zur letzten Seite',

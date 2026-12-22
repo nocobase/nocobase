@@ -18,6 +18,7 @@ const viVN: SchedulerResource = {
     newTaskHint:
       'Tính năng tạo tác vụ trên trang này sẽ có trong phiên bản sau.',
     close: 'Đóng',
+    done: 'Xong',
     copied: 'Đã sao chép',
     loadMore: 'Tải thêm',
     none: '—',

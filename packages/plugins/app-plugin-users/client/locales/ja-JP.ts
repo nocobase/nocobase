@@ -13,10 +13,11 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   actions: {
     close: '閉じる',
+    done: '完了',
   },
   dataTable: {
     filters: 'フィルター',
-    filtersApplied: 'フィルター · {{count}}',
+    filtersApplied: 'フィルター ({{count}})',
     firstPage: '最初のページへ',
     hideColumn: '非表示',
     lastPage: '最後のページへ',

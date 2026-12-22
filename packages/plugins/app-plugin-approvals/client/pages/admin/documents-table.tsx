@@ -45,12 +45,11 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import {
-  Sheet,
-  SheetContent,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from '#components/ui/sheet';
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+} from '#components/ui/drawer';
 import { Skeleton } from '#components/ui/skeleton';
 import {
   Table,
@@ -689,12 +688,18 @@ function FilterSheet({
           </span>
         ) : null}
       </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side='bottom' className='max-h-[85dvh] overflow-y-auto'>
-          <SheetHeader>
-            <SheetTitle>{t('admin.documents.filters')}</SheetTitle>
-          </SheetHeader>
-          <div className='flex flex-col gap-4 px-4'>
+      <Drawer swipeDirection='down' open={open} onOpenChange={setOpen}>
+        <DrawerContent
+          side='bottom'
+          showCloseButton={false}
+          className='max-h-[calc(100dvh-2rem)] gap-0 rounded-t-2xl'
+        >
+          <DrawerHeader className='items-center pt-3 pb-4 text-center'>
+            <DrawerTitle className='font-heading text-base font-semibold text-foreground'>
+              {t('admin.documents.filters')}
+            </DrawerTitle>
+          </DrawerHeader>
+          <div className='flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-5'>
             {view.fixed || !options.filterable
               ? null
               : chips(
@@ -729,10 +734,12 @@ function FilterSheet({
                 onChange({ sort: value !== sorts[0] ? value : undefined }),
             )}
           </div>
-          <SheetFooter className='flex-row'>
+          <div className='grid shrink-0 grid-cols-2 gap-3 px-4 pt-2 pb-4'>
             <Button
+              type='button'
               variant='outline'
-              className='flex-1'
+              className='w-full'
+              disabled={active === 0}
               onClick={() =>
                 onChange({
                   ...(view.fixed ? {} : { approval: undefined }),
@@ -743,12 +750,16 @@ function FilterSheet({
             >
               {t('admin.documents.resetFilters')}
             </Button>
-            <Button className='flex-1' onClick={() => setOpen(false)}>
+            <Button
+              type='button'
+              className='w-full'
+              onClick={() => setOpen(false)}
+            >
               {t('admin.documents.done')}
             </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </>
   );
 }

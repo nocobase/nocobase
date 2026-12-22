@@ -93,6 +93,7 @@ const deDE: LocaleResource<typeof enUS> = {
     enable: 'So aktivieren',
     enableFor: 'So aktivieren Sie {{title}}',
     close: 'Schließen',
+    done: 'Fertig',
   },
   commands: {
     title: 'Befehle für {{title}}',

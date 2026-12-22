@@ -165,7 +165,7 @@ const frFR: ApprovalFlowsResource = {
     },
   },
   timeControl: { hour: 'Heure', minute: 'Minute' },
-  actions: { close: 'Fermer' },
+  actions: { close: 'Fermer', done: 'Terminé' },
   status: { loading: 'Chargement' },
 };
 

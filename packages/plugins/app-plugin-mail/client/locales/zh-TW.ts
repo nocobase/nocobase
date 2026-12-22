@@ -42,6 +42,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   actions: {
     refresh: '重新整理',
+    done: '完成',
   },
   workspace: {
     pagination: '會話分頁',

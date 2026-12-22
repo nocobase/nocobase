@@ -285,6 +285,7 @@ const systemZhCN: SystemResource = {
   },
   actions: {
     close: '关闭',
+    done: '完成',
     save: '保存',
     cancel: '取消',
     confirm: '确认',
@@ -324,7 +325,7 @@ const systemZhCN: SystemResource = {
     sort: '排序',
     sortBy: '排序方式',
     filters: '筛选',
-    filtersApplied: '筛选 · {{count}}',
+    filtersApplied: '筛选 ({{count}})',
     selectPage: '全选本页',
     hideColumn: '隐藏',
     view: '视图',
