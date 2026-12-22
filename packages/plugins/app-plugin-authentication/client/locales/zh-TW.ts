@@ -32,15 +32,15 @@ const zhTW: LocaleResource<typeof enUS> = {
       '此來源不受信任。將config.yml中的app.publicOrigin設定為{{origin}}，重新啟動應用程式，然後再試一次。',
     INVALID_ORIGIN:
       '此來源不受信任。檢查config.yml中的app.publicOrigin，重新啟動應用程式，然後再試一次。',
-    FAILED_TO_UNLINK_LAST_ACCOUNT: '你無法解除連結唯一的登入方式。',
+    FAILED_TO_UNLINK_LAST_ACCOUNT: '您無法解除連結唯一的登入方式。',
     INVALID_CSRF_ORIGIN: '此請求來自另一個站點，但被拒絕。重新載入頁面並重試。',
     SESSION_NOT_FRESH: '為了帳號安全，請登出後重新登入，再試一次。',
     ACCOUNT_NOT_FOUND: '找不到這個帳號，請重新整理頁面後再試。',
-    APP_ACCESS_DENIED: '你的帳號沒有存取此應用程式的權限。',
+    APP_ACCESS_DENIED: '您的帳號沒有此應用程式的存取權限。',
     SESSION_EXPIRED: '登入已過期，請重新登入後再試一次。',
     SOCIAL_ACCOUNT_ALREADY_LINKED: '這個外部帳號已連結到其他使用者。',
-    LINKED_ACCOUNT_ALREADY_EXISTS: '你已經連結過這個帳號。',
-    CREDENTIAL_ACCOUNT_NOT_FOUND: '你的帳號尚未設定密碼。',
+    LINKED_ACCOUNT_ALREADY_EXISTS: '您已經連結過這個帳號。',
+    CREDENTIAL_ACCOUNT_NOT_FOUND: '您的帳號尚未設定密碼。',
   },
   settings: {
     title: '身分驗證',
@@ -239,7 +239,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       shadowed: '尚未生效：環境變數 {{name}} 仍在設定它。',
       overridden: '尚未生效：部署設定仍在設定它。',
       discardTitle: '捨棄未儲存的變更？',
-      discardDescription: '你的變更尚未儲存，繼續操作將會遺失。',
+      discardDescription: '您的變更尚未儲存，繼續操作將會遺失。',
       keepEditing: '繼續編輯',
       readOnlyFrom: '此處無法修改 · 來源',
       unit: '單位',
@@ -250,7 +250,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         days: '天',
       },
       viewOnly:
-        '你可以檢視這些設定，但無法修改：需要「身分驗證」的「設定」權限。',
+        '您可以檢視這些設定，但無法修改：需要「身分驗證」的「設定」權限。',
       storeDisabled:
         '應用程式未啟用設定儲存，這些設定無法在此儲存。請在 config.yml 中修改並重新啟動。',
       noStore:
@@ -265,25 +265,25 @@ const zhTW: LocaleResource<typeof enUS> = {
         noResetSender: '還沒有能寄送找回密碼郵件的寄件服務，請先新增郵件管道。',
         invalid: '這個值未被接受。',
         conflict:
-          '其他人先修改了這些設定。已載入最新的值並保留你的輸入，請確認後再儲存。',
+          '其他人先修改了這些設定。已載入最新的值並保留您的輸入，請確認後再儲存。',
         readOnly: '這些設定無法在此儲存。',
-        locked: '你修改的某項設定已被部署設定鎖定，無法在此修改。',
-        forbidden: '你沒有修改這些設定的權限。',
+        locked: '您修改的某項設定已被部署設定鎖定，無法在此修改。',
+        forbidden: '您沒有修改這些設定的權限。',
         failed: '設定儲存失敗，請再試一次。',
       },
     },
   },
   guide: {
-    handOver: '交給代理',
+    handOver: '交給 Agent',
     promptHint: '已根據此應用程式的設定填入；如有需要，複製前可以修改。',
     publicOriginMissing:
-      '未設定 app.publicOrigin，因此提示詞使用你目前瀏覽的網址（{{origin}}）。請確認它是公開網址。',
+      '未設定 app.publicOrigin，因此提示詞使用您目前瀏覽的網址（{{origin}}）。請確認它是公開網址。',
     notes: '注意事項',
     after: '部署後',
     twoFactor: {
       title: '開啟兩步驟驗證',
       description:
-        '開啟後，使用者在帳號與安全中設定驗證器應用程式，輸入密碼後再輸入 6 位數驗證碼。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給你的開發代理（在應用程式的程式庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
+        '開啟後，使用者在帳號與安全中設定驗證器應用程式，輸入密碼後再輸入 6 位數驗證碼。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給您的開發 Agent（在應用程式的程式庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
       note1: '不會強制任何人使用：每個人在帳號與安全中自行設定。',
       after:
         '在登入方式中，該列顯示為已開啟，帳號與安全中會出現兩步驟驗證區塊。',
@@ -291,7 +291,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     passkey: {
       title: '開啟通行金鑰',
       description:
-        '開啟後，使用者可以在帳號與安全中新增通行金鑰（指紋、臉部或安全金鑰），登入頁面會提供「使用通行金鑰登入」。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給你的開發代理（在應用程式的程式庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
+        '開啟後，使用者可以在帳號與安全中新增通行金鑰（指紋、臉部或安全金鑰），登入頁面會提供「使用通行金鑰登入」。這需要修改程式碼、進行資料庫遷移並重新部署：把下面的提示詞交給您的開發 Agent（在應用程式的程式庫中使用 Claude Code、Codex 等）。本頁不會儲存任何內容。',
       note1:
         '通行金鑰只能在 HTTPS 下使用（localhost 除外），否則瀏覽器會拒絕。',
       note2: '部署後更換網域，會使已新增的所有通行金鑰失效。',
@@ -302,7 +302,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   prompt: {
     title: '提示詞',
     copy: '複製提示詞',
-    label: '給開發代理的提示詞',
+    label: '給開發 Agent 的提示詞',
     followSignIn:
       '請遵循 nocobase-app-plugin-authentication Skill 中的「Adding sign-in methods」參考文件：',
     followPlugin:
@@ -387,7 +387,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     title: '開啟單一登入（OIDC）',
     socialTitle: '開啟社群登入',
     description:
-      '先在身分提供者那裡建立應用程式，再把下面的提示詞交給你的開發代理（在應用程式的程式庫中使用 Claude Code、Codex 等）。用戶端密鑰保存在部署環境的環境變數中，不會在這裡輸入。本頁不會儲存任何內容。',
+      '先在身分提供者那裡建立應用程式，再把下面的提示詞交給您的開發 Agent（在應用程式的程式庫中使用 Claude Code、Codex 等）。用戶端密鑰保存在部署環境的環境變數中，不會在這裡輸入。本頁不會儲存任何內容。',
     provider: '身分提供者',
     presets: { feishu: '飛書', dingtalk: '釘釘', wecom: '企業微信' },
     other: '其他',
@@ -401,14 +401,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     callbackHint:
       '把這個回呼網址填入 {{name}} 開發者主控台的重新導向網址，並記下用戶端 ID 和用戶端密鑰。',
     publicOriginMissing:
-      '未設定 app.publicOrigin，因此回呼網址使用你目前瀏覽的網址。請確認它是公開網址。',
+      '未設定 app.publicOrigin，因此回呼網址使用您目前瀏覽的網址。請確認它是公開網址。',
     firstSignIn: '2. 首次登入',
     create: '自動建立帳號',
     createHint: '首次使用 {{name}} 登入時會建立新使用者，角色與自行註冊相同。',
     existing: '僅限已有帳號',
     existingHint:
       '先在使用者頁面邀請使用者；他們在帳號與安全中連結 {{name}} 後才能使用它登入。',
-    handOver: '3. 交給代理',
+    handOver: '3. 交給 Agent',
     promptHint: '會隨上面的選擇更新；如有需要，複製前可以修改。',
     deploy: '4. 部署',
     deployDescription:
@@ -417,13 +417,13 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   account: {
     title: '帳號與安全',
-    navigationDescription: '你的登入資訊、密碼和裝置。',
+    navigationDescription: '您的登入資訊、密碼和裝置。',
     description:
-      '你的登入資訊、密碼和已登入的裝置。在這裡所做的修改只影響你自己。',
+      '您的登入資訊、密碼和已登入的裝置。在這裡所做的修改只影響您自己。',
     cancel: '取消',
     save: '儲存',
     failed: '出了點問題，請重試。',
-    loadFailed: '無法載入你的登入帳號。',
+    loadFailed: '無法載入您的登入帳號。',
     profile: {
       title: '個人資料',
       name: '顯示名稱',
@@ -440,7 +440,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       title: '密碼',
       changedAt: '上次修改：{{date}}',
       change: '修改密碼',
-      none: '你透過已連結的帳號登入，沒有密碼。',
+      none: '您透過已連結的帳號登入，沒有密碼。',
       mismatch: '兩次輸入的新密碼不一致。',
       changed: '密碼已修改',
       current: '目前密碼',
@@ -461,7 +461,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '其他 {{count}} 個裝置需要重新登入。此裝置保持登入。',
       signOutOthersDescription_other:
         '其他 {{count}} 個裝置需要重新登入。此裝置保持登入。',
-      loadFailed: '無法載入你的裝置。',
+      loadFailed: '無法載入您的裝置。',
       commandLine: '{{client}} · 命令列',
       unknown: '未知裝置',
       noAddress: '位址未知',
@@ -480,9 +480,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       unlink: '解除連結',
       unlinked: '帳號已解除連結',
       unlinkTitle: '解除連結 {{name}}？',
-      unlinkDescription: '在重新連結之前，你將無法再使用 {{name}} 登入。',
-      loadFailed: '無法載入你已連結的帳號。',
-      lastMethod: '你無法解除連結唯一的登入方式。',
+      unlinkDescription: '在重新連結之前，您將無法再使用 {{name}} 登入。',
+      loadFailed: '無法載入您已連結的帳號。',
+      lastMethod: '您無法解除連結唯一的登入方式。',
     },
   },
 };

@@ -65,7 +65,7 @@ const esES: SchedulerResource = {
     },
     search: 'Buscar por nombre, scope o job',
     columns: {
-      task: 'Tarea y propietario',
+      task: 'Tarea y ámbito',
       rule: 'Regla',
       next: 'Próxima ejecución',
       last: 'Última ejecución',

@@ -115,7 +115,7 @@ const ptBR: AuthLdapResource = {
         skipped: 'Ignorado',
       },
       noPermission:
-        'Testar a conexão exige a permissão “Testar a conexão” do diretório LDAP, que sua função não tem.',
+        'Testar a conexão exige a permissão “Testar a conexão” do diretório LDAP, que seu papel não tem.',
       groupsTitle:
         'Os grupos do usuário e os conjuntos de permissões que concedem',
       noSets: 'nenhum conjunto de permissões',

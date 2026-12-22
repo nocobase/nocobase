@@ -566,8 +566,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
       allowed: 'Permitido',
       notAllowed: 'Não permitido',
-      matrix: 'Por função',
-      role: 'Função',
+      matrix: 'Por papel',
+      role: 'Papel',
       columns: {
         read: 'Ler',
         propose: 'Propor',
@@ -587,7 +587,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       howTitle: 'Como funciona o acesso aqui',
       agents:
         'Agentes agindo em nome de alguém leem e propõem, no máximo; eles nunca editam ou decidem.',
-      manage: 'Mudança de funções',
+      manage: 'Alterar em Papéis',
     },
     permissions: {
       title: 'Permissões de “{{title}}”',
@@ -607,14 +607,14 @@ const ptBR: LocaleResource<typeof enUS> = {
       customHint:
         'Somente as pessoas listadas abaixo podem acessá-lo, independentemente do que seu pai permitir; o que está sob ele segue, a menos que seja restringido.',
       inherited: 'Herdado',
-      fromSpace: 'Todos com acesso a {{space}}, por suas funções',
+      fromSpace: 'Todos com acesso a {{space}}, conforme seus papéis',
       fromDoc: 'De “{{title}}”',
       fromRestricted:
         'De “{{title}}”, que somente as pessoas listadas podem acessar',
       added: 'Também tem acesso',
       listed: 'Pessoas listadas',
       add: 'Adicionar pessoas',
-      addPlaceholder: 'Adicione pessoas, funções…',
+      addPlaceholder: 'Adicione pessoas, papéis…',
       noMatches: 'Sem correspondências.',
       noneAdded: 'Ninguém além do que é herdado.',
       noneListed:

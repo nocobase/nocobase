@@ -63,7 +63,7 @@ const idID: SchedulerResource = {
     },
     search: 'Cari berdasarkan nama, scope, atau job',
     columns: {
-      task: 'Tugas dan pemilik',
+      task: 'Tugas dan cakupan',
       rule: 'Aturan',
       next: 'Eksekusi berikutnya',
       last: 'Eksekusi terakhir',

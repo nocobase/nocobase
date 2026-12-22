@@ -36,15 +36,15 @@ const esES: LocaleResource<typeof enUS> = {
   },
   formFeedback: {
     required: 'Rellene este campo.',
-    invalidValue: 'Compruebe este valor.',
+    invalidValue: 'Revisa este valor.',
     denied:
-      'No puede enviar este formulario con su acceso actual. Se han conservado sus datos.',
+      'No puedes enviar este formulario con tus permisos actuales. Se han conservado tus datos.',
     failed:
-      'No se pudo guardar. Se han conservado sus datos. Inténtelo de nuevo.',
+      'No se ha podido guardar. Se han conservado tus datos. Inténtalo de nuevo.',
     field: 'Este valor se ha rechazado. Revíselo e inténtelo de nuevo.',
-    invalid: 'Revise los campos resaltados e inténtelo de nuevo.',
+    invalid: 'Revisa los campos resaltados e inténtalo de nuevo.',
     network:
-      'No se puede conectar. Revise su conexión e inténtelo de nuevo. Se han conservado sus datos.',
+      'No se puede conectar. Revisa tu conexión e inténtalo de nuevo. Se han conservado tus datos.',
   },
   listFeedback: {
     clear: 'Borrar filtros',
@@ -72,9 +72,9 @@ const esES: LocaleResource<typeof enUS> = {
   },
   management: {
     outcomeRetryRefused:
-      'Se rechazó el reintento del último guardado por el motivo indicado abajo, así que sigue sin saberse si el guardado anterior se completó. Compruebe primero la lista de usuarios. Si no aparece, elija «No se guardó, continuar» para editar el formulario y guardarlo de nuevo.',
+      'Se ha rechazado el reintento del último guardado por el motivo indicado abajo, así que aún no se sabe si el guardado anterior se completó. Compruébalo en la lista de usuarios. Si no aparece, elige «No se guardó, continuar» para editar el formulario y guardarlo de nuevo.',
     assignRoleRequired:
-      'Crear un usuario también define sus roles y usted no tiene permiso para asignar roles. Solicite ese permiso a un administrador.',
+      'Crear un usuario también define sus roles, y no tienes permiso para asignar roles. Pide ese permiso a un administrador.',
     createdAt: 'Creado',
     delete: 'Eliminar',
     deleteHint:
@@ -96,27 +96,27 @@ const esES: LocaleResource<typeof enUS> = {
     resetPasswordTitle: '¿Restablecer la contraseña de «{{name}}»?',
     showPassword: 'Mostrar contraseña',
     errors: {
-      roleScopeRequired: 'Elija un rol para cada ámbito de roles obligatorio.',
+      roleScopeRequired: 'Elige un rol para cada ámbito de roles obligatorio.',
       invalidRoleScopeValue:
-        'Uno de los roles seleccionados no se puede asignar aquí. Actualice la página y vuelva a elegir.',
+        'Uno de los roles seleccionados no se puede asignar aquí. Actualiza la página y elige de nuevo.',
       roleScopeNotFound:
-        'Un ámbito de roles ya no existe. Actualice la página e inténtelo de nuevo.',
+        'Un ámbito de roles ya no existe. Actualiza la página e inténtalo de nuevo.',
       deletionNotConfigured:
-        'Esta aplicación no permite eliminar usuarios. Desactive la cuenta en su lugar.',
+        'Esta aplicación no permite eliminar usuarios. En su lugar, desactiva la cuenta.',
       emailConflict: 'Este correo ya lo usa otra cuenta.',
       invalidInvitation:
         'No se puede invitar a una o más direcciones. Revíselas e inténtelo de nuevo.',
       invitationClosed:
-        'Esta invitación ya se aceptó o se revocó. Actualice la lista.',
+        'Esta invitación ya se aceptó o se revocó. Actualiza la lista.',
       invitationLinkForbidden:
-        'Solo quien envió la invitación puede obtener su enlace. Reenvíela por correo en su lugar.',
+        'Solo quien envió la invitación puede obtener su enlace. En su lugar, reenvíala por correo.',
       lastAssignment:
         'Es la última cuenta con un rol que siempre debe tener alguien. Asigne primero ese rol a otra cuenta.',
       precondition:
         'Esta acción no está permitida en el estado actual de la cuenta.',
       protectedRole:
         'Este rol está protegido y no se puede asignar ni quitar aquí.',
-      selfDelete: 'No puede eliminar su propia cuenta.',
+      selfDelete: 'No puedes eliminar tu propia cuenta.',
       serviceAccountPassword:
         'Una cuenta de servicio no tiene contraseña; solo accede con claves de API.',
       invalidUsername:
@@ -136,10 +136,10 @@ const esES: LocaleResource<typeof enUS> = {
     cancel: 'Cancelar',
     confirm: 'Confirmar',
     conflict:
-      'La solicitud entra en conflicto con los datos actuales. Revise el registro más reciente antes de volver a intentarlo.',
+      'La solicitud entra en conflicto con los datos actuales. Revisa el registro más reciente antes de volver a intentarlo.',
     create: 'Crear',
     created: 'Usuario "{{name}}" creado',
-    denied: 'No tiene acceso. Póngase en contacto con un administrador.',
+    denied: 'No tienes acceso. Ponte en contacto con un administrador.',
     disable: 'Desactivar',
     disableHint:
       'Este usuario no podrá iniciar sesión y sus sesiones activas finalizarán.',
@@ -155,13 +155,13 @@ const esES: LocaleResource<typeof enUS> = {
     enableHint: 'Este usuario podrá volver a iniciar sesión.',
     enableTitle: '¿Activar al usuario "{{name}}"?',
     enabled: 'Activado',
-    failed: 'No se pudo completar la solicitud. Inténtelo de nuevo.',
+    failed: 'No se ha podido completar la solicitud. Inténtalo de nuevo.',
     identityConflict:
       'Este correo electrónico o nombre de usuario ya está en uso.',
-    invalidEmail: 'Introduzca un correo electrónico válido',
+    invalidEmail: 'Introduce una dirección de correo electrónico válida',
     invalidRequest:
-      'Algunos valores no son válidos. Revise los datos o los filtros e inténtelo de nuevo.',
-    listChanged: 'La lista ha cambiado. Inténtelo de nuevo.',
+      'Algunos valores no son válidos. Revisa los datos o los filtros e inténtalo de nuevo.',
+    listChanged: 'La lista ha cambiado. Inténtalo de nuevo.',
     loading: 'Cargando',
     missing: 'Este registro no existe o se ha eliminado.',
     name: 'Nombre',
@@ -183,13 +183,13 @@ const esES: LocaleResource<typeof enUS> = {
     revokeTitle: '¿Revocar las sesiones de "{{name}}"?',
     roleFilter: 'Filtrar por rol',
     roleFilterIncomplete:
-      'Elija un ámbito de roles y un rol, o borre los filtros.',
+      'Elige un ámbito de roles y un rol, o borra los filtros.',
     save: 'Guardar',
     saved: '"{{name}}" guardado',
     saving: 'Guardando…',
     searchRoles: 'Buscar roles',
     selectRoles: 'Seleccionar roles',
-    sessionEnded: 'Su sesión ha finalizado. Vuelva a iniciar sesión.',
+    sessionEnded: 'Tu sesión ha finalizado. Vuelve a iniciar sesión.',
     signInAgain: 'Volver a iniciar sesión',
     status: 'Estado',
     total_one: '{{count}} usuario',
@@ -204,13 +204,13 @@ const esES: LocaleResource<typeof enUS> = {
     userSearch: 'Buscar por nombre, usuario o correo electrónico',
     clearSearch: 'Borrar búsqueda',
     outcomeUnresolved:
-      'Se desconoce el resultado de un guardado anterior de este formulario y lo que se escribió ya no está aquí. Compruebe primero en la lista de usuarios si se guardó. Si no está, elija «No se guardó, continuar» para rellenar el formulario de nuevo.',
+      'No se sabe si se completó un guardado anterior de este formulario, y los datos introducidos ya no están aquí. Compruébalo primero en la lista de usuarios. Si no aparece, elige «No se guardó, continuar» para rellenar de nuevo el formulario.',
     outcomeNotSaved: 'No se guardó, continuar',
     username: 'Nombre de usuario',
     usernameHint:
       '3–30 caracteres: solo letras inglesas, dígitos, guiones bajos (_) y puntos (.).',
     outcomeUnknown:
-      'Se desconoce el resultado del último guardado; se ha conservado lo que escribió. Reintente para enviar el mismo contenido de nuevo o revise la lista de usuarios para comprobar si se guardó.',
+      'No se sabe si se completó el último guardado; se han conservado tus datos. Reintenta para enviar el mismo contenido de nuevo o comprueba en la lista de usuarios si se guardó.',
     users: 'Usuarios',
     usersDescription: 'Gestione cuentas, accesos y sesiones activas.',
     total_many: '{{count}} de usuarios',
@@ -218,16 +218,16 @@ const esES: LocaleResource<typeof enUS> = {
   invitations: {
     tooManyEmails: 'Invite como máximo {{max}} direcciones a la vez.',
     assignRoleRequired:
-      'Las cuentas nuevas necesitan un rol y usted no tiene permiso para asignar roles. Solicite ese permiso a un administrador.',
+      'Las cuentas nuevas necesitan un rol, y no tienes permiso para asignar roles. Pide ese permiso a un administrador.',
     actionFailed: 'No se pudo actualizar la invitación',
     actionsFor: 'Acciones de la invitación a {{email}}',
     copyLink: 'Copiar enlace',
     copyManually:
-      'No se pudo copiar automáticamente. El enlace está seleccionado; cópielo usted.',
+      'No se ha podido copiar automáticamente. El enlace está seleccionado; cópialo tú.',
     done: 'Listo',
     emails: 'Direcciones de correo',
     emailsPlaceholder: 'Una por línea o separadas por comas',
-    emailsRequired: 'Introduzca al menos una dirección de correo.',
+    emailsRequired: 'Introduce al menos una dirección de correo electrónico.',
     expired: 'Caducada',
     expiredAt: 'Caducó el {{date}}',
     expiresAt: 'Caduca el {{date}}',
@@ -245,12 +245,12 @@ const esES: LocaleResource<typeof enUS> = {
     linkTitle: 'Enlace de invitación para {{email}}',
     newLink: 'Copiar enlace nuevo',
     notSent:
-      'No se pudo enviar el correo de invitación a {{email}}. Inténtelo más tarde.',
+      'No se ha podido enviar el correo de invitación a {{email}}. Inténtalo de nuevo más tarde.',
     outcome: {
       emailSent: 'Correo de invitación enviado.',
       existingUser: 'Ya tiene una cuenta; no se creó ninguna invitación.',
       linkOnly:
-        'No se envió ningún correo. Copie el enlace y compártalo con esta persona.',
+        'No se envió ningún correo. Copia el enlace y compártelo con esta persona.',
     },
     pending: 'Pendiente',
     resend: 'Reenviar correo',
@@ -318,7 +318,7 @@ const esES: LocaleResource<typeof enUS> = {
     previewing: 'Previsualizando…',
     previewResult: 'Resultado de la previsualización',
     previewRefused:
-      'No se pudo resolver una condición. Corrija la condición marcada y vuelva a previsualizar.',
+      'No se ha podido resolver una condición. Corrige la condición marcada y vuelve a previsualizar.',
     resolvedCount_one: '{{count}} usuario',
     resolvedCount_other: '{{count}} usuarios',
     andMore_one: 'y {{count}} más',
@@ -354,7 +354,7 @@ const esES: LocaleResource<typeof enUS> = {
         'Algo a lo que hace referencia esta condición ya no existe, como un rol eliminado. Actualícela o quítela.',
       invalidParams: 'Esta condición está incompleta o no es válida.',
       previewFailed:
-        'No se pudo previsualizar a los usuarios. Inténtelo de nuevo.',
+        'No se han podido previsualizar los usuarios. Inténtalo de nuevo.',
       previewForbidden:
         'Para previsualizar los usuarios se necesita permiso para ver usuarios.',
     },
@@ -373,25 +373,25 @@ const esES: LocaleResource<typeof enUS> = {
     name: 'Nombre',
     username: 'Nombre de usuario (opcional)',
     outcomeUnknown:
-      'No pudimos confirmar si se creó su cuenta. Se ha conservado lo que escribió. Reintente para enviar los mismos datos; nunca se creará una segunda cuenta.',
+      'No hemos podido confirmar si se creó tu cuenta. Se han conservado tus datos. Reintenta para enviarlos de nuevo; nunca se creará una segunda cuenta.',
     usernameHint:
       'Puede usar este nombre de usuario para iniciar sesión. 3–30 caracteres: solo letras inglesas, dígitos, guiones bajos (_) y puntos (.).',
     password: 'Contraseña',
-    nameRequired: 'Introduzca su nombre.',
+    nameRequired: 'Introduce tu nombre.',
     passwordTooShort: 'La contraseña debe tener al menos {{min}} caracteres.',
     submit: 'Crear cuenta y unirse',
     join: 'Aceptar invitación',
     submitting: 'Uniéndose…',
     signedIn:
-      'Ha iniciado sesión como {{name}}. Cierre sesión para aceptar esta invitación con una cuenta nueva.',
+      'Has iniciado sesión como {{name}}. Cierra sesión para aceptar esta invitación con una cuenta nueva.',
     signOut: 'Cerrar sesión',
     signOutFailed: 'No se pudo cerrar sesión.',
     existingAccount:
-      'Esta dirección ya tiene una cuenta. Inicie sesión con ella para continuar.',
-    alreadyHaveAccount: '¿Ya tiene una cuenta? Inicie sesión',
+      'Esta dirección ya tiene una cuenta. Inicia sesión con ella para continuar.',
+    alreadyHaveAccount: '¿Ya tienes una cuenta? Inicia sesión',
     goToLogin: 'Ir a iniciar sesión',
     signOutAndSignIn: 'Cerrar sesión e ir a iniciar sesión',
-    accountCreated: 'Su cuenta se ha creado. Inicie sesión para continuar.',
+    accountCreated: 'Tu cuenta se ha creado. Inicia sesión para continuar.',
     errors: {
       notFound: 'Este enlace de invitación no es válido.',
       expired: 'Esta invitación ha caducado. Solicite una nueva.',
@@ -399,9 +399,9 @@ const esES: LocaleResource<typeof enUS> = {
       revoked: 'Esta invitación ha sido revocada.',
       password: 'La contraseña no cumple con los requisitos.',
       usernameConflict:
-        'Este nombre ya se usa como nombre de usuario o correo electrónico. Elija otro.',
+        'Este nombre de usuario ya se usa como nombre de usuario o correo electrónico. Elige otro.',
       accountConflict: 'No se puede crear una cuenta con esta dirección.',
-      failed: 'Algo salió mal. Inténtelo de nuevo.',
+      failed: 'Se ha producido un error. Inténtalo de nuevo.',
     },
   },
 };

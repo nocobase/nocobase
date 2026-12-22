@@ -33,7 +33,7 @@ const viVN: LocaleResource<typeof enUS> = {
     ACCOUNT_DISABLED:
       'Tài khoản này bị vô hiệu hóa. Liên hệ với quản trị viên của bạn.',
     SERVICE_ACCOUNT_NO_LOGIN:
-      'Tài khoản dịch vụ không thể đăng nhập; nó chỉ hoạt động thông qua các phím API.',
+      'Tài khoản dịch vụ không thể đăng nhập; tài khoản này chỉ hoạt động qua khóa API.',
     invalidOriginWithAddress:
       'Nguồn gốc này không đáng tin cậy. Đặt app.publicOrigin trong config.yml thành {{origin}}, khởi động lại ứng dụng và thử lại.',
     INVALID_ORIGIN:

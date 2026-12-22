@@ -143,7 +143,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     signIn: '登入',
     empty: '沒有外掛',
     noResults: '沒有符合條件的外掛',
-    forbidden: '你沒有檢視外掛的權限',
+    forbidden: '您沒有檢視外掛的權限',
     unauthenticated: '登入已過期，請重新登入',
     failed: '無法載入外掛',
   },

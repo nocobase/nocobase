@@ -32,7 +32,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     refresh: '重新整理',
     refreshErrors: {
       failed: '重新整理失敗，目前顯示上次載入的資料。',
-      forbidden: '你已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
+      forbidden: '您已沒有檢視檔案儲存的權限，目前顯示上次載入的資料。',
       unauthenticated:
         '登入已過期，請重新登入後再重新整理。目前顯示上次載入的資料。',
     },
@@ -202,7 +202,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     empty: {
       title: '還沒有功能在存檔案',
       description:
-        '檔案表由外掛或應用程式碼建立。安裝帶附件的外掛（如專案、知識庫或智慧代理）後，它會自動出現在這裡，無需額外設定。',
+        '檔案表由外掛或應用程式碼建立。安裝帶附件的外掛（如專案、知識庫或 Agent）後，它會自動出現在這裡，無需額外設定。',
       defaultDisk:
         '儲存設定依然生效：之後新增的檔案表預設把檔案存到 {{disk}}。',
     },

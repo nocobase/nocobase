@@ -39,7 +39,7 @@ const deDE: LocaleResource<typeof enUS> = {
         'Öffne die Indexeinstellungen erneut, aktiviere die Indizierung, wähle die neue Instanz und ein Embedding-Modell und speichere.',
     },
     agentHandoff:
-      'Wenn du mit Konfigurationsdateien nicht vertraut bist, kopiere den folgenden Prompt für einen Entwicklungs-Agent.',
+      'Wenn Sie mit Konfigurationsdateien nicht vertraut sind, kopieren Sie den folgenden Prompt und bitten Sie einen Entwicklungs-Agent um Hilfe.',
     global: 'Alle Wissensbereiche',
     back: 'Zurück zum Wissen',
     configuration: 'Indexkonfiguration',
@@ -546,7 +546,7 @@ const deDE: LocaleResource<typeof enUS> = {
         manage: 'Sie können es schaffen',
         edit: 'Sie können bearbeiten',
         propose: 'Sie können vorschlagen',
-        read: 'Du kannst lesen',
+        read: 'Sie können lesen',
         none: 'Kein Zugang',
       },
       title: 'Weltraumzugriff',
@@ -578,7 +578,7 @@ const deDE: LocaleResource<typeof enUS> = {
       restrictedAt:
         'Eingeschränkt bei „{{title}}“: Nur die dort aufgeführten Personen dürfen darauf zugreifen.',
       viewOnly: 'Nur wer es verwaltet, darf ändern, wer darauf zugreifen darf.',
-      mine: '(dein)',
+      mine: '(Ihre)',
       howTitle: 'So funktioniert der Zugriff hier',
       agents:
         'Agenten, die für jemanden handeln, lesen und machen höchstens Vorschläge; Sie redigieren oder entscheiden nie.',

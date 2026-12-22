@@ -9,7 +9,7 @@ const esES: LocaleResource<typeof enUS> = {
     enabled: 'Activar indexación',
     enabledHint:
       'Desactive para usar solo búsqueda de texto. Los cambios se aplican al guardar.',
-    chooseInstance: 'Seleccione una instancia de índice',
+    chooseInstance: 'Selecciona una instancia de índice',
     documentProgress: 'Documentos indexados',
     pendingDocuments: 'Documentos pendientes',
     failedDocuments: 'Documentos fallidos',
@@ -56,7 +56,7 @@ const esES: LocaleResource<typeof enUS> = {
       'Instrucciones copiadas. No se ha ejecutado ninguna operación.',
     promptCopyFallback:
       'No se puede copiar automáticamente. El texto está seleccionado para copiarlo manualmente.',
-    promptLabel: 'Instrucciones para su Agent de desarrollo',
+    promptLabel: 'Prompt para tu agente de desarrollo',
     rebuildHint: 'Los cambios requieren reconstruir el índice',
     editHint: 'Modifique la configuración para guardar',
     confirmRetryEmbedding:
@@ -71,46 +71,46 @@ const esES: LocaleResource<typeof enUS> = {
       'La ruta del archivo del índice se gestiona en la configuración del despliegue.',
     errors: {
       configurationChanged:
-        'Cambió la configuración del índice o del modelo. La generación anterior no puede reintentarse con la nueva configuración. Revísela y reconstruya todos los espacios si es necesario (puede generar costes de Embedding).',
+        'La configuración del índice o del modelo ha cambiado. El trabajo anterior no puede reintentarse con la nueva configuración. Revísala y reconstruye todos los espacios si es necesario (puede generar costes de Embedding).',
       modelAuth:
-        'Falló la autenticación de Embedding. Revise la clave API, los permisos y la región del endpoint.',
+        'Falló la autenticación de Embedding. Revisa la clave de API, los permisos y la región del endpoint.',
       modelQuota:
-        'Se agotó la cuota o el saldo de Embedding. Revise la cuenta antes de reintentar.',
+        'Se agotó la cuota o el saldo de Embedding. Revisa la cuenta antes de reintentar.',
       modelRateLimit:
-        'El servicio de Embedding limita las solicitudes. Espere antes de reintentar.',
+        'El servicio de Embedding limita las solicitudes. Espera antes de reintentar.',
       modelConfig:
-        'El modelo de Embedding guardado no está disponible, cambió o no es compatible. Revise el servicio y el modelo.',
+        'El modelo de Embedding guardado no está disponible, ha cambiado o no es compatible. Revisa el servicio y el modelo.',
       modelInput:
-        'La entrada de Embedding es demasiado larga. Revise el tamaño de los fragmentos.',
+        'La entrada de Embedding es demasiado larga. Revisa el tamaño de los fragmentos.',
       modelPolicy:
-        'El servicio de Embedding rechazó la entrada por su política de contenido. Revise el contenido afectado.',
+        'El servicio de Embedding rechazó la entrada por su política de contenido. Revisa el contenido afectado.',
       modelResponse:
-        'El servicio de Embedding devolvió vectores no válidos. Revise la compatibilidad y las dimensiones.',
+        'El servicio de Embedding devolvió vectores no válidos. Revisa la compatibilidad y las dimensiones.',
       modelUnavailable:
-        'No se puede acceder al servicio de Embedding o no está disponible temporalmente. Revise el endpoint y la red.',
+        'No se puede acceder al servicio de Embedding o no está disponible temporalmente. Revisa el endpoint y la red.',
       storageAuth:
-        'Falló la autenticación del almacenamiento del índice. Revise el usuario, la contraseña y la conexión.',
+        'Falló la autenticación del almacenamiento del índice. Revisa el usuario, la contraseña y la conexión.',
       storagePermission:
-        'El almacenamiento del índice denegó la operación o es de solo lectura. Revise los permisos del esquema y las tablas.',
+        'El almacenamiento del índice denegó la operación o es de solo lectura. Revisa los permisos del esquema y las tablas.',
       storageSchema:
-        'La base de datos, el esquema o una tabla requerida del índice no están disponibles. Revise el despliegue y el esquema.',
+        'La base de datos, el esquema o una tabla necesaria del índice no están disponibles. Revisa el despliegue y el esquema.',
       storageUnavailable:
-        'No se puede acceder al almacenamiento del índice o se interrumpió la conexión. Revise la dirección, el puerto y la red.',
+        'No se puede acceder al almacenamiento del índice o se interrumpió la conexión. Revisa la dirección, el puerto y la red.',
       storageBusy:
-        'El almacenamiento del índice está ocupado o hubo un conflicto de transacción. Espere la política de reintentos del host.',
+        'El almacenamiento del índice está ocupado o hubo un conflicto de transacción. Espera al reintento automático.',
       timeout:
-        'La operación de indexación agotó el tiempo de espera. Revise el almacenamiento y el servicio del modelo.',
+        'La indexación agotó el tiempo de espera. Revisa el almacenamiento y el servicio de modelos antes de reintentar.',
       vectorExtension:
-        'Falta la extensión vector de PostgreSQL. Solicite su instalación al administrador.',
+        'Falta la extensión vector de PostgreSQL. Pide al administrador de la base de datos que la instale.',
       ownership:
-        'La propiedad o estructura del destino del índice no coincide. Revise la instancia; no elimine tablas ajenas.',
+        'La propiedad o la estructura del destino del índice no coincide. Revisa la instancia; no elimines tablas ajenas.',
       dependencies:
-        'No está disponible una instancia, extensión o configuración de jobs del host. Revise el despliegue y reinicie si es necesario.',
+        'No está disponible una instancia, una extensión o la configuración de jobs de la aplicación. Revisa el despliegue y reinicia si es necesario.',
     },
-    invalidValue: 'Revise este valor.',
+    invalidValue: 'Revisa este valor.',
     title: 'Configuración del índice de conocimiento',
     description:
-      'Configure la indexación de búsqueda para todos los espacios de conocimiento.',
+      'Configura la indexación de búsqueda para todos los espacios de conocimiento.',
     progress: 'Progreso de indexación',
     instance: 'Instancia de indexación',
     off: 'Desactivado — solo búsqueda de texto',
@@ -118,13 +118,13 @@ const esES: LocaleResource<typeof enUS> = {
       'El formulario de esta instancia no está disponible. Se conservan las opciones guardadas.',
     statusFailed: 'No se pudo actualizar el estado del índice.',
     loadFailed:
-      'No se pudo cargar la configuración. Compruebe sus permisos e inténtelo de nuevo.',
+      'No se ha podido cargar la configuración del índice. Comprueba tus permisos e inténtalo de nuevo.',
     saveFailed: 'La solicitud no fue aceptada. Se conservó el borrador.',
     conflict:
-      'La configuración cambió en otra sesión. Recargue la última revisión sin descartar su borrador, revíselo y vuelva a guardar.',
+      'La configuración del índice cambió en otro lugar. Vuelve a cargar la última versión sin descartar tu borrador, revísala y guarda de nuevo.',
     saved: 'Solicitud aceptada. La indexación continúa en segundo plano.',
     workFailed:
-      'Fallaron algunas tareas. Revise la instancia y el servicio del modelo y vuelva a intentarlo.',
+      'Fallaron algunas tareas de indexación. Revisa la instancia y el servicio de modelos y vuelve a intentarlo.',
     rebuild: 'Reconstruir todos los espacios',
     retry: 'Reintentar tareas fallidas',
     confirmTitle: 'Confirmar cambio global del índice',
@@ -228,7 +228,7 @@ const esES: LocaleResource<typeof enUS> = {
       archivedCount_other: '{{count}} documentos archivados',
       target: 'Crear en {{title}}',
       chooseTarget:
-        'Elija un proyecto o conocimiento del sistema para crear en',
+        'Elige el proyecto o el conocimiento del sistema donde crear',
       expandAll: 'Expandir todo',
       collapseAll: 'Contraer todo',
       retry: 'Reintentar',
@@ -238,17 +238,17 @@ const esES: LocaleResource<typeof enUS> = {
       next: 'Siguiente',
       empty: 'No hay espacios de conocimiento accesibles',
       emptyAccessHint:
-        'Solicite a un administrador acceso al conocimiento del proyecto o del sistema.',
+        'Pide a un administrador acceso al conocimiento del proyecto o del sistema.',
       noAccess: 'Este conocimiento no está disponible o ya no tienes acceso.',
       emptyHint:
-        'Abra este espacio para crear un documento o solicite a un editor que añada uno.',
+        'Abre este espacio para crear un documento o pide a un editor que añada uno.',
       createFailed:
         'No se pudo crear esta entrada. Comprueba el objetivo y vuelve a intentarlo.',
       showResults: 'Mostrar los mejores resultados para “{{q}}”',
       topResults:
         'Secciones mejor clasificadas en todos los proyectos y conocimientos del sistema.',
       welcome:
-        'Amplíe un proyecto o conocimiento compartido del sistema para explorar documentos. Seleccione un espacio para crear allí o busque en todos los conocimientos autorizados.',
+        'Despliega un proyecto o el conocimiento compartido del sistema para ver sus documentos. Selecciona un espacio para crear en él, o busca en todo el conocimiento al que tienes acceso.',
       count_many: 'Documentos {{count}}',
       archivedCount_many: '{{count}} documentos archivados',
     },
@@ -276,7 +276,7 @@ const esES: LocaleResource<typeof enUS> = {
       open: 'Ver secciones',
       title: 'Secciones',
       description:
-        'Las secciones {{count}} están cortadas en la versión actual de "{{title}}"; la búsqueda y las citas funcionan sección por sección. Elija uno para encontrarlo en el documento.',
+        'La versión actual de «{{title}}» se divide en {{count}} secciones; la búsqueda y las citas funcionan sección a sección. Elige una para encontrarla en el documento.',
       lead: '(Antes del primer título)',
       lines: 'Líneas {{start}}–{{end}}',
       chars_one: 'Carácter {{count}}',
@@ -333,9 +333,10 @@ const esES: LocaleResource<typeof enUS> = {
       upload: 'Subir archivos',
       uploadHere: 'Subir archivos aquí',
       dropHint: 'Suelte los archivos aquí, o en una carpeta, para cargarlos.',
-      uploaded_one: 'Archivo {{count}} cargado; se está extrayendo su texto.',
+      uploaded_one:
+        'Se ha subido {{count}} archivo; se está extrayendo su texto.',
       uploaded_other:
-        'Archivos {{count}} cargados; se está extrayendo su texto.',
+        'Se han subido {{count}} archivos; se está extrayendo su texto.',
       download: 'Descargar',
       fullscreen: 'Pantalla completa',
       close: 'Cerrar',
@@ -349,7 +350,7 @@ const esES: LocaleResource<typeof enUS> = {
       copy: 'Copiar',
       copied: 'Copiado.',
       copyFailed:
-        'Aquí no se puede copiar automáticamente; seleccione el texto y cópielo usted mismo.',
+        'Aquí no se puede copiar automáticamente; selecciona el texto y cópialo tú.',
       version: 'Versión {{version}}',
       statusHint: {
         parsing:
@@ -370,7 +371,7 @@ const esES: LocaleResource<typeof enUS> = {
         'Alguien que pueda editar este conocimiento decide; al aceptarlo se agrega el archivo.',
       proposeReplace: 'Proponer un reemplazo',
       proposeReplaceHint:
-        'Alguien que pueda editar este conocimiento decide; aceptarlo convierte a su archivo en la próxima versión de {{title}}.',
+        'Decide alguien que pueda editar este conocimiento; si lo acepta, tu archivo será la próxima versión de {{title}}.',
       proposeReasonHint: 'Por qué pertenece aquí, para quien lo decida.',
       proposed: 'Propuesto; alguien que pueda editar decide.',
       preview: 'Vista previa',
@@ -390,7 +391,7 @@ const esES: LocaleResource<typeof enUS> = {
           'El texto no se extrae de archivos de este tipo; el archivo se almacena tal cual.',
       },
       uploaded_many:
-        'Archivos {{count}} cargados; se está extrayendo su texto.',
+        'Se han subido {{count}} archivos; se está extrayendo su texto.',
     },
     spaces: {
       actions: 'Acciones espaciales',
@@ -487,7 +488,7 @@ const esES: LocaleResource<typeof enUS> = {
       created: 'Documento creado.',
       cancel: 'Cancelar',
       conflict:
-        'Alguien guardó la versión {{version}} mientras editabas. Copie su texto, vuelva a cargarlo y aplique el cambio nuevamente.',
+        'Alguien ha guardado la versión {{version}} mientras editabas. Copia tu texto, vuelve a cargar y aplica de nuevo tu cambio.',
       reload: 'Recargar',
     },
     history: {
@@ -506,8 +507,8 @@ const esES: LocaleResource<typeof enUS> = {
     search: {
       description:
         'Buscar los documentos de este espacio y los espacios que hereda.',
-      hint: 'Escriba para buscar títulos y texto.',
-      emptyHint: 'Pruebe con otras palabras, o con menos.',
+      hint: 'Escribe para buscar en títulos y texto.',
+      emptyHint: 'Prueba con otras palabras, o con menos.',
       all: 'Mostrar todos los resultados para “{{q}}”',
       resultsFor: 'Resultados para “{{q}}”',
       placeholder: 'Buscar conocimiento',
@@ -518,7 +519,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     home: {
       emptyTitle: 'Aún no hay documentos en {{space}}',
-      emptyEdit: 'Escriba el primer artículo o cargue archivos para comenzar.',
+      emptyEdit: 'Escribe el primer artículo o sube archivos para empezar.',
       emptyPropose:
         'Proponga un archivo y alguien que pueda editarlo decide si se agrega.',
       emptyRead: 'Aquí todavía no se ha escrito nada.',
@@ -642,7 +643,7 @@ const esES: LocaleResource<typeof enUS> = {
     searchTest: {
       title: 'Prueba de búsqueda',
       description:
-        'Ejecuta una búsqueda como lo haría usted y muestra cómo se clasificó cada resultado: su relevancia, su clasificación por palabras clave y por significado, la puntuación de reclasificación y dónde se encuentra en su documento.',
+        'Ejecuta una búsqueda como lo harías tú y muestra cómo se ha clasificado cada resultado: su relevancia, su posición por palabras clave y por significado, la puntuación de reordenación y su ubicación en el documento.',
       keyword: 'Palabras clave',
       semantic: 'Significado',
       relevance: 'Relevancia {{score}}',
@@ -712,7 +713,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   errors: {
     KNOWLEDGE_PROPOSAL_PENDING:
-      'Su propuesta anterior para este documento aún está esperando; primero hay que decidirlo.',
+      'Tu propuesta anterior para este documento sigue pendiente; primero hay que decidir sobre ella.',
     KNOWLEDGE_PROPOSAL_REJECTED:
       'El mismo cambio fue rechazado anteriormente; proponer algo diferente.',
     EMPTY_CONTENT: 'El contenido propuesto está vacío.',
@@ -721,7 +722,7 @@ const esES: LocaleResource<typeof enUS> = {
     KNOWLEDGE_VERSION_CONFLICT:
       'Mientras tanto, alguien guardó una versión más nueva; recarga y aplica tu cambio nuevamente.',
     KNOWLEDGE_SLUG_TAKEN: 'Otro documento en este espacio tiene esa nota.',
-    KNOWLEDGE_HAS_CHILDREN: 'Archivar o mover sus subdocumentos primero.',
+    KNOWLEDGE_HAS_CHILDREN: 'Primero archiva o mueve sus subdocumentos.',
     KNOWLEDGE_ARCHIVED:
       'El documento se encuentra archivado; restaurarlo primero.',
     KNOWLEDGE_DEPTH_EXCEEDED:

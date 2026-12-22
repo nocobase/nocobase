@@ -363,7 +363,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       restricted: '受限：只有列出的人員可以存取它',
     },
     doc: {
-      permissions: '許可權',
+      permissions: '權限',
       restricted: '受限·{{count}}',
       restrictedHint: '只有列出的人員以及空間的管理人員可以存取該空間。',
       verifiedLabel: '已驗證',
@@ -490,15 +490,15 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     access: {
       you: {
-        manage: '你可以管理',
+        manage: '您可以管理',
         edit: '您可以編輯',
-        propose: '你可以提議',
+        propose: '您可以提議',
         read: '您可以閱讀',
         none: '無法訪問',
       },
       title: '空間訪問',
       description: '誰可以存取{{space}}。',
-      yours: '您的存取許可權',
+      yours: '您的存取權限',
       actions: {
         read: '閱讀檔案並蒐索',
         propose: '向可能編輯決定的人提出更改建議',
@@ -517,19 +517,19 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
       from: '來源：{{source}}',
       source: {
-        space: '您對 {{space}} 的存取許可權',
-        manager: '你管理{{space}}',
+        space: '您對 {{space}} 的存取權限',
+        manager: '您管理{{space}}',
         entry: '{{subject}}，設定為“{{title}}”',
       },
       restrictedAt: '限制在「{{title}}」：只有那裡列出的人可以存取它。',
       viewOnly: '只有管理它的人才能更改可以存取它的人。',
-      mine: '（你的）',
+      mine: '（您的）',
       howTitle: '此處的訪問方式',
-      agents: '代理人最多閱讀和提議；他們從不編輯或決定。',
+      agents: '代表他人執行的 Agent 最多只能閱讀和提議，不能編輯或做決定。',
       manage: '角色變化',
     },
     permissions: {
-      title: '“{{title}}”的許可權',
+      title: '「{{title}}」的權限',
       description: {
         folder: '誰可以閱讀、建議、編輯和管理此資料夾及其內容。',
         article: '誰可以閱讀、提議、編輯和管理本文。',
@@ -556,7 +556,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       noneAdded: '沒有人超越繼承的範圍。',
       noneListed: '無人列出：只有管理空間的人才能存取它。',
       managers:
-        '管理該空間的人始終擁有存取權。代理人最多閱讀和提出建議，並且僅限於他們和他們的人可以閱讀和建議的內容。',
+        '管理該空間的人始終保有存取權。Agent 最多只能閱讀和提議，且僅限於 Agent 與其使用者都獲准的內容。',
       levelOf: '{{subject}} 等級',
       levels: {
         read: '可以閱讀',
@@ -568,8 +568,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       removedSubject: '已刪除 ({{id}})',
       save: '儲存',
       close: '關閉',
-      saved: '許可權已儲存。',
-      loadFailed: '無法載入許可權。',
+      saved: '權限已儲存。',
+      loadFailed: '無法載入權限。',
     },
     searchTest: {
       title: '搜尋測試',

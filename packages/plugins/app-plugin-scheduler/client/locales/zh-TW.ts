@@ -63,7 +63,7 @@ const zhTW: SchedulerResource = {
     },
     search: '搜尋任務名稱、scope 或任務識別碼',
     columns: {
-      task: '任務名稱與歸屬',
+      task: '任務名稱與範圍',
       rule: '觸發規則',
       next: '下次執行',
       last: '上次執行',

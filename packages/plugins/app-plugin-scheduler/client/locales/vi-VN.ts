@@ -64,7 +64,7 @@ const viVN: SchedulerResource = {
     },
     search: 'Tìm theo tên, scope hoặc job',
     columns: {
-      task: 'Tác vụ và chủ sở hữu',
+      task: 'Tác vụ và phạm vi',
       rule: 'Quy tắc',
       next: 'Lần chạy tới',
       last: 'Lần chạy trước',

@@ -37,7 +37,7 @@ const resource: DemoModeResource = {
     refresh: 'Actualizar',
     retry: 'Reintentar',
     busy: 'Se están generando o borrando los datos de demostración',
-    busyHelp: 'Espere a que finalice la operación de datos actual.',
+    busyHelp: 'Espera a que finalice la operación de datos actual.',
     disabled: {
       title: 'Esta aplicación no es una demostración',
       help: 'El modo de demostración está desactivado. El despliegue lo activa con NOCOBASE_DEMO_MODE=true.',

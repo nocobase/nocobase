@@ -66,7 +66,7 @@ const deDE: SchedulerResource = {
     },
     search: 'Nach Name, Scope oder Job suchen',
     columns: {
-      task: 'Aufgabe und Eigentümer',
+      task: 'Aufgabe und Bereich',
       rule: 'Regel',
       next: 'Nächste Ausführung',
       last: 'Letzte Ausführung',
@@ -336,7 +336,7 @@ const deDE: SchedulerResource = {
     },
   },
   every: {
-    milliseconds_one: 'Jede Millisekunde',
+    milliseconds_one: 'Alle {{count}} Millisekunden',
     milliseconds_other: 'Alle {{count}} Millisekunden',
     seconds_one: 'Jede Sekunde',
     seconds_other: 'Alle {{count}} Sekunden',

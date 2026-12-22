@@ -362,7 +362,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     firstSignIn: {
       create:
-        'Primeiro login: crie uma conta automaticamente, com as mesmas funções do autocadastro (disableSignUp: false).',
+        'Primeiro login: crie uma conta automaticamente, com os mesmos papéis do autocadastro (disableSignUp: false).',
       existing:
         'Primeiro login: somente contas existentes (disableSignUp: true). As pessoas são convidadas primeiro em Usuários e vinculam {{name}} em Conta e segurança antes de entrar com ele.',
     },
@@ -444,7 +444,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     firstSignIn: '2. Primeiro login',
     create: 'Criar uma conta automaticamente',
     createHint:
-      'O primeiro login com {{name}} cria um novo usuário, com as mesmas funções do autocadastro.',
+      'O primeiro login com {{name}} cria um novo usuário, com os mesmos papéis do autocadastro.',
     existing: 'Somente contas existentes',
     existingHint:
       'Convide as pessoas primeiro em Usuários; elas vinculam {{name}} em Conta e segurança antes de entrar com ele.',
