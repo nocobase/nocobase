@@ -39,7 +39,7 @@ export function ToolLimitInput({
     <Input
       id={id}
       inputMode='numeric'
-      className='h-8 w-32 max-w-full'
+      className='h-8 w-32'
       placeholder={t('runtimes.toolSlots.none')}
       aria-label={t('runtimes.toolSlots.inputLabel', {
         tool: t(`tools.${tool}`),

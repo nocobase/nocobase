@@ -1274,7 +1274,7 @@ const idID: LocaleResource<typeof enUS> = {
       general: 'Jenderal',
       tools: 'Alat',
       toolsDescription:
-        'Alat pengkodean yang dilaporkannya. Karya untuk alat yang mati, atau yang kuotanya habis, tidak dikirim ke sini. Sakelar dan batasan disimpan dengan “Simpan”.',
+        'Alat pengkodean yang dilaporkannya. Pekerjaan untuk alat yang nonaktif atau yang kuotanya habis tidak dikirim ke sini. Sakelar dan batasan disimpan dengan “Simpan”.',
       version: 'Runner {{version}}',
       runs: 'Berjalan baru-baru ini',
       runsEmpty: 'Belum berjalan.',
@@ -1346,7 +1346,7 @@ const idID: LocaleResource<typeof enUS> = {
       title: 'Sunting {{name}}',
       name: 'Nama',
       nameRequired: 'Masukkan nama.',
-      slotsHint: 'Berapa banyak runtime yang dibutuhkan sekaligus.',
+      slotsHint: 'Jumlah proses yang diterima lingkungan ini sekaligus.',
       slotsInvalid: 'Masukkan bilangan bulat dari 1 hingga 64.',
       saved: 'Menyimpan {{name}}',
     },
@@ -1422,11 +1422,11 @@ const idID: LocaleResource<typeof enUS> = {
     tokenTools: 'Alat pengkodean: {{tools}}.',
     tools: 'Alat pengkodean',
     toolsHint:
-      'Runtime ini ditawarkan hanya berfungsi untuk alat yang diperiksa. Anda dapat mengubahnya di halaman Runtimes kapan saja.',
+      'Runtime ini hanya menerima pekerjaan untuk alat yang dicentang. Anda dapat mengubahnya kapan saja di halaman Lingkungan runtime.',
     toolsRequired: 'Pilih setidaknya satu alat pengkodean.',
     slots: 'Maksimum berjalan secara bersamaan',
     slotsHint:
-      'Berapa banyak runtime yang dibutuhkan sekaligus. Anda dapat mengubahnya di halaman Runtimes kapan saja.',
+      'Jumlah proses yang diterima lingkungan ini sekaligus. Anda dapat mengubahnya kapan saja di halaman Lingkungan runtime.',
     tokenSlots: 'Proses serentak maksimum: {{slots}}.',
     tokenToolSlots: 'Per alat pengkodean: {{limits}}.',
     connected: '{{name}} terhubung.',

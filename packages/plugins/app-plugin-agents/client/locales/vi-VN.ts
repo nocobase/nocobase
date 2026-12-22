@@ -758,7 +758,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Việc tiết lộ được ghi lại trong nhật ký truy cập cùng với tên và thời gian của bạn.',
     revealedTitle: 'Giá trị biến',
     revealedNote: 'Tiết lộ này đã được ghi lại. Đóng nó khi bạn làm xong.',
-    runner: 'Thời gian chạy {{id}}',
+    runner: 'Môi trường chạy {{id}}',
     auditsEmpty: 'Chưa có gì được ghi lại.',
     auditAction: {
       reveal: 'tiết lộ',
@@ -1008,14 +1008,14 @@ const viVN: LocaleResource<typeof enUS> = {
       'Bị gián đoạn khi cập nhật máy thực thi; cuộc chạy sẽ tiếp tục.',
     runnerDiskFull: 'Máy thực thi đã hết dung lượng đĩa.',
     runnerOfflineBeforeStart:
-      'Thời gian chạy ngoại tuyến trước khi bắt đầu chạy.',
-    runnerOffline: 'Thời gian chạy ngoại tuyến.',
-    leaseExpired: 'Thời gian chạy đã ngừng báo cáo.',
-    startTimeout: 'Thời gian chạy không bắt đầu chạy đúng lúc.',
+      'Môi trường chạy ngoại tuyến trước khi lượt chạy bắt đầu.',
+    runnerOffline: 'Môi trường chạy ngoại tuyến.',
+    leaseExpired: 'Môi trường chạy đã ngừng báo cáo.',
+    startTimeout: 'Môi trường chạy không bắt đầu lượt chạy kịp thời.',
     cancelled: 'Đã hủy.',
     idleTimeout: 'Agent ngừng tiến triển.',
     setupFailed: 'Không thể chuẩn bị được cuộc chạy.',
-    cliUnavailable: 'Thời gian chạy không thể cài đặt ứng dụng CLI.',
+    cliUnavailable: 'Môi trường chạy không thể cài đặt CLI của ứng dụng.',
     workspaceBusy: 'Thư mục làm việc đang bận; chờ đợi một nỗ lực khác.',
     checkoutFailed: 'Việc kiểm tra kho lưu trữ không thành công.',
     toolAuth: 'Công cụ mã hóa không được đăng nhập trong môi trường chạy.',
@@ -1033,7 +1033,7 @@ const viVN: LocaleResource<typeof enUS> = {
     policyRefused:
       'Không có chính sách nào của môi trường chạy cho phép nó thực hiện công việc này.',
     prepareNetwork:
-      'Thời gian chạy không thể tiếp cận máy chủ lưu trữ trong khi chuẩn bị chạy.',
+      'Môi trường chạy không thể kết nối máy chủ kho mã khi chuẩn bị lượt chạy.',
     repoAccessUnavailable: 'Tạm thời không thể truy cập kho mã.',
     repoAccessDenied:
       'Ứng dụng sẽ không cấp thông tin xác thực cho một trong các kho lưu trữ của lần chạy.',
@@ -1057,7 +1057,7 @@ const viVN: LocaleResource<typeof enUS> = {
         inUse: 'Giữ lại: đang sử dụng',
         changed: 'Được giữ lại: tái sử dụng',
         trackedChanges: 'Được giữ lại: các tệp không được cam kết',
-        unpushed: 'Được giữ lại: tác phẩm chưa được đẩy',
+        unpushed: 'Được giữ lại: công việc chưa được đẩy',
         missingEvidence: 'Được giữ lại: cần xác minh',
         gitFailed: 'Được giữ lại: Kiểm tra Git không thành công',
         runNotFound: 'Giữ lại: không tìm thấy chạy',
@@ -1186,7 +1186,7 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     title: 'Môi trường chạy',
     description:
-      'Thời gian chạy chạy Agents và từng công cụ mã hóa được báo cáo.',
+      'Các môi trường chạy Agent và công cụ lập trình mà từng môi trường báo cáo.',
     add: 'Thêm môi trường chạy',
     loadFailed: 'Không thể tải môi trường chạy',
     emptyTitle: 'Chưa có môi trường chạy nào được kết nối',
@@ -1227,14 +1227,14 @@ const viVN: LocaleResource<typeof enUS> = {
       tool: 'Công cụ',
       enabled: 'Bật',
       state: 'Trạng thái',
-      limit: 'Ngay lập tức',
+      limit: 'Cùng lúc',
       active: 'Đang chạy',
     },
     policy: {
-      title: 'Chính sách địa phương',
+      title: 'Chính sách cục bộ',
       description:
         'Chủ sở hữu môi trường chạy cho phép nó lấy những gì, như đã báo cáo. Nó được thay đổi trên máy chứ không phải ở đây.',
-      none: 'Không có chính sách địa phương: thực hiện bất kỳ công việc nào được đăng ký.',
+      none: 'Không có chính sách cục bộ: nhận mọi công việc của môi trường chạy này.',
       any: 'Bất kỳ',
       nothing: 'Không có',
       agents: 'Tác nhân',
@@ -1247,7 +1247,7 @@ const viVN: LocaleResource<typeof enUS> = {
         'Các biến mà nó cung cấp để chạy lấy chúng từ môi trường chạy, theo tên; các giá trị vẫn còn trên máy. Đặt một cái ở đó với `nocobase-runner env set NAME` hoặc chuyển nó bằng `--pass-env NAME`.',
       none: 'Không: một lần chạy lấy một biến từ môi trường chạy không thành công ở đây trước khi nó bắt đầu.',
       unknown:
-        'Không được báo cáo: nhân vật chạy của nó cũ hơn tính năng này. Cập nhật môi trường chạy để xem chúng.',
+        'Không được báo cáo: runner của nó cũ hơn tính năng này. Cập nhật môi trường chạy để xem chúng.',
     },
     jobs: {
       allow: 'Cho phép xây dựng công việc',
@@ -1267,11 +1267,11 @@ const viVN: LocaleResource<typeof enUS> = {
       slots: 'Chạy đồng thời tối đa',
     },
     detail: {
-      general: 'Đại tướng',
+      general: 'Chung',
       tools: 'Công cụ',
       toolsDescription:
-        'Các công cụ mã hóa được báo cáo. Công việc cho một công cụ không hoạt động hoặc đã hết hạn ngạch sẽ không được gửi ở đây. Các công tắc và giới hạn được lưu bằng nút “Save”.',
-      version: 'Á quân {{version}}',
+        'Các công cụ lập trình mà môi trường này báo cáo. Công việc của công cụ đã tắt hoặc hết hạn mức sẽ không được gửi đến đây. Nhấn “Lưu” để lưu các công tắc và giới hạn.',
+      version: 'Runner {{version}}',
       runs: 'Các lần chạy gần đây',
       runsEmpty: 'Chưa có lượt chạy nào.',
       runsTotal: '{{count}} lượt chạy',
@@ -1280,7 +1280,7 @@ const viVN: LocaleResource<typeof enUS> = {
       runsNext: 'Tiếp',
       runsPage: 'Trang {{page}} / {{pageCount}}',
       runsFailed: 'Không thể tải các lượt chạy của nó.',
-      readOnly: 'Chỉ có chủ nhân của nó mới có thể thay đổi nó.',
+      readOnly: 'Chỉ chủ sở hữu mới có thể thay đổi môi trường chạy này.',
       owner: 'Chủ sở hữu {{name}}',
     },
     status: {
@@ -1292,7 +1292,7 @@ const viVN: LocaleResource<typeof enUS> = {
       upgrade_required: 'Yêu cầu nâng cấp',
     },
     upgradeRequired: {
-      title: 'Thời gian chạy này cần nâng cấp',
+      title: 'Môi trường chạy này cần nâng cấp',
       older:
         'Trình chạy {{version}} của nó nói giao thức Agent {{protocol}}; ứng dụng này cần giao thức {{required}}. Nó vẫn được kết nối nhưng không chạy gì cho đến khi được cập nhật.',
       newer:
@@ -1322,20 +1322,20 @@ const viVN: LocaleResource<typeof enUS> = {
     trust: {
       isolationHint:
         'Với cả môi trường chạy cá nhân lẫn dùng chung, hãy chạy runner trong máy ảo hoặc môi trường cô lập: Agent có toàn quyền truy cập và runner không phải hộp cát.',
-      label: 'Nó phù hợp với ai',
-      team: 'Đội',
+      label: 'Phục vụ ai',
+      team: 'Nhóm',
       teamHint:
-        'Mọi người trong nhóm đều bắt đầu công việc, với các biến số và bí mật của họ. Dành cho máy chủ và máy ảo dùng chung.',
+        'Chạy công việc do bất kỳ ai trong nhóm bắt đầu, với biến và bí mật của người đó. Dành cho máy chủ và máy ảo dùng chung.',
       ownerOnly: 'Cá nhân',
       ownerOnlyHint:
         'Chỉ chạy công việc bạn bắt đầu. Giá trị mặc định cho môi trường chạy mà bạn thêm vào.',
       personalOnly:
-        'Thời gian chạy này sẽ mang tính cá nhân: nó chỉ chạy công việc bạn bắt đầu. Bạn có thể chia sẻ nó với nhóm sau.',
+        'Môi trường chạy này sẽ là cá nhân: nó chỉ chạy công việc bạn bắt đầu. Bạn có thể chia sẻ nó với nhóm sau.',
     },
     share: {
       title: 'Chia sẻ {{name}} với nhóm?',
       description:
-        'Các lần chạy của người khác sẽ chạy trong môi trường chạy này, với các biến và bí mật của họ, đồng thời có thể đọc nội dung trên đó. Chỉ chia sẻ nó nếu điều đó tốt.',
+        'Các lần chạy của người khác sẽ chạy trong môi trường chạy này, với các biến và bí mật của họ, đồng thời có thể đọc nội dung trên đó. Chỉ chia sẻ nếu bạn chấp nhận điều đó.',
       confirm: 'Chia sẻ với nhóm',
     },
     edit: {
@@ -1343,7 +1343,7 @@ const viVN: LocaleResource<typeof enUS> = {
       title: 'Chỉnh sửa {{name}}',
       name: 'Tên',
       nameRequired: 'Nhập tên.',
-      slotsHint: 'Thời gian chạy mất bao nhiêu lần cùng một lúc.',
+      slotsHint: 'Số lượt chạy tối đa mà môi trường này nhận cùng lúc.',
       slotsInvalid: 'Nhập số nguyên từ 1 đến 64.',
       saved: 'Đã lưu {{name}}',
     },
@@ -1367,7 +1367,7 @@ const viVN: LocaleResource<typeof enUS> = {
     delete: {
       title: 'Xóa {{name}}?',
       description:
-        'Thời gian chạy bị thu hồi sẽ bị xóa khỏi danh sách. Quá khứ của nó chạy ở lại.',
+        'Môi trường chạy đã thu hồi sẽ bị xóa khỏi danh sách. Các lượt chạy trước đây của nó vẫn được giữ lại.',
       confirm: 'Xóa',
       done: 'Đã xóa {{name}}',
     },
@@ -1417,11 +1417,11 @@ const viVN: LocaleResource<typeof enUS> = {
     tokenTools: 'Công cụ mã hóa: {{tools}}.',
     tools: 'Công cụ mã hóa',
     toolsHint:
-      'Thời gian chạy này chỉ được cung cấp cho các công cụ đã được kiểm tra. Bạn có thể thay đổi nó trên trang Runtimes bất cứ lúc nào.',
+      'Môi trường chạy này chỉ nhận công việc của các công cụ đã chọn. Bạn có thể thay đổi bất cứ lúc nào trên trang Môi trường chạy.',
     toolsRequired: 'Chọn ít nhất một công cụ mã hóa.',
     slots: 'Chạy đồng thời tối đa',
     slotsHint:
-      'Thời gian chạy mất bao nhiêu lần cùng một lúc. Bạn có thể thay đổi nó trên trang Runtimes bất cứ lúc nào.',
+      'Số lượt chạy tối đa mà môi trường này nhận cùng lúc. Bạn có thể thay đổi bất cứ lúc nào trên trang Môi trường chạy.',
     tokenSlots: 'Số lần chạy đồng thời tối đa: {{slots}}.',
     tokenToolSlots: 'Mỗi công cụ mã hóa: {{limits}}.',
     connected: '{{name}} được kết nối.',
@@ -2508,7 +2508,7 @@ const viVN: LocaleResource<typeof enUS> = {
       agentArchived: 'Agent được lưu trữ',
       delayed: 'Đã lên lịch cho {{until}}',
       noRunnerOnline: 'Không có môi trường chạy trực tuyến',
-      runnersOffline: 'Thời gian chạy của nó đang ngoại tuyến',
+      runnersOffline: 'Môi trường chạy đang ngoại tuyến',
       toolQuota: 'Đã hết hạn mức công cụ; thời gian đặt lại: {{until}}',
       toolUnavailable:
         'Công cụ chưa đăng nhập, bị vô hiệu hóa hoặc mô hình được yêu cầu không có sẵn ({{tool}})',
