@@ -39,6 +39,8 @@ vi.mock('react-i18next', async (importOriginal) => {
   };
 });
 
+const macShortcut = { key: 'k', metaKey: true };
+
 const platforms: Array<{
   acceptedModifier: KeyboardEventInit;
   label: string;
@@ -48,16 +50,23 @@ const platforms: Array<{
 }> = [
   {
     acceptedModifier: { metaKey: true },
-    label: '⌘F',
+    label: '⌘K',
     name: 'macOS',
     platform: 'MacIntel',
     rejectedModifier: { ctrlKey: true },
   },
   {
     acceptedModifier: { ctrlKey: true },
-    label: 'Ctrl F',
+    label: 'Ctrl+K',
     name: 'Windows',
     platform: 'Win32',
+    rejectedModifier: { metaKey: true },
+  },
+  {
+    acceptedModifier: { ctrlKey: true },
+    label: 'Ctrl+K',
+    name: 'Linux',
+    platform: 'Linux x86_64',
     rejectedModifier: { metaKey: true },
   },
 ];
@@ -106,10 +115,21 @@ describe('SettingsSearch shortcut', () => {
     Reflect.deleteProperty(window.navigator, 'platform');
   });
 
-  it.each(platforms)('displays $label on $name', async ({ label, platform }) => {
+  it.each(platforms)('displays $label on $name', async ({ acceptedModifier, label, platform }) => {
     await renderSettingsSearch(platform);
 
-    expect(screen.getByTitle('Search settings')).toHaveTextContent(label);
+    const trigger = screen.getByTitle('Search settings');
+    expect(trigger).toHaveTextContent(label);
+    expect(trigger).toHaveAttribute('aria-keyshortcuts', acceptedModifier.metaKey ? 'Meta+K' : 'Control+K');
+  });
+
+  it.each(platforms)('leaves browser Find available on $name', async ({ acceptedModifier, platform }) => {
+    await renderSettingsSearch(platform);
+
+    const event = dispatchShortcut({ key: 'f', ...acceptedModifier });
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it.each(platforms)(
@@ -117,21 +137,21 @@ describe('SettingsSearch shortcut', () => {
     async ({ acceptedModifier, platform, rejectedModifier }) => {
       await renderSettingsSearch(platform);
 
+      const shortcut = { key: 'k', ...acceptedModifier };
       const rejectedShortcuts: Array<{
         name: string;
         init: KeyboardEventInit;
         alreadyPrevented?: boolean;
       }> = [
-        { name: 'F without a modifier', init: { key: 'f' } },
-        { name: 'the other platform modifier + F', init: { key: 'f', ...rejectedModifier } },
-        { name: 'Ctrl+K', init: { key: 'k', ctrlKey: true } },
-        { name: 'Meta+K', init: { key: 'k', metaKey: true } },
-        { name: 'Alt with the platform shortcut', init: { key: 'f', ...acceptedModifier, altKey: true } },
-        { name: 'Shift with the platform shortcut', init: { key: 'f', ...acceptedModifier, shiftKey: true } },
-        { name: 'Ctrl+Meta+F', init: { key: 'f', ctrlKey: true, metaKey: true } },
+        { name: 'K without a modifier', init: { key: 'k' } },
+        { name: 'the other platform modifier + K', init: { key: 'k', ...rejectedModifier } },
+        { name: 'the create version shortcut', init: { key: 'v', ...acceptedModifier, altKey: true } },
+        { name: 'Shift with the platform shortcut', init: { ...shortcut, shiftKey: true } },
+        { name: 'Alt with the platform shortcut', init: { ...shortcut, altKey: true } },
+        { name: 'Ctrl+Meta+K', init: { ...shortcut, ctrlKey: true, metaKey: true } },
         {
           name: 'an already handled platform shortcut',
-          init: { key: 'f', ...acceptedModifier },
+          init: shortcut,
           alreadyPrevented: true,
         },
       ];
@@ -142,11 +162,11 @@ describe('SettingsSearch shortcut', () => {
         expect(event.defaultPrevented, shortcut.name).toBe(shortcut.alreadyPrevented === true);
       }
 
-      const repeatEvent = dispatchShortcut({ key: 'f', ...acceptedModifier, repeat: true });
+      const repeatEvent = dispatchShortcut({ ...shortcut, repeat: true });
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(repeatEvent.defaultPrevented).toBe(true);
 
-      const event = dispatchShortcut({ key: 'f', ...acceptedModifier });
+      const event = dispatchShortcut(shortcut);
 
       expect(event.defaultPrevented).toBe(true);
       expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -193,8 +213,7 @@ describe('SettingsSearch shortcut', () => {
     outsideControl.focus();
 
     const shortcutEvent = new KeyboardEvent('keydown', {
-      key: 'f',
-      metaKey: true,
+      ...macShortcut,
       bubbles: true,
       cancelable: true,
     });
@@ -231,7 +250,7 @@ describe('SettingsSearch shortcut', () => {
 
     const outsideControl = screen.getByRole('button', { name: 'Outside control' });
     outsideControl.focus();
-    dispatchShortcut({ key: 'f', metaKey: true });
+    dispatchShortcut(macShortcut);
     const input = screen.getByPlaceholderText('Search settings');
     act(() => input.focus());
     expect(input).toHaveFocus();
@@ -247,7 +266,7 @@ describe('SettingsSearch shortcut', () => {
   it('closes before a downstream capture handler consumes Escape', async () => {
     await renderSettingsSearch('MacIntel');
 
-    dispatchShortcut({ key: 'f', metaKey: true });
+    dispatchShortcut(macShortcut);
     const input = screen.getByPlaceholderText('Search settings');
     act(() => input.focus());
     const downstreamCapture = vi.fn((event: KeyboardEvent) => {
@@ -273,7 +292,7 @@ describe('SettingsSearch shortcut', () => {
 
     const outsideControl = screen.getByRole('button', { name: 'Outside control' });
     outsideControl.focus();
-    dispatchShortcut({ key: 'f', metaKey: true });
+    dispatchShortcut(macShortcut);
     const input = screen.getByPlaceholderText('Search settings');
     act(() => input.focus());
 
@@ -286,7 +305,7 @@ describe('SettingsSearch shortcut', () => {
   it('keeps the dialog open when a pointer action blurs the input', async () => {
     await renderSettingsSearch('MacIntel');
 
-    dispatchShortcut({ key: 'f', metaKey: true });
+    dispatchShortcut(macShortcut);
     const input = screen.getByPlaceholderText('Search settings');
     act(() => input.focus());
 
@@ -300,15 +319,14 @@ describe('SettingsSearch shortcut', () => {
   it('keeps focus inside the dialog when the platform shortcut is pressed again', async () => {
     await renderSettingsSearch('MacIntel');
 
-    dispatchShortcut({ key: 'f', metaKey: true });
+    dispatchShortcut(macShortcut);
     const input = screen.getByPlaceholderText('Search settings');
     act(() => input.focus());
     expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: 'portal' } });
 
     const shortcutEvent = new KeyboardEvent('keydown', {
-      key: 'f',
-      metaKey: true,
+      ...macShortcut,
       bubbles: true,
       cancelable: true,
     });

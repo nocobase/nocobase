@@ -21,7 +21,7 @@ import { useSettingsSearch, type SettingsSearchItem } from '../settings-center/u
 import { getSettingsHeaderColors } from './settingsTheme';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
-const SHORTCUT_LABEL = isMac ? '⌘F' : 'Ctrl F';
+const SHORTCUT_LABEL = isMac ? '⌘K' : 'Ctrl+K';
 
 const triggerClassName = css`
   align-items: center;
@@ -55,7 +55,7 @@ const resultItemClassName = css`
  * 设置中心的搜索入口。
  *
  * 顶栏放一个轻量触发器，真正的搜索在弹层里进行；关键词为空时展示最近访问，
- * 这样分组化之后被收进左侧栏的深层页面仍然一步可达。支持 `Cmd/Ctrl + F` 唤起。
+ * 这样分组化之后被收进左侧栏的深层页面仍然一步可达。支持 `Cmd/Ctrl + K` 唤起。
  */
 export const SettingsSearch: React.FC = observer(() => {
   const { t } = useTranslation();
@@ -137,15 +137,14 @@ export const SettingsSearch: React.FC = observer(() => {
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      // 页面内组件可能自己就用 Cmd/Ctrl+F；它们 preventDefault 之后
-      // 这个 window 级监听器不该再抢一次。
+      // 优先保留页面内组件已经处理过的快捷键。
       if (event.defaultPrevented) {
         return;
       }
 
       const hasPlatformModifier = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
 
-      if (event.key?.toLowerCase() === 'f' && hasPlatformModifier && !event.altKey && !event.shiftKey) {
+      if (event.key?.toLowerCase() === 'k' && hasPlatformModifier && !event.altKey && !event.shiftKey) {
         event.preventDefault();
         if (!event.repeat) {
           openPalette();
@@ -232,6 +231,7 @@ export const SettingsSearch: React.FC = observer(() => {
         ref={triggerRef}
         className={triggerClassName}
         role="button"
+        aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
         tabIndex={0}
         title={t('Search settings')}
         style={{ color: headerColors.text }}
