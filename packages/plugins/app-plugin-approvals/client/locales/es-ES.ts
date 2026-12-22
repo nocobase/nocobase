@@ -36,6 +36,12 @@ const esES: ApprovalFlowsResource = {
     dialog: { ...center.dialog, cancel: 'Cancelar' },
     errors: {
       ...center.errors,
+      VERSION_FROZEN:
+        'Esta versión ya se ha usado en solicitudes y no se puede modificar. Modifica la aprobación en el repositorio de la aplicación y vuelve a entregarla.',
+      rebuildApproval:
+        'Restaura este flujo de aprobación en el repositorio y vuelve a compilar la aplicación antes de usar esta versión.',
+      ENV_MISSING:
+        'Faltan responsables obligatorios. Asígnalos antes de usar esta versión.',
       VERSION_ACTIVE:
         'El agente no puede editar la versión activa. Cópiela, cambie de versión o deshabilite la aprobación.',
       refreshForm: 'Actualizar formulario',

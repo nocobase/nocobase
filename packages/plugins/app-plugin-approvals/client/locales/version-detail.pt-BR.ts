@@ -4,6 +4,9 @@ import type { PartialMessages } from './merge-messages.js';
 // The version page's texts that this language had left in English.
 const versionDetail: PartialMessages<typeof admin> = {
   list: {
+    emptyHint: 'Crie uma aprovação e ative-a para aceitar solicitações.',
+    unpublishedHint: 'Ative a aprovação para aceitar solicitações',
+    missingPeopleLong: 'Faltam pessoas na V{{no}}, e ela não pode ser usada',
     statusFilter: {
       label: 'Status',
     },
@@ -115,6 +118,11 @@ const versionDetail: PartialMessages<typeof admin> = {
     originalTitle: 'Título original',
   },
   basic: {
+    enabledNoVersion: 'Use a versão revisada para aceitar solicitações.',
+    setup: {
+      publish: 'Usar esta versão',
+      publishHint: 'Use esta versão para aceitar solicitações',
+    },
     applicantGuide: 'Instruções para o solicitante',
     applicantGuideNote:
       'Aparecem abaixo da aprovação na página Iniciar e no topo do formulário, para que os solicitantes saibam quando e como usá-la.',

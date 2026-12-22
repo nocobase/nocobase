@@ -34,6 +34,11 @@ const zhTW: ApprovalFlowsResource = {
     dialog: { ...center.dialog, cancel: '取消' },
     errors: {
       ...center.errors,
+      VERSION_FROZEN:
+        '此版本已發起過審批單，無法修改。請在應用程式儲存庫中修改後重新交付。',
+      rebuildApproval:
+        '請將此審批流程還原至程式碼儲存庫並重新建置應用程式，然後再使用此版本。',
+      ENV_MISSING: '部分節點缺少處理人，請補充後再使用此版本。',
       VERSION_ACTIVE:
         'Agent 無法修改使用中的版本。請選擇複製、切換版本或停用審批。',
       refreshForm: '重新整理表單',

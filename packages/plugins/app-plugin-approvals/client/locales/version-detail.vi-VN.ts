@@ -4,6 +4,9 @@ import type { PartialMessages } from './merge-messages.js';
 // The version page's texts that this language had left in English.
 const versionDetail: PartialMessages<typeof admin> = {
   list: {
+    emptyHint: 'Tạo quy trình phê duyệt và bật nó để nhận yêu cầu.',
+    unpublishedHint: 'Bật quy trình phê duyệt để nhận yêu cầu',
+    missingPeopleLong: 'V{{no}} thiếu người xử lý nên không thể sử dụng',
     statusFilter: {
       label: 'Trạng thái',
     },
@@ -113,6 +116,11 @@ const versionDetail: PartialMessages<typeof admin> = {
     originalTitle: 'Tiêu đề gốc',
   },
   basic: {
+    enabledNoVersion: 'Dùng phiên bản đã xem xét để nhận yêu cầu.',
+    setup: {
+      publish: 'Dùng phiên bản này',
+      publishHint: 'Dùng phiên bản này để nhận yêu cầu',
+    },
     applicantGuide: 'Hướng dẫn cho người nộp đơn',
     applicantGuideNote:
       'Hiển thị bên dưới phê duyệt trên trang Khởi tạo và ở đầu biểu mẫu, để người nộp đơn biết khi nào và cách sử dụng.',
