@@ -57,7 +57,7 @@ const deDE: LocaleResource<typeof enUS> = {
     notFound: 'Diese Vorlage existiert nicht mehr.',
     retry: 'Erneut versuchen',
     empty: 'Es gibt noch keine Benachrichtigungsvorlagen',
-    noResults: 'Keine Vorlage entspricht diesen Filtern.',
+    noResults: 'Keine Vorlage entspricht diesen Filtern',
     allCategories: 'Alle Kategorien',
     allChannels: 'Alle Kanäle',
     builtIn: 'Integrierter Text',
@@ -82,9 +82,9 @@ const deDE: LocaleResource<typeof enUS> = {
     restoreDescription:
       'Eigener Titel und Text auf {{language}} werden entfernt, der integrierte Text gilt wieder.',
     restoreTitle: 'Integrierten Text wiederherstellen?',
-    restored: 'Integrierter Text wiederhergestellt.',
+    restored: 'Integrierter Text wiederhergestellt',
     saveFailed: 'Der Text konnte nicht gespeichert werden.',
-    saved: 'Text gespeichert.',
+    saved: 'Text gespeichert',
     text: 'Text',
     unknownVariables:
       'Unbekannte Variablen {{variables}}. Vor dem Speichern korrigieren.',
@@ -93,14 +93,14 @@ const deDE: LocaleResource<typeof enUS> = {
   logs: {
     deliveryOperations: 'Zustellungen',
     recipeDescription:
-      'Verfolgen Sie jede Kanalübergabe und jeden Versuch beim Anbieter.',
+      'Verfolgen Sie jede Übergabe an einen Kanal und jeden Versuch beim Anbieter.',
     redacted:
-      'Nachrichtentexte, Empfänger und Lease-Tokens werden unkenntlich gemacht.',
+      'Nachrichtentexte, Empfänger und interne Sperr-Token werden unkenntlich gemacht.',
     providerAttempts: 'Versuche beim Anbieter',
     eyebrow: 'Benachrichtigungen',
     title: 'Benachrichtigungsprotokoll',
     description:
-      'Verfolgen Sie die Zustellung von Benachrichtigungen und jeden Versuch beim Anbieter. Nachrichtentexte, Empfänger und Lease-Tokens werden unkenntlich gemacht.',
+      'Verfolgen Sie die Zustellung von Benachrichtigungen und jeden Versuch beim Anbieter. Nachrichtentexte, Empfänger und interne Sperr-Token werden unkenntlich gemacht.',
     refreshing: 'Wird aktualisiert…',
     refresh: 'Aktualisieren',
     deliveriesShown: 'Angezeigte Zustellungen',
@@ -232,9 +232,11 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     runtime: {
       requests: 'Anfragen',
-      requestsPer: 'Mal pro',
+      requestsPer_one: 'Mal pro',
+      requestsPer_other: 'Mal pro',
       window: 'Zeitfenster',
-      seconds: 'Sekunden',
+      seconds_one: 'Sekunde',
+      seconds_other: 'Sekunden',
       saved: 'Laufzeiteinstellungen gespeichert',
       saveFailed: 'Die Einstellungen konnten nicht gespeichert werden.',
       readonly: {
@@ -248,16 +250,18 @@ const deDE: LocaleResource<typeof enUS> = {
       generated:
         'Ein neuer Schlüssel ist eingetragen. Nach dem Speichern muss jeder Browser Push erneut aktivieren.',
       locked: 'Durch die Bereitstellung gesperrt.',
+      attempts_one: 'Versuch',
+      attempts_other: 'Versuche',
     },
   },
   channels: {
     guideTitle: 'So fügen Sie einen Kanal hinzu oder ändern ihn',
     promptTitle: 'Prompt für einen Entwicklungsagenten',
-    copied: 'Prompt kopiert.',
+    copied: 'Prompt kopiert',
     manualCopy:
       'Kopieren fehlgeschlagen. Markieren Sie den Text und kopieren Sie ihn manuell.',
     agentPrompt:
-      'Konfiguriere den Benachrichtigungskanal „{{type}}“ in dieser NocoBase-Anwendung. Prüfe zuerst, ob das Plugin, das ihn bereitstellt, registriert ist, und setze dann {{fields}} über die Anwendungskonfiguration. Ordne Secrets ausdrücklich aus der Bereitstellungsumgebung zu und halte Zugangsdaten aus dem Repository heraus. Nenne anschließend die geänderten Dateien und die Umgebungsvariablen, die die Bereitstellung benötigt, und erkläre, wie man neu startet, wie man testet und wer die Testnachricht erhält.',
+      'Konfiguriere den Benachrichtigungskanal „{{type}}“ in dieser NocoBase-Anwendung. Prüfe zuerst, ob das Plugin, das ihn bereitstellt, registriert ist, und setze dann {{fields}} über die Anwendungskonfiguration. Ordne vertrauliche Werte ausdrücklich aus der Bereitstellungsumgebung zu und halte Zugangsdaten aus dem Repository heraus. Nenne anschließend die geänderten Dateien und die Umgebungsvariablen, die die Bereitstellung benötigt, und erkläre, wie man neu startet, wie man testet und wer die Testnachricht erhält.',
     retryPrompt:
       'Prüfe notification.retry in config.yml. Setze maxAttempts (einschließlich des ersten Versuchs) und intervalMs auf die gewünschten Werte. Erkläre, wie viele Wiederholungen sich daraus ergeben und wie die Konfiguration angewendet wird.',
     failureSummary_one:
@@ -291,7 +295,7 @@ const deDE: LocaleResource<typeof enUS> = {
     test: 'Testen',
     howTo: 'Anleitung zur Kanalkonfiguration',
     howToHint:
-      'Fügen Sie einen Kanal unter notification.channels in config.yml hinzu und starten Sie die Anwendung neu. Aufgeführt sind nur Kanaltypen installierter Plugins; Secrets gehören in Umgebungsvariablen.',
+      'Fügen Sie einen Kanal unter notification.channels in config.yml hinzu und starten Sie die Anwendung neu. Aufgeführt sind nur Kanaltypen installierter Plugins; vertrauliche Werte gehören in Umgebungsvariablen.',
     testTitle: '{{channel}} testen',
     testToYou:
       'Sendet eine Testbenachrichtigung nur an Sie, an Ihr eigenes Konto oder Ihre Geräte. Sie erscheint im Zustellprotokoll.',
@@ -326,7 +330,7 @@ const deDE: LocaleResource<typeof enUS> = {
     testToPhone:
       'Sendet eine Test-SMS nur an Ihre bestätigte Telefonnummer. Sie erscheint im Zustellprotokoll.',
     testUnsupported: 'Dieser Kanaltyp kann keinen Test senden.',
-    yamlCopied: 'Konfigurationsbeispiel kopiert.',
+    yamlCopied: 'Konfigurationsbeispiel kopiert',
     yamlTitle: 'Beispiel für config.yml',
     add: 'Kanal hinzufügen',
     filters: 'Kanäle filtern',
@@ -339,7 +343,7 @@ const deDE: LocaleResource<typeof enUS> = {
       disabled: 'Deaktiviert',
     },
     total: 'Insgesamt {{count}}',
-    noMatches: 'Keine Kanäle entsprechen diesen Filtern.',
+    noMatches: 'Keine Kanäle entsprechen diesen Filtern',
     actionsFor: 'Aktionen für {{name}}',
     edit: 'Bearbeiten',
     view: 'Ansehen',
@@ -456,7 +460,7 @@ const deDE: LocaleResource<typeof enUS> = {
     allKinds: 'Alle Benachrichtigungsvorlagen',
     clearFilters: 'Filter zurücksetzen',
     clearSearch: 'Suche löschen',
-    copied: 'Kopiert.',
+    copied: 'Kopiert',
     copy: '{{value}} kopieren',
     deliveryId: 'Zustellungs-ID',
     notificationId: 'Benachrichtigungs-ID',
@@ -466,8 +470,24 @@ const deDE: LocaleResource<typeof enUS> = {
     noResults: 'Keine Zustellungen entsprechen diesen Filtern',
     reasonPlaceholder: 'Zum Beispiel: SMTP-Passwort aktualisiert',
     recipientLabel: 'an',
-    retried: 'Die Zustellung wurde erneut übermittelt.',
+    retried: 'Die Zustellung wurde erneut übermittelt',
     total: '{{count}} insgesamt',
+    errors: {
+      authentication: 'Authentifizierung fehlgeschlagen',
+      channel: 'Kanal nicht verfügbar',
+      configuration: 'Kanalkonfiguration ungültig',
+      content: 'Nachrichteninhalt abgelehnt',
+      interrupted:
+        'Verarbeitung unterbrochen, Ergebnis beim Anbieter unbekannt',
+      network: 'Netzwerkfehler',
+      provider: 'Anbieter nicht verfügbar',
+      providerTimeout: 'Zeitüberschreitung, Ergebnis beim Anbieter unbekannt',
+      rateLimit: 'Vom Anbieter gedrosselt',
+      recipient: 'Empfänger abgelehnt',
+      storage: 'Speicherfehler',
+      timeout: 'Zeitüberschreitung bei der Anfrage',
+      unknown: 'Zustellung fehlgeschlagen',
+    },
   },
   preferences: {
     title: 'Benachrichtigungen',
@@ -488,7 +508,7 @@ const deDE: LocaleResource<typeof enUS> = {
     requiredHint:
       'Mit „Immer gesendet“ gekennzeichnete Kanäle legt die Richtlinie der Benachrichtigung fest; sie lassen sich nicht ausschalten.',
     notSent: 'Wird über diesen Kanal nicht gesendet',
-    empty: 'Es gibt noch keine Benachrichtigungen, für die Sie wählen können',
+    empty: 'Es gibt noch keine Benachrichtigungen mit anpassbaren Kanälen',
     emptyHint:
       'Hier erscheinen Benachrichtigungen, für die installierte Plugins Ihnen die Wahl der Kanäle lassen. Benachrichtigungen, deren Kanal der Absender wählt, etwa Einladungen, sind nicht aufgeführt.',
     saveFailed: 'Ihre Auswahl konnte nicht gespeichert werden.',
@@ -512,7 +532,7 @@ const deDE: LocaleResource<typeof enUS> = {
     previousPage: 'Vorherige Seite',
     pageOf: 'Seite {{page}} von {{pageCount}}',
     rowsPerPage: 'Zeilen pro Seite',
-    selectedCount: '{{selected}} von {{total}} Zeile(n) ausgewählt.',
+    selectedCount: '{{selected}} von {{total}} Zeile(n) ausgewählt',
   },
 };
 

@@ -55,7 +55,7 @@ Some screens join separate messages. Read the code before translating these, and
 | Approvals, `center.dialog.confirm`            | “Confirm: {{action}}” with the action’s title      | 確認：却下 reads like a log line. Prefer one full question per action in the code (申請を差し戻しますか？); 確認：{{action}} is a stopgap, and stays for actions a customer has named |
 | Approvals, `center.done`                      | “{{action}}: done” with the action’s title         | Russian participles must agree with the noun, and the action may have a custom name: Выполнено: {{action}}                                                                            |
 | Approvals, `center.taskStatus.*`              | A person’s name, a space, then the status          | Russian past tense needs the person’s gender. Use a whole template, Кто согласовал: {{name}}, once the call passes the name                                                           |
-| Notifications, `settings.runtime.requestsPer` | Number input, “times per”, number input, “seconds” | Word order differs in Japanese and Korean                                                                                                                                             |
+| Notifications, `settings.runtime.requestsPer`, `seconds`, `attempts` | Number input, “times per”, number input, “seconds” | Each unit follows the number typed before it, so it needs the plural forms without `{{count}}`; Russian uses «с» for seconds. Word order differs in Japanese and Korean                                                                                                                                             |
 
 `center.taskStatus.cancelled` is “no longer needed”, not a cancelled request: 対応不要, 처리 불필요, Действие больше не требуется.
 
@@ -65,6 +65,10 @@ The tables give the dictionary form. Inflect and capitalise it as the sentence r
 
 ### Meanings that are easy to confuse
 
+- **Lease token**: the internal token that locks a delivery while a worker sends it. Never use the word for renting a home: リーストークン, 리스 토큰, служебный токен, 鎖定權杖（lease token）, internes Sperr-Token, token interno de bloqueo, jeton de verrouillage, token penguncian (lease), token interno de bloqueio.
+- **Low-level (debug view)**: a view with technical detail. A literal “low level” sounds like poor quality in most languages: use the word for detailed or technical.
+- **Keyboard hints**: “Open” and “Move” beside a key name are actions, not a status or a command to move an item: 開く and 移動, 열기 and 이동, Открыть and Навигация.
+- **Unsaved changes in a form** are not a draft: say that the changes were not saved.
 - **Withdraw, cancel, terminate**: the applicant withdraws a request that is still in approval, within the limits the flow sets; the applicant cancels a request that was returned to them, giving it up; an administrator terminates a running one. All three end the approval, but each belongs to a different state or person, so do not describe them as interchangeable.
 - **Reject and return**: rejecting ends the request; returning does not. Returned to the applicant, the request is changed and submitted again. Returned to an earlier step, it continues from that step and nobody resubmits it. Use the general term for the button and wherever the target is unknown, and “Return for changes” only when the target is the applicant. For the one previous step use 前のステップに戻す / 이전 단계로 돌려보내기 / вернуть на предыдущий этап; when any earlier step may be chosen use 以前の任意のステップに戻す / 이전에 거친 단계 중 하나로 돌려보내기 / вернуть на любой из пройденных этапов.
 - **Any one and everyone**: how many people must act, in approval steps and in handling steps alike. With “any one”, the first valid result decides, and it may be a rejection. With “everyone”, all must act, but one rejection ends an approval step. Do not translate either as “approval by …”.
@@ -94,6 +98,8 @@ The tables give the dictionary form. Inflect and capitalise it as the sentence r
 | Business operations            | 业务操作        | 業務操作                  | 업무 기능         | бизнес-операции          |
 | Data scope                     | 数据范围        | データ範囲                | 데이터 범위       | область данных           |
 | Default access                 | 默认访问        | 既定のアクセス範囲        | 기본 접근 범위    | доступ по умолчанию      |
+| Sensitive (operation) | 敏感 | 要注意 | 주의 | повышенный риск |
+| High risk (operation) | 高危 | 高リスク | 고위험 | высокий риск |
 | Sharing rule                   | 共享规则        | 共有ルール                | 공유 규칙         | правило общего доступа   |
 | Restriction rule               | 限制规则        | 制限ルール                | 제한 규칙         | правило ограничения      |
 | Member                         | 成员            | メンバー                  | 구성원            | участник                 |
@@ -121,6 +127,7 @@ The tables give the dictionary form. Inflect and capitalise it as the sentence r
 | Rotate (a key)    | 轮换          | ローテーション      | 교체            | перевыпустить             |
 | Expires / Expired | 到期 / 已过期 | 有効期限 / 期限切れ | 만료일 / 만료됨 | действует до / срок истёк |
 | Never expires     | 永不过期      | 無期限              | 만료 없음       | бессрочно                 |
+| Secrets key (encrypts stored secrets) | 密钥加密服务 | シークレット暗号化キー | 비밀 값 암호화 키 | ключ шифрования секретов |
 
 **Approvals**
 
@@ -314,7 +321,7 @@ The tables give the dictionary form. Inflect and capitalise it as the sentence r
 | Delivery log          | 傳送記錄 | Zustellprotokoll | registro de envíos       | journal d’envoi            |
 | In-app message        | 站內通知 | In-App-Nachricht | mensaje en la aplicación | message dans l’application |
 | Inbox (mail)          | 收件匣   | Posteingang      | Bandeja de entrada       | Boîte de réception         |
-| Inbox (notifications) | 站內信   | Posteingang      | Bandeja de entrada       | Boîte de réception         |
+| Inbox (notifications) | 站內通知 | Posteingang      | Bandeja de entrada       | Boîte de réception         |
 | Provider              | 供應商   | Anbieter         | proveedor                | fournisseur                |
 
 **Agents, runs and schedules**
@@ -698,6 +705,7 @@ These translations were found in the packs and replaced or due to be.
 **Word choices**
 
 - **Permission** is право, and the heading is «Права доступа». Do not alternate with разрешение.
+- **Sensitive** operations are «Повышенный риск», one step below «Высокий риск». «Чувствительный» describes data, not an action, and reads as a literal translation beside “Reset password”.
 - **Account** is учётная запись, not аккаунт. **Provider** is провайдер, not поставщик.
 - **Approvals** use согласование, согласовать and отклонить, as Russian document systems do. Return is «Вернуть», and «Вернуть на доработку» only when the request goes back to the applicant. Terminate is «Принудительно завершить». Approving an agent’s tool call is «Разрешить».
 - **Prompt** is промпт. Запрос means a request and is misleading beside API requests.

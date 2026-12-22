@@ -48,7 +48,7 @@ const koKR: NotificationServerResource = {
   },
   test: {
     title: '테스트 알림',
-    body: '설정 › 알림에서 “{{channel}}” 채널로 보낸 테스트입니다.',
+    body: '시스템 설정 › 알림에서 “{{channel}}” 채널로 보낸 테스트 알림입니다.',
   },
   authorization: {
     section: '메시지',

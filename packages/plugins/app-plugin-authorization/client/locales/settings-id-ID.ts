@@ -28,7 +28,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'Akses bawaan mencakup semua catatan untuk tindakan ini. Cakupan peran yang lebih sempit tidak dapat menguranginya.',
   dataRulesDescription:
     'Akses bawaan, cakupan peran, dan aturan berbagi digabungkan, lalu catatan yang dibatasi dikecualikan. Setiap tindakan tetap memerlukan izinnya sendiri.',
-  noDataRules: 'Tidak ada aturan data yang terpasang di aplikasi ini.',
+  noDataRules: 'Tidak ada aturan data yang terpasang di aplikasi ini',
   listChanged: 'Daftar telah berubah. Coba lagi.',
   defaultAccess: {
     title: 'Akses bawaan',
@@ -45,7 +45,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleteChanged:
       'Aturan ini telah diubah atau dihapus. Daftar sudah dimuat ulang; periksa sebelum menghapus.',
     filterDescription:
-      'Terapkan kondisi ke draf aturan ini, lalu simpan aturan agar berlaku.',
+      'Terapkan kondisi ke aturan ini, lalu simpan aturan agar berlaku.',
     fieldLabels: {
       name: 'Nama',
       id: 'ID',
@@ -71,7 +71,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     unsupported:
       'Aturan ini memuat konfigurasi yang tidak dikenali plugin saat ini. Konfigurasi tetap disimpan dan ditampilkan hanya-baca.',
     changed:
-      'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Draf Anda belum disimpan.',
+      'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Perubahan Anda belum disimpan.',
     duplicate:
       'Pengenal atau objek bisnis ini sudah memiliki aturan bawaan. Gunakan pengenal lain atau edit aturan yang ada.',
     invalid:
@@ -83,7 +83,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleted: 'Cakupan bawaan “{{name}}” dihapus',
     deleteTitle: 'Hapus cakupan bawaan “{{name}}”?',
     deleteHint:
-      'Akses dasar dari aturan ini akan dihapus. Izin dari peran dan aturan lain tetap berlaku. Tindakan ini tidak dapat dibatalkan.',
+      'Akses bawaan dari aturan ini akan dihapus. Izin dari peran dan aturan lain tetap berlaku. Tindakan ini tidak dapat dibatalkan.',
     back: 'Kembali ke cakupan bawaan',
     open: 'Lihat / edit',
   },
@@ -108,14 +108,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Pilih minimal satu orang, peran, atau grup.',
     reason: 'Alasan (opsional)',
     reasonPlaceholder: 'Mengapa mereka memerlukan catatan ini',
-    noResources: 'Tidak ada objek bisnis yang dapat dibagikan.',
+    noResources: 'Tidak ada objek bisnis yang dapat dibagikan',
     saved: 'Aturan berbagi “{{name}}” disimpan',
     deleted: 'Aturan berbagi “{{name}}” dihapus',
     deleteTitle: 'Hapus aturan berbagi “{{name}}”?',
     deleteHint:
       'Orang yang tercantum akan kehilangan catatan yang dibagikan, kecuali peran atau aturan lain masih memberikannya. Tindakan ini tidak dapat dibatalkan.',
     changed:
-      'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Draf Anda belum disimpan.',
+      'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Perubahan Anda belum disimpan.',
     duplicate: 'Pengenal ini sudah dipakai. Gunakan pengenal lain.',
   },
   restrictionRules: {
@@ -140,14 +140,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Pilih minimal satu orang, peran, atau grup.',
     reason: 'Alasan (opsional)',
     reasonPlaceholder: 'Mengapa akses mereka dibatasi',
-    noResources: 'Tidak ada objek bisnis yang dapat dibatasi.',
+    noResources: 'Tidak ada objek bisnis yang dapat dibatasi',
     saved: 'Aturan pembatasan “{{name}}” disimpan',
     deleted: 'Aturan pembatasan “{{name}}” dihapus',
     deleteTitle: 'Hapus aturan pembatasan “{{name}}”?',
     deleteHint:
       'Orang yang tercantum kembali dapat mengakses semua yang diberikan oleh peran dan aturan lain. Tindakan ini tidak dapat dibatalkan.',
     changed:
-      'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Draf Anda belum disimpan.',
+      'Aturan ini diubah atau dihapus saat Anda mengeditnya. Muat ulang sebelum menyimpan. Perubahan Anda belum disimpan.',
     duplicate: 'Pengenal ini sudah dipakai. Gunakan pengenal lain.',
   },
   permissionCheck: {
@@ -201,14 +201,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Periksa apa yang dapat dilakukan anggota atau kunci API, dan apakah konfigurasi izin sudah konsisten.',
     user: 'Pengguna',
     searchUser: 'Cari pengguna menurut nama atau email',
-    noUsers: 'Tidak ada pengguna yang cocok.',
+    noUsers: 'Tidak ada pengguna yang cocok',
     changeUser: 'Pilih pengguna lain',
     pickUser: 'Pilih pengguna untuk melihat izinnya.',
     mode: 'Yang diperiksa',
     all: 'Semua izin',
     one: 'Periksa satu halaman atau tindakan',
     roles: 'Peran',
-    noRoles: 'Pengguna ini tidak memiliki peran.',
+    noRoles: 'Pengguna ini tidak memiliki peran',
     unrestricted:
       'Pengguna ini memiliki peran tanpa batas: semua pemeriksaan lolos.',
     withinScope: 'Dalam cakupan data',
@@ -232,7 +232,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       sharingRules: 'Aturan berbagi menambah',
       restrictionRules: 'Aturan pembatasan membatasi',
     },
-    noRules: 'Tidak ada aturan yang berlaku.',
+    noRules: 'Tidak ada aturan yang berlaku',
     notInstalled: 'Tidak terpasang di aplikasi ini.',
     view: 'Yang ditampilkan',
     checkAccess: 'Periksa akses',
@@ -263,7 +263,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       keyExpired: 'Kunci sudah kedaluwarsa.',
       keyScope: 'Kunci tidak mencakup tindakan ini.',
       unknown: 'Objek ini tidak lagi mendeklarasikan tindakan ini.',
-      other: 'Ditolak. Alasannya tercantum di tampilan debug tingkat rendah.',
+      other: 'Ditolak. Alasannya tercantum di tampilan debug teknis.',
     },
     layer: {
       role: 'Cakupan peran:',
@@ -297,9 +297,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Halaman dapat dibuka, tetapi isinya tidak boleh dilihat, jadi tampil kosong.',
     },
     lowLevel: {
-      title: 'Tampilan debug tingkat rendah',
+      title: 'Tampilan debug teknis',
       hint: 'Tabel data yang mendasarinya dan kondisi yang diterapkan lapisan basis data, untuk tim teknis.',
-      none: 'Tidak ada tabel data yang terdaftar.',
+      none: 'Tidak ada tabel data yang terdaftar',
       unrestricted: 'peran tanpa batas',
       everything: 'semua catatan dan bidang',
     },
@@ -318,7 +318,29 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitled: 'Halaman yang dinamai dengan path',
       untitledHint:
         'Rute halaman ini tidak memiliki judul, jadi editor peran menampilkan path-nya. Beri rute judul navigasi atau breadcrumb.',
-      none: 'Tidak ada temuan.',
+      none: 'Tidak ada temuan',
+      problems: {
+        unknownAction: 'Aplikasi tidak lagi mendeklarasikan tindakan ini.',
+        invalidPolicy:
+          'Pengaturan yang tersimpan tidak lagi sesuai dengan tindakan ini.',
+        invalidWriteGrant:
+          'Izin ini memuat kolom atau relasi yang tidak dapat ditulis.',
+      },
+    },
+    reasons: {
+      granted: '{{source}} mengizinkan {{target}}.',
+      unrestricted: 'Akses tanpa batas mengizinkan {{target}}.',
+      noGrant: 'Tidak ada izin yang mengizinkan {{target}}.',
+      grantInvalid:
+        '{{source}} memberikan {{target}}, tetapi izinnya tidak berlaku lagi.',
+      fieldNotAllowed:
+        'Ada kolom masukan, keluaran, filter, urutan, atau pengelompokan yang tidak diizinkan.',
+      unknownField: '{{target}} meminta kolom yang tidak terdaftar.',
+      noRecordAccess: 'Tidak ada cakupan data yang mengizinkan tindakan ini.',
+      emptyRecordAccess: 'Cakupan data tidak memuat catatan apa pun.',
+      databaseUnavailable:
+        'Izin basis data terpasang tanpa koneksi basis data.',
+      userRequired: 'Cakupan data bergantung pada pengguna yang sudah masuk.',
     },
   },
   ruleSubjects: {
@@ -331,7 +353,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Pilih untuk siapa aturan ini berlaku: pengguna, peran, atau jenis grup lain.',
     subjectType: 'Jenis',
     searchSubjects: 'Cari',
-    noSubjects: 'Tidak ada yang cocok.',
+    noSubjects: 'Tidak ada yang cocok',
     add: 'Tambah',
     addNamed: 'Tambah {{name}}',
     added: 'Ditambahkan',
@@ -393,7 +415,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     configure: 'Kondisi',
     title: 'Atur filter catatan',
     description:
-      'Terapkan kondisi ke draf peran, lalu simpan peran agar berlaku.',
+      'Terapkan kondisi ke peran ini, lalu simpan peran agar berlaku.',
     all: 'Penuhi semua kondisi',
     any: 'Penuhi salah satu kondisi',
     field: 'Bidang',
@@ -449,7 +471,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     extensionRisky: 'Risiko tinggi: {{count}}',
     title: 'Tinjau perubahan',
     description_one:
-      'Periksa perubahan ini sebelum menyimpan. Anggota tidak dicantumkan: penambahan atau pengeluaran anggota langsung berlaku.',
+      'Periksa {{count}} perubahan ini sebelum menyimpan. Anggota tidak dicantumkan: penambahan atau pengeluaran anggota langsung berlaku.',
     description_other:
       'Periksa {{count}} perubahan ini sebelum menyimpan. Anggota tidak dicantumkan: penambahan atau pengeluaran anggota langsung berlaku.',
     highRisk_one:
@@ -492,7 +514,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Izin yang hanya diberikan peran ini langsung hilang; perubahan izin yang belum disimpan tidak terpengaruh.',
     checkPermissions: 'Periksa izin',
     tab: 'Anggota',
-    empty: 'Belum ada yang memiliki peran ini.',
+    empty: 'Belum ada yang memiliki peran ini',
     member: 'Anggota',
     type: 'Jenis',
     add: 'Tambah anggota',
@@ -551,7 +573,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Semua tindakan pada {{object}}',
     selectGroup: 'Semua tindakan di {{group}}',
     selectAll: 'Semua tindakan',
-    quickAllHint: 'Mengaktifkan semua tindakan kecuali yang berisiko tinggi',
+    quickAllHint:
+      'Mengaktifkan tindakan yang dapat diatur sekaligus. Tindakan yang sensitif, berisiko tinggi, atau dikelola aplikasi tidak berubah.',
     sameAsViewShort: 'Sama dengan lihat',
     objectsHint:
       'Mencentang halaman akan mengaktifkan tindakan yang digunakannya, dan perubahan langsung berlaku. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat”.',
@@ -604,14 +627,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     sensitive: 'Sensitif',
     highRisk: 'Risiko tinggi',
     settingsPageColumn: 'Modul',
-    settingsEntryColumn: 'Masuk halaman',
+    settingsEntryColumn: 'Buka halaman',
     settingsActionsColumn: 'Tindakan',
-    enterPage: 'Masuk halaman',
+    enterPage: 'Buka halaman',
     searchSettings: 'Cari halaman pengaturan atau tindakan',
     settingsVisible:
       'Halaman Pengaturan sistem yang terlihat oleh peran ini: {{pages}}.',
     settingsNoneVisible:
-      'Peran ini tidak melihat halaman Pengaturan sistem apa pun. Aktifkan “Masuk halaman” untuk menampilkannya.',
+      'Peran ini tidak melihat halaman Pengaturan sistem apa pun. Aktifkan “Buka halaman” untuk menampilkannya.',
     publicPage: 'Semua orang',
     searchPages: 'Cari halaman',
     onlyChecked: 'Hanya yang dicentang',

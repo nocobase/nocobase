@@ -28,7 +28,7 @@ const viVN: NotificationServerResource = {
     settingRequired: 'Hãy điền “{{field}}”.',
     channelEntryTaken: 'Đã có dịch vụ gửi tên “{{name}}”. Hãy chọn tên khác.',
     channelEntryInUse:
-      '“{{entry}}” vẫn được dùng bởi {{users}}, nên không thể xóa kênh. Hãy chuyển chúng sang dịch vụ gửi khác trước.',
+      '“{{entry}}” vẫn được dùng bởi {{users}}, nên không thể xóa kênh. Hãy chuyển các mục này sang dịch vụ gửi khác trước.',
     channelNameTaken: 'Đã có kênh tên “{{name}}”.',
     channelNotDeletable:
       'Kênh “{{name}}” đến từ config.yml hoặc mã ứng dụng nên chỉ có thể tắt.',
@@ -46,7 +46,7 @@ const viVN: NotificationServerResource = {
   },
   test: {
     title: 'Thông báo thử',
-    body: 'Đây là thông báo thử từ Cài đặt › Thông báo cho kênh “{{channel}}”.',
+    body: 'Đây là thông báo thử từ Cài đặt hệ thống › Thông báo cho kênh “{{channel}}”.',
   },
   authorization: {
     section: 'Tin nhắn',
@@ -77,7 +77,7 @@ const viVN: NotificationServerResource = {
       attemptsUnit: 'lần',
       retryInterval: 'Khoảng cách giữa các lần thử',
       secondsUnit: 'giây',
-      jobs: 'Hàng đợi công việc',
+      jobs: 'Hàng đợi tác vụ',
       rateLimits: {
         channelTest: 'Gửi thử kênh',
         deliveryRetry: 'Gửi lại',

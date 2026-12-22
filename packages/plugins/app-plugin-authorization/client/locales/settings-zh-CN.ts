@@ -292,6 +292,23 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitledHint:
         '这些页面的路由没有标题，角色编辑器只能显示其路径。请为路由设置导航或面包屑标题。',
       none: '未发现问题。',
+      problems: {
+        unknownAction: '应用已不再声明此操作。',
+        invalidPolicy: '保存的设置已不适用于此操作。',
+        invalidWriteGrant: '其中包含不能写入的字段或关联。',
+      },
+    },
+    reasons: {
+      granted: '{{source}} 允许 {{target}}。',
+      unrestricted: '不受限的访问权限允许 {{target}}。',
+      noGrant: '没有授权允许 {{target}}。',
+      grantInvalid: '{{source}} 授予了 {{target}}，但该授权已失效。',
+      fieldNotAllowed: '有不允许使用的输入、输出、筛选、排序或分组字段。',
+      unknownField: '{{target}} 请求了未注册的字段。',
+      noRecordAccess: '没有数据范围允许此操作。',
+      emptyRecordAccess: '数据范围内没有任何记录。',
+      databaseUnavailable: '数据库权限已安装，但没有数据库连接。',
+      userRequired: '数据范围取决于已登录的用户。',
     },
   },
   ruleSubjects: {
@@ -414,7 +431,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     extensionRisky: '高危 {{count}} 项',
     title: '检查修改',
     description_one:
-      '保存前确认这处修改。成员不在此列：添加或移除成员会立即生效。',
+      '保存前确认这 {{count}} 处修改。成员不在此列：添加或移除成员会立即生效。',
     description_other:
       '保存前确认这 {{count}} 处修改。成员不在此列：添加或移除成员会立即生效。',
     highRisk_one:
@@ -512,7 +529,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}的全部操作',
     selectGroup: '{{group}}中的全部操作',
     selectAll: '全部操作',
-    quickAllHint: '开启除高危以外的全部操作',
+    quickAllHint:
+      '开启可批量设置的操作；敏感、高危和由应用管理的操作保持不变。',
     sameAsViewShort: '同查看',
     objectsHint:
       '选择页面会启用相关操作，修改立即生效。点击标签调整数据范围，虚线表示沿用查看范围。',

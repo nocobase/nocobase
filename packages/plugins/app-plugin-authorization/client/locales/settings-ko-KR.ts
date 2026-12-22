@@ -26,7 +26,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     '이 기능은 기본 접근 범위에 따라 모든 레코드에 접근할 수 있습니다. 역할의 범위를 좁혀도 접근이 줄어들지 않습니다.',
   dataRulesDescription:
     '기본 접근 범위, 역할 범위, 공유 범위를 합친 다음 제한된 레코드를 제외합니다. 기능을 사용하려면 해당 권한이 따로 필요합니다.',
-  noDataRules: '이 애플리케이션에는 데이터 규칙이 설치되어 있지 않습니다.',
+  noDataRules: '이 애플리케이션에는 데이터 규칙이 설치되어 있지 않습니다',
   listChanged: '목록이 변경되었습니다. 다시 시도해 주세요.',
   defaultAccess: {
     title: '기본 접근 범위',
@@ -65,13 +65,13 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     retained: '기존 설정 유지',
     search: '업무 대상 또는 식별자 검색',
     noResources:
-      '모든 업무 대상에 이미 기본 규칙이 있거나, 설정할 수 있는 업무 대상이 없습니다.',
+      '모든 업무 대상에 이미 기본 접근 범위가 설정되어 있거나, 설정할 수 있는 업무 대상이 없습니다.',
     unsupported:
       '이 규칙에는 현재 플러그인에서 지원하지 않는 설정이 있습니다. 설정은 그대로 유지되며 읽기 전용으로 표시됩니다.',
     changed:
       '편집하는 동안 이 규칙이 변경되었거나 삭제되었습니다. 규칙을 다시 불러온 후 저장해 주세요. 편집 중인 내용은 저장되지 않았습니다.',
     duplicate:
-      '이 식별자 또는 업무 대상에는 이미 기본 규칙이 있습니다. 다른 식별자를 사용하거나 기존 규칙을 편집해 주세요.',
+      '이 식별자 또는 업무 대상에는 이미 기본 접근 범위가 있습니다. 다른 식별자를 사용하거나 기존 설정을 편집해 주세요.',
     invalid:
       '설정이 올바르지 않습니다. 업무 대상, 기능, 데이터 범위를 확인해 주세요.',
     keyRequired:
@@ -107,7 +107,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: '사용자, 역할, 그룹 중 하나 이상을 선택해 주세요.',
     reason: '사유(선택 사항)',
     reasonPlaceholder: '이 레코드가 필요한 이유',
-    noResources: '공유할 수 있는 업무 대상이 없습니다.',
+    noResources: '공유할 수 있는 업무 대상이 없습니다',
     saved: '“{{name}}” 공유 규칙을 저장했습니다',
     deleted: '“{{name}}” 공유 규칙을 삭제했습니다',
     deleteTitle: '“{{name}}” 공유 규칙을 삭제하시겠습니까?',
@@ -138,7 +138,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: '사용자, 역할, 그룹 중 하나 이상을 선택해 주세요.',
     reason: '사유(선택 사항)',
     reasonPlaceholder: '접근을 제한하는 이유',
-    noResources: '제한할 수 있는 업무 대상이 없습니다.',
+    noResources: '제한할 수 있는 업무 대상이 없습니다',
     saved: '“{{name}}” 제한 규칙을 저장했습니다',
     deleted: '“{{name}}” 제한 규칙을 삭제했습니다',
     deleteTitle: '“{{name}}” 제한 규칙을 삭제하시겠습니까?',
@@ -196,14 +196,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '구성원이나 API 키의 실제 권한을 확인하고, 권한 설정에 문제가 없는지 점검합니다.',
     user: '사용자',
     searchUser: '이름 또는 이메일로 사용자 검색',
-    noUsers: '일치하는 사용자가 없습니다.',
+    noUsers: '일치하는 사용자가 없습니다',
     changeUser: '다른 사용자 선택',
     pickUser: '권한을 확인할 사용자를 선택하세요.',
     mode: '확인할 내용',
     all: '전체 권한',
     one: '페이지 또는 기능 하나만 확인',
     roles: '역할',
-    noRoles: '이 사용자에게 할당된 역할이 없습니다.',
+    noRoles: '이 사용자에게 할당된 역할이 없습니다',
     unrestricted:
       '이 사용자에게는 제한 없는 역할이 있어 모든 권한이 허용됩니다.',
     withinScope: '데이터 범위 내',
@@ -226,7 +226,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       sharingRules: '공유 규칙으로 추가',
       restrictionRules: '제한 규칙으로 제한',
     },
-    noRules: '적용되는 규칙이 없습니다.',
+    noRules: '적용되는 규칙이 없습니다',
     notInstalled: '이 애플리케이션에 설치되어 있지 않습니다.',
     view: '보기 방식',
     checkAccess: '접근 권한 확인',
@@ -257,8 +257,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       keyExpired: '만료된 키입니다.',
       keyScope: '키에 이 기능이 포함되어 있지 않습니다.',
       unknown: '이 항목에서 더 이상 제공하지 않는 기능입니다.',
-      other:
-        '거부되었습니다. 이유는 하위 수준 디버그 보기에서 확인할 수 있습니다.',
+      other: '거부되었습니다. 이유는 상세 디버그 보기에서 확인할 수 있습니다.',
     },
     layer: {
       role: '역할 범위:',
@@ -293,9 +292,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         '페이지는 열 수 있지만 목록 데이터를 볼 권한이 없어 빈 페이지가 표시됩니다.',
     },
     lowLevel: {
-      title: '하위 수준 디버그 보기',
+      title: '상세 디버그 보기',
       hint: '데이터베이스에서 실제로 적용되는 데이터 테이블과 조건입니다. 엔지니어용 정보입니다.',
-      none: '등록된 데이터 테이블이 없습니다.',
+      none: '등록된 데이터 테이블이 없습니다',
       unrestricted: '제한 없는 역할',
       everything: '모든 레코드와 필드',
     },
@@ -314,7 +313,27 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitled: '경로로 표시되는 페이지',
       untitledHint:
         '라우트에 제목이 없어 역할 편집기에 경로가 표시되는 페이지입니다. 라우트에 내비게이션 또는 이동 경로 제목을 지정하세요.',
-      none: '발견된 문제가 없습니다.',
+      none: '발견된 문제가 없습니다',
+      problems: {
+        unknownAction: '애플리케이션에서 더 이상 제공하지 않는 기능입니다.',
+        invalidPolicy: '저장된 설정이 이 기능과 더 이상 맞지 않습니다.',
+        invalidWriteGrant: '쓸 수 없는 필드나 관계가 포함되어 있습니다.',
+      },
+    },
+    reasons: {
+      granted: '{{source}}에서 {{target}} 권한을 허용합니다.',
+      unrestricted: '제한 없는 권한이 있어 {{target}} 권한이 허용됩니다.',
+      noGrant: '{{target}} 권한을 허용하는 항목이 없습니다.',
+      grantInvalid:
+        '{{source}}에서 {{target}} 권한을 부여했지만 더 이상 유효하지 않습니다.',
+      fieldNotAllowed:
+        '입력, 출력, 필터링, 정렬 또는 그룹화에 허용되지 않는 필드가 있습니다.',
+      unknownField: '{{target}} 요청에 등록되지 않은 필드가 있습니다.',
+      noRecordAccess: '이 기능을 허용하는 데이터 범위가 없습니다.',
+      emptyRecordAccess: '데이터 범위에 해당하는 레코드가 없습니다.',
+      databaseUnavailable:
+        '데이터베이스 권한은 설치되었지만 데이터베이스 연결이 없습니다.',
+      userRequired: '데이터 범위를 판단하려면 로그인한 사용자가 필요합니다.',
     },
   },
   ruleSubjects: {
@@ -327,7 +346,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '규칙을 적용할 사용자, 역할 또는 다른 그룹을 선택하세요.',
     subjectType: '유형',
     searchSubjects: '검색',
-    noSubjects: '일치하는 항목이 없습니다.',
+    noSubjects: '일치하는 항목이 없습니다',
     add: '추가',
     addNamed: '{{name}} 추가',
     added: '추가됨',
@@ -383,7 +402,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   menuPages: '메뉴 페이지',
   otherPages: '기타 페이지',
   permissionReadOnlyHint: '읽기 전용 권한입니다.',
-  noRecordScope: '기본 규칙 사용',
+  noRecordScope: '기본 접근 범위 사용',
   permissionFilter: {
     limit: '조건은 최대 20개까지 추가할 수 있습니다',
     configure: '조건',
@@ -431,7 +450,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   openPage: '접근 허용',
   escalation: {
     roles:
-      '역할을 만들거나 변경할 수 있는 사람은 자신의 역할을 포함한 모든 역할에 어떤 권한이든 부여할 수 있습니다. 서버는 이를 본인이 가진 권한으로 제한하지 않으므로, 신뢰할 수 있는 관리자에게만 부여하세요.',
+      '역할을 만들거나 변경할 수 있는 사용자는 자신의 역할을 포함한 모든 역할에 어떤 권한이든 부여할 수 있습니다. 서버는 이를 본인이 가진 권한으로 제한하지 않으므로, 신뢰할 수 있는 관리자에게만 부여하세요.',
     users:
       '역할을 할당하면 사용자는 관리자 역할을 포함해 해당 역할의 모든 권한을 갖게 됩니다. 신뢰할 수 있는 관리자에게만 부여하세요.',
     deleteUsers:
@@ -443,7 +462,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     extensionRisky: '고위험: {{count}}',
     title: '변경 사항 검토',
     description_one:
-      '저장하기 전에 변경 사항을 확인하세요. 구성원 추가와 제거는 즉시 적용되므로 여기에 표시되지 않습니다.',
+      '저장하기 전에 변경 사항 {{count}}개를 확인하세요. 구성원 추가와 제거는 즉시 적용되므로 여기에 표시되지 않습니다.',
     description_other:
       '저장하기 전에 변경 사항 {{count}}개를 확인하세요. 구성원 추가와 제거는 즉시 적용되므로 여기에 표시되지 않습니다.',
     highRisk_one:
@@ -544,7 +563,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}의 모든 기능',
     selectGroup: '{{group}}의 모든 기능',
     selectAll: '모든 기능',
-    quickAllHint: '고위험 기능을 제외한 모든 기능을 켭니다',
+    quickAllHint:
+      '일괄 설정할 수 있는 기능을 켭니다. 주의 기능, 고위험 기능, 애플리케이션에서 관리하는 기능은 변경되지 않습니다.',
     sameAsViewShort: '보기와 동일',
     objectsHint:
       '페이지를 선택하면 해당 페이지에서 사용하는 기능이 켜지며 변경 사항은 즉시 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따릅니다.',
@@ -584,9 +604,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     noticeManagedRequirement_other:
       '필요한 {{actions}} 기능은 애플리케이션에서 관리하므로 여기에서 켤 수 없습니다.',
     noticeManagedDependent_one:
-      '끈 기능이 없습니다. 애플리케이션에서 관리하는 {{actions}} 기능에 필요합니다.',
+      '이 기능은 끌 수 없습니다. 애플리케이션에서 관리하는 {{actions}} 기능에 필요합니다.',
     noticeManagedDependent_other:
-      '끈 기능이 없습니다. 애플리케이션에서 관리하는 {{actions}} 기능에 필요합니다.',
+      '이 기능은 끌 수 없습니다. 애플리케이션에서 관리하는 {{actions}} 기능에 필요합니다.',
     opensEmpty: '빈 페이지로 열림',
     defaultsAdded: '{{actions}} 기능도 기본 범위로 함께 허용했습니다.',
     adjustOperations: '기능 조정',
@@ -594,7 +614,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     notOnPage: '사용하는 페이지 없음',
     missingPage:
       '이 역할이 열 수 없는 페이지: {{pages}}. 이 기능은 다른 페이지나 API로만 사용할 수 있습니다.',
-    sensitive: '민감',
+    sensitive: '주의',
     highRisk: '고위험',
     settingsPageColumn: '모듈',
     settingsEntryColumn: '페이지 열기',
@@ -617,7 +637,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     quoted: '“{{text}}”',
     filterAll: '전체',
     filterEnabled: '켜짐',
-    filterRisky: '고위험/민감',
+    filterRisky: '고위험/주의',
     filterWarnings: '경고',
     searchTab: '이 탭에서 검색',
     undo: '실행 취소',

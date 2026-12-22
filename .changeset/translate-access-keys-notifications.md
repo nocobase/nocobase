@@ -1,11 +1,15 @@
 ---
+"@nocobase/authorization": patch
 "@nocobase/app-plugin-authorization": patch
 "@nocobase/app-plugin-authz-default-access": patch
 "@nocobase/app-plugin-authz-restriction-rules": patch
 "@nocobase/app-plugin-authz-sharing-rules": patch
 "@nocobase/app-plugin-api-keys": patch
 "@nocobase/app-plugin-notification": patch
+"@nocobase/app-plugin-notification-in-app": patch
+"@nocobase/app-plugin-notification-providers": patch
+"@nocobase/app-plugin-notification-web-push": patch
 "@nocobase/app-skills": patch
 ---
 
-Translate the Roles & permissions, API keys and Notifications pages in full into all twelve languages, and revise the Japanese, Korean and Russian wording. Reminders about idle and expiring API keys now arrive in the recipient's own language. The breadcrumbs of the data rule pages now match the names of their tabs. The plugin development Skill gains a translation guide with a glossary and tone rules for each language.
+Translate the Roles & permissions, API keys and Notifications pages in full into all twelve languages, including the inbox, browser push and channel setup, and revise the Japanese, Korean and Russian wording. The dialog for rotating a personal key now says that its lifetime starts over and may be shorter, and the hint of the bulk permission buttons says that sensitive and app-managed operations are left as they are. Delivery errors and the reasons in Permission check are shown in the reader's language. Reminders about idle and expiring API keys now arrive in the recipient's own language. The breadcrumbs of the data rule pages now match the names of their tabs. The plugin development Skill gains a translation guide with a glossary and tone rules for each language.

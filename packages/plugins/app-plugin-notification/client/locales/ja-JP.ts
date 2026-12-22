@@ -9,7 +9,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     addHint:
       '通知テンプレートは、その業務イベントを担当するプラグインがコードで追加します。追加するには、次のプロンプトを開発エージェントに渡してください。',
     agentPrompt:
-      'この NocoBase アプリケーションに通知テンプレートを追加してください。まず {{skill}} Skill、特に {{reference}} を読んでください。\n\n業務イベントを担当するプラグインのサーバー側 service provider で、{{boot}} の中で {{module}} から {{registry}} を解決し、{{register}} を次の内容で呼び出します：{{id}} のような変わることのない id、contributor（パッケージ名）と contributorLabel、category・name・trigger・recipients・businessRule、locales と languagePolicy、説明付きの variables、{{policies}} のようなチャネルポリシー、副作用のない {{content}} ビルダー、架空のデータによる sample。{{register}} が返す解除コールバックを保持し、{{shutdown}} で呼び出してください。\n\n管理者向けの文言はすべて {{text}} の形で書き、defaultValue は英語にして、プラグインが対応するすべての言語のクライアントロケールファイルにキーを追加してください。\n\n業務コードから {{service}} を通じて送信します：{{notify}}。同じイベントが繰り返されても通知が一度だけ送られるよう、idempotencyKey は業務イベントから生成してください。\n\nプラグインの既存のサーバーテストと同じ場所に、テンプレートを登録して通知するテストを追加し、プラグインの lint・typecheck・test を実行してから、変更したファイルの一覧と、テンプレートが表示される場所（システム設定 › 通知 › 通知テンプレート）を報告してください。',
+      'この NocoBase アプリケーションに通知テンプレートを追加してください。まず {{skill}} Skill、特に {{reference}} を読んでください。\n\n業務イベントを担当するプラグインのサーバー側 service provider で、{{boot}} の中で {{module}} から {{registry}} を解決し、{{register}} を次の内容で呼び出します：{{id}} のような固定の id、contributor（パッケージ名）と contributorLabel、category・name・trigger・recipients・businessRule、locales と languagePolicy、説明付きの variables、{{policies}} のようなチャネルポリシー、副作用のない {{content}} ビルダー、架空のデータによる sample。{{register}} が返す解除コールバックを保持し、{{shutdown}} で呼び出してください。\n\n管理者向けの文言はすべて {{text}} の形で書き、defaultValue は英語にして、プラグインが対応するすべての言語のクライアントロケールファイルにキーを追加してください。\n\n業務コードから {{service}} を通じて送信します：{{notify}}。同じイベントが繰り返されても通知が一度だけ送られるよう、idempotencyKey は業務イベントから生成してください。\n\nプラグインの既存のサーバーテストと同じ場所に、テンプレートを登録して通知するテストを追加し、プラグインの lint・typecheck・test を実行してから、変更したファイルの一覧と、テンプレートが表示される場所（システム設定 › 通知 › 通知テンプレート）を報告してください。',
     messageTitle: 'タイトル',
     messageBody: '本文',
     save: '保存',
@@ -224,9 +224,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     runtime: {
       requests: '回数',
-      requestsPer: '回 /',
+      requestsPer_one: '回 /',
+      requestsPer_other: '回 /',
       window: '期間',
-      seconds: '秒',
+      seconds_one: '秒',
+      seconds_other: '秒',
       saved: '実行設定を保存しました',
       saveFailed: '設定を保存できませんでした。',
       readonly: {
@@ -238,6 +240,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       generated:
         '新しいキーを入力しました。保存すると、すべてのブラウザーでプッシュ通知をもう一度オンにする必要があります。',
       locked: 'デプロイ設定で変更が禁止されています。',
+      attempts_one: '回',
+      attempts_other: '回',
     },
   },
   channels: {
@@ -452,6 +456,21 @@ const jaJP: LocaleResource<typeof enUS> = {
     recipientLabel: '受信者：',
     retried: '配信を再送信しました',
     total: '合計{{count}}件',
+    errors: {
+      authentication: '認証に失敗しました',
+      channel: 'チャネルを利用できません',
+      configuration: 'チャネルの設定が正しくありません',
+      content: 'メッセージの内容が拒否されました',
+      interrupted: '処理が中断されたため、配信結果は不明です',
+      network: 'ネットワークエラー',
+      provider: 'プロバイダーを利用できません',
+      providerTimeout: '応答がタイムアウトしたため、配信結果は不明です',
+      rateLimit: 'プロバイダーの送信頻度の上限に達しました',
+      recipient: '宛先が拒否されました',
+      storage: 'ストレージエラー',
+      timeout: 'リクエストがタイムアウトしました',
+      unknown: '配信に失敗しました',
+    },
   },
   preferences: {
     title: '通知',
@@ -469,7 +488,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     notification: '通知',
     required: '常に送信',
     requiredHint:
-      '「常に送信」と表示されたチャネルは、通知のポリシーで決められているため、オフにできません。',
+      '「常に送信」と表示されたチャネルは、通知ポリシーで必須となっているため、オフにできません。',
     notSent: 'このチャネルでは送信されません',
     empty: '受信方法を選べる通知はまだありません',
     emptyHint:

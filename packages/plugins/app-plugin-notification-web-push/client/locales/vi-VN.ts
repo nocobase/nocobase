@@ -4,25 +4,25 @@ import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   'push.deviceCount': 'Đã đăng ký: {{total}} · Đang bật: {{active}}',
-  'push.active': 'Enabled',
-  'push.paused': 'Paused',
-  'push.pause': 'Pause',
-  'push.resume': 'Resume',
-  'push.title': 'Thông báo đẩy',
+  'push.active': 'Đang bật',
+  'push.paused': 'Đã tạm dừng',
+  'push.pause': 'Tạm dừng',
+  'push.resume': 'Tiếp tục',
+  'push.title': 'Thiết bị nhận thông báo đẩy',
   'push.name': 'Tên thiết bị',
-  'push.empty': 'Không có thiết bị đăng ký',
+  'push.empty': 'Chưa có thiết bị nào được đăng ký',
   'push.unavailable':
-    'Tính năng đẩy không được định cấu hình. Yêu cầu quản trị viên định cấu hình VAPID và khóa bí mật.',
+    'Chưa cấu hình thông báo đẩy. Hãy nhờ quản trị viên cấu hình VAPID và khóa mã hóa dữ liệu bí mật.',
   'push.current': 'Thiết bị này',
-  'push.more': 'Hành động của thiết bị',
-  'push.remove': 'Loại bỏ',
-  'push.removeTitle': 'Xóa thiết bị “{{name}}”?',
+  'push.more': 'Thao tác với thiết bị',
+  'push.remove': 'Gỡ bỏ',
+  'push.removeTitle': 'Gỡ bỏ thiết bị “{{name}}”?',
   'push.removeHint':
     'Thiết bị này sẽ ngừng nhận thông báo đẩy. Bạn có thể đăng ký lại từ thiết bị đó.',
   'push.cancel': 'Hủy',
   'push.saved': 'Đã lưu cài đặt thiết bị',
-  'push.saving': 'Lưu cài đặt thiết bị',
-  'push.testSent': 'Dịch vụ push đã chấp nhận thông báo thử.',
+  'push.saving': 'Đang lưu cài đặt thiết bị',
+  'push.testSent': 'Dịch vụ push đã chấp nhận thông báo thử',
   'push.invalid':
     'Trình duyệt trả về thông tin đăng ký không hợp lệ. Hãy thử đăng ký lại.',
   'push.endpoint': 'Máy chủ không hỗ trợ dịch vụ push của trình duyệt này.',
@@ -45,25 +45,25 @@ const viVN: LocaleResource<typeof enUS> = {
     'Dịch vụ push không thể chấp nhận thông báo thử. Hãy thử lại sau.',
   'push.deviceLimit':
     'Bạn đã đạt số thiết bị tối đa. Hãy gỡ một thiết bị không còn dùng rồi thử lại.',
-  'push.failed': 'Không thể cập nhật thông báo đẩy. Vui lòng thử lại.',
-  'push.loadingFailed': 'Không thể tải thiết bị. Vui lòng thử lại.',
+  'push.failed': 'Không thể cập nhật thông báo đẩy. Hãy thử lại.',
+  'push.loadingFailed': 'Không thể tải thiết bị. Hãy thử lại.',
   'push.retry': 'Thử lại',
   'push.description':
-    'Bật thông báo đẩy riêng trên từng thiết bị cần nhận. Sau khi bật, bạn vẫn nhận được nhắc nhở khi ứng dụng đã đóng.',
+    'Bật thông báo đẩy riêng trên từng thiết bị cần nhận. Sau khi bật, bạn vẫn nhận được thông báo khi ứng dụng đã đóng.',
   'push.subscribe': 'Bật thông báo đẩy trên thiết bị này',
   'push.test': 'Gửi thử',
   'push.emptyHint':
     'Bật thiết bị này ở trên, hoặc mở trang này trên thiết bị khác để bật ở đó.',
   'push.nameHint': 'Để trống tên sẽ dùng tên trình duyệt và hệ điều hành.',
-  'push.subscribed': 'Đã bật thông báo đẩy trên thiết bị này.',
-  'push.removed': 'Đã xóa thiết bị',
+  'push.subscribed': 'Đã bật thông báo đẩy trên thiết bị này',
+  'push.removed': 'Đã gỡ bỏ thiết bị',
   'push.subscribedAt': 'Đăng ký ngày {{date}}',
   'push.emptyBlocked':
     'Sau khi cho phép thông báo, bạn có thể bật thông báo đẩy trên thiết bị này.',
   'push.recheck': 'Kiểm tra lại',
   'push.blocked.unconfigured.title': 'Chưa cấu hình thông báo đẩy',
   'push.blocked.unconfigured.hint':
-    'Hãy nhờ quản trị viên cấu hình kênh thông báo đẩy trình duyệt (VAPID và khóa) trong config.yml.',
+    'Hãy nhờ quản trị viên cấu hình kênh thông báo đẩy trình duyệt (VAPID và khóa mã hóa dữ liệu bí mật) trong config.yml.',
   'push.blocked.unsupported.title':
     'Trình duyệt này không nhận được thông báo đẩy',
   'push.blocked.unsupported.hint':
@@ -77,7 +77,7 @@ const viVN: LocaleResource<typeof enUS> = {
   'push.status.unavailable': 'Không khả dụng',
   'push.status.unavailableDetail': 'Quản trị viên chưa cấu hình thông báo đẩy',
   'push.status.denied': 'Trình duyệt này đang chặn thông báo',
-  'push.status.unsupported': 'Trình duyệt này không hỗ trợ đẩy',
+  'push.status.unsupported': 'Trình duyệt này không hỗ trợ thông báo đẩy',
   'push.status.otherDevices': 'Các thiết bị khác vẫn nhận được',
   'push.status.active': 'Thiết bị đang bật: {{n}}',
   'push.status.none': 'Chưa có thiết bị nào bật',

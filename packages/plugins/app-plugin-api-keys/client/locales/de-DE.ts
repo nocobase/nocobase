@@ -82,7 +82,7 @@ const deDE: LocaleResource<typeof enUS> = {
     revokeFailed: 'Der Schlüssel konnte nicht widerrufen werden.',
     rotateTitle: '„{{name}}“ rotieren?',
     rotateDescription:
-      'Der Schlüssel erhält einen neuen Wert, und der alte wird sofort ungültig. Name, Berechtigungen und Gültigkeitsdauer bleiben erhalten.',
+      'Der alte Wert wird sofort ungültig. Name und Berechtigungen bleiben erhalten. Die Gültigkeitsdauer beginnt von vorn und kann sich durch die aktuelle Obergrenze verkürzen.',
     rotateFailed: 'Der Schlüssel konnte nicht rotiert werden.',
     rotated: 'Neuer Wert für „{{name}}“',
   },
@@ -139,7 +139,7 @@ const deDE: LocaleResource<typeof enUS> = {
       expiryHint:
         'Rotieren Sie den Schlüssel, bevor er abläuft. Dienstkonto und Berechtigungen bleiben dabei erhalten.',
       dataRules:
-        'Datensätze sind entweder alle oder ausgewählte: Ein Systemschlüssel ist kein Mitglied, daher gibt es für ihn kein „Meine“ und keine anderen personenbezogenen Bereiche. Einschränkungsregeln gelten auch für ihn.',
+        'Für Datensätze stehen nur „Alle“ oder „Ausgewählte“ zur Auswahl: Ein Systemschlüssel ist kein Mitglied, daher gibt es für ihn weder „Eigene Datensätze“ noch andere personenbezogene Bereiche. Einschränkungsregeln gelten auch für ihn.',
     },
     created: {
       title: 'Systemschlüssel erstellt',
@@ -298,7 +298,7 @@ const deDE: LocaleResource<typeof enUS> = {
     systemIdentity: 'Systemschlüssel',
     search: 'Suchen',
     change: 'Ändern',
-    none: 'Nichts gefunden.',
+    none: 'Nichts gefunden',
     loadMore: 'Mehr laden ({{shown}} von {{total}})',
     loading: 'Wird geladen…',
   },
@@ -327,12 +327,15 @@ const deDE: LocaleResource<typeof enUS> = {
       'Deaktiviert: Für persönliche Schlüssel müssen Berechtigungen einzeln ausgewählt werden. Aktivieren Sie dafür unter „Systemeinstellungen → API-Schlüssel → Schlüsselregeln“ die Option „Mitglieder dürfen Schlüssel mit allen eigenen Berechtigungen erstellen“.',
     goToKeyRules: 'Zu den Schlüsselregeln',
     sameAsMeWarning:
-      'Mit einem Schlüssel, der dieselben Berechtigungen hat wie Sie, lässt sich Ihre Anmeldung übernehmen. Gelangt er in falsche Hände, ist Ihr Konto kompromittiert, und er erhält auch alle Berechtigungen, die Sie später bekommen. Verwenden Sie ihn nur in vertrauenswürdigen Skripten auf Ihrem eigenen Rechner.',
+      'Mit einem Schlüssel, der dieselben Berechtigungen hat wie Sie, kann sich jemand als Sie anmelden. Gelangt er in falsche Hände, ist Ihr Konto kompromittiert, und er erhält auch alle Berechtigungen, die Sie später bekommen. Verwenden Sie ihn nur in vertrauenswürdigen Skripten auf Ihrem eigenen Rechner.',
     expiry: 'Gültigkeitsdauer',
-    days: '{{count}} Tage',
+    days_one: '{{count}} Tag',
+    days_other: '{{count}} Tage',
     never: 'Unbegrenzt',
     neverDiscouraged: 'Eine unbegrenzte Gültigkeit wird nicht empfohlen.',
-    maxDays: 'Von der Administration sind höchstens {{count}} Tage erlaubt.',
+    maxDays_one: 'Von der Administration ist höchstens {{count}} Tag erlaubt.',
+    maxDays_other:
+      'Von der Administration sind höchstens {{count}} Tage erlaubt.',
     riskyTemplateTitle: 'Berechtigungen mit hohem Risiko aktivieren?',
     riskyTemplate:
       'Diese Vorlage aktiviert Aktionen mit hohem Risiko: {{actions}}. Gelangt der Schlüssel in falsche Hände, können sie in Ihrem Namen ausgeführt werden.',
@@ -352,7 +355,7 @@ const deDE: LocaleResource<typeof enUS> = {
     pickRecords: 'Auf bestimmte Datensätze begrenzen',
     moreRecords: 'Mehr anzeigen',
     searchRecords: 'Suchen',
-    noRecords: 'Keine auswählbaren Datensätze.',
+    noRecords: 'Keine auswählbaren Datensätze',
     useAll: 'Alle Datensätze',
     nothingSelected: 'Wählen Sie mindestens eine Berechtigung aus.',
     pickRequired: 'Wählen Sie die Datensätze für {{name}} aus.',

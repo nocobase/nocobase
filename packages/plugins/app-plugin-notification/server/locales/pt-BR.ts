@@ -50,7 +50,7 @@ const ptBR: NotificationServerResource = {
   },
   test: {
     title: 'Notificação de teste',
-    body: 'Este é um teste de Configurações › Notificações para o canal “{{channel}}”.',
+    body: 'Esta é uma notificação de teste de Configurações do sistema › Notificações para o canal “{{channel}}”.',
   },
   authorization: {
     section: 'Mensagens',

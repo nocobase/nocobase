@@ -3,51 +3,52 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
-  'push.deviceCount': '登録済み {{total}} 台 · 有効 {{active}} 台',
+  'push.deviceCount': '登録済み{{total}}台 · 有効{{active}}台',
   'push.active': '有効',
   'push.paused': '一時停止中',
   'push.pause': '一時停止',
   'push.resume': '再開',
-  'push.title': 'プッシュ通知',
+  'push.title': 'プッシュ通知を受け取るデバイス',
   'push.name': 'デバイス名',
-  'push.empty': '加入しているデバイスがありません',
+  'push.empty': '登録されているデバイスはありません',
   'push.unavailable':
-    'プッシュが設定されていません。管理者に VAPID と秘密キーの構成を依頼してください。',
+    'プッシュが設定されていません。管理者に VAPID とシークレット暗号化キーの設定を依頼してください。',
   'push.current': 'このデバイス',
-  'push.more': 'デバイスアクション',
+  'push.more': 'デバイスの操作',
   'push.remove': '削除',
-  'push.removeTitle': 'デバイス「{{name}}」を削除しますか?',
+  'push.removeTitle': 'デバイス「{{name}}」を削除しますか？',
   'push.removeHint':
-    'この端末はプッシュ通知の受信を停止します。そのデバイスから再度購読できます。',
+    'このデバイスにはプッシュ通知が届かなくなります。同じデバイスで、もう一度プッシュをオンにできます。',
   'push.cancel': 'キャンセル',
-  'push.saved': 'デバイス設定が保存されました',
-  'push.saving': 'デバイス設定の保存',
-  'push.testSent': 'プッシュサービスがテスト通知を受け付けました。',
+  'push.saved': 'デバイス設定を保存しました',
+  'push.saving': 'デバイス設定を保存中',
+  'push.testSent': 'プッシュサービスがテスト通知を受け付けました',
   'push.invalid':
-    'ブラウザーから無効な購読情報が返されました。再度購読してください。',
+    'ブラウザーから無効な登録情報が返されました。もう一度プッシュをオンにしてください。',
   'push.endpoint':
     'このブラウザーが利用するプッシュサービスには対応していません。',
   'push.owned':
-    'このブラウザーの購読は別のアカウントに属しています。元のアカウントで削除してから再度購読してください。',
+    'このブラウザーのプッシュは別のアカウントで登録されています。そのアカウントで削除してから、もう一度オンにしてください。',
   'push.browserFailed':
-    'ブラウザーでプッシュ通知を購読できませんでした。通知設定とネットワーク接続を確認してください。',
+    'ブラウザーでプッシュ通知を登録できませんでした。通知設定とネットワーク接続を確認してください。',
   'push.expired':
-    'この端末の購読は期限切れか削除済みです。端末から再度購読してください。',
+    'このデバイスの登録は期限切れか、削除されています。そのデバイスで、もう一度プッシュをオンにしてください。',
   'push.testPaused':
-    'この端末のプッシュ通知を再開してからテスト通知を送信してください。',
-  'push.testLimited': 'テスト通知を再送するには30秒お待ちください。',
+    'このデバイスのプッシュ通知を再開してから、テスト通知を送信してください。',
+  'push.testLimited': 'テスト通知を再送するには、30秒お待ちください。',
   'push.testNetwork':
     'サーバーからプッシュサービスに接続できません。管理者にネットワークと Web Push プロキシの確認を依頼してください。',
   'push.testGatewayAuth':
     'プッシュサービスがサーバーの認証情報を拒否しました。管理者に VAPID キーの確認を依頼してください。',
   'push.testGatewayLimited':
-    'プッシュサービスがリクエスト数を制限しています。時間をおいて再試行してください。',
+    'プッシュサービスがリクエスト数を制限しています。しばらくしてからもう一度お試しください。',
   'push.testGateway':
-    'プッシュサービスがテスト通知を受け付けられませんでした。時間をおいて再試行してください。',
+    'プッシュサービスがテスト通知を受け付けられませんでした。しばらくしてからもう一度お試しください。',
   'push.deviceLimit':
     '登録できるデバイスの上限に達しました。使わなくなったデバイスを削除してから、もう一度お試しください。',
-  'push.failed': 'プッシュ通知を更新できません。もう一度試してください。',
-  'push.loadingFailed': 'デバイスをロードできません。もう一度試してください。',
+  'push.failed': 'プッシュ通知を更新できませんでした。もう一度お試しください。',
+  'push.loadingFailed':
+    'デバイスを読み込めませんでした。もう一度お試しください。',
   'push.retry': '再試行',
   'push.description':
     'プッシュを受け取りたいデバイスごとにオンにします。オンにすると、アプリを閉じていても通知が届きます。',
@@ -58,13 +59,13 @@ const jaJP: LocaleResource<typeof enUS> = {
   'push.nameHint': '名前を空欄にするとブラウザーとシステムの名前を使います',
   'push.subscribed': 'このデバイスでプッシュをオンにしました',
   'push.removed': 'デバイスを削除しました',
-  'push.subscribedAt': '{{date}} に登録',
+  'push.subscribedAt': '{{date}}に登録',
   'push.emptyBlocked':
     '通知を許可すると、このデバイスでプッシュをオンにできます。',
   'push.recheck': '再確認',
   'push.blocked.unconfigured.title': 'プッシュが設定されていません',
   'push.blocked.unconfigured.hint':
-    '管理者に config.yml でブラウザープッシュのチャネル（VAPID と秘密鍵）を設定するよう依頼してください。',
+    '管理者に config.yml でブラウザープッシュのチャネル（VAPID とシークレット暗号化キー）を設定するよう依頼してください。',
   'push.blocked.unsupported.title': 'このブラウザーはプッシュを受信できません',
   'push.blocked.unsupported.hint':
     'プッシュには HTTPS と Web Push 対応ブラウザーが必要です。最新のブラウザーで HTTPS 経由でこのページを開いてください。',
@@ -79,7 +80,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   'push.status.denied': 'このブラウザーは通知をブロック中',
   'push.status.unsupported': 'このブラウザーはプッシュ非対応',
   'push.status.otherDevices': 'ほかのデバイスでは受信できます',
-  'push.status.active': '{{n}} 台のデバイスでオン',
+  'push.status.active': '{{n}}台のデバイスでオン',
   'push.status.none': 'オンのデバイスはまだありません',
   'push.status.thisDevice': 'このデバイスを含む',
   'push.status.notThisDevice': 'このデバイスはオフ',

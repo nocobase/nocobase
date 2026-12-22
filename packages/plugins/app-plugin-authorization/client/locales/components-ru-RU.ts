@@ -18,7 +18,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     hideColumn: 'Скрыть',
     view: 'Вид',
     toggleColumns: 'Столбцы',
-    selectedCount: 'Выбрано строк: {{selected}} из {{total}}.',
+    selectedCount: 'Выбрано строк: {{selected}} из {{total}}',
     rowsPerPage: 'Строк на странице',
     pageOf: 'Страница {{page}} из {{pageCount}}',
     firstPage: 'Первая страница',
@@ -55,7 +55,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
   },
   pendingFeedback: {
     working: 'Выполняется…',
-    longWait: 'Это занимает больше времени, чем обычно. Можно подождать ещё.',
+    longWait: 'Это занимает больше времени, чем обычно. Подождите ещё немного.',
   },
 };
 

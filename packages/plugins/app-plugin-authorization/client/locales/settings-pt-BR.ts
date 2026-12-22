@@ -29,7 +29,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'O acesso padrão inclui todos os registros para esta ação. Um escopo mais restrito no papel não reduz esse acesso.',
   dataRulesDescription:
     'O acesso padrão, os escopos dos papéis e o compartilhamento se somam; depois, os registros restritos são excluídos. As ações continuam exigindo suas próprias permissões.',
-  noDataRules: 'Nenhuma regra de dados está instalada nesta aplicação.',
+  noDataRules: 'Nenhuma regra de dados está instalada nesta aplicação',
   listChanged: 'A lista mudou. Tente novamente.',
   defaultAccess: {
     title: 'Acesso padrão',
@@ -47,7 +47,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleteChanged:
       'Esta regra mudou ou foi removida. A lista foi atualizada; revise-a antes de excluir.',
     filterDescription:
-      'Aplique as condições ao rascunho da regra e salve a regra para que passem a valer.',
+      'Aplique as condições à regra e salve-a para que passem a valer.',
     fieldLabels: {
       name: 'Nome',
       id: 'ID',
@@ -73,7 +73,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     unsupported:
       'Esta regra contém configurações que os plugins atuais não reconhecem. Ela foi mantida e é exibida como somente leitura.',
     changed:
-      'Esta regra mudou ou foi removida enquanto você a editava. Recarregue-a antes de salvar. Seu rascunho não foi salvo.',
+      'Esta regra mudou ou foi removida enquanto você a editava. Recarregue-a antes de salvar. Suas alterações não foram salvas.',
     duplicate:
       'Este identificador ou objeto de negócio já tem uma regra padrão. Use outro identificador ou edite a regra existente.',
     invalid:
@@ -86,7 +86,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleted: 'Escopo padrão “{{name}}” excluído',
     deleteTitle: 'Excluir o escopo padrão “{{name}}”?',
     deleteHint:
-      'O acesso básico concedido por esta regra será removido. As permissões dos papéis e as outras regras continuam valendo. Esta ação não pode ser desfeita.',
+      'O acesso padrão concedido por esta regra será removido. As permissões dos papéis e as outras regras continuam valendo. Esta ação não pode ser desfeita.',
     back: 'Voltar aos escopos padrão',
     open: 'Ver ou editar',
   },
@@ -112,14 +112,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Escolha pelo menos uma pessoa, um papel ou um grupo.',
     reason: 'Motivo (opcional)',
     reasonPlaceholder: 'Por que essas pessoas precisam desses registros',
-    noResources: 'Nenhum objeto de negócio pode ser compartilhado.',
+    noResources: 'Nenhum objeto de negócio pode ser compartilhado',
     saved: 'Regra de compartilhamento “{{name}}” salva',
     deleted: 'Regra de compartilhamento “{{name}}” excluída',
     deleteTitle: 'Excluir a regra de compartilhamento “{{name}}”?',
     deleteHint:
       'As pessoas incluídas perdem os registros que ela compartilhava, a menos que um papel ou outra regra ainda os conceda. Esta ação não pode ser desfeita.',
     changed:
-      'Esta regra mudou ou foi removida enquanto você a editava. Recarregue-a antes de salvar. Seu rascunho não foi salvo.',
+      'Esta regra mudou ou foi removida enquanto você a editava. Recarregue-a antes de salvar. Suas alterações não foram salvas.',
     duplicate: 'Este identificador já está em uso. Use outro.',
   },
   restrictionRules: {
@@ -143,14 +143,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Escolha pelo menos uma pessoa, um papel ou um grupo.',
     reason: 'Motivo (opcional)',
     reasonPlaceholder: 'Por que essas pessoas são limitadas',
-    noResources: 'Nenhum objeto de negócio pode ser restringido.',
+    noResources: 'Nenhum objeto de negócio pode ser restringido',
     saved: 'Regra de restrição “{{name}}” salva',
     deleted: 'Regra de restrição “{{name}}” excluída',
     deleteTitle: 'Excluir a regra de restrição “{{name}}”?',
     deleteHint:
       'As pessoas incluídas voltam a acessar tudo o que seus papéis e outras regras concedem. Esta ação não pode ser desfeita.',
     changed:
-      'Esta regra mudou ou foi removida enquanto você a editava. Recarregue-a antes de salvar. Seu rascunho não foi salvo.',
+      'Esta regra mudou ou foi removida enquanto você a editava. Recarregue-a antes de salvar. Suas alterações não foram salvas.',
     duplicate: 'Este identificador já está em uso. Use outro.',
   },
   permissionCheck: {
@@ -203,14 +203,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Verifique o que um membro ou uma chave de API pode fazer e se a configuração de permissões está coerente.',
     user: 'Usuário',
     searchUser: 'Pesquisar usuários por nome ou e-mail',
-    noUsers: 'Nenhum usuário encontrado.',
+    noUsers: 'Nenhum usuário encontrado',
     changeUser: 'Escolher outro usuário',
     pickUser: 'Escolha um usuário para ver suas permissões.',
     mode: 'O que verificar',
     all: 'Todas as permissões',
     one: 'Verificar uma página ou ação',
     roles: 'Papéis',
-    noRoles: 'Este usuário não tem nenhum papel.',
+    noRoles: 'Este usuário não tem nenhum papel',
     unrestricted:
       'Este usuário tem um papel irrestrito: passa em todas as verificações.',
     withinScope: 'Dentro de um escopo de dados',
@@ -234,7 +234,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       sharingRules: 'As regras de compartilhamento acrescentam',
       restrictionRules: 'As regras de restrição limitam',
     },
-    noRules: 'Nenhuma regra se aplica.',
+    noRules: 'Nenhuma regra se aplica',
     notInstalled: 'Não instalado nesta aplicação.',
     view: 'O que ver',
     checkAccess: 'Verificar acesso',
@@ -265,7 +265,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       keyExpired: 'A chave expirou.',
       keyScope: 'A chave não inclui esta ação.',
       unknown: 'Este objeto não declara mais esta ação.',
-      other: 'Recusado. A visualização de depuração mostra os motivos.',
+      other: 'Recusado. A visualização técnica de depuração mostra os motivos.',
     },
     layer: {
       role: 'Escopo do papel:',
@@ -300,9 +300,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'A página abre, mas sem permissão para ver o conteúdo ela aparece vazia.',
     },
     lowLevel: {
-      title: 'Visualização de depuração de baixo nível',
+      title: 'Visualização técnica de depuração',
       hint: 'As tabelas de dados subjacentes e as condições que a camada de banco de dados aplica, para a equipe técnica.',
-      none: 'Nenhuma tabela de dados registrada.',
+      none: 'Nenhuma tabela de dados registrada',
       unrestricted: 'papel irrestrito',
       everything: 'todos os registros e campos',
     },
@@ -321,7 +321,29 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitled: 'Páginas identificadas pelo caminho',
       untitledHint:
         'A rota destas páginas não tem título, por isso o editor de papéis mostra o caminho. Dê à rota um título de navegação ou de trilha de navegação.',
-      none: 'Nada encontrado.',
+      none: 'Nada encontrado',
+      problems: {
+        unknownAction: 'A aplicação não declara mais esta ação.',
+        invalidPolicy:
+          'As configurações salvas não servem mais para esta ação.',
+        invalidWriteGrant:
+          'Ela inclui um campo ou uma relação em que não se pode gravar.',
+      },
+    },
+    reasons: {
+      granted: '{{source}} permite {{target}}.',
+      unrestricted: 'O acesso irrestrito permite {{target}}.',
+      noGrant: 'Nenhuma permissão autoriza {{target}}.',
+      grantInvalid:
+        '{{source}} concede {{target}}, mas a permissão não vale mais.',
+      fieldNotAllowed:
+        'Um ou mais campos de entrada, saída, filtro, ordenação ou agrupamento não são permitidos.',
+      unknownField: '{{target}} solicita um campo que não está registrado.',
+      noRecordAccess: 'Nenhum escopo de dados permite esta ação.',
+      emptyRecordAccess: 'O escopo de dados não inclui nenhum registro.',
+      databaseUnavailable:
+        'As permissões de banco de dados estão instaladas sem conexão com um banco.',
+      userRequired: 'O escopo de dados depende de um usuário conectado.',
     },
   },
   ruleSubjects: {
@@ -334,7 +356,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Escolha a quem a regra se aplica: um usuário, um papel ou outro tipo de grupo.',
     subjectType: 'Tipo',
     searchSubjects: 'Pesquisar',
-    noSubjects: 'Nada encontrado.',
+    noSubjects: 'Nada encontrado',
     add: 'Adicionar',
     addNamed: 'Adicionar {{name}}',
     added: 'Adicionado',
@@ -396,7 +418,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     configure: 'Condições',
     title: 'Configurar filtro de registros',
     description:
-      'Aplique as condições ao rascunho do papel e salve o papel para que passem a valer.',
+      'Aplique as condições ao papel e salve-o para que passem a valer.',
     all: 'Atender a todas as condições',
     any: 'Atender a qualquer condição',
     field: 'Campo',
@@ -453,7 +475,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     description_zero:
       'Confira estas {{count}} alterações antes de salvar. Os membros não aparecem aqui: adicionar ou remover alguém vale na hora.',
     description_one:
-      'Confira esta alteração antes de salvar. Os membros não aparecem aqui: adicionar ou remover alguém vale na hora.',
+      'Confira {{count}} alteração antes de salvar. Os membros não aparecem aqui: adicionar ou remover alguém vale na hora.',
     description_many:
       'Confira estas {{count}} alterações antes de salvar. Os membros não aparecem aqui: adicionar ou remover alguém vale na hora.',
     description_other:
@@ -500,7 +522,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'A pessoa perde na hora o que somente este papel permitia; as alterações de permissões não salvas não são afetadas.',
     checkPermissions: 'Verificar permissões',
     tab: 'Membros',
-    empty: 'Ninguém tem este papel ainda.',
+    empty: 'Ninguém tem este papel ainda',
     member: 'Membro',
     type: 'Tipo',
     add: 'Adicionar membros',
@@ -558,13 +580,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Todas as ações de {{object}}',
     selectGroup: 'Todas as ações em {{group}}',
     selectAll: 'Todas as ações',
-    quickAllHint: 'Ativa todas as ações, exceto as de alto risco',
-    sameAsViewShort: 'Igual a ver',
+    quickAllHint:
+      'Ativa as ações que podem ser definidas em lote. As sensíveis, as de alto risco e as gerenciadas pela aplicação não mudam.',
+    sameAsViewShort: 'Igual a “Ver”',
     objectsHint:
       'Marcar uma página ativa as ações que ela usa, e as alterações valem na hora. Clique em uma etiqueta para ajustar o escopo de dados; a etiqueta tracejada usa o escopo de “Ver”.',
     onlyEnabled: 'Mostrar somente ativadas',
-    sameAsView: 'Igual a ver ({{scope}})',
-    sameAsObjectView: 'Igual a ver {{object}} ({{scope}})',
+    sameAsView: 'Igual a “Ver” ({{scope}})',
+    sameAsObjectView: 'Igual a “Ver” de {{object}} ({{scope}})',
     needsView: 'Requer ver {{object}}',
     scopeFor: 'Escopo de dados de {{action}}',
     scopeForSlot: '{{action}}: {{scope}}',
@@ -657,7 +680,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     turnedOff: 'Desativado: {{actions}}.',
     turnedOffWith:
       'Desativado: {{actions}}, e o que depende disso: {{dependents}}.',
-    lapsedHeading: 'Não disponíveis mais',
+    lapsedHeading: 'Não mais disponíveis',
     lapsedHint:
       'Estas permissões citam ações que a aplicação não declara mais. Elas não têm efeito; remova-as para limpar o papel.',
     removeLapsed: 'Remover',

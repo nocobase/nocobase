@@ -71,7 +71,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     revoke: '失効させる',
     open: '開く',
     reminderSameAsMe:
-      '「{{name}}」には自分と同じ権限があります。漏えいすると、アカウントを含めて自分になりすまされるおそれがあります。信頼できるローカルスクリプトで必要な場合を除き、失効させてください。',
+      '「{{name}}」には自分と同じ権限があります。漏えいすると、アカウントごと乗っ取られ、自分になりすまされるおそれがあります。信頼できるローカルスクリプトで必要な場合を除き、失効させてください。',
     reminderIdle:
       '「{{name}}」は{{days}}日間使用されていません。不要な場合は失効させてください。',
     revokeTitle: '「{{name}}」を失効させますか？',
@@ -81,7 +81,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     revokeFailed: 'キーを失効させられませんでした。',
     rotateTitle: '「{{name}}」をローテーションしますか？',
     rotateDescription:
-      '新しい値が発行され、古い値はすぐに使えなくなります。名前、権限、有効期間は変わりません。',
+      '新しい値が発行され、古い値はすぐに使えなくなります。名前と権限は変わりません。有効期間はこの時点から数え直され、現在の上限によって短くなる場合があります。',
     rotateFailed: 'キーをローテーションできませんでした。',
     rotated: '「{{name}}」の新しい値',
   },
@@ -290,8 +290,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     personalKey: '個人キー',
     systemIdentity: 'システムキー',
     search: '検索',
-    change: '選び直す',
-    none: '見つかりませんでした。',
+    change: '変更',
+    none: '見つかりませんでした',
     loadMore: 'さらに読み込む（{{shown}} / {{total}}件）',
     loading: '読み込み中…',
   },
@@ -321,10 +321,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     sameAsMeWarning:
       '自分と同じ権限のキーを使うと、本人としてサインインできる情報を取得できます。漏えいするとアカウントを乗っ取られ、今後付与される権限も悪用されます。自分のマシンにある信頼できるスクリプトでのみ使用してください。',
     expiry: '有効期間',
-    days: '{{count}}日',
+    days_one: '{{count}}日',
+    days_other: '{{count}}日',
     never: '無期限',
     neverDiscouraged: '無期限は推奨されません。',
-    maxDays: '管理者が許可している期間は最長{{count}}日です。',
+    maxDays_one: '管理者が許可している期間は最長{{count}}日です。',
+    maxDays_other: '管理者が許可している期間は最長{{count}}日です。',
     riskyTemplateTitle: '高リスクの権限をオンにしますか？',
     riskyTemplate:
       'このテンプレートでは、高リスクの操作（{{actions}}）がオンになります。キーが漏えいすると、これらの操作を自分の名義で実行されるおそれがあります。',
@@ -344,7 +346,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     pickRecords: '一部のレコードに限定',
     moreRecords: 'さらに表示',
     searchRecords: '検索',
-    noRecords: '選択できるレコードがありません。',
+    noRecords: '選択できるレコードがありません',
     useAll: 'すべてのレコード',
     nothingSelected: '権限を1つ以上選択してください。',
     pickRequired: '「{{name}}」のレコードを選択してください。',

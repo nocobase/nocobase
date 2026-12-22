@@ -16,7 +16,7 @@ const resource: LocaleResource<typeof enUS> = {
     manage: 'Kelola kunci sistem, cabut kunci anggota, dan edit aturan',
     create: 'Buat kunci API pribadi',
     humanOnly:
-      'Kunci tidak pernah mengelola kunci: hanya pengguna yang boleh melakukannya.',
+      'Kunci API tidak dapat mengelola kunci lain: hanya pengguna yang boleh melakukannya.',
   },
   templates: {
     readOnly: 'Hanya-baca',
@@ -80,7 +80,7 @@ const resource: LocaleResource<typeof enUS> = {
     revokeFailed: 'Gagal mencabut kunci.',
     rotateTitle: 'Rotasi “{{name}}”?',
     rotateDescription:
-      'Kunci mendapat nilai baru dan nilai lama langsung berhenti berfungsi. Nama, izin, dan masa berlakunya tetap sama.',
+      'Nilai lama langsung tidak berlaku. Nama dan izin tetap sama. Masa berlaku dihitung ulang sejak penggantian dan dapat menjadi lebih pendek karena batas yang berlaku saat ini.',
     rotateFailed: 'Gagal merotasi kunci.',
     rotated: 'Nilai baru untuk “{{name}}”',
   },
@@ -186,7 +186,7 @@ const resource: LocaleResource<typeof enUS> = {
       nameChanged: 'Nama: {{before}} → {{after}}',
       descriptionChanged: 'Deskripsi: {{before}} → {{after}}',
       ownerAssigned: 'Penanggung jawab ditetapkan',
-      ownerRemoved: 'Penanggung jawab dikeluarkan',
+      ownerRemoved: 'Penanggung jawab dihapus',
       ownerReassigned: 'Penanggung jawab diganti',
       rotatedPrefix: 'Awalan kunci baru:',
       disabledIdle:
@@ -321,10 +321,12 @@ const resource: LocaleResource<typeof enUS> = {
     sameAsMeWarning:
       'Kunci dengan izin yang sama seperti Anda dapat memperoleh akses masuk Anda: jika bocor, akun Anda bisa diambil alih, dan kunci juga mendapat izin apa pun yang Anda terima nanti. Gunakan hanya dalam skrip tepercaya di komputer Anda sendiri.',
     expiry: 'Kedaluwarsa dalam',
-    days: '{{count}} hari',
+    days_one: '{{count}} hari',
+    days_other: '{{count}} hari',
     never: 'Tidak pernah kedaluwarsa',
     neverDiscouraged: 'Kunci yang tidak pernah kedaluwarsa tidak disarankan.',
-    maxDays: 'Administrator mengizinkan maksimal {{count}} hari.',
+    maxDays_one: 'Administrator mengizinkan maksimal {{count}} hari.',
+    maxDays_other: 'Administrator mengizinkan maksimal {{count}} hari.',
     riskyTemplateTitle: 'Aktifkan izin berisiko tinggi?',
     riskyTemplate:
       'Templat ini mengaktifkan tindakan berisiko tinggi: {{actions}}. Jika kunci bocor, tindakan itu dapat dilakukan atas nama Anda.',
@@ -394,9 +396,9 @@ const resource: LocaleResource<typeof enUS> = {
     sameAsMe:
       'Kunci ini dapat melakukan tindakan yang diizinkan peran Anda, termasuk yang Anda terima nanti, dengan aturan data yang sama seperti Anda. Kunci ini tidak pernah memiliki akses halaman atau tindakan khusus pengguna, dan tidak dapat membaca direktori pengguna: untuk itu diperlukan kunci khusus dengan “Lihat pengguna” dipilih.',
     lapsed_one:
-      '{{count}} izin tidak berfungsi lagi: Anda tidak memilikinya lagi, jadi kunci ini juga kehilangannya. Izin kembali berlaku saat Anda mendapatkannya lagi.',
+      '{{count}} izin tidak lagi berlaku karena Anda sudah tidak memilikinya. Izin tersebut akan aktif kembali saat Anda memperolehnya lagi.',
     lapsed_other:
-      '{{count}} izin tidak berfungsi lagi: Anda tidak memilikinya lagi, jadi kunci ini juga kehilangannya. Izin kembali berlaku saat Anda mendapatkannya lagi.',
+      '{{count}} izin tidak lagi berlaku karena Anda sudah tidak memilikinya. Izin tersebut akan aktif kembali saat Anda memperolehnya lagi.',
     fixed:
       'Izin kunci pribadi tidak dapat diubah. Untuk memberi izin lebih, buat kunci baru lalu cabut yang ini.',
     records: 'Catatan: {{records}}',

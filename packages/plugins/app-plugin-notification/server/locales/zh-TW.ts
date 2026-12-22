@@ -40,7 +40,7 @@ const zhTW: NotificationServerResource = {
   },
   test: {
     title: '測試通知',
-    body: '這是從「設定 › 通知」為「{{channel}}」管道傳送的測試。',
+    body: '這是從「系統設定 › 通知」為「{{channel}}」管道傳送的測試通知。',
   },
   authorization: {
     section: '訊息',

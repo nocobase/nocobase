@@ -11,8 +11,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   errors: {
     authenticationRequired: 'Требуется вход в систему.',
-    invalidPageToken:
-      'pageToken не является токеном, который вернул этот список.',
+    invalidPageToken: 'Этот pageToken не был получен из данного списка.',
     notFound: 'Уведомление не найдено.',
   },
 };

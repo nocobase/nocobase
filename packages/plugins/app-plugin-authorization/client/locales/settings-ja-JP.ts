@@ -28,7 +28,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   dataRulesDescription:
     '既定のアクセス範囲、ロールの範囲、共有ルールを合わせ、そこから制限対象のレコードを除きます。操作の権限は別途必要です。',
   noDataRules:
-    'このアプリケーションには、データルールの機能がインストールされていません。',
+    'このアプリケーションには、データルールの機能がインストールされていません',
   listChanged: '一覧が変更されました。もう一度お試しください。',
   defaultAccess: {
     title: '既定のアクセス範囲',
@@ -45,7 +45,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleteChanged:
       'このルールは変更または削除されています。一覧を更新しました。内容を確認してから削除してください。',
     filterDescription:
-      '条件をルールの下書きに適用します。ルールを保存すると有効になります。',
+      '条件を編集中のルールに適用します。ルールを保存すると有効になります。',
     fieldLabels: {
       name: '名前',
       id: 'ID',
@@ -67,13 +67,13 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     retained: '既存の設定を維持',
     search: '業務オブジェクトまたは識別子を検索',
     noResources:
-      'すべての業務オブジェクトに既定のルールが設定済みか、設定できるオブジェクトが登録されていません。',
+      'すべての業務オブジェクトに既定のアクセス範囲が設定済みか、設定できるオブジェクトが登録されていません。',
     unsupported:
       'このルールには、現在のプラグインにない設定が含まれています。設定はそのまま維持され、読み取り専用で表示されます。',
     changed:
-      '編集中に、このルールが変更または削除されました。再読み込みしてから保存してください。下書きは保存されていません。',
+      '編集中に、このルールが変更または削除されました。再読み込みしてから保存してください。編集内容は保存されていません。',
     duplicate:
-      'この識別子または業務オブジェクトには、すでに既定のルールがあります。別の識別子を使うか、既存のルールを編集してください。',
+      'この識別子または業務オブジェクトには、すでに既定のアクセス範囲があります。別の識別子を使うか、既存の設定を編集してください。',
     invalid:
       'この設定は受け付けられませんでした。業務オブジェクト、操作、データ範囲を確認してください。',
     keyRequired:
@@ -110,14 +110,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'ユーザー、ロール、グループのいずれかを1つ以上選択してください。',
     reason: '理由（任意）',
     reasonPlaceholder: 'これらのレコードが必要な理由',
-    noResources: '共有できる業務オブジェクトがありません。',
+    noResources: '共有できる業務オブジェクトがありません',
     saved: '共有ルール「{{name}}」を保存しました',
     deleted: '共有ルール「{{name}}」を削除しました',
     deleteTitle: '共有ルール「{{name}}」を削除しますか？',
     deleteHint:
       '共有先のユーザーは、共有されていたレコードにアクセスできなくなります。ただし、ロールやほかのルールで許可されている場合は引き続きアクセスできます。この操作は元に戻せません。',
     changed:
-      '編集中に、このルールが変更または削除されました。再読み込みしてから保存してください。下書きは保存されていません。',
+      '編集中に、このルールが変更または削除されました。再読み込みしてから保存してください。編集内容は保存されていません。',
     duplicate:
       'この識別子はすでに使用されています。別の識別子を入力してください。',
   },
@@ -143,14 +143,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'ユーザー、ロール、グループのいずれかを1つ以上選択してください。',
     reason: '理由（任意）',
     reasonPlaceholder: 'アクセスを制限する理由',
-    noResources: '制限できる業務オブジェクトがありません。',
+    noResources: '制限できる業務オブジェクトがありません',
     saved: '制限ルール「{{name}}」を保存しました',
     deleted: '制限ルール「{{name}}」を削除しました',
     deleteTitle: '制限ルール「{{name}}」を削除しますか？',
     deleteHint:
       '対象者は、ロールやほかのルールで許可された範囲すべてに再びアクセスできるようになります。この操作は元に戻せません。',
     changed:
-      '編集中に、このルールが変更または削除されました。再読み込みしてから保存してください。下書きは保存されていません。',
+      '編集中に、このルールが変更または削除されました。再読み込みしてから保存してください。編集内容は保存されていません。',
     duplicate:
       'この識別子はすでに使用されています。別の識別子を入力してください。',
   },
@@ -203,14 +203,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'メンバーや API キーで実行できる操作と、権限の設定に矛盾がないかを確認します。',
     user: 'ユーザー',
     searchUser: '名前またはメールアドレスでユーザーを検索',
-    noUsers: '該当するユーザーがいません。',
+    noUsers: '該当するユーザーがいません',
     changeUser: '別のユーザーを選択',
     pickUser: 'ユーザーを選択すると、権限が表示されます。',
     mode: 'チェック内容',
     all: 'すべての権限',
     one: 'ページまたは操作を1つ確認',
     roles: 'ロール',
-    noRoles: 'このユーザーにはロールがありません。',
+    noRoles: 'このユーザーにはロールがありません',
     unrestricted:
       'このユーザーは制限のないロールを持っているため、すべて許可されます。',
     withinScope: 'データ範囲内のみ',
@@ -233,7 +233,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       sharingRules: '共有ルールによる追加',
       restrictionRules: '制限ルールによる制限',
     },
-    noRules: '該当するルールはありません。',
+    noRules: '該当するルールはありません',
     notInstalled: 'このアプリケーションにはインストールされていません。',
     view: '表示内容',
     checkAccess: '権限を確認',
@@ -264,7 +264,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       keyExpired: 'キーの有効期限が切れています。',
       keyScope: 'キーにこの操作が含まれていません。',
       unknown: 'このオブジェクトには、この操作はもうありません。',
-      other: '拒否されました。理由は「低レベルのデバッグ表示」で確認できます。',
+      other: '拒否されました。理由は「詳細デバッグ表示」で確認できます。',
     },
     layer: {
       role: 'ロールの範囲：',
@@ -299,9 +299,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'ページは開けますが、一覧のデータを表示する権限がないため、空のページになります。',
     },
     lowLevel: {
-      title: '低レベルのデバッグ表示',
+      title: '詳細デバッグ表示',
       hint: '対象のデータテーブルと、データベース層で適用される条件です。エンジニア向けの情報です。',
-      none: '登録されているデータテーブルはありません。',
+      none: '登録されているデータテーブルはありません',
       unrestricted: '制限のないロール',
       everything: 'すべてのレコードとフィールド',
     },
@@ -320,7 +320,30 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitled: 'パスで表示されるページ',
       untitledHint:
         'ルートにタイトルがないため、ロールの編集画面にはパスが表示されます。ルートにナビゲーションまたはパンくずリストのタイトルを設定してください。',
-      none: '問題は見つかりませんでした。',
+      none: '問題は見つかりませんでした',
+      problems: {
+        unknownAction: 'この操作はアプリケーションで廃止されています。',
+        invalidPolicy: '保存されている設定が、この操作に合わなくなっています。',
+        invalidWriteGrant:
+          '書き込みできないフィールドまたはリレーションが含まれています。',
+      },
+    },
+    reasons: {
+      granted: '{{source}} が {{target}} を許可しています。',
+      unrestricted:
+        '無制限のアクセス権があるため、{{target}} が許可されています。',
+      noGrant: '{{target}} を許可する権限がありません。',
+      grantInvalid:
+        '{{source}} が {{target}} を許可していますが、この権限は無効になっています。',
+      fieldNotAllowed:
+        '入力、出力、絞り込み、並べ替え、グループ化に使用できないフィールドがあります。',
+      unknownField:
+        '{{target}} で、登録されていないフィールドが要求されました。',
+      noRecordAccess: 'この操作を許可するデータ範囲がありません。',
+      emptyRecordAccess: 'データ範囲に該当するレコードがありません。',
+      databaseUnavailable:
+        'データベース権限は導入済みですが、データベースに接続されていません。',
+      userRequired: 'データ範囲の判定にはログイン中のユーザーが必要です。',
     },
   },
   ruleSubjects: {
@@ -333,7 +356,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'ルールの対象となるユーザー、ロール、その他のグループを選びます。',
     subjectType: '種類',
     searchSubjects: '検索',
-    noSubjects: '該当する項目がありません。',
+    noSubjects: '該当する項目がありません',
     add: '追加',
     addNamed: '{{name}}を追加',
     added: '追加済み',
@@ -389,13 +412,13 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   menuPages: 'メニューのページ',
   otherPages: 'その他のページ',
   permissionReadOnlyHint: 'これらの権限は読み取り専用です。',
-  noRecordScope: '既定のルールを使用',
+  noRecordScope: '既定のアクセス範囲を使用',
   permissionFilter: {
     limit: '条件は20個まで',
     configure: '条件',
     title: 'レコードの絞り込みを設定',
     description:
-      '条件をロールの下書きに適用します。ロールを保存すると有効になります。',
+      '条件を編集中のロールに適用します。ロールを保存すると有効になります。',
     all: 'すべての条件に一致',
     any: 'いずれかの条件に一致',
     field: '項目',
@@ -450,7 +473,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     extensionRisky: '高リスク：{{count}}件',
     title: '変更内容の確認',
     description_one:
-      '保存する前に、この変更を確認してください。メンバーの追加と解除はすぐに反映されるため、ここには表示されません。',
+      '保存する前に、この{{count}}件の変更を確認してください。メンバーの追加と解除はすぐに反映されるため、ここには表示されません。',
     description_other:
       '保存する前に、この{{count}}件の変更を確認してください。メンバーの追加と解除はすぐに反映されるため、ここには表示されません。',
     highRisk_one:
@@ -493,7 +516,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'このロールでのみ許可されていた操作は、すぐに使えなくなります。未保存の権限の変更には影響しません。',
     checkPermissions: '権限を確認',
     tab: 'メンバー',
-    empty: 'このロールのメンバーはまだいません。',
+    empty: 'このロールのメンバーはまだいません',
     member: 'メンバー',
     type: '種類',
     add: 'メンバーを追加',
@@ -522,7 +545,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     everything: '自分ができるすべての操作',
     clear: 'クリア',
     hiddenSummary:
-      'API キーには、ページアクセスと、{{count}}分野にあるユーザー本人限定の操作を付与できないため、これらの権限は表示していません。',
+      'API キーには、ページアクセスと、{{count}}カテゴリにあるユーザー本人限定の操作を付与できないため、これらの権限は表示していません。',
     hiddenPagesOnly:
       'API キーにはページアクセスを付与できないため、ページの権限は表示していません。',
     hiddenShow: '非表示の権限を見る',
@@ -551,7 +574,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: '{{object}}のすべての操作',
     selectGroup: '{{group}}のすべての操作',
     selectAll: 'すべての操作',
-    quickAllHint: '高リスクの操作を除き、すべての操作をオンにします',
+    quickAllHint:
+      '一括設定できる操作をオンにします。要注意の操作、高リスクの操作、アプリケーションが管理する操作は変更されません。',
     sameAsViewShort: '「表示」と同じ',
     objectsHint:
       'ページにチェックを付けると、そのページで使う操作もオンになります。変更はすぐに反映されます。タグをクリックするとデータ範囲を調整できます。破線のタグは「表示」と同じ範囲です。',

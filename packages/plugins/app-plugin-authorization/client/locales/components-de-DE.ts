@@ -18,7 +18,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     hideColumn: 'Ausblenden',
     view: 'Ansicht',
     toggleColumns: 'Spalten ein- oder ausblenden',
-    selectedCount: '{{selected}} von {{total}} Zeilen ausgewählt.',
+    selectedCount: '{{selected}} von {{total}} Zeilen ausgewählt',
     rowsPerPage: 'Zeilen pro Seite',
     pageOf: 'Seite {{page}} von {{pageCount}}',
     firstPage: 'Zur ersten Seite',

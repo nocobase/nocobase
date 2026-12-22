@@ -9,7 +9,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     addHint:
       'Шаблоны уведомлений добавляются в коде того плагина, к которому относится бизнес-событие. Чтобы добавить шаблон, передайте этот промпт агенту-разработчику.',
     agentPrompt:
-      'Добавь шаблон уведомления в это приложение NocoBase. Сначала прочитай Skill {{skill}}, особенно {{reference}}.\n\nВ серверном service provider плагина, которому принадлежит бизнес-событие, в {{boot}} получи {{registry}} из {{module}} и вызови {{register}}, передав: стабильный id вида {{id}}; contributor (имя пакета) и contributorLabel; category, name, trigger, recipients и businessRule; locales и languagePolicy; variables с описаниями; политики каналов вида {{policies}}; чистую функцию {{content}}; и синтетический sample. Сохрани колбэк освобождения, который возвращает {{register}}, и вызови его в {{shutdown}}.\n\nПиши каждый текст для администраторов как {{text}}, с английским текстом в defaultValue, и добавь ключи в клиентские файлы локализации плагина для каждого поставляемого языка.\n\nОтправляй из бизнес-кода через {{service}}: {{notify}}, выводя idempotencyKey из бизнес-события, чтобы повторное событие отправлялось один раз.\n\nДобавь тест рядом с существующими серверными тестами плагина, который регистрирует шаблон и отправляет по нему уведомление, запусти lint, typecheck и test плагина, затем перечисли изменённые файлы и укажи, где появляется шаблон: Настройки системы › Уведомления › Шаблоны уведомлений.',
+      'Добавь шаблон уведомления в это приложение NocoBase. Сначала прочитай Skill {{skill}}, особенно {{reference}}.\n\nВ серверном service provider плагина, которому принадлежит бизнес-событие, в {{boot}} получи {{registry}} из {{module}} и вызови {{register}}, передав: стабильный id вида {{id}}; contributor (имя пакета) и contributorLabel; category, name, trigger, recipients и businessRule; locales и languagePolicy; variables с описаниями; политики каналов вида {{policies}}; чистую функцию {{content}}; и тестовый пример данных (sample). Сохрани колбэк отмены регистрации, который возвращает {{register}}, и вызови его в {{shutdown}}.\n\nПиши каждый текст для администраторов как {{text}}, с английским текстом в defaultValue, и добавь ключи в клиентские файлы локализации плагина для каждого поставляемого языка.\n\nОтправляй из бизнес-кода через {{service}}: {{notify}}, выводя idempotencyKey из бизнес-события, чтобы повторное событие отправлялось один раз.\n\nДобавь тест рядом с существующими серверными тестами плагина, который регистрирует шаблон и отправляет по нему уведомление, запусти lint, typecheck и test плагина, затем перечисли изменённые файлы и укажи, где появляется шаблон: Настройки системы › Уведомления › Шаблоны уведомлений.',
     messageTitle: 'Заголовок',
     messageBody: 'Текст',
     save: 'Сохранить',
@@ -47,7 +47,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     templateId: 'ID шаблона уведомления',
     package: 'Пакет',
     channelTypes: {
-      inApp: 'Уведомление в приложении',
+      inApp: 'Уведомления в приложении',
       email: 'Электронная почта',
     },
     loading: 'Загрузка…',
@@ -124,16 +124,16 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
   },
   status: {
-    pending: 'ожидает',
-    processing: 'обрабатывается',
-    completed: 'завершено',
-    partial: 'частично',
-    failed: 'ошибка',
-    unknown: 'неизвестно',
-    preparing: 'подготовка',
-    submitting: 'отправка',
-    retrying: 'повторная попытка',
-    accepted: 'принято',
+    pending: 'Ожидает',
+    processing: 'Обрабатывается',
+    completed: 'Завершено',
+    partial: 'Частично',
+    failed: 'Ошибка',
+    unknown: 'Неизвестно',
+    preparing: 'Подготовка',
+    submitting: 'Отправка',
+    retrying: 'Повторная попытка',
+    accepted: 'Принято',
   },
   errors: {
     requestFailed: 'Не удалось выполнить запрос уведомлений.',
@@ -222,9 +222,15 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
     runtime: {
       requests: 'запросов',
-      requestsPer: 'раз за',
+      requestsPer_one: 'раз за',
+      requestsPer_few: 'раза за',
+      requestsPer_many: 'раз за',
+      requestsPer_other: 'раза за',
       window: 'интервал',
-      seconds: 'секунд',
+      seconds_one: 'с',
+      seconds_few: 'с',
+      seconds_many: 'с',
+      seconds_other: 'с',
       saved: 'Параметры отправки сохранены',
       saveFailed: 'Не удалось сохранить настройки.',
       readonly: {
@@ -236,6 +242,10 @@ const ruRU: LocaleResource<typeof enUS> = {
       generated:
         'Подставлен новый ключ. После его сохранения push-уведомления нужно будет заново включить в каждом браузере.',
       locked: 'Изменение запрещено настройками развёртывания.',
+      attempts_one: 'попытка',
+      attempts_few: 'попытки',
+      attempts_many: 'попыток',
+      attempts_other: 'попытки',
     },
   },
   channels: {
@@ -281,7 +291,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     howTo: 'Как настроить канал',
     howToHint:
       'Добавьте канал в раздел notification.channels файла config.yml и перезапустите приложение. Здесь показаны только типы каналов из установленных плагинов. Храните секреты в переменных окружения.',
-    testTitle: 'Проверка канала {{channel}}',
+    testTitle: 'Проверка канала «{{channel}}»',
     testToYou:
       'Тестовое уведомление получите только вы — в своей учётной записи или на своих устройствах. Оно появится в журнале доставки.',
     testToGroup:
@@ -304,7 +314,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     emptyHint:
       'Здесь появятся добавленные каналы: электронная почта, групповые боты, SMS и push в браузере.',
     emptyTitle: 'Каналов пока нет',
-    pendingCount: 'Ожидают или повторяются: {{count}}',
+    pendingCount: 'В ожидании или повторе: {{count}}',
     showDeliveries: 'Открыть журнал доставки',
     testDisabled: 'Канал отключён.',
     testSending: 'Отправка…',
@@ -333,14 +343,14 @@ const ruRU: LocaleResource<typeof enUS> = {
     edit: 'Изменить',
     view: 'Просмотр',
     delete: 'Удалить',
-    deleted: 'Канал {{name}} удалён',
+    deleted: 'Канал «{{name}}» удалён',
     deleteFailed: 'Не удалось удалить канал.',
-    deleteTitle: 'Удалить канал {{name}}?',
+    deleteTitle: 'Удалить канал «{{name}}»?',
     restore: 'Вернуть значения из config.yml',
-    restoreTitle: 'Вернуть каналу {{name}} значения из config.yml?',
+    restoreTitle: 'Вернуть каналу «{{name}}» значения из config.yml?',
     restoreDescription:
       'Значения, сохранённые на этой странице, будут удалены, и сразу начнут действовать значения из config.yml.',
-    restored: 'Канал {{name}}: значения из config.yml восстановлены',
+    restored: 'Канал «{{name}}»: значения из config.yml восстановлены',
     restoreFailed: 'Не удалось вернуть значения.',
     deleteBlocked:
       '«{{entry}}» ещё используется: {{users}}. Прежде чем удалять этот канал, выберите для них другую службу отправки.',
@@ -351,7 +361,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       addTitle: 'Добавить канал',
       editTitle: 'Изменить канал',
       viewTitle: 'Сведения о канале',
-      saved: 'Канал {{name}} сохранён',
+      saved: 'Канал «{{name}}» сохранён',
       saveFailed: 'Не удалось сохранить канал.',
       readonly: {
         builtin:
@@ -457,6 +467,22 @@ const ruRU: LocaleResource<typeof enUS> = {
     recipientLabel: 'получатель:',
     retried: 'Сообщение отправлено повторно',
     total: 'Всего: {{count}}',
+    errors: {
+      authentication: 'Ошибка аутентификации',
+      channel: 'Канал недоступен',
+      configuration: 'Неверные настройки канала',
+      content: 'Содержимое сообщения отклонено',
+      interrupted: 'Обработка прервана, результат отправки неизвестен',
+      network: 'Ошибка сети',
+      provider: 'Провайдер недоступен',
+      providerTimeout:
+        'Время ожидания ответа истекло, результат отправки неизвестен',
+      rateLimit: 'Превышен лимит запросов к провайдеру',
+      recipient: 'Получатель отклонён',
+      storage: 'Ошибка хранилища',
+      timeout: 'Время ожидания запроса истекло',
+      unknown: 'Ошибка доставки',
+    },
   },
   preferences: {
     title: 'Уведомления',
@@ -498,7 +524,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     previousPage: 'Предыдущая страница',
     pageOf: 'Страница {{page}} из {{pageCount}}',
     rowsPerPage: 'Строк на странице',
-    selectedCount: 'Выбрано строк: {{selected}} из {{total}}.',
+    selectedCount: 'Выбрано строк: {{selected}} из {{total}}',
   },
 };
 

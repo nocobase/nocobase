@@ -304,6 +304,27 @@ const settings = {
       untitledHint:
         'No route title names these pages, so the role editor shows their path. Give the route a navigation or breadcrumb title.',
       none: 'Nothing found.',
+      problems: {
+        unknownAction: 'The application no longer declares this operation.',
+        invalidPolicy: 'Its stored settings no longer fit this operation.',
+        invalidWriteGrant:
+          'It names a field or relation that cannot be written.',
+      },
+    },
+    reasons: {
+      granted: '{{source}} allows {{target}}.',
+      unrestricted: 'Unrestricted access allows {{target}}.',
+      noGrant: 'No grant allows {{target}}.',
+      grantInvalid:
+        '{{source}} grants {{target}}, but the grant no longer applies.',
+      fieldNotAllowed:
+        'One or more input, output, filter, sort or group fields are not allowed.',
+      unknownField: '{{target}} asks for a field that is not registered.',
+      noRecordAccess: 'No data scope allows this operation.',
+      emptyRecordAccess: 'The data scope matches no records.',
+      databaseUnavailable:
+        'Database permissions are installed without a database connection.',
+      userRequired: 'The data scope depends on a signed-in user.',
     },
   },
   ruleSubjects: {
@@ -433,7 +454,7 @@ const settings = {
     extensionRisky: 'High risk: {{count}}',
     title: 'Review changes',
     description_one:
-      'Check this change before saving it. Members are not listed: adding or removing one takes effect at once.',
+      'Check {{count}} change before saving it. Members are not listed: adding or removing one takes effect at once.',
     description_other:
       'Check these {{count}} changes before saving them. Members are not listed: adding or removing one takes effect at once.',
     highRisk_one:
@@ -534,7 +555,8 @@ const settings = {
     selectObject: 'All operations on {{object}}',
     selectGroup: 'All operations in {{group}}',
     selectAll: 'All operations',
-    quickAllHint: 'Turns on every operation except high-risk ones',
+    quickAllHint:
+      'Turns on the operations that can be set in bulk. Sensitive, high-risk and app-managed ones are left as they are.',
     sameAsViewShort: 'Same as view',
     objectsHint:
       'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',

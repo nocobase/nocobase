@@ -90,12 +90,27 @@ export type AuthorizationRequest<TParams = undefined> = {
   ? { params?: undefined }
   : { params: TParams });
 
+/** The resource and action of a request, as a reason's `details` carry them. */
+export function operationOf(request: {
+  readonly resource: ResourceRef;
+  readonly action: string;
+}): { readonly resource: ResourceRef; readonly action: string } {
+  return {
+    resource: { type: request.resource.type, id: request.resource.id },
+    action: request.action,
+  };
+}
+
 export type AuthorizationEffect = 'permit' | 'conditional' | 'deny';
 
 export interface AuthorizationReason {
   code: string;
   message: string;
   plugin?: string;
+  /**
+   * What the message names, for a client that words the reason itself. A reason about one operation carries its
+   * `resource` and `action`.
+   */
   details?: Readonly<Record<string, unknown>>;
 }
 

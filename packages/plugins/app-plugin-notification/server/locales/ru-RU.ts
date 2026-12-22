@@ -48,7 +48,7 @@ const ruRU: NotificationServerResource = {
   audit: { updateKindTemplate: 'Изменить текст шаблона уведомления' },
   test: {
     title: 'Тестовое уведомление',
-    body: 'Это проверка канала «{{channel}}» из раздела «Настройки › Уведомления».',
+    body: 'Это тестовое уведомление для канала «{{channel}}» из раздела «Настройки системы › Уведомления».',
   },
   authorization: {
     section: 'Сообщения',
@@ -65,10 +65,11 @@ const ruRU: NotificationServerResource = {
     restartToStart: 'Сохранено. Канал заработает после перезапуска приложения.',
     restartToApply:
       'Сохранённые изменения вступят в силу после перезапуска приложения.',
-    restartToRemove: 'Удалено. Канал исчезнет после перезапуска приложения.',
+    restartToRemove:
+      'Удалено. Канал перестанет работать после перезапуска приложения.',
   },
   settings: {
-    usedByChannel: 'Канал уведомлений {{name}}',
+    usedByChannel: 'Канал уведомлений «{{name}}»',
     runtime: {
       groups: {
         delivery: 'Отправка',
@@ -77,7 +78,7 @@ const ruRU: NotificationServerResource = {
       maxAttempts: 'Попыток на одну отправку',
       attemptsUnit: 'попыток',
       retryInterval: 'Интервал между попытками',
-      secondsUnit: 'секунд',
+      secondsUnit: 'с',
       jobs: 'Очередь задач',
       rateLimits: {
         channelTest: 'Проверка каналов',

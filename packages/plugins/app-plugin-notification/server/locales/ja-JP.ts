@@ -51,7 +51,7 @@ const jaJP: NotificationServerResource = {
   },
   test: {
     title: 'テスト通知',
-    body: 'これは「設定 › 通知」から「{{channel}}」チャネルに送信したテストです。',
+    body: 'これは「システム設定 › 通知」から「{{channel}}」チャネルに送信したテスト通知です。',
   },
   authorization: {
     section: 'メッセージ',

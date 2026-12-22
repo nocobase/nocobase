@@ -28,7 +28,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'Phạm vi truy cập mặc định đã bao gồm tất cả bản ghi cho thao tác này. Thu hẹp phạm vi của vai trò không làm giảm quyền truy cập.',
   dataRulesDescription:
     'Phạm vi truy cập mặc định, phạm vi của vai trò và quy tắc chia sẻ được gộp lại, sau đó loại trừ các bản ghi bị hạn chế. Mỗi thao tác vẫn cần được cấp quyền riêng.',
-  noDataRules: 'Ứng dụng này chưa cài đặt quy tắc dữ liệu nào.',
+  noDataRules: 'Ứng dụng này chưa cài đặt quy tắc dữ liệu nào',
   listChanged: 'Danh sách đã thay đổi. Hãy thử lại.',
   defaultAccess: {
     title: 'Phạm vi truy cập mặc định',
@@ -83,7 +83,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleted: 'Đã xóa phạm vi mặc định “{{name}}”',
     deleteTitle: 'Xóa phạm vi mặc định “{{name}}”?',
     deleteHint:
-      'Quyền truy cập cơ bản do quy tắc này cung cấp sẽ bị gỡ bỏ. Các quyền do vai trò cấp và quy tắc khác vẫn giữ nguyên. Không thể hoàn tác thao tác này.',
+      'Phạm vi truy cập mặc định do quy tắc này cung cấp sẽ bị gỡ bỏ. Các quyền do vai trò cấp và quy tắc khác vẫn giữ nguyên. Không thể hoàn tác thao tác này.',
     back: 'Quay lại danh sách phạm vi mặc định',
     open: 'Xem / chỉnh sửa',
   },
@@ -108,7 +108,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Chọn ít nhất một người, vai trò hoặc nhóm.',
     reason: 'Lý do (không bắt buộc)',
     reasonPlaceholder: 'Vì sao những người này cần các bản ghi này',
-    noResources: 'Không có đối tượng nghiệp vụ nào có thể chia sẻ.',
+    noResources: 'Không có đối tượng nghiệp vụ nào có thể chia sẻ',
     saved: 'Đã lưu quy tắc chia sẻ “{{name}}”',
     deleted: 'Đã xóa quy tắc chia sẻ “{{name}}”',
     deleteTitle: 'Xóa quy tắc chia sẻ “{{name}}”?',
@@ -141,7 +141,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Chọn ít nhất một người, vai trò hoặc nhóm.',
     reason: 'Lý do (không bắt buộc)',
     reasonPlaceholder: 'Vì sao những người này bị giới hạn',
-    noResources: 'Không có đối tượng nghiệp vụ nào có thể hạn chế.',
+    noResources: 'Không có đối tượng nghiệp vụ nào có thể hạn chế',
     saved: 'Đã lưu quy tắc hạn chế “{{name}}”',
     deleted: 'Đã xóa quy tắc hạn chế “{{name}}”',
     deleteTitle: 'Xóa quy tắc hạn chế “{{name}}”?',
@@ -200,14 +200,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Kiểm tra những gì một thành viên hoặc khóa API được làm, và xem cấu hình quyền có nhất quán không.',
     user: 'Người dùng',
     searchUser: 'Tìm người dùng theo tên hoặc email',
-    noUsers: 'Không có người dùng nào phù hợp.',
+    noUsers: 'Không có người dùng nào phù hợp',
     changeUser: 'Chọn người dùng khác',
     pickUser: 'Chọn một người dùng để xem quyền của họ.',
     mode: 'Nội dung kiểm tra',
     all: 'Tất cả quyền',
     one: 'Kiểm tra một trang hoặc thao tác',
     roles: 'Vai trò',
-    noRoles: 'Người dùng này không có vai trò nào.',
+    noRoles: 'Người dùng này không có vai trò nào',
     unrestricted:
       'Người dùng này có vai trò không giới hạn: mọi kiểm tra đều đạt.',
     withinScope: 'Trong phạm vi dữ liệu',
@@ -228,9 +228,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     step: {
       defaultAccess: 'Phạm vi mặc định bổ sung',
       sharingRules: 'Quy tắc chia sẻ bổ sung',
-      restrictionRules: 'Quy tắc hạn chế giới hạn',
+      restrictionRules: 'Quy tắc hạn chế thu hẹp',
     },
-    noRules: 'Không có quy tắc nào áp dụng.',
+    noRules: 'Không có quy tắc nào áp dụng',
     notInstalled: 'Chưa được cài đặt trong ứng dụng này.',
     view: 'Nội dung hiển thị',
     checkAccess: 'Kiểm tra quyền',
@@ -261,7 +261,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       keyExpired: 'Khóa đã hết hạn.',
       keyScope: 'Khóa không bao gồm thao tác này.',
       unknown: 'Đối tượng này không còn khai báo thao tác này.',
-      other: 'Bị từ chối. Lý do có trong chế độ xem gỡ lỗi cấp thấp.',
+      other: 'Bị từ chối. Lý do có trong chế độ xem gỡ lỗi kỹ thuật.',
     },
     layer: {
       role: 'Phạm vi của vai trò:',
@@ -297,9 +297,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'Trang mở được nhưng đối tượng này không có quyền xem nội dung trong đó, nên trang sẽ trống.',
     },
     lowLevel: {
-      title: 'Chế độ xem gỡ lỗi cấp thấp',
+      title: 'Chế độ xem gỡ lỗi kỹ thuật',
       hint: 'Các bảng dữ liệu bên dưới và điều kiện mà tầng cơ sở dữ liệu áp dụng, dành cho kỹ sư.',
-      none: 'Chưa có bảng dữ liệu nào được đăng ký.',
+      none: 'Chưa có bảng dữ liệu nào được đăng ký',
       unrestricted: 'vai trò không giới hạn',
       everything: 'mọi bản ghi và trường',
     },
@@ -318,7 +318,27 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitled: 'Trang hiển thị bằng đường dẫn',
       untitledHint:
         'Route của các trang này không có tiêu đề nên trình chỉnh sửa vai trò hiển thị đường dẫn. Hãy đặt tiêu đề điều hướng hoặc breadcrumb cho route.',
-      none: 'Không phát hiện vấn đề nào.',
+      none: 'Không phát hiện vấn đề nào',
+      problems: {
+        unknownAction: 'Ứng dụng không còn khai báo thao tác này.',
+        invalidPolicy: 'Cài đặt đã lưu không còn phù hợp với thao tác này.',
+        invalidWriteGrant: 'Quyền này chứa trường hoặc quan hệ không thể ghi.',
+      },
+    },
+    reasons: {
+      granted: '{{source}} cho phép {{target}}.',
+      unrestricted: 'Quyền truy cập không giới hạn cho phép {{target}}.',
+      noGrant: 'Không có quyền nào cho phép {{target}}.',
+      grantInvalid:
+        '{{source}} cấp {{target}}, nhưng quyền này không còn hiệu lực.',
+      fieldNotAllowed:
+        'Có trường nhập, xuất, lọc, sắp xếp hoặc nhóm không được phép.',
+      unknownField: '{{target}} yêu cầu một trường chưa được đăng ký.',
+      noRecordAccess: 'Không có phạm vi dữ liệu nào cho phép thao tác này.',
+      emptyRecordAccess: 'Phạm vi dữ liệu không có bản ghi nào.',
+      databaseUnavailable:
+        'Quyền cơ sở dữ liệu đã được cài đặt nhưng không có kết nối cơ sở dữ liệu.',
+      userRequired: 'Phạm vi dữ liệu phụ thuộc vào người dùng đã đăng nhập.',
     },
   },
   ruleSubjects: {
@@ -331,7 +351,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Chọn đối tượng áp dụng quy tắc: người dùng, vai trò hoặc loại nhóm khác.',
     subjectType: 'Loại',
     searchSubjects: 'Tìm kiếm',
-    noSubjects: 'Không có kết quả phù hợp.',
+    noSubjects: 'Không có kết quả phù hợp',
     add: 'Thêm',
     addNamed: 'Thêm {{name}}',
     added: 'Đã thêm',
@@ -448,7 +468,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     extensionRisky: 'Rủi ro cao: {{count}}',
     title: 'Xem lại thay đổi',
     description_one:
-      'Hãy kiểm tra thay đổi này trước khi lưu. Thành viên không có trong danh sách: việc thêm hoặc gỡ bỏ thành viên có hiệu lực ngay.',
+      'Hãy kiểm tra {{count}} thay đổi này trước khi lưu. Thành viên không có trong danh sách: việc thêm hoặc gỡ bỏ thành viên có hiệu lực ngay.',
     description_other:
       'Hãy kiểm tra {{count}} thay đổi này trước khi lưu. Thành viên không có trong danh sách: việc thêm hoặc gỡ bỏ thành viên có hiệu lực ngay.',
     highRisk_one:
@@ -491,7 +511,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Họ sẽ mất ngay các quyền chỉ do vai trò này cấp; các thay đổi quyền chưa lưu không bị ảnh hưởng.',
     checkPermissions: 'Kiểm tra quyền',
     tab: 'Thành viên',
-    empty: 'Chưa có ai được gán vai trò này.',
+    empty: 'Chưa có ai được gán vai trò này',
     member: 'Thành viên',
     type: 'Loại',
     add: 'Thêm thành viên',
@@ -549,10 +569,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Mọi thao tác trên {{object}}',
     selectGroup: 'Mọi thao tác trong {{group}}',
     selectAll: 'Tất cả thao tác',
-    quickAllHint: 'Bật mọi thao tác trừ các thao tác rủi ro cao',
+    quickAllHint:
+      'Bật các thao tác có thể đặt hàng loạt. Thao tác nhạy cảm, rủi ro cao hoặc do ứng dụng quản lý được giữ nguyên.',
     sameAsViewShort: 'Như quyền xem',
     objectsHint:
-      'Đánh dấu một trang sẽ bật các thao tác mà trang sử dụng, và thay đổi có hiệu lực ngay. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền đứt dùng phạm vi của quyền xem.',
+      'Đánh dấu một trang sẽ bật các thao tác mà trang sử dụng, và thay đổi có hiệu lực ngay. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem.',
     onlyEnabled: 'Chỉ hiện mục đang bật',
     sameAsView: 'Như quyền xem ({{scope}})',
     sameAsObjectView: 'Như quyền xem {{object}} ({{scope}})',
@@ -602,13 +623,13 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     sensitive: 'Nhạy cảm',
     highRisk: 'Rủi ro cao',
     settingsPageColumn: 'Mô-đun',
-    settingsEntryColumn: 'Vào trang',
+    settingsEntryColumn: 'Mở trang',
     settingsActionsColumn: 'Thao tác',
-    enterPage: 'Vào trang',
+    enterPage: 'Mở trang',
     searchSettings: 'Tìm trang cài đặt hoặc thao tác',
     settingsVisible: 'Trong Cài đặt hệ thống, vai trò này thấy: {{pages}}.',
     settingsNoneVisible:
-      'Vai trò này không thấy trang nào trong Cài đặt hệ thống. Bật “Vào trang” để hiện một trang.',
+      'Vai trò này không thấy trang nào trong Cài đặt hệ thống. Bật “Mở trang” để hiện một trang.',
     publicPage: 'Mọi người',
     searchPages: 'Tìm trang',
     onlyChecked: 'Chỉ mục đã chọn',
@@ -638,7 +659,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Đã tắt {{actions}} và các thao tác cần đến nó: {{dependents}}.',
     lapsedHeading: 'Không còn dùng được',
     lapsedHint:
-      'Các quyền này chỉ đến thao tác mà ứng dụng không còn khai báo. Chúng không có tác dụng; hãy gỡ bỏ để dọn gọn vai trò.',
+      'Các quyền này tham chiếu đến thao tác mà ứng dụng không còn khai báo. Chúng không có tác dụng; hãy gỡ bỏ để dọn gọn vai trò.',
     removeLapsed: 'Gỡ bỏ',
   },
 };

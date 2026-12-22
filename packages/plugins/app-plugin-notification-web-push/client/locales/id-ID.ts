@@ -4,15 +4,15 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   'push.deviceCount': 'Terdaftar: {{total}} · Aktif: {{active}}',
-  'push.active': 'Enabled',
-  'push.paused': 'Paused',
-  'push.pause': 'Pause',
-  'push.resume': 'Resume',
-  'push.title': 'Pemberitahuan push',
+  'push.active': 'Aktif',
+  'push.paused': 'Dijeda',
+  'push.pause': 'Jeda',
+  'push.resume': 'Lanjutkan',
+  'push.title': 'Perangkat penerima notifikasi push',
   'push.name': 'Nama perangkat',
-  'push.empty': 'Tidak ada perangkat berlangganan',
+  'push.empty': 'Tidak ada perangkat terdaftar',
   'push.unavailable':
-    'Push tidak dikonfigurasi. Minta administrator untuk mengonfigurasi VAPID dan kunci rahasia.',
+    'Push belum dikonfigurasi. Minta administrator mengonfigurasi VAPID dan kunci enkripsi rahasia.',
   'push.current': 'Perangkat ini',
   'push.more': 'Tindakan perangkat',
   'push.remove': 'Hapus',
@@ -22,7 +22,7 @@ const idID: LocaleResource<typeof enUS> = {
   'push.cancel': 'Batal',
   'push.saved': 'Pengaturan perangkat disimpan',
   'push.saving': 'Menyimpan pengaturan perangkat',
-  'push.testSent': 'Layanan push menerima notifikasi uji.',
+  'push.testSent': 'Layanan push menerima notifikasi uji',
   'push.invalid':
     'Browser mengembalikan data langganan yang tidak valid. Coba berlangganan lagi.',
   'push.endpoint':
@@ -46,18 +46,17 @@ const idID: LocaleResource<typeof enUS> = {
     'Layanan push tidak dapat menerima notifikasi uji. Coba lagi nanti.',
   'push.deviceLimit':
     'Anda telah mencapai jumlah perangkat maksimum. Hapus perangkat yang tidak lagi digunakan, lalu coba lagi.',
-  'push.failed':
-    'Tidak dapat memperbarui pemberitahuan push. Silakan coba lagi.',
-  'push.loadingFailed': 'Tidak dapat memuat perangkat. Silakan coba lagi.',
+  'push.failed': 'Gagal memperbarui notifikasi push. Coba lagi.',
+  'push.loadingFailed': 'Gagal memuat perangkat. Coba lagi.',
   'push.retry': 'Coba lagi',
   'push.description':
-    'Aktifkan push secara terpisah di setiap perangkat yang ingin menerimanya. Setelah aktif, pengingat tetap masuk saat aplikasi ditutup.',
+    'Aktifkan push secara terpisah di setiap perangkat yang ingin menerimanya. Setelah aktif, notifikasi tetap masuk saat aplikasi ditutup.',
   'push.subscribe': 'Aktifkan push di perangkat ini',
-  'push.test': 'Kirim uji',
+  'push.test': 'Kirim notifikasi uji',
   'push.emptyHint':
     'Aktifkan perangkat ini di atas, atau buka halaman ini di perangkat lain untuk mengaktifkannya di sana.',
   'push.nameHint': 'Jika nama dikosongkan, nama browser dan sistem digunakan.',
-  'push.subscribed': 'Push aktif di perangkat ini.',
+  'push.subscribed': 'Push aktif di perangkat ini',
   'push.removed': 'Perangkat dihapus',
   'push.subscribedAt': 'Berlangganan {{date}}',
   'push.emptyBlocked':
@@ -65,7 +64,7 @@ const idID: LocaleResource<typeof enUS> = {
   'push.recheck': 'Periksa lagi',
   'push.blocked.unconfigured.title': 'Push belum dikonfigurasi',
   'push.blocked.unconfigured.hint':
-    'Minta administrator mengonfigurasi saluran push browser (VAPID dan kunci) di config.yml.',
+    'Minta administrator mengonfigurasi saluran push browser (VAPID dan kunci enkripsi rahasia) di config.yml.',
   'push.blocked.unsupported.title': 'Browser ini tidak dapat menerima push',
   'push.blocked.unsupported.hint':
     'Push memerlukan HTTPS dan browser yang mendukung Web Push. Buka halaman ini melalui HTTPS di browser terbaru.',
@@ -85,7 +84,7 @@ const idID: LocaleResource<typeof enUS> = {
   'push.status.none': 'Belum ada perangkat aktif',
   'push.status.thisDevice': 'Termasuk perangkat ini',
   'push.status.notThisDevice': 'Belum aktif di perangkat ini',
-  'push.status.notOnThisBrowser': 'Tidak di browser ini',
+  'push.status.notOnThisBrowser': 'Tidak tersedia di browser ini',
   'channelType.title': 'Push browser',
   'channelType.testHint':
     'Mengirim notifikasi uji ke browser tempat Anda mengaktifkan push. Aktifkan dulu di Pengaturan pribadi › Notifikasi.',

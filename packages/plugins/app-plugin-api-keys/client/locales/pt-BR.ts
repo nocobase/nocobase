@@ -88,7 +88,7 @@ const resource: LocaleResource<typeof enUS> = {
     revokeFailed: 'Não foi possível revogar a chave.',
     rotateTitle: 'Rotacionar “{{name}}”?',
     rotateDescription:
-      'A chave recebe um novo valor e o anterior deixa de funcionar na hora. O nome, as permissões e a validade são mantidos.',
+      'O valor anterior deixa de funcionar na hora. O nome e as permissões são mantidos. A validade recomeça do zero e pode ficar menor devido ao limite atual.',
     rotateFailed: 'Não foi possível rotacionar a chave.',
     rotated: 'Novo valor de “{{name}}”',
   },
@@ -238,7 +238,7 @@ const resource: LocaleResource<typeof enUS> = {
     maxDays: {
       title: 'Validade máxima das chaves pessoais',
       description:
-        'Chaves pessoais com permissões escolhidas não podem durar mais.',
+        'Chaves pessoais com permissões escolhidas não podem ter validade maior que esse prazo.',
     },
     defaultDays: {
       title: 'Validade padrão de uma nova chave pessoal',
@@ -318,7 +318,7 @@ const resource: LocaleResource<typeof enUS> = {
     scope: 'Permissões',
     custom: 'Personalizado (recomendado)',
     customHint:
-      'Escolha entre suas permissões atuais; elas não podem ser alteradas depois da criação. Para ler o diretório de usuários, selecione você mesmo “Ver usuários”.',
+      'Escolha entre suas permissões atuais; elas não podem ser alteradas depois da criação. Para ler o diretório de usuários, selecione manualmente “Ver usuários”.',
     sameAsMe: 'Igual a mim',
     sameAsMeHint:
       'As permissões da chave acompanham as mudanças dos seus papéis, exceto o acesso às páginas, a leitura do diretório de usuários e as ações reservadas a pessoas.',
@@ -332,12 +332,16 @@ const resource: LocaleResource<typeof enUS> = {
       'Desativado: é preciso escolher as permissões de cada chave pessoal. Para ativar, vá para Configurações do sistema → Chaves de API → Regras de chaves e ative “Permitir que os membros criem chaves com todas as suas permissões”.',
     goToKeyRules: 'Ir para Regras de chaves',
     sameAsMeWarning:
-      'Uma chave com as mesmas permissões que você pode obter o seu acesso: se vazar, sua conta pode ser tomada, e a chave também ganha as permissões que você receber depois. Use-a somente em um script confiável na sua própria máquina.',
+      'Uma chave com as mesmas permissões que você pode dar acesso à sua conta: se vazar, a conta pode ser comprometida, e a chave também ganha as permissões que você receber depois. Use-a somente em um script confiável na sua própria máquina.',
     expiry: 'Expira em',
-    days: '{{count}} dias',
+    days_one: '{{count}} dia',
+    days_many: '{{count}} dias',
+    days_other: '{{count}} dias',
     never: 'Nunca expira',
     neverDiscouraged: 'Uma chave que nunca expira não é recomendada.',
-    maxDays: 'O administrador permite no máximo {{count}} dias.',
+    maxDays_one: 'O administrador permite no máximo {{count}} dia.',
+    maxDays_many: 'O administrador permite no máximo {{count}} dias.',
+    maxDays_other: 'O administrador permite no máximo {{count}} dias.',
     riskyTemplateTitle: 'Ativar permissões de alto risco?',
     riskyTemplate:
       'Este modelo ativa ações de alto risco: {{actions}}. Se a chave vazar, elas poderão ser realizadas em seu nome.',

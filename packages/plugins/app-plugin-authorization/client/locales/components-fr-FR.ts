@@ -18,7 +18,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     hideColumn: 'Masquer',
     view: 'Affichage',
     toggleColumns: 'Afficher ou masquer des colonnes',
-    selectedCount: 'Lignes sélectionnées : {{selected}} sur {{total}}.',
+    selectedCount: 'Lignes sélectionnées : {{selected}} sur {{total}}',
     rowsPerPage: 'Lignes par page',
     pageOf: 'Page {{page}} sur {{pageCount}}',
     firstPage: 'Aller à la première page',

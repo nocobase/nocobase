@@ -75,7 +75,7 @@ const messages = {
     revokeFailed: 'Could not revoke the key.',
     rotateTitle: 'Rotate “{{name}}”?',
     rotateDescription:
-      'The key gets a new value and the old value stops working at once. Its name, permissions and lifetime stay.',
+      'The old value stops working at once. The name and permissions stay the same. The lifetime starts over and may be shorter if the current limit applies.',
     rotateFailed: 'Could not rotate the key.',
     rotated: 'New value for “{{name}}”',
   },
@@ -313,10 +313,12 @@ const messages = {
     sameAsMeWarning:
       'A key with the same permissions as you can obtain your sign-in: if it leaks, your account is taken over, and it gains whatever permissions you get later. Use it only in a trusted script on your own machine.',
     expiry: 'Expires in',
-    days: '{{count}} days',
+    days_one: '{{count}} day',
+    days_other: '{{count}} days',
     never: 'Never',
     neverDiscouraged: 'Never expiring is not recommended.',
-    maxDays: 'Your administrator allows at most {{count}} days.',
+    maxDays_one: 'Your administrator allows at most {{count}} day.',
+    maxDays_other: 'Your administrator allows at most {{count}} days.',
     riskyTemplateTitle: 'Turn on high-risk permissions?',
     riskyTemplate:
       'This template turns on {{actions}}, which are high risk. A key that leaks can do them in your name.',

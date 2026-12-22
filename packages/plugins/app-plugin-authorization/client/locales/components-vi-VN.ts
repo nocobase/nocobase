@@ -18,7 +18,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     hideColumn: 'Ẩn',
     view: 'Hiển thị',
     toggleColumns: 'Ẩn hoặc hiện cột',
-    selectedCount: 'Đã chọn {{selected}}/{{total}} dòng.',
+    selectedCount: 'Đã chọn {{selected}}/{{total}} dòng',
     rowsPerPage: 'Số dòng mỗi trang',
     pageOf: 'Trang {{page}}/{{pageCount}}',
     firstPage: 'Đến trang đầu',

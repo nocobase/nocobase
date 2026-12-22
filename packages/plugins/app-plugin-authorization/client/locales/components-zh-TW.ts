@@ -18,7 +18,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     hideColumn: '隱藏',
     view: '檢視',
     toggleColumns: '顯示或隱藏欄位',
-    selectedCount: '已選取 {{selected}} / {{total}} 列。',
+    selectedCount: '已選取 {{selected}} / {{total}} 列',
     rowsPerPage: '每頁列數',
     pageOf: '第 {{page}} 頁，共 {{pageCount}} 頁',
     firstPage: '前往第一頁',

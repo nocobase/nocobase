@@ -18,7 +18,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     hideColumn: 'Sembunyikan',
     view: 'Tampilan',
     toggleColumns: 'Tampilkan atau sembunyikan kolom',
-    selectedCount: '{{selected}} dari {{total}} baris dipilih.',
+    selectedCount: '{{selected}} dari {{total}} baris dipilih',
     rowsPerPage: 'Baris per halaman',
     pageOf: 'Halaman {{page}} dari {{pageCount}}',
     firstPage: 'Ke halaman pertama',

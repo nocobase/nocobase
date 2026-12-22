@@ -310,6 +310,10 @@ export interface ConfiguredCredential {
   objects: Readonly<Record<string, readonly string[]>>;
 }
 
+/** What is wrong with a stored grant, named so the page can say it in the reader's language. */
+export type StoredGrantIssueCode =
+  'UNKNOWN_ACTION' | 'INVALID_POLICY' | 'INVALID_WRITE_GRANT';
+
 /** What Permission check's configuration health reads from the server. */
 export interface ConfigurationHealth {
   /** Stored grants that no longer apply, such as an action a resource no longer declares. */
@@ -320,6 +324,7 @@ export interface ConfigurationHealth {
     readonly action?: string;
     /** Where in the set's grants a write grant's problem is, when no resource is named. */
     readonly field?: string;
+    readonly code?: StoredGrantIssueCode;
     readonly reason: string;
   }[];
   /** Registered resources placed in no section of the workspace. */

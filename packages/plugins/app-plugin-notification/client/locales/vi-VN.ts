@@ -7,7 +7,7 @@ const viVN: LocaleResource<typeof enUS> = {
     add: 'Thêm mẫu thông báo',
     addTitle: 'Thêm mẫu thông báo',
     addHint:
-      'Mẫu thông báo được thêm trong mã, bởi plugin sở hữu sự kiện nghiệp vụ. Hãy đưa câu lệnh này cho tác nhân phát triển để thêm mẫu.',
+      'Mẫu thông báo được thêm trong mã, bởi plugin sở hữu sự kiện nghiệp vụ. Hãy đưa prompt này cho trợ lý lập trình AI để thêm mẫu.',
     agentPrompt:
       'Hãy thêm một mẫu thông báo vào ứng dụng NocoBase này. Trước tiên đọc Skill {{skill}}, nhất là {{reference}}.\n\nTrong service provider phía máy chủ của plugin sở hữu sự kiện nghiệp vụ, lấy {{registry}} từ {{module}} trong {{boot}} rồi gọi {{register}} với: id cố định như {{id}}; contributor (tên gói) và contributorLabel; category, name, trigger, recipients và businessRule; locales và languagePolicy; variables kèm mô tả; chính sách kênh như {{policies}}; hàm thuần {{content}}; và một sample tổng hợp. Giữ callback giải phóng mà {{register}} trả về và gọi nó trong {{shutdown}}.\n\nViết mọi văn bản dành cho quản trị viên dưới dạng {{text}}, defaultValue là tiếng Anh, và thêm các khóa vào tệp ngôn ngữ phía client của plugin cho mọi ngôn ngữ mà plugin hỗ trợ.\n\nGửi từ mã nghiệp vụ qua {{service}}: {{notify}}, lấy idempotencyKey từ sự kiện nghiệp vụ để một sự kiện lặp lại chỉ gửi một lần.\n\nThêm một bài kiểm thử bên cạnh các bài kiểm thử máy chủ hiện có của plugin để đăng ký mẫu và gửi thông báo với nó, chạy lint, typecheck và test của plugin, rồi liệt kê các tệp đã thay đổi và nơi mẫu xuất hiện: Cài đặt hệ thống › Thông báo › Mẫu thông báo.',
     messageTitle: 'Tiêu đề',
@@ -54,8 +54,8 @@ const viVN: LocaleResource<typeof enUS> = {
     forbidden: 'Bạn không có quyền xem mẫu thông báo.',
     notFound: 'Mẫu này không còn tồn tại.',
     retry: 'Thử lại',
-    empty: 'Chưa có mẫu thông báo nào.',
-    noResults: 'Không có mẫu nào khớp với bộ lọc này.',
+    empty: 'Chưa có mẫu thông báo nào',
+    noResults: 'Không có mẫu nào khớp với bộ lọc này',
     allCategories: 'Tất cả danh mục',
     allChannels: 'Tất cả kênh',
     builtIn: 'Đang dùng nội dung tích hợp',
@@ -78,9 +78,9 @@ const viVN: LocaleResource<typeof enUS> = {
     restoreDescription:
       'Tiêu đề và nội dung tùy chỉnh bằng {{language}} sẽ bị xóa và dùng lại nội dung tích hợp.',
     restoreTitle: 'Khôi phục nội dung tích hợp?',
-    restored: 'Đã khôi phục nội dung tích hợp.',
+    restored: 'Đã khôi phục nội dung tích hợp',
     saveFailed: 'Không lưu được nội dung.',
-    saved: 'Đã lưu nội dung.',
+    saved: 'Đã lưu nội dung',
     text: 'Nội dung',
     unknownVariables:
       'Biến không xác định {{variables}}. Hãy sửa trước khi lưu.',
@@ -107,8 +107,8 @@ const viVN: LocaleResource<typeof enUS> = {
     emptyDescription: 'Bản ghi sẽ xuất hiện ở đây sau khi thông báo được gửi.',
     expand: 'Mở rộng thông báo',
     collapse: 'Thu gọn thông báo',
-    noDeliveries: 'Chưa ghi nhận lần gửi nào.',
-    noAttempts: 'Chưa ghi nhận lần thử nào.',
+    noDeliveries: 'Chưa ghi nhận lần gửi nào',
+    noAttempts: 'Chưa ghi nhận lần thử nào',
     columns: {
       source: 'Nguồn',
       notificationId: 'ID thông báo',
@@ -222,9 +222,11 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     runtime: {
       requests: 'yêu cầu',
-      requestsPer: 'lần mỗi',
+      requestsPer_one: 'lần mỗi',
+      requestsPer_other: 'lần mỗi',
       window: 'khoảng thời gian',
-      seconds: 'giây',
+      seconds_one: 'giây',
+      seconds_other: 'giây',
       saved: 'Đã lưu cấu hình vận hành',
       saveFailed: 'Không thể lưu cấu hình.',
       readonly: {
@@ -236,16 +238,18 @@ const viVN: LocaleResource<typeof enUS> = {
       generated:
         'Đã điền khóa mới. Sau khi lưu, mọi trình duyệt phải bật lại thông báo đẩy.',
       locked: 'Bị khóa bởi cấu hình triển khai.',
+      attempts_one: 'lần',
+      attempts_other: 'lần',
     },
   },
   channels: {
     guideTitle: 'Cách thêm hoặc thay đổi kênh',
-    promptTitle: 'Câu lệnh cho tác nhân phát triển',
-    copied: 'Đã sao chép câu lệnh.',
+    promptTitle: 'Prompt cho trợ lý lập trình AI',
+    copied: 'Đã sao chép prompt',
     manualCopy:
       'Sao chép không thành công. Hãy chọn văn bản và sao chép thủ công.',
     agentPrompt:
-      'Cấu hình kênh thông báo “{{type}}” trong ứng dụng NocoBase này. Trước tiên xác nhận plugin cung cấp kênh đã được đăng ký, rồi đặt {{fields}} qua cấu hình ứng dụng. Ánh xạ bí mật rõ ràng từ môi trường triển khai và giữ thông tin xác thực ngoài kho mã. Sau đó liệt kê các tệp đã đổi và biến môi trường cần cho triển khai, giải thích cách khởi động lại, cách kiểm tra và tin nhắn thử gửi cho ai.',
+      'Cấu hình kênh thông báo “{{type}}” trong ứng dụng NocoBase này. Trước tiên xác nhận plugin cung cấp kênh đã được đăng ký, rồi đặt {{fields}} qua cấu hình ứng dụng. Ánh xạ rõ ràng các khóa bí mật (secret) từ môi trường triển khai và giữ thông tin xác thực ngoài kho mã. Sau đó liệt kê các tệp đã đổi và biến môi trường cần cho triển khai, giải thích cách khởi động lại, cách kiểm tra và tin nhắn thử gửi cho ai.',
     retryPrompt:
       'Hãy xem lại notification.retry trong config.yml. Đặt maxAttempts (tính cả lần thử đầu tiên) và intervalMs theo giá trị được yêu cầu. Giải thích số lần thử lại thực tế và cách áp dụng cấu hình.',
     failureSummary_one: '{{count}} lần gửi thất bại trong 24 giờ qua.',
@@ -299,7 +303,7 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     copy: 'Sao chép',
     emptyHint:
-      'Kênh email, robot nhóm, SMS và thông báo đẩy trình duyệt sẽ hiện ở đây sau khi được thêm.',
+      'Kênh email, bot nhóm, SMS và thông báo đẩy trình duyệt sẽ hiện ở đây sau khi được thêm.',
     emptyTitle: 'Chưa có kênh nào',
     pendingCount: 'Đang chờ/thử lại {{count}}',
     showDeliveries: 'Xem nhật ký gửi',
@@ -312,7 +316,7 @@ const viVN: LocaleResource<typeof enUS> = {
     testToPhone:
       'Chỉ gửi một tin nhắn SMS thử đến số điện thoại đã xác minh của bạn. Tin xuất hiện trong nhật ký gửi.',
     testUnsupported: 'Loại kênh này không gửi thử được.',
-    yamlCopied: 'Đã sao chép ví dụ cấu hình.',
+    yamlCopied: 'Đã sao chép ví dụ cấu hình',
     yamlTitle: 'Ví dụ config.yml',
     add: 'Thêm kênh',
     filters: 'Lọc kênh',
@@ -325,7 +329,7 @@ const viVN: LocaleResource<typeof enUS> = {
       disabled: 'Đã tắt',
     },
     total: 'Tổng cộng {{count}}',
-    noMatches: 'Không có kênh nào khớp bộ lọc.',
+    noMatches: 'Không có kênh nào khớp bộ lọc',
     actionsFor: 'Thao tác cho {{name}}',
     edit: 'Chỉnh sửa',
     view: 'Xem',
@@ -340,7 +344,7 @@ const viVN: LocaleResource<typeof enUS> = {
     restored: 'Đã khôi phục {{name}} về giá trị trong config.yml',
     restoreFailed: 'Không thể khôi phục giá trị.',
     deleteBlocked:
-      '“{{entry}}” vẫn được {{users}} dùng. Hãy chuyển chúng sang dịch vụ gửi khác trước khi xóa kênh này.',
+      '“{{entry}}” vẫn được {{users}} dùng. Hãy chuyển các mục này sang dịch vụ gửi khác trước khi xóa kênh này.',
     deleteDescription:
       'Thông báo sẽ ngừng gửi qua kênh này ngay lập tức. Nhật ký gửi vẫn được giữ.',
     form: {
@@ -371,7 +375,7 @@ const viVN: LocaleResource<typeof enUS> = {
     adjustable: 'Người dùng có thể đổi: {{channels}}',
     notAdjustable: 'Người dùng không thể đổi',
     sentDirectly: 'Gửi thẳng đến các kênh đã cấu hình',
-    sentLast7Days: 'Đã gửi {{count}} trong 7 ngày',
+    sentLast7Days: 'Đã gửi {{count}} lần trong 7 ngày',
     policyTitle: 'Chính sách kênh',
     personCanChange: 'mỗi người có thể tự đổi',
     adjustableShort: 'Người dùng có thể đổi',
@@ -415,7 +419,7 @@ const viVN: LocaleResource<typeof enUS> = {
       attempts: 'Lần thử',
     },
     directSend: 'Gửi trực tiếp',
-    empty: 'Không có lần gửi nào khớp bộ lọc.',
+    empty: 'Không có lần gửi nào khớp bộ lọc',
     details: 'Chi tiết lần gửi',
     source: 'Nguồn',
     idempotencyKey: 'Khóa chống gửi trùng',
@@ -425,7 +429,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Nhà cung cấp chưa xác nhận kết quả. Thông báo có thể đã đến nơi; thử lại có thể gửi hai lần.',
     attempts: 'Các lần thử',
     attempt: 'Lần thử {{sequence}}',
-    noAttempts: 'Chưa có lần thử nào.',
+    noAttempts: 'Chưa có lần thử nào',
     audits: 'Nhật ký thử lại',
     retry: 'Gửi lại',
     retryHint: 'Chỉ gửi lại được những lần gửi thất bại.',
@@ -438,17 +442,32 @@ const viVN: LocaleResource<typeof enUS> = {
     allKinds: 'Tất cả mẫu thông báo',
     clearFilters: 'Xóa bộ lọc',
     clearSearch: 'Xóa tìm kiếm',
-    copied: 'Đã sao chép.',
+    copied: 'Đã sao chép',
     copy: 'Sao chép {{value}}',
     deliveryId: 'ID lần gửi',
     notificationId: 'ID thông báo',
     emptyHint: 'Lần gửi sẽ xuất hiện ở đây khi có thông báo được gửi.',
     emptyTitle: 'Chưa có lần gửi nào',
-    noResults: 'Không có lần gửi nào khớp bộ lọc.',
+    noResults: 'Không có lần gửi nào khớp bộ lọc',
     reasonPlaceholder: 'Ví dụ: đã cập nhật mật khẩu SMTP',
     recipientLabel: 'đến',
-    retried: 'Đã đưa vào gửi lại.',
+    retried: 'Đã đưa vào hàng đợi gửi lại',
     total: 'Tổng {{count}}',
+    errors: {
+      authentication: 'Xác thực thất bại',
+      channel: 'Kênh không khả dụng',
+      configuration: 'Cấu hình kênh không hợp lệ',
+      content: 'Nội dung tin nhắn bị từ chối',
+      interrupted: 'Tiến trình bị gián đoạn, không rõ kết quả từ nhà cung cấp',
+      network: 'Lỗi mạng',
+      provider: 'Nhà cung cấp không khả dụng',
+      providerTimeout: 'Hết thời gian chờ, không rõ kết quả từ nhà cung cấp',
+      rateLimit: 'Đã chạm giới hạn tần suất của nhà cung cấp',
+      recipient: 'Người nhận bị từ chối',
+      storage: 'Lỗi lưu trữ',
+      timeout: 'Yêu cầu đã hết thời gian chờ',
+      unknown: 'Gửi thất bại',
+    },
   },
   preferences: {
     title: 'Thông báo',
@@ -469,7 +488,7 @@ const viVN: LocaleResource<typeof enUS> = {
     requiredHint:
       'Các kênh được đánh dấu “Luôn gửi” do chính sách của thông báo quy định và không thể tắt.',
     notSent: 'Không gửi qua kênh này',
-    empty: 'Chưa có thông báo nào để bạn tùy chọn.',
+    empty: 'Chưa có thông báo nào để bạn tùy chọn',
     emptyHint:
       'Thông báo mà các plugin đã cài cho phép bạn chọn kênh nhận sẽ hiển thị ở đây. Thông báo do người gửi chọn kênh, như lời mời thành viên, không có trong danh sách.',
     saveFailed: 'Không lưu được lựa chọn của bạn.',
@@ -489,7 +508,7 @@ const viVN: LocaleResource<typeof enUS> = {
     previousPage: 'Trang trước',
     pageOf: 'Trang {{page}} / {{pageCount}}',
     rowsPerPage: 'Số dòng mỗi trang',
-    selectedCount: 'Đã chọn {{selected}}/{{total}} dòng.',
+    selectedCount: 'Đã chọn {{selected}}/{{total}} dòng',
   },
 };
 

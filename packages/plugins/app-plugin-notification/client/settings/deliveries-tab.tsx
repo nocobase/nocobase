@@ -56,6 +56,7 @@ import {
   type NotificationKindListItem,
   type NotificationSettingsApi,
 } from './api.js';
+import { deliveryErrorText } from './delivery-error.js';
 import {
   useCanManageNotifications,
   useLoaded,
@@ -209,7 +210,8 @@ const DELIVERY_COLUMNS: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
     id: 'result',
     header: ({ table }) =>
       (table.options.meta as DeliveryTableMeta).t('deliveries.columns.result'),
-    cell: ({ row }) => {
+    cell: ({ row, table }) => {
+      const { t } = table.options.meta as DeliveryTableMeta;
       const { status, lastError } = row.original.delivery;
       return (
         <div className='min-w-28 space-y-1'>
@@ -222,9 +224,9 @@ const DELIVERY_COLUMNS: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
                   ? 'text-destructive'
                   : 'text-(--status-warning)',
               )}
-              title={lastError.message}
+              title={deliveryErrorText(t, lastError)}
             >
-              {lastError.message}
+              {deliveryErrorText(t, lastError)}
             </p>
           ) : null}
         </div>
@@ -927,7 +929,7 @@ function DeliveryDetail({
                   {error.code ? (
                     <code className='mr-1.5 text-xs'>{error.code}</code>
                   ) : null}
-                  {error.message}
+                  {deliveryErrorText(t, error)}
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -1030,7 +1032,7 @@ function DeliveryDetail({
                       {attempt.error ? (
                         <p className='mt-1 text-xs break-words text-muted-foreground'>
                           {attempt.error.code ? `${attempt.error.code}: ` : ''}
-                          {attempt.error.message}
+                          {deliveryErrorText(t, attempt.error)}
                         </p>
                       ) : null}
                     </li>

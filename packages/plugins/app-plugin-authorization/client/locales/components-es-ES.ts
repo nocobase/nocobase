@@ -18,7 +18,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     hideColumn: 'Ocultar',
     view: 'Vista',
     toggleColumns: 'Mostrar u ocultar columnas',
-    selectedCount: 'Filas seleccionadas: {{selected}} de {{total}}.',
+    selectedCount: 'Filas seleccionadas: {{selected}} de {{total}}',
     rowsPerPage: 'Filas por página',
     pageOf: 'Página {{page}} de {{pageCount}}',
     firstPage: 'Ir a la primera página',

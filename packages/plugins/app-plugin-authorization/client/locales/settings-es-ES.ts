@@ -28,7 +28,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'El acceso predeterminado añade todos los registros para esta acción. Un alcance de rol más limitado no puede reducirlo.',
   dataRulesDescription:
     'El acceso predeterminado, los alcances de los roles y el uso compartido se suman; después se excluyen los registros restringidos. Las acciones siguen necesitando sus propios permisos.',
-  noDataRules: 'Esta aplicación no tiene reglas de datos instaladas.',
+  noDataRules: 'Esta aplicación no tiene reglas de datos instaladas',
   listChanged: 'La lista ha cambiado. Inténtalo de nuevo.',
   defaultAccess: {
     title: 'Acceso predeterminado',
@@ -46,7 +46,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleteChanged:
       'Esta regla ha cambiado o ya no existe. La lista se ha actualizado; revísala antes de eliminar.',
     filterDescription:
-      'Aplica las condiciones al borrador de la regla y guarda la regla para que surtan efecto.',
+      'Aplica las condiciones a la regla y guárdala para que surtan efecto.',
     fieldLabels: {
       name: 'Nombre',
       id: 'ID',
@@ -72,7 +72,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     unsupported:
       'Esta regla incluye configuración que los plugins actuales no reconocen. Se conserva y se muestra en modo de solo lectura.',
     changed:
-      'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tu borrador no se ha guardado.',
+      'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tus cambios no se han guardado.',
     duplicate:
       'Este identificador u objeto de negocio ya tiene una regla predeterminada. Usa otro identificador o edita la regla existente.',
     invalid:
@@ -111,14 +111,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Elige al menos una persona, un rol o un grupo.',
     reason: 'Motivo (opcional)',
     reasonPlaceholder: 'Por qué estas personas necesitan estos registros',
-    noResources: 'No hay objetos de negocio que se puedan compartir.',
+    noResources: 'No hay objetos de negocio que se puedan compartir',
     saved: 'Regla de uso compartido «{{name}}» guardada',
     deleted: 'Regla de uso compartido «{{name}}» eliminada',
     deleteTitle: '¿Eliminar la regla de uso compartido «{{name}}»?',
     deleteHint:
       'Las personas incluidas pierden los registros que compartía, salvo que un rol u otra regla se los siga dando. Esta acción no se puede deshacer.',
     changed:
-      'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tu borrador no se ha guardado.',
+      'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tus cambios no se han guardado.',
     duplicate: 'Este identificador ya está en uso. Elige otro.',
   },
   restrictionRules: {
@@ -143,14 +143,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Elige al menos una persona, un rol o un grupo.',
     reason: 'Motivo (opcional)',
     reasonPlaceholder: 'Por qué se limita a estas personas',
-    noResources: 'No hay objetos de negocio que se puedan restringir.',
+    noResources: 'No hay objetos de negocio que se puedan restringir',
     saved: 'Regla de restricción «{{name}}» guardada',
     deleted: 'Regla de restricción «{{name}}» eliminada',
     deleteTitle: '¿Eliminar la regla de restricción «{{name}}»?',
     deleteHint:
       'Las personas incluidas recuperan todo lo que les dan sus roles y otras reglas. Esta acción no se puede deshacer.',
     changed:
-      'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tu borrador no se ha guardado.',
+      'Esta regla cambió o se eliminó mientras la editabas. Vuelve a cargarla antes de guardar. Tus cambios no se han guardado.',
     duplicate: 'Este identificador ya está en uso. Elige otro.',
   },
   permissionCheck: {
@@ -204,14 +204,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Comprueba qué puede hacer un miembro o una clave de API y si la configuración de permisos es coherente.',
     user: 'Usuario',
     searchUser: 'Buscar usuarios por nombre o correo',
-    noUsers: 'Ningún usuario coincide.',
+    noUsers: 'Ningún usuario coincide',
     changeUser: 'Elegir otro usuario',
     pickUser: 'Elige un usuario para ver sus permisos.',
     mode: 'Qué comprobar',
     all: 'Todos los permisos',
     one: 'Comprobar una página o acción',
     roles: 'Roles',
-    noRoles: 'Este usuario no tiene ningún rol.',
+    noRoles: 'Este usuario no tiene ningún rol',
     unrestricted:
       'Este usuario tiene un rol sin restricciones: supera todas las comprobaciones.',
     withinScope: 'Dentro de un alcance de datos',
@@ -235,9 +235,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       sharingRules: 'Las reglas de uso compartido añaden',
       restrictionRules: 'Las reglas de restricción limitan',
     },
-    noRules: 'No se aplica ninguna regla.',
+    noRules: 'No se aplica ninguna regla',
     notInstalled: 'No está instalado en esta aplicación.',
-    view: 'Qué mirar',
+    view: 'Qué mostrar',
     checkAccess: 'Comprobar acceso',
     pickKey: 'Elige una clave para ver qué puede hacer.',
     summary: 'Permitido en cada pestaña',
@@ -266,7 +266,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       keyExpired: 'La clave ha caducado.',
       keyScope: 'La clave no incluye esta acción.',
       unknown: 'Este objeto ya no declara esta acción.',
-      other: 'Rechazada. La vista de depuración muestra los motivos.',
+      other: 'Rechazada. La vista técnica de depuración muestra los motivos.',
     },
     layer: {
       role: 'Alcance del rol:',
@@ -301,9 +301,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         'La página se abre, pero sin permiso para ver su contenido aparece vacía.',
     },
     lowLevel: {
-      title: 'Vista de depuración de bajo nivel',
+      title: 'Vista técnica de depuración',
       hint: 'Las tablas de datos subyacentes y las condiciones que aplica la capa de base de datos, para personal técnico.',
-      none: 'No hay ninguna tabla de datos registrada.',
+      none: 'No hay ninguna tabla de datos registrada',
       unrestricted: 'rol sin restricciones',
       everything: 'todos los registros y campos',
     },
@@ -313,7 +313,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       fine: 'La configuración es coherente: no hay nada que corregir.',
       storedGrants: 'Permisos guardados que ya no se aplican',
       storedGrantsHint:
-        'Un rol aún los guarda, pero lo que nombran ha cambiado o ya no existe, así que no otorgan nada. Abre el rol para quitarlos.',
+        'Un rol aún los guarda, pero aquello a lo que se refieren ha cambiado o ya no existe, así que no otorgan nada. Abre el rol para quitarlos.',
       grants: 'otorga {{object}} · {{action}}',
       writeGrant:
         'tiene un permiso de escritura que ya no se aplica en {{field}}',
@@ -323,7 +323,30 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitled: 'Páginas identificadas por su ruta',
       untitledHint:
         'La ruta de estas páginas no tiene título, así que el editor de roles muestra su dirección. Asigna a la ruta un título de navegación o de migas de pan.',
-      none: 'No se ha encontrado nada.',
+      none: 'No se ha encontrado nada',
+      problems: {
+        unknownAction: 'La aplicación ya no declara esta acción.',
+        invalidPolicy:
+          'La configuración guardada ya no se ajusta a esta acción.',
+        invalidWriteGrant:
+          'Incluye un campo o una relación en los que no se puede escribir.',
+      },
+    },
+    reasons: {
+      granted: '{{source}} permite {{target}}.',
+      unrestricted: 'El acceso sin restricciones permite {{target}}.',
+      noGrant: 'Ningún permiso autoriza {{target}}.',
+      grantInvalid:
+        '{{source}} concede {{target}}, pero ese permiso ya no se aplica.',
+      fieldNotAllowed:
+        'Uno o más campos de entrada, salida, filtro, orden o agrupación no están permitidos.',
+      unknownField: '{{target}} solicita un campo que no está registrado.',
+      noRecordAccess: 'Ningún alcance de datos permite esta acción.',
+      emptyRecordAccess: 'El alcance de datos no incluye ningún registro.',
+      databaseUnavailable:
+        'Los permisos de base de datos están instalados sin conexión a una base de datos.',
+      userRequired:
+        'El alcance de datos depende de un usuario que haya iniciado sesión.',
     },
   },
   ruleSubjects: {
@@ -336,7 +359,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Elige a quién se aplica la regla: un usuario, un rol u otro tipo de grupo.',
     subjectType: 'Tipo',
     searchSubjects: 'Buscar',
-    noSubjects: 'No hay coincidencias.',
+    noSubjects: 'No hay coincidencias',
     add: 'Añadir',
     addNamed: 'Añadir {{name}}',
     added: 'Añadido',
@@ -399,7 +422,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     configure: 'Condiciones',
     title: 'Configurar el filtro de registros',
     description:
-      'Aplica las condiciones al borrador del rol y guarda el rol para que surtan efecto.',
+      'Aplica las condiciones al rol y guárdalo para que surtan efecto.',
     all: 'Cumplir todas las condiciones',
     any: 'Cumplir alguna condición',
     field: 'Campo',
@@ -454,7 +477,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     extensionRisky: 'Alto riesgo: {{count}}',
     title: 'Revisar los cambios',
     description_one:
-      'Revisa este cambio antes de guardarlo. Los miembros no aparecen aquí: añadirlos o quitarlos surte efecto al instante.',
+      'Revisa {{count}} cambio antes de guardarlo. Los miembros no aparecen aquí: añadirlos o quitarlos surte efecto al instante.',
     description_many:
       'Revisa estos {{count}} cambios antes de guardarlos. Los miembros no aparecen aquí: añadirlos o quitarlos surte efecto al instante.',
     description_other:
@@ -501,7 +524,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Perderá al instante lo que solo permitía este rol; los cambios de permisos sin guardar no se ven afectados.',
     checkPermissions: 'Comprobar permisos',
     tab: 'Miembros',
-    empty: 'Nadie tiene este rol todavía.',
+    empty: 'Nadie tiene este rol todavía',
     member: 'Miembro',
     type: 'Tipo',
     add: 'Añadir miembros',
@@ -559,7 +582,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Todas las acciones de {{object}}',
     selectGroup: 'Todas las acciones en {{group}}',
     selectAll: 'Todas las acciones',
-    quickAllHint: 'Activa todas las acciones, salvo las de alto riesgo',
+    quickAllHint:
+      'Activa las acciones que se pueden configurar en bloque. Las sensibles, las de alto riesgo y las que gestiona la aplicación no cambian.',
     sameAsViewShort: 'Igual que ver',
     objectsHint:
       'Al marcar una página se activan las acciones que usa, y los cambios surten efecto al instante. Haz clic en una etiqueta para ajustar el alcance de datos; las de borde discontinuo usan el alcance de «Ver».',
@@ -653,16 +677,16 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     noSettingsPageEntry: 'Sin página propia',
     pageNotOpen:
       'Hay acciones activadas, pero este rol no puede abrir la página.',
-    openPage: 'Abrir la página',
+    openPage: 'Permitir abrir la página',
     pageMissingView:
       'La página se abre, pero este rol no puede ver su contenido, así que aparece vacía.',
     noPageNeeded: 'No necesita página',
-    turnedOff: 'Se ha desactivado {{actions}}.',
+    turnedOff: 'Desactivado: {{actions}}.',
     turnedOffWith:
-      'Se ha desactivado {{actions}} y lo que lo necesita: {{dependents}}.',
+      'Desactivado: {{actions}} y las acciones que dependen de ello ({{dependents}}).',
     lapsedHeading: 'Ya no disponibles',
     lapsedHint:
-      'Estos permisos nombran acciones que la aplicación ya no declara. No tienen efecto; quítalos para limpiar el rol.',
+      'Estos permisos hacen referencia a acciones que la aplicación ya no declara. No tienen efecto; quítalos para limpiar el rol.',
     removeLapsed: 'Quitar',
   },
 };

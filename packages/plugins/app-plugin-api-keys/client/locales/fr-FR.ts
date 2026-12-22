@@ -88,7 +88,7 @@ const frFR: LocaleResource<typeof enUS> = {
     revokeFailed: 'Impossible de révoquer la clé.',
     rotateTitle: 'Renouveler « {{name}} » ?',
     rotateDescription:
-      'La clé reçoit une nouvelle valeur et l’ancienne cesse immédiatement de fonctionner. Son nom, ses autorisations et sa durée de validité sont conservés.',
+      'L’ancienne valeur cesse immédiatement de fonctionner. Le nom et les autorisations sont conservés. La durée de validité repart de zéro et peut être réduite par la limite actuelle.',
     rotateFailed: 'Impossible de renouveler la clé.',
     rotated: 'Nouvelle valeur de « {{name}} »',
   },
@@ -163,7 +163,7 @@ const frFR: LocaleResource<typeof enUS> = {
       saveHint:
         'Les modifications prennent effet dès l’enregistrement. L’historique des modifications montre les autorisations avant et après.',
       managed:
-        'Gérée par {{title}} : ses autorisations et son renouvellement s’y modifient. Ici, vous pouvez la consulter, la désactiver ou la supprimer.',
+        'Gérée par {{title}} : c’est là que se gèrent ses autorisations et son renouvellement. Ici, vous pouvez la consulter, la désactiver ou la supprimer.',
       rotateDescription:
         'La clé reçoit une nouvelle valeur et l’ancienne cesse immédiatement de fonctionner. Son compte de service, son nom, ses autorisations et son historique sont conservés.',
     },
@@ -304,7 +304,7 @@ const frFR: LocaleResource<typeof enUS> = {
     systemIdentity: 'Clé système',
     search: 'Rechercher',
     change: 'Changer',
-    none: 'Aucun résultat.',
+    none: 'Aucun résultat',
     loadMore: 'Charger plus ({{shown}} sur {{total}})',
     loading: 'Chargement…',
   },
@@ -335,10 +335,14 @@ const frFR: LocaleResource<typeof enUS> = {
     sameAsMeWarning:
       'Une clé ayant les mêmes autorisations que vous permet d’obtenir votre session : en cas de fuite, votre compte est compromis, et la clé reçoit aussi toutes vos futures autorisations. Ne l’utilisez que dans un script de confiance sur votre propre machine.',
     expiry: 'Durée de validité',
-    days: '{{count}} jours',
+    days_one: '{{count}} jour',
+    days_many: '{{count}} jours',
+    days_other: '{{count}} jours',
     never: 'Illimitée',
     neverDiscouraged: 'Une clé sans expiration est déconseillée.',
-    maxDays: 'Votre administrateur autorise {{count}} jours au maximum.',
+    maxDays_one: 'Votre administrateur autorise {{count}} jour au maximum.',
+    maxDays_many: 'Votre administrateur autorise {{count}} jours au maximum.',
+    maxDays_other: 'Votre administrateur autorise {{count}} jours au maximum.',
     riskyTemplateTitle: 'Activer des autorisations à haut risque ?',
     riskyTemplate:
       'Ce modèle active des actions à haut risque : {{actions}}. En cas de fuite de la clé, elles peuvent être effectuées en votre nom.',
@@ -359,7 +363,7 @@ const frFR: LocaleResource<typeof enUS> = {
     pickRecords: 'Limiter à certains enregistrements',
     moreRecords: 'Afficher plus',
     searchRecords: 'Rechercher',
-    noRecords: 'Aucun enregistrement à choisir.',
+    noRecords: 'Aucun enregistrement à choisir',
     useAll: 'Tous les enregistrements',
     nothingSelected: 'Choisissez au moins une autorisation.',
     pickRequired: 'Choisissez les enregistrements pour {{name}}.',

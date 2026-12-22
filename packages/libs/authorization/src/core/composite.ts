@@ -22,6 +22,7 @@ import type {
   AuthorizationRequest,
   ResourceRef,
 } from './types.js';
+import { operationOf } from './types.js';
 
 /** Package-internal: the reserved type every composite is stored under. */
 export const COMPOSITE_RESOURCE_TYPE = 'composite';
@@ -822,7 +823,11 @@ async function authorizeComposite(
       reasons: valid.map((grant) => ({
         code: 'GRANT_MATCHED',
         message: `${grant.source.plugin}:${grant.source.id} allows ${request.resource.id}.${request.action}`,
-        details: { source: grant.source, policy: grant.policy },
+        details: {
+          source: grant.source,
+          policy: grant.policy,
+          ...operationOf(request),
+        },
       })),
     };
   if (invalid.size)
@@ -831,7 +836,12 @@ async function authorizeComposite(
       reasons: [...invalid].map(([grant, reason]) => ({
         code: 'INVALID_GRANT',
         message: `${grant.source.plugin}:${grant.source.id} grants ${request.resource.id}.${request.action} with a grant that no longer applies: ${reason}`,
-        details: { source: grant.source, policy: grant.policy, reason },
+        details: {
+          source: grant.source,
+          policy: grant.policy,
+          reason,
+          ...operationOf(request),
+        },
       })),
     };
   return {
@@ -840,6 +850,7 @@ async function authorizeComposite(
       {
         code: 'NO_MATCHING_GRANT',
         message: `No grant allows ${request.resource.id}.${request.action}`,
+        details: operationOf(request),
       },
     ],
   };

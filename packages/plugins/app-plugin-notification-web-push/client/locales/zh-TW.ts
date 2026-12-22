@@ -8,19 +8,20 @@ const zhTW: LocaleResource<typeof enUS> = {
   'push.paused': '已暫停',
   'push.pause': '暫停',
   'push.resume': '恢復',
-  'push.title': '推播通知',
+  'push.title': '接收推播的裝置',
   'push.name': '裝置名稱',
-  'push.empty': '沒有訂閱的裝置',
-  'push.unavailable': '未配置推送。請求管理員配置 VAPID 和金鑰。',
-  'push.current': '該裝置',
+  'push.empty': '沒有已訂閱的裝置',
+  'push.unavailable':
+    '尚未設定推播。請聯絡管理員設定 VAPID 和機密資料加密金鑰。',
+  'push.current': '此裝置',
   'push.more': '裝置操作',
-  'push.remove': '刪除',
-  'push.removeTitle': '刪除裝置「{{name}}」？',
+  'push.remove': '移除',
+  'push.removeTitle': '要移除裝置「{{name}}」嗎？',
   'push.removeHint': '此裝置將停止接收推播通知。您可以從該裝置再次訂閱。',
   'push.cancel': '取消',
   'push.saved': '已儲存裝置設定',
-  'push.saving': '儲存裝置設定',
-  'push.testSent': '推播服務已接受測試通知。',
+  'push.saving': '正在儲存裝置設定',
+  'push.testSent': '推播服務已接受測試通知',
   'push.invalid': '瀏覽器傳回的訂閱資訊無效，請重新訂閱。',
   'push.endpoint': '伺服器暫不支援此瀏覽器使用的推播服務。',
   'push.owned': '此瀏覽器的訂閱屬於另一個帳號。請先從原帳號移除，再重新訂閱。',
@@ -53,7 +54,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   'push.recheck': '重新檢測',
   'push.blocked.unconfigured.title': '尚未設定推播',
   'push.blocked.unconfigured.hint':
-    '請聯絡管理員在 config.yml 中設定瀏覽器推播管道（VAPID 和金鑰）。',
+    '請聯絡管理員在 config.yml 中設定瀏覽器推播管道（VAPID 和機密資料加密金鑰）。',
   'push.blocked.unsupported.title': '此瀏覽器無法接收推播',
   'push.blocked.unsupported.hint':
     '推播需要 HTTPS 和支援 Web Push 的瀏覽器。請透過 HTTPS 在較新的瀏覽器中打開本頁。',
@@ -75,7 +76,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   'push.status.notOnThisBrowser': '此瀏覽器收不到',
   'channelType.title': '瀏覽器推播',
   'channelType.testHint':
-    '傳一則測試通知到你開啟推播的瀏覽器。請先在個人設定 › 通知中開啟。',
+    '傳一則測試通知到您開啟推播的瀏覽器。請先在個人設定 › 通知中開啟。',
 };
 
 export default zhTW;

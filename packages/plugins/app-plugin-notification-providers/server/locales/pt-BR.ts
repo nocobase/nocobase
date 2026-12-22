@@ -53,7 +53,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     emailOrigin:
       'Defina app.publicOrigin ou APP_PUBLIC_ORIGIN para incluir links para este aplicativo nos e-mails.',
     dingtalkSecret:
-      'Nenhum segredo de assinatura definido. Um robô do DingTalk com assinatura ativa rejeita mensagens sem ele: defina secret com o segredo de assinatura do robô ou proteja-o com palavras-chave ou lista de IPs permitidos.',
+      'Nenhum segredo de assinatura definido. Um bot do DingTalk com assinatura ativa rejeita mensagens sem ela: defina secret com o segredo de assinatura do bot ou proteja-o com palavras-chave ou uma lista de IPs permitidos.',
     smsNoPhoneDirectory:
       'Sem fonte de telefones dos usuários: ative o plugin de verificação, que guarda os números verificados. Até lá o canal só envia para números indicados na mensagem e não pode ser testado.',
     smsNoNotificationTemplate:

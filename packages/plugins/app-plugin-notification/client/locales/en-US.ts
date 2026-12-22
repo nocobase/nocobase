@@ -217,9 +217,11 @@ const enUS = {
     },
     runtime: {
       requests: 'requests',
-      requestsPer: 'times per',
+      requestsPer_one: 'time per',
+      requestsPer_other: 'times per',
       window: 'window',
-      seconds: 'seconds',
+      seconds_one: 'second',
+      seconds_other: 'seconds',
       saved: 'Runtime settings saved',
       saveFailed: 'The settings could not be saved.',
       readonly: {
@@ -231,6 +233,8 @@ const enUS = {
       generated:
         'A new key is filled in. Once saved, every browser turns push on again.',
       locked: 'Locked by the deployment.',
+      attempts_one: 'attempt',
+      attempts_other: 'attempts',
     },
   },
   channels: {
@@ -446,6 +450,21 @@ const enUS = {
     recipientLabel: 'to',
     retried: 'The delivery was submitted again.',
     total: '{{count}} in total',
+    errors: {
+      authentication: 'Authentication failed',
+      channel: 'Channel unavailable',
+      configuration: 'Channel configuration is invalid',
+      content: 'Message content was rejected',
+      interrupted: 'Provider result is unknown after worker interruption',
+      network: 'Network error',
+      provider: 'Provider unavailable',
+      providerTimeout: 'Provider result is unknown after timeout',
+      rateLimit: 'Rate limited by the provider',
+      recipient: 'Recipient was rejected',
+      storage: 'Storage error',
+      timeout: 'Request timed out',
+      unknown: 'Delivery failed',
+    },
   },
   preferences: {
     title: 'Notifications',

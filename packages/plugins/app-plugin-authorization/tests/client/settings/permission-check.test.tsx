@@ -629,7 +629,18 @@ it('names the page that opens when only a menu’s second page does', async () =
   const user = userEvent.setup();
   const board = {
     effect: 'permit',
-    reasons: [{ code: 'GRANT_MATCHED', message: 'sales opens the board' }],
+    reasons: [
+      {
+        code: 'GRANT_MATCHED',
+        message: 'A sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'sales' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+        },
+      },
+      { code: 'PLUGIN_REASON', message: 'sales opens the board' },
+    ],
   };
   const state = fixture({
     decide: (_action, resource) =>
@@ -671,6 +682,13 @@ it('names the page that opens when only a menu’s second page does', async () =
   ) as HTMLElement;
   await user.click(within(debug).getByText(words.lowLevel.title));
   expect(debug).toHaveTextContent('page:reports.board · access');
+  // The page words the reasons it knows in the reader's language and leaves a plugin's own as the server sent it.
+  expect(debug).toHaveTextContent(
+    words.reasons.granted
+      .replace('{{source}}', 'permission-sets:sales')
+      .replace('{{target}}', 'page:reports.board.access'),
+  );
+  expect(debug).not.toHaveTextContent('only the server words');
   expect(debug).toHaveTextContent('sales opens the board');
   expect(debug).not.toHaveTextContent('reports.list');
   expect(debug).not.toHaveTextContent('NO_MATCHING_GRANT');
@@ -1129,6 +1147,7 @@ it('lists what no longer holds together in the configuration', async () => {
           title: 'Sales',
           resource: { type: 'composite', id: 'projects' },
           action: 'archive',
+          code: 'UNKNOWN_ACTION',
           reason: 'Unknown composite resource action: projects.archive',
         },
       ],
@@ -1147,7 +1166,9 @@ it('lists what no longer holds together in the configuration', async () => {
   expect(grants).toHaveAttribute('href', '/roles/sales/edit');
   const stored = grants.closest('li') as HTMLElement;
   expect(stored).toHaveTextContent('grants Projects · archive');
-  expect(stored).toHaveTextContent('projects.archive');
+  expect(stored).toHaveTextContent('composite:projects.archive');
+  expect(stored).toHaveTextContent(words.health.problems.unknownAction);
+  expect(stored).not.toHaveTextContent('Unknown composite resource action');
   const hidden = document.querySelector(
     '[data-slot=permission-health-hidden-resources]',
   ) as HTMLElement;

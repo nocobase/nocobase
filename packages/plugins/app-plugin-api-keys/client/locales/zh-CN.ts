@@ -75,7 +75,7 @@ const zhCN: LocaleResource<typeof enUS> = {
     revokeFailed: '撤销失败。',
     rotateTitle: '轮换「{{name}}」？',
     rotateDescription:
-      '密钥会换成新的值，旧值立即失效；名称、权限和有效期不变。',
+      '旧值立即失效，名称和权限保留。有效期从轮换时重新计算，可能因当前上限而缩短。',
     rotateFailed: '轮换失败。',
     rotated: '「{{name}}」的新密钥',
   },
@@ -307,10 +307,12 @@ const zhCN: LocaleResource<typeof enUS> = {
     sameAsMeWarning:
       '「与我相同」的密钥能换出你的登录状态，泄露等于账号被盗；你以后获得的新权限也会自动带上。只在可信的本机脚本里用。',
     expiry: '有效期',
-    days: '{{count}} 天',
+    days_one: '{{count}} 天',
+    days_other: '{{count}} 天',
     never: '永不过期',
     neverDiscouraged: '不建议永不过期。',
-    maxDays: '管理员要求最长 {{count}} 天。',
+    maxDays_one: '管理员要求最长 {{count}} 天。',
+    maxDays_other: '管理员要求最长 {{count}} 天。',
     riskyTemplateTitle: '开启高危权限？',
     riskyTemplate:
       '这个模板会开启高危操作：{{actions}}。密钥泄露后，别人能以你的名义执行这些操作。',

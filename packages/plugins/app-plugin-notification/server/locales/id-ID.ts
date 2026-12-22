@@ -49,7 +49,7 @@ const idID: NotificationServerResource = {
   },
   test: {
     title: 'Notifikasi uji',
-    body: 'Ini adalah uji dari Pengaturan › Notifikasi untuk saluran “{{channel}}”.',
+    body: 'Ini adalah pesan uji dari Pengaturan sistem › Notifikasi untuk saluran “{{channel}}”.',
   },
   authorization: {
     section: 'Pesan',

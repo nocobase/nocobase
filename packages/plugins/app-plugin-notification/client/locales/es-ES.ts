@@ -54,8 +54,8 @@ const esES: LocaleResource<typeof enUS> = {
     forbidden: 'No tienes permiso para ver las plantillas de notificación.',
     notFound: 'Esta plantilla ya no existe.',
     retry: 'Reintentar',
-    empty: 'Todavía no hay plantillas de notificación.',
-    noResults: 'Ninguna plantilla coincide con estos filtros.',
+    empty: 'Todavía no hay plantillas de notificación',
+    noResults: 'Ninguna plantilla coincide con estos filtros',
     allCategories: 'Todas las categorías',
     allChannels: 'Todos los canales',
     builtIn: 'Usando el texto integrado',
@@ -91,12 +91,12 @@ const esES: LocaleResource<typeof enUS> = {
     recipeDescription:
       'Sigue cada entrega a un canal y cada intento del proveedor.',
     redacted:
-      'El cuerpo de los mensajes, los destinatarios y los tokens de concesión están ocultos.',
+      'El cuerpo de los mensajes, los destinatarios y los tokens internos de bloqueo están ocultos.',
     providerAttempts: 'Intentos del proveedor',
     eyebrow: 'Notificaciones',
     title: 'Registros de notificaciones',
     description:
-      'Sigue el envío de las notificaciones y cada intento del proveedor. El cuerpo de los mensajes, los destinatarios y los tokens de concesión están ocultos.',
+      'Sigue el envío de las notificaciones y cada intento del proveedor. El cuerpo de los mensajes, los destinatarios y los tokens internos de bloqueo están ocultos.',
     refreshing: 'Actualizando…',
     refresh: 'Actualizar',
     deliveriesShown: 'Envíos mostrados',
@@ -109,8 +109,8 @@ const esES: LocaleResource<typeof enUS> = {
       'Los envíos aparecerán aquí cuando se envíen notificaciones.',
     expand: 'Desplegar notificación',
     collapse: 'Contraer notificación',
-    noDeliveries: 'No hay envíos registrados.',
-    noAttempts: 'No hay intentos registrados.',
+    noDeliveries: 'No hay envíos registrados',
+    noAttempts: 'No hay intentos registrados',
     columns: {
       source: 'Origen',
       notificationId: 'ID de notificación',
@@ -228,9 +228,13 @@ const esES: LocaleResource<typeof enUS> = {
     },
     runtime: {
       requests: 'solicitudes',
-      requestsPer: 'veces cada',
+      requestsPer_one: 'vez cada',
+      requestsPer_many: 'veces cada',
+      requestsPer_other: 'veces cada',
       window: 'intervalo',
-      seconds: 'segundos',
+      seconds_one: 'segundo',
+      seconds_many: 'segundos',
+      seconds_other: 'segundos',
       saved: 'Configuración de ejecución guardada',
       saveFailed: 'No se pudo guardar la configuración.',
       readonly: {
@@ -243,6 +247,9 @@ const esES: LocaleResource<typeof enUS> = {
       generated:
         'Se ha rellenado una clave nueva. Tras guardar, cada navegador debe volver a activar el push.',
       locked: 'Bloqueado por el despliegue.',
+      attempts_one: 'intento',
+      attempts_many: 'intentos',
+      attempts_other: 'intentos',
     },
   },
   channels: {
@@ -332,7 +339,7 @@ const esES: LocaleResource<typeof enUS> = {
       disabled: 'Desactivado',
     },
     total: '{{count}} en total',
-    noMatches: 'Ningún canal coincide con estos filtros.',
+    noMatches: 'Ningún canal coincide con estos filtros',
     actionsFor: 'Acciones de {{name}}',
     edit: 'Editar',
     view: 'Ver',
@@ -347,7 +354,7 @@ const esES: LocaleResource<typeof enUS> = {
     restored: '{{name}} restaurado a los valores de config.yml',
     restoreFailed: 'No se pudieron restaurar los valores.',
     deleteBlocked:
-      '«{{entry}}» lo sigue usando {{users}}. Cámbialos a otro servicio de envío antes de eliminar este canal.',
+      '«{{entry}}» sigue en uso por: {{users}}. Cambia su configuración a otro servicio de envío antes de eliminar este canal.',
     deleteDescription:
       'Las notificaciones dejan de enviarse por este canal de inmediato. Su registro de envíos se conserva.',
     form: {
@@ -425,7 +432,7 @@ const esES: LocaleResource<typeof enUS> = {
       attempts: 'Intentos',
     },
     directSend: 'Envío directo',
-    empty: 'Ningún envío coincide con estos filtros.',
+    empty: 'Ningún envío coincide con estos filtros',
     details: 'Detalles del envío',
     source: 'Origen',
     idempotencyKey: 'Clave de idempotencia',
@@ -435,7 +442,7 @@ const esES: LocaleResource<typeof enUS> = {
       'El proveedor no confirmó el resultado. Es posible que se haya entregado; si reintentas, podría enviarse dos veces.',
     attempts: 'Intentos',
     attempt: 'Intento {{sequence}}',
-    noAttempts: 'Aún no hay intentos.',
+    noAttempts: 'Aún no hay intentos',
     audits: 'Registro de reintentos',
     retry: 'Reintentar',
     retryHint: 'Solo se pueden reintentar los envíos fallidos.',
@@ -454,11 +461,28 @@ const esES: LocaleResource<typeof enUS> = {
     notificationId: 'ID de notificación',
     emptyHint: 'Los envíos aparecen aquí cuando se envían notificaciones.',
     emptyTitle: 'Aún no hay envíos',
-    noResults: 'Ningún envío coincide con estos filtros.',
+    noResults: 'Ningún envío coincide con estos filtros',
     reasonPlaceholder: 'Por ejemplo: se actualizó la contraseña SMTP',
     recipientLabel: 'para',
-    retried: 'Se volvió a enviar.',
+    retried: 'Se volvió a enviar',
     total: '{{count}} en total',
+    errors: {
+      authentication: 'Error de autenticación',
+      channel: 'Canal no disponible',
+      configuration: 'La configuración del canal no es válida',
+      content: 'Se rechazó el contenido del mensaje',
+      interrupted:
+        'El proceso se interrumpió y se desconoce el resultado del proveedor',
+      network: 'Error de red',
+      provider: 'Proveedor no disponible',
+      providerTimeout:
+        'Se agotó el tiempo de espera y se desconoce el resultado del proveedor',
+      rateLimit: 'El proveedor limitó la frecuencia de envío',
+      recipient: 'Se rechazó el destinatario',
+      storage: 'Error de almacenamiento',
+      timeout: 'Se agotó el tiempo de espera de la solicitud',
+      unknown: 'El envío falló',
+    },
   },
   preferences: {
     title: 'Notificaciones',
@@ -479,7 +503,7 @@ const esES: LocaleResource<typeof enUS> = {
     requiredHint:
       'Los canales bloqueados como «Siempre se envía» los fija la política de la notificación y no se pueden desactivar.',
     notSent: 'No se envía por este canal',
-    empty: 'Aún no hay notificaciones que puedas configurar.',
+    empty: 'Aún no hay notificaciones que puedas configurar',
     emptyHint:
       'Aquí aparecen las notificaciones de los plugins instalados cuyo canal puedes elegir. Las notificaciones cuyo canal decide el remitente, como las invitaciones, no se incluyen.',
     saveFailed: 'No se pudo guardar tu elección.',
@@ -501,7 +525,7 @@ const esES: LocaleResource<typeof enUS> = {
     previousPage: 'Página anterior',
     pageOf: 'Página {{page}} de {{pageCount}}',
     rowsPerPage: 'Filas por página',
-    selectedCount: 'Filas seleccionadas: {{selected}} de {{total}}.',
+    selectedCount: 'Filas seleccionadas: {{selected}} de {{total}}',
   },
 };
 

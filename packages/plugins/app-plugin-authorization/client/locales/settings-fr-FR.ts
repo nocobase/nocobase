@@ -29,8 +29,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'L’accès par défaut couvre tous les enregistrements pour cette action. Un périmètre de rôle plus étroit ne réduit pas l’accès.',
   dataRulesDescription:
     'L’accès par défaut, les périmètres des rôles et les partages s’additionnent, puis les enregistrements restreints sont exclus. Les actions nécessitent toujours leurs propres autorisations.',
-  noDataRules:
-    'Aucune règle de données n’est installée dans cette application.',
+  noDataRules: 'Aucune règle de données n’est installée dans cette application',
   listChanged: 'La liste a changé. Réessayez.',
   defaultAccess: {
     title: 'Accès par défaut',
@@ -47,7 +46,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleteChanged:
       'Cette règle a été modifiée ou retirée. La liste a été actualisée ; vérifiez la règle avant de la supprimer.',
     filterDescription:
-      'Appliquez les conditions au brouillon de la règle, puis enregistrez la règle pour qu’elles prennent effet.',
+      'Appliquez les conditions à la règle, puis enregistrez-la pour qu’elles prennent effet.',
     fieldLabels: {
       name: 'Nom',
       id: 'ID',
@@ -73,7 +72,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     unsupported:
       'Cette règle contient une configuration absente du catalogue actuel des plugins. Elle est conservée et affichée en lecture seule.',
     changed:
-      'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Votre brouillon n’a pas été enregistré.',
+      'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Vos modifications n’ont pas été enregistrées.',
     duplicate:
       'Cet identifiant ou cet objet métier a déjà une règle par défaut. Utilisez un autre identifiant ou modifiez la règle existante.',
     invalid:
@@ -113,14 +112,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     reason: 'Motif (facultatif)',
     reasonPlaceholder:
       'Pourquoi ces personnes ont besoin de ces enregistrements',
-    noResources: 'Aucun objet métier ne peut être partagé.',
+    noResources: 'Aucun objet métier ne peut être partagé',
     saved: 'Règle de partage « {{name}} » enregistrée',
     deleted: 'Règle de partage « {{name}} » supprimée',
     deleteTitle: 'Supprimer la règle de partage « {{name}} » ?',
     deleteHint:
       'Les personnes concernées perdent l’accès aux enregistrements partagés, sauf si un rôle ou une autre règle le leur donne encore. Cette action est irréversible.',
     changed:
-      'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Votre brouillon n’a pas été enregistré.',
+      'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Vos modifications n’ont pas été enregistrées.',
     duplicate: 'Cet identifiant est déjà utilisé. Choisissez-en un autre.',
   },
   restrictionRules: {
@@ -134,7 +133,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     sentenceHeader: 'En une phrase',
     sentence: 'Accès maximal de {{subjects}} à {{resource}} : {{scopes}}',
     none: 'Aucune limite',
-    nobody: 'Personne pour l’instant',
+    nobody: 'personne pour l’instant',
     name: 'Nom de la règle',
     namePlaceholder:
       'Par exemple « Les stagiaires ne voient pas les contrats archivés »',
@@ -145,14 +144,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     subjectsRequired: 'Choisissez au moins une personne, un rôle ou un groupe.',
     reason: 'Motif (facultatif)',
     reasonPlaceholder: 'Pourquoi l’accès de ces personnes est limité',
-    noResources: 'Aucun objet métier ne peut être restreint.',
+    noResources: 'Aucun objet métier ne peut être restreint',
     saved: 'Règle de restriction « {{name}} » enregistrée',
     deleted: 'Règle de restriction « {{name}} » supprimée',
     deleteTitle: 'Supprimer la règle de restriction « {{name}} » ?',
     deleteHint:
       'Les personnes concernées retrouvent tout l’accès accordé par leurs rôles et les autres règles. Cette action est irréversible.',
     changed:
-      'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Votre brouillon n’a pas été enregistré.',
+      'Cette règle a été modifiée ou retirée pendant votre saisie. Rechargez-la avant d’enregistrer. Vos modifications n’ont pas été enregistrées.',
     duplicate: 'Cet identifiant est déjà utilisé. Choisissez-en un autre.',
   },
   permissionCheck: {
@@ -205,14 +204,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Vérifiez ce qu’un membre ou une clé API peut faire, et si la configuration des autorisations est cohérente.',
     user: 'Utilisateur',
     searchUser: 'Rechercher un utilisateur par nom ou e-mail',
-    noUsers: 'Aucun utilisateur ne correspond.',
+    noUsers: 'Aucun utilisateur ne correspond',
     changeUser: 'Choisir un autre utilisateur',
     pickUser: 'Choisissez un utilisateur pour voir ses autorisations.',
     mode: 'Éléments à vérifier',
     all: 'Toutes les autorisations',
     one: 'Vérifier une page ou une action',
     roles: 'Rôles',
-    noRoles: 'Cet utilisateur n’a aucun rôle.',
+    noRoles: 'Cet utilisateur n’a aucun rôle',
     unrestricted:
       'Cet utilisateur a un rôle sans restriction : toutes les vérifications réussissent.',
     withinScope: 'Dans un périmètre de données',
@@ -236,7 +235,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       sharingRules: 'Les règles de partage ajoutent',
       restrictionRules: 'Les règles de restriction limitent',
     },
-    noRules: 'Aucune règle ne s’applique.',
+    noRules: 'Aucune règle ne s’applique',
     notInstalled: 'Non installé dans cette application.',
     view: 'Éléments à afficher',
     checkAccess: 'Vérifier l’accès',
@@ -304,7 +303,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     lowLevel: {
       title: 'Vue technique de débogage',
       hint: 'Pour les ingénieurs : les tables de données sous-jacentes et les conditions appliquées par la couche de base de données.',
-      none: 'Aucune table de données déclarée.',
+      none: 'Aucune table de données déclarée',
       unrestricted: 'rôle sans restriction',
       everything: 'tous les enregistrements et tous les champs',
     },
@@ -324,7 +323,30 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitled: 'Pages désignées par leur chemin',
       untitledHint:
         'La route de ces pages n’a pas de titre, l’éditeur de rôles affiche donc leur chemin. Donnez à la route un titre de navigation ou de fil d’Ariane.',
-      none: 'Rien à signaler.',
+      none: 'Rien à signaler',
+      problems: {
+        unknownAction: 'L’application ne propose plus cette action.',
+        invalidPolicy:
+          'Les paramètres enregistrés ne conviennent plus à cette action.',
+        invalidWriteGrant:
+          'Elle porte sur un champ ou une relation non modifiable.',
+      },
+    },
+    reasons: {
+      granted: '{{source}} autorise {{target}}.',
+      unrestricted: 'L’accès sans restriction autorise {{target}}.',
+      noGrant: 'Aucune autorisation ne permet {{target}}.',
+      grantInvalid:
+        '{{source}} accorde {{target}}, mais cette autorisation est devenue sans effet.',
+      fieldNotAllowed:
+        'Au moins un champ d’entrée, de sortie, de filtre, de tri ou de regroupement n’est pas autorisé.',
+      unknownField: '{{target}} demande un champ qui n’est pas déclaré.',
+      noRecordAccess: 'Aucun périmètre de données n’autorise cette action.',
+      emptyRecordAccess:
+        'Le périmètre de données ne couvre aucun enregistrement.',
+      databaseUnavailable:
+        'Les autorisations de base de données sont installées sans connexion à une base.',
+      userRequired: 'Le périmètre de données dépend d’un utilisateur connecté.',
     },
   },
   ruleSubjects: {
@@ -337,7 +359,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Choisissez à qui la règle s’applique : un utilisateur, un rôle ou un autre type de groupe.',
     subjectType: 'Catégorie',
     searchSubjects: 'Rechercher',
-    noSubjects: 'Aucune correspondance.',
+    noSubjects: 'Aucune correspondance',
     add: 'Ajouter',
     addNamed: 'Ajouter {{name}}',
     added: 'Ajouté',
@@ -400,7 +422,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     configure: 'Conditions',
     title: 'Configurer le filtre d’enregistrements',
     description:
-      'Appliquez les conditions au brouillon du rôle, puis enregistrez le rôle pour qu’elles prennent effet.',
+      'Appliquez les conditions au rôle, puis enregistrez-le pour qu’elles prennent effet.',
     all: 'Remplir toutes les conditions',
     any: 'Remplir au moins une condition',
     field: 'Champ',
@@ -443,7 +465,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   openPage: 'Autoriser l’accès',
   escalation: {
     roles:
-      'Quiconque peut créer ou modifier des rôles peut accorder n’importe quelle autorisation à n’importe quel rôle, y compris le sien. Le serveur ne se limite pas aux autorisations que cette personne détient : accordez-la uniquement à des administrateurs de confiance.',
+      'Quiconque peut créer ou modifier des rôles peut accorder n’importe quelle autorisation à n’importe quel rôle, y compris le sien. Le serveur ne se limite pas aux autorisations que cette personne détient : accordez cette autorisation uniquement à des administrateurs de confiance.',
     users:
       'Attribuer un rôle donne à l’utilisateur tout ce que ce rôle autorise, y compris pour les rôles d’administrateur. Accordez cette autorisation uniquement à des administrateurs de confiance.',
     deleteUsers:
@@ -458,7 +480,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     description_zero:
       'Vérifiez ces {{count}} modifications avant de les enregistrer. Les membres n’y figurent pas : un ajout ou un retrait prend effet immédiatement.',
     description_one:
-      'Vérifiez cette modification avant de l’enregistrer. Les membres n’y figurent pas : un ajout ou un retrait prend effet immédiatement.',
+      'Vérifiez {{count}} modification avant de l’enregistrer. Les membres n’y figurent pas : un ajout ou un retrait prend effet immédiatement.',
     description_many:
       'Vérifiez ces {{count}} modifications avant de les enregistrer. Les membres n’y figurent pas : un ajout ou un retrait prend effet immédiatement.',
     description_other:
@@ -563,7 +585,8 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Toutes les actions sur {{object}}',
     selectGroup: 'Toutes les actions de {{group}}',
     selectAll: 'Toutes les actions',
-    quickAllHint: 'Active toutes les actions, sauf celles à haut risque',
+    quickAllHint:
+      'Active les actions modifiables en lot. Les actions sensibles, à haut risque ou gérées par l’application restent inchangées.',
     sameAsViewShort: 'Comme « Voir »',
     objectsHint:
       'Cocher une page active les actions qu’elle utilise, et les changements prennent effet immédiatement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir ».',
@@ -596,9 +619,9 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     noticeScopeReset_other:
       '{{actions}} reprennent le périmètre de « Voir » ({{view}}).',
     noticeAutoEnabled: 'Également activé, car nécessaire : {{actions}}.',
-    noticeStaysOff_one: '{{actions}} reste désactivé.',
-    noticeStaysOff_many: '{{actions}} restent désactivés.',
-    noticeStaysOff_other: '{{actions}} restent désactivés.',
+    noticeStaysOff_one: '{{actions}} reste désactivée.',
+    noticeStaysOff_many: '{{actions}} restent désactivées.',
+    noticeStaysOff_other: '{{actions}} restent désactivées.',
     noticeTurnOnFirst_one:
       'Activez d’abord {{actions}} : cette action n’est jamais activée automatiquement.',
     noticeTurnOnFirst_many:
@@ -612,17 +635,17 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     noticeManagedRequirement_other:
       'L’application gère {{actions}} : ces actions ne peuvent pas être activées ici.',
     noticeManagedDependent_one:
-      'Rien n’a été désactivé : {{actions}}, géré par l’application, en dépend.',
+      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépend.',
     noticeManagedDependent_many:
-      'Rien n’a été désactivé : {{actions}}, gérés par l’application, en dépendent.',
+      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépendent.',
     noticeManagedDependent_other:
-      'Rien n’a été désactivé : {{actions}}, gérés par l’application, en dépendent.',
+      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépendent.',
     opensEmpty: 'Page vide',
     defaultsAdded:
       'Également autorisé avec le périmètre par défaut : {{actions}}.',
     adjustOperations: 'Ajuster les actions',
     usedOn: 'Utilisé sur : {{pages}}',
-    notOnPage: 'Utilisé sur aucune page',
+    notOnPage: 'Aucune page concernée',
     missingPage:
       'Ce rôle ne peut pas ouvrir {{pages}} : ces actions ne fonctionnent que par d’autres pages ou par l’API.',
     sensitive: 'Sensible',

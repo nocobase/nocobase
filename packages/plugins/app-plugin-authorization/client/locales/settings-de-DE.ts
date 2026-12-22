@@ -28,7 +28,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     'Der Standardzugriff umfasst für diese Aktion alle Datensätze. Ein engerer Rollenbereich schränkt den Zugriff nicht ein.',
   dataRulesDescription:
     'Standardzugriff, Rollenbereiche und Freigaben werden zusammengeführt, danach werden eingeschränkte Datensätze ausgeschlossen. Aktionen benötigen weiterhin eigene Berechtigungen.',
-  noDataRules: 'In dieser Anwendung sind keine Datenregeln installiert.',
+  noDataRules: 'In dieser Anwendung sind keine Datenregeln installiert',
   listChanged: 'Die Liste hat sich geändert. Versuchen Sie es erneut.',
   defaultAccess: {
     title: 'Standardzugriff',
@@ -46,7 +46,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleteChanged:
       'Diese Regel wurde geändert oder entfernt. Die Liste wurde aktualisiert; prüfen Sie die Regel, bevor Sie sie löschen.',
     filterDescription:
-      'Übernehmen Sie die Bedingungen in den Regelentwurf. Wirksam werden sie, sobald Sie die Regel speichern.',
+      'Übernehmen Sie die Bedingungen in die Regel. Wirksam werden sie, sobald Sie die Regel speichern.',
     fieldLabels: {
       name: 'Name',
       id: 'ID',
@@ -72,7 +72,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     unsupported:
       'Diese Regel enthält eine Konfiguration, die im aktuellen Plugin-Katalog fehlt. Sie bleibt erhalten und wird schreibgeschützt angezeigt.',
     changed:
-      'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihr Entwurf wurde nicht gespeichert.',
+      'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihre Änderungen wurden nicht gespeichert.',
     duplicate:
       'Für diesen Schlüssel oder dieses Geschäftsobjekt gibt es bereits eine Standardregel. Verwenden Sie einen anderen Schlüssel oder bearbeiten Sie die vorhandene Regel.',
     invalid:
@@ -111,14 +111,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Wählen Sie mindestens eine Person, Rolle oder Gruppe aus.',
     reason: 'Grund (optional)',
     reasonPlaceholder: 'Warum diese Personen die Datensätze benötigen',
-    noResources: 'Kein Geschäftsobjekt kann freigegeben werden.',
+    noResources: 'Kein Geschäftsobjekt kann freigegeben werden',
     saved: 'Freigaberegel „{{name}}“ gespeichert',
     deleted: 'Freigaberegel „{{name}}“ gelöscht',
     deleteTitle: 'Freigaberegel „{{name}}“ löschen?',
     deleteHint:
       'Die genannten Personen verlieren die freigegebenen Datensätze, sofern keine Rolle oder andere Regel sie weiterhin gewährt. Dies kann nicht rückgängig gemacht werden.',
     changed:
-      'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihr Entwurf wurde nicht gespeichert.',
+      'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihre Änderungen wurden nicht gespeichert.',
     duplicate:
       'Dieser Schlüssel wird bereits verwendet. Wählen Sie einen anderen.',
   },
@@ -133,7 +133,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     sentenceHeader: 'In einem Satz',
     sentence: 'Höchstens erlaubt für {{subjects}} bei {{resource}}: {{scopes}}',
     none: 'Keine Einschränkung',
-    nobody: 'Noch niemand',
+    nobody: 'noch niemand',
     name: 'Regelname',
     namePlaceholder:
       'Zum Beispiel „Praktikanten sehen keine archivierten Verträge“',
@@ -145,14 +145,14 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Wählen Sie mindestens eine Person, Rolle oder Gruppe aus.',
     reason: 'Grund (optional)',
     reasonPlaceholder: 'Warum diese Personen eingeschränkt werden',
-    noResources: 'Kein Geschäftsobjekt kann eingeschränkt werden.',
+    noResources: 'Kein Geschäftsobjekt kann eingeschränkt werden',
     saved: 'Einschränkungsregel „{{name}}“ gespeichert',
     deleted: 'Einschränkungsregel „{{name}}“ gelöscht',
     deleteTitle: 'Einschränkungsregel „{{name}}“ löschen?',
     deleteHint:
       'Die genannten Personen erhalten wieder vollen Zugriff gemäß ihren Rollen und anderen Regeln. Dies kann nicht rückgängig gemacht werden.',
     changed:
-      'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihr Entwurf wurde nicht gespeichert.',
+      'Diese Regel wurde während Ihrer Bearbeitung geändert oder entfernt. Laden Sie sie vor dem Speichern neu. Ihre Änderungen wurden nicht gespeichert.',
     duplicate:
       'Dieser Schlüssel wird bereits verwendet. Wählen Sie einen anderen.',
   },
@@ -208,7 +208,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Prüfen Sie, was ein Mitglied oder API-Schlüssel darf und ob die Berechtigungen stimmig konfiguriert sind.',
     user: 'Benutzer',
     searchUser: 'Benutzer nach Name oder E-Mail suchen',
-    noUsers: 'Kein passender Benutzer.',
+    noUsers: 'Kein passender Benutzer',
     changeUser: 'Anderen Benutzer auswählen',
     pickUser:
       'Wählen Sie einen Benutzer aus, um seine Berechtigungen anzuzeigen.',
@@ -216,7 +216,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     all: 'Alle Berechtigungen',
     one: 'Eine Seite oder Aktion prüfen',
     roles: 'Rollen',
-    noRoles: 'Dieser Benutzer hat keine Rolle.',
+    noRoles: 'Dieser Benutzer hat keine Rolle',
     unrestricted:
       'Dieser Benutzer hat eine uneingeschränkte Rolle: Jede Prüfung fällt positiv aus.',
     withinScope: 'Innerhalb eines Datenbereichs',
@@ -240,7 +240,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       sharingRules: 'Freigaberegeln ergänzen',
       restrictionRules: 'Einschränkungsregeln begrenzen',
     },
-    noRules: 'Keine Regel trifft zu.',
+    noRules: 'Keine Regel trifft zu',
     notInstalled: 'In dieser Anwendung nicht installiert.',
     view: 'Anzeige',
     checkAccess: 'Zugriff prüfen',
@@ -295,7 +295,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       objectsHint:
         'Markierte Aktionen sind derzeit erlaubt. „Warum?“ zeigt die Rollen und Datenregeln dahinter.',
       missingPage:
-        '{{pages}} lässt sich hier nicht öffnen: Diese Aktionen funktionieren nur über andere Seiten oder die API.',
+        'Kein Zugriff auf {{pages}}: Diese Aktionen funktionieren nur über andere Seiten oder die API.',
       settingsVisible: 'In den Systemeinstellungen sichtbar: {{pages}}.',
       settingsNoneVisible:
         'In den Systemeinstellungen ist keine Seite sichtbar.',
@@ -309,7 +309,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     lowLevel: {
       title: 'Technische Debug-Ansicht',
       hint: 'Für die technische Analyse: die zugrunde liegenden Datentabellen und die Bedingungen, die die Datenbankschicht anwendet.',
-      none: 'Keine Datentabelle registriert.',
+      none: 'Keine Datentabelle registriert',
       unrestricted: 'uneingeschränkte Rolle',
       everything: 'alle Datensätze und Felder',
     },
@@ -329,7 +329,30 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       untitled: 'Seiten, die nur ihren Pfad als Namen haben',
       untitledHint:
         'Die Routen dieser Seiten haben keinen Titel, daher zeigt der Rolleneditor den Pfad. Geben Sie der Route einen Navigations- oder Breadcrumb-Titel.',
-      none: 'Nichts gefunden.',
+      none: 'Nichts gefunden',
+      problems: {
+        unknownAction: 'Die Anwendung stellt diese Aktion nicht mehr bereit.',
+        invalidPolicy:
+          'Die gespeicherten Einstellungen passen nicht mehr zu dieser Aktion.',
+        invalidWriteGrant:
+          'Sie nennt ein Feld oder eine Beziehung, die nicht beschreibbar ist.',
+      },
+    },
+    reasons: {
+      granted: '{{source}} erlaubt {{target}}.',
+      unrestricted: 'Uneingeschränkter Zugriff erlaubt {{target}}.',
+      noGrant: 'Keine Berechtigung erlaubt {{target}}.',
+      grantInvalid:
+        '{{source}} gewährt {{target}}, die Berechtigung gilt aber nicht mehr.',
+      fieldNotAllowed:
+        'Mindestens ein Feld ist für Eingabe, Ausgabe, Filter, Sortierung oder Gruppierung nicht erlaubt.',
+      unknownField: '{{target}} fragt ein nicht registriertes Feld ab.',
+      noRecordAccess: 'Kein Datenbereich erlaubt diese Aktion.',
+      emptyRecordAccess: 'Der Datenbereich umfasst keine Datensätze.',
+      databaseUnavailable:
+        'Die Datenbankberechtigungen sind ohne Datenbankverbindung installiert.',
+      userRequired:
+        'Der Datenbereich hängt von einem angemeldeten Benutzer ab.',
     },
   },
   ruleSubjects: {
@@ -342,7 +365,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Wählen Sie, für wen die Regel gilt: Benutzer, Rollen oder andere Gruppen.',
     subjectType: 'Art',
     searchSubjects: 'Suchen',
-    noSubjects: 'Keine Treffer.',
+    noSubjects: 'Keine Treffer',
     add: 'Hinzufügen',
     addNamed: '{{name}} hinzufügen',
     added: 'Hinzugefügt',
@@ -405,7 +428,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     configure: 'Bedingungen',
     title: 'Datensatzfilter konfigurieren',
     description:
-      'Übernehmen Sie die Bedingungen in den Rollenentwurf. Wirksam werden sie, sobald Sie die Rolle speichern.',
+      'Übernehmen Sie die Bedingungen in die Rolle. Wirksam werden sie, sobald Sie die Rolle speichern.',
     all: 'Alle Bedingungen erfüllen',
     any: 'Mindestens eine Bedingung erfüllen',
     field: 'Feld',
@@ -461,7 +484,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     extensionRisky: 'Hohes Risiko: {{count}}',
     title: 'Änderungen prüfen',
     description_one:
-      'Prüfen Sie diese Änderung vor dem Speichern. Mitglieder sind nicht aufgeführt: Hinzufügen und Entfernen wirkt sofort.',
+      'Prüfen Sie {{count}} Änderung vor dem Speichern. Mitglieder sind nicht aufgeführt: Hinzufügen und Entfernen wirkt sofort.',
     description_other:
       'Prüfen Sie diese {{count}} Änderungen vor dem Speichern. Mitglieder sind nicht aufgeführt: Hinzufügen und Entfernen wirkt sofort.',
     highRisk_one:
@@ -562,10 +585,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     selectObject: 'Alle Aktionen für {{object}}',
     selectGroup: 'Alle Aktionen in {{group}}',
     selectAll: 'Alle Aktionen',
-    quickAllHint: 'Aktiviert alle Aktionen außer denen mit hohem Risiko',
+    quickAllHint:
+      'Aktiviert die Aktionen, die sich gemeinsam einstellen lassen. Sensible, risikoreiche und von der Anwendung verwaltete Aktionen bleiben unverändert.',
     sameAsViewShort: 'Wie „Anzeigen“',
     objectsHint:
-      'Mit einer Seite werden auch die Aktionen aktiviert, die sie benötigt; Änderungen wirken sofort. Klicken Sie auf ein Tag, um den Datenbereich anzupassen. Gestrichelte Tags übernehmen den Bereich von „Anzeigen“.',
+      'Mit einer Seite werden auch die Aktionen aktiviert, die sie benötigt; Änderungen wirken sofort. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“.',
     onlyEnabled: 'Nur aktivierte anzeigen',
     sameAsView: 'Wie „Anzeigen“ ({{scope}})',
     sameAsObjectView: 'Wie „Anzeigen“ bei {{object}} ({{scope}})',
@@ -643,7 +667,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     noSettingsPageEntry: 'Keine eigene Seite',
     pageNotOpen:
       'Aktionen sind aktiviert, aber diese Rolle kann die Seite nicht öffnen.',
-    openPage: 'Seite freigeben',
+    openPage: 'Seitenzugriff erlauben',
     pageMissingView:
       'Die Rolle kann die Seite öffnen, darf ihre Inhalte aber nicht anzeigen. Die Seite bleibt leer.',
     noPageNeeded: 'Keine Seite erforderlich',

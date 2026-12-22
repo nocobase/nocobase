@@ -42,7 +42,7 @@ const deDE: NotificationServerResource = {
     settingsStoreDisabled:
       'Das Speichern von Einstellungen ist hier für diese Anwendung ausgeschaltet.',
     settingsSecretsUnavailable:
-      'Dieser Wert kann hier nicht gespeichert werden, weil die Anwendung noch keine Secrets speichern kann. Setzen Sie ihn in config.yml oder einer Umgebungsvariable.',
+      'Dieser Wert kann hier nicht gespeichert werden, weil die Anwendung noch keine vertraulichen Werte speichern kann. Setzen Sie ihn in config.yml oder einer Umgebungsvariable.',
     settingsLocked:
       'Dieser Wert wird durch config.yml oder eine Umgebungsvariable gesetzt und kann hier nicht geändert werden.',
     settingsRejected: 'Die Einstellungen konnten nicht gespeichert werden.',
@@ -52,7 +52,7 @@ const deDE: NotificationServerResource = {
   },
   test: {
     title: 'Testbenachrichtigung',
-    body: 'Dies ist ein Test aus Einstellungen › Benachrichtigungen für den Kanal „{{channel}}“.',
+    body: 'Dies ist eine Testbenachrichtigung aus Systemeinstellungen › Benachrichtigungen für den Kanal „{{channel}}“.',
   },
   authorization: {
     section: 'Nachrichten',

@@ -316,8 +316,14 @@ export const ConfigurationHealthSchema: z.ZodObject = z
             description:
               'Where in the set’s grants a write grant’s problem is, when no resource is named.',
           }),
+          code: z
+            .enum(['UNKNOWN_ACTION', 'INVALID_POLICY', 'INVALID_WRITE_GRANT'])
+            .meta({
+              description:
+                'The kind of problem: the operation is no longer declared, its stored policy no longer fits, or a write grant names a field or relation a write cannot use.',
+            }),
           reason: z.string().meta({
-            description: 'Why the grant no longer applies.',
+            description: 'Why the grant no longer applies, in English.',
           }),
         }),
       )

@@ -5,6 +5,7 @@ import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { Link, useResolvedPath } from 'react-router';
 
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
+import type { StoredGrantIssueCode } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import { useLocalizedText } from './localized-text.js';
 import type { CheckContext } from './permission-check-context.js';
@@ -12,6 +13,12 @@ import { useLoad } from './permission-check-load.js';
 import { untitledPages, unexposedResources } from './permission-check-model.js';
 import { SettingsError, SettingsLoading } from './shared.js';
 import { useAuthorizationSettings } from './use-authorization-settings.js';
+
+const PROBLEM_TEXTS: Readonly<Record<StoredGrantIssueCode, string>> = {
+  UNKNOWN_ACTION: 'unknownAction',
+  INVALID_POLICY: 'invalidPolicy',
+  INVALID_WRITE_GRANT: 'invalidWriteGrant',
+};
 
 /**
  * Whether the authorization configuration still holds together, for the person who maintains it: stored grants that
@@ -132,11 +139,23 @@ export function ConfigurationHealth({
                     })}
               </span>
             </span>
+            {grant.code && (
+              <span className='text-xs text-muted-foreground'>
+                {t(
+                  `settings.permissionCheck.health.problems.${PROBLEM_TEXTS[grant.code]}`,
+                )}
+              </span>
+            )}
             <code className='text-xs break-all text-muted-foreground'>
-              {grant.resource
-                ? `${grant.resource.type}:${grant.resource.id}${grant.action ? `.${grant.action}` : ''} · `
-                : ''}
-              {grant.reason}
+              {[
+                ...(grant.resource
+                  ? [
+                      `${grant.resource.type}:${grant.resource.id}${grant.action ? `.${grant.action}` : ''}`,
+                    ]
+                  : []),
+                // The sentence above says all there is to an operation that is gone; the others name a detail.
+                ...(grant.code === 'UNKNOWN_ACTION' ? [] : [grant.reason]),
+              ].join(' · ')}
             </code>
           </li>
         ))}

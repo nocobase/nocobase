@@ -32,7 +32,7 @@ const esES: NotificationServerResource = {
     channelEntryTaken:
       'Ya existe un servicio de envío llamado «{{name}}». Elige otro nombre.',
     channelEntryInUse:
-      '«{{entry}}» lo sigue usando {{users}}, así que no se puede eliminar el canal. Cámbialos primero a otro servicio de envío.',
+      '«{{entry}}» sigue en uso por: {{users}}. Por eso no se puede eliminar el canal. Cambia primero su configuración a otro servicio de envío.',
     channelNameTaken: 'Ya existe un canal llamado «{{name}}».',
     channelNotDeletable:
       'El canal «{{name}}» procede de config.yml o del código de la aplicación, así que solo se puede desactivar.',
@@ -51,7 +51,7 @@ const esES: NotificationServerResource = {
   },
   test: {
     title: 'Notificación de prueba',
-    body: 'Esto es una prueba desde Configuración › Notificaciones para el canal «{{channel}}».',
+    body: 'Esta es una notificación de prueba desde Configuración del sistema › Notificaciones para el canal «{{channel}}».',
   },
   authorization: {
     section: 'Mensajes',

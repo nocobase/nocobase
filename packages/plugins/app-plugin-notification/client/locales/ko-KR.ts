@@ -90,12 +90,12 @@ const koKR: LocaleResource<typeof enUS> = {
     deliveryOperations: '전송 현황',
     recipeDescription:
       '채널별 전송 과정과 제공업체의 전송 시도를 모두 확인합니다.',
-    redacted: '메시지 본문, 수신자, 임대 토큰은 표시되지 않습니다.',
+    redacted: '메시지 본문, 수신자, 리스 토큰은 표시되지 않습니다.',
     providerAttempts: '제공업체 전송 시도',
     eyebrow: '알림',
     title: '알림 로그',
     description:
-      '알림 전송 과정과 제공업체의 전송 시도를 모두 확인합니다. 메시지 본문, 수신자, 임대 토큰은 표시되지 않습니다.',
+      '알림 전송 과정과 제공업체의 전송 시도를 모두 확인합니다. 메시지 본문, 수신자, 리스 토큰은 표시되지 않습니다.',
     refreshing: '새로 고치는 중…',
     refresh: '새로 고침',
     deliveriesShown: '표시된 전송',
@@ -221,9 +221,11 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     runtime: {
       requests: '횟수',
-      requestsPer: '회 /',
+      requestsPer_one: '회 /',
+      requestsPer_other: '회 /',
       window: '시간 간격',
-      seconds: '초',
+      seconds_one: '초',
+      seconds_other: '초',
       saved: '실행 설정을 저장했습니다',
       saveFailed: '설정을 저장하지 못했습니다.',
       readonly: {
@@ -235,6 +237,8 @@ const koKR: LocaleResource<typeof enUS> = {
       generated:
         '새 키를 입력했습니다. 저장하면 모든 브라우저에서 푸시를 다시 켜야 합니다.',
       locked: '배포 설정에서 잠겨 있습니다.',
+      attempts_one: '회',
+      attempts_other: '회',
     },
   },
   channels: {
@@ -243,7 +247,7 @@ const koKR: LocaleResource<typeof enUS> = {
     copied: '프롬프트를 복사했습니다',
     manualCopy: '복사하지 못했습니다. 텍스트를 선택해 직접 복사해 주세요.',
     agentPrompt:
-      '이 NocoBase 애플리케이션에서 "{{type}}" 알림 채널을 설정하세요. 먼저 이 채널을 제공하는 플러그인이 등록되어 있는지 확인한 후 애플리케이션 설정에서 다음 항목을 지정하세요: {{fields}}. 비밀 값은 배포 환경에서 명시적으로 매핑하고 자격 증명은 저장소 밖에 두세요. 완료한 후 변경한 파일과 배포에 필요한 환경 변수를 나열하고, 다시 시작하는 방법, 테스트 방법, 테스트 메시지를 받는 사람을 설명하세요.',
+      '이 NocoBase 애플리케이션에서 “{{type}}” 알림 채널을 설정하세요. 먼저 이 채널을 제공하는 플러그인이 등록되어 있는지 확인한 후 애플리케이션 설정에서 다음 항목을 지정하세요: {{fields}}. 비밀 값은 배포 환경에서 명시적으로 매핑하고 자격 증명은 저장소에 포함하지 마세요. 완료한 후 변경한 파일과 배포에 필요한 환경 변수를 나열하고, 다시 시작하는 방법, 테스트 방법, 테스트 메시지를 받는 사람을 설명하세요.',
     retryPrompt:
       'config.yml의 notification.retry를 검토하세요. maxAttempts(첫 시도 포함)와 intervalMs를 요청한 값으로 설정하세요. 그 결과 재시도가 몇 번 이루어지는지와 설정을 적용하는 방법을 설명하세요.',
     failureSummary_one: '최근 24시간 동안 전송 {{count}}건이 실패했습니다.',
@@ -449,6 +453,21 @@ const koKR: LocaleResource<typeof enUS> = {
     recipientLabel: '수신자:',
     retried: '전송을 다시 요청했습니다',
     total: '총 {{count}}건',
+    errors: {
+      authentication: '인증에 실패했습니다',
+      channel: '채널을 사용할 수 없습니다',
+      configuration: '채널 설정이 올바르지 않습니다',
+      content: '메시지 내용이 거부되었습니다',
+      interrupted: '처리가 중단되어 전송 결과를 알 수 없습니다',
+      network: '네트워크 오류',
+      provider: '제공업체 서비스를 사용할 수 없습니다',
+      providerTimeout: '응답 시간이 초과되어 전송 결과를 알 수 없습니다',
+      rateLimit: '제공업체의 전송 한도에 도달했습니다',
+      recipient: '수신자가 거부되었습니다',
+      storage: '저장소 오류',
+      timeout: '요청 시간이 초과되었습니다',
+      unknown: '전송에 실패했습니다',
+    },
   },
   preferences: {
     title: '알림',
@@ -471,7 +490,7 @@ const koKR: LocaleResource<typeof enUS> = {
     notSent: '이 채널로는 전송되지 않음',
     empty: '채널을 선택할 수 있는 알림이 없습니다',
     emptyHint:
-      '설치된 플러그인이 채널 선택을 허용하는 알림이 여기에 표시됩니다. 구성원 초대처럼 보내는 쪽에서 채널을 정하는 알림은 표시되지 않습니다.',
+      '설치된 플러그인의 알림 중 사용자가 채널을 선택할 수 있는 알림이 여기에 표시됩니다. 구성원 초대처럼 보내는 쪽에서 채널을 정하는 알림은 표시되지 않습니다.',
     saveFailed: '선택한 내용을 저장하지 못했습니다.',
     errors: {
       unauthorized:

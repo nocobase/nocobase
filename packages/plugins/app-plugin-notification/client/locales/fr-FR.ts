@@ -9,7 +9,7 @@ const frFR: LocaleResource<typeof enUS> = {
     addHint:
       'Les modèles de notification s’ajoutent dans le code, par le plugin auquel appartient l’événement métier. Donnez ce prompt à un agent de développement pour en ajouter un.',
     agentPrompt:
-      'Ajoute un modèle de notification à cette application NocoBase. Lis d’abord la Skill {{skill}}, en particulier {{reference}}.\n\nDans le service provider serveur du plugin auquel appartient l’événement métier, résous {{registry}} depuis {{module}} dans {{boot}} et appelle {{register}} avec : un id stable comme {{id}} ; contributor (le nom du paquet) et contributorLabel ; category, name, trigger, recipients et businessRule ; locales et languagePolicy ; des variables avec leurs descriptions ; des politiques de canal comme {{policies}} ; un {{content}} pur ; et un sample synthétique. Conserve le callback de libération que renvoie {{register}} et appelle-le dans {{shutdown}}.\n\nÉcris chaque texte destiné aux administrateurs sous la forme {{text}}, avec le texte anglais comme defaultValue, et ajoute les clés aux fichiers de langue client du plugin pour chaque langue qu’il fournit.\n\nEnvoie-le depuis le code métier via {{service}} : {{notify}}, en dérivant idempotencyKey de l’événement métier pour qu’un événement répété n’envoie qu’une fois.\n\nAjoute un test à côté des tests serveur existants du plugin qui enregistre le modèle et notifie avec, exécute lint, typecheck et test du plugin, puis liste les fichiers modifiés et indique où apparaît le modèle : Paramètres système › Notifications › Modèles de notification.',
+      'Ajoute un modèle de notification à cette application NocoBase. Lis d’abord la Skill {{skill}}, en particulier {{reference}}.\n\nDans le service provider serveur du plugin auquel appartient l’événement métier, résous {{registry}} depuis {{module}} dans {{boot}} et appelle {{register}} avec : un id stable comme {{id}} ; contributor (le nom du paquet) et contributorLabel ; category, name, trigger, recipients et businessRule ; locales et languagePolicy ; des variables avec leurs descriptions ; des politiques de canal comme {{policies}} ; un {{content}} pur ; et un exemple de données fictives (sample). Conserve le callback de désinscription que renvoie {{register}} et appelle-le dans {{shutdown}}.\n\nÉcris chaque texte destiné aux administrateurs sous la forme {{text}}, avec le texte anglais comme defaultValue, et ajoute les clés aux fichiers de langue client du plugin pour chaque langue qu’il fournit.\n\nEnvoie-le depuis le code métier via {{service}} : {{notify}}, en dérivant idempotencyKey de l’événement métier pour qu’un événement répété n’envoie qu’une fois.\n\nAjoute un test à côté des tests serveur existants du plugin qui enregistre le modèle et l’utilise pour envoyer une notification, exécute lint, typecheck et test du plugin, puis liste les fichiers modifiés et indique où apparaît le modèle : Paramètres système › Notifications › Modèles de notification.',
     messageTitle: 'Titre',
     messageBody: 'Corps',
     save: 'Enregistrer',
@@ -38,7 +38,7 @@ const frFR: LocaleResource<typeof enUS> = {
     disabled: 'Désactivé',
     variables: 'Variables',
     variablesHelp:
-      'Espaces réservés remplacés par les vraies valeurs lors de l’envoi de la notification.',
+      'Variables remplacées par les valeurs réelles lors de l’envoi de la notification.',
     language: 'Langue',
     synthetic: 'Utilise des données fictives et n’envoie jamais.',
     preview: 'Aperçu',
@@ -56,7 +56,7 @@ const frFR: LocaleResource<typeof enUS> = {
     notFound: 'Ce modèle n’existe plus.',
     retry: 'Réessayer',
     empty: 'Aucun modèle de notification pour l’instant',
-    noResults: 'Aucun modèle ne correspond à ces filtres.',
+    noResults: 'Aucun modèle ne correspond à ces filtres',
     allCategories: 'Toutes les catégories',
     allChannels: 'Tous les canaux',
     builtIn: 'Texte intégré utilisé',
@@ -81,9 +81,9 @@ const frFR: LocaleResource<typeof enUS> = {
     restoreDescription:
       'Le titre et le corps personnalisés en {{language}} sont supprimés et le texte intégré est rétabli.',
     restoreTitle: 'Rétablir le texte intégré ?',
-    restored: 'Texte intégré rétabli.',
+    restored: 'Texte intégré rétabli',
     saveFailed: 'Le texte n’a pas pu être enregistré.',
-    saved: 'Texte enregistré.',
+    saved: 'Texte enregistré',
     text: 'Texte',
     unknownVariables:
       'Variables inconnues {{variables}}. Corrigez-les avant d’enregistrer.',
@@ -94,12 +94,12 @@ const frFR: LocaleResource<typeof enUS> = {
     recipeDescription:
       'Suivez chaque transmission à un canal et chaque tentative auprès du fournisseur.',
     redacted:
-      'Le corps des messages, les destinataires et les jetons de bail sont masqués.',
+      'Le corps des messages, les destinataires et les jetons de verrouillage sont masqués.',
     providerAttempts: 'Tentatives auprès du fournisseur',
     eyebrow: 'Notifications',
     title: 'Journal des notifications',
     description:
-      'Suivez l’envoi des notifications et chaque tentative auprès du fournisseur. Le corps des messages, les destinataires et les jetons de bail sont masqués.',
+      'Suivez l’envoi des notifications et chaque tentative auprès du fournisseur. Le corps des messages, les destinataires et les jetons de verrouillage sont masqués.',
     refreshing: 'Actualisation…',
     refresh: 'Actualiser',
     deliveriesShown: 'Envois affichés',
@@ -232,9 +232,13 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     runtime: {
       requests: 'requêtes',
-      requestsPer: 'fois par',
+      requestsPer_one: 'fois par',
+      requestsPer_many: 'fois par',
+      requestsPer_other: 'fois par',
       window: 'fenêtre',
-      seconds: 'secondes',
+      seconds_one: 'seconde',
+      seconds_many: 'secondes',
+      seconds_other: 'secondes',
       saved: 'Paramètres d’exécution enregistrés',
       saveFailed: 'Les paramètres n’ont pas pu être enregistrés.',
       readonly: {
@@ -248,12 +252,15 @@ const frFR: LocaleResource<typeof enUS> = {
       generated:
         'Une nouvelle clé est saisie. Après enregistrement, chaque navigateur doit réactiver le push.',
       locked: 'Verrouillé par le déploiement.',
+      attempts_one: 'tentative',
+      attempts_many: 'tentatives',
+      attempts_other: 'tentatives',
     },
   },
   channels: {
     guideTitle: 'Comment ajouter ou modifier un canal',
     promptTitle: 'Prompt pour un agent de développement',
-    copied: 'Prompt copié.',
+    copied: 'Prompt copié',
     manualCopy:
       'Échec de la copie. Sélectionnez le texte et copiez-le manuellement.',
     agentPrompt:
@@ -328,7 +335,7 @@ const frFR: LocaleResource<typeof enUS> = {
     testToPhone:
       'Envoie un SMS de test uniquement à votre numéro vérifié. Il apparaît dans le journal d’envoi.',
     testUnsupported: 'Ce type de canal ne peut pas envoyer de test.',
-    yamlCopied: 'Exemple de configuration copié.',
+    yamlCopied: 'Exemple de configuration copié',
     yamlTitle: 'Exemple de config.yml',
     add: 'Ajouter un canal',
     filters: 'Filtrer les canaux',
@@ -341,7 +348,7 @@ const frFR: LocaleResource<typeof enUS> = {
       disabled: 'Désactivé',
     },
     total: '{{count}} au total',
-    noMatches: 'Aucun canal ne correspond à ces filtres.',
+    noMatches: 'Aucun canal ne correspond à ces filtres',
     actionsFor: 'Actions pour {{name}}',
     edit: 'Modifier',
     view: 'Voir',
@@ -356,7 +363,7 @@ const frFR: LocaleResource<typeof enUS> = {
     restored: '{{name}} rétabli avec les valeurs de config.yml',
     restoreFailed: 'Les valeurs n’ont pas pu être rétablies.',
     deleteBlocked:
-      '« {{entry}} » est encore utilisé par {{users}}. Faites-leur utiliser un autre service d’envoi avant de supprimer ce canal.',
+      '« {{entry}} » est encore utilisé par : {{users}}. Associez-les à un autre service d’envoi avant de supprimer ce canal.',
     deleteDescription:
       'Plus aucune notification n’est envoyée par ce canal, dès maintenant. Son journal d’envoi est conservé.',
     form: {
@@ -446,7 +453,7 @@ const frFR: LocaleResource<typeof enUS> = {
     attempt: 'Tentative {{sequence}}',
     noAttempts: 'Aucune tentative pour l’instant',
     audits: 'Historique des relances',
-    retry: 'Réessayer',
+    retry: 'Relancer',
     retryHint: 'Seuls les envois en échec peuvent être relancés.',
     retryTitle: 'Relancer l’envoi',
     retryDescription:
@@ -457,7 +464,7 @@ const frFR: LocaleResource<typeof enUS> = {
     allKinds: 'Tous les modèles de notification',
     clearFilters: 'Effacer les filtres',
     clearSearch: 'Effacer la recherche',
-    copied: 'Copié.',
+    copied: 'Copié',
     copy: 'Copier {{value}}',
     deliveryId: 'ID d’envoi',
     notificationId: 'ID de notification',
@@ -467,8 +474,23 @@ const frFR: LocaleResource<typeof enUS> = {
     noResults: 'Aucun envoi ne correspond à ces filtres',
     reasonPlaceholder: 'Par exemple : mot de passe SMTP mis à jour',
     recipientLabel: 'à',
-    retried: 'L’envoi a été soumis à nouveau.',
+    retried: 'L’envoi a été soumis à nouveau',
     total: '{{count}} au total',
+    errors: {
+      authentication: 'Échec de l’authentification',
+      channel: 'Canal indisponible',
+      configuration: 'Configuration du canal non valide',
+      content: 'Contenu du message refusé',
+      interrupted: 'Traitement interrompu, résultat du fournisseur inconnu',
+      network: 'Erreur réseau',
+      provider: 'Fournisseur indisponible',
+      providerTimeout: 'Délai dépassé, résultat du fournisseur inconnu',
+      rateLimit: 'Limite de fréquence du fournisseur atteinte',
+      recipient: 'Destinataire refusé',
+      storage: 'Erreur de stockage',
+      timeout: 'Délai de la requête dépassé',
+      unknown: 'Échec de l’envoi',
+    },
   },
   preferences: {
     title: 'Notifications',
@@ -513,7 +535,7 @@ const frFR: LocaleResource<typeof enUS> = {
     previousPage: 'Page précédente',
     pageOf: 'Page {{page}} sur {{pageCount}}',
     rowsPerPage: 'Lignes par page',
-    selectedCount: '{{selected}} ligne(s) sur {{total}} sélectionnée(s).',
+    selectedCount: '{{selected}} ligne(s) sur {{total}} sélectionnée(s)',
   },
 };
 

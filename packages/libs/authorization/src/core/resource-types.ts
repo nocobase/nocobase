@@ -10,6 +10,7 @@ import type {
   AuthorizationRequest,
   ResourceRef,
 } from './types.js';
+import { operationOf } from './types.js';
 
 /** How much harm an action can do: an editor asks before it is turned on (`high`) or marks it (`sensitive`). */
 export type ResourceActionRisk = 'high' | 'sensitive';
@@ -292,6 +293,7 @@ export function grantBacked<TParams = undefined>(
           {
             code: 'NO_MATCHING_GRANT',
             message: `No grant allows ${request.resource.type}:${request.resource.id}.${request.action}`,
+            details: operationOf(request),
           },
         ],
       };
@@ -300,7 +302,7 @@ export function grantBacked<TParams = undefined>(
       reasons: grants.map((grant): AuthorizationReason => ({
         code: 'GRANT_MATCHED',
         message: `${grant.source.plugin}:${grant.source.id} allows ${request.resource.type}:${request.resource.id}.${request.action}`,
-        details: { source: grant.source },
+        details: { source: grant.source, ...operationOf(request) },
       })),
     };
   };
@@ -436,6 +438,7 @@ export class ResourceTypeRegistry {
           {
             code: RESOURCE_ACTION_NOT_SUPPORTED,
             message: `${type}:${request.resource.id} does not expose action ${action}`,
+            details: { resource: request.resource, action },
           },
         ],
       };
@@ -470,6 +473,7 @@ export class ResourceTypeRegistry {
                 {
                   code: UNRESTRICTED_ACCESS,
                   message: `Unrestricted access allows ${type}.${request.action}`,
+                  details: operationOf(request),
                 },
               ],
             };

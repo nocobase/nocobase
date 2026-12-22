@@ -87,7 +87,7 @@ const resource: LocaleResource<typeof enUS> = {
     revokeFailed: 'No se pudo revocar la clave.',
     rotateTitle: '¿Rotar «{{name}}»?',
     rotateDescription:
-      'La clave recibe un valor nuevo y el anterior deja de funcionar de inmediato. Se conservan el nombre, los permisos y la vigencia.',
+      'El valor anterior deja de funcionar de inmediato. Se conservan el nombre y los permisos. La vigencia vuelve a contar desde ahora y puede acortarse por el límite actual.',
     rotateFailed: 'No se pudo rotar la clave.',
     rotated: 'Nuevo valor de «{{name}}»',
   },
@@ -244,7 +244,7 @@ const resource: LocaleResource<typeof enUS> = {
         'La caducidad que aparece inicialmente cuando un miembro crea una clave.',
     },
     idle: {
-      title: 'Desactivar las claves sin usar durante',
+      title: 'Desactivar las claves inactivas tras',
       description:
         'Se aplica a las claves personales y del sistema que se creen o roten a partir de ahora; las anteriores conservan la regla que tenían. Se avisa al responsable una semana antes.',
       off: 'Desactivado',
@@ -330,12 +330,16 @@ const resource: LocaleResource<typeof enUS> = {
       'Desactivado: hay que elegir los permisos de cada clave personal. Para activarlo, ve a Configuración del sistema → Claves de API → Reglas de claves y activa «Permitir que los miembros creen claves con todos sus permisos».',
     goToKeyRules: 'Ir a Reglas de claves',
     sameAsMeWarning:
-      'Una clave con tus mismos permisos puede obtener tu inicio de sesión: si se filtra, otra persona puede hacerse con tu cuenta, y la clave también recibe los permisos que te den más adelante. Úsala solo en un script de confianza en tu propio equipo.',
+      'Una clave con tus mismos permisos permite iniciar sesión como tú: si se filtra, otra persona puede hacerse con tu cuenta, y la clave también recibe los permisos que te den más adelante. Úsala solo en un script de confianza en tu propio equipo.',
     expiry: 'Caduca en',
-    days: '{{count}} días',
+    days_one: '{{count}} día',
+    days_many: '{{count}} días',
+    days_other: '{{count}} días',
     never: 'No caduca',
     neverDiscouraged: 'No se recomienda una clave que no caduque.',
-    maxDays: 'Tu administrador permite {{count}} días como máximo.',
+    maxDays_one: 'Tu administrador permite {{count}} día como máximo.',
+    maxDays_many: 'Tu administrador permite {{count}} días como máximo.',
+    maxDays_other: 'Tu administrador permite {{count}} días como máximo.',
     riskyTemplateTitle: '¿Activar permisos de alto riesgo?',
     riskyTemplate:
       'Esta plantilla activa acciones de alto riesgo: {{actions}}. Si la clave se filtra, podrán realizarse en tu nombre.',

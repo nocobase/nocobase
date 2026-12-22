@@ -54,8 +54,8 @@ const idID: LocaleResource<typeof enUS> = {
     forbidden: 'Anda tidak memiliki izin untuk melihat templat notifikasi.',
     notFound: 'Templat ini sudah tidak ada.',
     retry: 'Coba lagi',
-    empty: 'Belum ada templat notifikasi.',
-    noResults: 'Tidak ada templat yang cocok dengan filter ini.',
+    empty: 'Belum ada templat notifikasi',
+    noResults: 'Tidak ada templat yang cocok dengan filter ini',
     allCategories: 'Semua kategori',
     allChannels: 'Semua saluran',
     builtIn: 'Memakai teks bawaan',
@@ -90,13 +90,14 @@ const idID: LocaleResource<typeof enUS> = {
   logs: {
     deliveryOperations: 'Operasi pengiriman',
     recipeDescription:
-      'Lacak setiap penyerahan ke saluran dan setiap percobaan penyedia.',
-    redacted: 'Isi pesan, penerima, dan token sewa disembunyikan.',
+      'Lacak setiap pengiriman ke saluran dan setiap percobaan penyedia.',
+    redacted:
+      'Isi pesan, penerima, dan token penguncian (lease) disembunyikan.',
     providerAttempts: 'Percobaan penyedia',
     eyebrow: 'Notifikasi',
     title: 'Log notifikasi',
     description:
-      'Lacak pengiriman notifikasi dan setiap percobaan penyedia. Isi pesan, penerima, dan token sewa disembunyikan.',
+      'Lacak pengiriman notifikasi dan setiap percobaan penyedia. Isi pesan, penerima, dan token penguncian (lease) disembunyikan.',
     refreshing: 'Memuat ulang…',
     refresh: 'Muat ulang',
     deliveriesShown: 'Pengiriman ditampilkan',
@@ -109,8 +110,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Catatan pengiriman akan muncul di sini setelah notifikasi dikirim.',
     expand: 'Bentangkan notifikasi',
     collapse: 'Ciutkan notifikasi',
-    noDeliveries: 'Tidak ada pengiriman yang tercatat.',
-    noAttempts: 'Tidak ada percobaan yang tercatat.',
+    noDeliveries: 'Tidak ada pengiriman yang tercatat',
+    noAttempts: 'Tidak ada percobaan yang tercatat',
     columns: {
       source: 'Sumber',
       notificationId: 'ID notifikasi',
@@ -223,21 +224,25 @@ const idID: LocaleResource<typeof enUS> = {
     },
     runtime: {
       requests: 'permintaan',
-      requestsPer: 'kali per',
+      requestsPer_one: 'kali per',
+      requestsPer_other: 'kali per',
       window: 'rentang waktu',
-      seconds: 'detik',
+      seconds_one: 'detik',
+      seconds_other: 'detik',
       saved: 'Pengaturan runtime disimpan',
       saveFailed: 'Pengaturan tidak dapat disimpan.',
       readonly: {
         unavailable: 'Konfigurasi aplikasi ini tidak bisa diubah di sini.',
         storeDisabled:
-          'Menyimpan pengaturan di sini dimatikan untuk aplikasi ini. Ubah di config.yml lalu mulai ulang.',
+          'Penyimpanan pengaturan di sini dinonaktifkan untuk aplikasi ini. Ubah di config.yml lalu mulai ulang.',
         permission:
           'Anda dapat melihat pengaturan ini, tetapi tidak dapat mengubahnya.',
       },
       generated:
         'Kunci baru sudah diisi. Setelah disimpan, setiap browser harus menyalakan push lagi.',
       locked: 'Dikunci oleh deployment.',
+      attempts_one: 'kali',
+      attempts_other: 'kali',
     },
   },
   channels: {
@@ -284,9 +289,9 @@ const idID: LocaleResource<typeof enUS> = {
       'Mengirim notifikasi uji hanya kepada Anda, ke akun atau perangkat Anda sendiri. Notifikasi muncul di log pengiriman.',
     testToGroup:
       'Mengirim satu pesan uji ke grup atau alamat yang diatur untuk saluran ini. Pesan muncul di log pengiriman.',
-    testSend: 'Kirim uji',
+    testSend: 'Kirim pesan uji',
     testSent:
-      'Uji diterima · catatan {{id}}. Hitungan 24 jam terakhir diperbarui.',
+      'Pesan uji diterima · catatan {{id}}. Hitungan 24 jam terakhir diperbarui.',
     testFailed: 'Pesan uji gagal dikirim.',
     attention: 'Perlu perhatian',
     builtinBadge: 'Bawaan',
@@ -312,7 +317,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Mengirim satu pesan uji ke kotak masuk aplikasi Anda sendiri. Pesan muncul di log pengiriman.',
     testToPhone:
       'Mengirim satu SMS uji hanya ke nomor terverifikasi Anda. SMS muncul di log pengiriman.',
-    testUnsupported: 'Jenis saluran ini tidak dapat mengirim uji.',
+    testUnsupported: 'Jenis saluran ini tidak dapat mengirim pesan uji.',
     yamlCopied: 'Contoh konfigurasi disalin',
     yamlTitle: 'Contoh config.yml',
     add: 'Tambah saluran',
@@ -326,7 +331,7 @@ const idID: LocaleResource<typeof enUS> = {
       disabled: 'Nonaktif',
     },
     total: 'Total {{count}}',
-    noMatches: 'Tidak ada saluran yang cocok dengan filter ini.',
+    noMatches: 'Tidak ada saluran yang cocok dengan filter ini',
     actionsFor: 'Tindakan untuk {{name}}',
     edit: 'Edit',
     view: 'Lihat',
@@ -358,7 +363,7 @@ const idID: LocaleResource<typeof enUS> = {
         permission:
           'Anda dapat melihat saluran ini, tetapi tidak dapat mengubahnya.',
         storeDisabled:
-          'Menyimpan pengaturan di sini dimatikan untuk aplikasi ini. Ubah saluran ini di config.yml lalu mulai ulang.',
+          'Penyimpanan pengaturan di sini dinonaktifkan untuk aplikasi ini. Ubah saluran ini di config.yml lalu mulai ulang.',
         locked:
           'Deployment mengunci saluran ini, jadi tidak bisa diubah di sini.',
       },
@@ -419,7 +424,7 @@ const idID: LocaleResource<typeof enUS> = {
       attempts: 'Percobaan',
     },
     directSend: 'Kirim langsung',
-    empty: 'Tidak ada pengiriman yang cocok dengan filter ini.',
+    empty: 'Tidak ada pengiriman yang cocok dengan filter ini',
     details: 'Detail pengiriman',
     source: 'Sumber',
     idempotencyKey: 'Kunci idempotensi',
@@ -429,15 +434,15 @@ const idID: LocaleResource<typeof enUS> = {
       'Penyedia tidak mengonfirmasi hasilnya. Pesan mungkin sudah terkirim; mencoba lagi dapat mengirimnya dua kali.',
     attempts: 'Percobaan',
     attempt: 'Percobaan {{sequence}}',
-    noAttempts: 'Belum ada percobaan.',
+    noAttempts: 'Belum ada percobaan',
     audits: 'Riwayat percobaan ulang',
-    retry: 'Coba lagi',
-    retryHint: 'Hanya pengiriman yang gagal yang dapat dicoba lagi.',
-    retryTitle: 'Coba lagi pengiriman',
+    retry: 'Coba kirim ulang',
+    retryHint: 'Hanya pengiriman yang gagal yang dapat dikirim ulang.',
+    retryTitle: 'Coba kirim ulang',
     retryDescription:
       'Mengirim ulang lewat {{channel}}. Alasannya disimpan di riwayat percobaan ulang.',
     reason: 'Alasan',
-    retryFailed: 'Pengiriman gagal dicoba lagi.',
+    retryFailed: 'Gagal mencoba ulang pengiriman.',
     allChannels: 'Semua saluran',
     allKinds: 'Semua templat notifikasi',
     clearFilters: 'Hapus filter',
@@ -448,11 +453,26 @@ const idID: LocaleResource<typeof enUS> = {
     notificationId: 'ID notifikasi',
     emptyHint: 'Pengiriman muncul di sini setelah notifikasi dikirim.',
     emptyTitle: 'Belum ada pengiriman',
-    noResults: 'Tidak ada pengiriman yang cocok dengan filter.',
+    noResults: 'Tidak ada pengiriman yang cocok dengan filter',
     reasonPlaceholder: 'Contoh: kata sandi SMTP diperbarui',
     recipientLabel: 'ke',
-    retried: 'Pengiriman diajukan ulang',
+    retried: 'Pengiriman dijadwalkan ulang',
     total: 'Total {{count}}',
+    errors: {
+      authentication: 'Autentikasi gagal',
+      channel: 'Saluran tidak tersedia',
+      configuration: 'Konfigurasi saluran tidak valid',
+      content: 'Isi pesan ditolak',
+      interrupted: 'Proses terhenti, hasil dari penyedia tidak diketahui',
+      network: 'Kesalahan jaringan',
+      provider: 'Penyedia tidak tersedia',
+      providerTimeout: 'Waktu habis, hasil dari penyedia tidak diketahui',
+      rateLimit: 'Dibatasi oleh penyedia',
+      recipient: 'Penerima ditolak',
+      storage: 'Kesalahan penyimpanan',
+      timeout: 'Waktu permintaan habis',
+      unknown: 'Pengiriman gagal',
+    },
   },
   preferences: {
     title: 'Notifikasi',
@@ -473,7 +493,7 @@ const idID: LocaleResource<typeof enUS> = {
     requiredHint:
       'Saluran terkunci “Selalu dikirim” ditetapkan oleh kebijakan notifikasi dan tidak dapat dimatikan.',
     notSent: 'Tidak dikirim melalui saluran ini',
-    empty: 'Belum ada notifikasi yang dapat Anda atur.',
+    empty: 'Belum ada notifikasi yang dapat Anda atur',
     emptyHint:
       'Notifikasi dari plugin terpasang yang salurannya dapat Anda pilih akan muncul di sini. Notifikasi yang salurannya dipilih pengirim, seperti undangan anggota, tidak tercantum.',
     saveFailed: 'Pilihan Anda gagal disimpan.',
@@ -494,7 +514,7 @@ const idID: LocaleResource<typeof enUS> = {
     previousPage: 'Halaman sebelumnya',
     pageOf: 'Halaman {{page}} dari {{pageCount}}',
     rowsPerPage: 'Baris per halaman',
-    selectedCount: '{{selected}} dari {{total}} baris dipilih.',
+    selectedCount: '{{selected}} dari {{total}} baris dipilih',
   },
 };
 
