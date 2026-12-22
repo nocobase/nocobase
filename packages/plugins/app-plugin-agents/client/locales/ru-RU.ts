@@ -165,7 +165,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
-    unavailableNow: 'Сейчас недоступны',
+    unavailableNow: 'Сейчас недоступен',
     title: 'Агенты',
     display: {
       search: 'Поиск моделей и провайдеров',
