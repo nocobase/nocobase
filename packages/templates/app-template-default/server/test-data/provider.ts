@@ -1,0 +1,110 @@
+import {
+  lstatSync,
+  realpathSync,
+  mkdirSync,
+  writeFileSync,
+  renameSync,
+} from 'node:fs';
+import { basename, join } from 'node:path';
+import { ServiceProvider } from '@nocobase/service-provider';
+import type { Application } from '@nocobase/app-server/application';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { Fixtures } from './fixtures.js';
+
+function isolatedDatabase(app: Application, mode: string) {
+  const { config, paths } = app;
+  const port = config.get<number>('server.port');
+  if (
+    !port ||
+    config.get('server.host') !== '127.0.0.1' ||
+    config.get('app.publicOrigin') !== `http://127.0.0.1:${port}` ||
+    config.get('app.sampleData')
+  )
+    throw new Error(
+      'Test data requires a matching loopback origin and listener with samples disabled',
+    );
+  const root = paths.storage();
+  const file = paths.storage('database.sqlite');
+  if (
+    basename(root) !== `test-${mode}` ||
+    realpathSync(root) !== root ||
+    config.get('drive.default') !== 'local' ||
+    config.get('drive.disks.local.driver') !== 'fs' ||
+    config.get('drive.disks.local.location') !== root ||
+    config.get('database.default') !== 'main' ||
+    config.get('database.connections.main.dialect') !== 'sqlite' ||
+    config.get('database.connections.main.filename') !== file ||
+    !lstatSync(file).isFile() ||
+    lstatSync(file).nlink !== 1
+  )
+    throw new Error(
+      'Test data requires dedicated local test-' +
+        mode +
+        ' storage and its own database.sqlite',
+    );
+  for (const service of ['jobs', 'queue', 'messageBroker']) {
+    if ((config.get(service + '.default') ?? 'memory') !== 'memory')
+      throw new Error('Test data requires local jobs and queue');
+  }
+  return file;
+}
+
+export default class TestDataProvider extends ServiceProvider<Application> {
+  readonly name = 'app/test-data';
+  override async ready() {
+    const mode = this.app.config.get('app.testData');
+    if (mode === undefined) return;
+    if (mode !== 'quality' && mode !== 'perf')
+      throw new Error('APP_TEST_DATA must be quality or perf');
+    const started = Date.now();
+    const file = isolatedDatabase(this.app, mode);
+    const directory = this.app.paths.storage(
+      mode === 'quality' ? 'quality' : 'performance',
+    );
+    mkdirSync(directory, { recursive: true });
+    if (realpathSync(directory) !== directory)
+      throw new Error('Test manifest directory must be local');
+    const password = this.app.config.get<string>('users.initialAdmin.password');
+    if (!password || password.length < 12 || password.length > 128)
+      throw new Error(
+        'Set a private INITIAL_ADMIN_PASSWORD (12–128 characters)',
+      );
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(file);
+    try {
+      const data = new Fixtures(db);
+      if (mode === 'quality') {
+        const { quality } = await import('./quality/index.js');
+        await quality(data, password, this.app);
+      } else {
+        const { performanceData } = await import('./perf/index.js');
+        performanceData(data);
+      }
+      data.save();
+      const publish = (name: string, value: unknown) => {
+        const temp = join(directory, crypto.randomUUID());
+        writeFileSync(temp, JSON.stringify(value) + '\n', {
+          flag: 'wx',
+          mode: 0o600,
+        });
+        renameSync(temp, join(directory, name));
+      };
+      if (mode === 'perf')
+        publish('params.json', { params: data.values, missing: data.missing });
+      publish('manifest.json', data.manifest());
+      this.app.container
+        .resolve(loggingToken)
+        .getLogger('test-data')
+        .info(
+          {
+            directory,
+            elapsedMs: Date.now() - started,
+            counts: data.counts,
+          },
+          'Test data ready',
+        );
+    } finally {
+      db.close();
+    }
+  }
+}
