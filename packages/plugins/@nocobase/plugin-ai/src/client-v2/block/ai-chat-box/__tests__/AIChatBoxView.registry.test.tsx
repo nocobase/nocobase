@@ -8,10 +8,12 @@
  */
 
 import React from 'react';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { FlowContextProvider, type FlowModel, type FlowModelContext } from '@nocobase/flow-engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ChatToolModel } from '../../../ai-employees/chatbox/stores/chat-tools';
 import { clearMountedChatBoxes, getMountedChatBox } from '../../../ai-employees/chatbox/stores/mounted-chat-boxes';
+import { BusinessReportCard } from '../../../ai-employees/tools/BusinessReportCard';
 import type { AIChatBoxBlockModel } from '../AIChatBoxBlockModel';
 import { AIChatBoxCoreModel } from '../AIChatBoxCoreModel';
 import { AI_CHAT_BOX_CORE_MIN_HEIGHT, AI_CHAT_BOX_CORE_MIN_WIDTH, AIChatBoxView } from '../components/AIChatBoxView';
@@ -27,9 +29,11 @@ type FlowModelRendererProps = {
   extraToolbarItems?: ToolbarItem[];
 };
 
-const mocks = vi.hoisted(() => ({
+const mocks = {
   runtime: {
     mode: 'block',
+    chatBoxModel: { readonly: false },
+    chatToolModel: new ChatToolModel(),
     getScope: undefined as undefined | ((options?: { operation?: 'list' | 'create' }) => Promise<string | undefined>),
     chatConversationModel: {
       currentConversation: undefined as string | undefined,
@@ -53,7 +57,7 @@ const mocks = vi.hoisted(() => ({
   renderActions: vi.fn(() => null),
   renderConfigureActions: vi.fn(() => null),
   renderConfigureItems: vi.fn(() => null),
-}));
+};
 
 vi.mock('@nocobase/client-v2', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@nocobase/client-v2')>()),
@@ -111,6 +115,7 @@ vi.mock('../../../ai-employees/chatbox/hooks/useChatMessageActions', () => ({
 
 vi.mock('../../../ai-employees/chatbox/hooks/useChat', () => ({
   useChat: () => ({
+    use: { responseLoading: () => false },
     addContextItems: mocks.addContextItems,
     for: (sessionId?: string) => {
       mocks.chatFor(sessionId);
@@ -124,8 +129,36 @@ vi.mock('../../../ai-employees/chatbox/hooks/useChat', () => ({
   }),
 }));
 
+vi.mock('../../../repositories/hooks/useAIConfigRepository', () => ({
+  useAIConfigRepository: () => ({
+    getAITools: vi.fn().mockResolvedValue([]),
+    aiTools: [
+      { definition: { name: 'businessReportGenerator' }, ui: { modal: { title: 'Business analysis report' } } },
+    ],
+  }),
+}));
+
+vi.mock('../../../ai-employees/chatbox/hooks/useToolCallActions', () => ({
+  useToolCallActions: () => ({ getDecisionActions: vi.fn() }),
+}));
+
 vi.mock('../../../ai-employees/chatbox/components/Messages', () => ({
-  Messages: () => <div data-testid="messages" />,
+  Messages: () => (
+    <BusinessReportCard
+      messageId="message-1"
+      tools={{ scope: 'GENERAL', from: 'loader', definition: { name: 'businessReportGenerator', description: '' } }}
+      toolCall={{
+        name: 'businessReportGenerator',
+        type: 'function',
+        id: 'report-1',
+        status: 'success',
+        invokeStatus: 'done',
+        auto: true,
+        args: { title: 'Sales report', markdown: 'Sales summary' },
+      }}
+      decisions={{ approve: vi.fn(), edit: vi.fn(), reject: vi.fn() }}
+    />
+  ),
 }));
 
 vi.mock('../../../ai-employees/chatbox/components/Conversations', () => ({
@@ -176,6 +209,7 @@ const renderAIChatBoxView = (model: AIChatBoxBlockModel, context: Partial<FlowMo
 describe('AIChatBoxView mounted registry', () => {
   afterEach(() => {
     clearMountedChatBoxes();
+    mocks.runtime.chatToolModel = new ChatToolModel();
     mocks.clear.mockClear();
     mocks.triggerTask.mockClear();
     mocks.eventBus.addEventListener.mockClear();
@@ -233,6 +267,21 @@ describe('AIChatBoxView mounted registry', () => {
       'ws:message:ai-conversations:read',
       expect.any(Function),
     );
+  });
+
+  it('opens and closes a completed report from the block message history', () => {
+    renderAIChatBoxView(makeModel({ showMessages: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(screen.getByText('Preview and export'));
+    const dialog = screen.getByRole('dialog', { name: 'Business analysis report' });
+    expect(mocks.runtime.chatToolModel.activeMessageId).toBe('message-1');
+    expect(mocks.runtime.chatToolModel.activeTool?.id).toBe('report-1');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(mocks.runtime.chatToolModel.activeTool).toBeNull();
   });
 
   it('resolves the initialized block uid for conversation queries', async () => {
