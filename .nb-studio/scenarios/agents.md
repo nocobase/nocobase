@@ -267,7 +267,7 @@ function: Agent configuration and runs
   {
     "key": "agents.high-risk-actions",
     "title": "An administrator gives an agent a high-risk action",
-    "expected": "Follow current user leaves out System settings and high-risk operations, even when the person chatting holds them. Under Custom scope, neither the whole-row and whole-table checkboxes nor the templates check a sensitive or high-risk action. Checking a high-risk one, such as Create roles, asks for confirmation and saves; the agent then takes it only for a person whose own roles allow it.",
+    "expected": "Follow current user leaves out System settings and high-risk operations, even when the person chatting holds them. Under Custom scope, neither the whole-row and whole-table checkboxes nor the templates check a sensitive or high-risk action. Checking a high-risk one, such as Create under Roles, asks for confirmation and saves; the agent then takes it only for a person whose own roles allow it.",
     "permission": true
   }
 ]

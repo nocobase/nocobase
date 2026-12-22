@@ -149,7 +149,8 @@ const settings = {
       step: 'The key',
       disabled: 'This key is disabled: every request made with it is refused.',
       expired: 'This key has expired: every request made with it is refused.',
-      unbounded: 'The key does whatever its holder’s roles allow.',
+      unbounded:
+        'The key does what its holder’s roles allow, except page access, high-risk operations and reading the user directory.',
       bounded:
         'Operations the key allows: {{count}}. It reaches only what its holder’s roles and the data rules also allow.',
       personless:
