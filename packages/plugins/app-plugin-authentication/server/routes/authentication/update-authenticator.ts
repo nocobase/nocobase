@@ -45,7 +45,7 @@ const authenticationUpdateAuthenticator: AppApiRouteContribution<AppPluginApplic
             ...cliRoute(false),
             operationId: 'authenticationUpdateAuthenticator',
             summary: 'Change, turn on or turn off an authenticator',
-            description: `Changes only the fields given. A secret that is empty or left out keeps the saved one, and \`null\` removes the saved value, back to what the deployment gives. \`restore: true\` removes every saved value. The result is checked before it is saved. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions.`,
+            description: `Changes only the fields given. A secret that is empty or left out keeps the saved one, which an address on another server does not allow, and \`null\` removes the saved value, back to what the deployment gives. \`restore: true\` removes every saved value. The result is checked before it is saved. Requires the \`resource:${AUTHENTICATION_SETTINGS_ID}\` \`read\` and \`configure\` permissions.`,
             tags: ['Authentication'],
             // A person's session only, as the human-only settings resource requires: no API key or issued credential.
             security: [{ cookieAuth: [] }],
@@ -57,7 +57,7 @@ const authenticationUpdateAuthenticator: AppApiRouteContribution<AppPluginApplic
               ...apiErrorResponses,
               400: apiErrorResponse(
                 400,
-                'The settings do not work together or Better Auth refuses them (`CONFIG_INVALID`), the deployment locks a setting (`CONFIG_PATH_NOT_WRITABLE`), the application cannot save settings (`CONFIG_STORE_DISABLED`, `AUTHENTICATION_SETTINGS_READ_ONLY`) or secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`), a setting that decides which account a person is changes while accounts are linked and `confirmIdentityChange` is not set (`AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED`, with `metadata.linkedAccountCount` and `metadata.fields`), or there is no deployed definition to restore (`AUTHENTICATION_AUTHENTICATOR_NOT_RESTORABLE`).',
+                'The settings do not work together or Better Auth refuses them (`CONFIG_INVALID`), the deployment locks a setting (`CONFIG_PATH_NOT_WRITABLE`), the application cannot save settings (`CONFIG_STORE_DISABLED`, `AUTHENTICATION_SETTINGS_READ_ONLY`) or secrets (`CONFIG_SECRET_REQUIRES_SEALED_STORE`), a setting that decides which account a person is changes while accounts are linked and `confirmIdentityChange` is not set (`AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED`, with `metadata.linkedAccountCount` and `metadata.fields`), an address changes to another server without its secret being entered again (`AUTHENTICATION_AUTHENTICATOR_SECRET_REQUIRED`, with `metadata.fields`), or there is no deployed definition to restore (`AUTHENTICATION_AUTHENTICATOR_NOT_RESTORABLE`).',
               ),
               404: apiErrorResponse(
                 404,

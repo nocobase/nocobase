@@ -37,6 +37,7 @@ import {
   describeFailure,
   type AuthenticatorCompileSnapshot,
 } from './compile.js';
+import { secretsToEnterAgain, valueAt } from './kept-secrets.js';
 import type {
   AuthenticatorBuildContext,
   AuthenticatorEntry,
@@ -208,6 +209,26 @@ export function createAuthenticatorAdministration(
     }
     return result;
   };
+
+  /** The secrets a change keeps although it leads to another server than the one they were entered for. */
+  const secretsRequired = (
+    name: string,
+    next: AuthenticatorEntry,
+    entered: Readonly<Record<string, unknown>>,
+  ): readonly string[] =>
+    secretsToEnterAgain({
+      next,
+      entered,
+      known: [
+        entryOf(name),
+        previewNamedEntries(config, GROUP, {
+          changes: [{ op: 'unset', path: `${GROUP}.${name}` }],
+        })[name] as AuthenticatorEntry | undefined,
+      ],
+      secrets: declaredFields(next.type)
+        .filter(({ secret }) => secret)
+        .map(({ path }) => path),
+    });
 
   /**
    * Checks a change completely, then saves it. The configuration's own validation runs first, which also refuses a
@@ -457,6 +478,7 @@ export function createAuthenticatorAdministration(
           key: 'notRestorable',
           params: { name },
         });
+      const values = withoutKeptSecrets(entry.type, input.values ?? {});
       const plan: NamedEntryChangePlan = input.restore
         ? {
             changes: inspection.stored
@@ -465,11 +487,21 @@ export function createAuthenticatorAdministration(
             shadowed: [],
           }
         : entriesOf.planPatch(name, {
-            ...withoutKeptSecrets(entry.type, input.values ?? {}),
+            ...values,
             ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
           });
+      const next = previewNamedEntries(config, GROUP, plan)[
+        name
+      ] as AuthenticatorEntry;
+      const secrets = secretsRequired(name, next, input.restore ? {} : values);
+      if (secrets.length)
+        throw authenticatorError(text, {
+          status: 'FAILED_PRECONDITION',
+          reason: 'AUTHENTICATION_AUTHENTICATOR_SECRET_REQUIRED',
+          key: 'secretRequired',
+          metadata: { fields: secrets },
+        });
       if (!input.confirmIdentityChange) {
-        const next = previewNamedEntries(config, GROUP, plan)[name];
         const fields = (types.get(entry.type)?.identityFields ?? []).filter(
           (path) =>
             !isDeepStrictEqual(
@@ -548,6 +580,12 @@ export function createAuthenticatorAdministration(
             )[name]
           : { ...draft, type: draftOf }
       ) as AuthenticatorEntry;
+      if (config.layers && secretsRequired(name, entry, draft).length)
+        return {
+          ok: false,
+          code: 'SECRET_REQUIRED',
+          message: text(serverText('authenticators.errors.secretRequired')),
+        };
       const context = options.context(name);
       try {
         definition.build(entry, context);
@@ -683,18 +721,6 @@ function hasValue(value: unknown): boolean {
 /** Not set, `null` and an empty text name the same account. */
 function identityValue(value: unknown): unknown {
   return hasValue(value) ? value : undefined;
-}
-
-function valueAt(value: unknown, path: string): unknown {
-  return path
-    .split('.')
-    .reduce<unknown>(
-      (level, key) =>
-        typeof level === 'object' && level !== null && Object.hasOwn(level, key)
-          ? Reflect.get(level, key)
-          : undefined,
-      value,
-    );
 }
 
 function setAt(

@@ -90,6 +90,7 @@ System settings › Authentication lists the authenticators, and these routes ar
 
 - A change is compiled with every other entry before it is saved, so one Better Auth refuses is not saved. It carries the `revision` it was read at; `409` `CONFIG_REVISION_CONFLICT` asks to read again.
 - A secret is reported as set or not, never as its value. An empty one keeps the saved value; `null` removes any other field.
+- **A kept secret stays with its server.** A change or a test draft that leads to another scheme, host or port needs its secret entered again. Otherwise `PATCH` answers `400` `AUTHENTICATION_AUTHENTICATOR_SECRET_REQUIRED` and a test answers `ok: false` with `SECRET_REQUIRED`. When the deployment sets the secret, change the address there. The check reads every address in the entry, so a type of your own has to store its server as a URL, not as a bare host name.
 - **An authenticator in use cannot be deleted.** While another setting declared as a reference to `auth.authenticators` names it, `usedBy` lists it and deleting answers `400` `AUTHENTICATION_AUTHENTICATOR_IN_USE`.
 - **Changing who an account is asks first.** While accounts are linked, a change to one of the type's `identityFields` answers `400` `AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED` with the number of accounts, until it is sent with `confirmIdentityChange: true`.
 

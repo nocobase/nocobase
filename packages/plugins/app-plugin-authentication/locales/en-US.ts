@@ -111,6 +111,8 @@ const enUS = {
         '{{name}} is in use: {{labels}}. Choose another authenticator there first.',
       identityChange:
         'This change can keep {{total}} linked accounts from signing in. Confirm it to continue.',
+      secretRequired:
+        'The address is on another server, so the secret has to be entered again. If the deployment sets the secret, change the address there.',
       testLimited: 'Too many connection tests. Try again in a minute.',
       testUnsupported:
         'Authenticators of type {{type}} have no connection test.',

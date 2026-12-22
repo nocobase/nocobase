@@ -108,6 +108,8 @@ const koKR: AuditLocaleResource = {
         '{{name}}을(를) 사용 중입니다: {{labels}}. 먼저 그곳에서 다른 인증 방법을 선택하세요.',
       identityChange:
         '이 변경으로 연결된 계정 {{total}}개가 로그인하지 못할 수 있습니다. 계속하려면 확인하세요.',
+      secretRequired:
+        '주소가 다른 서버를 가리키므로 비밀 키를 다시 입력해야 합니다. 배포에서 비밀 키를 설정한 경우 주소도 배포 설정에서 변경하세요.',
       testLimited: '연결 테스트가 너무 많습니다. 1분 후에 다시 시도하세요.',
       testUnsupported:
         '{{type}} 유형의 인증 방법은 연결 테스트를 지원하지 않습니다.',

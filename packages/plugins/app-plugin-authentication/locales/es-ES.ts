@@ -111,6 +111,8 @@ const esES: AuditLocaleResource = {
       inUse: '{{name}} está en uso: {{labels}}. Elija antes otro método allí.',
       identityChange:
         'Este cambio puede impedir el acceso a {{total}} cuentas vinculadas. Confírmelo para continuar.',
+      secretRequired:
+        'La dirección es de otro servidor, así que hay que volver a introducir el secreto. Si el despliegue define el secreto, cambie allí la dirección.',
       testLimited:
         'Demasiadas pruebas de conexión. Inténtelo de nuevo en un minuto.',
       testUnsupported:

@@ -97,6 +97,8 @@ const zhTW: AuditLocaleResource = {
       inUse: '{{name}} 正在使用中：{{labels}}。請先在那裡換用其他驗證器。',
       identityChange:
         '此修改可能導致 {{total}} 個已連結帳號無法登入。請確認後繼續。',
+      secretRequired:
+        '位址指向另一台伺服器，請重新填寫密鑰。如果密鑰由部署設定，請在部署設定中修改位址。',
       testLimited: '連線測試過於頻繁，請一分鐘後再試。',
       testUnsupported: '類型為 {{type}} 的驗證器不支援連線測試。',
       invalid: '{{name}} 無法使用這些設定：{{message}}',

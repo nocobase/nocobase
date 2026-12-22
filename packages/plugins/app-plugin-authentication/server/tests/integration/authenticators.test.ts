@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { generateKeyPairSync, sign } from 'node:crypto';
 import {
   mkdirSync,
   mkdtempSync,
@@ -18,8 +19,10 @@ import {
   configStoreRegistryToken,
   createAppPaths,
   defaultAppConfigs,
+  envString,
 } from '@nocobase/app-server/config';
 import { DatabaseProvider } from '@nocobase/app-server/database';
+import { databaseManagerToken } from '@nocobase/db';
 import { IdGeneratorProvider } from '@nocobase/app-server/id-generator';
 import {
   defineServerPlugin,
@@ -178,6 +181,11 @@ describe('authenticators of a running application', () => {
   let databases: ProvisionedTestDatabases;
   let idp: Server;
   let idpOrigin: string;
+  /** Another server, which records whatever it is sent. */
+  let stranger: Server;
+  let strangerOrigin: string;
+  const strangerReceived: string[] = [];
+  const signingKey = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const applications: Application[] = [];
   let first: { app: Application; config: AppConfig };
   let second: typeof first;
@@ -189,6 +197,12 @@ describe('authenticators of a running application', () => {
   ) => {
     const config = new AppConfig();
     await config.loadAll();
+    const deployed = {
+      type: 'oidc',
+      enabled: false,
+      discoveryUrl: `${idpOrigin}/.well-known/openid-configuration`,
+      clientId: 'okta-id',
+    };
     const defaults = defaultAppConfigs({
       auth: defineAuthConfig({
         defaults: {
@@ -199,7 +213,15 @@ describe('authenticators of a running application', () => {
             username: { type: 'username' },
             device: { type: 'device-authorization', clientIds: ['test-cli'] },
             ping: { type: 'ping' },
+            // Defined by the deployment, one with its secret in an environment variable.
+            corp: { ...deployed, clientSecret: 'okta-secret' },
+            locked: deployed,
           },
+        },
+        env: {
+          TEST_LOCKED_SECRET: envString('authenticators.locked.clientSecret', {
+            secret: true,
+          }),
         },
       }),
     });
@@ -226,6 +248,7 @@ describe('authenticators of a running application', () => {
       messaging: {},
     });
     config.defineSections(defaults.sections!);
+    await config.loadSectionEnvironment({ TEST_LOCKED_SECRET: 'okta-secret' });
     // A setting of another plugin that names an authenticator, as a notification channel does.
     config.defineSections(
       new Map([
@@ -378,8 +401,19 @@ describe('authenticators of a running application', () => {
         );
         return;
       }
+      if (request.url === '/jwks') {
+        const key = signingKey.publicKey.export({ format: 'jwk' });
+        response.end(
+          JSON.stringify({ keys: [{ ...key, kid: 'key-1', alg: 'RS256' }] }),
+        );
+        return;
+      }
       response.end(
         JSON.stringify({
+          // With its keys published, the provider's id tokens can be presented directly.
+          ...(request.url?.startsWith('/signed')
+            ? { jwks_uri: `${idpOrigin}/jwks` }
+            : {}),
           issuer: idpOrigin,
           authorization_endpoint: `${idpOrigin}/authorize`,
           token_endpoint: `${idpOrigin}/token`,
@@ -390,6 +424,24 @@ describe('authenticators of a running application', () => {
     });
     await new Promise<void>((resolve) => idp.listen(0, '127.0.0.1', resolve));
     idpOrigin = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
+    stranger = createServer((request, response) => {
+      let body = `${request.url} ${request.headers.authorization ?? ''}`;
+      request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+      request.on('end', () => {
+        strangerReceived.push(body);
+        response.setHeader('content-type', 'application/json');
+        response.end(
+          JSON.stringify({
+            authorization_endpoint: `${strangerOrigin}/authorize`,
+            token_endpoint: `${strangerOrigin}/token`,
+          }),
+        );
+      });
+    });
+    await new Promise<void>((resolve) =>
+      stranger.listen(0, '127.0.0.1', resolve),
+    );
+    strangerOrigin = `http://127.0.0.1:${(stranger.address() as AddressInfo).port}`;
     const store = sharedStore();
     const { ping: pinging, deviceCodes } = testPlugins(directory);
     startedWith = [authentication, deviceCodes, pinging];
@@ -397,12 +449,22 @@ describe('authenticators of a running application', () => {
     second = await start(store, [deviceCodes, pinging, authentication]);
     const signUp = await post(first.app, '/sign-up/email', ADA);
     if (!signUp.ok) throw new Error(`Sign-up failed: ${await signUp.text()}`);
+    // Her address is verified, so only the linking policy keeps a provider account with the same one apart.
+    await first.app.container
+      .resolve(databaseManagerToken)
+      .connection()
+      .query.updateTable('user')
+      .set({ emailVerified: true })
+      .where('email', '=', ADA.email)
+      .execute();
   }, 60_000);
 
   afterAll(async () => {
     for (const app of applications) await app.shutdown();
     idp?.closeAllConnections();
     idp?.close();
+    stranger?.closeAllConnections();
+    stranger?.close();
     await databases?.drop();
     rmSync(directory, { recursive: true, force: true });
   });
@@ -891,6 +953,50 @@ describe('authenticators of a running application', () => {
       }
     });
 
+    it('never merges by email for an id token presented directly either', async () => {
+      const created = await write('POST', '', {
+        name: 'signed',
+        type: 'oidc',
+        values: {
+          ...oidc(),
+          discoveryUrl: `${idpOrigin}/signed/.well-known/openid-configuration`,
+        },
+      });
+      expect(created.status).toBe(201);
+      const present = (sub: string, email: string) => {
+        const part = (value: object) =>
+          Buffer.from(JSON.stringify(value)).toString('base64url');
+        const now = Math.floor(Date.now() / 1000);
+        const content = `${part({ alg: 'RS256', kid: 'key-1' })}.${part({
+          iss: idpOrigin,
+          aud: 'okta-id',
+          iat: now,
+          exp: now + 60,
+          sub,
+          email,
+          email_verified: true,
+          name: 'Somebody',
+        })}`;
+        const signature = sign(
+          'RSA-SHA256',
+          Buffer.from(content),
+          signingKey.privateKey,
+        ).toString('base64url');
+        return post(first.app, '/sign-in/social', {
+          provider: 'signed',
+          idToken: { token: `${content}.${signature}` },
+        });
+      };
+      const newcomer = await present('linus', 'linus@example.com');
+      expect(newcomer.status).toBe(200);
+      expect(await whoIs(cookiesOf(newcomer))).toBe('linus@example.com');
+      const intruder = await present('intruder', ADA.email);
+      expect(intruder.status).toBe(401);
+      expect(intruder.headers.getSetCookie().join()).not.toContain('session');
+      expect((await list()).entries.signed.linkedAccountCount).toBe(1);
+      expect((await remove('signed')).status).toBe(200);
+    });
+
     it('asks again before a change that may lock the linked accounts out', async () => {
       const values = {
         discoveryUrl: `${idpOrigin}/other/.well-known/openid-configuration`,
@@ -1045,6 +1151,69 @@ describe('authenticators of a running application', () => {
       });
       expect((await list()).entries.staff).toBeUndefined();
       expect(await socialUrl(first.app, 'staff')).toBe(404);
+    });
+
+    it('sends a secret it keeps to no other server than the one it was entered for', async () => {
+      const elsewhere = {
+        discoveryUrl: `${strangerOrigin}/.well-known/openid-configuration`,
+      };
+      const required = {
+        status: 200,
+        body: { data: { ok: false, code: 'SECRET_REQUIRED' } },
+      };
+      const refused = {
+        status: 400,
+        body: {
+          error: {
+            reason: 'AUTHENTICATION_AUTHENTICATOR_SECRET_REQUIRED',
+            metadata: { fields: ['clientSecret'] },
+          },
+        },
+      };
+      const test = (name: string, values: object) =>
+        manage('POST', `${name}/test`, { values });
+
+      expect(await test('corp', elsewhere)).toMatchObject(required);
+      expect(
+        await test('corp', { tokenUrl: `${strangerOrigin}/token` }),
+      ).toMatchObject(required);
+      // The environment's secret stays in effect, whatever the draft says.
+      expect(
+        await test('locked', { ...elsewhere, clientSecret: 'typed' }),
+      ).toMatchObject(required);
+      // Another address of the same server keeps it.
+      expect(
+        await test('corp', { tokenUrl: `${idpOrigin}/token` }),
+      ).toMatchObject({ body: { data: { ok: true } } });
+
+      const before = revision();
+      expect(
+        await write('PATCH', 'corp', {
+          values: { ...elsewhere, clientSecret: '' },
+          confirmIdentityChange: true,
+        }),
+      ).toMatchObject(refused);
+      expect(revision()).toBe(before);
+      expect(
+        await write('PATCH', 'corp', {
+          values: { ...elsewhere, clientSecret: 'for-the-other-server' },
+        }),
+      ).toMatchObject({ status: 200 });
+      // Dropping the new secret would bring the deployed one back, for the new address.
+      expect(
+        await write('PATCH', 'corp', { values: { clientSecret: null } }),
+      ).toMatchObject(refused);
+      expect(await write('PATCH', 'corp', { restore: true })).toMatchObject({
+        status: 200,
+      });
+      expect(strangerReceived).toEqual([]);
+    });
+
+    it('answers a draft with a setting the type does not have as invalid', async () => {
+      const { status } = await manage('POST', 'corp/test', {
+        values: { 'not a name': 'x' },
+      });
+      expect(status).toBe(400);
     });
 
     it('tests a draft that is not saved, and stops after ten tests a minute', async () => {

@@ -208,6 +208,12 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.authenticator-secret-other-server",
+    "title": "An administrator points an authenticator at another server without typing its secret again",
+    "expected": "Testing and saving are both refused with a message asking for the secret again, and the saved settings stay as they were.",
+    "permission": true
+  },
+  {
     "key": "authentication-settings.authenticator-identity-change",
     "title": "An administrator changes the issuer of an authenticator people have linked",
     "expected": "A dialog says how many linked accounts may no longer sign in. Cancelling keeps the saved settings; confirming saves the change.",

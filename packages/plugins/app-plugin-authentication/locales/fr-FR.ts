@@ -114,6 +114,8 @@ const frFR: AuditLocaleResource = {
         '{{name}} est utilisé : {{labels}}. Choisissez-y d’abord une autre méthode.',
       identityChange:
         'Cette modification peut empêcher {{total}} comptes liés de se connecter. Confirmez-la pour continuer.',
+      secretRequired:
+        'L’adresse est celle d’un autre serveur : saisissez à nouveau le secret. Si le déploiement définit le secret, modifiez-y l’adresse.',
       testLimited: 'Trop de tests de connexion. Réessayez dans une minute.',
       testUnsupported:
         'Les méthodes de type {{type}} n’ont pas de test de connexion.',
