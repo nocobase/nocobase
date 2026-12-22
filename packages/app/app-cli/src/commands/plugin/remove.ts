@@ -1,3 +1,4 @@
+import { planConfigUnregistration } from '@nocobase/app-server/plugins/config-registration';
 import { Args, Flags } from '@oclif/core';
 import type { Command, Interfaces } from '@oclif/core';
 
@@ -87,6 +88,9 @@ export abstract class PluginRemovalCommand extends AppCommand {
     const dryRun = options.dryRun;
 
     const plan = await planPluginUnregistration({ appRoot, packageName });
+    // A changed configuration file may be all that is left of the plugin, which leaves the plan nothing to change.
+    const { retained } = await planConfigUnregistration(appRoot, packageName);
+    if (retained.length > 0) await checkRetainedPluginReferences(appRoot, plan);
     const skillRemovals = await planPluginSkillRemovals(appRoot, packageName);
     const dependencySections = options.dependencySections ?? [];
     const shouldRemoveDependency =

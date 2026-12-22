@@ -299,7 +299,14 @@ export default class PluginRegister extends AppCommand {
       );
     }
     if (flags.disabled)
-      await this.checkConfigUnregistered(appRoot, packageName);
+      await this.checkConfigUnregistered(
+        appRoot,
+        packageName,
+        // The suggested command has to reach the application this one was pointed at.
+        (flags.dir ?? flags.app ?? flags['workspace-root'])
+          ? ['--dir', appRoot]
+          : [],
+      );
     // Installation can add a dependency, which by itself enables a Skills-only plugin.
     const wasDependency = Object.hasOwn(
       (await readAppPackage(appRoot)).dependencies ?? {},
@@ -481,6 +488,7 @@ export default class PluginRegister extends AppCommand {
   private async checkConfigUnregistered(
     appRoot: string,
     packageName: string,
+    location: readonly string[],
   ): Promise<void> {
     const { edits, retained } = await planConfigUnregistration(
       appRoot,
@@ -502,7 +510,7 @@ export default class PluginRegister extends AppCommand {
             message: `Run plugin ${command[0]} to remove it, then run this command again.`,
             run: {
               command: 'pnpm',
-              args: ['nocobase', 'plugin', ...command],
+              args: ['nocobase', 'plugin', ...command, ...location],
             },
           },
         ],

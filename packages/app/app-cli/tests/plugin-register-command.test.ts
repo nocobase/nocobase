@@ -2023,7 +2023,14 @@ export default defaultAppConfigs({
         suggestions: [
           {
             run: {
-              args: expect.arrayContaining(['unregister']) as unknown,
+              args: [
+                'nocobase',
+                'plugin',
+                'unregister',
+                '@nocobase/app-plugin-audit-log',
+                '--dir',
+                appRoot,
+              ],
             },
           },
         ],
@@ -2057,6 +2064,17 @@ export default defaultAppConfigs({
       ok: false,
       error: { code: 'PLUGIN_STILL_REFERENCED' },
     });
+    // Without a declared dependency `plugin remove` is the command suggested, so it reports the file as well.
+    await writeFile(path.join(appRoot, 'package.json'), JSON.stringify(others));
+    expect(await run('remove', appRoot)).toMatchObject({
+      ok: false,
+      error: { code: 'PLUGIN_STILL_REFERENCED' },
+    });
+    expect(
+      existsSync(
+        path.join(appRoot, '.agents/skills/nocobase-app-plugin-audit-log'),
+      ),
+    ).toBe(true);
     expect(await run('register', appRoot, '--disabled')).toMatchObject({
       ok: false,
       error: { code: 'PLUGIN_CONFIG_STILL_REGISTERED' },
