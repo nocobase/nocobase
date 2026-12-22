@@ -94,7 +94,7 @@ const jaJP: AuthLdapResource = {
     test: {
       title: '接続テスト',
       description:
-        '上の設定で接続し、サービスアカウントでサインインします。ユーザー名を入力すると、そのユーザーと所属グループ、グループに割り当てられる権限セットも確認できます。パスワードは送信せず、ユーザーがサインインすることもありません。',
+        '上の設定で接続します。サービスアカウントが設定されている場合は、その認証情報を使用します。ユーザー名を入力すると、そのユーザーと所属グループ、グループごとの権限セットも確認できます。対象ユーザーのパスワードは送信せず、そのユーザーとしてサインインすることもありません。',
       username: 'ユーザー名（任意）',
       run: 'テスト',
       running: 'テスト中…',
@@ -126,7 +126,7 @@ const jaJP: AuthLdapResource = {
     directory: 'LDAP ディレクトリ',
     testConnection: '接続をテスト',
     humanOnly:
-      'このテストではディレクトリのサービスアカウントで接続するため、実行できるのは人だけです。',
+      'このテストではディレクトリのサービスアカウントで接続するため、サインインしたユーザーのみ実行できます。',
   },
   audit: {
     operations: {
@@ -149,7 +149,7 @@ const jaJP: AuthLdapResource = {
     STARTTLS_WITH_LDAPS:
       'は ldap:// の URL でだけ使えます。ldaps:// の URL はすでに暗号化されています。',
     CERTIFICATE_UNCHECKED:
-      'が false のため、アプリケーションとディレクトリの間の通信からパスワードを盗み見られるおそれがあります。代わりに tls.ca を設定してください。テスト用のディレクトリであれば allowInsecureTransport を設定できます。',
+      'が false のため、アプリケーションとディレクトリの間の通信からパスワードを盗聴されるおそれがあります。代わりに tls.ca を設定してください。テスト用のディレクトリであれば allowInsecureTransport を設定できます。',
     INSECURE_ALLOWED:
       'が有効です。パスワードが暗号化されずに送信されたり、検証していないサーバーに送信されたりすることがあります。テスト用のディレクトリでだけ使ってください。',
     PLACEHOLDER_UNKNOWN:
@@ -175,7 +175,7 @@ const jaJP: AuthLdapResource = {
     BIND_PASSWORD_REQUIRED:
       'は、bindDn を使う場合に必須です。LDAP_BIND_PASSWORD を設定してください。',
     NESTED_NEEDS_AD:
-      'は Active Directory でだけ使えます。ほかのディレクトリには、入れ子のグループをたどる仕組みがありません。',
+      'は Active Directory でだけ使えます。ほかのディレクトリには、ネストされたグループをたどる仕組みがありません。',
     CA_UNREADABLE:
       'は、PEM 形式のテキストでも読み取り可能なファイルでもありません。',
     AUTHORIZATION_MISSING:
@@ -190,9 +190,9 @@ const jaJP: AuthLdapResource = {
     ENDPOINT_FOREIGN:
       'を適用できません。auth.plugins の ldap(runtime) が、このアプリケーションの runtime で作成されていません。このアプリケーションの server/config/auth.ts で、defineAuthConfig({ defaults: (runtime) => … }) に渡される runtime を使って ldap(runtime) を作成してください。1つのインスタンスを複数のアプリケーションで共有しないでください。',
     ENDPOINT_NOT_SERVED:
-      'は true ですが、このアプリケーション用に作成された ldap(runtime) が、認証サービスにちょうど1つ登録されている状態ではありません。server/config/auth.ts の auth.plugins に、@nocobase/app-plugin-auth-ldap/server の ldap(runtime) を追加してください。',
+      'を true にするには、このアプリケーション用に作成した ldap(runtime) が、認証サービスに1つだけ登録されている必要があります。server/config/auth.ts の auth.plugins に、@nocobase/app-plugin-auth-ldap/server の ldap(runtime) を追加してください。',
     PROVIDER_ID_RESERVED:
-      'は、別のサインイン方法（{{method}}）のアカウント provider id としてすでに使われているため、アカウントの連携が LDAP と混ざってしまいます。ldap や ldap-corp など、LDAP 専用の id を指定してください。',
+      'は、別のサインイン方法（{{method}}）のプロバイダー ID としてすでに使われているため、アカウントの連携が LDAP と混在してしまいます。ldap や ldap-corp など、LDAP 専用の ID を指定してください。',
     CLIENT_CERT_PAIR:
       'には tls.cert と tls.key の両方が必要です。クライアント証明書は秘密鍵と組み合わせて使います。',
     CLIENT_PASSPHRASE_WITHOUT_KEY:

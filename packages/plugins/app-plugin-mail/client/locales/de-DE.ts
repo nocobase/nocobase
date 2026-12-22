@@ -472,7 +472,7 @@ const deDE: LocaleResource<typeof enUS> = {
     accounts: {
       emptyTitle: 'Keine Konten verbunden',
       sync: 'Synchron',
-      syncProgress: '{{messages}} Nachrichten in {{pages}} Batches',
+      syncProgress: 'Nachrichten: {{messages}} · Stapel: {{pages}}',
       deactivate: 'Deaktivieren',
       deactivateTitle: 'Mailkonto deaktivieren?',
       deactivateDescription:

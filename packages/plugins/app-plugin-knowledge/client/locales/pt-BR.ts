@@ -411,7 +411,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       archivedBadge: 'Arquivado',
       pending: '{{count}} aguardando',
       back: 'Todos os documentos',
-      restricted: 'Restrito: somente as pessoas listadas podem acessá-lo',
+      restricted:
+        'Restrito: somente as pessoas listadas e quem gerencia o espaço podem acessá-lo',
     },
     doc: {
       permissions: 'Permissões',
@@ -583,7 +584,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         entry: '{{subject}}, definido em “{{title}}”',
       },
       restrictedAt:
-        'Restrito em “{{title}}”: somente as pessoas ali listadas poderão acessá-lo.',
+        'Restrito em “{{title}}”: somente as pessoas ali listadas e quem gerencia o espaço podem acessá-lo.',
       viewOnly: 'Somente quem o gerencia pode alterar quem tem acesso.',
       mine: '(seu)',
       howTitle: 'Como funciona o acesso aqui',
@@ -710,6 +711,11 @@ const ptBR: LocaleResource<typeof enUS> = {
     breadcrumb: 'Localização do documento',
   },
   errors: {
+    DOC_NOT_FOUND: 'O documento não foi encontrado.',
+    VERSION_NOT_FOUND: 'A versão não foi encontrada.',
+    PROPOSAL_NOT_FOUND: 'A proposta não foi encontrada.',
+    FILE_NOT_FOUND: 'O arquivo não foi encontrado.',
+    SPACE_NOT_FOUND: 'O espaço não foi encontrado.',
     KNOWLEDGE_PROPOSAL_PENDING:
       'Sua proposta anterior para este documento ainda está pendente; ela precisa ser decidida primeiro.',
     KNOWLEDGE_PROPOSAL_REJECTED:

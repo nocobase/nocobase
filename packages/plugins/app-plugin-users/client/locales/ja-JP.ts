@@ -49,7 +49,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   listFeedback: {
     clear: '絞り込みを解除',
     loading: '読み込み中',
-    refreshFailed: '再読み込みできませんでした。前回のデータを表示しています',
+    refreshFailed: '再読み込みできませんでした。前回のデータを表示しています。',
     retry: '再試行',
     retrying: '再試行中…',
     signIn: 'サインイン',
@@ -72,7 +72,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   management: {
     outcomeRetryRefused:
-      '保存を再試行しましたが、次の理由で受け付けられませんでした。前回の保存が完了したかどうかは、まだわかりません。ユーザー一覧で確認し、見つからない場合は「保存されていないので続ける」を選び、フォームを編集してもう一度保存してください。',
+      '保存を再試行しましたが、次の理由で受け付けられませんでした。前回の保存が完了したかどうかは、まだわかりません。ユーザー一覧で確認し、見つからない場合は「未保存として続行」を選び、フォームを編集してもう一度保存してください。',
     assignRoleRequired:
       'ユーザーを作成するとロールも設定されますが、ロールを割り当てる権限がありません。管理者に権限の付与を依頼してください。',
     createdAt: '作成日時',
@@ -202,8 +202,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     userSearch: '氏名、ユーザー名、メールアドレスを検索',
     clearSearch: '検索をクリア',
     outcomeUnresolved:
-      'このフォームの前回の保存結果がわからず、入力内容も残っていません。まずユーザー一覧で確認してください。見つからない場合は「保存されていないので続ける」を選び、もう一度入力してください。',
-    outcomeNotSaved: '保存されていないので続ける',
+      'このフォームの前回の保存結果がわからず、入力内容も残っていません。まずユーザー一覧で確認してください。見つからない場合は「未保存として続行」を選び、もう一度入力してください。',
+    outcomeNotSaved: '未保存として続行',
     username: 'ユーザー名',
     usernameHint:
       '3〜30文字。半角の英数字、アンダースコア（_）、ピリオド（.）だけを使えます。',
@@ -359,7 +359,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     title: '招待の承諾',
     language: '言語',
     description: '{{inviter}}さんから招待が届いています。',
-    summary: '次にも参加します：{{items}}',
+    summary: 'あわせて以下にも参加します：{{items}}',
     loading: '招待を読み込み中…',
     email: 'メールアドレス',
     name: '氏名',
@@ -373,7 +373,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     passwordTooShort: 'パスワードは{{min}}文字以上で入力してください。',
     submit: 'アカウントを作成して参加',
     join: '招待を承諾',
-    submitting: '参加しています…',
+    submitting: '参加中…',
     signedIn:
       '「{{name}}」としてサインインしています。この招待を新しいアカウントで承諾するには、サインアウトしてください。',
     signOut: 'サインアウト',
@@ -392,7 +392,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       revoked: 'この招待は取り消されています。',
       password: 'パスワードが要件を満たしていません。',
       usernameConflict:
-        'この名前は、ユーザー名またはメールアドレスとしてすでに使われています。別の名前を入力してください。',
+        'このユーザー名は、ユーザー名またはメールアドレスとしてすでに使われています。別のユーザー名を入力してください。',
       accountConflict: 'このアドレスではアカウントを作成できません。',
       failed: '問題が発生しました。もう一度お試しください。',
     },

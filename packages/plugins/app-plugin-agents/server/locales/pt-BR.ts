@@ -32,7 +32,7 @@ const ptBR: LocaleResource<typeof enUS> = {
             description:
               'Altere as configurações, habilidades e variáveis de um Agent, arquive, restaure e exclua, e edite habilidades. Um Agent não recebe nenhuma capacidade além da do próprio editor',
             related:
-              'Agents de mudança e habilidades (Agents que eles possuem e habilidades que eles criaram)',
+              'Alterar agentes e habilidades (agentes que a pessoa possui e habilidades que ela criou)',
             relatedLabel: 'Agentes que possuo e habilidades que criei',
             relatedHint:
               'Agentes dos quais sou proprietário e habilidades que criei',
@@ -93,7 +93,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agentes',
         description:
-          'Veja Agents, habilidades e execuções; altere Agents e habilidades, cancele e tente novamente.',
+          'Ver agentes, habilidades e execuções, alterar agentes e habilidades e cancelar ou repetir execuções.',
       },
       runners: {
         title: 'Ambientes de execução',

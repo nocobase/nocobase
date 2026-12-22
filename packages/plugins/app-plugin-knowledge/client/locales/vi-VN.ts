@@ -38,7 +38,7 @@ const viVN: LocaleResource<typeof enUS> = {
         'Mở lại cài đặt chỉ mục, bật chỉ mục, chọn phiên bản vừa thêm và mô hình embedding rồi lưu.',
     },
     agentHandoff:
-      'Nếu chưa quen với tệp cấu hình, hãy sao chép lời nhắc bên dưới cho Agent phát triển hỗ trợ.',
+      'Nếu chưa quen với tệp cấu hình, hãy sao chép lời nhắc bên dưới cho tác nhân phát triển hỗ trợ.',
     global: 'Tất cả không gian tri thức',
     back: 'Quay lại tri thức',
     configuration: 'Cấu hình chỉ mục',
@@ -54,7 +54,7 @@ const viVN: LocaleResource<typeof enUS> = {
     promptCopied: 'Đã sao chép hướng dẫn. Chưa thực hiện thao tác nào.',
     promptCopyFallback:
       'Không thể tự động sao chép. Văn bản đã được chọn để sao chép thủ công.',
-    promptLabel: 'Hướng dẫn cho Agent phát triển',
+    promptLabel: 'Hướng dẫn cho tác nhân phát triển',
     rebuildHint: 'Thay đổi cần xây dựng lại chỉ mục',
     editHint: 'Thay đổi cấu hình để lưu',
     confirmRetryEmbedding:
@@ -181,7 +181,7 @@ const viVN: LocaleResource<typeof enUS> = {
           propose: {
             title: 'Đề xuất kiến thức',
             description:
-              'Đề xuất thay đổi để người có quyền chỉnh sửa quyết định; đây là quyền cao nhất có thể cấp cho agent',
+              'Đề xuất thay đổi để người có quyền chỉnh sửa quyết định; đây là quyền cao nhất có thể cấp cho tác nhân',
             related: 'Đề xuất kiến thức (không gian liên quan đến mình)',
             relatedLabel: 'Không gian liên quan đến tôi',
             relatedHint: 'Ứng dụng quyết định không gian nào liên quan đến ai',
@@ -338,7 +338,7 @@ const viVN: LocaleResource<typeof enUS> = {
       version: 'Phiên bản {{version}}',
       statusHint: {
         parsing: 'Đang trích xuất văn bản; có thể tìm thấy tệp khi hoàn tất.',
-        ready: 'Văn bản đã được trích xuất; tìm kiếm và agent có thể đọc.',
+        ready: 'Văn bản đã được trích xuất; tìm kiếm và tác nhân có thể đọc.',
         failed: 'Không thể trích xuất văn bản.',
         unsupported:
           'Không trích xuất văn bản từ loại tệp này; tệp được lưu nguyên trạng.',
@@ -396,7 +396,7 @@ const viVN: LocaleResource<typeof enUS> = {
       pending: '{{count}} đang chờ',
       back: 'Tất cả tài liệu',
       restricted:
-        'Bị hạn chế: chỉ những người được liệt kê mới có thể truy cập',
+        'Bị hạn chế: chỉ những người được liệt kê và người quản lý không gian mới có thể truy cập',
     },
     doc: {
       permissions: 'Quyền',
@@ -425,7 +425,7 @@ const viVN: LocaleResource<typeof enUS> = {
       archive: 'Lưu trữ',
       archiveTitle: 'Lưu trữ “{{title}}”?',
       archiveDescription:
-        'Tài liệu sẽ không còn trong cây và agent không đọc được nữa. Bạn có thể khôi phục sau; các phiên bản vẫn được giữ lại.',
+        'Tài liệu sẽ không còn hiển thị trong cây tài liệu và tác nhân không đọc được nữa. Bạn có thể khôi phục sau; các phiên bản vẫn được giữ lại.',
       archivedToast: 'Đã lưu trữ.',
       restore: 'Khôi phục',
       restoredToast: 'Đã khôi phục.',
@@ -444,7 +444,7 @@ const viVN: LocaleResource<typeof enUS> = {
       editing: 'Đang chỉnh sửa',
       proposing: 'Đang đề xuất thay đổi',
       properties: 'Thuộc tính',
-      propertiesHint: 'Thông tin mà agent và liên kết đọc về tài liệu này.',
+      propertiesHint: 'Thông tin mà tác nhân và liên kết đọc về tài liệu này.',
       nothingToPreview: 'Chưa có gì để xem trước.',
       reasonPlaceholder: 'Nêu lý do cần thay đổi để người quyết định tham khảo',
       submitProposal: 'Gửi đề xuất',
@@ -452,9 +452,9 @@ const viVN: LocaleResource<typeof enUS> = {
       title: 'Tiêu đề',
       slug: 'Slug',
       slugHint:
-        'Chữ thường, chữ số và dấu gạch nối; agent và liên kết dùng để chỉ tài liệu này. Nếu để trống, slug được tạo từ tiêu đề.',
+        'Chữ thường, chữ số và dấu gạch nối; tác nhân và liên kết dùng để chỉ tài liệu này. Nếu để trống, slug được tạo từ tiêu đề.',
       summary: 'Tóm tắt',
-      summaryHint: 'Một dòng mà agent đọc trong chỉ mục.',
+      summaryHint: 'Một dòng mà tác nhân đọc trong chỉ mục.',
       content: 'Nội dung',
       contentPlaceholder: 'Markdown',
       write: 'Viết',
@@ -561,12 +561,12 @@ const viVN: LocaleResource<typeof enUS> = {
         entry: '{{subject}}, đặt tại “{{title}}”',
       },
       restrictedAt:
-        'Bị hạn chế tại “{{title}}”: chỉ những người được liệt kê ở đó mới có thể truy cập.',
+        'Bị hạn chế tại “{{title}}”: chỉ những người được liệt kê ở đó và người quản lý không gian mới có thể truy cập.',
       viewOnly: 'Chỉ người quản lý mới có thể thay đổi ai được truy cập.',
       mine: '(của bạn)',
       howTitle: 'Cách hoạt động của quyền truy cập tại đây',
       agents:
-        'Agent làm việc thay người khác tối đa chỉ được đọc và đề xuất, không bao giờ được chỉnh sửa hoặc quyết định.',
+        'Tác nhân làm việc thay người khác tối đa chỉ được đọc và đề xuất, không bao giờ được chỉnh sửa hoặc quyết định.',
       manage: 'Thay đổi trong Vai trò',
     },
     permissions: {
@@ -580,13 +580,13 @@ const viVN: LocaleResource<typeof enUS> = {
       },
       modeLabel: 'Truy cập',
       modes: {
-        inherit: 'Kế thừa từ cấp trên',
+        inherit: 'Kế thừa từ mục cấp trên',
         custom: 'Chỉ những người được liệt kê',
       },
       inheritHint:
-        'Người truy cập được cấp trên cũng truy cập được mục này; những người được thêm bên dưới có ít nhất mức quyền đã đặt.',
+        'Người có quyền truy cập mục cấp trên cũng có thể truy cập mục này; những người được thêm bên dưới có ít nhất mức quyền đã đặt.',
       customHint:
-        'Chỉ những người bên dưới mới có thể truy cập, bất kể quyền ở cấp trên. Nội dung bên trong cũng áp dụng như vậy, trừ khi được hạn chế riêng.',
+        'Chỉ những người bên dưới mới có thể truy cập, bất kể quyền ở mục cấp trên. Nội dung bên trong cũng áp dụng như vậy, trừ khi được hạn chế riêng.',
       inherited: 'Kế thừa',
       fromSpace: 'Mọi người có quyền truy cập {{space}} theo vai trò',
       fromDoc: 'Từ “{{title}}”',
@@ -601,7 +601,7 @@ const viVN: LocaleResource<typeof enUS> = {
       noneListed:
         'Chưa liệt kê ai: chỉ người quản lý không gian mới có thể truy cập.',
       managers:
-        'Người quản lý không gian luôn có quyền truy cập. Agent tối đa chỉ được đọc và đề xuất, và chỉ với nội dung mà cả agent lẫn người mà nó đại diện đều được phép truy cập.',
+        'Người quản lý không gian luôn có quyền truy cập. Tác nhân tối đa chỉ được đọc và đề xuất, và chỉ với nội dung mà cả tác nhân lẫn người mà nó đại diện đều được phép truy cập.',
       levelOf: 'Quyền của {{subject}}',
       levels: {
         read: 'Có thể đọc',
@@ -689,6 +689,11 @@ const viVN: LocaleResource<typeof enUS> = {
     breadcrumb: 'Vị trí tài liệu',
   },
   errors: {
+    DOC_NOT_FOUND: 'Không tìm thấy tài liệu.',
+    VERSION_NOT_FOUND: 'Không tìm thấy phiên bản.',
+    PROPOSAL_NOT_FOUND: 'Không tìm thấy đề xuất.',
+    FILE_NOT_FOUND: 'Không tìm thấy tệp.',
+    SPACE_NOT_FOUND: 'Không tìm thấy không gian.',
     KNOWLEDGE_PROPOSAL_PENDING:
       'Đề xuất trước đó của bạn cho tài liệu này vẫn đang chờ và cần được quyết định trước.',
     KNOWLEDGE_PROPOSAL_REJECTED:

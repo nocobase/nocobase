@@ -369,7 +369,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     checkProvider:
       'サインインページに「{{name}} でサインイン」が表示されること（authentication({ signInButtons }) にもプロバイダー名を指定）、「アカウントとセキュリティ」で {{name}} の連携と解除ができることを確認してください。',
     testsProvider:
-      'サインインの流れを確認するテストを追加し、lint, typecheck, test and build を実行してください。データベースのマイグレーションは不要です。',
+      'サインインの流れを確認するテストを追加し、lint、typecheck、test、build を実行してください。データベースのマイグレーションは不要です。',
     configIntro: '設定例：',
     config: {
       noImplicitLinking:
@@ -399,7 +399,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       signIn:
         'サインインページでは、サインインの応答が twoFactorRedirect の場合にコードの入力を求め、twoFactor.verifyTotp で完了してください。バックアップコードの場合は twoFactor.verifyBackupCode を使います。',
       tests:
-        '「アカウントとセキュリティ」に「2要素認証」が表示されることを確認してください。マイグレーションとサインインの流れのテストを追加し、lint, typecheck, test and build を実行してください。',
+        '「アカウントとセキュリティ」に「2要素認証」が表示されることを確認してください。マイグレーションとサインインの流れのテストを追加し、lint、typecheck、test、build を実行してください。',
     },
     passkey: {
       intro:
@@ -412,7 +412,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       signIn:
         'サインインページに「パスキーでサインイン」を追加してください（signIn.passkey）。',
       tests:
-        '「アカウントとセキュリティ」に「パスキー」、サインインページにパスキーのボタンが表示されることを確認してください。マイグレーションのテストを追加し、lint, typecheck, test and build を実行してください。',
+        '「アカウントとセキュリティ」に「パスキー」、サインインページにパスキーのボタンが表示されることを確認してください。マイグレーションのテストを追加し、lint、typecheck、test、build を実行してください。',
     },
     doneMethod:
       '完了したら、変更したファイルと、デプロイ時の注意点を教えてください。',

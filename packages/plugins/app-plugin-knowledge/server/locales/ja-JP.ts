@@ -3,8 +3,7 @@ const resource: typeof enUS = {
   scheduler: {
     cleanup: {
       title: 'ナレッジベースのインデックスを整理',
-      description:
-        '不要になったセマンティック検索用のインデックスデータを削除します。',
+      description: '不要になった意味検索用のインデックスデータを削除します。',
     },
   },
 };

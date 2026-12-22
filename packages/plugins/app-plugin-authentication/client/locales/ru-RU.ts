@@ -16,7 +16,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     INVALID_PASSWORD: 'Неверный пароль.',
     INVALID_EMAIL: 'Введите правильный адрес электронной почты.',
     INVALID_USERNAME:
-      'В имени пользователя допустимы только буквы, цифры, подчёркивания и точки.',
+      'В имени пользователя допустимы только латинские буквы, цифры, подчёркивания и точки.',
     USERNAME_TOO_SHORT: 'Имя пользователя слишком короткое.',
     USERNAME_TOO_LONG: 'Имя пользователя слишком длинное.',
     USERNAME_IS_ALREADY_TAKEN: 'Это имя пользователя уже занято.',
@@ -191,7 +191,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       title: 'Правила для пароля',
       username: 'Имя пользователя',
       usernameValue:
-        'От {{min}} до {{max}} символов: буквы, цифры, подчёркивания и точки, без учёта регистра',
+        'От {{min}} до {{max}} символов: латинские буквы, цифры, подчёркивания и точки, без учёта регистра',
       minLength: 'Минимальная длина',
       maxLength: 'Максимальная длина',
       characters: 'симв.',
@@ -217,7 +217,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
     session: {
       title: 'Сеансы',
-      expiresIn: 'Срок действия входа',
+      expiresIn: 'Срок действия сеанса',
       updateAge: 'Интервал продления',
       updateAgeValue: 'Минимальный интервал: {{duration}}',
       storage: 'Где хранятся',
@@ -255,7 +255,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       rateLimitEnabled: 'Ограничивать число запросов',
       rateLimitWindow: 'За какое время считать',
       rateLimitMax: 'Максимум запросов за это время',
-      requests: 'запросов',
+      requests: 'запр.',
     },
     blocked: {
       title: 'Учётные записи без права входа',
@@ -300,18 +300,18 @@ const ruRU: LocaleResource<typeof enUS> = {
         range: 'Введите целое число от {{min}} до {{max}}.',
         durationRange: 'Допустимый диапазон: {{min}} – {{max}}.',
         minAboveMax: 'Минимальная длина не может быть больше максимальной.',
-        updateAgeAboveExpiry: 'Не может превышать срок действия входа.',
+        updateAgeAboveExpiry: 'Не может превышать срок действия сеанса.',
         noVerificationSender:
-          'Отправлять письма для подтверждения пока нечем. Сначала добавьте канал электронной почты.',
+          'Отправка писем для подтверждения пока не настроена. Сначала добавьте канал электронной почты.',
         noResetSender:
-          'Отправлять письма для сброса пароля пока нечем. Сначала добавьте канал электронной почты.',
+          'Отправка писем для сброса пароля пока не настроена. Сначала добавьте канал электронной почты.',
         invalid: 'Это значение не принято.',
         conflict:
           'Кто-то уже изменил эти настройки. Загружены новые значения, а ваши изменения остались в форме. Проверьте их и сохраните ещё раз.',
         readOnly: 'Сохранить эти настройки здесь нельзя.',
         locked:
           'Одно из изменённых значений закреплено в настройках развёртывания, здесь его изменить нельзя.',
-        forbidden: 'У вас нет права менять эти настройки.',
+        forbidden: 'У вас нет прав менять эти настройки.',
         failed: 'Не удалось сохранить настройки. Повторите попытку.',
       },
     },
@@ -350,9 +350,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     copy: 'Копировать промпт',
     label: 'Промпт для агента разработки',
     followSignIn:
-      'Следуйте разделу «Adding sign-in methods» навыка nocobase-app-plugin-authentication:',
+      'Следуйте инструкциям из раздела «Adding sign-in methods» навыка nocobase-app-plugin-authentication:',
     followPlugin:
-      'Следуйте разделу «Enabling an official Better Auth plugin» навыка nocobase-app-plugin-authentication:',
+      'Следуйте инструкциям из раздела «Enabling an official Better Auth plugin» навыка nocobase-app-plugin-authentication:',
     discoveryUnknown:
       '(URL OIDC Discovery, который публикует {{name}}; заканчивается на /.well-known/openid-configuration)',
     sso: {
@@ -363,7 +363,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     application: 'Приложение называется {{appName}}, адрес: {{origin}}.',
     oauth: {
       intro:
-        'Включите вход через {{name}} в этом приложении NocoBase. {{name}} нет среди встроенных социальных провайдеров Better Auth, поэтому подключите его через универсальный плагин OAuth (genericOAuth, OAuth 2.0 или OIDC), а не через socialProviders, который принимает только встроенные id.',
+        'Включите вход через {{name}} в этом приложении NocoBase. Провайдера {{name}} нет среди встроенных провайдеров соцсетей Better Auth, поэтому подключите его через универсальный плагин OAuth (genericOAuth, OAuth 2.0 или OIDC), а не через socialProviders, который принимает только встроенные id.',
       add: 'В файле server/config/auth.ts добавьте в plugins genericOAuth из better-auth/plugins с providerId {{id}}; уже подключённые плагины сохраните. Если {{name}} публикует OIDC Discovery, укажите discoveryUrl и не задавайте accountSubject: Better Auth возьмёт id учётной записи из поля sub. Если нет, укажите authorizationUrl, tokenUrl и userInfoUrl по документации {{name}}: тогда Better Auth прочитает id учётной записи из поля id в данных пользователя. Только если постоянный id в {{name}} называется иначе, например user_id, добавьте accountSubject, который читает это поле, например ({ profile }) => String(profile.user_id). Используйте mapProfileToUser только для данных профиля, таких как email, name и image. Значения clientId и clientSecret читайте из переменных окружения {{prefix}}_CLIENT_ID и {{prefix}}_CLIENT_SECRET и никогда не записывайте их в код. Клиентский плагин в браузере не нужен: вход и привязка работают через signIn.social и linkSocial.',
     },
     social: {
@@ -384,7 +384,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     checkProvider:
       'Проверьте, что на странице входа есть кнопка «Войти через {{name}}» (укажите провайдера и в authentication({ signInButtons })), а в разделе «Учётная запись и безопасность» можно привязать и отвязать {{name}}.',
     testsProvider:
-      'Добавьте тест входа и запустите lint, typecheck, test and build. Миграция базы данных не нужна.',
+      'Добавьте тест входа и запустите lint, typecheck, test и build. Миграция базы данных не нужна.',
     configIntro: 'Пример конфигурации:',
     config: {
       noImplicitLinking:
@@ -414,7 +414,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       signIn:
         'На странице входа, если в ответ приходит twoFactorRedirect, запросите код и завершите вход через twoFactor.verifyTotp, а для резервного кода — через twoFactor.verifyBackupCode.',
       tests:
-        'Убедитесь, что в разделе «Учётная запись и безопасность» есть блок «Двухфакторная аутентификация». Добавьте тесты миграции и входа и запустите lint, typecheck, test and build.',
+        'Убедитесь, что в разделе «Учётная запись и безопасность» есть блок «Двухфакторная аутентификация». Добавьте тесты миграции и входа и запустите lint, typecheck, test и build.',
     },
     passkey: {
       intro:
@@ -427,7 +427,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       signIn:
         'Добавьте на страницу входа кнопку «Войти с ключом доступа» (signIn.passkey).',
       tests:
-        'Убедитесь, что в разделе «Учётная запись и безопасность» есть блок «Ключи доступа», а на странице входа — кнопка для них. Добавьте тест миграции и запустите lint, typecheck, test and build.',
+        'Убедитесь, что в разделе «Учётная запись и безопасность» есть блок «Ключи доступа», а на странице входа — кнопка для них. Добавьте тест миграции и запустите lint, typecheck, test и build.',
     },
     doneMethod:
       'Когда закончите, сообщите, какие файлы вы изменили и на что обратить внимание при развёртывании.',

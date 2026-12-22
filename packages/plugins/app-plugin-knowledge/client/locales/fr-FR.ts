@@ -178,17 +178,17 @@ const frFR: LocaleResource<typeof enUS> = {
             related: 'Lire les connaissances (espaces liés à la personne)',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
-              "L'application décide quels espaces se rapportent à qui",
+              'L’application décide quels espaces se rapportent à qui',
             all: 'Lire les connaissances (toutes)',
           },
           propose: {
             title: 'Proposer des connaissances',
             description:
-              "Proposer une modification sur laquelle statue une personne autorisée à modifier ; c'est le maximum accordable aux agents",
+              'Proposer une modification sur laquelle statue une personne autorisée à modifier ; c’est le maximum accordable aux agents',
             related: 'Proposer des connaissances (espaces liés à la personne)',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
-              "L'application décide quels espaces se rapportent à qui",
+              'L’application décide quels espaces se rapportent à qui',
             all: 'Proposer des connaissances (toutes)',
           },
           edit: {
@@ -198,19 +198,19 @@ const frFR: LocaleResource<typeof enUS> = {
             related: 'Modifier les connaissances (espaces liés à la personne)',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
-              "L'application décide quels espaces se rapportent à qui",
+              'L’application décide quels espaces se rapportent à qui',
             all: 'Modifier les connaissances (toutes)',
           },
           manage: {
-            title: "Gérer l'accès aux connaissances",
+            title: 'Gérer l’accès aux connaissances',
             description:
-              "Choisir qui peut accéder à chaque dossier et article, en conservant toujours l'accès à l'ensemble ; les connaissances du système exigent « toutes »",
+              'Choisir qui peut accéder à chaque dossier et article, en conservant toujours l’accès à l’ensemble ; les connaissances du système exigent « toutes »',
             related:
-              "Gérer l'accès aux connaissances (espaces liés à la personne)",
+              'Gérer l’accès aux connaissances (espaces liés à la personne)',
             relatedLabel: 'Espaces qui me concernent',
             relatedHint:
-              "L'application décide quels espaces se rapportent à qui",
-            all: "Gérer l'accès aux connaissances (toutes)",
+              'L’application décide quels espaces se rapportent à qui',
+            all: 'Gérer l’accès aux connaissances (toutes)',
           },
         },
       },
@@ -236,13 +236,13 @@ const frFR: LocaleResource<typeof enUS> = {
       next: 'Suivant',
       empty: 'Aucun espace de connaissances accessible',
       emptyAccessHint:
-        "Demandez à un administrateur l'accès aux connaissances d'un projet ou du système.",
+        'Demandez à un administrateur l’accès aux connaissances d’un projet ou du système.',
       noAccess:
-        "Ces connaissances ne sont pas disponibles ou vous n'y avez plus accès.",
+        'Ces connaissances ne sont pas disponibles ou vous n’y avez plus accès.',
       emptyHint:
-        "Ouvrez cet espace pour créer un document, ou demandez à un éditeur d'en ajouter un.",
+        'Ouvrez cet espace pour créer un document, ou demandez à un éditeur d’en ajouter un.',
       createFailed:
-        "Impossible de créer cet élément. Vérifiez l'emplacement et réessayez.",
+        'Impossible de créer cet élément. Vérifiez l’emplacement et réessayez.',
       showResults: 'Afficher les meilleurs résultats pour « {{q}} »',
       topResults:
         'Sections les mieux classées de tous les projets et des connaissances du système.',
@@ -252,7 +252,7 @@ const frFR: LocaleResource<typeof enUS> = {
       archivedCount_many: '{{count}} documents archivés',
     },
     title: 'Connaissance',
-    someone: "Quelqu'un",
+    someone: 'Quelqu’un',
     loading: 'Chargement',
     index: {
       states: {
@@ -262,14 +262,14 @@ const frFR: LocaleResource<typeof enUS> = {
       },
       done: 'Indexé',
       pending: 'Indexation {{indexed}}/{{total}}',
-      failed: "Échec de l'indexation",
+      failed: 'Échec de l’indexation',
       failedHint:
-        "Certaines sections n'ont pas pu être vectorisées malgré plusieurs tentatives.",
+        'Certaines sections n’ont pas pu être vectorisées malgré plusieurs tentatives.',
       reason: 'Raison : {{reason}}',
       retry: 'Indexer à nouveau',
-      refreshFailed: "Impossible d'actualiser l'état d'indexation",
-      retryRefresh: "Réessayer d'actualiser",
-      queued: "Remis en file d'attente pour l'indexation",
+      refreshFailed: 'Impossible d’actualiser l’état d’indexation',
+      retryRefresh: 'Réessayer d’actualiser',
+      queued: 'Remis en file d’attente pour l’indexation',
     },
     chunks: {
       open: 'Afficher les sections',
@@ -291,12 +291,12 @@ const frFR: LocaleResource<typeof enUS> = {
         'Les articles et fichiers (leur texte extrait) de {{space}} sont découpés en sections selon leurs titres pour la recherche et les citations : Word conserve ses propres titres, chaque page PDF ou diapositive et chaque feuille de calcul compte comme un titre de niveau 2, et le texte sans titre est découpé selon sa longueur. Le découpage de cet espace peut différer de celui par défaut.',
       own: 'Définir pour cet espace',
       defaults:
-        "Par défaut : titres jusqu'au niveau {{depth}}, {{target}} caractères visés, {{max}} au maximum.",
+        'Par défaut : titres jusqu’au niveau {{depth}}, {{target}} caractères visés, {{max}} au maximum.',
       depth: 'Découper aux titres',
       depths: {
         '1': 'Niveau 1 uniquement (#)',
-        '2': "Jusqu'au niveau 2 (##)",
-        '3': "Jusqu'au niveau 3 (###)",
+        '2': 'Jusqu’au niveau 2 (##)',
+        '3': 'Jusqu’au niveau 3 (###)',
       },
       depthHint:
         'Les titres de niveau inférieur restent dans leur section. Avec le niveau 1 uniquement, les fichiers ne sont pas découpés par page ou par feuille.',
@@ -307,7 +307,7 @@ const frFR: LocaleResource<typeof enUS> = {
       invalid:
         'Les longueurs doivent être comprises entre {{min}} et {{max}}, et la cible ne peut pas dépasser la limite.',
       effect:
-        "L'enregistrement redécoupe les documents en arrière-plan et réindexe leurs sections si la recherche sémantique est activée.",
+        'L’enregistrement redécoupe les documents en arrière-plan et réindexe leurs sections si la recherche sémantique est activée.',
       rechunking: 'Nouveau découpage des documents en arrière-plan…',
       save: 'Enregistrer',
       saved: 'Paramètres des sections enregistrés',
@@ -325,27 +325,27 @@ const frFR: LocaleResource<typeof enUS> = {
       label: 'Nouveau',
       article: 'Nouvel article',
       folder: 'Nouveau dossier',
-      childArticle: "Nouvel article à l'intérieur",
-      childFolder: "Nouveau dossier à l'intérieur",
+      childArticle: 'Nouvel article à l’intérieur',
+      childFolder: 'Nouveau dossier à l’intérieur',
     },
     files: {
       upload: 'Importer des fichiers',
       uploadHere: 'Importer des fichiers ici',
       dropHint: 'Déposez des fichiers ici ou sur un dossier pour les importer.',
       uploaded_one:
-        "{{count}} fichier importé ; son texte est en cours d'extraction.",
+        '{{count}} fichier importé ; son texte est en cours d’extraction.',
       uploaded_other:
-        "{{count}} fichiers importés ; leur texte est en cours d'extraction.",
+        '{{count}} fichiers importés ; leur texte est en cours d’extraction.',
       download: 'Télécharger',
       fullscreen: 'Plein écran',
       close: 'Fermer',
       olderVersion: 'Version {{version}} (version antérieure)',
       textHint_one:
-        "La recherche et les réponses de l'IA utilisent exactement ce texte · {{count}} ligne",
+        'La recherche et les réponses de l’IA utilisent exactement ce texte · {{count}} ligne',
       textHint_other:
-        "La recherche et les réponses de l'IA utilisent exactement ce texte · {{count}} lignes",
+        'La recherche et les réponses de l’IA utilisent exactement ce texte · {{count}} lignes',
       textHint_many:
-        "La recherche et les réponses de l'IA utilisent exactement ce texte · {{count}} lignes",
+        'La recherche et les réponses de l’IA utilisent exactement ce texte · {{count}} lignes',
       copy: 'Copier',
       copied: 'Copié.',
       copyFailed:
@@ -353,12 +353,12 @@ const frFR: LocaleResource<typeof enUS> = {
       version: 'Version {{version}}',
       statusHint: {
         parsing:
-          "Le texte est en cours d'extraction ; la recherche trouvera le fichier une fois prêt.",
+          'Le texte est en cours d’extraction ; la recherche trouvera le fichier une fois prêt.',
         ready:
           'Le texte est extrait ; la recherche et les agents peuvent le lire.',
-        failed: "Le texte n'a pas pu être extrait.",
+        failed: 'Le texte n’a pas pu être extrait.',
         unsupported:
-          "Le texte n'est pas extrait des fichiers de ce type ; il est stocké tel quel.",
+          'Le texte n’est pas extrait des fichiers de ce type ; il est stocké tel quel.',
       },
       replace: 'Remplacer',
       replaced: 'Remplacé : version {{version}}.',
@@ -367,42 +367,42 @@ const frFR: LocaleResource<typeof enUS> = {
       propose: 'Proposer',
       proposeNew: 'Proposer un fichier',
       proposeNewHint:
-        "Une personne autorisée à modifier ces connaissances décide ; en cas d'acceptation, le fichier est ajouté.",
+        'Une personne autorisée à modifier ces connaissances décide ; en cas d’acceptation, le fichier est ajouté.',
       proposeReplace: 'Proposer un remplacement',
       proposeReplaceHint:
-        "Une personne autorisée à modifier ces connaissances décide ; en cas d'acceptation, votre fichier devient la prochaine version de « {{title}} ».",
+        'Une personne autorisée à modifier ces connaissances décide ; en cas d’acceptation, votre fichier devient la prochaine version de « {{title}} ».',
       proposeReasonHint:
-        "Expliquez pourquoi il a sa place ici, à l'intention de la personne qui décide.",
+        'Expliquez pourquoi il a sa place ici, à l’intention de la personne qui décide.',
       proposed: 'Proposé ; une personne autorisée à modifier décidera.',
       preview: 'Aperçu',
       text: 'Texte extrait',
-      failed: "Le texte n'a pas pu être extrait : {{reason}}",
+      failed: 'Le texte n’a pas pu être extrait : {{reason}}',
       status: {
         parsing: 'Extraction du texte',
         ready: 'Texte extrait',
-        failed: "Échec de l'extraction",
+        failed: 'Échec de l’extraction',
         unsupported: 'Stocké uniquement',
       },
       noText: {
         parsing:
-          "Le texte est en cours d'extraction ; il apparaîtra ici une fois prêt.",
+          'Le texte est en cours d’extraction ; il apparaîtra ici une fois prêt.',
         ready: 'Le fichier ne contient aucun texte.',
-        failed: "Le texte n'a pas pu être extrait.",
+        failed: 'Le texte n’a pas pu être extrait.',
         unsupported:
-          "Le texte n'est pas extrait des fichiers de ce type ; le fichier est stocké tel quel.",
+          'Le texte n’est pas extrait des fichiers de ce type ; le fichier est stocké tel quel.',
       },
       uploaded_many:
-        "{{count}} fichiers importés ; leur texte est en cours d'extraction.",
+        '{{count}} fichiers importés ; leur texte est en cours d’extraction.',
     },
     spaces: {
-      actions: "Actions de l'espace",
-      access: "Accès à l'espace",
+      actions: 'Actions de l’espace',
+      access: 'Accès à l’espace',
       proposeOnly: 'Proposition uniquement',
       inherited: 'Hérité',
-      inheritedHint: "Hérité d'un autre espace ; en lecture seule ici.",
+      inheritedHint: 'Hérité d’un autre espace ; en lecture seule ici.',
       default: 'Connaissance',
       readOnly: 'Lecture seule',
-      empty: "Aucun document pour l'instant.",
+      empty: 'Aucun document pour l’instant.',
     },
     tree: {
       actions: 'Actions',
@@ -415,17 +415,17 @@ const frFR: LocaleResource<typeof enUS> = {
       pending: '{{count}} en attente',
       back: 'Tous les documents',
       restricted:
-        'Restreint : seules les personnes indiquées peuvent y accéder',
+        'Restreint : seules les personnes indiquées et les gestionnaires de l’espace peuvent y accéder',
     },
     doc: {
       permissions: 'Autorisations',
       restricted: 'Restreint · {{count}}',
       restrictedHint:
-        "Seules les personnes indiquées et les gestionnaires de l'espace peuvent y accéder.",
+        'Seules les personnes indiquées et les gestionnaires de l’espace peuvent y accéder.',
       verifiedLabel: 'Vérifié',
       versionBy: 'v{{version}} · {{name}}',
       proposeChanges: 'Proposer des modifications',
-      more: "Plus d'actions",
+      more: 'Plus d’actions',
       pending_one: '{{count}} en attente',
       pending_other: '{{count}} en attente',
       updatedAgo: 'Mis à jour {{time}}',
@@ -433,7 +433,7 @@ const frFR: LocaleResource<typeof enUS> = {
       renameTitle: 'Renommer « {{title}} »',
       renamedToast: 'Renommé.',
       notFound:
-        "Ce document n'existe plus ou vous n'êtes pas autorisé à le consulter.",
+        'Ce document n’existe plus ou vous n’êtes pas autorisé à le consulter.',
       notVerified: 'Pas encore vérifié',
       contents: 'Sommaire',
       edit: 'Modifier',
@@ -445,7 +445,7 @@ const frFR: LocaleResource<typeof enUS> = {
       archive: 'Archiver',
       archiveTitle: 'Archiver « {{title}} » ?',
       archiveDescription:
-        "Il disparaît de l'arborescence et n'est plus visible par les agents. Vous pourrez le restaurer plus tard ; ses versions sont conservées.",
+        'Il disparaît de l’arborescence et n’est plus visible par les agents. Vous pourrez le restaurer plus tard ; ses versions sont conservées.',
       archivedToast: 'Archivé.',
       restore: 'Restaurer',
       restoredToast: 'Restauré.',
@@ -467,23 +467,23 @@ const frFR: LocaleResource<typeof enUS> = {
       properties: 'Propriétés',
       propertiesHint:
         'Informations que les agents et les liens lisent sur ce document.',
-      nothingToPreview: "Rien à prévisualiser pour l'instant.",
+      nothingToPreview: 'Rien à prévisualiser pour l’instant.',
       reasonPlaceholder:
-        "Expliquez pourquoi le modifier, à l'intention de la personne qui décide",
+        'Expliquez pourquoi le modifier, à l’intention de la personne qui décide',
       submitProposal: 'Soumettre la proposition',
       proposed: 'Proposé ; une personne autorisée à modifier décidera.',
       title: 'Titre',
       slug: 'Slug',
       slugHint:
-        "Lettres minuscules, chiffres et traits d'union ; c'est ainsi que les agents et les liens le désignent. S'il est vide, il est généré à partir du titre.",
+        'Lettres minuscules, chiffres et traits d’union ; c’est ainsi que les agents et les liens le désignent. S’il est vide, il est généré à partir du titre.',
       summary: 'Résumé',
-      summaryHint: "Une ligne que les agents lisent dans l'index.",
+      summaryHint: 'Une ligne que les agents lisent dans l’index.',
       content: 'Contenu',
       contentPlaceholder: 'Markdown',
       write: 'Écrire',
       preview: 'Aperçu',
       note: 'Note de modification',
-      notePlaceholder: "Ce qui a changé, pour l'historique (facultatif)",
+      notePlaceholder: 'Ce qui a changé, pour l’historique (facultatif)',
       parent: 'Document parent',
       save: 'Enregistrer',
       saved: 'Enregistré en tant que version {{version}}.',
@@ -492,14 +492,14 @@ const frFR: LocaleResource<typeof enUS> = {
       created: 'Document créé.',
       cancel: 'Annuler',
       conflict:
-        "Quelqu'un a enregistré la version {{version}} pendant que vous modifiiez ce document. Copiez votre texte, rechargez et appliquez à nouveau votre modification.",
+        'Quelqu’un a enregistré la version {{version}} pendant que vous modifiiez ce document. Copiez votre texte, rechargez et appliquez à nouveau votre modification.',
       reload: 'Recharger',
     },
     history: {
       by: 'par {{name}}',
       title: 'Historique',
       current: 'Actuelle',
-      fromProposal: "D'une proposition",
+      fromProposal: 'D’une proposition',
       compare: 'Comparer',
       with: 'avec',
       previous: 'la version précédente',
@@ -512,7 +512,7 @@ const frFR: LocaleResource<typeof enUS> = {
       description:
         'Rechercher dans les documents de cet espace et des espaces dont il hérite.',
       hint: 'Saisissez du texte pour rechercher dans les titres et le contenu.',
-      emptyHint: "Essayez d'autres mots, ou moins de mots.",
+      emptyHint: 'Essayez d’autres mots, ou moins de mots.',
       all: 'Afficher tous les résultats pour « {{q}} »',
       resultsFor: 'Résultats pour « {{q}} »',
       placeholder: 'Rechercher des connaissances',
@@ -522,12 +522,12 @@ const frFR: LocaleResource<typeof enUS> = {
       inherited: 'Hérité',
     },
     home: {
-      emptyTitle: "Aucun document dans {{space}} pour l'instant",
+      emptyTitle: 'Aucun document dans {{space}} pour l’instant',
       emptyEdit:
         'Rédigez le premier article ou importez des fichiers pour commencer.',
       emptyPropose:
         'Proposez un fichier ; une personne autorisée à modifier décidera de son ajout.',
-      emptyRead: "Rien n'a encore été écrit ici.",
+      emptyRead: 'Rien n’a encore été écrit ici.',
       count_one: '{{count}} document',
       count_other: '{{count}} documents',
       pending_one: 'En attente de révision ({{count}})',
@@ -563,7 +563,7 @@ const frFR: LocaleResource<typeof enUS> = {
         read: 'Vous pouvez lire',
         none: 'Aucun accès',
       },
-      title: "Accès à l'espace",
+      title: 'Accès à l’espace',
       description: 'Qui peut accéder à {{space}}.',
       yours: 'Votre accès',
       actions: {
@@ -590,12 +590,12 @@ const frFR: LocaleResource<typeof enUS> = {
         entry: '{{subject}}, défini sur « {{title}} »',
       },
       restrictedAt:
-        'Restreint à « {{title}} » : seules les personnes qui y sont répertoriées peuvent y accéder.',
+        'Restreint à « {{title}} » : seules les personnes qui y sont indiquées et les gestionnaires de l’espace peuvent y accéder.',
       viewOnly: 'Seule une personne qui le gère peut choisir qui y accède.',
       mine: '(le vôtre)',
-      howTitle: "Comment fonctionne l'accès ici",
+      howTitle: 'Comment fonctionne l’accès ici',
       agents:
-        "Les agents agissant pour quelqu'un peuvent au plus lire et proposer ; ils ne modifient et ne décident jamais.",
+        'Les agents agissant pour quelqu’un peuvent au plus lire et proposer ; ils ne modifient et ne décident jamais.',
       manage: 'Modifier dans Rôles',
     },
     permissions: {
@@ -614,7 +614,7 @@ const frFR: LocaleResource<typeof enUS> = {
       inheritHint:
         'Toute personne ayant accès au niveau supérieur y a aussi accès, et les personnes ajoutées ci-dessous ont au moins le niveau indiqué.',
       customHint:
-        "Seules les personnes indiquées ci-dessous y ont accès, quel que soit le niveau supérieur. Son contenu suit la même règle, sauf s'il est lui-même restreint.",
+        'Seules les personnes indiquées ci-dessous y ont accès, quel que soit le niveau supérieur. Son contenu suit la même règle, sauf s’il est lui-même restreint.',
       inherited: 'Hérité',
       fromSpace:
         'Toutes les personnes ayant accès à {{space}}, selon leurs rôles',
@@ -628,9 +628,9 @@ const frFR: LocaleResource<typeof enUS> = {
       noMatches: 'Aucune correspondance.',
       noneAdded: 'Personne en dehors des accès hérités.',
       noneListed:
-        "Personne n'est indiqué : seuls les gestionnaires de l'espace y ont accès.",
+        'Personne n’est indiqué : seuls les gestionnaires de l’espace y ont accès.',
       managers:
-        "Les gestionnaires de l'espace gardent toujours l'accès. Les agents peuvent au plus lire et proposer, et uniquement là où eux-mêmes et la personne pour laquelle ils agissent ont accès.",
+        'Les gestionnaires de l’espace gardent toujours l’accès. Les agents peuvent au plus lire et proposer, et uniquement là où eux-mêmes et la personne pour laquelle ils agissent ont accès.',
       levelOf: 'Autorisation de {{subject}}',
       levels: {
         read: 'Peut lire',
@@ -656,7 +656,7 @@ const frFR: LocaleResource<typeof enUS> = {
       unranked: '{{name}} : introuvable',
       lines: 'Lignes {{start}}–{{end}}',
       notExplained:
-        "Les détails du classement sont affichés uniquement aux personnes qui gèrent l'espace ou les paramètres de recherche.",
+        'Les détails du classement sont affichés uniquement aux personnes qui gèrent l’espace ou les paramètres de recherche.',
       query: 'Mots à rechercher',
       run: 'Rechercher',
       fused: 'Combiné {{score}}',
@@ -673,7 +673,7 @@ const frFR: LocaleResource<typeof enUS> = {
         withdrawn: 'Retirée',
       },
       none: {
-        pending: "Rien n'est en attente de révision.",
+        pending: 'Rien n’est en attente de révision.',
         accepted: 'Aucune proposition acceptée pour le moment.',
         rejected: 'Aucune proposition rejetée.',
       },
@@ -696,7 +696,7 @@ const frFR: LocaleResource<typeof enUS> = {
       reason: 'Raison',
       summary: 'Résumé',
       stale:
-        "Le document a été modifié depuis la rédaction de cette proposition (v{{base}} → v{{current}}). Si vous l'acceptez, elle remplace entièrement la version actuelle.",
+        'Le document a été modifié depuis la rédaction de cette proposition (v{{base}} → v{{current}}). Si vous l’acceptez, elle remplace entièrement la version actuelle.',
       diffProposed: 'Modification proposée (v{{base}} → proposition)',
       diffCurrent:
         'Par rapport à la version actuelle (v{{current}} → proposition)',
@@ -705,7 +705,7 @@ const frFR: LocaleResource<typeof enUS> = {
       replacementFile: 'Remplacement de la version {{base}}',
       fileNote: 'Son texte est extrait après acceptation.',
       verifyNote:
-        "Le document ne change pas ; il est marqué comme vérifié à la date d'aujourd'hui.",
+        'Le document ne change pas ; il est marqué comme vérifié à la date d’aujourd’hui.',
       accept: 'Accepter',
       acceptAnyway: 'Accepter quand même',
       reject: 'Rejeter',
@@ -719,35 +719,40 @@ const frFR: LocaleResource<typeof enUS> = {
     breadcrumb: 'Emplacement du document',
   },
   errors: {
+    DOC_NOT_FOUND: 'Le document est introuvable.',
+    VERSION_NOT_FOUND: 'La version est introuvable.',
+    PROPOSAL_NOT_FOUND: 'La proposition est introuvable.',
+    FILE_NOT_FOUND: 'Le fichier est introuvable.',
+    SPACE_NOT_FOUND: 'L’espace est introuvable.',
     KNOWLEDGE_PROPOSAL_PENDING:
-      "Votre proposition précédente pour ce document est toujours en attente ; elle doit d'abord être tranchée.",
+      'Votre proposition précédente pour ce document est toujours en attente ; elle doit d’abord être tranchée.',
     KNOWLEDGE_PROPOSAL_REJECTED:
       'Cette même modification a déjà été rejetée ; proposez autre chose.',
     EMPTY_CONTENT: 'Le contenu proposé est vide.',
     INVALID_REASON:
       'Indiquez pourquoi il faut le modifier (500 caractères au maximum).',
     KNOWLEDGE_VERSION_CONFLICT:
-      "Quelqu'un a enregistré une version plus récente entre-temps ; rechargez et appliquez à nouveau votre modification.",
+      'Quelqu’un a enregistré une version plus récente entre-temps ; rechargez et appliquez à nouveau votre modification.',
     KNOWLEDGE_SLUG_TAKEN:
       'Un autre document de cet espace utilise déjà ce slug.',
-    KNOWLEDGE_HAS_CHILDREN: "Archivez ou déplacez d'abord ses sous-documents.",
-    KNOWLEDGE_ARCHIVED: "Le document est archivé ; restaurez-le d'abord.",
+    KNOWLEDGE_HAS_CHILDREN: 'Archivez ou déplacez d’abord ses sous-documents.',
+    KNOWLEDGE_ARCHIVED: 'Le document est archivé ; restaurez-le d’abord.',
     KNOWLEDGE_DEPTH_EXCEEDED:
       'Les documents peuvent être imbriqués sur quatre niveaux au maximum.',
     KNOWLEDGE_INVALID_MOVE:
-      "Un document ne peut pas être déplacé sous lui-même ni sous l'un de ses sous-documents.",
+      'Un document ne peut pas être déplacé sous lui-même ni sous l’un de ses sous-documents.',
     KNOWLEDGE_PROPOSAL_STALE:
       'Le document a changé depuis la rédaction de la proposition.',
     KNOWLEDGE_PROPOSAL_DECIDED: 'Cette proposition a déjà été tranchée.',
     INVALID_SLUG:
-      "Le slug accepte les lettres minuscules, les chiffres et les traits d'union.",
+      'Le slug accepte les lettres minuscules, les chiffres et les traits d’union.',
     INVALID_TITLE: 'Un titre est requis (au maximum 200 caractères).',
     FILE_TOO_LARGE: 'Le fichier est trop volumineux.',
     FILES_UNAVAILABLE: 'Cette application ne stocke aucun fichier.',
     INVALID_FILE: 'Envoyez un fichier.',
     INVALID_PARENT: 'Rien ne peut être placé sous un fichier.',
     KNOWLEDGE_NOT_FAILED:
-      "Seul un fichier dont l'extraction a échoué peut être extrait à nouveau.",
+      'Seul un fichier dont l’extraction a échoué peut être extrait à nouveau.',
     INVALID_CONTENT: 'Le texte est trop long (200 000 caractères au maximum).',
     INVALID_SUMMARY: 'Le résumé est trop long (300 caractères au maximum).',
     INVALID_NOTE:
@@ -772,7 +777,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
   },
   common: {
-    forbidden: "Vous n'avez pas la permission de faire cela.",
+    forbidden: 'Vous n’avez pas la permission de faire cela.',
     requestFailed: 'La demande a échoué. Veuillez réessayer.',
   },
 };

@@ -96,7 +96,7 @@ const deDE: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agenten',
         description:
-          'Siehe Agents, Fähigkeiten und Läufe; Agents und Fähigkeiten ändern, Läufe abbrechen und wiederholen.',
+          'Agents, Skills und Läufe ansehen; Agents und Skills ändern, Läufe abbrechen und wiederholen.',
       },
       runners: {
         title: 'Laufzeitumgebungen',

@@ -1,5 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 
+import { errorText } from '../lib/error-text.js';
+import { useSchedulerTranslation } from '../lib/i18n.js';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert.js';
 import { Button } from './ui/button.js';
 
@@ -26,18 +28,21 @@ export function ListFeedback({
   readonly empty?: boolean;
   readonly emptyLabel?: ReactNode;
 }): ReactElement | null {
-  if (error)
+  const { t } = useSchedulerTranslation();
+  if (error) {
+    const reason = errorText(t, error);
     return (
       <Alert variant='destructive'>
         <AlertTitle>{errorTitle}</AlertTitle>
         <AlertDescription className='flex flex-wrap items-center gap-2'>
-          <span>{messageOf(error)}</span>
+          {reason ? <span>{reason}</span> : null}
           <Button size='sm' variant='outline' onClick={onRetry}>
             {retryLabel}
           </Button>
         </AlertDescription>
       </Alert>
     );
+  }
   if (loading && loadingLabel)
     return (
       <p role='status' className='text-sm text-muted-foreground'>
@@ -51,9 +56,4 @@ export function ListFeedback({
       </p>
     );
   return null;
-}
-
-function messageOf(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return typeof error === 'string' ? error : '';
 }

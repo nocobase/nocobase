@@ -49,7 +49,7 @@ const koKR: LocaleResource<typeof enUS> = {
     openPage: '설정 페이지 열기',
     emptyTitle: '먼저 벡터 데이터베이스를 설정하세요',
     emptyDescription:
-      '지식 베이스를 인덱싱하려면 문서 벡터를 저장하고 검색할 벡터 데이터베이스가 필요합니다. 아래에서 하나를 선택해 애플리케이션의 config.yaml에 추가하세요:',
+      '지식 베이스를 인덱싱하려면 문서 벡터를 저장하고 검색할 벡터 데이터베이스가 필요합니다. 아래에서 하나를 선택해 애플리케이션의 config.yaml에 추가하세요.',
     agentTitle: '설정 프롬프트',
     copyPrompt: '설정 프롬프트 복사',
     promptCopied:
@@ -57,7 +57,7 @@ const koKR: LocaleResource<typeof enUS> = {
     promptCopyFallback:
       '자동으로 복사하지 못했습니다. 선택된 프롬프트를 직접 복사해 주세요.',
     promptLabel: '개발 에이전트용 설정 프롬프트',
-    rebuildHint: '변경하려면 인덱스를 다시 빌드해야 합니다',
+    rebuildHint: '설정을 변경하면 인덱스를 다시 빌드해야 합니다',
     editHint: '설정을 변경하면 저장할 수 있습니다',
     confirmRetryEmbedding:
       '모든 지식 베이스 공간에서 실패한 문서만 다시 시도합니다. 완료된 문서는 다시 빌드하지 않습니다. 임베딩 모델 호출에 비용이 발생할 수 있습니다.',
@@ -361,7 +361,7 @@ const koKR: LocaleResource<typeof enUS> = {
       proposeReplaceHint:
         '이 지식 베이스를 편집할 수 있는 사람이 결정합니다. 수락하면 이 파일이 “{{title}}” 문서의 다음 버전이 됩니다.',
       proposeReasonHint:
-        '결정하는 사람이 참고할 수 있도록 이 파일이 필요한 이유를 적어 주세요.',
+        '검토자가 참고할 수 있도록 이 파일이 필요한 이유를 적어 주세요.',
       proposed: '제안했습니다. 편집할 수 있는 사람이 결정합니다.',
       preview: '미리 보기',
       text: '추출한 텍스트',
@@ -386,7 +386,7 @@ const koKR: LocaleResource<typeof enUS> = {
       proposeOnly: '제안만 가능',
       inherited: '상속됨',
       inheritedHint:
-        '다른 공간에서 상속한 항목으로, 여기서는 읽기만 가능합니다.',
+        '다른 공간에서 상속된 항목으로, 여기서는 읽기만 가능합니다.',
       default: '지식 베이스',
       readOnly: '읽기 전용',
       empty: '문서가 없습니다',
@@ -401,7 +401,7 @@ const koKR: LocaleResource<typeof enUS> = {
       archivedBadge: '보관됨',
       pending: '검토 대기 {{count}}개',
       back: '모든 문서',
-      restricted: '제한됨: 지정한 사람만 접근할 수 있습니다',
+      restricted: '제한됨: 지정한 사람과 공간 관리자만 접근할 수 있습니다',
     },
     doc: {
       permissions: '권한',
@@ -451,7 +451,7 @@ const koKR: LocaleResource<typeof enUS> = {
       propertiesHint:
         '에이전트와 링크에서 이 문서를 설명하는 데 사용하는 정보입니다.',
       nothingToPreview: '미리 볼 내용이 없습니다',
-      reasonPlaceholder: '변경이 필요한 이유(결정하는 사람에게 표시됨)',
+      reasonPlaceholder: '변경이 필요한 이유(검토자에게 표시됨)',
       submitProposal: '제안 제출',
       proposed: '제안했습니다. 편집할 수 있는 사람이 결정합니다.',
       title: '제목',
@@ -491,7 +491,7 @@ const koKR: LocaleResource<typeof enUS> = {
       approvedBy: '승인자: {{name}}',
     },
     search: {
-      description: '이 공간과 상속한 공간의 문서를 검색합니다.',
+      description: '이 공간과 상속된 공간의 문서를 검색합니다.',
       hint: '입력하면 제목과 본문을 검색합니다',
       emptyHint: '다른 단어로 검색하거나 단어 수를 줄여 보세요.',
       all: '“{{q}}” 검색 결과 모두 보기',
@@ -519,7 +519,7 @@ const koKR: LocaleResource<typeof enUS> = {
       unindexedFailed: '실패 {{failed}}개 · 대기 {{pending}}개',
       unindexedPending_one: '섹션 {{count}}개 대기 중',
       unindexedPending_other: '섹션 {{count}}개 대기 중',
-      unverified: '최근 검증하지 않음',
+      unverified: '최근 검증되지 않음',
       verifiedAgo: '검증: {{time}}',
     },
     diff: {
@@ -565,22 +565,21 @@ const koKR: LocaleResource<typeof enUS> = {
         entry: '“{{title}}”에서 설정({{subject}})',
       },
       restrictedAt:
-        '“{{title}}”에서 제한되어 있습니다. 그곳에 지정된 사람만 접근할 수 있습니다.',
-      viewOnly: '접근 권한은 관리할 수 있는 사람만 변경할 수 있습니다.',
+        '“{{title}}”에서 제한되어 있습니다. 그곳에 지정된 사람과 공간 관리자만 접근할 수 있습니다.',
+      viewOnly: '접근 권한은 관리 권한이 있는 사용자만 변경할 수 있습니다.',
       mine: '(나)',
       howTitle: '접근 권한의 작동 방식',
       agents:
-        '사용자를 대신하는 에이전트는 읽기와 제안까지만 할 수 있으며, 편집하거나 결정할 수 없습니다.',
+        '사용자를 대신하는 에이전트는 읽기와 제안까지만 할 수 있으며, 직접 편집하거나 제안을 승인·거절할 수 없습니다.',
       manage: '역할에서 변경',
     },
     permissions: {
       title: '“{{title}}” 접근 권한',
       description: {
         folder:
-          '이 폴더와 그 안의 항목을 읽고, 제안하고, 편집하고, 관리할 수 있는 사람입니다.',
-        article:
-          '이 문서를 읽고, 제안하고, 편집하고, 관리할 수 있는 사람입니다.',
-        file: '이 파일을 읽고, 제안하고, 편집하고, 관리할 수 있는 사람입니다.',
+          '이 폴더와 하위 항목에 대한 읽기·제안·편집·관리 권한을 가진 사용자입니다.',
+        article: '이 문서에 대한 읽기·제안·편집·관리 권한을 가진 사용자입니다.',
+        file: '이 파일에 대한 읽기·제안·편집·관리 권한을 가진 사용자입니다.',
       },
       modeLabel: '접근 권한',
       modes: {
@@ -601,7 +600,7 @@ const koKR: LocaleResource<typeof enUS> = {
       add: '사람 추가',
       addPlaceholder: '사람이나 역할 추가…',
       noMatches: '일치하는 항목이 없습니다',
-      noneAdded: '상속된 사람 외에 추가한 사람이 없습니다',
+      noneAdded: '상속된 권한 외에 별도로 추가된 사용자가 없습니다',
       noneListed: '지정한 사람이 없습니다. 공간 관리자만 접근할 수 있습니다.',
       managers:
         '공간 관리자는 항상 접근할 수 있습니다. 에이전트는 읽기와 제안까지만 가능하며, 에이전트와 에이전트를 사용하는 사람 모두에게 허용된 범위로 제한됩니다.',
@@ -676,9 +675,9 @@ const koKR: LocaleResource<typeof enUS> = {
       newContent: '제안된 내용',
       newFile: '제안된 파일',
       replacementFile: '버전 {{base}} 교체 파일',
-      fileNote: '수락되면 텍스트를 추출합니다.',
+      fileNote: '수락되면 텍스트가 추출됩니다.',
       verifyNote:
-        '문서 내용은 바뀌지 않으며, 오늘 날짜로 검증됨으로 표시됩니다.',
+        '문서 내용은 바뀌지 않으며, 오늘 날짜 기준으로 검증 완료로 표시됩니다.',
       accept: '수락',
       acceptAnyway: '그래도 수락',
       reject: '거절',
@@ -692,6 +691,11 @@ const koKR: LocaleResource<typeof enUS> = {
     breadcrumb: '문서 위치',
   },
   errors: {
+    DOC_NOT_FOUND: '문서를 찾을 수 없습니다.',
+    VERSION_NOT_FOUND: '버전을 찾을 수 없습니다.',
+    PROPOSAL_NOT_FOUND: '제안을 찾을 수 없습니다.',
+    FILE_NOT_FOUND: '파일을 찾을 수 없습니다.',
+    SPACE_NOT_FOUND: '공간을 찾을 수 없습니다.',
     KNOWLEDGE_PROPOSAL_PENDING:
       '이 문서에 대한 이전 제안이 아직 검토 대기 중입니다. 먼저 결정이 나야 합니다.',
     KNOWLEDGE_PROPOSAL_REJECTED:
@@ -706,7 +710,7 @@ const koKR: LocaleResource<typeof enUS> = {
     KNOWLEDGE_ARCHIVED: '보관된 문서입니다. 먼저 복원해 주세요.',
     KNOWLEDGE_DEPTH_EXCEEDED: '문서는 최대 4단계까지 하위에 만들 수 있습니다.',
     KNOWLEDGE_INVALID_MOVE:
-      '문서를 자신이나 자신의 하위 문서 아래로 옮길 수 없습니다.',
+      '문서를 자기 자신이나 하위 문서 아래로 이동할 수 없습니다.',
     KNOWLEDGE_PROPOSAL_STALE: '제안을 작성한 후 문서가 변경되었습니다.',
     KNOWLEDGE_PROPOSAL_DECIDED: '이미 처리된 제안입니다.',
     INVALID_SLUG: '슬러그에는 영문 소문자, 숫자, 하이픈만 사용할 수 있습니다.',
@@ -722,7 +726,7 @@ const koKR: LocaleResource<typeof enUS> = {
     INVALID_NOTE: '변경 메모가 너무 깁니다(최대 500자).',
     INVALID_COMMENT: '의견이 너무 깁니다(최대 1,000자).',
     INVALID_CHUNKING:
-      '제목 수준은 1~3, 길이는 200~8,000자로 지정하고 목표 길이는 상한을 넘지 않게 해 주세요.',
+      '제목 단계는 1~3, 길이는 200~8,000자로 입력하고, 목표 길이는 최대 길이 이하로 설정해 주세요.',
     UNSUPPORTED_CONTENT_TYPE:
       '파일을 읽지 못했습니다. 다시 선택한 후 시도해 주세요.',
     SEMANTIC_SEARCH_UNAVAILABLE:

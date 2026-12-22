@@ -6,7 +6,7 @@ const koKR: LocaleResource<typeof enUS> = {
   listFeedback: {
     clear: '필터 지우기',
     loading: '불러오는 중',
-    refreshFailed: '새로 고치지 못했습니다. 이전 데이터를 표시합니다',
+    refreshFailed: '새로 고치지 못했습니다. 이전 데이터를 표시합니다.',
     retry: '다시 시도',
     retrying: '다시 시도 중…',
     signIn: '로그인',
@@ -41,13 +41,13 @@ const koKR: LocaleResource<typeof enUS> = {
     justNow: '방금',
     back: '파일 스토리지로 돌아가기',
     emptyDisks:
-      '설정된 디스크가 없습니다. `drive.disks`(`config.yml` 파일)에 디스크를 추가한 후 다시 배포하세요.',
+      '설정된 디스크가 없습니다. `config.yml` 파일의 `drive.disks`에 디스크를 추가한 후 다시 배포하세요.',
     tabs: { disks: '스토리지', usages: '사용 기능' },
     hints: {
       title_one: '확인할 사항 {{count}}건',
       title_other: '확인할 사항 {{count}}건',
       incomplete:
-        '“{{disk}}” 디스크의 설정이 완전하지 않습니다({{problems}}). 사용하지 않는 동안에는 문제가 없지만 저장 위치로 선택하면 오류가 발생합니다.',
+        '“{{disk}}” 디스크의 설정이 완료되지 않았습니다({{problems}}). 사용하지 않는 동안에는 문제가 없지만 저장 위치로 선택하면 오류가 발생합니다.',
     },
     columns: {
       name: '이름',
@@ -91,7 +91,7 @@ const koKR: LocaleResource<typeof enUS> = {
       unknown: '드라이버에 따라 다름',
     },
     urls: {
-      application: '애플리케이션을 통해 제공(stream)',
+      application: '애플리케이션을 통해 제공(스트림)',
       public: '공개 URL',
       signed: '유효 기간이 있는 서명된 URL',
     },
@@ -180,11 +180,11 @@ const koKR: LocaleResource<typeof enUS> = {
         skipped: '건너뜀',
       },
       reasons: {
-        CONFIG_INCOMPLETE: '설정이 완전하지 않습니다: {{detail}}',
+        CONFIG_INCOMPLETE: '설정이 완료되지 않았습니다: {{detail}}',
         DISK_UNAVAILABLE: '디스크를 열지 못했습니다',
         WRITE_FAILED: '파일을 쓰지 못했습니다',
         READ_FAILED: '파일을 읽지 못했습니다',
-        CONTENT_MISMATCH: '읽은 내용이 쓴 내용과 다릅니다',
+        CONTENT_MISMATCH: '읽어 온 내용이 기록한 내용과 다릅니다',
         URL_FAILED: '링크를 만들지 못했습니다',
         DELETE_FAILED: '파일을 삭제하지 못했습니다',
         unknown: '실패',
@@ -259,7 +259,7 @@ const koKR: LocaleResource<typeof enUS> = {
     '이미지를 표시하지 못했습니다. 손상되었거나 지원하지 않는 형식일 수 있습니다.',
   'files.officeFailed': 'Office Online에서 이 파일을 불러오지 못했습니다.',
   'files.officeUrl':
-    'Office Online을 사용하려면 인터넷에서 접근할 수 있는 절대 파일 URL이 필요합니다.',
+    'Office Online을 사용하려면 인터넷에서 접근할 수 있는 파일의 절대 URL이 필요합니다.',
   'files.cancelFile': '“{{filename}}” 업로드 취소',
   'files.status.uploading': '업로드 중',
   'files.status.pending': '대기 중',

@@ -355,7 +355,7 @@ const zhCN: KnowledgeClientResource = {
       archivedBadge: '已归档',
       pending: '{{count}} 条待决',
       back: '全部文档',
-      restricted: '受限：仅列出的人可以访问',
+      restricted: '受限：仅列出的人和空间管理者可以访问',
     },
     doc: {
       permissions: '权限',
@@ -511,7 +511,8 @@ const zhCN: KnowledgeClientResource = {
         manager: '你是{{space}}的管理者',
         entry: '授予{{subject}}，设置在「{{title}}」上',
       },
-      restrictedAt: '在「{{title}}」处受限：仅那里列出的人可以访问。',
+      restrictedAt:
+        '在「{{title}}」处受限：仅那里列出的人和空间管理者可以访问。',
       viewOnly: '只有管理者可以修改谁能访问。',
       mine: '（你的）',
       howTitle: '这里的权限规则',
@@ -631,6 +632,11 @@ const zhCN: KnowledgeClientResource = {
     breadcrumb: '文档位置',
   },
   errors: {
+    DOC_NOT_FOUND: '找不到文档。',
+    VERSION_NOT_FOUND: '找不到版本。',
+    PROPOSAL_NOT_FOUND: '找不到提议。',
+    FILE_NOT_FOUND: '找不到文件。',
+    SPACE_NOT_FOUND: '找不到空间。',
     KNOWLEDGE_PROPOSAL_PENDING:
       '你之前对这篇文档的提议还在等待决定，需先处理它。',
     KNOWLEDGE_PROPOSAL_REJECTED: '同样的修改之前被拒绝过，请提出不同的修改。',

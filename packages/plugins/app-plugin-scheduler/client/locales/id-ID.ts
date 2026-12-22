@@ -206,7 +206,17 @@ const idID: SchedulerResource = {
     timed_out: 'Waktu habis',
     triggered: 'Dipicu (catatan lama)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED: 'Anda tidak memiliki izin untuk melihat jadwal.',
+    SCHEDULE_MANAGE_REQUIRED:
+      'Anda tidak memiliki izin untuk mengelola jadwal.',
+    SCHEDULE_NOT_FOUND: 'Tugas tidak ditemukan.',
+    OCCURRENCE_NOT_FOUND: 'Eksekusi tidak ditemukan.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'Konfigurasi aplikasi ini tidak dapat diubah saat aplikasi berjalan.',
+  },
   reason: {
+    paused: 'Dilewati: tugas sedang dijeda',
     overlap: 'Dilewati: eksekusi sebelumnya masih berjalan',
     'lease-expired':
       'Terputus: instansnya berhenti merespons dan instans lain mengambil alih',

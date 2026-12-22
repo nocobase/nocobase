@@ -45,7 +45,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   status: {
     enabled: '활성',
-    skillsOnly: '활성 · 스킬만',
+    skillsOnly: '활성 · 스킬 전용',
     enabledAttention: '활성 · 확인 필요',
     disabled: '비활성',
     preinstalled: '비활성 · 설치됨',
@@ -59,7 +59,7 @@ const koKR: LocaleResource<typeof enUS> = {
     enterprise: '엔터프라이즈 에디션',
   },
   policy: {
-    deprecated: '지원 중단 예정',
+    deprecated: '사용 비권장',
   },
   reasons: {
     partialData:
@@ -83,7 +83,7 @@ const koKR: LocaleResource<typeof enUS> = {
     requiresFirst_other:
       '먼저 활성화할 플러그인: {{names}}(활성화 명령에 포함됨)',
     unknown:
-      '이전 방식으로 빌드한 애플리케이션이라 이 명령줄 플러그인이 활성화되어 있는지 확인할 수 없습니다. pnpm build를 다시 실행하고 배포하면 확인할 수 있습니다.',
+      '이전 방식으로 빌드한 애플리케이션이므로 이 명령줄 플러그인이 활성화되어 있는지 확인할 수 없습니다. pnpm build를 다시 실행하고 배포하면 확인할 수 있습니다.',
   },
   actions: {
     commands: '명령',
@@ -121,7 +121,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   enable: {
     title: '“{{title}}” 활성화',
-    description: '애플리케이션 코드 디렉터리에서 다음 명령을 실행하세요:',
+    description: '애플리케이션 코드 디렉터리에서 다음 명령을 실행하세요.',
     requires_one:
       '“{{title}}” 플러그인에 필요한 다음 플러그인도 아직 활성화되지 않았습니다: {{names}}. 이 명령으로 먼저 활성화합니다.',
     requires_other:
@@ -147,14 +147,14 @@ const koKR: LocaleResource<typeof enUS> = {
     clear: '필터 지우기',
     loading: '플러그인 불러오는 중',
     refreshFailed:
-      '새로 고치지 못했습니다. 이전에 불러온 플러그인을 표시합니다',
+      '새로 고치지 못했습니다. 이전에 불러온 플러그인을 표시합니다.',
     retry: '다시 시도',
     retrying: '다시 시도 중…',
     signIn: '로그인',
     empty: '플러그인이 없습니다',
     noResults: '조건에 맞는 플러그인이 없습니다',
     forbidden: '플러그인을 볼 권한이 없습니다',
-    unauthenticated: '세션이 만료되었습니다. 다시 로그인해 주세요',
+    unauthenticated: '세션이 만료되었습니다. 다시 로그인해 주세요.',
     failed: '플러그인을 불러오지 못했습니다',
   },
   pendingFeedback: {

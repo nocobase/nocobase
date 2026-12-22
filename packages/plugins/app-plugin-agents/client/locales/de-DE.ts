@@ -715,8 +715,7 @@ const deDE: LocaleResource<typeof enUS> = {
     showAs: 'Anzeigen als',
     rendered: 'Gerendert',
     raw: 'Roh',
-    platform:
-      'Plattformregeln und -aufgaben · über {{size}} Zeichen (Englisch)',
+    platform: 'Plattformregeln und Aufgabe · ca. {{size}} Zeichen (Englisch)',
     platformNote:
       'Plattformregeln werden auf Englisch gesendet; Der Agent antwortet weiterhin in Ihrer Sprache.',
     agentPrompt: 'Agentenaufforderung (von Ihnen geschrieben)',
@@ -863,7 +862,7 @@ const deDE: LocaleResource<typeof enUS> = {
       calls: 'Anrufe',
       units: 'Artikel',
       purposes: {
-        embedding: 'Einbettungen',
+        embedding: 'Embeddings',
         rerank: 'Neue Rangfolge',
         text: 'Texterzeugung',
       },
@@ -965,7 +964,7 @@ const deDE: LocaleResource<typeof enUS> = {
     viewBrief: 'Vollständige Eingabeaufforderung anzeigen',
     briefTitle: 'Vollständige Eingabeaufforderung',
     briefDescription:
-      'Was dem Agent mitgeteilt wurde, als dieser Lauf zuletzt beansprucht wurde.',
+      'Die Anweisungen, die der Agent bei der letzten Übernahme dieses Laufs erhalten hat.',
     briefOf: 'Versuch {{attempt}}, beanspruchte {{time}}',
     briefUnavailable:
       'Für diesen Lauf ist keine vollständige Eingabeaufforderung verfügbar.',
@@ -1069,7 +1068,8 @@ const deDE: LocaleResource<typeof enUS> = {
     toolRateLimit: 'Das Codierungstool war geschwindigkeitsbegrenzt.',
     toolNetwork: 'Das Codierungstool konnte seinen Dienst nicht erreichen.',
     toolProcess: 'Das Codierungstool wurde unerwartet beendet.',
-    contextOverflow: 'Das Gespräch wurde für das Model zu lang.',
+    contextOverflow:
+      'Die Unterhaltung überschreitet das Kontextlimit des Modells.',
     delegatedQueueTimeout:
       'Zeitüberschreitung in der Delegationswarteschlange; zurückgezogen',
     queuedExpired: 'Keine Laufzeitumgebung hat den Lauf rechtzeitig geschafft.',
@@ -1124,8 +1124,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'Ein Agent mit Kontingent kann weiterhin ausgewählt werden. Die Arbeit wird mit der bestehenden Wartefrist in die Warteschlange gestellt.',
       partial: 'Läuft auf {{available}} · {{blocked}} mit Kontingent',
       workspaceSize: 'Arbeitsbereichsgröße: {{value}}',
-      providers_one: '{{count}} Anbieter mit Kontingent',
-      providers_other: '{{count}} Anbieter mit Kontingent',
+      providers_one: '{{count}} Anbieter mit ausgeschöpftem Kontingent',
+      providers_other: '{{count}} Anbieter mit ausgeschöpftem Kontingent',
       models_one: '{{count}} Modell mit Kontingent',
       models_other: '{{count}} Modelle mit Kontingent',
       percent: '{{percent}}%',
@@ -2242,7 +2242,7 @@ const deDE: LocaleResource<typeof enUS> = {
     models: {
       title: 'Modelle',
       description:
-        'Sehen Sie sich die Modelle an, die dieser Dienst anbietet, und geben Sie an, wofür sie jeweils gedacht sind: Chat-Modelle, Antworten auf Agents, Einbetten von Modellindextexten für die Suche, Neuordnen von Modellen in der Reihenfolge der Suchergebnisse. Ein Einbettungsmodell kann nach Vektoren einer Größe fragen.',
+        'Wählen Sie die Modelle aus, die dieser Dienst anbietet, und geben Sie an, wofür jedes gedacht ist: Chat-Modelle erzeugen die Antworten der Agents, Embedding-Modelle indexieren Text für die Suche, Rerank-Modelle ordnen die Suchergebnisse. Für ein Embedding-Modell ist möglicherweise die Dimension der Vektoren anzugeben.',
       fetching: 'Die Modelle des Anbieters werden abgerufen…',
       fetchFailed:
         'Der Anbieter würde seine Modelle nicht auflisten: {{message}}',
@@ -2256,7 +2256,7 @@ const deDE: LocaleResource<typeof enUS> = {
       kind: 'Wofür {{model}} ist',
       kinds: {
         chat: 'Chatten',
-        embedding: 'Einbettung',
+        embedding: 'Embedding',
         rerank: 'Neu einstufen',
       },
       test: 'Test {{model}}',
@@ -2264,20 +2264,20 @@ const deDE: LocaleResource<typeof enUS> = {
       testFailed: 'Nicht geantwortet: {{message}}',
       notKind: {
         chat: 'Dieses Modell sieht nicht wie ein Chat-Modell aus',
-        embedding: 'Dieses Modell sieht nicht wie ein Einbettungsmodell aus',
+        embedding: 'Dieses Modell sieht nicht wie ein Embedding-Modell aus',
         rerank: 'Dieses Modell sieht nicht wie ein Rerank-Modell aus',
       },
       looksLike: '{{notKind}}: Es antwortet als {{kind}}.',
       kindNouns: {
         chat: 'ein Chat-Modell',
-        embedding: 'ein Einbettungsmodell',
+        embedding: 'ein Embedding-Modell',
         rerank: 'ein Reranking-Modell',
       },
       dimensions: 'Vektorgröße von {{model}}',
       dimensionsPlaceholder: 'Standard',
       counts: {
         chat: '{{count}} Chat',
-        embedding: '{{count}} Einbettung',
+        embedding: '{{count}} Embedding',
         rerank: '{{count}} neu eingestuft',
       },
       dimensionsInvalid:
@@ -2397,7 +2397,7 @@ const deDE: LocaleResource<typeof enUS> = {
       'Bitten Sie einen Administrator, eine Fertigkeit hinzuzufügen.',
     content: 'SKILL.md',
     contentHint:
-      'Der Name der Titelseite ist der Ordnername des Skills: Durch Ändern wird der Skill umbenannt. Die Beschreibung sagt den Agents, wann sie sie lesen sollen.',
+      'Das Feld „name“ im YAML-Kopf (Front Matter) ist der Ordnername des Skills: Eine Änderung benennt den Skill um. Das Feld „description“ sagt den Agents, wann sie ihn lesen sollen.',
     contentTooLarge: 'SKILL.md ist größer als {{max}}.',
     emptyContent: 'Dieser Skill hat noch keinen Inhalt.',
     created: 'Fertigkeit „{{name}}“ erstellt',
@@ -2592,7 +2592,8 @@ const deDE: LocaleResource<typeof enUS> = {
       missingFeatures: 'Keine Laufzeitumgebung unterstützt {{features}}',
       secretsNotAllowed:
         'Benötigt eine Teamlaufzeit: {{variables}} ist nur für Teamlaufzeiten vorgesehen',
-      sameWorkActive: 'Nach dem Lauf schon drauf',
+      sameWorkActive:
+        'Wartet auf das Ende des laufenden Laufs für dieselbe Aufgabe',
       concurrencyFull: 'Parallelität voll ({{active}}/{{limit}})',
       runnersBusy: 'Kompatible Runner sind voll',
       toolSlotsFull: '{{tool}}-Steckplätze voll ({{used}}/{{limit}})',
@@ -2679,7 +2680,7 @@ const deDE: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agenten',
         description:
-          'Siehe Agents, Fähigkeiten und Läufe; Agents und Fähigkeiten ändern, Läufe abbrechen und wiederholen.',
+          'Agents, Skills und Läufe ansehen; Agents und Skills ändern, Läufe abbrechen und wiederholen.',
       },
       runners: {
         title: 'Laufzeitumgebungen',

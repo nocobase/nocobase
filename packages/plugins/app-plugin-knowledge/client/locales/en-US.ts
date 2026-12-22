@@ -389,7 +389,8 @@ const enUS = {
       archivedBadge: 'Archived',
       pending: '{{count}} waiting',
       back: 'All documents',
-      restricted: 'Restricted: only the people listed may access it',
+      restricted:
+        'Restricted: only the people listed and the space’s managers may access it',
     },
     doc: {
       permissions: 'Permissions',
@@ -554,7 +555,7 @@ const enUS = {
         entry: '{{subject}}, set on “{{title}}”',
       },
       restrictedAt:
-        'Restricted at “{{title}}”: only the people listed there may access it.',
+        'Restricted at “{{title}}”: only the people listed there and the space’s managers may access it.',
       viewOnly: 'Only someone who manages it may change who may access it.',
       mine: '(yours)',
       howTitle: 'How access works here',
@@ -681,6 +682,11 @@ const enUS = {
     breadcrumb: 'Document location',
   },
   errors: {
+    DOC_NOT_FOUND: 'The document was not found.',
+    VERSION_NOT_FOUND: 'The version was not found.',
+    PROPOSAL_NOT_FOUND: 'The proposal was not found.',
+    FILE_NOT_FOUND: 'The file was not found.',
+    SPACE_NOT_FOUND: 'The space was not found.',
     KNOWLEDGE_PROPOSAL_PENDING:
       'Your earlier proposal for this document is still waiting; it has to be decided first.',
     KNOWLEDGE_PROPOSAL_REJECTED:

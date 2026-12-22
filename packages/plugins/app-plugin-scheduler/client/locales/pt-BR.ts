@@ -211,7 +211,18 @@ const ptBR: SchedulerResource = {
     timed_out: 'Tempo esgotado',
     triggered: 'Disparada (registro antigo)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED:
+      'Você não tem permissão para ver os agendamentos.',
+    SCHEDULE_MANAGE_REQUIRED:
+      'Você não tem permissão para gerenciar os agendamentos.',
+    SCHEDULE_NOT_FOUND: 'A tarefa não foi encontrada.',
+    OCCURRENCE_NOT_FOUND: 'A execução não foi encontrada.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'A configuração deste aplicativo não pode ser alterada enquanto ele está em execução.',
+  },
   reason: {
+    paused: 'Ignorada: a tarefa estava pausada',
     overlap: 'Pulada: a execução anterior ainda estava em andamento',
     'lease-expired':
       'Interrompida: a instância parou de responder e outra assumiu',

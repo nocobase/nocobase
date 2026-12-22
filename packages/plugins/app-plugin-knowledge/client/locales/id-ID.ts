@@ -39,7 +39,7 @@ const idID: LocaleResource<typeof enUS> = {
         'Buka kembali pengaturan indeks, aktifkan, pilih instans baru dan model embedding lalu simpan.',
     },
     agentHandoff:
-      'Jika belum terbiasa dengan berkas konfigurasi, salin prompt berikut untuk meminta bantuan Agent pengembangan.',
+      'Jika belum terbiasa dengan berkas konfigurasi, salin prompt berikut untuk meminta bantuan agen pengembangan.',
     global: 'Semua ruang pengetahuan',
     back: 'Kembali ke pengetahuan',
     configuration: 'Konfigurasi indeks',
@@ -55,7 +55,7 @@ const idID: LocaleResource<typeof enUS> = {
     promptCopied: 'Petunjuk disalin. Tidak ada operasi dijalankan.',
     promptCopyFallback:
       'Penyalinan otomatis tidak tersedia. Teks dipilih untuk disalin manual.',
-    promptLabel: 'Petunjuk untuk Agent pengembangan',
+    promptLabel: 'Petunjuk untuk agen pengembangan',
     rebuildHint: 'Perubahan memerlukan pembangunan ulang',
     editHint: 'Ubah konfigurasi untuk menyimpan',
     confirmRetryEmbedding:
@@ -183,7 +183,7 @@ const idID: LocaleResource<typeof enUS> = {
           propose: {
             title: 'Usulkan pengetahuan',
             description:
-              'Usulkan perubahan untuk diputuskan oleh orang yang boleh mengedit; ini izin tertinggi yang dapat diberikan kepada Agent',
+              'Usulkan perubahan untuk diputuskan oleh orang yang boleh mengedit; ini izin tertinggi yang dapat diberikan kepada agen',
             related: 'Usulkan pengetahuan (ruang terkait)',
             relatedLabel: 'Ruang yang berhubungan dengan saya',
             relatedHint:
@@ -223,7 +223,8 @@ const idID: LocaleResource<typeof enUS> = {
       archivedCount_one: '{{count}} dokumen diarsipkan',
       archivedCount_other: '{{count}} dokumen diarsipkan',
       target: 'Buat di {{title}}',
-      chooseTarget: 'Pilih proyek atau pengetahuan sistem tempat membuat',
+      chooseTarget:
+        'Pilih proyek atau pengetahuan sistem untuk membuat dokumen',
       expandAll: 'Perluas semuanya',
       collapseAll: 'Ciutkan semua',
       retry: 'Coba lagi',
@@ -344,7 +345,7 @@ const idID: LocaleResource<typeof enUS> = {
       statusHint: {
         parsing:
           'Teks sedang diekstraksi; file dapat ditemukan lewat pencarian setelah siap.',
-        ready: 'Teks sudah diekstraksi; pencarian dan Agent dapat membacanya.',
+        ready: 'Teks sudah diekstraksi; pencarian dan agen dapat membacanya.',
         failed: 'Teks tidak dapat diekstraksi.',
         unsupported:
           'Teks tidak diekstraksi dari jenis file ini; file disimpan apa adanya.',
@@ -402,7 +403,7 @@ const idID: LocaleResource<typeof enUS> = {
       pending: '{{count}} menunggu',
       back: 'Semua dokumen',
       restricted:
-        'Dibatasi: hanya orang yang terdaftar yang dapat mengaksesnya',
+        'Dibatasi: hanya orang yang terdaftar dan pengelola ruang yang dapat mengaksesnya',
     },
     doc: {
       permissions: 'Izin',
@@ -432,7 +433,7 @@ const idID: LocaleResource<typeof enUS> = {
       archive: 'Arsipkan',
       archiveTitle: 'Arsipkan “{{title}}”?',
       archiveDescription:
-        'Dokumen ini hilang dari pohon dan tidak lagi terlihat oleh Agent. Anda dapat memulihkannya nanti; semua versinya disimpan.',
+        'Dokumen ini tidak lagi ditampilkan di pohon dokumen dan tidak lagi terlihat oleh agen. Anda dapat memulihkannya nanti; semua versinya disimpan.',
       archivedToast: 'Diarsipkan.',
       restore: 'Pulihkan',
       restoredToast: 'Dipulihkan.',
@@ -452,7 +453,7 @@ const idID: LocaleResource<typeof enUS> = {
       proposing: 'Mengusulkan perubahan',
       properties: 'Properti',
       propertiesHint:
-        'Informasi tentang dokumen ini yang dibaca Agent dan tautan.',
+        'Informasi tentang dokumen ini yang dibaca agen dan tautan.',
       nothingToPreview: 'Belum ada yang bisa dipratinjau.',
       reasonPlaceholder:
         'Jelaskan alasan perubahan, untuk orang yang memutuskan',
@@ -461,9 +462,9 @@ const idID: LocaleResource<typeof enUS> = {
       title: 'Judul',
       slug: 'Slug',
       slugHint:
-        'Huruf kecil, angka, dan tanda hubung; dipakai Agent dan tautan untuk merujuk dokumen ini. Jika dikosongkan, dibuat dari judul.',
+        'Huruf kecil, angka, dan tanda hubung; dipakai agen dan tautan untuk merujuk dokumen ini. Jika dikosongkan, dibuat dari judul.',
       summary: 'Ringkasan',
-      summaryHint: 'Satu baris yang dibaca Agent di indeks.',
+      summaryHint: 'Satu baris yang dibaca agen di indeks.',
       content: 'Konten',
       contentPlaceholder: 'Markdown',
       write: 'Tulis',
@@ -570,13 +571,13 @@ const idID: LocaleResource<typeof enUS> = {
         entry: '{{subject}}, diatur di “{{title}}”',
       },
       restrictedAt:
-        'Dibatasi pada “{{title}}”: hanya orang yang terdaftar di sana yang dapat mengaksesnya.',
+        'Dibatasi pada “{{title}}”: hanya orang yang terdaftar di sana dan pengelola ruang yang dapat mengaksesnya.',
       viewOnly:
         'Hanya pengelolanya yang dapat mengubah siapa yang boleh mengakses.',
       mine: '(milik Anda)',
       howTitle: 'Cara kerja akses di sini',
       agents:
-        'Agent yang bertindak untuk seseorang paling banyak dapat membaca dan mengusulkan; tidak pernah mengedit atau memutuskan.',
+        'Agen yang bertindak untuk seseorang paling banyak dapat membaca dan mengusulkan; tidak pernah mengedit atau memutuskan.',
       manage: 'Ubah di Peran',
     },
     permissions: {
@@ -612,7 +613,7 @@ const idID: LocaleResource<typeof enUS> = {
       noneListed:
         'Tidak ada yang terdaftar: hanya pengelola ruang yang dapat mengaksesnya.',
       managers:
-        'Pengelola ruang selalu memiliki akses. Agent paling banyak dapat membaca dan mengusulkan, dan hanya pada konten yang boleh diakses oleh Agent maupun orang yang diwakilinya.',
+        'Pengelola ruang selalu memiliki akses. Agen paling banyak dapat membaca dan mengusulkan, dan hanya pada konten yang boleh diakses oleh agen maupun orang yang diwakilinya.',
       levelOf: 'Izin {{subject}}',
       levels: {
         read: 'Dapat membaca',
@@ -700,6 +701,11 @@ const idID: LocaleResource<typeof enUS> = {
     breadcrumb: 'Lokasi dokumen',
   },
   errors: {
+    DOC_NOT_FOUND: 'Dokumen tidak ditemukan.',
+    VERSION_NOT_FOUND: 'Versi tidak ditemukan.',
+    PROPOSAL_NOT_FOUND: 'Usulan tidak ditemukan.',
+    FILE_NOT_FOUND: 'Berkas tidak ditemukan.',
+    SPACE_NOT_FOUND: 'Ruang tidak ditemukan.',
     KNOWLEDGE_PROPOSAL_PENDING:
       'Usulan Anda sebelumnya untuk dokumen ini masih menunggu dan harus diputuskan lebih dulu.',
     KNOWLEDGE_PROPOSAL_REJECTED:
@@ -714,7 +720,7 @@ const idID: LocaleResource<typeof enUS> = {
       'Arsipkan atau pindahkan subdokumennya terlebih dahulu.',
     KNOWLEDGE_ARCHIVED: 'Dokumen ini diarsipkan; pulihkan terlebih dahulu.',
     KNOWLEDGE_DEPTH_EXCEEDED:
-      'Dokumen dapat bersarang paling dalam empat tingkat.',
+      'Kedalaman hierarki dokumen maksimal empat tingkat.',
     KNOWLEDGE_INVALID_MOVE:
       'Dokumen tidak dapat dipindahkan ke bawah dirinya sendiri atau subdokumennya.',
     KNOWLEDGE_PROPOSAL_STALE: 'Dokumen telah berubah sejak usulan ditulis.',

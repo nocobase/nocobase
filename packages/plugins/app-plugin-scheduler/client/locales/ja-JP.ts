@@ -61,7 +61,7 @@ const jaJP: SchedulerResource = {
       attention: '要確認',
       inactive: 'コードから削除済み',
     },
-    search: '名前、scope、ジョブ名で検索',
+    search: '名前、範囲、ジョブ名で検索',
     columns: {
       task: 'スケジュールタスクと範囲',
       rule: '実行ルール',
@@ -124,7 +124,8 @@ const jaJP: SchedulerResource = {
       operationDisabled: 'この操作は、タスクのコードで許可されていません。',
       notRetryable: '再実行できるのは、失敗または中断した実行だけです。',
       inactive: 'このタスクは、すでにコードに登録されていません。',
-      unavailable: '現在、このインスタンスではタスクを実行できません。',
+      unavailable:
+        '現在、このインスタンスではタスクの実行機能を利用できません。',
     },
   },
   detail: {
@@ -136,7 +137,7 @@ const jaJP: SchedulerResource = {
       'タスクがコードに登録されていないため、実行されません。履歴は残っています。',
     facts: '実行ルールと実行情報',
     syncedFromCode: '起動時にコードから同期されます',
-    scope: 'Scope / ジョブ名',
+    scope: '範囲 / ジョブ名',
     rule: '実行ルール',
     timezone: 'タイムゾーン',
     backend: 'バックエンド',
@@ -154,7 +155,8 @@ const jaJP: SchedulerResource = {
     noUpcoming:
       '実行予定はありません。タスクが一時停止中か、コードに登録されていません。',
     runs: 'このタスクの実行履歴',
-    runsHint: '実行を開くと、経過と概要（機密情報は伏せ字）を確認できます。',
+    runsHint:
+      '実行の詳細を開くと、経過と概要（機密情報は伏せ字）を確認できます。',
     noRuns: '条件に一致する実行はありません',
   },
   runs: {
@@ -204,7 +206,16 @@ const jaJP: SchedulerResource = {
     timed_out: 'タイムアウト',
     triggered: '開始済み（旧形式の記録）',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED: 'スケジュールタスクを表示する権限がありません。',
+    SCHEDULE_MANAGE_REQUIRED: 'スケジュールタスクを管理する権限がありません。',
+    SCHEDULE_NOT_FOUND: 'タスクが見つかりません。',
+    OCCURRENCE_NOT_FOUND: '実行記録が見つかりません。',
+    SCHEDULER_CONFIG_READ_ONLY:
+      '実行中はこのアプリケーションの設定を変更できません。',
+  },
   reason: {
+    paused: '一時停止中のため、スキップしました',
     overlap: 'スキップしました。前回の実行がまだ終わっていませんでした',
     'lease-expired':
       '中断しました。インスタンスが応答しなくなり、別のインスタンスが引き継ぎました',
@@ -232,9 +243,9 @@ const jaJP: SchedulerResource = {
     summary: 'タスクの戻り値（機密情報は伏せ字）',
     noSummary: '戻り値なし',
     copyJson: 'JSON をコピー',
-    executions_one: '{{count}}回配信されました。',
+    executions_one: '{{count}}回割り当てられました。',
     executions_other:
-      '{{count}}回配信されました。別のインスタンスが引き継いだか、再試行されています。',
+      '{{count}}回割り当てられました。別のインスタンスが引き継いだか、再試行されています。',
   },
   config: {
     backend: {
@@ -278,9 +289,9 @@ const jaJP: SchedulerResource = {
       days_other: '{{count}}日',
       custom: '日数',
       maxLabel: 'タスクごとの保存件数の上限',
-      maxHint: '100～50,000件。保存期間内の失敗した実行を優先して残します。',
+      maxHint: '100〜50,000件。保存期間内の失敗した実行を優先して残します。',
       invalid:
-        '保存期間は1～3,650日、タスクごとの件数は100～50,000件の整数で入力してください。',
+        '保存期間は1〜3,650日、タスクごとの件数は100〜50,000件の整数で入力してください。',
       save: '保存',
       saved: '履歴の保存設定を変更しました',
       saveFailed: '履歴の保存設定を変更できませんでした。',
@@ -318,7 +329,7 @@ const jaJP: SchedulerResource = {
       idempotent:
         'アプリケーションの外部に影響するタスクは、2回実行されても問題が起きないように（冪等に）してください。まれに同じ実行が2回行われることがあります。',
       autoPrune:
-        'は、読み込まれなくなったプラグインのタスクを自動でアーカイブする設定です：{{value}}（{{source}}）。',
+        'は、読み込まれなくなったプラグインのタスクを自動でアーカイブするかどうかの設定です（現在：{{value}}、{{source}}）。',
       on: 'オン',
       off: 'オフ',
     },

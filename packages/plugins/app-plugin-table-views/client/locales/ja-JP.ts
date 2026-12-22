@@ -36,7 +36,7 @@ const jaJP: TableViewsResource = {
       thisWeek: '今週',
       thisMonth: '今月',
       lastNDays: '過去N日間',
-      lastDays_one: '過去 {{count}} 日間',
+      lastDays_one: '過去{{count}}日間',
       lastDays_other: '過去{{count}}日間',
     },
     errors: {
@@ -68,7 +68,7 @@ const jaJP: TableViewsResource = {
       drag: 'ドラッグまたは矢印キーで「{{name}}」を並べ替え',
       freeze: '先頭の列を固定',
       freezeNone: '固定しない',
-      freezeCount_one: '先頭 {{count}} 列',
+      freezeCount_one: '先頭の{{count}}列',
       freezeCount_other: '先頭の{{count}}列',
       widthHint:
         '見出し行で列の境界をドラッグすると幅を変更できます。ダブルクリックすると内容に合わせて調整します。',
@@ -101,10 +101,10 @@ const jaJP: TableViewsResource = {
       setEveryoneDefault: '全員の既定値に設定',
       publishTitle: 'この設定を全員の既定値にしますか？',
       publishDescription:
-        '自分用の設定をしていないユーザーには、この列、並べ替え、既定の絞り込み、表示方法が適用されます。すでに自分用の設定があるユーザーには影響しません。',
+        '自分用の設定をしていないユーザーには、現在の列設定、並べ替え、既定の絞り込み、表示方法が適用されます。すでに自分用の設定があるユーザーには影響しません。',
       publishConfirm: '既定値に設定',
       restoreOwnDefault: 'テーブル本来の既定値に戻す',
-      restoreTitle: '全員の設定をテーブル本来の既定値に戻しますか？',
+      restoreTitle: '全員の既定値をテーブル本来の既定値に戻しますか？',
       restoreDescription:
         '自分用の設定をしていないユーザーには、アプリケーションで定義された元のテーブルが表示されます。自分用の設定があるユーザーには影響しません。',
       restoreConfirm: '元に戻す',

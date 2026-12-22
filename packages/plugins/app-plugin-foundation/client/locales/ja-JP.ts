@@ -31,7 +31,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     label: '表示',
     all: 'すべて',
     enabled: '有効',
-    disabled: '有効化していない',
+    disabled: '未有効化',
     attention: '要確認',
     reset: 'リセット',
   },
@@ -43,16 +43,16 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   groups: {
     enabled: '有効（{{count}}件）',
-    disabled: '有効化していない（{{count}}件）',
+    disabled: '未有効化（{{count}}件）',
   },
   status: {
     enabled: '有効',
     skillsOnly: '有効 · スキルのみ',
     enabledAttention: '有効 · 要確認',
-    disabled: '有効化していない',
-    preinstalled: '有効化していない · インストール済み',
-    disabledAttention: '有効化していない · 要確認',
-    unknown: '判定できません · 再ビルドが必要',
+    disabled: '未有効化',
+    preinstalled: '未有効化 · インストール済み',
+    disabledAttention: '未有効化 · 要確認',
+    unknown: '判定不可 · 再ビルドが必要',
     loading: '読み込み中',
     refreshing: '再読み込み中',
   },
@@ -130,9 +130,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     requires_other:
       '「{{title}}」に必要なプラグインも、まだ有効になっていません：{{names}}。このコマンドで先に有効にします。',
     optional_one:
-      '任意のプラグイン：{{names}}。「{{title}}」はこれがなくても動作しますが、有効にすると使える機能が増えます。このコマンドには含まれていません。',
+      'オプションのプラグイン：{{names}}。「{{title}}」はこれがなくても動作しますが、有効にすると使える機能が増えます。このコマンドには含まれていません。',
     optional_other:
-      '任意のプラグイン：{{names}}。「{{title}}」はこれらがなくても動作しますが、有効にすると使える機能が増えます。このコマンドには含まれていません。',
+      'オプションのプラグイン：{{names}}。「{{title}}」はこれらがなくても動作しますが、有効にすると使える機能が増えます。このコマンドには含まれていません。',
     development:
       'ローカル開発：実行後に pnpm dev を再起動し、このページを再読み込みしてください。プラグインが有効になります。',
     live: '本番環境：変更をコミットして pnpm build --tar を実行し、インストーラーでアップグレードしてください。',
@@ -151,14 +151,14 @@ const jaJP: LocaleResource<typeof enUS> = {
     clear: '絞り込みを解除',
     loading: 'プラグインを読み込み中',
     refreshFailed:
-      '再読み込みできませんでした。前回読み込んだプラグインを表示しています',
+      '再読み込みできませんでした。前回読み込んだプラグインを表示しています。',
     retry: '再試行',
     retrying: '再試行中…',
     signIn: 'サインイン',
     empty: 'プラグインはありません',
     noResults: '条件に一致するプラグインはありません',
     forbidden: 'プラグインを表示する権限がありません',
-    unauthenticated: 'セッションが切れました。もう一度サインインしてください',
+    unauthenticated: 'セッションが切れました。もう一度サインインしてください。',
     failed: 'プラグインを読み込めませんでした',
   },
   pendingFeedback: {

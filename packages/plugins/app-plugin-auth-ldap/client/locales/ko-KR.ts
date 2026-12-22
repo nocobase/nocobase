@@ -91,7 +91,7 @@ const koKR: AuthLdapResource = {
     test: {
       title: '연결 테스트',
       description:
-        '위 설정으로 연결해 서비스 계정으로 로그인합니다. 사용자 이름을 입력하면 해당 사용자와 소속 그룹, 그룹별 권한 세트도 확인할 수 있습니다. 비밀번호를 보내지 않으며 사용자가 로그인되지도 않습니다.',
+        '위 설정으로 연결합니다. 서비스 계정이 설정되어 있으면 해당 계정의 인증 정보를 사용합니다. 사용자 이름을 입력하면 해당 사용자와 소속 그룹, 그룹별 권한 세트도 확인할 수 있습니다. 해당 사용자의 비밀번호를 전송하거나 해당 사용자로 로그인하지 않습니다.',
       username: '사용자 이름(선택 사항)',
       run: '테스트',
       running: '테스트 중…',
@@ -123,7 +123,7 @@ const koKR: AuthLdapResource = {
     directory: 'LDAP 디렉터리',
     testConnection: '연결 테스트',
     humanOnly:
-      '이 테스트는 디렉터리의 서비스 계정으로 연결하므로 사람만 실행할 수 있습니다.',
+      '이 테스트는 디렉터리의 서비스 계정으로 연결하므로 로그인한 사용자만 직접 실행할 수 있습니다.',
   },
   audit: {
     operations: {
@@ -220,7 +220,7 @@ const koKR: AuthLdapResource = {
     NO_SERVER: '사용할 수 있는 서버 URL이 설정되어 있지 않습니다.',
     DEADLINE_EXCEEDED: '디렉터리 작업이 제한 시간 안에 끝나지 않았습니다.',
     LDAP_RESULT: '서버 응답: LDAP 결과 {{result}}.',
-    UNKNOWN: '디렉터리를 사용하지 못했습니다.',
+    UNKNOWN: '디렉터리를 사용할 수 없습니다.',
     USER_NOT_FOUND: '필터에 맞는 사용자가 없습니다.',
     USER_AMBIGUOUS:
       '필터에 맞는 사용자가 두 명 이상입니다. 한 명만 일치하도록 수정하세요.',
@@ -254,9 +254,9 @@ const koKR: AuthLdapResource = {
     STRONGER_AUTH_REQUIRED:
       '디렉터리가 이 연결의 단순 바인드를 거부했습니다(strongerAuthRequired). ldaps:// 또는 startTls를 사용하세요. LDAP 서명이 필수인 도메인 컨트롤러는 암호화되지 않은 LDAP의 단순 바인드를 거부합니다.',
     CLIENT_CERT_UNREADABLE:
-      '클라이언트 인증서 또는 그 키(tls.cert, tls.key)를 읽을 수 없습니다.',
+      '클라이언트 인증서 또는 개인 키(tls.cert, tls.key)를 읽을 수 없습니다.',
     CLIENT_CERT_REQUIRED:
-      'TLS 연결을 설정하는 중에 서버가 연결을 끊었습니다. 서버에서 클라이언트 인증서를 요구할 수 있지만 설정된 인증서가 없습니다(tls.cert, tls.key).',
+      'TLS 연결을 설정하는 중에 서버가 연결을 끊었습니다. 서버에서 클라이언트 인증서를 요구하고 있을 수 있으나 설정된 인증서가 없습니다(tls.cert, tls.key).',
     CLIENT_CERT_REJECTED:
       '서버가 클라이언트 인증서를 거부했습니다. 신뢰하는 CA에서 발급하지 않았거나, 만료되었거나, 폐기된 인증서입니다.',
     CLIENT_CERT_MAYBE_REJECTED:

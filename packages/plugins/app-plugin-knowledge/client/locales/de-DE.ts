@@ -16,7 +16,7 @@ const deDE: LocaleResource<typeof enUS> = {
     preparedChunks: 'Vorbereitete Abschnitte',
     committedChunks: 'Übernommene Abschnitte',
     agentPrompt:
-      'Hilf mir, die Indizierung der Wissensdatenbank dieser NocoBase-3-Anwendung einzurichten.\n\nLies die AGENTS.md und prüfe die tatsächlich verfügbaren Indextypen (type). Zur Auswahl stehen zwei Vektordatenbanken: SQLite mit sqlite-vec (type sqlite-vec, lokale Datei) und PostgreSQL mit pgvector (type pgvector, Erweiterung vector erforderlich). Erkläre geeignete Optionen und Voraussetzungen für diese Bereitstellung und lass mich vor dem Fortfahren wählen.\n\nFrage danach die nötigen Angaben ab: bei SQLite den Indexdateipfad, bei PostgreSQL die Verbindung und den Status der Erweiterung vector. Zeige keine Passwörter oder API-Schlüssel.\n\nZeige die geplante Konfiguration und hole meine Bestätigung ein, bevor du knowledge.indexing in der config.yaml änderst. Erhalte andere Einstellungen. Wird bereits config.yml verwendet, bearbeite diese Datei statt eine weitere anzulegen.\n\nPrüfe die Konfiguration sicher und erkläre den Neustart. Starte die Anwendung nicht ohne Zustimmung neu und installiere keine Abhängigkeiten ohne Bestätigung. Führe mich danach durch das erneute Öffnen der Indexeinstellungen, Aktivieren, Auswählen von Instanz und Embedding-Modell und Speichern. Frage vor kostenpflichtigen Modellaufrufen oder dem Neuaufbau des Index nach.',
+      'Hilf mir, die Indexierung der Wissensdatenbank dieser NocoBase-3-Anwendung einzurichten.\n\nLies die AGENTS.md und prüfe die tatsächlich verfügbaren Indextypen (type). Zur Auswahl stehen zwei Vektordatenbanken: SQLite mit sqlite-vec (type sqlite-vec, lokale Datei) und PostgreSQL mit pgvector (type pgvector, Erweiterung vector erforderlich). Erkläre geeignete Optionen und Voraussetzungen für diese Bereitstellung und lass mich vor dem Fortfahren wählen.\n\nFrage danach die nötigen Angaben ab: bei SQLite den Indexdateipfad, bei PostgreSQL die Verbindung und den Status der Erweiterung vector. Zeige keine Passwörter oder API-Schlüssel.\n\nZeige die geplante Konfiguration und hole meine Bestätigung ein, bevor du knowledge.indexing in der config.yaml änderst. Erhalte andere Einstellungen. Wird bereits config.yml verwendet, bearbeite diese Datei statt eine weitere anzulegen.\n\nPrüfe die Konfiguration sicher und erkläre den Neustart. Starte die Anwendung nicht ohne Zustimmung neu und installiere keine Abhängigkeiten ohne Bestätigung. Führe mich danach durch das erneute Öffnen der Indexeinstellungen, Aktivieren, Auswählen von Instanz und Embedding-Modell und Speichern. Frage vor kostenpflichtigen Modellaufrufen oder dem Neuaufbau des Index nach.',
     databases: {
       sqlite: {
         name: 'SQLite-Vektordatenbank',
@@ -36,7 +36,7 @@ const deDE: LocaleResource<typeof enUS> = {
       restart:
         'Speichere die Datei und starte die Anwendung neu, um die Konfiguration zu laden.',
       enable:
-        'Öffne die Indexeinstellungen erneut, aktiviere die Indizierung, wähle die neue Instanz und ein Embedding-Modell und speichere.',
+        'Öffne die Indexeinstellungen erneut, aktiviere die Indexierung, wähle die neue Instanz und ein Embedding-Modell und speichere.',
     },
     agentHandoff:
       'Wenn Sie mit Konfigurationsdateien nicht vertraut sind, kopieren Sie den folgenden Prompt und bitten Sie einen Entwicklungs-Agent um Hilfe.',
@@ -98,7 +98,7 @@ const deDE: LocaleResource<typeof enUS> = {
       storageBusy:
         'Der Indexspeicher ist ausgelastet oder ein Transaktionskonflikt ist aufgetreten. Wiederholungsrichtlinie des Hosts abwarten.',
       timeout:
-        'Zeitüberschreitung beim Indizieren. Speicher und Modelldienst vor dem Wiederholen prüfen.',
+        'Zeitüberschreitung beim Indexieren. Speicher und Modelldienst vor dem Wiederholen prüfen.',
       vectorExtension:
         'Die PostgreSQL-Erweiterung vector fehlt. Datenbankadministration um Installation bitten.',
       ownership:
@@ -124,11 +124,11 @@ const deDE: LocaleResource<typeof enUS> = {
     saved: 'Anfrage angenommen. Die Indexierung läuft im Hintergrund weiter.',
     workFailed:
       'Einige Indexaufgaben sind fehlgeschlagen. Prüfen Sie Instanz und Modelldienst und versuchen Sie es erneut.',
-    rebuild: 'Alle Bereiche neu indizieren',
+    rebuild: 'Alle Bereiche neu indexieren',
     retry: 'Fehlgeschlagene Aufgaben wiederholen',
     confirmTitle: 'Globale Indexänderung bestätigen',
     confirmRebuild:
-      'Dies betrifft alle Wissensbereiche und kann alle Dokumente neu einbetten, Modellkosten verursachen und zusätzlichen Speicher erfordern. Der bisherige Index bleibt verfügbar, bis der neue bereit ist.',
+      'Dies betrifft alle Wissensbereiche und kann neue Embeddings für alle Dokumente erfordern, Modellkosten verursachen und zusätzlichen Speicher benötigen. Der bisherige Index bleibt verfügbar, bis der neue bereit ist.',
     confirmDisable:
       'Dies deaktiviert die Indexsuche für alle Wissensbereiche. Die Textsuche bleibt verfügbar. Die Bereinigung läuft im Hintergrund.',
     discardTitle: 'Ungespeicherte Änderungen verwerfen?',
@@ -173,8 +173,9 @@ const deDE: LocaleResource<typeof enUS> = {
         actions: {
           read: {
             title: 'Wissen lesen',
-            description: 'Systemwissen und das Wissen der eigenen Räume lesen',
-            related: 'Wissen lesen (eigene Räume)',
+            description:
+              'Systemwissen und Wissen aus den mit der Person verknüpften Räumen lesen',
+            related: 'Wissen lesen (mit der Person verknüpfte Räume)',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
@@ -184,7 +185,7 @@ const deDE: LocaleResource<typeof enUS> = {
             title: 'Wissen vorschlagen',
             description:
               'Änderungen vorschlagen, über die jemand mit Bearbeitungsrecht entscheidet; mehr kann Agents nicht gewährt werden',
-            related: 'Wissen vorschlagen (eigene Räume)',
+            related: 'Wissen vorschlagen (mit der Person verknüpfte Räume)',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
@@ -194,7 +195,7 @@ const deDE: LocaleResource<typeof enUS> = {
             title: 'Wissen bearbeiten',
             description:
               'Bearbeiten, archivieren, als geprüft markieren und über Vorschläge entscheiden; für Systemwissen ist „alle“ erforderlich',
-            related: 'Wissen bearbeiten (eigene Räume)',
+            related: 'Wissen bearbeiten (mit der Person verknüpfte Räume)',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
@@ -204,7 +205,8 @@ const deDE: LocaleResource<typeof enUS> = {
             title: 'Wissenszugriff verwalten',
             description:
               'Festlegen, wer auf jeden Ordner und Artikel zugreifen darf, und selbst immer Zugriff auf alles behalten; für Systemwissen ist „alle“ erforderlich',
-            related: 'Wissenszugriff verwalten (eigene Räume)',
+            related:
+              'Wissenszugriff verwalten (mit der Person verknüpfte Räume)',
             relatedLabel: 'Räume, die mit mir in Zusammenhang stehen',
             relatedHint:
               'Die Anwendung entscheidet, welche Räume sich auf wen beziehen',
@@ -253,19 +255,19 @@ const deDE: LocaleResource<typeof enUS> = {
     index: {
       states: {
         pending: 'Wartend',
-        done: 'Indiziert',
+        done: 'Indexiert',
         failed: 'Fehlgeschlagen',
       },
-      done: 'Indiziert',
-      pending: 'Wird indiziert {{indexed}}/{{total}}',
-      failed: 'Die Indizierung ist fehlgeschlagen',
+      done: 'Indexiert',
+      pending: 'Wird indexiert {{indexed}}/{{total}}',
+      failed: 'Die Indexierung ist fehlgeschlagen',
       failedHint:
-        'Einige Abschnitte konnten trotz mehrerer Versuche nicht eingebettet werden.',
+        'Für einige Abschnitte konnten trotz mehrerer Versuche keine Embeddings erstellt werden.',
       reason: 'Grund: {{reason}}',
-      retry: 'Erneut indizieren',
+      retry: 'Erneut indexieren',
       refreshFailed: 'Der Indexierungsstatus konnte nicht aktualisiert werden',
       retryRefresh: 'Aktualisierung erneut versuchen',
-      queued: 'Erneut zur Indizierung eingereiht',
+      queued: 'Erneut zur Indexierung eingereiht',
     },
     chunks: {
       open: 'Abschnitte anzeigen',
@@ -302,7 +304,7 @@ const deDE: LocaleResource<typeof enUS> = {
       invalid:
         'Längen müssen zwischen {{min}} und {{max}} liegen, und die Ziellänge darf die Obergrenze nicht überschreiten.',
       effect:
-        'Nach dem Speichern werden die Dokumente im Hintergrund neu unterteilt; bei aktiver semantischer Suche werden ihre Abschnitte auch neu indiziert.',
+        'Nach dem Speichern werden die Dokumente im Hintergrund neu unterteilt; bei aktiver semantischer Suche werden ihre Abschnitte auch neu indexiert.',
       rechunking: 'Dokumente werden im Hintergrund neu unterteilt…',
       save: 'Speichern',
       saved: 'Abschnittseinstellungen gespeichert',
@@ -405,7 +407,7 @@ const deDE: LocaleResource<typeof enUS> = {
       pending: '{{count}} ausstehend',
       back: 'Alle Dokumente',
       restricted:
-        'Eingeschränkt: Nur die aufgeführten Personen dürfen darauf zugreifen',
+        'Eingeschränkt: Nur die aufgeführten Personen und die Verwalter des Raums dürfen darauf zugreifen',
     },
     doc: {
       permissions: 'Berechtigungen',
@@ -523,7 +525,7 @@ const deDE: LocaleResource<typeof enUS> = {
       all: 'Alle anzeigen',
       recent: 'Kürzlich aktualisiert',
       updated: '{{time}} · {{name}}',
-      unindexed: 'Nicht vollständig indiziert',
+      unindexed: 'Nicht vollständig indexiert',
       unindexedFailed: '{{failed}} fehlgeschlagen · {{pending}} wartend',
       unindexedPending_one: '{{count}} Abschnitt wartet',
       unindexedPending_other: '{{count}} Abschnitte warten',
@@ -574,7 +576,7 @@ const deDE: LocaleResource<typeof enUS> = {
         entry: '{{subject}}, festgelegt für „{{title}}“',
       },
       restrictedAt:
-        'Eingeschränkt bei „{{title}}“: Nur die dort aufgeführten Personen dürfen darauf zugreifen.',
+        'Eingeschränkt bei „{{title}}“: Nur die dort aufgeführten Personen und die Verwalter des Raums dürfen darauf zugreifen.',
       viewOnly: 'Nur wer ihn verwaltet, kann ändern, wer Zugriff hat.',
       mine: '(Ihre)',
       howTitle: 'So funktioniert der Zugriff hier',
@@ -704,6 +706,11 @@ const deDE: LocaleResource<typeof enUS> = {
     breadcrumb: 'Speicherort des Dokuments',
   },
   errors: {
+    DOC_NOT_FOUND: 'Das Dokument wurde nicht gefunden.',
+    VERSION_NOT_FOUND: 'Die Version wurde nicht gefunden.',
+    PROPOSAL_NOT_FOUND: 'Der Vorschlag wurde nicht gefunden.',
+    FILE_NOT_FOUND: 'Die Datei wurde nicht gefunden.',
+    SPACE_NOT_FOUND: 'Der Raum wurde nicht gefunden.',
     KNOWLEDGE_PROPOSAL_PENDING:
       'Ihr früherer Vorschlag für dieses Dokument wartet noch auf eine Entscheidung; darüber muss zuerst entschieden werden.',
     KNOWLEDGE_PROPOSAL_REJECTED:
@@ -732,7 +739,7 @@ const deDE: LocaleResource<typeof enUS> = {
     INVALID_TITLE: 'Ein Titel ist erforderlich (höchstens 200 Zeichen).',
     FILE_TOO_LARGE: 'Die Datei ist zu groß.',
     FILES_UNAVAILABLE: 'Diese Anwendung speichert keine Dateien.',
-    INVALID_FILE: 'Senden Sie eine Datei.',
+    INVALID_FILE: 'Bitte laden Sie eine Datei hoch.',
     INVALID_PARENT: 'Einer Datei kann nichts untergeordnet werden.',
     KNOWLEDGE_NOT_FAILED:
       'Nur Dateien, deren Textextraktion fehlgeschlagen ist, können erneut extrahiert werden.',

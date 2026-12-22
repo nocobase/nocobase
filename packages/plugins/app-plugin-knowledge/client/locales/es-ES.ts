@@ -176,8 +176,8 @@ const esES: LocaleResource<typeof enUS> = {
           read: {
             title: 'Leer conocimiento',
             description:
-              'Leer el conocimiento del sistema y el de los espacios propios',
-            related: 'Leer conocimiento (espacios propios)',
+              'Leer el conocimiento del sistema y el de los espacios vinculados al usuario',
+            related: 'Leer conocimiento (espacios vinculados al usuario)',
             relatedLabel: 'Espacios relacionados conmigo',
             relatedHint:
               'La aplicación decide qué espacios se relacionan con quién',
@@ -187,7 +187,7 @@ const esES: LocaleResource<typeof enUS> = {
             title: 'Proponer conocimiento',
             description:
               'Proponer cambios que decide alguien con permiso de edición; es lo máximo que se puede conceder a los agentes',
-            related: 'Proponer conocimiento (espacios propios)',
+            related: 'Proponer conocimiento (espacios vinculados al usuario)',
             relatedLabel: 'Espacios relacionados conmigo',
             relatedHint:
               'La aplicación decide qué espacios se relacionan con quién',
@@ -197,7 +197,7 @@ const esES: LocaleResource<typeof enUS> = {
             title: 'Editar conocimiento',
             description:
               'Editar, archivar, marcar como verificado y decidir propuestas; para el conocimiento del sistema se necesita «todo»',
-            related: 'Editar conocimiento (espacios propios)',
+            related: 'Editar conocimiento (espacios vinculados al usuario)',
             relatedLabel: 'Espacios relacionados conmigo',
             relatedHint:
               'La aplicación decide qué espacios se relacionan con quién',
@@ -207,7 +207,8 @@ const esES: LocaleResource<typeof enUS> = {
             title: 'Gestionar el acceso al conocimiento',
             description:
               'Cambiar quién puede acceder a cada carpeta y artículo, conservando siempre el acceso a todo; para el conocimiento del sistema se necesita «todo»',
-            related: 'Gestionar el acceso al conocimiento (espacios propios)',
+            related:
+              'Gestionar el acceso al conocimiento (espacios vinculados al usuario)',
             relatedLabel: 'Espacios relacionados conmigo',
             relatedHint:
               'La aplicación decide qué espacios se relacionan con quién',
@@ -243,7 +244,7 @@ const esES: LocaleResource<typeof enUS> = {
         'Abre este espacio para crear un documento o pide a un editor que añada uno.',
       createFailed:
         'No se pudo crear este elemento. Comprueba el destino y vuelve a intentarlo.',
-      showResults: 'Mostrar los mejores resultados para “{{q}}”',
+      showResults: 'Mostrar los mejores resultados para «{{q}}»',
       topResults:
         'Secciones mejor clasificadas de todos los proyectos y del conocimiento del sistema.',
       welcome:
@@ -414,7 +415,8 @@ const esES: LocaleResource<typeof enUS> = {
       archivedBadge: 'Archivado',
       pending: '{{count}} en espera',
       back: 'Todos los documentos',
-      restricted: 'Restringido: solo las personas indicadas pueden acceder',
+      restricted:
+        'Restringido: solo pueden acceder las personas indicadas y quienes administran el espacio',
     },
     doc: {
       permissions: 'Permisos',
@@ -429,7 +431,7 @@ const esES: LocaleResource<typeof enUS> = {
       pending_other: '{{count}} pendientes',
       updatedAgo: 'Actualizado {{time}}',
       updatedDetail: '{{name}} · v{{version}}',
-      renameTitle: 'Cambiar el nombre de “{{title}}”',
+      renameTitle: 'Cambiar el nombre de «{{title}}»',
       renamedToast: 'Nombre cambiado.',
       notFound: 'Este documento ya no existe o no tienes permiso para verlo.',
       notVerified: 'Aún no verificado',
@@ -441,14 +443,14 @@ const esES: LocaleResource<typeof enUS> = {
       verify: 'Marcar como verificado',
       verifiedToast: 'Marcado como verificado.',
       archive: 'Archivar',
-      archiveTitle: '¿Archivar “{{title}}”?',
+      archiveTitle: '¿Archivar «{{title}}»?',
       archiveDescription:
         'Desaparece del árbol y los agentes dejan de verlo. Puedes restaurarlo más tarde; sus versiones se conservan.',
       archivedToast: 'Archivado.',
       restore: 'Restaurar',
       restoredToast: 'Restaurado.',
       move: 'Mover',
-      moveTitle: 'Mover “{{title}}”',
+      moveTitle: 'Mover «{{title}}»',
       moveTo: 'Mover a',
       root: 'Nivel superior',
       movedToast: 'Movido.',
@@ -511,11 +513,11 @@ const esES: LocaleResource<typeof enUS> = {
         'Busca en los documentos de este espacio y de los espacios que hereda.',
       hint: 'Escribe para buscar en títulos y texto.',
       emptyHint: 'Prueba con otras palabras, o con menos.',
-      all: 'Mostrar todos los resultados para “{{q}}”',
-      resultsFor: 'Resultados para “{{q}}”',
+      all: 'Mostrar todos los resultados para «{{q}}»',
+      resultsFor: 'Resultados para «{{q}}»',
       placeholder: 'Buscar conocimiento',
       label: 'Buscar conocimiento',
-      empty: 'No se encontró nada para “{{q}}”.',
+      empty: 'No se encontró nada para «{{q}}».',
       results: 'Resultados',
       inherited: 'Heredado',
     },
@@ -583,10 +585,10 @@ const esES: LocaleResource<typeof enUS> = {
       source: {
         space: 'tu acceso a {{space}}',
         manager: 'administras {{space}}',
-        entry: '{{subject}}, definido en “{{title}}”',
+        entry: '{{subject}}, definido en «{{title}}»',
       },
       restrictedAt:
-        'Restringido en “{{title}}”: solo pueden acceder las personas indicadas allí.',
+        'Restringido en «{{title}}»: solo pueden acceder las personas indicadas allí y quienes administran el espacio.',
       viewOnly: 'Solo quien lo administra puede cambiar quién tiene acceso.',
       mine: '(tuyo)',
       howTitle: 'Cómo funciona el acceso aquí',
@@ -595,7 +597,7 @@ const esES: LocaleResource<typeof enUS> = {
       manage: 'Cambiar en Roles',
     },
     permissions: {
-      title: 'Permisos de “{{title}}”',
+      title: 'Permisos de «{{title}}»',
       description: {
         folder:
           'Quién puede leer, proponer, editar y administrar esta carpeta y lo que contiene.',
@@ -614,9 +616,9 @@ const esES: LocaleResource<typeof enUS> = {
         'Solo las personas indicadas abajo pueden acceder, sea cual sea el permiso del nivel superior. Lo que contiene sigue la misma regla, salvo que tenga su propia restricción.',
       inherited: 'Heredado',
       fromSpace: 'Todas las personas con acceso a {{space}}, según sus roles',
-      fromDoc: 'De “{{title}}”',
+      fromDoc: 'De «{{title}}»',
       fromRestricted:
-        'De “{{title}}”, a la que solo pueden acceder las personas indicadas',
+        'De «{{title}}», con acceso solo para las personas indicadas',
       added: 'También tiene acceso',
       listed: 'Personas indicadas',
       add: 'Añadir personas',
@@ -673,7 +675,7 @@ const esES: LocaleResource<typeof enUS> = {
         accepted: 'Aún no hay propuestas aceptadas.',
         rejected: 'No hay propuestas rechazadas.',
       },
-      about: 'Sobre “{{title}}”',
+      about: 'Sobre «{{title}}»',
       clearAbout: 'Mostrar todas las propuestas',
       onBehalf: '{{proposer}} en nombre de {{person}}',
       overview: 'Descripción general',
@@ -714,6 +716,11 @@ const esES: LocaleResource<typeof enUS> = {
     breadcrumb: 'Ubicación del documento',
   },
   errors: {
+    DOC_NOT_FOUND: 'No se encontró el documento.',
+    VERSION_NOT_FOUND: 'No se encontró la versión.',
+    PROPOSAL_NOT_FOUND: 'No se encontró la propuesta.',
+    FILE_NOT_FOUND: 'No se encontró el archivo.',
+    SPACE_NOT_FOUND: 'No se encontró el espacio.',
     KNOWLEDGE_PROPOSAL_PENDING:
       'Tu propuesta anterior para este documento sigue pendiente; primero hay que decidir sobre ella.',
     KNOWLEDGE_PROPOSAL_REJECTED:

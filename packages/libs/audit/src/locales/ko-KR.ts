@@ -8,7 +8,7 @@ const koKR: AuditLocaleResource = {
       deleteOne: '레코드 삭제',
       config: {
         update: '설정 변경',
-        restart: '설정 적용을 위해 다시 시작',
+        restart: '설정 적용을 위한 재시작',
       },
     },
   },

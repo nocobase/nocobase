@@ -95,7 +95,7 @@ const esES: AuthLdapResource = {
     test: {
       title: 'Probar la conexión',
       description:
-        'Se conecta con la configuración anterior e inicia sesión con la cuenta de servicio. Introduce un nombre de usuario para buscar también a ese usuario y listar sus grupos con los conjuntos de permisos que otorgan. No se envía ninguna contraseña y nadie inicia sesión.',
+        'Se conecta con la configuración anterior y usa las credenciales de la cuenta de servicio, si hay una configurada. Introduce un nombre de usuario para buscar también a ese usuario y ver sus grupos con los conjuntos de permisos que otorgan. No se envía la contraseña de ese usuario ni se inicia sesión en su nombre.',
       username: 'Nombre de usuario (opcional)',
       run: 'Probar',
       running: 'Probando…',

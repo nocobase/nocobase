@@ -480,7 +480,7 @@ const idID: LocaleResource<typeof enUS> = {
         'Belum ada runtime yang bisa Anda gunakan. Minta administrator untuk menambahkannya.',
       unreachable: {
         title: 'Tidak dapat menjangkau {{title}}',
-        hint: 'Server aplikasi tidak menerima jawaban, jadi kunci API belum diperiksa. Periksa jaringan atau proxy server, atau Base URL, lalu coba lagi. Tidak ada yang disimpan.',
+        hint: 'Server aplikasi tidak menerima respons, sehingga kunci API belum diperiksa. Periksa jaringan atau proxy server, atau Base URL, lalu coba lagi. Tidak ada perubahan yang disimpan.',
         detail: 'Detail: {{message}}',
       },
       serviceForm: {
@@ -694,7 +694,7 @@ const idID: LocaleResource<typeof enUS> = {
     rendered: 'Diberikan',
     raw: 'Mentah',
     platform:
-      'Aturan dan tugas platform · tentang karakter {{size}} (Bahasa Inggris)',
+      'Aturan platform dan tugas · sekitar {{size}} karakter (bahasa Inggris)',
     platformNote:
       'Aturan platform dikirim dalam bahasa Inggris; Agent masih membalas dalam bahasa Anda.',
     agentPrompt: 'Perintah agen (ditulis oleh Anda)',
@@ -938,7 +938,7 @@ const idID: LocaleResource<typeof enUS> = {
     viewBrief: 'Lihat perintah lengkap',
     briefTitle: 'Perintah penuh',
     briefDescription:
-      'Apa yang diberitahukan kepada Agent saat proses ini terakhir kali diklaim.',
+      'Instruksi yang diterima agen saat proses ini terakhir kali diambil.',
     briefOf: 'Percobaan {{attempt}}, diklaim {{time}}',
     briefUnavailable:
       'Tidak ada perintah lengkap yang tersedia untuk proses ini.',
@@ -1033,7 +1033,7 @@ const idID: LocaleResource<typeof enUS> = {
     toolRateLimit: 'Alat pengkodean memiliki tingkat terbatas.',
     toolNetwork: 'Alat pengkodean tidak dapat mencapai layanannya.',
     toolProcess: 'Alat pengkodean keluar secara tidak terduga.',
-    contextOverflow: 'Percakapan menjadi terlalu panjang bagi sang model.',
+    contextOverflow: 'Percakapan melebihi batas konteks model.',
     delegatedQueueTimeout: 'Batas waktu antrian delegasi; ditarik',
     queuedExpired: 'Tidak ada runtime yang berjalan tepat waktu.',
     modelUnavailable: 'Model Agent tidak tersedia.',
@@ -1086,8 +1086,8 @@ const idID: LocaleResource<typeof enUS> = {
         'Agent dengan kuota masih dapat dipilih. Pekerjaan akan mengantri dengan batas waktu tunggu yang ada.',
       partial: 'Berjalan pada {{available}} · {{blocked}} sesuai kuota',
       workspaceSize: 'Ukuran ruang kerja: {{value}}',
-      providers_one: 'Penyedia {{count}} dengan kuota',
-      providers_other: 'Penyedia {{count}} dengan kuota',
+      providers_one: '{{count}} penyedia dengan kuota habis',
+      providers_other: '{{count}} penyedia dengan kuota habis',
       models_one: '{{count}} model mencapai kuota',
       models_other: '{{count}} model mencapai kuota',
       percent: '{{percent}}%',
@@ -2184,7 +2184,7 @@ const idID: LocaleResource<typeof enUS> = {
     models: {
       title: 'Model',
       description:
-        'Periksa model yang ditawarkan layanan ini, dan jelaskan kegunaan masing-masing model: Agent penjawab model obrolan, penyematan teks indeks model untuk pencarian, peringkat ulang model hasil pencarian pesanan. Model penyematan mungkin meminta vektor dengan ukuran tertentu.',
+        'Pilih model yang disediakan layanan ini dan tentukan kegunaannya: model obrolan menghasilkan jawaban agen, model embedding mengindeks teks untuk pencarian, dan model rerank mengurutkan hasil pencarian. Untuk model embedding, dimensi vektor mungkin perlu diisi.',
       fetching: 'Mengambil model penyedia…',
       fetchFailed: 'Penyedia tidak akan mencantumkan modelnya: {{message}}',
       fetch: 'Ambil model',
@@ -2339,7 +2339,7 @@ const idID: LocaleResource<typeof enUS> = {
     emptyReadOnly: 'Minta administrator untuk menambahkan keterampilan.',
     content: 'SKILL.md',
     contentHint:
-      'Nama bagian depan adalah nama folder skill: mengubahnya akan mengganti nama skill. Deskripsi tersebut memberi tahu Agent kapan harus membacanya.',
+      'Kolom “name” di header YAML (front matter) adalah nama folder skill: mengubahnya juga mengganti nama skill. Kolom “description” memberi tahu agen kapan harus membacanya.',
     contentTooLarge: 'SKILL.md lebih besar dari {{max}}.',
     emptyContent: 'Keterampilan ini belum memiliki konten.',
     created: 'Menciptakan keterampilan "{{name}}"',
@@ -2527,7 +2527,8 @@ const idID: LocaleResource<typeof enUS> = {
         'Tidak ada lingkungan runtime yang mendukung {{features}}',
       secretsNotAllowed:
         'Membutuhkan runtime tim: {{variables}} hanya untuk runtime tim',
-      sameWorkActive: 'Setelah dijalankan sudah di atasnya',
+      sameWorkActive:
+        'Menunggu proses yang sedang berjalan untuk tugas yang sama selesai',
       concurrencyFull: 'Konkurensi penuh ({{active}}/{{limit}})',
       runnersBusy: 'Runner yang kompatibel sudah penuh',
       toolSlotsFull: 'Slot {{tool}} penuh ({{used}}/{{limit}})',
@@ -2551,7 +2552,7 @@ const idID: LocaleResource<typeof enUS> = {
             description:
               'Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor',
             related:
-              'Agent perubahan dan keterampilan (Agent yang mereka miliki dan keterampilan yang mereka ciptakan)',
+              'Ubah agen dan skill (agen yang mereka miliki dan skill yang mereka buat)',
             relatedLabel:
               'Agen yang saya miliki dan keterampilan yang saya buat',
             relatedHint:
@@ -2610,7 +2611,7 @@ const idID: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agen',
         description:
-          'Lihat Agent, keterampilan, dan lari; ubah Agent dan keterampilan, batalkan dan coba lagi.',
+          'Lihat agen, skill, dan proses; ubah agen dan skill, batalkan dan jalankan ulang proses.',
       },
       runners: {
         title: 'Lingkungan runtime',

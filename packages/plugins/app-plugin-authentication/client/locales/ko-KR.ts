@@ -89,7 +89,7 @@ const koKR: LocaleResource<typeof enUS> = {
     tabs: {
       methods: '로그인 방식',
       registration: '가입',
-      password: '비밀번호와 재설정',
+      password: '비밀번호 및 재설정',
       session: '세션과 보안',
     },
     issues: {
@@ -191,7 +191,7 @@ const koKR: LocaleResource<typeof enUS> = {
       senderInline: 'auth.email({{provider}}) 사용',
       sender_legacyChannel: '이전 방식의 알림 채널 사용',
       sender_custom: '애플리케이션 자체 발송 처리',
-      sender_none: '메일 발송 서비스가 설정되어 있지 않습니다',
+      sender_none: '이메일 발송 서비스가 설정되어 있지 않습니다',
       publicOrigin: '애플리케이션의 공개 주소',
       publicOriginMissing: '설정되지 않아 재설정 링크를 만들 수 없음',
       customLabel: '비밀번호 재설정 이메일',
@@ -248,7 +248,7 @@ const koKR: LocaleResource<typeof enUS> = {
       discard: '변경 사항 버리기',
       save: '저장',
       saved: '설정을 저장했습니다',
-      savedNow: '이제부터의 로그인과 요청에 적용됩니다.',
+      savedNow: '이후 로그인과 요청부터 적용됩니다.',
       shadowed:
         '아직 적용되지 않았습니다. 환경 변수의 값이 우선합니다: {{name}}',
       overridden: '아직 적용되지 않았습니다. 배포 설정의 값이 우선합니다.',
@@ -359,7 +359,7 @@ const koKR: LocaleResource<typeof enUS> = {
     checkProvider:
       '로그인 페이지에 {{name}} 로그인 버튼이 표시되는지(authentication({ signInButtons })에도 제공업체 이름을 지정), “계정 및 보안”에서 {{name}} 계정을 연결하고 해제할 수 있는지 확인하세요.',
     testsProvider:
-      '로그인 흐름 테스트를 추가하고 lint, typecheck, test and build를 실행하세요. 데이터베이스 마이그레이션은 필요 없습니다.',
+      '로그인 흐름 테스트를 추가하고 lint, typecheck, test, build를 실행하세요. 데이터베이스 마이그레이션은 필요 없습니다.',
     configIntro: '설정 예시:',
     config: {
       noImplicitLinking:
@@ -389,7 +389,7 @@ const koKR: LocaleResource<typeof enUS> = {
       signIn:
         '로그인 페이지에서는 로그인 응답이 twoFactorRedirect이면 코드를 입력받고 twoFactor.verifyTotp로 완료하세요. 백업 코드는 twoFactor.verifyBackupCode를 사용합니다.',
       tests:
-        '“계정 및 보안”에 “2단계 인증” 항목이 표시되는지 확인하세요. 마이그레이션 테스트와 로그인 흐름 테스트를 추가하고 lint, typecheck, test and build를 실행하세요.',
+        '“계정 및 보안”에 “2단계 인증” 항목이 표시되는지 확인하세요. 마이그레이션 테스트와 로그인 흐름 테스트를 추가하고 lint, typecheck, test, build를 실행하세요.',
     },
     passkey: {
       intro:
@@ -401,7 +401,7 @@ const koKR: LocaleResource<typeof enUS> = {
         '“계정 및 보안”에 “패스키” 항목을 추가해(페이지를 확장하거나 authentication({ accountSecurityComponentLoader })로 교체) 사용자가 패스키를 추가하고 이름을 바꾸고 삭제할 수 있게 하세요.',
       signIn: '로그인 페이지에 “패스키로 로그인”을 추가하세요(signIn.passkey).',
       tests:
-        '“계정 및 보안”에 “패스키” 항목이, 로그인 페이지에 패스키 버튼이 표시되는지 확인하세요. 마이그레이션 테스트를 추가하고 lint, typecheck, test and build를 실행하세요.',
+        '“계정 및 보안”에 “패스키” 항목이, 로그인 페이지에 패스키 버튼이 표시되는지 확인하세요. 마이그레이션 테스트를 추가하고 lint, typecheck, test, build를 실행하세요.',
     },
     doneMethod:
       '작업이 끝나면 변경한 파일과 배포할 때 주의할 점을 알려 주세요.',
@@ -497,7 +497,7 @@ const koKR: LocaleResource<typeof enUS> = {
       lastUsed: '마지막 사용: {{date}}',
       signOut: '로그아웃',
       signedOut: '기기에서 로그아웃했습니다',
-      note: '/device에서 승인한 명령줄 도구도 여기에 표시됩니다. 도구를 로그아웃하면 해당 로그인이 취소됩니다. API 키는 표시되지 않습니다.',
+      note: '/device에서 승인한 명령줄 도구도 여기에 표시됩니다. 도구에서 로그아웃하면 해당 로그인이 취소됩니다. API 키는 표시되지 않습니다.',
     },
     linked: {
       title: '연결된 계정',

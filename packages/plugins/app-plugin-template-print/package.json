@@ -22,16 +22,16 @@
     "description": {
       "en-US": "Server-side DOCX rendering and template inspection for NocoBase plugins.",
       "zh-CN": "为服务端插件提供 DOCX 模板渲染和检查服务。",
-      "zh-TW": "為 NocoBase 外掛提供伺服器端 DOCX 範本產生和檢查服務。",
-      "ja-JP": "NocoBase プラグイン向けに、サーバー側で DOCX テンプレートの出力と検査を行います。",
-      "ko-KR": "NocoBase 플러그인을 위해 서버에서 DOCX 템플릿을 렌더링하고 검사합니다.",
-      "ru-RU": "Формирование документов DOCX на сервере и проверка шаблонов для плагинов NocoBase.",
-      "de-DE": "Serverseitige DOCX-Ausgabe und Vorlagenprüfung für NocoBase-Plugins.",
+      "zh-TW": "為 NocoBase 外掛提供伺服器端 DOCX 文件產生和範本檢查功能",
+      "ja-JP": "NocoBase プラグイン向けのサーバー側 DOCX 文書生成とテンプレート検査",
+      "ko-KR": "NocoBase 플러그인용 서버 측 DOCX 문서 생성 및 템플릿 검사",
+      "ru-RU": "Формирование документов DOCX на сервере и проверка шаблонов для плагинов NocoBase",
+      "de-DE": "Serverseitige DOCX-Ausgabe und Vorlagenprüfung für NocoBase-Plugins",
       "es-ES": "Generación de DOCX en el servidor y revisión de plantillas para plugins de NocoBase.",
       "fr-FR": "Génération de DOCX côté serveur et vérification des modèles pour les plugins NocoBase.",
       "pt-BR": "Geração de DOCX no servidor e verificação de modelos para plugins do NocoBase.",
-      "id-ID": "Pembuatan DOCX di server dan pemeriksaan templat untuk plugin NocoBase.",
-      "vi-VN": "Tạo DOCX phía máy chủ và kiểm tra mẫu cho plugin NocoBase."
+      "id-ID": "Pembuatan DOCX di server dan pemeriksaan templat untuk plugin NocoBase",
+      "vi-VN": "Tạo DOCX phía máy chủ và kiểm tra mẫu cho plugin NocoBase"
     }
   },
   "type": "module",

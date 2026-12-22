@@ -724,7 +724,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     rendered: 'Renderizado',
     raw: 'Cru',
     platform:
-      'Regras e tarefas da plataforma · sobre caracteres {{size}} (Inglês)',
+      'Regras da plataforma e tarefa · cerca de {{size}} caracteres (em inglês)',
     platformNote:
       'As regras da plataforma são enviadas em inglês; o Agent ainda responde no seu idioma.',
     agentPrompt: 'Solicitação do agente (escrita por você)',
@@ -969,7 +969,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     viewBrief: 'Ver prompt completo',
     briefTitle: 'Solicitação completa',
     briefDescription:
-      'O que o Agent foi informado quando esta execução foi reivindicada pela última vez.',
+      'Instruções recebidas pelo agente na última vez que esta execução foi assumida.',
     briefOf: 'Tentativa {{attempt}}, reivindicada {{time}}',
     briefUnavailable:
       'Nenhum prompt completo está disponível para esta execução.',
@@ -1074,7 +1074,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     toolNetwork:
       'A ferramenta de codificação não conseguiu acessar seu serviço.',
     toolProcess: 'A ferramenta de codificação foi encerrada inesperadamente.',
-    contextOverflow: 'A conversa tornou-se demasiado longa para o modelo.',
+    contextOverflow: 'A conversa excede o limite de contexto do modelo.',
     delegatedQueueTimeout: 'Tempo limite da fila de delegação; retirado',
     queuedExpired: 'Nenhum ambiente de execução demorou a ser executado.',
     modelUnavailable: 'O modelo do Agent não está disponível.',
@@ -1129,8 +1129,8 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Um Agent na cota ainda pode ser selecionado. O trabalho ficará na fila com o prazo de espera existente.',
       partial: 'Executa em {{available}} · {{blocked}} na cota',
       workspaceSize: 'Tamanho do espaço de trabalho: {{value}}',
-      providers_one: 'Provedor {{count}} na cota',
-      providers_other: 'Provedores {{count}} na cota',
+      providers_one: '{{count}} provedor com a cota esgotada',
+      providers_other: '{{count}} provedores com a cota esgotada',
       models_one: '{{count}} modelo na cota',
       models_other: '{{count}} modelos na cota',
       models_many: '{{count}} modelos na cota',
@@ -1180,7 +1180,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       noUsage: 'Ainda não há dados de cota',
       hint: 'Uma marca some sozinha no horário de reinicialização conhecido ou quando a ferramenta volta a informar cota disponível. Limpe-a manualmente somente depois de confirmar que a cota foi restaurada. Somente o proprietário e os administradores do ambiente de execução podem limpar as marcas.',
       marks_many: 'Marcas de cota {{count}}',
-      providers_many: 'Provedores {{count}} na cota',
+      providers_many: '{{count}} provedores com a cota esgotada',
       ceilingSaved: '{{tool}} pausará novas execuções em {{value}}% de uso',
       ceilingRemoved: '{{tool}} não pausa mais novas execuções pelo uso',
     },
@@ -2260,7 +2260,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     models: {
       title: 'Modelos',
       description:
-        'Verifique os modelos que este serviço oferece e diga para que serve cada um: modelos de chat respondem a Agents, incorporação de texto de índice de modelos para pesquisa, reclassificação de modelos ordenam resultados de pesquisa. Um modelo de incorporação pode solicitar vetores de um tamanho.',
+        'Selecione os modelos que este serviço oferece e indique para que serve cada um. Os modelos de chat geram as respostas dos agentes, os de embeddings indexam texto para a pesquisa e os de reclassificação ordenam os resultados. Para os de embeddings, talvez seja preciso informar a dimensão dos vetores.',
       fetching: 'Buscando os modelos do provedor…',
       fetchFailed: 'O provedor não listou seus modelos: {{message}}',
       fetch: 'Buscar modelos',
@@ -2375,7 +2375,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       subscription: 'Assinatura (não cobrada)',
       subscriptionTag: 'Assinatura',
       subscriptionHint:
-        'Pago por plano mensal: suas execuções não custam nada nos relatórios.',
+        'Coberto por plano mensal: suas execuções aparecem sem custo nos relatórios.',
       subscribed: '{{tool}} é cobrado por assinatura.',
       unsubscribed: '{{tool}} é faturado pelos seus preços.',
       seen: 'Modelos vistos em execuções',
@@ -2413,7 +2413,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     emptyReadOnly: 'Peça a um administrador para adicionar uma habilidade.',
     content: 'SKILL.md',
     contentHint:
-      'O nome do front issue é o nome da pasta da habilidade: alterá-lo renomeia a habilidade. A descrição informa aos Agents quando lê-la.',
+      'O campo “name” do cabeçalho YAML (front matter) é o nome da pasta da habilidade: alterá-lo também renomeia a habilidade. O campo “description” informa aos agentes quando lê-la.',
     contentTooLarge: 'SKILL.md é maior que {{max}}.',
     emptyContent: 'Esta habilidade ainda não tem conteúdo.',
     created: 'Habilidade criada "{{name}}"',
@@ -2552,7 +2552,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       restore: 'Restaurar',
       restoreTitle: 'Restaurar versão {{version}}?',
       restoreDescription:
-        'É salvo novamente como a versão mais recente; os Agents obtêm-no na próxima execução. Nada se perde: a versão atual fica no histórico.',
+        'A versão é salva novamente como a mais recente. Os agentes a recebem na próxima execução. A versão atual continua no histórico.',
       restored: 'Versão {{version}} restaurada como versão {{current}}.',
       binaryFile: '[binário · {{size}} · {{hash}}]',
       executableFile: '[executável]',
@@ -2603,7 +2603,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       missingFeatures: 'Nenhum ambiente de execução suporta {{features}}',
       secretsNotAllowed:
         'Precisa de um ambiente de execução de equipe: {{variables}} é apenas para ambientes de execução de equipe',
-      sameWorkActive: 'Depois da execução já nele',
+      sameWorkActive:
+        'Aguardando o fim da execução em andamento para a mesma tarefa',
       concurrencyFull: 'Simultaneidade completa ({{active}}/{{limit}})',
       runnersBusy: 'Os ambientes de execução compatíveis estão cheios',
       toolSlotsFull: 'Slots {{tool}} cheios ({{used}}/{{limit}})',
@@ -2627,7 +2628,7 @@ const ptBR: LocaleResource<typeof enUS> = {
             description:
               'Altere as configurações, habilidades e variáveis de um Agent, arquive, restaure e exclua, e edite habilidades. Um Agent não recebe nenhuma capacidade além da do próprio editor',
             related:
-              'Agents de mudança e habilidades (Agents que eles possuem e habilidades que eles criaram)',
+              'Alterar agentes e habilidades (agentes que a pessoa possui e habilidades que ela criou)',
             relatedLabel: 'Agentes que possuo e habilidades que criei',
             relatedHint:
               'Agentes dos quais sou proprietário e habilidades que criei',
@@ -2688,7 +2689,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agentes',
         description:
-          'Veja Agents, habilidades e execuções; altere Agents e habilidades, cancele e tente novamente.',
+          'Ver agentes, habilidades e execuções, alterar agentes e habilidades e cancelar ou repetir execuções.',
       },
       runners: {
         title: 'Ambientes de execução',

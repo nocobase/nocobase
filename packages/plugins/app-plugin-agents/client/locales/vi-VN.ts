@@ -697,7 +697,7 @@ const viVN: LocaleResource<typeof enUS> = {
     rendered: 'Kết xuất',
     raw: 'Nguyên',
     platform:
-      'Các quy tắc và nhiệm vụ của nền tảng · về các ký tự {{size}} (tiếng Anh)',
+      'Quy tắc nền tảng và công việc · khoảng {{size}} ký tự (tiếng Anh)',
     platformNote:
       'Quy tắc nền tảng được gửi bằng tiếng Anh; Agent vẫn trả lời bằng ngôn ngữ của bạn.',
     agentPrompt: 'Lời nhắc của tác nhân (do bạn viết)',
@@ -939,7 +939,7 @@ const viVN: LocaleResource<typeof enUS> = {
     viewBrief: 'Xem toàn bộ lời nhắc',
     briefTitle: 'Lời nhắc đầy đủ',
     briefDescription:
-      'Những gì Agent đã được thông báo khi lần chạy này được yêu cầu lần cuối.',
+      'Chỉ dẫn mà tác nhân nhận được trong lần gần nhất lần chạy này được tiếp nhận.',
     briefOf: 'Thử {{attempt}}, đã xác nhận {{time}}',
     briefUnavailable: 'Không có lời nhắc đầy đủ cho lần chạy này.',
     processDataCleared:
@@ -1030,7 +1030,8 @@ const viVN: LocaleResource<typeof enUS> = {
     toolRateLimit: 'Công cụ mã hóa bị giới hạn tốc độ.',
     toolNetwork: 'Công cụ mã hóa không thể tiếp cận dịch vụ của nó.',
     toolProcess: 'Công cụ mã hóa thoát bất ngờ.',
-    contextOverflow: 'Cuộc trò chuyện kéo dài quá lâu đối với mô hình.',
+    contextOverflow:
+      'Nội dung cuộc trò chuyện vượt quá giới hạn ngữ cảnh của mô hình.',
     delegatedQueueTimeout: 'Hết thời gian xếp hàng đại biểu; rút tiền',
     queuedExpired: 'Không có môi trường chạy nào được thực hiện kịp thời.',
     modelUnavailable: 'Không có mô hình của Agent.',
@@ -1083,8 +1084,8 @@ const viVN: LocaleResource<typeof enUS> = {
         'Một Agent đạt hạn ngạch vẫn có thể được chọn. Công việc sẽ xếp hàng với thời hạn chờ đợi hiện có.',
       partial: 'Chạy trên {{available}} · {{blocked}} theo hạn ngạch',
       workspaceSize: 'Kích thước không gian làm việc: {{value}}',
-      providers_one: 'Nhà cung cấp {{count}} đạt hạn ngạch',
-      providers_other: 'Nhà cung cấp {{count}} theo hạn ngạch',
+      providers_one: '{{count}} nhà cung cấp đã hết hạn ngạch',
+      providers_other: '{{count}} nhà cung cấp đã hết hạn ngạch',
       models_one: '{{count}} mô hình hết hạn ngạch',
       models_other: '{{count}} mô hình hết hạn ngạch',
       percent: '{{percent}}%',
@@ -2182,7 +2183,7 @@ const viVN: LocaleResource<typeof enUS> = {
     models: {
       title: 'Mô hình',
       description:
-        'Kiểm tra các mô hình mà dịch vụ này cung cấp và cho biết mỗi mô hình dùng để làm gì: mô hình trò chuyện trả lời Agents, mô hình nhúng văn bản chỉ mục cho tìm kiếm, sắp xếp lại mô hình theo thứ tự kết quả tìm kiếm. Một mô hình nhúng có thể yêu cầu các vectơ có kích thước.',
+        'Chọn các mô hình mà dịch vụ này cung cấp và cho biết mỗi mô hình dùng để làm gì: mô hình trò chuyện tạo câu trả lời của tác nhân, mô hình embedding lập chỉ mục văn bản để tìm kiếm, mô hình xếp hạng lại sắp xếp kết quả tìm kiếm. Với mô hình embedding, có thể cần nhập số chiều của vectơ.',
       fetching: 'Đang tìm nạp mô hình của nhà cung cấp…',
       fetchFailed:
         'Nhà cung cấp sẽ không liệt kê các model của mình: {{message}}',
@@ -2332,7 +2333,7 @@ const viVN: LocaleResource<typeof enUS> = {
     emptyReadOnly: 'Yêu cầu quản trị viên thêm một kỹ năng.',
     content: 'SKILL.md',
     contentHint:
-      'Tên của vấn đề phía trước là tên thư mục của kỹ năng: thay đổi nó sẽ đổi tên kỹ năng. Mô tả cho các Agents biết khi nào nên đọc nó.',
+      'Trường “name” trong phần đầu YAML (front matter) là tên thư mục của kỹ năng: đổi trường này sẽ đổi tên kỹ năng. Trường “description” cho tác nhân biết khi nào nên đọc kỹ năng.',
     contentTooLarge: 'SKILL.md lớn hơn {{max}}.',
     emptyContent: 'Kỹ năng này chưa có nội dung.',
     created: 'Tạo ra kỹ năng "{{name}}"',
@@ -2522,7 +2523,7 @@ const viVN: LocaleResource<typeof enUS> = {
       missingFeatures: 'Không có môi trường chạy hỗ trợ {{features}}',
       secretsNotAllowed:
         'Cần môi trường chạy nhóm: {{variables}} chỉ dành cho môi trường chạy nhóm',
-      sameWorkActive: 'Sau khi chạy xong rồi',
+      sameWorkActive: 'Đang chờ lần chạy hiện tại của cùng công việc kết thúc',
       concurrencyFull: 'Đồng thời đầy đủ ({{active}}/{{limit}})',
       runnersBusy: 'Các vận động viên tương thích đã đầy',
       toolSlotsFull: 'Khe cắm {{tool}} đã đầy ({{used}}/{{limit}})',
@@ -2546,7 +2547,7 @@ const viVN: LocaleResource<typeof enUS> = {
             description:
               'Thay đổi cài đặt, kỹ năng và biến của Agent, lưu trữ, khôi phục và xóa nó cũng như chỉnh sửa kỹ năng. Một Agent không được cấp khả năng nào ngoài khả năng của người biên tập',
             related:
-              'Thay đổi Agents và kỹ năng (Agents họ sở hữu và kỹ năng họ tạo ra)',
+              'Thay đổi tác nhân và kỹ năng (tác nhân họ sở hữu và kỹ năng họ tạo)',
             relatedLabel: 'Đại lý tôi sở hữu và kỹ năng tôi tạo',
             relatedHint:
               'Đại lý mà tôi là chủ sở hữu và các kỹ năng tôi đã tạo',
@@ -2604,7 +2605,7 @@ const viVN: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Tác nhân',
         description:
-          'Xem các Agents, kỹ năng và cách chạy; thay đổi Agents và kỹ năng, hủy và thử lại.',
+          'Xem tác nhân, kỹ năng và lần chạy; thay đổi tác nhân và kỹ năng, hủy và chạy lại các lần chạy.',
       },
       runners: {
         title: 'Môi trường chạy',

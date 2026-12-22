@@ -33,7 +33,7 @@ const esES: LocaleResource<typeof enUS> = {
             description:
               'Cambiar la configuración, habilidades y variables de un Agent, archivarlo, restaurarlo y eliminarlo, y editar habilidades. Un Agent no tiene ninguna capacidad más allá de la del editor.',
             related:
-              'Cambiar agentes y habilidades (agentes propios y habilidades creadas por ellos)',
+              'Gestionar los agentes que posee el usuario y las habilidades que ha creado',
             relatedLabel: 'Agentes que poseo y habilidades que creé',
             relatedHint:
               'Agentes de los que soy propietario y habilidades que creé',

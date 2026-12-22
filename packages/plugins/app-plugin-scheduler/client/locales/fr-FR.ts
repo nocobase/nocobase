@@ -212,7 +212,18 @@ const frFR: SchedulerResource = {
     timed_out: 'Délai dépassé',
     triggered: 'Déclenchée (ancien enregistrement)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED:
+      'Vous n’êtes pas autorisé à consulter les planifications.',
+    SCHEDULE_MANAGE_REQUIRED:
+      'Vous n’êtes pas autorisé à gérer les planifications.',
+    SCHEDULE_NOT_FOUND: 'La tâche est introuvable.',
+    OCCURRENCE_NOT_FOUND: 'L’exécution est introuvable.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'La configuration de cette application ne peut pas être modifiée pendant son fonctionnement.',
+  },
   reason: {
+    paused: 'Ignorée : la tâche était en pause',
     overlap: 'Ignorée : l’exécution précédente était encore en cours',
     'lease-expired':
       'Interrompue : son instance a cessé de répondre et une autre a pris le relais',
@@ -338,7 +349,7 @@ const frFR: SchedulerResource = {
     },
   },
   every: {
-    milliseconds_one: 'Toutes les {{count}} milliseconde',
+    milliseconds_one: 'Intervalle de {{count}} ms',
     milliseconds_other: 'Toutes les {{count}} millisecondes',
     milliseconds_many: 'Toutes les {{count}} millisecondes',
     seconds_one: 'Toutes les secondes',

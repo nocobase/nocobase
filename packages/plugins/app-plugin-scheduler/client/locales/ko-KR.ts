@@ -62,7 +62,7 @@ const koKR: SchedulerResource = {
       attention: '확인 필요',
       inactive: '코드에서 삭제됨',
     },
-    search: '이름, scope, 작업 이름으로 검색',
+    search: '이름, 범위, 작업 이름으로 검색',
     columns: {
       task: '예약 작업 및 범위',
       rule: '실행 규칙',
@@ -96,7 +96,7 @@ const koKR: SchedulerResource = {
     pause: {
       title: '“{{title}}” 작업을 일시 중지하시겠습니까?',
       description:
-        '다시 재개할 때까지 일정에 따라 실행되지 않습니다. 이미 시작된 실행은 계속 진행됩니다. 애플리케이션을 다시 시작하거나 배포해도 일시 중지 상태가 유지됩니다.',
+        '재개할 때까지 일정에 따라 실행되지 않습니다. 이미 시작된 실행은 계속 진행됩니다. 애플리케이션을 다시 시작하거나 배포해도 일시 중지 상태가 유지됩니다.',
       confirm: '일시 중지',
     },
     run: {
@@ -125,7 +125,7 @@ const koKR: SchedulerResource = {
       operationDisabled: '작업의 코드에서 이 동작을 허용하지 않습니다.',
       notRetryable: '실패했거나 중단된 실행만 다시 실행할 수 있습니다.',
       inactive: '이 작업은 더 이상 코드에 등록되어 있지 않습니다.',
-      unavailable: '지금은 이 인스턴스에서 작업을 실행할 수 없습니다.',
+      unavailable: '현재 이 인스턴스에서 작업 실행기를 사용할 수 없습니다.',
     },
   },
   detail: {
@@ -137,7 +137,7 @@ const koKR: SchedulerResource = {
       '코드에 더 이상 등록되어 있지 않아 실행되지 않습니다. 실행 기록은 그대로 보관됩니다.',
     facts: '실행 규칙 및 정보',
     syncedFromCode: '시작할 때 코드에서 동기화됩니다',
-    scope: 'Scope / 작업 이름',
+    scope: '범위 / 작업 이름',
     rule: '실행 규칙',
     timezone: '시간대',
     backend: '백엔드',
@@ -155,8 +155,9 @@ const koKR: SchedulerResource = {
     noUpcoming:
       '예정된 실행이 없습니다. 작업이 일시 중지되었거나 코드에 등록되어 있지 않습니다.',
     runs: '이 작업의 실행 기록',
-    runsHint: '실행을 열면 진행 과정과 민감 정보를 가린 요약을 볼 수 있습니다.',
-    noRuns: '조건에 맞는 실행이 없습니다',
+    runsHint:
+      '실행 항목을 선택하면 진행 과정과 민감 정보를 가린 요약을 볼 수 있습니다.',
+    noRuns: '조건에 맞는 실행 기록이 없습니다',
   },
   runs: {
     task: '작업',
@@ -184,12 +185,12 @@ const koKR: SchedulerResource = {
     },
     details: '세부 정보',
     detailsOf: '“{{title}}” 실행 세부 정보({{time}})',
-    noRuns: '조건에 맞는 실행이 없습니다',
+    noRuns: '조건에 맞는 실행 기록이 없습니다',
     kept_one: '실행 기록은 {{count}}일 동안 보관됩니다',
     kept_other: '실행 기록은 {{count}}일 동안 보관됩니다',
   },
   trigger: {
-    scheduled: '일정에 따라 실행',
+    scheduled: '예약 실행',
     manual: '수동',
     manualBy: '수동 · 사용자: {{user}}',
   },
@@ -205,7 +206,16 @@ const koKR: SchedulerResource = {
     timed_out: '시간 초과',
     triggered: '시작됨(이전 형식의 기록)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED: '예약 작업을 볼 권한이 없습니다.',
+    SCHEDULE_MANAGE_REQUIRED: '예약 작업을 관리할 권한이 없습니다.',
+    SCHEDULE_NOT_FOUND: '작업을 찾을 수 없습니다.',
+    OCCURRENCE_NOT_FOUND: '실행 기록을 찾을 수 없습니다.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      '이 애플리케이션은 실행 중에 설정을 변경할 수 없습니다.',
+  },
   reason: {
+    paused: '일시 중지된 작업이라 건너뛰었습니다',
     overlap: '이전 실행이 끝나지 않아 건너뛰었습니다',
     'lease-expired':
       '인스턴스가 응답하지 않아 중단되었고 다른 인스턴스가 이어받았습니다',
@@ -244,7 +254,7 @@ const koKR: SchedulerResource = {
       unverified: '공유 백엔드 · 확인 안 됨',
       single: '단일 인스턴스 전용',
       configuration: 'Jobs 설정',
-      builtIn: 'memory(기본 제공 기본값)',
+      builtIn: 'memory(내장 기본값)',
       adapter: '어댑터',
       multiInstance: '여러 인스턴스 실행',
       supported: '지원(공유 큐, 각 실행은 한 인스턴스에서 처리)',
@@ -256,7 +266,7 @@ const koKR: SchedulerResource = {
       clusterNote:
         '실행 규칙과 수동 실행은 모든 인스턴스가 공유하며, 각 실행은 그중 한 곳에서 처리됩니다.',
       memoryNote:
-        'memory 모드는 개발 환경이나 단일 인스턴스 배포에 적합합니다. 여러 인스턴스로 실행하려면 `@nocobase/app-plugin-jobs-redis`를 설치하고 `config.yml`에서 백엔드를 바꾸세요:',
+        'memory 모드는 개발 환경이나 단일 인스턴스 배포에 적합합니다. 여러 인스턴스로 실행하려면 `@nocobase/app-plugin-jobs-redis`를 설치하고 `config.yml`에서 백엔드를 바꾸세요.',
     },
     queues: {
       title: '큐 상태',
@@ -277,9 +287,9 @@ const koKR: SchedulerResource = {
       days_other: '{{count}}일',
       custom: '일수',
       maxLabel: '작업별 최대 보관 건수',
-      maxHint: '100–50,000건. 보관 기간 내의 실패한 실행을 우선 보관합니다.',
+      maxHint: '100~50,000건. 보관 기간 내의 실패한 실행을 우선 보관합니다.',
       invalid:
-        '보관 기간은 1–3,650일, 작업별 건수는 100–50,000건 범위의 정수로 입력해 주세요.',
+        '보관 기간은 1~3,650일, 작업별 건수는 100~50,000건 범위의 정수로 입력해 주세요.',
       save: '저장',
       saved: '기록 보관 설정을 저장했습니다',
       saveFailed: '기록 보관 설정을 저장하지 못했습니다.',
@@ -317,7 +327,7 @@ const koKR: SchedulerResource = {
       idempotent:
         '드물게 같은 실행이 두 번 일어날 수 있으므로, 애플리케이션 외부에 영향을 주는 작업은 두 번 실행되어도 문제가 없도록(멱등하게) 만드세요.',
       autoPrune:
-        '설정은 더 이상 로드되지 않는 플러그인의 작업을 자동으로 보관 처리합니다: {{value}}({{source}}).',
+        '설정은 더 이상 로드되지 않는 플러그인의 작업을 자동으로 보관할지 결정합니다: {{value}}({{source}}).',
       on: '켜짐',
       off: '꺼짐',
     },

@@ -51,7 +51,7 @@ const koKR: TableViewsResource = {
     drawer: {
       title: '표 설정',
       description:
-        '나에게만 적용됩니다. 변경 사항은 즉시 적용되고 자동으로 저장됩니다.',
+        '내 화면에만 적용됩니다. 변경 사항은 즉시 반영되고 자동으로 저장됩니다.',
       saving: '저장 중…',
       saved: '저장했습니다',
       tabs: {
@@ -68,7 +68,7 @@ const koKR: TableViewsResource = {
       drag: '끌거나 화살표 키를 눌러 “{{name}}” 순서 바꾸기',
       freeze: '앞쪽 열 고정',
       freezeNone: '없음',
-      freezeCount_one: '처음 {{count}}개 열',
+      freezeCount_one: '앞쪽 {{count}}개 열',
       freezeCount_other: '앞쪽 {{count}}개 열',
       widthHint:
         '표 머리글에서 열 경계를 끌면 너비를 바꿀 수 있고, 두 번 클릭하면 내용에 맞게 조정됩니다.',
@@ -89,9 +89,9 @@ const koKR: TableViewsResource = {
       days: '일수',
       density: '행 높이',
       densities: {
-        compact: '좁게',
+        compact: '낮게',
         standard: '보통',
-        comfortable: '넓게',
+        comfortable: '높게',
       },
       pageSize: '페이지당 행 수',
       reset: '기본값 복원',
@@ -104,7 +104,8 @@ const koKR: TableViewsResource = {
         '개인 설정이 없는 사용자에게는 이 열, 정렬, 기본 필터, 표시 방식이 적용됩니다. 이미 개인 설정이 있는 사용자에게는 영향이 없습니다.',
       publishConfirm: '기본값으로 설정',
       restoreOwnDefault: '표의 원래 기본값 복원',
-      restoreTitle: '모든 사용자의 표 설정을 원래 기본값으로 복원하시겠습니까?',
+      restoreTitle:
+        '모든 사용자의 기본값을 표의 원래 기본값으로 복원하시겠습니까?',
       restoreDescription:
         '개인 설정이 없는 사용자에게는 애플리케이션에 정의된 원래 표가 표시됩니다. 개인 설정이 있는 사용자에게는 영향이 없습니다.',
       restoreConfirm: '복원',

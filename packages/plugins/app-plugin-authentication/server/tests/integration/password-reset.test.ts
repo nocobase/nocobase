@@ -503,7 +503,7 @@ describe('password reset policy', () => {
     expect(send.mock.calls[0]![0].subject).toContain('メールアドレスの確認');
     await post('request-password-reset', { email }, 'ru-RU');
     await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
-    expect(send.mock.calls[1]![0].subject).toContain('Сброс пароля');
+    expect(send.mock.calls[1]![0].subject).toContain('сброс пароля');
   });
 
   it('does not exceed four custom callbacks when they ignore cancellation', async () => {

@@ -186,7 +186,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           propose: {
             title: '変更の提案',
             description:
-              '編集できる人の判断を仰ぐ変更案を出せます。エージェントに与えられるのはこの権限までです',
+              '編集できる人にレビューを求める変更案を提案できます。エージェントに与えられるのはこの権限までです。',
             related: '変更の提案（関連するスペース）',
             relatedLabel: '自分に関連するスペース',
             relatedHint:
@@ -361,13 +361,13 @@ const jaJP: LocaleResource<typeof enUS> = {
       propose: '提案',
       proposeNew: 'ファイルを提案',
       proposeNewHint:
-        'このナレッジを編集できる人が判断します。承認されると、ファイルが追加されます。',
+        'このナレッジを編集できる人がレビューします。承認されると、ファイルが追加されます。',
       proposeReplace: '差し替えを提案',
       proposeReplaceHint:
-        'このナレッジを編集できる人が判断します。承認されると、このファイルが「{{title}}」の次のバージョンになります。',
+        'このナレッジを編集できる人がレビューします。承認されると、このファイルが「{{title}}」の次のバージョンになります。',
       proposeReasonHint:
-        '判断する人に向けて、追加が必要な理由を書いてください。',
-      proposed: '提案しました。編集できる人が判断します。',
+        'レビュー担当者に向けて、追加が必要な理由を書いてください。',
+      proposed: '提案しました。編集できる人がレビューします。',
       preview: 'プレビュー',
       text: '抽出したテキスト',
       failed: 'テキストを抽出できませんでした：{{reason}}',
@@ -406,7 +406,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       archivedBadge: 'アーカイブ済み',
       pending: 'レビュー待ち：{{count}}件',
       back: 'すべてのドキュメント',
-      restricted: '制限あり：指定した人だけがアクセスできます',
+      restricted:
+        '制限あり：指定した人とスペースの管理者だけがアクセスできます',
     },
     doc: {
       permissions: 'アクセス権',
@@ -457,9 +458,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       propertiesHint:
         'エージェントやリンクで、このドキュメントの情報として使われます。',
       nothingToPreview: 'プレビューする内容はまだありません',
-      reasonPlaceholder: '変更が必要な理由（判断する人に伝わります）',
+      reasonPlaceholder: '変更が必要な理由（レビュー担当者に表示されます）',
       submitProposal: '提案を送信',
-      proposed: '提案しました。編集できる人が判断します。',
+      proposed: '提案しました。編集できる人がレビューします。',
       title: 'タイトル',
       slug: 'スラッグ',
       slugHint:
@@ -513,7 +514,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       emptyTitle: '「{{space}}」にドキュメントはまだありません',
       emptyEdit: '最初の記事を書くか、ファイルをアップロードして始めましょう。',
       emptyPropose:
-        'ファイルを提案すると、追加するかどうかを編集できる人が判断します。',
+        'ファイルを提案すると、編集できる人がレビューし、追加するかどうかを決めます。',
       emptyRead: 'ここにはまだ何もありません。',
       count_one: '{{count}}件のドキュメント',
       count_other: '{{count}}件のドキュメント',
@@ -551,7 +552,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       yours: '自分のアクセス権',
       actions: {
         read: 'ドキュメントの閲覧と検索',
-        propose: '変更の提案（編集できる人が判断）',
+        propose: '変更の提案（編集できる人がレビュー）',
         edit: 'ドキュメントの編集、整理、確認',
         manage: 'フォルダーと記事ごとのアクセス権の変更',
       },
@@ -572,12 +573,12 @@ const jaJP: LocaleResource<typeof enUS> = {
         entry: '「{{title}}」で{{subject}}に設定',
       },
       restrictedAt:
-        '「{{title}}」で制限されています。そこで指定した人だけがアクセスできます。',
+        '「{{title}}」で制限されています。そこで指定した人とスペースの管理者だけがアクセスできます。',
       viewOnly: 'アクセス権を変更できるのは、管理者だけです。',
       mine: '（自分）',
       howTitle: 'アクセス権の仕組み',
       agents:
-        '人に代わって動作するエージェントができるのは、閲覧と提案までです。編集や承認はできません。',
+        '人に代わって動作するエージェントができるのは閲覧と提案までです。編集も、提案の承認や却下もできません。',
       manage: 'ロールで変更',
     },
     permissions: {
@@ -663,7 +664,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       overview: '概要',
       changes: '変更内容',
       staleTitle: '提案後にドキュメントが変更されています',
-      decision: '判断',
+      decision: 'レビュー',
       commentLabel: 'コメント',
       pendingEntry: 'レビュー待ち · {{count}}',
       kinds: {
@@ -693,11 +694,16 @@ const jaJP: LocaleResource<typeof enUS> = {
       rejected: '却下しました',
       decided: '{{outcome}}（{{name}}）',
       open: '開く',
-      readOnly: 'この提案は、ナレッジを編集できる人が判断します。',
+      readOnly: 'この提案は、ナレッジを編集できる人がレビューします。',
     },
     breadcrumb: 'ドキュメントの場所',
   },
   errors: {
+    DOC_NOT_FOUND: 'ドキュメントが見つかりません。',
+    VERSION_NOT_FOUND: 'バージョンが見つかりません。',
+    PROPOSAL_NOT_FOUND: '提案が見つかりません。',
+    FILE_NOT_FOUND: 'ファイルが見つかりません。',
+    SPACE_NOT_FOUND: 'スペースが見つかりません。',
     KNOWLEDGE_PROPOSAL_PENDING:
       'このドキュメントへの以前の提案が、まだレビュー待ちです。結果が出てから提案してください。',
     KNOWLEDGE_PROPOSAL_REJECTED:
@@ -714,9 +720,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       'このドキュメントはアーカイブされています。先に復元してください。',
     KNOWLEDGE_DEPTH_EXCEEDED: 'ドキュメントの階層は4段階までです。',
     KNOWLEDGE_INVALID_MOVE:
-      'ドキュメントを、それ自体や下位のドキュメントの中に移動することはできません。',
+      'ドキュメント自身や下位のドキュメントの中には移動できません。',
     KNOWLEDGE_PROPOSAL_STALE: '提案の作成後にドキュメントが変更されました。',
-    KNOWLEDGE_PROPOSAL_DECIDED: 'この提案はすでに承認または却下されています。',
+    KNOWLEDGE_PROPOSAL_DECIDED: 'この提案はすでに処理されています。',
     INVALID_SLUG:
       'スラッグに使えるのは、半角の英小文字、数字、ハイフンだけです。',
     INVALID_TITLE: 'タイトルを200文字以内で入力してください。',
@@ -731,7 +737,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     INVALID_NOTE: '変更メモが長すぎます（500文字以内）。',
     INVALID_COMMENT: 'コメントが長すぎます（1,000文字以内）。',
     INVALID_CHUNKING:
-      '見出しの深さは1～3、長さは200～8,000文字で指定し、目標の長さは上限以下にしてください。',
+      '見出しレベルは1〜3、長さは200〜8,000文字で指定し、目安の長さは最大の長さ以下にしてください。',
     UNSUPPORTED_CONTENT_TYPE:
       'ファイルを読み取れませんでした。もう一度選択してやり直してください。',
     SEMANTIC_SEARCH_UNAVAILABLE:

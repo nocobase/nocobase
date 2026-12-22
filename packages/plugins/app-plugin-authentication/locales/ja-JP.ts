@@ -12,7 +12,7 @@ const jaJP: AuditLocaleResource = {
       resetPassword: 'パスワードを再設定',
       updateProfile: 'プロフィールを編集',
       createApiKey: 'API キーを作成',
-      revokeApiKey: 'API キーを失効',
+      revokeApiKey: 'API キーを失効させる',
       signInWithProvider: '外部アカウントでサインイン',
       requestPasswordReset: 'パスワードの再設定をリクエスト',
       changeEmail: 'メールアドレスを変更',

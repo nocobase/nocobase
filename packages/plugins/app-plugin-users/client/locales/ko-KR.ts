@@ -49,7 +49,7 @@ const koKR: LocaleResource<typeof enUS> = {
   listFeedback: {
     clear: '필터 지우기',
     loading: '불러오는 중',
-    refreshFailed: '새로 고치지 못했습니다. 이전 데이터를 표시합니다',
+    refreshFailed: '새로 고치지 못했습니다. 이전 데이터를 표시합니다.',
     retry: '다시 시도',
     retrying: '다시 시도 중…',
     signIn: '로그인',
@@ -90,7 +90,7 @@ const koKR: LocaleResource<typeof enUS> = {
     refresh: '새로 고침',
     resetPassword: '비밀번호 재설정',
     resetPasswordRetry:
-      '지난 요청이 완료되지 않았습니다. 확인을 누르면 같은 비밀번호를 다시 보냅니다.',
+      '이전 요청이 완료되지 않았습니다. 확인을 누르면 같은 비밀번호를 다시 보냅니다.',
     resetPasswordHint:
       '새 비밀번호를 설정하고 안전한 방법으로 사용자에게 알려 주세요. 현재 비밀번호는 더 이상 사용할 수 없습니다.',
     resetPasswordTitle: '“{{name}}” 사용자의 비밀번호를 재설정하시겠습니까?',
@@ -301,7 +301,7 @@ const koKR: LocaleResource<typeof enUS> = {
     empty: '조건이 없습니다. 조건을 추가해 포함할 사용자를 선택하세요.',
     addCondition: '조건 추가',
     anyCondition:
-      '조건 중 하나라도 맞는 사용자가 포함됩니다. 여러 조건에 맞아도 한 번만 계산합니다.',
+      '조건 중 하나라도 맞는 사용자가 포함됩니다. 여러 조건에 맞아도 중복 없이 한 번만 포함됩니다.',
     reorder: '“{{label}}” 순서 변경',
     remove: '“{{label}}” 제거',
     unknownType:
@@ -354,7 +354,7 @@ const koKR: LocaleResource<typeof enUS> = {
     title: '초대 수락',
     language: '언어',
     description: '{{inviter}} 님이 초대했습니다.',
-    summary: '다음에도 함께 참여합니다: {{items}}',
+    summary: '아래 항목에도 함께 참여합니다: {{items}}',
     loading: '초대를 불러오는 중…',
     email: '이메일',
     name: '이름',

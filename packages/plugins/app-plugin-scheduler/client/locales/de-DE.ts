@@ -214,7 +214,18 @@ const deDE: SchedulerResource = {
     timed_out: 'Zeitüberschreitung',
     triggered: 'Ausgelöst (älterer Eintrag)',
   },
+  errors: {
+    SCHEDULE_ACCESS_REQUIRED:
+      'Sie sind nicht berechtigt, Zeitpläne anzuzeigen.',
+    SCHEDULE_MANAGE_REQUIRED:
+      'Sie sind nicht berechtigt, Zeitpläne zu verwalten.',
+    SCHEDULE_NOT_FOUND: 'Die Aufgabe wurde nicht gefunden.',
+    OCCURRENCE_NOT_FOUND: 'Die Ausführung wurde nicht gefunden.',
+    SCHEDULER_CONFIG_READ_ONLY:
+      'Die Einstellungen dieser Anwendung können im laufenden Betrieb nicht geändert werden.',
+  },
   reason: {
+    paused: 'Übersprungen: Die Aufgabe war pausiert',
     overlap: 'Übersprungen: Die vorige Ausführung lief noch',
     'lease-expired':
       'Unterbrochen: Ihre Instanz reagierte nicht mehr und eine andere hat übernommen',
@@ -336,7 +347,7 @@ const deDE: SchedulerResource = {
     },
   },
   every: {
-    milliseconds_one: 'Alle {{count}} Millisekunden',
+    milliseconds_one: 'Intervall: {{count}} ms',
     milliseconds_other: 'Alle {{count}} Millisekunden',
     seconds_one: 'Jede Sekunde',
     seconds_other: 'Alle {{count}} Sekunden',

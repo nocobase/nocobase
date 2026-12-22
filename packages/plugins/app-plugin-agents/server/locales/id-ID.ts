@@ -31,7 +31,7 @@ const idID: LocaleResource<typeof enUS> = {
             description:
               'Mengubah pengaturan Agent, keterampilan dan variabel, mengarsipkan, memulihkan dan menghapusnya, dan mengedit keterampilan. Seorang Agent tidak diberikan kemampuan selain kemampuan editor',
             related:
-              'Agent perubahan dan keterampilan (Agent yang mereka miliki dan keterampilan yang mereka ciptakan)',
+              'Ubah agen dan skill (agen yang mereka miliki dan skill yang mereka buat)',
             relatedLabel:
               'Agen yang saya miliki dan keterampilan yang saya buat',
             relatedHint:
@@ -90,7 +90,7 @@ const idID: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agen',
         description:
-          'Lihat Agent, keterampilan, dan lari; ubah Agent dan keterampilan, batalkan dan coba lagi.',
+          'Lihat agen, skill, dan proses; ubah agen dan skill, batalkan dan jalankan ulang proses.',
       },
       runners: {
         title: 'Lingkungan runtime',

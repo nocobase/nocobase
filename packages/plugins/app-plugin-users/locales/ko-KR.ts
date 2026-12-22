@@ -13,7 +13,7 @@ const koKR: AuditLocaleResource = {
       enableUser: '사용자 활성화',
       replaceUserRoles: '지정한 범위에서 사용자 역할 변경',
       resetUserPassword: '사용자 비밀번호 재설정',
-      revokeUserSessions: '사용자를 모든 세션에서 로그아웃',
+      revokeUserSessions: '모든 세션에서 사용자 로그아웃',
     },
   },
 };

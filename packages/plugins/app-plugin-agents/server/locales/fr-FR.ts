@@ -34,7 +34,7 @@ const frFR: LocaleResource<typeof enUS> = {
             description:
               "Modifier les paramètres, les compétences et les variables d'un Agent, l'archiver, le restaurer et le supprimer, et modifier les compétences. Un Agent ne dispose d'aucune capacité autre que celle de l'éditeur.",
             related:
-              "Agents de changement et compétences (Agents qu'ils possèdent et compétences qu'ils ont créées)",
+              'Modifier les agents et les compétences (agents que la personne possède et compétences qu’elle a créées)',
             relatedLabel:
               "Agents que je possède et compétences que j'ai créées",
             relatedHint:
@@ -96,7 +96,7 @@ const frFR: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agents',
         description:
-          "Voir Agents, compétences et courses ; changer d'Agent et de compétence, annuler et réessayer les exécutions.",
+          'Voir les agents, les compétences et les exécutions ; modifier les agents et les compétences, annuler et relancer des exécutions.',
       },
       runners: {
         title: 'Environnements d’exécution',

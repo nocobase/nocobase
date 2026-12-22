@@ -6,7 +6,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   listFeedback: {
     clear: '絞り込みを解除',
     loading: '読み込み中',
-    refreshFailed: '再読み込みできませんでした。前回のデータを表示しています',
+    refreshFailed: '再読み込みできませんでした。前回のデータを表示しています。',
     retry: '再試行',
     retrying: '再試行中…',
     signIn: 'サインイン',
@@ -43,7 +43,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     justNow: 'たった今',
     back: 'ファイルストレージに戻る',
     emptyDisks:
-      'ディスクが設定されていません。`drive.disks`（ファイル `config.yml`）に追加し、再デプロイしてください。',
+      'ディスクが設定されていません。`config.yml` の `drive.disks` に追加し、再デプロイしてください。',
     tabs: { disks: 'ストレージ', usages: '利用機能' },
     hints: {
       title_one: '確認事項：{{count}}件',
@@ -109,10 +109,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       BUCKET_MISSING: 'bucket が未設定',
       REGION_MISSING: 'region が未設定',
       CREDENTIALS_MISSING: '認証情報が未設定',
-      REGION_INVALID: 'region は oss-<region> の形式で指定',
-      CREDENTIALS_INVALID: '認証情報の指定が正しくないか、2種類が混在している',
-      SETTINGS_INVALID: 'timeout または domain の値が正しくない',
-      NOT_LOADED: 'アプリケーションに読み込まれていない',
+      REGION_INVALID: 'region の形式が不正（oss-<region> 形式で指定）',
+      CREDENTIALS_INVALID: '認証情報の指定が不正、または2種類が混在',
+      SETTINGS_INVALID: 'timeout または domain の値が不正',
+      NOT_LOADED: 'アプリケーションに未読み込み',
     },
     sources: { code: 'コード', config: '設定ファイル', default: '既定値' },
     settings: {
@@ -170,7 +170,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       scope:
         '書き込み、読み取り、削除を行うのは `nocobase-check/` ディレクトリ内の一時ファイルだけで、業務のファイルには触れません。複数のインスタンスがある場合、確認するのはこのインスタンスだけです。',
       steps: {
-        write: '一時ファイルを書き込む',
+        write: '一時ファイルを書き込み',
         read: '読み取って内容を照合',
         url: 'ダウンロードリンクを作成',
         delete: '一時ファイルを削除',

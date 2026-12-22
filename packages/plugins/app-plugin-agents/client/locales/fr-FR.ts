@@ -733,7 +733,7 @@ const frFR: LocaleResource<typeof enUS> = {
     rendered: 'Rendu',
     raw: 'Brut',
     platform:
-      'Règles et tâches de la plateforme · à propos des caractères {{size}} (anglais)',
+      'Règles de la plateforme et tâche · environ {{size}} caractères (en anglais)',
     platformNote:
       "Les règles de la plateforme sont envoyées en anglais ; l'Agent répond toujours dans votre langue.",
     agentPrompt: "Invite de l'agent (écrite par vous)",
@@ -980,7 +980,7 @@ const frFR: LocaleResource<typeof enUS> = {
     viewBrief: "Afficher l'invite complète",
     briefTitle: 'Invite complète',
     briefDescription:
-      "Ce qu'on a dit à l'Agent lors de la dernière réclamation de ce run.",
+      'Les instructions reçues par l’agent lors de la dernière prise en charge de cette exécution.',
     briefOf: 'Tentative {{attempt}}, réclamation {{time}}',
     briefUnavailable:
       "Aucune invite complète n'est disponible pour cette exécution.",
@@ -1083,7 +1083,7 @@ const frFR: LocaleResource<typeof enUS> = {
     toolRateLimit: "L'outil de codage était limité en débit.",
     toolNetwork: "L'outil de codage n'a pas pu atteindre son service.",
     toolProcess: "L'outil de codage s'est arrêté de manière inattendue.",
-    contextOverflow: 'La conversation est devenue trop longue pour le modèle.',
+    contextOverflow: 'La conversation dépasse la limite de contexte du modèle.',
     delegatedQueueTimeout:
       "Expiration du délai d'attente de la file d'attente de délégation ; retiré",
     queuedExpired: 'Aucun runtime n’a pris le environnement d’exécution.',
@@ -1139,8 +1139,8 @@ const frFR: LocaleResource<typeof enUS> = {
         "Un Agent au quota peut toujours être sélectionné. Les travaux seront mis en file d'attente avec leur délai d'attente existant.",
       partial: 'Fonctionne sur {{available}} · {{blocked}} au quota',
       workspaceSize: "Taille de l'espace de travail : {{value}}",
-      providers_one: 'Fournisseur {{count}} au quota',
-      providers_other: 'Fournisseurs {{count}} au quota',
+      providers_one: '{{count}} fournisseur au quota épuisé',
+      providers_other: '{{count}} fournisseurs au quota épuisé',
       models_one: '{{count}} modèle au quota',
       models_other: '{{count}} modèles au quota',
       models_many: '{{count}} modèles au quota',
@@ -1190,7 +1190,7 @@ const frFR: LocaleResource<typeof enUS> = {
       noUsage: 'Aucune donnée de quota pour le moment',
       hint: 'Une marque s’efface d’elle-même à l’heure de réinitialisation connue, ou quand l’outil signale à nouveau du quota disponible. Ne l’effacez à la main qu’après avoir confirmé que le quota est rétabli. Seuls le propriétaire du runtime et les administrateurs peuvent effacer les marques.',
       marks_many: 'Quotas {{count}}',
-      providers_many: 'Fournisseurs {{count}} au quota',
+      providers_many: '{{count}} fournisseurs au quota épuisé',
       ceilingSaved:
         '{{tool}} suspend désormais les nouvelles exécutions à {{value}} % d’utilisation',
       ceilingRemoved:
@@ -2280,7 +2280,7 @@ const frFR: LocaleResource<typeof enUS> = {
     models: {
       title: 'Modèles',
       description:
-        "Vérifiez les modèles proposés par ce service et indiquez à quoi chacun sert : les modèles de chat répondent aux Agents, intègrent le texte d'index des modèles pour la recherche, reclassent les modèles dans l'ordre des résultats de recherche. Un modèle d'intégration peut demander des vecteurs d'une taille.",
+        'Sélectionnez les modèles proposés par ce service et indiquez à quoi sert chacun : les modèles de chat génèrent les réponses des agents, les modèles d’embedding indexent le texte pour la recherche et les modèles de reranking classent les résultats. Pour un modèle d’embedding, il peut être nécessaire d’indiquer la dimension des vecteurs.',
       fetching: 'Récupération des modèles du fournisseur…',
       fetchFailed: 'Le fournisseur ne liste pas ses modèles : {{message}}',
       fetch: 'Récupérer des modèles',
@@ -2434,7 +2434,7 @@ const frFR: LocaleResource<typeof enUS> = {
     emptyReadOnly: "Demandez à un administrateur d'ajouter une compétence.",
     content: 'SKILL.md',
     contentHint:
-      'Le nom du dossier est le nom du dossier de la compétence : le modifier renomme la compétence. La description indique aux Agents quand la lire.',
+      'Le champ « name » de l’en-tête YAML (front matter) est le nom du dossier de la compétence : le modifier renomme la compétence. Le champ « description » indique aux agents quand la lire.',
     contentTooLarge: 'SKILL.md est plus grand que {{max}}.',
     emptyContent: "Cette compétence n'a pas encore de contenu.",
     created: 'Compétence créée "{{name}}"',
@@ -2632,7 +2632,8 @@ const frFR: LocaleResource<typeof enUS> = {
         "Aucun moteur d'exécution ne prend en charge {{features}}",
       secretsNotAllowed:
         "Nécessite un environnement d'exécution en équipe : {{variables}} est uniquement destiné aux environnements d'exécution en équipe.",
-      sameWorkActive: 'Après la course, déjà dessus',
+      sameWorkActive:
+        'En attente de la fin de l’exécution en cours pour la même tâche',
       concurrencyFull: 'Accès simultané complet ({{active}}/{{limit}})',
       runnersBusy: 'Les environnements d’exécution compatibles sont pleins',
       toolSlotsFull: 'Emplacements {{tool}} pleins ({{used}}/{{limit}})',
@@ -2658,7 +2659,7 @@ const frFR: LocaleResource<typeof enUS> = {
             description:
               "Modifier les paramètres, les compétences et les variables d'un Agent, l'archiver, le restaurer et le supprimer, et modifier les compétences. Un Agent ne dispose d'aucune capacité autre que celle de l'éditeur.",
             related:
-              "Agents de changement et compétences (Agents qu'ils possèdent et compétences qu'ils ont créées)",
+              'Modifier les agents et les compétences (agents que la personne possède et compétences qu’elle a créées)',
             relatedLabel:
               "Agents que je possède et compétences que j'ai créées",
             relatedHint:
@@ -2720,7 +2721,7 @@ const frFR: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agents',
         description:
-          "Voir Agents, compétences et courses ; changer d'Agent et de compétence, annuler et réessayer les exécutions.",
+          'Voir les agents, les compétences et les exécutions ; modifier les agents et les compétences, annuler et relancer des exécutions.',
       },
       runners: {
         title: 'Environnements d’exécution',

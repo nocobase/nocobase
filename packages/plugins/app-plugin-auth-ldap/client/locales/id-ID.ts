@@ -92,7 +92,7 @@ const idID: AuthLdapResource = {
     test: {
       title: 'Uji koneksi',
       description:
-        'Terhubung dengan pengaturan di atas dan masuk dengan akun layanan. Masukkan nama pengguna untuk juga menemukan pengguna itu serta mencantumkan grupnya beserta set izin yang diberikan grup tersebut. Tidak ada kata sandi yang dikirim dan tidak ada yang masuk.',
+        'Terhubung dengan pengaturan di atas, menggunakan kredensial akun layanan jika sudah diatur. Masukkan nama pengguna untuk juga menemukan pengguna itu serta mencantumkan grupnya beserta set izin yang diberikan grup tersebut. Kata sandi pengguna itu tidak dikirim dan tidak ada yang masuk atas namanya.',
       username: 'Nama pengguna (opsional)',
       run: 'Uji',
       running: 'Menguji…',

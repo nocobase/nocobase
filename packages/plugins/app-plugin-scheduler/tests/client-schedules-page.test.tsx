@@ -9,6 +9,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import scheduler from '../client/index.js';
 import SchedulesPage from '../client/pages/schedules/index.js';
+import { errorText } from '../client/lib/error-text.js';
+import enUS from '../client/locales/en-US.js';
 import type {
   OccurrenceView,
   ScheduleListMeta,
@@ -436,5 +438,27 @@ describe('Schedules page', () => {
     expect(calls.mock.calls.some(([call]) => call.method !== 'GET')).toBe(
       false,
     );
+  });
+
+  it('explains a refused list in the reader’s words, never in the server’s', async () => {
+    await renderPage('/', false, () =>
+      Response.json(
+        {
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            message: 'Server text',
+            reason: 'SCHEDULE_ACCESS_REQUIRED',
+          },
+        },
+        { status: 403 },
+      ),
+    );
+    await waitFor(
+      () => hasText(enUS.errors.SCHEDULE_ACCESS_REQUIRED) || undefined,
+    );
+    expect(hasText('Server text')).toBe(false);
+    const unknown = Object.assign(new Error('Server text'), { reason: 'NEW' });
+    expect(errorText((key) => key, unknown)).toBeUndefined();
   });
 });

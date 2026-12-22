@@ -727,7 +727,7 @@ const esES: LocaleResource<typeof enUS> = {
     rendered: 'Renderizado',
     raw: 'Sin procesar',
     platform:
-      'Reglas y tareas de la plataforma · sobre caracteres {{size}} (inglés)',
+      'Reglas de la plataforma y tarea · unos {{size}} caracteres (en inglés)',
     platformNote:
       'Las reglas de la plataforma se envían en inglés; el Agent aún responde en su idioma.',
     agentPrompt: 'Aviso del agente (escrito por usted)',
@@ -814,7 +814,7 @@ const esES: LocaleResource<typeof enUS> = {
   scopeVariables: {
     title: 'Variables y secretos',
     description:
-      'Entregado a todos los agentes que trabajan aquí. Las variables más específicas (las del directorio de trabajo y luego las del Agent) las superan.',
+      'Se aplican a todos los agentes que trabajan aquí. Tienen prioridad las variables del directorio de trabajo y, por encima de estas, las del agente.',
   },
   scopes: { workdir: 'Directorio de trabajo' },
   subjects: { conversation: 'Conversación', consultation: 'Consulta' },
@@ -973,7 +973,7 @@ const esES: LocaleResource<typeof enUS> = {
     viewBrief: 'Ver aviso completo',
     briefTitle: 'Mensaje completo',
     briefDescription:
-      'Lo que se le dijo al Agent la última vez que se reclamó esta ejecución.',
+      'Las instrucciones que recibió el agente la última vez que se asumió esta ejecución.',
     briefOf: 'Intento {{attempt}}, reivindicado {{time}}',
     briefUnavailable:
       'No hay ningún mensaje completo disponible para esta ejecución.',
@@ -1078,7 +1078,7 @@ const esES: LocaleResource<typeof enUS> = {
       'La herramienta de codificación tenía una velocidad limitada.',
     toolNetwork: 'La herramienta de codificación no pudo alcanzar su servicio.',
     toolProcess: 'La herramienta de codificación se cerró inesperadamente.',
-    contextOverflow: 'La conversación se hizo demasiado larga para la modelo.',
+    contextOverflow: 'La conversación supera el límite de contexto del modelo.',
     delegatedQueueTimeout: 'Tiempo de espera de cola de delegación; retirado',
     queuedExpired: 'Ningún entorno de ejecución tomó la ejecución a tiempo.',
     modelUnavailable: 'El modelo del Agent no está disponible.',
@@ -1134,8 +1134,8 @@ const esES: LocaleResource<typeof enUS> = {
         'Aún se puede seleccionar un Agent con cuota. El trabajo se pondrá en cola con la fecha límite de espera existente.',
       partial: 'Se ejecuta en {{available}} · {{blocked}} en cuota',
       workspaceSize: 'Tamaño del espacio de trabajo: {{value}}',
-      providers_one: 'Proveedor {{count}} en cuota',
-      providers_other: 'Proveedores {{count}} en cuota',
+      providers_one: '{{count}} proveedor con la cuota agotada',
+      providers_other: '{{count}} proveedores con la cuota agotada',
       models_one: '{{count}} modelo sin cuota',
       models_other: '{{count}} modelos sin cuota',
       models_many: '{{count}} modelos sin cuota',
@@ -1185,7 +1185,7 @@ const esES: LocaleResource<typeof enUS> = {
       noUsage: 'Aún no hay datos de cuota',
       hint: 'Una marca se borra sola a la hora de reinicio conocida o cuando la herramienta vuelve a informar cuota disponible. Bórrela a mano solo después de confirmar que la cuota se ha restablecido. Sólo el propietario y los administradores del entorno de ejecución pueden borrar las marcas.',
       marks_many: 'Marcas de cuota {{count}}',
-      providers_many: 'Proveedores {{count}} en cuota',
+      providers_many: '{{count}} proveedores con la cuota agotada',
       ceilingSaved: '{{tool}} pausará nuevas ejecuciones al {{value}} % de uso',
       ceilingRemoved: '{{tool}} ya no pausa nuevas ejecuciones por uso',
     },
@@ -1247,12 +1247,12 @@ const esES: LocaleResource<typeof enUS> = {
     },
     title: 'Entornos de ejecución',
     description:
-      'Los entornos de ejecución que ejecutan los agentes y las herramientas de codificación que cada uno reportó.',
+      'Gestiona los entornos de ejecución de los agentes y consulta las herramientas de programación disponibles en cada uno.',
     add: 'Añadir entorno de ejecución',
     loadFailed: 'No se pudieron cargar los entornos de ejecución',
     emptyTitle: 'Aún no hay entornos de ejecución conectados',
     emptyDescription:
-      'Una vez que se conecta un entorno de ejecución, los Coding Agents ejecutan allí su trabajo con sus herramientas de codificación.',
+      'Cuando se conecta un entorno de ejecución, los Coding Agents trabajan allí con sus herramientas de programación.',
     noneConnected: 'No hay ningún entorno de ejecución conectado.',
     revokedList_one: '{{count}} revocó el entorno de ejecución',
     revokedList_other: '{{count}} revocó entornos de ejecución',
@@ -1842,7 +1842,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     agents: {
       personalOnly: 'Solo entornos de ejecución personales',
-      hint: 'Enumera los agentes habilitados y dice por qué uno no puede responderle ahora. Las respuestas se ejecutan en un entorno de ejecución: la primera respuesta espera a que uno la tome, generalmente unos segundos.',
+      hint: 'Muestra los agentes activados y explica por qué alguno no puede responderte ahora. Las respuestas se generan en un entorno de ejecución: la primera espera a que uno la tome, normalmente unos segundos.',
       chooseFor: 'Elige un Agent',
       empty: 'Ningún Agent puedes elegir',
       none: 'Ningún Agent',
@@ -2180,7 +2180,7 @@ const esES: LocaleResource<typeof enUS> = {
     title: 'Modelo de chat predeterminado',
     description:
       'Un chat que no indica modelo responde con él: un chat nuevo empieza con su Chat Agent, y las funciones de IA de la aplicación lo usan.',
-    none: 'Aún no hay ningún modelo de chat activado. Añada un servicio de modelos y active un modelo de chat: el primero se convierte en el predeterminado.',
+    none: 'Aún no hay ningún modelo de chat activado. Añade un servicio de modelos y activa un modelo de chat: el primero se convierte en el predeterminado.',
     saved: 'El modelo de chat predeterminado ahora es {{model}}.',
   },
   services: {
@@ -2220,7 +2220,7 @@ const esES: LocaleResource<typeof enUS> = {
       title: 'Aún no hay servicio de modelo',
       description:
         'Una vez que agregas un servicio de modelos, los Chat Agents pueden responder a través de él.',
-      readOnly: 'Pídale a un administrador que añada un servicio de modelos.',
+      readOnly: 'Pide a un administrador que añada un servicio de modelos.',
     },
     add: {
       open: 'Añadir servicio',
@@ -2273,7 +2273,7 @@ const esES: LocaleResource<typeof enUS> = {
     models: {
       title: 'Modelos',
       description:
-        'Verifique los modelos que ofrece este servicio y diga para qué sirve cada uno: modelos de chat que responden a los agentes, incrustación de texto de índice de modelos para búsqueda, modelos de reclasificación para ordenar resultados de búsqueda. Un modelo de incrustación puede solicitar vectores de un tamaño.',
+        'Selecciona los modelos que ofrece este servicio e indica para qué sirve cada uno. Los modelos de chat generan las respuestas de los agentes, los de embeddings indexan texto para la búsqueda y los de reordenación ordenan los resultados. Para los de embeddings, puede que tengas que indicar la dimensión de los vectores.',
       fetching: 'Obteniendo los modelos del proveedor…',
       fetchFailed: 'El proveedor no lista sus modelos: {{message}}',
       fetch: 'Obtener modelos',
@@ -2407,7 +2407,7 @@ const esES: LocaleResource<typeof enUS> = {
     attachments: 'Adjuntos',
     globalMount: 'Adjunto global',
     globalMountDescription:
-      'Guarda inmediatamente. Todas las ejecuciones futuras reciben esta habilidad.',
+      'Se guarda inmediatamente. Todas las ejecuciones futuras reciben esta habilidad.',
     mountSaved: 'Configuración de archivos adjuntos guardada.',
     mountRetry: 'No se pudieron cargar las configuraciones. Reintentar',
     unavailableTarget: 'Objetivo no disponible',
@@ -2424,11 +2424,11 @@ const esES: LocaleResource<typeof enUS> = {
     backToList: 'Volver a habilidades',
     emptyTitle: 'Aún no hay habilidades',
     emptyDescription:
-      'Una vez que agrega una habilidad, los agentes leen su SKILL.md cada vez que una tarea lo requiere.',
+      'Cuando añades una habilidad, los agentes leen su archivo SKILL.md cada vez que una tarea lo requiere.',
     emptyReadOnly: 'Pídale a un administrador que añada una habilidad.',
     content: 'SKILL.md',
     contentHint:
-      'El nombre de la portada es el nombre de la carpeta de la habilidad: cambiarlo cambia el nombre de la habilidad. La descripción les dice a los agentes cuándo leerla.',
+      'El campo «name» de la cabecera YAML (front matter) es el nombre de la carpeta de la habilidad: si lo cambias, también cambia el nombre de la habilidad. El campo «description» indica a los agentes cuándo leerla.',
     contentTooLarge: 'SKILL.md es más grande que {{max}}.',
     emptyContent: 'Esta habilidad aún no tiene contenido.',
     created: 'Habilidad creada "{{name}}"',
@@ -2621,7 +2621,8 @@ const esES: LocaleResource<typeof enUS> = {
       missingFeatures: 'Ningún entorno de ejecución admite {{features}}',
       secretsNotAllowed:
         'Necesita un entorno de ejecución en equipo: {{variables}} es solo para entornos de ejecución en equipo',
-      sameWorkActive: 'Después de la ejecución ya en él',
+      sameWorkActive:
+        'A la espera de que termine la ejecución en curso de la misma tarea',
       concurrencyFull: 'Simultaneidad completa ({{active}}/{{limit}})',
       runnersBusy: 'Los entornos de ejecución compatibles están llenos',
       toolSlotsFull: 'Ranuras {{tool}} llenas ({{used}}/{{limit}})',
@@ -2645,7 +2646,7 @@ const esES: LocaleResource<typeof enUS> = {
             description:
               'Cambiar la configuración, habilidades y variables de un Agent, archivarlo, restaurarlo y eliminarlo, y editar habilidades. Un Agent no tiene ninguna capacidad más allá de la del editor.',
             related:
-              'Cambiar agentes y habilidades (agentes propios y habilidades creadas por ellos)',
+              'Gestionar los agentes que posee el usuario y las habilidades que ha creado',
             relatedLabel: 'Agentes que poseo y habilidades que creé',
             relatedHint:
               'Agentes de los que soy propietario y habilidades que creé',

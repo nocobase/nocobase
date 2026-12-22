@@ -648,7 +648,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     showAs: '顯示為',
     rendered: '渲染',
     raw: '原料',
-    platform: '平臺規則與任務·關於{{size}}人物（英文）',
+    platform: '平台規則與任務 · 約 {{size}} 個字元（英文）',
     platformNote: '平臺規則以英文傳送；Agent仍用您的語言回覆。',
     agentPrompt: 'Agent 提示詞（由您撰寫）',
     noAgentPrompt: '該Agent沒有自己的提示。',
@@ -729,7 +729,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   scopeVariables: {
     title: '變數與機密',
     description:
-      '發給在這裡工作的每一位Agent。更具體的變數（工作目錄，然後是Agent的）勝過這些。',
+      '提供給在這裡工作的每個 Agent。更具體的變數優先：先是工作目錄的，再來是 Agent 自己的。',
   },
   scopes: { workdir: '工作目錄' },
   subjects: { conversation: '對話', consultation: '諮詢' },
@@ -875,7 +875,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     retried: '執行已重新加入佇列',
     viewBrief: '看完整提示',
     briefTitle: '完整提示',
-    briefDescription: '最後一次申領此輪運轉時Agent被告知的內容。',
+    briefDescription: '最近一次領取此執行時，Agent 收到的指示。',
     briefOf: '嘗試 {{attempt}}，聲稱為 {{time}}',
     briefUnavailable: '此執行沒有可用的完整提示。',
     processDataCleared: '執行過程資料已根據保留策略清除。',
@@ -962,7 +962,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     toolRateLimit: '編碼工具受到速率限制。',
     toolNetwork: '編碼工具無法存取其服務。',
     toolProcess: '編碼工具意外退出。',
-    contextOverflow: '對話對於模型來說太長了。',
+    contextOverflow: '對話超過模型的上下文上限。',
     delegatedQueueTimeout: '委託佇列逾時；退縮的',
     queuedExpired: '沒有執行環境及時執行。',
     modelUnavailable: 'Agent型號不可用。',
@@ -1010,8 +1010,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       queueHint: '仍有配額選擇Agent。工作將按照現有的等待期限排隊。',
       partial: '以配額在 {{available}} · {{blocked}} 上執行',
       workspaceSize: '工作空間尺寸：{{value}}',
-      providers_one: '{{count}} 配額供應商',
-      providers_other: '{{count}} 配額供應商',
+      providers_one: '{{count}} 個供應商已達配額上限',
+      providers_other: '{{count}} 個供應商已達配額上限',
       models_one: '{{count}} 個模型額度用完',
       models_other: '{{count}} 個模型額度用完',
       percent: '{{percent}}%',
@@ -2043,7 +2043,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     models: {
       title: '模型',
       description:
-        '檢查此服務提供的模型，並說明每個模型的用途：聊天模型回答Agents、嵌入模型索引文字以進行搜尋、重新排列模型順序搜尋結果。嵌入模型可能需要一定大小的向量。',
+        '勾選此服務提供的模型，並說明各自的用途：聊天模型產生 Agent 的回答，嵌入模型為文字建立索引以供搜尋，重新排序模型排列搜尋結果。嵌入模型可能需要填寫向量維度。',
       fetching: '正在取得提供者的模型...',
       fetchFailed: '供應商不會列出其型號：{{message}}',
       fetch: '取得模型',
@@ -2178,7 +2178,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     emptyReadOnly: '請求管理員新增技能。',
     content: 'SKILL.md',
     contentHint:
-      '前面的內容名稱是技能的資料夾名稱：更改它會重新命名技能。描述告訴Agents何時閱讀它。',
+      'front matter 中的 name 是技能的資料夾名稱，修改它也會重新命名技能。description 告訴 Agent 何時閱讀這項技能。',
     contentTooLarge: 'SKILL.md 大於 {{max}}。',
     emptyContent: '該技能還沒有內容。',
     created: '創造技能“{{name}}”',
@@ -2350,7 +2350,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       noSharedRunner: '只有別人的私人執行環境線上',
       missingFeatures: '沒有執行環境支援 {{features}}',
       secretsNotAllowed: '需要團隊執行時：{{variables}} 僅適用於團隊執行時',
-      sameWorkActive: '跑步後就可以了',
+      sameWorkActive: '等待同一項工作正在進行的執行結束',
       concurrencyFull: '並發滿（{{active}}/{{limit}}）',
       runnersBusy: '相容執行環境已滿',
       toolSlotsFull: '{{tool}} 插槽已滿 ({{used}}/{{limit}})',
@@ -2373,7 +2373,7 @@ const zhTW: LocaleResource<typeof enUS> = {
             title: '改變Agents和技能',
             description:
               '更改Agent的設定、技能和變數、存檔、恢復和刪除以及編輯技能。Agent沒有被賦予編輯者自己以外的任何能力',
-            related: '改變Agents和技能（他們擁有的Agents和他們建立的技能）',
+            related: '變更 Agent 和技能（本人擁有的 Agent 和本人建立的技能）',
             relatedLabel: '我擁有的 Agent 和我建立的技能',
             relatedHint: '我擁有的 Agent，以及我建立的技能',
             all: '變更Agents與技能（全部）',
@@ -2428,7 +2428,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       agents: {
         title: 'Agent',
         description:
-          '檢視Agents、技能和跑動；更改Agents和技能，取消並重試執行。',
+          '檢視 Agent、技能和執行；變更 Agent 和技能，取消和重試執行。',
       },
       runners: {
         title: '執行環境',

@@ -8,14 +8,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     failedDocumentCount: '失敗文件：{{count}}',
     enabled: '啟用索引',
     enabledHint: '關閉後僅使用文字搜尋，變更需儲存後生效。',
-    chooseInstance: '選擇索引實例',
+    chooseInstance: '選擇索引執行個體',
     documentProgress: '文件進度',
     pendingDocuments: '待處理文件',
     failedDocuments: '失敗文件',
     preparedChunks: '已準備分塊',
     committedChunks: '已提交分塊',
     agentPrompt:
-      '請幫我設定目前 NocoBase 3 應用程式的知識庫索引。\n\n先閱讀應用程式的 AGENTS.md，確認實際可用的索引類型（type）。知識庫目前提供兩種向量資料庫方案：SQLite + sqlite-vec（type 為 sqlite-vec，使用本機 SQLite 檔案）與 PostgreSQL + pgvector（type 為 pgvector，需要資料庫服務並啟用 vector 擴充）。請依部署環境說明可用方案與所需資訊，讓我選擇後再繼續，不要替我決定。\n\n選定後，再詢問必要資訊：SQLite 需確認索引檔案位置；PostgreSQL 需確認連線資訊及 vector 擴充是否已就緒。不要在對話中顯示密碼或 API Key。\n\n先提供預計修改的設定，經我確認後，再寫入應用程式 config.yaml 的 knowledge.indexing，保留其他設定。如果應用程式使用 config.yml，請修改現有檔案，不要另建 config.yaml。\n\n完成後安全檢查設定，說明如何重新啟動應用程式。重新啟動或安裝相依套件前須徵得我同意。最後引導我重新開啟索引設定，啟用索引、選擇實例與向量模型並儲存。呼叫付費模型或重建索引前也須向我確認。',
+      '請幫我設定目前 NocoBase 3 應用程式的知識庫索引。\n\n先閱讀應用程式的 AGENTS.md，確認實際可用的索引類型（type）。知識庫目前提供兩種向量資料庫方案：SQLite + sqlite-vec（type 為 sqlite-vec，使用本機 SQLite 檔案）與 PostgreSQL + pgvector（type 為 pgvector，需要資料庫服務並啟用 vector 擴充）。請依部署環境說明可用方案與所需資訊，讓我選擇後再繼續，不要替我決定。\n\n選定後，再詢問必要資訊：SQLite 需確認索引檔案位置；PostgreSQL 需確認連線資訊及 vector 擴充是否已就緒。不要在對話中顯示密碼或 API Key。\n\n先提供預計修改的設定，經我確認後，再寫入應用程式 config.yaml 的 knowledge.indexing，保留其他設定。如果應用程式使用 config.yml，請修改現有檔案，不要另建 config.yaml。\n\n完成後安全檢查設定，說明如何重新啟動應用程式。重新啟動或安裝相依套件前須徵得我同意。最後引導我重新開啟索引設定，啟用索引、選擇執行個體與向量模型並儲存。呼叫付費模型或重建索引前也須向我確認。',
     databases: {
       sqlite: {
         name: 'SQLite 向量資料庫',
@@ -31,17 +31,17 @@ const zhTW: LocaleResource<typeof enUS> = {
     setupTitle: '設定步驟',
     setup: {
       instance:
-        '開啟應用程式的 config.yaml，在 knowledge.indexing 下新增索引實例，填寫名稱、類型，以及本機檔案路徑或資料庫連線資訊。',
+        '開啟應用程式的 config.yaml，在 knowledge.indexing 下新增索引執行個體，填寫名稱、類型，以及本機檔案路徑或資料庫連線資訊。',
       restart: '儲存檔案並重新啟動應用程式，讓設定生效。',
       enable:
-        '重新開啟索引設定，啟用索引，選擇剛新增的實例與向量模型，再儲存設定。',
+        '重新開啟索引設定，啟用索引，選擇剛新增的執行個體與向量模型，再儲存設定。',
     },
     agentHandoff: '若不熟悉設定檔，可以複製下方提示詞，請開發 Agent 協助完成。',
     global: '對所有知識空間生效',
     back: '返回知識庫',
     configuration: '索引設定',
     typeHint:
-      '實例依 type 分組；各類型提供自己的表單，並非所有索引都需要向量模型。',
+      '執行個體依類型分組；各類型提供各自的表單，並非所有索引都需要向量模型。',
     typeForm: '由該類型提供的動態表單',
     openPage: '在獨立頁面開啟',
     emptyTitle: '先設定向量資料庫',
@@ -64,7 +64,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     deploymentFile: '索引檔案路徑由部署設定管理，無需在此填寫。',
     errors: {
       configurationChanged:
-        '模型服務或索引實例設定已變更，舊索引代無法以新設定繼續重試。請核對設定，必要時使用「重建所有空間」（可能產生向量模型費用）。',
+        '模型服務或索引執行個體設定已變更，舊索引代無法以新設定繼續重試。請核對設定，必要時使用「重建所有空間」（可能產生向量模型費用）。',
       modelAuth:
         '向量模型服務驗證失敗。請檢查該服務的 API Key、存取權限及接入地區。',
       modelQuota: '向量模型服務的額度或餘額已用盡，請檢查模型帳號後重試。',
@@ -89,24 +89,24 @@ const zhTW: LocaleResource<typeof enUS> = {
       vectorExtension:
         'PostgreSQL 未安裝 vector 擴充功能，請聯絡資料庫管理員安裝。',
       ownership:
-        '索引目標的歸屬或結構不符，請核對實例資源，不要刪除無關資料表。',
+        '索引目標的歸屬或結構不符，請核對執行個體資源，不要刪除無關資料表。',
       dependencies:
-        '索引實例、擴充功能或宿主 jobs 設定無法使用，請檢查部署設定，必要時重新啟動應用程式。',
+        '索引執行個體、擴充功能或宿主 jobs 設定無法使用，請檢查部署設定，必要時重新啟動應用程式。',
     },
     invalidValue: '請檢查此值。',
     title: '知識庫索引設定',
     description: '設定知識庫搜尋索引，對所有知識空間生效。',
     progress: '索引進度',
-    instance: '索引實例',
+    instance: '索引執行個體',
     off: '關閉，僅使用文字搜尋',
-    missingForm: '此實例的設定表單無法使用，已儲存的選項將保留。',
+    missingForm: '此執行個體的設定表單無法使用，已儲存的選項將保留。',
     statusFailed: '無法重新整理索引狀態。',
     loadFailed: '無法載入索引設定，請檢查存取權限後重試。',
     saveFailed: '請求未被接受，草稿已保留。',
     conflict:
       '索引設定已被其他人修改。重新載入最新版本會保留草稿，請核對後再次儲存。',
     saved: '請求已接受，索引將在背景處理。',
-    workFailed: '部分索引工作失敗，請檢查實例與模型服務後重試。',
+    workFailed: '部分索引工作失敗，請檢查執行個體與模型服務後重試。',
     rebuild: '重建所有空間',
     retry: '重試失敗工作',
     confirmTitle: '確認修改全域索引',
@@ -120,7 +120,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     confirm: '確認',
     documents:
       '文件：{{done}} / {{total}} · 待處理：{{pending}} · 失敗：{{failed}}',
-    chunks: '分塊已準備：{{prepared}} · 已提交：{{committed}}',
+    chunks: '區段已準備：{{prepared}} · 已寫入：{{committed}}',
     availability: {
       disabled: '已關閉，僅使用文字搜尋',
       unavailable: '索引無法使用，文字搜尋仍可用',
@@ -200,7 +200,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       archivedCount_one: '{{count}} 篇已封存文件',
       archivedCount_other: '{{count}} 篇已封存文件',
       target: '建立至 {{title}}',
-      chooseTarget: '選擇要建立至的專案或系統知識',
+      chooseTarget: '選擇要在哪個專案或系統知識中建立',
       expandAll: '全部展開',
       collapseAll: '全部收合',
       retry: '重試',
@@ -362,7 +362,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       archivedBadge: '已封存',
       pending: '{{count}} 筆待決定',
       back: '全部文件',
-      restricted: '受限：僅列出的人可以存取',
+      restricted: '受限：僅列出的人和空間管理者可以存取',
     },
     doc: {
       permissions: '權限',
@@ -523,7 +523,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         manager: '您是 {{space}} 的管理者',
         entry: '授予 {{subject}}，設定於「{{title}}」',
       },
-      restrictedAt: '在「{{title}}」受限：僅該處列出的人可以存取。',
+      restrictedAt: '在「{{title}}」受限：僅該處列出的人和空間管理者可以存取。',
       viewOnly: '只有管理者可以變更誰能存取。',
       mine: '（您的）',
       howTitle: '此處的權限規則',
@@ -643,6 +643,11 @@ const zhTW: LocaleResource<typeof enUS> = {
     breadcrumb: '文件位置',
   },
   errors: {
+    DOC_NOT_FOUND: '找不到文件。',
+    VERSION_NOT_FOUND: '找不到版本。',
+    PROPOSAL_NOT_FOUND: '找不到提議。',
+    FILE_NOT_FOUND: '找不到檔案。',
+    SPACE_NOT_FOUND: '找不到空間。',
     KNOWLEDGE_PROPOSAL_PENDING:
       '您先前對這篇文件的提議仍在等待決定，需先處理該提議。',
     KNOWLEDGE_PROPOSAL_REJECTED: '同樣的變更先前已被拒絕，請提出不同的變更。',
@@ -653,7 +658,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     KNOWLEDGE_SLUG_TAKEN: '此空間中已有文件使用這個 slug。',
     KNOWLEDGE_HAS_CHILDREN: '請先封存或移走其子文件。',
     KNOWLEDGE_ARCHIVED: '文件已封存，請先還原。',
-    KNOWLEDGE_DEPTH_EXCEEDED: '文件最多可巢狀四層。',
+    KNOWLEDGE_DEPTH_EXCEEDED: '文件層級最多為四層。',
     KNOWLEDGE_INVALID_MOVE: '文件不能移到自己或自己的子文件之下。',
     KNOWLEDGE_PROPOSAL_STALE: '提議寫成之後，文件又有變更。',
     KNOWLEDGE_PROPOSAL_DECIDED: '這筆提議已經決定。',

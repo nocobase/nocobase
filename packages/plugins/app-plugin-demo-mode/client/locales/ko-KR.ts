@@ -76,7 +76,7 @@ const koKR: LocaleResource<typeof enUS> = {
       failures: {
         DEMO_DATA_INTERRUPTED: '작업이 중단되었습니다. 다시 실행해 주세요.',
         DEMO_DATA_CLEAR_FAILED:
-          '데모 데이터를 모두 지우지 못했습니다. 다시 시도해 완료해 주세요.',
+          '데모 데이터를 모두 지우지 못했습니다. 삭제를 완료하려면 다시 시도해 주세요.',
       },
     },
     visitors: {
