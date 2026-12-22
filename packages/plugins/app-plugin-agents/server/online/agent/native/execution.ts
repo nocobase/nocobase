@@ -468,6 +468,7 @@ export class NativeOnlineAgent {
           errorText:
             'The approval was saved. Reconcile history and retry finalization.',
         });
+        if (this.responses.get(id) === output) this.responses.delete(id);
         if (output) await this.deps.uiStreams.close(id, output);
       }
       return;
@@ -876,6 +877,7 @@ export class NativeOnlineAgent {
         errorText:
           'The response could not be saved. Reconcile history and retry finalization.',
       });
+      if (this.responses.get(id) === output) this.responses.delete(id);
       if (output) await this.deps.uiStreams.close(id, output);
     }
   }

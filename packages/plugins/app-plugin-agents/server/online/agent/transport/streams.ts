@@ -129,7 +129,20 @@ export class OnlineAgentUIStreams {
       return false;
     }
   }
+  private stopped = false;
+  private resetTransport(): void {
+    const { publisher, subscriber } = this;
+    this.publisher = undefined;
+    this.subscriber = undefined;
+    this.context = undefined;
+    this.ready = undefined;
+    this.callbacks.clear();
+    this.callbacks = new Map();
+    publisher?.disconnect();
+    subscriber?.disconnect();
+  }
   async preflight(): Promise<void> {
+    if (this.stopped) throw conflict('UI streaming has stopped.');
     if (!this.enabled) return;
     if (!this.ready)
       this.ready = (async () => {
@@ -142,16 +155,25 @@ export class OnlineAgentUIStreams {
           connectTimeout: 1000,
           commandTimeout: 1500,
         };
-        this.publisher = new Redis(options);
-        this.subscriber = new Redis(options);
-        this.publisher.on('error', (error) => this.fail(error));
-        this.subscriber.on('error', (error) => this.fail(error));
-        await Promise.all([
-          this.publisher.connect(),
-          this.subscriber.connect(),
-        ]);
+        const publisher = (this.publisher = new Redis(options));
+        const subscriber = (this.subscriber = new Redis(options));
         const callbacks = this.callbacks;
-        this.subscriber.on('message', (channel, value) =>
+        const failed = (error: unknown) => {
+          if (this.publisher === publisher) this.fail(error);
+        };
+        const disconnected = () => {
+          if (this.publisher !== publisher) return;
+          this.resetTransport();
+          this.fail(new Error('Shared UI recovery disconnected.'));
+        };
+        for (const client of [publisher, subscriber]) {
+          client.on('error', failed);
+          client.once('close', disconnected);
+          client.once('end', disconnected);
+        }
+        await Promise.all([publisher.connect(), subscriber.connect()]);
+        if (this.publisher !== publisher) throw new Error('Connection closed.');
+        subscriber.on('message', (channel, value) =>
           callbacks.get(channel)?.(value),
         );
         // Upstream keeps draining after publication failure. Surface failure without repeating business work.
@@ -162,7 +184,7 @@ export class OnlineAgentUIStreams {
           try {
             return await work();
           } catch (error) {
-            this.fail(error);
+            failed(error);
             return fallback;
           }
         };
@@ -176,18 +198,18 @@ export class OnlineAgentUIStreams {
           },
           publisher: {
             connect: async () => {},
-            get: (key: string) => safely(() => this.publisher!.get(key), null),
-            incr: (key: string) => this.publisher!.incr(key),
+            get: (key: string) => safely(() => publisher.get(key), null),
+            incr: (key: string) => publisher.incr(key),
             set: (key: string, value: string, options?: { EX?: number }) =>
               safely(
                 () =>
                   options?.EX
-                    ? this.publisher!.set(key, value, 'EX', options.EX)
-                    : this.publisher!.set(key, value),
+                    ? publisher.set(key, value, 'EX', options.EX)
+                    : publisher.set(key, value),
                 null,
               ),
             publish: (key: string, value: string) =>
-              safely(() => this.publisher!.publish(key, value), 0),
+              safely(() => publisher.publish(key, value), 0),
           },
           subscriber: {
             connect: async () => {},
@@ -196,22 +218,28 @@ export class OnlineAgentUIStreams {
               callback: (message: string) => void,
             ) => {
               callbacks.set(key, callback);
-              await this.subscriber!.subscribe(key);
+              await subscriber.subscribe(key);
             },
             unsubscribe: async (key: string) => {
               callbacks.delete(key);
-              if (this.subscriber!.status === 'ready')
-                return this.subscriber!.unsubscribe(key);
+              if (subscriber.status === 'ready')
+                return subscriber.unsubscribe(key);
             },
           },
         });
       })();
+    const ready = this.ready;
     try {
-      await this.ready;
+      await ready;
+      if (this.ready !== ready) throw new Error('Connection closed.');
       await this.publisher!.ping();
-      if (this.subscriber!.status !== 'ready')
+      if (this.ready !== ready || this.subscriber?.status !== 'ready')
         throw new Error('Subscriber unavailable.');
-    } catch {
+    } catch (error) {
+      if (this.ready === ready) {
+        this.resetTransport();
+        this.fail(error);
+      }
       throw conflict(
         'Shared UI recovery is unavailable; reconcile state before submitting input.',
       );
@@ -308,14 +336,16 @@ export class OnlineAgentUIStreams {
           await this.subscriber!.subscribe(stopKey);
         }
         await this.association(userId, id, channel.association);
+        const publisher = this.publisher!;
         active.timer = setInterval(() => {
-          void this.publisher!.eval(
-            "if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('pexpire',KEYS[1],ARGV[2]) else return 0 end",
-            1,
-            this.key(id),
-            channel.association.streamId,
-            LEASE_MS,
-          )
+          void publisher
+            .eval(
+              "if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('pexpire',KEYS[1],ARGV[2]) else return 0 end",
+              1,
+              this.key(id),
+              channel.association.streamId,
+              LEASE_MS,
+            )
             .then((held) => {
               if (!held)
                 channel.fail(new Error('UI producer association expired.'));
@@ -344,26 +374,36 @@ export class OnlineAgentUIStreams {
     const active = this.channels.get(id);
     if (active?.channel !== channel) return;
     clearInterval(active.timer);
-    if (this.enabled) {
-      await this.association(
-        active.userId,
-        id,
-        undefined,
-        channel.association.streamId,
-      );
-      const stopKey = `${this.deps.recovery!.namespace}:stop:${channel.association.streamId}`;
-      if (this.callbacks.delete(stopKey) && this.subscriber!.status === 'ready')
-        await this.subscriber!.unsubscribe(stopKey).catch((error: unknown) =>
-          this.deps.onError(error),
+    try {
+      if (!this.enabled) return;
+      try {
+        await this.association(
+          active.userId,
+          id,
+          undefined,
+          channel.association.streamId,
         );
-      await this.publisher!.eval(
-        "if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end",
-        1,
-        this.key(id),
-        channel.association.streamId,
-      ).catch((error: unknown) => this.deps.onError(error));
+      } finally {
+        const stopKey = `${this.deps.recovery!.namespace}:stop:${channel.association.streamId}`;
+        if (
+          this.callbacks.delete(stopKey) &&
+          this.subscriber?.status === 'ready'
+        )
+          await this.subscriber
+            .unsubscribe(stopKey)
+            .catch((error: unknown) => this.deps.onError(error));
+        await this.publisher
+          ?.eval(
+            "if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('del',KEYS[1]) else return 0 end",
+            1,
+            this.key(id),
+            channel.association.streamId,
+          )
+          .catch((error: unknown) => this.deps.onError(error));
+      }
+    } finally {
+      if (this.channels.get(id) === active) this.channels.delete(id);
     }
-    this.channels.delete(id);
   }
   async close(id: string, channel: UIStreamChannel): Promise<void> {
     try {
@@ -493,9 +533,15 @@ export class OnlineAgentUIStreams {
         this.readers.add(shutdown);
         if (this.enabled && association) {
           const streamId = association.streamId;
+          const publisher = this.publisher;
+          if (!publisher) {
+            shutdown();
+            return;
+          }
           // The upstream sentinel may outlive a dead producer. This is application liveness, not a replay engine.
           timer = setInterval(() => {
-            void this.publisher!.get(this.key(id))
+            void publisher
+              .get(this.key(id))
               .then((owner) => {
                 missing = owner === streamId ? 0 : missing + 1;
                 if (missing >= 2)
@@ -544,14 +590,14 @@ export class OnlineAgentUIStreams {
     });
   }
   async shutdown(): Promise<void> {
+    this.stopped = true;
     for (const stop of [...this.readers]) stop();
     for (const { channel, timer } of this.channels.values()) {
       clearInterval(timer);
       channel.close();
     }
     await Promise.allSettled([...this.tasks]);
-    this.publisher?.disconnect();
-    this.subscriber?.disconnect();
+    this.resetTransport();
     this.channels.clear();
   }
 }

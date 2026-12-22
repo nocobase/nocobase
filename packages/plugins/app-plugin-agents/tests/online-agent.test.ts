@@ -2002,6 +2002,10 @@ it('retries finalization without repeating a completed business tool or model st
   const agent = await f.service.realtime(context());
   await agent.send([{ role: 'user', content: 'Do business' }]);
   await vi.waitFor(() => expect(f.errors).toHaveLength(1));
+  const reopened = await f.service.realtime(context(), {
+    sessionId: agent.sessionId,
+  });
+  expect(await reopened.receive()).toBeNull();
   expect(await agent.status()).toBe('running');
   expect(
     (await h.services.conversations.get('alice', agent.sessionId)).execution
