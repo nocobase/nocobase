@@ -60,7 +60,7 @@ const pagesEsES: MailPagesResource = {
     accounts: {
       title: 'Configuración de correo',
       description:
-        'Conecta tus buzones para enviar y recibir correo. Solo tú puedes ver tu correo; las personas con acceso a Buzones del equipo pueden leerlo sin modificarlo.',
+        'Conecta tus buzones para enviar y recibir correo. Los miembros que pueden ver los Buzones del equipo pueden leer tu correo, y los que pueden procesarlo también pueden marcarlo como leído, destacarlo o archivarlo.',
       reauthorizationNotice:
         'La autorización de {{addresses}} ya no se acepta: no sincroniza ni envía hasta que vuelvas a conectarla con el mismo proveedor.',
       reauthorize: 'Volver a conectar',

@@ -57,7 +57,7 @@ const pagesViVN: MailPagesResource = {
     accounts: {
       title: 'Cài đặt thư',
       description:
-        'Kết nối hộp thư để gửi và nhận thư. Chỉ bạn mới xem được thư của mình; những người có quyền truy cập Hộp thư nhóm có thể đọc nhưng không thể thay đổi.',
+        'Kết nối hộp thư để gửi và nhận thư. Thành viên có quyền xem Hộp thư nhóm có thể đọc thư của bạn; thành viên có quyền xử lý còn có thể đánh dấu đã đọc, gắn sao hoặc lưu trữ thư.',
       reauthorizationNotice:
         'Ủy quyền của {{addresses}} không còn được chấp nhận: sẽ không đồng bộ hay gửi thư cho đến khi bạn kết nối lại với cùng nhà cung cấp.',
       reauthorize: 'Kết nối lại',

@@ -1,78 +1,75 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
-import type enUS from './en-US.js';
-
 import pagesJaJP from '../../shared/locales/pages.ja-JP.js';
+import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   access: pagesJaJP.access,
   errors: {
-    originalNotFound:
-      '元のメッセージはメールプロバイダーで利用できなくなりました。',
+    originalNotFound: '元のメールは、メールプロバイダーにもう残っていません。',
     originalTooLarge:
-      '元のメッセージはダウンロード上限の 40 MiB を超えています。',
-    operationUnsupported: 'このメール操作は利用できません。',
+      '元のメールが、ダウンロードの上限の 40 MiB を超えています。',
+    operationUnsupported: 'このメールの操作は利用できません。',
     connectionAuthenticationFailed:
-      '{{protocol}} 認証に失敗しました。ログイン名とパスワードまたはアプリパスワードを確認してください。',
+      '{{protocol}} の認証に失敗しました。ログイン名と、パスワードまたはアプリパスワードを確認してください。',
     connectionHostNotFound:
-      '{{protocol}} ホストを解決できません。サーバーのホスト名を確認してください。',
+      '{{protocol}} のホストが見つかりません。サーバーのホスト名を確認してください。',
     connectionConnectionRefused:
-      '{{protocol}} 接続が拒否されました。ホスト、ポート、サーバーの状態を確認してください。',
+      '{{protocol}} の接続が拒否されました。ホスト、ポート、サーバーの稼働状況を確認してください。',
     connectionConnectionTimeout:
-      '{{protocol}} 接続がタイムアウトしました。サーバーとネットワーク設定を確認してください。',
+      '{{protocol}} の接続がタイムアウトしました。サーバーとネットワークの設定を確認してください。',
     connectionCertificateInvalid:
-      '{{protocol}} 証明書の検証に失敗しました。証明書とホスト名を確認してください。',
+      '{{protocol}} の証明書を検証できませんでした。証明書とホスト名を確認してください。',
     connectionTlsFailed:
-      '{{protocol}} TLS ネゴシエーションに失敗しました。SSL/STARTTLS 設定とポートを確認してください。',
+      '{{protocol}} の TLS ネゴシエーションに失敗しました。SSL/STARTTLS の設定とポートを確認してください。',
     connectionConnectionFailed:
-      '{{protocol}} 接続に失敗しました。サーバーとネットワーク設定を確認してください。',
+      '{{protocol}} で接続できませんでした。サーバーとネットワークの設定を確認してください。',
     connectionHostNotAllowed:
-      'この {{protocol}} サーバー アドレスは使用できません。メール プロバイダーの公開サーバー アドレスを使用してください。',
+      'この {{protocol}} サーバーのアドレスは使用できません。メールプロバイダーが公開しているサーバーのアドレスを使用してください。',
     connectionConnectionLost:
-      '{{protocol}} 接続が切断されました。もう一度お試しください。',
-
+      '{{protocol}} の接続が切れました。もう一度お試しください。',
     imapMoveLocationChanged:
-      '選択したフォルダーまたはコピーが変更されました。メールボックスを同期し、移動元のフォルダーを開き直してください。',
+      '選択したフォルダーまたはメールが変更されました。同期してから、元のフォルダーを開き直してください。',
     imapMoveNotWritable:
-      '選択したフォルダーではこの操作が許可されていません。メールボックスの権限を確認してください。',
+      '選択したフォルダーではこの操作を行えません。メールボックスの権限を確認してください。',
     imapMoveSourceRequired:
-      'このメッセージを移動または削除する前に、移動元のフォルダーを開いてください。',
+      '移動または削除する前に、このメールがあるフォルダーを開いてください。',
     imapMoveUnsupported:
-      'このサーバーではメッセージを安全に移動できません。メールクライアントで操作してください。',
+      'このサーバーではメールを安全に移動できません。お使いのメールアプリで操作してください。',
     imapTrashNotFound:
-      'このアカウントにはゴミ箱フォルダーがありません。メールクライアントで操作してください。',
+      'このアカウントにはゴミ箱フォルダーがありません。お使いのメールアプリで操作してください。',
     imapMoveOutcomeUnknown:
-      '移動が未完了か、結果が不明です。再試行する前にメールボックスを確認してください。',
+      '移動が完了していないか、結果を確認できません。メールボックスを確認してから再試行してください。',
     invalidRecipient:
       '送信する前に、宛先のメールアドレスと表示名を修正してください。',
-    accessDenied: 'メールアクセスが必要です。',
+    accessDenied: 'メールへのアクセス権が必要です。',
     idempotencyConflict:
-      '冪等キーはすでに別のリクエストに関連付けられています。',
-    invalidRequest: 'メールリクエストが無効です。',
+      'この冪等キーは、すでに別のリクエストで使用されています。',
+    invalidRequest: 'メールのリクエストが正しくありません。',
     accountCredentialsInvalid:
-      'メールボックスの認証に失敗しました。ログイン名とパスワード、または認証コードを確認し、IMAP/SMTP が有効になっていることを確認してください。 Gmail およびその他のサービスでは、アプリのパスワードが必要になる場合があります。',
-    requestFailed: 'メールリクエストを完了できませんでした。',
+      'メールボックスの認証に失敗しました。ログイン名と、パスワードまたは認証コードを確認し、IMAP/SMTP が有効になっていることを確かめてください。Gmail などのサービスでは、アプリパスワードが必要な場合があります。',
+    requestFailed: 'メールのリクエストを処理できませんでした。',
     providerRateLimited:
-      'メールサービスのリクエストが多すぎます。後でもう一度試してください。',
+      'メールサービスへのリクエストが多すぎます。しばらくしてからもう一度お試しください。',
     providerUnavailable:
-      'メールサービスに接続できませんでした。後でもう一度試してください。',
+      'メールサービスに接続できませんでした。しばらくしてからもう一度お試しください。',
     reauthorizationRequired:
-      'このメール アカウントを使用するには、再接続する必要があります。',
-    syncRunNotFound: 'メール同期実行が見つかりませんでした。',
-    messageNotFound: 'メールメッセージが見つかりませんでした。',
-    authorizationStateRequired: 'メール認証状態が必要です。',
+      'このメールアカウントを使用するには、再接続してください。',
+    syncRunNotFound: 'メールの同期記録が見つかりません。',
+    messageNotFound: 'メールが見つかりません。',
+    authorizationStateRequired: 'メールの認証状態の情報が必要です。',
     settingsChanged:
-      '設定が他の人によって変更されました。再読み込みしてからもう一度お試しください。',
+      'ほかのユーザーが設定を変更しました。再読み込みしてからもう一度お試しください。',
     settingsStoreDisabled:
       'このアプリケーションには設定ストアがないため、設定は config.yml でのみ変更できます。',
     settingsSecretKeys:
-      'ここでシークレットを保存する前に、config.yml で secrets.keys を設定してください。',
+      'ここにシークレットを保存する前に、config.yml で secrets.keys を設定してください。',
     settingsRejected:
-      '設定が受け付けられませんでした。値を確認してもう一度お試しください。',
+      '設定を適用できませんでした。値を確認してもう一度お試しください。',
     providerNameTaken: 'この名前はすでに使用されています。',
-    providerInUse: 'このプロバイダーで接続しているアカウントがあります。',
+    providerInUse: 'このプロバイダーで接続しているアカウントがまだあります。',
     providerNotDeletable:
-      'このプロバイダーはデプロイ設定に含まれるため、無効化のみ可能で削除できません。',
+      'このプロバイダーはデプロイの設定に含まれているため、無効化のみ可能です。',
     providerNotFound: 'このプロバイダーはもう存在しません。',
   },
 };

@@ -55,7 +55,7 @@ const pagesZhTW: MailPagesResource = {
     accounts: {
       title: '郵件設定',
       description:
-        '連線你的信箱，即可收發郵件。你的郵件只有你能看到；擁有團隊信箱權限的人可以閱讀，但無法變更。',
+        '連線你的信箱，即可收發郵件。擁有團隊信箱檢視權限的成員可以閱讀你的郵件；擁有處理權限的成員還可以將郵件標記已讀、加上星號或封存。',
       reauthorizationNotice:
         '{{addresses}} 的授權已不再有效，在你以同一提供者重新連線之前，不會同步或傳送郵件。',
       reauthorize: '重新連線',

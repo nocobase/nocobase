@@ -63,7 +63,7 @@ const pagesEnUS = {
     accounts: {
       title: 'Mail settings',
       description:
-        'Connect your mailboxes to send and receive mail. Only you can see your mail; people with access to Team mailboxes can read it without changing it.',
+        'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your mail, and members who can process it can also mark it read, star it or archive it.',
       reauthorizationNotice:
         'The authorization of {{addresses}} is no longer accepted: it does not synchronize or send until you connect it again with the same Provider.',
       reauthorize: 'Reconnect',

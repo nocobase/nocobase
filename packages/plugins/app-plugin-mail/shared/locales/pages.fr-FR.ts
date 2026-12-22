@@ -60,7 +60,7 @@ const pagesFrFR: MailPagesResource = {
     accounts: {
       title: 'Paramètres de messagerie',
       description:
-        "Connectez vos boîtes mail pour envoyer et recevoir des messages. Vous seul voyez votre courrier ; les personnes ayant accès aux Boîtes mail de l'équipe peuvent le lire sans le modifier.",
+        'Connectez vos boîtes mail pour envoyer et recevoir des messages. Les membres autorisés à afficher les Boîtes mail de l’équipe peuvent lire votre courrier ; ceux qui peuvent le traiter peuvent aussi le marquer comme lu, le suivre ou l’archiver.',
       reauthorizationNotice:
         "L'autorisation de {{addresses}} n'est plus acceptée : aucune synchronisation ni aucun envoi n'a lieu tant que vous ne le reconnectez pas avec le même fournisseur.",
       reauthorize: 'Reconnecter',

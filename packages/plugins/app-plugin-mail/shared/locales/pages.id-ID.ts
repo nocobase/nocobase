@@ -59,7 +59,7 @@ const pagesIdID: MailPagesResource = {
     accounts: {
       title: 'Pengaturan email',
       description:
-        'Hubungkan kotak surat Anda untuk mengirim dan menerima surat. Hanya Anda yang dapat melihat surat Anda; orang dengan akses Kotak surat tim dapat membacanya tanpa mengubahnya.',
+        'Hubungkan kotak surat Anda untuk mengirim dan menerima surat. Anggota yang dapat melihat Kotak surat tim dapat membaca surat Anda, dan anggota yang dapat memprosesnya juga dapat menandainya telah dibaca, memberi bintang, atau mengarsipkannya.',
       reauthorizationNotice:
         'Otorisasi {{addresses}} tidak lagi diterima: tidak ada sinkronisasi atau pengiriman sampai Anda menghubungkannya kembali dengan penyedia yang sama.',
       reauthorize: 'Hubungkan kembali',

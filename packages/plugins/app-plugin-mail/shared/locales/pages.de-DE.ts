@@ -60,7 +60,7 @@ const pagesDeDE: MailPagesResource = {
     accounts: {
       title: 'E-Mail-Einstellungen',
       description:
-        'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Nur Sie sehen Ihre E-Mails; Personen mit Zugriff auf Team-Postfächer können sie lesen, ohne sie zu ändern.',
+        'Verbinden Sie Ihre Postfächer, um E-Mails zu senden und zu empfangen. Mitglieder, die Team-Postfächer anzeigen dürfen, können Ihre E-Mails lesen; Mitglieder, die sie bearbeiten dürfen, können sie auch als gelesen markieren, markieren oder archivieren.',
       reauthorizationNotice:
         'Die Autorisierung von {{addresses}} wird nicht mehr akzeptiert: Es wird nichts synchronisiert oder gesendet, bis Sie das Konto mit demselben Anbieter neu verbinden.',
       reauthorize: 'Neu verbinden',

@@ -1,3 +1,5 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 const messages = {
   Departments: 'Departments',
   Read: 'Read',
@@ -24,5 +26,8 @@ const messages = {
   level: 'Level',
   direct: 'Prefer direct superiors',
 };
-const resource: typeof messages = messages;
-export default resource;
+export type DirectoryResource = LocaleResource<typeof messages>;
+
+const enUS: typeof messages = messages;
+
+export default enUS;

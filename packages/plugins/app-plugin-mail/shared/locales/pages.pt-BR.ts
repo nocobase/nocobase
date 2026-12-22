@@ -60,7 +60,7 @@ const pagesPtBR: MailPagesResource = {
     accounts: {
       title: 'Configurações de e-mail',
       description:
-        'Conecte suas caixas de correio para enviar e receber e-mails. Só você vê seus e-mails; pessoas com acesso às Caixas de correio da equipe podem lê-los sem alterá-los.',
+        'Conecte suas caixas de correio para enviar e receber e-mails. Membros com permissão para visualizar as Caixas de correio da equipe podem ler seus e-mails, e os que podem processá-los também podem marcá-los como lidos, marcá-los com estrela ou arquivá-los.',
       reauthorizationNotice:
         'A autorização de {{addresses}} não é mais aceita: não sincroniza nem envia até que você a conecte novamente com o mesmo provedor.',
       reauthorize: 'Reconectar',

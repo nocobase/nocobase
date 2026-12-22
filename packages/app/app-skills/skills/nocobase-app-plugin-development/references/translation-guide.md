@@ -103,6 +103,7 @@ The tables give the dictionary form. Inflect and capitalise it as the sentence r
 | Sharing rule                   | 共享规则        | 共有ルール                | 공유 규칙         | правило общего доступа   |
 | Restriction rule               | 限制规则        | 制限ルール                | 제한 규칙         | правило ограничения      |
 | Member                         | 成员            | メンバー                  | 구성원            | участник                 |
+| Member of a department          | 部门成员        | 部署のメンバー            | 부서 구성원       | сотрудник отдела         |
 | User                           | 用户            | ユーザー                  | 사용자            | пользователь             |
 | Administrator                  | 管理员          | 管理者                    | 관리자            | администратор            |
 | Owner (responsible person)     | 负责人          | 担当者                    | 담당자            | ответственный            |

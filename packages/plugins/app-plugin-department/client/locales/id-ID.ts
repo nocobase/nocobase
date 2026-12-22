@@ -1,29 +1,8 @@
+import directory from '../../shared/directory-locales/id-ID.js';
 import type { DepartmentClientResource } from './en-US.js';
 
 const idID: DepartmentClientResource = {
-  Departments: 'Departemen',
-  Read: 'Baca',
-  Manage: 'Kelola',
-  recordAccess: {
-    myDepartment: 'Departemen saya',
-    myDepartmentHint: 'Catatan yang ditugaskan ke salah satu departemen Anda.',
-    myDepartmentAndBelow: 'Departemen saya dan subdepartemennya',
-    myDepartmentAndBelowHint:
-      'Catatan yang ditugaskan ke salah satu departemen Anda atau subdepartemennya.',
-  },
-  userScopes: {
-    members: 'Anggota departemen',
-    leaders: 'Pemimpin departemen',
-    subjectLeaders: 'Pemimpin departemen utama orang acuan',
-    subjectSuperiors: 'Atasan orang acuan',
-  },
-  choose: 'Pilih departemen',
-  noDepartmentOptions: 'Departemen tidak ditemukan',
-  missing: 'Departemen tidak ditemukan ({{id}})',
-  loadError: 'Tidak dapat memuat departemen.',
-  below: 'Sertakan subdepartemen',
-  level: 'Tingkat',
-  direct: 'Utamakan atasan langsung',
+  ...directory,
   navigation: {
     department: 'Departemen',
   },

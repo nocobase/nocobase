@@ -500,7 +500,7 @@ const idID: LocaleResource<typeof enUS> = {
       save: 'Simpan tanda tangan',
       name: 'Nama tanda tangan',
       add: 'Tambahkan tanda tangan',
-      default: 'Default',
+      default: 'Bawaan',
       clearDefault: 'Hapus default',
       makeDefault: 'Jadikan default',
       delete: 'Hapus tanda tangan',

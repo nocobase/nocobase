@@ -1,30 +1,8 @@
+import directory from '../../shared/directory-locales/fr-FR.js';
 import type { DepartmentClientResource } from './en-US.js';
 
 const frFR: DepartmentClientResource = {
-  Departments: 'Départements',
-  Read: 'Lire',
-  Manage: 'Gérer',
-  recordAccess: {
-    myDepartment: 'Mes départements',
-    myDepartmentHint: 'Enregistrements affectés à l’un de vos départements.',
-    myDepartmentAndBelow: 'Mes départements et leurs sous-départements',
-    myDepartmentAndBelowHint:
-      'Enregistrements affectés à l’un de vos départements ou à ses sous-départements.',
-  },
-  userScopes: {
-    members: 'Membres des départements',
-    leaders: 'Responsables des départements',
-    subjectLeaders:
-      'Responsables du département principal de la personne de référence',
-    subjectSuperiors: 'Supérieurs de la personne de référence',
-  },
-  choose: 'Choisir des départements',
-  noDepartmentOptions: 'Aucun département trouvé',
-  missing: 'Département introuvable ({{id}})',
-  loadError: 'Impossible de charger les départements.',
-  below: 'Inclure les sous-départements',
-  level: 'Niveau',
-  direct: 'Privilégier les supérieurs directs',
+  ...directory,
   navigation: {
     department: 'Départements',
   },
