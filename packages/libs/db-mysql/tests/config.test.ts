@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import mysql from '../src/index.js';
+import { mysqlTestConnection } from '../src/testing.js';
 import {
   resolveDatabaseCapabilities,
   resolveKnexConnectionConfig,
 } from '@nocobase/db/testing';
 
 describe('MySQL database configuration', () => {
+  it('limits self-signed TLS to the local MySQL test service', () => {
+    const local = { MYSQL_HOST: '127.0.0.1' };
+    const compose = { ...local, NOCOBASE_TEST_MYSQL_TLS: '1' };
+    expect(mysqlTestConnection(compose).ssl).toEqual({
+      rejectUnauthorized: false,
+    });
+    expect(mysqlTestConnection(local).ssl).toBeUndefined();
+    expect(
+      mysqlTestConnection({ ...compose, MYSQL_HOST: 'db.example.org' }).ssl,
+    ).toBeUndefined();
+  });
+
   it('normalizes host and driver options for mysql2', () => {
     expect(
       resolveKnexConnectionConfig(

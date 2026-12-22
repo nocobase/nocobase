@@ -137,7 +137,7 @@
   },
   "dependencies": {
     "hono": "catalog:",
-    "undici": "^8.12.4",
+    "undici": "^8.14.1",
     "web-push": "^3.6.7",
     "zod": "catalog:"
   },

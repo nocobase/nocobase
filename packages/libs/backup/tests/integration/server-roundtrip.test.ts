@@ -37,6 +37,11 @@ const mariaTest = dialect === 'mariadb';
 const enabled = pgTest || dialect === 'mysql' || mariaTest;
 const env = kingbase ? 'KINGBASE' : pgTest ? 'POSTGRES' : 'MYSQL';
 const host = process.env[env + '_HOST'] ?? '127.0.0.1';
+// Only the loopback Compose fixture uses a self-signed MySQL certificate.
+const mysqlTls =
+  dialect === 'mysql' &&
+  host === '127.0.0.1' &&
+  process.env.NOCOBASE_TEST_MYSQL_TLS === '1';
 const port = Number(process.env[env + '_PORT']);
 const username = process.env.BACKUP_TEST_USER ?? (pgTest ? 'nocobase' : 'root');
 const password =
@@ -98,6 +103,7 @@ async function query(sql: string, database?: string): Promise<unknown> {
     }
   }
   const client = await createConnection({
+    ssl: mysqlTls ? { rejectUnauthorized: false } : undefined,
     host,
     port,
     user: username,
@@ -136,6 +142,7 @@ function server(
     password,
     host,
     port,
+    ...(mysqlTls ? { tls: { mode: 'require' as const } } : {}),
     readFileReferences: references,
     readMigrations: async () => [],
     readMigrationCatalog: async () => [],
@@ -607,6 +614,31 @@ exec ${shell(client)} "$@"`,
       ]);
     },
     60_000,
+  );
+
+  it.runIf(mysqlTls)(
+    'requires explicit key retrieval for a fresh MySQL account without TLS',
+    async () => {
+      if (connection.dialect !== 'mysql') throw new Error('Expected MySQL');
+      const username = name + '_cold';
+      const password = randomBytes(16).toString('hex');
+      const account = `'${username}'@'%'`;
+      await query(
+        `CREATE USER ${account} IDENTIFIED WITH caching_sha2_password BY '${password}'`,
+      );
+      try {
+        await query(`GRANT SELECT ON ${name}.* TO ${account}`);
+        const cold = { ...connection, username, password, tls: undefined };
+        await expect(assertBackupDatabasesIdle([cold])).rejects.toMatchObject({
+          code: 'RESTORE_SESSION_CHECK_FAILED',
+        });
+        await assertBackupDatabasesIdle([
+          { ...cold, allowPublicKeyRetrieval: true },
+        ]);
+      } finally {
+        await query(`DROP USER ${account}`);
+      }
+    },
   );
 
   it('fails and cleans the entire backup when the second export is denied', async () => {
