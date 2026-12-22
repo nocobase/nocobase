@@ -443,7 +443,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         connect: '連線並取得模型',
         connecting: '正在連線並取得模型…',
         savedAs:
-          '已儲存為「{{title}}」，預設啟用。名稱和其他設定可在「模型服務」裡修改。',
+          '將儲存為「{{title}}」並預設啟用。名稱和其他設定可在「模型服務」裡修改。',
         failed: '連線失敗：{{message}}。沒有儲存。',
         added: '已新增模型服務 {{title}}，找到 {{count}} 個對話模型',
       },
@@ -1104,7 +1104,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: '每個編碼工具的限制',
       hint: '每個編碼工具一次執行多少次，例如訂閱允許較少會話的工具的執行次數較少。將一項留空以僅將其限制為並發執行。',
-      none: '無限制',
+      none: '不限',
       invalid: '輸入 1 到 64 之間的整數，或留空。',
       inputLabel: '立即執行{{tool}}',
       overTotal:

@@ -499,7 +499,7 @@ const esES: LocaleResource<typeof enUS> = {
         connect: 'Conectar y obtener modelos',
         connecting: 'Conectando y obteniendo modelos…',
         savedAs:
-          'Guardado como “{{title}}” y activado. Cambia su nombre y otros ajustes en Servicios de modelos.',
+          'Se guardará como “{{title}}” y quedará activado. Puedes cambiar el nombre y otros ajustes en Servicios de modelos.',
         failed: 'Error de conexión: {{message}}. No se guardó nada.',
         added:
           'Servicio de modelos {{title}} añadido: se encontraron {{count}} modelos de chat.',
@@ -1243,7 +1243,7 @@ const esES: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Límites por herramienta de codificación',
       hint: 'Cuántas ejecuciones de cada herramienta de codificación se necesitan a la vez, como menos para una herramienta cuya suscripción permite menos sesiones. Deje uno vacío para limitarlo únicamente a las ejecuciones simultáneas.',
-      none: 'Sin límite',
+      none: 'Ninguno',
       invalid: 'Ingrese números enteros del 1 al 64, o déjelos vacíos.',
       inputLabel: 'Ejecuciones de {{tool}} a la vez',
       overTotal:

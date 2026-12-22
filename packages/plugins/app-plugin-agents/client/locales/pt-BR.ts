@@ -496,7 +496,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         connect: 'Conectar e buscar modelos',
         connecting: 'Conectando e buscando modelos…',
         savedAs:
-          'Salvo como “{{title}}”, ligado. Altere o nome e outras configurações em Serviços de modelos.',
+          'O serviço será salvo como “{{title}}” e ativado. Você pode alterar o nome e outras configurações em Serviços de modelos.',
         failed: 'Falha na conexão: {{message}}. Nada foi salvo.',
         added:
           'Serviço de modelos {{title}} adicionado: {{count}} modelos de chat encontrados.',
@@ -1236,7 +1236,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Limites por ferramenta de codificação',
       hint: 'Quantas execuções de cada ferramenta de codificação são necessárias de uma só vez, como menos para uma ferramenta cuja assinatura permite menos sessões. Deixe um vazio para limitá-lo apenas pelas execuções simultâneas.',
-      none: 'Sem limite',
+      none: 'Nenhum',
       invalid: 'Insira números inteiros de 1 a 64 ou deixe-os em branco.',
       inputLabel: 'Execuções de {{tool}} de uma só vez',
       overTotal:

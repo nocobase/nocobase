@@ -493,7 +493,7 @@ const deDE: LocaleResource<typeof enUS> = {
         connect: 'Verbinden und Modelle abrufen',
         connecting: 'Verbindung wird hergestellt und Modelle werden abgerufen…',
         savedAs:
-          'Gespeichert als „{{title}}“, eingeschaltet. Namen und weitere Einstellungen ändern Sie unter Modelldienste.',
+          'Der Dienst wird als „{{title}}“ gespeichert und eingeschaltet. Namen und weitere Einstellungen ändern Sie unter „Modelldienste“.',
         failed:
           'Verbindung fehlgeschlagen: {{message}}. Es wurde nichts gespeichert.',
         added:
@@ -1230,7 +1230,7 @@ const deDE: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Beschränkungen pro Codierungstool',
       hint: 'Wie viele Ausführungen jedes Codierungstools gleichzeitig erforderlich sind, z. B. weniger für ein Tool, dessen Abonnement weniger Sitzungen zulässt. Lassen Sie eines leer, um es nur an die gleichzeitigen Ausführungen zu binden.',
-      none: 'Keine Begrenzung',
+      none: 'Keine',
       invalid:
         'Geben Sie ganze Zahlen von 1 bis 64 ein oder lassen Sie sie leer.',
       inputLabel: 'Läuft {{tool}} auf einmal',

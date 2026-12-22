@@ -234,7 +234,7 @@ const shellEnUS = {
         connect: 'Connect and fetch models',
         connecting: 'Connecting and fetching models…',
         savedAs:
-          'Saved as “{{title}}”, turned on. Change its name and other settings under Model services.',
+          'It will be saved as “{{title}}” and turned on. You can change its name and other settings under Model services.',
         failed: 'Connection failed: {{message}}. Nothing was saved.',
         added: 'Model service {{title}} added: {{count}} chat models found.',
       },

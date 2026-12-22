@@ -486,7 +486,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         connect: '接続してモデルを取得',
         connecting: '接続してモデルを取得しています…',
         savedAs:
-          '「{{title}}」として保存し、有効にしました。名前などの設定は「モデルサービス」で変更できます。',
+          '「{{title}}」として保存され、有効になります。名前などの設定は「モデルサービス」で変更できます。',
         failed: '接続できませんでした：{{message}}。内容は保存されていません。',
         added:
           'モデルサービス「{{title}}」を追加しました。チャットモデルが{{count}}件見つかりました。',
@@ -1201,7 +1201,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'コーディングツールごとの上限',
       hint: 'コーディングツールごとの同時実行数の上限です。契約で使えるセッション数が少ないツールは、小さめに設定してください。空欄の場合は、実行環境全体の上限だけが適用されます。',
-      none: '制限なし',
+      none: 'なし',
       invalid: '1～64の整数を入力するか、空欄にしてください。',
       inputLabel: '{{tool}} の同時実行数',
       overTotal:
@@ -1928,7 +1928,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       label: 'エージェントへのメッセージ',
       placeholder: '質問、または整理したい作業を入力…',
       hint: 'Enter で送信、Shift+Enter で改行',
-      runningHint: '実行中です。この実行は停止できます。',
+      runningHint: '実行中（停止可）',
       tooLong: '{{max}}文字以内で入力してください。',
       send: '送信',
       stop: '停止',
@@ -2004,7 +2004,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       earlier: 'それ以前',
       restore: '復元',
       offline: '実行環境がオフライン',
-      needsMe: '自分の対応が必要',
+      needsMe: '要対応',
       working: '進行中',
       failed: '失敗',
       confirm: 'あなたへの質問',
@@ -2702,7 +2702,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     total: '全{{count}}件',
   },
   cli: {
-    menuLabel: 'エージェントで {{appName}} を使用',
+    menuLabel: 'エージェントで使用',
     dialogTitle: 'エージェントで {{appName}} を使用',
     dialogDescription:
       '{{bin}} CLI をインストールすると、お使いのマシンのコーディングエージェント（Claude Code、Codex、T3 Code など）が、あなたの権限の範囲で {{appName}} にアクセスできます。',

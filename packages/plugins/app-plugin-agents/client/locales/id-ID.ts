@@ -476,7 +476,7 @@ const idID: LocaleResource<typeof enUS> = {
         connect: 'Hubungkan dan ambil model',
         connecting: 'Menghubungkan dan mengambil model…',
         savedAs:
-          'Disimpan sebagai “{{title}}”, dinyalakan. Ubah nama dan pengaturan lainnya di Layanan model.',
+          'Layanan akan disimpan sebagai “{{title}}” dan diaktifkan. Nama dan pengaturan lainnya dapat diubah di Layanan model.',
         failed: 'Koneksi gagal: {{message}}. Tidak ada yang disimpan.',
         added:
           'Layanan model {{title}} ditambahkan: {{count}} model chat ditemukan.',
@@ -1189,7 +1189,7 @@ const idID: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Batasan per alat pengkodean',
       hint: 'Berapa banyak proses setiap alat pengkodean yang diperlukan sekaligus, misalnya lebih sedikit untuk alat yang langganannya memungkinkan sesi lebih sedikit. Biarkan satu kosong untuk mengikatnya dengan proses bersamaan saja.',
-      none: 'Tidak ada batasan',
+      none: 'Tanpa',
       invalid: 'Masukkan bilangan bulat dari 1 sampai 64, atau biarkan kosong.',
       inputLabel: 'Menjalankan {{tool}} sekaligus',
       overTotal:

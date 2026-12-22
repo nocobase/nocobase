@@ -477,7 +477,7 @@ const viVN: LocaleResource<typeof enUS> = {
         connect: 'Kết nối và lấy mô hình',
         connecting: 'Đang kết nối và lấy mô hình…',
         savedAs:
-          'Đã lưu thành “{{title}}” và bật. Đổi tên và các thiết lập khác trong Dịch vụ mô hình.',
+          'Dịch vụ sẽ được lưu với tên “{{title}}” và được bật. Bạn có thể đổi tên và các thiết lập khác trong Dịch vụ mô hình.',
         failed: 'Kết nối thất bại: {{message}}. Chưa có gì được lưu.',
         added:
           'Đã thêm dịch vụ mô hình {{title}}: tìm thấy {{count}} mô hình trò chuyện.',
@@ -1185,7 +1185,7 @@ const viVN: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Giới hạn cho mỗi công cụ mã hóa',
       hint: 'Cần bao nhiêu lần chạy mỗi công cụ mã hóa cùng một lúc, chẳng hạn như ít hơn đối với một công cụ có đăng ký cho phép ít phiên hơn. Để trống một ô để chỉ giới hạn nó bằng các lần chạy đồng thời.',
-      none: 'Không giới hạn',
+      none: 'Không',
       invalid: 'Nhập các số nguyên từ 1 đến 64 hoặc để trống.',
       inputLabel: 'Chạy {{tool}} cùng một lúc',
       overTotal:

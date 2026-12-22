@@ -500,7 +500,7 @@ const frFR: LocaleResource<typeof enUS> = {
         connect: 'Se connecter et récupérer les modèles',
         connecting: 'Connexion et récupération des modèles…',
         savedAs:
-          'Enregistré sous « {{title}} », activé. Modifiez son nom et ses autres paramètres dans Services de modèles.',
+          'Le service sera enregistré sous « {{title}} » et activé. Vous pourrez modifier son nom et ses autres paramètres dans Services de modèles.',
         failed: 'Échec de la connexion : {{message}}. Rien n’a été enregistré.',
         added:
           'Service de modèles {{title}} ajouté : {{count}} modèles de chat trouvés.',
@@ -1247,7 +1247,7 @@ const frFR: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: 'Limites par outil de codage',
       hint: "Combien d'exécutions de chaque outil de codage sont nécessaires en même temps, par exemple moins pour un outil dont l'abonnement autorise moins de sessions. Laissez-en un vide pour le limiter uniquement aux exécutions simultanées.",
-      none: 'Aucune limite',
+      none: 'Aucune',
       invalid: 'Entrez les nombres entiers de 1 à 64 ou laissez-les vides.',
       inputLabel: 'Exécutions de {{tool}} en même temps',
       overTotal:

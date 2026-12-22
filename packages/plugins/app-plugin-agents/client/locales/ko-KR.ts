@@ -484,7 +484,7 @@ const koKR: LocaleResource<typeof enUS> = {
         connect: '연결하고 모델 가져오기',
         connecting: '연결하고 모델을 가져오는 중…',
         savedAs:
-          '“{{title}}” 이름으로 저장하고 활성화했습니다. 이름과 다른 설정은 “모델 서비스”에서 변경할 수 있습니다.',
+          '“{{title}}” 이름으로 저장되고 바로 사용할 수 있게 켜집니다. 이름과 다른 설정은 “모델 서비스”에서 변경할 수 있습니다.',
         failed: '연결하지 못했습니다: {{message}}. 저장된 내용은 없습니다.',
         added:
           '모델 서비스 “{{title}}”를 추가했습니다. 채팅 모델 {{count}}개를 찾았습니다.',
@@ -1178,7 +1178,7 @@ const koKR: LocaleResource<typeof enUS> = {
     toolSlots: {
       label: '코딩 도구별 한도',
       hint: '코딩 도구별로 동시에 실행할 수 있는 최대 개수입니다. 구독에서 허용하는 세션 수가 적은 도구는 더 작게 설정하세요. 비워 두면 전체 동시 실행 수만 적용됩니다.',
-      none: '제한 없음',
+      none: '없음',
       invalid: '1~64 사이의 정수를 입력하거나 비워 두세요.',
       inputLabel: '{{tool}} 동시 실행 수',
       overTotal:
@@ -1898,7 +1898,7 @@ const koKR: LocaleResource<typeof enUS> = {
       label: '에이전트에게 보낼 메시지',
       placeholder: '질문하거나 정리할 작업을 설명해 주세요…',
       hint: 'Enter로 보내기, Shift+Enter로 줄 바꿈',
-      runningHint: '실행 중입니다. 이 실행을 중지할 수 있습니다.',
+      runningHint: '실행 중(중지 가능)',
       tooLong: '{{max}}자 이내로 입력해 주세요.',
       send: '보내기',
       stop: '중지',
