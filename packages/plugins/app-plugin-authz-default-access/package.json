@@ -107,7 +107,8 @@
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
     "react": "^19.0.0",
-    "lucide-react": "catalog:"
+    "lucide-react": "catalog:",
+    "@nocobase/authorization": "workspace:^"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",
@@ -125,7 +126,6 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "@nocobase/authorization": "workspace:^",
     "zod": "catalog:",
     "hono": "catalog:"
   }

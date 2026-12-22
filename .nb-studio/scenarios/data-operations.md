@@ -50,6 +50,16 @@ function: Application data operations
     "title": "Two editors submit changes to the same versioned record",
     "expected": "The newer committed values remain in place and the stale edit is reported to its editor.",
     "permission": true
+  },
+  {
+    "key": "data-operations.oracle-insensitive",
+    "title": "A user filters Oracle text and fixed-width fields without regard to case",
+    "expected": "Equality includes case variants of the requested value and inequality excludes them."
+  },
+  {
+    "key": "data-operations.mssql-update",
+    "title": "A developer creates a SQL Server foreign key that restricts updates",
+    "expected": "The constraint is created and a referenced key cannot be changed while dependent rows exist."
   }
 ]
 ```

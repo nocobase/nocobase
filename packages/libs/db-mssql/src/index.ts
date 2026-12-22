@@ -79,14 +79,10 @@ export const mssqlDriver: DatabaseDriverDefinition<
           onDelete(action: string): unknown;
           onUpdate(action: string): unknown;
         };
-        if (constraint.onDelete)
-          builder.onDelete(
-            constraint.onDelete === 'restrict'
-              ? 'NO ACTION'
-              : constraint.onDelete.toUpperCase(),
-          );
-        if (constraint.onUpdate)
-          builder.onUpdate(constraint.onUpdate.toUpperCase());
+        const action = (value: string) =>
+          value === 'restrict' ? 'NO ACTION' : value.toUpperCase();
+        if (constraint.onDelete) builder.onDelete(action(constraint.onDelete));
+        if (constraint.onUpdate) builder.onUpdate(action(constraint.onUpdate));
       },
       buildPredicate: ({ client, predicate }) => {
         const query = client.queryBuilder();

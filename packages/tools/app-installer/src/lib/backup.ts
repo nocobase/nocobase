@@ -95,11 +95,18 @@ export function readDatabaseInventory(
     document.database?.connections ?? {},
   )) {
     const config = (raw ?? {}) as ConnectionConfig;
-    if (config.dialect !== 'sqlite') {
+    const main = connection === 'main';
+    const dialect = main
+      ? (lookup.DB_DIALECT ?? config.dialect)
+      : config.dialect;
+    if (dialect !== 'sqlite') {
       inventory.external.push(connection);
       continue;
     }
-    const declared = config.database ?? config.filename;
+    const declared =
+      (main ? lookup.DB_FILENAME : undefined) ??
+      config.database ??
+      config.filename;
     if (typeof declared !== 'string' || declared === '') {
       inventory.unresolved.push(connection);
       continue;

@@ -29,6 +29,18 @@ export const IDENTITY_SENSITIVE_PACKAGES = new Map([
     '@nocobase/service-provider',
     'ServiceToken objects are compared by identity in the service container',
   ],
+  [
+    '@nocobase/authorization',
+    'AuthorizationDeniedError is recognized across plugins with instanceof',
+  ],
+  [
+    '@nocobase/caching',
+    'plugins share the host cache registry and its provider contracts',
+  ],
+  [
+    '@nocobase/repository-input',
+    'filter field groups carry a module-local symbol',
+  ],
   ['@nocobase/db', 'exports databaseManagerToken and migration identity'],
   [
     '@nocobase/app-server',

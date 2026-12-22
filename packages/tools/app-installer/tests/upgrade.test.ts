@@ -277,6 +277,23 @@ describe('backup and restore', () => {
     );
   });
 
+  it('applies database environment overrides only to main', async () => {
+    const layout = layoutOf(root);
+    await writeConfig(
+      layout,
+      'database: {connections: {main: {dialect: sqlite, filename: old.db}, extra: {dialect: sqlite, filename: extra.db}}}',
+    );
+    expect(
+      readDatabaseInventory(layout, { DB_DIALECT: 'postgres' }).external,
+    ).toEqual(['main']);
+    expect(
+      readDatabaseInventory(layout, { DB_FILENAME: 'new.db' }).sqlite,
+    ).toEqual([
+      { connection: 'main', file: path.join(layout.storageDir, 'new.db') },
+      { connection: 'extra', file: path.join(layout.storageDir, 'extra.db') },
+    ]);
+  });
+
   it('finds every SQLite database config.yml declares, resolved against the storage directory', async () => {
     const layout = layoutOf(root);
     await writeConfig(

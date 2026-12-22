@@ -148,6 +148,16 @@ function: Application setup and operations
     "key": "application-tools.database-migrate",
     "title": "An app operator applies pending database migrations",
     "expected": "The application reports the migrations as applied and can read previously stored data."
+  },
+  {
+    "key": "application-tools.internal-package",
+    "title": "A developer creates a shared package in a Default application",
+    "expected": "The generated package passes lint with the application\u2019s installed Oxlint tooling."
+  },
+  {
+    "key": "application-tools.wal-error",
+    "title": "An operator diagnoses a PostgreSQL backup failure during WAL lookup",
+    "expected": "The backup reports the original database error when the WAL query aborts the transaction."
   }
 ]
 ```
