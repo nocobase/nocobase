@@ -1,8 +1,16 @@
 import {
+  APP_CLIENT_NAMESPACE,
+  appClientLocales,
+  buildDefaultSettingsMenu,
+} from '@nocobase/app-client';
+import {
+  defineSystemSettingsRoutes,
   resolveAppClientContributions,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientPluginFactory,
   type AppClientPluginRegistration,
   type AppClientRegisteredRoute,
+  type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import foundation from '@nocobase/app-plugin-foundation/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
@@ -28,6 +36,7 @@ import clientPlugins from '../../client/plugins.js';
 import applicationRoutes from '../../client/routes.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import {
+  buildSettingsNavigation,
   routeKey,
   useRouteNavigation,
 } from '../../client/routing/route-navigation.js';
@@ -73,11 +82,23 @@ async function findCapabilities(): Promise<HTMLElement> {
 }
 
 function cardLink(list: HTMLElement, title: string): HTMLElement {
-  return within(list).getByRole('link', { name: new RegExp(title) });
+  return within(list).getByRole('link', { name: new RegExp(`^${title}`) });
 }
 
 function notEnabledLabel(title: string): string {
   return enUS.home.notEnabledLabel.replace('{{title}}', title);
+}
+
+/** A message by its key, nested or written flat with dots. */
+function message(messages: unknown, key: string): unknown {
+  const flat = (messages as Record<string, unknown>)[key];
+  if (flat !== undefined) return flat;
+  return key
+    .split('.')
+    .reduce<unknown>(
+      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+      messages,
+    );
 }
 
 const PLUGIN_LIST = '/api/foundation/plugins';
@@ -262,15 +283,18 @@ describe('home page capabilities', () => {
           name: notEnabledLabel(capabilities[id].title),
         }),
       ).toBeVisible();
-    // The catalog's order: the knowledge base right after the agents, the mailboxes after the notifications.
+    // The catalog's order: the mailboxes after the notifications, and the knowledge base, which has no System settings
+    // entry, after every other card but the commercial ones.
     const titles = within(list)
       .getAllByRole('listitem')
       .map(
         (item) => item.querySelector('[data-slot="card-title"]')?.textContent,
       );
-    expect(titles.slice(0, 2)).toEqual([
-      capabilities.agents.title,
+    expect(titles[0]).toBe(capabilities.users.title);
+    expect(titles.slice(-3)).toEqual([
+      capabilities.appearance.title,
       capabilities.knowledge.title,
+      'Escalations',
     ]);
     expect(titles.indexOf(capabilities.mail.title)).toBe(
       titles.indexOf(capabilities.notification.title) + 1,
@@ -429,8 +453,8 @@ describe('capability catalog', () => {
       packageName !== undefined && Object.hasOwn(declared, packageName),
   );
 
-  it('leads every plugin capability to a page its plugin registers', async () => {
-    // The plugins the application has installed without enabling them, registered with their default options.
+  /** The application's plugins and the ones it has installed without enabling them, with their default options. */
+  async function everyPlugin(): Promise<AppClientPluginRegistration[]> {
     const registered = new Set(
       clientPlugins.plugins.map(({ packageName }) => packageName),
     );
@@ -445,12 +469,19 @@ describe('capability catalog', () => {
       };
       plugins.push(entry.default());
     }
-    const all = withSettingsShell(
+    return plugins;
+  }
+
+  function resolveRoutes(
+    plugins: readonly AppClientPluginRegistration[],
+    ...extra: AppClientRouteContribution[]
+  ): readonly AppClientRegisteredRoute[] {
+    return withSettingsShell(
       resolveAppClientContributions([
         {
           packageName: packageMetadata.name,
           source: 'application',
-          routes: applicationRoutes,
+          routes: [...applicationRoutes, ...extra],
         },
         ...plugins.map((plugin) => ({
           packageName: plugin.packageName,
@@ -459,6 +490,10 @@ describe('capability catalog', () => {
         })),
       ]).routes,
     );
+  }
+
+  it('leads every plugin capability to a page its plugin registers', async () => {
+    const all = resolveRoutes(await everyPlugin());
 
     expect(installed.map(({ id }) => id)).toEqual(
       expect.arrayContaining(['knowledge', 'mail', 'approvals']),
@@ -484,6 +519,87 @@ describe('capability catalog', () => {
           ref,
           targets: [expect.stringMatching(/^\/[^:]*$/u)],
         });
+    }
+  });
+
+  it('follows the order and the titles of the System settings menu, then lists the rest', async () => {
+    const plugins = await everyPlugin();
+    // The module an application registers with its first process, as `settings-navigation.md` describes it.
+    const workflowManagement = defineSystemSettingsRoutes([
+      {
+        parent: SYSTEM_SETTINGS_CATEGORIES.automation,
+        name: 'workflowManagement',
+        path: '/workflows',
+        authz: 'skip',
+        navigation: { title: 'Workflow management' },
+        componentLoader: async () => ({ default: () => null }),
+      },
+    ]);
+    const all = resolveRoutes(plugins, workflowManagement);
+    // The menu's entries, each with the pages it opens. A collapsed suite, such as AI, is one entry holding its pages.
+    const entries = buildDefaultSettingsMenu(
+      buildSettingsNavigation(all, new Set()),
+    ).flatMap((node) => {
+      if (node.kind === 'item') {
+        const { route, moduleRoute } = node.item;
+        return [{ route: moduleRoute ?? route, paths: [route.path] }];
+      }
+      if (node.kind !== 'submenu' || !node.route) return [];
+      const paths = node.children.flatMap((child) =>
+        child.kind === 'item' ? [child.item.route.path] : [],
+      );
+      return [{ route: node.route, paths }];
+    });
+    const cards = capabilityTargets(
+      CAPABILITIES.filter(({ edition }) => !edition),
+      all,
+      new Set(),
+    ).map(({ capability: { id }, path }) => ({
+      id,
+      position: entries.findIndex(({ paths }) => paths.includes(path)),
+    }));
+    const listed = cards.filter(({ position }) => position >= 0);
+
+    expect(cards.map(({ id }) => id)).toEqual([
+      ...[...listed]
+        .sort((left, right) => left.position - right.position)
+        .map(({ id }) => id),
+      'knowledge',
+    ]);
+
+    const locales = new Map<string, AppClientPluginRegistration['locales']>([
+      [APP_CLIENT_NAMESPACE, appClientLocales],
+      ...plugins.map(
+        ({ packageName, locales }) => [packageName, locales] as const,
+      ),
+    ]);
+    for (const [locale, own] of [
+      ['en-US', enUS],
+      ['zh-CN', zhCN],
+    ] as const) {
+      const titles: Record<string, unknown> = {};
+      for (const { id, position } of listed) {
+        // An application names its own workflow module.
+        if (id === 'workflow') continue;
+        const { route } = entries[position]!;
+        const messages =
+          route.packageName === packageMetadata.name
+            ? own
+            : (
+                (await locales.get(route.packageName)![locale]!()) as {
+                  default: unknown;
+                }
+              ).default;
+        titles[id] = message(messages, route.navigation!.title);
+      }
+      expect(
+        Object.fromEntries(
+          Object.keys(titles).map((id) => [
+            id,
+            message(own, `home.capabilities.${id}.title`),
+          ]),
+        ),
+      ).toEqual(titles);
     }
   });
 });

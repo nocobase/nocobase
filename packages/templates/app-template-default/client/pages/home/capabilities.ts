@@ -49,22 +49,11 @@ export interface CapabilityCopy {
   readonly description: string;
 }
 
+/**
+ * In the order of the System settings menu, each card titled like its entry there; a capability without an entry comes
+ * last.
+ */
 const OPEN_SOURCE_CAPABILITIES: readonly Capability[] = [
-  {
-    id: 'agents',
-    icon: Bot,
-    packageName: '@nocobase/app-plugin-agents',
-    routes: [
-      '@nocobase/app-plugin-agents:agents',
-      '@nocobase/app-plugin-agents:agentConversations',
-    ],
-  },
-  {
-    id: 'knowledge',
-    icon: BookOpen,
-    packageName: '@nocobase/app-plugin-knowledge',
-    routes: ['@nocobase/app-plugin-knowledge:knowledge'],
-  },
   {
     id: 'users',
     icon: Users,
@@ -96,6 +85,15 @@ const OPEN_SOURCE_CAPABILITIES: readonly Capability[] = [
     ],
   },
   {
+    id: 'agents',
+    icon: Bot,
+    packageName: '@nocobase/app-plugin-agents',
+    routes: [
+      '@nocobase/app-plugin-agents:agents',
+      '@nocobase/app-plugin-agents:agentConversations',
+    ],
+  },
+  {
     id: 'notification',
     icon: Bell,
     packageName: '@nocobase/app-plugin-notification',
@@ -113,6 +111,8 @@ const OPEN_SOURCE_CAPABILITIES: readonly Capability[] = [
       '@nocobase/app-plugin-mail:mailAccounts',
     ],
   },
+  // The application registers this module itself, with its first process.
+  { id: 'workflow', icon: Workflow, routes: ['workflowManagement'] },
   {
     id: 'approvals',
     icon: Stamp,
@@ -122,7 +122,6 @@ const OPEN_SOURCE_CAPABILITIES: readonly Capability[] = [
       '@nocobase/app-plugin-approvals:approvals',
     ],
   },
-  { id: 'workflow', icon: Workflow, routes: ['workflowManagement'] },
   {
     id: 'scheduler',
     icon: CalendarClock,
@@ -142,6 +141,13 @@ const OPEN_SOURCE_CAPABILITIES: readonly Capability[] = [
     icon: Palette,
     packageName: '@nocobase/app-plugin-config',
     routes: ['@nocobase/app-plugin-config:appearance', 'personalAppearance'],
+  },
+  // No System settings entry, so after every card that has one.
+  {
+    id: 'knowledge',
+    icon: BookOpen,
+    packageName: '@nocobase/app-plugin-knowledge',
+    routes: ['@nocobase/app-plugin-knowledge:knowledge'],
   },
 ];
 
