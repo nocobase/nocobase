@@ -11,9 +11,11 @@ import {
   FlowEngine,
   FlowEngineGlobalsContextProvider,
   FlowEngineProvider,
+  FlowModelProvider,
   type FlowModel,
 } from '@nocobase/flow-engine';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { App } from 'antd';
 import { createInstance } from 'i18next';
 import React from 'react';
@@ -21,10 +23,14 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BlockGridModel,
+  DisplayTextFieldModel,
   FormGridModel,
   PopupSubTableFieldModel,
   PopupSubTableEditActionModel,
   PopupSubTableFormModel,
+  TableAssociationFieldGroupModel,
+  TableColumnModel,
+  TableCustomColumnModel,
 } from '../../../..';
 import * as actions from '../../../../../actions';
 
@@ -45,6 +51,81 @@ const savedGrid = {
 
 describe('Popup subtable configuration mode', () => {
   afterEach(cleanup);
+
+  it.each([
+    { type: 'hasMany', relation: 'o2m', local: true, global: false },
+    { type: 'belongsToMany', relation: 'm2m', local: true, global: false },
+    { type: 'belongsToArray', relation: 'mbm', local: true, global: false },
+    { type: 'hasMany', relation: 'o2m', local: false, global: true },
+  ])(
+    'uses the form configuration mode for the $relation Fields column (local=$local, global=$global)',
+    async ({ type, relation, local, global }) => {
+      const engine = new FlowEngine();
+      engine.registerModels({
+        PopupSubTableFieldModel,
+        TableColumnModel,
+        TableAssociationFieldGroupModel,
+        TableCustomColumnModel,
+        DisplayTextFieldModel,
+      });
+      engine.registerActions(actions);
+      engine.flowSettings.enabled = global;
+      const i18n = createInstance();
+      await i18n.init({ lng: 'en', resources: {} });
+      engine.context.defineProperty('t', { value: i18n.t.bind(i18n) });
+      engine.context.defineMethod('aclCheck', async () => true);
+      const save = vi.fn(async (model: FlowModel) => model.serialize());
+      engine.setModelRepository({ findOne: vi.fn(), save, destroy: vi.fn(), move: vi.fn(), duplicate: vi.fn() });
+      const source = engine.dataSourceManager.getDataSource('main');
+      source.addCollection({
+        name: 'orgs',
+        filterTargetKey: 'id',
+        fields: [{ name: 'name', title: 'Company name', type: 'string', interface: 'input' }],
+      });
+      source.addCollection({
+        name: 'users',
+        fields: [{ name: 'orgs', type, interface: relation, target: 'orgs' }],
+      });
+      const users = source.getCollection('users');
+      const form = engine.createModel({ use: 'FlowModel' });
+      form.context.defineProperty('flowSettingsEnabled', { value: local });
+      form.context.defineProperty('blockModel', { value: { collection: users, addAppends: vi.fn() } });
+      form.context.defineProperty('fieldPath', { value: 'orgs' });
+      form.context.defineProperty('collectionField', { value: users.getField('orgs') });
+      const field = engine.createModel<PopupSubTableFieldModel>({
+        use: 'PopupSubTableFieldModel',
+        parentId: form.uid,
+        subModels: { subTableColumns: [] },
+      });
+
+      render(
+        <I18nextProvider i18n={i18n}>
+          <FlowEngineProvider engine={engine}>
+            <FlowEngineGlobalsContextProvider>
+              <FlowModelProvider model={field}>{field.render()}</FlowModelProvider>
+            </FlowEngineGlobalsContextProvider>
+          </FlowEngineProvider>
+        </I18nextProvider>,
+      );
+
+      expect(!!screen.queryByRole('button', { name: /Fields/ })).toBe(local);
+      // The index and spacer columns remain in both modes.
+      expect(screen.getAllByRole('columnheader')).toHaveLength(local ? 3 : 2);
+      if (local) {
+        await act(async () => {
+          await userEvent.hover(screen.getByRole('button', { name: /Fields/ }));
+        });
+        const companyName = await screen.findByText('Company name');
+        await act(async () => {
+          await userEvent.click(companyName);
+        });
+        expect(await screen.findByRole('columnheader', { name: /Company name/ })).toBeInTheDocument();
+        await waitFor(() => expect(save).toHaveBeenCalledOnce());
+        expect(save.mock.calls[0][0].getStepParams('fieldSettings', 'init')).toMatchObject({ fieldPath: 'orgs.name' });
+      }
+      expect(engine.context.flowSettingsEnabled).toBe(global);
+    },
+  );
 
   it.each([
     { mode: 'drawer', scene: 'create', local: true, global: false, saved: true },
