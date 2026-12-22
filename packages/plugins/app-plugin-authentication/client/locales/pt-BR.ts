@@ -521,7 +521,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       title: 'Excluir {{name}}?',
       description: 'Ninguém mais poderá entrar com este método.',
       linked:
-        '{{total}} contas vinculadas não poderão mais entrar com este método.',
+        'Contas vinculadas que não poderão mais entrar com este método: {{total}}.',
       action: 'Excluir',
       done: '{{name}} foi excluído',
     },
@@ -535,7 +535,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     identityChange: {
       title: 'Mudar a forma de reconhecer as contas?',
       description:
-        '{{name}} tem {{total}} contas vinculadas. Após esta mudança, o provedor pode identificar essas pessoas de outra forma, e talvez elas não consigam mais entrar.',
+        'Contas vinculadas a {{name}}: {{total}}. Após esta mudança, o provedor pode identificar essas pessoas de outra forma, e talvez elas não consigam mais entrar.',
       action: 'Mudar mesmo assim',
     },
   },

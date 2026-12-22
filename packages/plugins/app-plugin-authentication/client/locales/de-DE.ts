@@ -525,7 +525,7 @@ const deDE: LocaleResource<typeof enUS> = {
       title: '{{name}} löschen?',
       description: 'Damit kann sich niemand mehr anmelden.',
       linked:
-        '{{total}} verknüpfte Konten können sich damit nicht mehr anmelden.',
+        'Verknüpfte Konten, die sich damit nicht mehr anmelden können: {{total}}.',
       action: 'Löschen',
       done: '{{name}} wurde gelöscht',
     },
@@ -539,7 +539,7 @@ const deDE: LocaleResource<typeof enUS> = {
     identityChange: {
       title: 'Erkennung der Konten ändern?',
       description:
-        '{{name}} hat {{total}} verknüpfte Konten. Nach dieser Änderung erkennt der Anbieter diese Personen möglicherweise anders, und sie können sich eventuell nicht mehr anmelden.',
+        'Mit {{name}} verknüpfte Konten: {{total}}. Nach dieser Änderung erkennt der Anbieter diese Personen möglicherweise anders, und sie können sich eventuell nicht mehr anmelden.',
       action: 'Trotzdem ändern',
     },
   },

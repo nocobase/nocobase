@@ -315,7 +315,7 @@ describe('managing authenticators', () => {
     required: false,
     secret: false,
   } as const;
-  const types: AuthenticatorListMeta['authenticatorTypes'] = [
+  const types: AuthenticatorListMeta['authenticatorTypes'][number][] = [
     {
       type: 'oidc',
       label: 'Single sign-on',
@@ -436,6 +436,34 @@ describe('managing authenticators', () => {
   const press = (name: string | RegExp, within_: HTMLElement = document.body) =>
     fireEvent.click(within(within_).getByRole('button', { name }));
 
+  it('shows the address of a social sign-in only once its provider is chosen', async () => {
+    types.push({
+      type: 'social',
+      label: 'Social sign-in',
+      multiple: true,
+      addable: true,
+      testable: false,
+      identityFields: ['provider'],
+      fields: [{ ...field, path: 'provider', label: 'Provider' }],
+    });
+    try {
+      await setup({
+        items: [{ ...corp, name: 'code', type: 'social', values: {} }],
+      });
+      press('Edit code');
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).queryByText('Callback URL')).toBeNull();
+      fill(within(dialog).getByLabelText('Provider'), 'github');
+      expect(
+        within(dialog).getByText(
+          'https://app.example.com/api/auth/callback/github',
+        ),
+      ).toBeVisible();
+    } finally {
+      types.pop();
+    }
+  });
+
   it('adds one from the fields of its type, sending only what was filled in', async () => {
     const { writes, onChanged, page } = await setup();
     press('Add');
@@ -501,7 +529,7 @@ describe('managing authenticators', () => {
     fill(issuer, 'https://new.example.com');
     press('Save', dialog);
     const confirm = await screen.findByRole('alertdialog');
-    expect(confirm).toHaveTextContent('corp has 3 linked accounts');
+    expect(confirm).toHaveTextContent('Accounts linked to corp: 3');
     press('Change anyway', confirm);
     await waitFor(() => expect(writes).toHaveLength(2));
     expect(writes.map(({ json }) => json)).toEqual([
@@ -581,7 +609,7 @@ describe('managing authenticators', () => {
     ).toBeVisible();
     press('Delete corp?');
     const confirm = await screen.findByRole('alertdialog');
-    expect(confirm).toHaveTextContent('3 linked accounts');
+    expect(confirm).toHaveTextContent('can no longer sign in with it: 3.');
     press('Delete', confirm);
     await waitFor(() =>
       expect(writes).toMatchObject([

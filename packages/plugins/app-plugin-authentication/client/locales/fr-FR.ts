@@ -530,7 +530,7 @@ const frFR: LocaleResource<typeof enUS> = {
       title: 'Supprimer {{name}} ?',
       description: 'Plus personne ne pourra se connecter avec cette méthode.',
       linked:
-        '{{total}} comptes liés ne pourront plus se connecter avec cette méthode.',
+        'Comptes liés qui ne pourront plus se connecter avec cette méthode : {{total}}.',
       action: 'Supprimer',
       done: '{{name}} a été supprimée',
     },
@@ -544,7 +544,7 @@ const frFR: LocaleResource<typeof enUS> = {
     identityChange: {
       title: 'Changer la façon de reconnaître les comptes ?',
       description:
-        '{{name}} a {{total}} comptes liés. Après ce changement, le fournisseur peut identifier ces personnes autrement, et elles risquent de ne plus pouvoir se connecter.',
+        'Comptes liés à {{name}} : {{total}}. Après ce changement, le fournisseur peut identifier ces personnes autrement, et elles risquent de ne plus pouvoir se connecter.',
       action: 'Changer quand même',
     },
   },

@@ -459,7 +459,7 @@ const messages = {
     delete: {
       title: 'Delete {{name}}?',
       description: 'People can no longer sign in with it.',
-      linked: '{{total}} linked accounts can no longer sign in with it.',
+      linked: 'Linked accounts that can no longer sign in with it: {{total}}.',
       action: 'Delete',
       done: '{{name}} was deleted',
     },
@@ -473,7 +473,7 @@ const messages = {
     identityChange: {
       title: 'Change how accounts are recognized?',
       description:
-        '{{name}} has {{total}} linked accounts. After this change the provider may identify these people differently, and they may no longer be able to sign in.',
+        'Accounts linked to {{name}}: {{total}}. After this change the provider may identify these people differently, and they may no longer be able to sign in.',
       action: 'Change anyway',
     },
   },

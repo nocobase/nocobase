@@ -523,7 +523,7 @@ const esES: LocaleResource<typeof enUS> = {
       title: '¿Eliminar {{name}}?',
       description: 'Nadie podrá iniciar sesión con este método.',
       linked:
-        '{{total}} cuentas vinculadas ya no podrán iniciar sesión con este método.',
+        'Cuentas vinculadas que ya no podrán iniciar sesión con este método: {{total}}.',
       action: 'Eliminar',
       done: 'Se eliminó {{name}}',
     },
@@ -537,7 +537,7 @@ const esES: LocaleResource<typeof enUS> = {
     identityChange: {
       title: '¿Cambiar cómo se reconocen las cuentas?',
       description:
-        '{{name}} tiene {{total}} cuentas vinculadas. Tras este cambio, el proveedor puede identificar a estas personas de otra forma y quizá no puedan iniciar sesión.',
+        'Cuentas vinculadas a {{name}}: {{total}}. Tras este cambio, el proveedor puede identificar a estas personas de otra forma y quizá no puedan iniciar sesión.',
       action: 'Cambiar de todos modos',
     },
   },

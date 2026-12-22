@@ -145,19 +145,19 @@ export function AuthenticatorFormDialog({
     Object.keys(changes).length > 0 ||
     form.enabled !== initial.enabled ||
     form.name !== undefined;
+  // Where the provider returns to: nothing to register before the provider of a social sign-in is chosen.
+  const callbackId = form.type === 'social' ? provider : name;
   const hints =
-    authenticator?.callbackHints ??
-    (form.type === 'social' || form.type === 'oidc'
-      ? [
-          {
-            label: t('authenticatorUi.form.callbackUrl'),
-            value: ssoCallbackUrl(
-              authBase,
-              form.type === 'social' ? base : name,
-            ),
-          },
-        ]
-      : []);
+    form.type === 'social' || (creating && form.type === 'oidc')
+      ? typeof callbackId === 'string' && callbackId
+        ? [
+            {
+              label: t('authenticatorUi.form.callbackUrl'),
+              value: ssoCallbackUrl(authBase, callbackId),
+            },
+          ]
+        : []
+      : (authenticator?.callbackHints ?? []);
   const settingsForm = clientTypes.get(form.type)?.settingsForm;
 
   const change = (next: Partial<FormState>): void => {
@@ -273,7 +273,6 @@ export function AuthenticatorFormDialog({
           className='-mx-6 -mb-5 grid min-h-0 gap-4 overflow-y-auto px-6 pb-5'
           onSubmit={submit}
         >
-          {error ? <Notice tone='error'>{error}</Notice> : null}
           {!editable ? (
             <Notice tone='info'>
               {canConfigure
@@ -377,12 +376,18 @@ export function AuthenticatorFormDialog({
               />
             ))
           )}
-          {outcome ? (
-            <Notice tone={outcome.ok ? 'success' : 'error'}>
-              {outcome.message ?? t('authenticatorUi.form.testPassed')}
-            </Notice>
-          ) : null}
         </form>
+        {/* Beside the buttons that ask for it, so it shows wherever the form is scrolled to. */}
+        {error || outcome ? (
+          <div className='grid gap-2'>
+            {error ? <Notice tone='error'>{error}</Notice> : null}
+            {outcome ? (
+              <Notice tone={outcome.ok ? 'success' : 'error'}>
+                {outcome.message ?? t('authenticatorUi.form.testPassed')}
+              </Notice>
+            ) : null}
+          </div>
+        ) : null}
         <DialogFooter>
           {type?.testable && editable ? (
             <Button
