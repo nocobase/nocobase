@@ -882,3 +882,41 @@ it('releases an ordered key after a rejected delivery and bounds the next retry'
     vi.useRealTimers();
   }
 });
+
+it('holds an ordered key throughout an immediate retry with spare workers', async () => {
+  const service = create({
+    default: 'memory',
+    backends: {
+      memory: {
+        adapter: 'inMemory',
+        subscriptions: {
+          orders: { ordered: true, concurrency: 3, maxAttempts: 2 },
+        },
+      },
+    },
+  });
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const handled: string[] = [];
+  service.subscription('orders').consume(async (message, { attempt }) => {
+    handled.push(message.messageId);
+    if (message.messageId === 'first') {
+      if (attempt === 1) return retry({ delay: 0 });
+      started.resolve();
+      await release.promise;
+    }
+  });
+  await service.setup();
+  const publisher = service.publisher('orders');
+  try {
+    await publisher.publish({ body: 1, messageId: 'first', key: 'k' });
+    await started.promise;
+    await publisher.publish({ body: 2, messageId: 'second', key: 'k' });
+    await publisher.publish({ body: 3, messageId: 'other', key: 'j' });
+    await waitFor(() => handled.includes('other'));
+    expect(handled).toEqual(['first', 'first', 'other']);
+  } finally {
+    release.resolve();
+  }
+  await waitFor(() => handled.includes('second'));
+});

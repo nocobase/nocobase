@@ -258,8 +258,8 @@ function: Roles and permission inspection
   },
   {
     "key": "roles.validation-language",
-    "title": "An administrator corrects an incomplete role in the interface language",
-    "expected": "When the browser uses a different language, the empty required field shows an explanation in the interface language and the role remains unsaved."
+    "title": "An administrator corrects an invalid data rule in the interface language",
+    "expected": "When the browser uses another language, the rule editor explains the missing value in the interface language and keeps the unsaved rule open."
   }
 ]
 ```

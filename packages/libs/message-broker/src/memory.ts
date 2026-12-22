@@ -153,7 +153,7 @@ class SubscriptionQueue {
     const key = this.binding.ordered ? entry.message.key : undefined;
     if (key !== undefined) this.busyKeys.add(key);
     const task = (async () => {
-      let retrying = false;
+      let waitingForTimer = false;
       try {
         const outcome = await deliver(copyMessage(entry.message), {
           attempt: entry.attempt,
@@ -161,24 +161,22 @@ class SubscriptionQueue {
         if (outcome.kind === 'retry') {
           entry.attempt += 1;
           // An ordered key stays busy while its message waits, so later messages with the key cannot overtake it.
-          const requeue = () => {
-            if (key !== undefined) this.busyKeys.delete(key);
-            this.pending.unshift(entry);
-            this.pump();
-          };
           if (outcome.delay > 0) {
             const timer = setTimeout(
               () => {
                 this.timers.delete(timer);
-                requeue();
+                if (key !== undefined) this.busyKeys.delete(key);
+                this.pending.unshift(entry);
+                this.pump();
               },
               Math.min(outcome.delay, 2147483647),
             );
             timer.unref();
-            retrying = true;
+            waitingForTimer = true;
             this.timers.add(timer);
           } else {
-            requeue();
+            // The completion handler pumps after finally releases this attempt's key.
+            this.pending.unshift(entry);
           }
           return;
         }
@@ -196,7 +194,7 @@ class SubscriptionQueue {
           attempts: entry.attempt,
         });
       } finally {
-        if (!retrying && key !== undefined) this.busyKeys.delete(key);
+        if (!waitingForTimer && key !== undefined) this.busyKeys.delete(key);
       }
     })();
     this.running.add(task);
