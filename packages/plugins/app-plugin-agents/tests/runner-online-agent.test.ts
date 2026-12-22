@@ -1504,12 +1504,22 @@ for (const type of ['text', 'thinking'] as const)
         await f.agent.send([{ role: 'user', content: 'Boundary contract' }]);
         const reader = (await f.agent.receive())!.getReader();
         const chunks: NativeUIChunk[] = [];
+        // Each split has its own block. Track its live prefix as chunks arrive.
+        const prefixes = new Map<string, string>();
+        const deltaType = type === 'text' ? 'text-delta' : 'reasoning-delta';
         let streamError: unknown;
         const reading = (async () => {
           for (;;) {
             const next = await reader.read();
             if (next.done) break;
-            chunks.push(next.value);
+            const chunk = next.value;
+            chunks.push(chunk);
+            if (chunk.type === deltaType) {
+              prefixes.set(
+                chunk.id,
+                (prefixes.get(chunk.id) ?? '') + chunk.delta,
+              );
+            }
           }
         })().catch((error) => {
           streamError = error;
@@ -1525,15 +1535,7 @@ for (const type of ['text', 'thinking'] as const)
         let previewSeq = 0,
           canonicalSeq = payload.run.firstSeq;
         const live = (blockId: string) =>
-          chunks
-            .filter(
-              (e) =>
-                e.type ===
-                  (type === 'text' ? 'text-delta' : 'reasoning-delta') &&
-                e.id === `output:${blockId}`,
-            )
-            .map((e) => e.delta)
-            .join('');
+          prefixes.get(`output:${blockId}`) ?? '';
         const pieces = [
           ...Array.from({ length: text.length + 1 }, (_, i) => [
             text.slice(0, i),
@@ -1610,13 +1612,14 @@ for (const type of ['text', 'thinking'] as const)
             expect(saved).toHaveLength(1);
             complete = saved[0];
           }
+          const seq = canonicalSeq++;
           expect(
             (
               await f.report(id, 'events', {
                 events: [
                   {
                     ...complete,
-                    seq: canonicalSeq++,
+                    seq,
                     at: h.clock.now().toISOString(),
                   },
                 ],
@@ -1624,9 +1627,11 @@ for (const type of ['text', 'thinking'] as const)
             ).status,
           ).toBe(200);
           if (text !== 'x=1https://user:pass@host')
-            await vi.waitFor(() => expect(live(blockId)).toBe(expected));
+            await vi.waitFor(() => expect(live(blockId)).toBe(expected), {
+              interval: 2,
+            });
           const stored = (
-            await h.services.runs.events(id, 0, 1000)
+            await h.services.runs.events(id, seq - 1, 1000)
           ).events.find((e) => e.meta?.output?.blockId === blockId);
           expect(stored?.content).toBe(expected);
           if (type === 'text') {
