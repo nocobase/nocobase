@@ -125,7 +125,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       AGENT_MANAGED: 'Esta ação não está disponível para este agente.',
       CHAT_AGENT_UNAVAILABLE: 'Este Chat Agent não está disponível.',
       EFFORT_UNSUPPORTED:
-        'Este agente não aceita o esforço de raciocínio escolhido. Escolha outro.',
+        'Este agente não aceita o nível de raciocínio escolhido. Escolha outro.',
       MODEL_UNAVAILABLE: 'Este modelo não está disponível.',
       NO_CHAT_AGENT: 'Não há nenhum Chat Agent que você possa usar.',
       SERVICE_UNAVAILABLE:
@@ -212,7 +212,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       agent: 'Agente',
       goodAt: 'Bom em',
       where: 'Onde funciona',
-      effort: 'Esforço de raciocínio',
+      effort: 'Nível de raciocínio',
       state: 'Status',
       chatRoles: 'Quem pode conversar',
     },
@@ -578,7 +578,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         labels: {
           name: 'Nome',
           goodAt: 'Pontos fortes',
-          effort: 'Esforço de raciocínio',
+          effort: 'Nível de raciocínio',
           audience: 'Quem pode conversar',
           actionScope: 'Permissões de ação',
           webSearch: 'Pesquisa na web',
@@ -1486,8 +1486,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     options: {
       title: 'Opções da conversa',
       summary: 'Opções da conversa: {{summary}}',
-      effort: 'Esforço de raciocínio',
-      effortValue: 'Esforço de raciocínio: {{level}}',
+      effort: 'Nível de raciocínio',
+      effortValue: 'Nível de raciocínio: {{level}}',
       providerDefault: 'Padrão do provedor',
       agentDefault: 'Padrão',
       defaultEffort: 'Padrão',
@@ -1577,8 +1577,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
       status: {
         running: 'Em execução',
-        stopped: 'Interrompido',
-        interrupted: 'Interrompido inesperadamente',
+        stopped: 'Parado',
+        interrupted: 'Interrompido',
         noOutput: 'Sem saída',
         exitCode: 'Código de saída {{code}}',
       },
@@ -1613,7 +1613,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         steps_many: '{{count}} etapas',
       },
       turn: {
-        cancelled: 'Interrompido',
+        cancelled: 'Parado',
         failed: 'Falhou',
         seconds_one: 'Levou {{count}} segundo',
         seconds_other: 'Levou {{count}} segundos',
@@ -1630,7 +1630,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         thinking: 'Pensando…',
       },
       stages: {
-        waiting: 'Ambiente assume a tarefa',
+        waiting: 'Assumir a tarefa',
         preparing: 'Preparar espaço de trabalho',
         starting: 'Iniciar agente',
         thinking: 'Pensar',
@@ -1649,7 +1649,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       reason: 'Motivo: {{reason}}',
     },
     queue: {
-      queued: 'Na fila · será tratada após este turno',
+      queued: 'Na fila · será processada após este turno',
       withdrawn: 'Retirada',
       unanswered: 'Sem resposta: o turno terminou antes',
       withdraw: 'Retirar',
@@ -2212,19 +2212,19 @@ const ptBR: LocaleResource<typeof enUS> = {
       created: '{{title}} adicionado.',
     },
     status: {
-      on: 'Ligado',
-      off: 'Desligado',
+      on: 'Ativado',
+      off: 'Desativado',
       noKey: 'Nenhuma chave API',
-      noModels: 'Nenhum modelo em',
+      noModels: 'Nenhum modelo ativado',
     },
     service: {
       edit: 'Editar {{title}}',
       defaultHost: 'Padrão do provedor',
       actions: 'Mais ações para {{title}}',
-      turnOn: 'Ligar',
-      turnOff: 'Desligue',
+      turnOn: 'Ativar',
+      turnOff: 'Desativar',
       turnedOn: '{{title}} está ativado.',
-      turnedOff: '{{title}} está desligado.',
+      turnedOff: '{{title}} está desativado.',
       name: 'Nome',
       enabled: 'Habilitado',
       enabledHint:
@@ -2394,7 +2394,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     noAttachments: 'Não anexado em lugar nenhum.',
     title: 'Habilidades',
     description:
-      'Gerencie as habilidades e defina as padrão de forma global, por projeto ou por diretório de trabalho.',
+      'Gerencie as habilidades e defina as habilidades padrão de forma global, por projeto ou por diretório de trabalho.',
     new: 'Nova habilidade',
     newTitle: 'Nova habilidade',
     newDescription:
@@ -2650,7 +2650,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           use: {
             title: 'Usar MCP',
             description:
-              'Conectar clientes de IA externos ao aplicativo pelo servidor MCP, limitado ao que quem chama pode fazer.',
+              'Conectar clientes de IA externos ao aplicativo pelo acesso MCP, dentro das permissões do usuário.',
             all: 'Usar MCP',
           },
         },
@@ -2693,7 +2693,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Uso',
         description:
-          'Ver o uso de todas as execuções e os preços dos modelos usados para estimar os custos; alterar os preços.',
+          'Ver o uso de todas as execuções e consultar ou alterar os preços dos modelos usados para estimar os custos.',
       },
       services: {
         title: 'Serviços modelo',
@@ -2716,12 +2716,12 @@ const ptBR: LocaleResource<typeof enUS> = {
       none: 'Ainda não há nenhum agente disponível para você. Peça a um administrador para adicionar um ou permitir que você converse com algum.',
     },
     effort: {
-      title: 'Esforço de raciocínio',
+      title: 'Nível de raciocínio',
       description:
-        'O esforço de raciocínio nas conversas que você iniciar, a menos que escolha outro nível dentro da conversa. Se a ferramenta de programação não oferecer essa opção, o agente usará seu próprio padrão.',
-      label: 'Meu esforço de raciocínio',
+        'O nível de raciocínio nas conversas que você iniciar, a menos que escolha outro nível dentro da conversa. Se a ferramenta de programação não oferecer essa opção, o agente usará seu próprio padrão.',
+      label: 'Meu nível de raciocínio',
       default: 'Padrão de cada agente',
-      saved: 'Esforço de raciocínio salvo',
+      saved: 'Nível de raciocínio salvo',
     },
     runner: {
       label: 'Preferência de ambiente de execução',
@@ -2803,12 +2803,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     agentTabHint:
       'Cole este prompt no Claude Code, Codex ou T3 Code para instalar a CLI, vincular as habilidades e entrar:',
     promptIntro:
-      'Configure a CLI do {{appName}} (`{{bin}}`) nesta máquina para trabalhar com o {{appName}} em {{serverUrl}}.',
+      'Configure a CLI de {{appName}} (`{{bin}}`) nesta máquina para trabalhar com {{appName}} em {{serverUrl}}.',
     promptSteps: {
       checkNode:
         'Verifique se o Node.js 24 ou superior está instalado (no Windows, execute dentro do WSL).',
       install:
-        'Instale a CLI com este token de download de curta duração (trate o token como segredo e não o repita na resposta):\n{{installCommand}}',
+        'Instale a CLI com este token de download temporário (trate o token como segredo e não o repita na resposta):\n{{installCommand}}',
       skills:
         'Instale as habilidades incluídas na CLI com `{{bin}} skills install`.',
       login:
@@ -2822,7 +2822,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       install: 'Instale a CLI',
       login: 'Entre pelo navegador',
       apiKeyHint:
-        'Em ambientes sem interface ou de CI, você também pode autenticar com uma chave de API ({{prefix}}_API_KEY):',
+        'Em ambientes sem interface ou de CI, você também pode se autenticar com uma chave de API ({{prefix}}_API_KEY):',
       skills: 'Instale as habilidades de agente incluídas',
       verify: 'Verifique a sessão e liste os comandos',
     },
@@ -2862,11 +2862,11 @@ const ptBR: LocaleResource<typeof enUS> = {
     },
     metaTools: 'Metaferramentas integradas:',
     excludedNote:
-      'As ações que só uma pessoa pode realizar, ou que a linha de comando não pode chamar, nunca são oferecidas pelo MCP.',
+      'As ações que só uma pessoa pode realizar, ou que não podem ser executadas pela linha de comando, nunca são oferecidas pelo MCP.',
     modules: {
       title: 'Acesso aos módulos',
       description:
-        'Defina quais módulos estão abertos. Uma ação só fica disponível quando quem chama e a chave de API têm permissão.',
+        'Defina quais módulos estão abertos. Uma ação só fica disponível quando o usuário e a chave de API têm permissão.',
       open: 'Módulos abertos: {{open}} / {{total}}',
       readOnlyBanner:
         '“Somente operações de leitura” está ativado: o número de ações de cada módulo abaixo não inclui as de gravação.',
@@ -2893,7 +2893,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       save: 'Salvar',
       saved: 'Salvo; a alteração já está em vigor.',
       conflict:
-        'Outra pessoa alterou a configuração enquanto isso. As configurações mais recentes estão sendo exibidas; faça sua alteração novamente.',
+        'Outra pessoa alterou as configurações enquanto isso. As configurações mais recentes estão sendo exibidas; faça sua alteração novamente.',
     },
     dialog: {
       menuLabel: 'Usar em um cliente MCP',
@@ -2902,12 +2902,12 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Conecte este aplicativo a um cliente de IA externo com sua chave de API; ele só acessa o que as permissões da sua função e o escopo da chave permitem.',
       disabledTitle: 'O acesso MCP não está ativado',
       disabledDescription:
-        'Este aplicativo ainda não ativou o acesso MCP. Depois de ativado, clientes externos se conectam pelo endpoint padrão Streamable HTTP.',
+        'O acesso MCP ainda não está ativado neste aplicativo. Depois de ativado, clientes externos poderão se conectar pelo endpoint padrão Streamable HTTP.',
       later: 'Mais tarde',
       enableNow: 'Ativar o acesso MCP agora',
       enabled: 'Acesso MCP ativado',
       step1: 'Endpoint MCP',
-      readOnlyBadge: 'Somente chamadas de leitura',
+      readOnlyBadge: 'Somente operações de leitura',
       step2: 'Prepare uma chave de API',
       step2Hint:
         'Crie uma chave de API restrita com “Usar MCP” e apenas as ações necessárias para o cliente.',

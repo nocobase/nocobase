@@ -185,7 +185,7 @@ The tables give the dictionary form. Inflect and capitalise it as the sentence r
 | Run now                   | 立即执行 | 今すぐ実行         | 지금 실행   | запустить сейчас     |
 | Knowledge base            | 知识库   | ナレッジベース     | 지식 베이스 | база знаний          |
 | Coding tool               | 编码工具 | コーディングツール | 코딩 도구   | инструмент разработки |
-| Reasoning effort          | 推理强度 | 推論レベル         | 추론 수준   | уровень рассуждений  |
+| Reasoning effort, thinking level | 推理强度 | 推論レベル         | 추론 수준   | уровень рассуждений  |
 | Quota (of a coding tool)  | 额度     | 利用枠             | 할당량      | квота                |
 | Chat Agent, Coding Agent (kinds of agent) | Chat Agent, Coding Agent | Chat Agent, Coding Agent | Chat Agent, Coding Agent | Chat Agent, Coding Agent |
 
@@ -642,6 +642,7 @@ These translations were found in the packs and replaced or due to be. They show 
 - **Order**: the condition or purpose comes first and the action last: 연결을 테스트하려면 모델을 선택하세요.
 - **Failures**: 〜하지 못했습니다 when an attempt failed, 〜할 수 없습니다 when it is not possible or allowed.
 - **Avoid**: 그들, 그것, 〜에 의해, and doubled passives such as 〜되어집니다.
+- **Reasoning effort** and **thinking level** are both 추론 수준. Never 사고 수준: 사고 reads as an accident first. 생각하는 중… stays for a model that is thinking.
 - **Spacing**: follow standard word spacing. Counters attach to digits and placeholders: {{count}}개, 30일. Particles attach directly to Latin words: API 키로, config.yml에서.
 - **Quotation marks**: “ ” around names, not 「 」.
 

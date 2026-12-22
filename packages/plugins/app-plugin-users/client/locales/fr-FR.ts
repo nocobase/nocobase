@@ -35,7 +35,7 @@ const frFR: LocaleResource<typeof enUS> = {
     view: 'Affichage',
   },
   formFeedback: {
-    required: 'Veuillez remplir ce champ.',
+    required: 'Remplissez ce champ.',
     invalidValue: 'Vérifiez cette valeur.',
     denied:
       'Vous ne pouvez pas envoyer ce formulaire avec vos accès actuels. Votre saisie a été conservée.',

@@ -85,7 +85,7 @@ const idID: LocaleResource<typeof enUS> = {
     createNamed: 'Buat "{{name}}"',
     creating: 'Membuat…',
     noOptions: 'Tidak ada pilihan',
-    forbidden: 'Kamu tidak diperbolehkan melakukan ini.',
+    forbidden: 'Anda tidak diizinkan melakukan ini.',
     loading: 'Memuat',
     notFound: 'Ia sudah tidak ada lagi.',
     requestFailed: 'Permintaan gagal. Coba lagi.',
@@ -105,7 +105,7 @@ const idID: LocaleResource<typeof enUS> = {
     CONFLICT: 'Sementara itu, keadaannya berubah. Muat ulang dan coba lagi.',
     REVISION_CONFLICT:
       'Sementara itu, keadaannya berubah. Muat ulang dan coba lagi.',
-    FORBIDDEN: 'Kamu tidak diperbolehkan melakukan ini.',
+    FORBIDDEN: 'Anda tidak diizinkan melakukan ini.',
     AGENT_NOT_FOUND: 'Ia sudah tidak ada lagi.',
     RUN_NOT_FOUND: 'Ia sudah tidak ada lagi.',
     SKILL_NOT_FOUND: 'Ia sudah tidak ada lagi.',
@@ -1403,7 +1403,7 @@ const idID: LocaleResource<typeof enUS> = {
     windowsNetwork:
       'Jika WSL tidak dapat mengakses internet, aktifkan jaringan mirrored di WSL.',
     promptWindows:
-      'PERTAMA, pastikan apakah kamu berjalan di dalam WSL Ubuntu. Jika TIDAK di WSL Ubuntu, BERHENTI: jangan jalankan perintah pemasangan atau pendaftaran apa pun. Minta pengguna menjalankan wsl --install di PowerShell, memulai ulang Windows, lalu membuka Agent di dalam WSL Ubuntu dan menjalankan prompt ini lagi. Lanjutkan langkah di bawah HANYA di dalam WSL Ubuntu. Pasang Node.js dan alat pemrograman di dalam WSL. Jika WSL tidak dapat mengakses internet, aktifkan jaringan mirrored.\n\n',
+      'PERTAMA, pastikan apakah Anda berjalan di dalam WSL Ubuntu. Jika TIDAK di WSL Ubuntu, BERHENTI: jangan jalankan perintah pemasangan atau pendaftaran apa pun. Minta pengguna menjalankan wsl --install di PowerShell, memulai ulang Windows, lalu membuka Agent di dalam WSL Ubuntu dan menjalankan prompt ini lagi. Lanjutkan langkah di bawah HANYA di dalam WSL Ubuntu. Pasang Node.js dan alat pemrograman di dalam WSL. Jika WSL tidak dapat mengakses internet, aktifkan jaringan mirrored.\n\n',
     promptBody:
       'Siapkan mesin ini sebagai lingkungan runtime NocoBase. Gunakan VM atau lingkungan terisolasi: Agent memiliki akses penuh dan runner bukan sandbox.\n\nPeriksa bahwa Node.js 24 atau lebih baru tersedia dan alat pemrograman berikut sudah terpasang dan masuk: {{tools}}. Gunakan cara pemasangan resminya, bukan paket snap.\n\nJalankan perintah pendaftaran sekali pakai ini untuk memasang runner dan CLI aplikasi, mendaftarkannya, dan memasang layanan latar belakangnya:\n{{command}}\n\nAtasi masalah penyiapan umum: pastikan PATH layanan berisi alat pemrograman (periksa which codex / which claude di terminal pemasangan, lalu jalankan lagi nocobase-runner service install dan mulai ulang layanan); atur proxy yang diperlukan untuk unduhan dan layanan; atasi izin pemasangan global npm dengan prefix milik pengguna atau pengelola versi Node, tanpa sudo npm install.\n\nAkhiri dengan nocobase-runner status dan pastikan koneksi serta alat pemrograman. Laporkan langkah masuk atau jaringan yang masih perlu saya selesaikan. Perlakukan kredensial pendaftaran sebagai rahasia dan jangan cantumkan dalam laporan.',
     title: 'Tambahkan lingkungan runtime',
@@ -1497,8 +1497,8 @@ const idID: LocaleResource<typeof enUS> = {
         edit_other: '{{count}} file diedit',
         search_one: '{{count}} pencarian',
         search_other: '{{count}} pencarian',
-        fetch_one: '{{count}} halaman diambil',
-        fetch_other: '{{count}} halaman diambil',
+        fetch_one: '{{count}} halaman dimuat',
+        fetch_other: '{{count}} halaman dimuat',
         other_one: '{{count}} alat digunakan',
         other_other: '{{count}} alat digunakan',
       },
@@ -1509,7 +1509,7 @@ const idID: LocaleResource<typeof enUS> = {
         skill: 'Keterampilan',
         edit: 'Edit',
         search: 'Cari',
-        fetch: 'Ambil',
+        fetch: 'Muat',
         other: 'Alat',
       },
       actions: {
@@ -1558,9 +1558,9 @@ const idID: LocaleResource<typeof enUS> = {
         seconds_one: 'Memakan waktu {{count}} detik',
         seconds_other: 'Memakan waktu {{count}} detik',
         minutes: 'Memakan waktu {{minutes}} mnt {{seconds}} dtk',
-        input: 'Masukan {{count}}',
+        input: 'Input {{count}}',
         cached: 'Cache {{count}}',
-        output: 'Keluaran {{count}}',
+        output: 'Output {{count}}',
       },
       phase: {
         waiting: 'Menunggu lingkungan runtime mengambil tugas ini…',
@@ -1570,8 +1570,8 @@ const idID: LocaleResource<typeof enUS> = {
       },
       stages: {
         waiting: 'Runtime mengambil tugas',
-        preparing: 'Siapkan ruang kerja',
-        starting: 'Mulai agen',
+        preparing: 'Menyiapkan ruang kerja',
+        starting: 'Memulai agen',
         thinking: 'Berpikir',
       },
     },
@@ -1583,15 +1583,15 @@ const idID: LocaleResource<typeof enUS> = {
         read: 'Baca file',
         other: 'Gunakan {{tool}}',
       },
-      approved: 'Anda menyetujui',
-      denied: 'Anda menolak',
+      approved: 'Disetujui oleh Anda',
+      denied: 'Ditolak oleh Anda',
       reason: 'Alasan: {{reason}}',
     },
     queue: {
       queued: 'Dalam antrean · ditangani setelah giliran ini',
-      withdrawn: 'Ditarik',
+      withdrawn: 'Ditarik kembali',
       unanswered: 'Tidak dijawab: giliran berakhir lebih dulu',
-      withdraw: 'Tarik',
+      withdraw: 'Tarik kembali',
       taken: 'Agen sudah menerimanya',
     },
     code: { copy: 'Salin', copied: 'Disalin' },
@@ -2575,7 +2575,7 @@ const idID: LocaleResource<typeof enUS> = {
           use: {
             title: 'Gunakan MCP',
             description:
-              'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
+              'Hubungkan klien AI eksternal ke aplikasi melalui akses MCP, terbatas pada izin pengguna tersebut.',
             all: 'Gunakan MCP',
           },
         },
@@ -2614,7 +2614,7 @@ const idID: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Penggunaan',
         description:
-          'Lihat penggunaan semua eksekusi dan harga model yang dipakai untuk memperkirakan biaya; ubah harga.',
+          'Lihat penggunaan semua eksekusi dan harga model yang dipakai untuk memperkirakan biaya, serta ubah harga tersebut.',
       },
       services: {
         title: 'Layanan model',
@@ -2706,7 +2706,7 @@ const idID: LocaleResource<typeof enUS> = {
     menuLabel: 'Gunakan {{appName}} di agen',
     dialogTitle: 'Gunakan {{appName}} di agen',
     dialogDescription:
-      'Pasang CLI {{bin}} agar agen pengodean lokal Anda (Claude Code, Codex, T3 Code, dll.) dapat mengakses {{appName}} dengan izin Anda.',
+      'Pasang CLI {{bin}} agar agen coding lokal Anda (Claude Code, Codex, T3 Code, dll.) dapat mengakses {{appName}} dengan izin Anda.',
     unavailableDescription:
       'Belum ada paket CLI {{bin}} yang dapat didistribusikan di instans ini.',
     unavailableTitle: 'Paket CLI aplikasi belum dibuat',
@@ -2723,12 +2723,12 @@ const idID: LocaleResource<typeof enUS> = {
     agentTabHint:
       'Tempel prompt ini ke Claude Code, Codex, atau T3 Code untuk memasang CLI, menautkan keterampilan, dan masuk:',
     promptIntro:
-      'Siapkan CLI {{appName}} (`{{bin}}`) di mesin ini agar kamu dapat bekerja dengan {{appName}} di {{serverUrl}}.',
+      'Siapkan CLI {{appName}} (`{{bin}}`) di mesin ini agar Anda dapat bekerja dengan {{appName}} di {{serverUrl}}.',
     promptSteps: {
       checkNode:
         'Periksa apakah Node.js 24 atau lebih baru sudah terpasang (di Windows, jalankan di dalam WSL).',
       install:
-        'Pasang CLI dengan token unduhan berumur pendek ini (perlakukan token sebagai rahasia dan jangan ulangi dalam balasanmu):\n{{installCommand}}',
+        'Pasang CLI dengan token unduhan sementara ini (perlakukan token sebagai rahasia dan jangan ulangi dalam balasan Anda):\n{{installCommand}}',
       skills: 'Pasang keterampilan bawaan CLI dengan `{{bin}} skills install`.',
       login:
         'Jalankan `{{loginCommand}}` lalu berikan tautan verifikasi dan kode agar saya dapat menyetujuinya di browser.',
@@ -2741,7 +2741,7 @@ const idID: LocaleResource<typeof enUS> = {
       install: 'Pasang CLI',
       login: 'Masuk melalui browser',
       apiKeyHint:
-        'Di lingkungan tanpa layar atau CI, Anda juga dapat mengautentikasi dengan kunci API ({{prefix}}_API_KEY):',
+        'Di lingkungan headless atau CI, Anda juga dapat mengautentikasi dengan kunci API ({{prefix}}_API_KEY):',
       skills: 'Pasang keterampilan agen bawaan',
       verify: 'Verifikasi sesi dan lihat daftar perintah',
     },
@@ -2760,7 +2760,7 @@ const idID: LocaleResource<typeof enUS> = {
     enable: {
       title: 'Aktifkan akses MCP',
       description:
-        'Selama nonaktif, endpoint {{path}} menjawab 404. Anda dapat memilih modul di bawah sebelum mengaktifkannya.',
+        'Selama nonaktif, endpoint {{path}} mengembalikan respons 404. Anda dapat memilih modul di bawah sebelum mengaktifkannya.',
     },
     readOnly: {
       title: 'Hanya operasi baca',
@@ -2781,7 +2781,7 @@ const idID: LocaleResource<typeof enUS> = {
     modules: {
       title: 'Akses modul',
       description:
-        'Tentukan modul mana yang dibuka. Sebuah tindakan hanya tersedia jika pemanggil dan kunci API sama-sama memiliki izin.',
+        'Tentukan modul mana yang dibuka. Suatu tindakan hanya tersedia jika pengguna dan kunci API sama-sama memiliki izin.',
       open: '{{open}} dari {{total}} modul dibuka',
       readOnlyBanner:
         '“Hanya operasi baca” aktif: jumlah tindakan setiap modul di bawah tidak menyertakan tindakan tulis.',
@@ -2808,7 +2808,7 @@ const idID: LocaleResource<typeof enUS> = {
       save: 'Simpan',
       saved: 'Tersimpan; perubahan langsung berlaku.',
       conflict:
-        'Orang lain baru saja mengubah konfigurasi. Pengaturan terbaru sudah ditampilkan; lakukan perubahan Anda lagi.',
+        'Pengguna lain baru saja mengubah konfigurasi. Pengaturan terbaru sudah ditampilkan; lakukan perubahan Anda lagi.',
     },
     dialog: {
       menuLabel: 'Gunakan di klien MCP',
@@ -2822,7 +2822,7 @@ const idID: LocaleResource<typeof enUS> = {
       enableNow: 'Aktifkan akses MCP sekarang',
       enabled: 'Akses MCP diaktifkan',
       step1: 'Endpoint MCP',
-      readOnlyBadge: 'Hanya panggilan baca',
+      readOnlyBadge: 'Hanya operasi baca',
       step2: 'Siapkan kunci API',
       step2Hint:
         'Buat kunci API terbatas hanya dengan izin “Gunakan MCP” dan tindakan yang diperlukan klien.',
@@ -2851,7 +2851,7 @@ const idID: LocaleResource<typeof enUS> = {
         opencodeFile:
           '# Tulis ke opencode.json (proyek) atau ~/.config/opencode/opencode.json (global)',
         prompt:
-          'Tambahkan aplikasi NocoBase ini sebagai server MCP ke konfigurasi pribadi tingkat pengguna Anda agar Anda dapat menggunakan alat-alatnya:\n\n- Nama: {{name}}\n- Transportasi: Streamable HTTP (jarak jauh, stateless, tanpa OAuth)\n- URL: {{url}}\n- Autentikasi: setiap permintaan mengirim header "Authorization: Bearer {{key}}"\n\nLangkah-langkah:\n1. Ikuti dokumentasi Anda sendiri untuk menambahkan server MCP jarak jauh, lalu tulis konfigurasi di atas ke file konfigurasi tingkat pengguna, jangan pernah ke file dalam proyek atau repositori bersama. Biarkan {{key}} persis seperti tertulis.\n2. Beri tahu saya jalur lengkap file yang Anda ubah, kolom yang memuat header, dan bahwa saya harus mengganti {{key}} di sana dengan kunci API saya sendiri.\n3. Jangan pernah meminta kunci API kepada saya di obrolan, dan jangan pernah menampilkan atau mengulanginya.\n4. Tunggu sampai saya memberi tahu bahwa kunci sudah diisi. Setelah itu, muat ulang konfigurasi jika klien Anda memerlukannya, sambungkan, dan tampilkan daftar alat server untuk memastikan semuanya berfungsi: seharusnya terlihat list_modules, list_actions, dan invoke_action.',
+          'Tambahkan aplikasi NocoBase ini sebagai server MCP ke konfigurasi pribadi tingkat pengguna Anda agar Anda dapat menggunakan alat-alatnya:\n\n- Nama: {{name}}\n- Transport: Streamable HTTP (jarak jauh, stateless, tanpa OAuth)\n- URL: {{url}}\n- Autentikasi: setiap permintaan mengirim header "Authorization: Bearer {{key}}"\n\nLangkah-langkah:\n1. Ikuti dokumentasi Anda sendiri untuk menambahkan server MCP jarak jauh, lalu tulis konfigurasi di atas ke file konfigurasi tingkat pengguna, jangan pernah menulisnya ke file dalam proyek atau repositori bersama. Biarkan {{key}} persis seperti tertulis.\n2. Beri tahu saya jalur lengkap file yang Anda ubah serta field yang memuat header, dan ingatkan saya untuk mengganti {{key}} di sana dengan kunci API saya sendiri.\n3. Jangan pernah meminta kunci API kepada saya di obrolan, dan jangan pernah menampilkan atau mengulanginya.\n4. Tunggu sampai saya memberi tahu bahwa kunci sudah diisi. Setelah itu, muat ulang konfigurasi jika klien Anda memerlukannya, sambungkan, dan tampilkan daftar alat server untuk memastikan semuanya berfungsi: seharusnya terlihat list_modules, list_actions, dan invoke_action.',
       },
     },
   },

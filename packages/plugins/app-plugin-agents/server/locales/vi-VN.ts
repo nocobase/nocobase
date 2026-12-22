@@ -60,7 +60,7 @@ const viVN: LocaleResource<typeof enUS> = {
           use: {
             title: 'Sử dụng MCP',
             description:
-              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua Máy chủ MCP, giới hạn trong quyền của người gọi.',
+              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua truy cập MCP, giới hạn trong quyền của người dùng.',
             all: 'Sử dụng MCP',
           },
         },
@@ -100,7 +100,7 @@ const viVN: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Mức sử dụng',
         description:
-          'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí; thay đổi giá.',
+          'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí, đồng thời chỉnh sửa bảng giá.',
       },
       services: {
         title: 'Dịch vụ kiểu mẫu',

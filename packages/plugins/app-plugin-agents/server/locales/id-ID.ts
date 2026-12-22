@@ -60,7 +60,7 @@ const idID: LocaleResource<typeof enUS> = {
           use: {
             title: 'Gunakan MCP',
             description:
-              'Hubungkan klien AI eksternal ke aplikasi melalui Server MCP, terbatas pada apa yang boleh dilakukan pemanggil.',
+              'Hubungkan klien AI eksternal ke aplikasi melalui akses MCP, terbatas pada izin pengguna tersebut.',
             all: 'Gunakan MCP',
           },
         },
@@ -99,7 +99,7 @@ const idID: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Penggunaan',
         description:
-          'Lihat penggunaan semua eksekusi dan harga model yang dipakai untuk memperkirakan biaya; ubah harga.',
+          'Lihat penggunaan semua eksekusi dan harga model yang dipakai untuk memperkirakan biaya, serta ubah harga tersebut.',
       },
       services: {
         title: 'Layanan model',

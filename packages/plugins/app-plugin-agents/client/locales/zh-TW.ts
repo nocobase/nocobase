@@ -114,13 +114,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     SECRETS_KEY_MISSING:
       '無法儲存或顯示變數：伺服器沒有金鑰。要求管理員在應用程式設定中設定secrets.keys。',
     details: {
-      AGENT_EXISTS: '這個模型已有代理。',
-      AGENT_CHAT_LIMITED: '團隊預設代理必須是所有人都可以對話的代理。',
-      AGENT_MANAGED: '這個代理不支援此操作。',
+      AGENT_EXISTS: '這個模型已有 Agent。',
+      AGENT_CHAT_LIMITED: '團隊預設 Agent 必須是所有人都可以對話的 Agent。',
+      AGENT_MANAGED: '這個 Agent 不支援此操作。',
       CHAT_AGENT_UNAVAILABLE: '這個 Chat Agent 無法使用。',
-      EFFORT_UNSUPPORTED: '這個代理不支援所選的推理強度，請選擇其他選項。',
+      EFFORT_UNSUPPORTED: '這個 Agent 不支援所選的推理強度，請選擇其他選項。',
       MODEL_UNAVAILABLE: '這個模型無法使用。',
-      NO_CHAT_AGENT: '沒有你可以使用的 Chat Agent。',
+      NO_CHAT_AGENT: '沒有您可以使用的 Chat Agent。',
       SERVICE_UNAVAILABLE: '這個模型服務不存在或已停用。',
       NO_CHAT_MODEL: '沒有設定已啟用的對話模型。',
       SKILL_ARCHIVE_INVALID: '這個檔案不是可讀取的 zip 壓縮檔。',
@@ -150,7 +150,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   command: {
     copy: '複製指令',
     copied: '已複製',
-    copyFailed: '無法複製。選擇命令並自行複製。',
+    copyFailed: '無法複製。選擇指令並自行複製。',
   },
   tools: {
     claude: 'Claude Code',
@@ -178,7 +178,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   agents: {
     unavailableNow: '目前無法使用',
-    title: '代理',
+    title: 'Agent',
     display: {
       search: '搜尋型號或供應商',
       select: '選擇{{name}}',
@@ -198,7 +198,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     emptyTitle: '還沒有Agents',
     noneInFilter: '這裡沒有Agent。',
     columns: {
-      agent: '代理',
+      agent: 'Agent',
       goodAt: '擅長',
       where: '它執行的地方',
       effort: '推理努力',
@@ -273,7 +273,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     detail: {
       view: '檢視',
       viewFor: '檢視 {{name}}',
-      readOnly: '你可以檢視這個 Agent，只有能管理 Agent 的人可以修改。',
+      readOnly: '您可以檢視這個 Agent，只有能管理 Agent 的人可以修改。',
       unsaved: '有未儲存的變更',
       unsavedRisky: '有未儲存的變更，包含高風險或系統設定操作',
       discard: '放棄變更',
@@ -286,7 +286,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         runs: '執行記錄',
       },
       actionsHint:
-        '所有 Agent 的業務操作都相同，由應用的外掛聲明。Agent 只在喚起它的人也有權限時執行：要讓某人能透過 Agent 做某事，在這裡給他的角色授權：',
+        '所有 Agent 的業務操作都相同，由應用程式的外掛聲明。Agent 只在喚起它的人也有權限時執行：要讓某人能透過 Agent 做某事，在這裡給他的角色授權：',
       actionsRoles: '角色與權限',
       actionsHumanOnly: '只能由人做',
       actionsNone: '這個 Agent 沒有業務操作。',
@@ -310,13 +310,13 @@ const zhTW: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        '使用應用已設定的模型服務，可回答問題、查詢資料，並依權限執行業務操作，例如設定審批草稿。',
+        '使用應用程式已設定的模型服務，可回答問題、查詢資料，並依權限執行業務操作，例如設定簽核草稿。',
       codingHint:
-        '使用已連線執行環境中的 Codex、Claude Code 等工具，可在專案目錄裡讀寫檔案、執行命令和執行測試。',
+        '使用已連線執行環境中的 Codex、Claude Code 等工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
     },
     search: '搜尋 Agent',
     pageDescription:
-      'Chat Agent 透過模型服務商的 API Key 接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行命令和執行測試。',
+      'Chat Agent 透過模型服務商的 API Key 接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
     goodAtHint: '寫清適合做什麼、不適合做什麼，選擇 Agent 時會參考這段話。',
     unusable: {
       modelUnavailable:
@@ -402,7 +402,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         hint: '填服務商 API 裡的模型 ID，區分大小寫。新增後勾選，提交時加入這個服務的模型清單。',
         empty: '請填寫模型 ID。',
         added: '{{title}} 已有這個模型，已新增為 {{agent}}。',
-        listed: '{{title}} 已有這個模型，已在清單裡為你勾選。',
+        listed: '{{title}} 已有這個模型，已在清單裡為您勾選。',
         done: '已在 {{title}} 下選取 {{id}}，新增 Agent 時會一併加入該模型服務。',
         tag: '按 ID 新增',
         remove: '移除',
@@ -591,8 +591,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       permissionHints: {
         plan: '「唯讀規劃」：只讀程式碼、做規劃，不改檔案。',
         acceptEdits:
-          '「可改程式碼」：能改工作目錄裡的檔案，命令依執行環境的本機策略放行。',
-        bypass: '「不受限」：在執行環境本機策略之內，執行命令不再詢問。',
+          '「可改程式碼」：能改工作目錄裡的檔案，指令依執行環境的本機策略放行。',
+        bypass: '「不受限」：在執行環境本機策略之內，執行指令不再詢問。',
       },
       actionsNote: '業務操作以對話人在',
       rolesLink: '「角色與權限」',
@@ -645,7 +645,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     raw: '原料',
     platform: '平臺規則與任務·關於{{size}}人物（英文）',
     platformNote: '平臺規則以英文傳送；Agent仍用您的語言回覆。',
-    agentPrompt: '代理提示（由您撰寫）',
+    agentPrompt: 'Agent 提示詞（由您撰寫）',
     noAgentPrompt: '該Agent沒有自己的提示。',
     firstMessage: '第一則訊息',
     empty: '空',
@@ -657,7 +657,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       system: '規則',
       task: '任務',
       context: '上下文',
-      agent: '代理提示',
+      agent: 'Agent 提示詞',
       turn: '第一回合',
     },
   },
@@ -803,7 +803,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       allTypes: '全部 Agent 類型',
       agentType: 'Agent 類型',
       allGroups: '全部：{{group}}',
-      agent: '代理',
+      agent: 'Agent',
       allAgents: '所有Agents',
       person: '被喚醒',
       allPeople: '大家',
@@ -818,14 +818,14 @@ const zhTW: LocaleResource<typeof enUS> = {
       last90: '過去 90 天',
     },
     groups: {
-      agent: '代理',
+      agent: 'Agent',
       person: '被喚醒',
       group: '組',
       subject: '主旨',
       day: '日',
       model: '模型',
       tool: '來源',
-      type: '代理型別',
+      type: 'Agent 類型',
     },
     columns: {
       runs: '執行記錄',
@@ -848,14 +848,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     title: '執行日誌',
     empty: '尚未執行。',
     loadFailed: '無法載入執行日誌',
-    unknownAgent: '代理',
+    unknownAgent: 'Agent',
     attempt: '試試 {{max}} 的 {{attempt}}',
     viewTranscript: '檢視成績單',
     transcriptTitle: '執行記錄',
     viewAll: '看全部 {{count}}',
     allTitle: '所有執行 ({{count}})',
     filters: {
-      agent: '代理',
+      agent: 'Agent',
       status: '狀態',
       allAgents: '所有Agents',
       allStatuses: '所有狀態',
@@ -925,7 +925,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     inputDelivered_other: '{{count}} 輸入傳遞給Agent',
     tokens: '{{input}} 代幣輸入，{{output}} 輸出',
     kinds: {
-      text: '代理',
+      text: 'Agent',
       thinking: '思考',
       toolUse: '工具',
       toolResult: '結果',
@@ -1012,7 +1012,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       percent: '{{percent}}%',
       runColumns: {
         issue: '任務 / 對話',
-        agent: '代理',
+        agent: 'Agent',
         status: '狀態',
         started: '開始',
         duration: '持續時間',
@@ -1136,7 +1136,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     modelDetection: {
       failed: '模型偵測失敗',
       timedOut: '模型偵測逾時',
-      commandFailed: '模型清單命令執行失敗',
+      commandFailed: '模型清單指令執行失敗',
       invalidResponse: '模型清單回應無效',
     },
     toolTable: {
@@ -1153,7 +1153,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       none: '無當地政策：需註冊任何工作。',
       any: '任意',
       nothing: '無',
-      agents: '代理',
+      agents: 'Agent',
       subjects: '科目',
       repos: '儲存庫',
     },
@@ -1212,11 +1212,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       newer:
         '它的執行程式 {{version}} 使用Agent協定 {{protocol}}，比該應用程式（協定 {{required}}）更新。它保持連線，但不執行任何內容，直到執行該應用程式所服務的執行程式。',
       latest:
-        '該應用程式服務於執行環境{{latest}}。在其主機上執行此命令以更新它：',
+        '此應用程式提供的執行環境版本為 {{latest}}。若要更新，請在其主機上執行以下指令：',
       noLatest:
         '安裝使用 {{required}} 協定的執行程式，或在其主機上執行它來更新它：',
       reinstall:
-        '它的運作程式沒有說明它是如何安裝的。使用“新增執行環境”中的命令在其主機上再次安裝它。',
+        '執行環境未回報安裝方式。請使用「新增執行環境」中的指令，在其主機上重新安裝。',
     },
     tool: {
       checking: '等待偵測',
@@ -1296,24 +1296,24 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   connect: {
     manual: '或自行安裝',
-    promptTitle: '讓 Agent 幫你設定',
+    promptTitle: '讓 Agent 幫您設定',
     promptCopy: '複製給 Agent 的提示',
     promptShow: '檢視提示',
     promptHide: '隱藏提示',
     promptHint:
-      '將此提示複製給目標機器上的 Agent（Claude Code、Codex 等），它會替你完成下列步驟。提示內含一次性憑證：只交給該 Agent。',
+      '將此提示詞複製給目標機器上的 Agent（Claude Code、Codex 等），它會替您完成下列步驟。提示詞內含一次性憑證：只交給該 Agent。',
     windowsPowerShell:
       '1. 安裝 WSL：在 PowerShell 中執行，然後重新啟動 Windows：',
     windowsUbuntu:
-      '2. 開啟 Ubuntu 並執行下方的 Linux 命令。請在 WSL Ubuntu 中安裝 Node.js 與程式設計工具。',
+      '2. 開啟 Ubuntu 並執行下方的 Linux 指令。請在 WSL Ubuntu 中安裝 Node.js 與程式設計工具。',
     windowsNetwork: '若 WSL 無法連上網際網路，請在 WSL 中啟用鏡像網路。',
     promptWindows:
-      '首先，確認你是否在 WSL Ubuntu 中執行。若不是在 WSL Ubuntu 中，請停止：不要執行任何安裝或註冊命令。請告訴使用者在 PowerShell 執行 wsl --install、重新啟動 Windows，然後在 WSL Ubuntu 中開啟 Agent 並重新執行此提示。只有在 WSL Ubuntu 中才繼續下列步驟。Node.js 與程式設計工具都安裝在 WSL 中。若 WSL 無法連上網際網路，請啟用鏡像網路。\n\n',
+      '首先，確認你是否在 WSL Ubuntu 中執行。若不是在 WSL Ubuntu 中，請停止：不要執行任何安裝或註冊指令。請告訴使用者在 PowerShell 執行 wsl --install、重新啟動 Windows，然後在 WSL Ubuntu 中開啟 Agent 並重新執行此提示。只有在 WSL Ubuntu 中才繼續下列步驟。Node.js 與程式設計工具都安裝在 WSL 中。若 WSL 無法連上網際網路，請啟用鏡像網路。\n\n',
     promptBody:
-      '將這台機器設定為 NocoBase 執行環境。請使用虛擬機或隔離環境：Agent 擁有完整權限，而 runner 不是沙箱。\n\n確認已安裝 Node.js 24 或更新版本，且下列程式設計工具已安裝並登入：{{tools}}。請使用官方安裝方式，不要用 snap 套件。\n\n執行這個一次性註冊命令，安裝 runner 與應用程式 CLI、完成註冊並安裝背景服務：\n{{command}}\n\n排除常見的設定問題：確保服務的 PATH 包含程式設計工具（在安裝用的終端機確認 which codex / which claude，然後重新執行 nocobase-runner service install 並重新啟動服務）；為下載與服務設定所需的Agents；以使用者擁有的 prefix 或 Node 版本管理工具解決 npm 全域安裝權限問題，不要使用 sudo npm install。\n\n最後執行 nocobase-runner status，確認連線與程式設計工具。回報仍需我完成的登入或網路步驟。註冊憑證屬於機密，不要寫進回報。',
+      '將這台機器設定為 NocoBase 執行環境。請使用虛擬機或隔離環境：Agent 擁有完整權限，而 runner 不是沙箱。\n\n確認已安裝 Node.js 24 或更新版本，且下列程式設計工具已安裝並登入：{{tools}}。請使用官方安裝方式，不要用 snap 套件。\n\n執行這個一次性註冊指令，安裝 runner 與應用程式 CLI、完成註冊並安裝背景服務：\n{{command}}\n\n排除常見的設定問題：確保服務的 PATH 包含程式設計工具（在安裝用的終端機確認 which codex / which claude，然後重新執行 nocobase-runner service install 並重新啟動服務）；為下載與服務設定所需的Agents；以使用者擁有的 prefix 或 Node 版本管理工具解決 npm 全域安裝權限問題，不要使用 sudo npm install。\n\n最後執行 nocobase-runner status，確認連線與程式設計工具。回報仍需我完成的登入或網路步驟。註冊憑證屬於機密，不要寫進回報。',
     title: '新增執行環境',
     description:
-      '在安裝了編碼工具的主機上執行以下命令：伺服器、虛擬機器或您自己的裝置。代理程式以完全存取許可權執行，就像執行執行程式的使用者一樣，並且可以讀取和更改使用者可以讀取的任何內容，包括 SSH 金鑰和其他憑證。執行程式不是安全邊界：它作為專用使用者在容器或虛擬機器中執行。',
+      '在安裝了編碼工具的主機上執行以下指令：伺服器、虛擬機器或您自己的裝置。Agent 以執行 runner 的使用者身分執行，擁有完整存取權限，可以讀取和更改該使用者可讀取的任何內容，包括 SSH 金鑰和其他憑證。runner 不是安全邊界：請以專用使用者在容器或虛擬機器中執行。',
     createCredential: '產生安裝指令',
     advanced: '進階：每個編碼工具的限制',
     run: '在該主機上執行它。它從該應用程式下載執行程式 (nocobase-runner) 和該應用程式的 CLI，註冊執行程式並在登入時啟動它：',
@@ -1388,8 +1388,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       counts: {
         think_one: '思考',
         think_other: '思考 {{count}} 次',
-        execute_one: '執行 {{count}} 條命令',
-        execute_other: '執行 {{count}} 條命令',
+        execute_one: '執行 {{count}} 條指令',
+        execute_other: '執行 {{count}} 條指令',
         read_one: '讀取 {{count}} 個檔案',
         read_other: '讀取 {{count}} 個檔案',
         skill_one: '讀取 {{count}} 個技能',
@@ -1472,15 +1472,15 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
     review: {
-      waiting: '等待你確認 · {{action}}',
+      waiting: '等待您確認 · {{action}}',
       actions: {
-        execute: '執行命令',
+        execute: '執行指令',
         edit: '修改檔案',
         read: '讀取檔案',
         other: '使用 {{tool}}',
       },
-      approved: '你已核准',
-      denied: '你已拒絕',
+      approved: '您已核准',
+      denied: '您已拒絕',
       reason: '理由：{{reason}}',
     },
     queue: {
@@ -1587,11 +1587,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       newSession: 'Agent啟動新會話並讀取此對話。',
       agentMissing: '{{name}} 已不存在',
       agentArchived: '{{name}} 未啟用',
-      forbidden: '你已無權使用 {{name}}',
+      forbidden: '您已無權使用 {{name}}',
       noModel: '先配置聊天模型',
       noRunner: '{{name}} 暫時沒有線上的執行環境',
       othersPersonal:
-        '只有別人的個人執行環境能執行 {{name}}，請連線你自己的執行環境',
+        '只有別人的個人執行環境能執行 {{name}}，請連線您自己的執行環境',
       modelUnavailable: '{{name}} 的模型不可用，請聯絡管理員',
       kept: '訊息已儲存，它能回覆時會處理。',
       fallback: '這則對話改用其他 Agent',
@@ -1664,12 +1664,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       chatWith: '和誰對話',
       startWith: '換一個 Agent 開新對話',
       boundHint: '對話會一直跟著它的 Agent；換 Agent 會開一則新對話。',
-      noneToChat: '沒有你可以對話的 Agent',
+      noneToChat: '沒有您可以對話的 Agent',
       field: 'Agent：{{name}}',
       personal: '僅限個人執行環境',
       temporary: '臨時',
       chatHint:
-        '列出已啟用的 Agent，並說明哪個現在無法回答你。Chat Agent 透過模型服務回答；Coding Agent 要等執行環境接手。',
+        '列出已啟用的 Agent，並說明哪個現在無法回答您。Chat Agent 透過模型服務回答；Coding Agent 要等執行環境接手。',
     },
     sharing: {
       related: '關聯記錄',
@@ -1729,7 +1729,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       denyReason: '理由（選填）',
       confirmDeny: '確認拒絕',
       cancelDeny: '取消',
-      request: '此工具需要你核准後才能執行。',
+      request: '此工具需要您核准後才能執行。',
       approve: '核准',
       deny: '拒絕',
       denied: '已拒絕執行工具。',
@@ -1770,14 +1770,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     agentGone: '已刪除的 Agent',
     chatAgentGone:
       '這個會話的 Agent 已無法使用：可以查看會話，但不能繼續。請換一個 Agent 開始新會話。',
-    anyAgent: '代理',
+    anyAgent: 'Agent',
     loadFailed: '無法載入這則對話',
     notFound: '這則對話無法開啟',
     notFoundDescription: '它可能已不存在，或屬於別人。',
-    emptyTitle: '{{name}} 能幫你做什麼？',
+    emptyTitle: '{{name}} 能幫您做什麼？',
     emptyDescription:
       '可以問任何問題，也可以直接描述要安排的工作。目前頁面會作為上下文一起送出。',
-    noAgent: '沒有你可以對話的 Agent。請管理員啟用一個，或者連線一個執行環境。',
+    noAgent: '沒有您可以對話的 Agent。請管理員啟用一個，或者連線一個執行環境。',
     chooseAgent:
       '在下方選擇要對話的 Agent。想每次都從同一個 Agent 開始，可以在個人資料裡設定預設 Agent。',
     messages: '訊息',
@@ -1837,7 +1837,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       show: '顯示',
       active: '進行中',
       archived: '已封存',
-      agent: '代理',
+      agent: 'Agent',
       allAgents: '全部 Agent',
       source: '來源',
       allSources: '全部來源',
@@ -1848,7 +1848,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       more: '載入更多',
       unread: '有新回覆',
       actions: '{{title}} 的操作',
-      waiting: '等你決定',
+      waiting: '等您決定',
       running: '進行中',
       recent: '最近',
       ownOnly: '只顯示自己的會話。分享出去的會話對方只讀。',
@@ -1872,12 +1872,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       needsMe: '需要我',
       working: '進行中',
       failed: '失敗',
-      confirm: '等你回答',
+      confirm: '等您回答',
     },
     loading: '載入中',
     retry: '重試',
     errors: {
-      forbidden: '你沒有權限執行此操作。',
+      forbidden: '您沒有權限執行此操作。',
       notFound: '它已不存在。',
       requestFailed: '請求失敗，請重試。',
     },
@@ -1891,7 +1891,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       inputDelivered: '{{count}} 則輸入已送達 Agent',
       tokens: '輸入 {{input}} token，輸出 {{output}} token',
       kinds: {
-        text: '代理',
+        text: 'Agent',
         thinking: '思考',
         toolUse: '工具',
         toolResult: '結果',
@@ -1911,7 +1911,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     detailsTitle: '會話詳情',
     sessionDetails: '會話',
     runtime: '執行環境',
-    agent: '代理',
+    agent: 'Agent',
     started: '開始',
     usageTitle: '用量',
     relatedWork: '關聯工作',
@@ -1955,7 +1955,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   defaultModel: {
     title: '預設聊天模式',
     description:
-      '沒有指定模型的對話使用它回答：新對話預設使用它的 Chat Agent，應用自帶的 AI 功能也使用它。',
+      '沒有指定模型的對話使用它回答：新對話預設使用它的 Chat Agent，應用程式自帶的 AI 功能也使用它。',
     none: '尚未開啟聊天模式。新增模型服務並開啟聊天模型：第一個模型成為預設模型。',
     saved: '預設聊天模型現在為 {{model}}。',
   },
@@ -1999,7 +1999,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       on: '開啟',
       off: '關閉',
       noKey: '未設定 API 金鑰',
-      noModels: '沒有型號',
+      noModels: '沒有已啟用的模型',
     },
     service: {
       edit: '編輯{{title}}',
@@ -2103,7 +2103,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     price: {
       reload: '載入最新價格',
-      changed: '你編輯期間，其他人儲存了這筆價格。請載入最新價格後再修改。',
+      changed: '您編輯期間，其他人儲存了這筆價格。請載入最新價格後再修改。',
       changedTitle: '這筆價格已被修改',
       conflict: '價格已被他人修改，已顯示最新價格，請重新修改。',
       unpriceDescription:
@@ -2289,7 +2289,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       description: '說明',
       files: '檔案',
       version: '版本',
-      agents: '代理',
+      agents: 'Agent',
       updated: '已更新',
       global: '全域附件',
     },
@@ -2319,7 +2319,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       clear: '清除篩選',
     },
     globalMounted: '全域',
-    newForbidden: '你不能新增技能',
+    newForbidden: '您不能新增技能',
     newForbiddenHint: '新增技能需要技能管理權限，請聯絡管理員。',
     noMatch: '沒有符合搜尋或篩選條件的技能。',
     search: '搜尋名稱或描述',
@@ -2361,28 +2361,29 @@ const zhTW: LocaleResource<typeof enUS> = {
     businessSection: 'AI',
     businesses: {
       agents: {
-        title: '代理與技能',
-        description: '團隊的代理人及其所使用的技能。',
+        title: 'Agent 與技能',
+        description: '團隊的 Agent 及其所使用的技能。',
         actions: {
           edit: {
             title: '改變Agents和技能',
             description:
               '更改Agent的設定、技能和變數、存檔、恢復和刪除以及編輯技能。Agent沒有被賦予編輯者自己以外的任何能力',
             related: '改變Agents和技能（他們擁有的Agents和他們建立的技能）',
-            relatedLabel: '我擁有的代理和我建立的技能',
-            relatedHint: '我擁有的代理以及我建立的技能',
+            relatedLabel: '我擁有的 Agent 和我建立的技能',
+            relatedHint: '我擁有的 Agent，以及我建立的技能',
             all: '變更Agents與技能（全部）',
           },
         },
       },
       cli: {
-        title: '應用 CLI',
-        description: '透過目前應用 CLI 連線並使用外部 Coding Agent。',
+        title: '應用程式 CLI',
+        description: '透過目前應用程式 CLI 連線並使用外部 Coding Agent。',
         actions: {
           use: {
             title: '在外部 Agent 中使用',
-            description: '下載目前應用 CLI 並在外部 Coding Agent 中登入使用。',
-            all: '使用應用 CLI',
+            description:
+              '下載目前應用程式 CLI 並在外部 Coding Agent 中登入使用。',
+            all: '使用應用程式 CLI',
           },
         },
       },
@@ -2393,7 +2394,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           use: {
             title: '使用 MCP',
             description:
-              '透過 MCP 存取將外部 AI 用戶端接入目前應用，可用範圍不超過呼叫者本人的權限。',
+              '透過 MCP 存取將外部 AI 用戶端接入目前應用程式，可用範圍不超過呼叫者本人的權限。',
             all: '使用 MCP',
           },
         },
@@ -2401,7 +2402,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     settings: {
       agents: {
-        agents: '代理',
+        agents: 'Agent',
         runners: '執行環境',
         prices: '用量',
         services: '模特兒服務',
@@ -2413,13 +2414,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     actions: { read: '檢視', manage: '管理' },
     humanOnly: {
       servicesManage: '管理模型服務會寫入服務商金鑰，只能由人操作。',
-      cliUse: '安裝應用 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
+      cliUse:
+        '安裝應用程式 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
       mcpManage:
         '修改 MCP 存取的開放範圍需要登入使用者本人操作，API 金鑰無法執行。',
     },
     keyScopes: {
       agents: {
-        title: '代理',
+        title: 'Agent',
         description:
           '檢視Agents、技能和跑動；更改Agents和技能，取消並重試執行。',
       },
@@ -2430,7 +2432,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       prices: {
         title: '用量',
         description:
-          '檢視所有執行的用量，以及用來估算費用的模型價格；修改價格。',
+          '檢視所有執行的用量與用來估算費用的模型價格，並可修改價格。',
       },
       services: {
         title: '模特兒服務',
@@ -2439,21 +2441,21 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
   },
   me: {
-    navigation: '代理',
-    title: '代理',
+    navigation: 'Agent',
+    title: 'Agent',
     description:
-      '你自己的 Agent 設定：新會話交給誰、你新增的執行環境，以及你的執行用量。',
+      '您自己的 Agent 設定：新對話交給誰、您新增的執行環境，以及您的執行用量。',
     refreshFailed: '重新整理失敗，顯示的是先前載入的內容。',
     preferences: { title: '偏好' },
     defaultAgent: {
       title: '我的預設 Agent',
-      description: '你發起的新對話交給這個 Agent。',
-      none: '你還沒有可用的 Agent。請管理員新增 Agent，或允許你與某個 Agent 對話。',
+      description: '您發起的新對話交給這個 Agent。',
+      none: '您還沒有可用的 Agent。請管理員新增 Agent，或允許您與某個 Agent 對話。',
     },
     effort: {
       title: '推理強度',
       description:
-        '你發起的會話裡 Agent 的思考程度，會話裡另選的除外。編碼工具不支援該程度的 Agent 使用它自己的預設值。',
+        '您發起的對話裡 Agent 的思考程度，對話裡另選的除外。編碼工具不支援該程度的 Agent 使用它自己的預設值。',
       label: '我的思考程度',
       default: '各 Agent 的預設',
       saved: '已儲存思考程度',
@@ -2461,7 +2463,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     runner: {
       label: '執行環境偏好',
       description:
-        '你的編碼 Agent 執行優先交給哪類執行環境。這類執行環境忙碌、離線或無法執行時，由另一類接手。對之後排隊的執行生效。',
+        '您的編碼 Agent 執行優先交給哪類執行環境。這類執行環境忙碌、離線或無法執行時，由另一類接手。對之後排隊的執行生效。',
       auto: '自動',
       personal: '優先我的執行環境',
       team: '優先團隊執行環境',
@@ -2470,12 +2472,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     runtimes: {
       title: '我新增的執行環境',
       description:
-        '個人執行環境只執行你自己的工作；你共享給團隊的執行環境也執行團隊的工作。',
+        '個人執行環境只執行您自己的工作；您共享給團隊的執行環境也執行團隊的工作。',
       askAdmin: '如需新增執行環境，請聯絡管理員。',
       add: '新增執行環境',
       shared: '已共享給團隊',
-      none: '你還沒有新增執行環境。',
-      loadFailed: '無法載入你的執行環境',
+      none: '您還沒有新增執行環境。',
+      loadFailed: '無法載入您的執行環境',
       status: {
         online: '線上',
         busy: '忙碌',
@@ -2489,7 +2491,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     usage: {
       title: '我的用量',
-      description: '你的執行在最近 30 天的用量。',
+      description: '您的執行在最近 30 天的用量。',
       runs: '執行記錄',
       tokens: '代幣',
       cost: '預計費用',
@@ -2497,8 +2499,8 @@ const zhTW: LocaleResource<typeof enUS> = {
       unknownAgent: '已刪除的 Agent',
       unpriced:
         '預計費用涵蓋 {{total}} 次執行中的 {{priced}} 次；其餘執行使用的模型沒有價格。',
-      none: '你最近 30 天沒有執行。',
-      loadFailed: '無法載入你的用量',
+      none: '您最近 30 天沒有執行。',
+      loadFailed: '無法載入您的用量',
     },
   },
   format: {
@@ -2517,14 +2519,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     total: '共 {{count}} 項',
   },
   cli: {
-    menuLabel: '在代理中使用 {{appName}}',
-    dialogTitle: '在代理中使用 {{appName}}',
+    menuLabel: '在 Agent 中使用 {{appName}}',
+    dialogTitle: '在 Agent 中使用 {{appName}}',
     dialogDescription:
-      '安裝 {{bin}} CLI，讓本機的程式開發代理（Claude Code、Codex、T3 Code 等）在你的權限範圍內操作 {{appName}}。',
+      '安裝 {{bin}} CLI，讓本機的程式開發 Agent（Claude Code、Codex、T3 Code 等）在您的權限範圍內操作 {{appName}}。',
     unavailableDescription: '目前的執行個體還沒有可發佈的 {{bin}} CLI 套件。',
-    unavailableTitle: '尚未產生應用 CLI 套件',
+    unavailableTitle: '尚未產生應用程式 CLI 套件',
     unavailableHint:
-      '執行下方的建置命令，即可在 storage/runners/dist 產生通用的 {{bin}} CLI 套件（開發時也可在本機直接連結）。正式環境建置會自動執行。',
+      '執行下方的建置指令，即可在 storage/runners/dist 產生通用的 {{bin}} CLI 套件（開發時也可在本機直接連結）。正式環境建置會自動執行。',
     buildUniversalLabel: '在本機產生可發佈的 CLI 套件',
     linkLocalLabel: '或在本機開發環境中直接連結 CLI',
     prerequisites:
@@ -2532,7 +2534,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     regenerateToken: '重新產生權杖',
     mintingToken: '正在產生臨時下載權杖…',
     tokenError: '無法產生 CLI 下載權杖。',
-    tabs: { agent: '傳給代理', manual: '手動安裝' },
+    tabs: { agent: '傳給 Agent', manual: '手動安裝' },
     agentTabHint:
       '將以下提示詞貼到 Claude Code、Codex 或 T3 Code，即可自動完成安裝、匯入技能與登入：',
     promptIntro:
@@ -2548,30 +2550,30 @@ const zhTW: LocaleResource<typeof enUS> = {
       verify: '最後執行 `{{bin}} whoami` 和 `{{bin}} --help`，確認連線正常。',
     },
     platforms: { unix: 'macOS / Linux', windows: 'Windows (WSL)' },
-    wslNote: '在 Windows 上，請於 WSL Ubuntu 中執行以下命令。',
+    wslNote: '在 Windows 上，請於 WSL Ubuntu 中執行以下指令。',
     steps: {
       install: '安裝 CLI',
       login: '透過瀏覽器登入',
       apiKeyHint:
         '在無圖形介面或 CI 環境中，也可以改用 API 金鑰驗證（{{prefix}}_API_KEY）：',
-      skills: '安裝內建的代理技能',
-      verify: '驗證登入並檢視可用命令',
+      skills: '安裝內建的 Agent 技能',
+      verify: '驗證登入並檢視可用指令',
     },
   },
   mcp: {
     title: 'MCP 存取',
     menu: 'MCP',
     description:
-      '透過標準 MCP 協定，將目前應用的業務介面安全開放給外部 AI 用戶端，並統一受帳號驗證、角色權限與資料列規則約束。',
+      '透過標準 MCP 協定，將目前應用程式的業務 API 安全開放給外部 AI 用戶端，並統一受帳號驗證、角色權限與資料列規則約束。',
     status: { enabled: '已啟用', disabled: '未啟用', readOnly: '唯讀' },
     readOnlyAccess:
-      '你有「檢視設定」權限。若要修改 MCP 設定，請申請「管理設定」權限。',
+      '您有「檢視設定」權限。若要修改 MCP 設定，請申請「管理設定」權限。',
     storeDisabled: '設定儲存未開啟，這些設定來自部署設定，無法在此修改。',
     loadFailed: '無法載入 MCP 存取設定',
     enable: {
       title: '啟用 MCP 存取',
       description:
-        '關閉時，{{path}} 端點不對外提供服務（回傳 404）；你可以先在下方選好開放的模組再開啟。',
+        '關閉時，{{path}} 端點不對外提供服務（回傳 404）；您可以先在下方選好開放的模組再開啟。',
     },
     readOnly: {
       title: '僅允許唯讀操作',
@@ -2581,12 +2583,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       title: 'MCP 端點',
       description:
         '使用 API 金鑰連線。成員和受限金鑰都需要業務權限中的「使用 MCP」。',
-      copy: '複製端點位址',
-      copied: '已複製端點位址',
+      copy: '複製端點網址',
+      copied: '已複製端點網址',
       guide: '連線說明',
     },
-    metaTools: '內建元工具：',
-    excludedNote: '僅限本人執行或禁止命令列呼叫的操作，不會透過 MCP 開放。',
+    metaTools: '內建中繼工具：',
+    excludedNote: '僅限本人執行或禁止從指令列呼叫的操作，不會透過 MCP 開放。',
     modules: {
       title: '模組開放範圍',
       description:
@@ -2622,10 +2624,10 @@ const zhTW: LocaleResource<typeof enUS> = {
       menuLabel: '在 MCP 用戶端中使用',
       title: '在 MCP 用戶端中使用 {{appName}}',
       description:
-        '使用你的 API 金鑰將目前應用連接到外部 AI 用戶端，可存取範圍受你的角色權限與金鑰範圍約束。',
+        '使用您的 API 金鑰將目前應用程式連接到外部 AI 用戶端，可存取範圍受您的角色權限與金鑰範圍約束。',
       disabledTitle: 'MCP 存取尚未啟用',
       disabledDescription:
-        '目前應用尚未開啟 MCP 存取。開啟後，外部用戶端即可透過標準 Streamable HTTP 端點連線。',
+        '目前應用程式尚未開啟 MCP 存取。開啟後，外部用戶端即可透過標準 Streamable HTTP 端點連線。',
       later: '稍後再說',
       enableNow: '立即啟用 MCP 存取',
       enabled: '已啟用 MCP 存取',
@@ -2648,11 +2650,11 @@ const zhTW: LocaleResource<typeof enUS> = {
         prompt: '通用提示詞',
       },
       snippets: {
-        claudeCodeCli: '# 方式一：用命令列直接新增（建議）',
+        claudeCodeCli: '# 方式一：用指令列直接新增（建議）',
         claudeCodeFile: '# 方式二：寫入專案的 .mcp.json',
         cursor: '// 寫入 .cursor/mcp.json（專案）或 ~/.cursor/mcp.json（全域）',
         keyEnv: '# 將 API 金鑰放在環境變數 {{env}} 中',
-        codexCli: '# 方式一：用命令列直接新增',
+        codexCli: '# 方式一：用指令列直接新增',
         codexFile: '# 方式二：寫入 ~/.codex/config.toml',
         opencodeFile:
           '# 寫入 opencode.json（專案）或 ~/.config/opencode/opencode.json（全域）',

@@ -23,7 +23,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     empty: '一致する操作はありません',
     scopes: {
       callerBusiness: {
-        title: '現在のユーザーに従う（業務操作のみ）',
+        title: '起動ユーザーの権限に従う（業務操作のみ）',
         description:
           '起動したユーザーの業務権限がそのまま適用されます。システム設定と、ユーザー本人しか実行できない操作は含まれません。業務モジュールを追加しても、設定を変える必要はありません。',
       },
@@ -87,7 +87,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     noOptions: '選択肢がありません',
     forbidden: 'この操作を行う権限がありません。',
     loading: '読み込み中',
-    notFound: 'すでに存在しません。',
+    notFound: '存在しないか、すでに削除されています。',
     requestFailed: 'リクエストを処理できませんでした。もう一度お試しください。',
     retry: '再試行',
     secretKept: '設定済み（変更しない場合は空欄のまま）',
@@ -107,15 +107,17 @@ const jaJP: LocaleResource<typeof enUS> = {
     REVISION_CONFLICT:
       '編集中に内容が変更されました。ページを再読み込みして、もう一度お試しください。',
     FORBIDDEN: 'この操作を行う権限がありません。',
-    AGENT_NOT_FOUND: 'エージェントはすでに存在しません。',
-    RUN_NOT_FOUND: 'この実行はすでに存在しません。',
-    SKILL_NOT_FOUND: 'スキルはすでに存在しません。',
-    SKILL_VERSION_NOT_FOUND: 'スキルのこのバージョンはすでに存在しません。',
-    CONVERSATION_NOT_FOUND: '会話はすでに存在しません。',
-    RUNNER_NOT_FOUND: '実行環境はすでに存在しません。',
-    VARIABLE_NOT_FOUND: '変数はすでに存在しません。',
-    MODEL_SERVICE_NOT_FOUND: 'モデルサービスはすでに存在しません。',
-    SCOPE_NOT_FOUND: '対象はすでに存在しません。',
+    AGENT_NOT_FOUND: 'エージェントは存在しないか、すでに削除されています。',
+    RUN_NOT_FOUND: 'この実行は存在しないか、すでに削除されています。',
+    SKILL_NOT_FOUND: 'スキルは存在しないか、すでに削除されています。',
+    SKILL_VERSION_NOT_FOUND:
+      'スキルのこのバージョンは存在しないか、すでに削除されています。',
+    CONVERSATION_NOT_FOUND: '会話は存在しないか、すでに削除されています。',
+    RUNNER_NOT_FOUND: '実行環境は存在しないか、すでに削除されています。',
+    VARIABLE_NOT_FOUND: '変数は存在しないか、すでに削除されています。',
+    MODEL_SERVICE_NOT_FOUND:
+      'モデルサービスは存在しないか、すでに削除されています。',
+    SCOPE_NOT_FOUND: '対象は存在しないか、すでに削除されています。',
     INVALID_INPUT: '入力内容に正しくない値があります。',
     SECRETS_KEY_MISSING:
       'サーバーにシークレット暗号化キーがないため、変数を保存または表示できません。アプリケーションの設定で secrets.keys を設定するよう、管理者に依頼してください。',
@@ -130,7 +132,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       MODEL_UNAVAILABLE: 'このモデルは利用できません。',
       NO_CHAT_AGENT: '利用できる Chat Agent がありません。',
       SERVICE_UNAVAILABLE:
-        'このモデルサービスは存在しないか、オフになっています。',
+        'このモデルサービスは存在しないか、無効になっています。',
       NO_CHAT_MODEL: '有効なチャットモデルが設定されていません。',
       SKILL_ARCHIVE_INVALID:
         'このファイルは読み取り可能な ZIP アーカイブではありません。',
@@ -238,9 +240,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       low: '低',
       medium: '中',
       high: '高',
-      xhigh: '非常に高',
+      xhigh: '非常に高い',
       max: '最高',
-      ultra: 'ウルトラ',
+      ultra: 'Ultra',
     },
     enable: {
       reportedBy_one: 'オンラインの実行環境{{count}}台で検出：{{names}}。',
@@ -309,13 +311,13 @@ const jaJP: LocaleResource<typeof enUS> = {
         'ユーザーを選択すると、そのユーザーがこのエージェントを通じて実行できる操作を確認できます。',
       reachUnavailable: 'プレビューを表示できません。',
       reachAll:
-        '{{name}}さんは、このエージェントを通じてこれらの操作をすべて実行できます。',
+        '「{{name}}」は、このエージェントを通じてこれらの操作をすべて実行できます。',
       reachNone:
-        '{{name}}さんのロールにはこれらの操作の権限がないため、このエージェントが代わりに実行できることはありません。',
+        '「{{name}}」のロールにはこれらの操作の権限がないため、このエージェントが代わりに実行できることはありません。',
       reachSome:
-        '取り消し線の付いた操作は、{{name}}さんのロールに権限がありません。権限の付与先：',
+        '取り消し線の付いた操作は、「{{name}}」のロールに権限がありません。権限の付与先：',
       skillsHint:
-        'チームの既定スキルは、すべてのエージェントのすべての実行で使えます。変更は「スキル」ページで行います。',
+        'チームの既定スキルは、どのエージェントの実行でも使えます。変更は「スキル」ページで行います。',
       skillsNone: 'チームの既定スキルはまだありません',
       skillsUnavailable: 'スキルの内容を見るには、スキルの表示権限が必要です。',
     },
@@ -409,7 +411,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       selectAll: '追加できるものをすべて選択',
       selectNone: '選択を解除',
       goodAt: '得意なこと：{{text}}',
-      tags: { webSearch: 'ウェブ検索' },
+      tags: { webSearch: 'Web 検索' },
       showMore: 'さらに{{count}}件表示',
       orSearch: 'または上で検索',
       notOfferedNow:
@@ -425,7 +427,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         title: '「{{title}}」にモデル ID で追加',
         placeholder: '例：deepseek-r2-preview',
         add: '追加',
-        hint: 'プロバイダーの API で使うモデル ID を入力します（大文字と小文字を区別）。チェックを入れておくと、追加の実行時にこのサービスのモデルに加わります。',
+        hint: 'プロバイダーの API で使うモデル ID を入力します（大文字と小文字を区別）。チェックを入れておくと、エージェントを追加するときに、このサービスのモデル一覧にも登録されます。',
         empty: 'モデル ID を入力してください。',
         added:
           'このモデルは「{{title}}」にあり、「{{agent}}」として追加済みです。',
@@ -434,7 +436,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         tag: 'ID で追加',
         remove: '外す',
         onSubmit:
-          '追加の実行時に「{{title}}」のモデルに加わり、エージェントが作成されます',
+          'エージェントの追加時に「{{title}}」のモデルにも登録され、エージェントが作成されます',
         off: '選択しない限り、このサービスには追加されません',
         noMatch:
           '「{{query}}」に一致するモデルはありません。モデル ID で追加できます：',
@@ -448,7 +450,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         disabled:
           'このサービスは無効です。有効にすると、下のモデルを追加できます。',
         signIn:
-          'このツールはまだサインインしていません。サインインすると、下のモデルを追加できます。',
+          'このツールにはまだサインインしていません。サインインすると、下のモデルを追加できます。',
         setup:
           'このツールはまだ設定されていません。設定すると、下のモデルを追加できます。',
         tooOld:
@@ -518,7 +520,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       runtime: {
         fixHint: '問題を解決すると、モデルが一覧に表示されます。',
         joinedNoneFix:
-          '「{{name}}」を接続しました・{{needs}} の問題を解決するとモデルを追加できます',
+          '「{{name}}」を接続しました。{{needs}} の問題を解決するとモデルを追加できます。',
         signIn: 'サインインが必要',
         intro:
           '実行環境はまだありません。実行環境とは、コーディングツールをインストールしたパソコンやサーバーのことです。Coding Agent はそこでコードを変更し、コマンドを実行します。',
@@ -541,8 +543,8 @@ const jaJP: LocaleResource<typeof enUS> = {
           '「{{name}}」が接続しました。コーディングツールが{{count}}件見つかりました。',
         found_other:
           '「{{name}}」が接続しました。コーディングツールが{{count}}件見つかりました。',
-        newTool_one: '新しいツール・モデル{{count}}件',
-        newTool_other: '新しいツール・モデル{{count}}件',
+        newTool_one: '新しいツール（モデル{{count}}件）',
+        newTool_other: '新しいツール（モデル{{count}}件）',
         known: '一覧にあり・実行環境 {{from}}台 → {{to}}台',
         othersWork: '他の実行環境は引き続き利用できます',
         runOn: '「{{name}}」で次を実行：',
@@ -555,11 +557,11 @@ const jaJP: LocaleResource<typeof enUS> = {
         noneHint:
           '対象のマシンで、ツールがインストールされ、ターミナルから直接実行できること（PATH に含まれていること）を確認してから、再検出してください。前に戻って別のツールを選ぶこともできます。',
         chooseAgain: '別のツールを選ぶ',
-        joined: '「{{name}}」を接続しました・追加可能：{{ready}}',
+        joined: '「{{name}}」を接続しました（追加可能：{{ready}}）',
         joinedSome:
-          '「{{name}}」を接続しました・追加可能：{{ready}}、対応が必要：{{needs}}',
+          '「{{name}}」を接続しました（追加可能：{{ready}}、対応が必要：{{needs}}）',
         joinedNone:
-          '「{{name}}」を接続しました・サインインするとモデルを追加できます',
+          '「{{name}}」を接続しました。サインインするとモデルを追加できます。',
       },
       defaults: {
         title: '既定の設定で追加',
@@ -570,28 +572,28 @@ const jaJP: LocaleResource<typeof enUS> = {
           effort: '推論レベル',
           audience: '会話できるユーザー',
           actionScope: '操作権限',
-          webSearch: 'ウェブ検索',
+          webSearch: 'Web 検索',
           permission: 'コーディングツールの実行モード',
           where: '実行場所',
           state: '状態',
         },
         chat: {
           name: '「サービス · モデル」（例：DeepSeek · DeepSeek V4 Pro）',
-          goodAt: '提案文を使用（ない場合は空欄）',
+          goodAt: '推奨の説明を使用（ない場合は空欄）',
           effort: 'モデルの既定',
           audience: 'すべてのメンバー',
-          actionScope: '現在のユーザーに従う（業務操作のみ）',
+          actionScope: '起動ユーザーの権限に従う（業務操作のみ）',
           webSearch: 'Web 検索対応モデルでは有効',
           state: 'すぐに有効',
         },
         coding: {
           name: '「ツール · モデル」（例：Claude · Sonnet 5.5）',
-          goodAt: '提案文を使用（ない場合は空欄）',
+          goodAt: '推奨の説明を使用（ない場合は空欄）',
           permission: 'コードの編集を許可',
           effort: 'モデルの既定',
           where: '利用可能な実行環境のいずれか',
           audience: 'すべてのメンバー',
-          actionScope: '現在のユーザーに従う（業務操作のみ）',
+          actionScope: '起動ユーザーの権限に従う（業務操作のみ）',
           state: 'すぐに有効',
         },
       },
@@ -634,7 +636,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     settings: {
       name: '名前',
       capabilities: '機能',
-      webSearch: 'ウェブ検索',
+      webSearch: 'Web 検索',
       webSearchHint: '回答時に Web を検索することがあります',
       webSearchUnsupported: 'このモデルは Web 検索に対応していません',
       sandbox: 'サンドボックス',
@@ -725,7 +727,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   envVars: {
     title: '環境変数',
     description:
-      '実行のたびにコーディングツールへ渡され、実行の記録では伏せ字になります。保存後に値が再表示されることはありません。共有エージェントを使えるユーザーは、これらの値を自分のパソコンで受け取れます。重要なシークレットは「共有の実行環境のみ」にしてください。',
+      '実行のたびにコーディングツールへ渡され、実行の記録では伏せ字になります。保存後に値が再表示されることはありません。共有エージェントを使えるユーザーは、これらの値を自身の個人用実行環境で受け取れます。重要なシークレットは「共有の実行環境のみ」にしてください。',
     add: '変数を追加',
     addTitle: '環境変数を追加',
     editTitle: '「{{name}}」の値を変更',
@@ -737,11 +739,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     keepValueHint: '現在の値を変更しない場合は、空欄のままにしてください。',
     teamRunnersOnly: '共有の実行環境のみ',
     teamRunnersOnlyHint:
-      'オフの場合、値は実行を担当する実行環境に送られます。エージェントを使えるユーザーの個人用の実行環境も含まれます。オンにすると、この変数を使う実行は共有の実行環境だけが担当します。',
+      'オフの場合、値は処理を行う実行環境に送られます。エージェントを使えるユーザーの個人用の実行環境も含まれます。オンにすると、この変数を使う実行は共有の実行環境だけで処理されます。',
     teamRunnersOnlyBadge: '共有の実行環境のみ',
     fromRunner: '実行環境から取得',
     fromRunnerHint:
-      '値はここには保存されません。実行を担当する実行環境が、そのマシンで {{command}} を使って設定した値、または `--pass-env` で渡した値を使います。値を用意していない実行環境では、開始前に失敗します。',
+      '値はここには保存されません。処理を行う実行環境が、そのマシンで {{command}} を使って設定した値、または `--pass-env` で渡した値を使います。値を用意していない実行環境では、開始前に失敗します。',
     fromRunnerBadge: '実行環境から取得',
     valueRequired:
       '値を入力するか、実行環境から取得する設定のままにしてください。',
@@ -766,7 +768,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     reveal: '値を表示',
     revealTitle: '値を表示しますか？',
     revealAudit:
-      '値を表示すると、自分の名前と日時がアクセスログに記録されます。',
+      '値を表示すると、ユーザー名と日時がアクセスログに記録されます。',
     revealedTitle: '変数の値',
     revealedNote:
       '値の表示はログに記録されました。確認が終わったら閉じてください。',
@@ -797,7 +799,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     refreshFailed:
       '使用量を再読み込みできませんでした。以下は前回読み込んだデータです。',
     legacyChat: {
-      title: 'アップグレード前の Chat の会話',
+      title: 'アップグレード前のチャット会話',
       description:
         'Chat Agent の会話が上の実行に集計されるようになる前の記録です。日付とモデル別にのみ確認でき、エージェント、ユーザー、会話ごとの内訳はありません。',
       turns: 'ターン',
@@ -833,7 +835,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       sources: {
         knowledgeIndexing: 'ナレッジベースのインデックス作成',
         knowledgeSearch: 'ナレッジベース検索',
-        webSearch: 'ウェブ検索',
+        webSearch: 'Web 検索',
       },
       unpricedNote:
         '価格が未設定のモデルがあるため、コストが「—」と表示されています。',
@@ -949,7 +951,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     viewBrief: 'プロンプト全体を表示',
     briefTitle: 'プロンプト全体',
     briefDescription:
-      'この実行を実行環境が最後に受け取ったときに、エージェントへ送信された内容です。',
+      '実行環境がこの処理を最後に受け取ったときに、エージェントへ送信された内容です。',
     briefOf: '{{attempt}}回目（受け取り：{{time}}）',
     briefUnavailable: 'この実行のプロンプト全体は表示できません。',
     processDataCleared:
@@ -1034,7 +1036,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       '実行環境にアプリケーション CLI をインストールできませんでした。',
     workspaceBusy: '作業ディレクトリが使用中です。空いてから再試行します。',
     checkoutFailed: 'リポジトリをチェックアウトできませんでした。',
-    toolAuth: '実行環境のコーディングツールがサインインしていません。',
+    toolAuth: '実行環境のコーディングツールにサインインしていません。',
     toolQuota: 'コーディングツールの利用枠を使い切りました。',
     sessionUnavailable:
       'コーディングツールの元のセッションを再開できませんでした。',
@@ -1042,7 +1044,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     toolNetwork: 'コーディングツールが提供元のサービスに接続できませんでした。',
     toolProcess: 'コーディングツールが予期せず終了しました。',
     contextOverflow: '会話が長くなり、モデルが扱える長さを超えました。',
-    delegatedQueueTimeout: '委任の待機時間が上限を超えたため、取り下げました',
+    delegatedQueueTimeout:
+      '委任の待機時間が上限を超えたため、取り下げられました。',
     queuedExpired: '制限時間内に実行を引き受けた実行環境はありませんでした。',
     modelUnavailable: 'エージェントのモデルを利用できません。',
     stepLimit:
@@ -1176,7 +1179,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       noCleanup: 'ローカルでの削除結果はまだ届いていません',
       discardsUntracked: '削除すると、Git で追跡していないファイルも失われます',
       decision: {
-        settled: '作業は終了しました。削除前にローカルでの確認が必要です',
+        settled: '作業は終了しました。削除前にローカルでの確認が必要です。',
         active: '作業中',
         runNotFound: '確認できません：実行が見つかりません',
         ownershipUnknown:
@@ -1188,7 +1191,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           '確認できません：アプリケーションが対象を特定できませんでした',
       },
       cleanup: {
-        allowed: '終了。削除できます',
+        allowed: '終了。削除できます。',
         inUse: '保持：ディレクトリを使用中',
         changed: '保持：ディレクトリが再使用されています',
         trackedChanges:
@@ -1314,11 +1317,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       newer:
         'この実行環境（{{version}}）が使用しているエージェントプロトコル {{protocol}} は、このアプリケーション（プロトコル {{required}}）より新しいものです。接続は維持されますが、このアプリケーションが配布する版に入れ替えるまで作業は実行されません。',
       latest:
-        'このアプリケーションが配布している実行環境は {{latest}} です。更新するには、対象のホストで次を実行してください：',
+        'このアプリケーションが配布している実行環境は {{latest}} です。更新するには、対象のマシンで次を実行してください：',
       noLatest:
-        'プロトコル {{required}} に対応した実行環境をインストールするか、対象のホストで次を実行して更新してください：',
+        'プロトコル {{required}} に対応した実行環境をインストールするか、対象のマシンで次を実行して更新してください：',
       reinstall:
-        '実行環境のインストール方法が報告されていません。「実行環境を追加」のコマンドを使って、対象のホストに再インストールしてください。',
+        '実行環境のインストール方法が報告されていません。「実行環境を追加」のコマンドを使って、対象のマシンに再インストールしてください。',
     },
     tool: {
       checking: '検出待ち',
@@ -1364,15 +1367,15 @@ const jaJP: LocaleResource<typeof enUS> = {
       saved: '「{{name}}」を保存しました',
     },
     upgrade: {
-      show: 'バージョン {{version}}：新しい実行環境があります',
+      show: 'バージョン {{version}}：新しいバージョンがあります',
       available: '更新あり',
       badge: '更新可能',
       latest: '最新',
       installed: 'バージョン {{version}}',
-      title: '「{{name}}」の新しい実行環境があります',
+      title: '「{{name}}」に新しいバージョンがあります',
       description:
         'インストール済み：{{version}}、配布中の最新版：{{latest}}。',
-      hint: 'エージェントが動作していないときに自動で更新されます。今すぐ更新するには、対象のホストで次を実行してください。',
+      hint: 'エージェントが動作していないときに自動で更新されます。今すぐ更新するには、対象のマシンで次を実行してください。',
     },
     revoke: {
       title: '「{{name}}」の認証情報を失効させますか？',
@@ -1423,9 +1426,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       'コーディングツールと利用範囲を選択してから、対象のマシンに実行環境をセットアップします。',
     createCredential: 'インストールコマンドを生成',
     advanced: '詳細設定：コーディングツールごとの上限',
-    run: '対象のホストで次を実行してください。このアプリケーションから実行環境（nocobase-runner）とアプリケーション CLI をダウンロードし、実行環境を登録して、ログイン時に自動で起動するよう設定します。',
+    run: '対象のマシンで次を実行してください。このアプリケーションから実行環境（nocobase-runner）とアプリケーション CLI をダウンロードし、実行環境を登録して、ログイン時に自動で起動するよう設定します。',
     nodeRequired:
-      'ホストには Node.js 24 以降が必要です（node --version で確認できます）。見つからない場合、コマンドは停止し、インストール方法を表示します。',
+      '対象のマシンには Node.js 24 以降が必要です（node --version で確認できます）。見つからない場合、コマンドは停止し、インストール方法を表示します。',
     installed:
       'nocobase-runner がインストール済みの場合は、登録だけを行ってください：',
     tokenOnce:
@@ -1467,7 +1470,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       noOtherRunner: 'ほかに利用できる実行環境はありません',
       switchTitle: '実行環境を「{{name}}」に切り替えますか？',
       switchDescription:
-        '今すぐ停止するものはありません。次のメッセージからこの会話は「{{name}}」で処理され、新しいツールコンテキストが始まります。「{{current}}」にある一時的な状態は引き継がれません。',
+        '現在実行中の処理は中断されません。次のメッセージからこの会話は「{{name}}」で処理され、新しいツールコンテキストが始まります。「{{current}}」にある一時的な状態は引き継がれません。',
       switchConfirm: '切り替える',
       cancel: 'キャンセル',
       pending:
@@ -1485,9 +1488,9 @@ const jaJP: LocaleResource<typeof enUS> = {
         low: '低',
         medium: '中',
         high: '高',
-        xhigh: '非常に高',
+        xhigh: '非常に高い',
         max: '最高',
-        ultra: 'ウルトラ',
+        ultra: 'Ultra',
       },
     },
     process: {
@@ -1589,7 +1592,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
     },
     review: {
-      waiting: 'あなたの承認待ち · {{action}}',
+      waiting: '承認待ち · {{action}}',
       actions: {
         execute: 'コマンドを実行',
         edit: 'ファイルを変更',
@@ -1617,7 +1620,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       providerStatus: 'プロバイダーの HTTP ステータス：{{status}}',
       model: {
         quota:
-          'モデルサービスの利用枠を使い切りました。アカウントの利用枠または支出の上限を確認してください。',
+          'モデルサービスの利用枠を使い切りました。アカウントの利用枠または利用上限金額を確認してください。',
         rateLimit:
           'モデルサービスへのリクエストが多すぎます。しばらくしてからもう一度お試しください。',
         authentication:
@@ -1658,7 +1661,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         low: '低',
         medium: '中',
         high: '高',
-        xhigh: '非常に高',
+        xhigh: '非常に高い',
       },
       adjusted:
         'このモデルは思考レベル「{{requested}}」に対応していないため、この回答では「{{used}}」を使用しました。',
@@ -1672,9 +1675,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     fileInputFailures: {
       imageCapability:
-        'このモデルでは画像入力が設定されていません。画像に対応していることが確認済みのモデルに切り替えてください。',
+        'このモデルは画像入力に対応していません。画像入力に対応したモデルに切り替えてください。',
       unsupportedFormat:
-        '選択中のモデルではこの形式の添付ファイルの入力が設定されておらず、テキストを抽出することもできません。対応している文書形式か、ファイル対応が確認済みのモデルを使ってください。',
+        '選択中のモデルはこの形式の添付ファイルに対応しておらず、テキストを抽出することもできません。対応している文書形式か、ファイル入力に対応したモデルを使ってください。',
       formatMismatch:
         '添付ファイルの名前とファイルの種類が一致しません。形式を確認して、もう一度アップロードしてください。',
       invalidInline:
@@ -1721,16 +1724,16 @@ const jaJP: LocaleResource<typeof enUS> = {
       restoreDone: '元のエージェントに戻しました',
       newSession:
         'エージェントは新しいセッションを開始し、この会話を読み直します。',
-      agentMissing: '「{{name}}」はすでに存在しません',
+      agentMissing: '「{{name}}」は存在しないか、すでに削除されています',
       agentArchived: '「{{name}}」は無効になっています',
       forbidden: '「{{name}}」を利用する権限がなくなりました',
       noModel: '先にチャットモデルを設定してください',
       noRunner:
         '現在、「{{name}}」を実行できるオンラインの実行環境がありません',
       othersPersonal:
-        '「{{name}}」は他のユーザーの個人用実行環境でしか利用できません。自分の実行環境を接続してください',
+        '「{{name}}」は他のユーザーの個人用実行環境でしか利用できません。自分の実行環境を接続してください。',
       modelUnavailable:
-        '「{{name}}」のモデルを利用できません。管理者に確認してください',
+        '「{{name}}」のモデルを利用できません。管理者に確認してください。',
       kept: 'メッセージは保存されています。応答できるようになりしだい回答します。',
       fallback: 'この会話で別のエージェントを使う',
       usingDefault:
@@ -1780,7 +1783,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     agents: {
       personalOnly: '個人用の実行環境のみ',
-      hint: '有効なエージェントの一覧です。今回答できないものには理由が表示されます。回答は実行環境で処理されるため、最初の返信までに通常は数秒かかります。',
+      hint: '有効なエージェントの一覧です。現在回答できないものには理由が表示されます。回答は実行環境で処理されるため、最初の返信までに通常は数秒かかります。',
       chooseFor: 'エージェントを選択',
       empty: '選択できるエージェントはありません',
       none: 'エージェントなし',
@@ -1795,7 +1798,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       modelSwitch:
         'モデル：{{name}} · {{service}}。モデルまたはエージェントを選択',
       modelOnlySwitch: 'モデル：{{name}} · {{service}}。モデルを選択',
-      modelLoadFailed: '会話モデルを読み込めませんでした',
+      modelLoadFailed: 'チャットモデルを読み込めませんでした',
       modelChangeFailed: 'モデルを変更できたか確認できませんでした',
       modelHint: '会話に使うオンラインモデルを選択してください。',
       mixedHint:
@@ -1813,7 +1816,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       personal: '個人用の実行環境のみ',
       temporary: '一時的',
       chatHint:
-        '有効なエージェントの一覧です。今回答できないものには理由が表示されます。Chat Agent はモデルサービスを使って回答し、Coding Agent は利用できる実行環境が見つかるまで待機します。',
+        '有効なエージェントの一覧です。現在回答できないものには理由が表示されます。Chat Agent はモデルサービスを使って回答し、Coding Agent は利用できる実行環境が見つかるまで待機します。',
     },
     sharing: {
       related: '関連レコード',
@@ -1840,13 +1843,12 @@ const jaJP: LocaleResource<typeof enUS> = {
       empty: '共有された内容には、完了したターンがありません。',
     },
     webSearch: {
-      title: 'ウェブ検索',
+      title: 'Web 検索',
       queryCount: '検索キーワード：{{count}}件',
       expand: '展開',
       collapse: '折りたたむ',
-      toggle: 'ウェブを検索',
-      unsupported:
-        'ウェブ検索を使うには、対応しているモデルを選択してください。',
+      toggle: 'Web を検索',
+      unsupported: 'Web 検索を使うには、対応しているモデルを選択してください。',
       searching: '検索中…',
       completed: '情報源を取得しました',
       unverified: '検索の実行は未確認',
@@ -1858,7 +1860,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       interrupted: '検索が中断されました',
       timeout: '検索がタイムアウトしました。',
       unavailable: '現在、検索は一時的に利用できません。',
-      noEvidence: '確認できるウェブ上の根拠は得られませんでした。',
+      noEvidence: '確認できる Web 上の根拠は得られませんでした。',
       sources: '情報源',
     },
     cancel: 'キャンセル',
@@ -1880,7 +1882,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       denyReason: '理由（任意）',
       confirmDeny: '拒否する',
       cancelDeny: 'キャンセル',
-      request: 'このツールを実行するには、あなたの承認が必要です。',
+      request: 'このツールを実行するには承認が必要です。',
       approve: '承認',
       deny: '拒否',
       denied: 'ツールの実行を拒否しました。',
@@ -1914,7 +1916,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     pageReadOnly: '共有された会話は閲覧のみ可能です',
     resizePanel: 'パネルの幅を変更',
     emptyDescriptionPage:
-      '何でも質問できます。整理したい作業を説明することもできます。',
+      '何でも質問できます。依頼したい作業を説明することもできます。',
     more: 'その他',
     newConversation: '新しい会話',
     rename: '名前を変更',
@@ -1932,7 +1934,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       '削除されたか、他のユーザーの会話である可能性があります。',
     emptyTitle: '「{{name}}」に何を頼みますか？',
     emptyDescription:
-      '何でも質問できます。整理したい作業を説明することもできます。このページの内容もコンテキストとして一緒に送信されます。',
+      '何でも質問できます。依頼したい作業を説明することもできます。このページの内容もコンテキストとして一緒に送信されます。',
     noAgent:
       'チャットできるエージェントがありません。エージェントを有効にするよう管理者に依頼するか、実行環境を接続してください。',
     chooseAgent:
@@ -1950,7 +1952,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     composer: {
       label: 'エージェントへのメッセージ',
-      placeholder: '質問、または整理したい作業を入力…',
+      placeholder: '質問、または依頼したい作業を入力…',
       hint: 'Enter で送信、Shift+Enter で改行',
       runningHint: '実行中（停止可）',
       tooLong: '{{max}}文字以内で入力してください。',
@@ -2006,7 +2008,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       more: 'さらに読み込む',
       unread: '新しい回答',
       actions: '「{{title}}」の操作',
-      waiting: 'あなたの対応待ち',
+      waiting: '対応待ち',
       running: '進行中',
       recent: '最近の会話',
       ownOnly:
@@ -2031,13 +2033,13 @@ const jaJP: LocaleResource<typeof enUS> = {
       needsMe: '要対応',
       working: '進行中',
       failed: '失敗',
-      confirm: 'あなたへの質問',
+      confirm: 'エージェントからの質問',
     },
     loading: '読み込み中',
     retry: '再試行',
     errors: {
       forbidden: 'この操作を行う権限がありません。',
-      notFound: 'すでに存在しません。',
+      notFound: '存在しないか、すでに削除されています。',
       requestFailed: 'リクエストに失敗しました。もう一度お試しください。',
     },
     transcript: {
@@ -2159,8 +2161,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       created: '「{{title}}」を追加しました。',
     },
     status: {
-      on: 'オン',
-      off: 'オフ',
+      on: '有効',
+      off: '無効',
       noKey: 'API キー未設定',
       noModels: '有効なモデルなし',
     },
@@ -2168,14 +2170,14 @@ const jaJP: LocaleResource<typeof enUS> = {
       edit: '「{{title}}」を編集',
       defaultHost: 'プロバイダーの既定',
       actions: '「{{title}}」のその他の操作',
-      turnOn: 'オンにする',
-      turnOff: 'オフにする',
-      turnedOn: '「{{title}}」をオンにしました。',
-      turnedOff: '「{{title}}」をオフにしました。',
+      turnOn: '有効にする',
+      turnOff: '無効にする',
+      turnedOn: '「{{title}}」を有効にしました。',
+      turnedOff: '「{{title}}」を無効にしました。',
       name: '名前',
       enabled: '有効',
       enabledHint:
-        'オンの間だけ、Chat Agent がこのサービスのモデルを使えます。',
+        '有効な間だけ、Chat Agent がこのサービスのモデルを使えます。',
       saved: '「{{title}}」を保存しました。',
       delete: '削除',
       deleteTitle: '「{{title}}」を削除しますか？',
@@ -2198,7 +2200,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       testFailed: '{{model}} が応答しませんでした：{{message}}',
       testNeedsModel: '接続をテストするには、モデルを選択してください。',
       openCodeHint:
-        'OpenCode は、すべてのリクエストに x-opencode-session を付けて送信します（会話ごとに1つのセッション ID）。モデルの系列によって使う API が異なり、DeepSeek、GLM、Kimi、MiMo は DeepSeek または OpenAI-compatible、Claude、MiniMax、Qwen は Anthropic、GPT、Grok は OpenAI です。必要な種類ごとにサービスを追加し、すべてにこのベース URL を設定してください。',
+        'OpenCode は、すべてのリクエストに x-opencode-session を付けて送信します（会話ごとに1つのセッション ID）。モデルの系列によって使う API が異なり、「DeepSeek」または「OpenAI-compatible」（DeepSeek、GLM、Kimi、MiMo）、「Anthropic」（Claude、MiniMax、Qwen）、「OpenAI」（GPT、Grok）に分かれます。必要な種類ごとにサービスを追加し、すべてにこのベース URL を設定してください。',
       baseUrlMissing: 'プロバイダーの API のアドレスを入力してください。',
     },
     models: {
@@ -2253,7 +2255,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   prices: {
     kinds: { chat: 'チャット', embedding: '埋め込み', rerank: 'リランク' },
     service: {
-      disabled: 'オフ',
+      disabled: '無効',
       deleted: '削除済み',
       priced: '{{total}}件中{{priced}}件に価格あり',
     },
@@ -2312,7 +2314,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     tool: {
       description:
         '{{tool}} の実行コストです。各実行が報告したモデルの価格で計算します。',
-      subscription: 'サブスクリプション（課金対象外）',
+      subscription: 'サブスクリプション（コスト計上対象外）',
       subscriptionTag: 'サブスクリプション',
       subscriptionHint:
         '月額プランで支払うため、レポートでは実行コストを計上しません。',
@@ -2353,7 +2355,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     emptyReadOnly: 'スキルの追加を管理者に依頼してください。',
     content: 'SKILL.md',
     contentHint:
-      'front matter の name はスキルのフォルダー名でもあり、変更するとスキルの名前も変わります。description は、エージェントがスキルを読むべきタイミングを判断するために使われます。',
+      'front matter の name はスキルのフォルダー名でもあり、変更するとスキルの名前も変わります。description は、エージェントがスキルを読み込むタイミングを判断するために使われます。',
     contentTooLarge: 'SKILL.md が {{max}} を超えています。',
     emptyContent: 'このスキルにはまだ内容がありません。',
     created: 'スキル「{{name}}」を作成しました',
@@ -2409,8 +2411,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       delete: '削除',
       download: 'ダウンロード',
       replace: '置き換え',
-      markExecutable: '実行可能にする',
-      unmarkExecutable: '実行可能を解除',
+      markExecutable: '実行権限を付与',
+      unmarkExecutable: '実行権限を解除',
       dropHint:
         'ファイルをフォルダーにドロップすると、そこにアップロードされます。',
     },
@@ -2531,9 +2533,9 @@ const jaJP: LocaleResource<typeof enUS> = {
       pruning:
         '実行環境が共有キャッシュを整理中のため、新しい作業の受け付けを停止中',
       toolNotInstalled:
-        '接続中の実行環境に、このツールがインストールされていません',
+        '接続済みの実行環境に、このツールがインストールされていません',
       incompatible:
-        '接続中の実行環境はこの作業に対応していません。更新が必要です',
+        '接続済みの実行環境はこの作業に対応していません。更新が必要です。',
       restricted: '実行環境のポリシー、ディレクトリ、変数による制限',
       unknown: 'この作業を実行できるか確認できていません',
       agentArchived: 'エージェントはアーカイブされています',
@@ -2542,7 +2544,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       runnersOffline: '使用する実行環境がオフラインです',
       toolQuota: 'ツールの利用枠を使い切りました。リセット日時：{{until}}',
       toolUnavailable:
-        'ツールが未サインインか無効、または指定したモデルが利用できません（{{tool}}）',
+        'ツールに未サインインか、ツールが無効、または指定したモデルを利用できません（{{tool}}）',
       noSharedRunner: 'オンラインなのは他のユーザーの個人用実行環境だけです',
       missingFeatures: '{{features}} に対応する実行環境はありません',
       secretsNotAllowed:
@@ -2553,7 +2555,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       toolSlotsFull:
         '{{tool}} の実行枠に空きがありません（{{used}}/{{limit}}）',
       setupRetrying: '準備に失敗しました。再試行中：{{detail}}',
-      next: '次の順番です。実行環境が空くのを待っています',
+      next: '次の順番です。実行環境が空くのを待っています。',
     },
     unknown: '待機中（{{reason}}）',
     quotaResetUnknown: '不明',
@@ -2570,7 +2572,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           edit: {
             title: 'エージェントとスキルを管理',
             description:
-              'エージェントの設定・スキル・変数の変更、アーカイブ・復元・削除と、スキルの編集ができます。編集する人が持っていない権限をエージェントに与えることはできません',
+              'エージェントの設定・スキル・変数の変更、アーカイブ・復元・削除と、スキルの編集ができます。編集するユーザーが持っていない権限をエージェントに付与することはできません。',
             related:
               'エージェントとスキルを管理（所有するエージェントと作成したスキル）',
             relatedLabel: '自分が所有するエージェントと作成したスキル',
@@ -2698,7 +2700,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     usage: {
       title: '自分の使用量',
-      description: '過去30日間に、自分の実行で使った量です。',
+      description: '過去30日間の自分の実行による使用量です。',
       runs: '実行回数',
       tokens: 'トークン',
       cost: '推定コスト',
@@ -2729,7 +2731,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     menuLabel: '{{appName}} エージェント連携',
     dialogTitle: 'エージェントで {{appName}} を使用',
     dialogDescription:
-      '{{bin}} CLI をインストールすると、お使いのマシンのコーディングエージェント（Claude Code、Codex、T3 Code など）が、あなたの権限の範囲で {{appName}} にアクセスできます。',
+      '{{bin}} CLI をインストールすると、お使いのマシンのコーディングエージェント（Claude Code、Codex、T3 Code など）が、ご自身の権限の範囲で {{appName}} にアクセスできます。',
     unavailableDescription:
       'このインスタンスには、配布できる {{bin}} CLI のパッケージがまだありません。',
     unavailableTitle: 'アプリケーション CLI のパッケージが未作成です',
@@ -2765,7 +2767,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       install: 'CLI をインストール',
       login: 'ブラウザーでサインイン',
       apiKeyHint:
-        '画面のない環境や CI では、API キー（{{prefix}}_API_KEY）で認証することもできます：',
+        'ヘッドレス環境や CI では、API キー（{{prefix}}_API_KEY）で認証することもできます：',
       skills: '同梱のエージェントスキルをインストール',
       verify: 'サインインを確認し、コマンドの一覧を表示',
     },
@@ -2838,7 +2840,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       menuLabel: 'MCP クライアントで使用',
       title: 'MCP クライアントで {{appName}} を使用',
       description:
-        'API キーを使って、このアプリケーションを外部の AI クライアントに接続します。アクセスできるのは、あなたのロールの権限と API キーの範囲で許可された内容だけです。',
+        'API キーを使って、このアプリケーションを外部の AI クライアントに接続します。アクセスできるのは、ご自身のロールの権限と API キーの範囲で許可された内容だけです。',
       disabledTitle: 'MCP アクセスが有効になっていません',
       disabledDescription:
         'このアプリケーションでは、MCP アクセスがまだ有効になっていません。有効にすると、外部クライアントは標準の Streamable HTTP エンドポイントから接続できます。',
@@ -2846,7 +2848,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       enableNow: 'MCP アクセスを有効にする',
       enabled: 'MCP アクセスを有効にしました',
       step1: 'MCP エンドポイント',
-      readOnlyBadge: '読み取りの呼び出しのみ許可',
+      readOnlyBadge: '読み取り操作のみ許可',
       step2: 'API キーを準備',
       step2Hint:
         '「MCP を使用」と、クライアントに必要な操作だけを許可した API キーを作成します。',
@@ -2875,7 +2877,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         opencodeFile:
           '# opencode.json（プロジェクト用）または ~/.config/opencode/opencode.json（全体用）に記述',
         prompt:
-          'この NocoBase アプリケーションを、あなたのユーザーレベル（個人用）の設定に MCP サーバーとして追加し、そのツールを使えるようにしてください。\n\n- 名前：{{name}}\n- 通信方式：Streamable HTTP（リモート、ステートレス、OAuth は不使用）\n- URL：{{url}}\n- 認証：すべてのリクエストにヘッダー "Authorization: Bearer {{key}}" を付ける\n\n手順：\n1. リモート MCP サーバーの追加方法は、あなた自身のドキュメントに従ってください。上記の設定はユーザーレベルの設定ファイルに書き込み、共有のプロジェクトやリポジトリ内のファイルには書き込まないでください。{{key}} は書き換えずにそのまま残してください。\n2. 変更したファイルのフルパスと、ヘッダーを設定した項目を伝え、そこの {{key}} を私の API キーに置き換える必要があることを知らせてください。\n3. チャットで API キーを尋ねないでください。表示したり復唱したりもしないでください。\n4. 私が入力を終えたと伝えるまで待ってください。その後、クライアントで必要な場合は設定を再読み込みし、接続してサーバーのツール一覧を取得し、動作を確認してください。list_modules、list_actions、invoke_action が表示されるはずです。',
+          'この NocoBase アプリケーションを、ユーザーレベル（個人用）の設定に MCP サーバーとして追加し、そのツールを使えるようにしてください。\n\n- 名前：{{name}}\n- 通信方式：Streamable HTTP（リモート、ステートレス、OAuth は不使用）\n- URL：{{url}}\n- 認証：すべてのリクエストにヘッダー "Authorization: Bearer {{key}}" を付ける\n\n手順：\n1. リモート MCP サーバーの追加方法は、お使いのクライアントの公式ドキュメントに従ってください。上記の設定はユーザーレベルの設定ファイルに書き込み、共有のプロジェクトやリポジトリ内のファイルには書き込まないでください。{{key}} は書き換えずにそのまま残してください。\n2. 変更したファイルのフルパスと、ヘッダーを設定した項目を示し、該当箇所の {{key}} を私の API キーに置き換えるよう案内してください。\n3. チャットで API キーを尋ねないでください。表示したり再出力したりしないでください。\n4. 私が入力を終えたと伝えるまで待ってください。その後、クライアントで必要な場合は設定を再読み込みし、接続してサーバーのツール一覧を取得し、動作を確認してください。list_modules、list_actions、invoke_action が表示されるはずです。',
       },
     },
   },

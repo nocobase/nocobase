@@ -5,9 +5,9 @@ import type enUS from './en-US.js';
 const viVN: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Mở cài đặt Agent',
   actionEditor: {
-    title: 'Thao tác của tác tử',
+    title: 'Thao tác của tác nhân',
     scopeTitle: 'Phạm vi quyền',
-    hint: 'Tác tử chỉ có thể thực hiện thao tác đã chọn mà người chạy cũng được phép thực hiện.',
+    hint: 'Tác nhân chỉ có thể thực hiện thao tác đã chọn mà người chạy cũng được phép thực hiện.',
     app: 'Nghiệp vụ',
     portals: 'Đa cổng',
     settings: 'Cài đặt hệ thống',
@@ -120,7 +120,7 @@ const viVN: LocaleResource<typeof enUS> = {
     details: {
       AGENT_EXISTS: 'Mô hình này đã có tác nhân.',
       AGENT_CHAT_LIMITED:
-        'Tác nhân mặc định của nhóm phải là tác nhân mà mọi người đều có thể trò chuyện.',
+        'Tác nhân mặc định của nhóm phải là tác nhân mà mọi người đều có thể trò chuyện cùng.',
       AGENT_MANAGED: 'Không thể thực hiện thao tác này với tác nhân này.',
       CHAT_AGENT_UNAVAILABLE: 'Chat Agent này không khả dụng.',
       EFFORT_UNSUPPORTED:
@@ -279,14 +279,14 @@ const viVN: LocaleResource<typeof enUS> = {
       everyone: 'Tất cả thành viên',
       roles: 'Vai trò cụ thể',
       placeholder: 'Chọn vai trò',
-      hint: 'Thành viên không có những vai trò này sẽ không thấy tác tử trong bảng trò chuyện và không thể bắt đầu cuộc trò chuyện với tác tử đó. Quyền quản lý tác tử không thay đổi quyền trò chuyện. Chỉ root mới có thể trò chuyện với mọi tác tử.',
+      hint: 'Thành viên không có những vai trò này sẽ không thấy tác nhân trong bảng trò chuyện và không thể bắt đầu cuộc trò chuyện với tác nhân đó. Quyền quản lý tác nhân không thay đổi quyền trò chuyện. Chỉ root mới có thể trò chuyện với mọi tác nhân.',
       required: 'Hãy chọn ít nhất một vai trò.',
     },
     detail: {
       view: 'Xem',
       viewFor: 'Xem {{name}}',
       readOnly:
-        'Bạn có thể xem tác tử này. Chỉ người quản lý tác tử mới có thể chỉnh sửa.',
+        'Bạn có thể xem tác nhân này. Chỉ người quản lý tác nhân mới có thể chỉnh sửa.',
       unsaved: 'Có thay đổi chưa lưu',
       unsavedRisky:
         'Có thay đổi chưa lưu, bao gồm thao tác rủi ro cao hoặc cài đặt hệ thống',
@@ -300,21 +300,21 @@ const viVN: LocaleResource<typeof enUS> = {
         runs: 'Lượt chạy',
       },
       actionsHint:
-        'Mọi tác tử có cùng các thao tác do plugin của ứng dụng khai báo. Tác tử chỉ thực hiện khi người kích hoạt cũng có quyền: để ai đó làm được việc gì qua tác tử, hãy cấp quyền đó cho vai trò của họ trong',
+        'Mọi tác nhân có cùng các thao tác do plugin của ứng dụng khai báo. Tác nhân chỉ thực hiện khi người kích hoạt cũng có quyền: để ai đó làm được việc gì qua tác nhân, hãy cấp quyền đó cho vai trò của họ trong',
       actionsRoles: 'Vai trò và quyền',
       actionsHumanOnly: 'Chỉ con người',
-      actionsNone: 'Tác tử này chưa có thao tác nghiệp vụ.',
+      actionsNone: 'Tác nhân này chưa có thao tác nghiệp vụ.',
       reachTitle: 'Xem trước theo người',
       reachPick: 'Chọn một người',
       reachHint:
-        'Chọn một người để xem họ có thể thực hiện thao tác nào trong số này qua tác tử.',
+        'Chọn một người để xem họ có thể thực hiện thao tác nào trong số này qua tác nhân.',
       reachUnavailable: 'Không thể xem trước.',
-      reachAll: '{{name}} có thể làm tất cả qua tác tử này.',
+      reachAll: '{{name}} có thể làm tất cả qua tác nhân này.',
       reachNone:
-        'Vai trò của {{name}} không có quyền nào trong số này, nên tác tử không thể làm gì cho họ.',
+        'Vai trò của {{name}} không có quyền nào trong số này, nên tác nhân không thể làm gì cho họ.',
       reachSome: 'Gạch ngang: vai trò của {{name}} chưa có. Cấp quyền trong',
       skillsHint:
-        'Kỹ năng mặc định của nhóm được dùng trong mọi lần chạy của mọi tác tử. Bạn có thể thay đổi trên trang Kỹ năng.',
+        'Kỹ năng mặc định của nhóm được dùng trong mọi lần chạy của mọi tác nhân. Bạn có thể thay đổi trên trang Kỹ năng.',
       skillsNone: 'Nhóm chưa có kỹ năng mặc định.',
       skillsUnavailable: 'Bạn cần quyền xem kỹ năng để xem danh sách này.',
     },
@@ -427,7 +427,7 @@ const viVN: LocaleResource<typeof enUS> = {
         empty: 'Hãy nhập ID mô hình.',
         added: '{{title}} đã có mô hình này, đã thêm thành {{agent}}.',
         listed: '{{title}} đã có mô hình này; nó đã được chọn trong danh sách.',
-        done: 'Đã chọn {{id}} cho {{title}}. Mô hình sẽ được thêm vào dịch vụ khi bạn thêm tác tử.',
+        done: 'Đã chọn {{id}} cho {{title}}. Mô hình sẽ được thêm vào dịch vụ khi bạn thêm tác nhân.',
         tag: 'Thêm theo ID',
         remove: 'Gỡ',
         onSubmit: 'Vào danh sách mô hình của {{title}} kèm một Agent khi thêm',
@@ -653,10 +653,10 @@ const viVN: LocaleResource<typeof enUS> = {
       nameRequired: 'Hãy nhập tên.',
     },
     teamDefault: {
-      label: 'Tác tử mặc định của nhóm',
+      label: 'Tác nhân mặc định của nhóm',
       none: 'Không đặt (Chat Agent khả dụng đầu tiên)',
-      hint: 'Cuộc trò chuyện mới dùng tác tử này khi không có lựa chọn hiện tại hay lựa chọn đã ghi nhớ và cũng không có mặc định cá nhân. Chỉ tác tử đang bật mà mọi thành viên đều có quyền trò chuyện mới có thể làm mặc định của nhóm.',
-      saved: 'Đã lưu tác tử mặc định của nhóm',
+      hint: 'Cuộc trò chuyện mới dùng tác nhân này khi không có lựa chọn hiện tại hay lựa chọn đã ghi nhớ và cũng không có mặc định cá nhân. Chỉ tác nhân đang bật mà mọi thành viên đều có quyền trò chuyện mới có thể làm mặc định của nhóm.',
+      saved: 'Đã lưu tác nhân mặc định của nhóm',
       badge: 'Mặc định của nhóm',
       stale: 'Không còn đủ điều kiện',
       loadFailed: 'Không thể tải Agent mặc định của nhóm',
@@ -695,7 +695,7 @@ const viVN: LocaleResource<typeof enUS> = {
       'Các quy tắc và nhiệm vụ của nền tảng · về các ký tự {{size}} (tiếng Anh)',
     platformNote:
       'Quy tắc nền tảng được gửi bằng tiếng Anh; Agent vẫn trả lời bằng ngôn ngữ của bạn.',
-    agentPrompt: 'Lời nhắc của đại lý (do bạn viết)',
+    agentPrompt: 'Lời nhắc của tác nhân (do bạn viết)',
     noAgentPrompt: 'Agent này không có lời nhắc riêng.',
     firstMessage: 'Tin nhắn đầu tiên',
     empty: 'Trống rỗng',
@@ -707,7 +707,7 @@ const viVN: LocaleResource<typeof enUS> = {
       system: 'Quy tắc',
       task: 'Tác vụ',
       context: 'Bối cảnh',
-      agent: 'Lời nhắc của đại lý',
+      agent: 'Lời nhắc của tác nhân',
       turn: 'Lượt đầu tiên',
     },
   },
@@ -1284,8 +1284,8 @@ const viVN: LocaleResource<typeof enUS> = {
       owner: 'Chủ sở hữu {{name}}',
     },
     status: {
-      updatePending: 'Á hậu chờ cập nhật',
-      pruning: 'Á hậu dọn dẹp cửa hàng chung',
+      updatePending: 'Môi trường chạy đang chờ cập nhật',
+      pruning: 'Môi trường chạy đang dọn dẹp bộ nhớ dùng chung',
       online: 'Trực tuyến',
       offline: 'Ngoại tuyến',
       revoked: 'Đã thu hồi',
@@ -1298,7 +1298,7 @@ const viVN: LocaleResource<typeof enUS> = {
       newer:
         'Trình chạy {{version}} của nó nói giao thức Agent {{protocol}}, mới hơn ứng dụng này (giao thức {{required}}). Nó vẫn được kết nối nhưng không chạy gì cho đến khi chạy một môi trường chạy mà ứng dụng này phục vụ.',
       latest:
-        'Ứng dụng này phục vụ Á hậu {{latest}}. Chạy cái này trên máy chủ của nó để cập nhật nó:',
+        'Ứng dụng này cung cấp môi trường chạy phiên bản {{latest}}. Để cập nhật, hãy chạy lệnh sau trên máy của môi trường chạy:',
       noLatest:
         'Cài đặt môi trường chạy nói giao thức {{required}} hoặc chạy môi trường chạy này trên máy chủ của nó để cập nhật:',
       reinstall:
@@ -1353,14 +1353,14 @@ const viVN: LocaleResource<typeof enUS> = {
       badge: 'Có thể nâng cấp',
       latest: 'Mới nhất',
       installed: 'Phiên bản {{version}}',
-      title: 'Á hậu mới hơn cho {{name}}',
+      title: 'Có môi trường chạy mới hơn cho {{name}}',
       description: 'Đã cài đặt {{version}}, ứng dụng này phục vụ {{latest}}.',
       hint: 'Nó tự cập nhật khi không có Agent nào đang chạy. Để cập nhật nó ngay bây giờ, hãy chạy cái này trên máy chủ của nó.',
     },
     revoke: {
       title: 'Thu hồi thông tin xác thực của {{name}}?',
       description:
-        'Á hậu của nó dừng lại ở yêu cầu tiếp theo và các lần chạy của nó quay trở lại hàng đợi. Để kết nối lại, hãy thêm lại môi trường chạy.',
+        'Môi trường chạy sẽ dừng ở yêu cầu tiếp theo và các lần chạy của nó quay lại hàng đợi. Để kết nối lại, hãy thêm lại môi trường chạy.',
       confirm: 'Thu hồi',
       done: 'Đã thu hồi thông tin xác thực của {{name}}',
     },
@@ -1583,9 +1583,9 @@ const viVN: LocaleResource<typeof enUS> = {
       reason: 'Lý do: {{reason}}',
     },
     queue: {
-      queued: 'Đang xếp hàng · xử lý sau lượt này',
+      queued: 'Trong hàng đợi · xử lý sau lượt này',
       withdrawn: 'Đã thu hồi',
-      unanswered: 'Chưa trả lời: lượt đã kết thúc trước',
+      unanswered: 'Chưa trả lời: lượt chạy đã kết thúc trước đó',
       withdraw: 'Thu hồi',
       taken: 'Tác nhân đã nhận tin nhắn',
     },
@@ -1629,7 +1629,7 @@ const viVN: LocaleResource<typeof enUS> = {
       retryFailed:
         'Không thể chạy lại. Hãy làm mới cuộc trò chuyện; có thể nó đã được thử lại.',
       sendAgain:
-        'Thử lại có thể không gửi lại tin nhắn của bạn cho tác tử. Hãy gửi lại để tiếp tục, hoặc kiểm tra nhật ký chạy.',
+        'Thử lại có thể không gửi lại tin nhắn của bạn cho tác nhân. Hãy gửi lại để tiếp tục, hoặc kiểm tra nhật ký chạy.',
     },
     thinking: {
       levels: {
@@ -1706,9 +1706,9 @@ const viVN: LocaleResource<typeof enUS> = {
       agentArchived: '{{name}} chưa được bật',
       forbidden: 'Bạn không còn được dùng {{name}}',
       noModel: 'Cấu hình mô hình trò chuyện trước',
-      noRunner: 'Hiện không có môi trường thực thi nào trực tuyến cho {{name}}',
+      noRunner: 'Hiện không có môi trường chạy nào trực tuyến cho {{name}}',
       othersPersonal:
-        'Chỉ môi trường cá nhân của người khác có {{name}}. Hãy kết nối môi trường thực thi của bạn',
+        'Chỉ môi trường cá nhân của người khác có {{name}}. Hãy kết nối môi trường chạy của bạn',
       modelUnavailable:
         'Mô hình của {{name}} hiện không khả dụng. Hãy liên hệ quản trị viên',
       kept: 'Tin nhắn của bạn được giữ lại và sẽ được trả lời khi Agent có thể trả lời.',
@@ -1753,7 +1753,7 @@ const viVN: LocaleResource<typeof enUS> = {
       count_one: '{{count}} bước',
       count_other: '{{count}} bước',
       title: 'Các bước',
-      waiting: 'Đang chờ môi trường thực thi nhận việc…',
+      waiting: 'Đang chờ môi trường chạy nhận việc…',
       starting: 'Đang bắt đầu…',
       started: 'Agent đang trả lời.',
       finished: 'Agent đã trả lời xong.',
@@ -1770,7 +1770,7 @@ const viVN: LocaleResource<typeof enUS> = {
       systemDefault: 'Mặc định hệ thống',
       models: 'Mô hình',
       defaultModel: 'Mô hình mặc định',
-      runnerAgents: 'Tác tử',
+      runnerAgents: 'Tác nhân',
       modelPlaceholder: 'Chọn mô hình',
       modelSwitch: 'Mô hình: {{name}} · {{service}}; chọn mô hình hoặc Agent',
       modelOnlySwitch: 'Mô hình: {{name}} · {{service}}; chọn mô hình',
@@ -1778,7 +1778,7 @@ const viVN: LocaleResource<typeof enUS> = {
       modelChangeFailed: 'Không thể xác nhận việc đổi mô hình',
       modelHint: 'Chọn một mô hình trực tuyến để trò chuyện.',
       mixedHint:
-        'Chọn mô hình trực tuyến hoặc tác tử trên môi trường thực thi để trò chuyện.',
+        'Chọn mô hình trực tuyến hoặc tác nhân trên môi trường chạy để trò chuyện.',
       search: 'Tìm mô hình hoặc Agent',
       noResults: 'Không có mô hình hoặc Agent phù hợp',
       switch: 'Agent: {{name}}; chọn Agent khác',
@@ -1788,11 +1788,11 @@ const viVN: LocaleResource<typeof enUS> = {
       boundHint:
         'Một cuộc trò chuyện luôn gắn với Agent của nó; chọn Agent khác sẽ bắt đầu cuộc trò chuyện mới.',
       noneToChat: 'Không có Agent nào bạn có thể trò chuyện',
-      field: 'Tác tử: {{name}}',
+      field: 'Tác nhân: {{name}}',
       personal: 'Chỉ dành cho vận động viên chạy bộ cá nhân',
       temporary: 'Tạm thời',
       chatHint:
-        'Liệt kê các tác tử đang bật và lý do một tác tử chưa thể trả lời. Chat Agent trả lời qua dịch vụ mô hình; Coding Agent chờ môi trường thực thi sẵn sàng.',
+        'Liệt kê các tác nhân đang bật và lý do một tác nhân chưa thể trả lời. Chat Agent trả lời qua dịch vụ mô hình; Coding Agent chờ môi trường chạy sẵn sàng.',
     },
     sharing: {
       related: 'Bản ghi liên quan',
@@ -1876,7 +1876,7 @@ const viVN: LocaleResource<typeof enUS> = {
     allowAnother: 'Cho phép gửi lại (có thể trùng lặp)',
     refreshHistory: 'Làm mới lịch sử',
     title: 'Trò chuyện với Agent',
-    ask: 'Hỏi tác tử',
+    ask: 'Hỏi tác nhân',
     launcher: 'Mở trò chuyện',
     closeLauncher: 'Đóng trò chuyện',
     close: 'Đóng',
@@ -1900,7 +1900,7 @@ const viVN: LocaleResource<typeof enUS> = {
     agentGone: 'Agent đã bị xóa',
     chatAgentGone:
       'Agent của cuộc trò chuyện này không còn khả dụng: bạn có thể xem cuộc trò chuyện nhưng không thể tiếp tục. Hãy bắt đầu cuộc trò chuyện mới với Agent khác.',
-    anyAgent: 'Tác tử',
+    anyAgent: 'Tác nhân',
     loadFailed: 'Không thể tải cuộc trò chuyện',
     notFound: 'Không thể mở cuộc trò chuyện này',
     notFoundDescription: 'Có thể nó đã bị xóa hoặc thuộc về người khác.',
@@ -1908,9 +1908,9 @@ const viVN: LocaleResource<typeof enUS> = {
     emptyDescription:
       'Hỏi bất cứ điều gì, hoặc mô tả công việc cần sắp xếp. Nội dung trang này được gửi kèm làm ngữ cảnh.',
     noAgent:
-      'Bạn chưa có tác tử nào để trò chuyện. Hãy nhờ quản trị viên bật một tác tử hoặc kết nối môi trường thực thi.',
+      'Bạn chưa có tác nhân nào để trò chuyện. Hãy nhờ quản trị viên bật một tác nhân hoặc kết nối môi trường chạy.',
     chooseAgent:
-      'Chọn đối tượng trò chuyện bên dưới. Để luôn bắt đầu với một tác tử, hãy đặt tác tử mặc định trong hồ sơ của bạn.',
+      'Chọn đối tượng trò chuyện bên dưới. Để luôn bắt đầu với một tác nhân, hãy đặt tác nhân mặc định trong hồ sơ của bạn.',
     messages: 'Tin nhắn',
     olderMessages: 'Tin nhắn trước đó',
     sources: { panel: 'Bảng trò chuyện' },
@@ -1968,7 +1968,7 @@ const viVN: LocaleResource<typeof enUS> = {
       show: 'Hiển thị',
       active: 'Đang mở',
       archived: 'Đã lưu trữ',
-      agent: 'Tác tử',
+      agent: 'Tác nhân',
       allAgents: 'Tất cả Agent',
       source: 'Bắt đầu từ',
       allSources: 'Bất kỳ đâu',
@@ -2023,7 +2023,7 @@ const viVN: LocaleResource<typeof enUS> = {
       inputDelivered: '{{count}} đầu vào đã được chuyển cho Agent',
       tokens: '{{input}} token vào, {{output}} ra',
       kinds: {
-        text: 'Tác tử',
+        text: 'Tác nhân',
         thinking: 'Suy nghĩ',
         toolUse: 'Công cụ',
         toolResult: 'Kết quả',
@@ -2043,7 +2043,7 @@ const viVN: LocaleResource<typeof enUS> = {
     detailsTitle: 'Chi tiết phiên',
     sessionDetails: 'Phiên',
     runtime: 'Môi trường chạy',
-    agent: 'Tác tử',
+    agent: 'Tác nhân',
     started: 'Bắt đầu lúc',
     usageTitle: 'Mức sử dụng',
     relatedWork: 'Công việc liên quan',
@@ -2137,7 +2137,7 @@ const viVN: LocaleResource<typeof enUS> = {
       on: 'Bật',
       off: 'Tắt',
       noKey: 'Không có khóa API',
-      noModels: 'Không có mô hình trên',
+      noModels: 'Không có mô hình nào đang bật',
     },
     service: {
       edit: 'Chỉnh sửa {{title}}',
@@ -2313,7 +2313,7 @@ const viVN: LocaleResource<typeof enUS> = {
     noAttachments: 'Không đính kèm ở đâu cả.',
     title: 'Kỹ năng',
     description:
-      'Quản lý kỹ năng và đặt kỹ năng mặc định cho toàn cục, dự án hoặc thư mục làm việc.',
+      'Quản lý kỹ năng và đặt kỹ năng mặc định ở phạm vi toàn cục, dự án hoặc thư mục làm việc.',
     new: 'Kỹ năng mới',
     newTitle: 'Kỹ năng mới',
     newDescription:
@@ -2457,7 +2457,7 @@ const viVN: LocaleResource<typeof enUS> = {
     versions: {
       title: 'Phiên bản',
       description:
-        'Mỗi lần lưu tạo một phiên bản mới; các tác tử luôn nhận được phiên bản mới nhất.',
+        'Mỗi lần lưu tạo một phiên bản mới; các tác nhân luôn nhận được phiên bản mới nhất.',
       current: 'Hiện tại',
       compare: 'So sánh',
       compareTitle: 'Phiên bản {{version}} → phiên bản {{current}}',
@@ -2495,9 +2495,12 @@ const viVN: LocaleResource<typeof enUS> = {
     capacity:
       'Các khe được sử dụng ở đây {{used}}/{{limit}}; {{detail}}; được báo cáo miễn phí trên các ứng dụng {{reportedFree}}',
     reasons: {
-      updatePending: 'Á hậu đang chờ cập nhật; công việc mới bị tạm dừng',
-      pruning: 'Á hậu dọn dẹp cửa hàng chung; công việc mới bị tạm dừng',
-      toolNotInstalled: 'Không có Á hậu kết nối nào được cài đặt công cụ này',
+      updatePending:
+        'Môi trường chạy đang chờ cập nhật; công việc mới bị tạm dừng',
+      pruning:
+        'Môi trường chạy đang dọn dẹp bộ nhớ dùng chung; công việc mới bị tạm dừng',
+      toolNotInstalled:
+        'Không có môi trường chạy nào đang kết nối đã cài công cụ này',
       incompatible:
         'Trình chạy được kết nối không hỗ trợ khối lượng công việc này; yêu cầu nâng cấp',
       restricted: 'Chính sách của môi trường chạy, thư mục hoặc hạn chế biến',
@@ -2566,7 +2569,7 @@ const viVN: LocaleResource<typeof enUS> = {
           use: {
             title: 'Sử dụng MCP',
             description:
-              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua Máy chủ MCP, giới hạn trong quyền của người gọi.',
+              'Kết nối các ứng dụng AI bên ngoài với ứng dụng qua truy cập MCP, giới hạn trong quyền của người dùng.',
             all: 'Sử dụng MCP',
           },
         },
@@ -2606,7 +2609,7 @@ const viVN: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Mức sử dụng',
         description:
-          'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí; thay đổi giá.',
+          'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí, đồng thời chỉnh sửa bảng giá.',
       },
       services: {
         title: 'Dịch vụ kiểu mẫu',
@@ -2616,44 +2619,44 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   me: {
-    navigation: 'Tác tử',
-    title: 'Tác tử',
+    navigation: 'Tác nhân',
+    title: 'Tác nhân',
     description:
-      'Thiết lập tác tử cá nhân: nơi bắt đầu cuộc trò chuyện mới, môi trường bạn đã thêm và mức sử dụng trong các lần chạy.',
+      'Thiết lập tác nhân cá nhân: nơi bắt đầu cuộc trò chuyện mới, môi trường bạn đã thêm và mức sử dụng trong các lần chạy.',
     refreshFailed: 'Không thể làm mới. Đang hiển thị dữ liệu đã tải trước đó.',
     preferences: { title: 'Tùy chọn' },
     defaultAgent: {
-      title: 'Tác tử mặc định của tôi',
+      title: 'Tác nhân mặc định của tôi',
       description:
-        'Các cuộc trò chuyện mới bạn bắt đầu sẽ được giao cho tác tử này.',
-      none: 'Bạn chưa có tác tử nào để sử dụng. Hãy nhờ quản trị viên thêm tác tử hoặc cho phép bạn trò chuyện với một tác tử.',
+        'Các cuộc trò chuyện mới bạn bắt đầu sẽ được giao cho tác nhân này.',
+      none: 'Bạn chưa có tác nhân nào để sử dụng. Hãy nhờ quản trị viên thêm tác nhân hoặc cho phép bạn trò chuyện với một tác nhân.',
     },
     effort: {
       title: 'Mức độ suy luận',
       description:
-        'Mức suy luận của tác tử trong các cuộc trò chuyện bạn bắt đầu, trừ khi bạn chọn khác trong cuộc trò chuyện. Nếu công cụ lập trình không hỗ trợ, tác tử dùng mức mặc định riêng.',
+        'Mức suy luận của tác nhân trong các cuộc trò chuyện bạn bắt đầu, trừ khi bạn chọn khác trong cuộc trò chuyện. Nếu công cụ lập trình không hỗ trợ, tác nhân dùng mức mặc định riêng.',
       label: 'Mức suy luận của tôi',
-      default: 'Mặc định của từng tác tử',
+      default: 'Mặc định của từng tác nhân',
       saved: 'Đã lưu mức suy luận',
     },
     runner: {
-      label: 'Ưu tiên môi trường thực thi',
+      label: 'Ưu tiên môi trường chạy',
       description:
-        'Các lượt chạy của tác tử lập trình của bạn được giao trước cho môi trường thực thi nào. Khi chúng bận, ngoại tuyến hoặc không thể chạy, loại còn lại sẽ tiếp nhận. Áp dụng cho các lượt chạy được xếp hàng từ bây giờ.',
+        'Các lượt chạy của tác nhân lập trình của bạn được giao trước cho môi trường chạy nào. Khi chúng bận, ngoại tuyến hoặc không thể chạy, loại còn lại sẽ tiếp nhận. Áp dụng cho các lượt chạy được xếp hàng từ bây giờ.',
       auto: 'Tự động',
       personal: 'Ưu tiên môi trường của tôi',
       team: 'Ưu tiên môi trường của nhóm',
-      saved: 'Đã lưu ưu tiên môi trường thực thi',
+      saved: 'Đã lưu ưu tiên môi trường chạy',
     },
     runtimes: {
-      title: 'Môi trường thực thi tôi đã thêm',
+      title: 'Môi trường chạy tôi đã thêm',
       description:
         'Môi trường cá nhân chỉ chạy công việc của riêng bạn; môi trường bạn đã chia sẻ với nhóm cũng chạy công việc của nhóm.',
-      askAdmin: 'Để thêm môi trường thực thi, hãy liên hệ quản trị viên.',
-      add: 'Thêm môi trường thực thi',
+      askAdmin: 'Để thêm môi trường chạy, hãy liên hệ quản trị viên.',
+      add: 'Thêm môi trường chạy',
       shared: 'Đã chia sẻ với nhóm',
-      none: 'Bạn chưa thêm môi trường thực thi nào.',
-      loadFailed: 'Không thể tải môi trường thực thi của bạn',
+      none: 'Bạn chưa thêm môi trường chạy nào.',
+      loadFailed: 'Không thể tải môi trường chạy của bạn',
       status: {
         online: 'Trực tuyến',
         busy: 'Đang bận',
@@ -2672,8 +2675,8 @@ const viVN: LocaleResource<typeof enUS> = {
       runs: 'Lượt chạy',
       tokens: 'Mã thông báo',
       cost: 'Chi phí dự kiến',
-      agent: 'Tác tử',
-      unknownAgent: 'Tác tử đã xóa',
+      agent: 'Tác nhân',
+      unknownAgent: 'Tác nhân đã xóa',
       unpriced:
         'Chi phí dự kiến tính cho {{priced}} trên {{total}} lượt chạy; các lượt còn lại dùng mô hình chưa có giá.',
       none: 'Bạn không có lượt chạy nào trong 30 ngày qua.',
@@ -2721,7 +2724,7 @@ const viVN: LocaleResource<typeof enUS> = {
       checkNode:
         'Kiểm tra xem đã cài Node.js 24 trở lên chưa (trên Windows, chạy trong WSL).',
       install:
-        'Cài đặt CLI bằng token tải xuống ngắn hạn này (coi token là bí mật và không nhắc lại trong câu trả lời):\n{{installCommand}}',
+        'Cài đặt CLI bằng token tải xuống tạm thời này (coi token là bí mật và không nhắc lại trong câu trả lời):\n{{installCommand}}',
       skills: 'Cài đặt các kỹ năng CLI đi kèm bằng `{{bin}} skills install`.',
       login:
         'Chạy `{{loginCommand}}` rồi gửi cho tôi liên kết xác minh và mã để tôi phê duyệt trong trình duyệt.',
@@ -2734,7 +2737,7 @@ const viVN: LocaleResource<typeof enUS> = {
       install: 'Cài đặt CLI',
       login: 'Đăng nhập qua trình duyệt',
       apiKeyHint:
-        'Trong môi trường không có màn hình hoặc CI, bạn cũng có thể xác thực bằng khóa API ({{prefix}}_API_KEY):',
+        'Trong môi trường headless hoặc CI, bạn cũng có thể xác thực bằng khóa API ({{prefix}}_API_KEY):',
       skills: 'Cài đặt kỹ năng tác nhân đi kèm',
       verify: 'Kiểm tra phiên đăng nhập và xem danh sách lệnh',
     },
@@ -2768,13 +2771,13 @@ const viVN: LocaleResource<typeof enUS> = {
       copied: 'Đã sao chép điểm cuối',
       guide: 'Hướng dẫn thiết lập',
     },
-    metaTools: 'Công cụ siêu dữ liệu tích hợp:',
+    metaTools: 'Công cụ meta tích hợp:',
     excludedNote:
       'Những thao tác chỉ con người được thực hiện hoặc không được gọi từ dòng lệnh sẽ không bao giờ được cung cấp qua MCP.',
     modules: {
       title: 'Phạm vi mở mô-đun',
       description:
-        'Chọn các mô-đun được mở. Một thao tác chỉ khả dụng khi cả người gọi và khóa API đều có quyền.',
+        'Chọn các mô-đun được mở. Một thao tác chỉ khả dụng khi cả người dùng và khóa API đều có quyền.',
       open: 'Đã mở {{open}}/{{total}} mô-đun',
       readOnlyBanner:
         'Đang bật “Chỉ cho phép thao tác đọc”: số thao tác của từng mô-đun bên dưới không gồm thao tác ghi.',
@@ -2810,12 +2813,12 @@ const viVN: LocaleResource<typeof enUS> = {
         'Kết nối ứng dụng này với máy khách AI bên ngoài bằng khóa API của bạn; máy khách chỉ truy cập được những gì vai trò của bạn và phạm vi của khóa cho phép.',
       disabledTitle: 'Chưa bật truy cập MCP',
       disabledDescription:
-        'Ứng dụng này chưa bật truy cập MCP. Sau khi bật, máy khách bên ngoài có thể kết nối qua điểm cuối Streamable HTTP tiêu chuẩn.',
+        'Ứng dụng này chưa bật truy cập MCP. Sau khi bật, ứng dụng khách bên ngoài có thể kết nối qua điểm cuối Streamable HTTP tiêu chuẩn.',
       later: 'Để sau',
       enableNow: 'Bật truy cập MCP ngay',
       enabled: 'Đã bật truy cập MCP',
       step1: 'Điểm cuối MCP',
-      readOnlyBadge: 'Chỉ cho phép lệnh gọi đọc',
+      readOnlyBadge: 'Chỉ cho phép thao tác đọc',
       step2: 'Chuẩn bị khóa API',
       step2Hint:
         'Tạo khóa API giới hạn chỉ có quyền “Sử dụng MCP” và các thao tác máy khách cần.',
@@ -2831,7 +2834,7 @@ const viVN: LocaleResource<typeof enUS> = {
         cursor: 'Cursor',
         codex: 'Codex',
         opencode: 'OpenCode',
-        prompt: 'Prompt dùng chung',
+        prompt: 'Prompt chung',
       },
       snippets: {
         claudeCodeCli: '# Cách 1: thêm từ dòng lệnh (khuyên dùng)',
@@ -2844,7 +2847,7 @@ const viVN: LocaleResource<typeof enUS> = {
         opencodeFile:
           '# Ghi vào opencode.json (dự án) hoặc ~/.config/opencode/opencode.json (toàn cục)',
         prompt:
-          'Hãy thêm ứng dụng NocoBase này làm máy chủ MCP vào cấu hình cá nhân ở cấp người dùng của bạn để có thể dùng các công cụ của ứng dụng:\n\n- Tên: {{name}}\n- Phương thức truyền: Streamable HTTP (từ xa, không lưu trạng thái, không dùng OAuth)\n- URL: {{url}}\n- Xác thực: mọi yêu cầu đều gửi header "Authorization: Bearer {{key}}"\n\nCác bước:\n1. Làm theo tài liệu của chính bạn để thêm máy chủ MCP từ xa và ghi cấu hình ở trên vào tệp cấu hình cấp người dùng, tuyệt đối không ghi vào tệp trong dự án hoặc kho mã dùng chung. Giữ nguyên {{key}}.\n2. Cho tôi biết đường dẫn đầy đủ của tệp bạn đã sửa, trường chứa header và rằng tôi cần thay {{key}} ở đó bằng khóa API của mình.\n3. Không bao giờ hỏi tôi khóa API trong cuộc trò chuyện, cũng không hiển thị hay nhắc lại khóa đó.\n4. Đợi đến khi tôi báo đã điền xong. Sau đó tải lại cấu hình nếu ứng dụng khách của bạn cần, kết nối và liệt kê các công cụ của máy chủ để xác nhận hoạt động: bạn sẽ thấy list_modules, list_actions và invoke_action.',
+          'Hãy thêm ứng dụng NocoBase này làm máy chủ MCP vào cấu hình cá nhân ở cấp người dùng của bạn để có thể dùng các công cụ của ứng dụng:\n\n- Tên: {{name}}\n- Phương thức truyền: Streamable HTTP (từ xa, không lưu trạng thái, không dùng OAuth)\n- URL: {{url}}\n- Xác thực: mọi yêu cầu đều gửi header "Authorization: Bearer {{key}}"\n\nCác bước:\n1. Làm theo tài liệu của chính bạn để thêm máy chủ MCP từ xa và ghi cấu hình ở trên vào tệp cấu hình cấp người dùng, tuyệt đối không ghi vào tệp trong dự án hoặc kho mã dùng chung. Giữ nguyên {{key}}.\n2. Cho tôi biết đường dẫn đầy đủ của tệp bạn đã sửa và trường chứa header, đồng thời nhắc tôi thay {{key}} ở đó bằng khóa API của mình.\n3. Không bao giờ hỏi tôi khóa API trong cuộc trò chuyện, cũng không hiển thị hay nhắc lại khóa đó.\n4. Đợi đến khi tôi báo đã điền xong. Sau đó tải lại cấu hình nếu ứng dụng khách của bạn cần, kết nối và liệt kê các công cụ của máy chủ để xác nhận hoạt động: bạn sẽ thấy list_modules, list_actions và invoke_action.',
       },
     },
   },

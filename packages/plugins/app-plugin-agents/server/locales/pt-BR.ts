@@ -60,7 +60,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           use: {
             title: 'Usar MCP',
             description:
-              'Conectar clientes de IA externos ao aplicativo pelo servidor MCP, limitado ao que quem chama pode fazer.',
+              'Conectar clientes de IA externos ao aplicativo pelo acesso MCP, dentro das permissões do usuário.',
             all: 'Usar MCP',
           },
         },
@@ -103,7 +103,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Uso',
         description:
-          'Ver o uso de todas as execuções e os preços dos modelos usados para estimar os custos; alterar os preços.',
+          'Ver o uso de todas as execuções e consultar ou alterar os preços dos modelos usados para estimar os custos.',
       },
       services: {
         title: 'Serviços modelo',

@@ -105,7 +105,7 @@ const deDE: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Nutzung',
         description:
-          'Nutzung aller Ausführungen und die Modellpreise für die Kostenschätzung ansehen; Preise ändern.',
+          'Nutzung aller Ausführungen und die Modellpreise für die Kostenschätzung anzeigen und Preise ändern.',
       },
       services: {
         title: 'Musterdienste',

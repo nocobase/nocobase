@@ -28,7 +28,7 @@ const components: LocaleResource<typeof componentsEnUS> = {
     lastPage: 'Aller à la dernière page',
   },
   formFeedback: {
-    required: 'Veuillez remplir ce champ.',
+    required: 'Remplissez ce champ.',
     invalidValue: 'Vérifiez cette valeur.',
     field: 'Cette valeur a été refusée. Vérifiez-la et réessayez.',
     invalid: 'Vérifiez les champs signalés et réessayez.',

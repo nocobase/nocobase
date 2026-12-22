@@ -106,7 +106,7 @@ const frFR: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Utilisation',
         description:
-          'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts ; modifier les tarifs.',
+          'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts, et modifier ces tarifs.',
       },
       services: {
         title: 'Services modèles',

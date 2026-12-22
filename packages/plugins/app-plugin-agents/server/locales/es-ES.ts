@@ -61,7 +61,7 @@ const esES: LocaleResource<typeof enUS> = {
           use: {
             title: 'Usar MCP',
             description:
-              'Conectar clientes de IA externos a la aplicación a través de su servidor MCP, limitado a lo que puede hacer quien llama.',
+              'Conectar clientes de IA externos a la aplicación mediante el acceso MCP, con los límites de los permisos del usuario.',
             all: 'Usar MCP',
           },
         },
@@ -104,7 +104,7 @@ const esES: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Uso',
         description:
-          'Ver el uso de todas las ejecuciones y los precios de los modelos con los que se estiman los costes; cambiar los precios.',
+          'Consultar el uso de todas las ejecuciones, y consultar o cambiar los precios de los modelos con los que se estiman los costes.',
       },
       services: {
         title: 'Servicios modelo',

@@ -125,7 +125,7 @@ const esES: LocaleResource<typeof enUS> = {
       AGENT_MANAGED: 'Esta acción no está disponible para este agente.',
       CHAT_AGENT_UNAVAILABLE: 'Este Chat Agent no está disponible.',
       EFFORT_UNSUPPORTED:
-        'Este agente no admite el esfuerzo de razonamiento elegido. Elige otro.',
+        'Este agente no admite el nivel de razonamiento elegido. Elige otro.',
       MODEL_UNAVAILABLE: 'Este modelo no está disponible.',
       NO_CHAT_AGENT: 'No hay ningún Chat Agent que puedas usar.',
       SERVICE_UNAVAILABLE:
@@ -212,7 +212,7 @@ const esES: LocaleResource<typeof enUS> = {
       agent: 'Agente',
       goodAt: 'Bueno en',
       where: 'Donde corre',
-      effort: 'Esfuerzo de razonamiento',
+      effort: 'Nivel de razonamiento',
       state: 'Estado',
       chatRoles: 'Quién puede chatear',
     },
@@ -522,7 +522,7 @@ const esES: LocaleResource<typeof enUS> = {
         connect: 'Conectar y obtener modelos',
         connecting: 'Conectando y obteniendo modelos…',
         savedAs:
-          'Se guardará como “{{title}}” y quedará activado. Puedes cambiar el nombre y otros ajustes en Servicios de modelos.',
+          'Se guardará como «{{title}}» y quedará activado. Puedes cambiar el nombre y otros ajustes en Servicios de modelos.',
         failed: 'Error de conexión: {{message}}. No se guardó nada.',
         added:
           'Servicio de modelos {{title}} añadido: se encontraron {{count}} modelos de chat.',
@@ -581,7 +581,7 @@ const esES: LocaleResource<typeof enUS> = {
         labels: {
           name: 'Nombre',
           goodAt: 'Puntos fuertes',
-          effort: 'Esfuerzo de razonamiento',
+          effort: 'Nivel de razonamiento',
           audience: 'Quién puede chatear',
           actionScope: 'Permisos de acción',
           webSearch: 'Búsqueda web',
@@ -590,7 +590,7 @@ const esES: LocaleResource<typeof enUS> = {
           state: 'Estado',
         },
         chat: {
-          name: '“Servicio · Modelo”, como DeepSeek · DeepSeek V4 Pro',
+          name: '«Servicio · Modelo», como DeepSeek · DeepSeek V4 Pro',
           goodAt: 'La sugerencia, o vacío si no hay ninguna',
           effort: 'Predeterminado del modelo',
           audience: 'Todos los miembros',
@@ -599,7 +599,7 @@ const esES: LocaleResource<typeof enUS> = {
           state: 'Habilitado de inmediato',
         },
         coding: {
-          name: '“Herramienta · Modelo”, como Claude · Sonnet 5.5',
+          name: '«Herramienta · Modelo», como Claude · Sonnet 5.5',
           goodAt: 'La sugerencia, o vacío si no hay ninguna',
           permission: 'Editar código',
           effort: 'Predeterminado del modelo',
@@ -990,7 +990,7 @@ const esES: LocaleResource<typeof enUS> = {
       dispatched: 'Despachado',
       running: 'En ejecución',
       completed: 'Turno finalizado',
-      failed: 'Falló',
+      failed: 'Error',
       cancelled: 'Cancelado',
       cancelling: 'Deteniendo',
     },
@@ -1494,8 +1494,8 @@ const esES: LocaleResource<typeof enUS> = {
     options: {
       title: 'Opciones de la conversación',
       summary: 'Opciones de la conversación: {{summary}}',
-      effort: 'Esfuerzo de razonamiento',
-      effortValue: 'Esfuerzo de razonamiento: {{level}}',
+      effort: 'Nivel de razonamiento',
+      effortValue: 'Nivel de razonamiento: {{level}}',
       providerDefault: 'Predeterminado del proveedor',
       agentDefault: 'Predeterminado',
       defaultEffort: 'Predeterminado',
@@ -1614,7 +1614,7 @@ const esES: LocaleResource<typeof enUS> = {
         untitled: 'Subagente',
         running: 'Trabajando…',
         done: 'Completado',
-        failed: 'Falló',
+        failed: 'Error',
         interrupted: 'Interrumpido',
         steps_one: '{{count}} paso',
         steps_other: '{{count}} pasos',
@@ -1622,7 +1622,7 @@ const esES: LocaleResource<typeof enUS> = {
       },
       turn: {
         cancelled: 'Detenido',
-        failed: 'Falló',
+        failed: 'Error',
         seconds_one: 'Tardó {{count}} segundo',
         seconds_other: 'Tardó {{count}} segundos',
         seconds_many: 'Tardó {{count}} segundos',
@@ -1632,13 +1632,13 @@ const esES: LocaleResource<typeof enUS> = {
         output: 'Salida {{count}}',
       },
       phase: {
-        waiting: 'Esperando a que un entorno de ejecución tome la tarea…',
+        waiting: 'Esperando a que un entorno de ejecución asuma la tarea…',
         preparing: 'Preparando el espacio de trabajo…',
         starting: 'Iniciando el agente…',
         thinking: 'Pensando…',
       },
       stages: {
-        waiting: 'El entorno toma la tarea',
+        waiting: 'Asumir la tarea',
         preparing: 'Preparar espacio de trabajo',
         starting: 'Iniciar agente',
         thinking: 'Pensar',
@@ -1759,7 +1759,7 @@ const esES: LocaleResource<typeof enUS> = {
     },
     untitled: 'Conversación sin título',
     renamed: 'Renombrado',
-    archivedNamed: 'Archivado “{{title}}”',
+    archivedNamed: 'Archivado «{{title}}»',
     unarchived: 'Conversación restaurada',
     undo: 'Deshacer',
     sendFailed: 'El mensaje no fue enviado. Intentar otra vez.',
@@ -2224,19 +2224,19 @@ const esES: LocaleResource<typeof enUS> = {
       created: 'Se agregó {{title}}.',
     },
     status: {
-      on: 'En',
+      on: 'Activado',
       off: 'Desactivado',
       noKey: 'Sin clave API',
-      noModels: 'Ningún modelo en',
+      noModels: 'Ningún modelo activado',
     },
     service: {
       edit: 'Editar {{title}}',
       defaultHost: 'Proveedor predeterminado',
       actions: 'Más acciones para {{title}}',
       turnOn: 'Activar',
-      turnOff: 'Apagar',
+      turnOff: 'Desactivar',
       turnedOn: '{{title}} está activado.',
-      turnedOff: '{{title}} está apagado.',
+      turnedOff: '{{title}} está desactivado.',
       name: 'Nombre',
       enabled: 'Habilitado',
       enabledHint:
@@ -2370,7 +2370,7 @@ const esES: LocaleResource<typeof enUS> = {
       removed: 'Precio de {{model}} eliminado.',
       unpriced: 'Sin precio',
       unpricedHint:
-        'Su costo se lee “—” en los informes hasta que tenga precio.',
+        'Su costo se lee «—» en los informes hasta que tenga precio.',
       via: 'por {{pattern}}',
       viaHint:
         'Precio según la regla {{pattern}}. Ahorrar aquí le da a este modelo su propio precio.',
@@ -2668,7 +2668,7 @@ const esES: LocaleResource<typeof enUS> = {
           use: {
             title: 'Usar MCP',
             description:
-              'Conectar clientes de IA externos a la aplicación a través de su servidor MCP, limitado a lo que puede hacer quien llama.',
+              'Conectar clientes de IA externos a la aplicación mediante el acceso MCP, con los límites de los permisos del usuario.',
             all: 'Usar MCP',
           },
         },
@@ -2711,7 +2711,7 @@ const esES: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Uso',
         description:
-          'Ver el uso de todas las ejecuciones y los precios de los modelos con los que se estiman los costes; cambiar los precios.',
+          'Consultar el uso de todas las ejecuciones, y consultar o cambiar los precios de los modelos con los que se estiman los costes.',
       },
       services: {
         title: 'Servicios modelo',
@@ -2733,12 +2733,12 @@ const esES: LocaleResource<typeof enUS> = {
       none: 'Aún no tienes ningún agente disponible. Pide a un administrador que añada uno o que te permita chatear con alguno.',
     },
     effort: {
-      title: 'Esfuerzo de razonamiento',
+      title: 'Nivel de razonamiento',
       description:
-        'El esfuerzo de razonamiento en las conversaciones que inicies, salvo que elijas otro en la conversación. Si la herramienta de programación no lo admite, el agente usa su valor predeterminado.',
-      label: 'Mi esfuerzo de razonamiento',
+        'El nivel de razonamiento en las conversaciones que inicies, salvo que elijas otro en la conversación. Si la herramienta de programación no lo admite, el agente usa su valor predeterminado.',
+      label: 'Mi nivel de razonamiento',
       default: 'El valor predeterminado de cada agente',
-      saved: 'Se ha guardado el esfuerzo de razonamiento',
+      saved: 'Se ha guardado el nivel de razonamiento',
     },
     runner: {
       label: 'Preferencia de entorno de ejecución',
@@ -2826,7 +2826,7 @@ const esES: LocaleResource<typeof enUS> = {
       checkNode:
         'Comprueba que Node.js 24 o posterior esté instalado (en Windows, ejecútalo dentro de WSL).',
       install:
-        'Instala la CLI con este token de descarga de corta duración (trátalo como un secreto y no lo repitas en tu respuesta):\n{{installCommand}}',
+        'Instala la CLI con este token de descarga temporal (trátalo como un secreto y no lo repitas en tu respuesta):\n{{installCommand}}',
       skills:
         'Instala las habilidades incluidas en la CLI con `{{bin}} skills install`.',
       login:
@@ -2880,11 +2880,11 @@ const esES: LocaleResource<typeof enUS> = {
     },
     metaTools: 'Metaherramientas integradas:',
     excludedNote:
-      'Las acciones que solo puede realizar una persona, o que no se pueden llamar desde la línea de comandos, nunca se ofrecen por MCP.',
+      'Las acciones que solo puede realizar una persona, o que no se pueden ejecutar desde la línea de comandos, nunca se ofrecen por MCP.',
     modules: {
       title: 'Acceso a módulos',
       description:
-        'Define qué módulos están abiertos. Una acción solo está disponible si tanto quien llama como la clave de API tienen permiso.',
+        'Define qué módulos están abiertos. Una acción solo está disponible si tanto el usuario como la clave de API tienen permiso.',
       open: 'Módulos abiertos: {{open}} / {{total}}',
       readOnlyBanner:
         '«Solo operaciones de lectura» está activado: el número de acciones de cada módulo no incluye las de escritura.',
@@ -2903,7 +2903,7 @@ const esES: LocaleResource<typeof enUS> = {
       write: 'ESCRITURA',
     },
     securityHint:
-      'Consejo de seguridad: para limitar más un cliente externo concreto (por ejemplo, ver tickets pero no modificarlos), emite para él en «Claves de API» una clave restringida con los permisos mínimos.',
+      'Consejo de seguridad: para limitar más un cliente externo concreto (por ejemplo, ver tickets, pero no modificarlos), emite para él en «Claves de API» una clave restringida con los permisos mínimos.',
     unsaved: {
       badge: 'Sin guardar',
       message: 'La configuración del acceso MCP tiene cambios sin guardar',
@@ -2911,7 +2911,7 @@ const esES: LocaleResource<typeof enUS> = {
       save: 'Guardar',
       saved: 'Guardado; el cambio se aplica de inmediato.',
       conflict:
-        'Otra persona cambió la configuración mientras tanto. Se muestran los ajustes más recientes; vuelve a hacer tu cambio.',
+        'Otra persona ha modificado la configuración mientras editabas. Se muestran los ajustes más recientes; vuelve a hacer tu cambio.',
     },
     dialog: {
       menuLabel: 'Usar en un cliente MCP',
@@ -2925,7 +2925,7 @@ const esES: LocaleResource<typeof enUS> = {
       enableNow: 'Activar el acceso MCP ahora',
       enabled: 'Acceso MCP activado',
       step1: 'Punto de conexión MCP',
-      readOnlyBadge: 'Solo llamadas de lectura',
+      readOnlyBadge: 'Solo operaciones de lectura',
       step2: 'Prepara una clave de API',
       step2Hint:
         'Crea una clave de API restringida solo con «Usar MCP» y las acciones que necesite el cliente.',

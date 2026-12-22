@@ -127,11 +127,11 @@ const deDE: LocaleResource<typeof enUS> = {
       AGENT_MANAGED: 'Diese Aktion ist für diesen Agenten nicht verfügbar.',
       CHAT_AGENT_UNAVAILABLE: 'Dieser Chat Agent ist nicht verfügbar.',
       EFFORT_UNSUPPORTED:
-        'Dieser Agent unterstützt die gewählte Denkintensität nicht. Wählen Sie eine andere.',
+        'Dieser Agent unterstützt den gewählten Denkaufwand nicht. Wählen Sie einen anderen.',
       MODEL_UNAVAILABLE: 'Dieses Modell ist nicht verfügbar.',
       NO_CHAT_AGENT: 'Es gibt keinen Chat Agent, den Sie verwenden dürfen.',
       SERVICE_UNAVAILABLE:
-        'Dieser Modelldienst existiert nicht oder ist ausgeschaltet.',
+        'Dieser Modelldienst existiert nicht oder ist deaktiviert.',
       NO_CHAT_MODEL: 'Es ist kein aktives Chatmodell eingerichtet.',
       SKILL_ARCHIVE_INVALID: 'Diese Datei ist kein lesbares ZIP-Archiv.',
       SKILL_FILE_MISSING:
@@ -214,7 +214,7 @@ const deDE: LocaleResource<typeof enUS> = {
       agent: 'Agent',
       goodAt: 'Gut darin',
       where: 'Wo es läuft',
-      effort: 'Argumentationsaufwand',
+      effort: 'Denkaufwand',
       state: 'Status',
       chatRoles: 'Wer darf chatten?',
     },
@@ -344,7 +344,7 @@ const deDE: LocaleResource<typeof enUS> = {
       modelUnavailable:
         'Im Modelldienst „{{service}}“ ist {{model}} nicht als Chatmodell ausgewählt. Wählen Sie es unter Modelldienste aus.',
       serviceOff:
-        'Der Modelldienst „{{service}}“ ist ausgeschaltet. Schalten Sie ihn unter Modelldienste ein.',
+        'Der Modelldienst „{{service}}“ ist deaktiviert. Aktivieren Sie ihn unter Modelldienste.',
       serviceNoKey:
         'Für den Modelldienst „{{service}}“ ist noch kein API-Schlüssel festgelegt.',
       serviceGone:
@@ -354,7 +354,7 @@ const deDE: LocaleResource<typeof enUS> = {
       label: 'Quelle',
       gone: 'Modelldienst entfernt',
       serviceUnavailable: '{{service}} · nicht verfügbar',
-      serviceOff: '{{service}} · ausgeschaltet',
+      serviceOff: '{{service}} · deaktiviert',
       serviceNoKey: '{{service}} · kein API-Schlüssel',
       modelUnavailable: '{{service}} · nicht als Chatmodell ausgewählt',
       coding: '{{tool}} · {{where}}',
@@ -447,13 +447,13 @@ const deDE: LocaleResource<typeof enUS> = {
       },
       unavailable: {
         keyMissing: 'Kein API-Schlüssel',
-        disabled: 'Ausgeschaltet',
+        disabled: 'Deaktiviert',
       },
       why: {
         keyMissing:
           'Kein API-Schlüssel: verbinden Sie ihn, um die Modelle unten hinzuzufügen.',
         disabled:
-          'Dieser Dienst ist ausgeschaltet: schalten Sie ihn ein, um die Modelle unten hinzuzufügen.',
+          'Dieser Dienst ist deaktiviert. Aktivieren Sie ihn, um die Modelle unten hinzuzufügen.',
         signIn:
           'Dieses Tool ist noch nicht angemeldet: melden Sie sich an, um die Modelle unten hinzuzufügen.',
         setup:
@@ -481,7 +481,7 @@ const deDE: LocaleResource<typeof enUS> = {
       fixed: {
         ready: '{{title}} ist jetzt verfügbar.',
         connected: '{{title}} ist verbunden: {{count}} Chat-Modelle gefunden.',
-        enabled: '{{title}} ist eingeschaltet.',
+        enabled: '{{title}} ist aktiviert.',
       },
       askAdminFix: 'Bitten Sie einen Administrator, dies zu beheben.',
       addService: '+ Modelldienst hinzufügen',
@@ -517,7 +517,7 @@ const deDE: LocaleResource<typeof enUS> = {
         connect: 'Verbinden und Modelle abrufen',
         connecting: 'Verbindung wird hergestellt und Modelle werden abgerufen…',
         savedAs:
-          'Der Dienst wird als „{{title}}“ gespeichert und eingeschaltet. Namen und weitere Einstellungen ändern Sie unter „Modelldienste“.',
+          'Der Dienst wird als „{{title}}“ gespeichert und aktiviert. Namen und weitere Einstellungen ändern Sie unter „Modelldienste“.',
         failed:
           'Verbindung fehlgeschlagen: {{message}}. Es wurde nichts gespeichert.',
         added:
@@ -572,7 +572,7 @@ const deDE: LocaleResource<typeof enUS> = {
         labels: {
           name: 'Name',
           goodAt: 'Stärken',
-          effort: 'Argumentationsaufwand',
+          effort: 'Denkaufwand',
           audience: 'Wer chatten darf',
           actionScope: 'Aktionsberechtigungen',
           webSearch: 'Websuche',
@@ -1581,7 +1581,7 @@ const deDE: LocaleResource<typeof enUS> = {
         truncated: 'Die Ausgabe überschritt 64 KB und wurde gekürzt.',
         unavailable: 'Die gespeicherte Ausgabe konnte nicht gelesen werden.',
         loading: 'Gespeicherte Ausgabe wird geladen…',
-        omitted: '… Ausgelassene Zeilen am Anfang: {{count}}',
+        omitted: '… Ausgelassene vorherige Zeilen: {{count}}',
         tail: '{{total}} Zeilen · die letzten {{shown}} werden angezeigt',
       },
       input: 'Eingabe',
@@ -2193,19 +2193,19 @@ const deDE: LocaleResource<typeof enUS> = {
       created: '{{title}} hinzugefügt.',
     },
     status: {
-      on: 'An',
-      off: 'Aus',
+      on: 'Aktiviert',
+      off: 'Deaktiviert',
       noKey: 'Kein API-Schlüssel',
-      noModels: 'Kein Modell vorhanden',
+      noModels: 'Kein Modell aktiviert',
     },
     service: {
       edit: '{{title}} bearbeiten',
       defaultHost: 'Provider-Standard',
       actions: 'Weitere Aktionen für {{title}}',
-      turnOn: 'Einschalten',
-      turnOff: 'Ausschalten',
-      turnedOn: '{{title}} ist eingeschaltet.',
-      turnedOff: '{{title}} ist ausgeschaltet.',
+      turnOn: 'Aktivieren',
+      turnOff: 'Deaktivieren',
+      turnedOn: '{{title}} ist aktiviert.',
+      turnedOff: '{{title}} ist deaktiviert.',
       name: 'Name',
       enabled: 'Aktiviert',
       enabledHint:
@@ -2291,14 +2291,14 @@ const deDE: LocaleResource<typeof enUS> = {
   prices: {
     kinds: { chat: 'Chat', embedding: 'Embedding', rerank: 'Rerank' },
     service: {
-      disabled: 'Ausgeschaltet',
+      disabled: 'Deaktiviert',
       deleted: 'Gelöscht',
       priced: '{{priced}} von {{total}} mit Preis',
     },
     loadFailed: 'Die Modellpreise konnten nicht geladen werden',
     section: {
       noModels: 'Dieser Dienst hat kein Modell zum Bepreisen.',
-      inactive: 'Ausgeschaltete oder gelöschte Dienste',
+      inactive: 'Deaktivierte oder gelöschte Dienste',
       onlineHint:
         'Preise je Modelldienst: Chat-Modelle für Chat Agents, Embedding- und Rerank-Modelle für die Wissensdatenbank.',
       title: 'Modellpreise',
@@ -2683,7 +2683,7 @@ const deDE: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Nutzung',
         description:
-          'Nutzung aller Ausführungen und die Modellpreise für die Kostenschätzung ansehen; Preise ändern.',
+          'Nutzung aller Ausführungen und die Modellpreise für die Kostenschätzung anzeigen und Preise ändern.',
       },
       services: {
         title: 'Musterdienste',
@@ -2812,7 +2812,7 @@ const deDE: LocaleResource<typeof enUS> = {
       install: 'CLI installieren',
       login: 'Im Browser anmelden',
       apiKeyHint:
-        'In Umgebungen ohne Bildschirm oder in CI können Sie sich auch mit einem API-Schlüssel anmelden ({{prefix}}_API_KEY):',
+        'In Headless- oder CI-Umgebungen können Sie sich auch mit einem API-Schlüssel anmelden ({{prefix}}_API_KEY):',
       skills: 'Mitgelieferte Agent-Skills installieren',
       verify: 'Anmeldung prüfen und Befehle auflisten',
     },
@@ -2821,7 +2821,7 @@ const deDE: LocaleResource<typeof enUS> = {
     title: 'MCP-Zugriff',
     menu: 'MCP',
     description:
-      'Stellt die Geschäfts-APIs dieser Anwendung externen KI-Clients über das Standardprotokoll MCP bereit. Kontoanmeldung, Rollenberechtigungen und Regeln auf Zeilenebene gelten weiterhin.',
+      'Stellt die Geschäfts-APIs dieser Anwendung externen KI-Clients über das Standardprotokoll MCP bereit. Authentifizierung, Rollenberechtigungen und Regeln auf Zeilenebene gelten weiterhin.',
     status: {
       enabled: 'Aktiviert',
       disabled: 'Deaktiviert',
@@ -2830,7 +2830,7 @@ const deDE: LocaleResource<typeof enUS> = {
     readOnlyAccess:
       'Sie haben „Einstellungen anzeigen“. Zum Ändern der MCP-Konfiguration benötigen Sie „Einstellungen verwalten“.',
     storeDisabled:
-      'Der Konfigurationsspeicher ist ausgeschaltet. Diese Einstellungen stammen daher aus der Bereitstellungskonfiguration und können hier nicht geändert werden.',
+      'Der Konfigurationsspeicher ist deaktiviert. Diese Einstellungen stammen daher aus der Bereitstellungskonfiguration und können hier nicht geändert werden.',
     loadFailed:
       'Einstellungen für den MCP-Zugriff konnten nicht geladen werden',
     enable: {
@@ -2841,7 +2841,7 @@ const deDE: LocaleResource<typeof enUS> = {
     readOnly: {
       title: 'Nur Lesevorgänge',
       description:
-        'Wenn aktiviert, können MCP-Clients Daten nur lesen, aber nichts schreiben und keinen Status ändern.',
+        'Ist diese Option aktiviert, können MCP-Clients Daten nur lesen, aber nichts schreiben und keinen Status ändern.',
     },
     endpoint: {
       title: 'MCP-Endpunkt',
@@ -2853,16 +2853,16 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     metaTools: 'Integrierte Meta-Werkzeuge:',
     excludedNote:
-      'Aktionen, die nur eine Person ausführen darf oder die über die Befehlszeile gesperrt sind, werden nie über MCP angeboten.',
+      'Aktionen, die nur eine Person ausführen darf oder die für die Befehlszeile gesperrt sind, werden nie über MCP angeboten.',
     modules: {
       title: 'Modulzugriff',
       description:
-        'Legen Sie fest, welche Module geöffnet sind. Eine Aktion ist nur verfügbar, wenn sowohl der Aufrufer als auch der API-Schlüssel die Berechtigung haben.',
+        'Legen Sie fest, welche Module freigegeben sind. Eine Aktion ist nur verfügbar, wenn sowohl der Benutzer als auch der API-Schlüssel die Berechtigung haben.',
       open: 'Freigegebene Module: {{open}} / {{total}}',
       readOnlyBanner:
         '„Nur Lesevorgänge“ ist aktiviert: Schreibaktionen sind in der Anzahl je Modul unten nicht enthalten.',
       search: 'Module nach Name oder ID suchen…',
-      clearSearch: 'Suche löschen',
+      clearSearch: 'Suche leeren',
       business: 'Geschäftsmodule',
       system: 'System- und Verwaltungsmodule',
       groupOpen: 'Freigegeben: {{open}} / {{total}}',
@@ -2885,7 +2885,7 @@ const deDE: LocaleResource<typeof enUS> = {
       save: 'Speichern',
       saved: 'Gespeichert. Die Änderung gilt sofort.',
       conflict:
-        'Jemand anders hat die Konfiguration inzwischen geändert. Die neuesten Einstellungen werden angezeigt. Nehmen Sie Ihre Änderung erneut vor.',
+        'Ein anderer Benutzer hat die Konfiguration inzwischen geändert. Die neuesten Einstellungen werden angezeigt. Nehmen Sie Ihre Änderung erneut vor.',
     },
     dialog: {
       menuLabel: 'In MCP-Client verwenden',
@@ -2894,12 +2894,12 @@ const deDE: LocaleResource<typeof enUS> = {
         'Verbinden Sie diese Anwendung über Ihren API-Schlüssel mit einem externen KI-Client. Er erreicht nur, was Ihre Rollenberechtigungen und der Umfang des Schlüssels erlauben.',
       disabledTitle: 'Der MCP-Zugriff ist nicht aktiviert',
       disabledDescription:
-        'In dieser Anwendung ist der MCP-Zugriff noch nicht aktiviert. Danach können sich externe Clients über den standardmäßigen Streamable-HTTP-Endpunkt verbinden.',
+        'In dieser Anwendung ist der MCP-Zugriff noch nicht aktiviert. Sobald er aktiviert ist, können sich externe Clients über den standardmäßigen Streamable-HTTP-Endpunkt verbinden.',
       later: 'Später',
       enableNow: 'MCP-Zugriff jetzt aktivieren',
       enabled: 'MCP-Zugriff aktiviert',
       step1: 'MCP-Endpunkt',
-      readOnlyBadge: 'Nur Leseaufrufe',
+      readOnlyBadge: 'Nur Lesevorgänge',
       step2: 'API-Schlüssel vorbereiten',
       step2Hint:
         'Erstellen Sie einen eingeschränkten API-Schlüssel nur mit „MCP verwenden“ und den erforderlichen Aktionen.',
@@ -2929,7 +2929,7 @@ const deDE: LocaleResource<typeof enUS> = {
         opencodeFile:
           '# In opencode.json (Projekt) oder ~/.config/opencode/opencode.json (global) schreiben',
         prompt:
-          'Füge diese NocoBase-Anwendung als MCP-Server in deine persönliche Konfiguration auf Benutzerebene ein, damit du ihre Werkzeuge verwenden kannst:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (entfernt, zustandslos, ohne OAuth)\n- URL: {{url}}\n- Authentifizierung: Jede Anfrage sendet den Header "Authorization: Bearer {{key}}"\n\nSchritte:\n1. Richte den entfernten MCP-Server nach deiner eigenen Dokumentation ein. Schreibe die obige Konfiguration in deine Konfigurationsdatei auf Benutzerebene, niemals in eine Datei eines gemeinsamen Projekts oder Repositorys. Lass {{key}} genau so stehen.\n2. Nenne mir den vollständigen Pfad der geänderten Datei und das Feld mit dem Header, und weise mich darauf hin, dass ich {{key}} dort durch meinen eigenen API-Schlüssel ersetzen muss.\n3. Frage mich im Chat nie nach dem API-Schlüssel und gib ihn nie aus oder wieder.\n4. Warte, bis ich dir sage, dass ich ihn eingetragen habe. Lade dann die Konfiguration neu, falls dein Client das braucht, verbinde dich und liste die Werkzeuge des Servers auf, um die Funktion zu prüfen: Du solltest list_modules, list_actions und invoke_action sehen.',
+          'Füge diese NocoBase-Anwendung als MCP-Server in deine persönliche Konfiguration auf Benutzerebene ein, damit du ihre Werkzeuge verwenden kannst:\n\n- Name: {{name}}\n- Transport: Streamable HTTP (remote, zustandslos, ohne OAuth)\n- URL: {{url}}\n- Authentifizierung: Jede Anfrage sendet den Header "Authorization: Bearer {{key}}"\n\nSchritte:\n1. Richte den Remote-MCP-Server nach deiner eigenen Dokumentation ein. Schreibe die obige Konfiguration in deine Konfigurationsdatei auf Benutzerebene, niemals in eine Datei eines gemeinsamen Projekts oder Repositorys. Lass {{key}} genau so stehen.\n2. Nenne mir den vollständigen Pfad der geänderten Datei und das Feld mit dem Header, und weise mich darauf hin, dass ich {{key}} dort durch meinen eigenen API-Schlüssel ersetzen muss.\n3. Frage mich im Chat nie nach dem API-Schlüssel und gib ihn niemals aus und wiederhole ihn nicht.\n4. Warte, bis ich dir sage, dass ich ihn eingetragen habe. Lade dann die Konfiguration neu, falls dein Client das braucht, verbinde dich und liste die Werkzeuge des Servers auf, um die Funktion zu prüfen: Du solltest list_modules, list_actions und invoke_action sehen.',
       },
     },
   },

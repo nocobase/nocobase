@@ -125,7 +125,7 @@ const frFR: LocaleResource<typeof enUS> = {
       AGENT_MANAGED: 'Cette action n’est pas disponible pour cet agent.',
       CHAT_AGENT_UNAVAILABLE: 'Ce Chat Agent n’est pas disponible.',
       EFFORT_UNSUPPORTED:
-        'Cet agent ne prend pas en charge l’effort de raisonnement choisi. Choisissez-en un autre.',
+        'Cet agent ne prend pas en charge le niveau de raisonnement choisi. Choisissez-en un autre.',
       MODEL_UNAVAILABLE: 'Ce modèle n’est pas disponible.',
       NO_CHAT_AGENT: 'Aucun Chat Agent ne vous est accessible.',
       SERVICE_UNAVAILABLE:
@@ -213,7 +213,7 @@ const frFR: LocaleResource<typeof enUS> = {
       agent: 'Agent',
       goodAt: 'Bon à',
       where: 'Où il court',
-      effort: 'Effort de raisonnement',
+      effort: 'Niveau de raisonnement',
       state: 'Statut',
       chatRoles: 'Qui peut discuter',
     },
@@ -586,7 +586,7 @@ const frFR: LocaleResource<typeof enUS> = {
         labels: {
           name: 'Nom',
           goodAt: 'Points forts',
-          effort: 'Effort de raisonnement',
+          effort: 'Niveau de raisonnement',
           audience: 'Qui peut discuter',
           actionScope: 'Permissions d’action',
           webSearch: 'Recherche web',
@@ -1497,8 +1497,8 @@ const frFR: LocaleResource<typeof enUS> = {
     options: {
       title: 'Options de la conversation',
       summary: 'Options de la conversation : {{summary}}',
-      effort: 'Effort de raisonnement',
-      effortValue: 'Effort de raisonnement : {{level}}',
+      effort: 'Niveau de raisonnement',
+      effortValue: 'Niveau de raisonnement : {{level}}',
       providerDefault: 'Par défaut du fournisseur',
       agentDefault: 'Par défaut',
       defaultEffort: 'Par défaut',
@@ -2231,19 +2231,19 @@ const frFR: LocaleResource<typeof enUS> = {
       created: '{{title}} ajouté.',
     },
     status: {
-      on: 'Sur',
+      on: 'Activé',
       off: 'Désactivé',
       noKey: 'Pas de clé API',
-      noModels: 'Aucun modèle sur',
+      noModels: 'Aucun modèle activé',
     },
     service: {
       edit: 'Modifier {{title}}',
       defaultHost: 'Valeur par défaut du fournisseur',
       actions: "Plus d'actions pour {{title}}",
-      turnOn: 'Allumer',
-      turnOff: 'Éteindre',
+      turnOn: 'Activer',
+      turnOff: 'Désactiver',
       turnedOn: '{{title}} est activé.',
-      turnedOff: '{{title}} est éteint.',
+      turnedOff: '{{title}} est désactivé.',
       name: 'Nom',
       enabled: 'Activé',
       enabledHint:
@@ -2415,7 +2415,7 @@ const frFR: LocaleResource<typeof enUS> = {
     noAttachments: 'Non joint nulle part.',
     title: 'Compétences',
     description:
-      'Gérez les compétences et définissez celles par défaut, globalement, pour un projet ou un répertoire de travail.',
+      'Gérez les compétences et définissez les compétences par défaut, globalement, pour un projet ou un répertoire de travail.',
     new: 'Nouvelle compétence',
     newTitle: 'Nouvelle compétence',
     newDescription:
@@ -2725,7 +2725,7 @@ const frFR: LocaleResource<typeof enUS> = {
       prices: {
         title: 'Utilisation',
         description:
-          'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts ; modifier les tarifs.',
+          'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts, et modifier ces tarifs.',
       },
       services: {
         title: 'Services modèles',
@@ -2749,12 +2749,12 @@ const frFR: LocaleResource<typeof enUS> = {
       none: 'Aucun agent ne vous est encore accessible. Demandez à un administrateur d’en ajouter un ou de vous autoriser à discuter avec l’un d’eux.',
     },
     effort: {
-      title: 'Effort de raisonnement',
+      title: 'Niveau de raisonnement',
       description:
-        'L’effort de raisonnement dans les conversations que vous lancez, sauf choix différent dans la conversation. Si l’outil de programmation ne prend pas en charge ce réglage, l’agent utilise sa valeur par défaut.',
-      label: 'Mon effort de raisonnement',
+        'Le niveau de raisonnement dans les conversations que vous lancez, sauf choix différent dans la conversation. Si l’outil de programmation ne prend pas en charge ce réglage, l’agent utilise sa valeur par défaut.',
+      label: 'Mon niveau de raisonnement',
       default: 'Valeur par défaut de chaque agent',
-      saved: 'Effort de raisonnement enregistré',
+      saved: 'Niveau de raisonnement enregistré',
     },
     runner: {
       label: 'Préférence d’environnement d’exécution',
@@ -2823,7 +2823,7 @@ const frFR: LocaleResource<typeof enUS> = {
       'Installez la CLI {{bin}} pour que votre agent de développement local (Claude Code, Codex, T3 Code, etc.) accède à {{appName}} avec vos autorisations.',
     unavailableDescription:
       'Aucun paquet distribuable de la CLI {{bin}} n’est encore disponible sur cette instance.',
-    unavailableTitle: 'Paquet de la CLI de l’application pas encore généré',
+    unavailableTitle: 'Le paquet CLI de l’application n’est pas encore généré',
     unavailableHint:
       'Exécutez la commande ci-dessous pour générer le paquet universel de la CLI {{bin}} dans storage/runners/dist (ou liez-le localement pendant le développement). Les builds de production le font automatiquement.',
     buildUniversalLabel: 'Générer localement un paquet CLI distribuable',
@@ -2856,7 +2856,7 @@ const frFR: LocaleResource<typeof enUS> = {
       install: 'Installez la CLI',
       login: 'Connectez-vous dans votre navigateur',
       apiKeyHint:
-        'Dans un environnement sans écran ou de CI, vous pouvez aussi vous authentifier avec une clé API ({{prefix}}_API_KEY) :',
+        'Dans un environnement sans interface graphique (headless) ou de CI, vous pouvez aussi vous authentifier avec une clé API ({{prefix}}_API_KEY) :',
       skills: 'Installez les compétences d’agent fournies',
       verify: 'Vérifiez votre session et listez les commandes',
     },
@@ -2882,9 +2882,9 @@ const frFR: LocaleResource<typeof enUS> = {
         'Tant que l’accès est désactivé, le point de terminaison {{path}} répond 404. Vous pouvez choisir les modules ci-dessous avant de l’activer.',
     },
     readOnly: {
-      title: 'Lecture seule uniquement',
+      title: 'Lecture seule',
       description:
-        'Lorsque cette option est activée, les clients MCP peuvent uniquement lire les données, sans écrire ni changer d’état.',
+        'Lorsque cette option est activée, les clients MCP peuvent uniquement lire les données, sans écrire ni modifier d’état.',
     },
     endpoint: {
       title: 'Point de terminaison MCP',
@@ -2896,21 +2896,21 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     metaTools: 'Méta-outils intégrés :',
     excludedNote:
-      'Les actions réservées à une personne ou interdites en ligne de commande ne sont jamais proposées via MCP.',
+      'Les actions réservées aux utilisateurs humains ou interdites en ligne de commande ne sont jamais proposées via MCP.',
     modules: {
       title: 'Accès aux modules',
       description:
-        'Choisissez les modules ouverts. Une action n’est disponible que si l’appelant et la clé API en ont tous deux l’autorisation.',
-      open: 'Modules ouverts : {{open}} / {{total}}',
+        'Choisissez les modules autorisés. Une action n’est disponible que si l’utilisateur et la clé API en ont tous deux l’autorisation.',
+      open: 'Modules autorisés : {{open}} / {{total}}',
       readOnlyBanner:
-        '« Lecture seule uniquement » est activé : le nombre d’actions de chaque module ci-dessous n’inclut pas les écritures.',
+        '« Lecture seule » est activé : le nombre d’actions de chaque module ci-dessous n’inclut pas les écritures.',
       search: 'Rechercher un module par nom ou ID…',
       clearSearch: 'Effacer la recherche',
       business: 'Modules métier',
       system: 'Modules système et d’administration',
-      groupOpen: 'Ouverts : {{open}} / {{total}}',
+      groupOpen: 'Autorisés : {{open}} / {{total}}',
       blocked: 'Bloqué',
-      actionCount: 'Disponibles : {{count}}',
+      actionCount: 'Disponible(s) : {{count}}',
       viewActions: 'Afficher les actions',
       hideActions: 'Masquer les actions',
       noMatch: 'Aucun module ne correspond.',
@@ -2937,12 +2937,12 @@ const frFR: LocaleResource<typeof enUS> = {
         'Connectez cette application à un client IA externe avec votre clé API ; il n’accède qu’à ce que permettent votre rôle et la portée de la clé.',
       disabledTitle: 'L’accès MCP n’est pas activé',
       disabledDescription:
-        'L’accès MCP n’est pas encore activé dans cette application. Une fois activé, les clients externes se connectent via le point de terminaison standard Streamable HTTP.',
+        'L’accès MCP n’est pas encore activé dans cette application. Une fois l’accès activé, les clients externes pourront se connecter via le point de terminaison standard Streamable HTTP.',
       later: 'Plus tard',
       enableNow: 'Activer l’accès MCP maintenant',
       enabled: 'Accès MCP activé',
       step1: 'Point de terminaison MCP',
-      readOnlyBadge: 'Appels en lecture seule uniquement',
+      readOnlyBadge: 'Appels en lecture seule',
       step2: 'Préparez une clé API',
       step2Hint:
         'Créez une clé API restreinte avec « Utiliser MCP » et les seules actions nécessaires au client.',
@@ -2974,7 +2974,7 @@ const frFR: LocaleResource<typeof enUS> = {
         opencodeFile:
           '# À écrire dans opencode.json (projet) ou ~/.config/opencode/opencode.json (global)',
         prompt:
-          'Ajoute cette application NocoBase comme serveur MCP dans ta configuration personnelle, au niveau utilisateur, afin de pouvoir utiliser ses outils :\n\n- Nom : {{name}}\n- Transport : Streamable HTTP (distant, sans état, sans OAuth)\n- URL : {{url}}\n- Authentification : chaque requête envoie l’en-tête "Authorization: Bearer {{key}}"\n\nÉtapes :\n1. Suis ta propre documentation pour ajouter un serveur MCP distant et écris la configuration ci-dessus dans ton fichier de configuration utilisateur, jamais dans un fichier d’un projet ou d’un dépôt partagé. Laisse {{key}} exactement tel quel.\n2. Indique-moi le chemin complet du fichier modifié, le champ qui contient l’en-tête et le fait que je dois y remplacer {{key}} par ma propre clé API.\n3. Ne me demande jamais la clé API dans la conversation, et ne l’affiche ni ne la répète jamais.\n4. Attends que je te dise que je l’ai renseignée. Recharge ensuite la configuration si ton client en a besoin, connecte-toi et liste les outils du serveur pour vérifier que tout fonctionne : tu devrais voir list_modules, list_actions et invoke_action.',
+          'Ajoute cette application NocoBase comme serveur MCP dans ta configuration personnelle, au niveau utilisateur, afin de pouvoir utiliser ses outils :\n\n- Nom : {{name}}\n- Transport : Streamable HTTP (distant, sans état, sans OAuth)\n- URL : {{url}}\n- Authentification : chaque requête envoie l’en-tête "Authorization: Bearer {{key}}"\n\nÉtapes :\n1. Suis ta propre documentation pour ajouter un serveur MCP distant et écris la configuration ci-dessus dans ton fichier de configuration utilisateur, jamais dans un fichier d’un projet ou d’un dépôt partagé. Laisse {{key}} exactement tel quel.\n2. Indique-moi le chemin complet du fichier modifié et le champ qui contient l’en-tête, et rappelle-moi d’y remplacer {{key}} par ma propre clé API.\n3. Ne me demande jamais la clé API dans la conversation, et ne l’affiche ni ne la répète jamais.\n4. Attends que je te dise que je l’ai renseignée. Recharge ensuite la configuration si ton client en a besoin, connecte-toi et liste les outils du serveur pour vérifier que tout fonctionne : tu devrais voir list_modules, list_actions et invoke_action.',
       },
     },
   },
