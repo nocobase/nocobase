@@ -2,6 +2,7 @@ import {
   ApiClientError,
   useApiClient,
   useSubmission,
+  type ApiClient,
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -125,46 +126,56 @@ export function listQuery(path: string, request: TableViewRequest): string {
   return `${path}${path.includes('?') ? '&' : '?'}${params.toString()}`;
 }
 
+/** The store of each API client: every list of the application shares it, and so the settings it already read. */
+const apiStores = new WeakMap<ApiClient, TableViewStore>();
+
 /** The application's store, through the signed-in API client. */
 export function useApiTableViewStore(): TableViewStore {
   const api = useApiClient();
-  return useMemo<TableViewStore>(() => {
-    const write = async <T>(
-      path: string,
-      method: 'PUT' | 'DELETE',
-      { key, signal }: TableViewWrite,
-      json?: unknown,
-    ) =>
+  let store = apiStores.get(api);
+  if (!store) {
+    store = createApiTableViewStore(api);
+    apiStores.set(api, store);
+  }
+  return store;
+}
+
+function createApiTableViewStore(api: ApiClient): TableViewStore {
+  const write = async <T>(
+    path: string,
+    method: 'PUT' | 'DELETE',
+    { key, signal }: TableViewWrite,
+    json?: unknown,
+  ) =>
+    (
+      await api.request<{ data: T }>({
+        path,
+        method,
+        headers: { 'Idempotency-Key': key },
+        ...(signal ? { signal } : {}),
+        ...(json === undefined ? {} : { json }),
+      })
+    ).data;
+  const query = (path: string, table: string) =>
+    `${path}?table=${encodeURIComponent(table)}`;
+  return {
+    settings: async (table) =>
       (
-        await api.request<{ data: T }>({
-          path,
-          method,
-          headers: { 'Idempotency-Key': key },
-          ...(signal ? { signal } : {}),
-          ...(json === undefined ? {} : { json }),
+        await api.request<{ data: TableViewSettings }>({
+          path: query('tableViewSettings', table),
         })
-      ).data;
-    const query = (path: string, table: string) =>
-      `${path}?table=${encodeURIComponent(table)}`;
-    return {
-      settings: async (table) =>
-        (
-          await api.request<{ data: TableViewSettings }>({
-            path: query('tableViewSettings', table),
-          })
-        ).data,
-      saveSettings: (table, config, op) =>
-        write('tableViewSettings', 'PUT', op, { table, config }),
-      resetSettings: (table, op) =>
-        write(query('tableViewSettings', table), 'DELETE', op),
-      saveDefault: (table, config, op) =>
-        write('tableViewDefaults', 'PUT', op, { table, config }),
-      resetDefault: (table, op) =>
-        write(query('tableViewDefaults', table), 'DELETE', op),
-      page: (path, request) =>
-        api.request<TableViewPage>({ path: listQuery(path, request) }),
-    };
-  }, [api]);
+      ).data,
+    saveSettings: (table, config, op) =>
+      write('tableViewSettings', 'PUT', op, { table, config }),
+    resetSettings: (table, op) =>
+      write(query('tableViewSettings', table), 'DELETE', op),
+    saveDefault: (table, config, op) =>
+      write('tableViewDefaults', 'PUT', op, { table, config }),
+    resetDefault: (table, op) =>
+      write(query('tableViewDefaults', table), 'DELETE', op),
+    page: (path, request) =>
+      api.request<TableViewPage>({ path: listQuery(path, request) }),
+  };
 }
 
 /** Rows per export request. */
@@ -478,12 +489,14 @@ export function useTableViewsWith<TData>(
         | ((
             old: TableViewSettings | undefined,
           ) => TableViewSettings | undefined),
-    ) =>
-      setSettings((old) => {
-        const value = typeof next === 'function' ? next(old) : next;
-        if (value) settingsCacheOf(store).set(cacheKey, value);
-        return value;
-      }),
+    ) => {
+      // Written outside the state updater, which never runs for a save answered after the list was left.
+      const cache = settingsCacheOf(store);
+      const value =
+        typeof next === 'function' ? next(cache.get(cacheKey)) : next;
+      if (value) cache.set(cacheKey, value);
+      setSettings(value);
+    },
     [cacheKey, store],
   );
   const [loadError, setLoadError] = useState<unknown>();

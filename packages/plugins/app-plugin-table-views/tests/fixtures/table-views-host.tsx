@@ -27,16 +27,25 @@ const tableColumns: ColumnDef<Device>[] = deviceColumns.map((spec) => ({
 
 export function DevicesTable({
   store,
+  source = deviceSource,
+  identity,
 }: {
   readonly store: TableViewStore;
+  /** Another list of the same devices, with settings of its own. */
+  readonly source?: typeof deviceSource;
+  readonly identity?: string;
 }): ReactElement {
-  const { request, tableProps } = useTableViewsWith(store, {
-    source: deviceSource,
-    columns: deviceColumns,
-    defaultSort: [{ id: 'code', desc: false }],
-    defaultPageSize: 10,
-    export: { path: 'devices', fileName: 'devices.csv' },
-  });
+  const { request, tableProps } = useTableViewsWith(
+    store,
+    {
+      source,
+      columns: deviceColumns,
+      defaultSort: [{ id: 'code', desc: false }],
+      defaultPageSize: 10,
+      export: { path: 'devices', fileName: 'devices.csv' },
+    },
+    identity,
+  );
   const [page, setPage] = useState<{
     readonly key: string;
     readonly data: readonly Device[];

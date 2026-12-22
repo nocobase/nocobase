@@ -53,6 +53,12 @@ function: Table settings
     "permission": false
   },
   {
+    "key": "table-settings.switch-lists",
+    "title": "A person moves back and forth between lists",
+    "expected": "On the first visit to a list the Table settings button is visible but disabled until the list's settings are read, and nothing else in the toolbar moves; returning to a list shows the button ready at once.",
+    "permission": false
+  },
+  {
     "key": "table-settings.leave-resize",
     "title": "A person leaves a list during a column resize",
     "expected": "Returning to the list shows the last saved width even if the person released the pointer after leaving."

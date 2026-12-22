@@ -6,18 +6,26 @@ import {
 import type { ColumnDef } from '@tanstack/react-table';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { TABLE_VIEWS_NS, reconcileConfig } from '../../client/index.js';
+import {
+  TABLE_VIEWS_NS,
+  reconcileConfig,
+  useApiTableViewStore,
+} from '../../client/index.js';
 import tableViewsLocales from '../../client/locales/index.js';
 import {
+  defineTableSource,
   systemViewConfig,
   type TableViewConfig,
+  type TableViewSettings,
 } from '../../shared/table-views.js';
 import { DataTable, enUS, zhCN } from '../fixtures/data-table.js';
 import {
   createTableViewsBackend,
   deviceColumns,
+  devicePage,
   devices,
   deviceSource,
 } from '../fixtures/table-views-backend.js';
@@ -101,6 +109,94 @@ const saves = (backend: ReturnType<typeof createTableViewsBackend>) =>
   backend.calls.filter(
     (call) => call.method === 'PUT' && call.path === 'tableViewSettings',
   );
+
+const settingsButton = () =>
+  screen.queryByRole('button', { name: 'Table settings' });
+const spareSource = defineTableSource({
+  key: 'fixture.spares',
+  fields: deviceSource.fields,
+});
+
+/** Two lists of one application, one shown at a time, on the application's own store. */
+function ApiLists() {
+  const [spares, setSpares] = useState(false);
+  const [identity, setIdentity] = useState('ann');
+  const source = spares ? spareSource : deviceSource;
+  return (
+    <>
+      <button onClick={() => setSpares(false)}>Devices</button>
+      <button onClick={() => setSpares(true)}>Spares</button>
+      <button onClick={() => setIdentity('lee')}>Switch person</button>
+      <ApiList
+        key={`${identity}:${source.key}`}
+        source={source}
+        identity={identity}
+      />
+    </>
+  );
+}
+function ApiList(props: {
+  readonly source: typeof deviceSource;
+  readonly identity: string;
+}) {
+  return <DevicesTable store={useApiTableViewStore()} {...props} />;
+}
+
+/** Renders `ApiLists`; `answer` answers the settings request the shown list is waiting for. */
+async function renderApiLists() {
+  const waiting: ((settings: TableViewSettings) => void)[] = [];
+  const settings = vi.fn(
+    () =>
+      new Promise<TableViewSettings>((resolve) => {
+        waiting.push(resolve);
+      }),
+  );
+  await renderWithApp(<ApiLists />, {
+    namespace,
+    namespaces,
+    fetch: answerApi(async ({ method, path, query, json }) => {
+      if (path === 'devices')
+        return devicePage({
+          page: Number(query?.page),
+          pageSize: Number(query?.pageSize),
+        });
+      if (method === 'GET') return { data: await settings() };
+      const { table, config: saved } = json as {
+        table: string;
+        config: TableViewConfig;
+      };
+      return {
+        data: {
+          id: 'settings',
+          tableKey: table,
+          scope: 'personal',
+          ownerId: 'ann',
+          config: saved,
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      };
+    }),
+  });
+  return {
+    settings,
+    answer: async (permissions: { readonly canCustomize: boolean }) => {
+      await waitFor(() => expect(waiting).toHaveLength(1));
+      await act(async () =>
+        waiting.shift()!({
+          personal: null,
+          tableDefault: null,
+          canPublish: false,
+          ...permissions,
+        }),
+      );
+      await waitFor(() =>
+        permissions.canCustomize
+          ? expect(settingsButton()).toBeEnabled()
+          : expect(settingsButton()).not.toBeInTheDocument(),
+      );
+    },
+  };
+}
 
 describe('table settings', () => {
   it('a table without the plugin shows no table settings and asks for nothing', async () => {
@@ -463,6 +559,59 @@ describe('table settings', () => {
         .getAllByRole('tab')
         .map((tab) => tab.textContent),
     ).toEqual(['Columns', 'Sort', 'Default filter', 'Display']);
+  });
+
+  it('shows the button at once when a list is opened again, for the same person only', async () => {
+    const user = userEvent.setup();
+    const { settings, answer } = await renderApiLists();
+    // The first visit: the button is there but opens nothing until the permission is known.
+    expect(settingsButton()).toBeVisible();
+    expect(settingsButton()).toBeDisabled();
+    await answer({ canCustomize: true });
+    expect(settingsButton()).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Spares' }));
+    expect(settingsButton()).toBeDisabled();
+    await answer({ canCustomize: true });
+
+    // Back on the first list, the settings read before apply while they are read again.
+    await user.click(screen.getByRole('button', { name: 'Devices' }));
+    expect(settings).toHaveBeenCalledTimes(3);
+    expect(settingsButton()).toBeEnabled();
+    await answer({ canCustomize: true });
+
+    // Another person in the same tab starts from nothing.
+    await user.click(screen.getByRole('button', { name: 'Switch person' }));
+    expect(settingsButton()).toBeDisabled();
+    await answer({ canCustomize: false });
+    expect(settingsButton()).not.toBeInTheDocument();
+  });
+
+  it('hides the button once the settings say the person may not use it', async () => {
+    const { answer } = await renderApiLists();
+    expect(settingsButton()).toBeVisible();
+    expect(settingsButton()).toBeDisabled();
+    await answer({ canCustomize: false });
+    expect(settingsButton()).not.toBeInTheDocument();
+  });
+
+  it('opens a list again with a change that was still being saved when it was left', async () => {
+    const user = userEvent.setup();
+    const { answer } = await renderApiLists();
+    await answer({ canCustomize: true });
+    const drawer = await openSettings(user);
+    await user.click(
+      within(drawer).getByRole('checkbox', { name: 'Show Status' }),
+    );
+    await user.click(within(drawer).getByRole('button', { name: 'Done' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Spares' }));
+    await answer({ canCustomize: true });
+    await user.click(screen.getByRole('button', { name: 'Devices' }));
+    // The list's settings are still being read here.
+    expect(headers()).toEqual(['Code', 'Name', 'Price', 'Purchased']);
   });
 
   it('completes stored settings against the table as it is now', () => {
