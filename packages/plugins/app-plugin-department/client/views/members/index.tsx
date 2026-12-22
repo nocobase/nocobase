@@ -10,7 +10,13 @@ import {
   UsersIcon,
   XIcon,
 } from 'lucide-react';
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import {
   Outlet,
   useLocation,
@@ -114,6 +120,20 @@ function useListParams() {
     pageSize,
     update,
   };
+}
+
+/** Lets a department path wrap after each "/", so a deep one does not widen its column. */
+function breakable(path: string): ReactElement[] {
+  return path.split('/').map((name, position, names) => (
+    <Fragment key={names.slice(0, position + 1).join('/')}>
+      {position > 0 ? (
+        <>
+          /<wbr />
+        </>
+      ) : null}
+      {name}
+    </Fragment>
+  ));
 }
 
 export function MembersView(): ReactElement {
@@ -462,82 +482,109 @@ export function MembersView(): ReactElement {
     <Table className={cn(members.loading && 'opacity-60')}>
       <TableHeader>
         <TableRow>
-          <TableHead className='w-1/6'>{t('members.columns.name')}</TableHead>
-          <TableHead className='w-1/6'>
+          {/* The minimal width shrinks a column to its unwrapped content; department and job title share the rest. */}
+          <TableHead className='w-px'>{t('members.columns.name')}</TableHead>
+          <TableHead className='w-px'>
             {t('members.columns.username')}
           </TableHead>
           <TableHead>{t('members.columns.department')}</TableHead>
           <TableHead>{t('members.columns.jobTitle')}</TableHead>
-          <TableHead className='w-20'>
+          <TableHead className='w-px'>
             <span className='sr-only'>{t('common.actions')}</span>
           </TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.user.id} className='align-top'>
-            <TableCell>
-              <span className='inline-flex flex-wrap items-center gap-2'>
-                {row.user.name}
-                {leaderHere(row) ? (
-                  <StatusBadge tone='info'>
-                    {t('members.leaderTag')}
-                  </StatusBadge>
-                ) : null}
-                {row.user.disabled ? (
-                  <StatusBadge>{t('members.disabledTag')}</StatusBadge>
-                ) : null}
-              </span>
-            </TableCell>
-            <TableCell>{row.user.username}</TableCell>
-            <TableCell className='whitespace-normal'>
-              {row.assignments.length === 0 ? (
-                <span className='text-muted-foreground'>
-                  {t('people.noDepartment')}
+        {rows.map((row) => {
+          // The toolbar already names the selected department, so a direct member's row shows that department's job
+          // title and lists only the others. A member of a sub-department keeps the departments inside the scope.
+          const here =
+            selection.kind === 'department'
+              ? row.assignments.find(
+                  (item) => item.departmentId === selection.id,
+                )
+              : undefined;
+          const listed = here ? [] : row.assignments;
+          const others = [
+            ...(here ? row.assignments.filter((item) => item !== here) : []),
+            ...row.otherAssignments,
+          ];
+          return (
+            <TableRow key={row.user.id} className='align-top'>
+              <TableCell>
+                <span className='inline-flex items-center gap-2'>
+                  {row.user.name}
+                  {leaderHere(row) ? (
+                    <StatusBadge tone='info'>
+                      {t('members.leaderTag')}
+                    </StatusBadge>
+                  ) : null}
+                  {row.user.disabled ? (
+                    <StatusBadge>{t('members.disabledTag')}</StatusBadge>
+                  ) : null}
                 </span>
-              ) : (
-                row.assignments.map((item, position) => (
+              </TableCell>
+              <TableCell>{row.user.username}</TableCell>
+              <TableCell className='whitespace-normal'>
+                {row.assignments.length === 0 ? (
+                  <span className='text-muted-foreground'>
+                    {t('people.noDepartment')}
+                  </span>
+                ) : null}
+                {listed.map((item, position) => (
                   // ui-component-exception: lines of one cell, one per assignment
                   <div
                     key={item.id}
                     className={cn(position > 0 && 'text-muted-foreground')}
                   >
-                    {item.departmentPath}
+                    {breakable(item.departmentPath)}
                   </div>
-                ))
-              )}
-            </TableCell>
-            <TableCell className='whitespace-normal'>
-              {row.assignments.map((item, position) => (
-                // ui-component-exception: lines of one cell, one per assignment
-                <div
-                  key={item.id}
-                  className={cn(position > 0 && 'text-muted-foreground')}
+                ))}
+                {others.map((item) => (
+                  // ui-component-exception: lines of one cell, one per assignment
+                  <div key={item.id}>
+                    {breakable(
+                      t('members.alsoIn', { department: item.departmentPath }),
+                    )}
+                  </div>
+                ))}
+              </TableCell>
+              <TableCell className='whitespace-normal'>
+                {(here ? [here] : row.assignments).map((item, position) => (
+                  // ui-component-exception: lines of one cell, one per assignment
+                  <div
+                    key={item.id}
+                    // A usual title keeps one line however long the paths beside it are; only a long one wraps.
+                    className={cn(
+                      'w-max max-w-48',
+                      position > 0 && 'text-muted-foreground',
+                    )}
+                  >
+                    {item.jobTitleName ?? '—'}
+                    {item.jobTitleName && !item.jobTitleEnabled ? (
+                      <span className='ms-1 text-xs text-muted-foreground'>
+                        ({t('jobTitle.disabledSuffix')})
+                      </span>
+                    ) : null}
+                  </div>
+                ))}
+              </TableCell>
+              <TableCell className='text-end'>
+                <Button
+                  variant='ghost'
+                  size='sm'
+                  aria-label={t(
+                    access.manage ? 'members.editOf' : 'members.viewOf',
+                    { name: row.user.name },
+                  )}
+                  onClick={() => editMember(row)}
                 >
-                  {item.jobTitleName ?? '—'}
-                  {item.jobTitleName && !item.jobTitleEnabled ? (
-                    <span className='ms-1 text-xs text-muted-foreground'>
-                      ({t('jobTitle.disabledSuffix')})
-                    </span>
-                  ) : null}
-                </div>
-              ))}
-            </TableCell>
-            <TableCell className='text-end'>
-              <Button
-                variant='ghost'
-                size='sm'
-                aria-label={t(
-                  access.manage ? 'members.editOf' : 'members.viewOf',
-                  { name: row.user.name },
-                )}
-                onClick={() => editMember(row)}
-              >
-                {access.manage ? t('common.edit') : t('common.view')}
-              </Button>
-            </TableCell>
-          </TableRow>
-        ))}
+                  {access.manage ? t('common.edit') : t('common.view')}
+                </Button>
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );

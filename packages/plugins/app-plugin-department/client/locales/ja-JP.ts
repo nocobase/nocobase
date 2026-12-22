@@ -125,6 +125,7 @@ const jaJP: DepartmentClientResource = {
     leaderTag: '責任者',
     disabledTag: '無効',
     concurrentTag: '兼任',
+    alsoIn: '兼任：{{department}}',
     columns: {
       name: '氏名',
       username: 'ユーザー名',

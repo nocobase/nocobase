@@ -125,9 +125,29 @@ describe('Departments & members', () => {
     );
     const head = await rowOf('Morgan Reed');
     expect(within(head).getByText('Head')).toBeTruthy();
+    // The toolbar names the department, so a direct member's row does not; a sub-department's member keeps theirs.
+    const cells = (row: HTMLElement) =>
+      within(row)
+        .getAllByRole('cell')
+        .slice(2, 4)
+        .map((cell) => cell.textContent);
+    expect(cells(head)).toEqual(['', 'VP of Engineering']);
+    expect(cells(await rowOf('Quinn Foster'))[0]).toMatch(
+      /^Research & Development\//,
+    );
     await waitFor(() => expect(screen.getByText('People: 19')).toBeTruthy());
     await userEvent.click(screen.getByRole('switch'));
     await waitFor(() => expect(screen.getByText('People: 1')).toBeTruthy());
+
+    // Someone in two departments shows the other one, with the job title held here.
+    await userEvent.click(
+      screen.getByRole('treeitem', { name: 'Operations/Legal Affairs' }),
+    );
+    await waitFor(() => expect(scope().textContent).toBe('Legal Affairs'));
+    expect(cells(await rowOf('Riley Parker'))).toEqual([
+      'Also: Operations',
+      'Legal Counsel',
+    ]);
   });
 
   it('reads twenty members a page by default and keeps a page size the address asks for', async () => {
@@ -685,6 +705,7 @@ describe('Departments & members', () => {
           'Additional',
         ),
       ).toBeTruthy();
+      expect(screen.queryByText('Also: Operations')).toBeNull();
     });
     it('keeps naming Unassigned while a search finds nothing and after clearing it', async () => {
       vi.stubGlobal('matchMedia', (query: string) => ({

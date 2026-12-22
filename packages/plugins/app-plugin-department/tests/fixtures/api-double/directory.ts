@@ -155,6 +155,7 @@ export interface MemberPageView {
   readonly data: readonly {
     readonly user: UserView;
     readonly assignments: readonly AssignmentView[];
+    readonly otherAssignments: readonly AssignmentView[];
   }[];
   readonly meta: ListMeta;
 }
@@ -584,6 +585,9 @@ export class DirectoryDouble {
         user: this.userView(person),
         assignments: this.ordered(
           active.filter((a) => a.userId === person.id && shown(a)),
+        ).map((a) => this.assignmentView(a)),
+        otherAssignments: this.ordered(
+          active.filter((a) => a.userId === person.id && !shown(a)),
         ).map((a) => this.assignmentView(a)),
       })),
       meta: page.meta,

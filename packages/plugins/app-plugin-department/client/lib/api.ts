@@ -59,7 +59,10 @@ export interface MemberUser {
 /** One person of `GET /departments/members`, with their assignments in the shown scope. */
 export interface MemberRow {
   readonly user: MemberUser;
+  /** The assignments inside the listed department scope; every assignment when the list has none. */
   readonly assignments: readonly Assignment[];
+  /** The person's assignments outside the listed department scope. */
+  readonly otherAssignments: readonly Assignment[];
 }
 
 export interface ListMeta {

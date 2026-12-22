@@ -127,6 +127,7 @@ const viVN: DepartmentClientResource = {
     leaderTag: 'Trưởng',
     disabledTag: 'Đã vô hiệu',
     concurrentTag: 'Kiêm nhiệm',
+    alsoIn: 'Kiêm nhiệm: {{department}}',
     columns: {
       name: 'Họ tên',
       username: 'Tên đăng nhập',

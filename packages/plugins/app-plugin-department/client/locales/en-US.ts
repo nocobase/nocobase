@@ -104,6 +104,7 @@ const pages = {
     leaderTag: 'Head',
     disabledTag: 'Disabled',
     concurrentTag: 'Additional',
+    alsoIn: 'Also: {{department}}',
     columns: {
       name: 'Name',
       username: 'Username',

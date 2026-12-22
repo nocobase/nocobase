@@ -124,17 +124,14 @@ async function memberViews(
         )
         .execute<Assignment>()
     : [];
-  const assignments = group(
-    scope ? rows.filter((r) => scope.has(r.departmentId)) : rows,
-  );
+  const assignments = group(rows);
   const jobTitles = new Map(
     (await db.repository<JobTitle>('departmentJobTitles').findMany()).map(
       (p) => [p.id, p],
     ),
   );
-  return people.map((p) => ({
-    user: person(p),
-    assignments: (assignments.get(p.id) ?? [])
+  return people.map((p) => {
+    const views = (assignments.get(p.id) ?? [])
       .map((r) => {
         const pos = jobTitles.get(r.jobTitleId ?? '');
         return {
@@ -152,8 +149,15 @@ async function memberViews(
         (a, b) =>
           Number(b.isPrimary) - Number(a.isPrimary) ||
           a.departmentPath.localeCompare(b.departmentPath),
-      ),
-  }));
+      );
+    const inScope = (r: { departmentId: string }) =>
+      !scope || scope.has(r.departmentId);
+    return {
+      user: person(p),
+      assignments: views.filter(inScope),
+      otherAssignments: views.filter((r) => !inScope(r)),
+    };
+  });
 }
 export async function editor(
   db: Db,
@@ -162,14 +166,18 @@ export async function editor(
 ): Promise<unknown> {
   const people = await persons(db, [id]);
   if (!people.length) fail('NOT_FOUND');
-  const [item] = await memberViews(db, await readTree(db), people);
+  const [{ user, assignments }] = await memberViews(
+    db,
+    await readTree(db),
+    people,
+  );
   const extensions: Record<string, unknown> = Object.create(null) as Record<
     string,
     unknown
   >;
   for (const entry of ext.memberEditor.list())
     extensions[entry.key] = await entry.load(id, db);
-  return { data: { ...item, extensions } };
+  return { data: { user, assignments, extensions } };
 }
 type Filter = Input<'ListMembers'> & Partial<Input<'ListPeople'>>;
 async function page(

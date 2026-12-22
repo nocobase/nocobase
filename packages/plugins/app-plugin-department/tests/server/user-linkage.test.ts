@@ -112,10 +112,13 @@ test('manages multiple roots, assignments and user lifecycle atomically', async 
   await add(b);
   await add(b, 400);
   expect((await call('/tree')).data.totals.assigned).toBe(1);
-  expect(
-    (await call('/members?departmentId=' + a + '&includeDescendants=true'))
-      .data[0].assignments,
-  ).toHaveLength(1);
+  const [listed] = (
+    await call('/members?departmentId=' + a + '&includeDescendants=true')
+  ).data;
+  expect(listed.assignments).toMatchObject([{ departmentId: c }]);
+  expect(listed.otherAssignments).toMatchObject([
+    { departmentId: b, departmentPath: 'Engineering' },
+  ]);
   expect((await call('/users/' + id)).data.assignments[0].departmentId).toBe(c);
   await call('/' + a, 'PATCH', { parentId: c }, 400);
   await call('', 'POST', { name: 'Bad/Path', parentId: null }, 400);

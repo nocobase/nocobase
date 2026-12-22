@@ -128,6 +128,7 @@ const deDE: DepartmentClientResource = {
     leaderTag: 'Leitung',
     disabledTag: 'Deaktiviert',
     concurrentTag: 'Zusätzlich',
+    alsoIn: 'Auch: {{department}}',
     columns: {
       name: 'Name',
       username: 'Benutzername',

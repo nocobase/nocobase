@@ -127,6 +127,7 @@ const idID: DepartmentClientResource = {
     leaderTag: 'Kepala',
     disabledTag: 'Dinonaktifkan',
     concurrentTag: 'Rangkap',
+    alsoIn: 'Juga: {{department}}',
     columns: {
       name: 'Nama',
       username: 'Nama pengguna',
