@@ -212,7 +212,7 @@ const DELIVERY_COLUMNS: ColumnDef<NotificationDeliveryLogEntry, unknown>[] = [
     cell: ({ row }) => {
       const { status, lastError } = row.original.delivery;
       return (
-        <div className='min-w-28 space-y-1'>
+        <div className='flex min-w-28 flex-col items-start gap-1'>
           <StatusBadge status={status} />
           {lastError && status !== 'accepted' ? (
             <p
