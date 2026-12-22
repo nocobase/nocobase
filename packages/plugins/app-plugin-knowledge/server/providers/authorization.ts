@@ -20,9 +20,10 @@ import {
   type Business,
 } from '../../shared/access.js';
 
-const humanOnly = {
-  key: 'settings.permissionEditor.humanOnly',
-  ns: '@nocobase/app-plugin-authorization',
+/** Editing changes what everyone reads; managing also changes who may read it. */
+const RISKS: Readonly<Partial<Record<string, 'sensitive' | 'high'>>> = {
+  edit: 'sensitive',
+  manage: 'high',
 };
 
 export function registerBusinesses(authz: AppAuthorization): void {
@@ -45,9 +46,7 @@ export function registerBusinesses(authz: AppAuthorization): void {
               name,
               {
                 title: actionText(key, level),
-                ...(action === 'edit' || action === 'manage'
-                  ? { humanOnly }
-                  : {}),
+                ...(RISKS[action] ? { risk: RISKS[action] } : {}),
                 ...(name === 'read.related' ? { agentDefault: true } : {}),
               },
             ]),
@@ -74,7 +73,10 @@ export function registerSettings(authz: AppAuthorization): void {
     ],
     actions: {
       read: { title: accessText('settings.indexing.read') },
-      manage: { title: accessText('settings.indexing.configure'), humanOnly },
+      manage: {
+        title: accessText('settings.indexing.configure'),
+        risk: 'sensitive',
+      },
       rebuild: { title: accessText('settings.indexing.rebuild') },
     },
   });

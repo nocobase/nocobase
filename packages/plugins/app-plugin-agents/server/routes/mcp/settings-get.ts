@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   agentsGuards,
   errorHandler,
   mcpRoutes,
@@ -28,11 +29,10 @@ const agentsGetMcpSettings: AppApiRouteContribution<AppPluginApplication> =
       '/agents/mcp/settings',
       agentsGuards(container).settings('agents.mcp', 'read'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Get the MCP Server settings',
         operationId: 'agentsGetMcpSettings',
-        'x-agent-read-opt-out':
-          'What the MCP Server exposes is an administrator setting; agents do not read it.',
         ...cliRoute({ action: 'agents.mcp/read', command: 'mcp settings get' }),
         description:
           'Whether the MCP Server is on and read-only, which modules it exposes, and every module and action it could offer with whether each only reads, and the store `revision` to send back with a change. Needs `agents.mcp` read.',

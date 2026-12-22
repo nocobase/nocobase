@@ -39,8 +39,9 @@ export interface KeyScope {
    */
   objects(business: string): 'all' | readonly string[];
   /**
-   * Every resource action the scope covers, for listing what the holder may do; null when the scope narrows no action
-   * (a credential bounded only by its holder, such as an unscoped key of a service account).
+   * Every resource action the scope covers, for listing what the holder may do; null when the scope lists none and the
+   * credential follows its holder (a key that is "same as me"). Such a credential is denied every action declared
+   * `risk: 'high'`, which must be given by name.
    */
   readonly permissions:
     | readonly {

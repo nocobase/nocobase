@@ -10,6 +10,7 @@ import {
 import { Hono } from 'hono';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -29,6 +30,7 @@ const agentsDeleteVariable: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).settings('agents.agents', 'manage'),
       scopeOf(true, true),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Delete a variable',
         operationId: 'agentsDeleteVariable',

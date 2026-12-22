@@ -91,24 +91,9 @@ export const BUSINESS_KEYS: readonly {
 );
 
 /**
- * No credential holds these: scoped API keys and agents are refused them, so deleting and administering documents stay
- * with people.
+ * How much harm an action can do: the permission editor marks it and never turns it on by itself. A key or an agent that
+ * follows its person never takes a `high` one; it must be given by name.
  */
-export const HUMAN_ONLY_KEYS: readonly string[] = [
-  'approvalFlows.flows/delete',
-  'approvalFlows.documents/manage',
-];
-
-/**
- * Agents may take these but a scoped API key may not. An agent's routes keep activation, the enable switch and imports
- * with people (`identities: ['person']`); a scoped key has no such limit, so it never holds `manage`.
- */
-export const KEY_EXCLUDED_KEYS: readonly string[] = [
-  'approvalFlows.flows/manage',
-  'approvalFlows.flows/configure',
-];
-
-/** How much harm an action can do: the role editor marks it and never turns it on by itself. */
 export const ACTION_RISKS: Readonly<
   Partial<Record<string, 'sensitive' | 'high'>>
 > = {
@@ -192,7 +177,7 @@ export function businessText(
 /** A business action's title (`access.businesses.flows.actions.view.title`). */
 export function actionText(
   key: string,
-  part: 'title' | 'humanOnly' | 'description',
+  part: 'title' | 'description',
   namespace: string = ACCESS_NAMESPACE,
 ): { readonly key: string; readonly ns: string } {
   const [business = '', action = ''] = key.split('/');

@@ -10,6 +10,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -29,6 +30,7 @@ const agentsDeleteSkill: AppApiRouteContribution<AppPluginApplication> =
       agentsGuards(container).personOrScopedKey,
       can('agents.skills', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Delete a skill',
         operationId: 'agentsDeleteSkill',

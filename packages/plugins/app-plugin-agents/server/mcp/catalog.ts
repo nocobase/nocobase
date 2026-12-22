@@ -1,8 +1,8 @@
 /**
  * What the MCP Server can offer: the application's command-line commands (`CliService.commandsOf`) a person may run,
  * grouped into modules by their first word (`issue:comment:add` is in `issue`), each with the input schema of the
- * operation it calls. A command that needs a local file, answers a download, is offered to runs only or performs an
- * action no credential may hold (`humanOnly`) is never an MCP action.
+ * operation it calls. A command that needs a local file, answers a download or is offered to runs only is never an MCP
+ * action; whether the caller may perform the rest is its key's permissions to decide.
  */
 import type { ApiDocument, CliCommand } from '@nocobase/app-server/router';
 
@@ -136,15 +136,10 @@ export function acceptsApiKey(
 /** Whether `command` can run over MCP at all, whoever calls. */
 export function isMcpEligible(
   command: CliCommand,
-  humanOnly: (action: string) => boolean,
   security?: SecurityRequirements,
 ): boolean {
   if (!command.identities.includes('person')) return false;
   if (!acceptsApiKey(security)) return false;
-  if (command.action && humanOnly(command.action)) return false;
-  // Offered to holders of any of these actions: when no credential may hold any of them, no API key may run it.
-  if (command.requiresAny?.length && command.requiresAny.every(humanOnly))
-    return false;
   if (command.output.kind === 'download') return false;
   if (command.body?.media === 'multipart/form-data') return false;
   // A required local file (an upload, a ticket's file, changed files) cannot travel as JSON.
@@ -178,7 +173,6 @@ interface DocumentTag {
 export function buildCatalog(
   document: ApiDocument,
   commands: readonly CliCommand[],
-  humanOnly: (action: string) => boolean,
 ): McpCatalog {
   const actions = new Map<string, McpAction>();
   const tagsOf = new Map<string, Map<string, number>>();
@@ -188,13 +182,7 @@ export function buildCatalog(
   for (const command of commands) {
     const operation = operationOf(document, command) as
       { security?: SecurityRequirements; tags?: string[] } | undefined;
-    if (
-      !isMcpEligible(
-        command,
-        humanOnly,
-        operation?.security ?? documentSecurity,
-      )
-    )
+    if (!isMcpEligible(command, operation?.security ?? documentSecurity))
       continue;
     const [module = command.id] = command.id.split(':');
     const readOnly = isReadOnlyCommand(command);

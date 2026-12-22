@@ -61,8 +61,6 @@ export interface McpServiceOptions {
   readonly callerOf: (
     identity: CallerIdentity,
   ) => Promise<CliCaller | undefined>;
-  /** Whether no credential may hold `action`. */
-  readonly humanOnly: (action: string) => boolean;
   /** Sends a request to the application's own router; the path is below its base path. */
   readonly dispatch: (request: Request) => Promise<Response>;
   /** The application's base path, such as `/main`, or `''`. */
@@ -276,11 +274,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
     const document = await options.document();
     let built = catalogs.get(document);
     if (!built) {
-      built = buildCatalog(
-        document,
-        options.commandsOf(document),
-        options.humanOnly,
-      );
+      built = buildCatalog(document, options.commandsOf(document));
       catalogs.set(document, built);
     }
     return built;

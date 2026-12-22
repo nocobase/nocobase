@@ -6,6 +6,7 @@ import { actionAccess } from '@nocobase/authorization/core/access';
  */
 import {
   isServiceAccount,
+  type IssuedCredential,
   type Auth,
   type AuthSession,
 } from '@nocobase/app-plugin-authentication/server';
@@ -152,7 +153,7 @@ export interface LegacyUpgradeSummary {
 const UPGRADE_BATCH_SIZE = 200;
 const MAX_REPORTED_FAILURES = 10;
 
-/** The built-in template: every action that only reads, of what the caller holds. */
+/** The built-in template: every action that only reads, of what the caller holds, except those that carry a risk. */
 export const READ_ONLY_TEMPLATE_ID = 'read-only';
 
 const READ_ONLY_ACTIONS = new Set(['access', 'read', 'view']);
@@ -265,6 +266,84 @@ function pinnedAction(
     ceiling.scopes.get(scopeActionKey(resource, action)),
   );
   return policy ? { action, policy } : { action };
+}
+
+/** The refusal of a key that could do more than the credential asking for it. */
+const exceedsCredential = (): ApiKeyRequestError =>
+  new ApiKeyRequestError(
+    403,
+    'KEY_SCOPE_EXCEEDS_YOURS',
+    'The credential of this request may only make, or renew, a key that can do no more than itself.',
+  );
+
+/** `own` narrowed to a credential's scope: its actions, each at the record scopes both reach. */
+function withinCredential(own: Ceiling, scope: KeyScope): Ceiling {
+  const held = new Map<string, ReadonlySet<string>>();
+  const scopes = new Map<string, ReadonlyMap<string, HeldScope>>();
+  for (const { resource, actions } of scope.permissions ?? []) {
+    held.set(
+      resourceKey(resource),
+      new Set(actions.filter((action) => holds(own, resource, action))),
+    );
+    for (const action of actions) {
+      const key = scopeActionKey(resource, action);
+      const outer = own.scopes.get(key);
+      const limits: unknown = scope.policy?.(resource, action)?.scopes;
+      const names = new Set([
+        ...(outer?.keys() ?? []),
+        ...(isRecord(limits) ? Object.keys(limits) : []),
+      ]);
+      if (names.size === 0) continue;
+      scopes.set(
+        key,
+        new Map(
+          [...names].map((name): [string, HeldScope] => {
+            const inherited = outer?.get(name);
+            if (!isRecord(limits) || !(name in limits))
+              return [name, inherited!];
+            const raw = limits[name];
+            const selection = normalizedSelection(raw);
+            if (reachesEveryRecord(selection))
+              return [
+                name,
+                inherited ?? {
+                  unbounded: raw,
+                  values: [{ raw, selection }],
+                  keys: new Set([ALL_RECORDS]),
+                },
+              ];
+            // Records chosen one by one are checked against what the holder reaches when they are given on.
+            const reached =
+              selection !== undefined &&
+              (!inherited ||
+                chosenRecords(raw) !== undefined ||
+                withinHeld(raw, inherited));
+            return [
+              name,
+              {
+                unbounded: undefined,
+                values: reached ? [{ raw, selection }] : [],
+                keys: new Set(
+                  reached &&
+                    isRecord(selection) &&
+                    selection.type === 'recordAccess' &&
+                    typeof selection.key === 'string'
+                    ? [selection.key]
+                    : [],
+                ),
+              },
+            ];
+          }),
+        ),
+      );
+    }
+  }
+  return {
+    ...(own.denied ? { denied: own.denied } : {}),
+    unrestricted: false,
+    held,
+    scopes,
+  };
 }
 
 /** The slice of a Permission Sets API this service reads, when the application has one. */
@@ -492,10 +571,15 @@ export class ScopedApiKeys {
   }
 
   /** What the editor offers for keys of `userId`, with what that user holds today. */
-  async scopeOptions(userId: string): Promise<KeyScopeOptions> {
+  async scopeOptions(
+    userId: string,
+    identity?: AuthorizationIdentity,
+  ): Promise<KeyScopeOptions> {
     const rules = await this.rules();
     const authz = this.options.authorization?.();
-    const context = authz ? authz.for(await this.identityOf(userId)) : null;
+    const context = authz
+      ? authz.for(identity ?? (await this.identityOf(userId)))
+      : null;
     const groups = await Promise.all(
       this.options.scopes.groups.list().map(async (group) => {
         const levels = KEY_SCOPE_LEVELS.filter(
@@ -621,7 +705,9 @@ export class ScopedApiKeys {
       scope = this.options.scopes.validate(body.scope);
       await this.checkObjects(scope, identity);
       permissions = this.fromLegacy(scope).permissions;
-    }
+      if (identity.keyScope)
+        permissions = await this.checkPermissions(permissions, identity);
+    } else if (identity.keyScope) throw exceedsCredential();
     const expiresInDays = this.expiryOf(
       body.expiresInDays,
       scope !== null ? (await this.rules()).personalMaxDays : null,
@@ -815,9 +901,99 @@ export class ScopedApiKeys {
         );
       objects[business] = ids;
     }
+    // A credential limited to some records gives no more of them, and one left out takes the credential's own.
+    if (identity.keyScope)
+      for (const business of new Set([
+        ...this.objectSources(),
+        ...Object.keys(objects),
+        ...grants.map((grant) => grant.resource.id),
+      ])) {
+        const own = identity.keyScope.objects(business);
+        if (own === 'all') continue;
+        const chosen = objects[business];
+        if (chosen?.some((id) => !own.includes(id))) throw exceedsCredential();
+        if (
+          chosen === undefined &&
+          grants.some((grant) => grant.resource.id === business)
+        )
+          objects[business] = own;
+      }
     return {
       grants,
       ...(Object.keys(objects).length > 0 ? { objects } : {}),
+    };
+  }
+
+  /**
+   * Refuses with 403 `KEY_SCOPE_EXCEEDS_YOURS` when `identity` is a credential and `permissions` reach past what it may
+   * give a key; a person is not bounded here.
+   */
+  async requireWithin(
+    identity: AuthorizationIdentity,
+    permissions: KeyPermissions | null,
+  ): Promise<void> {
+    if (!identity.keyScope) return;
+    if (!permissions) throw exceedsCredential();
+    if (permissions.grants.length === 0) return;
+    let allowed: KeyPermissions;
+    try {
+      allowed = await this.checkPermissions(permissions, identity);
+    } catch (error) {
+      if (
+        error instanceof ApiKeyScopeError ||
+        error instanceof ApiKeyRequestError
+      )
+        throw exceedsCredential();
+      throw error;
+    }
+    // Checking pins a limit the permissions leave out to the credential's own: they reach past it then.
+    const limits = (input: KeyPermissions) =>
+      new Set([
+        ...Object.keys(input.objects ?? {}).map((id) => `objects:${id}`),
+        ...input.grants.flatMap((grant) =>
+          grant.actions.flatMap(({ action, policy }) =>
+            isRecord(policy?.scopes)
+              ? Object.keys(policy.scopes).map((scope) =>
+                  JSON.stringify([resourceKey(grant.resource), action, scope]),
+                )
+              : [],
+          ),
+        ),
+      ]);
+    const stated = limits(
+      normalizeKeyPermissions(this.options.authorization!()!, permissions),
+    );
+    if ([...limits(allowed)].some((limit) => !stated.has(limit)))
+      throw exceedsCredential();
+  }
+
+  /**
+   * The identity of a request made with a credential another plugin issued, such as an agent's: its user, bounded by the
+   * actions the credential was given. Refuses one that does not say what it was given.
+   */
+  async issuedIdentity(
+    identity: AuthorizationIdentity,
+    credential: Pick<IssuedCredential, 'id' | 'actions'>,
+  ): Promise<AuthorizationIdentity> {
+    const actions = await credential.actions?.();
+    if (!actions) throw exceedsCredential();
+    const byResource = new Map<string, { action: string }[]>();
+    for (const key of actions) {
+      const at = key.lastIndexOf('/');
+      const id = key.slice(0, at);
+      byResource.set(id, [
+        ...(byResource.get(id) ?? []),
+        { action: key.slice(at + 1) },
+      ]);
+    }
+    return {
+      ...identity,
+      keyScope: this.options.scopes.compilePermissions(credential.id, {
+        grants: [...byResource].map(([id, granted]) => ({
+          resource: { type: 'resource', id },
+          actions: granted,
+        })),
+      }),
     };
   }
 
@@ -1228,10 +1404,17 @@ export class ScopedApiKeys {
 
   /**
    * Gives a key a new secret in place: the same key — id, name, description, scope and owner — with a new value, and
-   * an expiry renewed for the lifetime it had. The old value stops at once.
+   * an expiry renewed for the lifetime it had. The old value stops at once. `identity` is whoever asks: the new value is
+   * shown to them, so a credential rotates only a key that may do no more than itself (`requireWithin`).
    */
-  async rotate(userId: string, keyId: string): Promise<CreatedApiKey> {
+  async rotate(
+    userId: string,
+    keyId: string,
+    identity?: AuthorizationIdentity,
+  ): Promise<CreatedApiKey> {
     const row = await this.requireRow(userId, keyId);
+    if (identity)
+      await this.requireWithin(identity, this.viewOf(row).permissions ?? null);
     const scoped = decodeKeyPermissions(row.permissions) !== null;
     if (!scoped) await this.requireSameAsMeAllowed(userId);
     const created = parseDate(row.createdAt);
@@ -1683,8 +1866,14 @@ export class ScopedApiKeys {
     );
   }
 
-  /** What `identity` holds today, by its own grants: never a credential's scope. */
+  /** What `identity` holds today, by its own grants and, for a request made with a credential, by its scope as well. */
   private async ceiling(identity: AuthorizationIdentity): Promise<Ceiling> {
+    const own = await this.ownCeiling(identity);
+    return identity.keyScope ? withinCredential(own, identity.keyScope) : own;
+  }
+
+  /** What `identity` holds today by its own grants: never a credential's scope. */
+  private async ownCeiling(identity: AuthorizationIdentity): Promise<Ceiling> {
     const authz = this.options.authorization?.();
     if (!authz)
       return { unrestricted: false, held: new Map(), scopes: new Map() };
@@ -1883,6 +2072,7 @@ export class ScopedApiKeys {
           (action) =>
             READ_ONLY_ACTIONS.has(action.action.split('.')[0]) &&
             action.humanOnly === null &&
+            action.risk === null &&
             holds(ceiling, entry.resource, action.action),
         );
         if (actions.length > 0)
@@ -1905,7 +2095,8 @@ export class ScopedApiKeys {
         const actions = [...held].filter(
           (action) =>
             READ_ONLY_ACTIONS.has(action.split('.')[0]) &&
-            authz?.humanOnly({ type, id }, action) === undefined,
+            authz?.humanOnly({ type, id }, action) === undefined &&
+            authz?.risk({ type, id }, action) === undefined,
         );
         if (actions.length > 0)
           grants.push({

@@ -515,10 +515,9 @@ describe('agents API document', () => {
     expect(
       operation('PATCH', '/api/agents/runs/current/conversation').security,
     ).toEqual([{ runToken: [] }]);
-    // People's routes inherit the document's session and API key requirement, minting a download token too.
     expect(
       operation('POST', '/api/agents/dist/downloadTokens').security,
-    ).toBeUndefined();
+    ).toContainEqual({ runToken: [] });
     expect(
       operation('GET', '/api/settings/agents/runs').security,
     ).toContainEqual({ runToken: [] });
@@ -549,7 +548,6 @@ describe('agents API document', () => {
       ['GET', '/api/agents/cli/info'],
       ['GET', '/api/agents/dist/manifest'],
       ['GET', '/api/agents/dist/installScript'],
-      ['POST', '/api/agents/dist/downloadTokens'],
     ] as const)
       expect(cli(method, path)).toBe(false);
     for (const path of [

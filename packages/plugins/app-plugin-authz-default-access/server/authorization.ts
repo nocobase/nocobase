@@ -44,7 +44,6 @@ export function defaultAccess(
         title: { key: 'resourceTitle', ns: NAMESPACE },
         surface: 'settings',
         usedOn: ['settings.defaultAccess'],
-        humanOnly: { key: 'settings.ruleSessionOnly', ns: APP_NAMESPACE },
         // Ejected routes still use settings guards with the installed plugin's current ID.
         legacyAliases: [
           'authorization.default-access',
@@ -67,7 +66,11 @@ export function defaultAccess(
             delete: 'delete',
           }).map(([name, label]) => [
             name,
-            { title: { key: `options.actions.${label}`, ns: APP_NAMESPACE } },
+            {
+              title: { key: `options.actions.${label}`, ns: APP_NAMESPACE },
+              // A rule changes which records everyone it names reaches.
+              ...(name === 'view' ? {} : { risk: 'high' as const }),
+            },
           ]),
         ),
       });

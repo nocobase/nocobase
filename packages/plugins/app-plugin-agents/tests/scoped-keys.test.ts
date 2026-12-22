@@ -165,13 +165,16 @@ describe('scoped API keys', () => {
     }
   });
 
-  it('requires a sign-in for personal and human-only runtime writes even for a key acting as its owner', async () => {
+  it('requires a sign-in for personal runtimes, and takes a key for the application’s', async () => {
     const post = {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{}',
     };
-    for (const surface of ['me', 'settings']) {
+    for (const [surface, status] of [
+      ['me', 403],
+      ['settings', 201],
+    ] as const) {
       const path = `/api/${surface}/agents/runners/registrationTokens`;
       expect((await router.request(path, post)).status).toBe(201);
       expect(
@@ -181,8 +184,29 @@ describe('scoped API keys', () => {
             headers: { ...post.headers, 'x-app-key': 'k' },
           })
         ).status,
-      ).toBe(403);
+      ).toBe(status);
     }
+    // A scoped key needs the action itself.
+    for (const [path, method] of [
+      ['/api/settings/agents/runners/registrationTokens', 'POST'],
+      ['/api/agents/prices', 'PUT'],
+      ['/api/agents/dist/downloadTokens', 'POST'],
+    ]) {
+      const refused = await router.request(path, {
+        ...post,
+        method,
+        headers: { ...post.headers, ...scoped },
+      });
+      expect(refused.status).toBe(403);
+      expect(await refused.json()).not.toMatchObject({
+        error: { reason: 'SCOPED_KEY_FORBIDDEN' },
+      });
+    }
+    const minted = await router.request('/api/agents/dist/downloadTokens', {
+      ...post,
+      headers: { ...post.headers, 'x-app-key': 'k' },
+    });
+    expect(minted.status).toBe(201);
   });
 
   it('reach the command manifest, and the caller carries the key scope', async () => {

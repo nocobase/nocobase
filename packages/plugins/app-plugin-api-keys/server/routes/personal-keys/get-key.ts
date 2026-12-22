@@ -5,9 +5,9 @@ import {
   ApiKeyDetailSchema,
   ApiKeyParams,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  personalKeyGuards,
   tags,
-  signInOnly,
+  personalKeyAccess,
   keyNotFound,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
@@ -29,13 +29,13 @@ const apiKeysGetKey: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/:keyId',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeRoute({
         tags,
         summary: 'Get an API key',
         operationId: 'apiKeysGetKey',
         ...cliRoute(false),
-        description: `${signInOnly} One of the caller's keys, never its secret, with the actions it lost because the caller no longer holds them (\`lapsed\`).`,
+        description: `${personalKeyAccess} One of the caller's keys, never its secret, with the actions it lost because the caller no longer holds them (\`lapsed\`).`,
         responses: {
           200: dataResponse(ApiKeyDetailSchema),
           ...apiErrorResponses,

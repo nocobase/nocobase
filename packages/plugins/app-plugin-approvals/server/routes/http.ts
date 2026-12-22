@@ -36,7 +36,6 @@ import { APPROVAL_TIME_ZONE_HEADER } from '../../shared/definition/field-model.j
 import { PACKAGE_NAME } from '../../shared/names.js';
 
 import {
-  KEY_EXCLUDED_KEYS,
   businessResource,
   type Business,
   type BusinessKey,
@@ -164,10 +163,8 @@ export async function holds(
   const authz = context.get('authz');
   if (!authz) return false;
   const runActions = context.get('approvalRunActions');
-  const scopedKey = authz.identity.keyScope !== undefined;
   for (const key of keys) {
     if (runActions && !runActions.has(key)) return false;
-    if (scopedKey && KEY_EXCLUDED_KEYS.includes(key)) return false;
     const [business = '', action = ''] = key.split('/');
     if (
       !(await authz.can({

@@ -6,10 +6,10 @@ import {
   ScopeRecordsMeta,
   ScopeRecordsQuery,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  personalKeyGuards,
   identity,
   tags,
-  signInOnly,
+  personalKeyAccess,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import {
@@ -29,13 +29,13 @@ const apiKeysListScopeRecords: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/scopeRecords',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeRoute({
         tags,
         summary: 'List the records a key’s data scope may be limited to',
         operationId: 'apiKeysListScopeRecords',
         ...cliRoute(false),
-        description: `${signInOnly} The records the caller can see through a composite action's data scope, which a key's permissions may limit that scope to (\`{ type: 'records', ids }\`); filtered by \`q\` (in the id or title) or repeated \`id\` and paged (\`page\`, 50 a page; \`meta.hasMore\`) by the database.`,
+        description: `${personalKeyAccess} The records the caller can see through a composite action's data scope, which a key's permissions may limit that scope to (\`{ type: 'records', ids }\`); filtered by \`q\` (in the id or title) or repeated \`id\` and paged (\`page\`, 50 a page; \`meta.hasMore\`) by the database.`,
         responses: {
           200: listResponse(KeyScopeObjectSchema, ScopeRecordsMeta),
           ...apiErrorResponses,

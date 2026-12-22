@@ -4,10 +4,10 @@ import {
   scopedApiKeysToken,
   GrantablePermissionsSchema,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  personalKeyGuards,
   identity,
   tags,
-  signInOnly,
+  personalKeyAccess,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
@@ -27,13 +27,13 @@ const apiKeysListGrantable: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/grantable',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeRoute({
         tags,
         summary: 'List what I may give a key',
         operationId: 'apiKeysListGrantable',
         ...cliRoute(false),
-        description: `${signInOnly} The actions the caller holds today, those no key may hold marked with the reason, and the templates resolved to what the caller holds.`,
+        description: `${personalKeyAccess} The actions the caller holds today, those no key may hold marked with the reason, and the templates resolved to what the caller holds.`,
         responses: {
           200: dataResponse(GrantablePermissionsSchema),
           ...apiErrorResponses,

@@ -6,11 +6,12 @@ import {
   CreateApiKeyInput,
   CreatedApiKeySchema,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  keyManagementSecurity,
+  personalKeyGuards,
   identity,
   mayCreate,
   tags,
-  signInOnly,
+  personalKeyAccess,
   userId,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
@@ -33,7 +34,7 @@ const apiKeysCreateKey: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).post(
       '/apiKeys',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeAudit({
         operationName: auditOperationName('createPersonalKey'),
         resource: 'apikey',
@@ -46,10 +47,12 @@ const apiKeysCreateKey: AppApiRouteContribution<AppPluginApplication> =
       }),
       mayCreate(keys),
       describeRoute({
+        security: keyManagementSecurity,
         tags,
         summary: 'Create an API key',
         operationId: 'apiKeysCreateKey',
         ...cliRoute({
+          identities: ['person'],
           command: 'api-key create',
           examples: [
             'api-key create --name ci --expires-in-days 90',
@@ -57,7 +60,7 @@ const apiKeysCreateKey: AppApiRouteContribution<AppPluginApplication> =
           ],
           bodyFile: 'file',
         }),
-        description: `${signInOnly} The secret is in this response only. \`permissions: null\` (or the deprecated \`scope: null\`) makes a key that acts as the caller in full.`,
+        description: `${personalKeyAccess} The secret is in this response only. \`permissions: null\` (or the deprecated \`scope: null\`) makes a key that acts as the caller in full.`,
         responses: {
           201: dataResponse(CreatedApiKeySchema, 'The created key.'),
           ...apiErrorResponses,

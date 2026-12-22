@@ -29,6 +29,8 @@ function catalog(received: AccessConstraint[][]): AuthorizationPlugin {
         actions: [
           'read',
           { name: 'manage', humanOnly: 'Manages people', risk: 'high' },
+          { name: 'purge', risk: 'high' },
+          { name: 'export', risk: 'sensitive' },
         ],
       });
       authz.resourceTypes.add({
@@ -178,6 +180,40 @@ describe('actions a person only may take', () => {
         .for({ principal: alice, keyScope: scoped })
         .can({ ...accountsManage, action: 'read' }),
     ).resolves.toBe(true);
+  });
+
+  it('denies a high-risk action to a credential that follows its holder, unless given by name', async () => {
+    const actions = ['read', 'export', 'purge'];
+    const { authorization } = setup([
+      {
+        resource: accountsManage.resource,
+        actions: actions.map((action) => ({ action })),
+      },
+    ]);
+    const follows = authorization.for({
+      principal: alice,
+      keyScope: unbounded,
+    });
+    const purge = { ...accountsManage, action: 'purge' };
+    expect(await follows.authorize(purge)).toMatchObject({
+      effect: 'deny',
+      reasons: [{ code: 'KEY_HIGH_RISK' }],
+    });
+    await expect(
+      follows.can({ ...accountsManage, action: 'export' }),
+    ).resolves.toBe(true);
+    expect((await follows.snapshot()).permissions).toEqual([
+      { resource: accountsManage.resource, actions: ['export', 'read'] },
+    ]);
+    const given = authorization.for({
+      principal: alice,
+      keyScope: {
+        ...unbounded,
+        permissions: [{ resource: purge.resource, actions: ['purge'] }],
+      },
+    });
+    await expect(given.can(purge)).resolves.toBe(true);
+    expect(authorization.risk(purge.resource, 'purge')).toBe('high');
   });
 
   it('leaves human-only actions out of a credential snapshot', async () => {

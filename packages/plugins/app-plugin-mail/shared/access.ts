@@ -79,7 +79,7 @@ export const MAIL_RESOURCES: readonly ResourceDefinition[] = [
       read: { title: text('settings.actions.read') },
       manage: {
         title: text('settings.actions.manage'),
-        humanOnly: text('settings.sessionRequired'),
+        risk: 'sensitive',
       },
     },
   },
@@ -91,8 +91,7 @@ export const MAIL_RESOURCES: readonly ResourceDefinition[] = [
     actions: {
       manage: {
         title: text('configuration.actions.manage'),
-        risk: 'sensitive',
-        humanOnly: text('configuration.sessionRequired'),
+        risk: 'high',
       },
     },
   },

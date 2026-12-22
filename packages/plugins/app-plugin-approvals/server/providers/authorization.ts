@@ -17,7 +17,6 @@ import {
   BUSINESS_ACTIONS,
   BUSINESS_KEYS,
   DESCRIBED_KEYS,
-  HUMAN_ONLY_KEYS,
   IMPLIED_KEYS,
   RESOURCE_TYPE,
   RETAINED_PRO_ACTIONS,
@@ -46,9 +45,6 @@ function communityActionsFor(business: Business): ApprovalAccessActionSpec[] {
               implied.slice(implied.indexOf('/') + 1),
             ),
           }
-        : {}),
-      ...(HUMAN_ONLY_KEYS.includes(key)
-        ? { humanOnly: actionText(key, 'humanOnly') }
         : {}),
       ...(ACTION_RISKS[key] ? { risk: ACTION_RISKS[key] } : {}),
     }),

@@ -12,6 +12,7 @@ import {
 } from '@nocobase/app-server/router';
 
 import {
+  personOrRunSecurity,
   errorHandler,
   adminRoutes,
   agentsGuards,
@@ -30,9 +31,10 @@ const agentsUpdateAgent: AppApiRouteContribution<AppPluginApplication> =
 
     return new Hono().onError(errorHandler).patch(
       '/agents/:agentId',
-      agentsGuards(container).person,
+      agentsGuards(container).personOrScopedKey,
       can('agents.agents', 'manage'),
       describeRoute({
+        security: personOrRunSecurity,
         tags,
         summary: 'Update an agent',
         operationId: 'agentsUpdateAgent',

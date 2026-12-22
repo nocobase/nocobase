@@ -1,8 +1,8 @@
 /**
  * How a key's stored permissions become the `KeyScope` the authorization core enforces, and the deprecated format-`1`
  * registry: the permission groups and presets an application assembles from its plugins and how each `AccessRef` maps
- * to an authorization resource and action. Plugins now declare templates, record sources and human-only actions with
- * the authorization plugin (`authz.credentials`, `humanOnly`); groups still registered here keep working and convert
+ * to an authorization resource and action. Plugins now declare templates, record sources and the risk of actions with
+ * the authorization plugin (`authz.credentials`, `risk`); groups still registered here keep working and convert
  * to format `2`.
  */
 import type {
@@ -115,7 +115,7 @@ export interface ApiKeyScopes {
   validate(input: unknown): KeyScopeInput;
   /** The `KeyScope` of a stored scope. Groups no longer registered grant nothing, so a removed group only narrows. */
   compile(keyId: string, scope: KeyScopeInput): KeyScope;
-  /** A key following its owner's permissions, except for actions that require an explicit grant. */
+  /** A key following its owner's permissions, except for high-risk actions and reading the user directory. */
   unbounded(keyId: string): KeyScope;
   /**
    * A format-`1` scope as format-`2` permissions, exactly what `compile` enforces today; `complete` is false when it
@@ -152,7 +152,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function createApiKeyScopes(): ApiKeyScopes {
+export function createApiKeyScopes(
+  /**
+   * Whether an action is high-risk, which a key following its holder never takes. The authorization core refuses it as
+   * well; a scope that says so is right wherever it is read.
+   */
+  highRisk: (resource: ResourceRef, action: string) => boolean = () => false,
+): ApiKeyScopes {
   const groups = new Map<
     string,
     { group: KeyScopeGroupDeclaration; objects?: KeyScopeObjectSource }
@@ -396,7 +402,8 @@ export function createApiKeyScopes(): ApiKeyScopes {
             resource.type === 'resource' &&
             resource.id === 'users' &&
             action === 'view'
-          ),
+          ) &&
+          !highRisk(resource, action),
         objects: () => 'all',
         permissions: null,
       };

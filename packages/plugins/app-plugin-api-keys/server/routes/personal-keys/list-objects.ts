@@ -7,10 +7,10 @@ import {
   ObjectSourceParams,
   ScopeObjectsQuery,
   handleApiKeysRouteError,
-  keyRouteGuards,
+  personalKeyGuards,
   identity,
   tags,
-  signInOnly,
+  personalKeyAccess,
 } from '@nocobase/app-plugin-api-keys/server/route-kit';
 import { authenticationToken } from '@nocobase/app-plugin-authentication/server';
 import {
@@ -31,13 +31,13 @@ const apiKeysListObjects: AppApiRouteContribution<AppPluginApplication> =
     const keys = container.resolve(scopedApiKeysToken);
     return router.onError(handleApiKeysRouteError).get(
       '/apiKeys/objects/:business',
-      keyRouteGuards(container),
+      personalKeyGuards(container),
       describeRoute({
         tags,
         summary: 'List the records a key may be limited to',
         operationId: 'apiKeysListObjects',
         ...cliRoute(false),
-        description: `${signInOnly} The records of a business a key's permissions may be limited to (\`permissions.objects\`), bounded by what the caller can see and narrowed by \`q\` or repeated \`id\`; not paged.`,
+        description: `${personalKeyAccess} The records of a business a key's permissions may be limited to (\`permissions.objects\`), bounded by what the caller can see and narrowed by \`q\` or repeated \`id\`; not paged.`,
         responses: {
           200: listResponse(KeyScopeObjectSchema, ApiKeysListMeta),
           ...apiErrorResponses,
