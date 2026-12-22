@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactElement } from 'react';
 
 import { useTableViewsWith, type TableViewStore } from '../../client/index.js';
 
+import type { TableSource } from '../../shared/table-views.js';
 import { DataTable, DataTableColumnHeader } from './data-table.js';
 import {
   deviceColumns,
@@ -27,11 +28,13 @@ const tableColumns: ColumnDef<Device>[] = deviceColumns.map((spec) => ({
 
 export function DevicesTable({
   store,
+  source = deviceSource,
 }: {
   readonly store: TableViewStore;
+  readonly source?: TableSource;
 }): ReactElement {
   const { request, tableProps } = useTableViewsWith(store, {
-    source: deviceSource,
+    source,
     columns: deviceColumns,
     defaultSort: [{ id: 'code', desc: false }],
     defaultPageSize: 10,

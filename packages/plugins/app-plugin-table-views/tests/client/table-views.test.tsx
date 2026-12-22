@@ -6,6 +6,7 @@ import {
 import type { ColumnDef } from '@tanstack/react-table';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TABLE_VIEWS_NS, reconcileConfig } from '../../client/index.js';
@@ -301,6 +302,82 @@ describe('table settings', () => {
     // Opening the drawer again does not repeat the last result.
     await openSettings(user);
     expect(screen.getByText('Saved')).toBe(saved);
+  });
+
+  it.each([
+    ['leaves the table for another', true],
+    ['switches the same view to another table', false],
+  ])(
+    'removes the Retry of a failed save when the person %s',
+    async (_name, remount) => {
+      const user = userEvent.setup();
+      const backend = createTableViewsBackend();
+      const writes = vi.spyOn(backend.store, 'saveSettings');
+      const other = { ...deviceSource, key: 'fixture.other' };
+      function Tables() {
+        const [table, setTable] = useState(deviceSource);
+        return (
+          <>
+            <button type='button' onClick={() => setTable(other)}>
+              Other table
+            </button>
+            <DevicesTable
+              key={remount ? table.key : 'table'}
+              store={backend.store}
+              source={table}
+            />
+          </>
+        );
+      }
+      const { toasts } = await renderWithApp(<Tables />, {
+        namespace,
+        namespaces,
+      });
+      await screen.findByText('EQ-001');
+      const drawer = await openSettings(user);
+      backend.loseNextResponses(1);
+      await user.click(
+        within(drawer).getByRole('checkbox', { name: 'Show Price' }),
+      );
+      const retry = await retryButton();
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(drawer).not.toBeInTheDocument());
+      expect(retry).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Other table' }));
+      await waitFor(() => expect(toasts()).toEqual([]));
+      // Not even a click that was already on its way sends the old table's settings.
+      retry.click();
+      const next = await openSettings(user);
+      await user.click(
+        within(next).getByRole('checkbox', { name: 'Show Status' }),
+      );
+      expect(await screen.findByText('Saved')).toBeVisible();
+      expect(writes.mock.calls.map(([table]) => table)).toEqual([
+        deviceSource.key,
+        other.key,
+      ]);
+    },
+  );
+
+  it('keeps the application’s toasts above the drawer’s footer while it is open', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(90);
+    const user = userEvent.setup();
+    const view = await render(createTableViewsBackend());
+    const viewport = document.createElement('div');
+    viewport.dataset.slot = 'toast-viewport';
+    view.container.append(viewport);
+    const drawer = await openSettings(user);
+    // The footer's height and a gap of 1rem.
+    expect(getComputedStyle(viewport).bottom).toBe('106px');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(drawer).not.toBeInTheDocument());
+    // jsdom keeps the computed style of a removed rule, so look for the rule itself.
+    expect(
+      [...document.querySelectorAll('style')].filter((style) =>
+        style.textContent.includes('toast-viewport'),
+      ),
+    ).toEqual([]);
   });
 
   it('keeps a change made after "Saved" when the table is left at once', async () => {

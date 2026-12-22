@@ -1,4 +1,3 @@
-import { errorToastOptions, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
@@ -10,6 +9,7 @@ import {
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -263,7 +263,7 @@ function Handle({
  * Table settings: a drawer from the right on desktop (a full-screen panel on a phone) with four tabs — columns, sort,
  * default conditions and display. Every change applies to the table at once and is saved for this person alone.
  * The footer restores the default; someone with the publish permission can also make these settings everyone's
- * default, or restore the table's own. The result of a save is a toast, also when the drawer has been closed by then.
+ * default, or restore the table's own. The result of a save is a toast (`useSaveToast`).
  */
 export function TableViewSettings<TData>({
   views,
@@ -273,7 +273,6 @@ export function TableViewSettings<TData>({
   readonly phone: boolean;
 }): ReactElement {
   const { t } = useTranslation(TABLE_VIEWS_NS);
-  useSaveToast(views);
   return (
     <Sheet
       open={views.settingsOpen}
@@ -305,37 +304,29 @@ export function TableViewSettings<TData>({
   );
 }
 
-const SAVE_TOAST_ID = 'table-settings-save';
-
-/** Reports each finished save in one toast, which the next result replaces; a failed one offers to retry. */
-function useSaveToast<TData>(views: TableViewsController<TData>): void {
-  const { t } = useTranslation(TABLE_VIEWS_NS);
-  const toaster = useToaster();
-  const { saveState, saveError, retrySave } = views;
-  // The state last reported, so that a new `t` (another language) does not repeat the toast.
-  const reported = useRef(saveState);
-  useEffect(() => {
-    if (reported.current === saveState) return;
-    reported.current = saveState;
-    if (saveState === 'saving') return;
-    // Also when the settings were reset ("idle"): there is nothing left to retry.
-    toaster.close(SAVE_TOAST_ID);
-    if (saveState === 'saved') {
-      toaster.show({
-        id: SAVE_TOAST_ID,
-        type: 'success',
-        title: t('tableViews.drawer.saved'),
-      });
-    } else if (saveState === 'failed') {
-      toaster.show({
-        ...errorToastOptions(saveError),
-        id: SAVE_TOAST_ID,
-        type: 'error',
-        title: viewErrorMessage(saveError, t),
-        action: { label: t('tableViews.retry'), onClick: retrySave },
-      });
-    }
-  }, [saveState, saveError, retrySave, t, toaster]);
+/**
+ * Keeps the application's toasts above the drawer's footer while the drawer is open, so that a save's toast never
+ * covers the footer's buttons. The application shows toasts in the same corner and marks their container with
+ * `data-slot='toast-viewport'`; one without that mark shows them where it always does.
+ */
+function ToastsAboveFooter({
+  footer,
+}: {
+  readonly footer: HTMLElement | null;
+}): ReactElement | null {
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    if (!footer) return;
+    const measure = () => setHeight(footer.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, [footer]);
+  return height ? (
+    <style>{`body [data-slot='toast-viewport']{bottom:calc(${height}px + 1rem)}`}</style>
+  ) : null;
 }
 
 function SettingsBody<TData>({
@@ -1008,6 +999,7 @@ function SettingsFooter<TData>({
   const [confirm, setConfirm] = useState<'publish' | 'restore'>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [footer, setFooter] = useState<HTMLElement | null>(null);
   const run = async (action: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -1023,6 +1015,7 @@ function SettingsFooter<TData>({
   };
   return (
     <SheetFooter
+      ref={setFooter}
       className={cn(
         'gap-2 border-t',
         phone
@@ -1030,6 +1023,7 @@ function SettingsFooter<TData>({
           : 'flex-row flex-wrap items-center',
       )}
     >
+      <ToastsAboveFooter footer={footer} />
       {error && !confirm ? (
         <p role='alert' className='w-full text-xs text-destructive'>
           {viewErrorMessage(error, t)}

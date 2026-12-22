@@ -23,6 +23,7 @@ import { useSearchParams } from 'react-router';
 
 import { toCsv } from '../../lib/csv.js';
 import { TABLE_VIEWS_NS } from '../../locales/namespace.js';
+import { useSaveToast } from './save-toast.js';
 import { TableSettingsToolbar } from './toolbar.js';
 
 import {
@@ -630,7 +631,15 @@ export function useTableViewsWith<TData>(
     },
     [],
   );
+  // A failed save belongs to its table: once this one is left or replaced by another, nothing may send it again.
+  useEffect(
+    () => () => {
+      failed.current = undefined;
+    },
+    [source.key],
+  );
   const retrySave = useCallback(() => void flushRef.current(), []);
+  useSaveToast({ table: source.key, saveState, saveError, retrySave });
 
   const setDraft = useCallback(
     (config: TableViewConfig) => {
