@@ -657,13 +657,14 @@ async function fillNewUser(
 ) {
   await user.type(await screen.findByRole('textbox', { name: 'Name' }), '张三');
   await user.type(screen.getByRole('textbox', { name: 'Username' }), username);
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email' }),
-    'zhang@example.test',
-  );
-  await user.type(
+  fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    target: { value: 'zhang@example.test' },
+  });
+  fireEvent.change(
     screen.getByLabelText(enUS.management.password, { exact: false }),
-    'long-enough-password',
+    {
+      target: { value: 'long-enough-password' },
+    },
   );
 }
 
