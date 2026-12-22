@@ -184,6 +184,10 @@ The tables give the dictionary form. Inflect and capitalise it as the sentence r
 | Run (one execution)       | 运行     | 実行               | 실행        | запуск               |
 | Run now                   | 立即执行 | 今すぐ実行         | 지금 실행   | запустить сейчас     |
 | Knowledge base            | 知识库   | ナレッジベース     | 지식 베이스 | база знаний          |
+| Coding tool               | 编码工具 | コーディングツール | 코딩 도구   | инструмент разработки |
+| Reasoning effort          | 推理强度 | 推論レベル         | 추론 수준   | уровень рассуждений  |
+| Quota (of a coding tool)  | 额度     | 利用枠             | 할당량      | квота                |
+| Chat Agent, Coding Agent (kinds of agent) | Chat Agent, Coding Agent | Chat Agent, Coding Agent | Chat Agent, Coding Agent | Chat Agent, Coding Agent |
 
 **Building and running applications**
 

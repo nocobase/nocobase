@@ -1,21 +1,24 @@
-/** Every reason a run can fail with has wording in each locale, so a failed run's notice never shows a raw key. */
+/** Every reason a run fails or a request is refused with has wording in each locale, so nobody sees a raw key. */
 import { FAILURE_REASONS } from '@nocobase/agent-protocol';
 import { describe, expect, it } from 'vitest';
 
-import enUS from '../../client/locales/en-US.js';
-import zhCN from '../../client/locales/zh-CN.js';
+import { TRANSLATED_DETAILS } from '../../client/hooks/use-notify.js';
+import locales from '../../client/locales/index.js';
 
-describe('run failure wording', () => {
-  for (const [locale, resource] of [
-    ['en-US', enUS],
-    ['zh-CN', zhCN],
-  ] as const)
-    it(`names every failure reason in ${locale}`, () => {
-      const failures = resource.failures as Record<string, unknown>;
-      expect(
-        FAILURE_REASONS.filter(
-          (reason) => typeof failures[reason] !== 'string',
-        ),
-      ).toEqual([]);
-    });
+type Messages = Record<string, unknown>;
+
+describe('failure wording', () => {
+  it.each(Object.entries(locales))(
+    'names every reason in %s',
+    async (_locale, load) => {
+      const { default: resource } = (await load()) as unknown as {
+        default: { failures: Messages; errors: { details: Messages } };
+      };
+      const missing = (group: Messages, keys: Iterable<string>) =>
+        [...keys].filter((key) => typeof group[key] !== 'string');
+
+      expect(missing(resource.failures, FAILURE_REASONS)).toEqual([]);
+      expect(missing(resource.errors.details, TRANSLATED_DETAILS)).toEqual([]);
+    },
+  );
 });
