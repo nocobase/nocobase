@@ -465,7 +465,7 @@ export const AIChatBoxView: React.FC = observer(() => {
         </Header>
         <ItemsSlot model={model} />
       </Layout>
-      {runtime.chatToolModel.activeTool ? <ToolModal /> : null}
+      {runtime.chatToolModel.activeTool?.name === 'businessReportGenerator' ? <ToolModal /> : null}
     </Layout>
   );
 });

@@ -13,7 +13,8 @@ import { FlowContextProvider, type FlowModel, type FlowModelContext } from '@noc
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChatToolModel } from '../../../ai-employees/chatbox/stores/chat-tools';
 import { clearMountedChatBoxes, getMountedChatBox } from '../../../ai-employees/chatbox/stores/mounted-chat-boxes';
-import { BusinessReportCard } from '../../../ai-employees/tools/BusinessReportCard';
+import { BusinessReportCard, businessReportGeneratorTool } from '../../../ai-employees/tools';
+import { downloadTextFile } from '../../../ai-employees/tools/business-report-utils';
 import type { AIChatBoxBlockModel } from '../AIChatBoxBlockModel';
 import { AIChatBoxCoreModel } from '../AIChatBoxCoreModel';
 import { AI_CHAT_BOX_CORE_MIN_HEIGHT, AI_CHAT_BOX_CORE_MIN_WIDTH, AIChatBoxView } from '../components/AIChatBoxView';
@@ -30,6 +31,7 @@ type FlowModelRendererProps = {
 };
 
 const mocks = {
+  responseLoading: false,
   runtime: {
     mode: 'block',
     chatBoxModel: { readonly: false },
@@ -62,6 +64,7 @@ const mocks = {
 vi.mock('@nocobase/client-v2', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@nocobase/client-v2')>()),
   useApp: () => ({
+    apiClient: { auth: { getLocale: () => 'en-US' } },
     eventBus: mocks.eventBus,
   }),
 }));
@@ -115,7 +118,7 @@ vi.mock('../../../ai-employees/chatbox/hooks/useChatMessageActions', () => ({
 
 vi.mock('../../../ai-employees/chatbox/hooks/useChat', () => ({
   useChat: () => ({
-    use: { responseLoading: () => false },
+    use: { responseLoading: () => mocks.responseLoading },
     addContextItems: mocks.addContextItems,
     for: (sessionId?: string) => {
       mocks.chatFor(sessionId);
@@ -132,33 +135,37 @@ vi.mock('../../../ai-employees/chatbox/hooks/useChat', () => ({
 vi.mock('../../../repositories/hooks/useAIConfigRepository', () => ({
   useAIConfigRepository: () => ({
     getAITools: vi.fn().mockResolvedValue([]),
-    aiTools: [
-      { definition: { name: 'businessReportGenerator' }, ui: { modal: { title: 'Business analysis report' } } },
-    ],
+    aiTools: [{ definition: { name: businessReportGeneratorTool[0] }, ...businessReportGeneratorTool[1] }],
   }),
+}));
+
+vi.mock('../../../ai-employees/tools/business-report-utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../ai-employees/tools/business-report-utils')>()),
+  buildReportHtml: async () => '',
+  downloadTextFile: vi.fn(),
 }));
 
 vi.mock('../../../ai-employees/chatbox/hooks/useToolCallActions', () => ({
   useToolCallActions: () => ({ getDecisionActions: vi.fn() }),
 }));
 
+const salesReport = {
+  messageId: 'message-1',
+  tools: { scope: 'GENERAL', from: 'loader', definition: { name: 'businessReportGenerator', description: '' } },
+  toolCall: {
+    name: 'businessReportGenerator',
+    type: 'function',
+    id: 'report-1',
+    status: 'success',
+    invokeStatus: 'done',
+    auto: true,
+    args: { title: 'Sales report', markdown: 'Sales summary' },
+  },
+  decisions: { approve: vi.fn(), edit: vi.fn(), reject: vi.fn() },
+} satisfies React.ComponentProps<typeof BusinessReportCard>;
+
 vi.mock('../../../ai-employees/chatbox/components/Messages', () => ({
-  Messages: () => (
-    <BusinessReportCard
-      messageId="message-1"
-      tools={{ scope: 'GENERAL', from: 'loader', definition: { name: 'businessReportGenerator', description: '' } }}
-      toolCall={{
-        name: 'businessReportGenerator',
-        type: 'function',
-        id: 'report-1',
-        status: 'success',
-        invokeStatus: 'done',
-        auto: true,
-        args: { title: 'Sales report', markdown: 'Sales summary' },
-      }}
-      decisions={{ approve: vi.fn(), edit: vi.fn(), reject: vi.fn() }}
-    />
-  ),
+  Messages: () => <BusinessReportCard {...salesReport} />,
 }));
 
 vi.mock('../../../ai-employees/chatbox/components/Conversations', () => ({
@@ -209,6 +216,8 @@ const renderAIChatBoxView = (model: AIChatBoxBlockModel, context: Partial<FlowMo
 describe('AIChatBoxView mounted registry', () => {
   afterEach(() => {
     clearMountedChatBoxes();
+    mocks.responseLoading = false;
+    vi.mocked(downloadTextFile).mockClear();
     mocks.runtime.chatToolModel = new ChatToolModel();
     mocks.clear.mockClear();
     mocks.triggerTask.mockClear();
@@ -282,6 +291,71 @@ describe('AIChatBoxView mounted registry', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(mocks.runtime.chatToolModel.activeTool).toBeNull();
+  });
+
+  it('keeps the selected preview and export when a second report finishes', async () => {
+    const newReport = {
+      ...salesReport.toolCall,
+      id: 'report-2',
+      args: { title: 'Inventory report', markdown: 'Inventory summary' },
+    };
+    const inventoryCard = () => (
+      <BusinessReportCard
+        {...salesReport}
+        messageId="message-2"
+        toolCall={
+          mocks.responseLoading ? { ...newReport, status: undefined, invokeStatus: 'pending' } : { ...newReport }
+        }
+      />
+    );
+    mocks.responseLoading = true;
+    renderAIChatBoxView(makeModel({ showMessages: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Messages' }));
+    const inventory = render(inventoryCard());
+    fireEvent.click(screen.getByText('Sales report'));
+    const preview = within(screen.getByRole('dialog'));
+    await preview.findByRole('heading', { name: 'Sales report', level: 4 });
+
+    mocks.responseLoading = false;
+    inventory.rerender(inventoryCard());
+    expect(mocks.runtime.chatToolModel.activeMessageId).toBe('message-1');
+    expect(preview.getByRole('heading', { name: 'Sales report', level: 4 })).toBeInTheDocument();
+    fireEvent.click(preview.getByRole('button', { name: /Download Markdown/ }));
+    expect(downloadTextFile).toHaveBeenCalledWith(
+      'Sales report.md',
+      expect.stringContaining('Sales summary'),
+      expect.any(String),
+    );
+
+    fireEvent.click(preview.getByRole('button', { name: 'Close' }));
+    inventory.rerender(inventoryCard());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByText('Inventory report'));
+    expect(
+      within(screen.getByRole('dialog')).getByRole('heading', { name: 'Inventory report', level: 4 }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  });
+
+  it('ignores non-report tools and still auto-opens a newly completed report', () => {
+    const { chatToolModel } = mocks.runtime;
+    chatToolModel.setActiveTool({ ...salesReport.toolCall, name: 'defineCollections', id: 'model-1' });
+    chatToolModel.setOpenToolModal(true);
+    renderAIChatBoxView(makeModel());
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    mocks.responseLoading = true;
+    const { rerender } = render(
+      <BusinessReportCard
+        {...salesReport}
+        toolCall={{ ...salesReport.toolCall, status: undefined, invokeStatus: 'pending' }}
+      />,
+    );
+    mocks.responseLoading = false;
+    rerender(<BusinessReportCard {...salesReport} />);
+    expect(screen.getByRole('dialog', { name: 'Business analysis report' })).toBeInTheDocument();
+    expect(chatToolModel.activeTool?.id).toBe('report-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   });
 
   it('resolves the initialized block uid for conversation queries', async () => {
