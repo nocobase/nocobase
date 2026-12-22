@@ -1,12 +1,21 @@
 import type { Application } from '@nocobase/app-server/application';
+import type * as Knowledge from '@nocobase/app-plugin-knowledge/server';
+import serverPlugins from '../../plugins.js';
 import { dates, type Fixtures } from '../fixtures.js';
 
-export async function optionalModules(data: Fixtures, app: Application) {
-  if (data.tables.has('kb_spaces')) {
-    const plugin = '@nocobase/app-plugin-knowledge/server';
+export async function optionalModules(
+  data: Fixtures,
+  app: Application,
+  mail: boolean,
+) {
+  // Preinstalled plugins enter the deployment only when the application registers them.
+  const knowledge = serverPlugins.plugins.find(
+    (plugin) => plugin.packageName === '@nocobase/app-plugin-knowledge',
+  );
+  if (knowledge) {
     const { knowledgeAccessToken, knowledgeToken } = (await import(
-      plugin
-    )) as typeof import('@nocobase/app-plugin-knowledge/server');
+      knowledge.packageName + '/server'
+    )) as typeof Knowledge;
     if (app.container.has(knowledgeAccessToken))
       throw new Error(
         'Test knowledge spaces require an unbound access resolver',
@@ -153,7 +162,7 @@ export async function optionalModules(data: Fixtures, app: Application) {
       'Register Knowledge to seed its space, permissions and index work.';
   data.missing.embedding =
     'Configure an embedding service and index backend to rebuild.';
-  if (data.tables.has('mail_accounts')) {
+  if (mail) {
     const accountId = '00000000-0000-4000-8000-000000000142',
       userId = 'quality-writer',
       address = 'mailbox@example.test';
@@ -203,7 +212,11 @@ export async function optionalModules(data: Fixtures, app: Application) {
   } else data.missing.accountId = 'Register Mail and its mailConfig section.';
   data.missing.smtp =
     'Live delivery needs a configured provider and an authorized mailbox.';
-  if (data.tables.has('approval_flow_documents')) {
+  if (
+    serverPlugins.plugins.some(
+      (plugin) => plugin.packageName === '@nocobase/app-plugin-approvals',
+    )
+  ) {
     const id = 1425,
       key = 'quality-request-1425',
       applicantId = data.admin;

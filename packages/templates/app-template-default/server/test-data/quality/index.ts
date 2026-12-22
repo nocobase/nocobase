@@ -1,5 +1,6 @@
 import { hashPassword } from 'better-auth/crypto';
 import type { Application } from '@nocobase/app-server/application';
+import serverPlugins from '../../plugins.js';
 import { dates, type Fixtures } from '../fixtures.js';
 import { inbox } from '../inbox.js';
 import { optionalModules } from './modules.js';
@@ -9,6 +10,9 @@ export async function quality(
   password: string,
   app: Application,
 ) {
+  const mail = serverPlugins.plugins.some(
+    (plugin) => plugin.packageName === '@nocobase/app-plugin-mail',
+  );
   const id = 'quality-record';
   const name = 'Protected directory example';
   data.values.userId = id;
@@ -49,7 +53,7 @@ export async function quality(
       key === 'outsider' ? [] : key === 'reader' ? ['view'] : ['view', 'edit'];
     if (actions.length) {
       const grants = [
-        ...(key === 'writer' && data.tables.has('mail_accounts')
+        ...(key === 'writer' && mail
           ? [
               {
                 resource: { type: 'resource', id: 'mail.workspace' },
@@ -89,9 +93,7 @@ export async function quality(
       signIn: { email },
       grants: [
         ...actions.map((action) => 'users/' + action + '.related'),
-        ...(key === 'writer' && data.tables.has('mail_accounts')
-          ? ['mail.workspace/use']
-          : []),
+        ...(key === 'writer' && mail ? ['mail.workspace/use'] : []),
       ],
       purpose:
         key === 'outsider' ? 'No directory access' : 'Scoped directory ' + key,
@@ -108,5 +110,5 @@ export async function quality(
     readBack: '/api/notificationInApp/messages',
     boundary: 'personal',
   });
-  await optionalModules(data, app);
+  await optionalModules(data, app, mail);
 }
