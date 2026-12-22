@@ -35,7 +35,6 @@ test('treats packages carrying process-wide runtime state as identity sensitive'
 test('leaves stateless libraries alone', () => {
   for (const packageName of [
     '@nocobase/drive',
-    '@nocobase/caching',
     '@nocobase/logging',
     '@nocobase/session',
     '@nocobase/snowflake',
@@ -147,5 +146,15 @@ test('every checked package in the repository satisfies the rule', async () => {
       [],
       `${path.relative(repoRoot, manifestPath)} violates the peer dependency rule`,
     );
+  }
+});
+
+test('requires peers for shared authorization, cache and filter contracts', () => {
+  for (const name of [
+    '@nocobase/authorization',
+    '@nocobase/caching',
+    '@nocobase/repository-input',
+  ]) {
+    assert.equal(isIdentitySensitive(name), true, name);
   }
 });
