@@ -33,7 +33,7 @@ Ces versions apparaissent dans la liste des versions. Si les modifications suiva
 
 Une fois le plugin activé, le menu 「Version control」 apparaît dans la barre supérieure. Tu peux y créer une version directement ou accéder à la liste des versions.
 
-Tu peux aussi ouvrir la page du plugin depuis 「System settings / Version control」. Le raccourci par défaut pour créer une version est `Ctrl + K`, et tu peux le modifier dans l'onglet des réglages.
+Tu peux aussi ouvrir la page du plugin depuis 「System settings / Version control」. Le raccourci par défaut pour créer une version est `Ctrl + Alt + V` (`⌘ + ⌥ + V` sous macOS), et tu peux le modifier dans l'onglet des réglages.
 
 ![Menu Version control](https://static-docs.nocobase.com/20260611112317.png)
 
@@ -76,7 +76,7 @@ Ouvre l'onglet 「Settings」 pour contrôler la rétention et le contenu de cha
 Les réglages incluent :
 
 - `Versions to keep` : nombre maximal de versions conservées. Les versions les plus anciennes sont supprimées automatiquement une fois la limite dépassée
-- `Shortcut: create version` : raccourci pour créer une version. Appuie sur `Ctrl + une lettre` pour le définir, ou sur `Backspace` pour l'effacer
+- `Shortcut: create version` — Appuie sur `Ctrl` (`⌘` sous macOS) et une lettre. Tu peux aussi maintenir la touche `Alt` (`⌥` sous macOS) enfoncée. Appuie sur `Backspace` pour rétablir le raccourci par défaut
 - `User collections` : choisir quelles données des collections créées par les utilisateurs doivent être incluses dans les versions enregistrées
 
 :::tip

@@ -33,7 +33,7 @@ AI が単独で確認できる成果を完成したとき、たとえばペー�
 
 プラグインを有効にすると、トップバーに「Version control」メニューが表示されます。ここから直接バージョンを作成したり、バージョン一覧へ移動したりできます。
 
-また、「System settings / Version control」からもプラグインページを開けます。バージョン作成のデフォルトショートカットは `Ctrl + K` で、設定タブから変更できます。
+また、「System settings / Version control」からもプラグインページを開けます。バージョン作成のデフォルトショートカットは `Ctrl + Alt + V`（macOS では `⌘ + ⌥ + V`）で、設定タブから変更できます。
 
 ![Version control メニュー](https://static-docs.nocobase.com/20260611112317.png)
 
@@ -76,7 +76,7 @@ AI が単独で確認できる成果を完成したとき、たとえばペー�
 設定項目は次のとおりです:
 
 - `Versions to keep`: 保存しておくバージョン数の上限です。上限を超えると古いバージョンは自動削除されます
-- `Shortcut: create version`: バージョン作成のショートカットです。`Ctrl + 文字キー` で設定し、`Backspace` で解除します
+- `Shortcut: create version` — `Ctrl`（macOS では `⌘`）を押しながら英字キーを押します。`Alt`（macOS では `⌥`）を同時に押すこともできます。`Backspace` でデフォルトのショートカットに戻します
 - `User collections`: どのユーザー作成コレクションのデータをバージョンに含めるかを選びます
 
 :::tip

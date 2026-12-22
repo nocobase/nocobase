@@ -33,7 +33,7 @@ keywords: "版本控制,Version control,运维管理,AI 搭建,nocobase-revision
 
 启用插件后，顶部导航栏会出现「版本控制」菜单。你可以在这里直接创建版本，也可以进入版本列表。
 
-另外，你也可以从「系统设置 / 版本控制」进入插件页面。创建版本的默认快捷键是 `Ctrl + K`，可以在设置页里修改。
+另外，你也可以从「系统设置 / 版本控制」进入插件页面。创建版本的默认快捷键是 `Ctrl + Alt + V`（macOS 上为 `⌘ + ⌥ + V`），可以在设置页里修改。
 
 ![20260611112317](https://static-docs.nocobase.com/20260611112317.png)
 
@@ -76,7 +76,7 @@ keywords: "版本控制,Version control,运维管理,AI 搭建,nocobase-revision
 设置项包括：
 
 - `Versions to keep`：保留的版本数量上限。超过上限后，较早的版本会自动删除
-- `Shortcut: create version`：创建版本的快捷键。按 `Ctrl + 字母键` 设置，按 `Backspace` 清除
+- `Shortcut: create version` — 按住 `Ctrl`（macOS 上为 `⌘`）并按一个字母键，也可以同时按住 `Alt`（macOS 上为 `⌥`）。按 `Backspace` 恢复默认快捷键
 - `User collections`：选择哪些用户创建的数据表需要跟着版本一起保存
 
 :::tip

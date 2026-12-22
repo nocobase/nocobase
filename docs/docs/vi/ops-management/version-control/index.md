@@ -33,7 +33,7 @@ Các phiên bản này sẽ xuất hiện trong danh sách phiên bản. Nếu n
 
 Sau khi bật plugin, menu 「Version control」 sẽ xuất hiện trên thanh trên cùng. Từ đó bạn có thể tạo phiên bản trực tiếp hoặc chuyển tới danh sách phiên bản.
 
-Bạn cũng có thể mở trang plugin từ 「System settings / Version control」. Phím tắt mặc định để tạo phiên bản là `Ctrl + K`, và bạn có thể đổi nó trong tab cài đặt.
+Bạn cũng có thể mở trang plugin từ 「System settings / Version control」. Phím tắt mặc định để tạo phiên bản là `Ctrl + Alt + V` (`⌘ + ⌥ + V` trên macOS), và bạn có thể đổi nó trong tab cài đặt.
 
 ![Menu Version control](https://static-docs.nocobase.com/20260611112317.png)
 
@@ -76,7 +76,7 @@ Mở tab 「Settings」 để kiểm soát số lượng lưu giữ và nội du
 Các mục cài đặt gồm:
 
 - `Versions to keep`: số lượng phiên bản lưu tối đa. Các phiên bản cũ sẽ bị xóa tự động khi vượt quá giới hạn
-- `Shortcut: create version`: phím tắt để tạo phiên bản. Nhấn `Ctrl + một chữ cái` để đặt, hoặc `Backspace` để xóa
+- `Shortcut: create version` — Nhấn `Ctrl` (`⌘` trên macOS) và một phím chữ cái. Bạn cũng có thể giữ thêm phím `Alt` (`⌥` trên macOS). Nhấn `Backspace` để khôi phục phím tắt mặc định
 - `User collections`: chọn dữ liệu từ những collection do người dùng tạo sẽ được đưa vào các phiên bản đã lưu
 
 :::tip
