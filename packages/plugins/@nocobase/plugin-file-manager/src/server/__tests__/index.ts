@@ -13,7 +13,19 @@ import send from 'koa-send';
 import path from 'path';
 import supertest from 'supertest';
 import { STORAGE_TYPE_LOCAL } from '../../constants';
+import PluginFileManagerServer from '../server';
 import { getDocumentRoot } from '../storages/local';
+
+// Use a test provider so direct-upload tests do not depend on a commercial plugin or a cloud bucket.
+export async function createDirectUploadStorage(app: MockServer, { isDefault = false } = {}) {
+  const plugin = app.pm.get(PluginFileManagerServer) as PluginFileManagerServer;
+  const type = 'test-direct';
+  plugin.registerStorageType(type, plugin.storageTypes.get(STORAGE_TYPE_LOCAL));
+  const storage = await app.db.getRepository('storages').create({
+    values: { name: 'direct-files', type, default: isDefault, rules: {} },
+  });
+  return { id: storage.get('id'), name: storage.get('name') };
+}
 
 export async function getApp(options: Record<string, unknown> & { plugins?: string[] } = {}): Promise<MockServer> {
   const { keepApiBaseUrl, plugins = [], ...appOptions } = options;

@@ -16,7 +16,7 @@ import { SequelizeCollectionManager, SequelizeDataSource } from '@nocobase/data-
 import { MockServer, sleep } from '@nocobase/test';
 import { getAuthCookieName, uid } from '@nocobase/utils';
 import jwt from 'jsonwebtoken';
-import { getApp } from '.';
+import { createDirectUploadStorage, getApp } from '.';
 import PluginFileManagerServer from '../server';
 import {
   deriveTemporaryFileAccessSecret,
@@ -410,6 +410,7 @@ describe('file manager > server', () => {
       });
 
       it('returns permanent URLs when creating a file record from uploaded metadata', async () => {
+        const storage = await createDirectUploadStorage(app, { isDefault: true });
         const { body } = await agent.resource('attachments').create({
           values: {
             title: 'direct-upload',
@@ -419,32 +420,23 @@ describe('file manager > server', () => {
             size: 12,
             url: 'https://bucket.example.com/direct-upload.txt',
             mimetype: 'text/plain',
-            storageId: defaultStorage.id,
+            storageId: storage.id,
             meta: {},
-            local: false,
           },
         });
 
         expect(body.data.url).toBe(`/files/main/main/attachments/${body.data.id}${body.data.extname}`);
         expect(body.data.preview).toBe(`/files/main/main/attachments/${body.data.id}${body.data.extname}?preview=1`);
-        expect(body.data.local).toBe(true);
+        expect(body.data.local).toBe(false);
       });
 
       it('controls public access and original URL responses independently', async () => {
-        expect(await plugin.isPublicAccessStorage()).toBe(false);
+        expect(await plugin.isPublicAccessStorage(undefined)).toBe(false);
 
         const { body: createdBody } = await agent.resource('attachments').create({
-          values: {
-            title: 'public-file',
-            filename: 'public-file.png',
-            extname: '.png',
-            path: '',
-            size: 12,
-            mimetype: 'image/png',
-            storageId: defaultStorage.id,
-            meta: {},
-          },
+          [FILE_FIELD_NAME]: path.resolve(__dirname, './files/image.png'),
         });
+        expect(createdBody.data.local).toBe(true);
         expect(createdBody.data.url).toContain('/files/main/main/attachments/');
 
         await StorageRepo.update({
@@ -457,7 +449,7 @@ describe('file manager > server', () => {
           },
         });
         await plugin.loadStorages();
-        expect(await plugin.isPublicAccessStorage()).toBe(true);
+        expect(await plugin.isPublicAccessStorage(undefined)).toBe(true);
 
         const { body: publicBody } = await agent.resource('attachments').get({
           filterByTk: createdBody.data.id,
@@ -475,7 +467,7 @@ describe('file manager > server', () => {
           },
         });
         await plugin.loadStorages();
-        expect(await plugin.isPublicAccessStorage()).toBe(true);
+        expect(await plugin.isPublicAccessStorage(undefined)).toBe(true);
 
         const { body } = await agent.resource('attachments').get({
           filterByTk: createdBody.data.id,
