@@ -31,7 +31,13 @@
         "authenticationGetCapabilities": "server/routes/authentication/capabilities.ts",
         "authenticationGetSettings": "server/routes/authentication/settings.ts",
         "authenticationUpdateSettings": "server/routes/authentication/update-settings.ts",
-        "authenticationListProviders": "server/routes/authentication/providers.ts"
+        "authenticationListProviders": "server/routes/authentication/providers.ts",
+        "authenticationListAuthenticators": "server/routes/authentication/list-authenticators.ts",
+        "authenticationCreateAuthenticator": "server/routes/authentication/create-authenticator.ts",
+        "authenticationUpdateAuthenticator": "server/routes/authentication/update-authenticator.ts",
+        "authenticationDeleteAuthenticator": "server/routes/authentication/delete-authenticator.ts",
+        "authenticationTestAuthenticator": "server/routes/authentication/test-authenticator.ts",
+        "authenticationListSignIn": "server/routes/authentication/list-sign-in.ts"
       }
     }
   },

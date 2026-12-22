@@ -51,10 +51,19 @@ import {
 import { createAuthStorage } from '../auth-storage.js';
 import { registerBuiltinAuthenticators } from '../authenticators/builtin.js';
 import {
+  authenticatorAdministrationToken,
+  createAuthenticatorAdministration,
+} from '../authenticators/administration.js';
+import {
   compileAuthenticators,
+  describeFailure,
   type AuthenticatorCompileSnapshot,
 } from '../authenticators/compile.js';
 import { mergeAuthenticators } from '../authenticators/merge.js';
+import type {
+  AuthenticatorBuildContext,
+  AuthenticatorType,
+} from '../authenticators/types.js';
 import { createRebuildQueue } from '../authenticators/rebuild-queue.js';
 import { createAuthenticatorTypeRegistry } from '../authenticators/registry.js';
 import { canonicalAuthPath } from '../audit.js';
@@ -73,6 +82,7 @@ import { createSignInMethodRegistry } from '../sign-in-methods.js';
 import {
   authenticationSettingsServiceToken,
   countBlockedAccounts,
+  countLinkedAccounts,
   createAuthenticationSettingsService,
   describeResetSender,
 } from '../settings-service.js';
@@ -110,6 +120,13 @@ interface AuthenticationBuild {
   readonly sender: string;
 }
 
+/** An entry Better Auth did not start with, as it and its type were then. */
+interface RefusedAuthenticator {
+  readonly entry: string | undefined;
+  readonly type: AuthenticatorType | undefined;
+  readonly diagnostic: string;
+}
+
 export class AuthenticationProvider<
   TConfig extends AuthenticationProviderConfig = AuthenticationProviderConfig,
   TApplication extends AuthenticationProviderApplication<TConfig> =
@@ -126,6 +143,7 @@ export class AuthenticationProvider<
   private readonly authenticatorTypes = createAuthenticatorTypeRegistry(() => {
     // Nothing to apply until Better Auth is built, which reads the types registered by then.
     if (!this.authenticators) return;
+    this.typesChanged = true;
     // The registering plugin has nothing to do about a failure, which leaves the running instance as it was.
     void this.rebuilds.request(true).catch((error: unknown) => {
       this.logger()?.error(
@@ -134,6 +152,12 @@ export class AuthenticationProvider<
       );
     });
   });
+  /** Whether an authenticator type was added or removed since the last build. */
+  private typesChanged = false;
+  /** Entries Better Auth does not start with, left out for as long as neither they nor their type change. */
+  private refused = new Map<string, RefusedAuthenticator>();
+  /** Why the running instance does not have the last change, when Better Auth refused it. */
+  private failure?: string;
   /** The authenticators as the running Better Auth has them. */
   private authenticators?: AuthenticatorCompileSnapshot;
   /** Whether every plugin has booted, so an authenticator without its type is a problem rather than early. */
@@ -187,9 +211,98 @@ export class AuthenticationProvider<
     if (!running || !this.liveSender) return;
     const state = JSON.stringify(this.liveSender.refresh());
     if (!force && state === this.builtWith) return;
-    const build = this.prepareBuild(this.app.container);
-    running.reconfigure(build.options);
-    this.commit(build);
+    const { typesChanged } = this;
+    this.typesChanged = false;
+    const apply = (build: AuthenticationBuild): void => {
+      running.reconfigure(build.options);
+      this.commit(build);
+    };
+    try {
+      // A plugin that adds a type Better Auth refuses must not hold back the other plugins' types. A changed
+      // configuration, on the other hand, applies completely or not at all.
+      if (typesChanged) this.withoutRefused(this.app.container, apply);
+      else apply(this.prepareBuild(this.app.container));
+    } catch (error) {
+      this.failure = this.describeRefusal(error);
+      throw error;
+    }
+  }
+
+  /**
+   * Builds and hands over to `apply`, which throws when Better Auth does not start with the options. The authenticators
+   * at fault are then found one at a time and left out, so the application and every other sign-in method survive them.
+   */
+  private withoutRefused<T>(
+    container: ServiceResolver,
+    apply: (build: AuthenticationBuild) => T,
+  ): T {
+    const build = this.prepareBuild(container);
+    try {
+      return apply(build);
+    } catch (error) {
+      const names = [...build.authenticators.entries.values()]
+        .filter(({ status }) => status === 'active')
+        .map(({ name }) => name);
+      const known = this.refused;
+      const starts = (
+        waiting: readonly string[],
+        found: ReadonlyMap<string, RefusedAuthenticator>,
+      ): string | undefined => {
+        this.refused = new Map([
+          ...found,
+          ...waiting.map(
+            (name) => [name, this.refusal(name, 'waiting')] as const,
+          ),
+        ]);
+        try {
+          this.tryBuild(this.prepareBuild(container));
+          return undefined;
+        } catch (failure) {
+          return this.describeRefusal(failure);
+        }
+      };
+      if (!names.length || starts(names, known) !== undefined) {
+        // Better Auth does not start without them either, so they are not at fault.
+        this.refused = known;
+        throw error;
+      }
+      const found = new Map(known);
+      names.forEach((name, index) => {
+        const problem = starts(names.slice(index + 1), found);
+        if (problem !== undefined) found.set(name, this.refusal(name, problem));
+      });
+      this.refused = found;
+      return apply(this.prepareBuild(container));
+    }
+  }
+
+  /** What Better Auth reported, without the authenticators' secrets. */
+  private describeRefusal(error: unknown): string {
+    const { authenticators = {} } =
+      this.app.config.get<AuthConfig>('auth') ?? {};
+    return describeFailure(error, authenticators);
+  }
+
+  private refusal(name: string, diagnostic: string): RefusedAuthenticator {
+    const entry =
+      this.app.config.get<AuthConfig>('auth')?.authenticators?.[name];
+    return {
+      entry: JSON.stringify(entry),
+      type: entry && this.authenticatorTypes.get(entry.type),
+      diagnostic,
+    };
+  }
+
+  /** Starts Better Auth with the options and discards it, to learn whether it accepts them. */
+  private tryBuild({ options }: AuthenticationBuild): void {
+    const trial = createAuthentication({
+      ...options,
+      passwordResetServices: {
+        ...options.passwordResetServices,
+        warning: undefined,
+      },
+    });
+    void trial.close().catch(() => undefined);
   }
 
   /**
@@ -199,6 +312,7 @@ export class AuthenticationProvider<
   private commit({ authenticators, sender }: AuthenticationBuild): void {
     this.authenticators = authenticators;
     this.builtWith = sender;
+    this.failure = undefined;
     this.reportAuthenticatorProblems(authenticators);
   }
 
@@ -248,6 +362,40 @@ export class AuthenticationProvider<
           secretsReady: () =>
             container.has(secretsServiceToken) &&
             container.resolve(secretsServiceToken).ready,
+        }),
+    );
+    this.app.container.singleton(
+      authenticatorAdministrationToken,
+      (container) =>
+        createAuthenticatorAdministration({
+          config: this.app.config,
+          types: this.authenticatorTypes,
+          running: () => ({
+            snapshot:
+              this.authenticators ?? this.compileAuthenticators(container),
+            ...(this.failure === undefined ? {} : { failure: this.failure }),
+          }),
+          check: (authenticators) => {
+            const build = this.prepareBuild(
+              container,
+              authenticators as AuthConfig['authenticators'],
+            );
+            this.tryBuild(build);
+            return build.authenticators;
+          },
+          context: (name) => ({ ...this.buildContext(container), name }),
+          linkedAccounts: (providerIds) =>
+            countLinkedAccounts(
+              container.resolve(databaseManagerToken).connection(),
+              providerIds,
+            ),
+          countTest: (userId) =>
+            container
+              .resolve(cachingToken)
+              .getCounter({ namespace: 'authenticator-connection-tests' })
+              .increment(userId, 1, 60_000),
+          hiddenProviders: () =>
+            container.resolve(signInMethodsToken).hiddenProviders(),
         }),
     );
     this.app.container.instance(beforeUserRemovalToken, new Set());
@@ -400,9 +548,11 @@ export class AuthenticationProvider<
           'The auth section is not declared with defineAuthConfig, so its settings are not validated and the browser cannot tell whether sign-up is open. Declare it with defineAuthConfig from @nocobase/app-plugin-authentication/server in server/config/auth.ts.',
         );
     }
-    const build = this.prepareBuild(container);
-    const auth = createAuthentication(build.options);
-    this.commit(build);
+    const auth = this.withoutRefused(container, (build) => {
+      const created = createAuthentication(build.options);
+      this.commit(build);
+      return created;
+    });
     const originalAuthHandler = auth.handler.bind(auth);
     auth.handler = (
       request: Request,
@@ -421,24 +571,42 @@ export class AuthenticationProvider<
       : undefined;
   }
 
+  private buildContext(
+    container: ServiceResolver,
+  ): Omit<AuthenticatorBuildContext, 'name'> {
+    const app = this.app.config.get<AppIdentityConfig>('app')!;
+    return {
+      app: {
+        name: app.name,
+        publicOrigin: app.publicOrigin,
+        publicBasePath: app.publicBasePath,
+      },
+      ...sharedAuthStorage(container),
+      logger: this.logger(),
+    };
+  }
+
+  /** Compiles the configured authenticators, or the ones a change would lead to. */
   private compileAuthenticators(
     container: ServiceResolver,
+    authenticators?: AuthConfig['authenticators'],
   ): AuthenticatorCompileSnapshot {
     const auth = this.app.config.get<AuthConfig>('auth') ?? {};
-    const app = this.app.config.get<AppIdentityConfig>('app')!;
+    const entries = authenticators ?? auth.authenticators ?? {};
     return compileAuthenticators({
-      authenticators: auth.authenticators,
+      authenticators: entries,
       types: this.authenticatorTypes,
       explicit: auth,
-      context: {
-        app: {
-          name: app.name,
-          publicOrigin: app.publicOrigin,
-          publicBasePath: app.publicBasePath,
-        },
-        ...sharedAuthStorage(container),
-        logger: this.logger(),
-      },
+      context: this.buildContext(container),
+      refused: new Map(
+        [...this.refused]
+          .filter(
+            ([name, { entry, type }]) =>
+              JSON.stringify(entries[name]) === entry &&
+              type === this.authenticatorTypes.get(entries[name]?.type),
+          )
+          .map(([name, { diagnostic }]) => [name, diagnostic]),
+      ),
     });
   }
 
@@ -467,7 +635,10 @@ export class AuthenticationProvider<
   }
 
   /** Better Auth's options from the configuration as it is now, with the selected password reset sender. */
-  private prepareBuild(container: ServiceResolver): AuthenticationBuild {
+  private prepareBuild(
+    container: ServiceResolver,
+    candidate?: AuthConfig['authenticators'],
+  ): AuthenticationBuild {
     const sender = this.resetSender();
     const selected = sender.refresh();
     const app = this.app.config.get<AppIdentityConfig>('app')!;
@@ -478,7 +649,7 @@ export class AuthenticationProvider<
       authenticators: _authenticators,
       ...rest
     } = configuredAuth;
-    const authenticators = this.compileAuthenticators(container);
+    const authenticators = this.compileAuthenticators(container, candidate);
     const merged = mergeAuthenticators(rest, authenticators);
     const authConfig = {
       ...rest,
@@ -511,6 +682,7 @@ export class AuthenticationProvider<
       ...sharedAuthStorage(container),
       // A `username` authenticator that is turned off turns off what is otherwise on by default.
       ...(turnsUsernameOff(authenticators) ? { defaultUsername: false } : {}),
+      managedProviderIds: authenticators.managedProviderIds,
       appName: app.name,
       ...authConfig,
       passwordResetServices: {

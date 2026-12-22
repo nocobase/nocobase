@@ -228,10 +228,15 @@ describe('GET /api/authentication/settings and /api/authentication/providers', (
       const response = await router.request(path.replace(/:[^/]+/g, 'test'), {
         method,
       });
-      // The sign-in page reads capabilities while the visitor is still anonymous.
+      // The sign-in page reads these while the visitor is still anonymous.
       expect({ operationId, status: response.status }).toEqual({
         operationId,
-        status: operationId === 'authenticationGetCapabilities' ? 200 : 401,
+        status: [
+          'authenticationGetCapabilities',
+          'authenticationListSignIn',
+        ].includes(operationId)
+          ? 200
+          : 401,
       });
     }
   });

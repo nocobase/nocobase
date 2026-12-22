@@ -42,12 +42,22 @@ import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthEndpoint } from 'better-auth/api';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { authenticatorAdministrationToken } from '../../authenticators/administration.js';
 import { defineAuthenticatorVariant } from '../../authenticators/conflicts.js';
 import type { AuthenticatorEntry } from '../../authenticators/types.js';
 import { defineAuthConfig } from '../../config.js';
 import authentication from '../../plugin.js';
 import { authenticationSettingsServiceToken } from '../../settings-service.js';
-import { authenticationToken, authenticatorTypesToken } from '../../tokens.js';
+import {
+  authenticationSettingsAccessToken,
+  authenticationSettingsConfigureAccessToken,
+  authenticationToken,
+  authenticatorTypesToken,
+} from '../../tokens.js';
+import type {
+  AuthenticatorListMeta,
+  AuthenticatorView,
+} from '../../../shared/authenticators.js';
 
 const ORIGIN = 'http://localhost';
 const PING = '@nocobase/test-authenticator-ping';
@@ -171,6 +181,7 @@ describe('authenticators of a running application', () => {
   const applications: Application[] = [];
   let first: { app: Application; config: AppConfig };
   let second: typeof first;
+  let startedWith: Parameters<typeof defineServerPlugins>[0];
 
   const start = async (
     store: ConfigStore,
@@ -212,8 +223,27 @@ describe('authenticators of a running application', () => {
         },
       },
       snowflake: { workerId: applications.length },
+      messaging: {},
     });
     config.defineSections(defaults.sections!);
+    // A setting of another plugin that names an authenticator, as a notification channel does.
+    config.defineSections(
+      new Map([
+        [
+          'messaging',
+          {
+            writable: ['signInWith'],
+            apply: [{ signInWith: 'live' }],
+            fields: {
+              signInWith: {
+                type: 'string',
+                references: 'auth.authenticators',
+              },
+            },
+          } as const,
+        ],
+      ]),
+    );
     const app = new Application({
       config,
       paths: createAppPaths({ rootDir: directory }),
@@ -228,6 +258,16 @@ describe('authenticators of a running application', () => {
         }
       },
     );
+    // Stands in for the authorization plugin's check of the settings.
+    for (const token of [
+      authenticationSettingsAccessToken,
+      authenticationSettingsConfigureAccessToken,
+    ])
+      app.container.singleton(token, () => async (context, next) => {
+        if (context.get('auth')?.user.email !== ADA.email)
+          return context.json({ error: { status: 'PERMISSION_DENIED' } }, 403);
+        await next();
+      });
     app.addServiceProvider(DatabaseProvider);
     app.addServiceProvider(CachingProvider);
     app.addServiceProvider(IdGeneratorProvider);
@@ -296,12 +336,55 @@ describe('authenticators of a running application', () => {
       // An identity provider that accepts the connection and never answers.
       if (request.url?.startsWith('/silent')) return;
       response.setHeader('content-type', 'application/json');
+      if (request.url === '/token') {
+        let body = '';
+        request.on('data', (chunk: Buffer) => (body += chunk.toString()));
+        request.on('end', () => {
+          const form = new URLSearchParams(body);
+          // The client may identify itself in the body or in the header.
+          const secret =
+            form.get('client_secret') ??
+            Buffer.from(
+              request.headers.authorization?.split(' ')[1] ?? '',
+              'base64',
+            )
+              .toString()
+              .split(':')[1];
+          const code = form.get('code') ?? '';
+          const refused =
+            secret !== 'okta-secret'
+              ? 'invalid_client'
+              : code.startsWith('nocobase-')
+                ? 'invalid_grant'
+                : undefined;
+          response.statusCode = refused ? 400 : 200;
+          response.end(
+            JSON.stringify(
+              refused
+                ? { error: refused }
+                : { access_token: code, token_type: 'Bearer' },
+            ),
+          );
+        });
+        return;
+      }
+      if (request.url === '/userinfo') {
+        // The code the test signs in with is the person, handed through as the access token.
+        response.end(
+          Buffer.from(
+            request.headers.authorization?.split(' ')[1] ?? '',
+            'base64url',
+          ),
+        );
+        return;
+      }
       response.end(
         JSON.stringify({
           issuer: idpOrigin,
           authorization_endpoint: `${idpOrigin}/authorize`,
           token_endpoint: `${idpOrigin}/token`,
           userinfo_endpoint: `${idpOrigin}/userinfo`,
+          id_token_signing_alg_values_supported: ['RS256'],
         }),
       );
     });
@@ -309,7 +392,8 @@ describe('authenticators of a running application', () => {
     idpOrigin = `http://127.0.0.1:${(idp.address() as AddressInfo).port}`;
     const store = sharedStore();
     const { ping: pinging, deviceCodes } = testPlugins(directory);
-    first = await start(store, [authentication, deviceCodes, pinging]);
+    startedWith = [authentication, deviceCodes, pinging];
+    first = await start(store, startedWith);
     second = await start(store, [deviceCodes, pinging, authentication]);
     const signUp = await post(first.app, '/sign-up/email', ADA);
     if (!signUp.ok) throw new Error(`Sign-up failed: ${await signUp.text()}`);
@@ -475,6 +559,44 @@ describe('authenticators of a running application', () => {
     await save({ 'device.enabled': true });
   });
 
+  it('starts without an authenticator Better Auth refuses, and takes it back once it is fixed', async () => {
+    const store = sharedStore();
+    await store.write(
+      [
+        {
+          op: 'set',
+          path: 'auth.authenticators.ping.refused',
+          value: true,
+        },
+      ] as never,
+      {} as never,
+    );
+    const { app, config } = await start(store, startedWith);
+    const state = async () =>
+      (
+        await app.container
+          .resolve(authenticatorAdministrationToken)
+          .list((text) => (typeof text === 'string' ? text : text.key), {
+            canConfigure: true,
+          })
+      ).data.find(({ name }) => name === 'ping');
+    expect(await pong(app)).toBe(404);
+    expect(await passwordSignIn(app)).toBe(200);
+    expect(
+      (await post(app, '/device/code', { client_id: 'test-cli' })).status,
+    ).toBe(200);
+    expect(await state()).toMatchObject({
+      status: 'error',
+      diagnostic: 'Better Auth cannot use this plugin.',
+    });
+    await config.update(
+      [{ op: 'set', path: 'auth.authenticators.ping.refused', value: false }],
+      { expectedRevision: config.revisions().store },
+    );
+    expect(await pong(app)).toBe(200);
+    expect(await state()).toMatchObject({ status: 'active' });
+  });
+
   it('follows a type that is removed and leaves the other methods alone', async () => {
     const provider = (
       first.app as unknown as {
@@ -487,5 +609,448 @@ describe('authenticators of a running application', () => {
     provider.unregister();
     expect(await passwordSignIn(first.app)).toBe(200);
     expect(await pong(first.app)).toBe(404);
+  });
+
+  describe('managed over HTTP', () => {
+    const SETTINGS = '/api/authentication/settings/authenticators';
+    let cookie: string;
+
+    const manage = async (
+      method: string,
+      name = '',
+      body?: object,
+      headers: Record<string, string> = { cookie },
+    ) => {
+      const response = await first.app.fetch(
+        new Request(new URL(`${SETTINGS}${name && `/${name}`}`, ORIGIN), {
+          method,
+          headers: {
+            origin: ORIGIN,
+            'content-type': 'application/json',
+            ...headers,
+          },
+          ...(body ? { body: JSON.stringify(body) } : {}),
+        }),
+      );
+      return {
+        status: response.status,
+        body: (await response.json()) as {
+          data: never;
+          meta: AuthenticatorListMeta;
+          error: { reason: string; metadata: Record<string, unknown> };
+        },
+        headers: response.headers,
+      };
+    };
+    const list = async () => {
+      const { body } = await manage('GET');
+      return {
+        entries: Object.fromEntries(
+          (body.data as AuthenticatorView[]).map((entry) => [
+            entry.name,
+            entry,
+          ]),
+        ),
+        meta: body.meta,
+        text: JSON.stringify(body),
+      };
+    };
+    const revision = () => first.config.revisions().store;
+    const write = (method: string, name: string, body: object = {}) =>
+      manage(method, name, { revision: revision(), ...body });
+    const remove = (name: string) =>
+      manage('DELETE', `${name}?revision=${revision()}`);
+    const cookiesOf = (response: Response) =>
+      response.headers
+        .getSetCookie()
+        .map((header) => header.split(';')[0])
+        .join('; ');
+    const oidc = (secret = 'okta-secret') => ({
+      discoveryUrl: `${idpOrigin}/.well-known/openid-configuration`,
+      clientId: 'okta-id',
+      clientSecret: secret,
+    });
+    /** Goes to the identity provider and comes back as `person`; links when somebody is signed in. */
+    const roundTrip = async (
+      person: { readonly sub: string; readonly email: string },
+      session?: string,
+    ) => {
+      const headers = {
+        'content-type': 'application/json',
+        origin: ORIGIN,
+        ...(session ? { cookie: session } : {}),
+      };
+      const started = await first.app.fetch(
+        new Request(
+          `${ORIGIN}/api/auth/${session ? 'link-social' : 'sign-in/social'}`,
+          {
+            method: 'POST',
+            headers,
+            body: JSON.stringify({
+              provider: 'staff',
+              callbackURL: '/done',
+              errorCallbackURL: '/failed',
+              disableRedirect: true,
+            }),
+          },
+        ),
+      );
+      const { url } = (await started.json()) as { url: string };
+      const code = Buffer.from(
+        JSON.stringify({ ...person, name: 'Somebody', email_verified: true }),
+      ).toString('base64url');
+      const callback = new URL('/api/auth/callback/staff', ORIGIN);
+      callback.searchParams.set('code', code);
+      callback.searchParams.set(
+        'state',
+        new URL(url).searchParams.get('state')!,
+      );
+      const finished = await first.app.fetch(
+        new Request(callback, {
+          headers: {
+            cookie: [session, cookiesOf(started)].filter(Boolean).join('; '),
+          },
+        }),
+      );
+      return {
+        location: new URL(finished.headers.get('location')!, ORIGIN),
+        cookie: cookiesOf(finished),
+      };
+    };
+    const whoIs = async (session: string) =>
+      (
+        (await (
+          await first.app.fetch(
+            new Request(`${ORIGIN}/api/auth/get-session`, {
+              headers: { cookie: session },
+            }),
+          )
+        ).json()) as { user: { email: string } } | null
+      )?.user.email;
+
+    beforeAll(async () => {
+      cookie = cookiesOf(
+        await post(first.app, '/sign-in/email', {
+          email: ADA.email,
+          password: ADA.password,
+        }),
+      );
+      const created = await write('POST', '', {
+        name: 'staff',
+        type: 'oidc',
+        values: { ...oidc(), label: 'Staff sign-in' },
+      });
+      if (created.status !== 201) throw new Error(JSON.stringify(created.body));
+    });
+
+    it('lets only a person signed in with the browser through', async () => {
+      const auth = first.app.container.resolve(authenticationToken);
+      const session = (await auth.getSession(new Headers({ cookie })))!;
+      const signedInWithKey = auth.addCredentialResolver((headers) =>
+        headers.has('x-agent-token')
+          ? {
+              type: 'run',
+              id: 'run-1',
+              userId: session.user.id,
+              scheme: 'agentRun',
+            }
+          : undefined,
+      );
+      const calls = [
+        ['GET', ''],
+        ['POST', ''],
+        ['PATCH', 'staff'],
+        ['DELETE', 'staff?revision=1'],
+        ['POST', 'staff/test'],
+      ] as const;
+      // Better Auth hands an unscoped API key's session on with the key as its token, and no cookie came along.
+      const original = auth.getSession.bind(auth);
+      auth.getSession = (headers, options) =>
+        headers.has('x-api-key')
+          ? Promise.resolve({
+              ...session,
+              session: { ...session.session, token: headers.get('x-api-key')! },
+            })
+          : original(headers, options);
+      try {
+        for (const [method, name] of calls) {
+          const body = method === 'GET' ? undefined : {};
+          const statusWith = async (headers: Record<string, string>) =>
+            (await manage(method, name, body, headers)).status;
+          expect(await statusWith({})).toBe(401);
+          expect(await statusWith({ 'x-api-key': 'personal-key' })).toBe(403);
+          expect(
+            await statusWith({ 'x-api-key': 'personal-key', cookie }),
+          ).toBe(403);
+          expect(await statusWith({ 'x-agent-token': 'token' })).toBe(403);
+        }
+      } finally {
+        auth.getSession = original;
+        signedInWithKey();
+      }
+    });
+
+    it('adds an authenticator that everybody can sign in with at once, without telling its secret', async () => {
+      const { entries, meta, text } = await list();
+      expect(entries.staff).toMatchObject({
+        type: 'oidc',
+        status: 'active',
+        source: 'store',
+        deletable: true,
+        restorable: false,
+        secrets: { clientSecret: true },
+        linkedAccountCount: 0,
+        testable: true,
+        callbackHints: [
+          { value: expect.stringContaining('/api/auth/callback/staff') },
+        ],
+      });
+      expect(entries.staff.values).toMatchObject({ clientId: 'okta-id' });
+      expect(entries.username).toMatchObject({
+        source: 'code',
+        deletable: false,
+      });
+      expect(text).not.toContain('okta-secret');
+      expect(
+        meta.authenticatorTypes.find(({ type }) => type === 'username'),
+      ).toMatchObject({ multiple: false, addable: false });
+
+      const signIn = await first.app.fetch(
+        new Request(`${ORIGIN}/api/authentication/signIn`),
+      );
+      expect(signIn.status).toBe(200);
+      const shown = await signIn.text();
+      expect(shown).not.toContain('okta-id');
+      expect((JSON.parse(shown) as { data: unknown[] }).data).toContainEqual({
+        name: 'staff',
+        type: 'oidc',
+        provider: 'staff',
+        label: 'Staff sign-in',
+        mode: 'button',
+      });
+    });
+
+    it('signs a new person in through the identity provider', async () => {
+      const { location, cookie: session } = await roundTrip({
+        sub: 'grace',
+        email: 'grace@example.com',
+      });
+      expect(location.pathname).toBe('/done');
+      expect(await whoIs(session)).toBe('grace@example.com');
+      expect((await list()).entries.staff.linkedAccountCount).toBe(1);
+
+      // The same person, when the endpoints are written down instead of discovered.
+      const manual = await write('PATCH', 'staff', {
+        values: {
+          discoveryUrl: null,
+          authorizationUrl: `${idpOrigin}/authorize`,
+          tokenUrl: `${idpOrigin}/token`,
+          userInfoUrl: `${idpOrigin}/userinfo`,
+        },
+        confirmIdentityChange: true,
+      });
+      expect(manual.status).toBe(200);
+      const again = await roundTrip({
+        sub: 'grace',
+        email: 'grace@example.com',
+      });
+      expect(await whoIs(again.cookie)).toBe('grace@example.com');
+      expect((await list()).entries.staff.linkedAccountCount).toBe(1);
+    });
+
+    it('links what a signed-in person asks for, and never merges by email', async () => {
+      const merged = await roundTrip({ sub: 'intruder', email: ADA.email });
+      expect(merged.location.pathname).toBe('/failed');
+      expect(merged.location.searchParams.get('error')).toBe(
+        'account_not_linked',
+      );
+      for (const email of ['other@example.com', 'ou_1@feishu.invalid']) {
+        const sub = `ada-${email}`;
+        const linked = await roundTrip({ sub, email }, cookie);
+        expect(linked.location.pathname).toBe('/done');
+        const signedIn = await roundTrip({ sub, email });
+        expect(await whoIs(signedIn.cookie)).toBe(ADA.email);
+      }
+    });
+
+    it('asks again before a change that may lock the linked accounts out', async () => {
+      const values = {
+        discoveryUrl: `${idpOrigin}/other/.well-known/openid-configuration`,
+      };
+      const refused = await write('PATCH', 'staff', { values });
+      expect(refused).toMatchObject({
+        status: 400,
+        body: {
+          error: {
+            reason: 'AUTHENTICATION_IDENTITY_CHANGE_CONFIRM_REQUIRED',
+            metadata: { linkedAccountCount: 3, fields: ['discoveryUrl'] },
+          },
+        },
+      });
+      // A setting that names no account needs no answer.
+      expect(
+        (await write('PATCH', 'staff', { values: { scopes: ['openid'] } }))
+          .status,
+      ).toBe(200);
+      expect(
+        (
+          await write('PATCH', 'staff', {
+            values,
+            confirmIdentityChange: true,
+          })
+        ).status,
+      ).toBe(200);
+    });
+
+    it('keeps a secret that is left empty and refuses a change made over an older revision', async () => {
+      const before = revision();
+      expect(
+        await write('PATCH', 'staff', {
+          values: { clientSecret: '', label: 'Everybody' },
+        }),
+      ).toMatchObject({ status: 200, body: { data: { status: 'active' } } });
+      expect(first.config.get('auth.authenticators.staff.clientSecret')).toBe(
+        'okta-secret',
+      );
+      expect(
+        await manage('PATCH', 'staff', { revision: before, enabled: false }),
+      ).toMatchObject({
+        status: 409,
+        body: { error: { reason: 'CONFIG_REVISION_CONFLICT' } },
+      });
+    });
+
+    it.each([
+      [
+        'a setting only the type itself reads',
+        'PATCH',
+        'device',
+        { values: { expiresIn: 'soon' } },
+      ],
+      [
+        'a plugin Better Auth does not start with',
+        'PATCH',
+        'ping',
+        { values: { refused: true } },
+      ],
+      [
+        'a provider id that is taken',
+        'POST',
+        '',
+        {
+          name: 'staff-2',
+          type: 'social',
+          values: { provider: 'github', clientId: 'a', clientSecret: 'b' },
+        },
+      ],
+      [
+        'an unknown type',
+        'POST',
+        '',
+        { name: 'other', type: 'missing', values: {} },
+      ],
+      ['a reserved name', 'POST', '', { name: 'credential', type: 'oidc' }],
+      ['an illegal name', 'POST', '', { name: 'Not Legal', type: 'oidc' }],
+    ])('saves nothing with %s', async (_case, method, name, body) => {
+      const added = method === 'POST' && name === '';
+      if (added)
+        await save({
+          taken: {
+            type: 'social',
+            provider: 'github',
+            clientId: 'github-id',
+            clientSecret: 'github-secret',
+          },
+        });
+      const before = revision();
+      const refused = await write(method, name, body);
+      expect(refused.status).toBe(400);
+      expect(revision()).toBe(before);
+      expect(await passwordSignIn(first.app)).toBe(200);
+    });
+
+    it('returns a deployed authenticator to what the deployment defines', async () => {
+      const shown = async () => (await list()).entries.device;
+      await write('PATCH', 'device', { values: { interval: '7s' } });
+      expect(await shown()).toMatchObject({
+        restorable: true,
+        values: { interval: '7s' },
+      });
+      expect(await write('PATCH', 'device', { restore: true })).toMatchObject({
+        status: 200,
+      });
+      const restored = await shown();
+      expect(restored.restorable).toBe(false);
+      expect(restored.values.interval).not.toBe('7s');
+      expect(await write('PATCH', 'staff', { restore: true })).toMatchObject({
+        body: {
+          error: { reason: 'AUTHENTICATION_AUTHENTICATOR_NOT_RESTORABLE' },
+        },
+      });
+    });
+
+    it('deletes only what was added here and nothing else names', async () => {
+      expect(await remove('username')).toMatchObject({
+        status: 400,
+        body: {
+          error: { reason: 'AUTHENTICATION_AUTHENTICATOR_NOT_DELETABLE' },
+        },
+      });
+      await first.config.update(
+        [
+          {
+            op: 'set',
+            path: 'messaging.signInWith',
+            value: 'staff',
+          },
+        ],
+        { expectedRevision: revision() },
+      );
+      const usedBy = [{ section: 'messaging', name: 'messaging.signInWith' }];
+      expect((await list()).entries.staff).toMatchObject({ usedBy });
+      expect(await remove('staff')).toMatchObject({
+        status: 400,
+        body: {
+          error: {
+            reason: 'AUTHENTICATION_AUTHENTICATOR_IN_USE',
+            metadata: { usedBy },
+          },
+        },
+      });
+      await first.config.update(
+        [{ op: 'unset', path: 'messaging.signInWith' }],
+        { expectedRevision: revision() },
+      );
+      expect(await remove('staff')).toMatchObject({
+        status: 200,
+        body: { data: { status: null } },
+      });
+      expect((await list()).entries.staff).toBeUndefined();
+      expect(await socialUrl(first.app, 'staff')).toBe(404);
+    });
+
+    it('tests a draft that is not saved, and stops after ten tests a minute', async () => {
+      const test = (values: object) =>
+        manage('POST', 'draft/test', { type: 'oidc', values });
+      expect(await test(oidc())).toMatchObject({
+        status: 200,
+        body: { data: { ok: true } },
+      });
+      const refused = await test(oidc('SENTINEL-wrong-secret'));
+      expect(refused).toMatchObject({
+        status: 200,
+        body: { data: { ok: false, code: 'CREDENTIALS_REJECTED' } },
+      });
+      expect(JSON.stringify(refused.body)).not.toContain('SENTINEL');
+      expect(
+        await test({ ...oidc(), discoveryUrl: 'http://127.0.0.1:1/' }),
+      ).toMatchObject({ body: { data: { ok: false, code: 'UNREACHABLE' } } });
+      expect((await list()).entries.draft).toBeUndefined();
+      // Whatever a test finds, it counts.
+      let limited = await test({});
+      for (let count = 4; count < 11; count++) limited = await test({});
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get('retry-after')).toBe('60');
+    });
   });
 });

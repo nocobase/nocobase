@@ -118,8 +118,20 @@ describe('compiled authenticators', () => {
     });
     expect([...snapshot.managedProviderIds]).toEqual(['github', 'okta']);
     expect(snapshot.publicSignIn).toEqual([
-      { name: 'github', type: 'social' },
-      { name: 'okta', type: 'oidc' },
+      {
+        name: 'github',
+        type: 'social',
+        mode: 'button',
+        provider: 'github',
+        label: 'GitHub',
+      },
+      {
+        name: 'okta',
+        type: 'oidc',
+        mode: 'button',
+        provider: 'okta',
+        label: 'Okta',
+      },
     ]);
     const validateClient = merged.plugins!.find(
       ({ id }) => id === 'device-authorization',
