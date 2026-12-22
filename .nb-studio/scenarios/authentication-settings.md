@@ -130,6 +130,12 @@ function: Authentication settings
     "permission": true
   },
   {
+    "key": "authentication-settings.guide-choose-provider",
+    "title": "An administrator chooses another provider in a single sign-on or social sign-in guide",
+    "expected": "Only the chosen provider is selected, and the identifier, callback URL and prompt all name it.",
+    "permission": true
+  },
+  {
     "key": "authentication-settings.guide-switch-type",
     "title": "An administrator switches a provider guide between single sign-on and social sign-in in the address",
     "expected": "The guide starts over with the first provider of the new type, nothing stays locked, and its title and breadcrumb name the new type.",
