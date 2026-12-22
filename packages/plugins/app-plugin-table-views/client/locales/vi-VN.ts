@@ -56,7 +56,7 @@ const viVN: TableViewsResource = {
       tabs: {
         columns: 'Cột',
         sort: 'Sắp xếp',
-        filters: 'Bộ lọc mặc định',
+        filters: 'Bộ lọc',
         display: 'Hiển thị',
       },
       show: 'Hiện {{name}}',

@@ -826,7 +826,7 @@ const koKR: LocaleResource<typeof enUS> = {
       refreshFailed:
         '기타 모델 사용을 새로 고치지 못했습니다. 아래는 마지막으로 불러온 데이터입니다.',
       sources: {
-        knowledgeIndexing: '지식 베이스 색인',
+        knowledgeIndexing: '지식 베이스 인덱싱',
         knowledgeSearch: '지식 베이스 검색',
         webSearch: '웹 검색',
       },
@@ -835,7 +835,7 @@ const koKR: LocaleResource<typeof enUS> = {
       loadFailed: '기타 모델 사용을 불러오지 못했습니다',
       title: '기타 모델 사용',
       description:
-        '지식 베이스 색인과 검색처럼, 에이전트를 거치지 않고 애플리케이션이 직접 호출한 모델 사용량입니다.',
+        '지식 베이스 인덱싱과 검색처럼, 에이전트를 거치지 않고 애플리케이션이 직접 호출한 모델 사용량입니다.',
       purpose: '용도',
       source: '호출 주체',
       model: '모델',
@@ -2176,7 +2176,7 @@ const koKR: LocaleResource<typeof enUS> = {
     models: {
       title: '모델',
       description:
-        '이 서비스가 제공하는 모델을 선택하고 각각의 용도를 지정하세요. 채팅 모델은 에이전트의 답변에, 임베딩 모델은 검색용 텍스트 색인에, 재정렬 모델은 검색 결과의 순서를 정하는 데 사용합니다. 임베딩 모델은 벡터 크기를 지정할 수 있습니다.',
+        '이 서비스가 제공하는 모델을 선택하고 각각의 용도를 지정하세요. 채팅 모델은 에이전트의 답변에, 임베딩 모델은 검색용 텍스트 인덱싱에, 재정렬 모델은 검색 결과의 순서를 정하는 데 사용합니다. 임베딩 모델은 벡터 크기를 지정할 수 있습니다.',
       fetching: '제공업체의 모델을 가져오는 중…',
       fetchFailed: '제공업체에서 모델 목록을 가져오지 못했습니다: {{message}}',
       fetch: '모델 가져오기',

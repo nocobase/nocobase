@@ -57,7 +57,7 @@ const jaJP: TableViewsResource = {
       tabs: {
         columns: '列',
         sort: '並べ替え',
-        filters: '既定の絞り込み',
+        filters: '絞り込み',
         display: '表示',
       },
       show: '「{{name}}」を表示',

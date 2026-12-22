@@ -59,7 +59,7 @@ const ptBR: TableViewsResource = {
       tabs: {
         columns: 'Colunas',
         sort: 'Ordenação',
-        filters: 'Filtro padrão',
+        filters: 'Filtro',
         display: 'Exibição',
       },
       show: 'Mostrar {{name}}',

@@ -58,8 +58,8 @@ const esES: TableViewsResource = {
       tabs: {
         columns: 'Columnas',
         sort: 'Orden',
-        filters: 'Filtro predeterminado',
-        display: 'Visualización',
+        filters: 'Filtro',
+        display: 'Vista',
       },
       show: 'Mostrar {{name}}',
       label: 'Nombre visible de {{name}}',

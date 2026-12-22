@@ -59,7 +59,7 @@ const frFR: TableViewsResource = {
       tabs: {
         columns: 'Colonnes',
         sort: 'Tri',
-        filters: 'Filtre par défaut',
+        filters: 'Filtre',
         display: 'Affichage',
       },
       show: 'Afficher {{name}}',

@@ -58,8 +58,8 @@ const ruRU: TableViewsResource = {
       tabs: {
         columns: 'Столбцы',
         sort: 'Сортировка',
-        filters: 'Фильтр по умолчанию',
-        display: 'Отображение',
+        filters: 'Фильтр',
+        display: 'Вид',
       },
       show: 'Показывать «{{name}}»',
       label: 'Отображаемое название столбца «{{name}}»',
