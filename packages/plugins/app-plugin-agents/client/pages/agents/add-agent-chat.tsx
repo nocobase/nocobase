@@ -241,7 +241,11 @@ export function ServiceForm({
         baseUrl,
         apiKey: key.trim() || null,
       });
-      if (!answer.ok) throw new ConnectionFailed(answer);
+      if (!answer.ok) {
+        // An answer without a list, unlike no answer, is what connecting through a model id is for.
+        if (answer.reason !== 'network') setByIdOffered(true);
+        throw new ConnectionFailed(answer);
+      }
       const saved = await api.createService({
         title: newServiceTitle(chosen, services),
         provider: chosen.name,
@@ -271,6 +275,8 @@ export function ServiceForm({
     },
   });
   const [modelId, setModelId] = useState('');
+  // Offered until another provider is chosen, so correcting the key or the URL keeps the way in and the id typed.
+  const [byIdOffered, setByIdOffered] = useState(false);
   // Typed connection details are lost when the drawer closes, so closing asks first.
   useUnsavedChanges(
     key.trim() !== '' || url.trim() !== '' || modelId.trim() !== '',
@@ -313,13 +319,23 @@ export function ServiceForm({
     connect.reset();
     connectById.reset();
   };
+  // Either way of connecting forgets what the other answered, so only the latest attempt's failure shows.
+  const connectListing = (chosen: ModelProviderOption) => {
+    reset();
+    connect.mutate(chosen);
+  };
+  const connectModel = (chosen: ModelProviderOption) => {
+    reset();
+    connectById.mutate(chosen);
+  };
+  const changeUrl = (value: string) => {
+    setUrl(value);
+    reset();
+  };
+  const failure = connect.error ?? connectById.error;
   // Only an answer refusing the key puts the error on the key; no answer at all says nothing of it.
-  const keyRefused = [connect.error, connectById.error].some(
-    (error) => reasonOf(error) === 'auth',
-  );
-  const unreachable = [connectById.error, connect.error].find(
-    (error) => reasonOf(error) === 'network',
-  );
+  const keyRefused = reasonOf(failure) === 'auth';
+  const unreachable = reasonOf(failure) === 'network' ? failure : null;
   const modelRefused =
     connectById.isError && reasonOf(connectById.error) === null;
   const connectError =
@@ -340,7 +356,7 @@ export function ServiceForm({
       className='space-y-4 px-3 py-3.5 sm:pl-9'
       onSubmit={(event) => {
         event.preventDefault();
-        if (canConnect && provider) connect.mutate(provider);
+        if (canConnect && provider) connectListing(provider);
       }}
       data-testid='add-agent-service-form'
     >
@@ -372,6 +388,7 @@ export function ServiceForm({
                 )}
                 onClick={() => {
                   setProviderName(option.name);
+                  setByIdOffered(false);
                   reset();
                 }}
                 data-testid={`add-agent-provider-${option.name}`}
@@ -382,7 +399,7 @@ export function ServiceForm({
           })}
         </div>
       </Field>
-      {needsUrl ? <UrlField url={url} onChange={setUrl} required /> : null}
+      {needsUrl ? <UrlField url={url} onChange={changeUrl} required /> : null}
       <Field data-invalid={keyRefused || undefined}>
         <FieldLabel htmlFor='add-agent-service-key'>
           {t('agents.add.serviceForm.apiKey')}
@@ -412,8 +429,7 @@ export function ServiceForm({
           testId='add-agent-service-unreachable'
         />
       ) : null}
-      {connect.error instanceof ConnectionFailed &&
-      reasonOf(connect.error) !== 'network' ? (
+      {byIdOffered ? (
         <Field data-invalid={modelRefused || undefined}>
           <FieldLabel htmlFor='add-agent-service-model-id'>
             {t('agents.add.serviceForm.byIdLabel')}
@@ -436,7 +452,7 @@ export function ServiceForm({
               size='sm'
               disabled={!canConnect || modelId.trim() === ''}
               onClick={() => {
-                if (provider) connectById.mutate(provider);
+                if (provider) connectModel(provider);
               }}
               data-testid='add-agent-service-connect-by-id'
             >
@@ -466,7 +482,7 @@ export function ServiceForm({
       {needsUrl ? null : customUrl ? (
         <UrlField
           url={url}
-          onChange={setUrl}
+          onChange={changeUrl}
           placeholder={provider?.defaultBaseUrl ?? ''}
         />
       ) : (
