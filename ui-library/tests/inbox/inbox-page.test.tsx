@@ -1,9 +1,19 @@
 import type { InboxItem } from '@nocobase/app-plugin-notification-in-app/client/inbox';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StampIcon } from 'lucide-react';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// The real combination of several sources, which the block takes from the plugin.
+import { combineInboxSources } from '../../../packages/plugins/app-plugin-notification-in-app/client/inbox-page/extensions';
 import { InboxLayout, InboxPage } from '../../registry/inbox/inbox/inbox-page';
 import {
   defineInboxRenderer,
@@ -15,6 +25,7 @@ import { Frame } from './frame';
 
 const plugin = vi.hoisted(() => ({
   items: [] as InboxItem[],
+  hasNextPage: false,
   filters: [] as unknown[],
   renderers: [] as unknown[],
   source: { id: 'notifications' } as unknown,
@@ -26,7 +37,10 @@ const plugin = vi.hoisted(() => ({
 
 // The plugin's hooks, answering from memory: what the page does with them is under test, not the plugin.
 vi.mock('@nocobase/app-plugin-notification-in-app/client/inbox', () => ({
-  inboxKeys: { all: ['notificationInApp', 'inbox'] },
+  inboxKeys: {
+    all: ['notificationInApp', 'inbox'],
+    mark: ['notificationInApp', 'inbox', 'mark'],
+  },
   useInboxItems: (_pageSize: number, filters: unknown) => {
     plugin.filters.push(filters);
     return {
@@ -35,7 +49,7 @@ vi.mock('@nocobase/app-plugin-notification-in-app/client/inbox', () => ({
       isError: false,
       error: null,
       isFetchingNextPage: false,
-      hasNextPage: false,
+      hasNextPage: plugin.hasNextPage,
       refetch: vi.fn(),
       fetchNextPage: vi.fn(),
     };
@@ -83,6 +97,7 @@ beforeEach(() => {
   plugin.readAll.mockReset().mockResolvedValue(0);
   plugin.refresh.mockReset();
   plugin.toast.mockReset();
+  plugin.hasNextPage = false;
   plugin.filters = [];
   plugin.renderers = [];
   plugin.source = { id: 'notifications' };
@@ -113,6 +128,181 @@ describe('the inbox page', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getAllByText('Title a')[0]!);
     await waitFor(() => expect(plugin.mark).toHaveBeenCalledWith('a', 'read'));
+  });
+
+  it('marks the unread item its address names once, and never the one selected by default', async () => {
+    const { rerender } = render(
+      <Frame>
+        <InboxPage />
+      </Frame>,
+    );
+    await screen.findByRole('heading', { name: 'Title a', level: 2 });
+    expect(plugin.mark).not.toHaveBeenCalled();
+
+    const linked = (
+      <Frame key='linked' path='/inbox?item=a'>
+        <InboxPage />
+      </Frame>
+    );
+    rerender(linked);
+    await waitFor(() => expect(plugin.mark).toHaveBeenCalledWith('a', 'read'));
+    // Read, then marked unread by the viewer while it is still shown.
+    plugin.items = [
+      item('a', { readAt: '2026-10-01T09:00:00.000Z' }),
+      item('b'),
+    ];
+    rerender(linked);
+    plugin.items = [item('a'), item('b')];
+    fireEvent.click(screen.getByRole('tab', { name: /Unread/u }));
+    fireEvent.click(screen.getByRole('tab', { name: /^All/u }));
+    expect(plugin.mark).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks an item the popover's own mark showed as read and then undid, and says when that fails too", async () => {
+    plugin.mark.mockRejectedValue(new Error('Unavailable'));
+    // The popover's mark shows the item read before the server answers.
+    plugin.items = [item('a', { readAt: '2026-10-01T09:00:00.000Z' })];
+    const client = new QueryClient();
+    let refuse: () => void = () => undefined;
+    const popover = client
+      .getMutationCache()
+      .build(client, {
+        mutationKey: ['notificationInApp', 'inbox', 'mark'],
+        mutationFn: () =>
+          new Promise((_resolve, reject) => {
+            refuse = () => reject(new Error('Unavailable'));
+          }),
+      })
+      .execute({ id: 'a', action: 'read' })
+      .catch(() => undefined);
+    render(
+      <Frame path='/inbox?item=a' client={client}>
+        <InboxPage />
+      </Frame>,
+    );
+    await screen.findByRole('heading', { name: 'Title a', level: 2 });
+    expect(plugin.mark).not.toHaveBeenCalled();
+    await act(async () => {
+      plugin.items = [item('a')];
+      refuse();
+      await popover;
+    });
+    await waitFor(() =>
+      expect(plugin.toast).toHaveBeenCalledWith({
+        type: 'error',
+        title: 'The request failed. Try again.',
+      }),
+    );
+    expect(plugin.mark).toHaveBeenCalledExactlyOnceWith('a', 'read');
+  });
+
+  it('reads no further pages for Pending once it lists what the source counts', async () => {
+    plugin.hasNextPage = true;
+    const page = (count: number): ReactElement => (
+      <Frame key={count} path='/inbox?view=todo'>
+        <InboxPage
+          source={{
+            id: `counts-${count}`,
+            notices: () => Promise.resolve([]),
+            pending: () => Promise.resolve({ decision: count }),
+          }}
+        />
+      </Frame>
+    );
+    const { rerender } = render(page(0));
+    expect(
+      await screen.findByText('Nothing waiting for you'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    rerender(page(1));
+    expect(
+      await screen.findByRole('button', { name: 'Load more' }),
+    ).toBeInTheDocument();
+  });
+
+  it.each<[string, Partial<InboxSource>, boolean]>([
+    ['counts nothing itself', {}, true],
+    [
+      'counts another category only',
+      { pending: () => Promise.resolve({ other: 0 }) },
+      true,
+    ],
+    [
+      'fails to count',
+      { pending: () => Promise.reject(new Error('offline')) },
+      true,
+    ],
+    ['counts none', { pending: () => Promise.resolve({ decision: 0 }) }, false],
+    ['never gives decisions', { noticeKinds: ['info'] }, false],
+  ])(
+    'stops Pending at the count of one source only if the other is complete: it %s',
+    async (_name, other, goesOn) => {
+      const counted: InboxSource = {
+        id: 'counted',
+        notices: (ids) =>
+          Promise.resolve(ids.includes('n-a') ? [notice('a')] : []),
+        pending: () => Promise.resolve({ decision: 1 }),
+      };
+      const source = combineInboxSources([
+        counted,
+        {
+          id: 'other',
+          notices: (ids) =>
+            Promise.resolve(
+              goesOn && ids.includes('n-later') ? [notice('later')] : [],
+            ),
+          ...other,
+        },
+      ]);
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      });
+      const page = (): ReactElement => (
+        <Frame path='/inbox?view=todo' client={client}>
+          <InboxPage source={source} />
+        </Frame>
+      );
+      plugin.items = [item('a')];
+      plugin.hasNextPage = true;
+      const { rerender } = render(page());
+      expect((await screen.findAllByText('Title a')).length).toBeGreaterThan(0);
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      const more = screen.queryByRole('button', { name: 'Load more' });
+      if (!goesOn) {
+        expect(more).toBeNull();
+        return;
+      }
+      expect(more).toBeInTheDocument();
+      // The next page holds what the other source waits for.
+      plugin.items = [...plugin.items, item('later')];
+      plugin.hasNextPage = false;
+      rerender(page());
+      expect(await screen.findByText('Title later')).toBeInTheDocument();
+    },
+  );
+
+  it('offers decisions in the type filter only while a source may give them', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <Frame>
+        <InboxPage />
+      </Frame>,
+    );
+    await user.click(await screen.findByRole('combobox', { name: 'Type' }));
+    expect(await screen.findByRole('option', { name: 'Today' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: 'Decisions' })).toBeNull();
+
+    rerender(
+      <Frame key='source'>
+        <InboxPage
+          source={{ id: 'test', notices: () => Promise.resolve([]) }}
+        />
+      </Frame>,
+    );
+    await user.click(await screen.findByRole('combobox', { name: 'Type' }));
+    expect(
+      await screen.findByRole('option', { name: 'Decisions' }),
+    ).toBeVisible();
   });
 
   it('keeps native items visible and retries a failed source query independently', async () => {

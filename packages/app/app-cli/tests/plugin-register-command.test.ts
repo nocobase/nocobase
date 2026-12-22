@@ -423,6 +423,36 @@ describe('app plugin register command', () => {
     );
   });
 
+  it('reports where the plugin comes from, in a source checkout and in a deployment', async () => {
+    const appRoot = await createAppWithInstalledPlugin();
+    const packageName = '@nocobase/app-plugin-audit-log';
+    const manifestPath = path.join(appRoot, 'package.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as object;
+    const source = async (changes: object) => {
+      await writeFile(
+        manifestPath,
+        JSON.stringify({ ...manifest, ...changes }),
+      );
+      const { stdout } = await runCommand(config, 'plugin:inspect', [
+        'audit-log',
+        '--dir',
+        appRoot,
+        '--json',
+      ]);
+      return (JSON.parse(stdout) as { result: { plugin: { source: string } } })
+        .result.plugin.source;
+    };
+    const builtAt = '2026-12-22T00:00:00.000Z';
+
+    expect(await source({})).toBe('official');
+    expect(
+      await source({
+        nocobase: { builtAt, pluginSources: { [packageName]: 'custom' } },
+      }),
+    ).toBe('custom');
+    expect(await source({ nocobase: { builtAt } })).toBe('unknown');
+  });
+
   it('reports inconsistent runtime composition and stale Skills without writing', async () => {
     const appRoot = await createAppWithInstalledPlugin();
     await runCommand(config, 'plugin:register', [

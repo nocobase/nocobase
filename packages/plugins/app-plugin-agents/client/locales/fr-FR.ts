@@ -472,6 +472,11 @@ const frFR: LocaleResource<typeof enUS> = {
         'Aucun service de modèles utilisable pour l’instant. Demandez à un administrateur d’en ajouter un.',
       askAdminRuntime:
         'Aucun environnement d’exécution utilisable pour l’instant. Demandez à un administrateur d’en ajouter un.',
+      unreachable: {
+        title: 'Impossible de joindre {{title}}',
+        hint: 'Le serveur de l’application n’a reçu aucune réponse ; la clé API n’a donc pas été vérifiée. Vérifiez le réseau ou le proxy du serveur, ou la Base URL, puis réessayez. Rien n’a été enregistré.',
+        detail: 'Détails : {{message}}',
+      },
       serviceForm: {
         addedById:
           'Service de modèles {{title}} ajouté via {{id}}, coché ci-dessous.',

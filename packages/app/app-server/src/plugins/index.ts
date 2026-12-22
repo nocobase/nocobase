@@ -35,6 +35,12 @@ export {
   type CliPluginRegistrationsManifest,
 } from './cli-registrations.js';
 export {
+  PLUGIN_SOURCES,
+  resolvePluginSource,
+  type PluginSource,
+  type ResolvePluginSourceOptions,
+} from './plugin-source.js';
+export {
   APPLICATION_SOURCE_DIRECTORIES,
   findPluginSourceReferences,
 } from './source-references.js';

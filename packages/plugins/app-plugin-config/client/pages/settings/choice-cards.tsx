@@ -41,20 +41,21 @@ export function ChoiceCard({
   );
 }
 
-// The color scheme pictures show each scheme whatever scheme the page is in, so their colors are fixed rather than
-// tokens: the light and dark backgrounds, surfaces, lines and brand blues of the Default template's presets.
+// The color scheme pictures show each scheme whatever scheme the page is in, so their neutral colors are fixed
+// rather than tokens, the light and dark backgrounds, surfaces and lines of the Default template's presets, and their
+// brand color is the theme's in that scheme (`useThemeColors`).
 const MODE_PANES = {
   light: {
     ground: 'bg-[#fafafa]',
     surface: 'border-[#e4e4e7] bg-white',
     line: 'bg-[#e4e4e7]',
-    brand: 'bg-[#002ad1]',
+    brand: 'bg-(--preview-light-primary,var(--primary))',
   },
   dark: {
     ground: 'bg-[#1c1c1e]',
     surface: 'border-white/10 bg-[#27272a]',
     line: 'bg-[#3f3f46]',
-    brand: 'bg-[#8ca9ff]',
+    brand: 'bg-(--preview-dark-primary,var(--primary))',
   },
 } as const;
 
@@ -157,7 +158,7 @@ export function PresetPreview({
 }
 
 /**
- * The sidebar styles in miniature, in the light scheme's fixed colors: against the edge (a bordered column), floating
+ * The sidebar styles in miniature, in the light scheme's colors: against the edge (a bordered column), floating
  * (a card held off every edge) and inset (the sidebar on the ground, the page a raised card beside it).
  */
 export function SidebarThumbnail({

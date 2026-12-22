@@ -93,3 +93,53 @@ test('keeps a long settings category name on one line beside its fold arrow', as
   expect(result.truncated).toBe(true);
   expect(result.labelRight).toBeLessThanOrEqual(result.arrowLeft);
 });
+
+test('lines up the rows, counts and arrows of every menu level', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(fixture);
+  const menu = page.getByRole('navigation', { name: 'Levels' });
+  await expect(menu.getByRole('link', { name: '线缆' })).toBeVisible();
+  const result = await menu
+    .locator(
+      ':is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"], [data-sidebar="group-label"])',
+    )
+    .evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const item = button.parentElement!;
+        const label = button.querySelector(':scope > span')!;
+        const action = item.querySelector(
+          ':scope > [data-slot="sidebar-menu-action"]',
+        );
+        const count =
+          item.querySelector(':scope > [data-slot="sidebar-menu-badge"]') ??
+          button.querySelector('[data-slot="navigation-sub-badge"]');
+        const arrow =
+          action?.querySelector('svg') ??
+          button.querySelector(':scope > span + svg:last-child');
+        const right = (element: Element | null | undefined) =>
+          element ? Math.round(element.getBoundingClientRect().right) : null;
+        return {
+          name: label.textContent,
+          end: right(button),
+          count: right(count),
+          arrow: right(arrow),
+          truncated: label.scrollWidth > label.clientWidth,
+          centered: getComputedStyle(label).textAlign === 'center',
+        };
+      }),
+    );
+  expect(result).toHaveLength(12);
+  expect(result.filter((row) => row.centered)).toEqual([]);
+  expect(result.filter((row) => row.truncated)).toEqual([]);
+  const columns = (values: readonly (number | null)[]) =>
+    new Set(values.filter((value) => value !== null)).size;
+  expect(columns(result.map((row) => row.end))).toBe(1);
+  expect(columns(result.map((row) => row.arrow))).toBe(1);
+  // A count beside an arrow sits left of it, so only the other rows share the column.
+  expect(
+    columns(result.map((row) => (row.arrow === null ? row.count : null))),
+  ).toBe(1);
+  expect(result.filter((row) => row.arrow !== null)).toHaveLength(5);
+});

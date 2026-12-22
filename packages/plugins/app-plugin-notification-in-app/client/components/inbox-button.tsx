@@ -1,8 +1,8 @@
 import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertCircleIcon, Inbox } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { AlertCircleIcon, CheckCheckIcon, Inbox } from 'lucide-react';
+import { useRef, useState, type ReactElement } from 'react';
+import { Link, useMatch, useNavigate } from 'react-router';
 
 import type { InboxItem } from '../api.js';
 import {
@@ -29,7 +29,9 @@ export interface InboxButtonOptions {
 export function InboxButton({ path }: InboxButtonOptions): ReactElement {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState(false);
+  const popupRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const onInboxPage = useMatch(path) !== null;
   const pending = usePendingTotal();
   const unread = useInboxUnreadCount().data ?? 0;
   const label =
@@ -54,7 +56,16 @@ export function InboxButton({ path }: InboxButtonOptions): ReactElement {
                 <Button
                   variant='outline'
                   size='icon'
-                  className='size-10 rounded-xl border-border bg-background/60 text-foreground'
+                  // Open, it takes the primary border over the outline button's expanded grey, as the Agent panel's
+                  // button does; on the inbox page, the tint the system settings button has on its own page.
+                  className={cn(
+                    'size-10 rounded-xl border-border bg-background/60 text-foreground',
+                    (open || onInboxPage) &&
+                      'border-primary/40 dark:border-primary/50',
+                    onInboxPage &&
+                      'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary aria-expanded:bg-primary/10 aria-expanded:text-primary',
+                  )}
+                  aria-current={onInboxPage ? 'page' : undefined}
                   aria-label={label}
                   data-testid='inbox-header-button'
                 />
@@ -67,8 +78,11 @@ export function InboxButton({ path }: InboxButtonOptions): ReactElement {
         <TooltipContent side='bottom'>{label}</TooltipContent>
       </Tooltip>
       <PopoverContent
+        ref={popupRef}
+        // A pointer opens it without a focus frame on its first control; the keyboard goes straight to that control.
+        initialFocus={(type) => (type === 'keyboard' ? true : popupRef.current)}
         align='end'
-        className='w-[min(22rem,calc(100vw-1rem))] gap-0 p-0'
+        className='max-h-(--available-height) w-[min(22rem,calc(100vw-1rem))] gap-0 p-0'
         aria-label={t('inboxButton.title')}
       >
         {open ? (
@@ -109,13 +123,19 @@ function InboxPopoverBody({
   const items = useInboxItems(RECENT_COUNT);
   const actions = useInboxActions();
   const recent = items.data?.pages[0]?.data ?? [];
+  const openItem = (item: InboxItem): void => {
+    // The inbox page marks what its address names once this settles without having marked it, and reports a failure.
+    if (!item.readAt) void actions.mark(item.id, 'read').catch(() => undefined);
+    onOpenItem(item);
+  };
   return (
-    <div className='flex flex-col' data-testid='inbox-header-popover'>
+    <div className='flex min-h-0 flex-col' data-testid='inbox-header-popover'>
       <div className='flex items-center justify-between gap-2 border-b px-3 py-2'>
         <span className='font-medium'>{t('inboxButton.title')}</span>
         <Button
           variant='ghost'
           size='sm'
+          className='h-7 px-2 text-xs font-normal text-muted-foreground hover:text-foreground'
           disabled={unread === 0 || actions.pending}
           onClick={() =>
             // The hook restores the read state when the request fails; the viewer is told here.
@@ -130,6 +150,7 @@ function InboxPopoverBody({
             )
           }
         >
+          <CheckCheckIcon data-icon='inline-start' />
           {t('inbox.readAll')}
         </Button>
       </div>
@@ -137,16 +158,16 @@ function InboxPopoverBody({
         <Link
           to={pendingUrl}
           onClick={onLeave}
-          className='flex items-center justify-between gap-2 border-b bg-amber-50 px-3 py-2 text-amber-900 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200'
+          className='flex items-center justify-between gap-2 border-b bg-primary/10 px-3 py-2 text-primary hover:bg-primary/15'
         >
           <span>{t('inbox.views.todo')}</span>
-          <span className='rounded-full bg-amber-500 px-1.5 text-xs font-medium text-white tabular-nums'>
+          <span className='rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums'>
             {pending}
           </span>
         </Link>
       ) : null}
       <div
-        className='max-h-80 overflow-y-auto'
+        className='min-h-0 overflow-y-auto'
         aria-label={t('inboxButton.recent')}
       >
         {items.isPending ? (
@@ -192,7 +213,7 @@ function InboxPopoverBody({
                 <button
                   type='button'
                   className='flex w-full items-start gap-2 px-3 py-2 text-left hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none'
-                  onClick={() => onOpenItem(item)}
+                  onClick={() => openItem(item)}
                 >
                   <span
                     aria-hidden

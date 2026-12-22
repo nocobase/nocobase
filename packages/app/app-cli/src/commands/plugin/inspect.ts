@@ -21,8 +21,10 @@ import { classifyPluginError } from '../../lib/plugin-json.ts';
 import {
   classifyPluginRegistration,
   listCliPluginRegistrations,
+  resolvePluginSource,
   type PluginRegistrationIssueCode,
   type PluginRegistrationSurface,
+  type PluginSource,
 } from '@nocobase/app-server/plugins';
 import {
   createServerPluginsEditor,
@@ -69,6 +71,8 @@ export interface PluginInspectResult {
     readonly packageName: string;
     readonly installed: boolean;
     readonly pluginDirectory: string | undefined;
+    /** Where the plugin comes from, as the App Foundation plugins page reports it. */
+    readonly source: PluginSource;
     readonly pluginPolicy?: string;
     readonly exports: {
       readonly client: boolean;
@@ -262,6 +266,7 @@ async function inspectPlugin(
       packageName,
       installed: pluginDirectory !== undefined,
       pluginDirectory,
+      source: await resolvePluginSource({ appRoot, manifest, packageName }),
       ...(pluginPolicy === undefined ? {} : { pluginPolicy }),
       exports: {
         client: clientExport,

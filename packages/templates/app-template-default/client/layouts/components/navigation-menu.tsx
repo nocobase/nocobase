@@ -772,7 +772,8 @@ function NavigationPopover({
           restoringFocusRef.current = interaction === 'keyboard';
           return interaction === 'keyboard';
         }}
-        className='max-h-(--available-height) w-max min-w-40 max-w-sm gap-0.5 overflow-y-auto border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground shadow-lg'
+        // `styles.css` lines up the rows of its sub-menus as it does in the sidebar.
+        className='app-navigation-popover max-h-(--available-height) w-max min-w-40 max-w-sm gap-0.5 overflow-y-auto border border-sidebar-border bg-sidebar p-1.5 text-sidebar-foreground shadow-lg'
       >
         <PopoverTitle className='px-2 pt-1 pb-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground'>
           {label}

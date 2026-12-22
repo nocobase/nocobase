@@ -60,6 +60,11 @@ function: Agent model services
     "key": "model-services.validate",
     "title": "An administrator corrects invalid service settings",
     "expected": "An invalid or missing Base URL is marked in red with its reason and holds back Test connection, Fetch models and each model's test; a vector size outside 1 to 8192 stays as typed with a red hint and Save stays disabled until it is fixed. Changing the provider, Base URL or API key clears the fetched models and test results."
+  },
+  {
+    "key": "model-services.unreachable",
+    "title": "An administrator adds a Chat Agent's model service that the application server cannot reach",
+    "expected": "The form says the provider could not be reached and to check the server's network, proxy or base URL, the API key field is not marked wrong, and no model service is saved."
   }
 ]
 ```

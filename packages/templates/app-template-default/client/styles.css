@@ -413,14 +413,15 @@ label:has(> .sr-only:focus-visible),
   padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3.5);
 }
 /* The primitive places a row's count and its expand button for 8-unit rows;
-   both are 5 units high, so this centres them on the taller rows. */
+   both are 5 units high, so this centres them on the taller rows. A
+   collapsible row keeps `data-sidebar` but not the item's `data-slot`. */
 .app-navigation
-  [data-slot='sidebar-menu-item']
+  [data-sidebar='menu-item']
   > :is([data-slot='sidebar-menu-badge'], [data-slot='sidebar-menu-action']) {
   top: calc(var(--spacing) * 2.5);
 }
 .app-navigation
-  [data-slot='sidebar-menu-sub-item']
+  [data-sidebar='menu-sub-item']
   > [data-slot='sidebar-menu-action'] {
   top: calc(var(--spacing) * 1.75);
 }
@@ -430,8 +431,7 @@ label:has(> .sr-only:focus-visible),
 }
 /* A page entry with a sub-menu leaves room for its expand button at the
    row's end, which the primitive's own padding would otherwise lose to the
-   row padding above. A collapsible row keeps `data-sidebar` but not the
-   item's `data-slot`. */
+   row padding above. */
 .app-navigation
   [data-sidebar='menu-item']:has(> [data-slot='sidebar-menu-action'])
   > [data-slot='sidebar-menu-button'] {
@@ -466,6 +466,41 @@ label:has(> .sr-only:focus-visible),
 .app-navigation [data-slot='sidebar-menu-sub-button'] > svg {
   width: calc(var(--spacing) * 4);
   height: calc(var(--spacing) * 4);
+}
+/* In the sidebar and in the icon mode's popover (navigation-menu.tsx) alike, a
+   sub-menu indents on the left only, so the rows of every level end where the
+   top-level rows end. The primitive's one-pixel translations, which add up
+   level by level, become part of the margin and padding. */
+:is(.app-navigation, .app-navigation-popover) [data-slot='sidebar-menu-sub'] {
+  translate: none;
+  margin-inline: calc(var(--spacing) * 3.5 + 1px) 0;
+  padding-inline: calc(var(--spacing) * 2.5 - 1px) 0;
+}
+:is(.app-navigation, .app-navigation-popover)
+  [data-slot='sidebar-menu-sub-button'] {
+  translate: none;
+  /* A row that only opens a sub-menu is a button, which would otherwise shrink
+     to its name and centre it. */
+  width: 100%;
+  text-align: start;
+}
+/* Counts and arrows form one column each across levels. A nested row's count
+   is inside its link: it ends a unit from the row's end, like a top-level
+   count (right-1). An arrow drawn inside its row ends 1.5 units from it, where
+   the arrow centred in an expand button (5 units wide, right-1) ends. */
+:is(.app-navigation, .app-navigation-popover)
+  [data-slot='sidebar-menu-sub-button']:has(
+    > [data-slot='navigation-sub-badge']
+  ) {
+  padding-right: calc(var(--spacing) * 1);
+}
+:is(.app-navigation, .app-navigation-popover)
+  :is(
+    [data-sidebar='menu-button'],
+    [data-sidebar='menu-sub-button'],
+    [data-sidebar='group-label']
+  ):has(> span + svg:last-child) {
+  padding-right: calc(var(--spacing) * 1.5);
 }
 
 /* The preset pictures on Preferences (pages/me/appearance.tsx) draw a page in

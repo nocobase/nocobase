@@ -118,6 +118,22 @@ function createApp(): Application {
         throw new Error('database password is hunter2');
       });
       router.get('/ok', (context) => context.json({ data: true }));
+      // `Response.redirect()` answers with immutable headers, as a response passed through from upstream does.
+      router.get('/moved', () => Response.redirect('http://localhost/ok'));
+      router.get(
+        '/download',
+        () =>
+          new Response('a,b', {
+            headers: {
+              'content-type': 'text/csv',
+              'content-disposition': 'attachment; filename="orders.csv"',
+              'cache-control': 'private, no-store',
+            },
+          }),
+      );
+      router.get('/custom-sniffing', (context) =>
+        context.text('ok', 200, { 'X-Content-Type-Options': 'custom' }),
+      );
       router.post(
         '/apps/:appId/deploy',
         validator('json', (value) => parseApiInput(deployInput, value)),
@@ -245,6 +261,34 @@ describe('/api errors', () => {
 
     expect(response.status).toBe(418);
     expect(await response.json()).toEqual({ own: true });
+  });
+
+  it.each([
+    ['a successful response', '/api/ok', 200],
+    ['a response with immutable headers', '/api/moved', 302],
+    ['a standard error', '/api/workflows/42', 404],
+    ['an unexpected failure', '/api/crash', 500],
+    ['an unknown path', '/api/missing', 404],
+    ["a route's own error answer", '/api/own', 418],
+  ])('tells browsers not to sniff %s', async (_name, path, status) => {
+    const response = await request(createApp(), path);
+
+    expect(response.status).toBe(status);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+  });
+
+  it('keeps the headers a route sets itself', async () => {
+    const download = await request(createApp(), '/api/download');
+
+    expect(Object.fromEntries(download.headers)).toMatchObject({
+      'content-type': 'text/csv',
+      'content-disposition': 'attachment; filename="orders.csv"',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    });
+    expect(await download.text()).toBe('a,b');
+    const custom = await request(createApp(), '/api/custom-sniffing');
+    expect(custom.headers.get('x-content-type-options')).toBe('custom');
   });
 
   it('generates a request id when the caller sends none or an unsafe one', async () => {

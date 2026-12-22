@@ -149,7 +149,7 @@ function: Application shell and plugin inventory
   {
     "key": "application.app-menu-viewports",
     "title": "A user uses the composed main sidebar expanded, collapsed to icons and on a phone",
-    "expected": "On a 1440px desktop the expanded sidebar shows the composed titles, icons and badges; collapsed to icons, each entry keeps its custom icon with its title in a tooltip and a submenu opens its children in a popover; on a 390px phone the same menu opens as a drawer that closes once a page is picked, and submenus the user folded stay folded after reopening the drawer or reloading the page. An entry whose count needs the user to act before something works again, such as Mail settings with an account to reconnect, shows its count in red when expanded and a red dot when collapsed to icons, while other entries keep their usual badge colors."
+    "expected": "On a 1440px desktop the expanded sidebar shows the composed titles, icons and badges, with the counts and expand arrows of every menu level lined up at the right edge and short third-level names shown in full; collapsed to icons, each entry keeps its custom icon with its title in a tooltip and a submenu opens its children in a popover; on a 390px phone the same menu opens as a drawer that closes once a page is picked, and submenus the user folded stay folded after reopening the drawer or reloading the page. An entry whose count needs the user to act before something works again, such as Mail settings with an account to reconnect, shows its count in red when expanded and a red dot when collapsed to icons, while other entries keep their usual badge colors."
   },
   {
     "key": "application.app-menu-promoted-settings",

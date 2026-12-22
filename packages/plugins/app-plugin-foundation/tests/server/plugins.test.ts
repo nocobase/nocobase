@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -198,7 +198,7 @@ describe('FoundationPluginCatalog', () => {
       deployed: true,
       packageManager: 'pnpm',
     });
-    expect(data.map(({ packageName }) => packageName)).toEqual([MAIL]);
+    expect(data).toMatchObject([{ packageName: MAIL, source: 'unknown' }]);
   });
 
   it('lists development plugins from the build without installing them, including transitive production packages', async () => {
@@ -217,6 +217,7 @@ describe('FoundationPluginCatalog', () => {
           },
           [portal]: { version: '1.0.0', exports: {} },
         },
+        pluginSources: { [MAIL]: 'official', [PUSH]: 'custom' },
         cli: { deployed: true },
       },
       [MAIL],
@@ -226,6 +227,7 @@ describe('FoundationPluginCatalog', () => {
     expect(data.filter((plugin) => !plugin.enabled)).toMatchObject([
       {
         packageName: portal,
+        source: 'unknown',
         dependencyField: 'devDependencies',
         state: 'preinstalled',
         skillsOnly: true,
@@ -233,6 +235,7 @@ describe('FoundationPluginCatalog', () => {
       },
       {
         packageName: PUSH,
+        source: 'custom',
         dependencyField: 'devDependencies',
         state: 'preinstalled',
         version: '2.0.0',
@@ -437,6 +440,46 @@ const cliPlugins: AppCliPlugins = defineCliPlugins([]);`,
         ).toMatchObject(enabled);
       },
     );
+  });
+
+  it('tells the application’s own plugins from installed ones, enabled or not', async () => {
+    const acme = '@acme/app-plugin-reports';
+    const plugins = await catalog(
+      {
+        dependencies: [MAIL, AGENTS],
+        devDependencies: [PUSH, acme],
+        installed: [{ name: MAIL }, { name: acme }],
+      },
+      [MAIL, AGENTS],
+      async (rootDir) => {
+        for (const name of [AGENTS, PUSH]) {
+          const directory = path.join(rootDir, 'packages', path.basename(name));
+          await mkdir(directory, { recursive: true });
+          await writeFile(
+            path.join(directory, 'package.json'),
+            JSON.stringify({ name, version: '1.0.0' }),
+          );
+          await symlink(
+            directory,
+            path.join(rootDir, 'node_modules', name),
+            'dir',
+          );
+        }
+      },
+    );
+
+    const { data } = await plugins.list();
+
+    expect(
+      Object.fromEntries(
+        data.map(({ packageName, source }) => [packageName, source]),
+      ),
+    ).toEqual({
+      [MAIL]: 'official',
+      [AGENTS]: 'custom',
+      [PUSH]: 'custom',
+      [acme]: 'third-party',
+    });
   });
 
   it('lists a third-party plugin with the name and description it declares', async () => {

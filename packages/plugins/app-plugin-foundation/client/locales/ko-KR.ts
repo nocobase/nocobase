@@ -34,6 +34,13 @@ const koKR: LocaleResource<typeof enUS> = {
     attention: '확인 필요',
     reset: '초기화',
   },
+  source: {
+    label: '출처',
+    all: '모든 출처',
+    official: '공식',
+    custom: '사용자 정의',
+    'third-party': '서드파티',
+  },
   columns: {
     plugin: '플러그인',
     version: '버전',

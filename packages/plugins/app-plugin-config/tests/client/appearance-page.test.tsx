@@ -958,3 +958,47 @@ it('previews the brand in either scheme, expanded or collapsed, as the shell sho
   // The sidebar stays as it was looked at.
   expect(logo()).toHaveAttribute('src', '/mark.svg');
 });
+
+it("draws both schemes in the edited theme's own colors, whatever scheme the page is in", async () => {
+  const styles = document.createElement('style');
+  styles.textContent = `
+    :root[data-theme='default'] { --primary: #010203; }
+    :root.dark[data-theme='default'] { --primary: #040506; }
+    :root[data-theme='compact'] { --primary: #070809; }
+    :root.dark[data-theme='compact'] { --primary: #0a0b0c; }
+  `;
+  document.head.append(styles);
+  const root = document.documentElement;
+  root.dataset.theme = 'default';
+  root.classList.add('dark');
+  try {
+    await open(() => ({
+      data: view([
+        leaf('client.app.defaultTheme', {
+          value: 'default',
+          enum: ['compact', 'default'],
+        }),
+      ]),
+    }));
+    const theme = await screen.findByRole('radiogroup', {
+      name: 'Default theme',
+    });
+    const color = (scheme: string) =>
+      document
+        .querySelector<HTMLElement>('[data-client-panel]')!
+        .style.getPropertyValue(`--preview-${scheme}-primary`);
+    expect([color('light'), color('dark')]).toEqual(['#010203', '#040506']);
+    await userEvent.click(
+      within(theme).getByRole('radio', { name: 'Compact' }),
+    );
+    expect([color('light'), color('dark')]).toEqual(['#070809', '#0a0b0c']);
+    // The page keeps its own scheme and theme, and the frame the colors were read in is gone.
+    expect(root).toHaveClass('dark');
+    expect(root.dataset.theme).toBe('default');
+    expect(document.querySelector('iframe')).toBeNull();
+  } finally {
+    styles.remove();
+    delete root.dataset.theme;
+    root.classList.remove('dark');
+  }
+});

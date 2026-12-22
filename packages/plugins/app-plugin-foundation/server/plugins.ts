@@ -6,6 +6,7 @@ import {
   deprecatedPluginEntries,
   findPluginSourceReferences,
   readCliPluginRegistrations,
+  resolvePluginSource,
 } from '@nocobase/app-server/plugins';
 
 import {
@@ -21,6 +22,8 @@ import {
 } from '../shared/plugins.js';
 
 interface ApplicationManifest {
+  /** The application's `package.json` as read. */
+  readonly manifest: Record<string, unknown> | undefined;
   readonly declarations: ReadonlyMap<
     string,
     'dependencies' | 'devDependencies'
@@ -150,6 +153,11 @@ export class FoundationPluginCatalog {
           !registration.skillsOnly;
         return {
           packageName,
+          source: await resolvePluginSource({
+            appRoot: this.options.rootDir,
+            manifest: application.manifest,
+            packageName,
+          }),
           installed,
           dependencyField,
           registration,
@@ -176,6 +184,7 @@ export class FoundationPluginCatalog {
     const data = classified.map(
       ({
         packageName,
+        source,
         installed,
         dependencyField,
         registration,
@@ -189,6 +198,7 @@ export class FoundationPluginCatalog {
           packageName,
           name: pluginCommandName(packageName),
           ...(version ? { version } : {}),
+          source,
           ...metadataOf(installed),
           ...(dependencyField ? { dependencyField } : {}),
           enabled: enabled.has(packageName),
@@ -243,6 +253,7 @@ export class FoundationPluginCatalog {
       for (const name of Object.keys(developmentPlugins))
         declarations.set(name, 'devDependencies');
       return {
+        manifest,
         declarations,
         developmentPlugins,
         deployed,

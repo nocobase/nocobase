@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import os from 'node:os';
@@ -259,10 +260,68 @@ describe('server package generation', () => {
         },
         [peer]: null,
       },
+      pluginSources: { [portal]: 'third-party', [peer]: 'third-party' },
     });
     expect(dist).not.toHaveProperty('devDependencies');
     expect(Object.keys(dist.dependencies as object)).not.toContain(portal);
     expect(existsSync(path.join(root, 'dist/vendor', portal))).toBe(false);
+  });
+
+  it('records where each declared or vendored plugin comes from', () => {
+    const { root } = createWorkspace();
+    const workspace = path.resolve(root, '../../..');
+    writeFileSync(
+      path.join(workspace, 'pnpm-workspace.yaml'),
+      stringify({
+        packages: ['packages/*/*', 'packages/templates/app/packages/*'],
+      }),
+    );
+    const own = '@nocobase/app-plugin-own';
+    const ownDependency = '@nocobase/app-plugin-own-base';
+    const ownDevelopment = '@acme/app-plugin-own-draft';
+    const official = '@nocobase/app-plugin-official';
+    const directories = {
+      [own]: path.join(root, 'packages/own'),
+      [ownDependency]: path.join(root, 'packages/own-base'),
+      [ownDevelopment]: path.join(root, 'packages/own-draft'),
+      [official]: path.join(workspace, 'packages/plugins/official'),
+    };
+    for (const [name, directory] of Object.entries(directories)) {
+      writeJson(path.join(directory, 'package.json'), {
+        name,
+        version: '1.0.0',
+        dependencies: name === own ? { [ownDependency]: 'workspace:*' } : {},
+      });
+      mkdirSync(path.join(directory, 'dist'), { recursive: true });
+      // The dependency of a plugin is not linked into the application's own node_modules.
+      if (name === ownDependency) continue;
+      const link = path.join(root, 'node_modules', name);
+      mkdirSync(path.dirname(link), { recursive: true });
+      symlinkSync(directory, link, 'dir');
+    }
+    const file = path.join(root, 'package.json');
+    writeJson(file, {
+      ...readJson(file),
+      dependencies: { [own]: 'workspace:*', [official]: 'workspace:*' },
+      devDependencies: { [ownDevelopment]: 'workspace:*' },
+    });
+
+    const result = generate(root);
+
+    expect(result.stderr).toBe('');
+    const dist = readJson(path.join(root, 'dist/package.json'));
+    expect(dist.dependencies).toMatchObject({
+      [own]: `file:vendor/${own}`,
+      [official]: `file:vendor/${official}`,
+    });
+    expect(dist.nocobase).toMatchObject({
+      pluginSources: {
+        [own]: 'custom',
+        [ownDependency]: 'custom',
+        [ownDevelopment]: 'custom',
+        [official]: 'official',
+      },
+    });
   });
 
   it('lists declared dependencies, follows workspace packages into vendor, and skips dev and peer packages', () => {
