@@ -29,6 +29,13 @@ const enUS = {
     attention: 'Needs attention',
     reset: 'Reset',
   },
+  source: {
+    label: 'Source',
+    all: 'All sources',
+    official: 'Official',
+    custom: 'Custom',
+    'third-party': 'Third-party',
+  },
   columns: {
     plugin: 'Plugin',
     version: 'Version',

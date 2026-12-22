@@ -9,6 +9,8 @@ export interface InboxKeys {
     'inbox',
     'unread-by-category',
   ];
+  /** The mutation marking one message, so a page can tell that a mark is already on its way. */
+  readonly mark: readonly ['notificationInApp', 'inbox', 'mark'];
   /** One paged list; `items` prefixes every page size and filter. */
   page(
     pageSize: number,
@@ -34,6 +36,7 @@ export const inboxKeys: InboxKeys = {
   items: ['notificationInApp', 'inbox', 'items'],
   unread: ['notificationInApp', 'inbox', 'unread'],
   unreadByCategory: ['notificationInApp', 'inbox', 'unread-by-category'],
+  mark: ['notificationInApp', 'inbox', 'mark'],
   page: (pageSize, filters) => [
     'notificationInApp',
     'inbox',

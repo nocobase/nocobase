@@ -71,6 +71,8 @@ export const approvalsSource: InboxSource = {
   waiting: async (subject, { api, signal }) => …,
   // How many wait per category id, for the Pending count and the header badge.
   pending: async ({ api, signal }) => ({ decision: … }),
+  // The notice kinds it may give; the type filter leaves Decisions out while no source gives `decision`. Any kind when left out.
+  noticeKinds: ['decision'],
   // Realtime topics of the application's own that refresh the inbox.
   refreshTopics: ['approvals:inbox'],
 };
@@ -100,7 +102,9 @@ const registry: InboxRegistry = {
 <InboxPage source={approvalsSource} registry={registry} />;
 ```
 
-`useWording` words the card and the detail pane (`label`, `text`, and optionally `outcome` and `open`, the hint on the title that opens the message's page); `useModel` loads what the detail pane shares once; `useCanAct` answers whether the viewer may act, and `Actions` and `Body` render in the detail pane, where `onDecided` marks the message read. `Actions` sits right under the title: render real buttons at the default size, the main decision primary and first, the others outline, and the destructive style only for an action that destroys something; `DecisionActionsBar` does this for approve and reject. Leave out a button that opens what the message is about, since the title already does. A renderer with a `namespace` renders in that i18n namespace and may bring its `resources`; the inbox's own words stay in the page's. `InboxRegistryProvider` provides a registry to other pages that render cards with `InboxTypeIcon` and `useRendererOf`.
+`useWording` words the card and the detail pane (`label`, `text`, and optionally `outcome` and `open`, the hint on the link that opens the message's page); `useModel` loads what the detail pane shares once; `useCanAct` answers whether the viewer may act, and `Actions` and `Body` render in the detail pane, where `onDecided` marks the message read. `Actions` sits right under the title: render real buttons at the default size, the main decision primary and first, the others outline, and the destructive style only for an action that destroys something; `DecisionActionsBar` does this for approve and reject. Leave out a button that opens what the message is about, since the title already does. A renderer with a `namespace` renders in that i18n namespace and may bring its `resources`; the inbox's own words stay in the page's. `InboxRegistryProvider` provides a registry to other pages that render cards with `InboxTypeIcon` and `useRendererOf`.
+
+`text` answers the `title` (what happened), the `sentence` under it and, for a message about a record, `subject`, the record's name: the detail pane shows it under the title as the link, with the title as plain text, and a card shows it when there is no `sentence`; without `subject` the title is the link.
 
 ## Views and categories
 

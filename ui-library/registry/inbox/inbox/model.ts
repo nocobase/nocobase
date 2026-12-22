@@ -103,6 +103,11 @@ export interface InboxEntryCategory {
    * waits.
    */
   readonly waits?: boolean;
+  /**
+   * The notice kind its items need, such as `decision`. While no source gives notices of that kind and no feed lists
+   * decisions, nothing can belong to it, so the inbox leaves it out. A category without it is always offered.
+   */
+  readonly noticeKind?: string;
 }
 
 /** What the inbox gives a collection's hook. */

@@ -24,6 +24,11 @@ function: Agent chat panel
     "key": "agent-chat-panel.new-conversation-button",
     "title": "A user starts a new conversation from a conversation header or list",
     "expected": "The New conversation buttons in the side panel's conversation header and list header, on the My conversations page and in its list all show a plus and say New conversation on hover; each opens an empty new conversation. In an application without the My conversations page, a conversation's own page shows the same plus at the top, says New conversation on hover and opens the side panel on an empty new conversation. The Edit message button on a sent message still shows a pen."
+  },
+  {
+    "key": "agent-chat-panel.page-default-conversation",
+    "title": "A user opens My conversations from the navigation to carry on with a conversation",
+    "expected": "On a desktop-wide window the page opens with a conversation beside the list and its id in the address: the latest one that needs the user, otherwise the latest one, or a new conversation when the user has none; the browser's Back returns to the page the user came from. On a phone the list shows first."
   }
 ]
 ```

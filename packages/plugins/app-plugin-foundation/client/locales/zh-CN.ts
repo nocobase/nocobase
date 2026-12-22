@@ -32,6 +32,13 @@ const zhCN: LocaleResource<typeof enUS> = {
     attention: '需要注意',
     reset: '重置',
   },
+  source: {
+    label: '来源',
+    all: '全部来源',
+    official: '官方',
+    custom: '自定义',
+    'third-party': '第三方',
+  },
   columns: {
     plugin: '插件',
     version: '版本',

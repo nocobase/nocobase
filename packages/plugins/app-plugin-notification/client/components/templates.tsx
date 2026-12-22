@@ -80,7 +80,7 @@ import {
 
 /** Header and cell spacing of the settings page's tables, as in `DataTable`. */
 const HEAD = 'h-9 px-3 text-xs font-medium text-muted-foreground';
-const CELL = 'px-3 py-2.5 align-top whitespace-normal';
+const CELL = 'px-3 py-2.5 whitespace-normal';
 
 const textKey = (value: NotificationTemplateText): string =>
   typeof value === 'string' ? value : `${value.ns}:${value.key}`;
