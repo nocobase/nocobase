@@ -585,15 +585,20 @@ export async function listModels(
   if (!base) throw new Error('Set the base URL of the provider’s API.');
   const request = listRequest(connection);
   const root = base.replace(/\/+$/u, '');
-  const response = await modelFetch(
-    `${request.base ? request.base(root) : root}${request.path}`,
-    {
-      headers: { ...headersOf(connection), ...request.headers },
-      signal,
-    },
-  );
+  const url = `${request.base ? request.base(root) : root}${request.path}`;
+  const response = await modelFetch(url, {
+    headers: { ...headersOf(connection), ...request.headers },
+    signal,
+  });
   const text = await response.text();
-  if (!response.ok) throw new Error(failureText(response.status, text));
+  if (!response.ok)
+    throw new APICallError({
+      message: failureText(response.status, text),
+      url,
+      requestBodyValues: {},
+      statusCode: response.status,
+      responseBody: text,
+    });
   let body: unknown;
   try {
     body = JSON.parse(text) as unknown;

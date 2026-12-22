@@ -2090,6 +2090,11 @@ export const ModelCatalogServiceSchema: z.ZodType<ModelService> = z.object({
   models: z.array(modelOption),
 });
 
+const connectionFailure = z.enum(['auth', 'network']).meta({
+  description:
+    "Why the request failed, when known: `auth`, the provider refused the API key; `network`, the application's server got no answer from the provider.",
+});
+
 export const ModelCheckSchema: z.ZodType<ModelCheck> = z
   .object({
     ok: z.boolean(),
@@ -2098,6 +2103,7 @@ export const ModelCheckSchema: z.ZodType<ModelCheck> = z
       description:
         'When the model did not answer as the kind it was checked as but did as another kind its provider serves, that kind.',
     }),
+    reason: connectionFailure.optional(),
   })
   .meta({ ref: 'AgentsModelCheck' });
 
@@ -2207,7 +2213,11 @@ export const ProviderModelsSchema: z.ZodType<ProviderModels> =
         }),
       ),
     }),
-    z.object({ ok: z.literal(false), message: z.string() }),
+    z.object({
+      ok: z.literal(false),
+      message: z.string(),
+      reason: connectionFailure.optional(),
+    }),
   ]);
 
 // Conversations.

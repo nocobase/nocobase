@@ -468,6 +468,11 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Ainda não há serviço de modelos que você possa usar. Peça a um administrador para adicionar um.',
       askAdminRuntime:
         'Ainda não há ambiente de execução que você possa usar. Peça a um administrador para adicionar um.',
+      unreachable: {
+        title: 'Não foi possível conectar a {{title}}',
+        hint: 'O servidor do aplicativo não recebeu resposta, portanto a chave de API não foi verificada. Verifique a rede ou o proxy do servidor, ou a Base URL, e tente novamente. Nada foi salvo.',
+        detail: 'Detalhes: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Serviço de modelos {{title}} adicionado por meio de {{id}}, marcado abaixo.',

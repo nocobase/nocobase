@@ -450,6 +450,11 @@ const viVN: LocaleResource<typeof enUS> = {
         'Chưa có dịch vụ mô hình nào bạn có thể dùng. Hãy nhờ quản trị viên thêm.',
       askAdminRuntime:
         'Chưa có môi trường chạy nào bạn có thể dùng. Hãy nhờ quản trị viên thêm.',
+      unreachable: {
+        title: 'Không thể kết nối tới {{title}}',
+        hint: 'Máy chủ ứng dụng không nhận được phản hồi nên khóa API chưa được kiểm tra. Hãy kiểm tra mạng hoặc proxy của máy chủ, hoặc Base URL, rồi thử lại. Chưa có gì được lưu.',
+        detail: 'Chi tiết: {{message}}',
+      },
       serviceForm: {
         addedById:
           'Đã thêm dịch vụ mô hình {{title}} qua {{id}}, đã chọn bên dưới.',
