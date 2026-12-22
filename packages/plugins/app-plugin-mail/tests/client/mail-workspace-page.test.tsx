@@ -468,6 +468,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   });
 
   it('loads the shared navigation only on the Mail pages', async () => {
+    vi.useFakeTimers();
     const { container } = await renderPage(
       <MailWorkspaceProvider>
         <MailRouteSidebar
@@ -478,9 +479,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       </MailWorkspaceProvider>,
       '/orders',
     );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(50));
     expect(mail.listAccounts).not.toHaveBeenCalled();
     expect(container).toBeEmptyDOMElement();
   });
@@ -577,6 +576,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   });
 
   it('follows mail and account changes made in other windows while another Mail page is open', async () => {
+    vi.useFakeTimers();
     await renderPage(
       <MailWorkspaceProvider>
         <MailRouteSidebar
@@ -587,7 +587,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       </MailWorkspaceProvider>,
       '/mailboxes/accounts',
     );
-    await screen.findByRole('button', { name: 'Starred' });
+    await vi.waitFor(() => screen.getByRole('button', { name: 'Starred' }));
     expect(mail.listAccounts).toHaveBeenCalledTimes(1);
     const countCalls = mail.countMessages.mock.calls.length;
     const watch = realtime.watch as unknown as {
@@ -619,18 +619,18 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       options.onEvent({ payload: { kind: 'mail.changed' } });
       options.onEvent({ payload: { kind: 'mail.changed' } });
     });
-    await waitFor(() => expect(mail.listAccounts).toHaveBeenCalledTimes(2));
-    await waitFor(() =>
-      expect(mail.countMessages.mock.calls.length).toBeGreaterThan(countCalls),
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(mail.listAccounts).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(mail.countMessages.mock.calls.length).toBeGreaterThan(countCalls);
+    await act(async () => vi.advanceTimersByTimeAsync(400));
+    vi.useRealTimers();
     expect(mail.listAccounts).toHaveBeenCalledTimes(2);
   });
 
   it('loads one navigation when the route sidebar is turned off and the page draws its own column', async () => {
     // Without the route sidebar, the page shows its navigation column but the provider still owns its state.
+    vi.useFakeTimers();
     const earlierWatches = realtime.watch.mock.calls.length;
     const { container } = await renderPage(
       <MailWorkspaceProvider>
@@ -638,24 +638,19 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       </MailWorkspaceProvider>,
       '/mailboxes',
     );
-    await waitFor(() =>
+    await vi.waitFor(() =>
       expect(
         container.querySelector('[data-slot=mail-navigation-pane]'),
       ).not.toBeNull(),
     );
-    await screen.findByRole('button', { name: 'Starred' });
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    });
+    await vi.waitFor(() => screen.getByRole('button', { name: 'Starred' }));
+    await act(async () => vi.advanceTimersByTimeAsync(200));
     expect(mail.listAccounts).toHaveBeenCalledTimes(1);
     expect(mail.listProviders).toHaveBeenCalledTimes(1);
     expect(mail.listLabels).toHaveBeenCalledTimes(1);
-    await waitFor(() =>
-      expect(mail.countMessages.mock.calls.length).toBeGreaterThan(0),
-    );
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(mail.countMessages.mock.calls.length).toBeGreaterThan(0);
+    await act(async () => vi.advanceTimersByTimeAsync(200));
     const firstCounts = mail.countMessages.mock.calls.length;
     const watch = realtime.watch as unknown as {
       mock: {
@@ -675,10 +670,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         options.onEvent({ payload: { kind: 'mail.changed' } });
       }
     });
-    await waitFor(() => expect(mail.listAccounts).toHaveBeenCalledTimes(2));
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 400));
-    });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    expect(mail.listAccounts).toHaveBeenCalledTimes(2);
+    await act(async () => vi.advanceTimersByTimeAsync(400));
+    vi.useRealTimers();
     expect(mail.listAccounts).toHaveBeenCalledTimes(2);
     expect(mail.listProviders).toHaveBeenCalledTimes(2);
     expect(mail.listLabels).toHaveBeenCalledTimes(2);
@@ -4647,24 +4642,29 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
         ),
       );
       const calls = mail.listManagedMessages.mock.calls.length;
-      await user.type(
+      vi.useFakeTimers();
+      fireEvent.change(
         screen.getByRole('textbox', { name: 'Address or @domain' }),
-        'alice',
+        {
+          target: { value: 'alice' },
+        },
       );
       expect(
-        await screen.findByText(
+        screen.getByText(
           'Enter a full email address or @domain. The list is not filtered until it is valid.',
         ),
       ).toBeInTheDocument();
-      await act(async () => {
-        await new Promise((resolve) => setTimeout(resolve, 350));
-      });
+      await act(async () => vi.advanceTimersByTimeAsync(350));
       expect(mail.listManagedMessages).toHaveBeenCalledTimes(calls);
       // The subject search still applies while the participant waits to be corrected.
-      await user.type(
+      fireEvent.change(
         screen.getByRole('textbox', { name: 'Subject keyword' }),
-        'renewal',
+        {
+          target: { value: 'renewal' },
+        },
       );
+      await act(async () => vi.advanceTimersByTimeAsync(300));
+      vi.useRealTimers();
       await waitFor(() =>
         expect(mail.listManagedMessages).toHaveBeenLastCalledWith(
           expect.objectContaining({ q: 'renewal' }),
