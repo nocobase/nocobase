@@ -24,10 +24,14 @@ import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  ApprovalSlotContext,
   ApprovalTaskBoxView,
   registerApprovalActionButton,
+  useApprovalSlots,
   type ApprovalTaskBoxViewProps,
+  type DocumentDetailActionProps,
 } from '../../client/index.js';
+import { DropdownMenuItem } from '../../client/components/ui/dropdown-menu.js';
 import ApprovalDocumentPage from '../../client/pages/center/document.js';
 import ApprovalStartFormPage from '../../client/pages/center/start-form.js';
 import ApprovalTasksPage from '../../client/pages/center/tasks.js';
@@ -1837,3 +1841,76 @@ describe('on a phone', () => {
 });
 
 const document_ = (): Document => globalThis.document;
+
+describe('document header actions', () => {
+  function HeaderAction({ document }: DocumentDetailActionProps): ReactElement {
+    return <button type='button'>Print {document.id}</button>;
+  }
+  function DetailAction(): ReactElement {
+    return <DropdownMenuItem>Export records</DropdownMenuItem>;
+  }
+  function WithActions({
+    children,
+  }: {
+    readonly children: ReactElement;
+  }): ReactElement {
+    const base = useApprovalSlots();
+    return (
+      <ApprovalSlotContext.Provider
+        value={{
+          ...base,
+          documentHeaderActions: [HeaderAction],
+          documentDetailActions: [DetailAction],
+        }}
+      >
+        {children}
+      </ApprovalSlotContext.Provider>
+    );
+  }
+  function renderDocument(shown: ReturnType<typeof document>): void {
+    renderWithApp(
+      <WithActions>
+        <Routes>
+          <Route path='/approvals/:id' element={<ApprovalDocumentPage />} />
+        </Routes>
+      </WithActions>,
+      {
+        route: '/approvals/7',
+        namespace: PACKAGE_NAME,
+        plugins: [approvalFlows()],
+        fetch: answerApi((call) => {
+          if (call.path.endsWith('/documents/7')) return { data: shown };
+          if (call.path.endsWith('/documents/7/events'))
+            return { data: [], meta: {} };
+          return Response.json({}, { status: 404 });
+        }),
+        services: (app) => {
+          const realtime = app.container.resolve(realtimeClientToken);
+          vi.spyOn(realtime, 'watch').mockImplementation(() => ({
+            state: 'subscribed',
+            error: undefined,
+            retry: () => {},
+            close: () => {},
+          }));
+        },
+      },
+    );
+  }
+
+  it("shows an extension's header control beside the more-actions menu once the document is submitted", async () => {
+    renderDocument(document());
+    const control = await screen.findByRole('button', { name: 'Print 7' });
+    expect(control.closest('header')).not.toBeNull();
+    // The detail actions keep their place in the more-actions menu.
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(
+      await screen.findByRole('menuitem', { name: 'Export records' }),
+    ).toBeTruthy();
+  });
+
+  it('leaves the header control out while the document has no run', async () => {
+    renderDocument(document({ run: null }));
+    await screen.findByText('#7');
+    expect(screen.queryByRole('button', { name: 'Print 7' })).toBeNull();
+  });
+});

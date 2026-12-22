@@ -281,7 +281,10 @@ export interface ApprovalClientSlots {
   readonly adminSections: readonly AdminSectionExtension[];
   /** The version page's workbench; one page shows one, so the last extension's applies. */
   readonly versionWorkbench?: ComponentType<VersionWorkbenchProps>;
+  /** Entries of the document page's more-actions menu, shown once the document is submitted. */
   readonly documentDetailActions: readonly ComponentType<DocumentDetailActionProps>[];
+  /** Controls in the document page's header, before the more-actions menu, shown once the document is submitted. */
+  readonly documentHeaderActions: readonly ComponentType<DocumentDetailActionProps>[];
   /** A step's form; one step shows one, so the last extension's applies. */
   readonly stepRenderer?: ComponentType<StepRendererProps>;
   readonly adminFlowsHeaderActions: readonly ComponentType<AdminFlowsHeaderActionProps>[];
@@ -318,6 +321,7 @@ const defaults: ApprovalClientSlots = {
   centerNavItems: [],
   adminSections: [],
   documentDetailActions: [],
+  documentHeaderActions: [],
   adminFlowsHeaderActions: [],
   adminFlowsRowActions: [],
   adminDocumentsActions: [],

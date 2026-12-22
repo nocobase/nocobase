@@ -626,3 +626,10 @@ export {
 } from './definitions/service.js';
 
 export type { ApprovalDocuments } from './documents/service.js';
+
+export {
+  readZip,
+  writeZip,
+  ZipError,
+  type ZipEntry,
+} from './definitions/zip.js';
