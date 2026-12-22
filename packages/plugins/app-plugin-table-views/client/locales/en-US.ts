@@ -51,7 +51,6 @@ const enUS = {
       title: 'Table settings',
       description:
         'Only applies to you. Changes apply at once and are saved automatically.',
-      saving: 'Saving…',
       saved: 'Saved',
       tabs: {
         columns: 'Columns',
@@ -94,7 +93,6 @@ const enUS = {
       },
       pageSize: 'Rows per page',
       reset: 'Restore defaults',
-      done: 'Done',
       close: 'Close',
       cancel: 'Cancel',
       setEveryoneDefault: 'Set as default for everyone',

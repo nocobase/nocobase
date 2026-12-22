@@ -52,7 +52,6 @@ const koKR: TableViewsResource = {
       title: '표 설정',
       description:
         '내 화면에만 적용됩니다. 변경 사항은 즉시 반영되고 자동으로 저장됩니다.',
-      saving: '저장 중…',
       saved: '저장했습니다',
       tabs: {
         columns: '열',
@@ -95,7 +94,6 @@ const koKR: TableViewsResource = {
       },
       pageSize: '페이지당 행 수',
       reset: '기본값 복원',
-      done: '완료',
       close: '닫기',
       cancel: '취소',
       setEveryoneDefault: '모든 사용자의 기본값으로 설정',

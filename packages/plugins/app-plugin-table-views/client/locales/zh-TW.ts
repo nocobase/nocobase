@@ -48,7 +48,6 @@ const zhTW: TableViewsResource = {
     drawer: {
       title: '表格設定',
       description: '只對您自己生效，變更會立即套用並自動儲存。',
-      saving: '正在儲存…',
       saved: '已儲存',
       tabs: {
         columns: '欄',
@@ -90,7 +89,6 @@ const zhTW: TableViewsResource = {
       },
       pageSize: '每頁筆數',
       reset: '恢復預設',
-      done: '完成',
       close: '關閉',
       cancel: '取消',
       setEveryoneDefault: '設為所有人預設',

@@ -35,6 +35,7 @@ A refused permission answers `403` with `TABLE_VIEW_CUSTOMIZE_DENIED` or `TABLE_
 - The default export is the client plugin factory; it loads this plugin's translations.
 - `useTableViews({ source, columns, defaultSort?, defaultPageSize?, export?, search? })` answers `request`, which the page sends to its list endpoint, and `tableProps`, which it spreads into the application's `DataTable` with its own `data` and `rowCount`.
 - `tableProps` uses the `DataTable` props `views`, `conditions` and `searchBox`, documented in the UI Library catalog. The plugin never imports the application's `DataTable`; `tests/client/table-views.test.tsx` renders the default template's copy to hold both sides of that contract.
+- The result of a save is a toast through the application's toaster; a failed one offers Retry until the table is left. While the settings drawer is open, it keeps the application's toasts (`[data-slot='toast-viewport']`, as in the default template) above its footer.
 
 The `nocobase-app-plugin-table-views` Skill describes when and how an application turns table settings on.
 

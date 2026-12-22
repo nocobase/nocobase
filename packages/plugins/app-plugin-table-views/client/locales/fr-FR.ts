@@ -54,7 +54,6 @@ const frFR: TableViewsResource = {
       title: 'Paramètres du tableau',
       description:
         'S’applique à vous seul. Les modifications s’appliquent immédiatement et sont enregistrées automatiquement.',
-      saving: 'Enregistrement…',
       saved: 'Enregistré',
       tabs: {
         columns: 'Colonnes',
@@ -98,7 +97,6 @@ const frFR: TableViewsResource = {
       },
       pageSize: 'Lignes par page',
       reset: 'Rétablir les valeurs par défaut',
-      done: 'Terminé',
       close: 'Fermer',
       cancel: 'Annuler',
       setEveryoneDefault: 'Définir par défaut pour tous',
