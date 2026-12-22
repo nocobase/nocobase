@@ -27,9 +27,7 @@ const JSON_LIMIT = 256 * 1024;
  * handling and reading one's own documents — need none, so nothing could be given to an agent for them and they stay
  * closed to it. `approvalFlowsExecuteAction` is among those: a registered action may be the assignee's or the applicant's.
  */
-const OPERATION_ACTIONS: Readonly<
-  Record<string, CommunityBusinessKey | readonly CommunityBusinessKey[]>
-> = {
+const OPERATION_ACTIONS: Readonly<Record<string, CommunityBusinessKey>> = {
   approvalFlowsListFlows: 'approvalFlows.flows/view',
   approvalFlowsListFunctions: 'approvalFlows.flows/view',
   approvalFlowsGetFlow: 'approvalFlows.flows/view',
@@ -50,11 +48,8 @@ const OPERATION_ACTIONS: Readonly<
   approvalFlowsGetDocument: 'approvalFlows.documents/view',
   approvalFlowsListDocumentEvents: 'approvalFlows.documents/view',
   approvalFlowsTerminateDocument: 'approvalFlows.documents/manage',
-  // Either action picks people for others.
-  approvalFlowsListPeople: [
-    'approvalFlows.flows/configure',
-    'approvalFlows.documents/manage',
-  ],
+  // To assign them; an extension that lets document managers pick people declares its own.
+  approvalFlowsListPeople: 'approvalFlows.flows/configure',
 };
 
 /** How an operation is declared without an extension's own metadata: by the business action it needs. */
@@ -67,11 +62,6 @@ export function communityRouteMetadata(operationId: string): {
     return {
       security: [{ cookieAuth: [] }, { apiKeyAuth: [] }],
       'x-cli': { hidden: true, identities: ['person'] },
-    };
-  if (typeof action !== 'string')
-    return {
-      security: credentialRouteSecurity,
-      'x-cli': { requiresAny: action },
     };
   const requiresAll = IMPLIED_KEYS[action];
   return {
@@ -89,14 +79,10 @@ async function credentialActions(
   credential: NonNullable<NonNullable<AuthSession>['credential']>,
 ): Promise<ReadonlySet<string>> {
   const given = (await credential.actions?.()) ?? new Set<string>();
-  const { action, requiresAll, requiresAny } = declaredRouteActionsOf(context);
-  const missing =
-    [...(requiresAll ?? []), ...(action ? [action] : [])].find(
-      (key) => !given.has(key),
-    ) ??
-    (requiresAny?.length && !requiresAny.some((key) => given.has(key))
-      ? requiresAny.join(' or ')
-      : undefined);
+  const { action, requiresAll } = declaredRouteActionsOf(context);
+  const missing = [...(requiresAll ?? []), ...(action ? [action] : [])].find(
+    (key) => !given.has(key),
+  );
   if (missing !== undefined)
     throw new ApprovalFlowsError(
       'PERMISSION_DENIED',

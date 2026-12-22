@@ -1490,12 +1490,7 @@ test('every approval center route is declared in the API document', async ({
     command.path.includes('/approvalFlows'),
   );
   expect(
-    Object.fromEntries(
-      commands.map((command) => [
-        command.id,
-        command.action ?? command.requiresAny?.join(' or '),
-      ]),
-    ),
+    Object.fromEntries(commands.map((command) => [command.id, command.action])),
   ).toMatchInlineSnapshot(`
     {
       "approval-flows:delete": "approvalFlows.flows/delete",
@@ -1510,7 +1505,7 @@ test('every approval center route is declared in the API document', async ({
       "approval-flows:list": "approvalFlows.flows/view",
       "approval-flows:notice-templates:list": "approvalFlows.flows/view",
       "approval-flows:overview:list": "approvalFlows.flows/view",
-      "approval-flows:people:list": "approvalFlows.flows/configure or approvalFlows.documents/manage",
+      "approval-flows:people:list": "approvalFlows.flows/configure",
       "approval-flows:roles:list": "approvalFlows.flows/view",
       "approval-flows:settings:list": "approvalFlows.flows/view",
       "approval-flows:settings:update": "approvalFlows.flows/manage",
