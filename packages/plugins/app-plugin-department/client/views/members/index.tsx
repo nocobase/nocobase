@@ -533,9 +533,10 @@ export function MembersView(): ReactElement {
                 // ui-component-exception: lines of one cell, one per assignment
                 <div
                   key={item.id}
-                  // A usual title keeps one line however long the paths beside it are; only a long one wraps.
+                  // The title asks for its own width up to 12rem, so a usual one keeps one line, and then fills the column;
+                  // one that still does not fit wraps, inside a long word if need be.
                   className={cn(
-                    'w-max max-w-48',
+                    'w-max max-w-48 min-w-full wrap-anywhere',
                     position > 0 && 'text-muted-foreground',
                   )}
                 >
