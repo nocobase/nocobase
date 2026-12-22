@@ -56,7 +56,7 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 | `@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page` | 接管身份认证页面使用：`useAuthenticationSettingsPage`、`Issues`、`MethodsTab`、`RegistrationTab`、`PasswordTab`、`SessionTab`           |
 | `@nocobase/app-plugin-authentication/client/page-parts/sso-guide-page`               | 接管单点登录指南使用：`SsoGuideContent`                                                                                                 |
 | `@nocobase/app-plugin-authentication/client/page-parts/method-guide-page`            | 接管两步验证或通行密钥指南使用：`MethodGuideContent`                                                                                    |
-| `@nocobase/app-plugin-authentication/client/page-parts/account-security-page`        | 接管账号与安全页面使用：`useAccountSecurity`、`PasswordPanel`、`DevicesPanel`、`LinkedAccountsPanel`                                    |
+| `@nocobase/app-plugin-authentication/client/page-parts/account-security-page`        | 接管账号与安全页面使用：`useAccountSecurity`、`ProfilePanel`、`PasswordPanel`、`DevicesPanel`、`LinkedAccountsPanel`                    |
 | `@nocobase/app-plugin-authentication/package.json`                                   | 包的清单                                                                                                                                |
 
 根入口是服务端入口，浏览器代码必须从 `@nocobase/app-plugin-authentication/client` 或其子路径导入。
