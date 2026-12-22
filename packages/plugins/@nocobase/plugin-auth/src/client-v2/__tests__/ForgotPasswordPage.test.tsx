@@ -14,7 +14,12 @@ import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 
 const lostPassword = vi.hoisted(() => vi.fn().mockResolvedValue({ status: 204 }));
 
-vi.mock('@nocobase/client-v2', () => ({ useApp: () => ({ apiClient: { auth: { lostPassword } } }) }));
+vi.mock('@nocobase/client-v2', () => ({
+  useApp: () => ({
+    router: { get: () => undefined },
+    apiClient: { auth: { lostPassword } },
+  }),
+}));
 vi.mock('../authenticator', () => ({ useAuthenticator: () => ({ options: { enableResetPassword: true } }) }));
 vi.mock('../locale', () => ({ useAuthTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../hooks', () => ({ useDocumentTitle: () => {} }));

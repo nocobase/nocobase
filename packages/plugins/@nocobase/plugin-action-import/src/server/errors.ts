@@ -20,12 +20,15 @@ export class ImportValidationError extends Error {
 
 export interface ImportErrorOptions {
   rowIndex: number;
+  // Set when the failure covers rows rowIndex to endRowIndex and no single row can be named.
+  endRowIndex?: number;
   rowData: any;
   cause?: Error;
 }
 
 export class ImportError extends Error {
   rowIndex: number;
+  endRowIndex?: number;
   rowData: any;
   cause?: Error;
 
@@ -33,6 +36,7 @@ export class ImportError extends Error {
     super(message);
     this.name = 'ImportError';
     this.rowIndex = options.rowIndex;
+    this.endRowIndex = options.endRowIndex;
     this.rowData = options.rowData;
     this.cause = options.cause;
   }

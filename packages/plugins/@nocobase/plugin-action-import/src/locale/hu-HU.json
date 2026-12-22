@@ -48,6 +48,7 @@
   "another import action is running, please try again later.": "egy másik importálási művelet folyamatban van, kérjük, próbálja újra később.",
   "can not find value": "nem található érték",
   "import-error": "A sor importálása nem sikerült {{rowIndex}}, sor adatai: {{rowData}}, oka: {{causeMessage}}",
+  "import-rows-error": "A(z) {{rowIndex}}. és {{endRowIndex}}. közötti sorok importálása nem sikerült, oka: {{causeMessage}}",
   "password is empty": "a jelszó üres",
   "{{successCount}} records have been successfully imported": "{{successCount}} rekord sikeresen importálva"
 }
