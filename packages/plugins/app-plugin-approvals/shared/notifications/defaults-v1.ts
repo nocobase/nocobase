@@ -26,7 +26,7 @@ export const titlesV1 = {
     todo: '{{approval.name}}：「{{document.title}}」等你處理',
     cc: '{{approval.name}}：「{{document.title}}」副本給你',
     approved: '你的{{approval.name}}「{{document.title}}」已通過',
-    rejected: '你的{{approval.name}}「{{document.title}}」已駁回',
+    rejected: '你的{{approval.name}}「{{document.title}}」已拒絕',
     returned: '你的{{approval.name}}「{{document.title}}」已退回給你',
 
     terminated: '你的{{approval.name}}「{{document.title}}」已終止',
@@ -139,7 +139,7 @@ export const bodiesV1: Readonly<
     approved:
       '你提交的{{approval.name}}「{{document.title}}」已全部審批通過，可前往查看詳情。',
     rejected:
-      '你提交的{{approval.name}}「{{document.title}}」已被駁回，請查看審批意見與詳情。',
+      '你提交的{{approval.name}}「{{document.title}}」已被拒絕，請查看審批意見與詳情。',
     returned:
       '你提交的{{approval.name}}「{{document.title}}」已被退回，請查看意見並修改後重新提交。',
 
