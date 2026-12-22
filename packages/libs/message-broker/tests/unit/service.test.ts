@@ -840,6 +840,7 @@ describe('inMemory backend', () => {
 it('releases an ordered key after a rejected delivery and bounds the next retry', async () => {
   vi.useFakeTimers();
   try {
+    const logError = vi.fn();
     const broker = createInMemoryBroker();
     const service = create({
       default: 'custom',
@@ -854,12 +855,16 @@ it('releases an ordered key after a rejected delivery and bounds the next retry'
     service.registerImplementation('custom', {
       ...broker,
       createRuntime(context) {
-        const runtime = broker.createRuntime(context);
+        const runtime = broker.createRuntime({
+          ...context,
+          logger: { ...context.logger, error: logError },
+        });
         const start = runtime.startConsuming.bind(runtime);
         runtime.startConsuming = (binding) =>
           start(binding, async (message, { attempt }) => {
             attempts.push(message.messageId);
-            if (message.messageId === 'first') throw new Error();
+            if (message.messageId === 'first')
+              throw new TypeError('private provider details');
             return attempt === 1
               ? { kind: 'retry', delay: 2147483648 }
               : { kind: 'ack' };
@@ -876,6 +881,17 @@ it('releases an ordered key after a rejected delivery and bounds the next retry'
     await vi.advanceTimersByTimeAsync(10);
     expect(attempts).toEqual(['first', 'second']);
     expect(broker.deadLetters('orders')).toHaveLength(1);
+    expect(logError.mock.calls).toEqual([
+      [
+        {
+          backend: 'custom',
+          subscription: 'orders',
+          attempt: 1,
+          errorType: 'TypeError',
+        },
+        'Message delivery failed and was moved to dead letters.',
+      ],
+    ]);
     await vi.advanceTimersByTimeAsync(2147483647);
     expect(attempts).toEqual(['first', 'second', 'second']);
   } finally {

@@ -109,6 +109,7 @@ class SubscriptionQueue {
   public constructor(
     private readonly binding: SubscriptionBinding,
     private readonly deadLetters: DeadLetter[],
+    private readonly context: BrokerRuntimeContext,
   ) {}
 
   public push(message: EncodedMessage): void {
@@ -187,12 +188,26 @@ class SubscriptionQueue {
             attempts: entry.attempt,
           });
         }
-      } catch {
+      } catch (error) {
         this.deadLetters.push({
           message: entry.message,
           reason: 'Message delivery failed.',
           attempts: entry.attempt,
         });
+        // Custom error names, messages and stacks can contain payloads or credentials.
+        const errorType =
+          [TypeError, RangeError, SyntaxError, ReferenceError, Error].find(
+            (type) => error instanceof type,
+          )?.name ?? 'unknown';
+        this.context.logger.error(
+          {
+            backend: this.context.config.name,
+            subscription: this.binding.name,
+            attempt: entry.attempt,
+            errorType,
+          },
+          'Message delivery failed and was moved to dead letters.',
+        );
       } finally {
         if (!waitingForTimer && key !== undefined) this.busyKeys.delete(key);
       }
@@ -288,6 +303,7 @@ class InMemoryRuntime implements BrokerRuntime {
       queue = new SubscriptionQueue(
         subscription,
         this.deadLetters(subscription.name),
+        this.context,
       );
       this.queues.set(subscription.name, queue);
       const topic = topicOf(subscription);
