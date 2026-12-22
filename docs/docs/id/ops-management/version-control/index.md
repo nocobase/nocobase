@@ -35,6 +35,8 @@ Setelah plugin diaktifkan, menu 「Version control」 muncul di bilah atas. Dari
 
 Kamu juga bisa membuka halaman plugin dari 「System settings / Version control」. Shortcut bawaan untuk membuat versi adalah `Ctrl + Alt + V` (`⌘ + ⌥ + V` di macOS), dan kamu bisa mengubahnya di tab pengaturan.
 
+Saat aplikasi diperbarui, `Ctrl + K` yang tersimpan diganti dengan shortcut bawaan yang baru. Shortcut khusus lainnya tetap sama.
+
 ![Menu Version control](https://static-docs.nocobase.com/20260611112317.png)
 
 ## Membuat versi
@@ -71,13 +73,15 @@ Setelah kamu mengklik 「Restore」, aplikasi akan masuk ke mode pemeliharaan un
 
 Buka tab 「Settings」 untuk mengatur retensi dan isi setiap versi.
 
-![](https://static-docs.nocobase.com/20260526220720.png)
+![Pengaturan kontrol versi dengan shortcut bawaan dan shortcut yang dicadangkan](./version-control-settings.png)
 
 Pengaturannya meliputi:
 
 - `Versions to keep`: jumlah maksimum versi yang disimpan. Versi lama akan dihapus otomatis setelah batas terlampaui
 - `Shortcut: create version` — Tekan `Ctrl` (`⌘` di macOS) dan satu huruf. Kamu juga bisa menahan `Alt` (`⌥` di macOS) secara bersamaan. Tekan `Backspace` untuk mengembalikan shortcut bawaan
 - `User collections`: pilih data dari koleksi buatan pengguna mana yang harus ikut dimasukkan ke dalam versi yang disimpan
+
+`Ctrl + F` (`⌘ + F` di macOS) dikhususkan untuk mencari teks di halaman browser dan `Ctrl + K` (`⌘ + K` di macOS) untuk mencari pengaturan. Kamu tidak dapat menetapkan kedua shortcut ini untuk membuat versi.
 
 :::tip
 

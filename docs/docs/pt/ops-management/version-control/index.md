@@ -35,6 +35,8 @@ Depois de habilitar o plugin, o menu 「Version control」 aparece na barra supe
 
 Você também pode abrir a página do plugin em 「System settings / Version control」. O atalho padrão para criar uma versão é `Ctrl + Alt + V` (`⌘ + ⌥ + V` no macOS), e você pode alterá-lo na aba de configurações.
 
+Na atualização, o atalho `Ctrl + K` salvo é substituído pelo novo atalho padrão. Os demais atalhos personalizados são mantidos.
+
 ![Menu Version control](https://static-docs.nocobase.com/20260611112317.png)
 
 ## Criar uma versão
@@ -71,13 +73,15 @@ Depois de clicar em 「Restore」, a aplicação entra em modo de manutenção p
 
 Abra a aba 「Settings」 para controlar retenção e conteúdo de cada versão.
 
-![](https://static-docs.nocobase.com/20260526220720.png)
+![Configurações do controle de versão com o atalho padrão e os atalhos reservados](./version-control-settings.png)
 
 As configurações incluem:
 
 - `Versions to keep`: número máximo de versões salvas. As versões mais antigas são removidas automaticamente quando o limite é excedido
 - `Shortcut: create version` — Pressione `Ctrl` (`⌘` no macOS) e uma letra. Você também pode manter `Alt` (`⌥` no macOS) pressionada. Pressione `Backspace` para restaurar o atalho padrão
 - `User collections`: escolha quais dados de coleções criadas por usuários devem ser incluídos nas versões salvas
+
+`Ctrl + F` (`⌘ + F` no macOS) é reservado para buscar texto na página e `Ctrl + K` (`⌘ + K` no macOS) para pesquisar nas configurações. Você não pode atribuir esses atalhos à criação de versões.
 
 :::tip
 

@@ -35,6 +35,8 @@ Sau khi bật plugin, menu 「Version control」 sẽ xuất hiện trên thanh 
 
 Bạn cũng có thể mở trang plugin từ 「System settings / Version control」. Phím tắt mặc định để tạo phiên bản là `Ctrl + Alt + V` (`⌘ + ⌥ + V` trên macOS), và bạn có thể đổi nó trong tab cài đặt.
 
+Khi nâng cấp, tổ hợp `Ctrl + K` đã lưu sẽ được thay bằng phím tắt mặc định mới. Các phím tắt tùy chỉnh khác được giữ nguyên.
+
 ![Menu Version control](https://static-docs.nocobase.com/20260611112317.png)
 
 ## Tạo phiên bản
@@ -71,13 +73,15 @@ Sau khi nhấp 「Restore」, ứng dụng sẽ vào chế độ bảo trì tron
 
 Mở tab 「Settings」 để kiểm soát số lượng lưu giữ và nội dung của mỗi phiên bản.
 
-![](https://static-docs.nocobase.com/20260526220720.png)
+![Cài đặt kiểm soát phiên bản với phím tắt mặc định và các phím tắt dành riêng](./version-control-settings.png)
 
 Các mục cài đặt gồm:
 
 - `Versions to keep`: số lượng phiên bản lưu tối đa. Các phiên bản cũ sẽ bị xóa tự động khi vượt quá giới hạn
 - `Shortcut: create version` — Nhấn `Ctrl` (`⌘` trên macOS) và một phím chữ cái. Bạn cũng có thể giữ thêm phím `Alt` (`⌥` trên macOS). Nhấn `Backspace` để khôi phục phím tắt mặc định
 - `User collections`: chọn dữ liệu từ những collection do người dùng tạo sẽ được đưa vào các phiên bản đã lưu
+
+`Ctrl + F` (`⌘ + F` trên macOS) được dành riêng để tìm văn bản trên trang và `Ctrl + K` (`⌘ + K` trên macOS) để tìm kiếm trong phần cài đặt. Bạn không thể gán hai tổ hợp này cho thao tác tạo phiên bản.
 
 :::tip
 

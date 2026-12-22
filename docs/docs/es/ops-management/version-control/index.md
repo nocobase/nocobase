@@ -35,6 +35,8 @@ Después de habilitar el plugin, aparece el menú 「Version control」 en la ba
 
 También puedes abrir la página del plugin desde 「System settings / Version control」. El atajo predeterminado para crear una versión es `Ctrl + Alt + V` (`⌘ + ⌥ + V` en macOS), y puedes cambiarlo en la pestaña de configuración.
 
+Al actualizar, si tenías guardado `Ctrl + K`, se sustituye por el nuevo atajo predeterminado. Los demás atajos personalizados se conservan.
+
 ![Menú Version control](https://static-docs.nocobase.com/20260611112317.png)
 
 ## Crear una versión
@@ -71,13 +73,15 @@ Después de hacer clic en 「Restore」, la aplicación entra brevemente en modo
 
 Abre la pestaña 「Settings」 para controlar la retención y el contenido de cada versión.
 
-![](https://static-docs.nocobase.com/20260526220720.png)
+![Configuración del control de versiones con el atajo predeterminado y los atajos reservados](./version-control-settings.png)
 
 La configuración incluye:
 
 - `Versions to keep`: número máximo de versiones guardadas. Las versiones antiguas se eliminan automáticamente cuando se supera el límite
 - `Shortcut: create version` — Presiona `Ctrl` (`⌘` en macOS) y una letra. También puedes mantener presionada la tecla `Alt` (`⌥` en macOS). Presiona `Backspace` para restaurar el atajo predeterminado
 - `User collections`: selecciona qué datos de colecciones creadas por usuarios deben incluirse en las versiones guardadas
+
+`Ctrl + F` (`⌘ + F` en macOS) está reservado para buscar texto en la página y `Ctrl + K` (`⌘ + K` en macOS) para buscar en la configuración. No puedes asignar estos atajos a la creación de versiones.
 
 :::tip
 
