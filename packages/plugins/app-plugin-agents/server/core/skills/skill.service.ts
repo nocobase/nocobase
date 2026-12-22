@@ -78,7 +78,13 @@ import {
   type SkillRecord,
   type SkillVersionRecord,
 } from './skill.store.js';
-import { readZip, writeZip, ZipError, type ZipEntry } from './zip.js';
+import {
+  readZip,
+  writeZip,
+  ZipError,
+  ZipTooLargeError,
+  type ZipEntry,
+} from './zip.js';
 
 const HASH = /^[0-9a-f]{64}$/u;
 
@@ -942,7 +948,12 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
         );
       } catch (error) {
         if (error instanceof ZipError)
-          throw invalid(error.message, { reason: 'SKILL_ARCHIVE_INVALID' });
+          throw invalid(error.message, {
+            reason:
+              error instanceof ZipTooLargeError
+                ? 'SKILL_TOO_LARGE'
+                : 'SKILL_ARCHIVE_INVALID',
+          });
         throw error;
       }
       const archive = skillOfArchive(entries);
