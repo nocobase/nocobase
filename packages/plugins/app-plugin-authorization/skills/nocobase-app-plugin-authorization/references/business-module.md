@@ -23,6 +23,6 @@ Run `pnpm nocobase authorization check`. In a source workspace use `--dir packag
 - Test anonymous requests and a signed-in user with no grant. Expect 401 and 403 respectively, including malformed protected requests before validation.
 - Try page-only and action-only grants, direct child URLs and a permission refresh. Verify denied components never load. Match buttons to their endpoints.
 - Use an ordinary restricted role. Check list totals, a guessed out-of-range ID, denied fields, relation targets and stale workflow state. Revoke direct and inherited sources independently.
-- Exercise a scoped key, Same as me, a system key and an Agent invoked by different users. Check object limits, high-risk refusals (`KEY_HIGH_RISK` for Same as me) and a disabled extension surface. Inspect both language catalogs.
+- Exercise a scoped key, Same as me, a system key and an Agent invoked by different users. Check object limits, high-risk actions (a Same as me key takes them, an Agent that follows its person does not) and a disabled extension surface. Inspect both language catalogs.
 
 Run integration tests for dynamic declarations, stored grants and effective access. The static command starts no application and reads no database.

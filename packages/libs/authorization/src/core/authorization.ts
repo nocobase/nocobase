@@ -381,12 +381,6 @@ export class Authorization {
           input.action,
           reason,
         );
-      // A credential that follows its holder was never given a high-risk action by name.
-      if (
-        scope?.permissions === null &&
-        this.risk(input.resource, input.action) === 'high'
-      )
-        return highRiskDenial(scope, input.resource, input.action);
       return !scope || this.keyScopeAllows(scope, input.resource, input.action)
         ? undefined
         : keyScopeDenial(scope, input.resource, input.action);
@@ -830,18 +824,6 @@ function keyScopeDenial(
   return deny(
     'KEY_SCOPE',
     `The credential ${scope.keyId} is not scoped to ${resource.type}:${resource.id}.${action}`,
-  );
-}
-
-/** The decision for a high-risk action asked by a credential that follows its holder. */
-function highRiskDenial(
-  scope: KeyScope,
-  resource: ResourceRef,
-  action: string,
-): AuthorizationDecision {
-  return deny(
-    'KEY_HIGH_RISK',
-    `${resource.type}:${resource.id}.${action} is high risk; the credential ${scope.keyId} follows its holder and must be given it explicitly`,
   );
 }
 

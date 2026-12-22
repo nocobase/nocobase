@@ -143,8 +143,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       step: '密钥',
       disabled: '这把密钥已停用：用它发出的请求一律被拒绝。',
       expired: '这把密钥已过期：用它发出的请求一律被拒绝。',
-      unbounded:
-        '这把密钥能做其持有者的角色允许的操作，页面访问、高危操作和读取用户目录除外。',
+      unbounded: '这把密钥能做其持有者的角色允许的全部操作，页面访问除外。',
       bounded:
         '密钥允许的操作：{{count}} 项，且不超过持有者的角色和数据规则允许的范围。',
       personless:
@@ -154,8 +153,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       stepMissing: '密钥不包含这项操作，因此被拒绝。',
       stepHumanOnly:
         '这项操作仅限本人执行，任何密钥都不能执行，无论密钥包含什么。',
-      stepHighRisk:
-        '这是高危操作：与本人权限相同的密钥不会包含它，需要在自定义密钥中逐项勾选。',
       stepSkipped: '未检查：密钥在读取角色和数据规则之前就已拒绝。',
       stepCovers: '密钥包含这项操作。',
       configured: '{{scope}} 的配置范围：{{records}}。',
@@ -233,7 +230,6 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     denial: {
       noGrant: '没有角色授予这项权限。',
       humanOnly: '只有人可以执行这项操作，API 密钥永远不行。',
-      highRisk: '这是高危操作，与本人权限相同的密钥不会包含它。',
       noRecords: '角色授予了这项操作，但其数据范围没有覆盖任何记录。',
       keyDisabled: '这把密钥已停用。',
       keyExpired: '这把密钥已过期。',

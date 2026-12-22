@@ -207,15 +207,11 @@ async function checkEjectedRuleAccess(
         method,
         headers: { origin: 'http://localhost', ...headers },
       });
-      // The editor has View and Edit only. A key with the same permissions reads, and leaves every change to the editor.
-      const allowed = isKey
-        ? follows && method === 'GET'
-        : method === 'GET' || method === 'PATCH';
+      // The editor has View and Edit only. A key following its administrator takes every action.
+      const allowed = isKey ? follows : method === 'GET' || method === 'PATCH';
       expect(response.status).toBe(allowed ? 204 : 403);
       if (isKey && !allowed)
-        expect(await response.json()).toContain(
-          follows ? 'KEY_HIGH_RISK' : 'KEY_SCOPE',
-        );
+        expect(await response.json()).toContain('KEY_SCOPE');
     }
   }
 }
@@ -868,10 +864,6 @@ describe('app server', () => {
           ['GET', '/subjects/user'],
           ['POST', '/subjects/user/resolve'],
         ]) {
-          // Listing people reads the directory, which following a person leaves out.
-          const reads =
-            suffix.endsWith('/resolve') ||
-            (method === 'GET' && !suffix.startsWith('/subjects'));
           const url = baseUrl + '/api/authorization/' + kind + suffix;
           const response = await requestApp(app, url, {
             method,
@@ -880,7 +872,7 @@ describe('app server', () => {
           const removed =
             kind === 'defaultAccess' && suffix.startsWith('/subjects');
           if (removed) expect(response.status).toBe(404);
-          else if (follows && reads) expect(response.status).not.toBe(403);
+          else if (follows) expect(response.status).not.toBe(403);
           else expect(response.status).toBe(403);
         }
       }
@@ -888,7 +880,6 @@ describe('app server', () => {
     await checkRuleAccess(key.key, true);
     // Following the administrator grants no session-only operation.
     for (const [method, path] of [
-      ['GET', 'apiKeys/grantable'],
       ['POST', 'webPush/subscriptions'],
       ['PATCH', 'webPush/subscriptions/missing'],
       ['POST', 'webPush/subscriptions/missing/test'],
@@ -900,11 +891,11 @@ describe('app server', () => {
       });
       expect({ path, status: denied.status }).toEqual({ path, status: 403 });
     }
-    // A key that follows its administrator has no explicit directory grant.
+    // A key that follows its administrator reads the directory as they do.
     const keyUsers = await requestApp(app, `${baseUrl}/api/users`, {
       headers: { 'x-api-key': key.key },
     });
-    expect(keyUsers.status).toBe(403);
+    expect(keyUsers.status).toBe(200);
 
     const {
       data: [admin],

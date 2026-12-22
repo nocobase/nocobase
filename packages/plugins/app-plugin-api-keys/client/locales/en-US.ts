@@ -297,14 +297,15 @@ const messages = {
     scope: 'Permissions',
     custom: 'Custom (recommended)',
     customHint:
-      'Choose from your current permissions; they cannot be changed after creation. To read the user directory, select View users yourself.',
+      'Choose from your current permissions; they cannot be changed after creation. Select sensitive and high-risk actions yourself.',
     sameAsMe: 'Same as me',
+    highRisk: 'High risk',
     sameAsMeHint:
-      'The key’s permissions follow your roles as they change, except page access, high-risk actions and reading the user directory.',
+      'The key can do everything your roles allow through the API, and follows them as they change.',
     sameAsMeKeeps:
-      'Keeps in step with the actions your roles allow, except high-risk actions and reading the user directory, under all four layers of data rules, exactly as for you.',
+      'Includes every API action your roles allow, sensitive and high-risk ones too, under all your data rules.',
     sameAsMeNever:
-      'Never includes page access, high-risk actions such as changing roles, data rules, API keys or model services, or reading the user directory. For a high-risk action or View users, create a Custom key and select it.',
+      'Does not include page access or approving device codes in the browser.',
     sameAsMeOff:
       'Disabled by your administrator: personal keys must specify explicit permissions. Contact your administrator if you need this option.',
     sameAsMeOffManager:
@@ -382,7 +383,7 @@ const messages = {
     description: 'Description',
     what: 'What it can do',
     sameAsMe:
-      'This key can take the actions your roles allow, including what you are given later, under the same data rules as you. It never holds page access or high-risk actions, and it cannot read the user directory: those need a Custom key with each one selected.',
+      'This key can take every API action your roles allow, sensitive and high-risk ones too, including what you are given later, under the same data rules as you. It does not include page access or approving device codes in the browser.',
     lapsed_one:
       '{{count}} permission no longer works: you no longer have it, so the key lost it too. It comes back when you get it again.',
     lapsed_other:

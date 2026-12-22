@@ -65,7 +65,7 @@ This set grants only the action. Confirm the collection has a `region` field and
 
 ## 6. Constrain automation
 
-Opt explicitly into `auth.required({ scopedKeys: true })` only on eligible routes. `risk: 'sensitive'` keeps an action out of select-all and templates, and `risk: 'high'` also asks for a confirmation and keeps it from Same as me keys and from Agents that follow their person; either still works for a key or Agent ticked for it, so accept scoped credentials on its route. Only page access (`page:*`) uses `humanOnly`. Require a sign-in session only for browser protocol steps and a person's own account settings. Scope `objectSources` pickers and counts as the issuer. Set `objectSlot` for multi-table record limits. An Agent uses the invoking user’s rows and the intersection of caller, optional key and Agent actions. Keep settings off by default. Reserve `agentDefault` for suitable business actions.
+Opt explicitly into `auth.required({ scopedKeys: true })` only on eligible routes. `risk: 'sensitive'` keeps an action out of select-all and templates, and `risk: 'high'` also asks for a confirmation and keeps it from Agents that follow their person; either still works for a key or Agent ticked for it and for a Same as me key, so accept scoped credentials on its route. Only page access (`page:*`) uses `humanOnly`. Require a sign-in session only for browser protocol steps and a person's own account settings. Scope `objectSources` pickers and counts as the issuer. Set `objectSlot` for multi-table record limits. An Agent uses the invoking user’s rows and the intersection of caller, optional key and Agent actions. Keep settings off by default. Reserve `agentDefault` for suitable business actions.
 
 ## 7. Integrate a portal when installed
 

@@ -98,13 +98,13 @@ function: Default access, sharing, and restrictions
   {
     "key": "data-rules.key-denial",
     "title": "An administrator decides which API keys manage data rules",
-    "expected": "An API key reads or changes default access, sharing or restrictions only when it was given that action. Creating, editing and deleting rules are high risk: a Same as me key is refused them even when its owner can manage the rules.",
+    "expected": "An API key reads or changes default access, sharing or restrictions only when it was given that action. A Same as me key does what its owner can, including the high-risk creating, editing and deleting of rules.",
     "permission": true
   },
   {
     "key": "data-rules.ejected-access",
     "title": "An administrator maintains rules through previously ejected routes after an upgrade",
-    "expected": "An administrator with View and Edit can still read and update rules, but cannot create or delete them. A Same as me key reads the rules through these routes and is refused every change, even when it belongs to a super administrator.",
+    "expected": "An administrator with View and Edit can still read and update rules, but cannot create or delete them. A Same as me key is allowed and refused exactly what its owner is through these routes.",
     "permission": true
   },
   {

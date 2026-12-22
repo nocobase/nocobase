@@ -1038,9 +1038,9 @@ describe('API key permissions in the shape of a permission set', () => {
   it('offers sensitive directory reads explicitly and normalizes old imported grants', async () => {
     const inherited = scopes.unbounded('same-as-me');
     expect(inherited.allows({ type: 'resource', id: 'users' }, 'view')).toBe(
-      false,
+      true,
     );
-    expect(inherited.allows({ type: 'user', id: '*' }, 'read')).toBe(false);
+    expect(inherited.allows({ type: 'user', id: '*' }, 'read')).toBe(true);
     expect(inherited.allows(ordersPage, 'access')).toBe(false);
     const offered = await keys.grantable(personId);
     expect(

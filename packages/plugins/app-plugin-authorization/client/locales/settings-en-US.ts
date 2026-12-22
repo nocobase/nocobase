@@ -150,7 +150,7 @@ const settings = {
       disabled: 'This key is disabled: every request made with it is refused.',
       expired: 'This key has expired: every request made with it is refused.',
       unbounded:
-        'The key does what its holder’s roles allow, except page access, high-risk operations and reading the user directory.',
+        'The key does what its holder’s roles allow, except page access.',
       bounded:
         'Operations the key allows: {{count}}. It reaches only what its holder’s roles and the data rules also allow.',
       personless:
@@ -160,8 +160,6 @@ const settings = {
       stepMissing: 'The key does not include this operation, so it is refused.',
       stepHumanOnly:
         'Only a person may take this operation: no key may, whatever it includes.',
-      stepHighRisk:
-        'This operation is high risk. A key that follows its owner never takes it; a custom key needs it selected by name.',
       stepSkipped:
         'Not checked: the key refused the operation before roles and data rules were read.',
       stepCovers: 'The key includes this operation.',
@@ -245,8 +243,6 @@ const settings = {
     denial: {
       noGrant: 'No role grants it.',
       humanOnly: 'Only a person may do this; an API key never can.',
-      highRisk:
-        'This is a high-risk operation, which a key that follows its owner never takes.',
       noRecords: 'A role grants it, but its data scope reaches no records.',
       keyDisabled: 'The key is disabled.',
       keyExpired: 'The key has expired.',

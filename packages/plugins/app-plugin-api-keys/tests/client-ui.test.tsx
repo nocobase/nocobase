@@ -1169,7 +1169,9 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       await user.click(
         screen.getByRole('button', { name: 'Clear permissions' }),
       );
-      await user.click(screen.getByRole('radio', { name: /Same as me/ }));
+      await user.click(
+        screen.getByRole('radio', { name: /Same as me\s*High risk/ }),
+      );
       await user.click(screen.getByRole('button', { name: 'Create key' }));
 
       expect(mocks.create).toHaveBeenCalledWith(

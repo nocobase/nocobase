@@ -115,7 +115,7 @@ export interface ApiKeyScopes {
   validate(input: unknown): KeyScopeInput;
   /** The `KeyScope` of a stored scope. Groups no longer registered grant nothing, so a removed group only narrows. */
   compile(keyId: string, scope: KeyScopeInput): KeyScope;
-  /** A key following its owner's permissions, except for high-risk actions and reading the user directory. */
+  /** A key following its owner's permissions: every action the owner may take, whatever its risk, except page access. */
   unbounded(keyId: string): KeyScope;
   /**
    * A format-`1` scope as format-`2` permissions, exactly what `compile` enforces today; `complete` is false when it
@@ -152,13 +152,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function createApiKeyScopes(
-  /**
-   * Whether an action is high-risk, which a key following its holder never takes. The authorization core refuses it as
-   * well; a scope that says so is right wherever it is read.
-   */
-  highRisk: (resource: ResourceRef, action: string) => boolean = () => false,
-): ApiKeyScopes {
+export function createApiKeyScopes(): ApiKeyScopes {
   const groups = new Map<
     string,
     { group: KeyScopeGroupDeclaration; objects?: KeyScopeObjectSource }
@@ -394,16 +388,7 @@ export function createApiKeyScopes(
     unbounded(keyId) {
       return {
         keyId,
-        // Existing keys that follow their owner have no explicit directory grant.
-        allows: (resource, action) =>
-          resource.type !== 'page' &&
-          (resource.type !== 'user' || action !== 'read') &&
-          !(
-            resource.type === 'resource' &&
-            resource.id === 'users' &&
-            action === 'view'
-          ) &&
-          !highRisk(resource, action),
+        allows: (resource) => resource.type !== 'page',
         objects: () => 'all',
         permissions: null,
       };

@@ -27,15 +27,15 @@ import {
 describe('@nocobase/app-plugin-api-keys Client', () => {
   it('leaves the directory and every risky action out of both the initial selection and Everything I can do', () => {
     const grantable = {
-      grants: ['user', 'settings'].map((type) => ({
-        resource: { type, id: '*' },
+      grants: ['users', 'orders'].map((id) => ({
+        resource: { type: 'resource', id },
         title: null,
         actions: [
           {
             action: 'read',
             title: null,
             humanOnly: null,
-            risk: null,
+            risk: id === 'users' ? ('sensitive' as const) : null,
           },
           {
             action: 'manage',
@@ -54,12 +54,14 @@ describe('@nocobase/app-plugin-api-keys Client', () => {
     };
     const expected = [
       {
-        resource: { type: 'settings', id: '*' },
+        resource: { type: 'resource', id: 'orders' },
         actions: [{ action: 'read' }],
       },
     ];
     expect(everything(grantable)).toEqual(expected);
-    expect(everything(grantable, new Set(['settings:*/read']))).toEqual([]);
+    expect(everything(grantable, new Set(['resource:orders/read']))).toEqual(
+      [],
+    );
   });
 
   it('registers the personal API keys pages, which an application may leave out', () => {

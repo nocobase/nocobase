@@ -13,7 +13,7 @@ import type {
 
 /**
  * How much harm an action can do. An editor never turns either on by itself (select all, a template): it marks
- * `sensitive` and asks before `high`. A credential that follows its holder is denied `high`.
+ * `sensitive` and asks before `high`. It does not narrow a credential that follows its holder.
  */
 export type ResourceActionRisk = 'high' | 'sensitive';
 

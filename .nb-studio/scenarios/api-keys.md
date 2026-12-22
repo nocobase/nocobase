@@ -25,7 +25,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.directory-read",
     "title": "An integration looks up users and their roles with a personal or system key",
-    "expected": "Only an explicitly authorized key can read the directory, profiles, options, and user scope previews for the caller. The directory includes role memberships and no sign-in secrets. Account changes and scope previews for another person are denied unless the key was given that action.",
+    "expected": "Only a key given View users, or a Same as me key whose owner holds it, can read the directory, profiles, options, and user scope previews for the caller. The directory includes role memberships and no sign-in secrets. Account changes and scope previews for another person are denied unless the key was given that action or follows an owner who holds it.",
     "permission": true
   },
   {
@@ -103,7 +103,7 @@ function: Personal and system API keys
   {
     "key": "api-keys.same-as-me-boundary",
     "title": "A member checks what a Same as me key inherits",
-    "expected": "Choosing Same as me states that the key follows the member's role actions under all four layers of data rules, and never includes page access, high-risk actions or reading the user directory, which need a Custom key that selects them. The created key reads the plugin list and takes sensitive actions the member holds, but is refused the user directory and every high-risk action, and its detail repeats this boundary.",
+    "expected": "The Same as me choice is labeled High risk. Choosing it states that the key follows every API action the member's roles allow, sensitive and high-risk ones included, under all their data rules, without page access or browser device-code approval. The created key reads the user directory and takes the sensitive and high-risk actions the member holds, is refused page access and device-code approval, and its detail repeats this boundary.",
     "permission": true
   },
   {

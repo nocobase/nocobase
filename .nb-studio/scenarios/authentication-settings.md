@@ -171,7 +171,7 @@ function: Authentication settings
   {
     "key": "auth.settings-access",
     "title": "A member opens the authentication setup guides",
-    "expected": "One Authentication entry opens the sign-in, SSO, two-factor, and passkey guides. Without page access their URLs show Access denied. Reading the settings requires View and changing them Configure, which is high risk: an administrator’s Same as me key reads them and cannot change them, and a Custom or system key given Configure can.",
+    "expected": "One Authentication entry opens the sign-in, SSO, two-factor, and passkey guides. Without page access their URLs show Access denied. Reading the settings requires View and changing them Configure, which is high risk: a Custom or system key changes them only when given Configure, and an administrator’s Same as me key does both.",
     "permission": true
   },
   {

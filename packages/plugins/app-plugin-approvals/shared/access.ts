@@ -91,7 +91,7 @@ export const BUSINESS_KEYS: readonly {
 );
 
 /**
- * How much harm an action can do: the permission editor marks it and never turns it on by itself. A key or an agent that
+ * How much harm an action can do: the permission editor marks it and never turns it on by itself. An agent that
  * follows its person never takes a `high` one; it must be given by name.
  */
 export const ACTION_RISKS: Readonly<

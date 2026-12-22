@@ -182,7 +182,7 @@ describe('actions a person only may take', () => {
     ).resolves.toBe(true);
   });
 
-  it('denies a high-risk action to a credential that follows its holder, unless given by name', async () => {
+  it('lets a credential that follows its holder take actions of any risk', async () => {
     const actions = ['read', 'export', 'purge'];
     const { authorization } = setup([
       {
@@ -194,26 +194,11 @@ describe('actions a person only may take', () => {
       principal: alice,
       keyScope: unbounded,
     });
-    const purge = { ...accountsManage, action: 'purge' };
-    expect(await follows.authorize(purge)).toMatchObject({
-      effect: 'deny',
-      reasons: [{ code: 'KEY_HIGH_RISK' }],
-    });
-    await expect(
-      follows.can({ ...accountsManage, action: 'export' }),
-    ).resolves.toBe(true);
-    expect((await follows.snapshot()).permissions).toEqual([
-      { resource: accountsManage.resource, actions: ['export', 'read'] },
-    ]);
-    const given = authorization.for({
-      principal: alice,
-      keyScope: {
-        ...unbounded,
-        permissions: [{ resource: purge.resource, actions: ['purge'] }],
-      },
-    });
-    await expect(given.can(purge)).resolves.toBe(true);
-    expect(authorization.risk(purge.resource, 'purge')).toBe('high');
+    for (const action of actions)
+      await expect(follows.can({ ...accountsManage, action })).resolves.toBe(
+        true,
+      );
+    expect(authorization.risk(accountsManage.resource, 'purge')).toBe('high');
   });
 
   it('leaves human-only actions out of a credential snapshot', async () => {

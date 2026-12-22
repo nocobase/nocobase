@@ -40,8 +40,7 @@ export interface KeyScope {
   objects(business: string): 'all' | readonly string[];
   /**
    * Every resource action the scope covers, for listing what the holder may do; null when the scope lists none and the
-   * credential follows its holder (a key that is "same as me"). Such a credential is denied every action declared
-   * `risk: 'high'`, which must be given by name.
+   * credential follows its holder (a key that is "same as me"), high-risk actions included.
    */
   readonly permissions:
     | readonly {

@@ -169,7 +169,7 @@ test('agent settings and user scope commands follow the signed-in user’s resou
   }
 });
 
-test('an administrator’s API key and agent can manage only the agent settings they were given', async ({
+test('an administrator’s API key and agent can manage the agent settings they hold', async ({
   testApp,
   app,
   onTestFinished,
@@ -231,10 +231,7 @@ test('an administrator’s API key and agent can manage only the agent settings 
   ).toBe(200);
 
   actions.add('agents.services/read');
-  for (const [headers, services] of [
-    [{ 'x-api-key': key }, false],
-    [runHeaders, true],
-  ] as const) {
+  for (const headers of [{ 'x-api-key': key }, runHeaders]) {
     const data = await manifestOf(
       await testApp.request('/cli/manifest', { headers }),
     );
@@ -243,17 +240,15 @@ test('an administrator’s API key and agent can manage only the agent settings 
     expect(
       (await testApp.request('/agents/services', { headers })).status,
     ).toBe(200);
-    // Managing model services is high risk, which a key following its person never holds; runtimes are sensitive.
-    expect(data.identity.actions.includes('agents.services/manage')).toBe(
-      services,
-    );
+    // Managing model services is high risk, managing runtimes sensitive: a key following its person holds both.
+    expect(data.identity.actions).toContain('agents.services/manage');
     expect(data.identity.actions).toContain('agents.runners/manage');
     const commands = data.commands.map(({ id }) => id);
-    expect(commands.includes('service:create')).toBe(services);
+    expect(commands).toContain('service:create');
     expect(commands).toContain('runtime:token:create');
     const denied = async (path: string) =>
       (await testApp.request(path, { method: 'POST', headers })).status === 403;
-    expect(await denied('/agents/services')).toBe(!services);
+    expect(await denied('/agents/services')).toBe(false);
     expect(await denied('/settings/agents/runners/registrationTokens')).toBe(
       false,
     );

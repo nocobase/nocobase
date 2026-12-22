@@ -113,7 +113,7 @@ function: Roles and permission inspection
   {
     "key": "roles.check-api-key",
     "title": "An administrator checks what a system or personal API key may do",
-    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, and checking a high-risk operation for a Same as me key says that such a key never takes it, with the role and data rule steps marked not checked; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
+    "expected": "For a key, Permission check hides Page access, lists the roles of the key's holder and shows a system key's own permission set under its own heading instead of as a role, and checking a high-risk operation for a Same as me key follows the roles and data rules of its holder; the records a key keeps of a scoped operation appear as an API key limit after the four scope layers.",
     "permission": true
   },
   {
@@ -253,7 +253,7 @@ function: Roles and permission inspection
   {
     "key": "roles.keys-refused",
     "title": "Role administration through an API key needs the role action",
-    "expected": "A request to the role administration API made with an API key succeeds only for a key given that role action, whose holder also has it. Changing roles is high risk, so a Same as me key is refused and changes nothing, while the same administrator's signed-in session succeeds.",
+    "expected": "A request to the role administration API made with an API key succeeds only for a key given that role action, whose holder also has it. A Same as me key of an administrator who may change roles succeeds, as their signed-in session does; a key without the action is refused and changes nothing.",
     "permission": true
   },
   {

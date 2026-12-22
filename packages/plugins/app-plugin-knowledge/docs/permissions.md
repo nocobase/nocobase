@@ -90,7 +90,7 @@ A reader without `read` on a node gets 404 for it, the same as for a missing one
 
 ## API key scope
 
-A key needs the `kb.knowledge` operation of the endpoint: `read`, `propose`, `edit` (which `manage` includes) or `manage`. The document ACL and the holder’s space permissions can narrow that operation. For a key limited to related spaces the host implements `related(space, action)` on its per-reader resolver. If the host supplies no relation, the key cannot access those spaces. `edit` is `sensitive`: a personal key that follows its owner edits where the owner may. `manage` is `high`: only a key ticked for it by name manages permissions or chunking.
+A key needs the `kb.knowledge` operation of the endpoint: `read`, `propose`, `edit` (which `manage` includes) or `manage`. The document ACL and the holder’s space permissions can narrow that operation. For a key limited to related spaces the host implements `related(space, action)` on its per-reader resolver. If the host supplies no relation, the key cannot access those spaces. `edit` is `sensitive` and `manage` is `high`: a key needs each ticked by name, except a Same as me personal key, which edits and manages where its owner may.
 
 ## Authorizing actors as their initiating user
 

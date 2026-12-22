@@ -291,6 +291,7 @@ function CreateForm({
                   grantable.allowSameAsMe ? undefined : 'api-key-same-as-me-off'
                 }
                 title={t('create.sameAsMe')}
+                tag={t('create.highRisk')}
                 hint={t('create.sameAsMeHint')}
                 onSelect={() => setMode('sameAsMe')}
               />

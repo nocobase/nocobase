@@ -1466,7 +1466,7 @@ describe('system keys', () => {
         (await withKey(operator.secret, `/systemApiKeys/${minted}`, 'DELETE'))
           .status,
       ).toBe(204);
-      // Following its person gives a key nothing high-risk; reading the list is not.
+      // Following its person, a key manages system keys as they do.
       const following = await personalKey(null);
       expect((await withKey(following.secret, '/systemApiKeys')).status).toBe(
         200,
@@ -1475,13 +1475,22 @@ describe('system keys', () => {
         (
           await withKey(following.secret, '/systemApiKeys', 'POST', {
             ...input,
-            permissions: readOrders,
+            permissions: update,
           })
         ).status,
-      ).toBe(403);
+      ).toBe(201);
+      expect(
+        (
+          await withKey(
+            following.secret,
+            `/systemApiKeys/${wider.key.identityId}/rotate`,
+            'POST',
+          )
+        ).status,
+      ).toBe(200);
     }, 20_000);
 
-    it('makes personal keys when given personalApiKeys/create, never one following the person, and none for a service account', async () => {
+    it('makes personal keys when given personalApiKeys/create, one following the person only from another such key, and none for a service account', async () => {
       keysConfig = { allowSameAsMe: true };
       const permissions = {
         grants: [
@@ -1519,14 +1528,15 @@ describe('system keys', () => {
         (await withKey(maker.secret, `/apiKeys/${maker.key.id}/rotate`, 'POST'))
           .status,
       ).toBe(200);
-      expect(
-        (
-          await withKey(following.secret, '/apiKeys', 'POST', {
-            ...input,
-            permissions: readOrders,
-          })
-        ).status,
-      ).toBe(403);
+      for (const given of [readOrders, null])
+        expect(
+          (
+            await withKey(following.secret, '/apiKeys', 'POST', {
+              ...input,
+              permissions: given,
+            })
+          ).status,
+        ).toBe(201);
       const service = await systemKey(permissions);
       expect(
         await reasonOf(

@@ -276,11 +276,15 @@ const exceedsCredential = (): ApiKeyRequestError =>
     'The credential of this request may only make, or renew, a key that can do no more than itself.',
   );
 
-/** `own` narrowed to a credential's scope: its actions, each at the record scopes both reach. */
+/**
+ * `own` narrowed to a credential's scope: its actions, each at the record scopes both reach. One that follows its holder
+ * narrows nothing.
+ */
 function withinCredential(own: Ceiling, scope: KeyScope): Ceiling {
+  if (scope.permissions === null) return own;
   const held = new Map<string, ReadonlySet<string>>();
   const scopes = new Map<string, ReadonlyMap<string, HeldScope>>();
-  for (const { resource, actions } of scope.permissions ?? []) {
+  for (const { resource, actions } of scope.permissions) {
     held.set(
       resourceKey(resource),
       new Set(actions.filter((action) => holds(own, resource, action))),
@@ -707,7 +711,7 @@ export class ScopedApiKeys {
       permissions = this.fromLegacy(scope).permissions;
       if (identity.keyScope)
         permissions = await this.checkPermissions(permissions, identity);
-    } else if (identity.keyScope) throw exceedsCredential();
+    } else await this.requireWithin(identity, null);
     const expiresInDays = this.expiryOf(
       body.expiresInDays,
       scope !== null ? (await this.rules()).personalMaxDays : null,
@@ -926,14 +930,18 @@ export class ScopedApiKeys {
 
   /**
    * Refuses with 403 `KEY_SCOPE_EXCEEDS_YOURS` when `identity` is a credential and `permissions` reach past what it may
-   * give a key; a person is not bounded here.
+   * give a key; a person is not bounded here. `permissions: null` is a key that follows the same person, which only
+   * another such key may give.
    */
   async requireWithin(
     identity: AuthorizationIdentity,
     permissions: KeyPermissions | null,
   ): Promise<void> {
     if (!identity.keyScope) return;
-    if (!permissions) throw exceedsCredential();
+    if (!permissions) {
+      if (identity.keyScope.permissions === null) return;
+      throw exceedsCredential();
+    }
     if (permissions.grants.length === 0) return;
     let allowed: KeyPermissions;
     try {
