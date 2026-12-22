@@ -197,6 +197,10 @@ const systemZhCN: SystemResource = {
     capabilitiesTitle: '内置能力',
     capabilitiesDescription:
       '这些功能已经可以直接使用，Agent 开发业务时也会复用它们。',
+    capabilitiesDescriptionWithNotEnabled:
+      '这些功能随应用一起提供，Agent 开发业务时也会复用它们。标为「未启用」的已经预装，点开查看启用方法。',
+    notEnabled: '未启用',
+    notEnabledLabel: '{{title}}，未启用，查看启用方法',
     prompt: {
       copy: '复制',
       copiedShort: '已复制',
@@ -204,43 +208,42 @@ const systemZhCN: SystemResource = {
       copyFailed: '无法复制，请选中文字后手动复制。',
     },
     capabilities: {
-      agents: {
-        title: 'AI Agent',
-        description: '应用内置的业务 Agent，可以挂载技能、切换模型并统计用量。',
-      },
-      knowledge: {
-        title: '知识库',
-        description:
-          '整理文档与团队规范，支持语义检索，可作为 AI Agent 的上下文。',
-      },
       users: {
         title: '用户',
         description: '邀请成员，管理账号和部门。',
       },
       authorization: {
-        title: '权限',
+        title: '角色与权限',
         description: '控制谁能进入哪些页面、执行哪些操作、查看哪些数据。',
       },
       auth: {
-        title: '认证',
+        title: '身份认证',
         description: '登录、注册、找回密码、两步验证和企业统一身份登录。',
       },
       apiKeys: {
         title: 'API 密钥',
         description: '为外部集成和脚本签发密钥，随时查看和吊销。',
       },
+      agents: {
+        title: 'AI',
+        description: '应用内置的业务 Agent，可以挂载技能、切换模型并统计用量。',
+      },
       notification: {
         title: '通知',
         description: '在业务事件发生时，通过站内信、邮件或群机器人发送消息。',
       },
       mail: {
-        title: '邮件',
+        title: '邮箱',
         description:
           '接入 Gmail、Microsoft 365 或 IMAP 邮箱，阅读、回复和发送业务邮件。',
       },
       workflow: {
         title: '工作流',
         description: '让业务单据按阶段推进，处理等待、超时和失败重试。',
+      },
+      approvals: {
+        title: '审批管理',
+        description: '发起和处理审批，查看审批单，并管理带版本的审批流程。',
       },
       scheduler: {
         title: '定时任务',
@@ -251,12 +254,18 @@ const systemZhCN: SystemResource = {
         description: '设置附件和上传文件保存在哪里。',
       },
       databaseExplorer: {
-        title: '数据库浏览器',
+        title: '数据库',
         description: '只读查看应用数据库里的数据表、字段、索引与约束。',
       },
       appearance: {
-        title: '外观与语言',
-        description: '切换主题、深浅色和界面语言。',
+        title: '外观',
+        description:
+          '设置应用名称、Logo 和默认外观，也可以切换自己的主题、深浅色和界面语言。',
+      },
+      knowledge: {
+        title: '知识库',
+        description:
+          '整理文档与团队规范，支持语义检索，可作为 AI Agent 的上下文。',
       },
     },
   },

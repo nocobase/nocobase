@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { usePluginRows } from '../../client/page-kit.js';
 import plugin from '../../client/plugin.js';
 import PluginsPage from '../../client/pages/plugins-page.js';
 import { FOUNDATION_PACKAGE } from '../../shared/access.js';
@@ -733,6 +734,34 @@ describe('plugins page', () => {
     expect(
       within(rowOf('template-print')).getByText('Not enabled · Preinstalled'),
     ).toBeInTheDocument();
+
+    // The dialog says so too, for wherever else it opens.
+    fireEvent.click(
+      within(rowOf('template-print')).getByRole('button', {
+        name: 'How to enable template-print',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByText(/register it in the source project/),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText('pnpm nocobase plugin register template-print'),
+    ).toBeVisible();
+  });
+
+  it('leaves the deployment notice out of the enable dialog of a source checkout', async () => {
+    await renderPage();
+
+    fireEvent.click(
+      within(rowOf('template-print')).getByRole('button', {
+        name: 'How to enable template-print',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).queryByText(/register it in the source project/),
+    ).toBeNull();
   });
 
   it('shows the edition a commercial plugin needs and a deprecated plugin', async () => {
@@ -819,5 +848,79 @@ describe('plugins page', () => {
     expect(rowOf('知识库')).toHaveTextContent('需要先启用：Agents');
     // A plugin without Chinese text falls back to English.
     expect(rowOf('Database')).toHaveTextContent('已启用 · 需要注意');
+  });
+});
+
+describe('usePluginRows', () => {
+  function Rows({ enabled }: { readonly enabled?: boolean }) {
+    const { query, rows, packageManager, deployed } = usePluginRows({
+      enabled,
+    });
+    return (
+      <output>
+        {JSON.stringify({
+          fetching: query.fetchStatus !== 'idle',
+          rows: rows.map(({ plugin, status }) => [plugin.name, status]),
+          packageManager,
+          deployed,
+        })}
+      </output>
+    );
+  }
+
+  async function renderRows(enabled?: boolean) {
+    const calls: unknown[] = [];
+    await renderWithApp(
+      <QueryClientProvider client={new QueryClient()}>
+        <Rows enabled={enabled} />
+      </QueryClientProvider>,
+      {
+        plugins: [plugin()],
+        namespace: FOUNDATION_PACKAGE,
+        fetch: answerApi((call) => {
+          calls.push(call);
+          return {
+            data: PLUGINS,
+            meta: { deployed: true, packageManager: 'npm' },
+          };
+        }),
+      },
+    );
+    return calls;
+  }
+
+  it('reads the rows the plugins page lists, in its order', async () => {
+    const calls = await renderRows();
+
+    await waitFor(() =>
+      expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual({
+        fetching: false,
+        rows: [
+          ['database-explorer', 'enabledAttention'],
+          ['mail', 'enabled'],
+          ['authentication', 'enabled'],
+          ['agents', 'disabled'],
+          ['knowledge', 'disabled'],
+          ['template-print', 'preinstalled'],
+        ],
+        packageManager: 'npm',
+        deployed: true,
+      }),
+    );
+    expect(calls).toEqual([
+      expect.objectContaining({ path: 'foundation/plugins' }),
+    ]);
+  });
+
+  it('asks nothing while it is not enabled', async () => {
+    const calls = await renderRows(false);
+
+    // A query that may run starts fetching as it mounts; this one stays idle.
+    expect(JSON.parse(screen.getByRole('status').textContent!)).toEqual({
+      fetching: false,
+      rows: [],
+      deployed: false,
+    });
+    expect(calls).toEqual([]);
   });
 });
