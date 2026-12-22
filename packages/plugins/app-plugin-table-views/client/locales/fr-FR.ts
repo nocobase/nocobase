@@ -99,6 +99,7 @@ const frFR: TableViewsResource = {
       pageSize: 'Lignes par page',
       reset: 'Rétablir les valeurs par défaut',
       done: 'Terminé',
+      close: 'Fermer',
       cancel: 'Annuler',
       setEveryoneDefault: 'Définir par défaut pour tous',
       publishTitle: 'Définir ces paramètres par défaut pour tous ?',

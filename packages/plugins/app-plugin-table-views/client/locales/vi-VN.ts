@@ -95,6 +95,7 @@ const viVN: TableViewsResource = {
       pageSize: 'Số hàng mỗi trang',
       reset: 'Khôi phục mặc định',
       done: 'Xong',
+      close: 'Đóng',
       cancel: 'Hủy',
       setEveryoneDefault: 'Đặt làm mặc định cho mọi người',
       publishTitle: 'Đặt cài đặt này làm mặc định cho mọi người?',

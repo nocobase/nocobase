@@ -99,6 +99,7 @@ const ptBR: TableViewsResource = {
       pageSize: 'Linhas por página',
       reset: 'Restaurar padrões',
       done: 'Concluir',
+      close: 'Fechar',
       cancel: 'Cancelar',
       setEveryoneDefault: 'Definir como padrão para todos',
       publishTitle: 'Definir estas configurações como padrão para todos?',

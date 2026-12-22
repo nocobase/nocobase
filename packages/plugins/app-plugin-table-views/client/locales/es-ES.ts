@@ -99,6 +99,7 @@ const esES: TableViewsResource = {
       pageSize: 'Filas por página',
       reset: 'Restaurar valores predeterminados',
       done: 'Listo',
+      close: 'Cerrar',
       cancel: 'Cancelar',
       setEveryoneDefault: 'Establecer como predeterminado para todos',
       publishTitle:

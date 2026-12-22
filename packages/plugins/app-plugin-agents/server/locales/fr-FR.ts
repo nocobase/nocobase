@@ -74,7 +74,7 @@ const frFR: LocaleResource<typeof enUS> = {
         agents: 'Agents',
         runners: 'Environnements d’exécution',
         prices: 'Utilisation',
-        services: 'Services modèles',
+        services: 'Services de modèles',
         skills: 'Compétences',
         mcp: 'Accès MCP',
       },
@@ -109,9 +109,9 @@ const frFR: LocaleResource<typeof enUS> = {
           'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts, et modifier ces tarifs.',
       },
       services: {
-        title: 'Services modèles',
+        title: 'Services de modèles',
         description:
-          "Voir les services modèles et les modèles qu'ils proposent, jamais leurs clés.",
+          "Voir les services de modèles et les modèles qu'ils proposent, jamais leurs clés.",
       },
     },
   },

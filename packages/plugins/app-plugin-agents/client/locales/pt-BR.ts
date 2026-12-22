@@ -2196,14 +2196,14 @@ const ptBR: LocaleResource<typeof enUS> = {
       checkFailed:
         'Não foi possível verificar quais já têm um agente; ao salvar, eles são ignorados.',
     },
-    list: 'Serviços modelo',
+    list: 'Serviços de modelos',
     columns: { name: 'Nome', provider: 'Tipo de provedor', status: 'Status' },
     loadFailed: 'Não foi possível carregar os serviços do modelo',
     empty: {
-      title: 'Nenhum serviço modelo ainda',
+      title: 'Nenhum serviço de modelos ainda',
       description:
         'Depois de adicionar um serviço de modelos, os Chat Agents poderão responder por meio dele.',
-      readOnly: 'Peça a um administrador para adicionar um serviço modelo.',
+      readOnly: 'Peça a um administrador para adicionar um serviço de modelos.',
     },
     add: {
       open: 'Adicionar serviço',
@@ -2661,7 +2661,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         agents: 'Agentes',
         runners: 'Ambientes de execução',
         prices: 'Uso',
-        services: 'Serviços modelo',
+        services: 'Serviços de modelos',
         skills: 'Habilidades',
         mcp: 'Acesso MCP',
       },
@@ -2696,7 +2696,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Ver o uso de todas as execuções e consultar ou alterar os preços dos modelos usados para estimar os custos.',
       },
       services: {
-        title: 'Serviços modelo',
+        title: 'Serviços de modelos',
         description:
           'Veja os serviços de modelo e os modelos que eles oferecem, nunca suas chaves.',
       },

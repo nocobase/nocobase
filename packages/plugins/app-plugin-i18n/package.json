@@ -13,11 +13,31 @@
     "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Languages",
-      "zh-CN": "多语言"
+      "zh-CN": "多语言",
+      "zh-TW": "多語言",
+      "ja-JP": "多言語",
+      "ko-KR": "다국어",
+      "ru-RU": "Языки",
+      "de-DE": "Sprachen",
+      "es-ES": "Idiomas",
+      "fr-FR": "Langues",
+      "pt-BR": "Idiomas",
+      "id-ID": "Bahasa",
+      "vi-VN": "Ngôn ngữ"
     },
     "description": {
       "en-US": "Switch the interface language",
-      "zh-CN": "切换界面语言"
+      "zh-CN": "切换界面语言",
+      "zh-TW": "切換介面語言",
+      "ja-JP": "表示言語の切り替え",
+      "ko-KR": "인터페이스 언어 전환",
+      "ru-RU": "Переключение языка интерфейса",
+      "de-DE": "Sprache der Oberfläche wechseln",
+      "es-ES": "Cambia el idioma de la interfaz",
+      "fr-FR": "Changer la langue de l’interface",
+      "pt-BR": "Altere o idioma da interface",
+      "id-ID": "Ganti bahasa antarmuka",
+      "vi-VN": "Chuyển ngôn ngữ giao diện"
     },
     "ejectable": {
       "server": {

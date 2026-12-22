@@ -74,7 +74,7 @@ const deDE: LocaleResource<typeof enUS> = {
         agents: 'Agenten',
         runners: 'Laufzeitumgebungen',
         prices: 'Nutzung',
-        services: 'Musterdienste',
+        services: 'Modelldienste',
         skills: 'Fähigkeiten',
         mcp: 'MCP-Zugriff',
       },
@@ -108,7 +108,7 @@ const deDE: LocaleResource<typeof enUS> = {
           'Nutzung aller Ausführungen und die Modellpreise für die Kostenschätzung anzeigen und Preise ändern.',
       },
       services: {
-        title: 'Musterdienste',
+        title: 'Modelldienste',
         description:
           'Sehen Sie sich die Modeldienste und die von ihnen angebotenen Models an, niemals deren Schlüssel.',
       },

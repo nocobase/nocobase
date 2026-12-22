@@ -44,7 +44,7 @@ const koKR: SchedulerResource = {
       enabledSub: '일시 중지 {{paused}}개',
       attention: '확인 필요',
       attentionSub: '가장 최근 실행이 실패함',
-      healthy: '모두 정상적으로 실행되고 있습니다',
+      healthy: '모두 정상',
       next: '다음에 실행할 작업',
       nextNone: '예정된 실행 없음',
     },

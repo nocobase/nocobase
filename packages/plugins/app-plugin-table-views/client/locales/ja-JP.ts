@@ -96,6 +96,7 @@ const jaJP: TableViewsResource = {
       pageSize: '1ページの行数',
       reset: '既定値に戻す',
       done: '完了',
+      close: '閉じる',
       cancel: 'キャンセル',
       setEveryoneDefault: '全員の既定値に設定',
       publishTitle: 'この設定を全員の既定値にしますか？',

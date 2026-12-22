@@ -71,7 +71,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         agents: 'Agentes',
         runners: 'Ambientes de execução',
         prices: 'Uso',
-        services: 'Serviços modelo',
+        services: 'Serviços de modelos',
         skills: 'Habilidades',
         mcp: 'Acesso MCP',
       },
@@ -106,7 +106,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Ver o uso de todas as execuções e consultar ou alterar os preços dos modelos usados para estimar os custos.',
       },
       services: {
-        title: 'Serviços modelo',
+        title: 'Serviços de modelos',
         description:
           'Veja os serviços de modelo e os modelos que eles oferecem, nunca suas chaves.',
       },

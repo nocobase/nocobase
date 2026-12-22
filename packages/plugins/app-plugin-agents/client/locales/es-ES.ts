@@ -2175,7 +2175,7 @@ const esES: LocaleResource<typeof enUS> = {
     title: 'Modelo de chat predeterminado',
     description:
       'Un chat que no indica modelo responde con él: un chat nuevo empieza con su Chat Agent, y las funciones de IA de la aplicación lo usan.',
-    none: 'Aún no hay ningún modelo de chat activado. Añada un servicio modelo y active un modelo de chat: el primero se convierte en el predeterminado.',
+    none: 'Aún no hay ningún modelo de chat activado. Añada un servicio de modelos y active un modelo de chat: el primero se convierte en el predeterminado.',
     saved: 'El modelo de chat predeterminado ahora es {{model}}.',
   },
   services: {
@@ -2204,7 +2204,7 @@ const esES: LocaleResource<typeof enUS> = {
       checkFailed:
         'No se pudo comprobar cuáles ya tienen un agente; al guardar se omiten.',
     },
-    list: 'Servicios modelo',
+    list: 'Servicios de modelos',
     columns: {
       name: 'Nombre',
       provider: 'Tipo de proveedor',
@@ -2215,11 +2215,11 @@ const esES: LocaleResource<typeof enUS> = {
       title: 'Aún no hay servicio de modelo',
       description:
         'Una vez que agregas un servicio de modelos, los Chat Agents pueden responder a través de él.',
-      readOnly: 'Pídale a un administrador que añada un servicio modelo.',
+      readOnly: 'Pídale a un administrador que añada un servicio de modelos.',
     },
     add: {
       open: 'Añadir servicio',
-      title: 'Añadir un servicio modelo',
+      title: 'Añadir un servicio de modelos',
       provider: 'Tipo de proveedor',
       created: 'Se agregó {{title}}.',
     },
@@ -2679,7 +2679,7 @@ const esES: LocaleResource<typeof enUS> = {
         agents: 'Agentes',
         runners: 'Entornos de ejecución',
         prices: 'Uso',
-        services: 'Servicios modelo',
+        services: 'Servicios de modelos',
         skills: 'Habilidades',
         mcp: 'Acceso MCP',
       },
@@ -2714,9 +2714,9 @@ const esES: LocaleResource<typeof enUS> = {
           'Consultar el uso de todas las ejecuciones, y consultar o cambiar los precios de los modelos con los que se estiman los costes.',
       },
       services: {
-        title: 'Servicios modelo',
+        title: 'Servicios de modelos',
         description:
-          'Ver los servicios modelo y los modelos que ofrecen, nunca sus claves.',
+          'Ver los servicios de modelos y los modelos que ofrecen, nunca sus claves.',
       },
     },
   },

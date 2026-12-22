@@ -503,7 +503,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       emptyHint: '別のキーワードを試すか、キーワードを減らしてください。',
       all: '「{{q}}」のすべての結果を表示',
       resultsFor: '「{{q}}」の検索結果',
-      placeholder: 'ナレッジベースを検索',
+      placeholder: 'ナレッジを検索',
       label: 'ナレッジベースを検索',
       empty: '「{{q}}」に一致する結果はありません',
       results: '検索結果',

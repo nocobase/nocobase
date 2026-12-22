@@ -2215,18 +2215,18 @@ const frFR: LocaleResource<typeof enUS> = {
       checkFailed:
         'Impossible de vérifier quels modèles ont déjà un agent ; l’enregistrement les ignore.',
     },
-    list: 'Services modèles',
+    list: 'Services de modèles',
     columns: { name: 'Nom', provider: 'Type de fournisseur', status: 'Statut' },
     loadFailed: 'Impossible de charger les services de modèles',
     empty: {
-      title: 'Pas encore de service modèle',
+      title: 'Pas encore de service de modèles',
       description:
         'Une fois que vous avez ajouté un service de modèles, les Chat Agents peuvent répondre via celui-ci.',
-      readOnly: "Demandez à un administrateur d'ajouter un service modèle.",
+      readOnly: "Demandez à un administrateur d'ajouter un service de modèles.",
     },
     add: {
       open: 'Ajouter un service',
-      title: 'Ajouter un service modèle',
+      title: 'Ajouter un service de modèles',
       provider: 'Type de fournisseur',
       created: '{{title}} ajouté.',
     },
@@ -2693,7 +2693,7 @@ const frFR: LocaleResource<typeof enUS> = {
         agents: 'Agents',
         runners: 'Environnements d’exécution',
         prices: 'Utilisation',
-        services: 'Services modèles',
+        services: 'Services de modèles',
         skills: 'Compétences',
         mcp: 'Accès MCP',
       },
@@ -2728,9 +2728,9 @@ const frFR: LocaleResource<typeof enUS> = {
           'Consulter l’utilisation de toutes les exécutions et les tarifs des modèles servant à estimer les coûts, et modifier ces tarifs.',
       },
       services: {
-        title: 'Services modèles',
+        title: 'Services de modèles',
         description:
-          "Voir les services modèles et les modèles qu'ils proposent, jamais leurs clés.",
+          "Voir les services de modèles et les modèles qu'ils proposent, jamais leurs clés.",
       },
     },
   },

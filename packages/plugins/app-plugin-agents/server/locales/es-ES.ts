@@ -72,7 +72,7 @@ const esES: LocaleResource<typeof enUS> = {
         agents: 'Agentes',
         runners: 'Entornos de ejecución',
         prices: 'Uso',
-        services: 'Servicios modelo',
+        services: 'Servicios de modelos',
         skills: 'Habilidades',
         mcp: 'Acceso MCP',
       },
@@ -107,9 +107,9 @@ const esES: LocaleResource<typeof enUS> = {
           'Consultar el uso de todas las ejecuciones, y consultar o cambiar los precios de los modelos con los que se estiman los costes.',
       },
       services: {
-        title: 'Servicios modelo',
+        title: 'Servicios de modelos',
         description:
-          'Ver los servicios modelo y los modelos que ofrecen, nunca sus claves.',
+          'Ver los servicios de modelos y los modelos que ofrecen, nunca sus claves.',
       },
     },
   },

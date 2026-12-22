@@ -71,7 +71,7 @@ const viVN: LocaleResource<typeof enUS> = {
         agents: 'Tác nhân',
         runners: 'Môi trường chạy',
         prices: 'Mức sử dụng',
-        services: 'Dịch vụ kiểu mẫu',
+        services: 'Dịch vụ mô hình',
         skills: 'Kỹ năng',
         mcp: 'Truy cập MCP',
       },
@@ -103,7 +103,7 @@ const viVN: LocaleResource<typeof enUS> = {
           'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí, đồng thời chỉnh sửa bảng giá.',
       },
       services: {
-        title: 'Dịch vụ kiểu mẫu',
+        title: 'Dịch vụ mô hình',
         description:
           'Xem các dịch vụ mẫu và các mẫu họ cung cấp, không bao giờ xem chìa khóa của họ.',
       },

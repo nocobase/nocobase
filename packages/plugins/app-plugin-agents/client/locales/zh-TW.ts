@@ -1981,7 +1981,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       checkFailed:
         '無法核對哪些模型已有 Agent；儲存時會略過已有 Agent 的模型。',
     },
-    list: '模特兒服務',
+    list: '模型服務',
     columns: { name: '名稱', provider: '提供者型別', status: '狀態' },
     loadFailed: '無法載入模型服務',
     empty: {
@@ -2405,7 +2405,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         agents: 'Agent',
         runners: '執行環境',
         prices: '用量',
-        services: '模特兒服務',
+        services: '模型服務',
         skills: '技能',
         mcp: 'MCP 存取',
       },
@@ -2435,7 +2435,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           '檢視所有執行的用量與用來估算費用的模型價格，並可修改價格。',
       },
       services: {
-        title: '模特兒服務',
+        title: '模型服務',
         description: '檢視模型服務和他們提供的模型，而不是他們的金鑰。',
       },
     },

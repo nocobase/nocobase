@@ -110,7 +110,11 @@ export function TableSettingsToolbar<TData>({
           disabled={exporting}
           onClick={() => void runExport()}
         >
-          {exporting ? <Spinner /> : <DownloadIcon />}
+          {exporting ? (
+            <Spinner aria-label={t('tableViews.exporting')} />
+          ) : (
+            <DownloadIcon />
+          )}
           {phone
             ? null
             : exporting

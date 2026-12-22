@@ -96,6 +96,7 @@ const koKR: TableViewsResource = {
       pageSize: '페이지당 행 수',
       reset: '기본값 복원',
       done: '완료',
+      close: '닫기',
       cancel: '취소',
       setEveryoneDefault: '모든 사용자의 기본값으로 설정',
       publishTitle: '이 설정을 모든 사용자의 기본값으로 지정하시겠습니까?',

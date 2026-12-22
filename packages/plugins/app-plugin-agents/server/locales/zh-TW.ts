@@ -66,7 +66,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         agents: 'Agent',
         runners: '執行環境',
         prices: '用量',
-        services: '模特兒服務',
+        services: '模型服務',
         skills: '技能',
         mcp: 'MCP 存取',
       },
@@ -96,7 +96,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           '檢視所有執行的用量與用來估算費用的模型價格，並可修改價格。',
       },
       services: {
-        title: '模特兒服務',
+        title: '模型服務',
         description: '檢視模型服務和他們提供的模型，而不是他們的金鑰。',
       },
     },

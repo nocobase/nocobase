@@ -43,7 +43,7 @@ const jaJP: SchedulerResource = {
       enabledSub: '一時停止中 {{paused}}件',
       attention: '要確認',
       attentionSub: '直近の実行に失敗',
-      healthy: 'すべて正常に動作しています',
+      healthy: 'すべて正常',
       next: '次に実行されるタスク',
       nextNone: '実行予定はありません',
     },

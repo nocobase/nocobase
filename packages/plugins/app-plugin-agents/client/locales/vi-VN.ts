@@ -189,7 +189,7 @@ const viVN: LocaleResource<typeof enUS> = {
     unavailableNow: 'Hiện không khả dụng',
     title: 'Tác nhân',
     display: {
-      search: 'Tìm kiếm người mẫu hoặc nhà cung cấp',
+      search: 'Tìm mô hình hoặc nhà cung cấp',
       select: 'Chọn {{name}}',
       showDisabled: 'Hiện đã tắt',
       hideDisabled: 'Ẩn đã tắt',
@@ -1025,7 +1025,7 @@ const viVN: LocaleResource<typeof enUS> = {
     toolRateLimit: 'Công cụ mã hóa bị giới hạn tốc độ.',
     toolNetwork: 'Công cụ mã hóa không thể tiếp cận dịch vụ của nó.',
     toolProcess: 'Công cụ mã hóa thoát bất ngờ.',
-    contextOverflow: 'Cuộc trò chuyện kéo dài quá lâu đối với người mẫu.',
+    contextOverflow: 'Cuộc trò chuyện kéo dài quá lâu đối với mô hình.',
     delegatedQueueTimeout: 'Hết thời gian xếp hàng đại biểu; rút tiền',
     queuedExpired: 'Không có môi trường chạy nào được thực hiện kịp thời.',
     modelUnavailable: 'Không có mô hình của Agent.',
@@ -2114,7 +2114,7 @@ const viVN: LocaleResource<typeof enUS> = {
       checkFailed:
         'Không thể kiểm tra mô hình nào đã có agent; khi lưu sẽ bỏ qua các mô hình đó.',
     },
-    list: 'Dịch vụ kiểu mẫu',
+    list: 'Dịch vụ mô hình',
     columns: {
       name: 'Tên',
       provider: 'Loại nhà cung cấp',
@@ -2580,7 +2580,7 @@ const viVN: LocaleResource<typeof enUS> = {
         agents: 'Tác nhân',
         runners: 'Môi trường chạy',
         prices: 'Mức sử dụng',
-        services: 'Dịch vụ kiểu mẫu',
+        services: 'Dịch vụ mô hình',
         skills: 'Kỹ năng',
         mcp: 'Truy cập MCP',
       },
@@ -2612,7 +2612,7 @@ const viVN: LocaleResource<typeof enUS> = {
           'Xem mức sử dụng của mọi lần chạy và giá mô hình dùng để ước tính chi phí, đồng thời chỉnh sửa bảng giá.',
       },
       services: {
-        title: 'Dịch vụ kiểu mẫu',
+        title: 'Dịch vụ mô hình',
         description:
           'Xem các dịch vụ mẫu và các mẫu họ cung cấp, không bao giờ xem chìa khóa của họ.',
       },

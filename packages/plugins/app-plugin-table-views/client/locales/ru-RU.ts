@@ -99,6 +99,7 @@ const ruRU: TableViewsResource = {
       pageSize: 'Строк на странице',
       reset: 'Вернуть значения по умолчанию',
       done: 'Готово',
+      close: 'Закрыть',
       cancel: 'Отмена',
       setEveryoneDefault: 'Сделать настройками для всех',
       publishTitle: 'Сделать эти настройки стандартными для всех?',

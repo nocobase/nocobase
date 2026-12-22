@@ -91,6 +91,7 @@ const zhTW: TableViewsResource = {
       pageSize: '每頁筆數',
       reset: '恢復預設',
       done: '完成',
+      close: '關閉',
       cancel: '取消',
       setEveryoneDefault: '設為所有人預設',
       publishTitle: '將目前設定設為所有人的預設設定？',

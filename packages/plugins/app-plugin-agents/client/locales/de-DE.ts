@@ -2176,7 +2176,7 @@ const deDE: LocaleResource<typeof enUS> = {
       checkFailed:
         'Konnte nicht prüfen, welche bereits einen Agenten haben; beim Speichern werden diese übersprungen.',
     },
-    list: 'Musterdienste',
+    list: 'Modelldienste',
     columns: { name: 'Name', provider: 'Anbietertyp', status: 'Status' },
     loadFailed: 'Die Modelldienste konnten nicht geladen werden',
     empty: {
@@ -2359,7 +2359,7 @@ const deDE: LocaleResource<typeof enUS> = {
       noneSeen: 'Kein Lauf von {{tool}} hat bisher ein Modell gemeldet.',
       rules: 'Preisregeln ({{count}})',
       rulesHint:
-        'Eine Regel ist eine Modell-ID oder ein Muster wie claude-sonnet-4*; Das spezifischste Spiel gewinnt.',
+        'Eine Regel ist eine Modell-ID oder ein Muster wie claude-sonnet-4*; die genaueste Übereinstimmung gilt.',
       ruleModel: 'Modell oder Muster',
       addRule: 'Preis hinzufügen',
       ruleAdded: 'Preis von {{model}} hinzugefügt.',
@@ -2652,7 +2652,7 @@ const deDE: LocaleResource<typeof enUS> = {
         agents: 'Agenten',
         runners: 'Laufzeitumgebungen',
         prices: 'Nutzung',
-        services: 'Musterdienste',
+        services: 'Modelldienste',
         skills: 'Fähigkeiten',
         mcp: 'MCP-Zugriff',
       },
@@ -2686,7 +2686,7 @@ const deDE: LocaleResource<typeof enUS> = {
           'Nutzung aller Ausführungen und die Modellpreise für die Kostenschätzung anzeigen und Preise ändern.',
       },
       services: {
-        title: 'Musterdienste',
+        title: 'Modelldienste',
         description:
           'Sehen Sie sich die Modeldienste und die von ihnen angebotenen Models an, niemals deren Schlüssel.',
       },
