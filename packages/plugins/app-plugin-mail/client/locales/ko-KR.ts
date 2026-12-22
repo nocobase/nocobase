@@ -136,7 +136,7 @@ const koKR: LocaleResource<typeof enUS> = {
     allMail: '전체 메일',
     search: '메일 검색',
     participant: '상대방',
-    participantPlaceholder: '보낸 사람, 받는 사람 또는 @도메인',
+    participantPlaceholder: '주소 또는 @도메인',
     participantInvalid: '올바른 전체 이메일 주소나 @도메인을 입력해 주세요.',
     unreadOnly: '읽지 않음',
     starredOnly: '별표',
@@ -259,7 +259,7 @@ const koKR: LocaleResource<typeof enUS> = {
     saveDraft: '임시 저장',
     draftSaving: '저장 중…',
     draftSaved: '임시 저장됨',
-    draftPending: '저장하지 않은 변경 사항',
+    draftPending: '저장 안 됨',
     draftSaveFailed: '임시 저장하지 못함',
     draftConflict: {
       title: '편집하는 동안 메일 서버의 임시 저장 메일이 변경되었습니다.',

@@ -143,7 +143,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     allMail: 'Вся почта',
     search: 'Поиск в почте',
     participant: 'Собеседник',
-    participantPlaceholder: 'Отправитель, получатель или @домен',
+    participantPlaceholder: 'Адрес или @домен',
     participantInvalid: 'Введите корректный полный адрес или @домен.',
     unreadOnly: 'Непрочитанные',
     starredOnly: 'Со звёздочкой',
@@ -271,7 +271,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     saveDraft: 'Сохранить черновик',
     draftSaving: 'Сохранение…',
     draftSaved: 'Черновик сохранён',
-    draftPending: 'Есть несохранённые изменения',
+    draftPending: 'Не сохранено',
     draftSaveFailed: 'Черновик не сохранён',
     draftConflict: {
       title: 'Пока вы редактировали, черновик на почтовом сервере изменился.',

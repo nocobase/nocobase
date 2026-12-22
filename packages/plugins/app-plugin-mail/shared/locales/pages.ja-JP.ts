@@ -261,7 +261,7 @@ const pagesJaJP: MailPagesResource = {
         type: '種類',
         status: '状態',
         enabled: '有効',
-        accounts: '接続済みのアカウント',
+        accounts: '接続アカウント',
         settings: '設定項目',
         capabilities: '対応機能',
         key: '設定キー',

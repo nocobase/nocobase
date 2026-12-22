@@ -77,7 +77,7 @@ const ruRU: DepartmentClientResource = {
     noMatchTitle: 'Подходящих отделов и сотрудников нет',
     noMatchHint: 'Список сотрудников остаётся прежним.',
     clear: 'Очистить поиск',
-    placeholder: 'Поиск по отделу, имени или имени пользователя',
+    placeholder: 'Поиск отделов и сотрудников',
     departments: 'Отделы',
     people: 'Сотрудники',
     none: 'Ничего не найдено',

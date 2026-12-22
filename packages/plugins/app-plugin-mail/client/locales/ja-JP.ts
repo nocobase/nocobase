@@ -137,7 +137,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     allMail: 'すべてのメール',
     search: 'メールを検索',
     participant: '相手',
-    participantPlaceholder: '差出人、宛先、または @ドメイン',
+    participantPlaceholder: 'アドレスまたは @ドメイン',
     participantInvalid:
       '正しいメールアドレス全体または @ドメインを入力してください。',
     unreadOnly: '未読',
@@ -262,7 +262,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     saveDraft: '下書きを保存',
     draftSaving: '保存中…',
     draftSaved: '下書きを保存しました',
-    draftPending: '未保存の変更があります',
+    draftPending: '未保存',
     draftSaveFailed: '下書きを保存できませんでした',
     draftConflict: {
       title: '編集中に、メールサーバー側の下書きが変更されました。',

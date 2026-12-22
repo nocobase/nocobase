@@ -107,7 +107,7 @@ const pagesRuRU: MailPagesResource = {
     },
     team: {
       anyFolder: 'Все папки',
-      anyReadState: 'Прочитанные и непрочитанные',
+      anyReadState: 'Все письма',
       attachments: 'Вложения ({{count}})',
       batchActions: 'Действия с выбранными письмами',
       cancel: 'Отмена',
