@@ -248,10 +248,11 @@ it('lists the system settings pages on a phone, with search and a way back', asy
   expect(
     await screen.findByRole('heading', { name: 'System settings' }),
   ).toBeVisible();
-  expect(screen.getByRole('link', { name: 'Back' })).toHaveAttribute(
-    'href',
-    '/main',
-  );
+  const back = screen.getByRole('link', { name: 'Back' });
+  expect(back).toHaveAttribute('href', '/main');
+  // The arrow alone, on the search's row.
+  expect(back).toHaveTextContent('');
+  expect(back.parentElement).toContainElement(screen.getByRole('searchbox'));
   const menu = screen.getByRole('navigation', { name: 'Settings navigation' });
   expect(within(menu).getByRole('link', { name: 'Users' })).toBeVisible();
   const roles = () =>
