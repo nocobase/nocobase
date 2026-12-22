@@ -10,7 +10,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
   rolesDescription: '设置每个角色可访问的页面和可执行的操作。',
   createRoleAction: '创建',
   deleteRole: '删除角色',
-  deleteRoleHint: '确定删除「{{name}}」吗？成员将失去此角色授予的权限。',
+  deleteRoleHint: '确定删除「{{name}}」吗？成员将失去仅由此角色授予的权限。',
   roleKeyHint: '角色创建后，标识不可修改。',
   editRole: '编辑角色',
   ruleSessionOnly: '只有登录的用户可以管理数据规则。',

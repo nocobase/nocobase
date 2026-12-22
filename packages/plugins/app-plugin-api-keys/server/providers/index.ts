@@ -9,7 +9,11 @@ import {
   userAdministrationServiceToken,
   type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
-import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
+import {
+  notificationServiceToken,
+  notificationUserLocalesToken,
+} from '@nocobase/app-plugin-notification/server';
+import { i18nToken } from '@nocobase/app-server/i18n';
 import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -20,6 +24,7 @@ import type {
 import { loggingToken } from '@nocobase/app-server/logging';
 import { apiDocsToken } from '@nocobase/app-server/router';
 import { databaseManagerToken } from '@nocobase/db';
+import type { Translator } from '@nocobase/i18n';
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import {
@@ -117,7 +122,13 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     const channel =
       this.app.config.get<ApiKeysConfig>('apiKeys')?.inboxChannel ??
       DEFAULT_INBOX_CHANNEL;
-    const name = reminder.keyName ?? 'API key';
+    const { t, locale } = await this.recipientTranslator(reminder.userId);
+    const name = reminder.keyName ?? t('reminders.unnamedKey');
+    // The day the sweep acts on, which it counts in UTC.
+    const date = new Intl.DateTimeFormat(locale, {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    }).format(reminder.disableAt);
     const day = reminder.disableAt.toISOString().slice(0, 10);
     await container.resolve(notificationServiceToken).send({
       idempotencyKey: `api-keys:${reminder.kind}:${reminder.keyId}:${day}`,
@@ -125,14 +136,8 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
       messages: {
         [channel]: {
           to: [reminder.userId],
-          title:
-            reminder.kind === 'expiry'
-              ? `The API key “${name}” expires soon`
-              : `The API key “${name}” will be disabled`,
-          body:
-            reminder.kind === 'expiry'
-              ? `“${name}” expires on ${day}. Rotate it before then to keep it working.`
-              : `“${name}” has not been used for a while. Unless it is used, it is disabled on ${day}.`,
+          title: t(`reminders.${reminder.kind}.title`, { name }),
+          body: t(`reminders.${reminder.kind}.body`, { name, date }),
           target: {
             type: 'route',
             path: reminder.system
@@ -142,6 +147,24 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
         },
       },
     });
+  }
+
+  /** This plugin's messages in the language `userId` reads, or the application's default when they chose none. */
+  private async recipientTranslator(
+    userId: string,
+  ): Promise<{ readonly t: Translator; readonly locale: string }> {
+    const { container } = this.app;
+    const i18n = container.resolve(i18nToken);
+    const chosen = container.has(notificationUserLocalesToken)
+      ? (
+          await container
+            .resolve(notificationUserLocalesToken)
+            .resolve([userId])
+        ).get(userId)
+      : undefined;
+    const locale = i18n.resolveLocale(chosen);
+    await i18n.ensureLocaleLoaded(locale);
+    return { t: i18n.getFixedT(this.name, locale), locale };
   }
 
   public override async boot(): Promise<void> {

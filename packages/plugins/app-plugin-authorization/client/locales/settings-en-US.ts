@@ -8,7 +8,7 @@ const settings = {
   createRoleAction: 'Create',
   deleteRole: 'Delete role',
   deleteRoleHint:
-    'Delete “{{name}}”? Members will lose the permissions granted by this role.',
+    'Delete “{{name}}”? Members will lose the permissions granted only by this role.',
   roleKeyHint: 'The role key cannot be changed after creation.',
   editRole: 'Edit role',
   ruleSessionOnly: 'Only signed-in people can manage data rules.',
