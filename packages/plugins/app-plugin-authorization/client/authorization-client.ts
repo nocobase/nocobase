@@ -326,6 +326,8 @@ export interface ConfigurationHealth {
     readonly field?: string;
     readonly code?: StoredGrantIssueCode;
     readonly reason: string;
+    /** `reason` as a code and the names in it, when the server knows the problem. */
+    readonly problem?: unknown;
   }[];
   /** Registered resources placed in no section of the workspace. */
   readonly unplaced: readonly { readonly type: string; readonly id: string }[];

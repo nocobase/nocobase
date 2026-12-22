@@ -81,7 +81,8 @@ const esES: LocaleResource<typeof enUS> = {
   'push.status.unavailableDetail': 'Un administrador no ha configurado el push',
   'push.status.denied': 'Este navegador bloquea las notificaciones',
   'push.status.unsupported': 'Este navegador no admite push',
-  'push.status.otherDevices': 'Los demás dispositivos lo siguen recibiendo',
+  'push.status.otherDevices':
+    'No afecta a otros dispositivos con push activado',
   'push.status.active': 'Dispositivos activados: {{n}}',
   'push.status.none': 'Ningún dispositivo activado',
   'push.status.thisDevice': 'Incluido este dispositivo',

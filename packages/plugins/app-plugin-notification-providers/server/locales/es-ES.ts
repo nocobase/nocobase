@@ -53,7 +53,7 @@ const esES: LocaleResource<typeof enUS> = {
     emailOrigin:
       'Configura app.publicOrigin o APP_PUBLIC_ORIGIN para incluir enlaces a esta aplicación en los correos.',
     dingtalkSecret:
-      'No hay secreto de firma. Un bot de DingTalk con firma activada rechaza cualquier mensaje sin él: define secret con el secreto de firma del bot o protégelo con palabras clave o una lista de IP permitidas.',
+      'No hay secreto de firma. Un bot de DingTalk con la verificación de firma activada rechaza las solicitudes sin una firma válida: define secret con el secreto de firma del bot o protégelo con palabras clave o una lista de IP permitidas.',
     smsNoPhoneDirectory:
       'No hay fuente de teléfonos de usuarios: activa el plugin de verificación, que guarda los números verificados. Hasta entonces el canal solo envía a números indicados en el mensaje y no puede probarse.',
     smsNoNotificationTemplate:

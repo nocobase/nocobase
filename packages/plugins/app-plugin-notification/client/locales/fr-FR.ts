@@ -363,7 +363,7 @@ const frFR: LocaleResource<typeof enUS> = {
     restored: '{{name}} rétabli avec les valeurs de config.yml',
     restoreFailed: 'Les valeurs n’ont pas pu être rétablies.',
     deleteBlocked:
-      '« {{entry}} » est encore utilisé par : {{users}}. Associez-les à un autre service d’envoi avant de supprimer ce canal.',
+      '« {{entry}} » est encore utilisé par : {{users}}. Associez-les à un autre service d’envoi avant de supprimer ce canal.',
     deleteDescription:
       'Plus aucune notification n’est envoyée par ce canal, dès maintenant. Son journal d’envoi est conservé.',
     form: {
@@ -535,7 +535,7 @@ const frFR: LocaleResource<typeof enUS> = {
     previousPage: 'Page précédente',
     pageOf: 'Page {{page}} sur {{pageCount}}',
     rowsPerPage: 'Lignes par page',
-    selectedCount: '{{selected}} ligne(s) sur {{total}} sélectionnée(s)',
+    selectedCount: 'Lignes sélectionnées : {{selected}} sur {{total}}',
   },
 };
 

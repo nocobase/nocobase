@@ -10,7 +10,7 @@ const zhTW: WebPushServerResource = {
   'summary.proxy': '代理',
   'settings.title': '瀏覽器推播',
   'issues.placeholderContact':
-    '推播聯絡方式仍為 example.com。請在{{link}}中設為您會查看的 mailto: 地址或 https:// 網址。',
+    '推播聯絡方式仍為 example.com。請在{{link}}中設為您會查看的 mailto: 位址或 https:// 網址。',
 };
 
 export default zhTW;

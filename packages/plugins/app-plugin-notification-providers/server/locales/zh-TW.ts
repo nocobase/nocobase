@@ -36,7 +36,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   fields: {
     provider: '寄件方式',
     defaultMailer: '設為預設寄件服務',
-    replyTo: '回覆地址',
+    replyTo: '回覆位址',
     host: 'SMTP 伺服器',
     port: '連接埠',
     secure: '使用 TLS',
@@ -53,7 +53,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     emailOrigin:
       '請設定 app.publicOrigin 或 APP_PUBLIC_ORIGIN，以便在郵件中附上指向此應用程式的連結。',
     dingtalkSecret:
-      '未設定加簽金鑰。釘釘機器人開啟「加簽」後，沒有 secret 的訊息都會被拒絕：請將 secret 設為機器人的加簽金鑰，或改用關鍵字、IP 白名單保護機器人。',
+      '未設定加簽金鑰。釘釘機器人開啟「加簽」後，會拒絕沒有有效簽章的請求：請將 secret 設為機器人的加簽金鑰，或改用關鍵字、IP 白名單保護機器人。',
     smsNoPhoneDirectory:
       '沒有可用的使用者手機號碼來源：需要啟用驗證外掛，由它提供使用者已驗證的手機號碼。在此之前只能發往訊息裡寫明的號碼，不能測試。',
     smsNoNotificationTemplate:

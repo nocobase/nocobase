@@ -53,7 +53,7 @@ const idID: LocaleResource<typeof enUS> = {
     emailOrigin:
       'Atur app.publicOrigin atau APP_PUBLIC_ORIGIN untuk menyertakan tautan ke aplikasi ini dalam email.',
     dingtalkSecret:
-      'Rahasia tanda tangan belum diatur. Bot DingTalk dengan tanda tangan aktif menolak setiap pesan tanpanya: atur secret ke rahasia tanda tangan bot, atau lindungi bot dengan kata kunci atau daftar IP yang diizinkan.',
+      'Rahasia tanda tangan belum diatur. Bot DingTalk dengan tanda tangan aktif menolak setiap permintaan tanpa tanda tangan yang valid: atur secret ke rahasia tanda tangan bot, atau lindungi bot dengan kata kunci atau daftar IP yang diizinkan.',
     smsNoPhoneDirectory:
       'Belum ada sumber nomor telepon pengguna: aktifkan plugin Verifikasi yang menyimpan nomor terverifikasi. Sampai saat itu saluran hanya mengirim ke nomor yang disebut pesan dan tidak dapat diuji.',
     smsNoNotificationTemplate:

@@ -532,7 +532,7 @@ const deDE: LocaleResource<typeof enUS> = {
     previousPage: 'Vorherige Seite',
     pageOf: 'Seite {{page}} von {{pageCount}}',
     rowsPerPage: 'Zeilen pro Seite',
-    selectedCount: '{{selected}} von {{total}} Zeile(n) ausgewählt',
+    selectedCount: '{{selected}} von {{total}} Zeilen ausgewählt',
   },
 };
 

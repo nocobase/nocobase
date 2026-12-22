@@ -3,6 +3,7 @@ import {
   CompositeResourceRegistry,
   type CompositeResourceAction,
   type CompositeResourceGrantInput,
+  type InvalidGrantReason,
   type InvalidGrant,
   type CompositeResource,
 } from './composite.js';
@@ -300,6 +301,12 @@ export class ResourceRegistry {
   }
   validateGrant(grant: CompositeResourceGrantInput): string | undefined {
     return this.registry.validateGrant(grant);
+  }
+  /** `validateGrant`, with what the problem names beside its message. */
+  explainGrant(
+    grant: CompositeResourceGrantInput,
+  ): InvalidGrantReason | undefined {
+    return this.registry.explainGrant(grant);
   }
   normalize<T extends AccessCheck>(check: T): T | AccessCheck<'resource'> {
     return this.aliases.get(key(check.resource, check.action)) ?? check;

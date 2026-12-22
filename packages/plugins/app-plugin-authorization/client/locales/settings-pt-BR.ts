@@ -330,6 +330,18 @@ const settings: LocaleResource<typeof settingsEnUS> = {
           'Ela inclui um campo ou uma relação em que não se pode gravar.',
       },
     },
+    grantProblems: {
+      unknownAction: 'Ação desconhecida: {{action}}',
+      unknownScope: 'Escopo de dados desconhecido: {{scope}}',
+      invalidScope: 'Valor inválido para o escopo de dados {{scope}}',
+      scopeNotOffered: 'O escopo de dados {{scope}} não oferece {{selection}}',
+      duplicateScope: 'O escopo de dados {{scope}} foi definido duas vezes',
+      invalidPolicy: 'As configurações salvas não são válidas',
+      unregisteredType:
+        'O escopo de dados {{scope}} se aplica ao tipo de recurso {{resourceType}}, que não está registrado',
+      noRecordAccess:
+        'O escopo de dados {{scope}} se aplica ao tipo de recurso {{resourceType}}, que não aceita escopos de dados',
+    },
     reasons: {
       granted: '{{source}} permite {{target}}.',
       unrestricted: 'O acesso irrestrito permite {{target}}.',
@@ -584,7 +596,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Ativa as ações que podem ser definidas em lote. As sensíveis, as de alto risco e as gerenciadas pela aplicação não mudam.',
     sameAsViewShort: 'Igual a “Ver”',
     objectsHint:
-      'Marcar uma página ativa as ações que ela usa, e as alterações valem na hora. Clique em uma etiqueta para ajustar o escopo de dados; a etiqueta tracejada usa o escopo de “Ver”.',
+      'Marcar uma página também marca as ações padrão que podem ser ativadas automaticamente. As alterações de permissões só valem depois de salvas. Clique em uma etiqueta para ajustar o escopo de dados; a etiqueta tracejada usa o escopo de “Ver”.',
     onlyEnabled: 'Mostrar somente ativadas',
     sameAsView: 'Igual a “Ver” ({{scope}})',
     sameAsObjectView: 'Igual a “Ver” de {{object}} ({{scope}})',

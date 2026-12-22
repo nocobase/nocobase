@@ -639,6 +639,27 @@ it('names the page that opens when only a menu’s second page does', async () =
           action: 'access',
         },
       },
+      {
+        code: 'INVALID_GRANT',
+        message: 'Another sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'old' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+          reason: 'Unknown data scope: view.region',
+          problem: { code: 'UNKNOWN_DATA_SCOPE', scope: 'view.region' },
+        },
+      },
+      {
+        code: 'INVALID_GRANT',
+        message: 'A third sentence only the server words',
+        details: {
+          source: { plugin: 'permission-sets', id: 'odd' },
+          resource: { type: 'page', id: 'reports.board' },
+          action: 'access',
+          reason: 'An exception of its own',
+        },
+      },
       { code: 'PLUGIN_REASON', message: 'sales opens the board' },
     ],
   };
@@ -688,6 +709,10 @@ it('names the page that opens when only a menu’s second page does', async () =
       .replace('{{source}}', 'permission-sets:sales')
       .replace('{{target}}', 'page:reports.board.access'),
   );
+  expect(debug).toHaveTextContent(
+    `(${words.grantProblems.unknownScope.replace('{{scope}}', 'view.region')})`,
+  );
+  expect(debug).toHaveTextContent('(An exception of its own)');
   expect(debug).not.toHaveTextContent('only the server words');
   expect(debug).toHaveTextContent('sales opens the board');
   expect(debug).not.toHaveTextContent('reports.list');
@@ -1150,6 +1175,19 @@ it('lists what no longer holds together in the configuration', async () => {
           code: 'UNKNOWN_ACTION',
           reason: 'Unknown composite resource action: projects.archive',
         },
+        {
+          permissionSet: 'support',
+          title: 'Support',
+          resource: { type: 'composite', id: 'projects' },
+          action: 'view',
+          code: 'INVALID_POLICY',
+          reason: 'A sentence only the server words',
+          problem: {
+            code: 'DATA_SCOPE_NOT_OFFERED',
+            scope: 'view.records',
+            selection: 'region',
+          },
+        },
       ],
       // Projects is listed under Business operations; reports, placed nowhere, is not.
       unplaced: [
@@ -1169,13 +1207,22 @@ it('lists what no longer holds together in the configuration', async () => {
   expect(stored).toHaveTextContent('composite:projects.archive');
   expect(stored).toHaveTextContent(words.health.problems.unknownAction);
   expect(stored).not.toHaveTextContent('Unknown composite resource action');
+  const policy = screen
+    .getByRole('link', { name: 'Support' })
+    .closest('li') as HTMLElement;
+  expect(policy).toHaveTextContent(
+    words.grantProblems.scopeNotOffered
+      .replace('{{scope}}', 'view.records')
+      .replace('{{selection}}', 'region'),
+  );
+  expect(policy).not.toHaveTextContent('only the server words');
   const hidden = document.querySelector(
     '[data-slot=permission-health-hidden-resources]',
   ) as HTMLElement;
   expect(hidden).toHaveTextContent('composite:reports');
   expect(hidden).not.toHaveTextContent('composite:projects');
   expect(screen.getByRole('status')).toHaveTextContent(
-    words.health.issues.replace('{{count}}', '2'),
+    words.health.issues.replace('{{count}}', '3'),
   );
   expect(state.writes).toEqual([]);
 });

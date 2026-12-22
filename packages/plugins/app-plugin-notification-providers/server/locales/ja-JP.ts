@@ -53,7 +53,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     emailOrigin:
       'メールにこのアプリへのリンクを含めるには、app.publicOrigin または APP_PUBLIC_ORIGIN を設定してください。',
     dingtalkSecret:
-      '署名シークレットが未設定です。署名を有効にした DingTalk ボットは secret のないメッセージをすべて拒否します。secret にボットの署名シークレットを設定するか、キーワードや IP 許可リストで保護してください。',
+      '署名シークレットが未設定です。署名検証が有効な DingTalk ボットは、有効な署名のないリクエストをすべて拒否します。secret にボットの署名シークレットを設定するか、キーワードや IP 許可リストで保護してください。',
     smsNoPhoneDirectory:
       'ユーザーの電話番号の取得元がありません。認証済み番号を管理する検証プラグインを有効にしてください。それまではメッセージで指定した番号にしか送れず、テストもできません。',
     smsNoNotificationTemplate:

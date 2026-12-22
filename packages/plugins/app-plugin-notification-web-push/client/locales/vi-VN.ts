@@ -78,7 +78,8 @@ const viVN: LocaleResource<typeof enUS> = {
   'push.status.unavailableDetail': 'Quản trị viên chưa cấu hình thông báo đẩy',
   'push.status.denied': 'Trình duyệt này đang chặn thông báo',
   'push.status.unsupported': 'Trình duyệt này không hỗ trợ thông báo đẩy',
-  'push.status.otherDevices': 'Các thiết bị khác vẫn nhận được',
+  'push.status.otherDevices':
+    'Không ảnh hưởng đến các thiết bị khác đã bật push',
   'push.status.active': 'Thiết bị đang bật: {{n}}',
   'push.status.none': 'Chưa có thiết bị nào bật',
   'push.status.thisDevice': 'Bao gồm thiết bị này',

@@ -320,6 +320,19 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         invalidWriteGrant: '쓸 수 없는 필드나 관계가 포함되어 있습니다.',
       },
     },
+    grantProblems: {
+      unknownAction: '알 수 없는 기능: {{action}}',
+      unknownScope: '알 수 없는 데이터 범위: {{scope}}',
+      invalidScope: '데이터 범위 {{scope}}의 값이 올바르지 않습니다',
+      scopeNotOffered:
+        '데이터 범위 {{scope}}에서는 {{selection}} 항목을 선택할 수 없습니다',
+      duplicateScope: '데이터 범위 {{scope}}의 설정이 중복되었습니다',
+      invalidPolicy: '저장된 설정이 올바르지 않습니다',
+      unregisteredType:
+        '데이터 범위 {{scope}}의 대상 리소스 유형({{resourceType}})이 등록되지 않았습니다',
+      noRecordAccess:
+        '데이터 범위 {{scope}}의 대상 리소스 유형({{resourceType}})은 데이터 범위를 지원하지 않습니다',
+    },
     reasons: {
       granted: '{{source}}에서 {{target}} 권한을 허용합니다.',
       unrestricted: '제한 없는 권한이 있어 {{target}} 권한이 허용됩니다.',
@@ -567,7 +580,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '일괄 설정할 수 있는 기능을 켭니다. 주의 기능, 고위험 기능, 애플리케이션에서 관리하는 기능은 변경되지 않습니다.',
     sameAsViewShort: '보기와 동일',
     objectsHint:
-      '페이지를 선택하면 해당 페이지에서 사용하는 기능이 켜지며 변경 사항은 즉시 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따릅니다.',
+      '페이지를 선택하면 자동으로 켤 수 있는 기본 기능도 함께 선택됩니다. 권한 변경은 저장한 후에 적용됩니다. 태그를 클릭하면 데이터 범위를 조정할 수 있고, 점선 태그는 보기 범위를 그대로 따릅니다.',
     onlyEnabled: '켜진 기능만 표시',
     sameAsView: '보기와 동일({{scope}})',
     sameAsObjectView: '{{object}} 보기와 동일({{scope}})',

@@ -83,7 +83,8 @@ const deDE: LocaleResource<typeof enUS> = {
     'Push wurde vom Administrator nicht eingerichtet',
   'push.status.denied': 'Dieser Browser blockiert Benachrichtigungen',
   'push.status.unsupported': 'Dieser Browser unterstützt kein Push',
-  'push.status.otherDevices': 'Andere Geräte erhalten Push weiterhin',
+  'push.status.otherDevices':
+    'Andere Geräte mit aktiviertem Push sind nicht betroffen',
   'push.status.active': 'Eingeschaltete Geräte: {{n}}',
   'push.status.none': 'Noch kein Gerät eingeschaltet',
   'push.status.thisDevice': 'Einschließlich dieses Geräts',

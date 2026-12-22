@@ -328,6 +328,19 @@ const settings: LocaleResource<typeof settingsEnUS> = {
           '書き込みできないフィールドまたはリレーションが含まれています。',
       },
     },
+    grantProblems: {
+      unknownAction: '不明な操作：{{action}}',
+      unknownScope: '不明なデータ範囲：{{scope}}',
+      invalidScope: 'データ範囲 {{scope}} の値が正しくありません',
+      scopeNotOffered:
+        'データ範囲 {{scope}} では {{selection}} を選択できません',
+      duplicateScope: 'データ範囲 {{scope}} が重複して設定されています',
+      invalidPolicy: '保存されている設定が正しくありません',
+      unregisteredType:
+        'データ範囲 {{scope}} の対象であるリソースの種類 {{resourceType}} は登録されていません',
+      noRecordAccess:
+        'データ範囲 {{scope}} の対象であるリソースの種類 {{resourceType}} は、データ範囲に対応していません',
+    },
     reasons: {
       granted: '{{source}} が {{target}} を許可しています。',
       unrestricted:
@@ -343,7 +356,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       emptyRecordAccess: 'データ範囲に該当するレコードがありません。',
       databaseUnavailable:
         'データベース権限は導入済みですが、データベースに接続されていません。',
-      userRequired: 'データ範囲の判定にはログイン中のユーザーが必要です。',
+      userRequired: 'データ範囲の判定にはサインイン中のユーザーが必要です。',
     },
   },
   ruleSubjects: {
@@ -578,7 +591,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '一括設定できる操作をオンにします。要注意の操作、高リスクの操作、アプリケーションが管理する操作は変更されません。',
     sameAsViewShort: '「表示」と同じ',
     objectsHint:
-      'ページにチェックを付けると、そのページで使う操作もオンになります。変更はすぐに反映されます。タグをクリックするとデータ範囲を調整できます。破線のタグは「表示」と同じ範囲です。',
+      'ページにチェックを付けると、自動でオンにできる既定の操作にもチェックが付きます。権限の変更は、保存した後に反映されます。タグをクリックするとデータ範囲を調整できます。破線のタグは「表示」と同じ範囲です。',
     onlyEnabled: 'オンの操作のみ表示',
     sameAsView: '「表示」と同じ（{{scope}}）',
     sameAsObjectView: '{{object}}の「表示」と同じ（{{scope}}）',

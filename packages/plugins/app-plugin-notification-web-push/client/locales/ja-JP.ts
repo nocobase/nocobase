@@ -79,7 +79,8 @@ const jaJP: LocaleResource<typeof enUS> = {
   'push.status.unavailableDetail': '管理者がプッシュを設定していません',
   'push.status.denied': 'このブラウザーは通知をブロック中',
   'push.status.unsupported': 'このブラウザーはプッシュ非対応',
-  'push.status.otherDevices': 'ほかのデバイスでは受信できます',
+  'push.status.otherDevices':
+    'プッシュをオンにしたほかのデバイスには影響しません',
   'push.status.active': '{{n}}台のデバイスでオン',
   'push.status.none': 'オンのデバイスはまだありません',
   'push.status.thisDevice': 'このデバイスを含む',

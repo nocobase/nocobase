@@ -311,6 +311,18 @@ const settings = {
           'It names a field or relation that cannot be written.',
       },
     },
+    grantProblems: {
+      unknownAction: 'Unknown operation: {{action}}',
+      unknownScope: 'Unknown data scope: {{scope}}',
+      invalidScope: 'Invalid value for data scope {{scope}}',
+      scopeNotOffered: 'Data scope {{scope}} does not offer {{selection}}',
+      duplicateScope: 'Data scope {{scope}} is set twice',
+      invalidPolicy: 'The stored settings are not valid',
+      unregisteredType:
+        'Data scope {{scope}} applies to {{resourceType}}, a resource type that is not registered',
+      noRecordAccess:
+        'Data scope {{scope}} applies to {{resourceType}}, a resource type without data scopes',
+    },
     reasons: {
       granted: '{{source}} allows {{target}}.',
       unrestricted: 'Unrestricted access allows {{target}}.',
@@ -559,7 +571,7 @@ const settings = {
       'Turns on the operations that can be set in bulk. Sensitive, high-risk and app-managed ones are left as they are.',
     sameAsViewShort: 'Same as view',
     objectsHint:
-      'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
+      'Checking a page also checks the default operations that can be turned on automatically. Permission changes take effect only after you save them. Click a tag to adjust the data scope; a dashed tag uses the view scope.',
     onlyEnabled: 'Only show enabled',
     sameAsView: 'Same as view ({{scope}})',
     sameAsObjectView: 'Same as {{object}} view ({{scope}})',

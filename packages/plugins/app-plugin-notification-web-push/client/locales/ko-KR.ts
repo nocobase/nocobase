@@ -76,7 +76,7 @@ const koKR: LocaleResource<typeof enUS> = {
   'push.status.unavailableDetail': '관리자가 푸시를 설정하지 않음',
   'push.status.denied': '이 브라우저가 알림을 차단함',
   'push.status.unsupported': '이 브라우저는 푸시를 지원하지 않음',
-  'push.status.otherDevices': '다른 기기에서는 계속 받습니다',
+  'push.status.otherDevices': '푸시를 켠 다른 기기에는 영향이 없습니다',
   'push.status.active': '켜진 기기 {{n}}대',
   'push.status.none': '켜진 기기 없음',
   'push.status.thisDevice': '이 기기 포함',

@@ -508,6 +508,42 @@ export function dataScopeTarget(
   return target;
 }
 
+/**
+ * What is wrong with a stored grant that no longer expands, for a client that words it itself. `scope` is the data
+ * scope as `<resource>.<action>.<key>` or `<action>.<key>`, the way the message names it.
+ */
+export type GrantProblem =
+  | { readonly code: 'UNKNOWN_ACTION'; readonly action: string }
+  | { readonly code: 'INVALID_POLICY' }
+  | { readonly code: 'DUPLICATE_DATA_SCOPE'; readonly scope: string }
+  | { readonly code: 'UNKNOWN_DATA_SCOPE'; readonly scope: string }
+  | { readonly code: 'INVALID_DATA_SCOPE_VALUE'; readonly scope: string }
+  | {
+      readonly code: 'DATA_SCOPE_NOT_OFFERED';
+      readonly scope: string;
+      readonly selection: string;
+    }
+  | {
+      readonly code: 'UNREGISTERED_RESOURCE_TYPE' | 'NO_RECORD_ACCESS';
+      readonly scope: string;
+      readonly resourceType: string;
+    };
+
+/** Why a stored grant no longer applies: the English sentence and, for a problem the core knows, what it names. */
+export interface InvalidGrantReason {
+  readonly message: string;
+  readonly problem?: GrantProblem;
+}
+
+class InvalidGrantError extends TypeError {
+  constructor(
+    message: string,
+    readonly problem: GrantProblem,
+  ) {
+    super(message);
+  }
+}
+
 function normalizeScopeValue(value: DataScopeValue): RecordSelection {
   return typeof value === 'string'
     ? { type: 'recordAccess', key: value }
@@ -519,19 +555,41 @@ function validateScopeValue(
   key: string,
   value: unknown,
 ): RecordSelection | undefined {
+  const name = `${action.name}.${key}`;
   const scope = action.dataScopes?.find((entry) => entry.key === key);
-  if (!scope) throw new TypeError(`Unknown data scope: ${action.name}.${key}`);
+  if (!scope)
+    throw new InvalidGrantError(`Unknown data scope: ${name}`, {
+      code: 'UNKNOWN_DATA_SCOPE',
+      scope: name,
+    });
   if (value === '') return undefined;
+  const invalid = { code: 'INVALID_DATA_SCOPE_VALUE', scope: name } as const;
   if (typeof value !== 'string' && (typeof value !== 'object' || !value))
-    throw new TypeError(`Invalid value for data scope ${action.name}.${key}`);
-  const selection = normalizeScopeValue(value as DataScopeValue);
+    throw new InvalidGrantError(
+      `Invalid value for data scope ${name}`,
+      invalid,
+    );
+  let selection: RecordSelection;
+  try {
+    selection = normalizeScopeValue(value as DataScopeValue);
+  } catch (error) {
+    throw new InvalidGrantError(
+      error instanceof Error ? error.message : String(error),
+      invalid,
+    );
+  }
   if (
     selection.type === 'recordAccess' &&
     scope.options !== undefined &&
     !scope.options.includes(selection.key)
   )
-    throw new TypeError(
-      `Data scope ${action.name}.${key} does not offer ${selection.key}`,
+    throw new InvalidGrantError(
+      `Data scope ${name} does not offer ${selection.key}`,
+      {
+        code: 'DATA_SCOPE_NOT_OFFERED',
+        scope: name,
+        selection: selection.key,
+      },
     );
   return selection;
 }
@@ -556,6 +614,10 @@ export interface CompositeResourceApi {
    * malformed policy — or `undefined` when it is valid.
    */
   validateGrant(grant: CompositeResourceGrantInput): string | undefined;
+  /** `validateGrant`, with what the problem names beside its message. */
+  explainGrant(
+    grant: CompositeResourceGrantInput,
+  ): InvalidGrantReason | undefined;
 }
 
 /** A composite grant as a Permission Set stores it: one action and its policy. */
@@ -615,7 +677,7 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
     if (this.definitions.has(resource.name))
       throw new Error(`Composite resource already defined: ${resource.name}`);
     const problems = this.scopeProblems(resource, false);
-    if (problems.length) throw new TypeError(problems[0]);
+    if (problems.length) throw problems[0];
     if (!this.definitions.size && this.type === 'resource') this.register();
     this.items.add({
       id: resource.name,
@@ -633,7 +695,7 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
 
   validate(): readonly string[] {
     return [...this.definitions.values()].flatMap((resource) =>
-      this.scopeProblems(resource, true),
+      this.scopeProblems(resource, true).map((problem) => problem.message),
     );
   }
 
@@ -644,20 +706,37 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
   private scopeProblems(
     resource: CompositeResource,
     strict: boolean,
-  ): string[] {
+  ): InvalidGrantError[] {
     const types = this.resourceTypes;
     return resource.actions.flatMap((action) =>
       (action.dataScopes ?? []).flatMap((scope) => {
         const target = dataScopeTarget(action, scope.key);
-        const label = `Data scope ${resource.name}.${action.name}.${scope.key}`;
+        const name = `${resource.name}.${action.name}.${scope.key}`;
+        const problem = (
+          code: 'UNREGISTERED_RESOURCE_TYPE' | 'NO_RECORD_ACCESS',
+          message: string,
+        ): InvalidGrantError =>
+          new InvalidGrantError(`Data scope ${name} targets ${message}`, {
+            code,
+            scope: name,
+            resourceType: target.type,
+          });
         if (!types.has(target.type))
           return strict
-            ? [`${label} targets unregistered resource type ${target.type}`]
+            ? [
+                problem(
+                  'UNREGISTERED_RESOURCE_TYPE',
+                  `unregistered resource type ${target.type}`,
+                ),
+              ]
             : [];
         return types.get(target.type).recordAccess
           ? []
           : [
-              `${label} targets resource type ${target.type}, which does not declare recordAccess`,
+              problem(
+                'NO_RECORD_ACCESS',
+                `resource type ${target.type}, which does not declare recordAccess`,
+              ),
             ];
       }),
     );
@@ -667,7 +746,7 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
   private verify(resource: CompositeResource): void {
     if (this.verified.has(resource.name)) return;
     const problems = this.scopeProblems(resource, true);
-    if (problems.length) throw new TypeError(problems[0]);
+    if (problems.length) throw problems[0];
     this.verified.add(resource.name);
   }
 
@@ -687,12 +766,23 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
   }
 
   validateGrant(grant: CompositeResourceGrantInput): string | undefined {
+    return this.explainGrant(grant)?.message;
+  }
+
+  explainGrant(
+    grant: CompositeResourceGrantInput,
+  ): InvalidGrantReason | undefined {
     if (grant.resource.type !== this.type) return undefined;
     try {
       this.expand({ ...grant, source: { plugin: '', id: '' } });
       return undefined;
     } catch (error) {
-      return error instanceof Error ? error.message : String(error);
+      return {
+        message: error instanceof Error ? error.message : String(error),
+        ...(error instanceof InvalidGrantError
+          ? { problem: error.problem }
+          : {}),
+      };
     }
   }
 
@@ -734,8 +824,12 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
       (entry) => entry.name === grant.action,
     );
     if (!resource || !action)
-      throw new TypeError(
+      throw new InvalidGrantError(
         `Unknown composite resource action: ${grant.resource.id}.${grant.action}`,
+        {
+          code: 'UNKNOWN_ACTION',
+          action: `${grant.resource.id}.${grant.action}`,
+        },
       );
     this.verify(resource);
     const scopes = compositeScopes(grant.policy);
@@ -747,7 +841,11 @@ export class CompositeResourceRegistry implements CompositeResourceApi {
     const selections = new Map<string, RecordSelection | undefined>();
     for (const [key, value] of Object.entries(scopes)) {
       const slot = single && key === resource.name ? single.key : key;
-      if (selections.has(slot)) throw new TypeError('Duplicate scope');
+      if (selections.has(slot))
+        throw new InvalidGrantError('Duplicate scope', {
+          code: 'DUPLICATE_DATA_SCOPE',
+          scope: `${action.name}.${slot}`,
+        });
       selections.set(slot, validateScopeValue(action, slot, value));
     }
     for (const scope of action.dataScopes ?? [])
@@ -792,7 +890,9 @@ function compositeScopes(
     scopes === null ||
     Array.isArray(scopes)
   )
-    throw new TypeError('Invalid composite resource grant policy');
+    throw new InvalidGrantError('Invalid composite resource grant policy', {
+      code: 'INVALID_POLICY',
+    });
   return scopes as Readonly<Record<string, unknown>>;
 }
 
@@ -811,9 +911,9 @@ async function authorizeComposite(
     resource: request.resource,
     action: request.action,
   });
-  const invalid = new Map<AuthorizationGrant, string>();
+  const invalid = new Map<AuthorizationGrant, InvalidGrantReason>();
   for (const grant of grants) {
-    const reason = registry.validateGrant(grant);
+    const reason = registry.explainGrant(grant);
     if (reason !== undefined) invalid.set(grant, reason);
   }
   const valid = grants.filter((grant) => !invalid.has(grant));
@@ -835,11 +935,12 @@ async function authorizeComposite(
       effect: 'deny',
       reasons: [...invalid].map(([grant, reason]) => ({
         code: 'INVALID_GRANT',
-        message: `${grant.source.plugin}:${grant.source.id} grants ${request.resource.id}.${request.action} with a grant that no longer applies: ${reason}`,
+        message: `${grant.source.plugin}:${grant.source.id} grants ${request.resource.id}.${request.action} with a grant that no longer applies: ${reason.message}`,
         details: {
           source: grant.source,
           policy: grant.policy,
-          reason,
+          reason: reason.message,
+          ...(reason.problem ? { problem: reason.problem } : {}),
           ...operationOf(request),
         },
       })),

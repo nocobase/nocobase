@@ -325,6 +325,21 @@ export const ConfigurationHealthSchema: z.ZodObject = z
           reason: z.string().meta({
             description: 'Why the grant no longer applies, in English.',
           }),
+          problem: z
+            .object({
+              code: z.string().meta({
+                description: 'What is wrong, such as UNKNOWN_DATA_SCOPE.',
+              }),
+              action: z.string().optional(),
+              scope: z.string().optional(),
+              selection: z.string().optional(),
+              resourceType: z.string().optional(),
+            })
+            .optional()
+            .meta({
+              description:
+                'What `reason` says as a code and the names in it, for a client that words it itself. Absent when only the English sentence is known.',
+            }),
         }),
       )
       .meta({

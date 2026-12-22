@@ -79,7 +79,8 @@ const idID: LocaleResource<typeof enUS> = {
     'Push belum dikonfigurasi oleh administrator',
   'push.status.denied': 'Browser ini memblokir notifikasi',
   'push.status.unsupported': 'Browser ini tidak mendukung push',
-  'push.status.otherDevices': 'Perangkat lain tetap menerimanya',
+  'push.status.otherDevices':
+    'Perangkat lain dengan push aktif tidak terpengaruh',
   'push.status.active': 'Perangkat aktif: {{n}}',
   'push.status.none': 'Belum ada perangkat aktif',
   'push.status.thisDevice': 'Termasuk perangkat ini',

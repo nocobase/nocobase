@@ -3,7 +3,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 import type enUS from './en-US.js';
 
 const frFR: LocaleResource<typeof enUS> = {
-  'push.deviceCount': 'Enregistrés : {{total}} · Activés : {{active}}',
+  'push.deviceCount': 'Enregistrés : {{total}} · Activés : {{active}}',
   'push.active': 'Activé',
   'push.paused': 'En pause',
   'push.pause': 'Suspendre',
@@ -16,7 +16,7 @@ const frFR: LocaleResource<typeof enUS> = {
   'push.current': 'Cet appareil',
   'push.more': 'Actions de l’appareil',
   'push.remove': 'Retirer',
-  'push.removeTitle': 'Retirer l’appareil « {{name}} » ?',
+  'push.removeTitle': 'Retirer l’appareil « {{name}} » ?',
   'push.removeHint':
     'Cet appareil ne recevra plus de notifications push. Vous pourrez réactiver le push depuis cet appareil.',
   'push.cancel': 'Annuler',
@@ -81,8 +81,9 @@ const frFR: LocaleResource<typeof enUS> = {
   'push.status.unavailableDetail': 'Aucun administrateur n’a configuré le push',
   'push.status.denied': 'Ce navigateur bloque les notifications',
   'push.status.unsupported': 'Ce navigateur ne gère pas le push',
-  'push.status.otherDevices': 'Les autres appareils le reçoivent toujours',
-  'push.status.active': 'Appareils activés : {{n}}',
+  'push.status.otherDevices':
+    'Les autres appareils où le push est activé ne sont pas concernés',
+  'push.status.active': 'Appareils activés : {{n}}',
   'push.status.none': 'Aucun appareil activé',
   'push.status.thisDevice': 'Y compris cet appareil',
   'push.status.notThisDevice': 'Désactivé sur cet appareil',

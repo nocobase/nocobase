@@ -332,6 +332,18 @@ const settings: LocaleResource<typeof settingsEnUS> = {
           'Incluye un campo o una relación en los que no se puede escribir.',
       },
     },
+    grantProblems: {
+      unknownAction: 'Acción desconocida: {{action}}',
+      unknownScope: 'Alcance de datos desconocido: {{scope}}',
+      invalidScope: 'Valor no válido para el alcance de datos {{scope}}',
+      scopeNotOffered: 'El alcance de datos {{scope}} no ofrece {{selection}}',
+      duplicateScope: 'El alcance de datos {{scope}} está definido dos veces',
+      invalidPolicy: 'La configuración guardada no es válida',
+      unregisteredType:
+        'El alcance de datos {{scope}} se aplica al tipo de recurso {{resourceType}}, que no está registrado',
+      noRecordAccess:
+        'El alcance de datos {{scope}} se aplica al tipo de recurso {{resourceType}}, que no admite alcances de datos',
+    },
     reasons: {
       granted: '{{source}} permite {{target}}.',
       unrestricted: 'El acceso sin restricciones permite {{target}}.',
@@ -586,7 +598,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Activa las acciones que se pueden configurar en bloque. Las sensibles, las de alto riesgo y las que gestiona la aplicación no cambian.',
     sameAsViewShort: 'Igual que ver',
     objectsHint:
-      'Al marcar una página se activan las acciones que usa, y los cambios surten efecto al instante. Haz clic en una etiqueta para ajustar el alcance de datos; las de borde discontinuo usan el alcance de «Ver».',
+      'Al marcar una página se marcan también las acciones predeterminadas que se pueden activar automáticamente. Los cambios en los permisos surten efecto solo después de guardarlos. Haz clic en una etiqueta para ajustar el alcance de datos; las de borde discontinuo usan el alcance de «Ver».',
     onlyEnabled: 'Mostrar solo activadas',
     sameAsView: 'Igual que ver ({{scope}})',
     sameAsObjectView: 'Igual que ver {{object}} ({{scope}})',

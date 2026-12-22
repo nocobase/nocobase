@@ -7,6 +7,7 @@ import { Link, useResolvedPath } from 'react-router';
 import { AUTHORIZATION_NAMESPACE } from '../../shared.js';
 import type { StoredGrantIssueCode } from '../authorization-client.js';
 import { useAuthorizationClient } from '../use-authorization-client.js';
+import { grantProblemText } from './decision-reason.js';
 import { useLocalizedText } from './localized-text.js';
 import type { CheckContext } from './permission-check-context.js';
 import { useLoad } from './permission-check-load.js';
@@ -154,7 +155,9 @@ export function ConfigurationHealth({
                     ]
                   : []),
                 // The sentence above says all there is to an operation that is gone; the others name a detail.
-                ...(grant.code === 'UNKNOWN_ACTION' ? [] : [grant.reason]),
+                ...(grant.code === 'UNKNOWN_ACTION'
+                  ? []
+                  : [grantProblemText(grant.problem, grant.reason, t)]),
               ].join(' · ')}
             </code>
           </li>

@@ -68,7 +68,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   'push.status.unavailableDetail': '管理員尚未設定推播',
   'push.status.denied': '此瀏覽器已封鎖通知',
   'push.status.unsupported': '此瀏覽器無法接收推播',
-  'push.status.otherDevices': '其他裝置仍可接收',
+  'push.status.otherDevices': '不影響其他已開啟推播的裝置',
   'push.status.active': '{{n}} 台裝置已開啟',
   'push.status.none': '還沒有開啟的裝置',
   'push.status.thisDevice': '包括這台裝置',

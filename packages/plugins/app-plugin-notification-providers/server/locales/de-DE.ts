@@ -53,7 +53,7 @@ const deDE: LocaleResource<typeof enUS> = {
     emailOrigin:
       'Legen Sie app.publicOrigin oder APP_PUBLIC_ORIGIN fest, um Links zu dieser App in E-Mails einzufügen.',
     dingtalkSecret:
-      'Kein Signaturschlüssel gesetzt. Ein DingTalk-Bot mit aktivierter Signatur lehnt jede Nachricht ohne Signatur ab: Setzen Sie secret auf den Signaturschlüssel des Bots oder schützen Sie den Bot mit Schlüsselwörtern oder einer IP-Zulassungsliste.',
+      'Kein Signaturschlüssel gesetzt. Ein DingTalk-Bot mit aktivierter Signatur lehnt jede Anfrage ohne gültige Signatur ab: Setzen Sie secret auf den Signaturschlüssel des Bots oder schützen Sie den Bot mit Schlüsselwörtern oder einer IP-Zulassungsliste.',
     smsNoPhoneDirectory:
       'Keine Quelle für Telefonnummern: Aktivieren Sie das Verifizierungs-Plugin, das die bestätigten Nummern führt. Bis dahin sendet der Kanal nur an Nummern aus der Nachricht und kann nicht testen.',
     smsNoNotificationTemplate:

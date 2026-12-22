@@ -1,3 +1,5 @@
+import type { GrantProblem } from '@nocobase/authorization/core';
+
 import type { AppAuthorization } from './authorization.js';
 import { databaseHost } from './database/api.js';
 import { databaseGrantViolations } from './database/grant-validation.js';
@@ -20,6 +22,8 @@ export interface StoredGrantIssue {
   readonly code: 'UNKNOWN_ACTION' | 'INVALID_POLICY' | 'INVALID_WRITE_GRANT';
   /** Why it no longer applies, as the registry or the database check says it. */
   readonly reason: string;
+  /** What `reason` says as a code and the names in it, when the registry knows the problem. */
+  readonly problem?: GrantProblem;
   /** The whole problem in one English sentence, as start-up reports it. */
   readonly message: string;
 }
@@ -46,12 +50,12 @@ export async function storedGrantIssues(
           grant.resource.type === 'resource'
             ? authz.resources
             : authz.compositeResources;
-        const reason = registry.validateGrant({
+        const invalid = registry.explainGrant({
           resource: grant.resource,
           action: action.action,
           ...(action.policy === undefined ? {} : { policy: action.policy }),
         });
-        if (reason !== undefined) {
+        if (invalid) {
           issues.push({
             permissionSet: set.key,
             ...(set.title === undefined ? {} : { title: set.title }),
@@ -60,8 +64,9 @@ export async function storedGrantIssues(
             code: registry.getAction(grant.resource.id, action.action)
               ? 'INVALID_POLICY'
               : 'UNKNOWN_ACTION',
-            reason,
-            message: `Permission set ${set.key} grants ${label}.${action.action}, which no longer applies: ${reason}`,
+            reason: invalid.message,
+            ...(invalid.problem ? { problem: invalid.problem } : {}),
+            message: `Permission set ${set.key} grants ${label}.${action.action}, which no longer applies: ${invalid.message}`,
           });
           continue;
         }

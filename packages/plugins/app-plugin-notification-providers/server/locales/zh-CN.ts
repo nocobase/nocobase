@@ -51,7 +51,7 @@ const zhCN: NotificationProvidersResource = {
     emailOrigin:
       '请设置 app.publicOrigin 或 APP_PUBLIC_ORIGIN，以便在邮件中附上指向本应用的链接。',
     dingtalkSecret:
-      '未设置加签密钥。钉钉机器人开启「加签」后，没有 secret 的消息都会被拒绝：请把 secret 设为机器人的加签密钥，或改用关键词、IP 白名单保护机器人。',
+      '未设置加签密钥。钉钉机器人开启「加签」后，会拒绝没有有效签名的请求：请把 secret 设为机器人的加签密钥，或改用关键词、IP 白名单保护机器人。',
     smsNoPhoneDirectory:
       '没有可用的用户手机号来源：需要启用验证插件，由它提供用户已验证的手机号。在此之前只能发往消息里写明的手机号，不能测试。',
     smsNoNotificationTemplate:

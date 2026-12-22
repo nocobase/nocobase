@@ -327,6 +327,18 @@ const settings: LocaleResource<typeof settingsEnUS> = {
           'Izin ini memuat kolom atau relasi yang tidak dapat ditulis.',
       },
     },
+    grantProblems: {
+      unknownAction: 'Tindakan tidak dikenal: {{action}}',
+      unknownScope: 'Cakupan data tidak dikenal: {{scope}}',
+      invalidScope: 'Nilai cakupan data {{scope}} tidak valid',
+      scopeNotOffered: 'Cakupan data {{scope}} tidak menyediakan {{selection}}',
+      duplicateScope: 'Cakupan data {{scope}} diatur dua kali',
+      invalidPolicy: 'Pengaturan yang tersimpan tidak valid',
+      unregisteredType:
+        'Cakupan data {{scope}} berlaku untuk jenis sumber daya {{resourceType}} yang tidak terdaftar',
+      noRecordAccess:
+        'Cakupan data {{scope}} berlaku untuk jenis sumber daya {{resourceType}} yang tidak mendukung cakupan data',
+    },
     reasons: {
       granted: '{{source}} mengizinkan {{target}}.',
       unrestricted: 'Akses tanpa batas mengizinkan {{target}}.',
@@ -577,7 +589,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Mengaktifkan tindakan yang dapat diatur sekaligus. Tindakan yang sensitif, berisiko tinggi, atau dikelola aplikasi tidak berubah.',
     sameAsViewShort: 'Sama dengan lihat',
     objectsHint:
-      'Mencentang halaman akan mengaktifkan tindakan yang digunakannya, dan perubahan langsung berlaku. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat”.',
+      'Mencentang halaman juga mencentang tindakan bawaan yang dapat diaktifkan secara otomatis. Perubahan izin baru berlaku setelah disimpan. Klik label untuk mengatur cakupan data; label bergaris putus-putus memakai cakupan “Lihat”.',
     onlyEnabled: 'Hanya tampilkan yang aktif',
     sameAsView: 'Sama dengan lihat ({{scope}})',
     sameAsObjectView: 'Sama dengan lihat {{object}} ({{scope}})',

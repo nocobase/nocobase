@@ -10,7 +10,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     builtIn: '組み込み',
   },
   errors: {
-    authenticationRequired: 'ログインが必要です。',
+    authenticationRequired: 'サインインが必要です。',
     invalidPageToken: 'pageToken は、この一覧が返したトークンではありません。',
     notFound: '通知メッセージが見つかりませんでした。',
   },

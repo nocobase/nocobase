@@ -298,6 +298,18 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         invalidWriteGrant: '其中包含不能写入的字段或关联。',
       },
     },
+    grantProblems: {
+      unknownAction: '未知操作：{{action}}',
+      unknownScope: '未知数据范围：{{scope}}',
+      invalidScope: '数据范围 {{scope}} 的值无效',
+      scopeNotOffered: '数据范围 {{scope}} 不提供 {{selection}}',
+      duplicateScope: '数据范围 {{scope}} 重复设置',
+      invalidPolicy: '保存的设置无效',
+      unregisteredType:
+        '数据范围 {{scope}} 对应的资源类型 {{resourceType}} 未注册',
+      noRecordAccess:
+        '数据范围 {{scope}} 对应的资源类型 {{resourceType}} 不支持数据范围',
+    },
     reasons: {
       granted: '{{source}} 允许 {{target}}。',
       unrestricted: '不受限的访问权限允许 {{target}}。',
@@ -533,7 +545,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '开启可批量设置的操作；敏感、高危和由应用管理的操作保持不变。',
     sameAsViewShort: '同查看',
     objectsHint:
-      '选择页面会启用相关操作，修改立即生效。点击标签调整数据范围，虚线表示沿用查看范围。',
+      '选择页面会同时勾选可以自动开启的默认操作。权限修改在保存后才生效。点击标签调整数据范围，虚线表示沿用查看范围。',
     onlyEnabled: '仅显示已开启',
     sameAsView: '和查看一样（{{scope}}）',
     sameAsObjectView: '和{{object}}的查看一样（{{scope}}）',

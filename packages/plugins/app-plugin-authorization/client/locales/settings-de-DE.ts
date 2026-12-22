@@ -338,6 +338,19 @@ const settings: LocaleResource<typeof settingsEnUS> = {
           'Sie nennt ein Feld oder eine Beziehung, die nicht beschreibbar ist.',
       },
     },
+    grantProblems: {
+      unknownAction: 'Unbekannte Aktion: {{action}}',
+      unknownScope: 'Unbekannter Datenbereich: {{scope}}',
+      invalidScope: 'Ungültiger Wert für den Datenbereich {{scope}}',
+      scopeNotOffered:
+        'Für den Datenbereich {{scope}} ist {{selection}} nicht verfügbar',
+      duplicateScope: 'Der Datenbereich {{scope}} ist doppelt festgelegt',
+      invalidPolicy: 'Die gespeicherten Einstellungen sind ungültig',
+      unregisteredType:
+        'Der Datenbereich {{scope}} gilt für den nicht registrierten Ressourcentyp {{resourceType}}',
+      noRecordAccess:
+        'Der Datenbereich {{scope}} gilt für den Ressourcentyp {{resourceType}}, der keine Datenbereiche unterstützt',
+    },
     reasons: {
       granted: '{{source}} erlaubt {{target}}.',
       unrestricted: 'Uneingeschränkter Zugriff erlaubt {{target}}.',
@@ -589,7 +602,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Aktiviert die Aktionen, die sich gemeinsam einstellen lassen. Sensible, risikoreiche und von der Anwendung verwaltete Aktionen bleiben unverändert.',
     sameAsViewShort: 'Wie „Anzeigen“',
     objectsHint:
-      'Mit einer Seite werden auch die Aktionen aktiviert, die sie benötigt; Änderungen wirken sofort. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“.',
+      'Mit einer Seite werden auch die Standardaktionen ausgewählt, die sich automatisch aktivieren lassen. Änderungen an den Berechtigungen wirken erst nach dem Speichern. Klicken Sie auf ein Label, um den Datenbereich anzupassen. Gestrichelte Labels übernehmen den Bereich von „Anzeigen“.',
     onlyEnabled: 'Nur aktivierte anzeigen',
     sameAsView: 'Wie „Anzeigen“ ({{scope}})',
     sameAsObjectView: 'Wie „Anzeigen“ bei {{object}} ({{scope}})',

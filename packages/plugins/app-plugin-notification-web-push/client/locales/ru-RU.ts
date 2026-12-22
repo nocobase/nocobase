@@ -18,7 +18,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   'push.remove': 'Удалить',
   'push.removeTitle': 'Удалить устройство «{{name}}»?',
   'push.removeHint':
-    'Это устройство перестанет получать push-уведомления. Вы сможете снова подписаться с него.',
+    'Это устройство перестанет получать push-уведомления. Подключить его снова можно с этого же устройства.',
   'push.cancel': 'Отмена',
   'push.saved': 'Настройки устройства сохранены',
   'push.saving': 'Сохранение настроек устройства',
@@ -79,7 +79,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   'push.status.denied': 'Этот браузер блокирует уведомления',
   'push.status.unsupported': 'Этот браузер не поддерживает push',
   'push.status.otherDevices':
-    'Другие устройства продолжают получать уведомления',
+    'Это не влияет на другие устройства с включёнными push-уведомлениями',
   'push.status.active': 'Включено устройств: {{n}}',
   'push.status.none': 'Нет включённых устройств',
   'push.status.thisDevice': 'Включая это устройство',

@@ -332,6 +332,19 @@ const settings: LocaleResource<typeof settingsEnUS> = {
           'Elle porte sur un champ ou une relation non modifiable.',
       },
     },
+    grantProblems: {
+      unknownAction: 'Action inconnue : {{action}}',
+      unknownScope: 'Périmètre de données inconnu : {{scope}}',
+      invalidScope: 'Valeur non valide pour le périmètre de données {{scope}}',
+      scopeNotOffered:
+        'Le périmètre de données {{scope}} ne propose pas {{selection}}',
+      duplicateScope: 'Le périmètre de données {{scope}} est défini deux fois',
+      invalidPolicy: 'Les paramètres enregistrés ne sont pas valides',
+      unregisteredType:
+        'Le périmètre de données {{scope}} porte sur le type de ressource {{resourceType}}, qui n’est pas déclaré',
+      noRecordAccess:
+        'Le périmètre de données {{scope}} porte sur le type de ressource {{resourceType}}, qui ne prend pas en charge les périmètres de données',
+    },
     reasons: {
       granted: '{{source}} autorise {{target}}.',
       unrestricted: 'L’accès sans restriction autorise {{target}}.',
@@ -480,7 +493,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     description_zero:
       'Vérifiez ces {{count}} modifications avant de les enregistrer. Les membres n’y figurent pas : un ajout ou un retrait prend effet immédiatement.',
     description_one:
-      'Vérifiez {{count}} modification avant de l’enregistrer. Les membres n’y figurent pas : un ajout ou un retrait prend effet immédiatement.',
+      'Vérifiez {{count}} modification avant de l’enregistrer. Les membres n’y figurent pas : un ajout ou un retrait prend effet immédiatement.',
     description_many:
       'Vérifiez ces {{count}} modifications avant de les enregistrer. Les membres n’y figurent pas : un ajout ou un retrait prend effet immédiatement.',
     description_other:
@@ -589,7 +602,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Active les actions modifiables en lot. Les actions sensibles, à haut risque ou gérées par l’application restent inchangées.',
     sameAsViewShort: 'Comme « Voir »',
     objectsHint:
-      'Cocher une page active les actions qu’elle utilise, et les changements prennent effet immédiatement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir ».',
+      'Cocher une page coche aussi les actions par défaut qui peuvent être activées automatiquement. Les changements d’autorisations ne prennent effet qu’après l’enregistrement. Cliquez sur une étiquette pour ajuster le périmètre de données ; une étiquette en pointillés reprend le périmètre de « Voir ».',
     onlyEnabled: 'Afficher uniquement les actions activées',
     sameAsView: 'Comme « Voir » ({{scope}})',
     sameAsObjectView: 'Comme « Voir » pour {{object}} ({{scope}})',
@@ -635,11 +648,11 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     noticeManagedRequirement_other:
       'L’application gère {{actions}} : ces actions ne peuvent pas être activées ici.',
     noticeManagedDependent_one:
-      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépend.',
+      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépend.',
     noticeManagedDependent_many:
-      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépendent.',
+      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépendent.',
     noticeManagedDependent_other:
-      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépendent.',
+      'Rien n’a été désactivé : l’application gère {{actions}}, qui en dépendent.',
     opensEmpty: 'Page vide',
     defaultsAdded:
       'Également autorisé avec le périmètre par défaut : {{actions}}.',

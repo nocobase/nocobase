@@ -479,7 +479,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     previousPage: '上一頁',
     pageOf: '第 {{page}} 頁，共 {{pageCount}} 頁',
     rowsPerPage: '每頁列數',
-    selectedCount: '已選 {{selected}} / {{total}} 列',
+    selectedCount: '已選取 {{selected}} / {{total}} 列',
   },
 };
 

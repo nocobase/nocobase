@@ -54,11 +54,63 @@ export function reasonText(reason: AuthorizationReason, t: Translate): string {
     ...(target ? { target } : {}),
     ...(source ? { source } : {}),
   });
-  // What exactly is wrong with a stored grant is a diagnostic, kept as the server wrote it.
-  const diagnostic = reason.details?.reason;
-  return key === 'reasons.grantInvalid' && typeof diagnostic === 'string'
-    ? `${text} (${diagnostic})`
-    : text;
+  if (key !== 'reasons.grantInvalid') return text;
+  const problem = grantProblemText(
+    reason.details?.problem,
+    reason.details?.reason,
+    t,
+  );
+  return problem ? `${text} (${problem})` : text;
+}
+
+/** The message of each problem of a stored grant the core names, with the values the message shows. */
+const GRANT_PROBLEMS: Readonly<
+  Record<string, { readonly key: string; readonly values: readonly string[] }>
+> = {
+  UNKNOWN_ACTION: { key: 'unknownAction', values: ['action'] },
+  UNKNOWN_DATA_SCOPE: { key: 'unknownScope', values: ['scope'] },
+  INVALID_DATA_SCOPE_VALUE: { key: 'invalidScope', values: ['scope'] },
+  DATA_SCOPE_NOT_OFFERED: {
+    key: 'scopeNotOffered',
+    values: ['scope', 'selection'],
+  },
+  DUPLICATE_DATA_SCOPE: { key: 'duplicateScope', values: ['scope'] },
+  INVALID_POLICY: { key: 'invalidPolicy', values: [] },
+  UNREGISTERED_RESOURCE_TYPE: {
+    key: 'unregisteredType',
+    values: ['scope', 'resourceType'],
+  },
+  NO_RECORD_ACCESS: {
+    key: 'noRecordAccess',
+    values: ['scope', 'resourceType'],
+  },
+};
+
+/**
+ * What exactly is wrong with a stored grant, in the reader's language. A problem the page does not know, such as an
+ * exception's, keeps `diagnostic`, the server's English text.
+ */
+export function grantProblemText(
+  problem: unknown,
+  diagnostic: unknown,
+  t: Translate,
+): string | undefined {
+  const fallback = typeof diagnostic === 'string' ? diagnostic : undefined;
+  if (typeof problem !== 'object' || problem === null) return fallback;
+  const record = problem as Record<string, unknown>;
+  const known =
+    typeof record.code === 'string' &&
+    Object.hasOwn(GRANT_PROBLEMS, record.code)
+      ? GRANT_PROBLEMS[record.code]
+      : undefined;
+  if (!known) return fallback;
+  const values: Record<string, string> = {};
+  for (const name of known.values) {
+    const value = record[name];
+    if (typeof value !== 'string') return fallback;
+    values[name] = value;
+  }
+  return t(`settings.permissionCheck.grantProblems.${known.key}`, values);
 }
 
 function targetOf(details: AuthorizationReason['details']): string | undefined {

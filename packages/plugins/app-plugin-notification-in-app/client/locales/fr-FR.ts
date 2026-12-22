@@ -25,7 +25,7 @@ const frFR: LocaleResource<typeof enUS> = {
       info: 'Plus tôt',
       decision: 'En attente',
     },
-    actionsFor: 'Actions pour « {{title}} »',
+    actionsFor: 'Actions pour « {{title}} »',
     allRead: 'Tout a été marqué comme lu',
     back: 'Retour à la liste',
     cancel: 'Annuler',
@@ -66,7 +66,7 @@ const frFR: LocaleResource<typeof enUS> = {
     pendingDecisions: '{{count}} en attente',
     request: {
       approve: 'Approuver',
-      commentFor: '{{action}} : {{title}}',
+      commentFor: '{{action}} : {{title}}',
       commentPlaceholder: 'Saisissez un message…',
       newLine: 'pour une nouvelle ligne',
       quickSend: 'pour envoyer',
@@ -76,7 +76,7 @@ const frFR: LocaleResource<typeof enUS> = {
     resolved: 'Traité',
     retry: 'Réessayer',
     unread: 'Non lue',
-    unreadCount: 'Non lues : {{count}}',
+    unreadCount: 'Non lues : {{count}}',
   },
   inboxButton: {
     title: 'Boîte de réception',
@@ -84,7 +84,7 @@ const frFR: LocaleResource<typeof enUS> = {
     empty: 'Aucun message pour le moment',
     pending: 'Boîte de réception, {{count}} en attente',
     recent: 'Messages récents',
-    unread: 'Boîte de réception, non lues : {{count}}',
+    unread: 'Boîte de réception, non lues : {{count}}',
   },
   nav: {
     inbox: 'Boîte de réception',

@@ -301,6 +301,18 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         invalidWriteGrant: '其中包含不能寫入的欄位或關聯。',
       },
     },
+    grantProblems: {
+      unknownAction: '未知操作：{{action}}',
+      unknownScope: '未知資料範圍：{{scope}}',
+      invalidScope: '資料範圍 {{scope}} 的值無效',
+      scopeNotOffered: '資料範圍 {{scope}} 不提供 {{selection}}',
+      duplicateScope: '資料範圍 {{scope}} 重複設定',
+      invalidPolicy: '儲存的設定無效',
+      unregisteredType:
+        '資料範圍 {{scope}} 對應的資源類型 {{resourceType}} 未註冊',
+      noRecordAccess:
+        '資料範圍 {{scope}} 對應的資源類型 {{resourceType}} 不支援資料範圍',
+    },
     reasons: {
       granted: '{{source}} 允許 {{target}}。',
       unrestricted: '不受限制的存取權允許 {{target}}。',
@@ -537,7 +549,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       '開啟可批次設定的操作；敏感、高風險和由應用程式管理的操作維持不變。',
     sameAsViewShort: '同檢視',
     objectsHint:
-      '勾選頁面會開啟它使用的操作，變更立即生效。按標籤可調整資料範圍；虛線標籤沿用檢視範圍。',
+      '勾選頁面會同時勾選可以自動開啟的預設操作。權限變更在儲存後才會生效。按標籤可調整資料範圍；虛線標籤沿用檢視範圍。',
     onlyEnabled: '只顯示已開啟的項目',
     sameAsView: '與檢視相同（{{scope}}）',
     sameAsObjectView: '與 {{object}} 的檢視相同（{{scope}}）',

@@ -325,6 +325,19 @@ const settings: LocaleResource<typeof settingsEnUS> = {
         invalidWriteGrant: 'Quyền này chứa trường hoặc quan hệ không thể ghi.',
       },
     },
+    grantProblems: {
+      unknownAction: 'Thao tác không xác định: {{action}}',
+      unknownScope: 'Phạm vi dữ liệu không xác định: {{scope}}',
+      invalidScope: 'Giá trị của phạm vi dữ liệu {{scope}} không hợp lệ',
+      scopeNotOffered:
+        'Phạm vi dữ liệu {{scope}} không có lựa chọn {{selection}}',
+      duplicateScope: 'Phạm vi dữ liệu {{scope}} được đặt hai lần',
+      invalidPolicy: 'Cài đặt đã lưu không hợp lệ',
+      unregisteredType:
+        'Phạm vi dữ liệu {{scope}} áp dụng cho loại tài nguyên {{resourceType}} chưa được đăng ký',
+      noRecordAccess:
+        'Phạm vi dữ liệu {{scope}} áp dụng cho loại tài nguyên {{resourceType}} không hỗ trợ phạm vi dữ liệu',
+    },
     reasons: {
       granted: '{{source}} cho phép {{target}}.',
       unrestricted: 'Quyền truy cập không giới hạn cho phép {{target}}.',
@@ -573,7 +586,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       'Bật các thao tác có thể đặt hàng loạt. Thao tác nhạy cảm, rủi ro cao hoặc do ứng dụng quản lý được giữ nguyên.',
     sameAsViewShort: 'Như quyền xem',
     objectsHint:
-      'Đánh dấu một trang sẽ bật các thao tác mà trang sử dụng, và thay đổi có hiệu lực ngay. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem.',
+      'Khi đánh dấu một trang, các thao tác mặc định có thể bật tự động cũng được đánh dấu. Thay đổi về quyền chỉ có hiệu lực sau khi lưu. Nhấp vào nhãn để chỉnh phạm vi dữ liệu; nhãn viền nét đứt dùng phạm vi của quyền xem.',
     onlyEnabled: 'Chỉ hiện mục đang bật',
     sameAsView: 'Như quyền xem ({{scope}})',
     sameAsObjectView: 'Như quyền xem {{object}} ({{scope}})',
