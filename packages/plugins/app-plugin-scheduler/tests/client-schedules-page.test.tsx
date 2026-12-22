@@ -5,7 +5,7 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import { act } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import scheduler from '../client/index.js';
 import SchedulesPage from '../client/pages/schedules/index.js';
@@ -460,5 +460,95 @@ describe('Schedules page', () => {
     expect(hasText('Server text')).toBe(false);
     const unknown = Object.assign(new Error('Server text'), { reason: 'NEW' });
     expect(errorText((key) => key, unknown)).toBeUndefined();
+  });
+
+  describe('when the interface language changes', () => {
+    // The server answers in the language saved for the session, which a switch saves before the interface changes.
+    let saved = 'en-US';
+    const named = (name: string) =>
+      saved === 'zh-CN' ? `任务 ${name}` : `Task ${name}`;
+    const inSavedLanguage = (call: ApiCall): unknown => {
+      const task = {
+        ...open,
+        title: named('b'),
+        description: `${named('b')} description`,
+      };
+      const run = { ...failedRun, scheduleTitle: named('b') };
+      switch (call.path) {
+        case 'scheduler/schedules':
+          return {
+            data: [{ ...readOnly, title: named('a') }, task, system],
+            meta: meta(true),
+          };
+        case 'scheduler/schedules/b':
+          return { data: { ...task, upcomingRuns: [] } };
+        case 'scheduler/occurrences':
+        case 'scheduler/schedules/b/occurrences':
+          return { data: [run], meta: {} };
+        default:
+          return undefined;
+      }
+    };
+    const switchToChinese = ({ app }: Awaited<ReturnType<typeof renderPage>>) =>
+      act(async () => {
+        saved = 'zh-CN';
+        await app.runtime.i18n.changeLanguage('zh-CN');
+      });
+    beforeEach(() => {
+      saved = 'en-US';
+    });
+
+    it('loads the tasks again and keeps the type filter', async () => {
+      const page = await renderPage('/', true, inSavedLanguage);
+      await waitFor(() => titles().includes('Task b'));
+      await click(
+        await waitFor(() =>
+          [...document.querySelectorAll<HTMLElement>('button')].find((button) =>
+            button.textContent?.startsWith('Business'),
+          ),
+        ),
+      );
+      await waitFor(() => !titles().includes('Clean up history'));
+      await switchToChinese(page);
+      await waitFor(() => titles().includes('任务 b'));
+      expect(titles()).toEqual(['任务 a', '任务 b']);
+    });
+
+    it('loads the open task and its runs again and keeps it open', async () => {
+      const page = await renderPage('/?schedule=b', true, inSavedLanguage);
+      await waitFor(() => hasText('Task b description'));
+      const requests = (path: string) =>
+        page.calls.mock.calls.filter(([call]) => call.path === path).length;
+      await waitFor(() => requests('scheduler/schedules/b/occurrences') === 1);
+      await switchToChinese(page);
+      await waitFor(() => hasText('任务 b description'));
+      expect(hasText('Task b')).toBe(false);
+      expect(requests('scheduler/schedules/b')).toBe(2);
+      expect(requests('scheduler/schedules/b/occurrences')).toBe(2);
+    });
+
+    it('loads the runs again with the same query and renames the open run', async () => {
+      const page = await renderPage('/?tab=runs', true, inSavedLanguage);
+      await click(
+        await waitFor(() =>
+          [...document.querySelectorAll<HTMLElement>('tbody tr')].find((row) =>
+            row.textContent?.includes('Task b'),
+          ),
+        ),
+      );
+      const drawer = () => document.querySelector('[role="dialog"]');
+      await waitFor(() => drawer()?.textContent?.includes('Task b'));
+      await switchToChinese(page);
+      await waitFor(() => drawer()?.textContent?.includes('任务 b'));
+      await waitFor(() =>
+        document.querySelector('tbody')?.textContent?.includes('任务 b'),
+      );
+      expect(hasText('Task b')).toBe(false);
+      const queries = page.calls.mock.calls
+        .filter(([call]) => call.path === 'scheduler/occurrences')
+        .map(([call]) => call.query);
+      expect(queries).toHaveLength(2);
+      expect(queries[1]).toEqual(queries[0]);
+    });
   });
 });
