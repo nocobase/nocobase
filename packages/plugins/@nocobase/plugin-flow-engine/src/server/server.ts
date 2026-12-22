@@ -164,9 +164,19 @@ export class PluginUISchemaStorageServer extends Plugin {
             ctx.body = await repository.ensureRouteContent(values);
             return next();
           }
-          const uid = await repository.upsertModel(values);
+          const uid = await repository.upsertModel(values, {
+            updateOnly: String(ctx.action.params.updateOnly) === 'true',
+            requireParent: String(ctx.action.params.requireParent) === 'true',
+          });
+          if (uid === null) {
+            ctx.throw(
+              409,
+              ctx.t('The block or grid has changed or been deleted. Refresh the page before saving again.', {
+                ns: 'flow-engine',
+              }),
+            );
+          }
           ctx.body = uid;
-          // ctx.body = await repository.findModelById(uid);
           await next();
         },
         destroy: async (ctx, next) => {

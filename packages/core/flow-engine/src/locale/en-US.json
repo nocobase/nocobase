@@ -1,5 +1,6 @@
 {
   "The association target key is missing or invalid.": "The association target key is missing or invalid.",
+  "The block or grid has changed or been deleted. Refresh the page before saving again.": "The block or grid has changed or been deleted. Refresh the page before saving again.",
   "Add": "Add",
   "Are you sure you want to perform the action?": "Are you sure you want to perform the action?",
   "Are you sure you want to delete this item? This action cannot be undone.": "Are you sure you want to delete this item? This action cannot be undone.",
