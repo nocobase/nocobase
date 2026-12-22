@@ -73,7 +73,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
     deleteTitle: '删除默认范围“{{name}}”？',
     deleteHint:
       '删除后，此规则提供的基础访问范围将失效；已有角色授权和其他规则保留。此操作无法撤销。',
-    back: '返回默认数据范围',
+    back: '返回默认访问',
     open: '查看或编辑',
   },
   sharingRules: {

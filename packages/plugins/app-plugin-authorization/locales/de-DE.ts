@@ -13,26 +13,26 @@ const deDE: LocaleResource<typeof enUS> = {
     },
   },
   sections: {
-    pages: 'Seitenberechtigungen',
+    pages: 'Seitenzugriff',
     page: 'Seiten',
-    business: 'Geschäftsgenehmigungen',
-    administration: 'Verwaltung',
+    business: 'Geschäftsvorgänge',
+    administration: 'System und Werkzeuge',
     other: 'Sonstiges',
   },
   options: {
     roles: {
-      title: 'Rollen & Berechtigungen',
+      title: 'Rollen und Berechtigungen',
       view: 'Anzeigen',
       create: 'Erstellen',
       edit: 'Bearbeiten',
       delete: 'Löschen',
       assign: 'Mitglieder zuweisen',
       humanOnly:
-        'Eine Rollenänderung ändert, was ihre Mitglieder tun dürfen; nur eine angemeldete Person darf das.',
+        'Rollenänderungen wirken sich darauf aus, was Mitglieder dürfen. Nur angemeldete Personen können sie vornehmen.',
     },
     defaultAndSharing: 'Standarddatenbereich verwenden',
     actions: {
-      assign: 'Aufgaben verwalten',
+      assign: 'Zuweisungen verwalten',
       configure: 'Konfigurieren',
       read: 'Lesen',
       create: 'Erstellen',
@@ -46,7 +46,7 @@ const deDE: LocaleResource<typeof enUS> = {
     pages: {
       all: 'Alle Seiten',
       allDescription:
-        'Erlauben Sie den Zugriff auf jede Seite, einschließlich später hinzugefügter Seiten.',
+        'Erlaubt den Zugriff auf alle Seiten, auch auf später hinzugefügte.',
     },
     settings: {
       'permission-sets': 'Berechtigungssätze',
@@ -55,16 +55,15 @@ const deDE: LocaleResource<typeof enUS> = {
     subjectTypes: {
       authenticated: 'Alle angemeldeten Benutzer',
       authenticatedDescription:
-        'Gilt für jeden Benutzer mit einer gültigen angemeldeten Sitzung.',
+        'Gilt für alle Benutzer mit einer gültigen Sitzung.',
       user: 'Benutzer',
     },
     recordAccessPolicies: {
       allRecords: 'Alle Datensätze',
-      recordsIOwn: 'Aufzeichnungen, die ich besitze',
+      recordsIOwn: 'Eigene Datensätze',
       recordsICreated: 'Von mir erstellte Datensätze',
       customFilter: 'Benutzerdefinierter Filter',
-      customFilterHint:
-        'Wählen Sie Datensätze mit einer benutzerdefinierten Filterbedingung aus.',
+      customFilterHint: 'Wählt Datensätze nach eigenen Filterbedingungen aus.',
     },
   },
 };

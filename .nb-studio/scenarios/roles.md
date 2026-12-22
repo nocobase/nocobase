@@ -180,7 +180,7 @@ function: Roles and permission inspection
   {
     "key": "roles.blocked-requirement-visible",
     "title": "An administrator turns on an operation far down the list whose View is off",
-    "expected": "After scrolling System settings down to Restriction Rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
+    "expected": "After scrolling System settings down to Restriction rules and confirming Update while its Read is off, Update stays off and a warning pinned at the top of the visible list says to turn on Read first, with a Turn on \"Read\" button beside it, without scrolling back up."
   },
   {
     "key": "roles.checkbox-states",
@@ -213,7 +213,7 @@ function: Roles and permission inspection
   {
     "key": "roles.settings-flat-list",
     "title": "An administrator finds a System settings permission where the settings menu puts it",
-    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default Data Scope, Sharing Rules and Restriction Rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
+    "expected": "System settings lists every settings page in one table, with no category bars, in the order of the System settings menu. Pages inside the AI submenu show AI in small grey text above their names; the Roles & permissions pages a role can be granted, such as Roles, Default access, Sharing rules and Restriction rules, show Roles & permissions above theirs; top-level pages such as Users and Plugins show only their names. Searching AI lists every AI page."
   },
   {
     "key": "roles.data-rule-hints",

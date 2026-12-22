@@ -759,6 +759,7 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
 
   it('translates how the key rules are configured into every language', async () => {
     const pick = (rules: typeof enUS.rules) => [
+      rules.newKeysOnly,
       rules.source.store,
       rules.reason.locked,
       rules.restoreConfig,
@@ -777,8 +778,6 @@ describe('@nocobase/app-plugin-api-keys client UI', () => {
       );
     }
     expect(jaJP.rules.source.environment).toBe('環境変数');
-    // Pages not translated yet still read in English.
-    expect(jaJP.rules.newKeysOnly).toBe(enUS.rules.newKeysOnly);
   });
 
   it('shows every rule read-only when the application saves no settings at runtime', async () => {

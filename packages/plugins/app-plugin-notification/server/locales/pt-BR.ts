@@ -6,41 +6,41 @@ const ptBR: NotificationServerResource = {
     templateChanged: 'O modelo mudou. Recarregue antes de salvar.',
     logNotFound: 'Registro de notificação não encontrado.',
     kindNotFound: 'Modelo de notificação não encontrado.',
-    channelNotFound: 'Não há canal de notificação ativado chamado "{{name}}".',
+    channelNotFound: 'Não há canal de notificação ativado chamado “{{name}}”.',
     channelTestUnsupported:
-      'O canal "{{name}}" não pode enviar uma mensagem de teste.',
+      'O canal “{{name}}” não pode enviar uma mensagem de teste.',
     channelNoRecipient:
-      'O canal "{{name}}" não tem um endereço ou dispositivo seu.',
-    deliveryNotFound: 'Entrega não encontrada.',
+      'O canal “{{name}}” não tem um endereço ou dispositivo seu.',
+    deliveryNotFound: 'Envio não encontrado.',
     deliveryNotRetryable:
-      'Esta entrega não pode ser tentada novamente: só uma entrega com falha cujo canal não mudou pode.',
+      'Este envio não pode ser repetido: só é possível repetir um envio com falha cujo canal não mudou.',
     retryReasonRequired: 'Informe o motivo da nova tentativa.',
     preferenceUnknown: 'Esta notificação não tem esse canal.',
     preferenceRequired:
       'Esta notificação é sempre enviada por este canal; não pode ser desativada.',
     channelUnavailable:
-      'O canal "{{name}}" está desativado ou não pôde iniciar. Verifique as configurações e o log do servidor.',
+      'O canal “{{name}}” está desativado ou não pôde iniciar. Verifique as configurações e o log do servidor.',
     deliveryChannelUnavailable:
-      'O canal desta entrega está desativado ou não pôde ser iniciado, então ela não pode ser repetida agora.',
+      'O canal deste envio está desativado ou não pôde ser iniciado, então ele não pode ser repetido agora.',
     rateLimited:
       'Muitas solicitações. Tente novamente em {{retryAfterSeconds}} segundos.',
     settingsReadOnly:
-      'A configuração deste aplicativo não pode ser alterada aqui.',
-    settingInvalid: '"{{field}}" não é um valor válido.',
-    settingRequired: 'Preencha "{{field}}".',
+      'A configuração desta aplicação não pode ser alterada aqui.',
+    settingInvalid: '“{{field}}” não é um valor válido.',
+    settingRequired: 'Preencha “{{field}}”.',
     channelEntryTaken:
-      'Já existe um serviço de envio chamado "{{name}}". Escolha outro nome.',
+      'Já existe um serviço de envio chamado “{{name}}”. Escolha outro nome.',
     channelEntryInUse:
-      '"{{entry}}" ainda é usado por {{users}}, então o canal não pode ser excluído. Primeiro mude-os para outro serviço de envio.',
-    channelNameTaken: 'Já existe um canal chamado "{{name}}".',
+      '“{{entry}}” ainda é usado por {{users}}, então o canal não pode ser excluído. Primeiro mude-os para outro serviço de envio.',
+    channelNameTaken: 'Já existe um canal chamado “{{name}}”.',
     channelNotDeletable:
-      'O canal "{{name}}" vem do config.yml ou do código do aplicativo, então só pode ser desativado.',
+      'O canal “{{name}}” vem do config.yml ou do código da aplicação, então só pode ser desativado.',
     settingsChanged:
       'As configurações mudaram desde que você as abriu. Os valores mais recentes foram carregados; revise-os e salve novamente.',
     settingsStoreDisabled:
-      'Salvar configurações aqui está desativado para este aplicativo.',
+      'Salvar configurações aqui está desativado para esta aplicação.',
     settingsSecretsUnavailable:
-      'Este valor não pode ser salvo aqui porque o aplicativo ainda não pode armazenar segredos. Defina-o no config.yml ou em uma variável de ambiente.',
+      'Este valor não pode ser salvo aqui porque a aplicação ainda não pode armazenar segredos. Defina-o no config.yml ou em uma variável de ambiente.',
     settingsLocked:
       'Este valor é definido pelo config.yml ou por uma variável de ambiente, então não pode ser alterado aqui.',
     settingsRejected: 'Não foi possível salvar as configurações.',
@@ -50,12 +50,12 @@ const ptBR: NotificationServerResource = {
   },
   test: {
     title: 'Notificação de teste',
-    body: 'Este é um teste de Configurações › Notificações para o canal "{{channel}}".',
+    body: 'Este é um teste de Configurações › Notificações para o canal “{{channel}}”.',
   },
   authorization: {
     section: 'Mensagens',
     title: 'Notificações',
-    read: 'Visualizar',
+    read: 'Ver',
     manage: 'Gerenciar',
     configure: 'Configurar',
   },
@@ -64,27 +64,28 @@ const ptBR: NotificationServerResource = {
       'Nenhum plugin instalado fornece este tipo de canal. Instale o plugin que o fornece ou corrija o tipo.',
     startFailed:
       'O canal não pôde iniciar com sua configuração. Verifique as configurações e o log do servidor.',
-    restartToStart: 'Salvo. O canal começa quando o aplicativo for reiniciado.',
+    restartToStart:
+      'Salvo. O canal será iniciado quando a aplicação for reiniciada.',
     restartToApply:
-      'As alterações salvas entram em vigor quando o aplicativo for reiniciado.',
+      'As alterações salvas entram em vigor quando a aplicação for reiniciada.',
     restartToRemove:
-      'Excluído. O canal some quando o aplicativo for reiniciado.',
+      'Excluído. O canal desaparecerá quando a aplicação for reiniciada.',
   },
   settings: {
     usedByChannel: 'Canal de notificação {{name}}',
     runtime: {
       groups: {
-        delivery: 'Entrega',
+        delivery: 'Envio',
         rateLimits: 'Limites de frequência',
       },
-      maxAttempts: 'Tentativas por entrega',
+      maxAttempts: 'Tentativas por envio',
       attemptsUnit: 'tentativas',
       retryInterval: 'Tempo entre tentativas',
       secondsUnit: 'segundos',
       jobs: 'Fila de tarefas',
       rateLimits: {
         channelTest: 'Testes de canal',
-        deliveryRetry: 'Novas tentativas de entrega',
+        deliveryRetry: 'Novas tentativas de envio',
         kindPreview: 'Prévias de modelos',
         preferencesUpdate: 'Alterações de preferências',
       },
