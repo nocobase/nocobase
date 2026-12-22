@@ -22,7 +22,7 @@ const jaJP: DepartmentServerResource = {
     MEMBERS_CHANGED:
       'メンバーが変更されました。再読み込みしてから続けてください。',
     REPORTING_CYCLE: 'この変更を行うと、上司と部下の関係が循環してしまいます。',
-    BODY_TOO_LARGE: 'リクエストが 4 MB を超えています。',
+    BODY_TOO_LARGE: 'リクエストサイズが 4 MB を超えています。',
     LOCK_TIMEOUT:
       'ほかのユーザーが部署を変更しています。しばらくしてからもう一度お試しください。',
     TOO_MANY_DEPARTMENT_OPTIONS:
