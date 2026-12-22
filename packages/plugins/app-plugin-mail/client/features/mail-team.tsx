@@ -269,7 +269,8 @@ export function MailTeamView({
           <TeamFilter label={labels.folder} place={place}>
             <MailSelect
               aria-label={labels.folder}
-              className={control('w-32')}
+              // As wide as the chosen folder needs: a fixed width cuts off longer translations of "All folders".
+              className={control('w-fit min-w-32')}
               onValueChange={(next) =>
                 setFolder(next === 'inbox' || next === 'sent' ? next : '')
               }
