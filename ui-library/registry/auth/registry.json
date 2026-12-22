@@ -70,7 +70,7 @@
       },
       "dependencies": ["cn@^0.4.0"],
       "registryDependencies": ["button", "field", "tabs"],
-      "docs": "Pass methods as {id, label, content}; tabs appear only with more than one. Pass providers as {id, label, icon, onClick or href}; from three providers on they become icon buttons. Labels have English defaults; pass translated ones.",
+      "docs": "Pass methods as {id, label, content}; tabs appear only with more than one. Pass providers as {id, label, icon, onClick or href}; from three providers on they become icon buttons when every one has an icon. Labels have English defaults; pass translated ones.",
       "files": [
         {
           "path": "auth-methods/auth-methods.tsx",
