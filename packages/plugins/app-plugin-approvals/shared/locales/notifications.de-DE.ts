@@ -1,13 +1,15 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type notificationsEnUS from './notifications.en-US.js';
 
-const notificationsDeDE: typeof notificationsEnUS = {
+const notificationsDeDE: LocaleResource<typeof notificationsEnUS> = {
   noticeKinds: {
     contributor: 'Genehmigungen',
     category: 'Genehmigungen',
     todo: {
       name: 'Genehmigungsaufgaben',
       trigger:
-        'Ein Antrag wartet auf Sie, jemand erinnert Sie oder eine Aufgabe braucht eine bearbeitende Person.',
+        'Ein Antrag wartet auf Sie oder eine Aufgabe braucht einen Bearbeiter.',
     },
     cc: {
       name: 'Genehmigungskopien',
@@ -19,9 +21,9 @@ const notificationsDeDE: typeof notificationsEnUS = {
         'Ihr Antrag wird genehmigt, abgelehnt, zurückgegeben oder beendet.',
     },
     recipients:
-      'Die Bearbeitenden, die Personen in Kopie oder die antragstellende Person; Administratoren für eine Aufgabe ohne Bearbeitende.',
+      'Die Bearbeiter, die Personen in Kopie oder der Antragsteller; Administratoren, wenn für eine Aufgabe niemand gefunden wurde.',
     businessRule:
-      'Jede Aufgabe und jedes Ergebnis wird einmal über die in der Genehmigung festgelegten Kanäle gemeldet.',
+      'Wird je Aufgabe oder Ergebnis einmal über die Kanäle gesendet, die der Genehmigungsadministrator ausgewählt hat.',
     languagePolicy: 'In der bevorzugten Sprache der jeweiligen Person.',
     variables: {
       title: 'Was passiert ist',
@@ -30,8 +32,6 @@ const notificationsDeDE: typeof notificationsEnUS = {
   },
   audit: {
     operations: {
-      retryExternalSync:
-        'Eine externe Genehmigungssynchronisierung erneut versuchen',
       executeAction: 'Eigene Genehmigungsaktion ausführen',
       terminate: 'Genehmigungsantrag beenden',
       handover: 'Genehmigungsaufgaben übergeben',
@@ -45,6 +45,8 @@ const notificationsDeDE: typeof notificationsEnUS = {
       settings: 'Einstellungen eines Genehmigungsablaufs ändern',
       versionEnv: 'Personen einer Genehmigungsversion festlegen',
       importPackages: 'Genehmigungspakete importieren',
+      retryExternalSync:
+        'Eine externe Genehmigungssynchronisierung erneut versuchen',
     },
   },
 };

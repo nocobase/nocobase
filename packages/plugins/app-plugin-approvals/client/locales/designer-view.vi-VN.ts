@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const designerView: (typeof admin)['designerView'] = {
+const designerView: LocaleResource<(typeof admin)['designerView']> = {
   errors: 'Lỗi',
   listFilterAll: 'Tất cả ({{count}})',
   listFilterMissing: 'Thiếu người ({{count}})',
@@ -15,7 +17,7 @@ const designerView: (typeof admin)['designerView'] = {
   access: {
     hide: 'Ẩn',
     read: 'Chỉ đọc',
-    edit: 'Sửa',
+    edit: 'Được sửa',
     req: 'Bắt buộc',
   },
   accessHint: {
@@ -40,42 +42,43 @@ const designerView: (typeof admin)['designerView'] = {
   listHint: 'Xem cùng lúc người tham gia và quyền trường của mọi bước',
   counts: '{{handling}} bước xử lý, {{branches}} điều kiện',
   systemSteps:
-    'Khi bị trả lại cho người đề nghị, phê duyệt chuyển sang “Chỉnh sửa” và bắt đầu lại từ đầu khi được gửi lại; khi bị từ chối, phê duyệt kết thúc. Các bước hệ thống có quyền trường riêng.',
+    'Khi bị trả lại cho người đề nghị, phê duyệt chuyển sang “Chỉnh sửa” và bắt đầu lại từ đầu khi được gửi lại. Khi bị từ chối, phê duyệt kết thúc ngay. Các bước hệ thống có quyền trường riêng.',
   settings: {
     rules: 'Quy tắc của toàn bộ phê duyệt',
     withdraw: 'Rút lại',
     withdraw_beforeFirstAction: 'Trước khi bước đầu tiên xử lý',
     withdraw_beforeEnd: 'Trước khi quy trình kết thúc',
     withdraw_never: 'Không được phép',
-    onEmpty: 'Khi không tìm thấy ai',
-    onEmpty_fail: 'Thất bại',
+    onEmpty: 'Khi không tìm thấy người xử lý',
+    onEmpty_fail: 'Dừng và báo lỗi cấu hình',
     onEmpty_admin: 'Quản trị viên chỉ định',
-    onEmpty_autoApprove: 'Tự động duyệt',
+    onEmpty_autoApprove: 'Tự động phê duyệt',
     onApplicant: 'Khi người xử lý là người đề nghị',
     onApplicant_normal: 'Xử lý như bình thường',
-    onApplicant_autoApprove: 'Tự động duyệt',
-    mode: 'Cách duyệt',
+    onApplicant_autoApprove: 'Tự động phê duyệt',
+    mode: 'Cách phê duyệt',
     handlingMode: 'Cách xử lý',
     method_any: 'Một người bất kỳ',
     method_all: 'Tất cả mọi người',
-    methodHint_any: 'Câu trả lời đầu tiên quyết định',
-    methodHint_all: 'Mọi người đều trả lời; một lần từ chối là kết thúc',
-    actions: 'Họ có thể làm gì',
+    methodHint_any: 'Kết quả của người xử lý đầu tiên sẽ quyết định',
+    methodHint_all:
+      'Mọi người đều phải xử lý; chỉ cần một người từ chối là kết thúc',
+    actions: 'Thao tác được phép',
     reject: 'Cho phép từ chối',
-    rejectHint: 'Phê duyệt bị từ chối sẽ kết thúc.',
+    rejectHint: 'Phê duyệt bị từ chối sẽ kết thúc ngay.',
     return: 'Cho phép trả lại',
-    returnHint: 'Gửi lại để chỉnh sửa',
+    returnHint: 'Trả lại một bước cụ thể để chỉnh sửa',
     return_applicant: 'Cho người đề nghị',
     return_previous: 'Cho bước xử lý trước',
     return_visited: 'Cho bất kỳ bước nào đã qua',
-    comments: 'Ý kiến',
-    approveNeedsComment: 'Duyệt cần có ý kiến',
-    rejectNeedsComment: 'Từ chối cần có ý kiến',
-    doneNeedsComment: 'Hoàn thành cần có ghi chú',
-    ccTo: 'Gửi đến',
+    comments: 'Ý kiến phê duyệt',
+    approveNeedsComment: 'Cần nhập ý kiến khi phê duyệt',
+    rejectNeedsComment: 'Cần nhập ý kiến khi từ chối',
+    doneNeedsComment: 'Cần nhập ghi chú khi hoàn thành',
+    ccTo: 'Đồng gửi cho',
     ccApplicant: 'Đồng gửi cả người đề nghị',
     ccHint:
-      'Bản đồng gửi được gửi khi phê duyệt đến bước này: ở cuối quy trình, là sau khi được duyệt; ở giữa các bước, ngay khi các bước trước hoàn tất, kể cả khi phê duyệt bị từ chối sau đó. Người nhận tìm phê duyệt trong “Đồng gửi cho tôi”, có thể xem và bình luận, không phải xử lý gì và không ảnh hưởng đến kết quả.',
+      'Bản đồng gửi được gửi khi phê duyệt đến bước này: ở cuối quy trình thì chỉ sau khi được phê duyệt; ở giữa quy trình thì ngay khi các bước trước hoàn tất, kể cả khi sau đó bị từ chối. Người nhận có thể xem và bình luận trong “Đồng gửi cho tôi” mà không ảnh hưởng đến kết quả.',
     fallbackHint:
       'Điều kiện được xét theo thứ tự ưu tiên; khi không điều kiện nào khớp thì đi nhánh mặc định. Một nhánh có thể không có bước nào.',
   },

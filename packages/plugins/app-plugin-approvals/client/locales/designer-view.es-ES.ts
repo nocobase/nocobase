@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const designerView: (typeof admin)['designerView'] = {
+const designerView: LocaleResource<(typeof admin)['designerView']> = {
   errors: 'Errores',
   listFilterAll: 'Todos ({{count}})',
   listFilterMissing: 'Faltan personas ({{count}})',
@@ -8,7 +10,7 @@ const designerView: (typeof admin)['designerView'] = {
   listNoMatches: 'Ningún paso coincide con el filtro actual.',
   listPeopleCol: 'Personas',
   listSearch: 'Buscar paso, rama, rol o persona',
-  unreadable: 'No se puede leer flow.json. Corríjalo en la vista de flow.json.',
+  unreadable: 'No se puede leer flow.json. Corrígelo en la vista de flow.json.',
   close: 'Cerrar',
   done: 'Listo',
   changed: 'Distinto de la versión en uso',
@@ -34,13 +36,13 @@ const designerView: (typeof admin)['designerView'] = {
   tabSettings: 'Configuración',
   tabFields: 'Campos',
   missing: 'Este paso ya no existe',
-  missingHint: 'Se eliminó del borrador. Elija otro paso.',
+  missingHint: 'Se eliminó del borrador. Elige otro paso.',
   graph: 'Diagrama',
   list: 'Lista de pasos',
-  listHint: 'Vea juntas las personas y los permisos de campo de cada paso',
+  listHint: 'Consulta juntas las personas y los permisos de campo de cada paso',
   counts: '{{handling}} pasos de gestión, {{branches}} condiciones',
   systemSteps:
-    'Si se devuelve al solicitante, la aprobación pasa a «Revisar» y vuelve a empezar desde el principio al reenviarse; si se rechaza, termina. Los pasos del sistema tienen sus propios permisos de campo.',
+    'Si se devuelve al solicitante, la solicitud pasa a «Revisar» y vuelve a empezar desde el principio al reenviarla; si se rechaza, termina de inmediato. Los pasos del sistema tienen sus propios permisos de campo.',
   settings: {
     rules: 'Reglas de toda la aprobación',
     withdraw: 'Retirar',
@@ -48,10 +50,10 @@ const designerView: (typeof admin)['designerView'] = {
     withdraw_beforeEnd: 'Antes de que termine el flujo',
     withdraw_never: 'No permitido',
     onEmpty: 'Si no se encuentra a nadie',
-    onEmpty_fail: 'Fallar',
+    onEmpty_fail: 'Detener e informar de un error de configuración',
     onEmpty_admin: 'Un administrador elige',
     onEmpty_autoApprove: 'Aprobar automáticamente',
-    onApplicant: 'Si el responsable es el solicitante',
+    onApplicant: 'Si la persona asignada es el solicitante',
     onApplicant_normal: 'Gestionar como siempre',
     onApplicant_autoApprove: 'Aprobar automáticamente',
     mode: 'Método de aprobación',
@@ -59,12 +61,12 @@ const designerView: (typeof admin)['designerView'] = {
     method_any: 'Cualquiera',
     method_all: 'Todos',
     methodHint_any: 'La primera respuesta decide',
-    methodHint_all: 'Todos responden; un rechazo la termina',
-    actions: 'Qué pueden hacer',
+    methodHint_all: 'Todos deben responder; un rechazo la termina',
+    actions: 'Acciones permitidas',
     reject: 'Permitir rechazar',
-    rejectHint: 'Una aprobación rechazada termina.',
+    rejectHint: 'Una solicitud rechazada termina de inmediato.',
     return: 'Permitir devolver',
-    returnHint: 'Devolverla para que se cambie',
+    returnHint: 'Devolverla a un paso concreto para corregirla',
     return_applicant: 'Al solicitante',
     return_previous: 'Al paso de gestión anterior',
     return_visited: 'A cualquier paso ya recorrido',
@@ -75,7 +77,7 @@ const designerView: (typeof admin)['designerView'] = {
     ccTo: 'Enviar a',
     ccApplicant: 'Enviar copia también al solicitante',
     ccHint:
-      'Las copias se envían cuando la aprobación llega a este paso: al final del flujo, una vez aprobada; entre pasos, en cuanto terminan los pasos anteriores, aunque después se rechace. Los destinatarios encuentran la aprobación en «Enviadas a mí», pueden verla y comentar, y no tienen nada que gestionar: no influyen en el resultado.',
+      'Las copias se envían cuando la solicitud llega a este paso: al final del flujo, solo si se aprueba; entre pasos, en cuanto terminan los anteriores, aunque después se rechace. Los destinatarios pueden verla y comentarla en «En copia para mí» sin influir en el resultado.',
     fallbackHint:
       'Las condiciones se evalúan por prioridad; la rama predeterminada se usa cuando ninguna se cumple. Una rama puede no tener pasos.',
   },

@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type accessEnUS from './access.en-US.js';
 
-const accessViVN: typeof accessEnUS = {
+const accessViVN: LocaleResource<typeof accessEnUS> = {
   access: {
     retainedAction:
       'Chỉ có hiệu lực khi cài Approvals Pro. Quyền này được giữ lại để các vai trò được cấp nó khi Approvals Pro còn cài đặt vẫn tải được; hãy tắt nó nếu bạn sẽ không cài lại Approvals Pro.',
@@ -10,14 +12,16 @@ const accessViVN: typeof accessEnUS = {
         description:
           'Định nghĩa quy trình phê duyệt, bản nháp, phiên bản và cài đặt.',
         actions: {
-          view: { title: 'Xem quy trình phê duyệt' },
+          view: {
+            title: 'Xem quy trình phê duyệt',
+          },
           manage: {
             title: 'Quản lý quy trình phê duyệt',
             description:
-              'Tạo và thiết kế quy trình phê duyệt, viết mã, chạy kiểm thử, nhập và bật phiên bản. Người được cấp quyền, hoặc Agent thay mặt họ, có thể viết hook chạy trong giao dịch phê duyệt với quyền cơ sở dữ liệu cấp hệ thống và có thể đọc, ghi mọi bảng ngoại trừ các bảng riêng của phê duyệt. Quyền này tương đương quản trị viên hệ thống: chỉ cấp cho quản trị viên hệ thống.',
+              'Tạo và thiết kế quy trình phê duyệt, viết mã, chạy kiểm thử, nhập và bật phiên bản. Người được cấp quyền, hoặc tác nhân thay mặt họ, có thể viết hook chạy trong giao dịch phê duyệt với quyền cơ sở dữ liệu cấp hệ thống và có thể đọc, ghi mọi bảng ngoại trừ các bảng riêng của phê duyệt. Quyền này tương đương quản trị viên hệ thống: chỉ cấp cho quản trị viên hệ thống.',
           },
           configure: {
-            title: 'Cấu hình người tham gia',
+            title: 'Cấu hình người tham gia phê duyệt',
           },
           delete: {
             title: 'Xóa quy trình phê duyệt',
@@ -30,11 +34,13 @@ const accessViVN: typeof accessEnUS = {
         description:
           'Mọi yêu cầu phê duyệt được gửi từ mọi quy trình và các thao tác quản trị trên chúng.',
         actions: {
-          view: { title: 'Xem mọi yêu cầu phê duyệt' },
+          view: {
+            title: 'Xem mọi yêu cầu phê duyệt',
+          },
           manage: {
             title: 'Quản lý yêu cầu phê duyệt',
             humanOnly:
-              'Chấm dứt một phê duyệt và các thao tác quản trị khác ảnh hưởng đến công việc của người khác; một người phải quyết định.',
+              'Chấm dứt một phê duyệt và các thao tác quản trị khác ảnh hưởng đến công việc của người khác nên phải do chính người dùng thực hiện.',
           },
         },
       },

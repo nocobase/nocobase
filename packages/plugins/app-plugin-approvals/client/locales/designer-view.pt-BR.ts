@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const designerView: (typeof admin)['designerView'] = {
+const designerView: LocaleResource<(typeof admin)['designerView']> = {
   errors: 'Erros',
   listFilterAll: 'Todos ({{count}})',
   listFilterMissing: 'Sem pessoas ({{count}})',
@@ -41,7 +43,7 @@ const designerView: (typeof admin)['designerView'] = {
   listHint: 'Veja juntas as pessoas e as permissões de campo de cada etapa',
   counts: '{{handling}} etapas de tratamento, {{branches}} condições',
   systemSteps:
-    'Devolvida ao solicitante, a aprovação entra em “Revisar” e recomeça do início ao ser reenviada; rejeitada, ela termina. As etapas do sistema têm permissões de campo próprias.',
+    'Devolvida ao solicitante, a solicitação entra em “Revisar” e recomeça do início ao ser reenviada; rejeitada, ela termina imediatamente. As etapas do sistema têm permissões de campos próprias.',
   settings: {
     rules: 'Regras da aprovação inteira',
     withdraw: 'Retirada',
@@ -49,10 +51,10 @@ const designerView: (typeof admin)['designerView'] = {
     withdraw_beforeEnd: 'Antes de o fluxo terminar',
     withdraw_never: 'Não permitida',
     onEmpty: 'Quando ninguém é encontrado',
-    onEmpty_fail: 'Falhar',
+    onEmpty_fail: 'Parar e informar um erro de configuração',
     onEmpty_admin: 'Um administrador escolhe',
     onEmpty_autoApprove: 'Aprovar automaticamente',
-    onApplicant: 'Quando o responsável é o solicitante',
+    onApplicant: 'Quando a pessoa designada é o solicitante',
     onApplicant_normal: 'Tratar normalmente',
     onApplicant_autoApprove: 'Aprovar automaticamente',
     mode: 'Método de aprovação',
@@ -60,7 +62,8 @@ const designerView: (typeof admin)['designerView'] = {
     method_any: 'Qualquer um',
     method_all: 'Todos',
     methodHint_any: 'A primeira resposta decide',
-    methodHint_all: 'Todos respondem; uma rejeição encerra',
+    methodHint_all:
+      'Todos precisam responder; uma rejeição encerra a solicitação',
     actions: 'O que podem fazer',
     reject: 'Permitir rejeitar',
     rejectHint: 'Uma aprovação rejeitada termina.',
@@ -76,7 +79,7 @@ const designerView: (typeof admin)['designerView'] = {
     ccTo: 'Enviar para',
     ccApplicant: 'Enviar cópia também ao solicitante',
     ccHint:
-      'As cópias são enviadas quando a aprovação chega a esta etapa: no fim do fluxo, depois de aprovada; entre etapas, assim que as etapas anteriores terminam, mesmo que a aprovação seja rejeitada depois. Os destinatários encontram a aprovação em “Enviadas para mim”, podem ver e comentar e não têm nada a tratar: não influenciam o resultado.',
+      'As cópias são enviadas quando a solicitação chega a esta etapa: no fim do fluxo, só depois da aprovação; no meio do fluxo, assim que as etapas anteriores terminam, mesmo que a solicitação seja rejeitada depois. Os destinatários podem vê-la e comentar em “Em cópia para mim”, sem influenciar o resultado.',
     fallbackHint:
       'As condições são avaliadas por prioridade; o ramo padrão é usado quando nenhuma é atendida. Um ramo pode não ter etapas.',
   },

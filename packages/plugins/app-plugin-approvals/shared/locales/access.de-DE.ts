@@ -1,16 +1,20 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type accessEnUS from './access.en-US.js';
 
-const accessDeDE: typeof accessEnUS = {
+const accessDeDE: LocaleResource<typeof accessEnUS> = {
   access: {
     retainedAction:
-      'Wirkt nur mit Approvals Pro. Sie bleibt erhalten, damit Rollen, denen sie bei installiertem Approvals Pro gewährt wurde, weiterhin geladen werden; schalten Sie sie aus, wenn Sie Approvals Pro nicht erneut installieren.',
+      'Wirkt nur mit Approvals Pro. Die Berechtigung bleibt erhalten, damit Rollen, denen sie bei installiertem Approvals Pro erteilt wurde, weiterhin geladen werden; schalten Sie sie aus, wenn Sie Approvals Pro nicht erneut installieren.',
     businesses: {
       flows: {
         title: 'Genehmigungsabläufe',
         description:
           'Definitionen der Genehmigungsabläufe, ihre Entwürfe, Versionen und Einstellungen.',
         actions: {
-          view: { title: 'Genehmigungsabläufe ansehen' },
+          view: {
+            title: 'Genehmigungsabläufe ansehen',
+          },
           manage: {
             title: 'Genehmigungsabläufe verwalten',
             description:
@@ -31,11 +35,13 @@ const accessDeDE: typeof accessEnUS = {
         description:
           'Alle Anträge aus allen Abläufen und die Verwaltungsaktionen darauf.',
         actions: {
-          view: { title: 'Alle Anträge ansehen' },
+          view: {
+            title: 'Alle Anträge ansehen',
+          },
           manage: {
             title: 'Anträge verwalten',
             humanOnly:
-              'Das Beenden eines Antrags und andere Administratoraktionen betreffen die Arbeit anderer; das entscheidet ein Mensch.',
+              'Das Beenden eines Antrags und andere Administratoraktionen betreffen die Arbeit anderer und müssen von einem Menschen ausgeführt werden.',
           },
         },
       },

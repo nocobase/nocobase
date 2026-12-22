@@ -1,13 +1,15 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type notificationsEnUS from './notifications.en-US.js';
 
-const notificationsFrFR: typeof notificationsEnUS = {
+const notificationsFrFR: LocaleResource<typeof notificationsEnUS> = {
   noticeKinds: {
     contributor: 'Approbations',
     category: 'Approbations',
     todo: {
       name: 'Tâches d’approbation',
       trigger:
-        'Une demande d’approbation vous attend, quelqu’un vous relance ou une tâche a besoin d’un responsable.',
+        'Une demande d’approbation vous attend ou une tâche n’a pas de personne chargée.',
     },
     cc: {
       name: 'Copies d’approbation',
@@ -15,24 +17,23 @@ const notificationsFrFR: typeof notificationsEnUS = {
     },
     result: {
       name: 'Résultats d’approbation',
-      trigger: 'Votre demande est approuvée, refusée, renvoyée ou arrêtée.',
+      trigger: 'Votre demande est approuvée, refusée, renvoyée ou interrompue.',
     },
     recipients:
-      'Les responsables, les personnes en copie ou le demandeur ; les administrateurs pour une tâche sans responsable.',
+      'Les personnes chargées, les personnes en copie ou le demandeur ; les administrateurs pour une tâche sans personne chargée.',
     businessRule:
       'Chaque tâche ou résultat est notifié une seule fois sur les canaux choisis par l’administrateur des approbations.',
     languagePolicy:
       'Chaque destinataire reçoit le message dans sa langue préférée.',
     variables: {
-      title: 'Ce qui s’est passé',
+      title: 'Résumé de l’événement',
       body: 'Texte de la notification',
     },
   },
   audit: {
     operations: {
-      retryExternalSync: 'Relancer une synchronisation externe d’approbation',
       executeAction: 'Exécuter une action personnalisée',
-      terminate: 'Mettre fin à une demande d’approbation',
+      terminate: 'Interrompre une demande d’approbation',
       handover: 'Transférer des tâches d’approbation',
       publish: 'Publier un circuit d’approbation',
       createVersion: 'Créer une version d’approbation',
@@ -44,6 +45,7 @@ const notificationsFrFR: typeof notificationsEnUS = {
       settings: 'Modifier les paramètres d’un circuit d’approbation',
       versionEnv: 'Définir les personnes d’une version d’approbation',
       importPackages: 'Importer des paquets d’approbation',
+      retryExternalSync: 'Relancer une synchronisation externe d’approbation',
     },
   },
 };

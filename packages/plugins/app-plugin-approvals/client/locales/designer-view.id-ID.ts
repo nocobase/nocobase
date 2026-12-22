@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const designerView: (typeof admin)['designerView'] = {
+const designerView: LocaleResource<(typeof admin)['designerView']> = {
   errors: 'Kesalahan',
   listFilterAll: 'Semua ({{count}})',
   listFilterMissing: 'Orang belum diatur ({{count}})',
@@ -14,8 +16,8 @@ const designerView: (typeof admin)['designerView'] = {
   changed: 'Berbeda dari versi yang digunakan',
   access: {
     hide: 'Tersembunyi',
-    read: 'Baca',
-    edit: 'Ubah',
+    read: 'Hanya baca',
+    edit: 'Dapat diedit',
     req: 'Wajib',
   },
   accessHint: {
@@ -32,26 +34,26 @@ const designerView: (typeof admin)['designerView'] = {
   versionDraft: 'Draf',
   revision: 'Revisi internal {{revision}}',
   tabSettings: 'Pengaturan',
-  tabFields: 'Kolom',
+  tabFields: 'Bidang',
   missing: 'Langkah ini sudah tidak ada',
   missingHint: 'Langkah ini telah dihapus dari draf. Pilih langkah lain.',
   graph: 'Diagram',
   list: 'Daftar langkah',
-  listHint: 'Lihat orang dan izin kolom semua langkah sekaligus',
+  listHint: 'Lihat orang dan izin bidang semua langkah sekaligus',
   counts: '{{handling}} langkah penanganan, {{branches}} kondisi',
   systemSteps:
-    'Jika dikembalikan ke pemohon, persetujuan masuk ke “Revisi” dan dimulai lagi dari awal saat dikirim ulang; jika ditolak, persetujuan berakhir. Langkah sistem memiliki izin kolomnya sendiri.',
+    'Jika dikembalikan ke pemohon, persetujuan masuk ke “Revisi” dan dimulai lagi dari awal saat dikirim ulang. Jika ditolak, persetujuan langsung berakhir. Langkah sistem memiliki izin bidangnya sendiri.',
   settings: {
     rules: 'Aturan seluruh persetujuan',
     withdraw: 'Penarikan',
     withdraw_beforeFirstAction: 'Sebelum langkah pertama menanganinya',
     withdraw_beforeEnd: 'Sebelum alur berakhir',
     withdraw_never: 'Tidak diizinkan',
-    onEmpty: 'Jika tidak ada yang ditemukan',
-    onEmpty_fail: 'Gagal',
-    onEmpty_admin: 'Administrator memilih',
+    onEmpty: 'Jika penanggung jawab tidak ditemukan',
+    onEmpty_fail: 'Hentikan dan laporkan kesalahan konfigurasi',
+    onEmpty_admin: 'Ditetapkan oleh administrator',
     onEmpty_autoApprove: 'Setujui otomatis',
-    onApplicant: 'Jika penangan adalah pemohon',
+    onApplicant: 'Jika penanggung jawab adalah pemohon',
     onApplicant_normal: 'Tangani seperti biasa',
     onApplicant_autoApprove: 'Setujui otomatis',
     mode: 'Metode persetujuan',
@@ -59,16 +61,17 @@ const designerView: (typeof admin)['designerView'] = {
     method_any: 'Salah satu',
     method_all: 'Semua orang',
     methodHint_any: 'Jawaban pertama yang menentukan',
-    methodHint_all: 'Semua orang menjawab; satu penolakan mengakhirinya',
-    actions: 'Yang dapat mereka lakukan',
+    methodHint_all:
+      'Semua orang harus menanggapi; satu penolakan mengakhirinya',
+    actions: 'Tindakan yang diizinkan',
     reject: 'Izinkan menolak',
-    rejectHint: 'Persetujuan yang ditolak berakhir.',
+    rejectHint: 'Persetujuan yang ditolak langsung berakhir.',
     return: 'Izinkan mengembalikan',
-    returnHint: 'Kembalikan untuk diubah',
+    returnHint: 'Kembalikan ke langkah tertentu untuk direvisi',
     return_applicant: 'Ke pemohon',
     return_previous: 'Ke langkah penanganan sebelumnya',
     return_visited: 'Ke langkah mana pun yang sudah dilalui',
-    comments: 'Komentar',
+    comments: 'Komentar persetujuan',
     approveNeedsComment: 'Komentar wajib untuk menyetujui',
     rejectNeedsComment: 'Komentar wajib untuk menolak',
     doneNeedsComment: 'Catatan wajib untuk menyelesaikan',
@@ -77,7 +80,7 @@ const designerView: (typeof admin)['designerView'] = {
     ccHint:
       'Tembusan dikirim saat persetujuan mencapai langkah ini: di akhir alur, setelah disetujui; di antara langkah, segera setelah langkah sebelumnya selesai, meskipun persetujuan ditolak kemudian. Penerima menemukan persetujuan di “Tembusan untuk saya”, dapat melihat dan berkomentar, dan tidak perlu menangani apa pun: mereka tidak memengaruhi hasil.',
     fallbackHint:
-      'Kondisi diperiksa menurut prioritas; cabang default dipakai jika tidak ada yang cocok. Cabang boleh tidak memiliki langkah.',
+      'Kondisi diperiksa menurut prioritas; cabang bawaan dipakai jika tidak ada yang cocok. Cabang boleh tidak memiliki langkah.',
   },
 };
 

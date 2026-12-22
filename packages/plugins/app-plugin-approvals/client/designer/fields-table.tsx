@@ -154,7 +154,9 @@ export function FieldRow({
         </div>
         {options?.length ? (
           <p className='break-words text-xs text-muted-foreground'>
-            {t('admin.fields.optionList', { options: options.join(', ') })}
+            {t('admin.fields.optionList', {
+              options: options.join(t('center.people.separator')),
+            })}
           </p>
         ) : null}
       </div>

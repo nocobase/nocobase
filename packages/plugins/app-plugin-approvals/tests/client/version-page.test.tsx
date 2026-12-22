@@ -649,7 +649,9 @@ describe('community version page', () => {
       undefined,
       'ja-JP',
     );
-    const fields = await screen.findByRole('region', { name: 'フォーム項目' });
+    const fields = await screen.findByRole('region', {
+      name: 'フォームの項目',
+    });
     expect(screen.getByRole('tab', { name: '基本情報' })).toBeVisible();
     expect(within(fields).getByText('表示形式')).toBeInTheDocument();
     expect(within(fields).getByText('項目の種類')).toBeInTheDocument();
@@ -657,13 +659,13 @@ describe('community version page', () => {
     expect(startForm).toBeVisible();
     // The reader's language first, then English, then the value.
     expect(
-      within(fields).getByText('選択肢：出張, Entertainment, Office, 其他'),
+      within(fields).getByText('選択肢：出張、Entertainment、Office、其他'),
     ).toBeVisible();
     fireEvent.mouseDown(startForm);
     fireEvent.click(startForm);
     expect(
       await within(fields).findByText(
-        'この既定のフォームは、フォーム項目と開始ステップの項目権限から自動生成されます。',
+        'この既定のフォームは、フォームの項目と申請ステップの権限をもとに自動で作成されています。',
       ),
     ).toBeVisible();
   });

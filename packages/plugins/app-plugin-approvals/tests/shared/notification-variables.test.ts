@@ -61,6 +61,36 @@ it('renders visible scalar fields for each template part and omits hidden, missi
   });
 });
 
+it.each([
+  ['ko-KR', '결재 중 / 아니요'],
+  ['ru-RU', 'На согласовании / Нет'],
+  ['xx-XX', 'In approval / No'],
+])(
+  'fills the status and yes/no values in the language of a %s recipient',
+  (locale, title) => {
+    const render = createMessageRenderer(
+      'todo',
+      {
+        document: { id: '1', title: 'Trip', refKey: null, status: 'running' },
+        approval: { key: 'trip', name: 'Trip' },
+        action: { type: 'submit', comment: null },
+        values: { paid: false },
+      },
+      { type: 'object', properties: { paid: { type: 'boolean' } } },
+      () => true,
+      new Map([
+        [
+          'en-US',
+          { 'notice.summary': '{{document.status}} / {{values.paid}}' },
+        ],
+      ]),
+      locale,
+      'en-US',
+    );
+    expect(render({ title: 'notice.summary' }, 'in-app').title).toBe(title);
+  },
+);
+
 it('notice.permission: falls back to the safe document title without recovering an omitted reference', () => {
   const message = createMessageRenderer(
     'returned',

@@ -264,7 +264,7 @@ function subline(
       : null,
   ]
     .filter(Boolean)
-    .join(', ');
+    .join(t('center.flow.separator'));
 }
 
 // --- Waiting for a handler -------------------------------------------------------------------------------------------

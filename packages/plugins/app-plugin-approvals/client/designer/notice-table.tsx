@@ -171,7 +171,7 @@ function NoticePreview({
               <>
                 {eventName}
                 {sampleNodeName
-                  ? `, ${t('admin.notice.sampleNode', { node: sampleNodeName })}`
+                  ? `${t('center.flow.separator')}${t('admin.notice.sampleNode', { node: sampleNodeName })}`
                   : ''}
               </>
             ) : (
@@ -813,7 +813,7 @@ export function NoticeTable({
                     size='xs'
                     className='gap-1.5 text-muted-foreground hover:text-foreground'
                     aria-label={t('admin.notice.language')}
-                    title={`${t('admin.notice.language')}, ${language}`}
+                    title={`${t('admin.notice.language')}: ${language}`}
                   />
                 }
               >

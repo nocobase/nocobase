@@ -1,6 +1,8 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
 import type admin from './admin.en-US.js';
 
-const designerView: (typeof admin)['designerView'] = {
+const designerView: LocaleResource<(typeof admin)['designerView']> = {
   errors: 'Fehler',
   listFilterAll: 'Alle ({{count}})',
   listFilterMissing: 'Personen fehlen ({{count}})',
@@ -42,18 +44,18 @@ const designerView: (typeof admin)['designerView'] = {
   listHint: 'Personen und Feldberechtigungen aller Schritte im Überblick',
   counts: '{{handling}} Bearbeitungsschritte, {{branches}} Bedingungen',
   systemSteps:
-    'An den Antragsteller zurückgegeben, wechselt eine Genehmigung zu „Überarbeiten“ und beginnt nach erneutem Einreichen von vorn; abgelehnt, endet sie. Die Systemschritte haben eigene Feldberechtigungen.',
+    'Wird ein Antrag an den Antragsteller zurückgegeben, wechselt er zu „Überarbeiten“ und beginnt nach dem erneuten Einreichen von vorn. Wird er abgelehnt, endet er sofort. Die Systemschritte haben eigene Feldberechtigungen.',
   settings: {
     rules: 'Regeln der gesamten Genehmigung',
     withdraw: 'Zurückziehen',
-    withdraw_beforeFirstAction: 'Bevor der erste Schritt sie bearbeitet',
+    withdraw_beforeFirstAction: 'Bevor der erste Schritt bearbeitet wird',
     withdraw_beforeEnd: 'Bevor der Ablauf endet',
     withdraw_never: 'Nicht erlaubt',
     onEmpty: 'Wenn niemand gefunden wird',
-    onEmpty_fail: 'Fehlschlagen',
+    onEmpty_fail: 'Anhalten und Konfigurationsfehler melden',
     onEmpty_admin: 'Ein Administrator wählt aus',
     onEmpty_autoApprove: 'Automatisch genehmigen',
-    onApplicant: 'Wenn der Bearbeitende der Antragsteller ist',
+    onApplicant: 'Wenn der Bearbeiter der Antragsteller ist',
     onApplicant_normal: 'Normal bearbeiten',
     onApplicant_autoApprove: 'Automatisch genehmigen',
     mode: 'Genehmigungsart',
@@ -61,12 +63,12 @@ const designerView: (typeof admin)['designerView'] = {
     method_any: 'Eine Person',
     method_all: 'Alle',
     methodHint_any: 'Die erste Antwort entscheidet',
-    methodHint_all: 'Alle antworten; eine Ablehnung beendet sie',
-    actions: 'Was sie tun können',
+    methodHint_all: 'Alle müssen reagieren; eine Ablehnung beendet den Antrag',
+    actions: 'Zulässige Aktionen',
     reject: 'Ablehnen zulassen',
-    rejectHint: 'Eine abgelehnte Genehmigung endet.',
+    rejectHint: 'Ein abgelehnter Antrag endet sofort.',
     return: 'Zurückgeben zulassen',
-    returnHint: 'Zur Änderung zurückgeben',
+    returnHint: 'Zur Änderung an einen bestimmten Schritt zurückgeben',
     return_applicant: 'An den Antragsteller',
     return_previous: 'An den vorherigen Bearbeitungsschritt',
     return_visited: 'An jeden bereits durchlaufenen Schritt',
@@ -77,7 +79,7 @@ const designerView: (typeof admin)['designerView'] = {
     ccTo: 'Senden an',
     ccApplicant: 'Auch den Antragsteller in Kopie setzen',
     ccHint:
-      'Kopien werden verschickt, wenn die Genehmigung diesen Schritt erreicht: am Ende des Ablaufs, sobald sie genehmigt ist; zwischen Schritten, sobald die vorherigen Schritte erledigt sind, auch wenn die Genehmigung später abgelehnt wird. Empfänger finden die Genehmigung unter „In Kopie an mich“, können sie ansehen und kommentieren und müssen nichts bearbeiten: Sie beeinflussen das Ergebnis nicht.',
+      'Kopien werden gesendet, sobald der Antrag diesen Schritt erreicht: am Ende des Ablaufs erst nach der Genehmigung, dazwischen gleich nach Abschluss der vorherigen Schritte, auch wenn der Antrag später abgelehnt wird. Empfänger können ihn unter „In Kopie an mich“ ansehen und kommentieren, ohne das Ergebnis zu beeinflussen.',
     fallbackHint:
       'Bedingungen werden nach Priorität geprüft; trifft keine zu, gilt der Standardzweig. Ein Zweig darf ohne Schritte sein.',
   },
