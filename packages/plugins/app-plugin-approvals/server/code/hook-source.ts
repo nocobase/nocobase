@@ -68,6 +68,7 @@ function position(node: TS.Node): HookPosition {
   return { file: file.fileName, line: line + 1, column: character + 1 };
 }
 interface HookReference {
+  enqueue?: boolean;
   kind: 'reads' | 'writes' | 'functions' | 'setFields' | 'messages';
   value: string;
   node: HookPosition;
@@ -230,13 +231,16 @@ export function hookSources(
           value !== undefined && (value === ctx || value === fn.parameters[0])
         );
       };
-      function isDatabase(value: TS.Node | undefined): boolean {
+      function isContextMember(
+        value: TS.Node | undefined,
+        member: string,
+      ): boolean {
         if (!value) return false;
         if (ts.isPropertyAccessExpression(value))
-          return value.name.text === 'db' && isContext(value.expression);
+          return value.name.text === member && isContext(value.expression);
         if (ts.isElementAccessExpression(value))
           return (
-            literal(value.argumentExpression) === 'db' &&
+            literal(value.argumentExpression) === member &&
             isContext(value.expression)
           );
         if (
@@ -248,7 +252,7 @@ export function hookSources(
           value.propertyName ??
             (ts.isIdentifier(value.name) ? value.name : undefined),
         );
-        if (key !== 'db') return false;
+        if (key !== member) return false;
         const source = value.parent.parent;
         if (ts.isParameter(source))
           return source === ctx || source === fn.parameters[0];
@@ -264,7 +268,7 @@ export function hookSources(
         const repository = methodCall(value, ['repository', 'outbox']);
         const receiver = repository ? resolve(repository.owner) : value;
         const remote = methodCall(receiver, ['connection']);
-        if (isDatabase(remote ? resolve(remote.owner) : receiver))
+        if (isContextMember(remote ? resolve(remote.owner) : receiver, 'db'))
           return {
             repository: repository?.call,
             remote: remote?.call,
@@ -399,18 +403,28 @@ export function hookSources(
               ? candidate
               : node.expression;
           const first = node.arguments[0];
+          const functionName = resolve(first);
           const value =
-            first && ts.isStringLiteralLike(first) ? first.text : undefined;
+            functionName && ts.isStringLiteralLike(functionName)
+              ? functionName.text
+              : undefined;
+          const enqueue = isContextMember(candidate, 'enqueue');
+          if (
+            enqueue ||
+            (value !== undefined && isContextMember(candidate, 'fn'))
+          )
+            references.push({
+              kind: 'functions',
+              ...(enqueue ? { enqueue: true } : {}),
+              value: value ?? '',
+              node: position(first ?? node),
+            });
           if (ts.isPropertyAccessExpression(call)) {
             const owner = call.expression;
             if (isContext(owner)) {
-              if (
-                value !== undefined &&
-                first &&
-                (call.name.text === 'fn' || call.name.text === 't')
-              )
+              if (value !== undefined && first && call.name.text === 't')
                 references.push({
-                  kind: call.name.text === 'fn' ? 'functions' : 'messages',
+                  kind: 'messages',
                   value,
                   node: position(first),
                 });
@@ -544,7 +558,7 @@ export function hookSources(
           : {}),
         reads: names('reads'),
         writes: names('writes'),
-        functions: names('functions'),
+        functions: names('functions').filter(Boolean),
         setFields: names('setFields'),
         setsRefKey,
       },

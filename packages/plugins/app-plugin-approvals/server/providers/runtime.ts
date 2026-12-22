@@ -150,7 +150,9 @@ export class ApprovalFlowsRuntimeProvider extends ServiceProvider<AppPluginAppli
         ? container.resolve(approvalExtensionsToken)
         : undefined;
       const outbox = extensions?.hookAdapter?.();
-      const outboxEffect = outbox?.effect();
+      const outboxEffect = outbox?.effect(
+        container.resolve(approvalFunctionsToken).deliveryHandler(container),
+      );
       const dispatch = async (id: string): Promise<void> => {
         const jobs = this.effectJobs();
         if (jobs) await jobs.dispatch(id, { runAfter: null });

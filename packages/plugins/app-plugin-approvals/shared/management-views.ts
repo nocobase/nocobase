@@ -120,6 +120,8 @@ export interface CollectionSource {
 }
 
 export interface ApprovalFunctionView {
+  readonly delivery?: 'sync' | 'async' | 'both';
+  readonly timeoutMs?: number;
   readonly name: string;
   readonly title: string;
   readonly readOnly: boolean;

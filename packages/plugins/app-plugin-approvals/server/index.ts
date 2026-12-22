@@ -12,6 +12,7 @@ export {
   ApprovalFunctions,
   type ApprovalFunction,
   type ApprovalFunctionContext,
+  type AsyncApprovalFunctionContext,
 } from './code/functions.js';
 export {
   registerApprovalNoticeEvent,
