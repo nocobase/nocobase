@@ -152,8 +152,8 @@ const centerEsES: LocaleResource<typeof center> = {
     done: 'completó la tarea',
     transferred: 'transfirió la tarea',
     cancelled: 'ya no tiene que actuar',
-    unread: 'aún no lo ha leído',
-    read: 'lo ha leído',
+    unread: 'aún no la ha leído',
+    read: 'la ha leído',
   },
   event: {
     transferTo: 'transfirió la tarea a {{name}}',

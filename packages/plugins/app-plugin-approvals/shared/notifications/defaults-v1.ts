@@ -42,21 +42,28 @@ export const titlesV1 = {
   'de-DE': {
     todo: '{{approval.name}}: „{{document.title}}“ wartet auf Sie',
     cc: '{{approval.name}}: „{{document.title}}“ wurde Ihnen in Kopie gesendet',
-    approved: 'Ihr {{approval.name}} „{{document.title}}“ wurde genehmigt',
-    rejected: 'Ihr {{approval.name}} „{{document.title}}“ wurde abgelehnt',
+    approved:
+      'Ihr Antrag „{{document.title}}“ ({{approval.name}}) wurde genehmigt',
+    rejected:
+      'Ihr Antrag „{{document.title}}“ ({{approval.name}}) wurde abgelehnt',
     returned:
-      'Ihr {{approval.name}} „{{document.title}}“ wurde an Sie zurückgegeben',
+      'Ihr Antrag „{{document.title}}“ ({{approval.name}}) wurde zur Überarbeitung zurückgegeben',
 
-    terminated: 'Ihr {{approval.name}} „{{document.title}}“ wurde beendet',
+    terminated:
+      'Ihr Antrag „{{document.title}}“ ({{approval.name}}) wurde beendet',
   },
   'es-ES': {
     todo: '{{approval.name}}: «{{document.title}}» te espera',
     cc: '{{approval.name}}: se te ha enviado una copia de «{{document.title}}»',
-    approved: 'Tu {{approval.name}} «{{document.title}}» se ha aprobado',
-    rejected: 'Tu {{approval.name}} «{{document.title}}» se ha rechazado',
-    returned: 'Tu {{approval.name}} «{{document.title}}» se te ha devuelto',
+    approved:
+      'Tu solicitud «{{document.title}}» ({{approval.name}}) se ha aprobado',
+    rejected:
+      'Tu solicitud «{{document.title}}» ({{approval.name}}) se ha rechazado',
+    returned:
+      'Tu solicitud «{{document.title}}» ({{approval.name}}) se te ha devuelto',
 
-    terminated: 'Tu {{approval.name}} «{{document.title}}» ha finalizado',
+    terminated:
+      'Tu solicitud «{{document.title}}» ({{approval.name}}) ha sido finalizada',
   },
   'fr-FR': {
     todo: '{{approval.name}} : « {{document.title}} » vous attend',
@@ -84,11 +91,15 @@ export const titlesV1 = {
   'pt-BR': {
     todo: '{{approval.name}}: “{{document.title}}” está esperando por você',
     cc: '{{approval.name}}: “{{document.title}}” foi copiado para você',
-    approved: 'Seu {{approval.name}} “{{document.title}}” foi aprovado',
-    rejected: 'Seu {{approval.name}} “{{document.title}}” foi rejeitado',
-    returned: 'Seu {{approval.name}} “{{document.title}}” foi devolvido a você',
+    approved:
+      'Sua solicitação “{{document.title}}” ({{approval.name}}) foi aprovada',
+    rejected:
+      'Sua solicitação “{{document.title}}” ({{approval.name}}) foi rejeitada',
+    returned:
+      'Sua solicitação “{{document.title}}” ({{approval.name}}) foi devolvida para ajustes',
 
-    terminated: 'Seu {{approval.name}} “{{document.title}}” foi encerrado',
+    terminated:
+      'Sua solicitação “{{document.title}}” ({{approval.name}}) foi encerrada',
   },
   'vi-VN': {
     todo: '{{approval.name}}: “{{document.title}}” đang chờ bạn',
@@ -183,27 +194,27 @@ export const bodiesV1: Readonly<
     todo: '„{{document.title}}“ befindet sich im Schritt „{{node.name}}“ und wartet auf Ihre Bearbeitung.',
     cc: '„{{document.title}}“ wurde Ihnen im Schritt „{{node.name}}“ zur Kenntnis in Kopie gesendet.',
     approved:
-      'Ihr {{approval.name}} „{{document.title}}“ wurde genehmigt. Öffnen Sie es, um die Details zu sehen.',
+      'Ihr Antrag „{{document.title}}“ ({{approval.name}}) wurde genehmigt. Öffnen Sie ihn, um die Details zu sehen.',
     rejected:
-      'Ihr {{approval.name}} „{{document.title}}“ wurde abgelehnt. Öffnen Sie es, um Kommentare und Details zu sehen.',
+      'Ihr Antrag „{{document.title}}“ ({{approval.name}}) wurde abgelehnt. Öffnen Sie ihn, um Kommentare und Details zu sehen.',
     returned:
-      'Ihr {{approval.name}} „{{document.title}}“ wurde zur Überarbeitung zurückgegeben. Öffnen Sie es, um das Feedback zu lesen und es erneut einzureichen.',
+      'Ihr Antrag „{{document.title}}“ ({{approval.name}}) wurde zur Überarbeitung zurückgegeben. Öffnen Sie ihn, um das Feedback zu lesen und ihn erneut einzureichen.',
 
     terminated:
-      'Ihr {{approval.name}} „{{document.title}}“ wurde von der Administration beendet. Öffnen Sie es, um den Grund zu sehen.',
+      'Ihr Antrag „{{document.title}}“ ({{approval.name}}) wurde von der Administration beendet. Öffnen Sie ihn, um den Grund zu sehen.',
   },
   'es-ES': {
     todo: '«{{document.title}}» está en el paso «{{node.name}}» y espera tu acción.',
     cc: 'Se te ha enviado una copia de «{{document.title}}» en el paso «{{node.name}}» para tu información.',
     approved:
-      'Tu {{approval.name}} «{{document.title}}» se ha aprobado. Ábrelo para ver los detalles.',
+      'Tu solicitud «{{document.title}}» ({{approval.name}}) se ha aprobado. Ábrela para ver los detalles.',
     rejected:
-      'Tu {{approval.name}} «{{document.title}}» se ha rechazado. Ábrelo para ver los comentarios y los detalles.',
+      'Tu solicitud «{{document.title}}» ({{approval.name}}) se ha rechazado. Ábrela para ver los comentarios y los detalles.',
     returned:
-      'Tu {{approval.name}} «{{document.title}}» se te ha devuelto para que lo modifiques. Ábrelo para revisar los comentarios y volver a enviarlo.',
+      'Tu solicitud «{{document.title}}» ({{approval.name}}) se te ha devuelto para que la modifiques. Ábrela para revisar los comentarios y volver a enviarla.',
 
     terminated:
-      'Un administrador ha finalizado tu {{approval.name}} «{{document.title}}». Ábrelo para ver el motivo.',
+      'Un administrador ha finalizado tu solicitud «{{document.title}}» ({{approval.name}}). Ábrela para ver el motivo.',
   },
   'fr-FR': {
     todo: '« {{document.title}} » est à l’étape « {{node.name}} » et attend votre action.',
@@ -235,14 +246,14 @@ export const bodiesV1: Readonly<
     todo: '“{{document.title}}” está na etapa “{{node.name}}” aguardando sua ação.',
     cc: '“{{document.title}}” foi copiado para você na etapa “{{node.name}}” para seu conhecimento.',
     approved:
-      'Seu {{approval.name}} “{{document.title}}” foi aprovado. Abra-o para ver os detalhes.',
+      'Sua solicitação “{{document.title}}” ({{approval.name}}) foi aprovada. Abra-a para ver os detalhes.',
     rejected:
-      'Seu {{approval.name}} “{{document.title}}” foi rejeitado. Abra-o para ver os comentários e os detalhes.',
+      'Sua solicitação “{{document.title}}” ({{approval.name}}) foi rejeitada. Abra-a para ver os comentários e os detalhes.',
     returned:
-      'Seu {{approval.name}} “{{document.title}}” foi devolvido para ajustes. Abra-o para revisar os comentários e reenviar.',
+      'Sua solicitação “{{document.title}}” ({{approval.name}}) foi devolvida para ajustes. Abra-a para revisar os comentários e reenviar.',
 
     terminated:
-      'Seu {{approval.name}} “{{document.title}}” foi encerrado por um administrador. Abra-o para ver o motivo.',
+      'Sua solicitação “{{document.title}}” ({{approval.name}}) foi encerrada por um administrador. Abra-a para ver o motivo.',
   },
   'vi-VN': {
     todo: '“{{document.title}}” đang ở bước “{{node.name}}” và chờ bạn xử lý.',

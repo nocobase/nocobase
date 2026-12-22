@@ -14,7 +14,7 @@ import {
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import {
   ApprovalSlotContext,
@@ -642,12 +642,23 @@ describe('community version page', () => {
         'Your Business trip “Example request” was approved',
       ),
     ).toBeVisible();
-    let previous: string | undefined;
+    const card = () =>
+      document.querySelector<HTMLElement>('[data-slot="notice-preview"]')!;
     for (const [language, wording, sample, person] of [
       ['ja-JP', 'が承認されました', '申請のサンプル', '佐藤'],
       ['ko-KR', '승인되었습니다', '예시 문서', '김민수'],
       ['ru-RU', 'согласована', 'Пример заявки', 'Алексей'],
     ] as const) {
+      const load = locales[language]!;
+      let arrive = (): void => undefined;
+      const held = new Promise<void>((resolve) => (arrive = resolve));
+      const loader = vi
+        .spyOn(locales, language)
+        .mockImplementation(() => held.then(load));
+      onTestFinished(() => {
+        arrive();
+        loader.mockRestore();
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Language' }));
       const choice = await screen.findByRole('menuitemradio', {
         name: language,
@@ -655,14 +666,17 @@ describe('community version page', () => {
       fireEvent.click(choice);
       // Choosing leaves the menu open.
       fireEvent.keyDown(choice, { key: 'Escape' });
-      // The first render in this language: never with the words of the one chosen before, even while its own load.
-      await screen.findAllByText(new RegExp(wording));
-      if (previous)
-        expect(screen.queryAllByText(new RegExp(previous))).toEqual([]);
-      previous = sample;
+      // While the language's words load, the message is left out: neither the interface's words nor the language before.
+      await waitFor(() => expect(loader).toHaveBeenCalled());
+      expect(card()).toHaveTextContent('Channel preview');
+      expect(card()).not.toHaveTextContent('Business trip');
+      expect(card().querySelector('[aria-busy="true"]')).not.toBeNull();
+      arrive();
       const [title] = await screen.findAllByText(new RegExp(sample));
       expect(title).toHaveTextContent('Business trip');
+      expect(title).toHaveTextContent(wording);
       expect(screen.queryByText(/Example request/)).toBeNull();
+      expect(card().querySelector('[aria-busy="true"]')).toBeNull();
       const preview = title.closest('td')!;
       expect(within(preview).getByText('Channel preview')).toBeVisible();
       const email = within(preview).getByRole('tab', { name: 'Email' });

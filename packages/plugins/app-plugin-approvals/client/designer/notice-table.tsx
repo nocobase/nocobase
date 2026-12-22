@@ -45,6 +45,7 @@ import {
   TableRow,
 } from '#components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { Textarea } from '#components/ui/textarea';
 import { useIsMobile } from '../hooks/use-mobile.js';
@@ -128,6 +129,7 @@ function NoticePreview({
   preview,
   samplePerson,
   sampleNodeName,
+  loading,
 }: {
   eventName: string;
   recipientRole: string;
@@ -136,6 +138,8 @@ function NoticePreview({
   preview: { title: string; body: string };
   samplePerson: string;
   sampleNodeName?: string;
+  /** The sample words are still loading: the texts holding them are left out rather than shown in two languages. */
+  loading: boolean;
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const body =
@@ -163,6 +167,7 @@ function NoticePreview({
 
       <div
         data-preview-channel={channel}
+        aria-busy={loading}
         className='overflow-hidden rounded-lg border bg-background'
       >
         <div
@@ -172,14 +177,18 @@ function NoticePreview({
           )}
         >
           <div className='flex items-baseline justify-between gap-2'>
-            <strong className='min-w-0 text-sm leading-5 font-semibold break-words'>
-              {preview.title}
-            </strong>
+            {loading ? (
+              <Skeleton className='my-0.5 h-4 w-48 max-w-full' />
+            ) : (
+              <strong className='min-w-0 text-sm leading-5 font-semibold break-words'>
+                {preview.title}
+              </strong>
+            )}
             <span className='shrink-0 text-xs leading-4 text-muted-foreground'>
               {channel === 'in-app' ? t('admin.notice.justNow') : language}
             </span>
           </div>
-          <p className='truncate text-xs leading-4 text-muted-foreground'>
+          <div className='truncate text-xs leading-4 text-muted-foreground'>
             {channel !== 'email' ? (
               <>
                 {eventName}
@@ -190,19 +199,29 @@ function NoticePreview({
             ) : (
               <>
                 <span>{t('admin.notice.recipient')}: </span>
-                <span className='text-foreground/85'>
-                  {`${samplePerson} <alex@example.test>`}
-                </span>
+                {loading ? (
+                  <Skeleton className='inline-block h-3 w-32 align-middle' />
+                ) : (
+                  <span className='text-foreground/85'>
+                    {`${samplePerson} <alex@example.test>`}
+                  </span>
+                )}
                 <span> ({recipientRole})</span>
               </>
             )}
-          </p>
+          </div>
         </div>
 
         <div className='px-3.5 py-3'>
-          <p className='max-h-48 min-h-12 overflow-y-auto text-sm leading-6 break-words whitespace-pre-wrap'>
-            {body}
-          </p>
+          {loading ? (
+            <div className='min-h-12 pt-1'>
+              <Skeleton className='h-4 w-3/4' />
+            </div>
+          ) : (
+            <p className='max-h-48 min-h-12 overflow-y-auto text-sm leading-6 break-words whitespace-pre-wrap'>
+              {body}
+            </p>
+          )}
         </div>
 
         {(channel === 'in-app' || channel === 'email') && (
@@ -392,18 +411,23 @@ export function NoticeTable({
     languages.find((lang) => lang === search.get('language')) ?? language0;
   const languageFile = localeFile(language);
   // The preview reads as its recipient does: the sample words are in the template's language, not the interface's.
-  // Placeholder data is ignored, as the application's queries keep the data of the key before: another language's words.
+  // Placeholder data counts as loading, as the application's queries keep the data of the key before: another language's words.
   const sampleLanguage = noticeLocale(noticeLocales, language, fallback);
-  const { data: sampleWords, isPlaceholderData } = useQuery({
+  const {
+    data: sampleWords,
+    isPending,
+    isPlaceholderData,
+  } = useQuery({
     queryKey: ['approvalFlows', 'noticeSampleWords', sampleLanguage],
     queryFn: () => sampleWordsIn(sampleLanguage),
     enabled: sampleLanguage !== language0,
     staleTime: Infinity,
   });
+  const sampleLoading =
+    sampleLanguage !== language0 && (isPending || isPlaceholderData);
+  // A word the language lacks, or whose load failed, is in the interface's language.
   const sampleText = (key: SampleWord): string =>
-    (sampleLanguage !== language0 &&
-      !isPlaceholderData &&
-      sampleWords?.[key]) ||
+    (sampleLanguage !== language0 && sampleWords?.[key]) ||
     t(`admin.notice.${key}`);
   const invalidLocale = !readLocaleObject(files[languageFile]);
   const parsed = readNoticeConfig(files[NOTIFICATIONS_FILE]);
@@ -1154,6 +1178,7 @@ export function NoticeTable({
               language={language}
               preview={preview}
               samplePerson={person.nickname}
+              loading={sampleLoading}
               sampleNodeName={sampleNodeName}
             />
             {channel === 'email' && !options?.noticeDocumentUrl && (
