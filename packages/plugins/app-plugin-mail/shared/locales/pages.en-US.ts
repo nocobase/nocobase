@@ -26,10 +26,11 @@ const pagesEnUS = {
     section: 'Mailboxes',
     team: {
       title: 'Team mailboxes',
-      description: "Members' synchronized mail, read only.",
+      description: "Members' synchronized mail, except unsent drafts.",
       actions: {
         view: 'View',
-        process: 'Process (mark read, star, archive)',
+        process:
+          'Process (mark read or unread, star, archive; move or delete through the API)',
       },
     },
     settings: {
@@ -63,7 +64,7 @@ const pagesEnUS = {
     accounts: {
       title: 'Mail settings',
       description:
-        'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your mail, and members who can process it can also mark it read, star it or archive it.',
+        'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your synchronized mail, except unsent drafts. Members who can process it can also change its read status and stars, archive it, and move or delete it through the API.',
       reauthorizationNotice:
         'The authorization of {{addresses}} is no longer accepted: it does not synchronize or send until you connect it again with the same Provider.',
       reauthorize: 'Reconnect',
@@ -122,7 +123,7 @@ const pagesEnUS = {
       confirmArchive_one: 'Archive {{count}} message?',
       confirmArchive_other: 'Archive {{count}} messages?',
       confirmDescription:
-        'This changes the members’ own mailboxes, and their mail providers on the next synchronization.',
+        'This changes the members’ own mailboxes. The changes are sent to their mail providers right away.',
       confirmMarkRead_one: 'Mark {{count}} message as read?',
       confirmMarkRead_other: 'Mark {{count}} messages as read?',
       download: 'Download {{name}}',

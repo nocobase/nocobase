@@ -157,11 +157,11 @@ const deDE: DepartmentClientResource = {
     choose: 'Verbleib wählen…',
     targetOf: 'Verbleib von {{name}}',
     thisDepartment: 'Die zu löschende Abteilung',
-    leave: 'Organisation verlassen',
+    leave: 'Nur aus dieser Abteilung entfernen',
     noMembers: 'Diese Abteilung hat keine Mitglieder',
     loadMore: 'Mehr laden ({{shown}} von {{total}})',
     moveHint:
-      'Positionen wechseln mit den Personen; Leitungspersonen werden in der neuen Abteilung zu regulären Mitgliedern.',
+      'Wer in der neuen Abteilung bereits eine Position hat, behält diese; andernfalls wird die aktuelle Position übernommen. Die Leitungsfunktion wird nicht übertragen, wer die neue Abteilung bereits leitet, behält sie jedoch.',
     records: 'Bestehende Datensätze',
     transfer: 'An eine andere Abteilung übertragen',
     archive: 'Schreibgeschützt archivieren',

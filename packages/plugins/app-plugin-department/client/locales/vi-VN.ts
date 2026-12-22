@@ -157,11 +157,11 @@ const viVN: DepartmentClientResource = {
     choose: 'Chọn nơi chuyển đến…',
     targetOf: 'Nơi chuyển của {{name}}',
     thisDepartment: 'Phòng ban sắp bị xóa',
-    leave: 'Rời tổ chức',
+    leave: 'Chỉ đưa khỏi phòng ban này',
     noMembers: 'Phòng ban này không có thành viên',
     loadMore: 'Tải thêm ({{shown}}/{{total}})',
     moveHint:
-      'Chức vụ được chuyển theo người; trưởng phòng ban trở thành thành viên thường ở phòng ban mới.',
+      'Người đã có chức vụ ở phòng ban mới giữ chức vụ đó; nếu chưa có, chức vụ hiện tại được chuyển theo. Vai trò trưởng phòng ban không được chuyển, nhưng người đã là trưởng của phòng ban mới vẫn giữ vai trò này.',
     records: 'Bản ghi hiện có',
     transfer: 'Chuyển sang phòng ban khác',
     archive: 'Lưu trữ ở chế độ chỉ đọc',

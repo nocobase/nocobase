@@ -1,28 +1,28 @@
 import type { DirectoryResource } from './en-US.js';
 
 const frFR: DirectoryResource = {
-  Departments: 'Départements',
+  Departments: 'Services',
   Read: 'Consulter',
   Manage: 'Gérer',
   recordAccess: {
-    myDepartment: 'Mes départements',
-    myDepartmentHint: 'Enregistrements affectés à l’un de vos départements.',
-    myDepartmentAndBelow: 'Mes départements et leurs sous-départements',
+    myDepartment: 'Mes services',
+    myDepartmentHint: 'Enregistrements affectés à l’un de vos services.',
+    myDepartmentAndBelow: 'Mes services et leurs sous-services',
     myDepartmentAndBelowHint:
-      'Enregistrements affectés à l’un de vos départements ou à ses sous-départements.',
+      'Enregistrements affectés à l’un de vos services ou à ses sous-services.',
   },
   userScopes: {
-    members: 'Membres des départements',
-    leaders: 'Responsables des départements',
+    members: 'Membres des services',
+    leaders: 'Responsables des services',
     subjectLeaders:
-      'Responsables du département principal de la personne de référence',
+      'Responsables du service principal de la personne de référence',
     subjectSuperiors: 'Supérieurs de la personne de référence',
   },
-  choose: 'Choisir des départements',
-  noDepartmentOptions: 'Aucun département trouvé',
-  missing: 'Département introuvable ({{id}})',
-  loadError: 'Impossible de charger les départements.',
-  below: 'Inclure les sous-départements',
+  choose: 'Choisir des services',
+  noDepartmentOptions: 'Aucun service trouvé',
+  missing: 'Service introuvable ({{id}})',
+  loadError: 'Impossible de charger les services.',
+  below: 'Inclure les sous-services',
   level: 'Niveau',
   direct: 'Privilégier les supérieurs directs',
 };

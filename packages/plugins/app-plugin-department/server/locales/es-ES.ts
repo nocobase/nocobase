@@ -8,7 +8,7 @@ const esES: DepartmentServerResource = {
     REFERENCED_RESOURCE_NOT_FOUND: 'Falta un registro relacionado.',
     INVALID_INPUT: 'Revisa los campos enviados.',
     DEPARTMENT_NAME_TAKEN:
-      'Ya hay un departamento con este nombre en el mismo nivel.',
+      'Ya existe un departamento con este nombre bajo el mismo departamento superior.',
     DEPARTMENT_NAME_INVALID:
       'El nombre del departamento no puede contener «/».',
     DEPARTMENT_HAS_CHILDREN: 'Primero mueve o elimina los subdepartamentos.',
@@ -27,6 +27,8 @@ const esES: DepartmentServerResource = {
     BODY_TOO_LARGE: 'La solicitud supera los 4 MB.',
     LOCK_TIMEOUT:
       'Otra persona está cambiando los departamentos. Inténtalo de nuevo en unos instantes.',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      'Hay más de 2000 departamentos que coinciden. Acota la búsqueda e inténtalo de nuevo.',
   },
 };
 

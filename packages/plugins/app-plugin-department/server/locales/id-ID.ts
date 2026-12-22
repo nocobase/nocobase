@@ -8,7 +8,7 @@ const idID: DepartmentServerResource = {
     REFERENCED_RESOURCE_NOT_FOUND: 'Catatan yang dirujuk tidak ada.',
     INVALID_INPUT: 'Periksa bidang yang dikirim.',
     DEPARTMENT_NAME_TAKEN:
-      'Sudah ada departemen dengan nama ini di tingkat yang sama.',
+      'Sudah ada departemen dengan nama ini di bawah departemen induk yang sama.',
     DEPARTMENT_NAME_INVALID: 'Nama departemen tidak boleh memuat “/”.',
     DEPARTMENT_HAS_CHILDREN:
       'Pindahkan atau hapus subdepartemen terlebih dahulu.',
@@ -27,6 +27,8 @@ const idID: DepartmentServerResource = {
     BODY_TOO_LARGE: 'Permintaan melebihi 4 MB.',
     LOCK_TIMEOUT:
       'Orang lain sedang mengubah departemen. Coba lagi sebentar lagi.',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      'Lebih dari 2.000 departemen cocok. Persempit pencarian Anda, lalu coba lagi.',
   },
 };
 

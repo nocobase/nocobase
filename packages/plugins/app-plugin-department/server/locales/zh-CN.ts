@@ -22,6 +22,8 @@ const zhCN: DepartmentServerResource = {
     REPORTING_CYCLE: '此次修改会形成循环汇报。',
     BODY_TOO_LARGE: '请求超过 4 MB。',
     LOCK_TIMEOUT: '其他人正在修改部门，请稍后重试。',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      '匹配的部门超过 2,000 个，请缩小搜索范围后重试。',
   },
 };
 

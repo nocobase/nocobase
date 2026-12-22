@@ -157,11 +157,11 @@ const ptBR: DepartmentClientResource = {
     choose: 'Escolha o destino…',
     targetOf: 'Destino de {{name}}',
     thisDepartment: 'O departamento que será excluído',
-    leave: 'Sair da organização',
+    leave: 'Remover só deste departamento',
     noMembers: 'Não há membros neste departamento',
     loadMore: 'Carregar mais ({{shown}} de {{total}})',
     moveHint:
-      'Os cargos acompanham as pessoas; os responsáveis passam a ser membros comuns no novo departamento.',
+      'Quem já tem um cargo no novo departamento mantém esse cargo; caso contrário, o cargo atual acompanha a pessoa. A função de responsável não é transferida, mas quem já é responsável pelo novo departamento continua sendo.',
     records: 'Registros existentes',
     transfer: 'Transferir para outro departamento',
     archive: 'Arquivar como somente leitura',

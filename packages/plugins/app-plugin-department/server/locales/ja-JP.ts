@@ -25,6 +25,8 @@ const jaJP: DepartmentServerResource = {
     BODY_TOO_LARGE: 'リクエストが 4 MB を超えています。',
     LOCK_TIMEOUT:
       'ほかのユーザーが部署を変更しています。しばらくしてからもう一度お試しください。',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      '該当する部署が2,000件を超えています。条件を絞って再検索してください。',
   },
 };
 

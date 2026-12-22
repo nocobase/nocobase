@@ -21,8 +21,11 @@ const pagesJaJP: MailPagesResource = {
     section: 'メールボックス',
     team: {
       title: 'チームメールボックス',
-      description: 'メンバーが同期したメール（読み取り専用）',
-      actions: { view: '表示', process: '処理（既読、スター、アーカイブ）' },
+      description: 'メンバーの同期済みメール（未送信の下書きを除く）',
+      actions: {
+        view: '表示',
+        process: '処理（既読・未読、スター、アーカイブ、API での移動・削除）',
+      },
     },
     settings: {
       sessionRequired:
@@ -54,7 +57,7 @@ const pagesJaJP: MailPagesResource = {
     accounts: {
       title: 'メール設定',
       description:
-        'メールボックスを接続すると、メールを送受信できます。チームメールボックスの表示権限を持つメンバーは、あなたのメールを閲覧できます。処理権限を持つメンバーは、既読、スター、アーカイブの操作もできます。',
+        'メールボックスを接続すると、メールを送受信できます。チームメールボックスの表示権限を持つメンバーは、未送信の下書きを除き、あなたの同期済みメールを閲覧できます。処理権限を持つメンバーは、既読・未読やスターの変更、アーカイブに加え、API 経由での移動や削除もできます。',
       reauthorizationNotice:
         '認証の有効期限が切れたアカウント：{{addresses}}。同じプロバイダーで再接続するまで、メールの同期と送信はできません。',
       reauthorize: '再接続',
@@ -110,7 +113,7 @@ const pagesJaJP: MailPagesResource = {
       confirmArchive_one: 'メール{{count}}件をアーカイブしますか？',
       confirmArchive_other: 'メール{{count}}件をアーカイブしますか？',
       confirmDescription:
-        'メンバー本人のメールボックスが変更され、次回の同期でメールサービスにも反映されます。',
+        'メンバー本人のメールボックスが変更されます。変更はメールサービスにもすぐに送信されます。',
       confirmMarkRead_one: 'メール{{count}}件を既読にしますか？',
       confirmMarkRead_other: 'メール{{count}}件を既読にしますか？',
       download: '「{{name}}」をダウンロード',

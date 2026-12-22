@@ -148,10 +148,11 @@ const zhTW: DepartmentClientResource = {
     choose: '選擇去向…',
     targetOf: '{{name}} 的去向',
     thisDepartment: '即將刪除的部門',
-    leave: '離開組織',
+    leave: '僅移出本部門',
     noMembers: '部門裡沒有成員',
     loadMore: '加載更多（{{shown}}/{{total}}）',
-    moveHint: '調到別的部門時職位跟著帶過去；負責人到了新部門是普通成員。',
+    moveHint:
+      '成員在新部門已有職位的，保留該職位；沒有的，沿用目前職位。負責人身分不會帶過去，但本來就是新部門負責人的不受影響。',
     records: '歷史單據去向',
     transfer: '劃歸其他部門',
     archive: '封存只讀',

@@ -7,7 +7,8 @@ const viVN: DepartmentServerResource = {
     NOT_FOUND: 'Không tìm thấy bản ghi.',
     REFERENCED_RESOURCE_NOT_FOUND: 'Thiếu bản ghi được tham chiếu.',
     INVALID_INPUT: 'Hãy kiểm tra các trường đã gửi.',
-    DEPARTMENT_NAME_TAKEN: 'Đã có phòng ban cùng cấp trùng tên này.',
+    DEPARTMENT_NAME_TAKEN:
+      'Đã có phòng ban trùng tên này trong cùng một phòng ban cấp trên.',
     DEPARTMENT_NAME_INVALID: 'Tên phòng ban không được chứa “/”.',
     DEPARTMENT_HAS_CHILDREN:
       'Hãy di chuyển hoặc xóa các phòng ban cấp dưới trước.',
@@ -26,6 +27,8 @@ const viVN: DepartmentServerResource = {
     BODY_TOO_LARGE: 'Yêu cầu vượt quá 4 MB.',
     LOCK_TIMEOUT:
       'Người khác đang thay đổi phòng ban. Hãy thử lại sau ít phút.',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      'Có hơn 2.000 phòng ban phù hợp. Hãy thu hẹp tìm kiếm rồi thử lại.',
   },
 };
 

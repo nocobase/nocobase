@@ -21,10 +21,12 @@ const pagesPtBR: MailPagesResource = {
     section: 'Caixas de correio',
     team: {
       title: 'Caixas de correio da equipe',
-      description: 'E-mails sincronizados dos membros, somente leitura.',
+      description:
+        'E-mails sincronizados dos membros, exceto rascunhos não enviados.',
       actions: {
         view: 'Visualizar',
-        process: 'Processar (marcar como lido, marcar com estrela, arquivar)',
+        process:
+          'Processar (marcar como lido ou não lido, marcar com estrela, arquivar; mover ou excluir pela API)',
       },
     },
     settings: {
@@ -60,7 +62,7 @@ const pagesPtBR: MailPagesResource = {
     accounts: {
       title: 'Configurações de e-mail',
       description:
-        'Conecte suas caixas de correio para enviar e receber e-mails. Membros com permissão para visualizar as Caixas de correio da equipe podem ler seus e-mails, e os que podem processá-los também podem marcá-los como lidos, marcá-los com estrela ou arquivá-los.',
+        'Conecte suas caixas de correio para enviar e receber e-mails. Membros com permissão para visualizar as Caixas de correio da equipe podem ler seus e-mails sincronizados, exceto rascunhos não enviados. Os que podem processá-los também podem alterar o status de leitura e a estrela, arquivá-los e, pela API, movê-los ou excluí-los.',
       reauthorizationNotice:
         'A autorização de {{addresses}} não é mais aceita: não sincroniza nem envia até que você a conecte novamente com o mesmo provedor.',
       reauthorize: 'Reconectar',
@@ -121,7 +123,7 @@ const pagesPtBR: MailPagesResource = {
       confirmArchive_other: 'Arquivar {{count}} mensagens?',
       confirmArchive_many: 'Arquivar {{count}} mensagens?',
       confirmDescription:
-        'Isso altera as caixas de correio dos membros e, na próxima sincronização, os provedores de e-mail deles.',
+        'Isso altera as caixas de correio dos membros. As alterações são enviadas imediatamente aos provedores de e-mail deles.',
       confirmMarkRead_one: 'Marcar {{count}} mensagem como lida?',
       confirmMarkRead_other: 'Marcar {{count}} mensagens como lidas?',
       confirmMarkRead_many: 'Marcar {{count}} mensagens como lidas?',

@@ -138,11 +138,11 @@ const koKR: DepartmentClientResource = {
     choose: '이동할 부서 선택…',
     targetOf: '“{{name}}” 구성원이 이동할 부서',
     thisDepartment: '삭제할 부서',
-    leave: '조직에서 제외',
+    leave: '이 부서에서만 제외',
     noMembers: '이 부서에 소속된 구성원이 없습니다',
     loadMore: '더 보기({{shown}}/{{total}})',
     moveHint:
-      '직책은 그대로 유지됩니다. 부서장은 새 부서에서 일반 구성원이 됩니다.',
+      '이동할 부서에 이미 직책이 있으면 그 직책을 유지하고, 없으면 현재 직책을 이어받습니다. 부서장 지정은 이전되지 않지만, 이미 이동할 부서의 부서장이라면 그대로 유지됩니다.',
     records: '기존 레코드',
     transfer: '다른 부서로 이관',
     archive: '읽기 전용으로 보관',

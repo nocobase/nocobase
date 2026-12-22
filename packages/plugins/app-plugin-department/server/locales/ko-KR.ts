@@ -24,6 +24,8 @@ const koKR: DepartmentServerResource = {
     BODY_TOO_LARGE: '요청 크기가 4 MB를 초과했습니다.',
     LOCK_TIMEOUT:
       '다른 사용자가 부서를 변경하고 있습니다. 잠시 후 다시 시도해 주세요.',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      '검색된 부서가 2,000개를 넘습니다. 검색 범위를 좁혀 다시 시도해 주세요.',
   },
 };
 

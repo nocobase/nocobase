@@ -155,11 +155,11 @@ const jaJP: DepartmentClientResource = {
     choose: '異動先を選択…',
     targetOf: '「{{name}}」の異動先',
     thisDepartment: '削除する部署',
-    leave: '組織から外す',
+    leave: 'この部署からのみ外す',
     noMembers: 'この部署にメンバーはいません',
     loadMore: 'さらに読み込む（{{shown}} / {{total}}）',
     moveHint:
-      '役職はそのまま引き継がれます。責任者は、異動先では一般のメンバーになります。',
+      '異動先ですでに役職がある場合はその役職のままで、ない場合は現在の役職が引き継がれます。責任者の指定は引き継がれませんが、異動先ですでに責任者の場合はそのままです。',
     records: '既存のレコード',
     transfer: '別の部署に移管',
     archive: '読み取り専用で保管',

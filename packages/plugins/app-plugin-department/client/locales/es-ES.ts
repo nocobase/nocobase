@@ -157,11 +157,11 @@ const esES: DepartmentClientResource = {
     choose: 'Elige el destino…',
     targetOf: 'Destino de {{name}}',
     thisDepartment: 'El departamento que se elimina',
-    leave: 'Salir de la organización',
+    leave: 'Quitar solo de este departamento',
     noMembers: 'No hay miembros en este departamento',
     loadMore: 'Cargar más ({{shown}} de {{total}})',
     moveHint:
-      'Los puestos se trasladan con las personas; los responsables pasan a ser miembros normales en el nuevo departamento.',
+      'Quien ya tiene un puesto en el nuevo departamento lo conserva; si no, se traslada su puesto actual. La función de responsable no se traslada, pero quien ya es responsable del nuevo departamento lo sigue siendo.',
     records: 'Registros existentes',
     transfer: 'Transferir a otro departamento',
     archive: 'Archivar como solo lectura',

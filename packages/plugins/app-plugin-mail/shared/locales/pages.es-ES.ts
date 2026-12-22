@@ -21,10 +21,12 @@ const pagesEsES: MailPagesResource = {
     section: 'Buzones',
     team: {
       title: 'Buzones del equipo',
-      description: 'Correo sincronizado de los miembros, solo lectura.',
+      description:
+        'Correo sincronizado de los miembros, salvo los borradores sin enviar.',
       actions: {
         view: 'Ver',
-        process: 'Procesar (marcar como leído, destacar, archivar)',
+        process:
+          'Procesar (marcar como leído o no leído, destacar, archivar; mover o eliminar mediante la API)',
       },
     },
     settings: {
@@ -60,7 +62,7 @@ const pagesEsES: MailPagesResource = {
     accounts: {
       title: 'Configuración de correo',
       description:
-        'Conecta tus buzones para enviar y recibir correo. Los miembros que pueden ver los Buzones del equipo pueden leer tu correo, y los que pueden procesarlo también pueden marcarlo como leído, destacarlo o archivarlo.',
+        'Conecta tus buzones para enviar y recibir correo. Los miembros que pueden ver los Buzones del equipo pueden leer tus mensajes sincronizados, salvo los borradores sin enviar. Los que pueden procesarlos también pueden cambiar su estado de lectura, destacarlos o quitarles el destacado, archivarlos y, mediante la API, moverlos o eliminarlos.',
       reauthorizationNotice:
         'La autorización de {{addresses}} ya no se acepta: no sincroniza ni envía hasta que vuelvas a conectarla con el mismo proveedor.',
       reauthorize: 'Volver a conectar',
@@ -121,7 +123,7 @@ const pagesEsES: MailPagesResource = {
       confirmArchive_other: '¿Archivar {{count}} mensajes?',
       confirmArchive_many: '¿Archivar {{count}} mensajes?',
       confirmDescription:
-        'Esto cambia los buzones de los miembros y, en la próxima sincronización, sus proveedores de correo.',
+        'Esto cambia los buzones de los miembros. Los cambios se envían de inmediato a sus proveedores de correo.',
       confirmMarkRead_one: '¿Marcar {{count}} mensaje como leído?',
       confirmMarkRead_other: '¿Marcar {{count}} mensajes como leídos?',
       confirmMarkRead_many: '¿Marcar {{count}} mensajes como leídos?',

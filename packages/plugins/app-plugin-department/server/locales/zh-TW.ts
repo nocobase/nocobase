@@ -22,6 +22,8 @@ const zhTW: DepartmentServerResource = {
     REPORTING_CYCLE: '這項變更會造成循環的隸屬關係。',
     BODY_TOO_LARGE: '請求超過 4 MB。',
     LOCK_TIMEOUT: '其他人正在變更部門，請稍後再試。',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      '符合的部門超過 2,000 個，請縮小搜尋範圍後重試。',
   },
 };
 

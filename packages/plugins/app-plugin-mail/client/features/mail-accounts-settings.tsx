@@ -98,7 +98,7 @@ export function MailAccountsSettingsView<TExtra extends string>({
         title={t('pages.accounts.title', { defaultValue: 'Mail settings' })}
         description={t('pages.accounts.description', {
           defaultValue:
-            'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your mail, and members who can process it can also mark it read, star it or archive it.',
+            'Connect your mailboxes to send and receive mail. Members who can view Team mailboxes can read your synchronized mail, except unsent drafts. Members who can process it can also change its read status and stars, archive it, and move or delete it through the API.',
         })}
       />
       <MailPageTabs

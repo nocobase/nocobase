@@ -19,10 +19,10 @@ const pagesZhTW: MailPagesResource = {
     section: '信箱',
     team: {
       title: '團隊信箱',
-      description: '成員已同步的郵件，唯讀。',
+      description: '成員已同步的郵件，不含未寄出的草稿。',
       actions: {
         view: '檢視',
-        process: '處理（標記已讀、加上星號、封存）',
+        process: '處理（標記已讀或未讀、星號、封存，以及透過 API 移動或刪除）',
       },
     },
     settings: {
@@ -55,7 +55,7 @@ const pagesZhTW: MailPagesResource = {
     accounts: {
       title: '郵件設定',
       description:
-        '連線你的信箱，即可收發郵件。擁有團隊信箱檢視權限的成員可以閱讀你的郵件；擁有處理權限的成員還可以將郵件標記已讀、加上星號或封存。',
+        '連線你的信箱，即可收發郵件。擁有團隊信箱檢視權限的成員可以閱讀你已同步的郵件，未寄出的草稿除外。擁有處理權限的成員還可以變更已讀狀態和星號、封存郵件，並可透過 API 移動或刪除郵件。',
       reauthorizationNotice:
         '{{addresses}} 的授權已不再有效，在你以同一提供者重新連線之前，不會同步或傳送郵件。',
       reauthorize: '重新連線',
@@ -113,8 +113,7 @@ const pagesZhTW: MailPagesResource = {
       clearSelection: '取消選取',
       confirmArchive_one: '封存 {{count}} 封郵件？',
       confirmArchive_other: '封存 {{count}} 封郵件？',
-      confirmDescription:
-        '這會變更成員自己的信箱，並在下次同步時同步到其郵件服務商。',
+      confirmDescription: '這會變更成員自己的信箱，並立即提交給其郵件服務商。',
       confirmMarkRead_one: '將 {{count}} 封郵件標為已讀？',
       confirmMarkRead_other: '將 {{count}} 封郵件標為已讀？',
       download: '下載 {{name}}',

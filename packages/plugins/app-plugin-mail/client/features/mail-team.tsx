@@ -610,7 +610,7 @@ export function MailTeamView({
         }
         description={t('pages.team.confirmDescription', {
           defaultValue:
-            'This changes the members’ own mailboxes, and their mail providers on the next synchronization.',
+            'This changes the members’ own mailboxes. The changes are sent to their mail providers right away.',
         })}
         confirmLabel={
           pending

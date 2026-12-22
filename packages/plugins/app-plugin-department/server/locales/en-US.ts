@@ -23,6 +23,8 @@ const own = {
     REPORTING_CYCLE: 'This change would create a reporting loop.',
     BODY_TOO_LARGE: 'The request exceeds 4 MB.',
     LOCK_TIMEOUT: 'Someone else is changing departments. Try again shortly.',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      'More than 2,000 departments match. Narrow your search and try again.',
   },
 };
 

@@ -21,8 +21,11 @@ const pagesKoKR: MailPagesResource = {
     section: '메일함',
     team: {
       title: '팀 메일함',
-      description: '구성원이 동기화한 메일(읽기 전용)',
-      actions: { view: '보기', process: '처리(읽음 표시, 별표, 보관)' },
+      description: '구성원의 동기화된 메일(보내지 않은 임시 저장 메일 제외)',
+      actions: {
+        view: '보기',
+        process: '처리(읽음·읽지 않음 표시, 별표, 보관, API를 통한 이동·삭제)',
+      },
     },
     settings: {
       sessionRequired:
@@ -53,7 +56,7 @@ const pagesKoKR: MailPagesResource = {
     accounts: {
       title: '메일 설정',
       description:
-        '메일함을 연결하면 메일을 주고받을 수 있습니다. 팀 메일함 보기 권한이 있는 구성원은 내 메일을 읽을 수 있고, 처리 권한이 있는 구성원은 읽음 표시, 별표, 보관도 할 수 있습니다.',
+        '메일함을 연결하면 메일을 주고받을 수 있습니다. 팀 메일함 보기 권한이 있는 구성원은 보내지 않은 임시 저장 메일을 제외하고 동기화된 내 메일을 읽을 수 있습니다. 처리 권한이 있는 구성원은 읽음 상태와 별표를 변경하고 메일을 보관할 수 있으며, API로 메일을 이동하거나 삭제할 수도 있습니다.',
       reauthorizationNotice:
         '인증이 만료된 계정: {{addresses}}. 같은 제공업체로 다시 연결할 때까지 메일을 동기화하거나 보낼 수 없습니다.',
       reauthorize: '다시 연결',
@@ -109,7 +112,7 @@ const pagesKoKR: MailPagesResource = {
       confirmArchive_one: '메일 {{count}}통을 보관하시겠습니까?',
       confirmArchive_other: '메일 {{count}}통을 보관하시겠습니까?',
       confirmDescription:
-        '구성원 본인의 메일함이 변경되며, 다음 동기화 때 메일 서비스에도 반영됩니다.',
+        '구성원 본인의 메일함이 변경되며, 변경 사항은 메일 서비스에도 즉시 전송됩니다.',
       confirmMarkRead_one: '메일 {{count}}통을 읽음으로 표시하시겠습니까?',
       confirmMarkRead_other: '메일 {{count}}통을 읽음으로 표시하시겠습니까?',
       download: '“{{name}}” 다운로드',

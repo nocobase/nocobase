@@ -8,7 +8,7 @@ const deDE: DepartmentServerResource = {
     REFERENCED_RESOURCE_NOT_FOUND: 'Ein verknüpfter Datensatz fehlt.',
     INVALID_INPUT: 'Prüfen Sie die übermittelten Felder.',
     DEPARTMENT_NAME_TAKEN:
-      'Auf derselben Ebene gibt es bereits eine Abteilung mit diesem Namen.',
+      'Unter derselben übergeordneten Abteilung gibt es bereits eine Abteilung mit diesem Namen.',
     DEPARTMENT_NAME_INVALID: 'Der Abteilungsname darf kein „/“ enthalten.',
     DEPARTMENT_HAS_CHILDREN:
       'Verschieben oder löschen Sie zuerst die Unterabteilungen.',
@@ -29,6 +29,8 @@ const deDE: DepartmentServerResource = {
     BODY_TOO_LARGE: 'Die Anfrage ist größer als 4 MB.',
     LOCK_TIMEOUT:
       'Eine andere Person ändert gerade die Abteilungen. Versuchen Sie es gleich noch einmal.',
+    TOO_MANY_DEPARTMENT_OPTIONS:
+      'Mehr als 2.000 Abteilungen stimmen überein. Grenzen Sie die Suche ein und versuchen Sie es erneut.',
   },
 };
 
