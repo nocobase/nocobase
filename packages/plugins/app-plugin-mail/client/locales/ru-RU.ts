@@ -268,7 +268,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     send: 'Отправить',
     sending: 'Отправка…',
     scheduleSend: 'Запланировать отправку',
-    saveDraft: 'Сохранить черновик',
+    saveDraft: 'В черновики',
     draftSaving: 'Сохранение…',
     draftSaved: 'Черновик сохранён',
     draftPending: 'Не сохранено',
