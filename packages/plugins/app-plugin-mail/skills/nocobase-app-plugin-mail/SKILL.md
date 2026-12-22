@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-mail
-description: Use when integrating the NocoBase 3 Mail plugin into an application: configure Gmail, Microsoft 365, or IMAP/SMTP accounts, add a provider type from another plugin, embed mail UI, send from business code, or diagnose synchronization and delivery.
+description: 'Use when integrating the NocoBase 3 Mail plugin into an application: configure Gmail, Microsoft 365, or IMAP/SMTP accounts, add a provider type from another plugin, embed mail UI, send from business code, or diagnose synchronization and delivery.'
 argument-hint: "[action: inspect|configure|integrate|send|diagnose] [target]"
 allowed-tools: Read, Grep, Glob, Bash
 owner: mail-plugin-team
