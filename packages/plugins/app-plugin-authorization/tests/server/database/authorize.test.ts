@@ -704,3 +704,42 @@ describe('database resource authorization', () => {
     });
   });
 });
+
+it('aligns read fields with the union of matching grants', async () => {
+  const keys = ['id', 'amount'];
+  const store = new MockPermissionSetStore({
+    permissionSets: keys.map((key) => ({
+      key,
+      grants: [
+        {
+          resource,
+          actions: [
+            {
+              action: 'read',
+              policy: {
+                type: 'database',
+                fields: [key],
+                recordAccess: ['allRecords'],
+              },
+            },
+          ],
+        },
+      ],
+    })),
+    assignments: keys.map((key) => ({
+      id: key,
+      subject: request.principal,
+      permissionSet: key,
+    })),
+  });
+  const authorization = createAuthorization({
+    connection,
+    plugins: [permissionSetsPlugin({ store }), databasePlugin()],
+  });
+  expect(
+    await authorizeAs(authorization, {
+      ...request,
+      params: { alignRead: true },
+    }),
+  ).toMatchObject({ conditions: { readFields: expect.arrayContaining(keys) } });
+});

@@ -35,6 +35,8 @@ const idID: LocaleResource<typeof enUS> = {
     view: 'Tampilan',
   },
   formFeedback: {
+    required: 'Isi kolom ini.',
+    invalidValue: 'Periksa nilai ini.',
     denied:
       'Anda tidak dapat mengirim formulir ini dengan akses Anda saat ini. Masukan Anda tetap disimpan.',
     failed: 'Tidak dapat menyimpan. Masukan Anda tetap disimpan. Coba lagi.',

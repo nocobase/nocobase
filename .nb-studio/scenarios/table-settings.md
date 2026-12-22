@@ -51,6 +51,11 @@ function: Table settings
     "title": "An application that has not turned table settings on works as before",
     "expected": "In a new or upgraded application, a list such as Users keeps its own search, Filters and Sort with no Table settings or Export button, and editing a role on Roles and permissions shows no Table settings object.",
     "permission": false
+  },
+  {
+    "key": "table-settings.leave-resize",
+    "title": "A person leaves a list during a column resize",
+    "expected": "Returning to the list shows the last saved width even if the person released the pointer after leaving."
   }
 ]
 ```

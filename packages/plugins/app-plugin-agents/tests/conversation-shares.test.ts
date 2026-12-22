@@ -660,3 +660,12 @@ describe('conversation snapshots', () => {
     expect((await h.request('GET', base + '/messages')).status).toBe(401);
   });
 });
+
+it('counts both snapshots and possible recipients', async () => {
+  const { read } = await setup();
+  for (const path of ['/shares', '/shareCandidates']) {
+    const { body, status } = await read(path, 'alice');
+    expect(status).toBe(200);
+    expect(body.meta).toEqual({ total: body.data.length });
+  }
+});

@@ -40,7 +40,7 @@ const rules = [
   ],
 ] as const;
 
-it('audits forwarded settings writes and records a default-access receipt only once', async () => {
+it('audits each rule mutation once across retries for all three rule types', async () => {
   const events: AuditEvent[] = [];
   const app = await createTestApp({
     createServer: defineStandaloneServer({
@@ -96,9 +96,7 @@ it('audits forwarded settings writes and records a default-access receipt only o
         headers: {
           origin: 'http://localhost',
           'content-type': 'application/json',
-          ...(route === 'defaultAccess'
-            ? { 'Idempotency-Key': `${Date.now()}.${randomUUID()}` }
-            : {}),
+          'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -116,11 +114,9 @@ it('audits forwarded settings writes and records a default-access receipt only o
       const created = await admin.fetch(url, create);
       if (!created.ok) throw new Error(await created.text());
       expect(created.status).toBe(201);
-      if (route === 'defaultAccess') {
-        const replayed = await admin.fetch(url, create);
-        expect(replayed.headers.get('Idempotency-Replayed')).toBe('true');
-        expect(await replayed.json()).toEqual(await created.json());
-      }
+      const replayed = await admin.fetch(url, create);
+      expect(replayed.headers.get('Idempotency-Replayed')).toBe('true');
+      expect(await replayed.json()).toEqual(await created.json());
       expect(await countRules()).toBe(1);
       const updateInput = mutation('PATCH', {
         key: 'renamed-rule',
@@ -134,41 +130,47 @@ it('audits forwarded settings writes and records a default-access receipt only o
       const removed = await admin.fetch(`${url}/renamed-rule`, deleteInput);
       expect(removed.status).toBe(204);
       expect(await countRules()).toBe(0);
-      if (route === 'defaultAccess') {
-        for (const [path, input, first] of [
-          [`${url}/${key}`, updateInput, update],
-          [`${url}/renamed-rule`, deleteInput, removed],
-        ] as const) {
-          const replay = await admin.fetch(path, input);
-          expect(replay.status).toBe(first.status);
-          expect(replay.headers.get('Idempotency-Replayed')).toBe('true');
-          expect(await replay.text()).toEqual(await first.text());
-        }
-        const receipts = connection.repository(mutationReceiptCollection);
-        const before = await receipts.count();
-        for (const [action, input] of [
-          ['update', mutation('PATCH', { key: 'missing-rule' })],
-          ['delete', mutation('DELETE')],
-        ] as const) {
-          const missing = await admin.fetch(`${url}/renamed-rule`, input);
-          expect(missing.status).toBe(404);
-          await expect(missing.json()).resolves.toMatchObject({
-            error: { reason: 'RULE_NOT_FOUND' },
-          });
-          expect(await receipts.count()).toBe(before);
-          expect(events.at(-1)).toMatchObject({
-            action,
-            operationName: `${action === 'update' ? 'Edit' : 'Delete'} a ${ruleName}`,
-            operationNameI18n: {
-              ns: namespace,
-              key: `audit.operations.${action}Rule`,
-            },
-            resource,
-            outcome: 'failure',
-            status: 404,
-            targets: [{ collection, key: 'renamed-rule' }],
-          });
-        }
+      for (const [path, input, first] of [
+        [`${url}/${key}`, updateInput, update],
+        [`${url}/renamed-rule`, deleteInput, removed],
+      ] as const) {
+        const replay = await admin.fetch(path, input);
+        expect(replay.status).toBe(first.status);
+        expect(replay.headers.get('Idempotency-Replayed')).toBe('true');
+        expect(await replay.text()).toEqual(await first.text());
+      }
+      const receipts = connection.repository(mutationReceiptCollection);
+      const before = await receipts.count();
+      for (const [action, input] of [
+        [
+          'update',
+          mutation('PATCH', {
+            key: 'missing-rule',
+            ...(route === 'sharingRules'
+              ? { subjects: [{ type: 'user', id: admin.user.id }] }
+              : {}),
+          }),
+        ],
+        ['delete', mutation('DELETE')],
+      ] as const) {
+        const missing = await admin.fetch(`${url}/renamed-rule`, input);
+        expect(missing.status).toBe(404);
+        await expect(missing.json()).resolves.toMatchObject({
+          error: { reason: 'RULE_NOT_FOUND' },
+        });
+        expect(await receipts.count()).toBe(before);
+        expect(events.at(-1)).toMatchObject({
+          action,
+          operationName: `${action === 'update' ? 'Edit' : 'Delete'} a ${ruleName}`,
+          operationNameI18n: {
+            ns: namespace,
+            key: `audit.operations.${action}Rule`,
+          },
+          resource,
+          outcome: 'failure',
+          status: 404,
+          targets: [{ collection, key: 'renamed-rule' }],
+        });
       }
       expect(
         events.filter(

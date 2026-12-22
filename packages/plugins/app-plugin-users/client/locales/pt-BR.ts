@@ -35,6 +35,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     view: 'Visualizar',
   },
   formFeedback: {
+    required: 'Preencha este campo.',
+    invalidValue: 'Confira este valor.',
     denied:
       'Você não pode enviar este formulário com seu acesso atual. Seus dados foram mantidos.',
     failed:

@@ -1,3 +1,4 @@
+import { describeCollection } from '@nocobase/app-plugin-authorization/server/extension';
 import { actionAccess } from '@nocobase/authorization/core/access';
 /**
  * Keys with scopes: creating, listing, rotating and revoking a user's keys, and recognizing the key behind a request.
@@ -918,8 +919,11 @@ export class ScopedApiKeys {
         ? policies[unified ? input.scope : target.id]
         : undefined;
       if (decision.effect === 'deny' || !isRecord(policy)) return none;
+      const connection = this.options.connection();
+      const primaryKey =
+        (await describeCollection(connection, target.id))?.primaryKey ?? 'id';
       const repository = (
-        this.options.connection() as unknown as {
+        connection as unknown as {
           repository(name: string): PolicyRepository;
         }
       ).repository(target.id);
@@ -936,7 +940,9 @@ export class ScopedApiKeys {
               ...(unified?.id === 'users' && target.id === 'user'
                 ? [f.date('deletedAt').empty(), f.string('kind').eq('person')]
                 : []),
-              ...(ids ? [f.or(ids.map((id) => f.string('id').eq(id)))] : []),
+              ...(ids
+                ? [f.or(ids.map((id) => f.string(primaryKey).eq(id)))]
+                : []),
               ...(search
                 ? [
                     f.or(
@@ -949,25 +955,25 @@ export class ScopedApiKeys {
                   ]
                 : []),
             ]),
-          sort: (sort) => sort.field('id').asc(),
+          sort: (sort) => sort.field(primaryKey).asc(),
           limit: ids ? MAX_CHOSEN_RECORDS : SCOPE_RECORDS_PAGE + 1,
           offset: ids ? 0 : (page - 1) * SCOPE_RECORDS_PAGE,
         });
       // Named by a title field when the collection has one the maker may read, otherwise by its id.
       const rows =
-        (await read(['id', 'title']).catch(() => undefined)) ??
-        (await read(['id', 'name']).catch(() => undefined)) ??
-        (await read(['id']));
+        (await read([primaryKey, 'title']).catch(() => undefined)) ??
+        (await read([primaryKey, 'name']).catch(() => undefined)) ??
+        (await read([primaryKey]));
       const hasMore = !ids && rows.length > SCOPE_RECORDS_PAGE;
       const records = (hasMore ? rows.slice(0, SCOPE_RECORDS_PAGE) : rows).map(
         (row) => ({
-          id: String(row.id),
+          id: String(row[primaryKey]),
           title:
             typeof row.title === 'string' && row.title
               ? row.title
               : typeof row.name === 'string' && row.name
                 ? row.name
-                : String(row.id),
+                : String(row[primaryKey]),
         }),
       );
       return { records, hasMore };

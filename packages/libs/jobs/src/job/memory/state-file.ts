@@ -1,8 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { writeState } from '../../write-state.js';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-
 import type { ResolvedMemoryJobsConfig } from '../../config.js';
 import { assertJobName, copyJobPayload } from '../validation.js';
 
@@ -96,43 +94,13 @@ export class JobStateFile {
   }
 
   public async write(jobs: readonly PendingJobState[]): Promise<void> {
-    await mkdir(path.dirname(this.filePath), { recursive: true });
-    const temporary = `${this.filePath}.${randomUUID()}.tmp`;
     const data = {
       version: 1,
       namespace: this.config.namespace,
       scope: this.config.scope,
       jobs,
     };
-    try {
-      const handle = await open(temporary, 'wx');
-      try {
-        await handle.writeFile(`${JSON.stringify(data, null, 2)}\n`);
-        await handle.sync();
-      } finally {
-        await handle.close();
-      }
-      for (let attempt = 0; ; attempt += 1) {
-        try {
-          await rename(temporary, this.filePath);
-          break;
-        } catch (error) {
-          if (
-            attempt >= 9 ||
-            !(error instanceof Error) ||
-            !('code' in error) ||
-            !['EPERM', 'EBUSY', 'EACCES'].includes(String(error.code))
-          )
-            throw error;
-          await sleep((attempt + 1) * 5);
-        }
-      }
-    } catch (error) {
-      await rm(temporary, { force: true }).catch(() => undefined);
-      throw new Error(`Failed to write job state file ${this.filePath}.`, {
-        cause: error,
-      });
-    }
+    await writeState(this.filePath, data, 'job');
   }
 }
 

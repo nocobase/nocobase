@@ -49,6 +49,7 @@ export interface LifecycleJobs extends EffectDispatcher {
   shutdown(): Promise<void>;
 }
 
+const MAX_TIMER_DELAY = 2147483647;
 const silent: LifecycleLogger = { warn: () => {}, error: () => {} };
 
 class JobsEffectDispatcher implements LifecycleJobs {
@@ -108,30 +109,35 @@ class JobsEffectDispatcher implements LifecycleJobs {
     runId: string,
     { runAfter }: { readonly runAfter: string | null },
   ): Promise<void> {
+    const EffectJob = this.effectJob;
+    if (!this.open || !EffectJob)
+      throw new Error(
+        'The lifecycle jobs have not started; recover() hands the run over once they have.',
+      );
     const delay =
       runAfter === null
         ? 0
         : Date.parse(runAfter) -
           (this.options.clock ?? (() => new Date()))().getTime();
     if (delay > 0) {
-      const timer = setTimeout(() => {
-        this.timers.delete(timer);
-        this.dispatch(runId, { runAfter: null }).catch((error: unknown) => {
-          this.logger.error(
-            `Effect run "${runId}" could not be dispatched after its backoff; reclaim() or recover() will hand it over.`,
-            { error },
-          );
-        });
-      }, delay);
+      const timer = setTimeout(
+        () => {
+          this.timers.delete(timer);
+          this.dispatch(runId, {
+            runAfter: delay > MAX_TIMER_DELAY ? runAfter : null,
+          }).catch((error: unknown) => {
+            this.logger.error(
+              `Effect run "${runId}" could not be dispatched after its backoff; reclaim() or recover() will hand it over.`,
+              { error },
+            );
+          });
+        },
+        Math.min(delay, MAX_TIMER_DELAY),
+      );
       timer.unref();
       this.timers.add(timer);
       return;
     }
-    const EffectJob = this.effectJob;
-    if (!this.open || !EffectJob)
-      throw new Error(
-        'The lifecycle jobs have not started; recover() hands the run over once they have.',
-      );
     await this.options.jobs.addJob(new EffectJob({ effectRunId: runId }));
   }
 

@@ -230,7 +230,7 @@ describe('DataTable extension points', () => {
   it('reports a column hidden from its header and a resized column to the views', async () => {
     const user = userEvent.setup();
     const views = ticketViews();
-    await renderWithApp(
+    const { unmount } = await renderWithApp(
       <DataTable
         columns={ticketColumns}
         data={tickets}
@@ -261,6 +261,11 @@ describe('DataTable extension points', () => {
     fireEvent(window, new MouseEvent('pointerup'));
     // jsdom lays nothing out, so the drag starts from a width of 0 and moves 200 pixels.
     expect(views.setColumnWidth).toHaveBeenLastCalledWith('owner', 200);
+    fireEvent.pointerDown(ownerHandle!, { clientX: 100 });
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 400 }));
+    unmount();
+    fireEvent(window, new MouseEvent('pointerup'));
+    expect(views.setColumnWidth).toHaveBeenCalledTimes(2);
   });
 
   it('offers no resize handles when the views cannot store widths', async () => {

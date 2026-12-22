@@ -9,6 +9,11 @@ const viVN: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
+  formFeedback: {
+    ...components.formFeedback,
+    required: 'Hãy điền vào trường này.',
+    invalidValue: 'Hãy kiểm tra giá trị này.',
+  },
   settings: {
     ...settings,
     members: {

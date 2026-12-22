@@ -9,6 +9,11 @@ const jaJP: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
+  formFeedback: {
+    ...components.formFeedback,
+    required: 'この項目を入力してください。',
+    invalidValue: 'この値を確認してください。',
+  },
   settings: {
     ...settings,
     members: {

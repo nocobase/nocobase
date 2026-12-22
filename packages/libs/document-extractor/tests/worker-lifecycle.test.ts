@@ -87,3 +87,20 @@ it.each(['error', 'exit'])(
     expect(await second).toMatchObject({ markdown: 'recovered' });
   },
 );
+
+it('rejects overflowing deadlines', () => {
+  expect(() => workerExtractor({ timeoutMs: 2147483648 })).toThrow(
+    /timeoutMs/u,
+  );
+});
+it('drains the queue even when termination rejects', async () => {
+  const extract = workerExtractor({ concurrency: 1 });
+  const first = extract(input);
+  const next = extract(input);
+  workers.instances[0].emit('error', new Error());
+  workers.instances[0].ended.reject(new Error());
+  expect(await first).toMatchObject({ status: 'failed' });
+  workers.instances[1].emit('message', { status: 'ready', markdown: 'ok' });
+  workers.instances[1].ended.resolve(0);
+  expect(await next).toMatchObject({ status: 'ready' });
+});

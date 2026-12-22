@@ -90,6 +90,7 @@ export interface FoundationPluginView extends FoundationPluginMetadata {
 }
 
 export interface FoundationPluginsMeta {
+  readonly total: number;
   /** The application runs from a build (`pnpm build`), which installs only `dependencies`. */
   readonly deployed: boolean;
   /** The package manager the application's commands run with, from its `packageManager` field or lockfile. */

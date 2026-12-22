@@ -186,11 +186,12 @@ export class AuditCoordinator implements AuditService {
           );
         }
       }
+      await this.fileDriver.prepare();
     } catch (error) {
       await this.close();
       throw error;
     }
-    await this.fileDriver.prepare();
+
     return this.destinations.length > 0;
   }
 

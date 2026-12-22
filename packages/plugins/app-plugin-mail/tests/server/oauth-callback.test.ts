@@ -1,6 +1,10 @@
+import { loggingToken } from '@nocobase/app-server/logging';
 import { createAppPaths } from '@nocobase/app-server/config';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { ServiceContainer } from '@nocobase/service-provider';
+import {
+  ServiceContainer,
+  type ServiceToken,
+} from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { I18nRuntime } from '@nocobase/i18n';
 import { createI18nMiddleware } from '@nocobase/i18n/server';
@@ -14,6 +18,7 @@ import type { MailService } from '../../server/types.js';
 import type { Auth } from '@nocobase/app-plugin-authentication';
 import serverLocales from '../../server/locales/index.js';
 
+const warn = vi.fn();
 describe('Mail OAuth callback route', () => {
   it('is public but requires a valid state value', async () => {
     const completeAuthorization = vi.fn<MailService['completeAuthorization']>(
@@ -30,13 +35,17 @@ describe('Mail OAuth callback route', () => {
 
     const missing = await router.request('/mail/oauth/callback');
     expect(missing.status).toBe(400);
-    expect(await missing.json()).toEqual({
+    expect(await missing.json()).toMatchObject({
       error: {
-        code: 'MAIL_AUTHORIZATION_STATE_REQUIRED',
+        code: 400,
+        status: 'INVALID_ARGUMENT',
+        reason: 'MAIL_AUTHORIZATION_STATE_REQUIRED',
+        domain: 'mail',
         message: 'Mail authorization state is required.',
-        ns: '@nocobase/app-plugin-mail',
-        key: 'errors.authorizationStateRequired',
-        params: {},
+        localizedMessage: {
+          locale: 'en-US',
+          message: 'Mail authorization state is required.',
+        },
       },
     });
     expect(completeAuthorization).not.toHaveBeenCalled();
@@ -130,6 +139,10 @@ describe('Mail OAuth callback route', () => {
       bound(),
     );
 
+    expect(warn).toHaveBeenLastCalledWith(
+      { stage: 'authorization', requestId: expect.any(String) },
+      'Mail authorization callback failed.',
+    );
     expect(response.status).toBe(302);
     expect(response.headers.get('location')).toBe(
       '/test/mailboxes/accounts?mailAuthorization=failure',
@@ -289,6 +302,11 @@ async function createRouter(
 ): Promise<Hono> {
   const container = new ServiceContainer();
   container.instance(mailServiceToken, mail);
+  container.instance(loggingToken, {
+    getLogger: () => ({ warn }),
+  } as unknown as typeof loggingToken extends ServiceToken<infer T>
+    ? T
+    : never);
   if (signedInUserId)
     container.instance(authenticationToken, {
       getSession: async () => {

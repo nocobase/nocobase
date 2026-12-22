@@ -9,6 +9,11 @@ const frFR: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
+  formFeedback: {
+    ...components.formFeedback,
+    required: 'Veuillez remplir ce champ.',
+    invalidValue: 'Vérifiez cette valeur.',
+  },
   settings: {
     ...settings,
     members: {

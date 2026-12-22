@@ -35,6 +35,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     view: 'Вид',
   },
   formFeedback: {
+    required: 'Заполните это поле.',
+    invalidValue: 'Проверьте это значение.',
     denied:
       'С вашими текущими правами нельзя отправить эту форму. Введённые данные сохранены.',
     failed:

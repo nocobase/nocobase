@@ -9,6 +9,11 @@ const ptBR: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
+  formFeedback: {
+    ...components.formFeedback,
+    required: 'Preencha este campo.',
+    invalidValue: 'Confira este valor.',
+  },
   settings: {
     ...settings,
     members: {

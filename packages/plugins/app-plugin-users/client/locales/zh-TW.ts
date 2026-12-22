@@ -35,6 +35,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     view: '檢視',
   },
   formFeedback: {
+    required: '請填寫此欄位。',
+    invalidValue: '請檢查此值。',
     denied: '目前的權限無法提交此表單。已保留您的輸入。',
     failed: '儲存失敗，已保留您的輸入，請重試。',
     field: '此欄位的值未通過驗證，請檢查並修改後重試。',

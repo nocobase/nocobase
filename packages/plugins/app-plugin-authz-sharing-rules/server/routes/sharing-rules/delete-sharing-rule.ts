@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -17,6 +19,7 @@ import {
   defineApiRoutes,
 } from '@nocobase/app-server/router';
 import {
+  submitSettingsMutation,
   AUTHORIZATION_API_TAGS as tags,
   RuleParams,
 } from '@nocobase/app-plugin-authorization/server/extension';
@@ -24,6 +27,7 @@ import { Hono } from 'hono';
 import {
   authorizationToken,
   requireRuleAccess,
+  settingsSubmission,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -38,6 +42,7 @@ const authorizationDeleteSharingRule: AppApiRouteContribution<AppPluginApplicati
       '/authorization/sharingRules/:key',
       requireRuleAccess(container, SHARING_RULES_SETTINGS, 'delete'),
 
+      settingsSubmission(container),
       describeAudit({
         operationName: auditOperationName('deleteRule'),
         action: 'delete',
@@ -62,11 +67,26 @@ const authorizationDeleteSharingRule: AppApiRouteContribution<AppPluginApplicati
           ),
         },
       }),
+      apiValidator(
+        'header',
+        z.object({ 'idempotency-key': z.string().optional() }),
+      ),
       apiValidator('param', RuleParams),
       async (context) => {
         const { key } = context.req.valid('param');
-        await requireExisting(api, key);
-        await api.delete(key);
+        await submitSettingsMutation(
+          { key },
+          async (transaction) => {
+            const bound = transaction ? api.withTransaction(transaction) : api;
+            await requireExisting(bound, key);
+            await bound.delete(key);
+            return null;
+          },
+          () =>
+            context.var.authz.require(
+              actionAccess(SHARING_RULES_SETTINGS, 'view'),
+            ),
+        );
         return context.body(null, 204);
       },
     );

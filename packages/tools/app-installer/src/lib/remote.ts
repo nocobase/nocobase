@@ -369,6 +369,16 @@ export async function runRemote(
       throw new Error(
         'Remote process exited nonzero despite a success envelope',
       );
+    const cleanup = async () => {
+      await run('ssh', [...ssh, host, `rm -rf -- ${quoteForShell(staging)}`], {
+        timeoutMs: 30_000,
+      }).catch(() =>
+        deps.reporter.warn(
+          `Could not remove remote staging directory ${staging}.`,
+        ),
+      );
+    };
+    if (envelope.ok === false) await cleanup();
     if (!envelope.ok)
       throw new InstallerError(
         envelope.error?.code ?? 'REMOTE_FAILED',
@@ -402,13 +412,7 @@ export async function runRemote(
           'Remote operation succeeded, but the public health URL is not reachable from this machine. Check routing, firewall and reverse proxy.',
         );
     }
-    await run('ssh', [...ssh, host, `rm -rf -- ${quoteForShell(staging)}`], {
-      timeoutMs: 30_000,
-    }).catch(() =>
-      deps.reporter.warn(
-        `Could not remove remote staging directory ${staging}.`,
-      ),
-    );
+    await cleanup();
     return {
       status: envelope.status ?? 'success',
       result: {

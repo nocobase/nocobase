@@ -255,6 +255,11 @@ function: Roles and permission inspection
     "title": "Role administration refuses API keys",
     "expected": "A request to the role administration API made with any API key, including one that has the same permissions as its owner, is refused and changes nothing, while the same administrator's signed-in session succeeds.",
     "permission": true
+  },
+  {
+    "key": "roles.validation-language",
+    "title": "An administrator corrects an invalid data rule in the interface language",
+    "expected": "When the browser uses another language, the rule editor explains the missing value in the interface language and keeps the unsaved rule open."
   }
 ]
 ```

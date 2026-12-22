@@ -9,6 +9,11 @@ const koKR: LocaleResource<typeof enUS> = {
   audit: auditLabels.audit,
   // The Roles and permissions pages are not translated into this language yet and show in English.
   ...components,
+  formFeedback: {
+    ...components.formFeedback,
+    required: '이 필드를 입력하세요.',
+    invalidValue: '이 값을 확인하세요.',
+  },
   settings: {
     ...settings,
     members: {
