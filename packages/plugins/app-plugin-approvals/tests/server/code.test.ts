@@ -227,6 +227,37 @@ describe('executeHook', () => {
   const hookScript = (body: string) =>
     `var __hook = { run: async (input, host) => { ${body} } };`;
 
+  it('validates enqueue data separately from optional delivery settings', async () => {
+    const script = hookScript(`
+      const child = { id: '1' };
+      const cycle = { child: {} };
+      cycle.child.parent = cycle;
+      const enqueue = (data, options = {}) => host('enqueue', 'notify', data, options);
+      return [
+        await enqueue(cycle),
+        await enqueue({ a: child, b: child }, { optional: undefined }),
+        await enqueue(child, { optional: true }),
+        await enqueue({ missing: undefined }),
+        await enqueue(child, { extra: undefined }),
+        await enqueue(child, { optional: 0 }),
+        await enqueue(child, []),
+        await enqueue(child, null),
+      ];
+    `);
+    expect(
+      await executeHook(script, '__hook', {}, async (_name, args) => args),
+    ).toEqual([
+      [],
+      ['notify', { a: { id: '1' }, b: { id: '1' } }, {}],
+      ['notify', { id: '1' }, { optional: true }],
+      [],
+      [],
+      [],
+      [],
+      [],
+    ]);
+  });
+
   async function trackUnhandledRejections<T>(
     work: () => Promise<T>,
   ): Promise<{ result: T; unhandled: unknown[] }> {

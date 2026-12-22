@@ -28,6 +28,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
     lastPage: 'Последняя страница',
   },
   formFeedback: {
+    required: 'Заполните это поле.',
+    invalidValue: 'Проверьте это значение.',
     field: 'Это значение не принято. Проверьте его и повторите попытку.',
     invalid: 'Проверьте выделенные поля и повторите попытку.',
     failed:

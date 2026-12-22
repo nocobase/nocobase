@@ -35,6 +35,8 @@ const esES: LocaleResource<typeof enUS> = {
     view: 'Vista',
   },
   formFeedback: {
+    required: 'Rellene este campo.',
+    invalidValue: 'Compruebe este valor.',
     denied:
       'No puede enviar este formulario con su acceso actual. Se han conservado sus datos.',
     failed:
@@ -353,6 +355,8 @@ const esES: LocaleResource<typeof enUS> = {
       invalidParams: 'Esta condición está incompleta o no es válida.',
       previewFailed:
         'No se pudo previsualizar a los usuarios. Inténtelo de nuevo.',
+      previewForbidden:
+        'Para previsualizar los usuarios se necesita permiso para ver usuarios.',
     },
   },
   accept: {

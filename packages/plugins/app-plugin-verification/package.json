@@ -18,6 +18,10 @@
       "en-US": "Require users to verify their identity again before sensitive operations.",
       "zh-CN": "在用户执行敏感操作前进行二次验证。"
     },
+    "appConfig": {
+      "namespace": "verification",
+      "configFile": "server/config/verification.ts"
+    },
     "ejectable": {
       "server": {
         "verificationSendCode": "server/routes/codes/send.ts",
@@ -52,6 +56,7 @@
     "server",
     "shared",
     "dist",
+    "templates",
     "README.md",
     "skills",
     "!dist/client/**/*.js",
@@ -81,7 +86,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.type-tests.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.type-tests.json && tsc -p tsconfig.templates.json",
     "test": "vitest run",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",

@@ -46,9 +46,8 @@ const agentsListConversationShares: AppApiRouteContribution<AppPluginApplication
       conversationParam,
       async (c) => {
         c.header('Cache-Control', 'private, no-store');
-        return c.json({
-          data: await conversations.shares.list(me(c), conversationId(c)),
-        });
+        const data = await conversations.shares.list(me(c), conversationId(c));
+        return c.json({ data, meta: { total: data.length } });
       },
     );
   });

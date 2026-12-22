@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { detectTarBackend, resetTarBackendForTests } from '@nocobase/tar';
+import pg from 'pg';
+import { postgresEngine } from '../src/postgres.js';
 import Sqlite from 'better-sqlite3';
 import { create, Header } from 'tar';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -601,4 +603,34 @@ describe('SQLite application backup', () => {
       watcher.close();
     }
   });
+});
+
+it('preserves the original WAL error when the transaction has aborted', async () => {
+  const failure = Object.assign(new Error('WAL unavailable'), {
+    code: 'XX000',
+  });
+  const query = vi.fn(async (sql: string) => {
+    if (sql.includes('pg_current_wal_lsn')) throw failure;
+    if (sql.startsWith('RELEASE'))
+      throw Object.assign(new Error('aborted'), { code: '25P02' });
+    return { rows: [{ snapshot: 'test', time: new Date() }] };
+  });
+  const spy = vi.spyOn(pg, 'Client').mockImplementation(
+    class {
+      connect = vi.fn();
+      end = vi.fn();
+      query = query;
+    } as never,
+  );
+  try {
+    await expect(
+      postgresEngine.export(
+        { dialect: 'postgres', database: 'db', username: 'user' },
+        'backup',
+        { directory: '.', tools: {}, online: true },
+      ),
+    ).rejects.toBe(failure);
+  } finally {
+    spy.mockRestore();
+  }
 });

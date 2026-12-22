@@ -1168,6 +1168,69 @@ describe('scoped configuration variants', () => {
     );
   });
 
+  it('runs without a broken entry of an isolated group, and refuses to break another', async () => {
+    const setup = async (isolated: boolean) => {
+      const config = await createConfig(
+        {
+          delivery: defineAppConfig({
+            defaults: {},
+            variants,
+            dynamicEntries: {
+              'providers.*': { ...dynamicEntries['providers.*'], isolated },
+            },
+            writable: ['providers.*.type', 'title'],
+            fields: { title: { type: 'string' } },
+          }),
+        },
+        { delivery: { providers: { a: { type: 'beta', token: 42 } } } },
+      );
+      config.registerConfigVariants([alpha, beta]);
+      return config;
+    };
+    let snapshot = {
+      revision: '1',
+      entries: {} as Record<string, string>,
+    };
+    const store = {
+      name: 'memory',
+      shared: false,
+      read: async () => snapshot,
+      write: async (
+        changes: readonly { op: string; path: string; value?: unknown }[],
+      ) => {
+        const entries = { ...snapshot.entries };
+        for (const { path, value } of changes) entries[path] = value as string;
+        snapshot = { revision: `${snapshot.revision}1`, entries };
+        return snapshot;
+      },
+    };
+    await expect((await setup(false)).attachStore(store)).rejects.toThrow(
+      AppConfigInvalidError,
+    );
+
+    const config = await setup(true);
+    // A check still fails on it.
+    expect(await config.validate()).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        path: 'delivery.providers.a.token',
+      }),
+    );
+    await config.attachStore(store);
+    expect(config.status()).toMatchObject({
+      errors: [],
+      warnings: [{ path: 'delivery.providers.a.token' }],
+    });
+    const update = (path: string, value: string | { type: string }) =>
+      config.update([{ op: 'set', path, value }], {
+        expectedRevision: config.revisions().store,
+      });
+    await update('delivery.title', 'changed');
+    await expect(
+      update('delivery.providers.b', { type: 'alpha' }),
+    ).rejects.toThrow(AppConfigInvalidError);
+    await expect(config.reload()).resolves.toBeDefined();
+  });
   it('skips absent sections and rejects unknown groups, discriminator overrides and conflicting declarations', async () => {
     const config = await createConfig({ delivery });
     config.registerConfigVariants([

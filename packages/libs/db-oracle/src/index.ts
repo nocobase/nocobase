@@ -199,13 +199,15 @@ export const oracleDriver: DatabaseDriverDefinition<
           query[boolean === 'or' ? 'orWhereNotNull' : 'whereNotNull'](name);
           return { handled: true };
         }
+        const fold = (sql: string) =>
+          node.mode === 'insensitive' ? `lower(${sql})` : sql;
         if (
           field?.type === 'text' &&
           typeof node.value === 'string' &&
           (node.operator === '$eq' || node.operator === '$ne')
         ) {
           query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
-            `dbms_lob.compare(??, to_clob(?)) ${node.operator === '$eq' ? '=' : '<>'} 0`,
+            `dbms_lob.compare(${fold('??')}, ${fold('to_clob(?)')}) ${node.operator === '$eq' ? '=' : '<>'} 0`,
             [name, node.value],
           );
           return { handled: true };
@@ -217,7 +219,7 @@ export const oracleDriver: DatabaseDriverDefinition<
         ) {
           const expression =
             field.type === 'char'
-              ? `rtrim(??) ${node.operator === '$eq' ? '=' : '<>'} rtrim(?)`
+              ? `${fold('rtrim(??)')} ${node.operator === '$eq' ? '=' : '<>'} ${fold('rtrim(?)')}`
               : `utl_raw.cast_to_raw(??) ${node.operator === '$eq' ? '=' : '<>'} utl_raw.cast_to_raw(?)`;
           query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](expression, [
             name,

@@ -7,10 +7,16 @@ import {
 } from '@nocobase/app-server/router';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import { Hono, type Context } from 'hono';
-import { getRequestTranslator } from '@nocobase/i18n/server';
+import {
+  ApiError,
+  apiErrorHandler,
+  getRequestId,
+} from '@nocobase/app-server/router';
+import { loggingToken } from '@nocobase/app-server/logging';
+import { localized } from '../route-kit.js';
 
 import {
-  type MailConfig,
+  resolveMailConfig,
   resolveMailOAuthCallbackPath,
   resolveMailOAuthCallbackUrl,
   resolveMailOAuthOrigin,
@@ -30,9 +36,9 @@ import { mailServiceToken } from '../tokens.js';
  */
 export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplication> =
   defineRootRoutes(({ config, container, publicBasePath }) => {
-    const router = new Hono();
+    const router = new Hono().onError(apiErrorHandler);
     const mail = container.resolve(mailServiceToken);
-    const mailConfig = config.get<MailConfig>('mail')!;
+    const mailConfig = resolveMailConfig(config.get('mail'));
     const callbackPath = resolveMailOAuthCallbackPath(
       mailConfig.oauthCallbackUrl,
       publicBasePath,
@@ -41,19 +47,13 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
     router.get(callbackPath, async (context) => {
       const state = context.req.query('state');
       if (!state) {
-        const t = getRequestTranslator(context, '@nocobase/app-plugin-mail');
-        return context.json(
-          {
-            error: {
-              code: 'MAIL_AUTHORIZATION_STATE_REQUIRED',
-              ns: '@nocobase/app-plugin-mail',
-              key: 'errors.authorizationStateRequired',
-              params: {},
-              message: t('errors.authorizationStateRequired'),
-            },
-          },
-          400,
-        );
+        throw new ApiError({
+          status: 'INVALID_ARGUMENT',
+          domain: 'mail',
+          reason: 'MAIL_AUTHORIZATION_STATE_REQUIRED',
+          message: 'Mail authorization state is required.',
+          ...localized(context, 'errors.authorizationStateRequired'),
+        });
       }
       const requestOrigin = new URL(context.req.url).origin;
       const origin = resolveMailOAuthOrigin(
@@ -64,17 +64,20 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
       // The binding is single-use whatever the outcome.
       clearMailOAuthBrowserBindingCookie(context, state, {
         callbackUrl: resolveMailOAuthCallbackUrl(
-          config.get<MailConfig>('mail')!.oauthCallbackUrl,
+          resolveMailConfig(config.get('mail')).oauthCallbackUrl,
           origin,
           publicBasePath,
         ),
         secure: isHttpsOrigin(origin),
       });
+      let stage = 'browserBinding';
       try {
         if (!browserBinding) {
           throw new Error('Mail authorization browser binding is missing.');
         }
+        stage = 'session';
         const sessionUserId = await signedInUserId(container, context);
+        stage = 'authorization';
         const account = await mail.completeAuthorization({
           state,
           browserBinding,
@@ -85,7 +88,7 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
         });
         return context.redirect(
           resolveMailOAuthReturnUrl(
-            config.get<MailConfig>('mail')!.oauthReturnUrl,
+            resolveMailConfig(config.get('mail')).oauthReturnUrl,
             requestOrigin,
             publicBasePath,
             'success',
@@ -93,9 +96,18 @@ export const mailOAuthCallbackRoutes: AppRootRouteContribution<AppPluginApplicat
           ),
         );
       } catch {
+        // Provider errors can include the authorization code and credentials.
+        if (container.has(loggingToken))
+          container
+            .resolve(loggingToken)
+            .getLogger('mail')
+            .warn(
+              { stage, requestId: getRequestId(context) },
+              'Mail authorization callback failed.',
+            );
         return context.redirect(
           resolveMailOAuthReturnUrl(
-            config.get<MailConfig>('mail')!.oauthReturnUrl,
+            resolveMailConfig(config.get('mail')).oauthReturnUrl,
             requestOrigin,
             publicBasePath,
             'failure',

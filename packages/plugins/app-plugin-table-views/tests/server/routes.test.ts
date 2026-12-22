@@ -327,3 +327,20 @@ test('lists the two operations in the permission workspace', async ({
     }),
   ]);
 });
+
+test('reports oversized settings and defaults as API errors', async ({
+  app,
+  testApp,
+}) => {
+  const { publisher } = await people(app, testApp);
+  for (const path of ['/tableViewSettings', '/tableViewDefaults']) {
+    const response = await publisher.fetch(
+      path,
+      write({ table, value: 'x'.repeat(65536) }),
+    );
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({
+      error: { reason: 'BODY_TOO_LARGE' },
+    });
+  }
+});

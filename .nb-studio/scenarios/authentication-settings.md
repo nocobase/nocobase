@@ -173,6 +173,21 @@ function: Authentication settings
     "title": "A member sees and ends only their own sessions",
     "expected": "Account and security lists only the signed-in member's own sessions and devices. Ending one of them signs that session out on its next request, while sessions of other members stay signed in; no other member's sessions are listed or can be ended from this page.",
     "permission": true
+  },
+  {
+    "key": "authentication-settings.authenticator-hot-switch",
+    "title": "An administrator turns an authenticator off and on again in the application's configuration",
+    "expected": "With auth.authenticators.device.enabled saved as false, asking for a device code is refused without a restart, on every running instance, and Device authorization is no longer On; restoring the value brings it back. Signed-in sessions, password sign-in and API keys keep working throughout."
+  },
+  {
+    "key": "authentication-settings.authenticator-broken-entry",
+    "title": "An application starts with one broken authenticator among working ones",
+    "expected": "The application starts, the log names the broken authenticator and what is wrong without showing its secret, and every other way to sign in works. config check reports the entry as an error."
+  },
+  {
+    "key": "authentication-settings.authenticator-code-first",
+    "title": "A developer configures the same sign-in method in code and as an authenticator",
+    "expected": "The plugin or provider in server/config/auth.ts is the one in use, it stays on when the authenticator is turned off, and the other authenticators are unaffected."
   }
 ]
 ```

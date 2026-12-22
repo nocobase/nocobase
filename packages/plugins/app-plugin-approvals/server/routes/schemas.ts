@@ -897,6 +897,14 @@ export const ApprovalFunctionSchema: z.ZodType<
 > = z.object({
   name: z.string().meta({ description: 'Unique, namespaced function name.' }),
   title: z.string().meta({ description: 'Function title or translation key.' }),
+  delivery: z
+    .enum(['sync', 'async', 'both'])
+    .optional()
+    .meta({ description: 'Allowed function delivery modes.' }),
+  timeoutMs: z
+    .number()
+    .optional()
+    .meta({ description: 'Time limit per invocation in milliseconds.' }),
   readOnly: z
     .boolean()
     .meta({ description: 'Whether blocking hooks may call this function.' }),

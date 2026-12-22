@@ -28,6 +28,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
     lastPage: 'Đến trang cuối',
   },
   formFeedback: {
+    required: 'Hãy điền vào trường này.',
+    invalidValue: 'Hãy kiểm tra giá trị này.',
     field: 'Giá trị này không được chấp nhận. Hãy kiểm tra và thử lại.',
     invalid: 'Hãy kiểm tra các trường được đánh dấu rồi thử lại.',
     failed: 'Không lưu được. Nội dung bạn nhập vẫn được giữ. Hãy thử lại.',

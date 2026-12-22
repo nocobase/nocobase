@@ -13,6 +13,7 @@ import {
   type ConfigIssue,
   type AppIdentityConfig,
 } from '../config/index.js';
+import { toleratedIssues } from '../config/validation.js';
 
 import type { AppPaths } from '../config/index.js';
 import {
@@ -563,10 +564,11 @@ export class Application<
   private async validateConfig(): Promise<readonly ConfigIssue[]> {
     // With a store, only settings the store cannot change are checked here. Attaching the store after the database
     // starts validates the complete configuration, stored values included, and reports its warnings.
-    const issues =
+    const issues = toleratedIssues(
       (await this.config.validate?.({
         storeIndependent: 'attachStore' in this.config,
-      })) ?? [];
+      })) ?? [],
+    );
     if (issues.some((issue) => issue.level === 'error')) {
       throw new AppConfigInvalidError(issues);
     }

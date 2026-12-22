@@ -122,6 +122,11 @@ export interface AuthOptions extends Omit<BetterAuthOptions, 'database'> {
   email?: AuthEmailConfig;
   passwordReset?: PasswordResetConfig;
   passwordResetServices?: PasswordResetServices;
+  /**
+   * Whether signing in with a username is on when `plugins` holds no `username()`. On unless this is `false`, as when
+   * the configuration turns the `username` authenticator off.
+   */
+  defaultUsername?: boolean;
 }
 
 export interface CreateAuthenticationOptions extends Omit<
@@ -321,7 +326,18 @@ export class Auth {
    */
   reconfigure(options: Omit<AuthOptions, 'connection'>): void {
     const previous = [this.resetPolicy, this.verificationMail];
-    this.configure({ ...options, connection: this.connection });
+    const running = {
+      options: this.options,
+      resetPolicy: this.resetPolicy,
+      verificationMail: this.verificationMail,
+    };
+    try {
+      this.configure({ ...options, connection: this.connection });
+    } catch (error) {
+      // Options Better Auth refuses must not leave the instance half changed: it keeps serving with the previous ones.
+      Object.assign(this, running);
+      throw error;
+    }
     for (const replaced of previous) if (replaced) this.retire(replaced);
   }
 
@@ -344,6 +360,7 @@ export class Auth {
       email,
       passwordReset,
       passwordResetServices,
+      defaultUsername: _defaultUsername,
       ...config
     } = options;
     if (!config.secret?.trim() && !config.secrets?.length) {
@@ -391,17 +408,37 @@ export class Auth {
   private createBetterAuth(
     config: Omit<
       AuthOptions,
-      'connection' | 'email' | 'passwordReset' | 'passwordResetServices'
+      | 'connection'
+      | 'email'
+      | 'passwordReset'
+      | 'passwordResetServices'
+      | 'defaultUsername'
     >,
     connection: DatabaseConnection,
   ) {
     // The services `configure()` selected for this build, so a reset reaches the realtime connections it should end.
     const resetServices = this.options.passwordResetServices ?? {};
-    const plugins = (config.plugins ?? []).some(
+    const configuresUsername = (config.plugins ?? []).some(
       (plugin) => Reflect.get(plugin, 'id') === 'username',
-    )
-      ? config.plugins
-      : [username({ displayUsername: false }), ...(config.plugins ?? [])];
+    );
+    const hasUsername =
+      configuresUsername || this.options.defaultUsername !== false;
+    const plugins =
+      configuresUsername || !hasUsername
+        ? config.plugins
+        : [username({ displayUsername: false }), ...(config.plugins ?? [])];
+    // The `username()` plugin declares this field. Without the plugin nobody signs in with a username, but people keep
+    // theirs, and administrators still see and edit them. Typed as nothing, so the instance's own types stay the same.
+    const keptUsername: Record<never, never> = hasUsername
+      ? {}
+      : {
+          username: {
+            type: 'string',
+            required: false,
+            unique: true,
+            input: false,
+          },
+        };
     const configuredSessionCreate = config.databaseHooks?.session?.create;
     const configuredAccountCreate = config.databaseHooks?.account?.create;
     const configuredAccountUpdate = config.databaseHooks?.account?.update;
@@ -544,6 +581,7 @@ export class Auth {
       user: {
         ...config.user,
         additionalFields: {
+          ...keptUsername,
           ...config.user?.additionalFields,
           deletedAt: { type: 'date', required: false, input: false },
           deletedBy: { type: 'string', required: false, input: false },

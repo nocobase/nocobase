@@ -35,6 +35,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     view: 'Visualizar',
   },
   formFeedback: {
+    required: 'Preencha este campo.',
+    invalidValue: 'Confira este valor.',
     denied:
       'Você não pode enviar este formulário com seu acesso atual. Seus dados foram mantidos.',
     failed:
@@ -352,6 +354,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       invalidParams: 'Esta condição está incompleta ou é inválida.',
       previewFailed:
         'Não foi possível visualizar os usuários. Tente novamente.',
+      previewForbidden:
+        'Para visualizar os usuários é preciso ter permissão para ver usuários.',
     },
   },
   accept: {

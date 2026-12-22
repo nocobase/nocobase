@@ -467,7 +467,13 @@ export function FeedbackForm({
           feedback.invalid(
             invalid.map((control) => ({
               field: control.dataset.fieldPath ?? control.name,
-              message: control.validationMessage,
+              message: control.validity.valueMissing
+                ? t('formFeedback.required', {
+                    defaultValue: 'Fill in this field.',
+                  })
+                : t('formFeedback.invalidValue', {
+                    defaultValue: 'Check this value.',
+                  }),
             })),
             current,
           );

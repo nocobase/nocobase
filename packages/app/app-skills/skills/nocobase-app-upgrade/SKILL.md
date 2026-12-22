@@ -152,6 +152,8 @@ When the target adds standard form feedback, follow [form feedback source upgrad
 
 When BASE → TARGET changes authorization, read [Authorization upgrades](references/authorization-upgrade.md) **before starting TARGET or applying migrations**. Plan the outage and backup, reconcile custom grants, split endpoints and overrides, then verify key removals and run both contract checks.
 
+When BASE → TARGET moves the sign-in methods of `server/config/auth.ts` into `authenticators`, read [sign-in methods as configuration](references/authenticators-upgrade.md). Both former `config/auth.ts` files keep working, so the source migration is optional; decide it with the project, and keep every provider id so linked accounts still sign in.
+
 When the template introduces or changes the System settings structure (one settings entry, a home page of cards, tabs inside a module), follow [System settings navigation upgrades](references/settings-navigation-upgrade.md). Merge the navigation transform, routing, settings pages and locales, and move existing administration pages into categories without changing their names, paths or authorization; updating dependencies alone keeps the old navigation. When TARGET takes User management from `@nocobase/app-plugin-users`, remove or convert the application's copy of the Users pages as [its section](references/settings-navigation-upgrade.md#user-management-from-the-users-plugin) describes.
 
 When the template changes list-return behavior, read [list navigation upgrades](references/list-navigation-upgrade.md). Merge the routing context, breadcrumb and back-link sources together, and examine application-owned detail links and forms; updating dependencies alone does not update these copied sources.

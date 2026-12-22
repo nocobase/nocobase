@@ -22,7 +22,6 @@ describe('@nocobase/app-plugin-mail Skill', () => {
         readonly appConfig?: {
           readonly namespace?: string;
           readonly configFile?: string;
-          readonly environmentVariables?: readonly string[];
         };
       };
     };
@@ -33,11 +32,11 @@ describe('@nocobase/app-plugin-mail Skill', () => {
     expect(manifest.exports).toHaveProperty('./client/components');
     expect(manifest.exports).not.toHaveProperty('./client/plugin');
     expect(manifest.exports).not.toHaveProperty('./client/routes');
-    expect(manifest.nocobase?.appConfig).toMatchObject({
+    expect(manifest.nocobase?.appConfig).toEqual({
       namespace: 'mail',
       configFile: 'server/config/mail.ts',
-      environmentVariables: expect.arrayContaining(['MAIL_OAUTH_RETURN_URL']),
     });
+    expect(manifest.files).toContain('templates');
     expect(skillSource).toMatch(/^---\nname: nocobase-app-plugin-mail\n/u);
   });
 

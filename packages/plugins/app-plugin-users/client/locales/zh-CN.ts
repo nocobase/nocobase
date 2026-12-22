@@ -33,6 +33,8 @@ const zhCN: UsersResource = {
     view: '视图',
   },
   formFeedback: {
+    required: '请填写此字段。',
+    invalidValue: '请检查此值。',
     denied: '当前权限无法提交此表单。已保留您的输入。',
     failed: '保存失败，已保留您的输入，请重试。',
     field: '此字段的值未通过校验，请检查并修改后重试。',
@@ -314,6 +316,7 @@ const zhCN: UsersResource = {
         '此条件引用的内容已不存在，例如角色已被删除。请修改或删除此条件。',
       invalidParams: '此条件不完整或无效。',
       previewFailed: '无法预览用户，请重试。',
+      previewForbidden: '预览用户需要查看用户的权限。',
     },
   },
   accept: {

@@ -69,30 +69,25 @@ Better Auth's [API Key plugin](https://www.better-auth.com/docs/plugins/api-key)
 // server/plugins.ts — migrations for the apikey table
 import apiKeys from '@nocobase/app-plugin-api-keys/server';
 
-// server/config/auth.ts — the Better Auth plugin itself
-import { apiKey } from '@nocobase/app-plugin-api-keys/server';
-
-export default defineAppConfig((_runtime) => ({
-  plugins: [username({ displayUsername: false }), apiKey()],
-}));
+// server/config/auth.ts — turns API keys on
+export default defineAuthConfig({
+  defaults: {
+    authenticators: { 'api-key': { type: 'api-key', enabled: true } },
+  },
+});
 ```
 
 ```ts
-// client/plugins.ts — registers Personal API keys and System settings › API keys pages
+// client/plugins.ts — registers Personal API keys and System settings › API keys pages, and authClient.apiKey.*
 import apiKeys from '@nocobase/app-plugin-api-keys/client';
 apiKeys();
-
-// client/config/auth.ts — so authClient.apiKey.* reaches the endpoints
-import { apiKeyClient } from '@nocobase/app-plugin-api-keys/client';
-
-export default defineAppConfig((_runtime) => ({
-  plugins: [usernameClient({ displayUsername: false }), apiKeyClient()],
-}));
 ```
 
 Then run `pnpm nocobase db apply`.
 
-Registering the server plugin without `apiKey()` creates the table and mounts no endpoints; registering `apiKey()` without the server plugin mounts endpoints against a table that does not exist.
+`auth.authenticators.api-key` can be changed without a restart; with `enabled: false` no key authenticates and the endpoints are gone, while the keys themselves are kept. Registering the server plugin without the authenticator creates the table and mounts no endpoints.
+
+To pass options, add `apiKey(options)` from `@nocobase/app-plugin-api-keys/server` to `plugins` in `server/config/auth.ts` instead. It wins over the authenticator, and applications that already do so need no change. `apiKeyClient()` in `client/config/auth.ts` is no longer needed but still accepted.
 
 ## The four defaults
 

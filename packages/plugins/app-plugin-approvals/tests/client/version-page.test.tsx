@@ -7,10 +7,15 @@ import {
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import {
+  UserScopeTypeRegistry,
+  userScopeTypesToken,
+} from '@nocobase/app-plugin-users/client';
+import {
   answerApi,
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
+import type { ServiceContainer } from '@nocobase/service-provider';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
@@ -274,6 +279,7 @@ async function open(
   server: Server,
   element?: ReactElement,
   locale?: string,
+  register?: (app: { container: ServiceContainer }) => void,
 ) {
   return renderWithApp(
     element ?? (
@@ -305,6 +311,7 @@ async function open(
           retry: () => {},
           close: () => {},
         }));
+        register?.(app);
       },
     },
   );
@@ -498,6 +505,56 @@ describe('community version page', () => {
       within(after.lead).getByRole('switch', { name: /Adding signers/ }),
     ).toBeChecked();
     expect(within(after.lead).getByText('Then back to me')).toBeVisible();
+  });
+
+  it('names a condition type another plugin registers by its title, on the diagram, in the step’s details and in the node list', async () => {
+    const leaders = {
+      ...flow,
+      nodes: flow.nodes.map((node) =>
+        node.key === 'gm'
+          ? { ...node, assignee: [{ type: 'team.leaders', params: {} }] }
+          : node,
+      ),
+    };
+    const found = detail(V1, { nodes: { lead: { users: [ALICE] } } });
+    const server: Server = {
+      flows: ['view'],
+      calls: [],
+      details: {
+        1: {
+          ...found,
+          files: { ...found.files, 'flow.json': JSON.stringify(leaders) },
+        },
+      },
+    };
+    await open(
+      '/settings/approvals/flows/trip/1/flow',
+      server,
+      undefined,
+      undefined,
+      (app) => {
+        const types = new UserScopeTypeRegistry();
+        types.add({
+          key: 'team.leaders',
+          title: 'Team leaders',
+          defaultParams: () => ({}),
+          Editor: () => null,
+        });
+        app.container.singleton(userScopeTypesToken, () => types);
+      },
+    );
+    const diagram = await screen.findByRole('region', { name: 'Flow diagram' });
+    expect(within(diagram).getByText('Team leaders')).toBeVisible();
+    expect(within(diagram).queryByText(/team\.leaders/)).toBeNull();
+    fireEvent.click(within(diagram).getByText('General manager'));
+    const gm = await screen.findByRole('complementary', {
+      name: 'General manager',
+    });
+    expect(within(gm).getByText('Team leaders')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: 'Node list' }));
+    const list = await screen.findByRole('region', { name: 'Flow' });
+    await within(list).findByRole('button', { name: /General manager/ });
+    expect(within(list).queryByText(/team\.leaders/)).toBeNull();
   });
 
   it('lists the nodes with the ones inside branches', async () => {

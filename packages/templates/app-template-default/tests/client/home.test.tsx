@@ -14,7 +14,7 @@ import {
 } from '@nocobase/app-client/plugins';
 import foundation from '@nocobase/app-plugin-foundation/client';
 import { renderWithApp } from '@nocobase/app-testing/client';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Bell } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -27,6 +27,7 @@ import HomePage from '../../client/pages/home/index.js';
 import {
   CAPABILITIES,
   type Capability,
+  type CapabilityCopy,
 } from '../../client/pages/home/capabilities.js';
 import {
   capabilityTargets,
@@ -89,6 +90,11 @@ function notEnabledLabel(title: string): string {
   return enUS.home.notEnabledLabel.replace('{{title}}', title);
 }
 
+/** The command the enable dialog offers for a card's plugin, which goes by its short name. */
+function registerCommand({ packageName }: Capability): string {
+  return `pnpm nocobase plugin register ${packageName!.replace('@nocobase/app-plugin-', '')}`;
+}
+
 /** A message by its key, nested or written flat with dots. */
 function message(messages: unknown, key: string): unknown {
   const flat = (messages as Record<string, unknown>)[key];
@@ -122,6 +128,32 @@ const { routes: registered } = resolveAppClientContributions([
   })),
 ]);
 const routes = withSettingsShell(registered);
+
+// What the application itself installs and enables decides which cards lead to a page and which offer to enable their
+// plugin, so these tests hold before and after `pnpm nocobase plugin register`.
+const declaredPackages = {
+  ...packageMetadata.dependencies,
+  ...packageMetadata.devDependencies,
+};
+const enabledPackages = new Set(
+  clientPlugins.plugins.map(({ packageName }) => packageName),
+);
+/** The cards of the plugins the application has installed, enabled or not. */
+const installed = CAPABILITIES.filter(
+  ({ packageName }) =>
+    packageName !== undefined && Object.hasOwn(declaredPackages, packageName),
+);
+/** The cards of the plugins the application has installed without enabling them. */
+const preinstalled = installed.filter(
+  ({ packageName }) => !enabledPackages.has(packageName!),
+);
+
+function englishCopy({ id, copy }: Capability): CapabilityCopy {
+  return (
+    copy?.['en-US'] ??
+    (enUS.home.capabilities as Record<string, CapabilityCopy>)[id]!
+  );
+}
 
 function Shell({ children }: { children: ReactNode }) {
   const { denied, loading } = useRouteNavigation(routes);
@@ -260,99 +292,136 @@ describe('home page capabilities', () => {
       }),
     ).toBeNull();
     expect(within(list).queryByText(enUS.home.notEnabled)).toBeNull();
-    expect(within(list).queryByText(capabilities.knowledge.title)).toBeNull();
+    for (const capability of preinstalled)
+      expect(
+        within(list).queryByText(englishCopy(capability).title),
+      ).toBeNull();
     expect(screen.getByText(enUS.home.capabilitiesDescription)).toBeVisible();
     expect(requests).not.toContainEqual(expect.stringMatching(PLUGIN_LIST));
   });
 
-  it('shows the preinstalled plugins in their place in the list, marked as not enabled', async () => {
+  it('leads to the page of every enabled plugin and marks the preinstalled ones as not enabled, in catalog order', async () => {
     await renderHome();
 
     const list = await findCapabilities();
-    const { capabilities } = enUS.home;
-    const knowledge = await within(list).findByRole('button', {
-      name: notEnabledLabel(capabilities.knowledge.title),
-    });
-    expect(knowledge).toHaveAccessibleDescription(
-      capabilities.knowledge.description,
+    const paths = new Map(
+      capabilityTargets(CAPABILITIES, routes, new Set()).map(
+        ({ capability, path }) => [capability, `/main${path}`],
+      ),
     );
-    expect(within(knowledge).getByText(enUS.home.notEnabled)).toBeVisible();
-    for (const id of ['mail', 'approvals'] as const)
+    // Every enabled plugin with a card has a page to lead to; none may drop out of the list below unnoticed.
+    expect(installed.filter((capability) => !paths.has(capability))).toEqual(
+      preinstalled,
+    );
+    const expected = CAPABILITIES.flatMap((capability) => {
+      const { title } = englishCopy(capability);
+      const href = paths.get(capability);
+      if (href) return [{ title, href, button: undefined }];
+      return preinstalled.includes(capability)
+        ? [{ title, href: undefined, button: notEnabledLabel(title) }]
+        : [];
+    });
+    // The preinstalled plugins join the list once the application's plugins have been read.
+    await waitFor(() =>
       expect(
-        within(list).getByRole('button', {
-          name: notEnabledLabel(capabilities[id].title),
+        within(list)
+          .getAllByRole('listitem')
+          .map((item) => ({
+            title: item.querySelector('[data-slot="card-title"]')?.textContent,
+            href:
+              within(item).queryByRole('link')?.getAttribute('href') ??
+              undefined,
+            button:
+              within(item).queryByRole('button')?.getAttribute('aria-label') ??
+              undefined,
+          })),
+      ).toEqual(expected),
+    );
+
+    for (const capability of preinstalled) {
+      const { title, description } = englishCopy(capability);
+      const card = within(list).getByRole('button', {
+        name: notEnabledLabel(title),
+      });
+      expect(card).toHaveAccessibleDescription(description);
+      expect(within(card).getByText(enUS.home.notEnabled)).toBeVisible();
+    }
+    expect(within(list).queryAllByText(enUS.home.notEnabled)).toHaveLength(
+      preinstalled.length,
+    );
+    expect(
+      screen.getByText(
+        preinstalled.length
+          ? enUS.home.capabilitiesDescriptionWithNotEnabled
+          : enUS.home.capabilitiesDescription,
+      ),
+    ).toBeVisible();
+  });
+
+  // An application that has enabled every plugin with a card has no such dialog to open.
+  it.skipIf(!preinstalled.length)(
+    'opens the command that enables each preinstalled plugin',
+    async () => {
+      await renderHome();
+      const user = userEvent.setup();
+
+      const list = await findCapabilities();
+      for (const capability of preinstalled) {
+        await user.click(
+          await within(list).findByRole('button', {
+            name: notEnabledLabel(englishCopy(capability).title),
+          }),
+        );
+
+        const dialog = await screen.findByRole('dialog');
+        expect(
+          within(dialog).getByText(registerCommand(capability)),
+        ).toBeVisible();
+        expect(
+          within(dialog).queryByText(foundationEnUS.page.deployed),
+        ).toBeNull();
+
+        await user.keyboard('{Escape}');
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      }
+    },
+  );
+
+  it.skipIf(!preinstalled.length)(
+    'says a deployment enables a plugin in its source project',
+    async () => {
+      await renderHome({
+        // A deployment lists the plugins its build recorded; the test application runs from source.
+        afterResponse: async (request, response) => {
+          if (!new URL(request.url).pathname.endsWith(PLUGIN_LIST)) return;
+          const body = (await response.json()) as {
+            meta: Record<string, unknown>;
+          };
+          return Response.json({
+            ...body,
+            meta: { ...body.meta, deployed: true },
+          });
+        },
+      });
+      const user = userEvent.setup();
+
+      const capability = preinstalled[0]!;
+      const list = await findCapabilities();
+      await user.click(
+        await within(list).findByRole('button', {
+          name: notEnabledLabel(englishCopy(capability).title),
         }),
-      ).toBeVisible();
-    // The catalog's order: the mailboxes after the notifications, and the knowledge base, which has no System settings
-    // entry, after every other card but the commercial ones.
-    const titles = within(list)
-      .getAllByRole('listitem')
-      .map(
-        (item) => item.querySelector('[data-slot="card-title"]')?.textContent,
       );
-    expect(titles[0]).toBe(capabilities.users.title);
-    expect(titles.slice(-3)).toEqual([
-      capabilities.appearance.title,
-      capabilities.knowledge.title,
-      'Escalations',
-    ]);
-    expect(titles.indexOf(capabilities.mail.title)).toBe(
-      titles.indexOf(capabilities.notification.title) + 1,
-    );
-    expect(
-      screen.getByText(enUS.home.capabilitiesDescriptionWithNotEnabled),
-    ).toBeVisible();
-  });
 
-  it('opens the command that enables a preinstalled plugin', async () => {
-    await renderHome();
-    const user = userEvent.setup();
-
-    const list = await findCapabilities();
-    await user.click(
-      await within(list).findByRole('button', {
-        name: notEnabledLabel(enUS.home.capabilities.mail.title),
-      }),
-    );
-
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByText('pnpm nocobase plugin register mail'),
-    ).toBeVisible();
-    expect(within(dialog).queryByText(foundationEnUS.page.deployed)).toBeNull();
-  });
-
-  it('says a deployment enables a plugin in its source project', async () => {
-    await renderHome({
-      // A deployment lists the plugins its build recorded; the test application runs from source.
-      afterResponse: async (request, response) => {
-        if (!new URL(request.url).pathname.endsWith(PLUGIN_LIST)) return;
-        const body = (await response.json()) as {
-          meta: Record<string, unknown>;
-        };
-        return Response.json({
-          ...body,
-          meta: { ...body.meta, deployed: true },
-        });
-      },
-    });
-    const user = userEvent.setup();
-
-    const list = await findCapabilities();
-    await user.click(
-      await within(list).findByRole('button', {
-        name: notEnabledLabel(enUS.home.capabilities.approvals.title),
-      }),
-    );
-
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByText('pnpm nocobase plugin register approvals'),
-    ).toBeVisible();
-    expect(
-      within(dialog).getByText(foundationEnUS.page.deployed),
-    ).toBeVisible();
-  });
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        within(dialog).getByText(registerCommand(capability)),
+      ).toBeVisible();
+      expect(
+        within(dialog).getByText(foundationEnUS.page.deployed),
+      ).toBeVisible();
+    },
+  );
 
   it('shows a commercial capability with its edition and its own copy', async () => {
     await renderHome();
@@ -407,7 +476,7 @@ describe('capability targets', () => {
   it('leaves out a capability whose plugin is not registered', () => {
     expect(
       capabilityTargets(
-        [capability(['@nocobase/app-plugin-knowledge:knowledge'])],
+        [capability(['@nocobase/app-plugin-unregistered:page'])],
         routes,
         new Set(),
       ),
@@ -419,13 +488,13 @@ describe('capability targets', () => {
       ...capability(['@nocobase/app-plugin-users:settingsUsers']),
       packageName: '@nocobase/app-plugin-users',
     };
-    const knowledge: Capability = {
-      ...capability(['@nocobase/app-plugin-knowledge:knowledge']),
-      packageName: '@nocobase/app-plugin-knowledge',
+    const unregistered: Capability = {
+      ...capability(['@nocobase/app-plugin-unregistered:page']),
+      packageName: '@nocobase/app-plugin-unregistered',
     };
 
-    expect(unregisteredCapabilities([users, knowledge], routes)).toEqual([
-      knowledge,
+    expect(unregisteredCapabilities([users, unregistered], routes)).toEqual([
+      unregistered,
     ]);
   });
 
@@ -444,25 +513,11 @@ describe('capability targets', () => {
 });
 
 describe('capability catalog', () => {
-  const declared = {
-    ...packageMetadata.dependencies,
-    ...packageMetadata.devDependencies,
-  };
-  const installed = CAPABILITIES.filter(
-    ({ packageName }) =>
-      packageName !== undefined && Object.hasOwn(declared, packageName),
-  );
-
   /** The application's plugins and the ones it has installed without enabling them, with their default options. */
   async function everyPlugin(): Promise<AppClientPluginRegistration[]> {
-    const registered = new Set(
-      clientPlugins.plugins.map(({ packageName }) => packageName),
-    );
     const plugins: AppClientPluginRegistration[] = [...clientPlugins.plugins];
     for (const packageName of new Set(
-      installed.flatMap(({ packageName }) =>
-        packageName && !registered.has(packageName) ? [packageName] : [],
-      ),
+      preinstalled.map(({ packageName }) => packageName!),
     )) {
       const entry = (await import(`${packageName}/client`)) as {
         default: AppClientPluginFactory;
@@ -495,9 +550,6 @@ describe('capability catalog', () => {
   it('leads every plugin capability to a page its plugin registers', async () => {
     const all = resolveRoutes(await everyPlugin());
 
-    expect(installed.map(({ id }) => id)).toEqual(
-      expect.arrayContaining(['knowledge', 'mail', 'approvals']),
-    );
     for (const capability of installed) {
       // The card leads first to a page of its own plugin.
       expect({
@@ -564,7 +616,8 @@ describe('capability catalog', () => {
       ...[...listed]
         .sort((left, right) => left.position - right.position)
         .map(({ id }) => id),
-      'knowledge',
+      // The one capability without a System settings entry, where the application has it installed.
+      ...cards.filter(({ id }) => id === 'knowledge').map(({ id }) => id),
     ]);
 
     const locales = new Map<string, AppClientPluginRegistration['locales']>([

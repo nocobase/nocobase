@@ -1,8 +1,16 @@
 import { createAuthClient } from 'better-auth/client';
 import type { usernameClient } from 'better-auth/client/plugins';
 
+import type { ClientAuthenticatorEntry } from './authenticators.js';
+
 export { createAuthClient };
-export type AuthConfig = import('better-auth').BetterAuthClientOptions;
+export type AuthConfig = import('better-auth').BetterAuthClientOptions & {
+  /**
+   * Browser-side options of the authenticator types plugins register, or `enabled: false` to leave one out. Usually
+   * empty: the server's `auth.authenticators` decides what people can sign in with. Never passed to Better Auth.
+   */
+  readonly authenticators?: Readonly<Record<string, ClientAuthenticatorEntry>>;
+};
 
 /**
  * The Better Auth client plugins an application registers, by plugin id.

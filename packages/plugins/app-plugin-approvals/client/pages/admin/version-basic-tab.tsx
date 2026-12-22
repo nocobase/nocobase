@@ -1,4 +1,4 @@
-import { useApprovalSlots } from '../../extensions/slots.js';
+import { useFlowDescribers } from '#hooks/use-flow-describers';
 /**
  * The basic tab of the community version page (ui.md 5.8–5.9): the same sections as the Approvals Pro designer, the
  * start entry, who can start and the approval display, with nothing to change.
@@ -53,7 +53,7 @@ function Initiators({
 }): ReactElement {
   const { t } = useApprovalFlowsTranslation();
   const api = useManagementApi();
-  const { flowDescribers } = useApprovalSlots();
+  const flowDescribers = useFlowDescribers();
   const start = flow?.start;
   const all = start?.allUsers === true;
   const count = useQuery({

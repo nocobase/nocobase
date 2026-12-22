@@ -32,6 +32,8 @@ const messages = {
     view: 'View',
   },
   formFeedback: {
+    required: 'Fill in this field.',
+    invalidValue: 'Check this value.',
     denied:
       'You cannot submit this form with your current access. Your input has been kept.',
     failed: 'Unable to save. Your input has been kept. Try again.',
@@ -341,6 +343,7 @@ const messages = {
         'Something this condition refers to no longer exists, such as a deleted role. Update or remove it.',
       invalidParams: 'This condition is incomplete or invalid.',
       previewFailed: 'The users could not be previewed. Try again.',
+      previewForbidden: 'Previewing users needs permission to view users.',
     },
   },
   accept: {

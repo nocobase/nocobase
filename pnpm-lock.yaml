@@ -2205,9 +2205,6 @@ importers:
       '@nocobase/service-provider':
         specifier: workspace:^
         version: link:../../libs/service-provider
-      '@sinclair/typebox':
-        specifier: 'catalog:'
-        version: 0.34.52
       hono:
         specifier: 'catalog:'
         version: 4.13.2

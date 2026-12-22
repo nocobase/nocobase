@@ -51,7 +51,6 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
-    "@sinclair/typebox": "catalog:",
     "hono": "catalog:",
     "zod": "catalog:"
   },

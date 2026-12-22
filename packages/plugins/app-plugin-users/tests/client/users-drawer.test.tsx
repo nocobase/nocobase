@@ -1,3 +1,4 @@
+import { FeedbackForm } from '../../client/components/feedback-form.js';
 import { renderSettingsClient as renderWithApp } from '../helpers/settings-client.js';
 import { answerApi } from '@nocobase/app-testing/client';
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
@@ -657,13 +658,14 @@ async function fillNewUser(
 ) {
   await user.type(await screen.findByRole('textbox', { name: 'Name' }), '张三');
   await user.type(screen.getByRole('textbox', { name: 'Username' }), username);
-  await user.type(
-    screen.getByRole('textbox', { name: 'Email' }),
-    'zhang@example.test',
-  );
-  await user.type(
+  fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), {
+    target: { value: 'zhang@example.test' },
+  });
+  fireEvent.change(
     screen.getByLabelText(enUS.management.password, { exact: false }),
-    'long-enough-password',
+    {
+      target: { value: 'long-enough-password' },
+    },
   );
 }
 
@@ -1183,3 +1185,24 @@ it.each([
       );
   },
 );
+
+it('explains native validation in the interface language', async () => {
+  await renderWithApp(
+    <FeedbackForm>
+      <input aria-label='Name' name='name' required />
+      <input
+        aria-label='Email'
+        name='email'
+        type='email'
+        defaultValue='invalid'
+      />
+      <button type='submit'>Save</button>
+    </FeedbackForm>,
+    { locale: 'zh-CN', namespace, namespaces },
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect((await screen.findAllByText('请填写此字段。')).length).toBeGreaterThan(
+    0,
+  );
+  expect(screen.getAllByText('请检查此值。').length).toBeGreaterThan(0);
+});

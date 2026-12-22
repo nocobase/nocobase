@@ -35,6 +35,8 @@ const idID: LocaleResource<typeof enUS> = {
     view: 'Tampilan',
   },
   formFeedback: {
+    required: 'Isi kolom ini.',
+    invalidValue: 'Periksa nilai ini.',
     denied:
       'Anda tidak dapat mengirim formulir ini dengan akses Anda saat ini. Masukan Anda tetap disimpan.',
     failed: 'Tidak dapat menyimpan. Masukan Anda tetap disimpan. Coba lagi.',
@@ -347,6 +349,8 @@ const idID: LocaleResource<typeof enUS> = {
         'Sesuatu yang dirujuk ketentuan ini sudah tidak ada, misalnya peran yang dihapus. Perbarui atau hapus ketentuan ini.',
       invalidParams: 'Ketentuan ini tidak lengkap atau tidak valid.',
       previewFailed: 'Pengguna tidak dapat dipratinjau. Coba lagi.',
+      previewForbidden:
+        'Pratinjau pengguna memerlukan izin untuk melihat pengguna.',
     },
   },
   accept: {

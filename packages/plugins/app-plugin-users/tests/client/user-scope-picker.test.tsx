@@ -826,6 +826,32 @@ it('marks a deleted role and the condition the server refuses', async () => {
   );
 });
 
+it('says previewing needs permission to view users when the server refuses it', async () => {
+  const user = userEvent.setup();
+  const calls = api(() =>
+    Response.json(
+      {
+        error: {
+          code: 403,
+          status: 'PERMISSION_DENIED',
+          message: 'Authorization denied',
+        },
+      },
+      { status: 403 },
+    ),
+  );
+  await renderWithApp(
+    <Harness initial={[{ type: 'users', params: { userIds: ['u1'] } }]} />,
+    { namespace, namespaces, services, fetch: answerApi(calls) },
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Preview users' }),
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Previewing users needs permission to view users.',
+  );
+});
+
 it('shows saved conditions with missing or malformed settings as invalid, and lets them be reset or removed', async () => {
   const user = userEvent.setup();
   const changes = vi.fn();

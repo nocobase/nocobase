@@ -35,6 +35,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     view: '檢視',
   },
   formFeedback: {
+    required: '請填寫此欄位。',
+    invalidValue: '請檢查此值。',
     denied: '目前的權限無法提交此表單。已保留您的輸入。',
     failed: '儲存失敗，已保留您的輸入，請重試。',
     field: '此欄位的值未通過驗證，請檢查並修改後重試。',
@@ -316,6 +318,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '此條件參照的內容已不存在，例如角色已被刪除。請修改或刪除此條件。',
       invalidParams: '此條件不完整或無效。',
       previewFailed: '無法預覽使用者，請重試。',
+      previewForbidden: '預覽使用者需要檢視使用者的權限。',
     },
   },
   accept: {

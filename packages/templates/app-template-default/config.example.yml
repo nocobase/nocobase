@@ -188,6 +188,23 @@ auth:
     autoSignIn: true
   session:
     storeSessionInDatabase: true
+  # The ways to sign in, by name. Changes apply without a restart. username, api-key, device and bearer are on by default;
+  # enabled: false turns one off. A sign-in provider's callback URL is <public URL>/api/auth/callback/<name>, or
+  # <provider> instead of <name> for type: social.
+  # authenticators:
+  #   device:
+  #     enabled: false # no sign-in from the command line
+  #   github:
+  #     type: social
+  #     provider: github # or google, microsoft, apple, gitlab, discord, slack, wechat, line
+  #     clientId: replace-with-the-client-id
+  #     clientSecret: replace-with-the-client-secret
+  #   okta:
+  #     type: oidc
+  #     discoveryUrl: https://example.okta.com/.well-known/openid-configuration
+  #     clientId: replace-with-the-client-id
+  #     clientSecret: replace-with-the-client-secret
+  #     signUp: existing # only people who already have an account; create, the default, adds unknown ones
 
 # API key rules, also changed on System settings › API keys › Key rules, where a value saved there overrides this file
 # until it is restored. 0 means no limit for personalMaxDays and off for idleDisableDays. API_KEYS_ALLOW_SAME_AS_ME,

@@ -28,6 +28,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
     lastPage: 'Ke halaman terakhir',
   },
   formFeedback: {
+    required: 'Isi kolom ini.',
+    invalidValue: 'Periksa nilai ini.',
     field: 'Nilai ini tidak diterima. Periksa lalu coba lagi.',
     invalid: 'Periksa kolom yang ditandai lalu coba lagi.',
     failed: 'Gagal menyimpan. Isian Anda tidak hilang. Coba lagi.',

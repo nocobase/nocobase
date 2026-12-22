@@ -28,6 +28,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
     lastPage: 'Ir para a última página',
   },
   formFeedback: {
+    required: 'Preencha este campo.',
+    invalidValue: 'Verifique este valor.',
     field: 'Este valor não foi aceito. Verifique-o e tente novamente.',
     invalid: 'Verifique os campos destacados e tente novamente.',
     failed:

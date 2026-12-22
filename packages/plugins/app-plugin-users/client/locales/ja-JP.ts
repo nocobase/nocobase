@@ -35,6 +35,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     view: '表示',
   },
   formFeedback: {
+    required: 'この項目を入力してください。',
+    invalidValue: 'この値を確認してください。',
     denied:
       '現在の権限ではこのフォームを送信できません。入力内容は保持されています。',
     failed:
@@ -348,6 +350,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       invalidParams: 'この条件は不完全か無効です。',
       previewFailed:
         'ユーザーをプレビューできませんでした。もう一度お試しください。',
+      previewForbidden:
+        'ユーザーをプレビューするには、ユーザーを表示する権限が必要です。',
     },
   },
   accept: {

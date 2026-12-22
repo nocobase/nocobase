@@ -49,6 +49,14 @@ import {
   createSessionSecurityFragment,
 } from '../api-docs.js';
 import { createAuthStorage } from '../auth-storage.js';
+import { registerBuiltinAuthenticators } from '../authenticators/builtin.js';
+import {
+  compileAuthenticators,
+  type AuthenticatorCompileSnapshot,
+} from '../authenticators/compile.js';
+import { mergeAuthenticators } from '../authenticators/merge.js';
+import { createRebuildQueue } from '../authenticators/rebuild-queue.js';
+import { createAuthenticatorTypeRegistry } from '../authenticators/registry.js';
 import { canonicalAuthPath } from '../audit.js';
 import {
   authenticationToken,
@@ -56,6 +64,7 @@ import {
   authenticationAuthorizationToken,
   authenticationSettingsAccessToken,
   authenticationSettingsConfigureAccessToken,
+  authenticatorTypesToken,
   signInMethodsToken,
   beforeUserRemovalToken,
   userAdministrationServiceToken,
@@ -94,6 +103,13 @@ export type AuthenticationProviderApplication<
   TConfig extends AuthenticationProviderConfig = AuthenticationProviderConfig,
 > = AppPluginApplication<TConfig>;
 
+/** What Better Auth is built with, and what is true of the running instance once it has accepted that. */
+interface AuthenticationBuild {
+  readonly options: CreateAuthenticationOptions;
+  readonly authenticators: AuthenticatorCompileSnapshot;
+  readonly sender: string;
+}
+
 export class AuthenticationProvider<
   TConfig extends AuthenticationProviderConfig = AuthenticationProviderConfig,
   TApplication extends AuthenticationProviderApplication<TConfig> =
@@ -106,6 +122,27 @@ export class AuthenticationProvider<
   /** Whether a sender was selected, and through a legacy channel, as the running Better Auth was built with. */
   private builtWith?: string;
   private shutdownPromise?: Promise<void>;
+  /** The authenticator types this and other plugins registered. */
+  private readonly authenticatorTypes = createAuthenticatorTypeRegistry(() => {
+    // Nothing to apply until Better Auth is built, which reads the types registered by then.
+    if (!this.authenticators) return;
+    // The registering plugin has nothing to do about a failure, which leaves the running instance as it was.
+    void this.rebuilds.request(true).catch((error: unknown) => {
+      this.logger()?.error(
+        { err: error },
+        'Applying a changed authenticator type failed; sign-in keeps working as before.',
+      );
+    });
+  });
+  /** The authenticators as the running Better Auth has them. */
+  private authenticators?: AuthenticatorCompileSnapshot;
+  /** Whether every plugin has booted, so an authenticator without its type is a problem rather than early. */
+  private booted = false;
+  private reportedProblems = new Set<string>();
+  /** Every change that Better Auth is built again for goes through here, one build at a time. */
+  private readonly rebuilds = createRebuildQueue((force) =>
+    this.applyLiveSettings(force),
+  );
 
   /** What the reset sender is selected from, as the configuration has it now. */
   private senderSources(): ResetSenderSources {
@@ -145,20 +182,40 @@ export class AuthenticationProvider<
    * that only changed which mailer it uses needs no rebuild; it follows by itself at the next email.
    */
   private applyLiveSettings(force: boolean): void {
+    if (this.shutdownPromise) return;
     const running = this.app.container.resolveIfCreated(authenticationToken);
     if (!running || !this.liveSender) return;
     const state = JSON.stringify(this.liveSender.refresh());
     if (!force && state === this.builtWith) return;
-    running.reconfigure(this.authenticationOptions(this.app.container));
+    const build = this.prepareBuild(this.app.container);
+    running.reconfigure(build.options);
+    this.commit(build);
+  }
+
+  /**
+   * Records what Better Auth now runs with. Called only after it accepted the options: when it refuses them it keeps
+   * the previous ones, which the recorded state then still describes.
+   */
+  private commit({ authenticators, sender }: AuthenticationBuild): void {
+    this.authenticators = authenticators;
+    this.builtWith = sender;
+    this.reportAuthenticatorProblems(authenticators);
   }
 
   public override register(): void {
     this.app.container.singleton(authenticationToken, (container) =>
       this.createAuthentication(container),
     );
-    this.app.config.subscribe('auth', () => this.applyLiveSettings(true));
+    registerBuiltinAuthenticators(this.authenticatorTypes);
+    this.app.container.instance(
+      authenticatorTypesToken,
+      this.authenticatorTypes,
+    );
+    // The returned promise lets a configuration update answer once the change applies. Another instance's update
+    // arrives through the same subscriptions.
+    this.app.config.subscribe('auth', () => this.rebuilds.request(true));
     for (const namespace of ['mailers', 'notification'])
-      this.app.config.subscribe(namespace, () => this.applyLiveSettings(false));
+      this.app.config.subscribe(namespace, () => this.rebuilds.request(false));
     this.app.container.singleton(signInMethodsToken, () =>
       createSignInMethodRegistry(),
     );
@@ -169,6 +226,7 @@ export class AuthenticationProvider<
           config: this.app.config,
           authentication: () => container.resolve(authenticationToken),
           methods: container.resolve(signInMethodsToken),
+          authenticators: () => this.authenticators,
           resetSender: () => this.describeSender(),
           blockedAccounts: async () =>
             countBlockedAccounts(
@@ -307,6 +365,14 @@ export class AuthenticationProvider<
     );
   }
 
+  public override ready(): Promise<void> {
+    this.booted = true;
+    this.reportAuthenticatorProblems(
+      this.authenticators ?? this.compileAuthenticators(this.app.container),
+    );
+    return Promise.resolve();
+  }
+
   public override shutdown(): Promise<void> {
     this.shutdownPromise ??= settleShutdown(
       [
@@ -334,7 +400,9 @@ export class AuthenticationProvider<
           'The auth section is not declared with defineAuthConfig, so its settings are not validated and the browser cannot tell whether sign-up is open. Declare it with defineAuthConfig from @nocobase/app-plugin-authentication/server in server/config/auth.ts.',
         );
     }
-    const auth = createAuthentication(this.authenticationOptions(container));
+    const build = this.prepareBuild(container);
+    const auth = createAuthentication(build.options);
+    this.commit(build);
     const originalAuthHandler = auth.handler.bind(auth);
     auth.handler = (
       request: Request,
@@ -347,22 +415,78 @@ export class AuthenticationProvider<
     return auth;
   }
 
-  /** Better Auth's options from the configuration as it is now, with the selected password reset sender. */
-  private authenticationOptions(
+  private logger() {
+    return this.app.container.has(loggingToken)
+      ? this.app.container.resolve(loggingToken).getLogger('auth')
+      : undefined;
+  }
+
+  private compileAuthenticators(
     container: ServiceResolver,
-  ): CreateAuthenticationOptions {
+  ): AuthenticatorCompileSnapshot {
+    const auth = this.app.config.get<AuthConfig>('auth') ?? {};
+    const app = this.app.config.get<AppIdentityConfig>('app')!;
+    return compileAuthenticators({
+      authenticators: auth.authenticators,
+      types: this.authenticatorTypes,
+      explicit: auth,
+      context: {
+        app: {
+          name: app.name,
+          publicOrigin: app.publicOrigin,
+          publicBasePath: app.publicBasePath,
+        },
+        ...sharedAuthStorage(container),
+        logger: this.logger(),
+      },
+    });
+  }
+
+  /** Warns about an authenticator that is left out, once for each reason. */
+  private reportAuthenticatorProblems(
+    snapshot: AuthenticatorCompileSnapshot,
+  ): void {
+    if (!this.booted) return;
+    const problems = new Set<string>();
+    for (const {
+      name,
+      type,
+      status,
+      diagnostic,
+    } of snapshot.entries.values()) {
+      if (status !== 'error') continue;
+      const problem = JSON.stringify([name, type, diagnostic]);
+      problems.add(problem);
+      if (this.reportedProblems.has(problem)) continue;
+      this.logger()?.warn(
+        { configKey: `auth.authenticators.${name}`, diagnostic },
+        'An authenticator cannot be used and is left out; the other sign-in methods are not affected.',
+      );
+    }
+    this.reportedProblems = problems;
+  }
+
+  /** Better Auth's options from the configuration as it is now, with the selected password reset sender. */
+  private prepareBuild(container: ServiceResolver): AuthenticationBuild {
     const sender = this.resetSender();
     const selected = sender.refresh();
-    this.builtWith = JSON.stringify(selected);
     const app = this.app.config.get<AppIdentityConfig>('app')!;
     const configuredAuth = this.app.config.get<AuthConfig>('auth') ?? {};
-    const { secret: _secret, secrets: _secrets, ...rest } = configuredAuth;
+    const {
+      secret: _secret,
+      secrets: _secrets,
+      authenticators: _authenticators,
+      ...rest
+    } = configuredAuth;
+    const authenticators = this.compileAuthenticators(container);
+    const merged = mergeAuthenticators(rest, authenticators);
     const authConfig = {
       ...rest,
-      ...(rest.plugins
+      ...merged,
+      ...(merged.plugins
         ? {
             plugins: resolveDeviceVerificationUri(
-              rest.plugins,
+              merged.plugins,
               app.publicBasePath,
             ),
           }
@@ -382,13 +506,11 @@ export class AuthenticationProvider<
     const logger = container.has(loggingToken)
       ? container.resolve(loggingToken).getLogger('auth')
       : undefined;
-    return {
+    const options: CreateAuthenticationOptions = {
       connection: database?.connection(),
-      // Sessions, verification tokens and revocations kept in a cache only one instance sees would be lost or
-      // stay valid on the others: only a shared cache backs Better Auth's secondary storage.
-      ...(caching.describe().sharing === 'shared'
-        ? { secondaryStorage: createAuthStorage(caching) }
-        : {}),
+      ...sharedAuthStorage(container),
+      // A `username` authenticator that is turned off turns off what is otherwise on by default.
+      ...(turnsUsernameOff(authenticators) ? { defaultUsername: false } : {}),
       appName: app.name,
       ...authConfig,
       passwordResetServices: {
@@ -452,7 +574,28 @@ export class AuthenticationProvider<
         },
       },
     };
+    return { options, authenticators, sender: JSON.stringify(selected) };
   }
+}
+
+/**
+ * Sessions, verification tokens and revocations kept in a cache only one instance sees would be lost or stay valid on
+ * the others: only a shared cache backs Better Auth's secondary storage.
+ */
+function sharedAuthStorage(
+  container: ServiceResolver,
+): Pick<CreateAuthenticationOptions, 'secondaryStorage'> {
+  const caching = container.resolve(cachingToken);
+  return caching.describe().sharing === 'shared'
+    ? { secondaryStorage: createAuthStorage(caching) }
+    : {};
+}
+
+function turnsUsernameOff(snapshot: AuthenticatorCompileSnapshot): boolean {
+  const states = [...snapshot.entries.values()]
+    .filter(({ type }) => type === 'username')
+    .map(({ status }) => status);
+  return states.length > 0 && states.every((status) => status === 'disabled');
 }
 
 function settleShutdown(

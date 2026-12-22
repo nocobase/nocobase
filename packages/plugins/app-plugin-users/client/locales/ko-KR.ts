@@ -35,6 +35,8 @@ const koKR: LocaleResource<typeof enUS> = {
     view: '보기',
   },
   formFeedback: {
+    required: '이 필드를 입력하세요.',
+    invalidValue: '이 값을 확인하세요.',
     denied:
       '현재 권한으로는 이 양식을 제출할 수 없습니다. 입력한 내용은 유지됩니다.',
     failed: '저장할 수 없습니다. 입력한 내용은 유지됩니다. 다시 시도하세요.',
@@ -338,6 +340,7 @@ const koKR: LocaleResource<typeof enUS> = {
         '이 조건이 참조하는 항목(예: 삭제된 역할)이 더 이상 없습니다. 수정하거나 삭제하세요.',
       invalidParams: '이 조건이 불완전하거나 올바르지 않습니다.',
       previewFailed: '사용자를 미리 볼 수 없습니다. 다시 시도하세요.',
+      previewForbidden: '사용자를 미리 보려면 사용자 보기 권한이 필요합니다.',
     },
   },
   accept: {

@@ -28,6 +28,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
     lastPage: '마지막 페이지로 이동',
   },
   formFeedback: {
+    required: '이 항목을 입력해 주세요.',
+    invalidValue: '이 값을 확인해 주세요.',
     field: '이 값은 사용할 수 없습니다. 확인한 후 다시 시도해 주세요.',
     invalid: '표시된 항목을 확인한 후 다시 시도해 주세요.',
     failed:

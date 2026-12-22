@@ -3093,7 +3093,7 @@ export class LifecycleRuntime {
                 `Trigger "${trigger.name}" could not fire "${trigger.transition}" on ${lifecycle.collection} record "${String(record.id)}"`,
                 { error },
               );
-              if (!lifecycle.parameterConfiguration) failures.push(error);
+              failures.push(error);
             }
           }
           const last = records.at(-1);

@@ -149,6 +149,12 @@ function: Default access, sharing, and restrictions
     "key": "data-rules.directory-options",
     "title": "An administrator chooses a user scope supported by the directory",
     "expected": "Role and data rule editors always offer My account. My department appears only when a person has a department, and Non-protected accounts appears only when a person is protected or marked as an executive."
+  },
+  {
+    "key": "data-access.rule-retry",
+    "title": "An administrator retries a rule change after losing the response",
+    "expected": "Retrying a sharing or restriction rule submission with the same operation key returns the original result without applying the change again.",
+    "permission": true
   }
 ]
 ```

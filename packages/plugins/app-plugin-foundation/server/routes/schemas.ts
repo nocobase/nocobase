@@ -166,12 +166,18 @@ export const PluginSchema: z.ZodObject<PluginShape> = z
   .meta({ ref: 'FoundationPlugin' }) satisfies z.ZodType<FoundationPluginView>;
 
 type PluginsMetaShape = {
+  total: z.ZodNumber;
   deployed: z.ZodBoolean;
   packageManager: z.ZodType<FoundationPackageManager>;
 };
 
 /** A `ZodObject`, so an application that ejects the route can `.extend()` it. */
 export const PluginsMetaSchema: z.ZodObject<PluginsMetaShape> = z.object({
+  total: z
+    .number()
+    .int()
+    .nonnegative()
+    .meta({ description: 'Number of plugins in this list.' }),
   deployed: z.boolean().meta({
     description:
       'The application runs from a build, which installs only dependencies.',

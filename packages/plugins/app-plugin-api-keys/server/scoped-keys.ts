@@ -1,3 +1,4 @@
+import { describeCollection } from '@nocobase/app-plugin-authorization/server/extension';
 import { actionAccess } from '@nocobase/authorization/core/access';
 /**
  * Keys with scopes: creating, listing, rotating and revoking a user's keys, and recognizing the key behind a request.
@@ -292,6 +293,19 @@ const DAY_SECONDS = 24 * 60 * 60;
 const MAX_DESCRIPTION = 500;
 
 /**
+ * The headers a key arrives in, or `undefined` without the plugin. Read at each request: the `api-key` authenticator can
+ * be turned on or off while the application runs.
+ */
+export function configuredKeyHeaders(
+  auth: Partial<Pick<Auth, 'plugin'>>,
+): readonly string[] | undefined {
+  const plugin = auth.plugin?.<ApiKeysPlugin>('api-key');
+  return plugin?.options?.configurations
+    ? requestApiKeyHeaders(plugin)
+    : undefined;
+}
+
+/**
  * Lets the hook on Better Auth's own `/api-key/create` ask `keys` whether a person may create a key of their own, as
  * `/api/apiKeys` does. The plugin's provider calls it at boot; returns what disconnects it.
  */
@@ -299,12 +313,14 @@ export async function connectOwnKeyPolicy(
   auth: Pick<Auth, 'administrationContext'>,
   keys: Pick<ScopedApiKeys, 'mayCreateOwn' | 'requireSameAsMeAllowed'> &
     Partial<Pick<ScopedApiKeys, 'applyIdleRule'>>,
+  /** The plugin the `api-key` authenticator adds: connected while the authenticator is off too, for when it is on. */
+  managed?: BetterAuthPlugin,
 ): Promise<() => void> {
   const context = await auth.administrationContext();
   const plugins: readonly BetterAuthPlugin[] = context.options.plugins ?? [];
-  const slots = plugins
-    .map(ownKeyPolicySlotOf)
-    .filter((slot) => slot !== undefined);
+  const slots = [
+    ...new Set([...plugins, managed].map(ownKeyPolicySlotOf)),
+  ].filter((slot) => slot !== undefined);
   const check = (userId: string) => keys.mayCreateOwn(userId);
   const sameAsMe = async (userId: string) => {
     try {
@@ -393,15 +409,9 @@ function personless(scope: KeyScope): KeyScope {
 
 export class ScopedApiKeys {
   private readonly resolved = new WeakMap<Request, Promise<KeyScope | null>>();
-  private readonly keyHeaders: readonly string[] | undefined;
   private ownKeyPolicy: OwnKeyPolicy | null = null;
 
-  constructor(private readonly options: ScopedApiKeysOptions) {
-    const plugin = options.auth.plugin?.<ApiKeysPlugin>('api-key');
-    this.keyHeaders = plugin?.options?.configurations
-      ? requestApiKeyHeaders(plugin)
-      : undefined;
-  }
+  constructor(private readonly options: ScopedApiKeysOptions) {}
 
   /**
    * Sets who may create keys of their own (`/api/apiKeys` and Better Auth's `/api-key/create`). Returns what removes
@@ -909,8 +919,11 @@ export class ScopedApiKeys {
         ? policies[unified ? input.scope : target.id]
         : undefined;
       if (decision.effect === 'deny' || !isRecord(policy)) return none;
+      const connection = this.options.connection();
+      const primaryKey =
+        (await describeCollection(connection, target.id))?.primaryKey ?? 'id';
       const repository = (
-        this.options.connection() as unknown as {
+        connection as unknown as {
           repository(name: string): PolicyRepository;
         }
       ).repository(target.id);
@@ -927,7 +940,9 @@ export class ScopedApiKeys {
               ...(unified?.id === 'users' && target.id === 'user'
                 ? [f.date('deletedAt').empty(), f.string('kind').eq('person')]
                 : []),
-              ...(ids ? [f.or(ids.map((id) => f.string('id').eq(id)))] : []),
+              ...(ids
+                ? [f.or(ids.map((id) => f.string(primaryKey).eq(id)))]
+                : []),
               ...(search
                 ? [
                     f.or(
@@ -940,25 +955,25 @@ export class ScopedApiKeys {
                   ]
                 : []),
             ]),
-          sort: (sort) => sort.field('id').asc(),
+          sort: (sort) => sort.field(primaryKey).asc(),
           limit: ids ? MAX_CHOSEN_RECORDS : SCOPE_RECORDS_PAGE + 1,
           offset: ids ? 0 : (page - 1) * SCOPE_RECORDS_PAGE,
         });
       // Named by a title field when the collection has one the maker may read, otherwise by its id.
       const rows =
-        (await read(['id', 'title']).catch(() => undefined)) ??
-        (await read(['id', 'name']).catch(() => undefined)) ??
-        (await read(['id']));
+        (await read([primaryKey, 'title']).catch(() => undefined)) ??
+        (await read([primaryKey, 'name']).catch(() => undefined)) ??
+        (await read([primaryKey]));
       const hasMore = !ids && rows.length > SCOPE_RECORDS_PAGE;
       const records = (hasMore ? rows.slice(0, SCOPE_RECORDS_PAGE) : rows).map(
         (row) => ({
-          id: String(row.id),
+          id: String(row[primaryKey]),
           title:
             typeof row.title === 'string' && row.title
               ? row.title
               : typeof row.name === 'string' && row.name
                 ? row.name
-                : String(row.id),
+                : String(row[primaryKey]),
         }),
       );
       return { records, hasMore };
@@ -1383,7 +1398,11 @@ export class ScopedApiKeys {
   ): Promise<KeyScope | null> {
     const scope = await this.resolve(session, request);
     if (scope) return scope;
-    return isApiKeySession(session, request.headers, this.keyHeaders)
+    return isApiKeySession(
+      session,
+      request.headers,
+      configuredKeyHeaders(this.options.auth),
+    )
       ? this.options.scopes.unbounded(session.session.id)
       : null;
   }
@@ -1475,7 +1494,13 @@ export class ScopedApiKeys {
     request: Request,
   ): Promise<KeyScope | null> {
     // Better Auth's key session carries the key as its token and the key's id as its id; a cookie session never does.
-    if (!isApiKeySession(session, request.headers, this.keyHeaders))
+    if (
+      !isApiKeySession(
+        session,
+        request.headers,
+        configuredKeyHeaders(this.options.auth),
+      )
+    )
       return null;
     const row = await this.options
       .connection()

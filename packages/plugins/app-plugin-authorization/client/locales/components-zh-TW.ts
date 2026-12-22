@@ -28,6 +28,8 @@ const components: LocaleResource<typeof componentsEnUS> = {
     lastPage: '前往最後一頁',
   },
   formFeedback: {
+    required: '請填寫此欄位。',
+    invalidValue: '請檢查此值。',
     field: '系統不接受這個值，請檢查後再試一次。',
     invalid: '請檢查標示的欄位後再試一次。',
     failed: '無法儲存。您輸入的內容已保留，請再試一次。',

@@ -41,7 +41,10 @@ export function legacySources(
         ) {
           const method = node.callee.property.name;
           const first = node.arguments[0];
-          if (method === 'fn' && first?.type === 'StringLiteral')
+          if (
+            (method === 'fn' || method === 'enqueue') &&
+            first?.type === 'StringLiteral'
+          )
             functions.add(first.value);
           if (method === 'setRefKey') setsRefKey = true;
           if (method === 'writeBack') {

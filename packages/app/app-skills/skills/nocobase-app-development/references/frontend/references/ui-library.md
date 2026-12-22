@@ -144,7 +144,7 @@ The /device page where a signed-in person approves or denies the sign-in of a CL
 - Plugin dependencies: `@nocobase/app-plugin-authentication`
 - Also installs: `@nocobase/feedback-form`
 - Example: `@nocobase/device-approval-demo` (`pnpm exec shadcn view @nocobase/device-approval-demo`)
-- After installing: Needs wiring before it works: enable deviceAuthorization() and bearer() in server/config/auth.ts, add an application migration creating Better Auth's deviceCode table, and register deviceAuthorizationClient() in client/config/auth.ts. Render DeviceApproval on a /device route only signed-in people reach (auth: 'optional', sending others to /login?redirect=), passing ?user_code= as userCode, and spread locales/ into client/locales/. The authentication plugin's Skill (references/better-auth-plugins.md) has the details.
+- After installing: Needs wiring before it works: enable the device-authorization and bearer authenticators under auth.authenticators in server/config/auth.ts, and add an application migration creating Better Auth's deviceCode table. Render DeviceApproval on a /device route only signed-in people reach (auth: 'optional', sending others to /login?redirect=), passing ?user_code= as userCode, and spread locales/ into client/locales/. The authentication plugin's Skill (references/better-auth-plugins.md) has the details.
 
 ## Authorization
 

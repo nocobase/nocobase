@@ -1,3 +1,5 @@
+import { z } from 'zod';
+import { actionAccess } from '@nocobase/authorization/core';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 import {
@@ -19,6 +21,7 @@ import {
   defineApiRoutes,
 } from '@nocobase/app-server/router';
 import {
+  submitSettingsMutation,
   AUTHORIZATION_API_TAGS as tags,
   assertRuleKeyAvailable,
   validateRuleFields,
@@ -31,6 +34,7 @@ import { Hono } from 'hono';
 import {
   authorizationToken,
   requireRuleAccess,
+  settingsSubmission,
   settingsRouteError,
 } from '@nocobase/app-plugin-authorization/server/route-kit';
 
@@ -45,6 +49,7 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
       '/authorization/sharingRules/:key',
       requireRuleAccess(container, SHARING_RULES_SETTINGS, 'edit'),
 
+      settingsSubmission(container),
       describeAudit({
         operationName: auditOperationName('updateRule'),
         action: 'update',
@@ -88,6 +93,10 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
           ),
         },
       }),
+      apiValidator(
+        'header',
+        z.object({ 'idempotency-key': z.string().optional() }),
+      ),
       apiValidator('param', RuleParams),
       apiValidator(
         'json',
@@ -97,18 +106,31 @@ const authorizationUpdateSharingRule: AppApiRouteContribution<AppPluginApplicati
       ),
       async (context) => {
         const { key } = context.req.valid('param');
-        const rule = await checkRule(host, {
-          ...(await requireExisting(api, key)),
-          ...context.req.valid('json'),
-        });
-        await validateRuleFields(host, rule);
-        // A changed `key` renames the rule, and the new key must be free.
-        await assertRuleKeyAvailable((next) => api.get(next), rule.key, key);
-        return context.json({
-          data: await api
-            .update(key, rule)
-            .catch(rethrowRuleConflict(rule.key)),
-        });
+        const changes = context.req.valid('json');
+        const data = await submitSettingsMutation(
+          changes,
+          async (transaction) => {
+            const bound = transaction ? api.withTransaction(transaction) : api;
+            const previous = await requireExisting(bound, key);
+            const rule = await checkRule(
+              host,
+              { ...previous, ...changes },
+              transaction,
+            );
+            await validateRuleFields(host, rule);
+            await assertRuleKeyAvailable(
+              (next) => bound.get(next),
+              rule.key,
+              key,
+            );
+            return bound.update(key, rule).catch(rethrowRuleConflict(rule.key));
+          },
+          () =>
+            context.var.authz.require(
+              actionAccess(SHARING_RULES_SETTINGS, 'view'),
+            ),
+        );
+        return context.json({ data });
       },
     );
   });

@@ -18,6 +18,10 @@
       "en-US": "Sign in with an LDAP directory or Microsoft Active Directory account",
       "zh-CN": "使用 LDAP 目录或 Microsoft Active Directory 账号登录"
     },
+    "appConfig": {
+      "namespace": "ldap",
+      "configFile": "server/config/ldap.ts"
+    },
     "ejectable": {
       "client": {
         "ldapSettings": "client/pages/ldap-settings-page.tsx"
@@ -66,6 +70,7 @@
     "server",
     "shared",
     "dist",
+    "templates",
     "!dist/client/**/*.js",
     "!dist/client/**/*.js.map",
     "README.md",
@@ -108,7 +113,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.templates.json",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",

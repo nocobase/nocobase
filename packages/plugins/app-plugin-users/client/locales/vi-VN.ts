@@ -35,6 +35,8 @@ const viVN: LocaleResource<typeof enUS> = {
     view: 'Hiển thị',
   },
   formFeedback: {
+    required: 'Hãy điền vào trường này.',
+    invalidValue: 'Hãy kiểm tra giá trị này.',
     denied:
       'Bạn không thể gửi biểu mẫu này với quyền truy cập hiện tại. Dữ liệu bạn nhập đã được giữ lại.',
     failed: 'Không thể lưu. Dữ liệu bạn nhập đã được giữ lại. Hãy thử lại.',
@@ -346,6 +348,7 @@ const viVN: LocaleResource<typeof enUS> = {
         'Thứ mà điều kiện này tham chiếu không còn tồn tại, chẳng hạn vai trò đã bị xóa. Hãy cập nhật hoặc xóa điều kiện.',
       invalidParams: 'Điều kiện này chưa đầy đủ hoặc không hợp lệ.',
       previewFailed: 'Không thể xem trước người dùng. Hãy thử lại.',
+      previewForbidden: 'Cần quyền xem người dùng để xem trước người dùng.',
     },
   },
   accept: {

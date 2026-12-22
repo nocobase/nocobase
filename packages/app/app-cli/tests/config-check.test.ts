@@ -219,6 +219,59 @@ describe('runConfigCheck', () => {
     );
   });
 
+  it('suggests registering a plugin again when that adds the missing section', async () => {
+    const { rootDir, runtime } = await createRuntime({ file: SECRETS });
+    const plugins = ['@nocobase/app-plugin-mail', '@acme/app-plugin-reader'];
+    const definitions = await Promise.all(
+      plugins.map(async (packageName) => {
+        const directory = path.join(rootDir, 'node_modules', packageName);
+        await mkdir(directory, { recursive: true });
+        await writeFile(
+          path.join(directory, 'package.json'),
+          JSON.stringify({
+            nocobase: {
+              appConfig: {
+                namespace: 'mail',
+                configFile: 'server/config/mail.ts',
+              },
+            },
+          }),
+        );
+        return defineServerPlugin({
+          baseDir: rootDir,
+          packageName,
+          requiredConfigSections: ['mail'],
+        });
+      }),
+    );
+    const result = await runConfigCheck({
+      rootDir,
+      loadRuntime: async () => ({
+        ...runtime,
+        plugins: {
+          appPackageName: 'fixture',
+          plugins: definitions.map((definition) => ({
+            definition,
+            metadata: {
+              packageName: definition.packageName,
+              rootDir,
+              baseDir: rootDir,
+              version: '1.0.0',
+              jobLocations: [],
+            },
+          })),
+        },
+      }),
+      connect: 'never',
+    });
+    expect(result.findings).toEqual([
+      expect.objectContaining({ fix: 'pnpm nocobase plugin register mail' }),
+      expect.objectContaining({
+        fix: 'pnpm nocobase plugin register @acme/app-plugin-reader',
+      }),
+    ]);
+  });
+
   it('reports what the sections declare and what the browser receives', async () => {
     const { result } = await check({
       file: `${SECRETS}billing:\n  trialDays: -1\n`,

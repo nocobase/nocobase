@@ -178,7 +178,11 @@ class WsAppWebSocket implements AppWebSocket {
     this.url = new URL(request.url);
     this.socket.on('message', this.handleMessage);
     this.socket.once('close', this.handleClose);
-    this.socket.once('error', this.handleError);
+    this.socket.on('error', this.handleError);
+    if (this.signal?.aborted) {
+      this.handleAbort();
+      return;
+    }
     this.socket.on('pong', () => {
       this.alive = true;
     });

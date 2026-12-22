@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ConfigVariantValidationContext } from './config-variants.js';
 import {
   configValueAt,
+  dynamicEntryOf,
   isConfigMapping,
   isSecret,
   overlapsSecret,
@@ -24,6 +25,22 @@ export interface ConfigIssue {
   readonly path: string;
   readonly message: string;
   readonly fix?: string;
+  /** The error concerns one entry its section runs without (`ConfigDynamicEntryRule.isolated`). */
+  readonly isolated?: true;
+}
+
+/** Whether an issue stops the application from starting or taking a configuration; see `ConfigIssue.isolated`. */
+export function isBlockingIssue(issue: ConfigIssue): boolean {
+  return issue.level === 'error' && !issue.isolated;
+}
+
+/** The issues with the errors an entry is left out for turned into warnings. */
+export function toleratedIssues(issues: readonly ConfigIssue[]): ConfigIssue[] {
+  return issues.map((issue) =>
+    issue.level === 'error' && issue.isolated
+      ? { ...issue, level: 'warning' }
+      : issue,
+  );
 }
 
 /**
@@ -187,7 +204,14 @@ export async function validateConfigSections(
       }
     }
   }
-  return issues;
+  return issues.map((issue) => {
+    if (issue.level !== 'error') return issue;
+    const [section, ...parts] = issue.path.split('.');
+    const rules = sections.get(section);
+    return rules && dynamicEntryOf(rules, parts.join('.'))?.isolated
+      ? { ...issue, isolated: true }
+      : issue;
+  });
 }
 
 /**

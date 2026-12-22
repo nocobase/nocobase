@@ -1,3 +1,4 @@
+import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   inspectApiRoutes,
@@ -181,6 +182,29 @@ describe('restriction rules settings routes', () => {
     expect((await call(`${PATH}/subjects/user`)).status).toBe(404);
   });
 
+  it.each(['POST', 'PATCH', 'DELETE'])(
+    'checks %s permission before parsing and refuses unavailable receipts',
+    async (method) => {
+      const path = method === 'POST' ? PATH : PATH + '/orders-rule';
+      expect(
+        (await fixture(false).call(path, { method, body: 'invalid' })).status,
+      ).toBe(403);
+      const { app, call, json } = fixture();
+      app.container.instance(databaseManagerToken, {
+        connection: () => ({}),
+      } as unknown as DatabaseManager);
+      const response = await call(path, {
+        ...(method === 'DELETE' ? { method } : json(method, rule)),
+        headers: {
+          'content-type': 'application/json',
+          'Idempotency-Key': 'request-1',
+        },
+      });
+      expect(await response.json()).toMatchObject({
+        error: { reason: 'IDEMPOTENCY_UNAVAILABLE' },
+      });
+    },
+  );
   it('answers 403 when the settings check fails', async () => {
     const { call } = fixture(false);
     expect((await call(PATH)).status).toBe(403);

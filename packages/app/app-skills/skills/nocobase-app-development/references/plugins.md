@@ -42,6 +42,10 @@ Skills synchronization reads direct `@nocobase/*` and `@scope/app-plugin-*` depe
 
 Let `pnpm nocobase plugin register` and `pnpm nocobase plugin unregister` add and remove entries. Edit these files by hand only to reorder entries or to pass a plugin its options.
 
+A plugin that reads a configuration section of its own declares it, and `plugin register` registers that too: it creates `server/config/<name>.ts`, a thin file that passes on the plugin's factory, and adds the section to `server/config/index.ts`. Set values in `config.yml`; change the file only to set other defaults in code or to pass the factory an option. An existing file is never overwritten, and a section the application already registers is left alone. Run `plugin register <name>` again when `pnpm nocobase config check` reports `config-section-missing` for a registered plugin.
+
+`plugin unregister` and `plugin remove` delete that file and its entry while the file still only passes on the factory and nothing else uses it. Otherwise they change nothing and fail with `PLUGIN_STILL_REFERENCED`, naming the file: review it with the user, delete it once it is no longer needed, then run the command again, which removes the entry. When `server/config/index.ts` is not in a form the command can edit, `plugin register` still registers the plugin and ends as `partial-success` with a `PLUGIN_CONFIG_NOT_REGISTERED` issue holding the code to add by hand.
+
 ## Creating an application-local plugin
 
 Keep ordinary application code in the application. Use an internal shared package for code consumed through imports alone; use a plugin for a capability with explicit Client, Server or CLI contributions. Both may live in the application's `packages/` workspace without an npm release. See [internal packages](internal-package-example.md) for the ordinary shared-package workflow.

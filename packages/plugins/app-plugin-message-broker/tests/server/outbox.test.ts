@@ -8,7 +8,8 @@ import {
   type MessageBrokerLogger,
   type MessageBrokerService,
 } from '@nocobase/message-broker';
-import { afterEach, expect, vi } from 'vitest';
+import { resolveMessageBrokerOutboxConfig } from '../../server/config.js';
+import { afterEach, expect, vi, it } from 'vitest';
 
 import {
   backoff,
@@ -432,4 +433,16 @@ test('a lock that failed to start is created again at the next round', async () 
   expect(await exclusive(() => Promise.resolve(void ran.push(3)))).toBe(true);
   expect(ran).toEqual([2, 3]);
   expect(attempts).toBe(2);
+});
+
+it('limits polling to the Node timer range without limiting retention', () => {
+  const config = {
+    pollInterval: 2147483647,
+    inboxRetention: 2592000000,
+    outboxRetention: 2592000000,
+  };
+  expect(resolveMessageBrokerOutboxConfig(config)).toEqual(config);
+  expect(() =>
+    resolveMessageBrokerOutboxConfig({ pollInterval: 2147483648 }),
+  ).toThrow(TypeError);
 });

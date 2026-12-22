@@ -5,6 +5,16 @@ function: Community approval management
 ```json
 [
   {
+    "key": "approvals.delivery-check",
+    "title": "A designer checks a flow that queues a function without a delivery adapter",
+    "expected": "The check reports FEATURE_UNAVAILABLE and the flow cannot be activated."
+  },
+  {
+    "key": "approvals.required-function",
+    "title": "An applicant submits a request whose required service call fails",
+    "expected": "The approval and its business changes roll back even when the hook catches the error."
+  },
+  {
     "key": "approvals.community-rebuild-version",
     "title": "An administrator tries to enable a historical approval without a matching build",
     "expected": "The version stays disabled and the administrator sees instructions to restore the approval to the repository and rebuild the application."

@@ -162,9 +162,14 @@ export async function runInstaller(
     command === undefined ||
     command === '--help' ||
     command === '-h' ||
-    command === 'help'
+    command === 'help' ||
+    rest.includes('--help') ||
+    rest.includes('-h')
   ) {
-    stdout.write(`${formatHelp()}\n`);
+    const help = formatHelp();
+    stdout.write(
+      `${json ? JSON.stringify(successEnvelope(command ?? 'help', { help }, [])) : help}\n`,
+    );
     return EXIT_OK;
   }
   if (command === '--version') {
@@ -173,12 +178,6 @@ export async function runInstaller(
         ? `${JSON.stringify(successEnvelope(command, { version: options.version }, []))}\n`
         : `${options.version}\n`,
     );
-    return EXIT_OK;
-  }
-
-  // `install --help` asks for help, not for a flag the command does not define.
-  if (rest.includes('--help') || rest.includes('-h')) {
-    stdout.write(`${formatHelp()}\n`);
     return EXIT_OK;
   }
 

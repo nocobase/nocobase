@@ -35,6 +35,8 @@ const frFR: LocaleResource<typeof enUS> = {
     view: 'Affichage',
   },
   formFeedback: {
+    required: 'Veuillez remplir ce champ.',
+    invalidValue: 'Vérifiez cette valeur.',
     denied:
       'Vous ne pouvez pas envoyer ce formulaire avec vos accès actuels. Votre saisie a été conservée.',
     failed:
@@ -358,6 +360,8 @@ const frFR: LocaleResource<typeof enUS> = {
       invalidParams: 'Cette condition est incomplète ou invalide.',
       previewFailed:
         'Impossible d’afficher l’aperçu des utilisateurs. Réessayez.',
+      previewForbidden:
+        'L’aperçu des utilisateurs nécessite l’autorisation de voir les utilisateurs.',
     },
   },
   accept: {

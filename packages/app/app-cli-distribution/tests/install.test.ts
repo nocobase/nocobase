@@ -30,11 +30,12 @@ it.each([
     const root = await mkdtemp(path.join(os.tmpdir(), 'cli-install-dry-run-'));
     const requests: string[] = [];
     const base = distBase ?? '/api/agents/dist';
+    let version = '1.0.0';
     const archive = `${base}/products/acme/versions/1.0.0/files/acme.tar.gz`;
     const server = createServer((req, res) => {
       requests.push(req.url!);
       res.end(
-        `version=1.0.0\nurl=${archive}\nsha256=${'0'.repeat(64)}\nuniversal=true\n`,
+        `version=${version}\nurl=${archive}\nsha256=${'0'.repeat(64)}\nuniversal=true\n`,
       );
     });
     try {
@@ -69,6 +70,17 @@ it.each([
         `/nested/main${base}/products/acme/targets/linux-x64?format=env&accept=npm`,
       ]);
       expect(stdout).toContain(`${app}${archive}`);
+      for (const option of ['--prefix', '--server', '--bin-dir', '--token'])
+        await expect(exec('sh', [file, option])).rejects.toMatchObject({
+          code: 2,
+        });
+      if (script === installScript)
+        for (version of ['.', '..'])
+          await expect(
+            exec('sh', [file, '--dry-run', '--token', 'test-token']),
+          ).rejects.toMatchObject({
+            stderr: expect.stringContaining('unexpected version'),
+          });
     } finally {
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -136,7 +148,7 @@ it.each([
       const args = [
         script,
         '--prefix',
-        path.join(root, 'installed'),
+        path.join(root, 'inst"all\\ed'),
         '--bin-dir',
         path.join(root, 'bin'),
       ];
@@ -154,14 +166,14 @@ it.each([
         expect(requests).toEqual([]);
       }
       await exec('sh', args);
-      expect(await readlink(path.join(root, 'installed/current'))).toBe(
+      expect(await readlink(path.join(root, 'inst"all\\ed/current'))).toBe(
         'versions/1.0.0',
       );
       expect(
         JSON.parse(
-          await readFile(path.join(root, 'installed/install.json'), 'utf8'),
-        ).mode,
-      ).toBe('cli');
+          await readFile(path.join(root, 'inst"all\\ed/install.json'), 'utf8'),
+        ).prefix,
+      ).toBe(args[2]);
       expect(requests).toHaveLength(policy.redirect ? 4 : 2);
       expect(
         requests.every((req) =>

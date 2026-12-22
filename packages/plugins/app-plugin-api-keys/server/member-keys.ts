@@ -67,15 +67,14 @@ export class MemberKeys {
         query = query.where('apikey.permissions', 'is', null);
       if (filter.keyId) query = query.where('apikey.id', '=', filter.keyId);
       if (cutoff)
-        query = query.where((eb) =>
-          eb.or([
-            eb('apikey.lastRequest', '<', cutoff),
-            eb.and([
+        query = query
+          .where('apikey.createdAt', '<', cutoff)
+          .where((eb) =>
+            eb.or([
+              eb('apikey.lastRequest', '<', cutoff),
               eb('apikey.lastRequest', 'is', null),
-              eb('apikey.createdAt', '<', cutoff),
             ]),
-          ]),
-        );
+          );
       if (pattern)
         query = query.where((eb) =>
           eb.or([

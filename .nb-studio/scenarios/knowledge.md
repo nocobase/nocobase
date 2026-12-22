@@ -121,7 +121,13 @@ function: Knowledge spaces and documents
   {
     "key": "knowledge.rebuild-index",
     "title": "An administrator requests a knowledge index rebuild",
-    "expected": "The indexing page reports the new rebuild's progress.",
+    "expected": "After a temporary document failure clears, the rebuilt index becomes available with all documents indexed.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.first-index-failure",
+    "title": "An administrator diagnoses a failed first indexing run",
+    "expected": "With no serving index and document retries exhausted, the indexing page shows Unavailable and the failure reason.",
     "permission": true
   },
   {
@@ -129,6 +135,11 @@ function: Knowledge spaces and documents
     "title": "An administrator retries an unsuccessful indexing run",
     "expected": "The failed document is scheduled for another indexing attempt.",
     "permission": true
+  },
+  {
+    "key": "knowledge.resume-chunking",
+    "title": "An administrator resumes a space update after a document could not be processed",
+    "expected": "The space stays marked for reprocessing until a restart successfully processes the remaining document."
   }
 ]
 ```

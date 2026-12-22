@@ -2,12 +2,12 @@ import { auditServiceToken } from '@nocobase/audit';
 import type { Context } from 'hono';
 import type { AuthEnv } from '@nocobase/app-plugin-authentication/server';
 import { isApiKeySession } from '../key-sessions.js';
-import { requestApiKeyHeaders, type ApiKeysPlugin } from '../api-keys.js';
+import { apiKey } from '../api-keys.js';
 import {
   authenticationToken,
+  authenticatorTypesToken,
   signInMethodsToken,
   userAdministrationServiceToken,
-  type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
 import {
   notificationServiceToken,
@@ -32,6 +32,7 @@ import {
   createApiKeySecurityFragment,
 } from '../api-docs.js';
 import {
+  configuredKeyHeaders,
   connectOwnKeyPolicy,
   ScopedApiKeys,
   type ApiKeysConfig,
@@ -62,6 +63,11 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
   private readonly releases: (() => void)[] = [];
   private executor?: ScheduleExecutor;
   private booted = false;
+  /**
+   * What the `api-key` authenticator adds to Better Auth: one plugin for every time Better Auth is built again, because
+   * the application's own-key policy is connected to it.
+   */
+  private readonly plugin = apiKey();
   private upgrade: Promise<void> | undefined;
 
   public override register(): void {
@@ -176,6 +182,13 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     )
       return;
     this.booted = true;
+    if (container.has(authenticatorTypesToken))
+      this.releases.push(
+        container.resolve(authenticatorTypesToken).register({
+          type: 'api-key',
+          build: () => ({ plugins: [this.plugin] }),
+        }),
+      );
     if (container.has(signInMethodsToken))
       this.releases.push(
         container.resolve(signInMethodsToken).add({
@@ -192,12 +205,11 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
           },
           config: 'apiKey()',
           signInEntry: false,
-          // Read each time the settings page asks, from the Better Auth plugins the application configures.
+          // Read each time the settings page asks, from the plugins Better Auth runs with, whether an authenticator or
+          // the application's code added them.
           describe: () =>
-            (this.app.config.get<AuthConfig>('auth')?.plugins ?? []).some(
-              (plugin) => plugin.id === 'api-key',
-            )
-              ? { status: 'enabled', configPath: 'auth.plugins' }
+            container.resolve(authenticationToken).plugin('api-key')
+              ? { status: 'enabled', configPath: 'auth.authenticators' }
               : { status: 'notConfigured' },
         }),
       );
@@ -211,14 +223,14 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
     const keys = container.resolve(scopedApiKeysToken);
     const auth = container.resolve(authenticationToken);
     if (container.has(auditServiceToken)) {
-      const keyPlugin = auth.plugin<ApiKeysPlugin>('api-key');
-      const keyHeaders = keyPlugin?.options?.configurations
-        ? requestApiKeyHeaders(keyPlugin)
-        : undefined;
       container.resolve(auditServiceToken).registerActorResolver((context) => {
         const session = (context as Context<AuthEnv>).get('auth');
         return session &&
-          isApiKeySession(session, context.req.raw.headers, keyHeaders)
+          isApiKeySession(
+            session,
+            context.req.raw.headers,
+            configuredKeyHeaders(auth),
+          )
           ? {
               type: 'apiKey',
               userId: session.user.id,
@@ -227,7 +239,7 @@ export class ApiKeysProvider extends ServiceProvider<AppPluginApplication> {
           : undefined;
       });
     }
-    this.releases.push(await connectOwnKeyPolicy(auth, keys));
+    this.releases.push(await connectOwnKeyPolicy(auth, keys, this.plugin));
     this.releases.push(
       auth.addScopedCredentialCheck(
         async (session, request) =>

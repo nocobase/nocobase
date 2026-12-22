@@ -244,7 +244,9 @@ single-use guarantee as a second layer, not the only one.
 
 ## Registering and calling it
 
-Add `ticketAuth({ ... })` to `plugins` in `server/config/auth.ts`; the
+Add `ticketAuth({ ... })` to `plugins` in `server/config/auth.ts`, or, in a plugin whose sign-in
+method should be turned on in configuration, return it from the `build()` of an
+[authenticator type](authenticators.md#provide-a-type-from-a-plugin); the
 endpoint becomes `POST /api/auth/sign-in/ticket` with no extra route. On the
 client, post the ticket through the Better Auth client's `$fetch` or the
 application API client, then call `refresh()` from `useAuthentication()`.
