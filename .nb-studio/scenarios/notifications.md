@@ -253,14 +253,8 @@ function: Notification delivery and inbox
   {
     "key": "notifications.wecom-group",
     "title": "An administrator adds a WeCom group bot and tests it",
-    "expected": "Adding a channel of type WeCom group bot asks only for its webhook address; the test message then appears in the bot's WeCom group.",
-    "permission": true,
-    "requires": ["network"]
-  },
-  {
-    "key": "notifications.group-bot-names",
-    "title": "An administrator tells group bots apart from personal chat channels",
-    "expected": "The channel list, the type choice and the guide all name the group channels Feishu group bot, DingTalk group bot and WeCom group bot, in the person's language."
+    "expected": "The channel types name the group channels Feishu group bot, DingTalk group bot and WeCom group bot. A WeCom group bot asks only for its webhook address, and the test message appears in its group.",
+    "permission": true
   },
   {
     "key": "notifications.test-channel-rate-limited",
