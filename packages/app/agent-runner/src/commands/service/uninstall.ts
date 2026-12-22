@@ -37,6 +37,7 @@ export default class ServiceUninstall extends RunnerCommand {
       ...(label === undefined ? {} : { label }),
     });
     if (flags['dry-run']) {
+      this.dryRun = true;
       for (const command of plan.uninstall) this.log(`$ ${command.join(' ')}`);
       this.log(`$ rm ${plan.file}`);
       return { ...plan, uninstalled: false };

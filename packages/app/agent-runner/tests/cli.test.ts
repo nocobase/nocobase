@@ -3,6 +3,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { z } from 'zod';
+import { runnerErrorJson } from '../src/lib/command.ts';
 import { runnerPaths } from '../src/lib/home.ts';
 import { servicePlan } from '../src/core/service.ts';
 import { FakeServer } from './fake-server.ts';
@@ -52,6 +54,17 @@ describe('nocobase-runner cli', () => {
       env,
     );
     expect(again.code).toBe(6);
+    expect(
+      (
+        await cli(
+          ['register', '--server', first.url, '--token', 'reg-token', '--json'],
+          env,
+        )
+      ).code,
+    ).toBe(6);
+    expect((await cli(['env', 'set', '1BAD', 'x', '--json'], env)).code).toBe(
+      5,
+    );
     const badCli = await cli(
       [
         'register',
@@ -107,6 +120,17 @@ describe('nocobase-runner cli', () => {
   });
 
   it('prints the launchd service without installing it', async () => {
+    for (const command of [
+      ['service', 'install'],
+      ['service', 'uninstall'],
+      ['uninstall'],
+    ]) {
+      const result = await cli([...command, '--dry-run', '--json'], env);
+      expect(result.code).toBe(0);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        status: 'success-noop',
+      });
+    }
     const dry = await cli(['service', 'install', '--dry-run'], env);
     expect(dry.code).toBe(0);
     if (process.platform === 'darwin') {
@@ -336,5 +360,12 @@ describe('nocobase-runner cli', () => {
       removeDir(testHome);
       removeDir(workRootOf(testHome));
     }
+  });
+});
+
+it('summarizes malformed responses', () => {
+  expect(runnerErrorJson(z.string().safeParse(42).error)).toMatchObject({
+    code: 'INVALID_RESPONSE',
+    message: expect.stringContaining('unexpected shape'),
   });
 });
