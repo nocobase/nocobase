@@ -30,7 +30,8 @@ export const getResource = async (packageName: string, lang: string, isPlugin = 
       // empty
     }
     try {
-      require.resolve('@nocobase/flow-engine/src');
+      // Resolve the locale file directly, even when Node cannot resolve the TypeScript entry point.
+      require.resolve('@nocobase/flow-engine/src/locale/en-US.json');
       if (packageName === '@nocobase/plugin-flow-engine') {
         packageName = '@nocobase/flow-engine';
       }

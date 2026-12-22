@@ -8,7 +8,7 @@
  */
 
 import { EMPTY_COLUMN_UID, FlowEngine } from '@nocobase/flow-engine';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GRID_FLOW_KEY, GRID_STEP, GridModel } from '../GridModel';
 
 describe('GridModel.getVisibleLayout (hidden items filtering)', () => {
@@ -288,6 +288,19 @@ describe('GridModel.getVisibleLayout (hidden items filtering)', () => {
     const { rows, sizes } = (model as any).getVisibleLayout();
     expect(rows).toEqual({});
     expect(sizes).toEqual({});
+  });
+
+  it('handles a rejected layout save when a field is removed from a stale editor', async () => {
+    const model = engine.createModel<GridModel>({ use: 'GridModel', uid: 'deleted-grid' });
+    const field = engine.createModel({ use: 'FlowModel', uid: 'deleted-field' });
+    const error = new Error('Conflict');
+    const warn = vi.spyOn(engine.logger, 'warn').mockImplementation(() => {});
+    vi.spyOn(model, 'saveStepParams').mockRejectedValueOnce(error);
+    model.onMount();
+    model.emitter.emit('onSubModelDestroyed', field);
+    await vi.waitFor(() =>
+      expect(warn).toHaveBeenCalledWith({ err: error, uid: model.uid }, 'Failed to save grid layout'),
+    );
   });
 
   it('removes the placeholder-only row after the last real item in the row is deleted', () => {

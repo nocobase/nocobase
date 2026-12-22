@@ -1787,11 +1787,21 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
   }
 
   @transaction()
-  async updateSingleNode(node: SchemaNode, options?: Transactionable) {
+  async updateSingleNode(node: SchemaNode & { use?: string }, options?: Transactionable & { updateOnly?: boolean }) {
     const instance = await this.model.findByPk(node['uid'], {
       transaction: options?.transaction,
     });
     if (instance) {
+      if (options?.updateOnly) {
+        const stored = FlowModelRepository.optionsToJson(instance.get('options') || {});
+        if (stored.use !== node.use) return false;
+        if (node.childOptions) {
+          const parent = await this.findSiblingInfo(node.uid, options.transaction);
+          if (parent?.parentUid !== node.childOptions.parentUid || parent.type !== node.childOptions.type) {
+            return false;
+          }
+        }
+      }
       // @ts-ignore
       await instance.update(
         {
@@ -1836,7 +1846,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
   }
 
   @transaction()
-  async upsertModel(model: any, options?: Transactionable) {
+  async upsertModel(model: any, options?: Transactionable & { updateOnly?: boolean; requireParent?: boolean }) {
     let childOptions: ChildOptions = null;
     if (model.parentId) {
       childOptions = {
@@ -1848,9 +1858,19 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     }
     const nodes = FlowModelRepository.modelToSingleNodes(model, childOptions);
     const rootUid = nodes[0]['uid'];
+    if (options?.updateOnly) {
+      return (await this.updateSingleNode(nodes[0], options)) ? rootUid : null;
+    }
     for (const node of nodes) {
       const exists = await this.updateSingleNode(node, options);
       if (!exists) {
+        if (node === nodes[0] && options?.requireParent && model.parentId) {
+          const parent = await this.model.findByPk(model.parentId, {
+            attributes: ['uid'],
+            transaction: options.transaction,
+          });
+          if (!parent) return null;
+        }
         await this.insertSingleNode(node, options);
       }
     }
