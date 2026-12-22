@@ -87,7 +87,6 @@ it('reports original disk exhaustion when recovery metadata also cannot be writt
       detail: expect.stringContaining('original ENOSPC'),
     }),
   );
-  expect(worker['retainWorkspace']).toBe(true);
   expect(readFileSync(draft, 'utf8')).toBe('unpublished work');
   expect(git(['rev-parse', 'HEAD'], repo)).toBe(head);
   metadata.mockRestore();

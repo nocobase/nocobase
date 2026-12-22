@@ -48,7 +48,7 @@ export function toFetchRequest(
   const init: RequestInitWithDuplex = {
     method,
     headers,
-    signal: combineAbortSignals(runtime.signal, requestAbortSignal(req)),
+    signal: AbortSignal.any([runtime.signal, requestAbortSignal(req)]),
   };
 
   if (method !== 'GET' && method !== 'HEAD') {
@@ -144,23 +144,6 @@ function requestAbortSignal(req: IncomingMessage): AbortSignal {
       );
     }
   });
-
-  return controller.signal;
-}
-
-function combineAbortSignals(...signals: AbortSignal[]): AbortSignal {
-  const controller = new AbortController();
-
-  for (const signal of signals) {
-    if (signal.aborted) {
-      controller.abort(signal.reason);
-      return controller.signal;
-    }
-
-    signal.addEventListener('abort', () => controller.abort(signal.reason), {
-      once: true,
-    });
-  }
 
   return controller.signal;
 }

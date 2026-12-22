@@ -107,3 +107,39 @@ it('bounds assembled messages and terminates peers that stop answering native pi
   );
   expect(await closed).toBe(1006);
 });
+
+it('closes an already aborted upgrade without opening and handles repeated errors', async () => {
+  const server = createServer();
+  servers.push(server);
+  let opened = false;
+  let errors = 0;
+  server.on('upgrade', (incoming, socket, head) => {
+    const connection = acceptWebSocketUpgrade(incoming, socket, {
+      head,
+      request: createWebSocketUpgradeRequest(incoming),
+      signal: AbortSignal.abort(),
+      events: {
+        onOpen() {
+          opened = true;
+        },
+        onError() {
+          errors++;
+        },
+      },
+    });
+    const ws = (connection as unknown as { socket: WebSocket }).socket;
+    ws.emit('error', new Error('first'));
+    ws.emit('error', new Error('second'));
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (!address || typeof address === 'string')
+    throw new Error('Missing address');
+  const client = new WebSocket(`ws://127.0.0.1:${address.port}/ws`);
+
+  expect(
+    await new Promise<number>((resolve) => client.once('close', resolve)),
+  ).toBe(1001);
+  expect(opened).toBe(false);
+  expect(errors).toBe(2);
+});

@@ -309,12 +309,18 @@ export function createKnowledgeIndexing(
       values: { activeGenerationId: generation.id, buildingGenerationId: null },
     });
   }
+  function canScan(g: GenerationRow): boolean {
+    return (
+      !g.scanComplete &&
+      !(g.state === 'failed' && targetOf(g).lifecycle.errorRetryable === false)
+    );
+  }
   async function dispatchGeneration(id: string): Promise<void> {
     if (!ready || stopping || !executors) return;
     const dispatchId = deps.newId();
     const accepted = await tx(async (conn, settings) => {
       const g = await current(conn, settings, id);
-      if (!g || g.scanComplete || g.state === 'failed') return false;
+      if (!g || !canScan(g)) return false;
       const data = targetOf(g);
       if (
         data.lifecycle.lastDispatchedAt &&
@@ -424,7 +430,7 @@ export function createKnowledgeIndexing(
       const generations: string[] = [];
       if (settings.buildingGenerationId) {
         const g = await current(conn, settings, settings.buildingGenerationId);
-        if (g && !g.scanComplete && g.state !== 'failed') {
+        if (g && canScan(g)) {
           const life = targetOf(g).lifecycle;
           if (
             !life.lastDispatchedAt ||
@@ -470,13 +476,7 @@ export function createKnowledgeIndexing(
       context.signal.throwIfAborted();
       const page = await tx(async (conn, settings) => {
         const g = await current(conn, settings, payload.generationId);
-        if (
-          !g ||
-          g.scanComplete ||
-          (g.state === 'failed' &&
-            targetOf(g).lifecycle.errorRetryable === false)
-        )
-          return null;
+        if (!g || !canScan(g)) return null;
         let query = conn.query
           .selectFrom('kbDocs')
           .select('id')
@@ -793,9 +793,21 @@ export function createKnowledgeIndexing(
           },
         });
         const data = targetOf(g);
+        // Older workers also marked the entire generation failed on a transient document error.
+        const recovered =
+          done &&
+          settings.buildingGenerationId === g.id &&
+          g.state === 'failed' &&
+          data.lifecycle.errorRetryable === null &&
+          !(await workRepo(conn).findOne({
+            filter: { generationId: g.id, state: 'failed' },
+          }));
         await generationsRepo(conn).updateMany({
           filter: { id: g.id },
           values: {
+            ...(recovered
+              ? { state: 'building', errorReason: null, errorMessage: null }
+              : {}),
             target: { ...data, resource: { initialized: true } },
             updatedAt: now(),
           },
@@ -830,7 +842,7 @@ export function createKnowledgeIndexing(
             updatedAt: now(),
           },
         });
-        if (settings.buildingGenerationId === g.id)
+        if (!failure.retryable && settings.buildingGenerationId === g.id)
           await generationsRepo(conn).updateMany({
             filter: { id: g.id },
             values: {
@@ -1413,6 +1425,15 @@ export function createKnowledgeIndexing(
       prepared: groups.reduce((sum, group) => sum + group.prepared, 0),
       committed: groups.find((group) => group.state === 'done')?.chunks ?? 0,
     };
+    const reason =
+      row.errorReason ??
+      (counts.failed
+        ? (
+            await workRepo(conn).findOne({
+              filter: { generationId: id, state: 'failed' },
+            })
+          )?.errorReason
+        : null);
     return {
       id,
       configRevision: revisionOf(row.configRevision),
@@ -1433,9 +1454,7 @@ export function createKnowledgeIndexing(
         committed: counts.committed,
       },
       retryPolicy: 'hostJobs',
-      error: row.errorReason
-        ? { reason: row.errorReason, message: 'Knowledge indexing failed.' }
-        : null,
+      error: reason ? { reason, message: 'Knowledge indexing failed.' } : null,
       createdAt: row.createdAt,
       publishedAt: row.publishedAt,
       cleanupAfter: row.cleanupAfter,
@@ -1646,7 +1665,7 @@ export function createKnowledgeIndexing(
             : !ready || dependencyReason !== null
               ? 'unavailable'
               : !serving
-                ? desired?.state === 'failed'
+                ? desired?.state === 'failed' || desired?.documents.failed
                   ? 'unavailable'
                   : 'building'
                 : serving.documents.pending ||
