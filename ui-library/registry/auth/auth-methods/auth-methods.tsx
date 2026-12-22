@@ -111,7 +111,8 @@ export function AuthSsoButtons({
   providers,
 }: AuthSsoButtonsProps): ReactElement {
   const compact =
-    providers.length >= 3 && providers.every((provider) => provider.icon);
+    providers.length >= 3 &&
+    providers.every((provider) => Boolean(provider.icon));
   return (
     <div
       className={cn(
