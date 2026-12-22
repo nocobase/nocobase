@@ -39,11 +39,33 @@ import type { PackageText } from '../lib/package-text.js';
 import {
   MAX_SUMMARY_FIELDS as MAX_SUMMARY,
   type ApprovalInfo,
+  type DocumentField,
+  type FieldInterface,
   type FieldPermissions,
   type Flow,
 } from '../../shared/definition.js';
 import type { ApprovalCollectionField } from '../../shared/management-views.js';
+import { fieldInterface } from './document-fields.js';
 import { columnNodes } from './flow-model.js';
+
+/** A form field, with its kind as the Form fields tab names it; without one the kind follows from its value type. */
+export type ApprovalDisplayField = ApprovalCollectionField & {
+  readonly kind?: FieldInterface;
+};
+
+/** The value types `modelFields` names that no document field is declared with. */
+const VALUE_KINDS: Readonly<Record<string, FieldInterface>> = {
+  number: 'decimal',
+  localDatetime: 'datetime',
+};
+
+const displayKind = (field: ApprovalDisplayField): FieldInterface =>
+  field.kind ??
+  VALUE_KINDS[field.type] ??
+  fieldInterface({
+    name: field.name,
+    type: field.type as DocumentField['type'],
+  });
 
 type Segment = { kind: 'text'; text: string } | { kind: 'var'; name: string };
 
@@ -85,7 +107,7 @@ export function ApprovalDisplay({
   readonly flow: Flow | undefined;
   readonly permissions: FieldPermissions | undefined;
   /** The form's fields, each titled as the field display names it. */
-  readonly fields: readonly ApprovalCollectionField[];
+  readonly fields: readonly ApprovalDisplayField[];
   /** The fields Field design leaves out. */
   readonly unused?: ReadonlySet<string>;
   /** The languages a title can be given in besides the original. */
@@ -478,55 +500,9 @@ export function ApprovalDisplay({
                         {fieldTitle(name)}
                       </span>
                       <span className='text-xs text-muted-foreground'>
-                        {(() => {
-                          if (!field) return undefined;
-                          const mapped =
-                            field.type === 'enum' || field.facts?.values?.length
-                              ? 'select'
-                              : field.type === 'string' || field.type === 'char'
-                                ? 'text'
-                                : field.type === 'text'
-                                  ? 'textarea'
-                                  : field.type === 'bigInt'
-                                    ? 'integer'
-                                    : field.type === 'float' ||
-                                        field.type === 'double' ||
-                                        field.type === 'number'
-                                      ? 'decimal'
-                                      : field.type === 'dateOnly'
-                                        ? 'date'
-                                        : field.type === 'datetimeTz' ||
-                                            field.type === 'timestamp'
-                                          ? 'datetime'
-                                          : field.type === 'jsonb'
-                                            ? 'json'
-                                            : field.type;
-                          const knownKinds = new Set([
-                            'text',
-                            'textarea',
-                            'phone',
-                            'email',
-                            'url',
-                            'integer',
-                            'decimal',
-                            'money',
-                            'percent',
-                            'select',
-                            'multiSelect',
-                            'boolean',
-                            'date',
-                            'datetime',
-                            'time',
-                            'json',
-                            'user',
-                            'file',
-                            'relation',
-                            'subtable',
-                          ]);
-                          return knownKinds.has(mapped)
-                            ? t(`admin.fieldDesigner.kind.${mapped}`)
-                            : field.type;
-                        })()}
+                        {field
+                          ? t(`admin.fieldDesigner.kind.${displayKind(field)}`)
+                          : null}
                       </span>
                       {canDesign ? (
                         <span className='flex'>

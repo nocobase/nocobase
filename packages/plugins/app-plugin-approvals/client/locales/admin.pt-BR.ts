@@ -303,7 +303,7 @@ const adminPtBR: LocaleResource<typeof admin> = {
   start: {
     allUsers: 'Todos os usuários',
     canStartPending: 'Contando quem pode iniciá-la…',
-    canStart_one: 'Podem iniciá-la agora: {{count}} pessoa',
+    canStart_one: 'Pode iniciá-la agora: {{count}} pessoa',
     canStart_many: 'Podem iniciá-la agora: {{count}} pessoas',
     canStart_other: 'Podem iniciá-la agora: {{count}} pessoas',
     draft: 'Permitir salvar rascunhos',

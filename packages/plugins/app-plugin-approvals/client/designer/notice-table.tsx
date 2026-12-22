@@ -51,6 +51,8 @@ import { useIsMobile } from '../hooks/use-mobile.js';
 import { errorStatus } from '../lib/errors.js';
 import { nodeName } from '../lib/flow-describe.js';
 import { useApprovalFlowsTranslation } from '../lib/i18n.js';
+import locales from '../locales/index.js';
+import type { ApprovalFlowsResource } from '../locales/en-US.js';
 import {
   localeFile,
   localeMessages,
@@ -102,6 +104,17 @@ export type NoticePart = 'enabled' | 'title' | 'body';
 
 type TemplatePart = 'title' | 'body';
 type FieldElement = HTMLInputElement | HTMLTextAreaElement;
+
+type SampleWord = 'sample' | 'samplePerson' | 'sampleComment';
+
+/** The preview's sample words in a language, which the application itself may not offer. */
+async function sampleWordsIn(
+  language: string,
+): Promise<Partial<Record<SampleWord, string>>> {
+  const loaded = (await locales[language]?.()) as
+    { default: ApprovalFlowsResource } | undefined;
+  return loaded?.default.admin.notice ?? {};
+}
 
 const noSeatFields = (): readonly string[] => [];
 const defaultRule: NoticeResolver = (_config, event, _overrides, context) =>
@@ -378,6 +391,17 @@ export function NoticeTable({
   const language =
     languages.find((lang) => lang === search.get('language')) ?? language0;
   const languageFile = localeFile(language);
+  // The preview reads as its recipient does: the sample words are in the template's language, not the interface's.
+  const sampleLanguage = noticeLocale(noticeLocales, language, fallback);
+  const { data: sampleWords } = useQuery({
+    queryKey: ['approvalFlows', 'noticeSampleWords', sampleLanguage],
+    queryFn: () => sampleWordsIn(sampleLanguage),
+    enabled: sampleLanguage !== language0,
+    staleTime: Infinity,
+  });
+  const sampleText = (key: SampleWord): string =>
+    (sampleLanguage !== language0 && sampleWords?.[key]) ||
+    t(`admin.notice.${key}`);
   const invalidLocale = !readLocaleObject(files[languageFile]);
   const parsed = readNoticeConfig(files[NOTIFICATIONS_FILE]);
   // Without its own rules the engine reads neither the version's file nor the steps' settings.
@@ -637,11 +661,11 @@ export function NoticeTable({
                 ? 1234.5
                 : f.type === 'date' || f.type === 'datetime'
                   ? '2026-01-15'
-                  : t('admin.notice.sample')),
+                  : sampleText('sample')),
         ]),
     );
     const person = {
-      nickname: t('admin.notice.samplePerson'),
+      nickname: sampleText('samplePerson'),
       username: 'alex',
     };
     const templates = options?.noticeTemplates;
@@ -669,7 +693,7 @@ export function NoticeTable({
               options?.noticeDocumentUrl ??
               'https://app.example.test/approvals/123',
             refKey: 'A-123',
-            title: t('admin.notice.sample'),
+            title: sampleText('sample'),
             status: isNodeEvent(basis) ? 'running' : basis,
           },
           approval: {
@@ -688,7 +712,7 @@ export function NoticeTable({
           actor: { nickname: person.nickname },
           action: {
             type: extension?.event ?? sampleNoticeAction[basis],
-            comment: t('admin.notice.sampleComment'),
+            comment: sampleText('sampleComment'),
           },
           values: sample,
         },
@@ -1304,7 +1328,9 @@ export function NoticeTable({
     types.length ? (
       <div
         role='group'
-        aria-label={row.name + ', ' + t('admin.notice.channels')}
+        aria-label={
+          row.name + t('center.flow.separator') + t('admin.notice.channels')
+        }
         className='flex flex-wrap gap-x-4 gap-y-2'
       >
         {types.map((type) => (

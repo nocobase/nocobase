@@ -270,7 +270,7 @@ const centerRuRU: LocaleResource<typeof center> = {
   withdraw: {
     never: 'Эту заявку нельзя отозвать',
     beforeFirstAction:
-      'По заявке уже приняли решение, поэтому отозвать её нельзя',
+      'По заявке уже выполнено действие, поэтому отозвать её нельзя',
   },
   info: {
     title: 'Сведения',

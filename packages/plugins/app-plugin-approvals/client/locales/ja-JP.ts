@@ -17,7 +17,7 @@ const jaJP: ApprovalFlowsResource = {
   ...accessJaJP,
   ...notificationsJaJP,
   delivery: {
-    pending: '未使用',
+    pending: '未有効化',
     unpublished: 'V{{no}} 未公開',
   },
   nav: {

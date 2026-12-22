@@ -23,7 +23,7 @@ const notificationsKoKR: LocaleResource<typeof notificationsEnUS> = {
     recipients:
       '담당자, 참조자 또는 기안자. 담당자를 찾지 못한 경우에는 관리자.',
     businessRule:
-      '결재 요청이나 결과마다 결재 관리자가 선택한 채널로 한 번만 보냅니다.',
+      '각 작업 또는 결재 결과에 대해 결재 관리자가 선택한 채널로 한 번씩 알림을 보냅니다.',
     languagePolicy: '수신자마다 선호하는 언어로 알림을 받습니다.',
     variables: {
       title: '이벤트 요약',

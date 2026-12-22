@@ -619,6 +619,55 @@ describe('community version page', () => {
     ).toBeNull();
   });
 
+  it('previews a template with sample words in its own language, under controls in the interface’s', async () => {
+    const version = detail(V1, { nodes: {} });
+    await open('/settings/approvals/flows/trip/1/notifications', {
+      flows: ['view'],
+      calls: [],
+      details: {
+        1: {
+          ...version,
+          // Languages only the approval has texts in; the application offers neither.
+          files: {
+            ...version.files,
+            'locales/ko-KR.json': '{}',
+            'locales/ru-RU.json': '{}',
+          },
+        },
+      },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Approved' }));
+    expect(
+      await screen.findByText(
+        'Your Business trip “Example request” was approved',
+      ),
+    ).toBeVisible();
+    for (const [language, sample, person] of [
+      ['ja-JP', '申請のサンプル', '佐藤'],
+      ['ko-KR', '예시 신청서', '김민수'],
+      ['ru-RU', 'Пример заявки', 'Алексей'],
+    ] as const) {
+      fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+      const choice = await screen.findByRole('menuitemradio', {
+        name: language,
+      });
+      fireEvent.click(choice);
+      // Choosing leaves the menu open.
+      fireEvent.keyDown(choice, { key: 'Escape' });
+      const [title] = await screen.findAllByText(new RegExp(sample));
+      expect(title).toHaveTextContent('Business trip');
+      expect(screen.queryByText(/Example request/)).toBeNull();
+      const preview = title.closest('td')!;
+      expect(within(preview).getByText('Channel preview')).toBeVisible();
+      const email = within(preview).getByRole('tab', { name: 'Email' });
+      fireEvent.click(email);
+      expect(
+        await within(preview).findByText(`${person} <alex@example.test>`),
+      ).toBeVisible();
+      fireEvent.click(within(preview).getByRole('tab', { name: 'In app' }));
+    }
+  });
+
   it('shows the default start form built from the fields the start step sees', async () => {
     await open('/settings/approvals/flows/trip/1/fields', {
       flows: ['view'],
@@ -767,6 +816,57 @@ describe('community version page', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByText('Read only')).toBeNull();
     expect(server.calls.some((call) => call.method === 'PATCH')).toBe(false);
+  });
+
+  it('names the kinds of the summary fields as the form fields do, whatever column stores them', async () => {
+    const kinds = {
+      headcount: ['Integer', { type: 'smallInt' }],
+      cost: ['Money', { type: 'decimal', interface: 'money' }],
+      tags: [
+        'Multiple choice',
+        { type: 'json', interface: 'multiSelect', values: ['a'] },
+      ],
+      contact: ['Email', { type: 'string', interface: 'email' }],
+      owner: ['Person', { type: 'belongsTo', target: 'users' }],
+      contract: ['Linked record', { type: 'hasOne', target: 'contracts' }],
+    } as const;
+    const version = detail(V1, { nodes: {} });
+    await open('/settings/approvals/flows/trip/1/basic', {
+      flows: ['view'],
+      calls: [],
+      details: {
+        1: {
+          ...version,
+          files: {
+            ...version.files,
+            'approval.json': JSON.stringify({
+              name: 'Business trip',
+              summary: Object.keys(kinds),
+            }),
+            'model.json': JSON.stringify({
+              fields: Object.entries(kinds).map(([name, [, field]]) => ({
+                name,
+                ...field,
+              })),
+            }),
+          },
+        },
+      },
+    });
+    const summary = await screen.findByRole('list', { name: 'Summary' });
+    const expected = Object.entries(kinds).map(([name, [kind]]) => name + kind);
+    expect(
+      within(summary)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(expected);
+
+    const tab = screen.getByRole('tab', { name: 'Form fields' });
+    fireEvent.mouseDown(tab);
+    fireEvent.click(tab);
+    const fields = await screen.findByRole('region', { name: 'Form fields' });
+    for (const [kind] of Object.values(kinds))
+      expect(within(fields).getAllByText(kind)[0]).toBeInTheDocument();
   });
 
   it('shows a frozen version without a lock notice or a copy', async () => {

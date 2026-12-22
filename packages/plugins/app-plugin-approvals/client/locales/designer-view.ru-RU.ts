@@ -47,7 +47,7 @@ const designerView: LocaleResource<(typeof admin)['designerView']> = {
   settings: {
     rules: 'Общие правила согласования',
     withdraw: 'Отзыв заявки',
-    withdraw_beforeFirstAction: 'До решения на первом этапе',
+    withdraw_beforeFirstAction: 'До первого действия исполнителя',
     withdraw_beforeEnd: 'До завершения маршрута',
     withdraw_never: 'Запрещён',
     onEmpty: 'Если исполнитель не найден',

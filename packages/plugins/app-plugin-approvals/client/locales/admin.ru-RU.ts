@@ -312,7 +312,7 @@ const adminRuRU: LocaleResource<typeof admin> = {
   start: {
     allUsers: 'Все пользователи',
     canStartPending: 'Подсчёт тех, кто может подать…',
-    canStart_one: 'Сейчас могут подать: {{count}} человек',
+    canStart_one: 'Сейчас подать заявку может {{count}} человек',
     canStart_few: 'Сейчас могут подать: {{count}} человека',
     canStart_many: 'Сейчас могут подать: {{count}} человек',
     canStart_other: 'Сейчас могут подать: {{count}} человека',

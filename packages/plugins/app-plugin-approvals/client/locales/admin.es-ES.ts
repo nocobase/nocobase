@@ -305,7 +305,7 @@ const adminEsES: LocaleResource<typeof admin> = {
   start: {
     allUsers: 'Todos los usuarios',
     canStartPending: 'Contando quién puede iniciarla…',
-    canStart_one: 'Pueden iniciarla ahora: {{count}} persona',
+    canStart_one: 'Puede iniciarla ahora: {{count}} persona',
     canStart_many: 'Pueden iniciarla ahora: {{count}} personas',
     canStart_other: 'Pueden iniciarla ahora: {{count}} personas',
     draft: 'Permitir guardar borradores',
