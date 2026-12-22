@@ -145,6 +145,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     discardHint: 'As alterações não salvas serão perdidas.',
     discardTitle: 'Descartar alterações?',
     editUser: 'Editar usuário',
+    userDetails: 'Detalhes do usuário',
+    close: 'Fechar',
     email: 'E-mail',
     enable: 'Ativar',
     enableHint: 'Este usuário poderá entrar novamente.',

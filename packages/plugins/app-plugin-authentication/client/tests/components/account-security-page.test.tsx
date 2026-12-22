@@ -67,7 +67,7 @@ vi.mock('../../settings/data.js', () => ({
   useAuthenticationProviders: () => providers.current,
 }));
 
-const { PasswordPanel, DevicesPanel, LinkedAccountsPanel } =
+const { ProfilePanel, PasswordPanel, DevicesPanel, LinkedAccountsPanel } =
   await import('../../pages/account-security-page-content.js');
 const { useList, useAccountSecurity, unwrap } =
   await import('../../pages/use-account-security.js');
@@ -100,12 +100,14 @@ vi.mock('../../pages/account-security-page-parts.js', () => ({
     client: {},
     sessions: {},
     accounts: {},
-    user: { email: 'ada@example.com' },
+    user: { name: 'Ada', email: 'ada@example.com' },
     currentToken: undefined,
     syncing: false,
     credential: undefined,
+    profileChanged: () => Promise.resolve(),
     passwordChanged: () => undefined,
   }),
+  ProfilePanel: ({ name }: { readonly name: string }) => <p>{name}</p>,
   PasswordPanel: () => null,
   DevicesPanel: () => null,
   LinkedAccountsPanel: () => null,
@@ -155,7 +157,60 @@ describe('the frame of the Account and security page', () => {
     expect(container).toContainElement(
       screen.getByTestId('shared-page-header'),
     );
+    expect(container).toContainElement(screen.getByText('Ada'));
     expect(container).toContainElement(screen.getByText('ada@example.com'));
+  });
+});
+
+describe('the profile section', () => {
+  function renderProfile(updateUser: () => Promise<unknown>) {
+    const onChanged = vi.fn(() => Promise.resolve());
+    render(
+      <ProfilePanel
+        client={{ updateUser } as unknown as AuthClient}
+        name='Ada'
+        onChanged={onChanged}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change display name' }),
+    );
+    return {
+      onChanged,
+      input: screen.getByRole('textbox', { name: 'Display name' }),
+      save: screen.getByRole('button', { name: 'Save' }),
+    };
+  }
+
+  it('saves the trimmed display name and reads the session again', async () => {
+    const updateUser = vi.fn(() => ok({ status: true }));
+    const { input, save, onChanged } = renderProfile(updateUser);
+    expect(input).toHaveValue('Ada');
+    expect(save).toBeDisabled();
+    fireEvent.change(input, { target: { value: '   ' } });
+    expect(save).toBeDisabled();
+    fireEvent.change(input, { target: { value: ' Ada Lovelace ' } });
+    fireEvent.click(save);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(updateUser).toHaveBeenCalledExactlyOnceWith({
+      name: 'Ada Lovelace',
+    });
+    expect(onChanged).toHaveBeenCalledOnce();
+    expect(toast).toHaveBeenCalledWith({
+      type: 'success',
+      title: 'Display name changed',
+    });
+  });
+
+  it('keeps what was typed when the change is refused', async () => {
+    const { input, save, onChanged } = renderProfile(() =>
+      Promise.resolve({ data: null, error: { status: 500 } }),
+    );
+    fireEvent.change(input, { target: { value: 'Ada Lovelace' } });
+    fireEvent.click(save);
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(input).toHaveValue('Ada Lovelace');
+    expect(onChanged).not.toHaveBeenCalled();
   });
 });
 

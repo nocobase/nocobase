@@ -140,6 +140,8 @@ const messages = {
     discardHint: 'Your unsaved changes will be lost.',
     discardTitle: 'Discard changes?',
     editUser: 'Edit user',
+    userDetails: 'User details',
+    close: 'Close',
     email: 'Email',
     enable: 'Enable',
     enableHint: 'This user will be able to sign in again.',

@@ -377,26 +377,30 @@ it('retains both drafts on failed unified save and keeps one discard guard', asy
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 
-it('keeps names as plain text and hides account actions for read-only users', async () => {
+it('opens the user read-only from the list for a viewer who may only see users', async () => {
+  const user = userEvent.setup();
   await renderUsers('/users', '', false, true, ['view']);
-  expect(await screen.findByText('Alice', { exact: true })).toBeVisible();
+  await user.click(await screen.findByRole('link', { name: 'Alice' }));
+  const panel = await screen.findByRole('dialog', { name: 'User details' });
+  const name = await within(panel).findByRole('textbox', { name: 'Name' });
+  expect(name).toHaveValue('Alice');
+  expect(name).toBeDisabled();
   expect(
-    screen.queryByRole('link', { name: 'Alice', exact: true }),
-  ).not.toBeInTheDocument();
-  for (const name of ['Disable', 'Enable', 'Revoke sessions'])
-    expect(
-      screen.queryByRole('button', { name, exact: true }),
-    ).not.toBeInTheDocument();
-});
-
-it('keeps the editor read-only without management permission', async () => {
-  await renderUsers('/users', '/alice/edit', false, true);
-  expect(await screen.findByRole('textbox', { name: 'Name' })).toBeDisabled();
-  expect(
-    await screen.findByRole('combobox', { name: 'Application', exact: true }),
+    await within(panel).findByRole('combobox', { name: 'Application' }),
   ).toBeDisabled();
   expect(
-    screen.queryByRole('button', { name: 'Save', exact: true }),
+    within(panel).queryByRole('button', { name: 'Save' }),
+  ).not.toBeInTheDocument();
+  await user.click(
+    within(panel)
+      .getAllByRole('button', { name: 'Close' })
+      .find((button) => button.closest('[data-slot="route-overlay-footer"]'))!,
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Actions for Alice' }),
   ).not.toBeInTheDocument();
 });
 

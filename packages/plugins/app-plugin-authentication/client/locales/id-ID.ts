@@ -455,6 +455,12 @@ const idID: LocaleResource<typeof enUS> = {
     save: 'Simpan',
     failed: 'Terjadi kesalahan. Silakan coba lagi.',
     loadFailed: 'Tidak dapat memuat akun masuk Anda.',
+    profile: {
+      title: 'Profil',
+      name: 'Nama tampilan',
+      change: 'Ubah nama tampilan',
+      changed: 'Nama tampilan diubah',
+    },
     signIn: {
       title: 'Detail masuk',
       username: 'Nama pengguna',

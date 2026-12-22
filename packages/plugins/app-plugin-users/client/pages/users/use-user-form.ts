@@ -266,6 +266,8 @@ export interface UserFormFrameState {
     | undefined;
   /** The viewer may save this form at all. */
   readonly allowed: boolean;
+  /** The viewer may see the user but change neither them nor their roles, once both permissions are known. */
+  readonly readOnly: boolean;
   /**
    * Creating a user also assigns their roles: the viewer may create users but not assign roles, so the form explains
    * that instead of showing fields that cannot be saved.
@@ -385,7 +387,8 @@ export function useUserForm<
   const canCreate = useUserPermission('create');
   const assignCheck = useCan(USERS_ACTIONS.assignRole);
   const canAssign = assignCheck.can;
-  const canUpdate = useUserPermission('edit');
+  const editCheck = useCan(USERS_ACTIONS.edit);
+  const canUpdate = editCheck.can;
   const [draftFields, setDraftFields] = useState<Values>();
   const initial = !creating ? data.data?.data : undefined;
   const fields: Values =
@@ -742,6 +745,8 @@ export function useUserForm<
             }
           : undefined,
       allowed,
+      readOnly:
+        !creating && !allowed && !editCheck.isPending && !assignCheck.isPending,
       assignRoleRequired:
         creating && canCreate && !assignCheck.isPending && !canAssign,
       submitDisabled:

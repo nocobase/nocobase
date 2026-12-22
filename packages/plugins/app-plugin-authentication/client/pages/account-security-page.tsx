@@ -8,6 +8,7 @@ import {
 
 import {
   useAccountSecurity,
+  ProfilePanel,
   PasswordPanel,
   DevicesPanel,
   LinkedAccountsPanel,
@@ -23,6 +24,7 @@ export default function AccountSecurityPage(): ReactElement {
     currentToken,
     syncing,
     credential,
+    profileChanged,
     passwordChanged,
   } = useAccountSecurity();
   return (
@@ -30,6 +32,11 @@ export default function AccountSecurityPage(): ReactElement {
       <PageHeader
         title={t('account.title')}
         description={t('account.description')}
+      />
+      <ProfilePanel
+        client={client}
+        name={user?.name ?? ''}
+        onChanged={profileChanged}
       />
       <Panel title={t('account.signIn.title')}>
         <dl className='grid gap-x-4 gap-y-2 px-4 py-3 text-sm grid-cols-[6rem_minmax(0,1fr)] sm:grid-cols-[8rem_1fr]'>

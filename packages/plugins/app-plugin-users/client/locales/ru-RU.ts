@@ -146,6 +146,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     discardHint: 'Несохранённые изменения будут потеряны.',
     discardTitle: 'Отменить изменения?',
     editUser: 'Изменить пользователя',
+    userDetails: 'Сведения о пользователе',
+    close: 'Закрыть',
     email: 'Электронная почта',
     enable: 'Включить',
     enableHint: 'Этот пользователь снова сможет входить в систему.',

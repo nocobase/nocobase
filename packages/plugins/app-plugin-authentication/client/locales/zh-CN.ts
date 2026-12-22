@@ -420,6 +420,12 @@ const zhCN: AuthenticationResource = {
     save: '保存',
     failed: '出了点问题，请重试。',
     loadFailed: '无法加载你的登录账号。',
+    profile: {
+      title: '个人资料',
+      name: '显示名称',
+      change: '修改显示名称',
+      changed: '显示名称已修改',
+    },
     signIn: {
       title: '登录信息',
       username: '用户名',

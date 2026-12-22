@@ -130,6 +130,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     discardHint: '未儲存的變更將遺失。',
     discardTitle: '放棄未儲存的變更？',
     editUser: '編輯使用者',
+    userDetails: '使用者詳細資料',
+    close: '關閉',
     email: '電子郵件',
     enable: '啟用',
     enableHint: '此使用者可以重新登入。',

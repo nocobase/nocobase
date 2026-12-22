@@ -473,6 +473,12 @@ const frFR: LocaleResource<typeof enUS> = {
     save: 'Enregistrer',
     failed: "Quelque chose s'est mal passé. Veuillez réessayer.",
     loadFailed: 'Impossible de charger vos comptes de connexion.',
+    profile: {
+      title: 'Profil',
+      name: "Nom d'affichage",
+      change: "Modifier le nom d'affichage",
+      changed: "Nom d'affichage modifié",
+    },
     signIn: {
       title: 'Informations de connexion',
       username: "Nom d'utilisateur",

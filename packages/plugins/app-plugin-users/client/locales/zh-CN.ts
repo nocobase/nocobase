@@ -128,6 +128,8 @@ const zhCN: UsersResource = {
     discardHint: '未保存的更改将丢失。',
     discardTitle: '放弃未保存的更改？',
     editUser: '编辑用户',
+    userDetails: '用户详情',
+    close: '关闭',
     email: '邮箱',
     enable: '启用',
     enableHint: '该用户可以重新登录。',

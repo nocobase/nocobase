@@ -150,6 +150,8 @@ const frFR: LocaleResource<typeof enUS> = {
     discardHint: 'Vos modifications non enregistrées seront perdues.',
     discardTitle: 'Abandonner les modifications ?',
     editUser: 'Modifier l’utilisateur',
+    userDetails: 'Détails de l’utilisateur',
+    close: 'Fermer',
     email: 'E-mail',
     enable: 'Activer',
     enableHint: 'Cet utilisateur pourra de nouveau se connecter.',
