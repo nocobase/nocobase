@@ -523,6 +523,23 @@ describe('complete creation snapshots', () => {
     },
   );
 
+  it('reports snapshot failures after firing healthy records', async () => {
+    const { runtime, parameters, advance } = setup(true);
+    await runtime.create('work', { blocked: false }, { actor: SYSTEM_ACTOR });
+    const healthy = await runtime.create(
+      'work',
+      { blocked: false },
+      { actor: SYSTEM_ACTOR },
+    );
+    advance(100);
+    vi.spyOn(parameters, 'snapshot').mockRejectedValueOnce(
+      new Error('snapshot read failed'),
+    );
+    await expect(runtime.runTriggers()).rejects.toThrow('snapshot read failed');
+    expect(
+      (await runtime.view('work', healthy.record.id, SYSTEM_ACTOR)).state,
+    ).toBe('done');
+  });
   it('bounds overdue refusal scans and resumes beyond the refused backlog on the next sweep', async () => {
     const { runtime, store, advance } = setup(true);
     for (let index = 0; index < 101; index++)

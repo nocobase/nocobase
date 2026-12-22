@@ -107,3 +107,22 @@ it('refuses to describe before boot and rejects an undeclared sharing value', ()
     }),
   ).toThrow(ConcurrentConfigurationError);
 });
+
+it('describes the unnamed default by its public backend name', () => {
+  for (const config of [
+    undefined,
+    { backends: { other: { adapter: 'mutex' } } },
+  ]) {
+    const service = new ManagedConcurrencyService({
+      appName: 'app',
+      nodeEnv: 'development',
+    });
+    service.boot(config);
+    expect(service.describe()).toMatchObject({
+      default: 'built-in-memory',
+      adapter: 'mutex',
+      sharing: 'local',
+      registered: true,
+    });
+  }
+});
