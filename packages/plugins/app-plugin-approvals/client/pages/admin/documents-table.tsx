@@ -497,7 +497,7 @@ function Toolbar({
                 }
               >
                 <SelectTrigger
-                  className='w-40'
+                  className='w-fit min-w-40 max-w-full'
                   aria-label={t('center.filters.approval')}
                 >
                   <SelectValue />
@@ -557,7 +557,7 @@ function Toolbar({
             }
           >
             <SelectTrigger
-              className='w-40'
+              className='w-fit min-w-40 max-w-full'
               aria-label={t('center.filters.approval')}
             >
               <SelectValue />
@@ -582,7 +582,7 @@ function Toolbar({
             }
           >
             <SelectTrigger
-              className='w-32'
+              className='w-fit min-w-32 max-w-full'
               aria-label={t('admin.documents.version')}
             >
               <SelectValue />
@@ -606,7 +606,7 @@ function Toolbar({
           }
         >
           <SelectTrigger
-            className='w-36'
+            className='w-fit min-w-36 max-w-full'
             aria-label={t('admin.documents.sort.label')}
           >
             <SelectValue />

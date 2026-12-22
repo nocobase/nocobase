@@ -11,7 +11,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     zoomReset: 'Сбросить масштаб',
     fit: 'По размеру экрана',
     applicant: 'Инициатор',
-    initiators: 'Кто может подать:',
+    initiators: 'Подают:',
     ccTo: 'Кому копия',
     approvers: 'Согласующие',
     handlers: 'Исполнители',
@@ -19,7 +19,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     emptyBranch: 'В этой ветке нет этапов',
     priority: 'Приоритет {{n}}',
     fallback: 'Ветка по умолчанию',
-    fallbackSummary: 'Если другие условия не выполнены',
+    fallbackSummary: 'Остальные случаи',
   },
   nodeTypes: {
     start: 'Подача',

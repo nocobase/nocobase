@@ -11,7 +11,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     zoomReset: '倍率をリセット',
     fit: '全体を表示',
     applicant: '申請者',
-    initiators: '申請できる人：',
+    initiators: '申請可能：',
     ccTo: 'CC 先',
     approvers: '承認者',
     handlers: '担当者',

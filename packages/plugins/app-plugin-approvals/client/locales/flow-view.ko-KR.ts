@@ -19,7 +19,7 @@ const flowView: LocaleResource<(typeof admin)['flowView']> = {
     emptyBranch: '이 분기에는 처리할 단계가 없습니다',
     priority: '우선순위 {{n}}',
     fallback: '기본 분기',
-    fallbackSummary: '다른 조건에 해당하지 않는 경우',
+    fallbackSummary: '그 외의 모든 경우',
   },
   nodeTypes: {
     start: '기안',

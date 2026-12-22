@@ -565,7 +565,7 @@ function Stat({
 }): ReactElement {
   const hasAlert = alert && value > 0;
   const className = cn(
-    'group/stat rounded-xl bg-card p-3 text-left text-card-foreground ring-1 transition-colors md:p-4',
+    'group/stat flex flex-col rounded-xl bg-card p-3 text-left text-card-foreground ring-1 transition-colors md:p-4',
     hasAlert
       ? active
         ? 'bg-destructive/5 ring-2 ring-destructive'
@@ -598,7 +598,7 @@ function Stat({
       >
         {value}
       </div>
-      <div className='mt-0.5 hidden truncate text-xs text-muted-foreground sm:block'>
+      <div className='mt-0.5 hidden text-xs text-muted-foreground sm:block'>
         {hint}
       </div>
     </>
@@ -1369,7 +1369,7 @@ export default function ApprovalAdminListPage(): ReactElement {
                 }
               >
                 <SelectTrigger
-                  className='w-36'
+                  className='w-fit min-w-36 max-w-full'
                   aria-label={t('admin.list.sort.label')}
                 >
                   <SelectValue />

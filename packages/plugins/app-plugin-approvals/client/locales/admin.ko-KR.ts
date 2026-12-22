@@ -55,7 +55,7 @@ const adminKoKR: LocaleResource<typeof admin> = {
       drafts: '초안 있음',
       draftsHint: '현재 버전 외에 편집할 수 있는 버전이 있음',
       attention: '확인 필요',
-      attentionHint: '화면 오류, 충돌, 담당자 또는 기안 가능한 사용자 누락',
+      attentionHint: '화면 오류, 충돌, 담당자 또는 기안자 누락',
     },
     statusFilter: {
       label: '상태',

@@ -24,7 +24,7 @@ const ruRU: ApprovalFlowsResource = {
     center: 'Согласование',
     groupApprovals: 'Согласование',
     admin: 'Согласование',
-    administration: 'Управление согласованием',
+    administration: 'Администрирование',
     adminDescription:
       'Просмотр поданных заявок и управление маршрутами согласования.',
   },

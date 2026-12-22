@@ -480,25 +480,27 @@ export function ApprovalDisplay({
                       <span className='text-xs text-muted-foreground'>
                         {(() => {
                           if (!field) return undefined;
-                          const mapped = field.facts?.values?.length
-                            ? 'select'
-                            : field.type === 'string' || field.type === 'char'
-                              ? 'text'
-                              : field.type === 'text'
-                                ? 'textarea'
-                                : field.type === 'bigInt'
-                                  ? 'integer'
-                                  : field.type === 'float' ||
-                                      field.type === 'double' ||
-                                      field.type === 'number'
-                                    ? 'decimal'
-                                    : field.type === 'dateOnly'
-                                      ? 'date'
-                                      : field.type === 'date'
-                                        ? 'datetime'
-                                        : field.type === 'jsonb'
-                                          ? 'json'
-                                          : field.type;
+                          const mapped =
+                            field.type === 'enum' || field.facts?.values?.length
+                              ? 'select'
+                              : field.type === 'string' || field.type === 'char'
+                                ? 'text'
+                                : field.type === 'text'
+                                  ? 'textarea'
+                                  : field.type === 'bigInt'
+                                    ? 'integer'
+                                    : field.type === 'float' ||
+                                        field.type === 'double' ||
+                                        field.type === 'number'
+                                      ? 'decimal'
+                                      : field.type === 'dateOnly'
+                                        ? 'date'
+                                        : field.type === 'datetimeTz' ||
+                                            field.type === 'timestamp'
+                                          ? 'datetime'
+                                          : field.type === 'jsonb'
+                                            ? 'json'
+                                            : field.type;
                           const knownKinds = new Set([
                             'text',
                             'textarea',

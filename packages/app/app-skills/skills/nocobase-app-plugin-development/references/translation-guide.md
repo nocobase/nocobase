@@ -52,9 +52,9 @@ Some screens join separate messages. Read the code before translating these, and
 
 | Where                                         | How it is joined                                   | Risk                                                                                                                                                                                  |
 | --------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Approvals, `center.dialog.confirm`            | “Confirm: {{action}}” with the action’s title      | 確認：却下 reads like a log line. Prefer one full question per action in the code (申請を差し戻しますか？); 確認：{{action}} is a stopgap, and stays for actions a customer has named |
-| Approvals, `center.done`                      | “{{action}}: done” with the action’s title         | Russian participles must agree with the noun, and the action may have a custom name: Выполнено: {{action}}                                                                            |
-| Approvals, `center.taskStatus.*`              | A person’s name, a space, then the status          | Russian past tense needs the person’s gender. Use a whole template, Кто согласовал: {{name}}, once the call passes the name                                                           |
+| Approvals, `center.dialog.confirm` | “Confirm: {{action}}” with the action’s title, on the button that confirms | 確認：却下 reads like a log line. Name the action alone, {{action}}, as the title and hint above already ask for confirmation |
+| Approvals, `center.done` | “{{action}}: done” with the action’s title | The action may have a custom name, and Russian participles must agree with the noun. Quote the name: Действие «{{action}}» выполнено, “{{action}}” 처리가 완료되었습니다 |
+| Approvals, `center.taskStatus.*` | `center.flow.personStatus`, “{{name}} {{status}}”, joins a person and the status | Russian past tense needs the person’s gender. Use an impersonal status after a colon: {{name}}: согласовано |
 | Notifications, `settings.runtime.requestsPer`, `seconds`, `attempts` | Number input, “times per”, number input, “seconds” | Each unit follows the number typed before it, so it needs the plural forms without `{{count}}`; Russian uses «с» for seconds. Word order differs in Japanese and Korean                                                                                                                                             |
 
 `center.taskStatus.cancelled` is “no longer needed”, not a cancelled request: 対応不要, 처리 불필요, Действие больше не требуется.
@@ -645,6 +645,7 @@ These translations were found in the packs and replaced or due to be. They show 
 - **Approvals** use the vocabulary of Korean e-approval systems: 결재 for the process, 기안자 for the applicant, 승인 and 반려 for approve and reject, 회수 for withdraw, 참조 for CC. Approving an agent’s tool call is 승인, not 결재.
 - **Return** is 돌려보내기, and 보완 요청 only when the request goes back to the applicant for changes. 반려 already means reject, so using it here would mislead approvers.
 - **Approval flow** is 결재 프로세스 for the process an administrator designs, and 결재선 for the line of approvers shown on a request.
+- **The kind of request** an applicant picks from a list or a filter is 결재 양식, not 결재 프로세스: the applicant chooses a form, the administrator designs a process.
 - **Any one / Everyone** is 한 명만 처리 / 전원 처리, in approval and handling steps alike. Do not use 승인 here: the first decision can be a rejection, and a single rejection ends an approval step even in “Everyone” mode. 응답 sounds like a survey or a reply to a message.
 - **Draft** is 임시 저장 for an unsubmitted request or email and 초안 for an unpublished version of a flow.
 - **Pending** is 처리 대기, 결재 대기 for an approval, 검토 대기 for a review, 수락 대기 for an invitation; 대기 중 when the system is waiting.
@@ -708,6 +709,7 @@ These translations were found in the packs and replaced or due to be.
 - **Sensitive** operations are «Повышенный риск», one step below «Высокий риск». «Чувствительный» describes data, not an action, and reads as a literal translation beside “Reset password”.
 - **Account** is учётная запись, not аккаунт. **Provider** is провайдер, not поставщик.
 - **Approvals** use согласование, согласовать and отклонить, as Russian document systems do. Return is «Вернуть», and «Вернуть на доработку» only when the request goes back to the applicant. Terminate is «Принудительно завершить». Approving an agent’s tool call is «Разрешить».
+- **The kind of request** an applicant picks from a list or a filter is «вид заявки»; «маршрут согласования» is what the administrator sets up.
 - **Prompt** is промпт. Запрос means a request and is misleading beside API requests.
 - **Conversation** with an agent is диалог. Разговор suggests a spoken conversation, and беседа a group chat.
 - **Discard changes** is «Сбросить изменения». The same message often serves both the button beside Save and the dialog for leaving the page, and «Не сохранять» makes no sense beside Save. Use «Не сохранять» only for a key that appears solely in that dialog. «Отменить изменения» looks like «Отмена».
