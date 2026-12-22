@@ -57,6 +57,8 @@ export interface InboxListQuery {
   readonly isError: boolean;
   readonly error: unknown;
   readonly hasNextPage: boolean;
+  /** The next page's token, which tells a page that loaded from one that failed. */
+  readonly nextPageToken?: string;
   /** Whether anything is being read, the next page or the pages shown; the next page then waits to load by itself. */
   readonly isFetching?: boolean;
   readonly isFetchingNextPage: boolean;
@@ -284,7 +286,8 @@ export function InboxList({
         ))}
       </div>
     );
-  else if (empty)
+  // With pages left the list goes on loading instead: what the filter shows may be further down.
+  else if (empty && !query.hasNextPage)
     content =
       kind === 'all' && !filter.category ? (
         <ListEmpty
@@ -375,7 +378,6 @@ export function InboxList({
           <LoadMore
             key={`${view}:${kind}:${filter.category ?? ''}`}
             query={query}
-            listed={shown.reduce((sum, { entries }) => sum + entries.length, 0)}
             root={scrollerRef}
             label={t('inbox.loadMore', { defaultValue: 'Load more' })}
           />
@@ -523,28 +525,27 @@ export function InboxList({
 
 /**
  * Loads the next page once the list's end comes near, and again after each page until the list is filled or everything
- * is loaded. It stops after a page that listed nothing new here, such as in a narrowed view or after a failure, so an
- * unfilled list never reads the whole inbox; the button goes on from there.
+ * is loaded, whether or not a page adds anything the filter shows. A page that fails is not asked for again by itself:
+ * the button retries it, and loading goes on from there.
  */
 function LoadMore({
   query,
-  listed,
   root,
   label,
 }: {
   readonly query: InboxListQuery;
-  /** How many items are listed. */
-  readonly listed: number;
   readonly root: RefObject<HTMLElement | null>;
   readonly label: string;
 }): ReactElement {
   const endRef = useRef<HTMLDivElement>(null);
-  const loadedAtRef = useRef<number | null>(null);
+  // The page last asked for: still the next one afterwards when it failed.
+  const askedRef = useRef<string | null | undefined>(null);
   const queryRef = useRef(query);
   useEffect(() => {
     queryRef.current = query;
   });
   const idle = !query.isFetching && !query.isFetchingNextPage;
+  const next = query.nextPageToken;
   useEffect(() => {
     // Observing anew after each page reports the end again when it is still in view.
     if (!idle || !endRef.current || typeof IntersectionObserver === 'undefined')
@@ -552,15 +553,15 @@ function LoadMore({
     const observer = new IntersectionObserver(
       (records) => {
         if (!records.some((record) => record.isIntersecting)) return;
-        if (loadedAtRef.current === listed) return;
-        loadedAtRef.current = listed;
+        if (askedRef.current === next) return;
+        askedRef.current = next;
         void queryRef.current.fetchNextPage();
       },
       { root: root.current, rootMargin: '0px 0px 200px 0px' },
     );
     observer.observe(endRef.current);
     return () => observer.disconnect();
-  }, [idle, listed, root]);
+  }, [idle, next, root]);
   return (
     <div ref={endRef} className='flex justify-center pt-1'>
       <Button

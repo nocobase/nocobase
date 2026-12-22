@@ -20,6 +20,16 @@ function: Reading and browsing inbox messages
     "expected": "Scrolling near the end of the list adds the next messages without pressing Load more, until every message is listed."
   },
   {
+    "key": "notifications-inbox.filter-older",
+    "title": "A recipient filters for older messages behind many newer ones",
+    "expected": "After choosing Earlier, the list shows the older messages without pressing Load more, even when the newest messages all arrived today."
+  },
+  {
+    "key": "notifications-inbox.popover-open-failed",
+    "title": "A recipient opens a message from the top bar while it cannot be marked read",
+    "expected": "The message is shown and stays unread, and an error toast says the request failed."
+  },
+  {
     "key": "notifications-inbox.record-link",
     "title": "A recipient goes from a message to the record it is about",
     "expected": "The message's details show what happened as a plain title and the record's name under it as a link, which opens that record. A message that names no record links from its title."

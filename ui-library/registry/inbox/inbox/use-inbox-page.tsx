@@ -29,13 +29,16 @@ import { InboxRail } from './inbox-rail.js';
 import { InboxList, type InboxListCollection } from './inbox-list.js';
 import {
   activeCollection,
+  categoriesOf,
   collectionCategories,
   entriesOf,
+  entryCategories,
   entryLink,
   entryUrl,
   freshIds,
   groupEntries,
   inboxFilterParams,
+  isSettled,
   mergeWaiting,
   readInboxFilter,
   shownEntries,
@@ -198,6 +201,15 @@ export function useInboxPage({
     Object.values(waitingCounts).reduce((sum, count) => sum + count, 0) +
     feedCount;
   const visible = shownEntries(filter, groups, categories);
+  // Pending needs no more pages once it lists as many items as the source counts, so an empty one never reads the whole
+  // inbox.
+  const pendingListed =
+    view === 'todo' &&
+    entryCategories(categoriesOf(view, categories)).every(
+      ({ id }) =>
+        (groups[id] ?? []).filter((entry) => !isSettled(entry)).length >=
+        (pending.data?.[id] ?? Infinity),
+    );
 
   function replaceParams(next: URLSearchParams): void {
     setParams(next, { replace: true });
@@ -281,11 +293,11 @@ export function useInboxPage({
     [entries, initialIds],
   );
 
-  // The items this page has marked read or shown read by address: each once, so one marked unread while shown stays so.
+  // The items marked on this page or shown read by address: each once, so one marked unread while shown stays so.
   const handledRef = useRef(new Set<string>());
   const waitingKey = inboxSourceKeys(source).waiting();
   function act(entry: InboxEntry, action: InboxAction): void {
-    if (action === 'read') handledRef.current.add(entry.item.id);
+    handledRef.current.add(entry.item.id);
     // The plugin's hook updates the cached pages and count; what the source listed as waiting is updated here.
     queryClient.setQueryData<readonly InboxEntry[]>(waitingKey, (data) =>
       action === 'delete'
@@ -342,13 +354,12 @@ export function useInboxPage({
     if (!selectedParam) handled.clear();
     if (!selected || selected.item.id !== selectedParam) return;
     if (handled.has(selectedParam)) return;
+    // The popover's own mark may still be on its way, already shown as read but undone if it fails; `reading` runs this
+    // again once it settles.
+    if (reading || queryClient.isMutating(readPending(selectedParam)) > 0)
+      return;
     if (selected.item.readAt) handled.add(selectedParam);
-    // The popover's own mark may still be on its way; `reading` runs this again once it settles.
-    else if (
-      !reading &&
-      queryClient.isMutating(readPending(selectedParam)) === 0
-    )
-      act(selected, 'read');
+    else act(selected, 'read');
   });
 
   function select(entry: InboxEntry): void {
@@ -498,7 +509,8 @@ export function useInboxPage({
         isFetchingNextPage: pages.isFetchingNextPage,
         refetch: pages.refetch,
         fetchNextPage: pages.fetchNextPage,
-        hasNextPage: pages.hasNextPage,
+        hasNextPage: pages.hasNextPage && !pendingListed,
+        nextPageToken: pages.data?.pages.at(-1)?.nextPageToken,
       },
       selectedId:
         feedSelection || collectionId ? null : (selected?.item.id ?? null),

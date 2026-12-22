@@ -285,7 +285,7 @@ describe('the inbox list', () => {
     );
   });
 
-  it('loads the next page near the end until the list is filled, and stops when a page lists nothing new', () => {
+  it('loads the next page near the end until everything is loaded, past pages the filter shows nothing of', () => {
     // jsdom lays nothing out: the end of the list is always in view, as in a list its first page does not fill.
     vi.stubGlobal(
       'IntersectionObserver',
@@ -308,7 +308,7 @@ describe('the inbox list', () => {
     ): ReactElement => (
       <Frame>
         <InboxList
-          filter={{ view: 'all', kind: 'all', category: null }}
+          filter={{ view: 'all', kind: 'info', category: null }}
           groups={groupEntries(
             entriesOf(
               ids.map((id) => item(id)),
@@ -328,19 +328,30 @@ describe('the inbox list', () => {
       </Frame>
     );
     try {
-      const { rerender } = render(list(['a'], { isFetching: true }));
+      // The first page holds nothing of this type: no empty state while more may come.
+      const { rerender } = render(
+        list([], { nextPageToken: 'p2', isFetching: true }),
+      );
       expect(fetchNextPage).not.toHaveBeenCalled();
-      rerender(list(['a']));
+      expect(screen.queryByText('No notifications')).toBeNull();
+      rerender(list([], { nextPageToken: 'p2' }));
       expect(fetchNextPage).toHaveBeenCalledTimes(1);
-      rerender(list(['a'], { isFetchingNextPage: true }));
-      rerender(list(['a', 'b']));
+      // Nor does the second, and the third lists one.
+      rerender(list([], { nextPageToken: 'p2', isFetchingNextPage: true }));
+      rerender(list([], { nextPageToken: 'p3' }));
       expect(fetchNextPage).toHaveBeenCalledTimes(2);
-      // The page failed, or listed nothing under this filter: the button is what is left.
-      rerender(list(['a', 'b'], { isFetchingNextPage: true }));
-      rerender(list(['a', 'b']));
-      expect(fetchNextPage).toHaveBeenCalledTimes(2);
-      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      rerender(list(['a'], { nextPageToken: 'p4' }));
       expect(fetchNextPage).toHaveBeenCalledTimes(3);
+      // The fourth fails: the button is what is left, and loading goes on after it.
+      rerender(list(['a'], { nextPageToken: 'p4', isFetchingNextPage: true }));
+      rerender(list(['a'], { nextPageToken: 'p4' }));
+      expect(fetchNextPage).toHaveBeenCalledTimes(3);
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      expect(fetchNextPage).toHaveBeenCalledTimes(4);
+      rerender(list(['a'], { nextPageToken: 'p5' }));
+      expect(fetchNextPage).toHaveBeenCalledTimes(5);
+      rerender(list([], { hasNextPage: false }));
+      expect(screen.getByText('No notifications')).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

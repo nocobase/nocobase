@@ -9,6 +9,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StampIcon } from 'lucide-react';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InboxLayout, InboxPage } from '../../registry/inbox/inbox/inbox-page';
@@ -22,6 +23,7 @@ import { Frame } from './frame';
 
 const plugin = vi.hoisted(() => ({
   items: [] as InboxItem[],
+  hasNextPage: false,
   filters: [] as unknown[],
   renderers: [] as unknown[],
   source: { id: 'notifications' } as unknown,
@@ -45,7 +47,7 @@ vi.mock('@nocobase/app-plugin-notification-in-app/client/inbox', () => ({
       isError: false,
       error: null,
       isFetchingNextPage: false,
-      hasNextPage: false,
+      hasNextPage: plugin.hasNextPage,
       refetch: vi.fn(),
       fetchNextPage: vi.fn(),
     };
@@ -93,6 +95,7 @@ beforeEach(() => {
   plugin.readAll.mockReset().mockResolvedValue(0);
   plugin.refresh.mockReset();
   plugin.toast.mockReset();
+  plugin.hasNextPage = false;
   plugin.filters = [];
   plugin.renderers = [];
   plugin.source = { id: 'notifications' };
@@ -153,7 +156,10 @@ describe('the inbox page', () => {
     expect(plugin.mark).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves an item to the popover's mark while that is on its way, and marks it when that failed", async () => {
+  it("marks an item the popover's own mark showed as read and then undid, and says when that fails too", async () => {
+    plugin.mark.mockRejectedValue(new Error('Unavailable'));
+    // The popover's mark shows the item read before the server answers.
+    plugin.items = [item('a', { readAt: '2026-10-01T09:00:00.000Z' })];
     const client = new QueryClient();
     let refuse: () => void = () => undefined;
     const popover = client
@@ -175,10 +181,41 @@ describe('the inbox page', () => {
     await screen.findByRole('heading', { name: 'Title a', level: 2 });
     expect(plugin.mark).not.toHaveBeenCalled();
     await act(async () => {
+      plugin.items = [item('a')];
       refuse();
       await popover;
     });
-    await waitFor(() => expect(plugin.mark).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(plugin.toast).toHaveBeenCalledWith({
+        type: 'error',
+        title: 'The request failed. Try again.',
+      }),
+    );
+    expect(plugin.mark).toHaveBeenCalledExactlyOnceWith('a', 'read');
+  });
+
+  it('reads no further pages for Pending once it lists what the source counts', async () => {
+    plugin.hasNextPage = true;
+    const page = (count: number): ReactElement => (
+      <Frame key={count} path='/inbox?view=todo'>
+        <InboxPage
+          source={{
+            id: `counts-${count}`,
+            notices: () => Promise.resolve([]),
+            pending: () => Promise.resolve({ decision: count }),
+          }}
+        />
+      </Frame>
+    );
+    const { rerender } = render(page(0));
+    expect(
+      await screen.findByText('Nothing waiting for you'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    rerender(page(1));
+    expect(
+      await screen.findByRole('button', { name: 'Load more' }),
+    ).toBeInTheDocument();
   });
 
   it('offers decisions in the type filter only while a source may give them', async () => {
