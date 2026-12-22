@@ -44,21 +44,25 @@ The key rules are `apiKeys.allowSameAsMe`, `apiKeys.personalMaxDays`, `apiKeys.p
 - `ApiKeySummary` and the expiry helpers, for apps that build custom key pages on `useAuthenticationClient().apiKey` (typed through the authentication plugin's `AuthClientPluginRegistry`).
 - Better Auth endpoints: `POST /api/auth/api-key/create`, `GET /api/auth/api-key/list`, `GET /api/auth/api-key/get`, `POST /api/auth/api-key/update`, and `POST /api/auth/api-key/delete`. All five act only on the caller's own keys and require a signed-in session.
 
-Its server also registers the access check that lets a valid key read the App's API document, and, through the authentication plugin's `signInMethodsToken`, the API keys row on System settings › Authentication: `On` while `apiKey()` is among `auth.plugins`, `Not configured` otherwise. Removing the plugin removes the row.
+Its server also registers the access check that lets a valid key read the App's API document, and, through the authentication plugin's `signInMethodsToken`, the API keys row on System settings › Authentication: `On` while the `api-key` authenticator is enabled or `apiKey()` is among `auth.plugins`, `Not configured` otherwise. Removing the plugin removes the row.
 
 ## Register it
 
-Both halves are required, and each fails differently on its own.
+Registration and the authenticator are both required, and each fails differently on its own.
 
 1. Add the default export to the App's `server/plugins.ts` and
    `client/plugins.ts`.
-2. Add `apiKey()` to `plugins` in `server/config/auth.ts`, and `apiKeyClient()`
-   to `plugins` in `client/config/auth.ts`.
+2. Add `'api-key': { type: 'api-key', enabled: true }` to `authenticators` in
+   `server/config/auth.ts`. The client plugin adds `apiKeyClient()` itself.
 3. Run `pnpm nocobase db apply`.
 
 Only step 1 leaves the `apikey` table created and no endpoints mounted. Only
-step 2 mounts endpoints against a table that does not exist, and every call
-fails at the database.
+step 2 names a type no plugin provides, so the entry is logged and left out.
+
+`auth.authenticators.api-key.enabled` can be changed without a restart; while it
+is `false` no key authenticates, and the keys are kept. To pass options such as
+a rate limit or several configurations, add `apiKey(options)` to `plugins` in
+`server/config/auth.ts` instead: it wins over the authenticator.
 
 ### The four defaults
 

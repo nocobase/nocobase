@@ -96,7 +96,11 @@ pnpm nocobase plugin eject authentication authenticationSettings authenticationL
 
 模板中的 `server/config/auth.ts` 和 `client/config/auth.ts` 分别提供认证的服务端和客户端选项，两端都从对应入口导入 `AuthConfig`。服务端用 `defineAuthConfig({ defaults: { ... } })`（来自 `@nocobase/app-plugin-authentication/server`）声明 `auth` 配置段，以获得插件的配置校验、`AUTH_*` 环境变量映射、可在设置页面实时修改的配置项，以及登录页需要读取的公开字段；仍使用普通 `defineAppConfig` 的应用可以启动，但插件会在启动时给出警告，浏览器也无法得知注册是否开放。
 
-模板默认启用 `username()`、`apiKey()`、`deviceAuthorization()` 和 `bearer()` 插件。插件列表和回调写在 TS 中；部署密钥写在 `config.yml` 的 `secrets.keys` 或环境变量 `SECRETS_KEYS` 中：Better Auth 的密钥由它派生，已有的 `auth.secret` 作为旧密钥保留，用于解密之前加密的数据。更换当前密钥会让所有用户重新登录。
+登录方式写在 `auth.authenticators` 中，按名称列出，每项是带 `type` 和 `enabled` 的纯数据。模板默认启用 `username`、`api-key`、`device`（类型 `device-authorization`）和 `bearer`；社交登录和 OIDC 使用 `type: social` 和 `type: oidc`。可以在 `config.yml`、配置存储或环境变量中修改，无需重启，共享配置存储的所有实例都会生效；某一项配置有误时只停用这一项，并写入日志。`client/config/auth.ts` 不需要再列出对应的客户端插件。
+
+`plugins` 和 `socialProviders` 仍然可用，并优先于相同 id 的 `authenticators` 配置；带回调的插件和 Better Auth 的其他插件仍写在 TS 中。插件通过 `authenticatorTypesToken`、`defineAuthenticatorVariant()` 和 `clientAuthenticatorTypesToken` 提供新的类型，用法见随包发布的 Skill。
+
+部署密钥写在 `config.yml` 的 `secrets.keys` 或环境变量 `SECRETS_KEYS` 中：Better Auth 的密钥由它派生，已有的 `auth.secret` 作为旧密钥保留，用于解密之前加密的数据。更换当前密钥会让所有用户重新登录。
 
 单点登录或社交登录的提供方缺少必要配置（如缺少 client id、client secret，或 `genericOAuth()` 缺少 discovery 或 authorization URL）时，身份认证页面会在对应登录方式的行内列出该提供方和它缺少的配置项；该登录方式下没有任何一个配置完整的提供方时，状态显示为「待补全」。`GET /api/authentication/settings` 以 `incomplete` 状态和 `incompleteProviders` 字段返回这些信息。
 

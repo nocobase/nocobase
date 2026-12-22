@@ -61,11 +61,11 @@ see [protecting routes](protecting-routes.md).
 
 ## Client configuration
 
-`client/config/auth.ts` holds Better Auth client options. Its `plugins` must
-mirror the server's: the template pairs `username()` on the server with
-`usernameClient()` here. Adding a server plugin that has a client counterpart
-means adding both, or the client will lack the typed methods and the plugin's
-request handling.
+`client/config/auth.ts` holds Better Auth client options. [Authenticators](authenticators.md#the-browser-side)
+bring their own client plugins, so the template's file is empty. A Better Auth
+plugin added in code to `plugins` on the server and that has a client
+counterpart needs it in `plugins` here, or the client will lack the typed
+methods and the plugin's request handling.
 
 The base URL is derived from the application's public path and must not be
 set here.
@@ -137,7 +137,7 @@ A provider has `id`, `label`, and either `onClick` or `href`, plus optional `ico
 
 ```ts
 authentication({
-  signInButtons: ['github'], // provider ids, as in auth.socialProviders or genericOAuth()
+  signInButtons: ['github'], // provider ids: a social authenticator's provider, an oidc authenticator's name, or the id in code
   signInMethods: ['ldap', 'platform-sso'], // the ids other plugins register their methods under
 });
 ```

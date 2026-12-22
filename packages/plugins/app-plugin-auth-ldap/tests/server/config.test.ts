@@ -353,6 +353,11 @@ describe('configuration problems', () => {
     }));
     const auth = {
       emailAndPassword: { enabled: true },
+      authenticators: {
+        username: { type: 'username' },
+        entra: { type: 'oidc', enabled: false },
+        code: { type: 'social', provider: 'github' },
+      },
       socialProviders: {
         google: { clientId: 'id', clientSecret: 'secret' },
         // A disabled provider keeps its accounts' links; an entry without a configuration configures nothing.
@@ -382,6 +387,8 @@ describe('configuration problems', () => {
     const inUse = otherProviderIds(auth);
     expect(Object.fromEntries(inUse)).toEqual({
       credential: 'emailAndPassword',
+      entra: 'authenticators.entra',
+      github: 'authenticators.code',
       google: 'socialProviders.google',
       microsoft: 'socialProviders.microsoft',
       gitlab: 'socialProviders.gitlab',
@@ -398,6 +405,8 @@ describe('configuration problems', () => {
       'discord',
       'corp-sso',
       'okta',
+      'entra',
+      'github',
     ]) {
       const error = vi.fn();
       validateLdapConfig(
