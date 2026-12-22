@@ -38,11 +38,17 @@ describe('flowModels:save', () => {
   it('rejects stale settings without recreating a deleted block, grid or field', async () => {
     await save({ ...block, subModels: { grid: { ...grid, subModels: { items: [field] } } } }).expect(200);
     await destroy(block.uid);
+    const message = '区块或网格已变更或删除，请刷新页面后再保存。';
     for (const model of [grid, block]) {
       const { body } = await settings(model).set('X-Locale', 'zh-CN').expect(409);
-      expect(body.errors[0].message).toContain('刷新');
+      expect(body.errors[0].message).toBe(message);
     }
-    await save(field, { requireParent: true }).expect(409);
+    const { body } = await save(field, { requireParent: true }).set('X-Locale', 'zh-CN').expect(409);
+    expect(body.errors[0].message).toBe(message);
+    const english = await settings(grid).set('X-Locale', 'en-US').expect(409);
+    expect(english.body.errors[0].message).toBe(
+      'The block or grid has changed or been deleted. Refresh the page before saving again.',
+    );
     for (const uid of [block.uid, grid.uid, field.uid]) {
       expect(await app.db.getRepository('flowModels').findOne({ filterByTk: uid })).toBeFalsy();
       expect(await app.db.getRepository('flowModelTreePath').count({ filter: { descendant: uid } })).toBe(0);
