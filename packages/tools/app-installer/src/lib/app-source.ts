@@ -182,7 +182,24 @@ export async function buildApp(options: {
         verifyDepsBeforeRun: false,
         strictDepBuilds: false,
         ...workspace,
+        ignoredOptionalDependencies: [
+          ...new Set([
+            'msgpackr-extract',
+            '@anthropic-ai/claude-agent-sdk-*',
+            ...((workspace.ignoredOptionalDependencies as
+              string[] | undefined) ?? []),
+          ]),
+        ],
         allowBuilds: {
+          '@parcel/watcher': false,
+          '@biomejs/biome': true,
+          '@swc/core': true,
+          'cpu-features': false,
+          protobufjs: false,
+          ssh2: false,
+          '@scarf/scarf': false,
+          '@mongodb-js/zstd': false,
+          'node-liblzma': false,
           esbuild: true,
           oracledb: true,
           'better-sqlite3': false,

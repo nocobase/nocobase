@@ -63,6 +63,9 @@ describe('SSH transport', () => {
           { run, pm2: createPm2(), reporter: reporter() },
         );
         expect(outcome.result.checksumRepairs).toBe(1);
+        expect(
+          run.mock.calls.some((call) => call[1].at(-1)?.includes('rm -rf')),
+        ).toBe(true);
         const execution = run.mock.calls.find((call) =>
           call[1].at(-1)?.includes('remote-entry.js'),
         );

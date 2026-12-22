@@ -69,7 +69,16 @@ function npmWorld() {
       );
       return ok(JSON.stringify([{ filename: 'app.tgz' }]));
     }
-    if (args[0] === 'install') return ok();
+    if (args[0] === 'install') {
+      const workspace = readFileSync(
+        path.join(cwd, 'pnpm-workspace.yaml'),
+        'utf8',
+      );
+      expect(workspace).toContain('node-liblzma: false');
+      expect(workspace).toContain('msgpackr-extract');
+      expect(workspace).toContain('@anthropic-ai/claude-agent-sdk-*');
+      return ok();
+    }
     if (args[0] === 'build') {
       if (npm.failBuild)
         throw new CommandFailedError('pnpm build', 1, '', 'broken source');

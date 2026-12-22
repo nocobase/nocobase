@@ -189,7 +189,7 @@ export const unsafe = () => [
   const nodeGlobals = '\nassert.ok(process.pid > 0);\n';
   write(
     'tests/build/assembly.test.mjs',
-    nodeTest + nodeGlobals + 'debugger;\n',
+    nodeTest + nodeGlobals + 'Date.now = () => 0; debugger;\n',
   );
   write('tests/checks/health.test.mjs', nodeTest + nodeGlobals);
   write('tests/server/node.spec.js', nodeTest);
@@ -315,7 +315,7 @@ describe('Oxlint application preset', () => {
       allDiagnostics.filter(
         ({ code }) => code === 'nocobase(no-partial-clock-fake)',
       ),
-    ).toHaveLength(8);
+    ).toHaveLength(9);
   });
 
   it('keeps the Vitest exception narrow and still lints Node build tests', () => {
@@ -327,6 +327,10 @@ describe('Oxlint application preset', () => {
     expect(diagnostics).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
+          code: 'nocobase(no-partial-clock-fake)',
+          filename: 'tests/build/assembly.test.mjs',
+        }),
+        expect.objectContaining({
           code: 'eslint(no-debugger)',
           filename: 'tests/build/assembly.test.mjs',
         }),
@@ -336,7 +340,7 @@ describe('Oxlint application preset', () => {
         }),
       ]),
     );
-    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics).toHaveLength(3);
   });
 
   it('ignores generated output, skills, worktrees, vendor and store directories', () => {
@@ -373,7 +377,7 @@ it('retains legacy rules with a native equivalent and scopes the policy rules', 
   expect(config.jsPlugins).toBeUndefined();
   const overrides = config.overrides ?? [];
   expect(overrides.filter(({ jsPlugins }) => jsPlugins?.length)).toHaveLength(
-    3,
+    4,
   );
   const typescript = overrides.find(({ files }) =>
     files.includes('**/*.{ts,tsx,mts,cts}'),
