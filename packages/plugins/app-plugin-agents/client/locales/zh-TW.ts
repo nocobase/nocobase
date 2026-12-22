@@ -316,7 +316,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     search: '搜尋 Agent',
     pageDescription:
-      'Chat Agent 透過模型服務商的 API 金鑰 接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
+      'Chat Agent 透過模型服務商的 API 金鑰接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行指令和執行測試。',
     goodAtHint: '寫清適合做什麼、不適合做什麼，選擇 Agent 時會參考這段話。',
     unusable: {
       modelUnavailable:
@@ -335,7 +335,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       coding: '{{tool}} · {{where}}',
       service: '服務商',
       tool: '編碼工具',
-      keySet: 'API 金鑰 已設定',
+      keySet: 'API 金鑰已設定',
       keyMissing: '未設定 API 金鑰',
       test: '測試連線',
       testOk: '連線正常',
