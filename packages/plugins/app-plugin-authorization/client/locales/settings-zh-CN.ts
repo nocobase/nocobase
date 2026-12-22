@@ -144,7 +144,7 @@ const settings: LocaleResource<typeof settingsEnUS> = {
       disabled: '这把密钥已停用：用它发出的请求一律被拒绝。',
       expired: '这把密钥已过期：用它发出的请求一律被拒绝。',
       unbounded:
-        '这把密钥能做其持有者的角色允许的操作，页面访问、高风险操作和读取用户目录除外。',
+        '这把密钥能做其持有者的角色允许的操作，页面访问、高危操作和读取用户目录除外。',
       bounded:
         '密钥允许的操作：{{count}} 项，且不超过持有者的角色和数据规则允许的范围。',
       personless:
