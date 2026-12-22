@@ -29,11 +29,14 @@ import { useMediaQuery } from '../../panel/use-media-query.js';
 import { ChatWorkspace } from '../../panel/workspace.js';
 import type { WorkspaceLayout } from '../../panel/workspace-layout.js';
 import type { ReactNode } from 'react';
+import { Skeleton } from '../../components/ui/skeleton.js';
+import { useDefaultConversation } from './default-conversation.js';
 
 /**
  * The full-page conversations workspace at the chat path: the list, the conversation (`?conversation=<id>`, or
  * `?draft=1` for a new one) and its details, including draft handoffs from the panel. `/chat/:conversationId` leads
- * here too. While it shows, the panel stays closed and the Agent button and ⌘J / Ctrl+J focus its composer; "Open in
+ * here too. Where the list and the conversation show side by side, an address that names neither opens one: the latest
+ * that needs the viewer, else the latest, else a new one. While it shows, the panel stays closed and the Agent button and ⌘J / Ctrl+J focus its composer; "Open in
  * side panel" moves the conversation to the panel and goes back to where the person was before.
  */
 export function ConversationWorkspace({
@@ -105,7 +108,8 @@ export function ConversationWorkspace({
   // The list alone: a narrow workspace (by its own measured width, as it lays itself out) at the chat path. Wider,
   // the conversation's composer shows beside the list, and the button only focuses it.
   const [layout, setLayout] = useState<WorkspaceLayout | null>(null);
-  const listOnly = layout === 'narrow' && !id && !query.has('draft');
+  const unnamed = !id && !query.has('draft');
+  const listOnly = layout === 'narrow' && unnamed;
   const listOnlyRef = useRef(listOnly);
   const setQueryRef = useRef(setQuery);
   useLayoutEffect(() => {
@@ -117,6 +121,19 @@ export function ConversationWorkspace({
     focusWantedRef.current = false;
     focusRef.current();
   }, [listOnly]);
+  const fallback = useDefaultConversation(
+    unnamed && layout !== null && layout !== 'narrow',
+  );
+  const choosing = unnamed && layout !== 'narrow' && fallback !== null;
+  const fallbackId = fallback?.id;
+  useEffect(() => {
+    if (!choosing || fallbackId === undefined) return;
+    // In place of the bare address, so Back leaves the page.
+    setQueryRef.current(
+      fallbackId ? { conversation: fallbackId } : { draft: '1' },
+      { replace: true },
+    );
+  }, [choosing, fallbackId, query]);
   // The Agent button and ⌘J / Ctrl+J: the composer, opening a new conversation first when only the list shows.
   const bringComposer = useCallback(() => {
     if (!listOnlyRef.current) {
@@ -189,6 +206,20 @@ export function ConversationWorkspace({
           onLayoutChange={setLayout}
           onOpenInPanel={phone ? undefined : dock}
           storageKey={`agents:chat-workspace:${panel.memoryKey ?? ''}`}
+          scope={({ children }) =>
+            choosing ? (
+              <div
+                role='status'
+                aria-label={t('chat.loading')}
+                className='flex min-w-0 flex-1 flex-col gap-4 p-4'
+              >
+                <Skeleton className='h-8 w-1/3' />
+                <Skeleton className='h-24' />
+              </div>
+            ) : (
+              children
+            )
+          }
           renderBody={(conversationId) => (
             <ConversationView conversationId={conversationId} variant='page' />
           )}
