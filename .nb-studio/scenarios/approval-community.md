@@ -96,7 +96,7 @@ function: Community approval management
   {
     "key": "approvals.community-manage-grant",
     "title": "An administrator grants a role the right to manage approvals",
-    "expected": "In the role editor, Approvals lists Manage approvals next to View all approvals, marked as a decision only a person makes, and no permission of the commercial edition appears. After saving, a person with that role sees Terminate on a running approval.",
+    "expected": "In the role editor, Approvals lists Manage approvals next to View all approvals, labeled Sensitive, and no permission of the commercial edition appears. After saving, a person with that role sees Terminate on a running approval.",
     "permission": true
   },
   {
@@ -134,9 +134,9 @@ function: Community approval management
   },
   {
     "key": "approvals.community-api-key",
-    "title": "An integration reads Community approval flows with an API key",
+    "title": "An integration works with Community approval flows through an API key",
     "permission": true,
-    "expected": "A key with permission to view flows returns the flow list. A key without that permission receives an access denial."
+    "expected": "A key with permission to view flows returns the flow list. A key given Delete flows or Manage approvals can also delete a flow or terminate a running approval. A key without the permission receives an access denial."
   },
   {
     "key": "approvals.community-agent",

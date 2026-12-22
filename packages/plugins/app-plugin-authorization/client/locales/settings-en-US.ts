@@ -11,7 +11,6 @@ const settings = {
     'Delete “{{name}}”? Members will lose the permissions granted by this role.',
   roleKeyHint: 'The role key cannot be changed after creation.',
   editRole: 'Edit role',
-  ruleSessionOnly: 'Only signed-in people can manage data rules.',
   dataRules: 'Data rules',
   chooseRecords: 'Select specific records',
   recordsRequired: 'Select at least one record.',
@@ -160,6 +159,8 @@ const settings = {
       stepMissing: 'The key does not include this operation, so it is refused.',
       stepHumanOnly:
         'Only a person may take this operation: no key may, whatever it includes.',
+      stepHighRisk:
+        'This operation is high risk. A key that follows its owner never takes it; a custom key needs it selected by name.',
       stepSkipped:
         'Not checked: the key refused the operation before roles and data rules were read.',
       stepCovers: 'The key includes this operation.',
@@ -243,6 +244,8 @@ const settings = {
     denial: {
       noGrant: 'No role grants it.',
       humanOnly: 'Only a person may do this; an API key never can.',
+      highRisk:
+        'This is a high-risk operation, which a key that follows its owner never takes.',
       noRecords: 'A role grants it, but its data scope reaches no records.',
       keyDisabled: 'The key is disabled.',
       keyExpired: 'The key has expired.',
@@ -507,7 +510,7 @@ const settings = {
     hiddenSummary:
       'API keys cannot hold page access or the people-only actions in {{count}} areas, so these permissions are hidden.',
     hiddenPagesOnly:
-      'API keys cannot hold page access, so page permissions are hidden.',
+      'API keys cannot hold page access, so page permissions are hidden. Sensitive and high-risk operations are never selected for you: turn on each one the key needs.',
     hiddenShow: 'Show hidden',
     hiddenHide: 'Hide',
     hiddenPages: 'All page access',
@@ -534,7 +537,8 @@ const settings = {
     selectObject: 'All operations on {{object}}',
     selectGroup: 'All operations in {{group}}',
     selectAll: 'All operations',
-    quickAllHint: 'Turns on every operation except high-risk ones',
+    quickAllHint:
+      'Turns on every operation except sensitive and high-risk ones',
     sameAsViewShort: 'Same as view',
     objectsHint:
       'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',

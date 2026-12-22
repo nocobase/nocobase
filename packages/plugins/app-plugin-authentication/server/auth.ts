@@ -161,6 +161,28 @@ export interface IssuedCredential {
 }
 
 /**
+ * The security requirements of a route a person, an API key or an agent may call: each is bounded by the action the
+ * route checks, which `cliRoute({ action })` names, and a key or an agent holds only the actions it was given.
+ */
+export const credentialRouteSecurity: Record<string, string[]>[] = [
+  { cookieAuth: [] },
+  { apiKeyAuth: [] },
+  { runToken: [] },
+];
+
+/**
+ * Whether the issued credential of a request, if any, was given an action (`<resource id>/<action>`). The route's
+ * declared action is checked before it runs; ask this for one that depends on the request, such as a field it changes.
+ */
+export async function credentialHolds(
+  auth: AuthSession | undefined,
+  action: string,
+): Promise<boolean> {
+  if (!auth?.credential) return true;
+  return (await auth.credential.actions?.())?.has(action) ?? false;
+}
+
+/**
  * Recognizes an issued credential in a request's headers: the credential, or `undefined` when the request does not
  * carry one. A credential that is present but not valid is refused by throwing an `ApiError`.
  */

@@ -398,7 +398,7 @@ const DEFAULT_LABELS: PermissionEditorLabels = {
   selectObject: (object) => `All operations on ${object}`,
   selectGroup: (group) => `All operations in ${group}`,
   selectAll: 'All operations',
-  quickAllHint: 'Turns on every operation except high-risk ones',
+  quickAllHint: 'Turns on every operation except sensitive and high-risk ones',
   sameAsViewShort: 'Same as view',
   objectsHint:
     'Checking a page turns on the operations it uses, and changes take effect at once. Click a tag to adjust the data scope; a dashed tag uses the view scope.',

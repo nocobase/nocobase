@@ -4,6 +4,8 @@ import { describeAudit } from '@nocobase/audit';
 import { auditOperationName } from './audit-operation-name.js';
 import {
   authenticationToken,
+  credentialHolds,
+  credentialRouteSecurity,
   isServiceAccount,
   type AuthEnv,
 } from '@nocobase/app-plugin-authentication/server';
@@ -46,11 +48,8 @@ export const personalKeyAccess =
  * A signed-in person, an API key or an agent acting for a person. A route listing it checks what an agent was given:
  * `access()` for the administration endpoints, `personalKeyGuards()` for a person's own keys.
  */
-export const keyManagementSecurity: Record<string, string[]>[] = [
-  { cookieAuth: [] },
-  { apiKeyAuth: [] },
-  { runToken: [] },
-];
+export const keyManagementSecurity: typeof credentialRouteSecurity =
+  credentialRouteSecurity;
 
 export const keyNotFound: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(
@@ -426,8 +425,7 @@ async function requireSettingsAction(
   action: string,
 ): Promise<void> {
   await context.get('authz').require(actionAccess(item, action));
-  const credential = context.get('auth')?.credential;
-  if (credential && !(await credential.actions?.())?.has(`${item}/${action}`))
+  if (!(await credentialHolds(context.get('auth'), `${item}/${action}`)))
     throw new ApiKeyRequestError(
       403,
       'API_KEY_SESSION_FORBIDDEN',

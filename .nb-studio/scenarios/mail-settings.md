@@ -95,13 +95,13 @@ function: Mail settings and operations
   {
     "key": "mail.settings-access",
     "title": "Mail settings show providers and logs to readers, retries to managers and changes to those who may configure",
-    "expected": "With the settings page and Read, a member sees providers and logs without message content. Only a signed-in manager can retry or cancel jobs, and only a signed-in person with the Mailbox configuration permission can change Providers and runtime settings. Page access alone reveals no account data.",
+    "expected": "With the settings page and Read, a member sees providers and logs without message content. Only a manager can retry or cancel jobs, and only someone with the Mailbox configuration permission can change Providers and runtime settings; an API key does either only when it was given that action. Page access alone reveals no account data.",
     "permission": true
   },
   {
     "key": "mail-settings.legacy-key",
     "title": "An administrator imports mail permissions from a legacy API key",
-    "expected": "The imported key retains the selected Team mailboxes actions and read access to Mail settings. The administrator sees that managing mail jobs requires a signed-in person if the import includes that permission.",
+    "expected": "The imported key retains the selected Team mailboxes actions and read access to Mail settings. If the import includes managing mail jobs, the key keeps that permission, labeled Sensitive.",
     "permission": true
   },
   {

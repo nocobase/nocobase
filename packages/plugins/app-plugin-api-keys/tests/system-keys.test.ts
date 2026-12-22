@@ -1360,7 +1360,7 @@ describe('system keys', () => {
     for (const [path, expected] of [
       [
         '/api/authorization/permissionSets/grantableOptions',
-        ['SCOPED_KEY_FORBIDDEN', 'API_KEY_SESSION_FORBIDDEN'],
+        ['API_KEY_SESSION_FORBIDDEN', 'API_KEY_SESSION_FORBIDDEN'],
       ],
       [
         '/api/apiKeys/grantable',

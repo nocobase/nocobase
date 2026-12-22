@@ -21,7 +21,6 @@ const accessIdID: typeof accessEnUS = {
           },
           delete: {
             title: 'Hapus alur persetujuan',
-            humanOnly: 'Menghapus alur persetujuan tidak dapat dibatalkan.',
           },
         },
       },
@@ -33,8 +32,6 @@ const accessIdID: typeof accessEnUS = {
           view: { title: 'Lihat semua pengajuan' },
           manage: {
             title: 'Kelola pengajuan',
-            humanOnly:
-              'Menghentikan persetujuan dan tindakan administrator lainnya memengaruhi pekerjaan orang lain; seseorang yang memutuskannya.',
           },
         },
       },

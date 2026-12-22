@@ -21,7 +21,6 @@ const accessPtBR: typeof accessEnUS = {
           },
           delete: {
             title: 'Excluir fluxos de aprovação',
-            humanOnly: 'Excluir um fluxo de aprovação não pode ser desfeito.',
           },
         },
       },
@@ -33,8 +32,6 @@ const accessPtBR: typeof accessEnUS = {
           view: { title: 'Ver todas as solicitações' },
           manage: {
             title: 'Gerenciar solicitações',
-            humanOnly:
-              'Encerrar uma solicitação e outras ações de administração afetam o trabalho de outras pessoas; uma pessoa decide.',
           },
         },
       },

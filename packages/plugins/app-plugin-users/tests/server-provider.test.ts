@@ -321,7 +321,7 @@ describe('@nocobase/app-plugin-users service', () => {
 });
 
 describe('@nocobase/app-plugin-users resource authorization', () => {
-  it('defines the directory and nine human-only management actions', async () => {
+  it('defines the directory and nine management actions by their risk', async () => {
     const add = vi.fn();
     const container = new ServiceContainer();
     const recordAccess = new RecordAccessRegistry();
@@ -358,7 +358,6 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
     expect(view.risk).toBe('sensitive');
     expect(view.humanOnly).toBeUndefined();
     expect(view.agentDefault).toBeUndefined();
-    const management = Object.values(writes);
     expect(Object.keys(writes).sort()).toEqual([
       'assignRole',
       'create',
@@ -370,11 +369,13 @@ describe('@nocobase/app-plugin-users resource authorization', () => {
       'resetPassword',
       'revokeSessions',
     ]);
-    for (const action of management)
-      expect(action.humanOnly).toEqual({
-        key: 'humanOnly.manageAccounts',
-        ns: '@nocobase/app-plugin-users',
-      });
+    // A key or an agent takes them only when they are ticked, and the two gravest only after a confirmation.
+    for (const [name, action] of Object.entries(writes)) {
+      expect(action.humanOnly).toBeUndefined();
+      expect(action.risk, name).toBe(
+        ['delete', 'assignRole'].includes(name) ? 'high' : 'sensitive',
+      );
+    }
   });
 });
 

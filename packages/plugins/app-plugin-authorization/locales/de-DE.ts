@@ -27,8 +27,6 @@ const deDE: LocaleResource<typeof enUS> = {
       edit: 'Bearbeiten',
       delete: 'Löschen',
       assign: 'Mitglieder zuweisen',
-      humanOnly:
-        'Eine Rollenänderung ändert, was ihre Mitglieder tun dürfen; nur eine angemeldete Person darf das.',
     },
     defaultAndSharing: 'Standarddatenbereich verwenden',
     actions: {

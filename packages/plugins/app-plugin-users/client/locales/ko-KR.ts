@@ -255,10 +255,6 @@ const koKR: LocaleResource<typeof enUS> = {
     send: '초대 보내기',
     title: '초대 ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      '로그인한 사용자만 계정을 변경할 수 있습니다. API 키로 사용자 목록을 읽으려면 명시적인 권한이 필요합니다.',
-  },
   page: {
     roles: '역할',
     loading: '로드 중',

@@ -28,7 +28,6 @@ const pagesJaJP: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired: 'メールジョブの管理にはサインインが必要です。',
       title: 'メールボックス',
       actions: {
         read: '表示',
@@ -36,7 +35,6 @@ const pagesJaJP: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired: 'メールボックスの設定の変更にはサインインが必要です。',
       title: 'メールボックスの設定',
       actions: {
         manage: 'プロバイダーと実行設定の変更',

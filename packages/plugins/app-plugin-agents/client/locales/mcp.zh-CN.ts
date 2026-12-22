@@ -30,7 +30,8 @@ const mcpZhCN: typeof mcpEnUS = {
       guide: '接入指引',
     },
     metaTools: '内置元工具：',
-    excludedNote: '仅限本人执行或禁止命令行调用的操作不会通过 MCP 开放。',
+    excludedNote:
+      '禁止命令行调用的操作不会通过 MCP 开放；高危操作仅在密钥中逐项勾选后可用。',
     modules: {
       title: '模块开放范围',
       description:

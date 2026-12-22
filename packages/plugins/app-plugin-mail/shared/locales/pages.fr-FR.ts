@@ -28,8 +28,6 @@ const pagesFrFR: MailPagesResource = {
       },
     },
     settings: {
-      sessionRequired:
-        'La gestion des tâches de messagerie nécessite une session ouverte.',
       title: 'Boîtes mail',
       actions: {
         read: 'Afficher',
@@ -38,8 +36,6 @@ const pagesFrFR: MailPagesResource = {
       },
     },
     configuration: {
-      sessionRequired:
-        'La modification de la configuration des boîtes mail nécessite une session ouverte.',
       title: 'Configuration des boîtes mail',
       actions: {
         manage: "Modifier les fournisseurs et les paramètres d'exécution",

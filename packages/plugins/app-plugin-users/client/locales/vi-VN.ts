@@ -262,10 +262,6 @@ const viVN: LocaleResource<typeof enUS> = {
     send: 'Gửi lời mời',
     title: 'Lời mời ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Chỉ người đã đăng nhập mới có thể thay đổi tài khoản. Khóa API chỉ có thể đọc danh bạ người dùng khi được cấp quyền rõ ràng.',
-  },
   page: {
     roles: 'Vai trò',
     loading: 'Đang tải',

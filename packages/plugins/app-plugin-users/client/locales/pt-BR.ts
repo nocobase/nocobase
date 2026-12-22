@@ -263,10 +263,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     send: 'Enviar convites',
     title: 'Convites ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Somente pessoas conectadas podem alterar contas. As chaves de API só podem ler o diretório de usuários com permissão explícita.',
-  },
   page: {
     roles: 'Papéis',
     loading: 'Carregando',

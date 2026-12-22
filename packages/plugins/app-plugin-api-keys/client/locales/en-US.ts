@@ -11,7 +11,6 @@ const messages = {
     read: 'View system keys, member keys and key rules',
     manage: 'Manage system keys, revoke member keys and edit rules',
     create: 'Create personal API keys',
-    humanOnly: 'Keys never manage keys: only a person may do this.',
   },
   templates: {
     readOnly: 'Read only',
@@ -301,11 +300,11 @@ const messages = {
       'Choose from your current permissions; they cannot be changed after creation. To read the user directory, select View users yourself.',
     sameAsMe: 'Same as me',
     sameAsMeHint:
-      'The key’s permissions follow your roles as they change, except page access, reading the user directory and people-only actions.',
+      'The key’s permissions follow your roles as they change, except page access, high-risk actions and reading the user directory.',
     sameAsMeKeeps:
-      'Keeps in step with the actions your roles allow, except people-only actions and reading the user directory, under all four layers of data rules, exactly as for you.',
+      'Keeps in step with the actions your roles allow, except high-risk actions and reading the user directory, under all four layers of data rules, exactly as for you.',
     sameAsMeNever:
-      'Never includes page access or people-only actions such as managing accounts, roles, data rules, API keys or model service keys. To read the user directory, create a Custom key and select View users.',
+      'Never includes page access, high-risk actions such as changing roles, data rules, API keys or model services, or reading the user directory. For a high-risk action or View users, create a Custom key and select it.',
     sameAsMeOff:
       'Disabled by your administrator: personal keys must specify explicit permissions. Contact your administrator if you need this option.',
     sameAsMeOffManager:
@@ -383,7 +382,7 @@ const messages = {
     description: 'Description',
     what: 'What it can do',
     sameAsMe:
-      'This key can take the actions your roles allow, including what you are given later, under the same data rules as you. It never holds page access or people-only actions, and it cannot read the user directory: that needs a Custom key with View users selected.',
+      'This key can take the actions your roles allow, including what you are given later, under the same data rules as you. It never holds page access or high-risk actions, and it cannot read the user directory: those need a Custom key with each one selected.',
     lapsed_one:
       '{{count}} permission no longer works: you no longer have it, so the key lost it too. It comes back when you get it again.',
     lapsed_other:

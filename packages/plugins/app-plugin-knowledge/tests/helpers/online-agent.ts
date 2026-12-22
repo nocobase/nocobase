@@ -49,6 +49,8 @@ export async function knowledgeReaderFixture(
     .map((value) => value.split(';')[0])
     .join('; ');
   const credentials = await auth.getSession(new Headers({ cookie }));
+  /** The projects the fixture user may edit and manage. */
+  const managed = new Set<string>();
   app.container.singleton(knowledgeAccessToken, () => ({
     space: (ref) => (ref.scope === 'project' ? ref : null),
     inherits: () => [],
@@ -58,8 +60,12 @@ export async function knowledgeReaderFixture(
           reader.userId === 'admin' ||
           (reader.userId === user.id && ref.scopeId !== 'secret'),
         propose: false,
-        edit: reader.userId === 'admin',
-        manage: reader.userId === 'admin',
+        edit:
+          reader.userId === 'admin' ||
+          (reader.userId === user.id && managed.has(ref.scopeId)),
+        manage:
+          reader.userId === 'admin' ||
+          (reader.userId === user.id && managed.has(ref.scopeId)),
       }),
     }),
     title: async (ref) => ref.scopeId,
@@ -107,6 +113,7 @@ export async function knowledgeReaderFixture(
     knowledge,
     documents,
     hidden,
+    managed,
   };
 }
 

@@ -205,10 +205,11 @@ async function checkEjectedRuleAccess(
         method,
         headers: { origin: 'http://localhost', ...headers },
       });
-      // The editor has View and Edit only. Keys cannot use any of the four actions.
-      const allowed = !isKey && (method === 'GET' || method === 'PATCH');
+      // The editor has View and Edit only. A key with the same permissions reads, and leaves every change to the editor.
+      const allowed = method === 'GET' || (!isKey && method === 'PATCH');
       expect(response.status).toBe(allowed ? 204 : 403);
-      if (isKey) expect(await response.json()).toContain('KEY_HUMAN_ONLY');
+      if (isKey && !allowed)
+        expect(await response.json()).toContain('KEY_HIGH_RISK');
     }
   }
 }

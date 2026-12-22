@@ -236,10 +236,6 @@ const zhCN: UsersResource = {
     send: '发送邀请',
     title: '邀请（{{count}}）',
   },
-  humanOnly: {
-    manageAccounts:
-      '只有登录的用户才能变更账号。API 密钥须经显式授权才能读取用户目录。',
-  },
   page: {
     roles: '角色',
     loading: '加载中',

@@ -15,9 +15,14 @@ import {
   type ProposeKnowledgeRequest,
   type SpaceRef,
 } from '../shared/knowledge.js';
+import { type ActionLevel } from '../shared/access.js';
 import * as check from './services/validate.js';
 import { invalid } from './errors.js';
-import { type KnowledgeReader } from './services/access.js';
+import {
+  DOC_NEEDS,
+  type DocNeed,
+  type KnowledgeReader,
+} from './services/access.js';
 import { type FileContent } from './services/files.js';
 import { type Knowledge } from './services/knowledge.js';
 import { type ProposalInput } from './services/proposals.js';
@@ -32,7 +37,10 @@ import {
   type AuthEnv,
 } from '@nocobase/app-plugin-authentication';
 import { knowledgeAccessToken, knowledgeToken } from './tokens.js';
-import { knowledgeOnlineAgent } from './online-agent/integration.js';
+import {
+  actorGrants,
+  knowledgeOnlineAgent,
+} from './online-agent/integration.js';
 import { type AuthorizationEnv } from '@nocobase/authorization/core';
 import { type ServiceContainer } from '@nocobase/service-provider';
 
@@ -263,39 +271,55 @@ function scopedKeyForbidden(): ApiError {
   });
 }
 
-/** Resolves the existing Knowledge access policy for native sessions and supported online-agent credentials. */
+/**
+ * Resolves the Knowledge access policy of an endpoint for sessions, API keys and issued credentials. `keyAction` is
+ * the action a key must have been given (a higher one includes `edit` and below), and what caps it here. An agent's
+ * credential reads as before; to edit or manage, its agent must have been ticked for it.
+ */
 export async function knowledgeRouteContext(
   container: ServiceContainer,
-  keyAction?: 'read' | 'propose',
+  keyAction: DocNeed,
 ): Promise<{
   readonly context: KnowledgeRouteContext;
   readonly authenticate: MiddlewareHandler<AuthEnv>;
 }> {
   type KeyEnv = AuthEnv & {
-    Variables: { knowledgeKey?: KnowledgeReader['keyAccess'] };
+    Variables: {
+      knowledgeKey?: KnowledgeReader['keyAccess'];
+      knowledgeGranted?: ReadonlySet<string>;
+    };
   };
   const knowledge = container.resolve(knowledgeToken);
   const authentication = container.resolve(authenticationToken);
   const integration = await knowledgeOnlineAgent(container);
   // The host owns space relations and tree ACLs. A credential may only narrow this access.
-  const requireSession = authentication.required({
-    scopedKeys: Boolean(keyAction),
-  });
+  const requireSession = authentication.required({ scopedKeys: true });
+  // Managing includes editing; reading and proposing are each given on their own.
+  const covering: readonly DocNeed[] =
+    keyAction === 'edit' ? ['edit', 'manage'] : [keyAction];
+  const writes = DOC_NEEDS.indexOf(keyAction) >= DOC_NEEDS.indexOf('edit');
   const authenticate: MiddlewareHandler<AuthEnv> = (context, next) =>
     requireSession(context, async () => {
       const auth = context.get('auth')!;
       if (auth.credential) {
         // Authentication has already checked the credential scheme and host admission.
-        if (
-          keyAction &&
-          integration &&
-          (auth.credential.type === integration.credentialType ||
+        if (integration) {
+          const granted = await integration.grantedTo(auth.credential);
+          (context as Context<KeyEnv>).set('knowledgeGranted', granted);
+          if (
+            covering.some(
+              (action) =>
+                granted.has(`${action}.all`) ||
+                granted.has(`${action}.related`),
+            ) ||
+            (!writes && auth.credential.type === integration.credentialType) ||
             (await authentication.credentialRouteDecision(
               context as Context,
               auth.credential,
-            )) === true)
-        )
-          return next();
+            )) === true
+          )
+            return next();
+        }
       } else {
         const key = context.req.header('x-api-key');
         if (
@@ -303,25 +327,29 @@ export async function knowledgeRouteContext(
           !(await authentication.isScopedSession(auth, context.req.raw))
         )
           return next();
-        if (keyAction && container.has(authorizationToken)) {
+        if (container.has(authorizationToken)) {
           const http = context as unknown as Context<AuthorizationEnv, string>;
           const authorization = container.resolve(authorizationToken);
           await authorization.middleware()(http, async () => {
             const access = http.var.authz;
             if (!access.identity.keyScope) throw scopedKeyForbidden();
-            const all = await access.can(
-              actionAccess('kb.knowledge', keyAction + '.all'),
-            );
-            if (
-              !all &&
-              !(await access.can(
-                actionAccess('kb.knowledge', keyAction + '.related'),
-              ))
-            )
-              throw scopedKeyForbidden();
+            const given = async (level: ActionLevel) => {
+              for (const action of covering)
+                if (
+                  await access.can(
+                    actionAccess('kb.knowledge', `${action}.${level}`),
+                  )
+                )
+                  return action;
+              return undefined;
+            };
+            const all = await given('all');
+            const relation = all ?? (await given('related'));
+            if (!relation) throw scopedKeyForbidden();
             (context as Context<KeyEnv>).set('knowledgeKey', {
               action: keyAction,
               related: !all,
+              ...(relation === keyAction ? {} : { relation }),
             });
             await next();
           });
@@ -343,7 +371,13 @@ export async function knowledgeRouteContext(
         });
       const keyAccess = (c as Context<KeyEnv>).get('knowledgeKey');
       if (keyAccess) return { userId: auth.user.id, keyAccess };
-      return integration?.readerOf(auth) ?? { userId: auth.user.id };
+      const reader = integration?.readerOf(auth) ?? { userId: auth.user.id };
+      const granted = actorGrants(
+        (c as Context<KeyEnv>).get('knowledgeGranted') ?? new Set(),
+      );
+      return reader.actor && granted.length
+        ? { ...reader, actor: { ...reader.actor, granted } }
+        : reader;
     },
     spaceOf: (space) =>
       check.space(space, (ref) =>
@@ -356,7 +390,7 @@ export async function knowledgeRouteContext(
   return { context, authenticate };
 }
 
-/** Declares the optional online-agent credential on supported read operations. */
+/** Declares the optional agent credential on the operations that accept one. */
 export function knowledgeReadSecurity(
   acceptOnlineAgent: boolean,
 ): KnowledgeRouteContext['readSecurity'] {

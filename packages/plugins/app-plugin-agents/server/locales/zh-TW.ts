@@ -75,12 +75,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       read: '檢視',
       manage: '管理',
     },
-    humanOnly: {
-      servicesManage: '管理模型服務會寫入服務商金鑰，只能由人操作。',
-      cliUse: '安裝應用 CLI 需要登入使用者本人操作，API 金鑰無法簽發下載憑證。',
-      mcpManage:
-        '修改 MCP 存取的開放範圍需要登入使用者本人操作，API 金鑰無法執行。',
-    },
     keyScopes: {
       agents: {
         title: '代理',

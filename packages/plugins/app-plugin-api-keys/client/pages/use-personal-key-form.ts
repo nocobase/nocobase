@@ -30,8 +30,8 @@ const NEVER = 'never' as const;
 type Mode = 'custom' | 'sameAsMe';
 
 /**
- * Everything the person may give a key, without high-risk actions — those the server marks and those the table marks
- * (`risky`, as `<type>:<id>/<action>`) — which are turned on one by one after a warning.
+ * Everything the person may give a key, without sensitive and high-risk actions — those the server marks, and the
+ * high-risk ones the table marks (`risky`, as `<type>:<id>/<action>`) — which are turned on one by one.
  */
 export function everything(
   grantable: Pick<GrantablePermissions, 'grants'>,
@@ -49,7 +49,7 @@ export function everything(
       .filter(
         (action) =>
           action.humanOnly === null &&
-          action.risk !== 'high' &&
+          !action.risk &&
           !risky.has(`${key}/${action.action}`),
       )
       // A composite action keeps the records the person holds now, so the key does not widen with their roles later.

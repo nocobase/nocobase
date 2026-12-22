@@ -257,10 +257,6 @@ const messages = {
     send: 'Send invitations',
     title: 'Invitations ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Only signed-in people can change accounts. API keys can read the directory only with explicit permission.',
-  },
   page: {
     roles: 'Roles',
     loading: 'Loading',

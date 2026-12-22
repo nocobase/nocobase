@@ -270,10 +270,6 @@ const frFR: LocaleResource<typeof enUS> = {
     send: 'Envoyer les invitations',
     title: 'Invitations ({{count}})',
   },
-  humanOnly: {
-    manageAccounts:
-      'Seules les personnes connectées peuvent modifier les comptes. Une clé API nécessite une autorisation explicite pour consulter l’annuaire des utilisateurs.',
-  },
   page: {
     roles: 'Rôles',
     loading: 'Chargement',

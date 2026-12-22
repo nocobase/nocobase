@@ -21,7 +21,6 @@ const accessFrFR: typeof accessEnUS = {
           },
           delete: {
             title: 'Supprimer des circuits d’approbation',
-            humanOnly: 'Supprimer un circuit d’approbation est irréversible.',
           },
         },
       },
@@ -33,8 +32,6 @@ const accessFrFR: typeof accessEnUS = {
           view: { title: 'Voir toutes les demandes' },
           manage: {
             title: 'Gérer les demandes',
-            humanOnly:
-              'Arrêter une demande et les autres actions d’administration touchent au travail d’autres personnes ; une personne en décide.',
           },
         },
       },

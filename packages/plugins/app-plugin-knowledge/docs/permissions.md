@@ -13,7 +13,7 @@ A space's access is the application's: its resolver (`knowledgeAccessToken`) say
 | `edit`    | edit, rename, move, archive, restore and mark it verified; add under it; decide proposals about it |
 | `manage`  | `edit`, and change the node's permissions                                                          |
 
-An actor that is not a person (an agent) holds at most `propose`. An agent acting for a person gets the intersection of its own access and that person's: each is evaluated with its own subjects (the agent's, such as `agent:<id>`, and the person's), both from the same space default, and the lower of the two applies, capped at `propose`.
+An actor that is not a person (an agent) holds at most `propose` unless it was explicitly given more (`KnowledgeReader.actor.granted`; see [Giving an agent editing](#giving-an-agent-editing)). An agent acting for a person gets the intersection of its own access and that person's: each is evaluated with its own subjects (the agent's, such as `agent:<id>`, and the person's), both from the same space default, and the lower of the two applies, capped at what the agent may hold.
 
 ## The space default
 
@@ -90,10 +90,14 @@ A reader without `read` on a node gets 404 for it, the same as for a missing one
 
 ## API key scope
 
-A key needs the matching `kb.knowledge` read or propose operation. The document ACL and the holder’s space permissions can narrow that operation. For a key limited to related spaces the host implements `related(space, action)` on its per-reader resolver. If the host supplies no relation, the key cannot access those spaces. Even a key following an administrator cannot edit documents or manage ACLs.
+A key needs the `kb.knowledge` operation of the endpoint: `read`, `propose`, `edit` (which `manage` includes) or `manage`. The document ACL and the holder’s space permissions can narrow that operation. For a key limited to related spaces the host implements `related(space, action)` on its per-reader resolver. If the host supplies no relation, the key cannot access those spaces. `edit` is `sensitive`: a personal key that follows its owner edits where the owner may. `manage` is `high`: only a key ticked for it by name manages permissions or chunking.
 
 ## Authorizing actors as their initiating user
 
-The application may set `actorAuthorization: 'initiator'` on its `KnowledgeAccessResolver`. For run agents (`actor.kind === 'agent'`), space levels and document ACLs then use the initiating user's permissions without the actor intersection. The propose ceiling still applies. Directory snapshots and single-document checks use the same policy. The original reader and actor remain available to the application's resolver and are retained for version attribution, including the run ID. Without this option, actors retain the default intersection and propose ceiling. Applications that enable it must enforce their own command and deletion boundaries.
+The application may set `actorAuthorization: 'initiator'` on its `KnowledgeAccessResolver`. For run agents (`actor.kind === 'agent'`), space levels and document ACLs then use the initiating user's permissions without the actor intersection. The propose ceiling still applies unless the agent was explicitly given more. Directory snapshots and single-document checks use the same policy. The original reader and actor remain available to the application's resolver and are retained for version attribution, including the run ID. Without this option, actors retain the default intersection and propose ceiling. Applications that enable it must enforce their own command and deletion boundaries.
 
-Online agents retain the default permission intersection and propose ceiling, even with initiator authorization enabled. Archived documents remain hidden to all actors.
+Online agents retain the default permission intersection, even with initiator authorization enabled. Archived documents remain hidden to an actor except where it may edit, and so restore, them.
+
+## Giving an agent editing
+
+An agent edits or manages knowledge only when it was ticked for `kb.knowledge/edit.*` or `kb.knowledge/manage.*` by name (`actionScope: 'custom'`) and its person holds that action too. An agent that follows its person's business permissions (`caller_business`) never does, whatever the person may do: it proposes. The HTTP API reads this from the agent's credential, in a run as well as in an online session, and passes it as `actor.granted`, one entry per action with `related: true` for the `related` level, which the host's `related(space, action)` answers. The document ACL and the person's own access still narrow it, node by node. A server caller that builds a `KnowledgeReader` for an actor passes `granted` itself; without it, the actor proposes at most.

@@ -45,6 +45,7 @@ import { SettingsError, SettingsLoading } from './shared.js';
 const DENIAL_TEXTS: Readonly<Record<string, string>> = {
   NO_MATCHING_GRANT: 'noGrant',
   KEY_HUMAN_ONLY: 'humanOnly',
+  KEY_HIGH_RISK: 'highRisk',
   NO_RECORD_ACCESS: 'noRecords',
   EMPTY_RECORD_ACCESS: 'noRecords',
   KEY_DISABLED: 'keyDisabled',
@@ -56,6 +57,7 @@ const DENIAL_TEXTS: Readonly<Record<string, string>> = {
 /** Refusals a key gives before any role or data rule is read. */
 const KEY_REFUSALS: ReadonlySet<string> = new Set([
   'KEY_HUMAN_ONLY',
+  'KEY_HIGH_RISK',
   'KEY_SCOPE',
   'KEY_DISABLED',
   'KEY_EXPIRED',
@@ -496,6 +498,8 @@ function CredentialStep({
   const { t } = useTranslation(AUTHORIZATION_NAMESPACE);
   if (refusal === 'KEY_HUMAN_ONLY')
     return <>{t('settings.permissionCheck.key.stepHumanOnly')}</>;
+  if (refusal === 'KEY_HIGH_RISK')
+    return <>{t('settings.permissionCheck.key.stepHighRisk')}</>;
   if (refusal === 'KEY_SCOPE')
     return <>{t('settings.permissionCheck.key.stepMissing')}</>;
   if (credential.state !== 'active')

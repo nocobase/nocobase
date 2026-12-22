@@ -24,13 +24,13 @@ A space is named by a kind (`scope`) and a key (`scopeId`) the application choos
 | `title(ref)`    | a space's title (a project's name), or null                                                  |
 | `names(refs)`   | display names of people (`user`) and actors (by their kind), keyed `kind:id`                 |
 
-Nothing is read without a reader (`KnowledgeReader`: a person, or an actor such as an agent acting for one, with the run it works in). Whatever the resolver answers, an actor never edits or decides, never sees archived documents, and makes at most three proposals per run. Unbound, there are no spaces.
+Nothing is read without a reader (`KnowledgeReader`: a person, or an actor such as an agent acting for one, with the run it works in). Whatever the resolver answers, an actor proposes at most unless it was [given editing or managing by name](docs/permissions.md#giving-an-agent-editing), sees archived documents only where it may restore them, and makes at most three proposals per run. Unbound, there are no spaces.
 
 `shared/access` declares what the application's roles may hold: the page `knowledge` and the business actions `kb.knowledge/read`, `propose`, `edit` and `manage`, each reaching all spaces, none, or the spaces the application relates to a set of users (`Scope`, `reaches`). The plugin registers the actions with the authorization plugin as the `kb.knowledge` resource, one action per level (`read.related`, `read.all`), when the application has that plugin; the application grants them in its roles and builds its resolver's answers from them.
 
 Below a space, each folder, article and file may narrow or widen its access: it inherits its parent's plus entries of its own, or in `custom` mode has only its own entries, at the levels `read`, `propose`, `edit` and `manage`; whoever manages the space manages every node in it. Entries name subjects of types the application declares with `registerSubjectProvider` (a user, a role, a group…), resolved at query time, and retrieval filters by each entry's access key inside every query. [`docs/permissions.md`](docs/permissions.md) describes the model, the subject provider contract and how retrieval is filtered.
 
-Applications may set `actorAuthorization: 'initiator'` on their resolver to let run agents (`actor.kind === 'agent'`) use the initiating user’s space and document permissions without the default actor intersection. An agent can at most propose changes. Native run requests retain Agent/run attribution on versions; see [actor authorization](docs/permissions.md#authorizing-actors-as-their-initiating-user).
+Applications may set `actorAuthorization: 'initiator'` on their resolver to let run agents (`actor.kind === 'agent'`) use the initiating user’s space and document permissions without the default actor intersection. An agent proposes changes at most, unless it was given editing by name. Native run requests retain Agent/run attribution on versions; see [actor authorization](docs/permissions.md#authorizing-actors-as-their-initiating-user).
 
 ## Entries and files
 
@@ -135,7 +135,7 @@ Without an indexer, `GET /api/knowledge/search?explain=true`, `GET /api/knowledg
 
 Set `knowledge.proposals: false` to use direct editing without the proposal workflow. The default remains enabled. Disabled proposal and ticket routes are not registered, and the service refuses text/file proposals, ticket creation and ticket redemption before storing anything. The capabilities endpoint reports the setting so the knowledge view hides proposal navigation, pending counts and submission controls. Direct document/file editing keeps its native permissions and optimistic version checks. Historical proposal and ticket records are preserved.
 
-Online agents retain the default permission intersection and propose ceiling, even with initiator authorization enabled. Archived documents remain hidden to all actors.
+Online agents retain the default permission intersection, even with initiator authorization enabled. An agent goes past the propose ceiling only when it was ticked for `kb.knowledge/edit.*` or `manage.*` by name and its person holds the same; see [Giving an agent editing](docs/permissions.md#giving-an-agent-editing).
 
 ## Customize a page or API route
 

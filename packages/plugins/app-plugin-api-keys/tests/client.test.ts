@@ -25,7 +25,7 @@ import {
 } from '../client/lib/permission-history.js';
 
 describe('@nocobase/app-plugin-api-keys Client', () => {
-  it('leaves the directory out of both the initial selection and Everything I can do', () => {
+  it('leaves the directory and every risky action out of both the initial selection and Everything I can do', () => {
     const grantable = {
       grants: ['user', 'settings'].map((type) => ({
         resource: { type, id: '*' },
@@ -35,7 +35,19 @@ describe('@nocobase/app-plugin-api-keys Client', () => {
             action: 'read',
             title: null,
             humanOnly: null,
+            risk: null,
+          },
+          {
+            action: 'manage',
+            title: null,
+            humanOnly: null,
             risk: 'sensitive' as const,
+          },
+          {
+            action: 'delete',
+            title: null,
+            humanOnly: null,
+            risk: 'high' as const,
           },
         ],
       })),

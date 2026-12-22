@@ -23,7 +23,6 @@ const accessEnUS = {
           },
           delete: {
             title: 'Delete approval flows',
-            humanOnly: 'Deleting an approval flow cannot be undone.',
           },
         },
       },
@@ -35,8 +34,6 @@ const accessEnUS = {
           view: { title: 'View all approvals' },
           manage: {
             title: 'Manage approvals',
-            humanOnly:
-              'Terminating an approval and other administrator actions affect other users’ work and must be performed by a human user.',
           },
         },
       },

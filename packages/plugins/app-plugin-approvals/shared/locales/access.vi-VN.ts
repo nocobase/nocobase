@@ -21,7 +21,6 @@ const accessViVN: typeof accessEnUS = {
           },
           delete: {
             title: 'Xóa quy trình phê duyệt',
-            humanOnly: 'Không thể hoàn tác việc xóa quy trình phê duyệt.',
           },
         },
       },
@@ -33,8 +32,6 @@ const accessViVN: typeof accessEnUS = {
           view: { title: 'Xem mọi yêu cầu phê duyệt' },
           manage: {
             title: 'Quản lý yêu cầu phê duyệt',
-            humanOnly:
-              'Chấm dứt một phê duyệt và các thao tác quản trị khác ảnh hưởng đến công việc của người khác; một người phải quyết định.',
           },
         },
       },

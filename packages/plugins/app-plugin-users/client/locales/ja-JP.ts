@@ -263,10 +263,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     send: '招待を送信',
     title: '招待（{{count}}）',
   },
-  humanOnly: {
-    manageAccounts:
-      'アカウントを変更できるのはログインしたユーザーのみです。API キーでユーザー一覧を参照するには明示的な権限付与が必要です。',
-  },
   page: {
     roles: 'ロール',
     loading: '読み込み中',
