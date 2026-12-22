@@ -148,6 +148,25 @@ describe('Departments & members', () => {
       'Also: Operations',
       'Legal Counsel',
     ]);
+
+    // From the parent, the titles held in included sub-departments stay; without sub-departments only its own does.
+    await userEvent.click(screen.getByRole('treeitem', { name: 'Operations' }));
+    await waitFor(() => expect(scope().textContent).toBe('Operations'));
+    // The switch is still off from the step above.
+    await userEvent.click(screen.getByRole('switch'));
+    await waitFor(async () =>
+      expect(cells(await rowOf('Riley Parker'))).toEqual([
+        'Also: Operations/Legal Affairs',
+        'VP of OperationsLegal Counsel',
+      ]),
+    );
+    await userEvent.click(screen.getByRole('switch'));
+    await waitFor(async () =>
+      expect(cells(await rowOf('Riley Parker'))).toEqual([
+        'Also: Operations/Legal Affairs',
+        'VP of Operations',
+      ]),
+    );
   });
 
   it('reads twenty members a page by default and keeps a page size the address asks for', async () => {

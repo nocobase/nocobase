@@ -496,8 +496,8 @@ export function MembersView(): ReactElement {
       </TableHeader>
       <TableBody>
         {rows.map((row) => {
-          // The toolbar already names the selected department, so a direct member's row shows that department's job
-          // title and lists only the others. A member of a sub-department keeps the departments inside the scope.
+          // The toolbar already names the selected department, so a direct member's row lists only the others. A member
+          // of a sub-department keeps the departments inside the scope.
           const here =
             selection.kind === 'department'
               ? row.assignments.find(
@@ -505,10 +505,12 @@ export function MembersView(): ReactElement {
                 )
               : undefined;
           const listed = here ? [] : row.assignments;
-          const others = [
-            ...(here ? row.assignments.filter((item) => item !== here) : []),
-            ...row.otherAssignments,
-          ];
+          const alsoInScope = here
+            ? row.assignments.filter((item) => item !== here)
+            : [];
+          const others = [...alsoInScope, ...row.otherAssignments];
+          // Every job title inside the scope, the selected department's first.
+          const titled = here ? [here, ...alsoInScope] : row.assignments;
           return (
             <TableRow key={row.user.id} className='align-top'>
               <TableCell>
@@ -550,7 +552,7 @@ export function MembersView(): ReactElement {
                 ))}
               </TableCell>
               <TableCell className='whitespace-normal'>
-                {(here ? [here] : row.assignments).map((item, position) => (
+                {titled.map((item, position) => (
                   // ui-component-exception: lines of one cell, one per assignment
                   <div
                     key={item.id}
