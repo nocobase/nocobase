@@ -61,17 +61,17 @@ const jaJP: ConfigClientResource = {
     },
     basics: { title: '基本情報' },
     brand: {
-      hint: '画像をアップロードするか、HTTPS のURLまたはローカルパスを入力してください。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
+      hint: '画像をアップロードするか、HTTPS の URL またはローカルパスを入力してください。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
       hintNoUploads:
-        'HTTPS のURLまたはローカルパスを入力してください。アップロードには、既定のファイルストレージディスクが必要です。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
+        'HTTPS の URL またはローカルパスを入力してください。アップロードには、既定のファイルストレージディスクが必要です。\nローカルファイル public/logo.svg のパスは /logo.svg です。',
       darkPreview: '暗い背景でのプレビュー',
       watermarkBuiltin: '既定：NocoBase',
       watermarkNone: '空欄：透かしなし',
       watermarkHide: '透かしを非表示にする',
       fallbacks: {
-        dark: '未設定：ライトモードのロゴを使用',
-        mark: '未設定：ライトモードのロゴを使用',
-        markDark: '未設定：ライトモードのロゴマークを使用',
+        dark: 'ライトモードのロゴを使用',
+        mark: 'ライトモードのロゴを使用',
+        markDark: 'ライトモード用を使用',
       },
       image: {
         upload: 'アップロード',

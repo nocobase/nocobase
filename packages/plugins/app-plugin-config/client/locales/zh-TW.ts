@@ -61,9 +61,9 @@ const zhTW: ConfigClientResource = {
       watermarkNone: '留空：不顯示浮水印',
       watermarkHide: '不顯示浮水印',
       fallbacks: {
-        dark: '未設定（預設使用淺色 Logo）',
-        mark: '未設定（預設使用淺色 Logo）',
-        markDark: '未設定（預設使用淺色摺疊圖示）',
+        dark: '預設使用淺色 Logo',
+        mark: '預設使用淺色 Logo',
+        markDark: '預設使用淺色收合圖示',
       },
       image: {
         upload: '上傳',

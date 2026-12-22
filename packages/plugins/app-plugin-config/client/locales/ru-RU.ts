@@ -65,13 +65,13 @@ const ruRU: ConfigClientResource = {
       hintNoUploads:
         'Укажите HTTPS-адрес или локальный путь. Для загрузки файлов нужен диск файлового хранилища по умолчанию.\nНапример, для файла public/logo.svg укажите /logo.svg.',
       darkPreview: 'Предпросмотр на тёмном фоне',
-      watermarkBuiltin: 'По умолчанию: NocoBase',
+      watermarkBuiltin: 'Знак NocoBase',
       watermarkNone: 'Пусто: без водяного знака',
       watermarkHide: 'Скрыть водяной знак',
       fallbacks: {
-        dark: 'Не задан — логотип светлой темы',
-        mark: 'Не задан — логотип светлой темы',
-        markDark: 'Не задан — значок светлой темы',
+        dark: 'Как логотип светлой темы',
+        mark: 'Как логотип светлой темы',
+        markDark: 'Как значок светлой темы',
       },
       image: {
         upload: 'Загрузить',

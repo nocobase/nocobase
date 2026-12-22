@@ -69,9 +69,9 @@ const koKR: ConfigClientResource = {
       watermarkNone: '비워 두면 워터마크 없음',
       watermarkHide: '워터마크 숨기기',
       fallbacks: {
-        dark: '설정 안 함: 라이트 모드 로고 사용',
-        mark: '설정 안 함: 라이트 모드 로고 사용',
-        markDark: '설정 안 함: 라이트 모드 심볼 사용',
+        dark: '라이트 모드 로고 사용',
+        mark: '라이트 모드 로고 사용',
+        markDark: '라이트 모드 심볼 사용',
       },
       image: {
         upload: '업로드',
